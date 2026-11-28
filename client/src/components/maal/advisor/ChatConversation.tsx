@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, Check, ChevronDown, ChevronUp, Loader2, Mic, Plus, Sparkle, Square, ThumbsDown, ThumbsUp, X, CircleCheck } from "lucide-react";
-import { getThreadMessages, sendAdvisorMessage, type Citation, type Thread } from "@/lib/advisor.functions";
+import { ADVISOR_STAGES, getThreadMessages, saveMessageFeedback, sendAdvisorMessage, type AdvisorStage, type Citation, type FeedbackRating, type Thread } from "@/lib/advisor.functions";
 import { addWidget, type WidgetSpec } from "@/lib/widgets.functions";
 import { WidgetRenderer } from "@/components/maal/WidgetRenderer";
 import { AdvisorMarkdown } from "./AdvisorMarkdown";
+
+function CitationBadge({ citation }: { citation: Citation }) {
+  const href = citation.url && /^https?:\/\//i.test(citation.url) ? citation.url : undefined;
+  return href
+    ? <a className="mx-adv-cite mx-adv-cite-link" href={href} target="_blank" rel="noopener noreferrer">{citation.label}</a>
+    : <span className="mx-adv-cite">{citation.label}</span>;
+}
 
 type Msg = {
   id?: string;
@@ -13,6 +20,7 @@ type Msg = {
   widgets?: WidgetSpec[];
   followUps?: string[];
   citations?: Citation[];
+  rating?: FeedbackRating;
   stopped?: boolean;
   limited?: boolean;
 };
@@ -25,18 +33,17 @@ export const ADVISOR_SUGGESTIONS = [
   "How can I build wealth?",
 ];
 
-// What the advisor actually does while it prepares an answer (server loads the
-// snapshot, applies FY constants, then the model drafts and a verifier checks).
-const THINKING_STEPS = [
-  { title: "Understanding your question", desc: "Working out what you're really asking and what matters for the answer." },
-  { title: "Reviewing your financial snapshot", desc: "Looking at your accounts, goals, recent cash flow and Maal Score." },
-  { title: "Applying Australian rules", desc: "Using this financial year's ATO, super and HECS settings." },
-  { title: "Weighing your options", desc: "Comparing the trade-offs for your situation." },
-  { title: "Checking the numbers", desc: "Double-checking figures before writing a plain-English answer." },
-];
+const THINKING_STEPS: Record<AdvisorStage, { title: string; desc: string }> = {
+  retrieving_data: { title: "Reviewing your financial snapshot", desc: "Gathering the financial data and background for your question." },
+  checking_constants: { title: "Applying Australian rules", desc: "Preparing the current financial year’s rules and figures." },
+  drafting: { title: "Drafting your answer", desc: "Considering your question alongside your financial snapshot." },
+  verifying: { title: "Checking the numbers", desc: "Checking claims and calculations against the supplied figures." },
+  revising: { title: "Revising your answer", desc: "Updating the answer based on those checks." },
+};
+
+type Progress = Partial<Record<AdvisorStage, "active" | "done">>;
 
 const DRAFT_KEY = (id: string) => `maal_draft_${id}`;
-const FEEDBACK_KEY = (id: string) => `maal_fb_${id}`;
 const HINT_KEY = "maal_memory_hint_dismissed";
 
 function AddToDashboard({ widget }: { widget: WidgetSpec }) {
@@ -72,34 +79,38 @@ function AddToDashboard({ widget }: { widget: WidgetSpec }) {
   );
 }
 
-function ThinkingCard() {
-  const [step, setStep] = useState(0);
+function ThinkingCard({ progress }: { progress: Progress }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const t = window.setInterval(() => setStep((s) => Math.min(s + 1, THINKING_STEPS.length - 1)), 1800);
-    return () => window.clearInterval(t);
-  }, []);
-  const current = THINKING_STEPS[step];
+  const active = ADVISOR_STAGES.find((stage) => progress[stage] === "active");
+  const visibleSteps = ADVISOR_STAGES.filter((stage) => progress[stage]);
+  const label = active ? THINKING_STEPS[active].title : "Working on your answer";
   return (
     <div className="mx-adv-think" aria-live="polite">
-      <button type="button" className="mx-adv-think-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="inline-flex items-center gap-2.5">
-          {!open && <Loader2 className="size-4 mx-adv-spin" style={{ color: "#7C6FE0" }} />}
-          {open ? <span style={{ color: "var(--a-ink-soft)" }}>Working on your answer</span> : <span>{current.title}…</span>}
-        </span>
-        {open ? <ChevronUp className="size-5" /> : <ChevronDown className="size-5" />}
-      </button>
+      {visibleSteps.length === 0 ? (
+        <div className="mx-adv-think-head">
+          <span className="inline-flex items-center gap-2.5"><Loader2 className="size-4 mx-adv-spin" />{label}…</span>
+        </div>
+      ) : (
+        <button type="button" className="mx-adv-think-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          <span className="inline-flex items-center gap-2.5">
+            {!open && <Loader2 className="size-4 mx-adv-spin" style={{ color: "#7C6FE0" }} />}
+            <span>{label}…</span>
+          </span>
+          {open ? <ChevronUp className="size-5" /> : <ChevronDown className="size-5" />}
+        </button>
+      )}
       {open && (
         <ol className="mx-adv-think-steps">
-          {THINKING_STEPS.map((s, i) => {
-            const state = i < step ? "done" : i === step ? "active" : "pending";
+          {visibleSteps.map((stage) => {
+            const step = THINKING_STEPS[stage];
+            const state = progress[stage];
             return (
-              <li key={s.title} className="mx-adv-step" data-state={state}>
+              <li key={stage} className="mx-adv-step" data-state={state}>
                 <span className="mx-adv-step-icon">
-                  {state === "done" ? <CircleCheck className="size-4" /> : state === "active" ? <Loader2 className="size-4 mx-adv-spin" /> : <span className="block size-4" />}
+                  {state === "done" ? <CircleCheck className="size-4" /> : <Loader2 className="size-4 mx-adv-spin" />}
                 </span>
-                <span className="mx-adv-step-title">{s.title}</span>
-                <span className="mx-adv-step-desc">{s.desc}</span>
+                <span className="mx-adv-step-title">{step.title}</span>
+                <span className="mx-adv-step-desc">{step.desc}</span>
               </li>
             );
           })}
@@ -109,24 +120,34 @@ function ThinkingCard() {
   );
 }
 
-function Feedback({ keyId }: { keyId: string }) {
-  const [v, setV] = useState<"up" | "down" | null>(() => {
-    try { return (localStorage.getItem(FEEDBACK_KEY(keyId)) as "up" | "down" | null) || null; } catch { return null; }
-  });
-  const set = (next: "up" | "down") => {
-    const val = v === next ? null : next;
-    setV(val);
-    try { if (val) localStorage.setItem(FEEDBACK_KEY(keyId), val); else localStorage.removeItem(FEEDBACK_KEY(keyId)); } catch { /* ignore */ }
-  };
+function Feedback({ threadId, messageId, rating }: { threadId: string; messageId: string; rating?: FeedbackRating }) {
+  const [vote, setVote] = useState(rating ?? null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function save(next: "up" | "down") {
+    if (saving) return;
+    setSaving(true);
+    setError(false);
+    try {
+      setVote(await saveMessageFeedback(threadId, messageId, vote === next ? null : next));
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="mx-adv-answer-foot">
-      <button type="button" className="mx-adv-fb" aria-label="Helpful" aria-pressed={v === "up"} onClick={() => set("up")}>
-        <ThumbsUp className="size-4" fill={v === "up" ? "currentColor" : "none"} />
+      <button type="button" className="mx-adv-fb" aria-label="Helpful" aria-pressed={vote === "up"} disabled={saving} onClick={() => save("up")}>
+        <ThumbsUp className="size-4" fill={vote === "up" ? "currentColor" : "none"} />
       </button>
-      <button type="button" className="mx-adv-fb" aria-label="Not helpful" aria-pressed={v === "down"} onClick={() => set("down")}
-        style={v === "down" ? { color: "var(--a-ink)" } : undefined}>
-        <ThumbsDown className="size-4" fill={v === "down" ? "currentColor" : "none"} />
+      <button type="button" className="mx-adv-fb" aria-label="Not helpful" aria-pressed={vote === "down"} disabled={saving} onClick={() => save("down")}
+        style={vote === "down" ? { color: "var(--a-ink)" } : undefined}>
+        <ThumbsDown className="size-4" fill={vote === "down" ? "currentColor" : "none"} />
       </button>
+      {error && <span className="mx-adv-error" role="status">Couldn't save feedback. Try again.</span>}
     </div>
   );
 }
@@ -263,6 +284,7 @@ export function ChatConversation({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -328,18 +350,28 @@ export function ChatConversation({
     setError(null); setInput("");
     try { localStorage.removeItem(DRAFT_KEY(threadId)); } catch { /* ignore */ }
     setMessages((m) => [...m, { role: "user", content: t }]);
+    setProgress({});
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
     scrollToEnd();
     try {
-      const res = await sendAdvisorMessage({ data: { threadId, content: t } }, { signal: controller.signal, history });
+      const res = await sendAdvisorMessage({ data: { threadId, content: t } }, {
+        signal: controller.signal,
+        history,
+        onProgress: ({ stage, phase }) => {
+          if (genRef.current === gen && !controller.signal.aborted) {
+            setProgress((steps) => ({ ...steps, [stage]: phase === "start" ? "active" : "done" }));
+          }
+        },
+      });
       if (genRef.current !== gen) return;
       if (res.aborted) {
-        setMessages((m) => [...m, { role: "assistant", content: "Stopped.", stopped: true }]);
+        setMessages((m) => [...m.slice(0, -1), { role: "assistant", content: "Stopped.", stopped: true }]);
+        onInput(t);
       } else {
         setMessages((m) => [...m, {
-          role: "assistant", content: res.reply, widgets: res.widgets, followUps: res.followUps, citations: res.citations, limited: res.limited,
+          id: res.messageId, role: "assistant", content: res.reply, widgets: res.widgets, followUps: res.followUps, citations: res.citations, limited: res.limited,
         }]);
       }
       onTurnSaved?.(res.thread);
@@ -388,13 +420,13 @@ export function ChatConversation({
                 )}
                 {m.widgets?.map((w, wi) => (
                   <div key={wi} className="mx-adv-widget">
-                    <WidgetRenderer widget={w} action={<AddToDashboard widget={w} />} />
+                    <WidgetRenderer widget={w} action={w.canSave !== false ? <AddToDashboard widget={w} /> : undefined} />
                   </div>
                 ))}
                 {m.citations && m.citations.length > 0 && (
                   <div className="mx-adv-cites">
                     <span className="mx-adv-kicker" style={{ fontSize: 10 }}>Based on</span>
-                    {m.citations.map((c, ci) => <span key={ci} className="mx-adv-cite">{c.label}</span>)}
+                    {m.citations.map((c, ci) => <CitationBadge key={ci} citation={c} />)}
                   </div>
                 )}
                 {i === lastAssistant && m.followUps && m.followUps.length > 0 && (
@@ -404,11 +436,11 @@ export function ChatConversation({
                     ))}
                   </div>
                 )}
-                {!m.stopped && !m.limited && <Feedback keyId={m.id ?? `${threadId}-${i}`} />}
+                {m.role === "assistant" && m.id && !m.stopped && !m.limited && <Feedback threadId={threadId} messageId={m.id} rating={m.rating} />}
               </div>
             )
           ))}
-          {busy && <ThinkingCard />}
+          {busy && <ThinkingCard progress={progress} />}
           {!loaded && !error && <p className="mx-adv-stopped" style={{ fontStyle: "normal" }}>Loading chat…</p>}
           {error && <p className="mx-adv-error" role="alert">{error}</p>}
         </div>

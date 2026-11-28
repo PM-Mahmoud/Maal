@@ -14,6 +14,7 @@
  * error is logged loudly — users will be stuck at /verify-email.
  */
 
+const { safeError } = require('../lib/safe-log');
 const https = require('https');
 
 // attachments: optional [{ filename, content }] where content is base64 (Resend's
@@ -55,7 +56,7 @@ async function sendEmail({ to, subject, html, text, attachments, replyTo }) {
           resolve(JSON.parse(body));
         } else {
           const err = new Error(`Resend API error ${res.statusCode}: ${body}`);
-          console.error('[email] Send failed:', err.message);
+          console.error('[email] Send failed:', safeError(err));
           reject(err);
         }
       });
@@ -202,7 +203,8 @@ async function sendPortfolioDigest(user, model) {
     ? 'Not enough history yet to show a weekly change.'
     : `${arrow} ${AUD(Math.abs(m.weekChangeAbs))} (${m.weekChangePct == null ? '' : (m.weekChangePct > 0 ? '+' : '') + m.weekChangePct + '%'}) over the past week`;
   const scoreLine = m.score == null ? '' : `<p style="margin:0 0 6px;color:#6B6F76;font-size:0.85rem;">Maal Score: <b>${m.score}/100</b> (${esc(m.band)})</p>`;
-  const runwayLine = m.runwayMonths == null ? '' : `<p style="margin:0;color:#6B6F76;font-size:0.85rem;">Cash runway: <b>${m.runwayMonths} months</b></p>`;
+  const runwayBasis = m.runwayFromTransactions ? ' (estimated from visible spending over the past 30 days)' : '';
+  const runwayLine = m.runwayMonths == null ? '' : `<p style="margin:0;color:#6B6F76;font-size:0.85rem;">Cash runway: <b>${m.runwayMonths} months</b>${runwayBasis}</p>`;
 
   const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;">
     <p style="font-size:1.2rem;font-weight:700;color:#12B5A6;margin:0 0 4px;"><img src="https://hellomaal.com/images/apple-touch-icon.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:-6px;border-radius:6px;margin-right:6px;">Maal</p>
@@ -263,11 +265,18 @@ async function sendGeneratedFile(user, file) {
 //
 // Callers must treat this as best-effort — the submission is already durable in
 // Postgres before this is invoked, so a mail outage must never fail the request.
-// Set FEEDBACK_EMAIL to route these somewhere else (e.g. hello@hellomaal.com to
-// keep every support thread in the one shared inbox).
-const FEEDBACK_INBOX = process.env.FEEDBACK_EMAIL || 'mahmoud121999@gmail.com';
+// Feedback remains saved even when the optional notification is unavailable.
+let warnedMissingFeedbackInbox = false;
 
 async function sendTeamNotification({ kind, message, from, page, replyTo }) {
+  const inbox = (process.env.FEEDBACK_EMAIL || '').trim();
+  if (!inbox) {
+    if (!warnedMissingFeedbackInbox) {
+      warnedMissingFeedbackInbox = true;
+      console.warn('[feedback] FEEDBACK_EMAIL is unset. Team notifications are skipped.');
+    }
+    return;
+  }
   const when = new Date().toISOString();
   const html = `<div style="font-family:system-ui,sans-serif;line-height:1.6;max-width:600px;">
     <h2 style="margin:0 0 12px;font-size:1rem;">New ${esc(kind)}</h2>
@@ -277,7 +286,7 @@ async function sendTeamNotification({ kind, message, from, page, replyTo }) {
     <div style="padding:16px;background:#f5f5f5;border-radius:8px;white-space:pre-wrap;font-size:0.9rem;">${esc(message)}</div>
   </div>`;
   const text = `New ${kind}\nFrom: ${from}\nPage: ${page || 'unknown'}\nWhen: ${when}\n\n${message}`;
-  return sendEmail({ to: FEEDBACK_INBOX, subject: `[Maal ${kind}] from ${from}`, html, text, replyTo });
+  return sendEmail({ to: inbox, subject: `[Maal ${kind}] from ${from}`, html, text, replyTo });
 }
 
 module.exports = { sendEmail, sendWaitlistConfirmation, sendWaitlistInvite, sendScoreReport, sendPortfolioDigest, sendResearchComplete, sendGeneratedFile, sendTeamNotification };

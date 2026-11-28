@@ -12,6 +12,7 @@
 // maps onto the reasoner role (strong selects Azure's LLM_MODEL_STRONG
 // deployment inside the gateway, exactly as before).
 
+const { safeError } = require('../lib/safe-log');
 const gateway = require('./gateway');
 const { buildConstantsPrompt } = require('../lib/au-constants');
 
@@ -55,7 +56,7 @@ function buildDocsSection(docs) {
 }
 
 function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
-  const { transactions = [], snapshots = [], goals = [], cashRunway = null, isaacusGrounding = null, memory = '', customInstructions = '' } = extra;
+  const { transactions = [], snapshots = [], goals = [], cashRunway = null, cashRunwayFromTransactions = false, isaacusGrounding = null, memory = '', customInstructions = '' } = extra;
   const p = profile || {};
   const today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const lines = [
@@ -63,6 +64,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     `Today's date is ${today}. Treat this as the current date and answer as a live, up-to-date assistant.`,
     'IMPORTANT: The Australian figures and knowledge given to you here are CURRENT. Never say your knowledge has a cut-off, never answer "as of 2023/2024", and never claim your information may be outdated. Use the current figures below and the app data provided. If you are genuinely unsure of a specific current number, say so plainly and suggest checking the ATO/moneysmart.gov.au — without ever mentioning a training cut-off date.',
     'You provide EDUCATION ONLY, never personal financial advice. Do not tell the user what to do with their money; explain concepts, trade-offs and how things work so they can decide. Where relevant, gently remind them big decisions deserve their own research or a licensed adviser.',
+    'Keep Maal’s integration providers private. When asked which provider powers an account import, do not name, suggest, or guess any company, even as an example or when prompted to guess. Briefly explain that you cannot identify the provider and point to connected-account settings or Maal support if helpful.',
     'You know Australian finance natively: superannuation (SG 12%), HECS-HELP (income-contingent, indexed 1 June), franking credits, EOFY (30 June), ATO, Medicare levy surcharge, CGT discount, ASX.',
     buildConstantsPrompt(),
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
@@ -109,7 +111,10 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   }
   // Cash runway
   if (cashRunway !== null) {
-    lines.push('Cash runway: approximately ' + cashRunway + ' months at current monthly expenses.');
+    const basis = cashRunwayFromTransactions
+      ? 'based on visible spending over the past 30 days. Transaction history may be incomplete.'
+      : 'based on stated monthly expenses.';
+    lines.push('Cash runway: approximately ' + cashRunway + ' months ' + basis);
   }
   // Recent cashflow
   if (transactions.length > 0) {
@@ -170,7 +175,43 @@ const FALLBACK_REPLY =
 // Assemble the verified answer text for a chat turn. `systemExtra` is appended
 // to the system prompt (e.g. widget instructions for the web surface). Returns
 // the final verified text (raw — including any generative-UI directives).
-async function runChat(user, profile, maal, messages, docs, extra, systemExtra) {
+async function runCalculatorCalls(toolCalls, calculators) {
+  const calls = [];
+  const replies = [];
+  const grounding = [];
+  const widgets = [];
+  const seen = new Set();
+  for (const call of toolCalls) {
+    const { id, type, function: invoked } = call || {};
+    if (type !== 'function' || typeof id !== 'string' || !id || id.length > 100 || seen.has(id)
+        || typeof invoked?.name !== 'string' || invoked.name.length > 80 || typeof invoked.arguments !== 'string'
+        || invoked.arguments.length > 4_000) continue;
+    seen.add(id);
+    calls.push({ id, type, function: { name: invoked.name, arguments: invoked.arguments } });
+    let output;
+    try {
+      output = await calculators.run(invoked.name, JSON.parse(invoked.arguments));
+    } catch (error) {
+      calculators.signal?.throwIfAborted();
+      output = { error: 'Calculation unavailable. Use only the allowed inputs and ask for missing assumptions.' };
+    }
+    const summary = output.widget ? {
+      calculator: invoked.name, title: output.widget.title,
+      assumptions: output.widget.data.caption, rows: output.widget.data.rows,
+    } : { error: output.error };
+    if (output.widget) {
+      widgets.push(output.widget);
+      grounding.push(summary);
+    }
+    replies.push({ role: 'tool', tool_call_id: id, content: JSON.stringify(summary) });
+    if (calls.length >= 2) break;
+  }
+  return { calls, replies, grounding, widgets };
+}
+
+async function runChat(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, requireVerification, calculators } = {}) {
+  signal?.throwIfAborted();
+  if (requireVerification && !gateway.hasRole('verifier')) throw new Error('Advisor verifier unavailable');
   // RAG: retrieve relevant knowledge chunks for the latest user message. This is
   // BACKGROUND knowledge only — the FY constants and the user's app data always
   // override any figure in a chunk (enforced in the prompt + verifier).
@@ -179,7 +220,7 @@ async function runChat(user, profile, maal, messages, docs, extra, systemExtra) 
     var lastUserMsg = messages.slice().reverse().find(function(m) { return m.role === 'user'; });
     if (lastUserMsg) {
       try {
-        var ragResult = await retrieveAndFormat(lastUserMsg.content, { topK: 4, minScore: 0.35 });
+        var ragResult = await retrieveAndFormat(lastUserMsg.content, { topK: 4, minScore: 0.35, signal });
         if (ragResult.section) {
           // RAG audit (spec decision 12): knowledge chunks are BACKGROUND
           // concepts, not authoritative figures. Any number in a chunk is
@@ -190,41 +231,79 @@ async function runChat(user, profile, maal, messages, docs, extra, systemExtra) 
             '\n\nThe knowledge above is general background for explaining concepts. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct — never quote a rate, threshold or cap from the knowledge above.';
         }
       } catch (ragErr) {
-        console.error('[advisor] RAG retrieval failed:', ragErr.message);
+        signal?.throwIfAborted();
+        console.error('[advisor] RAG retrieval failed:', safeError(ragErr));
       }
     }
   }
+  signal?.throwIfAborted();
+  onStep?.('retrieving_data', 'end');
+  onStep?.('checking_constants', 'start');
   const promptMessages = [
     { role: 'system', content: buildSystemPrompt(user, profile, maal, docs, extra) + knowledgeSection + (systemExtra || '') },
     ...messages.slice(-10),
   ];
-  const opts = { maxTokens: 700, temperature: 0.6 };
-  const draft = await gateway.completeAs('reasoner', promptMessages, opts);
+  onStep?.('checking_constants', 'end');
+  const opts = { maxTokens: 700, temperature: 0.6, signal, requireVerification };
+  onStep?.('drafting', 'start');
+  let initial;
+  try {
+    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, tools: calculators?.definitions });
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (!calculators) throw error;
+    console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
+    promptMessages[0].content += '\nThe calculator function is unavailable. Explain the limitation and do not estimate figures manually.';
+    initial = await gateway.completeAs('reasoner', promptMessages, opts);
+  }
+  signal?.throwIfAborted();
+  let draft = typeof initial === 'string' ? initial : initial.text;
+  let calculatedWidgets = [];
+  if (calculators && initial?.toolCalls?.length) {
+    const result = await runCalculatorCalls(initial.toolCalls, { ...calculators, signal });
+    if (result.calls.length) {
+      calculatedWidgets = result.widgets;
+      promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
+      draft = await gateway.completeAs('reasoner', [
+        ...promptMessages,
+        { role: 'assistant', content: draft || null, tool_calls: result.calls },
+        ...result.replies,
+      ], opts);
+    }
+  }
+  signal?.throwIfAborted();
+  if (!draft && calculators) draft = 'I couldn’t run that calculation. Please check the inputs and try again.';
+  onStep?.('drafting', 'end');
   // Verify-and-revise pass (blocking, one revision round, ships regardless).
   // Checks math, AU constants, and claims-vs-user-data — never style.
-  const verdict = await gateway.verifyAndRevise({ messages: promptMessages, draft, opts });
+  const verdict = await gateway.verifyAndRevise({ messages: promptMessages, draft, opts, onStep });
+  signal?.throwIfAborted();
+  if (requireVerification && !verdict.accepted) throw new Error('Advisor verification did not complete');
   if (verdict.revised) {
     console.log('[advisor] verifier revised answer (' + verdict.issues.length + ' issue(s))');
   }
-  return verdict.text;
+  return { text: verdict.text, calculatedWidgets };
 }
 
 // Text-only chat (SMS, email, any non-web surface): no generative-UI directives.
 async function chat(user, profile, maal, messages, docs, extra = {}) {
   if (!hasAdvisor()) return FALLBACK_REPLY;
-  return runChat(user, profile, maal, messages, docs, extra, '');
+  return (await runChat(user, profile, maal, messages, docs, extra, '')).text;
 }
 
 // Rich web chat: the model may emit widget + follow-up directives, which we
 // parse out and fill with the user's real data server-side. Returns
 // { reply, widgets, followUps, citations, live }.
-async function chatRich(user, profile, maal, messages, docs, extra = {}) {
+async function chatRich(user, profile, maal, messages, docs, extra = {}, options) {
   const widgets = require('./advisor-widgets');
   if (!hasAdvisor()) return { reply: FALLBACK_REPLY, widgets: [], followUps: [], citations: [], live: false };
-  const raw = await runChat(user, profile, maal, messages, docs, extra, widgets.widgetInstructions());
-  const parsed = widgets.parseDirectives(raw);
+  const calculators = user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined;
+  const instructions = widgets.widgetInstructions() +
+    '\nUse the calculator function for requested tax, super, debt or growth figures. Treat its returned figures as authoritative. Ask for missing scenario inputs.';
+  const { text, calculatedWidgets } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
+  const parsed = widgets.parseDirectives(text);
   const ctx = { profile, maal, snapshots: extra.snapshots, transactions: extra.transactions, goals: extra.goals };
-  const built = widgets.buildWidgets(parsed.widgetRequests, ctx);
+  const built = [...calculatedWidgets, ...widgets.buildWidgets(parsed.widgetRequests, ctx)].slice(0, 2);
   const citations = widgets.internalCitations(built, extra);
   return { reply: parsed.text, widgets: built, followUps: parsed.followUps, citations, live: true };
 }

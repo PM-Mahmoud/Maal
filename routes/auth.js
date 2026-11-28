@@ -1,30 +1,32 @@
 // routes/auth.js
 
+const { safeError } = require('../lib/safe-log');
+const { clearSessionCookie } = require('../lib/session-cookie');
 const express = require('express');
 const router = express.Router();
 const { authLimiter, otpLimiter } = require('../lib/rate-limiters');
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 const { body, validationResult } = require('express-validator');
 
 const {
-  createUser, findUserByEmail, findUserById,
-  setResetToken, findUserByResetToken, setPasswordHash,
+  findUserByEmail, findUserById,
+  setResetToken,
   setOtp, findUserByOtp, clearOtp,
-  incrementFailedAttempts, lockUser, resetFailedAttempts, recordLogin,
+  resetFailedAttempts, recordLogin,
   markEmailVerified, setPhone,
   incrementOtpAttempts, resetOtpAttempts, getOtpLockStatus,
 } = require('../db/users');
 
 const { sendEmail } = require('../services/email');
+const { sendOtpEmail } = require('../services/auth-otp-email');
+const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
+const { requestSignup } = require('../services/signup-verification');
 const { sendOtpSms } = require('../services/sms');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
 const RESET_TOKEN_TTL  = 3600 * 1000;       // 1 hour
 const OTP_TTL          = 10 * 60 * 1000;    // 10 minutes
-const MAX_ATTEMPTS     = 5;
-const LOCK_DURATION    = 15 * 60 * 1000;    // 15 minutes
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -41,30 +43,6 @@ function getIp(req) {
 // shared with the sign-up page's live checklist.
 const { passwordStrengthError } = require('../lib/password-rules');
 const { generateResetToken, safeRedirectPath } = require('../lib/auth-tokens');
-
-async function sendOtpEmail(email, name, otp) {
-  const firstName = (name || '').split(' ')[0] || 'there';
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:0;background:#0A0F0D;font-family:'DM Sans',system-ui,sans-serif;color:#F0EFE9;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#0A0F0D;padding:40px 20px;">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="background:#0F2E24;border:1px solid rgba(201,168,76,0.15);border-radius:16px;max-width:560px;width:100%;">
-        <tr><td style="padding:40px;">
-          <p style="margin:0 0 24px;font-size:1.4rem;font-weight:600;color:#C9A84C;">◈ Maal</p>
-          <h1 style="margin:0 0 12px;font-size:1.4rem;font-weight:600;">Your verification code</h1>
-          <p style="margin:0 0 28px;font-size:0.9rem;color:#8A8D83;line-height:1.6;">Hi ${firstName}, enter this code to verify your email address. It expires in 10 minutes.</p>
-          <div style="background:rgba(201,168,76,0.08);border:1px solid rgba(201,168,76,0.25);border-radius:12px;padding:24px;text-align:center;margin-bottom:24px;">
-            <span style="font-size:2.4rem;font-weight:700;letter-spacing:0.3em;color:#C9A84C;">${otp}</span>
-          </div>
-          <p style="margin:0;font-size:0.78rem;color:#8A8D83;">If you didn't create a Maal account, you can ignore this email.</p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body></html>`;
-  sendEmail({ to: email, subject: 'Your Maal verification code', html, text: `Your Maal verification code: ${otp}\nExpires in 10 minutes.` })
-    .catch(err => console.error('[auth] OTP email FAILED — user will not receive their code and will be stuck at /verify-email. Check RESEND_API_KEY / EMAIL_FROM (verified domain) in the host env and Resend dashboard Logs. Error:', err.message));
-}
 
 // ─── Page: /login ─────────────────────────────────────────────────────────────
 
@@ -107,32 +85,12 @@ router.post('/login', authLimiter,
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return renderLogin(req, res, { error: 'Please enter a valid email and password.', email: req.body.email });
+      return renderLogin(req, res, { error: LOGIN_ERROR, email: req.body.email });
     }
 
     const { email, password } = req.body;
-    const user = await findUserByEmail(email);
-
-    if (!user || !user.password_hash) {
-      return renderLogin(req, res, { error: 'No account found with that email. Try signing up.', email });
-    }
-
-    // Check lockout
-    if (user.locked_until && new Date(user.locked_until) > new Date()) {
-      const mins = Math.ceil((new Date(user.locked_until) - Date.now()) / 60000);
-      return renderLogin(req, res, { error: `Account locked after too many failed attempts. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`, email });
-    }
-
-    const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) {
-      const attempts = await incrementFailedAttempts(user.id);
-      if (attempts >= MAX_ATTEMPTS) {
-        await lockUser(user.id, new Date(Date.now() + LOCK_DURATION));
-        return renderLogin(req, res, { error: `Too many failed attempts. Account locked for 15 minutes.`, email });
-      }
-      const remaining = MAX_ATTEMPTS - attempts;
-      return renderLogin(req, res, { error: `Incorrect password. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before lockout.`, email });
-    }
+    const user = await verifyPasswordLogin(email, password);
+    if (!user) return renderLogin(req, res, { error: LOGIN_ERROR, email });
 
     // Check email verified
     if (!user.email_verified) {
@@ -140,7 +98,7 @@ router.post('/login', authLimiter,
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
       try { await sendOtpEmail(user.email, user.name, otp); }
-      catch (e) { console.error('[login] OTP email failed (continuing to /verify-email):', e.message); }
+      catch (e) { console.error('[login] OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
       // Unverified existing account finishing signup verification → onboarding.
       req.session.otpPurpose = 'verify';
@@ -153,7 +111,7 @@ router.post('/login', authLimiter,
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
       try { await sendOtpEmail(user.email, user.name, otp); }
-      catch (e) { console.error('[login] 2FA OTP email failed (continuing to /verify-email):', e.message); }
+      catch (e) { console.error('[login] 2FA OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
       // 2FA on an established account — completing it is a login, not signup.
       req.session.otpPurpose = 'login';
@@ -168,7 +126,7 @@ router.post('/login', authLimiter,
     const pendingLink = req.session.pendingGoogleLink || null;
     const next = requestedNext(req) || '/app';
     req.session.regenerate((regenErr) => {
-      if (regenErr) { console.error('[login] Session regenerate error:', regenErr); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
+      if (regenErr) { console.error('[login] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
       req.session.userId = user.id;
       req.session.email = user.email;
       req.session.name = user.name;
@@ -184,15 +142,15 @@ router.post('/login', authLimiter,
             `UPDATE users SET provider_id = $1, provider = 'google', email_verified = true, updated_at = NOW() WHERE id = $2`,
             [googleId, user.id]
           ).then(() => {
-            console.log('[oauth] Linked Google account', googleId, 'to user', user.id, 'after password consent');
+            console.log('[oauth] Linked Google account after password consent');
           }).catch((linkErr) => {
-            console.error('[oauth] Google link failed after login:', linkErr.message);
+            console.error('[oauth] Google link failed after login:', safeError(linkErr));
           });
         }
       }
 
       req.session.save((err) => {
-        if (err) console.error('[login] Session save error:', err.message);
+        if (err) console.error('[login] Session save error:', safeError(err));
         // SECURITY: ?next= is validated by safeRedirectPath (no open redirect).
         res.redirect(next);
       });
@@ -228,44 +186,11 @@ router.post('/signup', authLimiter,
       return res.render('auth-signup', { layout: false, error: strengthError, email, name });
     }
 
-    const existing = await findUserByEmail(email);
-    if (existing) {
-      return res.render('auth-signup', { layout: false, error: 'An account with this email already exists. Sign in instead.', email, name });
-    }
-    if (!(await waitlistAccess.canSignUp(email, req.session.referralCode))) {
+    if (!(await requestSignup(req, { email, name, password, phone: req.body.phone }))) {
       return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
     }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-    const { phone } = req.body;
-    const user = await createUser({ email, name, passwordHash, provider: 'credentials' });
-    waitlistAccess.recordJoined(email);
-    await require('../services/referrals').onSignup(req, user);
-
-    // Save phone if provided
-    if (phone && phone.trim()) {
-      await setPhone(user.id, phone.trim());
-      req.session.pendingPhone = phone.trim();
-    }
-
-    // Generate and send OTP. Email failure must NOT fail the signup — the user
-    // row already exists, so a 500 here strands them ("account already exists"
-    // on retry). Land them on /verify-email where they can hit resend instead.
-    const otp = generateOtp();
-    await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-    try {
-      await sendOtpEmail(email, name, otp);
-    } catch (e) {
-      console.error('[signup] OTP email failed (user created, continuing to /verify-email):', e.message);
-    }
-
-    // Store pending email in session for the verify page. Set the purpose
-    // explicitly: a stale 'login' left over from an abandoned passwordless
-    // sign-in would otherwise skip this new user past onboarding.
-    req.session.pendingEmail = email;
-    req.session.otpPurpose = 'signup';
     req.session.save((err) => {
-      if (err) console.error('[signup] Session save error:', err.message);
+      if (err) console.error('[signup] Session save error:', safeError(err));
       res.redirect('/verify-email');
     });
   }
@@ -283,15 +208,13 @@ router.post('/login/email-code', authLimiter,
 
     const { email } = req.body;
     const user = await findUserByEmail(email);
-    if (!user) {
-      return renderLogin(req, res, { error: 'No account found with that email. Try signing up.', email });
+    if (user) {
+      const otp = generateOtp();
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await sendOtpEmail(email, user.name, otp);
     }
 
-    const otp = generateOtp();
-    await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-    await sendOtpEmail(user.email, user.name, otp);
-
-    req.session.pendingEmail = user.email;
+    req.session.pendingEmail = email;
     req.session.otpPurpose = 'login';
     req.session.postLoginRedirect = requestedNext(req) || null;
     req.session.save(() => res.redirect('/verify-email'));
@@ -310,26 +233,11 @@ router.post('/signup/email-code', authLimiter,
     }
 
     const { name, email } = req.body;
-    const existing = await findUserByEmail(email);
-    if (existing) {
-      return res.render('auth-signup', { layout: false, error: 'An account with this email already exists. Sign in instead.', email, name });
-    }
-    if (!(await waitlistAccess.canSignUp(email, req.session.referralCode))) {
+    if (!(await requestSignup(req, { email, name }))) {
       return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
     }
-
-    const user = await createUser({ email, name, passwordHash: null, provider: 'credentials' });
-    waitlistAccess.recordJoined(email);
-    await require('../services/referrals').onSignup(req, user);
-
-    const otp = generateOtp();
-    await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-    await sendOtpEmail(email, name, otp);
-
-    req.session.pendingEmail = email;
-    req.session.otpPurpose = 'signup';
     req.session.save((err) => {
-      if (err) console.error('[signup/email-code] Session save error:', err.message);
+      if (err) console.error('[signup/email-code] Session save error:', safeError(err));
       res.redirect('/verify-email');
     });
   }
@@ -341,7 +249,10 @@ router.post('/signup/email-code', authLimiter,
 // 'login' = passwordless or 2FA sign-in, anything else = confirming a new email.
 function renderOtp(req, res, locals) {
   const purpose = req.session.otpPurpose === 'login' ? 'login' : 'verify';
-  res.render('auth-verify-otp', { layout: false, error: null, purpose, ...locals });
+  const subtitle = req.session.otpPurpose === 'signup'
+    ? "If there’s an account for this address, we’ve emailed you the next step. Enter your verification code below, or sign in if you already have a verified account."
+    : undefined;
+  res.render('auth-verify-otp', { layout: false, error: null, purpose, subtitle, ...locals });
 }
 
 router.get('/verify-email', (req, res) => {
@@ -384,14 +295,14 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
 
   // SECURITY: regenerate session ID to prevent fixation
   req.session.regenerate((regenErr) => {
-    if (regenErr) { console.error('[verify-otp] Session regenerate error:', regenErr); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
+    if (regenErr) { console.error('[verify-otp] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
     req.session.userId = user.id;
     req.session.email = user.email;
     req.session.name = user.name;
     req.session.provider = 'credentials';
     req.session.emailVerified = true;
     req.session.save((err) => {
-      if (err) console.error('[verify-otp] Session save error:', err.message);
+      if (err) console.error('[verify-otp] Session save error:', safeError(err));
       // React app owns both destinations now: the EJS /dashboard is retired and
       // the EJS /onboarding wizard is legacy — new users get the React flow.
       // New accounts go through the welcome flow (onboarding v2, PR 4).
@@ -421,7 +332,7 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
       await sendOtpEmail(email, user.name, otp);
     }
   } catch (e) {
-    console.error('[resend-otp] error:', e.message);
+    console.error('[resend-otp] error:', safeError(e));
   }
   res.json({ ok: true, message: 'If that email is registered and unverified, a new code has been sent.' });
 });
@@ -446,7 +357,7 @@ router.post('/resend-otp-sms', otpLimiter, async (req, res) => {
     await sendOtpSms(phone, otp);
     res.json({ ok: true });
   } catch (err) {
-    console.error('[auth] SMS send failed:', err.message);
+    console.error('[auth] SMS send failed:', safeError(err));
     res.status(500).json({ error: 'Failed to send SMS. Try email instead.' });
   }
 });
@@ -502,7 +413,7 @@ router.post('/forgot-password', authLimiter,
     }
     // Respond first; do the work after (constant response time, no enumeration).
     setImmediate(() => {
-      sendResetLink(req.body.email).catch((err) => console.error('[auth] Reset email failed:', err.message));
+      sendResetLink(req.body.email).catch((err) => console.error('[auth] Reset email failed:', safeError(err)));
     });
     res.render('auth-forgot-password', { layout: false, error: null, sent: true, email: '' });
   }
@@ -531,14 +442,14 @@ router.post('/api/account/delete', async (req, res) => {
         subject: 'Your Maal account has been deleted',
         text: 'Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled. If you did not ask for this, reply to this email straight away.',
         html: '<p>Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled.</p><p>If you did not ask for this, reply to this email straight away.</p>',
-      }).catch((e) => console.error('[account-delete] confirmation email failed:', e.message));
+      }).catch((e) => console.error('[account-delete] confirmation email failed:', safeError(e)));
     }
     req.session.destroy(() => res.json({ ok: true }));
   } catch (err) {
     if (err.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
     }
-    console.error('Delete account error:', err.message);
+    console.error('Delete account error:', safeError(err));
     res.status(500).json({ error: 'Failed to delete account.' });
   }
 });
@@ -565,7 +476,7 @@ router.post('/api/account/phone/send-code', otpLimiter, async (req, res) => {
   try {
     await sendOtpSms(phone, code);
   } catch (e) {
-    console.error('[phone-verify] SMS send failed:', e.message);
+    console.error('[phone-verify] SMS send failed:', safeError(e));
     return res.status(502).json({ error: "We couldn't send a text to that number. Check it and try again." });
   }
   req.session.phoneVerify = pd.createPhoneChallenge(phone, code);
@@ -586,7 +497,7 @@ router.post('/api/account/phone/verify', otpLimiter, async (req, res) => {
     delete req.session.phoneVerify;
     req.session.save(() => res.json({ ok: true, phone: result.phone }));
   } catch (e) {
-    console.error('[phone-verify] save failed:', e.message);
+    console.error('[phone-verify] save failed:', safeError(e));
     res.status(500).json({ error: 'Could not save your number. Please try again.' });
   }
 });
@@ -598,12 +509,11 @@ router.post('/api/account/phone/verify', otpLimiter, async (req, res) => {
 // The session row is destroyed server-side and the cookie cleared.
 // The React app calls the JSON twin, POST /api/auth/logout (routes/api.js).
 
-const SESSION_COOKIE = 'connect.sid';
 
 function logout(req, res) {
   req.session.destroy((err) => {
-    if (err) console.error('[logout] session destroy failed:', err.message);
-    res.clearCookie(SESSION_COOKIE, { path: '/' });
+    if (err) console.error('[logout] session destroy failed:', safeError(err));
+    clearSessionCookie(res);
     res.redirect(303, '/login?signed_out=1');
   });
 }

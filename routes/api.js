@@ -1,10 +1,14 @@
 // routes/api.js — JSON API for the React SPA
+const { safeError } = require('../lib/safe-log');
+const { clearSessionCookie } = require('../lib/session-cookie');
 const express = require('express');
 const router = express.Router();
-const { findUserById, createUser } = require('../db/users');
-const bcrypt = require('bcryptjs');
+const { findUserById } = require('../db/users');
+const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
+const { requestSignup } = require('../services/signup-verification');
 const pool = require('../db/pool');
 const multer = require('multer');
+const { body, validationResult } = require('express-validator');
 
 // Vault uploads — in-memory buffer, 10MB cap (matches the EJS vault). Files are
 // stored as Postgres bytea via db/vault.js, not on disk or in object storage.
@@ -19,29 +23,22 @@ router.get('/me', async (req, res) => {
     if (!user) return res.status(401).json({ error: 'Not found' });
     res.json({ id: user.id, email: user.email, name: user.name || null, plan: user.plan || 'free' });
   } catch (e) {
-    console.error('/api/me error:', e.message);
+    console.error('/api/me error:', safeError(e));
     res.status(500).json({ error: 'An internal error occurred' });
   }
 });
 
 const { authLimiter } = require('../lib/rate-limiters');
-const { findUserByEmail: _findUserByEmail, incrementFailedAttempts, resetFailedAttempts, recordLogin: _recordLogin } = require('../db/users');
+const { resetFailedAttempts, recordLogin: _recordLogin } = require('../db/users');
 
 router.post('/auth/login', authLimiter, async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
+  const { email, password } = req.body || {};
+  if (typeof email !== 'string' || typeof password !== 'string' || !password || !email.trim()) {
+    return res.status(401).json({ error: LOGIN_ERROR });
+  }
   try {
-    const user = await _findUserByEmail(email.toLowerCase().trim());
-    if (!user || !user.password_hash) return res.status(401).json({ error: 'Invalid credentials' });
-    // Check account lockout
-    if (user.locked_until && new Date(user.locked_until) > new Date()) {
-      return res.status(423).json({ error: 'Account temporarily locked. Try again later.' });
-    }
-    const ok = await bcrypt.compare(password, user.password_hash);
-    if (!ok) {
-      await incrementFailedAttempts(user.id);
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
+    const user = await verifyPasswordLogin(email.toLowerCase().trim(), password);
+    if (!user) return res.status(401).json({ error: LOGIN_ERROR });
     // Enforce 2FA — don't complete login here if 2FA is enabled
     if (user.two_factor_enabled) {
       req.session.pendingEmail = user.email;
@@ -57,42 +54,37 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
     res.json({ user: { id: user.id, email: user.email, plan: user.plan || 'free' } });
   } catch (e) {
-    console.error('/api/auth/login error:', e.message);
+    console.error('/api/auth/login error:', safeError(e));
     res.status(500).json({ error: 'An internal error occurred' });
   }
 });
 
-router.post('/auth/signup', async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
+router.post('/auth/signup', authLimiter, body('email').isEmail().normalizeEmail(), async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!validationResult(req).isEmpty() || typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email and password required' });
+  }
   const strengthError = require('../lib/password-rules').passwordStrengthError(password);
   if (strengthError) return res.status(400).json({ error: strengthError });
   try {
-    const { findUserByEmail } = require('../db/users');
-    const existing = await findUserByEmail(email.toLowerCase().trim());
-    if (existing) return res.status(409).json({ error: 'Email already in use' });
-    const waitlistAccess = require('../services/waitlist-access');
-    if (!(await waitlistAccess.canSignUp(email.toLowerCase().trim(), req.session.referralCode))) {
-      return res.status(403).json({ error: waitlistAccess.NOT_INVITED_MESSAGE, code: 'not_invited' });
+    if (!(await requestSignup(req, { email: email.toLowerCase().trim(), password }))) {
+      const { NOT_INVITED_MESSAGE } = require('../services/waitlist-access');
+      return res.status(403).json({ error: NOT_INVITED_MESSAGE, code: 'not_invited' });
     }
-    const hash = await bcrypt.hash(password, 12);
-    const user = await createUser({ email: email.toLowerCase().trim(), passwordHash: hash, provider: 'email' });
-    waitlistAccess.recordJoined(user.email);
-    await require('../services/referrals').onSignup(req, user);
-    await new Promise((resolve, reject) => req.session.regenerate(e => e ? reject(e) : resolve()));
-    req.session.userId = user.id;
-    req.session.userEmail = user.email;
-    await new Promise((ok, err) => req.session.save(e => e ? err(e) : ok()));
-    res.json({ user: { id: user.id, email: user.email, plan: 'free' } });
+    await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
+    res.status(202).json({
+      message: 'If there’s an account for this address, we’ve emailed you the next step.',
+      next: '/verify-email',
+    });
   } catch (e) {
-    console.error('/api/auth/signup error:', e.message);
+    console.error('/api/auth/signup error:', safeError(e));
     res.status(500).json({ error: 'An internal error occurred' });
   }
 });
 
 router.post('/auth/logout', (req, res) => {
   req.session.destroy(() => {
-    res.clearCookie('connect.sid');
+    clearSessionCookie(res);
     res.json({ ok: true });
   });
 });
@@ -149,7 +141,7 @@ async function gateMonthlyAiUsage(req, res, feature) {
       return null;
     }
   } catch (e) {
-    console.error('[usage] metering failed open for ' + feature + ':', e.message);
+    console.error('[usage] metering failed open for ' + feature + ':', safeError(e));
   }
   return { user };
 }
@@ -170,6 +162,7 @@ router.get('/v1/usage', async (req, res) => {
     planLimits.MONTHLY_FEATURES.forEach((f) => {
       features[f] = { used: counts[f] || 0, limit: planLimits.limitFor(plan, f) };
     });
+    features.market_briefs = { used: counts.market_briefs || 0, limit: null };
     features.active_radars = { used: activeRadars, limit: planLimits.limitFor(plan, 'active_radars') };
     // The member Ask Maal cap is never shown: send usage but no number to show.
     if (plan === 'member') features.advisor_messages.limit = null;
@@ -194,20 +187,36 @@ router.get('/v1/usage', async (req, res) => {
       period, resetsOn, features,
     });
   } catch (e) {
-    console.error('/api/v1/usage error:', e.message);
+    console.error('/api/v1/usage error:', safeError(e));
     res.status(500).json({ error: 'Could not load usage' });
   }
 });
 
 // ─── Advisor (AI chat) ────────────────────────────────────────────────────
 
-router.post('/v1/advisor/message', async (req, res) => {
+async function advisorMessage(req, res, { stream = false } = {}) {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const controller = stream ? new AbortController() : null;
+  const signal = controller?.signal;
+  const disconnect = () => controller.abort();
+  let heartbeat;
+  let streaming = false;
+  const event = (name, data) => {
+    signal?.throwIfAborted();
+    res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  const onStep = stream ? (stage, phase) => event('step', { stage, phase }) : undefined;
+  if (stream) res.once('close', disconnect);
   try {
     const advisor = require('../services/advisor');
-    const { message, history = [] } = req.body;
+    const { message, history = [] } = req.body || {};
+    if (stream && (typeof message !== 'string' || !message.trim() || !Array.isArray(history)
+      || history.slice(-10).some(turn => !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string'))) {
+      return res.status(400).json({ error: 'Provide a valid message and history.' });
+    }
     if (!message) return res.status(400).json({ error: 'message required' });
     if (!advisor.hasAdvisor()) {
+      if (stream) return res.status(503).json({ error: 'The advisor is temporarily unavailable.' });
       // Env-var names stay in the server log; members see a plain message
       // (the reply renders as markdown, which mangled the underscored names).
       console.warn('[advisor] no model configured — set AZURE_OPENAI_API_KEY or GROQ_API_KEY in the host env');
@@ -217,9 +226,45 @@ router.post('/v1/advisor/message', async (req, res) => {
       });
     }
 
-    // Metering: consume one advisor message (402 + upgrade prompt when over).
-    const gate = await gateMonthlyAiUsage(req, res, 'advisor_messages');
+    const radarTool = require('../services/advisor-radar');
+    const watch = radarTool.watchPrompt(message);
+    if (watch !== null) {
+      if (!watch) {
+        return res.json({ ok: true, reply: 'Which financial event would you like me to watch? Try “Watch the next RBA rate decision for me.”', live: false });
+      }
+      const user = await findUserById(req.session.userId);
+      const plan = await effectivePlanFor(user);
+      const limit = planLimits.limitFor(plan, 'active_radars');
+      signal?.throwIfAborted();
+      const result = await radarTool.runWatchTool({ userId: req.session.userId, prompt: watch, limit, signal });
+      if (result.limited) return send402(res, plan, 'active_radars', limit, limit);
+      return res.json({ ok: true, reply: result.reply, live: false });
+    }
+
+    const researchTool = require('../services/advisor-research');
+    const question = researchTool.researchQuestion(message, history);
+    if (question === '') {
+      const reply = 'What would you like me to research? Send “Research” followed by a topic or question.';
+      return res.json({ ok: true, reply, widgets: [], followUps: [], citations: [], live: false });
+    }
+    // Apply the appropriate quota before sending stream headers.
+    const gate = await gateMonthlyAiUsage(req, res, question === null ? 'advisor_messages' : 'research_runs');
     if (!gate) return;
+    signal?.throwIfAborted();
+    if (stream) {
+      res.set({
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
+      });
+      streaming = true;
+      res.flushHeaders();
+      onStep('retrieving_data', 'start');
+      heartbeat = setInterval(() => {
+        if (!signal.aborted && !res.destroyed) res.write(': keep-alive\n\n');
+      }, 15000);
+      heartbeat.unref();
+    }
 
     // Feed the advisor the SAME dashboard context the EJS /dashboard/ask/message
     // uses: merged effective profile, Maal Score, Vault docs, 30d transactions,
@@ -229,41 +274,58 @@ router.post('/v1/advisor/message', async (req, res) => {
     const assetsDb = require('../db/assets');
     const { computeMaalScore } = require('../lib/maal-score');
     const vaultDb = require('../db/vault');
-    const { getTxnsSince } = require('../db/transactions');
+    const { getCashFlowTransactions } = require('../db/transactions');
     const { getSnapshots } = require('../db/snapshots');
     const goalsDb = require('../db/goals');
     const isaacus = require('../services/isaacus');
 
-    const user = await findUserById(req.session.userId);
+    const { user } = gate;
     const rawProfile = (await getProfileByUserId(req.session.userId)) || {};
+    signal?.throwIfAborted();
     const assetSummary = await assetsDb.getAssetSummary(req.session.userId);
+    signal?.throwIfAborted();
     const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
     const maal = computeMaalScore(profile);
 
+    if (question !== null) {
+      const research = await researchTool.runResearchTool({ user, profile, maal, question, signal, onStep, requireVerification: stream });
+      const { reply, widgets, followUps, citations, live } = research;
+      if (stream) {
+        event('final', { reply, widgets, followUps, citations });
+        event('done', {});
+        return res.end();
+      }
+      return res.json({ ok: true, reply, widgets, followUps, citations, live });
+    }
+
     let docs = [];
     try { docs = await vaultDb.getReadableDocs(req.session.userId); }
-    catch (e) { console.error('vault docs for advisor failed:', e.message); }
+    catch (e) { console.error('vault docs for advisor failed:', safeError(e)); }
 
+    signal?.throwIfAborted();
     const [txns, snaps, goals] = await Promise.all([
-      getTxnsSince(req.session.userId, 30).catch(() => []),
+      getCashFlowTransactions(req.session.userId, 30).catch(() => []),
       getSnapshots(req.session.userId, 90).catch(() => []),
       goalsDb.listGoals(req.session.userId).catch(() => []),
     ]);
-    const cashSavings = Number(profile.cash_savings || 0);
-    const monthlyExpenses = Number(profile.monthly_expenses || 0);
-    const cashRunway = monthlyExpenses > 0 ? Math.round(cashSavings / monthlyExpenses) : null;
+    signal?.throwIfAborted();
+    const { calculateCashRunway } = require('../lib/spending-cashflow');
+    const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
+    const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
     // Legal/tax grounding from the user's own Vault docs (only when they have any).
     let isaacusGrounding = null;
     if (isaacus.hasIsaacus() && docs.length) {
       try {
-        if ((await isaacus.classifyLegalIntent(message)) >= 0.35) {
-          const answer = await isaacus.extractAnswer(message, docs.map((d) => d.extracted_text));
+        if ((await isaacus.classifyLegalIntent(message, { signal })) >= 0.35) {
+          signal?.throwIfAborted();
+          const answer = await isaacus.extractAnswer(message, docs.map((d) => d.extracted_text), { signal });
           if (answer) isaacusGrounding = { text: answer.text, score: answer.score, filename: docs[answer.sourceIndex] ? docs[answer.sourceIndex].filename : null };
         }
-      } catch (e) { console.error('[isaacus] grounding lookup failed:', e.message); }
+      } catch (e) { signal?.throwIfAborted(); console.error('[isaacus] grounding lookup failed:', safeError(e)); }
     }
 
+    signal?.throwIfAborted();
     const clean = [
       ...history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
       { role: 'user', content: message },
@@ -278,13 +340,21 @@ router.post('/v1/advisor/message', async (req, res) => {
         memoryDb.getMemory(req.session.userId),
         memoryDb.getCustomInstructions(req.session.userId),
       ]);
-    } catch (e) { console.error('[advisor] memory/instructions load failed:', e.message); }
+    } catch (e) { console.error('[advisor] memory/instructions load failed:', safeError(e)); }
 
-    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, isaacusGrounding, memory: memoryRow.content, customInstructions };
+    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.content, customInstructions };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
-    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra);
-    res.json({ ok: true, reply: rich.reply, widgets: rich.widgets, followUps: rich.followUps, citations: rich.citations, live: rich.live });
+    signal?.throwIfAborted();
+    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream });
+    const { reply, widgets, followUps, citations, live } = rich;
+    if (stream) {
+      event('final', { reply, widgets, followUps, citations });
+      event('done', {});
+      res.end();
+    } else {
+      res.json({ ok: true, reply, widgets, followUps, citations, live });
+    }
 
     // Deferred memory merge (after the response is flushed, debounced) — updates
     // the user's memory from this turn without adding latency to the reply.
@@ -295,14 +365,29 @@ router.post('/v1/advisor/message', async (req, res) => {
           const transcript = memoryService.transcriptFromMessages([...clean, { role: 'assistant', content: rich.reply }]);
           const updated = await memoryService.mergeMemory(memoryRow.content, transcript);
           if (updated) await memoryDb.saveMemory(req.session.userId, updated);
-        } catch (e) { console.error('[advisor] deferred memory merge failed:', e.message); }
+        } catch (e) { console.error('[advisor] deferred memory merge failed:', safeError(e)); }
       });
     }
   } catch (err) {
-    console.error('advisor message error:', err.message);
-    res.status(500).json({ reply: 'The advisor hit a snag — try again in a moment.', live: false });
+    if (signal?.aborted || (stream && res.destroyed)) return;
+    if (streaming) {
+      console.warn('[advisor] streaming answer could not be completed');
+      event('error', { message: 'The advisor couldn’t finish your answer. Please try again.' });
+      res.end();
+    } else if (stream) {
+      res.status(500).json({ error: 'The advisor couldn’t finish your answer. Please try again.' });
+    } else {
+      console.error('advisor message error:', safeError(err));
+      res.status(500).json({ reply: 'The advisor hit a snag — try again in a moment.', live: false });
+    }
+  } finally {
+    clearInterval(heartbeat);
+    if (stream) res.removeListener('close', disconnect);
   }
-});
+}
+
+router.post('/v1/advisor/message', (req, res) => advisorMessage(req, res));
+router.post('/v1/advisor/stream', (req, res) => advisorMessage(req, res, { stream: true }));
 
 // ─── Advisor memory + custom instructions (inspect / edit / clear) ─────────
 router.get('/v1/advisor/memory', async (req, res) => {
@@ -315,7 +400,7 @@ router.get('/v1/advisor/memory', async (req, res) => {
     ]);
     res.json({ memory: mem.content || '', updatedAt: mem.updated_at || null, customInstructions: instructions });
   } catch (e) {
-    console.error('/api/v1/advisor/memory GET error:', e.message);
+    console.error('/api/v1/advisor/memory GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load memory' });
   }
 });
@@ -330,7 +415,7 @@ router.put('/v1/advisor/memory', async (req, res) => {
     if (typeof d.customInstructions === 'string') await memoryDb.setCustomInstructions(req.session.userId, d.customInstructions);
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/advisor/memory PUT error:', e.message);
+    console.error('/api/v1/advisor/memory PUT error:', safeError(e));
     res.status(500).json({ error: 'Could not save' });
   }
 });
@@ -342,7 +427,7 @@ router.delete('/v1/advisor/memory', async (req, res) => {
     await memoryDb.clearMemory(req.session.userId);
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/advisor/memory DELETE error:', e.message);
+    console.error('/api/v1/advisor/memory DELETE error:', safeError(e));
     res.status(500).json({ error: 'Could not clear memory' });
   }
 });
@@ -360,7 +445,7 @@ async function buildWidgetContext(userId) {
   const { getProfileByUserId } = require('../db/profiles');
   const assetsDb = require('../db/assets');
   const { computeMaalScore } = require('../lib/maal-score');
-  const { getTxnsSince } = require('../db/transactions');
+  const { getCashFlowTransactions } = require('../db/transactions');
   const { getSnapshots } = require('../db/snapshots');
   const goalsDb = require('../db/goals');
   const rawProfile = (await getProfileByUserId(userId)) || {};
@@ -368,7 +453,7 @@ async function buildWidgetContext(userId) {
   const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
   const maal = computeMaalScore(profile);
   const [transactions, snapshots, goals] = await Promise.all([
-    getTxnsSince(userId, 30).catch(() => []),
+    getCashFlowTransactions(userId, 30).catch(() => []),
     getSnapshots(userId, 90).catch(() => []),
     goalsDb.listGoals(userId).catch(() => []),
   ]);
@@ -391,7 +476,7 @@ router.get('/v1/widgets', async (req, res) => {
       .filter(Boolean);
     res.json({ widgets });
   } catch (e) {
-    console.error('/api/v1/widgets GET error:', e.message);
+    console.error('/api/v1/widgets GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load widgets' });
   }
 });
@@ -407,7 +492,7 @@ router.post('/v1/widgets', async (req, res) => {
     const id = await widgetsDb.addWidget(req.session.userId, source, d.title);
     res.json({ ok: true, id });
   } catch (e) {
-    console.error('/api/v1/widgets POST error:', e.message);
+    console.error('/api/v1/widgets POST error:', safeError(e));
     res.status(500).json({ error: 'Could not save widget' });
   }
 });
@@ -419,7 +504,7 @@ router.delete('/v1/widgets/:id', async (req, res) => {
     await widgetsDb.removeWidget(req.params.id, req.session.userId);
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/widgets DELETE error:', e.message);
+    console.error('/api/v1/widgets DELETE error:', safeError(e));
     res.status(500).json({ error: 'Could not remove widget' });
   }
 });
@@ -444,7 +529,7 @@ router.get('/v1/data-health', async (req, res) => {
     const quality = require('../services/data-quality');
     res.json(await quality.getDataHealth(req.session.userId));
   } catch (error) {
-    console.error('/api/v1/data-health error:', error.message);
+    console.error('/api/v1/data-health error:', safeError(error));
     res.status(500).json({ error: 'Could not load financial data health.' });
   }
 });
@@ -475,6 +560,11 @@ router.get(
 // POST /api/v1/basiq/sync — trigger account + transaction sync, return JSON
 router.post('/v1/basiq/sync', async (req, res) => {
   return require('../services/imports').enqueueBasiqImportHandler(req, res);
+});
+
+// Save the ownership label on selected accounts after a completed Basiq import.
+router.post('/v1/basiq/ownership', (req, res) => {
+  return require('../services/imports').saveBasiqOwnershipHandler(req, res);
 });
 
 router.get('/v1/import-runs/:id', require('../services/imports').getImportRunHandler);
@@ -511,7 +601,7 @@ router.get('/v1/markets/earnings', async (req, res) => {
     );
     res.json(await getUpcomingEarnings(rows.map((r) => r.ticker)));
   } catch (e) {
-    console.error('/api/v1/markets/earnings error:', e.message);
+    console.error('/api/v1/markets/earnings error:', safeError(e));
     res.json([]);
   }
 });
@@ -535,7 +625,7 @@ router.get('/v1/notification-prefs', async (req, res) => {
     const prefs = (user && user.notification_prefs) || {};
     res.json({ daily_digest: prefs.daily_digest === true, ...prefs });
   } catch (e) {
-    console.error('/api/v1/notification-prefs GET error:', e.message);
+    console.error('/api/v1/notification-prefs GET error:', safeError(e));
     res.json({ daily_digest: false });
   }
 });
@@ -550,8 +640,43 @@ router.post('/v1/notification-prefs', async (req, res) => {
     await setNotificationPref(req.session.userId, key, !!d.value);
     res.json({ ok: true, key, value: !!d.value });
   } catch (e) {
-    console.error('/api/v1/notification-prefs POST error:', e.message);
+    console.error('/api/v1/notification-prefs POST error:', safeError(e));
     res.status(500).json({ error: 'Could not update preference.' });
+  }
+});
+
+// Model-training consent (Tier 3 PR 1, spec D4). Append-only log; the current
+// state is derived by lib/training-consent.js. Only the 'general' scope can be
+// set here — CDR consent is captured in the bank-connection flow once
+// its lawyer-approved wording ships, never through this endpoint.
+router.get('/v1/privacy/training-consent', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { listForUser } = require('../db/training-consents');
+    const { summarize } = require('../lib/training-consent');
+    res.json(summarize(await listForUser(req.session.userId)));
+  } catch (e) {
+    console.error('/api/v1/privacy/training-consent GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your privacy settings.' });
+  }
+});
+
+router.post('/v1/privacy/training-consent', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
+  if (typeof d.granted !== 'boolean') return res.status(400).json({ error: 'granted must be true or false.' });
+  if (d.scope !== undefined && d.scope !== 'general') {
+    return res.status(400).json({ error: 'Only general training consent can be changed here.' });
+  }
+  const source = d.source === 'notice' ? 'notice' : 'settings';
+  try {
+    const { record, listForUser } = require('../db/training-consents');
+    const { summarize } = require('../lib/training-consent');
+    await record(req.session.userId, { scope: 'general', granted: d.granted, source });
+    res.json(summarize(await listForUser(req.session.userId)));
+  } catch (e) {
+    console.error('/api/v1/privacy/training-consent POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not update your privacy settings.' });
   }
 });
 
@@ -580,7 +705,7 @@ router.get('/v1/score', async (req, res) => {
     const score = computeMaalScore(effectiveProfile);
     const lineage = require('../services/calculation-lineage')
       .recordScoreMetric(req.session.userId, score, effectiveProfile)
-      .catch((e) => console.error('/api/v1/score lineage error:', e.message));
+      .catch((e) => console.error('/api/v1/score lineage error:', safeError(e)));
 
     // Record today's score (upsert, at most one row/user/day) so the React
     // dashboard accrues a real daily history. Best-effort: recording or reading
@@ -591,20 +716,20 @@ router.get('/v1/score', async (req, res) => {
       try {
         await recordScoreSnapshot(req.session.userId, score);
       } catch (e) {
-        console.error('/api/v1/score record error:', e.message);
+        console.error('/api/v1/score record error:', safeError(e));
       }
     }
     try {
       const rows = await getScoreSnapshots(req.session.userId, 366);
       history = shapeScoreSnapshotHistory(rows);
     } catch (e) {
-      console.error('/api/v1/score history error:', e.message);
+      console.error('/api/v1/score history error:', safeError(e));
     }
     await lineage;
 
     res.json({ ok: true, ...score, history });
   } catch (e) {
-    console.error('/api/v1/score error:', e.message);
+    console.error('/api/v1/score error:', safeError(e));
     res.status(500).json({ ok: false, error: 'Could not compute score' });
   }
 });
@@ -627,7 +752,7 @@ router.get('/v1/profile', async (req, res) => {
     ]);
     res.json(normalizeProfile(row, user));
   } catch (e) {
-    console.error('/api/v1/profile GET error:', e.message);
+    console.error('/api/v1/profile GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load profile' });
   }
 });
@@ -635,6 +760,9 @@ router.get('/v1/profile', async (req, res) => {
 // Current canonical totals for the My Wealth overview. This deliberately uses
 // db/assets.js rather than recomputing in React so every consumer shares the
 // same user-scoped wealth equation.
+// Shared calculator contract for Advisor and Forecast. All inputs are owner-scoped.
+router.post('/v1/calculators/:name', require('../services/advisor-calculators').calculatorHandler);
+
 router.get('/v1/wealth-summary', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
@@ -642,10 +770,13 @@ router.get('/v1/wealth-summary', async (req, res) => {
     const components = await assetsDb.getAssetSummary(req.session.userId);
     res.json({ ...assetsDb.wealthTotalsFromSummary(components), components });
   } catch (e) {
-    console.error('/api/v1/wealth-summary error:', e.message);
+    console.error('/api/v1/wealth-summary error:', safeError(e));
     res.status(500).json({ error: 'Could not load wealth summary' });
   }
 });
+
+// Home cash runway and indicative tax estimate.
+router.get('/v1/home-insights', require('../services/home-insights').homeInsightsHandler);
 
 // W1.2 shadow read model. Existing asset tables remain the compatibility
 // projection until parity has been proven in production; this endpoint exposes
@@ -655,7 +786,7 @@ router.get('/v1/wealth/canonical', async (req, res) => {
   try {
     res.json(await require('../db/canonical-wealth').getCanonicalSnapshot(req.session.userId));
   } catch (e) {
-    console.error('/api/v1/wealth/canonical error:', e.message);
+    console.error('/api/v1/wealth/canonical error:', safeError(e));
     res.status(500).json({ error: 'Could not load canonical wealth records' });
   }
 });
@@ -671,7 +802,7 @@ router.post('/v1/wealth/valuations', async (req, res) => {
     const valuation = await require('../db/canonical-wealth').appendValuation(req.session.userId, data);
     res.status(201).json(valuation);
   } catch (e) {
-    console.error('/api/v1/wealth/valuations error:', e.message);
+    console.error('/api/v1/wealth/valuations error:', safeError(e));
     const status = e.message === 'Superseded valuation not found' ? 404 : (e.statusCode || 500);
     res.status(status).json({ error: status < 500 ? e.message : 'Could not append valuation' });
   }
@@ -711,6 +842,8 @@ router.get('/v1/collaboration/households/:householdId', collaboration.getHouseho
 router.post('/v1/collaboration/households/:householdId/members', collaboration.addMemberHandler);
 router.patch('/v1/collaboration/households/:householdId/members/:userId', collaboration.updateMemberHandler);
 router.delete('/v1/collaboration/households/:householdId/members/:userId', collaboration.removeMemberHandler);
+router.put('/v1/collaboration/households/:householdId/ownership', collaboration.replaceOwnershipHandler);
+router.get('/v1/collaboration/households/:householdId/wealth', collaboration.householdSnapshotHandler);
 router.get('/v1/collaboration/grants', collaboration.listGrantsHandler);
 router.post('/v1/collaboration/grants', collaboration.createGrantHandler);
 router.post('/v1/collaboration/grants/:grantId/accept', collaboration.acceptGrantHandler);
@@ -736,7 +869,7 @@ router.patch('/v1/profile', async (req, res) => {
     const user = await findUserById(req.session.userId);
     res.json(normalizeProfile(row, user));
   } catch (e) {
-    console.error('/api/v1/profile PATCH error:', e.message);
+    console.error('/api/v1/profile PATCH error:', safeError(e));
     res.status(500).json({ error: 'Could not save profile' });
   }
 });
@@ -744,6 +877,25 @@ router.patch('/v1/profile', async (req, res) => {
 // ─── Net-worth snapshots (real history for the dashboard tiles/charts) ─────
 // GET /api/v1/snapshots?days=N → oldest-first immutable daily series.
 // Capture is performed by the authenticated daily cron sweep, never by reads.
+// Account-filtered history reads only stored observations. The selected IDs
+// travel in a JSON body so provider references stay out of request URLs.
+router.post('/v1/snapshots/accounts', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { account_keys: keys, days: requestedDays } = req.body || {};
+  if (!Array.isArray(keys) || !keys.length || keys.length > 500
+    || !keys.every((key) => typeof key === 'string' && /^[a-z]+:[A-Za-z0-9_-]{1,200}$/.test(key))) {
+    return res.status(400).json({ error: 'Provide a valid account selection.' });
+  }
+  const days = Math.min(Math.max(parseInt(requestedDays, 10) || 3660, 1), 3660);
+  try {
+    const series = await require('../db/account-snapshots').listAccountSnapshotSeries(req.session.userId, [...new Set(keys)], days);
+    return res.json(series);
+  } catch (error) {
+    console.error('Could not load account snapshots:', safeError(error));
+    return res.status(500).json({ error: 'Could not load account history.' });
+  }
+});
+
 router.get('/v1/snapshots', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
@@ -765,7 +917,7 @@ router.get('/v1/snapshots', async (req, res) => {
       change: r.change,
     })));
   } catch (e) {
-    console.error('/api/v1/snapshots error:', e.message);
+    console.error('/api/v1/snapshots error:', safeError(e));
     res.status(500).json({ error: 'Could not load snapshots' });
   }
 });
@@ -817,7 +969,7 @@ router.get('/v1/vault', async (req, res) => {
       extracted: f.has_text ? { document_type: 'Readable' } : null,
     })));
   } catch (e) {
-    console.error('/api/v1/vault GET error:', e.message);
+    console.error('/api/v1/vault GET error:', safeError(e));
     res.status(500).json({ error: 'Could not list documents' });
   }
 });
@@ -835,7 +987,7 @@ router.post('/v1/vault',
     const { extractText } = require('../services/extract');
     let extractedText = '';
     try { extractedText = await extractText(req.file.buffer, req.file.mimetype, req.file.originalname); }
-    catch (e) { console.error('vault extract on upload failed:', e.message); }
+    catch (e) { console.error('vault extract on upload failed:', safeError(e)); }
     const safeMime = VAULT_ALLOWED_MIME.has(req.file.mimetype) ? req.file.mimetype : 'application/octet-stream';
     const id = await vaultDb.addFile(req.session.userId, {
       kind: 'vault',
@@ -847,7 +999,7 @@ router.post('/v1/vault',
     });
     res.json({ ok: true, id: String(id), filename: req.file.originalname, size_bytes: req.file.size, hasText: !!extractedText });
   } catch (err) {
-    console.error('/api/v1/vault POST error:', err.message);
+    console.error('/api/v1/vault POST error:', safeError(err));
     res.status(500).json({ error: 'Upload failed.' });
   }
 });
@@ -864,7 +1016,7 @@ router.get('/v1/vault/:id', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
     res.send(f.content);
   } catch (err) {
-    console.error('/api/v1/vault/:id GET error:', err.message);
+    console.error('/api/v1/vault/:id GET error:', safeError(err));
     res.status(500).json({ error: 'Could not load the file.' });
   }
 });
@@ -877,7 +1029,7 @@ router.delete('/v1/vault/:id', async (req, res) => {
     await vaultDb.deleteFile(req.params.id, req.session.userId);
     res.json({ ok: true });
   } catch (err) {
-    console.error('/api/v1/vault/:id DELETE error:', err.message);
+    console.error('/api/v1/vault/:id DELETE error:', safeError(err));
     res.status(500).json({ error: 'Could not delete the file.' });
   }
 });
@@ -899,7 +1051,7 @@ router.post('/v1/vault/:id/extract', async (req, res) => {
     const { fields, reason } = await advisor.extractFigures(doc.extracted_text);
     res.json({ ok: true, fields: fields || [], reason, filename: doc.filename });
   } catch (err) {
-    console.error('/api/v1/vault/:id/extract error:', err.message);
+    console.error('/api/v1/vault/:id/extract error:', safeError(err));
     res.status(500).json({ error: 'Could not read that document.' });
   }
 });
@@ -915,7 +1067,7 @@ router.get('/v1/research', async (req, res) => {
     const rows = await researchDb.listReportsWithBody(req.session.userId, 20);
     res.json(rows.map(researchDb.rowToResearchReport));
   } catch (e) {
-    console.error('/api/v1/research GET error:', e.message);
+    console.error('/api/v1/research GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load research' });
   }
 });
@@ -939,7 +1091,6 @@ router.post('/v1/research/generate', async (req, res) => {
     const { computeMaalScore } = require('../lib/maal-score');
     const { runDeepResearch } = require('../services/research');
 
-    const user = await findUserById(userId);
     const rawProfile = (await getProfileByUserId(userId)) || {};
     const assetSummary = await assetsDb.getAssetSummary(userId);
     const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
@@ -948,13 +1099,13 @@ router.post('/v1/research/generate', async (req, res) => {
     const jobId = await researchDb.createJob(userId, question);
     // Fire-and-forget: the pipeline records its own success/failure on the job.
     setImmediate(() => {
-      runDeepResearch({ jobId, user, profile, maal, question }).catch((e) => {
-        console.error('runDeepResearch crashed:', e.message);
+      runDeepResearch({ jobId, userId, profile, maal, question }).catch((e) => {
+        console.error('runDeepResearch crashed:', safeError(e));
       });
     });
     res.json({ jobId: String(jobId), status: 'running', phase: 'plan' });
   } catch (err) {
-    console.error('/api/v1/research/generate error:', err.message);
+    console.error('/api/v1/research/generate error:', safeError(err));
     res.status(500).json({ error: 'Could not start research.' });
   }
 });
@@ -975,7 +1126,7 @@ router.get('/v1/research/:id', async (req, res) => {
     }
     res.json(out);
   } catch (err) {
-    console.error('/api/v1/research/:id GET error:', err.message);
+    console.error('/api/v1/research/:id GET error:', safeError(err));
     res.status(500).json({ error: 'Could not load research status.' });
   }
 });
@@ -989,7 +1140,7 @@ router.get('/v1/research/:id/pdf', async (req, res) => {
     if (!out) return res.status(404).json({ error: 'Report not found.' });
     res.json(out); // { filename, base64 } — client turns it into a download
   } catch (err) {
-    console.error('/api/v1/research/:id/pdf error:', err.message);
+    console.error('/api/v1/research/:id/pdf error:', safeError(err));
     res.status(500).json({ error: 'Could not generate the PDF.' });
   }
 });
@@ -1001,7 +1152,7 @@ router.delete('/v1/research/:id', async (req, res) => {
     await researchDb.deleteReport(req.params.id, req.session.userId);
     res.json({ ok: true });
   } catch (err) {
-    console.error('/api/v1/research/:id DELETE error:', err.message);
+    console.error('/api/v1/research/:id DELETE error:', safeError(err));
     res.status(500).json({ error: 'Could not delete report.' });
   }
 });
@@ -1022,7 +1173,7 @@ router.get('/v1/alerts', async (req, res) => {
     ]);
     res.json({ alerts: radars.map(radarDb.radarToAlert), events: events.map(radarDb.eventToAlertEvent) });
   } catch (e) {
-    console.error('/api/v1/alerts GET error:', e.message);
+    console.error('/api/v1/alerts GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load radars' });
   }
 });
@@ -1059,7 +1210,7 @@ router.post('/v1/alerts', async (req, res) => {
     const row = await radarDb.getRadar(id, req.session.userId);
     res.json(radarDb.radarToAlert(row));
   } catch (e) {
-    console.error('/api/v1/alerts POST error:', e.message);
+    console.error('/api/v1/alerts POST error:', safeError(e));
     res.status(500).json({ error: 'Could not create radar.' });
   }
 });
@@ -1071,7 +1222,7 @@ router.delete('/v1/alerts/:id', async (req, res) => {
     await radarDb.deleteRadar(req.params.id, req.session.userId);
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/alerts DELETE error:', e.message);
+    console.error('/api/v1/alerts DELETE error:', safeError(e));
     res.status(500).json({ error: 'Could not delete radar.' });
   }
 });
@@ -1099,7 +1250,7 @@ router.post('/v1/alerts/toggle', async (req, res) => {
     }
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/alerts/toggle error:', e.message);
+    console.error('/api/v1/alerts/toggle error:', safeError(e));
     res.status(500).json({ error: 'Could not update radar.' });
   }
 });
@@ -1119,12 +1270,12 @@ router.post('/v1/alerts/evaluate', async (req, res) => {
       const radars = await radarDb.listRadars(req.session.userId);
       for (const radar of radars) {
         try { const r = await runRadar(radar.id, req.session.userId); if (r && r.alerted) fired++; }
-        catch (e) { console.error(`radar ${radar.id} run failed:`, e.message); }
+        catch (e) { console.error('Radar run failed:', safeError(e)); }
       }
     }
     res.json({ fired });
   } catch (e) {
-    console.error('/api/v1/alerts/evaluate error:', e.message);
+    console.error('/api/v1/alerts/evaluate error:', safeError(e));
     res.status(500).json({ error: 'Could not evaluate radars.' });
   }
 });
@@ -1140,7 +1291,7 @@ router.get('/v1/radar-templates', async (req, res) => {
     const radarDb = require('../db/radar');
     res.json({ templates: await radarDb.listTemplates() });
   } catch (e) {
-    console.error('/api/v1/radar-templates error:', e.message);
+    console.error('/api/v1/radar-templates error:', safeError(e));
     res.json({ templates: [] });
   }
 });
@@ -1156,7 +1307,7 @@ router.get('/v1/radar/readiness', async (req, res) => {
     const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
     res.json(computeRadarReadiness(profile));
   } catch (e) {
-    console.error('/api/v1/radar/readiness error:', e.message);
+    console.error('/api/v1/radar/readiness error:', safeError(e));
     res.json({ score: 0, missing: [], ready: false });
   }
 });
@@ -1172,7 +1323,7 @@ router.post('/v1/report', async (req, res) => {
     const out = await generateFinancialReport(req.session.userId);
     res.json(out);
   } catch (e) {
-    console.error('/api/v1/report error:', e.message);
+    console.error('/api/v1/report error:', safeError(e));
     res.status(500).json({ error: 'Could not generate report.' });
   }
 });
@@ -1198,14 +1349,206 @@ router.post('/v1/files/generate', async (req, res) => {
     try {
       out = await filegen.generateAndEmailFile(req.session.userId, { type, dataset });
     } catch (e) {
-      console.error('file generate/email failed:', e.message);
+      console.error('file generate/email failed:', safeError(e));
       return res.status(400).json({ error: 'Could not generate that file. Check the type and try again.' });
     }
     res.json({ ok: true, ...out });
   } catch (err) {
-    console.error('/api/v1/files/generate error:', err.message);
+    console.error('/api/v1/files/generate error:', safeError(err));
     res.status(500).json({ error: 'Could not generate the file.' });
   }
+});
+
+// ─── Session 2 – Breakdown & budget (HEL-84..HEL-90) ─────────────────────
+// Custom categories + category groups (lib/spending-categories.js,
+// db/spending-categories.js, migration 1756900000000) and the "Create a budget
+// with Maal" suggestion. Budgets themselves stay in routes/spending-settings.js.
+// Every query is scoped to req.session.userId in SQL. Registered before the
+// generic /v1/:table handler.
+
+const spendCats = require('../lib/spending-categories');
+const spendCatsDb = () => require('../db/spending-categories');
+
+function s2Id(v) {
+  const s = String(v == null ? '' : v);
+  return /^[1-9]\d{0,17}$/.test(s) ? s : null;
+}
+function s2Fail(res, where, e) {
+  console.error(`[breakdown] ${where} failed:`, safeError(e));
+  if (e && e.code === '23505') return res.status(409).json({ error: 'That name is already in use.' });
+  res.status(500).json({ error: 'Something went wrong. Please try again.' });
+}
+
+// GET /v1/spending-categories → { categories: [custom], groups: [{ id, name, kind, color, categories }] }
+router.get('/v1/spending-categories', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const db = spendCatsDb();
+    const [custom, g] = await Promise.all([db.listCustomCategories(req.session.userId), db.listGroups(req.session.userId)]);
+    res.json({ categories: custom.map(spendCats.toCategory), groups: spendCats.toGroups(g.groups, g.members) });
+  } catch (e) { s2Fail(res, 'list categories', e); }
+});
+
+router.post('/v1/spending-categories', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const db = spendCatsDb();
+    const names = await db.customCategoryNames(req.session.userId);
+    const v = spendCats.validateCategoryInput(req.body, names);
+    if (v.error) return res.status(400).json({ error: v.error });
+    const row = await db.createCustomCategory(req.session.userId, v.category);
+    res.json({ category: spendCats.toCategory(row) });
+  } catch (e) { s2Fail(res, 'create category', e); }
+});
+
+router.patch('/v1/spending-categories/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = s2Id(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Category not found' });
+  try {
+    const db = spendCatsDb();
+    const cur = await db.getCustomCategory(id, req.session.userId);
+    if (!cur) return res.status(404).json({ error: 'Category not found' });
+    const names = await db.customCategoryNames(req.session.userId);
+    const v = spendCats.validateCategoryInput(req.body, names, { partial: true, currentName: cur.name });
+    if (v.error) return res.status(400).json({ error: v.error });
+    const row = await db.updateCustomCategory(id, req.session.userId, v.category);
+    if (!row) return res.status(404).json({ error: 'Category not found' });
+    res.json({ category: spendCats.toCategory(row) });
+  } catch (e) { s2Fail(res, 'update category', e); }
+});
+
+router.delete('/v1/spending-categories/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = s2Id(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Category not found' });
+  try {
+    const ok = await spendCatsDb().deleteCustomCategory(id, req.session.userId);
+    if (!ok) return res.status(404).json({ error: 'Category not found' });
+    res.json({ ok: true });
+  } catch (e) { s2Fail(res, 'delete category', e); }
+});
+
+async function s2KnownCategories(db, userId) {
+  const { GROUPS } = require('../lib/transaction-categories');
+  return [...GROUPS, ...(await db.customCategoryNames(userId))];
+}
+
+router.post('/v1/spending-category-groups', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const db = spendCatsDb();
+    const [known, g] = await Promise.all([s2KnownCategories(db, req.session.userId), db.listGroups(req.session.userId)]);
+    const v = spendCats.validateGroupInput(req.body, known, g.groups.map((x) => x.name));
+    if (v.error) return res.status(400).json({ error: v.error });
+    const row = await db.createGroup(req.session.userId, v.group);
+    res.json({ group: { id: String(row.id), name: row.name, kind: row.kind, color: row.color, categories: v.group.categories } });
+  } catch (e) { s2Fail(res, 'create group', e); }
+});
+
+router.patch('/v1/spending-category-groups/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = s2Id(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Group not found' });
+  try {
+    const db = spendCatsDb();
+    const [known, g] = await Promise.all([s2KnownCategories(db, req.session.userId), db.listGroups(req.session.userId)]);
+    const cur = g.groups.find((x) => String(x.id) === id);
+    if (!cur) return res.status(404).json({ error: 'Group not found' });
+    const v = spendCats.validateGroupInput(req.body, known, g.groups.map((x) => x.name), { partial: true, currentName: cur.name });
+    if (v.error) return res.status(400).json({ error: v.error });
+    const row = await db.updateGroup(id, req.session.userId, v.group);
+    if (!row) return res.status(404).json({ error: 'Group not found' });
+    res.json({ group: { id: String(row.id), name: row.name, kind: row.kind, color: row.color } });
+  } catch (e) { s2Fail(res, 'update group', e); }
+});
+
+router.delete('/v1/spending-category-groups/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = s2Id(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Group not found' });
+  try {
+    const ok = await spendCatsDb().deleteGroup(id, req.session.userId);
+    if (!ok) return res.status(404).json({ error: 'Group not found' });
+    res.json({ ok: true });
+  } catch (e) { s2Fail(res, 'delete group', e); }
+});
+
+// Transactions with their effective category (same rules as GET /v1/transactions,
+// minus learned suggestions) for server-side budget maths.
+async function s2CategorisedTransactions(userId) {
+  const txnDb = require('../db/transactions');
+  const { autoCategorize } = require('../lib/transaction-categories');
+  const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
+  const { getEffectiveTransactions } = require('../db/transaction-detail');
+  const rows = await txnDb.getTransactionsWithCategory(userId, 2000);
+  const relationships = indexRelationships(detectTransactionRelationships(rows));
+  const annotated = rows.map((row) => ({
+    ...row,
+    relationship_type: relationships.get(String(row.id))?.type,
+  }));
+  const effective = await getEffectiveTransactions(userId, annotated);
+  return effective.map((row) => {
+    if (row.category_group) return row;
+    const auto = autoCategorize(row.description, row.amount);
+    return auto ? { ...row, category_group: auto.group, category: auto.category } : row;
+  });
+}
+
+// GET /v1/budgets/suggestion — HEL-86 "Create a budget with Maal".
+// The numbers come from shared/spending-breakdown.mjs suggestBudget() (pure,
+// tested). The model (gateway 'cheap' role) only writes an explanation, which
+// lib/budget-wording.js strips of any number it didn't receive. Works with no
+// AI key and on the Free plan: the suggestion is returned without wording.
+// When the wording is generated it uses one Ask Maal message from the plan.
+// ?wording=0 skips the model (e.g. when the user only re-opens the builder).
+// → { suggestion, wording: { summary, why[] } | null, wording_status }
+router.get('/v1/budgets/suggestion', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  let suggestion;
+  try {
+    const [rows, stored] = await Promise.all([
+      s2CategorisedTransactions(req.session.userId),
+      require('../db/budgets').getSettings(req.session.userId),
+    ]);
+    const { normaliseSettings } = require('../lib/spending-settings');
+    const { suggestBudget } = await import('../shared/spending-breakdown.mjs');
+    suggestion = suggestBudget(rows, new Date(), normaliseSettings(stored).excluded_groups);
+  } catch (e) { return s2Fail(res, 'budget suggestion', e); }
+
+  let wording = null;
+  let wordingStatus = 'skipped';
+  if (suggestion.enoughData && req.query.wording !== '0') {
+    const gateway = require('../services/gateway');
+    if (!gateway.hasRole('cheap')) wordingStatus = 'unavailable';
+    else {
+      let allowed = true;
+      try {
+        const user = await findUserById(req.session.userId);
+        const plan = await effectivePlanFor(user);
+        const limit = planLimits.limitFor(plan, 'advisor_messages');
+        if (limit <= 0) { allowed = false; wordingStatus = 'plan'; }
+        else if ((await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', limit)) === null) {
+          allowed = false; wordingStatus = 'limit';
+        }
+      } catch (e) {
+        console.error('[usage] metering failed open for budget wording:', safeError(e));
+      }
+      if (allowed) {
+        try {
+          const bw = require('../lib/budget-wording');
+          const { allowedFigures } = await import('../shared/spending-breakdown.mjs');
+          const raw = await gateway.completeAs('cheap', bw.buildMessages(suggestion), { maxTokens: 400, temperature: 0.3, timeoutMs: 12000 });
+          wording = bw.parseWording(raw, allowedFigures(suggestion));
+          wordingStatus = wording ? 'ok' : 'failed';
+        } catch (e) {
+          console.error('[breakdown] budget wording failed:', safeError(e));
+          wordingStatus = 'failed';
+        }
+      }
+    }
+  }
+  res.json({ suggestion, wording, wording_status: wordingStatus });
 });
 
 // ─── Transactions depth: categories, rules, subscriptions (PR 6) ───────────
@@ -1214,10 +1557,18 @@ router.post('/v1/files/generate', async (req, res) => {
 // so the protected `transactions` table is never altered.
 
 // GET /v1/transaction-categories — the 18-group taxonomy for pickers.
-router.get('/v1/transaction-categories', (req, res) => {
+// Session 2 – Breakdown & budget: the user's custom categories follow the 18
+// built-in groups as extra top-level groups ({ group, categories: [], custom: true,
+// id, kind, color, icon }) so every category picker offers them.
+router.get('/v1/transaction-categories', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  const { TAXONOMY } = require('../lib/transaction-categories');
-  res.json({ groups: TAXONOMY.map((t) => ({ group: t.group, categories: t.categories })) });
+  try {
+    const custom = await spendCatsDb().listCustomCategories(req.session.userId);
+    res.json({ groups: spendCats.mergeTaxonomy(custom) });
+  } catch (e) {
+    console.error('/api/v1/transaction-categories custom list failed:', safeError(e));
+    res.json({ groups: spendCats.mergeTaxonomy([]) });
+  }
 });
 
 // GET /v1/transactions — transactions with their category. Rows without a stored
@@ -1225,12 +1576,12 @@ router.get('/v1/transaction-categories', (req, res) => {
 // Registered before the generic GET /v1/:table so it wins for this table.
 router.post('/v1/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  let row;
+  let row, cashAccountId;
   try {
-    const { normalizeImportedTransaction } = require('../lib/transaction-import');
-    row = normalizeImportedTransaction(
-      req.body?.data && typeof req.body.data === 'object' ? req.body.data : req.body
-    );
+    const { normalizeImportedTransaction, normalizeManualCashAccountId } = require('../lib/transaction-import');
+    const input = req.body?.data && typeof req.body.data === 'object' ? req.body.data : req.body;
+    row = normalizeImportedTransaction(input);
+    cashAccountId = normalizeManualCashAccountId(input?.cash_account_id);
   } catch (error) {
     return res.status(400).json({ error: error.message });
   }
@@ -1246,6 +1597,16 @@ router.post('/v1/transactions', async (req, res) => {
        VALUES ($1, $2, $3, $4, $5) RETURNING *`,
       [req.session.userId, row.description, row.amount, row.status, row.post_date]
     );
+    // HEL-114. Save the optional manual account link in this transaction and
+    // leave the provider-observed details used by reconciliation untouched.
+    if (cashAccountId) {
+      const { linkManualCashAccount } = require('../db/transactions');
+      const linked = await linkManualCashAccount(client, req.session.userId, inserted.rows[0].id, cashAccountId);
+      if (!linked) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Cash account not found.' });
+      }
+    }
     await client.query(
       `INSERT INTO raw_financial_records
          (user_id, source, entity_type, source_record_id, payload, payload_hash)
@@ -1263,7 +1624,7 @@ router.post('/v1/transactions', async (req, res) => {
         coverage: { accounts: 'complete', transactions: 'complete' },
       });
     } catch (qualityError) {
-      console.error('Post-transaction-import quality check failed:', qualityError.message);
+      console.error('Post-transaction-import quality check failed:', safeError(qualityError));
       try {
         await require('../services/data-quality').recordDataQualityFailure(req.session.userId, {
           trigger: 'transaction_import',
@@ -1271,13 +1632,13 @@ router.post('/v1/transactions', async (req, res) => {
           message: qualityError.message,
         });
       } catch (recordError) {
-        console.error('Could not record transaction-import quality failure:', recordError.message);
+        console.error('Could not record transaction-import quality failure:', safeError(recordError));
       }
     }
     return res.json(inserted.rows[0]);
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
-    console.error('/api/v1/transactions POST error:', error.message);
+    console.error('/api/v1/transactions POST error:', safeError(error));
     return res.status(500).json({ error: 'Could not import transaction' });
   } finally {
     if (client) client.release();
@@ -1314,9 +1675,13 @@ router.get('/v1/transactions', async (req, res) => {
       const auto = autoCategorize(annotated.description, annotated.amount);
       return auto ? { ...annotated, category_group: auto.group, category: auto.category, category_source: 'auto' } : annotated;
     });
-    res.json(out);
+    // Session 2 – Transaction detail: additive hidden / reviewed / note /
+    // merchant_name / tags / splits fields (side tables, user-scoped).
+    const detailDb = require('../db/transaction-detail');
+    const extras = await detailDb.getExtras(req.session.userId, out.map((r) => r.id));
+    res.json(detailDb.attachExtras(out, extras));
   } catch (e) {
-    console.error('/api/v1/transactions GET error:', e.message);
+    console.error('/api/v1/transactions GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load transactions' });
   }
 });
@@ -1327,31 +1692,153 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
   try {
     const txnDb = require('../db/transactions');
     const { detectSubscriptions } = require('../services/transaction-rules');
-    const txns = await txnDb.getTxnsForSubscriptions(req.session.userId, 400);
-    res.json({ subscriptions: detectSubscriptions(txns) });
+    const { getEffectivePayments } = require('../db/transaction-detail');
+    const userId = req.session.userId;
+    const txns = await txnDb.getTxnsForSubscriptions(userId, 400);
+    res.json({ subscriptions: detectSubscriptions(await getEffectivePayments(userId, txns)) });
   } catch (e) {
-    console.error('/api/v1/transactions/subscriptions error:', e.message);
+    console.error('/api/v1/transactions/subscriptions error:', safeError(e));
     res.status(500).json({ error: 'Could not detect subscriptions' });
   }
 });
 
+// ─── Session 2 – Recurring (HEL-104/105) ─────────────────────────────────
+// GET /v1/transactions/recurring merges auto-detected recurring bills,
+// subscriptions and income (services/transaction-rules.js) with the user's
+// manual items and decisions (recurring_items, db/recurring-items.js). Shape
+// stays backward compatible: { recurring: [...] } with the detector's fields;
+// each row gains additive `id`, `source: 'manual'|'detected'` and, for
+// detected rows, `confirmed`. Merge/projection maths: shared/recurring.mjs
+// (tested in test/recurring-items.test.js). All SQL is scoped to the session
+// user. Registered before the generic /v1/:table handler.
 router.get('/v1/transactions/recurring', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const txnDb = require('../db/transactions');
     const { detectRecurringTransactions } = require('../services/transaction-rules');
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
-    const rows = await txnDb.getTransactionsWithCategory(req.session.userId, 2000);
+    const userId = req.session.userId;
+    const manual = require('../db/recurring-items').listRecurringItems(userId).then(
+      (rows) => ({ rows, failed: false }),
+      (e) => {
+        // Manual items are additive: still return detected rows, but flag it.
+        console.error('/api/v1/transactions/recurring manual items error:', safeError(e));
+        return { rows: [], failed: true };
+      }
+    );
+    const rows = await txnDb.getTransactionsWithCategory(userId, 2000);
     const relationships = indexRelationships(detectTransactionRelationships(rows));
     const ordinaryRows = rows.map((row) => relationships.has(String(row.id))
       ? { ...row, relationship_type: relationships.get(String(row.id)).type }
       : row);
-    res.json({ recurring: detectRecurringTransactions(ordinaryRows) });
+    const { getEffectivePayments } = require('../db/transaction-detail');
+    const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
+    const { mergeRecurring } = await import('../shared/recurring.mjs');
+    const { rows: manualRows, failed: manualError } = await manual;
+    const recurring = mergeRecurring(detected, manualRows);
+    res.json(manualError ? { recurring, manual_error: true } : { recurring });
   } catch (error) {
-    console.error('/api/v1/transactions/recurring error:', error.message);
+    console.error('/api/v1/transactions/recurring error:', safeError(error));
     res.status(500).json({ error: 'Could not detect recurring transactions' });
   }
 });
+
+// Serialise a recurring_items row for the client.
+async function recurringItemOut(row) {
+  const { manualToRecurring } = await import('../shared/recurring.mjs');
+  return { ...manualToRecurring(row), row_id: String(row.id), transaction_id: row.transaction_id || null };
+}
+
+// POST /v1/recurring-items/decisions — dismiss or confirm a detected row.
+// Body: { source_key, status: 'dismissed' | 'confirmed' }.
+router.post('/v1/recurring-items/decisions', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const sourceKey = String(req.body?.source_key || '').trim().slice(0, 80);
+  const status = req.body?.status;
+  if (!sourceKey) return res.status(400).json({ error: 'Missing recurring item.' });
+  if (status !== 'dismissed' && status !== 'confirmed') return res.status(400).json({ error: 'Unknown action.' });
+  try {
+    const row = await require('../db/recurring-items').setDetectedDecision(req.session.userId, sourceKey, status);
+    res.json({ ok: true, source_key: row.source_key, status: row.status });
+  } catch (e) {
+    console.error('/api/v1/recurring-items/decisions POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not save that change.' });
+  }
+});
+
+// DELETE /v1/recurring-items/decisions/:sourceKey — undo a dismiss/confirm/edit
+// for a detected row (it shows as detected again).
+router.delete('/v1/recurring-items/decisions/:sourceKey', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const ok = await require('../db/recurring-items').clearDetectedDecision(req.session.userId, String(req.params.sourceKey).slice(0, 80));
+    res.json({ ok });
+  } catch (e) {
+    console.error('/api/v1/recurring-items/decisions DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not undo that change.' });
+  }
+});
+
+// GET /v1/recurring-items — the user's manual items (active rows only).
+router.get('/v1/recurring-items', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const rows = await require('../db/recurring-items').listRecurringItems(req.session.userId);
+    res.json({ items: await Promise.all(rows.filter((r) => r.status === 'active').map(recurringItemOut)) });
+  } catch (e) {
+    console.error('/api/v1/recurring-items GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your recurring items.' });
+  }
+});
+
+// POST /v1/recurring-items — add a manual recurring item.
+// Body: { name, amount, frequency, kind, next_date, category_group?, source_key?, transaction_id? }
+router.post('/v1/recurring-items', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { validateRecurringInput } = await import('../shared/recurring.mjs');
+    const v = validateRecurringInput(req.body);
+    if (v.error) return res.status(400).json({ error: v.error });
+    const row = await require('../db/recurring-items').createRecurringItem(req.session.userId, v.item);
+    if (!row) return res.status(404).json({ error: 'Transaction not found.' });
+    res.status(201).json({ item: await recurringItemOut(row) });
+  } catch (e) {
+    console.error('/api/v1/recurring-items POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not save this recurring item.' });
+  }
+});
+
+// PATCH /v1/recurring-items/:id — edit a manual item the user owns.
+router.patch('/v1/recurring-items/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid recurring item.' });
+  try {
+    const { validateRecurringInput } = await import('../shared/recurring.mjs');
+    const v = validateRecurringInput(req.body, { partial: true });
+    if (v.error) return res.status(400).json({ error: v.error });
+    const row = await require('../db/recurring-items').updateRecurringItem(req.session.userId, req.params.id, v.item);
+    if (!row) return res.status(404).json({ error: 'Recurring item not found.' });
+    res.json({ item: await recurringItemOut(row) });
+  } catch (e) {
+    console.error('/api/v1/recurring-items PATCH error:', safeError(e));
+    res.status(500).json({ error: 'Could not update this recurring item.' });
+  }
+});
+
+// DELETE /v1/recurring-items/:id — remove a manual item the user owns.
+router.delete('/v1/recurring-items/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid recurring item.' });
+  try {
+    const ok = await require('../db/recurring-items').deleteRecurringItem(req.session.userId, req.params.id);
+    if (!ok) return res.status(404).json({ error: 'Recurring item not found.' });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/v1/recurring-items DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not remove this recurring item.' });
+  }
+});
+// ─── end Session 2 – Recurring ───────────────────────────────────────────
 
 // PATCH /v1/transactions/:id/category — manually (re)categorise one transaction.
 router.patch('/v1/transactions/:id/category', async (req, res) => {
@@ -1360,16 +1847,213 @@ router.patch('/v1/transactions/:id/category', async (req, res) => {
     const { isKnownGroup, isValidCategory } = require('../lib/transaction-categories');
     const txnDb = require('../db/transactions');
     const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
-    if (!isKnownGroup(d.category_group)) return res.status(400).json({ error: 'Unknown category group.' });
-    if (!isValidCategory(d.category_group, d.category)) return res.status(400).json({ error: 'Unknown category.' });
+    if (!isKnownGroup(d.category_group)) {
+      // Session 2 – Breakdown & budget: a custom category is a top-level group with no sub-category.
+      const customNames = await spendCatsDb().customCategoryNames(req.session.userId);
+      if (!spendCats.isAssignableCategory(d.category_group, d.category, customNames)) return res.status(400).json({ error: 'Unknown category group.' });
+      d.category = null;
+    } else if (!isValidCategory(d.category_group, d.category)) return res.status(400).json({ error: 'Unknown category.' });
     const ok = await txnDb.setTransactionCategory(req.session.userId, req.params.id, d.category_group, d.category, 'manual');
     if (!ok) return res.status(404).json({ error: 'Transaction not found.' });
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/transactions/:id/category error:', e.message);
+    console.error('/api/v1/transactions/:id/category error:', safeError(e));
     res.status(500).json({ error: 'Could not update category' });
   }
 });
+
+// ─── Session 2 – Transaction detail (HEL-96..103) ──────────────────────────
+// Detail drawer + editing: reviewed / hidden / note / renamed merchant, tags,
+// splits. Side tables only (migration 1757000000000) — `transactions` is never
+// altered. Every handler is scoped to req.session.userId and the db layer
+// proves ownership of the transaction before writing (IDOR guard). Category
+// changes reuse PATCH /v1/transactions/:id/category above. Registered before
+// the generic /v1/:table handler.
+function txnDetailId(req, res) {
+  const { toId } = require('../lib/transaction-detail');
+  const id = toId(req.params.id);
+  if (!id) { res.status(404).json({ error: 'Transaction not found.' }); return null; }
+  return id;
+}
+
+// GET /v1/transactions/:id/detail — one transaction with account, meta, tags, splits.
+router.get('/v1/transactions/:id/detail', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = txnDetailId(req, res); if (!id) return;
+  try {
+    const row = await require('../db/transaction-detail').getDetail(req.session.userId, id);
+    if (!row) return res.status(404).json({ error: 'Transaction not found.' });
+    if (!row.category_group) {
+      const { autoCategorize } = require('../lib/transaction-categories');
+      const auto = autoCategorize(row.description, row.amount);
+      if (auto) Object.assign(row, { category_group: auto.group, category: auto.category, category_source: 'auto' });
+    }
+    res.json({ transaction: row });
+  } catch (e) {
+    console.error('/api/v1/transactions/:id/detail error:', safeError(e));
+    res.status(500).json({ error: 'Could not load this transaction.' });
+  }
+});
+
+// PATCH /v1/transactions/:id/meta — { hidden?, reviewed?, note?, merchant_name?, description? }
+router.patch('/v1/transactions/:id/meta', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = txnDetailId(req, res); if (!id) return;
+  const { validateMetaPatch } = require('../lib/transaction-detail');
+  const v = validateMetaPatch(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const db = require('../db/transaction-detail');
+    if (!(await db.updateMeta(req.session.userId, id, v.patch))) return res.status(404).json({ error: 'Transaction not found.' });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/v1/transactions/:id/meta error:', safeError(e));
+    res.status(500).json({ error: 'Could not save that change.' });
+  }
+});
+
+// PUT /v1/transactions/:id/tags — { tag_ids: [] } replaces the transaction's tags.
+router.put('/v1/transactions/:id/tags', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = txnDetailId(req, res); if (!id) return;
+  const { validateTagIds } = require('../lib/transaction-detail');
+  const v = validateTagIds(req.body && req.body.tag_ids);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const db = require('../db/transaction-detail');
+    if (!(await db.setTransactionTags(req.session.userId, id, v.ids))) return res.status(404).json({ error: 'Transaction not found.' });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/v1/transactions/:id/tags error:', safeError(e));
+    res.status(500).json({ error: 'Could not save tags.' });
+  }
+});
+
+// PUT /v1/transactions/:id/splits — { splits: [{ amount, category_group, category?, hidden? }] }
+// Parts must sum exactly to the transaction (shared/transaction-splits.mjs),
+// checked inside the DB transaction against the locked row.
+router.put('/v1/transactions/:id/splits', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = txnDetailId(req, res); if (!id) return;
+  const parts = req.body && req.body.splits;
+  const { isKnownGroup, isValidCategory } = require('../lib/transaction-categories');
+  // Session 2 – Breakdown & budget: the user's custom categories are valid parts too.
+  let customNames = [];
+  if (Array.isArray(parts) && parts.some((p) => p && p.category_group && !isKnownGroup(p.category_group))) {
+    try { customNames = await spendCatsDb().customCategoryNames(req.session.userId); }
+    catch (e) { console.error('[splits] custom categories unavailable:', safeError(e)); }
+  }
+  if (Array.isArray(parts) && parts.some((p) => p && p.category_group
+    && (isKnownGroup(p.category_group) ? !isValidCategory(p.category_group, p.category || null)
+      : !spendCats.isAssignableCategory(p.category_group, p.category || null, customNames)))) {
+    return res.status(400).json({ error: 'Unknown category.' });
+  }
+  try {
+    const { validateSplits } = await import('../shared/transaction-splits.mjs');
+    const r = await require('../db/transaction-detail')
+      .replaceSplits(req.session.userId, id, (amount) => validateSplits(amount, parts));
+    if (r.notFound) return res.status(404).json({ error: 'Transaction not found.' });
+    if (r.error) return res.status(400).json({ error: r.error, partErrors: r.partErrors });
+    res.json({ splits: r.splits });
+  } catch (e) {
+    console.error('/api/v1/transactions/:id/splits error:', safeError(e));
+    res.status(500).json({ error: 'Could not save the split.' });
+  }
+});
+
+// DELETE /v1/transactions/:id/splits — remove a split (back to one transaction).
+router.delete('/v1/transactions/:id/splits', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = txnDetailId(req, res); if (!id) return;
+  try {
+    if (!(await require('../db/transaction-detail').clearSplits(req.session.userId, id))) {
+      return res.status(404).json({ error: 'Transaction not found.' });
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/v1/transactions/:id/splits DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not remove the split.' });
+  }
+});
+
+// POST /v1/transactions/bulk-edit — { ids, changes } (lib/transaction-detail validateBulkEdit).
+// Used by the "Editing transactions" drawer (one or many selected rows).
+router.post('/v1/transactions/bulk-edit', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { validateBulkEdit } = require('../lib/transaction-detail');
+  let customNames = [];
+  try { customNames = await spendCatsDb().customCategoryNames(req.session.userId); } // Session 2 – Breakdown & budget
+  catch (e) { console.error('[bulk-edit] custom categories unavailable:', safeError(e)); }
+  const v = validateBulkEdit(req.body, customNames);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const r = await require('../db/transaction-detail').bulkEdit(req.session.userId, v.ids, v.changes);
+    if (!r.updated) return res.status(404).json({ error: 'Transaction not found.' });
+    res.json(r);
+  } catch (e) {
+    console.error('/api/v1/transactions/bulk-edit error:', safeError(e));
+    res.status(500).json({ error: 'Could not update those transactions.' });
+  }
+});
+
+// Tags: list and create, or edit and delete one of the user’s tags.
+router.get('/v1/tags', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { TAG_COLORS } = require('../lib/transaction-detail');
+    res.json({ tags: await require('../db/transaction-detail').listTags(req.session.userId), colors: TAG_COLORS });
+  } catch (e) {
+    console.error('/api/v1/tags error:', safeError(e));
+    res.status(500).json({ error: 'Could not load tags.' });
+  }
+});
+router.post('/v1/tags', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { validateTag } = require('../lib/transaction-detail');
+  const v = validateTag(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const r = await require('../db/transaction-detail').createTag(req.session.userId, v.tag);
+    if (r.conflict) return res.status(409).json({ error: 'You already have a tag with that name.' });
+    res.json({ tag: r.tag });
+  } catch (e) {
+    console.error('/api/v1/tags POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not create the tag.' });
+  }
+});
+router.patch('/v1/tags/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { toId, validateTagPatch } = require('../lib/transaction-detail');
+  const id = toId(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Tag not found.' });
+  const result = validateTagPatch(req.body);
+  if (result.error) return res.status(400).json({ error: result.error });
+  try {
+    const updated = await require('../db/transaction-detail').updateTag(req.session.userId, id, result.patch);
+    if (!updated) return res.status(404).json({ error: 'Tag not found.' });
+    if (updated.conflict) return res.status(409).json({ error: 'You already have a tag with that name.' });
+    res.json({ tag: updated.tag });
+  } catch (error) {
+    console.error('/api/v1/tags PATCH error:', safeError(error));
+    res.status(500).json({ error: 'Could not update the tag.' });
+  }
+});
+router.delete('/v1/tags/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { toId } = require('../lib/transaction-detail');
+  const id = toId(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Tag not found.' });
+  try {
+    if (!(await require('../db/transaction-detail').deleteTag(req.session.userId, id))) {
+      return res.status(404).json({ error: 'Tag not found.' });
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/v1/tags DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not delete the tag.' });
+  }
+});
+// ─── end Session 2 – Transaction detail ────────────────────────────────────
 
 // Rules CRUD + apply.
 router.get('/v1/transaction-rules', async (req, res) => {
@@ -1378,7 +2062,7 @@ router.get('/v1/transaction-rules', async (req, res) => {
     const txnDb = require('../db/transactions');
     res.json({ rules: await txnDb.listRules(req.session.userId) });
   } catch (e) {
-    console.error('/api/v1/transaction-rules GET error:', e.message);
+    console.error('/api/v1/transaction-rules GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load rules' });
   }
 });
@@ -1394,7 +2078,7 @@ router.post('/v1/transaction-rules', async (req, res) => {
     const id = await txnDb.createRule(req.session.userId, parsed.rule);
     res.json({ ok: true, id, rule: { id, ...parsed.rule } });
   } catch (e) {
-    console.error('/api/v1/transaction-rules POST error:', e.message);
+    console.error('/api/v1/transaction-rules POST error:', safeError(e));
     res.status(500).json({ error: 'Could not create rule' });
   }
 });
@@ -1406,7 +2090,7 @@ router.delete('/v1/transaction-rules/:id', async (req, res) => {
     await txnDb.deleteRule(req.params.id, req.session.userId);
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/transaction-rules DELETE error:', e.message);
+    console.error('/api/v1/transaction-rules DELETE error:', safeError(e));
     res.status(500).json({ error: 'Could not delete rule' });
   }
 });
@@ -1429,7 +2113,7 @@ router.post('/v1/transaction-rules/apply', async (req, res) => {
     const applied = await txnDb.applyCategoryAssignments(req.session.userId, assignments);
     res.json({ ok: true, applied });
   } catch (e) {
-    console.error('/api/v1/transaction-rules/apply error:', e.message);
+    console.error('/api/v1/transaction-rules/apply error:', safeError(e));
     res.status(500).json({ error: 'Could not apply rules' });
   }
 });
@@ -1450,7 +2134,7 @@ router.post('/v1/transaction-rules/preview', async (req, res) => {
     const rows = await txnDb.getTransactionsWithCategory(req.session.userId, 2000);
     res.json(previewRuleMatches(parsed.rule, rows, { limit: body.limit, offset: body.offset }));
   } catch (e) {
-    console.error('/api/v1/transaction-rules/preview error:', e.message);
+    console.error('/api/v1/transaction-rules/preview error:', safeError(e));
     res.status(500).json({ error: 'Could not preview matches' });
   }
 });
@@ -1471,7 +2155,7 @@ router.post('/v1/transaction-rules/:id/apply', async (req, res) => {
     const applied = await txnDb.applyCategoryAssignments(req.session.userId, computeAssignments([rule], matches));
     res.json({ ok: true, applied });
   } catch (e) {
-    console.error('/api/v1/transaction-rules/:id/apply error:', e.message);
+    console.error('/api/v1/transaction-rules/:id/apply error:', safeError(e));
     res.status(500).json({ error: 'Could not apply rule' });
   }
 });
@@ -1491,16 +2175,28 @@ router.get('/v1/goals', async (req, res) => {
     const goalsDb = require('../db/goals');
     res.json(await goalsDb.listGoals(req.session.userId));
   } catch (e) {
-    console.error('/api/v1/goals GET error:', e.message);
+    console.error('/api/v1/goals GET error:', safeError(e));
     res.json([]);
   }
 });
+
+const GOAL_POST_FIELDS = new Set([
+  'id', 'name', 'category', 'description', 'source_type', 'target_kind',
+  'target_pct', 'target_amount', 'current_amount', 'target_date',
+]);
 
 router.post('/v1/goals', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const goalsDb = require('../db/goals');
     const body = req.body || {};
+    const unknownFields = Object.keys(body).filter((field) => !GOAL_POST_FIELDS.has(field));
+    if (unknownFields.length) {
+      return res.status(400).json({
+        error: 'Unknown fields on goals.',
+        unknown_fields: unknownFields,
+      });
+    }
     const name = String(body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'A goal needs a name.' });
     // Upsert: the client's upsertGoal sends the id when editing.
@@ -1511,7 +2207,7 @@ router.post('/v1/goals', async (req, res) => {
     }
     res.json(await goalsDb.createGoal(req.session.userId, body));
   } catch (e) {
-    console.error('/api/v1/goals POST error:', e.message);
+    console.error('/api/v1/goals POST error:', safeError(e));
     res.status(500).json({ error: 'Could not save goal.' });
   }
 });
@@ -1524,7 +2220,7 @@ router.patch('/v1/goals/:id', async (req, res) => {
     if (!updated) return res.status(404).json({ error: 'Goal not found.' });
     res.json(updated);
   } catch (e) {
-    console.error('/api/v1/goals PATCH error:', e.message);
+    console.error('/api/v1/goals PATCH error:', safeError(e));
     res.status(500).json({ error: 'Could not update goal.' });
   }
 });
@@ -1536,7 +2232,7 @@ router.delete('/v1/goals/:id', async (req, res) => {
     await goalsDb.deleteGoal(req.params.id, req.session.userId);
     res.json({ ok: true });
   } catch (e) {
-    console.error('/api/v1/goals DELETE error:', e.message);
+    console.error('/api/v1/goals DELETE error:', safeError(e));
     res.status(500).json({ error: 'Could not delete goal.' });
   }
 });
@@ -1600,21 +2296,170 @@ function parseFilters(raw) {
   return { where: clauses.length ? ' AND ' + clauses.join(' AND ') : '', vals };
 }
 
-router.all('/v1/:table', async (req, res) => {
-  const { table } = req.params;
-  if (!ASSET_TABLES.has(table)) {
-    // Unknown table — safe stub
-    if (req.method === 'GET') return res.json([]);
-    if (req.method === 'DELETE') return res.json({ ok: true });
-    return res.json({ ok: true, id: `stub-${Date.now()}` });
-  }
+// ─── Session 2 – Reports (/app/spending/reports, HEL-106/HEL-107) ──────────
+// Additive endpoints behind the Spending Reports page. Registered BEFORE the
+// generic /v1/:table handler so 'report-views' is never treated as a table.
+// Validation: lib/report-views.js (tested in test/spending-reports.test.js).
+// Every db call passes req.session.userId; db/reports.js filters by user_id.
+//
+//   GET    /v1/reports/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD
+//            → { from, to, transactions, truncated }  (≤ 3-year range, paged
+//              server-side; GET /v1/transactions is unchanged)
+//   GET    /v1/report-views          → { views }
+//   POST   /v1/report-views          { name, config } → { view }
+//   PATCH  /v1/report-views/:id      { name?, config? } → { view }
+//   DELETE /v1/report-views/:id      → { ok }
+
+router.get('/v1/reports/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const rv = require('../lib/report-views');
+  const v = rv.validateRange(req.query.from, req.query.to);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const reportsDb = require('../db/reports');
+    const txnDb = require('../db/transactions');
+    const { autoCategorize } = require('../lib/transaction-categories');
+    const { computeLearnedSuggestions } = require('../services/transaction-rules');
+    const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
+    const [{ rows, truncated }, preferences] = await Promise.all([
+      reportsDb.getTransactionsInRange(req.session.userId, v.from, v.to),
+      txnDb.getLearnedCategoryPreferences(req.session.userId),
+    ]);
+    // Same annotation as GET /v1/transactions: own-account transfer legs,
+    // then learned, then keyword categories for rows without a stored one.
+    const learned = new Map(computeLearnedSuggestions(
+      preferences, rows.filter((row) => !row.category_group)
+    ).map((s) => [String(s.transaction_id), s]));
+    const relationships = indexRelationships(detectTransactionRelationships(rows));
+    const transactions = rows.map((r) => {
+      const rel = relationships.get(String(r.id));
+      const a = rel ? { ...r, relationship_type: rel.type, relationship_confidence: rel.confidence } : r;
+      if (a.category_group) return a;
+      const s = learned.get(String(r.id));
+      if (s) return { ...a, category_group: s.category_group, category: s.category, category_source: 'learned', category_confidence: s.confidence };
+      const auto = autoCategorize(a.description, a.amount);
+      return auto ? { ...a, category_group: auto.group, category: auto.category, category_source: 'auto' } : a;
+    });
+    // Same additive hidden / reviewed_at / note / merchant_name / tags /
+    // splits fields as GET /v1/transactions (Session 2 – Transaction detail),
+    // so the client can run shared/transaction-splits.mjs effectiveTransactions().
+    const detailDb = require('../db/transaction-detail');
+    const extras = await detailDb.getExtras(req.session.userId, transactions.map((r) => r.id));
+    res.json({ from: v.from, to: v.to, transactions: detailDb.attachExtras(transactions, extras), truncated });
+  } catch (e) {
+    console.error('/api/v1/reports/transactions error:', safeError(e));
+    res.status(500).json({ error: 'Could not load transactions for this report' });
+  }
+});
+
+router.get('/v1/report-views', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const rv = require('../lib/report-views');
+    const views = await require('../db/reports').listViews(req.session.userId);
+    res.json({ views: views.map(rv.toView) });
+  } catch (e) {
+    console.error('/api/v1/report-views GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load saved reports' });
+  }
+});
+
+router.post('/v1/report-views', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const rv = require('../lib/report-views');
+  const v = rv.validateViewInput(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const reportsDb = require('../db/reports');
+    if (await reportsDb.countViews(req.session.userId) >= rv.MAX_VIEWS) {
+      return res.status(400).json({ error: `You can save up to ${rv.MAX_VIEWS} reports. Delete one to save another.` });
+    }
+    const row = await reportsDb.createView(req.session.userId, v.view);
+    res.status(201).json({ view: rv.toView(row) });
+  } catch (e) {
+    console.error('/api/v1/report-views POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not save this report' });
+  }
+});
+
+router.patch('/v1/report-views/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!/^\d{1,18}$/.test(req.params.id)) return res.status(404).json({ error: 'Saved report not found' });
+  const rv = require('../lib/report-views');
+  const v = rv.validateViewPatch(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const row = await require('../db/reports').updateView(req.params.id, req.session.userId, v.patch);
+    if (!row) return res.status(404).json({ error: 'Saved report not found' });
+    res.json({ view: rv.toView(row) });
+  } catch (e) {
+    console.error('/api/v1/report-views PATCH error:', safeError(e));
+    res.status(500).json({ error: 'Could not update this report' });
+  }
+});
+
+router.delete('/v1/report-views/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!/^\d{1,18}$/.test(req.params.id)) return res.status(404).json({ error: 'Saved report not found' });
+  try {
+    const ok = await require('../db/reports').deleteView(req.params.id, req.session.userId);
+    if (!ok) return res.status(404).json({ error: 'Saved report not found' });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/v1/report-views DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not delete this report' });
+  }
+});
+// ─── end Session 2 – Reports ───────────────────────────────────────────────
+
+// ─── HEL-42: account "⋯" menu — Rename / Show in net worth ──────────────────
+// PATCH /api/v1/account-preferences/:table/:id  { display_name?, include_in_net_worth? }
+// Refresh / Disconnect wait for the Fiskil migration (Mahmoud, 29 Nov 2026).
+router.patch('/v1/account-preferences/:table/:id', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { validatePreferenceInput } = require('../lib/account-preferences');
+  const body = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : req.body;
+  const check = validatePreferenceInput(req.params.table, req.params.id, body);
+  if (!check.ok) return res.status(check.status).json({ error: check.error });
+  try {
+    const row = await require('../db/account-preferences').setAccountPreference(
+      req.session.userId, req.params.table, req.params.id, check
+    );
+    if (!row) return res.status(404).json({ error: 'Account not found' });
+    res.json(row);
+  } catch (e) {
+    console.error('/api/v1/account-preferences PATCH error:', safeError(e));
+    res.status(500).json({ error: 'Could not update this account.' });
+  }
+});
+// ─── end HEL-42 ───────────────────────────────────────────────────────────
+
+// ─── Manual account net-worth fields ────────────────────────────────────────
+const MANUAL_NET_WORTH_TABLES = new Set([
+  'cash_accounts', 'investments', 'properties', 'debts', 'super_accounts', 'other_assets',
+]);
+
+router.all('/v1/:table', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { table } = req.params;
+  if (!ASSET_TABLES.has(table)) return res.status(404).json({ error: 'Not found' });
 
   const uid = req.session.userId;
   const ucol = 'user_id';
+  const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && key.toLowerCase() !== ucol);
   const raw = req.query.filter;
   const { where, vals } = parseFilters(raw);
   const isSingle = req.query.single === '1';
+
+  if (MANUAL_NET_WORTH_TABLES.has(table) && (req.method === 'POST' || req.method === 'PATCH')) {
+    const { start_date: start, include_in_net_worth: included } = req.body || {};
+    if (start != null && !require('../lib/data-quality').parsePostingDate(start)) {
+      return res.status(400).json({ error: 'Start date must be a valid YYYY-MM-DD date.' });
+    }
+    if (included != null && typeof included !== 'boolean') {
+      return res.status(400).json({ error: 'Show in net worth must be true or false.' });
+    }
+  }
 
   try {
     if (req.method === 'GET') {
@@ -1626,20 +2471,18 @@ router.all('/v1/:table', async (req, res) => {
 
     if (req.method === 'POST') {
       const body = req.body || {};
-      body[ucol] = uid;
-      const keys = Object.keys(body).filter(k => /^\w+$/.test(k));
+      const keys = [...writableColumns(body), ucol];
       const placeholders = keys.map((_, i) => `$${i + 1}`).join(', ');
       const { rows } = await pool.query(
         `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${placeholders}) RETURNING *`,
-        keys.map(k => body[k])
+        keys.map(k => k === ucol ? uid : body[k])
       );
       return res.json(rows[0] || { ok: true });
     }
 
     if (req.method === 'PATCH') {
       const body = req.body || {};
-      delete body[ucol]; // never let client override user_id
-      const keys = Object.keys(body).filter(k => /^\w+$/.test(k));
+      const keys = writableColumns(body);
       if (!keys.length) return res.json({ ok: true });
       const setClause = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
       // BUG-3 FIX: rebuild filter placeholders offset after SET params to avoid collisions
@@ -1681,8 +2524,7 @@ router.all('/v1/:table', async (req, res) => {
 
     res.status(405).json({ error: 'Method not allowed' });
   } catch (e) {
-    console.error(`api /v1/${table} ${req.method} error:`, e.message);
-    if (req.method === 'GET') return res.json([]);
+    console.error(`api /v1/${table} ${req.method} error:`, safeError(e));
     if (req.method === 'POST') {
       const badField = unknownColumnMessage(e, table);
       if (badField) return res.status(400).json({ error: badField });
@@ -1691,11 +2533,10 @@ router.all('/v1/:table', async (req, res) => {
   }
 });
 
-// Catch-all for unknown sub-paths (e.g. /v1/foo/bar)
-router.all('/v1/*', (req, res) => {
-  if (req.method === 'GET') return res.json([]);
-  if (req.method === 'DELETE') return res.json({ ok: true });
-  return res.json({ ok: true, id: `stub-${Date.now()}` });
+// Keep unknown API paths on the same authentication and JSON error contract.
+router.all(['/v1', '/v1/*'], (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  return res.status(404).json({ error: 'Not found' });
 });
 
 module.exports = router;

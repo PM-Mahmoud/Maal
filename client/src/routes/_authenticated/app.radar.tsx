@@ -6,8 +6,10 @@ import { listAlerts, createAlert, deleteAlert, toggleAlert, evaluateAlerts } fro
 import { listTemplates } from "@/lib/radar-templates.functions";
 import { getRadarReadiness } from "@/lib/radar-readiness.functions";
 import { exportEventPdf, exportAllEventsPdf } from "@/lib/radar-pdf";
-import { enablePush, disablePush, getPushStatus, pushSupported } from "@/lib/push-client";
 import { getNotificationPrefs, setNotificationPref } from "@/lib/notification-prefs.functions";
+
+import { UsageLimitError } from "@/lib/usage-limit.mjs";
+import { UsageLimitPrompt } from "@/components/maal/UsageLimitPrompt";
 
 export const Route = createFileRoute("/_authenticated/app/radar")({ component: RadarPage });
 
@@ -39,9 +41,9 @@ function RadarPage() {
   const [time, setTime] = useState("09:00");
   const [busy, setBusy] = useState(false);
   const [evalBusy, setEvalBusy] = useState<string | null>(null);
+  const [limit, setLimit] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [showAbout, setShowAbout] = useState(false);
-  const [pushStatus, setPushStatus] = useState<"unsupported" | "denied" | "granted" | "default">("default");
   const [dailyDigest, setDailyDigest] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
@@ -62,7 +64,6 @@ function RadarPage() {
   }
   useEffect(() => {
     refresh();
-    getPushStatus().then(setPushStatus);
     getNotificationPrefs().then((p) => setDailyDigest(p.daily_digest));
   }, []);
 
@@ -86,36 +87,28 @@ function RadarPage() {
     });
   }
 
-  async function togglePush() {
-    try {
-      if (pushStatus === "granted") {
-        await disablePush();
-        setPushStatus("default");
-        setToast("Browser notifications turned off.");
-      } else {
-        await enablePush();
-        setPushStatus("granted");
-        setToast("Browser notifications enabled — you'll get a ping the moment a radar fires.");
-      }
-    } catch (e: any) {
-      setToast(e?.message ?? "Couldn't enable notifications.");
+  function showMutationError(error: unknown, fallback: string) {
+    if (error instanceof UsageLimitError) {
+      setLimit(error.message);
+      return;
     }
-    setTimeout(() => setToast(null), 3500);
+    setToast(error instanceof Error ? error.message : fallback);
+    setTimeout(() => setToast(null), 5000);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!prompt.trim()) return;
     setBusy(true);
+    setLimit(null);
     try {
       await create({ data: { prompt: prompt.trim(), template: (templateSlug as any), frequency, notify_email: notifyEmail, notify_sms: notifySms, time_aest: time } } as any);
       setPrompt(""); setTemplateId(undefined); setTemplateSlug(undefined);
       setToast("Radar created. We'll email you when something changes.");
       setTimeout(() => setToast(null), 3500);
       refresh();
-    } catch (e: any) {
-      setToast(e?.message ?? "Couldn't create radar.");
-      setTimeout(() => setToast(null), 5000);
+    } catch (e) {
+      showMutationError(e, "Couldn't create radar.");
     } finally { setBusy(false); }
   }
 
@@ -156,23 +149,11 @@ function RadarPage() {
               <BellRing className="w-3.5 h-3.5" />
               {dailyDigest ? "Daily digest on" : "Daily email digest"}
             </button>
-            {pushSupported() && (
-              <button
-                onClick={togglePush}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors ${
-                  pushStatus === "granted"
-                    ? "border-[var(--mint)]/40 bg-[var(--mint)]/10 text-[var(--mint)]"
-                    : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
-                }`}
-              >
-                <BellRing className="w-3.5 h-3.5" />
-                {pushStatus === "granted" ? "Push on" : pushStatus === "denied" ? "Push blocked" : "Enable browser push"}
-              </button>
-            )}
           </div>
         </div>
       </header>
 
+      {limit && <div className="mb-4"><UsageLimitPrompt message={limit} /></div>}
       {toast && (
         <div className="mb-4 px-4 py-2 rounded-[8px] border border-mint/30 bg-mint/10 text-[12px] text-foreground">
           {toast}
@@ -222,7 +203,7 @@ function RadarPage() {
                     </button>
                   ))}
                 </div>
-                <input type="time" value={time} onChange={(e) => setTime(e.target.value)}
+                <input type="time" aria-label="Radar update time" value={time} onChange={(e) => setTime(e.target.value)}
                   className="px-2 py-1 border border-border rounded-[8px] text-[12px] bg-transparent" />
               </div>
               <p className="text-[11px] text-muted-foreground">Updates sent to your email · education only</p>
@@ -286,8 +267,9 @@ function RadarPage() {
                               {evalBusy === a.id ? <span className="w-3 h-3 border-2 border-current border-r-transparent rounded-full animate-spin inline-block" /> : <Play className="w-3 h-3" />}
                             </button>
                             <button onClick={async () => {
+                              setLimit(null);
                               try { await toggle({ data: { id: a.id, active: !a.active } } as any); refresh(); }
-                              catch (e: any) { setToast(e?.message ?? "Couldn't update radar."); setTimeout(() => setToast(null), 5000); }
+                              catch (e) { showMutationError(e, "Couldn't update radar."); }
                             }}
                               className="text-[10px] text-muted-foreground hover:text-foreground">
                               {a.active ? "Pause" : "Resume"}
