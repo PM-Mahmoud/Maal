@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
-import { MaalMark } from "@/components/maal/MaalMark";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
