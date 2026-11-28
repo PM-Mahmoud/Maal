@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Wallet, Gauge, Landmark, Sprout, Sparkles, Ellipsis, Check } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalMark } from "@/components/maal/MaalMark";
+import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ReferFriendsStep } from "@/components/maal/onboarding/ReferFriendsStep";
 import { ConnectAccountsFlow } from "@/components/maal/connect/ConnectAccountsFlow";
 import { LinkedAccountsStep, type LinkedAccount } from "@/components/maal/onboarding/LinkedAccountsStep";
@@ -106,7 +107,7 @@ function Welcome() {
     <div className={`v2 wl wl-step-${step}${dark ? " is-dark" : ""}`}>
       <header className="wl-top">
         <button type="button" className="wl-chip" onClick={back} disabled={step === "referral"} style={step === "referral" ? { visibility: "hidden" } : undefined}>Back</button>
-        <span className="wl-logo"><MaalMark size={18} /><span>Maal</span></span>
+        <span className="wl-logo"><MaalLogo height={26} /></span>
         {rightAction
           ? <button type="button" className="wl-chip" onClick={next}>{rightAction}</button>
           : <span className="wl-chip" aria-hidden="true" style={{ visibility: "hidden" }}>Skip</span>}

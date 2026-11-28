@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Disclaimer } from "./Disclaimer";
 import { MaalMark } from "./MaalMark";
 
+import { MaalLogo } from "./MaalLogo";
 export function SiteFooter() {
   return (
     <footer>
@@ -9,8 +10,7 @@ export function SiteFooter() {
         <div className="grid md:grid-cols-[1.5fr_1fr_1fr_1fr] gap-12">
           <div>
             <div className="flex items-center gap-2 mb-4">
-              <MaalMark size={18} />
-              <span className="text-[17px] font-bold tracking-display">Maal</span>
+              <MaalLogo height={26} />
             </div>
             <p className="text-[13px] text-muted-foreground max-w-[34ch] leading-relaxed">
               A 0–100 financial wellbeing score across savings, debt, super, wealth and protection, with a plan to improve it.
