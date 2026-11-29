@@ -97,5 +97,26 @@ test('unknown stored plans are treated as unpaid', () => {
   assert.strictEqual(m.effectivePlan(null, null, START), 'free');
 });
 
+console.log('\npaywall exempt list');
+
+test('exempt email matches case-insensitively in a comma/space list', () => {
+  assert.strictEqual(m.isPaywallExempt('Founder@Example.com', 'a@b.co, founder@example.com'), true);
+  assert.strictEqual(m.isPaywallExempt('founder@example.com', 'x@y.z  founder@example.com'), true);
+});
+
+test('non-listed, blank email, or blank list is never exempt', () => {
+  assert.strictEqual(m.isPaywallExempt('someone@example.com', 'founder@example.com'), false);
+  assert.strictEqual(m.isPaywallExempt('', 'founder@example.com'), false);
+  assert.strictEqual(m.isPaywallExempt('founder@example.com', ''), false);
+  assert.strictEqual(m.isPaywallExempt('founder@example.com', undefined), false);
+});
+
+test('exempt access is member access with no paywall', () => {
+  const acc = m.accessFor(m.MEMBERSHIP.key, null, START);
+  assert.strictEqual(acc.paid, true);
+  assert.strictEqual(acc.paywalled, false);
+  assert.strictEqual(acc.plan, 'member');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
