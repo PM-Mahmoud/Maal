@@ -1,9 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EmptyPage } from "@/components/maal/nav/EmptyPage";
+import { BrokeragePage } from "@/components/maal/services/brokerage/BrokeragePage";
 
-// Left empty until the Figma designs are finalised (2026-11-15).
-export const Route = createFileRoute("/_authenticated/app/services/brokerage")({ component: Brokerage });
+type BrokerageSearch = { tab?: "bundles" };
 
-function Brokerage() {
-  return <EmptyPage title="Brokerage" />;
+export const Route = createFileRoute("/_authenticated/app/services/brokerage")({
+  validateSearch: (search: Record<string, unknown>): BrokerageSearch =>
+    search.tab === "bundles" ? { tab: "bundles" } : {},
+  component: BrokerageRoute,
+});
+
+function BrokerageRoute() {
+  const { tab } = Route.useSearch();
+  return <BrokeragePage showBundles={tab === "bundles"} />;
 }
