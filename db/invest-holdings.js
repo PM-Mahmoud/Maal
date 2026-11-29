@@ -1,0 +1,97 @@
+'use strict';
+// db/invest-holdings.js — queries for the Invest pages (redesign session 3).
+// Every statement filters by user_id in the SQL itself.
+
+function createInvestDb(pool = require('./pool')) {
+  /** investments rows + manual side-table detail + linked institution name. */
+  async function listHoldingRows(userId) {
+    const { rows } = await pool.query(
+      `SELECT i.id, i.name, i.kind, i.ticker, i.units, i.value, i.cost_basis, i.currency,
+              i.source, i.account_reference, i.created_at, i.updated_at,
+              m.symbol AS manual_symbol, m.account_name AS manual_account,
+              m.unit_cost AS manual_unit_cost, m.last_price AS manual_last_price,
+              m.purchase_date AS manual_purchase_date,
+              la.institution_name AS institution
+         FROM investments i
+         LEFT JOIN invest_manual_holdings m
+           ON m.investment_id = i.id AND m.user_id = i.user_id
+         LEFT JOIN LATERAL (
+           SELECT l.institution_name FROM linked_accounts l
+            WHERE l.user_id = i.user_id AND i.account_reference IS NOT NULL
+              AND l.account_reference = i.account_reference
+            ORDER BY l.id DESC LIMIT 1
+         ) la ON TRUE
+        WHERE i.user_id = $1
+        ORDER BY i.value DESC, i.id`,
+      [userId]
+    );
+    return rows;
+  }
+
+  /** Daily investments balance from net-worth snapshots, oldest first. */
+  async function listInvestSeries(userId, days) {
+    const { rows } = await pool.query(
+      `SELECT snap_date, invest_balance FROM net_worth_snapshots
+        WHERE user_id = $1 AND snap_date >= CURRENT_DATE - $2::int
+        ORDER BY snap_date`,
+      [userId, days]
+    );
+    return rows.map((r) => ({
+      date: r.snap_date instanceof Date ? r.snap_date.toISOString().slice(0, 10) : String(r.snap_date).slice(0, 10),
+      value: Number(r.invest_balance) || 0,
+    }));
+  }
+
+  /** Create a manual holding: compatibility investments row + side-table detail, atomically. */
+  async function createManualHolding(userId, h, figures) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `INSERT INTO investments (user_id, name, kind, ticker, units, value, cost_basis, currency, source)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'AUD','manual') RETURNING id`,
+        [userId, h.name, h.kind, h.symbol, h.units, figures.value_whole, figures.cost_whole]
+      );
+      const id = rows[0].id;
+      await client.query(
+        `INSERT INTO invest_manual_holdings
+           (investment_id, user_id, symbol, exchange, account_name, unit_cost, purchase_date, last_price, last_price_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())`,
+        [id, userId, h.symbol, h.exchange, h.account_name, h.unit_cost, h.purchase_date, figures.price || null]
+      );
+      await client.query('COMMIT');
+      return String(id);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Delete a manual holding owned by the user (the side row cascades). */
+  async function deleteManualHolding(userId, id) {
+    const { rows } = await pool.query(
+      `DELETE FROM investments i
+        USING invest_manual_holdings m
+        WHERE i.id = $2 AND i.user_id = $1 AND m.investment_id = i.id AND m.user_id = $1
+        RETURNING i.id`,
+      [userId, id]
+    );
+    return rows.length > 0;
+  }
+
+  /** Distinct manual account names the user has used. */
+  async function listManualAccountNames(userId) {
+    const { rows } = await pool.query(
+      `SELECT DISTINCT account_name FROM invest_manual_holdings WHERE user_id = $1 ORDER BY account_name`,
+      [userId]
+    );
+    return rows.map((r) => r.account_name);
+  }
+
+  return { listHoldingRows, listInvestSeries, createManualHolding, deleteManualHolding, listManualAccountNames };
+}
+
+module.exports = createInvestDb();
+module.exports.createInvestDb = createInvestDb;
