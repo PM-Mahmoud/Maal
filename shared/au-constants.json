@@ -99,6 +99,24 @@
       "comfortableSingle": 595000,
       "comfortableCouple": 690000
     },
+    "ess": {
+      "maxDeferralYears": 15,
+      "upfrontReduction": { "amount": 1000, "maxAdjustedTaxableIncome": 180000 },
+      "salarySacrificeDeferredCapPerYear": 5000,
+      "maxEmployeeOwnershipRate": 0.1,
+      "startup": {
+        "maxCompanyAgeYears": 10,
+        "maxAggregatedTurnover": 50000000,
+        "maxShareDiscountRate": 0.15,
+        "minHoldingYears": 3
+      },
+      "sources": [
+        "https://www.ato.gov.au/individuals-and-families/investments-and-assets/employee-share-schemes",
+        "https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/employee-share-schemes/start-up-concession",
+        "https://www.legislation.gov.au/C2004A05138/latest/text (Income Tax Assessment Act 1997, Division 83A)"
+      ],
+      "_review": "Added by the Equity part agent (redesign session 3) for education-only ESS estimates. NEEDS HUMAN REVIEW against the ATO before merge; not covered by this set's `reviewed` date."
+    },
     "keyDates": {
       "eofy": "June 30",
       "newFY": "July 1",
@@ -223,6 +241,24 @@
     "asfa": {
       "comfortableSingle": 595000,
       "comfortableCouple": 690000
+    },
+    "ess": {
+      "maxDeferralYears": 15,
+      "upfrontReduction": { "amount": 1000, "maxAdjustedTaxableIncome": 180000 },
+      "salarySacrificeDeferredCapPerYear": 5000,
+      "maxEmployeeOwnershipRate": 0.1,
+      "startup": {
+        "maxCompanyAgeYears": 10,
+        "maxAggregatedTurnover": 50000000,
+        "maxShareDiscountRate": 0.15,
+        "minHoldingYears": 3
+      },
+      "sources": [
+        "https://www.ato.gov.au/individuals-and-families/investments-and-assets/employee-share-schemes",
+        "https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/employee-share-schemes/start-up-concession",
+        "https://www.legislation.gov.au/C2004A05138/latest/text (Income Tax Assessment Act 1997, Division 83A)"
+      ],
+      "_review": "Added by the Equity part agent (redesign session 3) for education-only ESS estimates. NEEDS HUMAN REVIEW against the ATO before merge; not covered by this set's `reviewed` date."
     },
     "keyDates": {
       "eofy": "June 30",
