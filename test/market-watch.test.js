@@ -139,6 +139,13 @@ test('earningsWeek groups, dedupes and puts the user\'s tickers first', () => {
   assert.strictEqual(week.reduce((n, d) => n + d.total, 0), 4, 'out-of-week row dropped');
 });
 
+test('earningsWeek spans a fortnight when asked', () => {
+  const f = mw.earningsWeek([{ symbol: 'OUT', date: '2026-12-09' }], '2026-11-30', { days: 14 });
+  assert.strictEqual(f.length, 14);
+  assert.strictEqual(f[9].total, 1);
+  assert.strictEqual(f[13].date, '2026-12-13');
+});
+
 test('reportingSeason only in February and August', () => {
   assert.strictEqual(mw.reportingSeason('2027-02-15').month, 'February');
   assert.strictEqual(mw.reportingSeason('2026-08-03').month, 'August');
