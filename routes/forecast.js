@@ -17,7 +17,7 @@ const express = require('express');
 const { safeError } = require('../lib/safe-log');
 const { project } = require('../lib/forecast-engine');
 const scenario = require('../lib/forecast-scenario');
-const { engineSummary, acceptAiSummary, summaryPrompt } = require('../lib/forecast-summary');
+const { engineSummary, acceptAiSummary, summaryPrompt, withSummary } = require('../lib/forecast-summary');
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -95,7 +95,8 @@ function createForecastRouter(overrides = {}) {
   });
   router.use('/v1/forecast', express.json({ limit: '100kb' }));
 
-  const run = (records, settings, events, asOf) => project(scenario.engineInput(records, settings, events, { asOf }));
+  const project_ = (records, settings, events, asOf) => project(scenario.engineInput(records, settings, events, { asOf }));
+  const run = (records, settings, events, asOf) => withSummary(project_(records, settings, events, asOf));
   // Stored rows are re-validated so a projection never runs on stale shapes.
   const runStored = (records, s, asOf) => run(records,
     scenario.validateSettings(s.settings, { asOf }).settings, scenario.validateEvents(s.events, { asOf }).events, asOf);
@@ -191,7 +192,7 @@ function createForecastRouter(overrides = {}) {
     if (Object.keys(p.errors).length) return badRequest(res, p.errors);
     try {
       const records = await deps.db.loadRecords(req.session.userId);
-      const projection = run(records, p.settings, p.events, asOf);
+      const projection = project_(records, p.settings, p.events, asOf);
       const fallback = engineSummary(projection);
       if (!deps.hasAdvisor()) return res.json({ text: fallback, source: 'engine' });
       if (!(await deps.gateAi(req, res))) return undefined;

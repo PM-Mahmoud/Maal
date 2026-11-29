@@ -7,7 +7,7 @@
 const express = require('express');
 const { project } = require('../../lib/forecast-engine');
 const scenario = require('../../lib/forecast-scenario');
-const { engineSummary } = require('../../lib/forecast-summary');
+const { engineSummary, withSummary } = require('../../lib/forecast-summary');
 
 const RECORDS = {
   profile: {
@@ -49,7 +49,7 @@ function seed(req) {
   rows.push({ id: String(next++), name: 'Scenario 1', settings, events: [], isPrimary: true, createdAt: stamp(), updatedAt: stamp() });
 }
 
-const run = (settings, events) => project(scenario.engineInput(RECORDS, settings, events, { asOf: today() }));
+const run = (settings, events) => withSummary(project(scenario.engineInput(RECORDS, settings, events, { asOf: today() })));
 
 function parse(body, partial) {
   const asOf = today();
