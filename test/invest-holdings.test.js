@@ -1,0 +1,76 @@
+'use strict';
+// Deterministic tests for lib/invest-holdings.js (Invest pages, redesign session 3).
+const assert = require('assert');
+const h = require('../lib/invest-holdings');
+
+// Symbols
+assert.equal(h.normaliseSymbol(' vas.ax '), 'VAS.AX');
+assert.equal(h.normaliseSymbol('BINANCE:BTCUSDT'), 'BINANCE:BTCUSDT');
+assert.equal(h.normaliseSymbol('drop table'), null);
+assert.equal(h.normaliseSymbol(''), null);
+assert.equal(h.listingCurrency('CBA.AX'), 'AUD');
+assert.equal(h.listingCurrency('AAPL'), 'USD');
+
+// Fallback search: exact symbol first, ASX ahead of US for ties
+assert.equal(h.searchFallbackSymbols('vas')[0].symbol, 'VAS.AX');
+assert.equal(h.searchFallbackSymbols('bitcoin')[0].symbol, 'BTC');
+assert.ok(h.searchFallbackSymbols('vanguard').length >= 3);
+assert.equal(h.searchFallbackSymbols('vanguard')[0].exchange, 'ASX');
+assert.deepEqual(h.searchFallbackSymbols(''), []);
+
+// Validation
+const ok = h.validateManualHolding({ symbol: 'vas.ax', name: 'Vanguard Australian Shares', units: '12.5', unit_cost: '98.40', purchase_date: '2025-07-01', kind: 'etf' }, '2026-11-30');
+assert.deepEqual(ok.value, {
+  symbol: 'VAS.AX', name: 'Vanguard Australian Shares', units: 12.5, unit_cost: 98.4,
+  purchase_date: '2025-07-01', kind: 'etf', account_name: 'Manual holdings', exchange: null,
+});
+const bad = h.validateManualHolding({ symbol: '', units: 0, unit_cost: -1, purchase_date: '2027-01-01' }, '2026-11-30');
+assert.deepEqual(Object.keys(bad.errors).sort(), ['purchase_date', 'symbol', 'unit_cost', 'units']);
+assert.ok(h.validateManualHolding({ symbol: 'BHP.AX', units: 1, purchase_date: '2026-02-30' }, '2026-11-30').errors.purchase_date);
+assert.equal(h.validateManualHolding({ symbol: 'BHP.AX', units: 1, kind: 'weird' }, '2026-11-30').value.kind, 'other');
+assert.equal(h.validateManualHolding({ symbol: 'BHP.AX', units: 1 }, '2026-11-30').value.unit_cost, null);
+
+// Stored figures: exact cents kept, whole dollars for the compatibility columns
+assert.deepEqual(h.manualHoldingFigures({ units: 12.5, unit_cost: 98.4 }, 101.37), {
+  price: 101.37, value: 1267.13, cost_basis: 1230, value_whole: 1267, cost_whole: 1230,
+});
+// No quote → valued at cost
+assert.deepEqual(h.manualHoldingFigures({ units: 2, unit_cost: 10 }, null), { price: 10, value: 20, cost_basis: 20, value_whole: 20, cost_whole: 20 });
+assert.deepEqual(h.manualHoldingFigures({ units: 2, unit_cost: null }, null), { price: 0, value: 0, cost_basis: 0, value_whole: 0, cost_whole: 0 });
+
+// Mapping rows → holdings
+const rows = [
+  { id: 1, name: 'Vanguard Australian Shares', kind: 'etf', ticker: 'VAS.AX', units: '12.5', value: '1267', cost_basis: '1230', currency: 'AUD', source: 'manual',
+    manual_symbol: 'VAS.AX', manual_account: 'CommSec', manual_unit_cost: '98.4', manual_last_price: '101.37', manual_purchase_date: '2025-07-01', updated_at: '2026-11-29T00:00:00Z' },
+  { id: 2, name: 'Pearler portfolio', kind: 'other', ticker: null, units: '0', value: '3733', cost_basis: '0', currency: 'AUD', source: 'basiq',
+    account_reference: 'basiq:acc-9', institution: 'Pearler', updated_at: '2026-11-30T00:00:00Z' },
+];
+const holdings = h.buildHoldings(rows, { quotes: { 'VAS.AX': { price: 104, percent: 2.6, currency: 'AUD' } } });
+assert.equal(holdings[0].value, 1267.13);
+assert.equal(holdings[0].cost_basis, 1230);
+assert.equal(holdings[0].return_amount, 37.13);
+assert.equal(holdings[0].return_pct, 3.02);
+assert.equal(holdings[0].avg_cost, 98.4);
+assert.equal(holdings[0].day_change_pct, 2.6);
+assert.equal(holdings[0].day_change, 32.11);
+assert.equal(holdings[0].account_key, 'manual:commsec');
+assert.equal(holdings[0].manual, true);
+assert.equal(holdings[1].return_pct, null);
+assert.equal(holdings[1].account_key, 'basiq:acc-9');
+assert.equal(holdings[1].manual, false);
+assert.equal(holdings[0].allocation_pct + holdings[1].allocation_pct, 100);
+
+// Live estimate uses units × quote for the AUD listing
+const live = h.buildHoldings(rows, { quotes: { 'VAS.AX': { price: 104, percent: 2.6, currency: 'AUD' } }, live: true });
+assert.equal(live[0].value, 1300);
+assert.equal(live[0].live, true);
+assert.equal(live[0].price, 104);
+
+// Accounts rail
+const accounts = h.summariseAccounts(holdings);
+assert.deepEqual(accounts.map((a) => [a.key, a.value, a.return_pct]), [
+  ['basiq:acc-9', 3733, null],
+  ['manual:commsec', 1267.13, 3.02],
+]);
+
+console.log('invest-holdings tests passed');
