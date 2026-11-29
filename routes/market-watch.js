@@ -1,11 +1,82 @@
 'use strict';
-// routes/market-watch.js — JSON API for the Market watch pages (redesign session 3).
-// Scaffolded by the coordinator; owned by the Market watch pages part agent.
-// Mounted at /api in server.js BEFORE routes/api.js so the generic
-// /v1/:table handler never sees these paths. Every query must filter by
-// req.session.userId in the SQL itself.
+// routes/market-watch.js — JSON API for the Market watch pages (redesign
+// session 3, HEL-146–149). Mounted at /api in server.js BEFORE routes/api.js
+// so the generic /v1/:table handler never sees these paths. Every per-user
+// query filters by req.session.userId in the SQL itself (db/market-watch.js).
+//
+//   GET    /v1/market-watch/status                 ASX open/closed (Sydney time)
+//   GET    /v1/market-watch/sectors                GICS sectors (US sector ETF proxies)
+//   GET    /v1/market-watch/crypto                 BTC/ETH/SOL in AUD
+//   GET    /v1/market-watch/search?q=              stock/ETF symbol search
+//   GET    /v1/market-watch/watchlist              starred items + suggestions
+//   POST   /v1/market-watch/watchlist              { symbol, name? }
+//   DELETE /v1/market-watch/watchlist/:symbol
+//   GET    /v1/market-watch/earnings?start=        fortnight earnings calendar
+//   GET    /v1/market-watch/earnings/day?date=     one day's full list
+//   GET    /v1/market-watch/holding/:symbol        security detail + position
+//   GET    /v1/market-watch/holding/:symbol/history?range=1M
+//
+// Market recap and Markets at a glance reuse /api/v1/briefs/market-brief.
 
 const express = require('express');
+const { safeError } = require('../lib/safe-log');
+const mw = require('../lib/market-watch');
+const sources = require('../lib/market-watch-sources');
+
+// US-listed SPDR sector ETFs, one per GICS sector (S&P 500 sectors). The free
+// data tier cannot quote ASX sector indices; labelled as proxies in the UI.
+const SECTORS = [
+  { code: '10', name: 'Energy', symbol: 'XLE' },
+  { code: '15', name: 'Materials', symbol: 'XLB' },
+  { code: '20', name: 'Industrials', symbol: 'XLI' },
+  { code: '25', name: 'Consumer Disc.', symbol: 'XLY' },
+  { code: '30', name: 'Consumer Staples', symbol: 'XLP' },
+  { code: '35', name: 'Health Care', symbol: 'XLV' },
+  { code: '40', name: 'Financials', symbol: 'XLF' },
+  { code: '45', name: 'Technology', symbol: 'XLK' },
+  { code: '50', name: 'Communications', symbol: 'XLC' },
+  { code: '55', name: 'Utilities', symbol: 'XLU' },
+  { code: '60', name: 'Real Estate', symbol: 'XLRE' },
+];
+
+const COINS = [
+  { symbol: 'BTC', name: 'Bitcoin', pair: 'BINANCE:BTCUSDT' },
+  { symbol: 'ETH', name: 'Ethereum', pair: 'BINANCE:ETHUSDT' },
+  { symbol: 'SOL', name: 'Solana', pair: 'BINANCE:SOLUSDT' },
+];
+
+// Suggested watchlist names (quotable on the free tier). BHP is its NYSE listing.
+const SUGGESTIONS = [
+  { symbol: 'BHP', name: 'BHP Group' },
+  { symbol: 'NVDA', name: 'NVIDIA' },
+  { symbol: 'AAPL', name: 'Apple' },
+  { symbol: 'MSFT', name: 'Microsoft' },
+  { symbol: 'TSLA', name: 'Tesla' },
+];
+
+const MAX_WEEK_ITEMS = 2; // logos per calendar day
+const MAX_DAY_ITEMS = 100;
+
+function db() { return require('../db/market-watch'); }
+
+function positionTickers(sym) {
+  return [sym, `${sym}.AX`, `ASX:${sym}`];
+}
+
+async function quoteRow(symbol, name, starred) {
+  const [q, p] = await Promise.all([sources.getQuote(symbol), sources.getProfile(symbol)]);
+  return {
+    symbol,
+    name: (p && p.name) || name || symbol,
+    logo: (p && p.logo) || null,
+    exchange: (p && p.exchange) || null,
+    currency: (p && p.currency) || 'USD',
+    price: q ? q.price : null,
+    change: q ? q.change : null,
+    changePercent: q ? q.percent : null,
+    starred,
+  };
+}
 
 function createMarketWatchRouter() {
   const router = express.Router();
@@ -14,9 +85,193 @@ function createMarketWatchRouter() {
     if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
     next();
   });
-  // Endpoints go here, all under /v1/market-watch/..., e.g. router.get('/v1/market-watch/summary', ...)
+
+  router.get('/v1/market-watch/status', (_req, res) => {
+    res.json({ ...mw.asxStatus(new Date()), timezone: mw.TZ });
+  });
+
+  router.get('/v1/market-watch/sectors', async (_req, res) => {
+    try {
+      const rows = await sources.cached('mw:sectors', 5 * 60 * 1000, async () => {
+        const out = [];
+        for (const s of SECTORS) {
+          const q = await sources.getQuote(s.symbol);
+          out.push({ ...s, changePercent: q ? q.percent : null });
+        }
+        return out;
+      });
+      const sectors = mw.sectorBars(rows);
+      res.json({ available: sectors.some((s) => s.changePercent !== null), source: 'US-listed sector ETF proxies (S&P 500 sectors)', sectors });
+    } catch (e) {
+      console.error('[market-watch] sectors failed:', safeError(e));
+      res.json({ available: false, sectors: mw.sectorBars(SECTORS) });
+    }
+  });
+
+  router.get('/v1/market-watch/crypto', async (_req, res) => {
+    try {
+      const { getAudUsd } = require('../services/market-brief');
+      const [fx, ...quotes] = await Promise.all([
+        sources.cached('mw:audusd', 60 * 60 * 1000, () => getAudUsd()).catch(() => null),
+        ...COINS.map((c) => sources.getQuote(c.pair)),
+      ]);
+      const rate = fx ? fx.rate : null;
+      const coins = COINS.map((c, i) => ({
+        symbol: c.symbol,
+        name: c.name,
+        priceAud: quotes[i] ? mw.usdToAud(quotes[i].price, rate) : null,
+        changePercent: quotes[i] ? quotes[i].percent : null,
+      }));
+      res.json({ available: coins.some((c) => c.priceAud !== null), audUsd: rate, coins });
+    } catch (e) {
+      console.error('[market-watch] crypto failed:', safeError(e));
+      res.json({ available: false, coins: COINS.map(({ symbol, name }) => ({ symbol, name, priceAud: null, changePercent: null })) });
+    }
+  });
+
+  router.get('/v1/market-watch/search', async (req, res) => {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 1) return res.json({ results: [] });
+    res.json({ results: await sources.search(q) });
+  });
+
+  router.get('/v1/market-watch/watchlist', async (req, res) => {
+    try {
+      const saved = await db().listWatchlist(req.session.userId);
+      const starred = new Set(saved.map((r) => r.symbol));
+      const items = await Promise.all(saved.map((r) => quoteRow(r.symbol, r.name, true)));
+      const suggestions = await Promise.all(
+        SUGGESTIONS.filter((s) => !starred.has(s.symbol)).map((s) => quoteRow(s.symbol, s.name, false))
+      );
+      res.json({ items, suggestions });
+    } catch (e) {
+      console.error('[market-watch] watchlist failed:', safeError(e));
+      res.status(500).json({ error: 'Could not load your watchlist.' });
+    }
+  });
+
+  router.post('/v1/market-watch/watchlist', async (req, res) => {
+    const body = (req.body && req.body.data) || req.body || {};
+    const symbol = mw.cleanSymbol(body.symbol);
+    if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
+    const name = body.name ? String(body.name).trim().slice(0, 120) : null;
+    try {
+      const ok = await db().addToWatchlist(req.session.userId, symbol, name);
+      if (!ok) return res.status(409).json({ error: `Your watchlist can hold up to ${db().WATCHLIST_LIMIT} items.` });
+      res.status(201).json({ ok: true, symbol });
+    } catch (e) {
+      console.error('[market-watch] watchlist add failed:', safeError(e));
+      res.status(500).json({ error: 'Could not update your watchlist.' });
+    }
+  });
+
+  router.delete('/v1/market-watch/watchlist/:symbol', async (req, res) => {
+    const symbol = mw.cleanSymbol(req.params.symbol);
+    if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
+    try {
+      await db().removeFromWatchlist(req.session.userId, symbol);
+      res.json({ ok: true, symbol });
+    } catch (e) {
+      console.error('[market-watch] watchlist remove failed:', safeError(e));
+      res.status(500).json({ error: 'Could not update your watchlist.' });
+    }
+  });
+
+  async function myTickers(userId) {
+    const [held, saved] = await Promise.all([
+      db().listHeldTickers(userId).catch(() => []),
+      db().listWatchlist(userId).catch(() => []),
+    ]);
+    return [...held, ...saved.map((r) => r.symbol)];
+  }
+
+  router.get('/v1/market-watch/earnings', async (req, res) => {
+    try {
+      const today = mw.sydneyParts(new Date()).date;
+      const start = mw.weekStart(mw.parseIso(String(req.query.start || '')) ? String(req.query.start) : today);
+      const end = mw.addDays(start, 13);
+      const [rows, mine] = await Promise.all([sources.getEarningsCalendar(start, end), myTickers(req.session.userId)]);
+      const days = mw.earningsWeek(rows, start, { mine, perDay: MAX_WEEK_ITEMS, days: 14 });
+      const logos = await sources.enrich([...new Set(days.flatMap((d) => d.items.map((i) => i.symbol)))], 28);
+      for (const d of days) {
+        d.items = d.items.map((i) => ({ ...i, name: logos.get(i.symbol)?.name || null, logo: logos.get(i.symbol)?.logo || null }));
+      }
+      res.json({ start, end, today, available: sources.hasKey(), days, season: mw.reportingSeason(today) || mw.reportingSeason(end) });
+    } catch (e) {
+      console.error('[market-watch] earnings failed:', safeError(e));
+      res.status(500).json({ error: 'Could not load upcoming earnings.' });
+    }
+  });
+
+  router.get('/v1/market-watch/earnings/day', async (req, res) => {
+    const date = String(req.query.date || '');
+    if (!mw.parseIso(date)) return res.status(400).json({ error: 'Choose a valid date.' });
+    try {
+      const [rows, mine] = await Promise.all([sources.getEarningsCalendar(date, date), myTickers(req.session.userId)]);
+      const [day] = mw.earningsWeek(rows, date, { mine, perDay: MAX_DAY_ITEMS, days: 1 });
+      const names = await sources.enrich(day.items.map((i) => i.symbol), 20);
+      res.json({
+        date,
+        total: day.total,
+        items: day.items.map((i) => ({ ...i, name: names.get(i.symbol)?.name || null, logo: names.get(i.symbol)?.logo || null })),
+      });
+    } catch (e) {
+      console.error('[market-watch] earnings day failed:', safeError(e));
+      res.status(500).json({ error: 'Could not load earnings for that day.' });
+    }
+  });
+
+  router.get('/v1/market-watch/holding/:symbol', async (req, res) => {
+    const symbol = mw.cleanSymbol(req.params.symbol);
+    if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
+    const userId = req.session.userId;
+    try {
+      const marketdata = require('../services/marketdata');
+      const [profile, quote, metrics, news, positionRows, saved] = await Promise.all([
+        sources.getProfile(symbol),
+        sources.getQuote(symbol),
+        sources.getMetrics(symbol),
+        marketdata.getCompanyNews(symbol, 7).catch(() => []),
+        db().listPositionRows(userId, positionTickers(mw.normaliseTicker(symbol))).catch(() => []),
+        db().listWatchlist(userId).catch(() => []),
+      ]);
+      res.json({
+        symbol,
+        available: !!(profile || quote),
+        profile,
+        quote,
+        metrics,
+        news: (news || []).slice(0, 6).map(({ headline, source, url, datetime }) => ({ headline, source, url, datetime })),
+        position: mw.positionSummary(positionRows),
+        watchlisted: saved.some((r) => r.symbol === symbol),
+      });
+    } catch (e) {
+      console.error('[market-watch] holding failed:', safeError(e));
+      res.status(500).json({ error: 'Could not load this holding.' });
+    }
+  });
+
+  router.get('/v1/market-watch/holding/:symbol/history', async (req, res) => {
+    const symbol = mw.cleanSymbol(req.params.symbol);
+    const range = mw.RANGES.includes(req.query.range) ? req.query.range : '1M';
+    if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
+    try {
+      const today = mw.sydneyParts(new Date()).date;
+      const from = mw.rangeStart(range, today);
+      const all = await sources.cached(`mw:hist:${symbol}:${today}`, 6 * 3600 * 1000, () =>
+        require('../services/financialdatasets').getPrices(symbol, { days: 380 }));
+      const points = (all || []).filter((p) => p.date && p.date >= from).map(({ date, close }) => ({ date, close }));
+      res.json({ symbol, range, from, points, ...mw.seriesChange(points) });
+    } catch (e) {
+      console.error('[market-watch] history failed:', safeError(e));
+      res.json({ symbol, range, points: [], change: null, changePercent: null });
+    }
+  });
+
   return router;
 }
 
 module.exports = createMarketWatchRouter();
 module.exports.createMarketWatchRouter = createMarketWatchRouter;
+module.exports.SECTORS = SECTORS;
+module.exports.COINS = COINS;
