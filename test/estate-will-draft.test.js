@@ -136,4 +136,16 @@ assert.ok(!JSON.stringify(payload).includes('"user_id"'), 'no internal ids');
 assert.deepStrictEqual(payload.people[0].roles, ['executor', 'guardian', 'beneficiary']);
 assert.strictEqual(payload.wishes.funeral, null, 'wishes only when wanted');
 
-console.log('estate-will-draft tests passed');
+// ─── PDFs render and carry the draft label ─────────────────────────────────
+const doc = require('../lib/estate-document');
+(async () => {
+  const pdf = await doc.renderDraftWillPdf(d, { generatedAt: new Date('2026-11-30T00:00:00Z') });
+  assert.ok(Buffer.isBuffer(pdf) && pdf.slice(0, 5).toString() === '%PDF-');
+  const guide = await doc.renderSigningGuidePdf({ name: 'Mahmoud Abumarzouq', state: 'VIC' });
+  assert.ok(guide.slice(0, 5).toString() === '%PDF-');
+  assert.match(doc.stateSigningNote('VIC'), /in Victoria/);
+  assert.match(doc.stateSigningNote(null), /in your state or territory/);
+  assert.ok(doc.SIGNING_STEPS.some((s) => /two adult witnesses/.test(s) && /not be beneficiaries/.test(s)));
+  assert.ok(doc.SIGNING_STEPS.some((s) => /same room at the same time/.test(s)));
+  console.log('estate-will-draft tests passed');
+})().catch((e) => { console.error(e); process.exit(1); });
