@@ -411,6 +411,8 @@ app.use('/api', require('./routes/advisor-threads'));
 app.use('/api', require('./routes/account-security'));
 app.use('/api', require('./routes/risk-profile'));
 app.use('/api', require('./routes/spending-settings'));
+// Redesign session 4 part router (scaffold).
+app.use('/api', require('./routes/estate-planning'));
 app.use('/api', require('./routes/api'));
 
 // ─── Server-side gate for the React app shell ─────────────────────────────
