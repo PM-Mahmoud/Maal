@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/api";
 import { MaalMark } from "./MaalMark";
+import { MaalLogo } from "./MaalLogo";
 import { useWaitlistGated, signupLink } from "@/lib/waitlist";
 
 export function SiteHeader() {
@@ -18,8 +19,7 @@ export function SiteHeader() {
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         <div className="flex items-center gap-10">
           <Link to="/" className="flex items-center gap-2">
-            <MaalMark size={18} />
-            <span className="text-[17px] font-bold tracking-display">Maal</span>
+            <MaalLogo height={26} />
           </Link>
           <nav className="hidden md:flex items-center gap-7 text-[13px] text-muted-foreground">
             {/* plain anchors: these pages are server-rendered EJS, not client routes */}

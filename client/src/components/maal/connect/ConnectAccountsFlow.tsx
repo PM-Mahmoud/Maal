@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { MaalMark } from "@/components/maal/MaalMark";
+import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import {
   consentUrl, fetchCatalogue, fetchLinkedAccounts, manualPayload, parseDollars, saveBasiqOwnership, saveManual, searchCatalogue, syncAndWait,
@@ -585,7 +586,7 @@ export function ConnectAccountsFlow({
           {step === "connected"
             ? <button type="button" className="cx-chip-btn" onClick={() => { resetPicker(); setStep("choose"); }}>Back</button>
             : onBack ? <button type="button" className="cx-chip-btn" onClick={onBack}>Back</button> : <span className="cx-spacer" />}
-          <span className="cx-logo"><MaalMark size={18} /><span>Maal</span></span>
+          <span className="cx-logo"><MaalLogo height={26} /></span>
           {step === "connected"
             ? <button type="button" className="cx-chip-btn" onClick={() => lastResult && onDone({ ...lastResult, linked, count: Math.max(lastResult.count, linked.length) })}>Close</button>
             : onSkip ? <button type="button" className="cx-chip-btn" onClick={onSkip}>Skip</button> : <span className="cx-spacer" />}

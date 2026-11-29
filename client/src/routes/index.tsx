@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { MaalMark } from "../components/maal/MaalMark";
+import { MaalLogo } from "../components/maal/MaalLogo";
 import "../v2-landing.css";
 import { useWaitlistGated, signupLink } from "../lib/waitlist";
 
@@ -79,8 +80,7 @@ function Index() {
         <div className="v2-header-inner">
           <div style={{ display: "flex", alignItems: "center", gap: "2.5rem" }}>
             <a href="/" className="v2-brand" aria-label="Maal home">
-              <MaalMark size={20} />
-              <span className="v2-brand-name">Maal</span>
+              <MaalLogo height={29} />
             </a>
             <nav className="v2-nav" aria-label="Main">
               <a href="#how">How it works</a>
@@ -313,7 +313,7 @@ function Index() {
         <div className="v2-wrap">
           <div className="v2-footer-grid">
             <div>
-              <a href="/" className="v2-brand"><MaalMark size={18} /><span className="v2-brand-name">Maal</span></a>
+              <a href="/" className="v2-brand"><MaalLogo height={26} /></a>
               <p style={{ marginTop: "1rem", maxWidth: 320 }}>Your interest-free ecosystem. One score, one plan, everything in one place.</p>
             </div>
             <div>

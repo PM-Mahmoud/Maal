@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
-import { MaalMark } from "@/components/maal/MaalMark";
+import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
 import { CollapsingMark } from "./CollapsingMark";
@@ -51,7 +51,7 @@ export function NotFoundPage({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="nf nf-page">
       <header className="nf-top">
-        <a href="/" className="nf-logo" aria-label="Maal home"><MaalMark size={18} /><span>Maal</span></a>
+        <a href="/" className="nf-logo" aria-label="Maal home"><MaalLogo height={26} /></a>
       </header>
       {body}
       <footer className="nf-foot"><Disclaimer variant="inline" /></footer>

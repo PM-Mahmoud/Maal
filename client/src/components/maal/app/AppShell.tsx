@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { supabase, handleUnauthenticated } from "@/integrations/api";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { MaalMark } from "@/components/maal/MaalMark";
+import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ThemeToggle } from "@/components/maal/ThemeToggle";
 import { NotificationBell } from "@/components/maal/app/NotificationBell";
 import { TrainingConsentProvider } from "@/components/maal/app/TrainingConsentProvider";
@@ -96,8 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="mh-shell min-h-screen flex">
       <aside className="mh-side hidden md:flex shrink-0 flex-col sticky top-0 h-screen">
         <Link to="/app" className="mh-side-brand flex items-center gap-2.5 text-[var(--mh-ink)] no-underline">
-          <MaalMark size={24} />
-          <span className="mh-brand">Maal</span>
+          <MaalLogo height={35} />
         </Link>
 
         <nav aria-label="Main navigation" className="mh-side-nav flex-1 min-h-0 overflow-y-auto">
@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         <header className="mh-topbar mh-gutter-x md:hidden sticky top-0 z-30 h-14 flex items-center justify-between">
           <Link to="/app" className="flex items-center gap-2 text-[var(--mh-ink)] no-underline">
-            <MaalMark size={18} /><span className="mh-brand" style={{ fontSize: 22 }}>Maal</span>
+            <MaalLogo height={26} />
           </Link>
           <div className="flex items-center gap-2">
             <NotificationBell />
@@ -160,7 +160,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <DialogPrimitive.Content className="mh-shell fixed inset-y-0 right-0 z-50 w-[min(88vw,360px)] overflow-y-auto border-l border-[var(--mh-line)] p-4 shadow-xl md:hidden">
             <div className="mb-2 flex items-center justify-between">
               <DialogPrimitive.Title className="flex items-center gap-2">
-                <MaalMark size={18} /> <span className="mh-brand" style={{ fontSize: 22 }}>Maal</span>
+                <MaalLogo height={26} />
               </DialogPrimitive.Title>
               <DialogPrimitive.Close aria-label="Close navigation" className="grid size-8 place-items-center text-[var(--mh-muted)]">
                 <X className="size-4" />
