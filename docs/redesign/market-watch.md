@@ -36,7 +36,7 @@ Back link to Market watch. Header: logo, name, ticker · exchange, star toggle. 
 
 Data: Finnhub (`FINNHUB_API_KEY`) for quotes, profile, metrics, search, crypto, earnings, news; financialdatasets (`FINANCIAL_DATASETS_API_KEY`) for daily price history; Frankfurter for AUD/USD. Everything degrades to empty states without keys.
 
-Storage: `market_watchlist (user_id, symbol, name, created_at)`, migration `17646002000000`, additive. Every query filters by `user_id`.
+Storage: `market_watchlist (user_id, symbol, name, created_at)`, migration `1764600200000`, additive. Every query filters by `user_id`.
 
 Pure helpers: `lib/market-watch.js` (ASX status + holidays, sector bars, USD→AUD, chart range start, series change, earnings week grouping, reporting season, position summary, ticker normalising), tested in `test/market-watch.test.js`.
 
