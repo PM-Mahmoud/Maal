@@ -1,9 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EmptyPage } from "@/components/maal/nav/EmptyPage";
+import { HoldingsPage } from "@/components/maal/invest/HoldingsPage";
 
-// Scaffold (redesign session 3). Owned by the Invest part agent.
-export const Route = createFileRoute("/_authenticated/app/invest_/holdings")({ component: Page });
-
-function Page() {
-  return <EmptyPage title="Holdings" />;
-}
+// Holdings tab with Pro view and Add holding (redesign session 3,
+// HEL-143/144/145). Owned by the Invest part.
+export const Route = createFileRoute("/_authenticated/app/invest_/holdings")({ component: HoldingsPage });
