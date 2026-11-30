@@ -37,7 +37,7 @@ function fromGrant(g: Grant): Draft {
   return {
     ...blank,
     grant_type: g.grant_type, grant_ref: g.grant_ref, quantity: String(n(g.quantity)), grant_date: g.grant_date,
-    exercise_price: String(n(g.exercise_price)), exercised: String(n(g.exercised)), tax_treatment: g.tax_treatment,
+    exercise_price: n(g.exercise_price).toFixed(2), exercised: String(n(g.exercised)), tax_treatment: g.tax_treatment,
     has_schedule: g.has_schedule, vesting_start: g.vesting_start ?? "", vesting_months: String(g.vesting_months ?? 48),
     cliff_months: String(g.cliff_months ?? 0), vesting_frequency: g.vesting_frequency ?? "monthly",
   };

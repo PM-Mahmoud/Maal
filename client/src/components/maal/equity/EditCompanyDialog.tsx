@@ -22,8 +22,8 @@ export function HowToFind() {
 
 /** Edit info (HEL-155): market value, latest share price, employment status. */
 export function EditCompanyDialog({ company, onClose, onSaved }: { company: Company; onClose: () => void; onSaved: (msg: string) => void }) {
-  const [mv, setMv] = useState(String(n(company.market_value)));
-  const [price, setPrice] = useState(String(n(company.latest_share_price)));
+  const [mv, setMv] = useState(n(company.market_value).toFixed(2));
+  const [price, setPrice] = useState(n(company.latest_share_price).toFixed(2));
   const [employment, setEmployment] = useState<Employment>(company.employment_status);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

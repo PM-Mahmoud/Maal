@@ -58,7 +58,7 @@ export function VestingChart({ points, todayMonth }: { points: SchedulePoint[]; 
   };
   const p = idx === null ? null : points[idx];
   const tipLeft = idx === null ? 0 : geo.x(idx);
-  const fmtTick = (v: number) => (geo.max >= 10000 ? `${(v / 1000).toFixed(v >= 100000 ? 0 : 1)}k` : count(Math.round(v)));
+  const fmtTick = (v: number) => (geo.max >= 10000 ? `${String(Number((v / 1000).toFixed(v >= 100000 ? 0 : 1)))}k` : count(Math.round(v)));
 
   return (
     <div className="eq-chart" ref={wrap}>
