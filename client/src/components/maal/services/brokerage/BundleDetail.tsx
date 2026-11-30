@@ -9,7 +9,8 @@ import "./brokerage.css";
 import "./bundles.css";
 
 const bundlesSearch = { tab: "bundles" } as const;
-const weightFormat = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 2 });
+// Whole weights show as "25%", others always with two decimals ("16.66%").
+const formatWeight = (weight: number) => (Number.isInteger(weight) ? String(weight) : weight.toFixed(2));
 
 // Brokerage > bundle detail (HEL-158) at /app/services/brokerage/bundles/$slug.
 export function BundleDetail({ slug }: { slug: string }) {
@@ -56,7 +57,7 @@ function BundleContent({ bundle }: { bundle: Bundle }) {
                   <strong>{name}</strong>
                   <span>ASX: {ticker}</span>
                 </span>
-                <span className="bundle-holding-weight">{weightFormat.format(weight)}%</span>
+                <span className="bundle-holding-weight">{formatWeight(weight)}%</span>
               </li>
             ))}
           </ul>
