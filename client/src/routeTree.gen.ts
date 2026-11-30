@@ -68,6 +68,7 @@ import { Route as AuthenticatedAppServicesCfpSessionsRouteImport } from './route
 import { Route as AuthenticatedAppServicesBrokerageRouteImport } from './routes/_authenticated/app.services.brokerage'
 import { Route as AuthenticatedAppAdvisorThreadIdRouteImport } from './routes/_authenticated/app.advisor.$threadId'
 import { Route as AuthenticatedAppAccountsConnectRouteImport } from './routes/_authenticated/app.accounts.connect'
+import { Route as AuthenticatedAppServicesEstatePlanningPlanRouteImport } from './routes/_authenticated/app.services.estate-planning_.plan'
 
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
@@ -404,6 +405,12 @@ const AuthenticatedAppAccountsConnectRoute =
     path: '/accounts/connect',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppServicesEstatePlanningPlanRoute =
+  AuthenticatedAppServicesEstatePlanningPlanRouteImport.update({
+    id: '/services/estate-planning_/plan',
+    path: '/services/estate-planning/plan',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -464,6 +471,7 @@ export interface FileRoutesByFullPath {
   '/app/wealth/super': typeof AuthenticatedAppWealthSuperRoute
   '/app/advisor/': typeof AuthenticatedAppAdvisorIndexRoute
   '/app/settings/': typeof AuthenticatedAppSettingsIndexRoute
+  '/app/services/estate-planning/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -522,6 +530,7 @@ export interface FileRoutesByTo {
   '/app/wealth/super': typeof AuthenticatedAppWealthSuperRoute
   '/app/advisor': typeof AuthenticatedAppAdvisorIndexRoute
   '/app/settings': typeof AuthenticatedAppSettingsIndexRoute
+  '/app/services/estate-planning/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -584,6 +593,7 @@ export interface FileRoutesById {
   '/_authenticated/app/wealth/super': typeof AuthenticatedAppWealthSuperRoute
   '/_authenticated/app/advisor/': typeof AuthenticatedAppAdvisorIndexRoute
   '/_authenticated/app/settings/': typeof AuthenticatedAppSettingsIndexRoute
+  '/_authenticated/app/services/estate-planning_/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -646,6 +656,7 @@ export interface FileRouteTypes {
     | '/app/wealth/super'
     | '/app/advisor/'
     | '/app/settings/'
+    | '/app/services/estate-planning/plan'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -704,6 +715,7 @@ export interface FileRouteTypes {
     | '/app/wealth/super'
     | '/app/advisor'
     | '/app/settings'
+    | '/app/services/estate-planning/plan'
   id:
     | '__root__'
     | '/'
@@ -765,6 +777,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/wealth/super'
     | '/_authenticated/app/advisor/'
     | '/_authenticated/app/settings/'
+    | '/_authenticated/app/services/estate-planning_/plan'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1190,6 +1203,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppAccountsConnectRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/services/estate-planning_/plan': {
+      id: '/_authenticated/app/services/estate-planning_/plan'
+      path: '/services/estate-planning/plan'
+      fullPath: '/app/services/estate-planning/plan'
+      preLoaderRoute: typeof AuthenticatedAppServicesEstatePlanningPlanRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
   }
 }
 
@@ -1285,6 +1305,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppWealthPropertyRoute: typeof AuthenticatedAppWealthPropertyRoute
   AuthenticatedAppWealthSuperRoute: typeof AuthenticatedAppWealthSuperRoute
   AuthenticatedAppAdvisorIndexRoute: typeof AuthenticatedAppAdvisorIndexRoute
+  AuthenticatedAppServicesEstatePlanningPlanRoute: typeof AuthenticatedAppServicesEstatePlanningPlanRoute
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
@@ -1342,6 +1363,8 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppWealthPropertyRoute: AuthenticatedAppWealthPropertyRoute,
   AuthenticatedAppWealthSuperRoute: AuthenticatedAppWealthSuperRoute,
   AuthenticatedAppAdvisorIndexRoute: AuthenticatedAppAdvisorIndexRoute,
+  AuthenticatedAppServicesEstatePlanningPlanRoute:
+    AuthenticatedAppServicesEstatePlanningPlanRoute,
 }
 
 const AuthenticatedAppRouteWithChildren =
