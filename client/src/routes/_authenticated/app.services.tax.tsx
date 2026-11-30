@@ -1,9 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoonPage } from "@/components/maal/coming-soon/ComingSoonPage";
+import { TaxPage } from "@/components/maal/services/tax/TaxPage";
 
-// Coming soon (2026-11-23): shared page, copy in components/maal/coming-soon/features.ts.
-export const Route = createFileRoute("/_authenticated/app/services/tax")({ component: Tax });
-
-function Tax() {
-  return <ComingSoonPage feature="tax" />;
-}
+export const Route = createFileRoute("/_authenticated/app/services/tax")({ component: TaxPage });

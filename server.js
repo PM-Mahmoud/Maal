@@ -34,14 +34,15 @@ if (!process.env.DATABASE_URL) {
 
 // ─── Middleware ────────────────────────────────────────────────────────────
 
-// Skip JSON body parsing for /billing/webhook — Stripe needs the raw body
+// Skip JSON body parsing for /billing/webhook and the will provider webhook —
+// both verify signatures over the raw body
 // for signature verification. The route itself uses express.raw() instead.
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook') return next();
+  if (req.path === '/billing/webhook' || req.path === '/api/v1/estate-planning/provider-webhook') return next();
   express.json({ limit: '50kb' })(req, res, next);
 });
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook') return next();
+  if (req.path === '/billing/webhook' || req.path === '/api/v1/estate-planning/provider-webhook') return next();
   express.urlencoded({ extended: true })(req, res, next);
 });
 
@@ -416,6 +417,8 @@ app.use('/api', require('./routes/invest'));
 app.use('/api', require('./routes/market-watch'));
 app.use('/api', require('./routes/forecast'));
 app.use('/api', require('./routes/equity'));
+// Redesign session 4 part router (scaffold).
+app.use('/api', require('./routes/estate-planning'));
 app.use('/api', require('./routes/api'));
 
 // ─── Server-side gate for the React app shell ─────────────────────────────
