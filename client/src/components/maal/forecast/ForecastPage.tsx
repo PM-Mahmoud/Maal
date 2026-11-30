@@ -158,7 +158,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
   async function createCopy() {
     setCreating(true);
     try {
-      const r = await createScenario({ name: nextName, settings, events });
+      const r = await createScenario({ name: nextName, settings: settings!, events });
       toast.success(`${r.scenario.name} created. Change it and compare.`);
       onReload(r.scenario.id);
     } catch (e) {
