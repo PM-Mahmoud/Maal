@@ -17,6 +17,10 @@ const trialsDb = require('../db/trials');
 async function forUser(user, now) {
   if (!user) return membership.accessFor('free', null, now);
   if (membership.isPaidPlan(user.plan)) return membership.accessFor(user.plan, null, now);
+  // Exempt accounts (PAYWALL_EXEMPT_EMAILS) get member access and no paywall.
+  if (membership.isPaywallExempt(user.email, process.env.PAYWALL_EXEMPT_EMAILS)) {
+    return membership.accessFor(membership.MEMBERSHIP.key, null, now);
+  }
   let trial = null;
   try {
     trial = await trialsDb.getOrStartTrial(user.id);
