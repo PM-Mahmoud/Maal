@@ -76,7 +76,7 @@ export const BUNDLES = Object.freeze([
       { ticker: "IGO", name: "IGO Limited" },
       { ticker: "MIN", name: "Mineral Resources" },
       { ticker: "AGL", name: "AGL Energy" },
-      { ticker: "ORG", name: "Origin Energy" },
+      { ticker: "ILU", name: "Iluka Resources" },
     ],
   },
   {
