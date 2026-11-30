@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 
 /** `hash` links to a section of the page at `to` (used until a tab gets its own route). */
-export type SubPage = { to: string; label: string; hash?: string; icon?: LucideIcon; soon?: boolean };
+/** `activeFor` lists extra path prefixes that also highlight this tab (e.g. detail pages). */
+export type SubPage = { to: string; label: string; hash?: string; icon?: LucideIcon; soon?: boolean; activeFor?: string[] };
 export type Area = { key: string; label: string; to: string; pages: SubPage[]; icon: LucideIcon; soon?: boolean };
 
 export const TRACK: Area[] = [
@@ -36,7 +37,7 @@ export const TRACK: Area[] = [
       // Session 3 (Invest) tab set: Overview, Holdings, Market watch first.
       { to: "/app/invest", label: "Overview" },
       { to: "/app/invest/holdings", label: "Holdings" },
-      { to: "/app/invest/market-watch", label: "Market watch" },
+      { to: "/app/invest/market-watch", label: "Market watch", activeFor: ["/app/invest/holding"] },
       { to: "/app/wealth/super", label: "Super" },
       { to: "/app/wealth/property", label: "Property" },
       { to: "/app/wealth/cash", label: "Cash" },
