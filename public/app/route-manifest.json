@@ -31,6 +31,7 @@
     "/app/services/brokerage",
     "/app/services/cfp-sessions",
     "/app/services/estate-planning",
+    "/app/services/estate-planning/plan",
     "/app/services/financial-planner",
     "/app/services/id-protection",
     "/app/services/tax",

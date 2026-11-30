@@ -31,6 +31,7 @@ The build runs pending database migrations and builds the React client and its r
 | `BASIQ_API_KEY` | Enables bank consent and synchronisation. Set it on both the web service and import worker when bank connections are enabled |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
 | `EXA_API_KEY` | Web grounding for research and radar when enabled |
+| `WILL_PROVIDER_BASE_URL`, `WILL_PROVIDER_API_KEY`, `WILL_PROVIDER_WEBHOOK_SECRET` | Estate planning hand-off to our licensed will provider and webhook signature verification. Unset leaves the hand-off in sandbox mode (submissions recorded, statuses simulated) |
 
 Set environment values in Render. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
 

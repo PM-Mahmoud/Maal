@@ -1,0 +1,195 @@
+@media (max-width: 767px) {
+  .brokerage-page .brokerage-header {
+    top: 56px;
+  }
+}
+
+.brokerage-header .mn-tabs-title {
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.brokerage-hero {
+  background: #16352c;
+}
+
+.brokerage-page .service-hero-photo {
+  object-position: center 44%;
+}
+
+.brokerage-product .service-glass-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brokerage-product .service-glass-head h3 {
+  margin: 0;
+  color: inherit;
+  font-family: var(--mh-sans, Inter, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.brokerage-example {
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid rgb(255 255 255 / .27);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.brokerage-product-description {
+  margin: 14px 0 0;
+  color: #fff;
+  font-family: var(--mh-serif, Lora, serif);
+  font-size: clamp(17px, 1.45vw, 22px);
+  line-height: 1.35;
+}
+
+.brokerage-product-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 16px 0;
+}
+
+.brokerage-product-content > .service-cta {
+  margin-top: auto;
+}
+
+.brokerage-product-action > .service-cta {
+  width: 100%;
+}
+
+.brokerage-product-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.brokerage-product-rows > div,
+.brokerage-product-rows > li,
+.brokerage-product-rows dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brokerage-product-rows > div,
+.brokerage-product-rows > li {
+  padding: 9px 0;
+}
+
+.brokerage-product-rows > :not(:last-child) {
+  border-bottom: 1px solid rgb(255 255 255 / .18);
+}
+
+.brokerage-product-rows > div {
+  justify-content: space-between;
+}
+
+.brokerage-product-rows dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.brokerage-product-rows svg {
+  flex-shrink: 0;
+  color: #b3f2d3;
+}
+
+.brokerage-chart {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+}
+
+.brokerage-balance {
+  font-size: clamp(24px, 2vw, 32px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.brokerage-balance-label {
+  margin-top: 3px;
+  color: rgb(255 255 255 / .82);
+  font-size: 12px;
+}
+
+.brokerage-sparkline {
+  --mint: #b3f2d3;
+  width: 100%;
+  margin-top: 20px;
+  padding: 1px 1px 6px;
+  border-bottom: 1px solid rgb(255 255 255 / .2);
+}
+
+.brokerage-sparkline svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brokerage-sparkline path {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+.brokerage-benefits {
+  display: grid;
+  gap: 18px 24px;
+  margin: 0;
+  padding: 18px 0 0;
+  list-style: none;
+}
+
+.brokerage-benefits > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.brokerage-benefits h3 {
+  margin: 1px 0 0;
+  color: var(--mh-ink, #121313);
+  font-family: var(--mh-sans, Inter, sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.brokerage-benefits p {
+  margin: 4px 0 0;
+  color: var(--mh-muted, #686969);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.brokerage-benefit-icon {
+  display: grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--mh-chip, #F5F5F4);
+  color: var(--mh-ink, #121313);
+}
+
+@media (min-width: 920px) {
+  .brokerage-benefits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

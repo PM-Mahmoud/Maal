@@ -868,6 +868,8 @@ const PREVIEW_TABLES = {
   ],
   feedback: [], support_reports: [],
 };
+// Per-part mock APIs for redesign sessions 3 and 4 (scripts/preview-mocks/*.js).
+require('./preview-mocks')(app);
 app.get('/api/v1/:table', (req, res, next) => {
   const rows = PREVIEW_TABLES[req.params.table];
   if (!rows) return next();
