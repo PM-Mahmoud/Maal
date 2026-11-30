@@ -10,7 +10,7 @@ export function SectionTabs() {
   // Most specific match wins (e.g. /app/invest vs /app/invest/…).
   // Hash tabs (sections of another tab's page) are never the active tab.
   const active = [...area.pages].filter((p) => !p.hash)
-    .sort((a, b) => b.to.length - a.to.length).find((p) => isActivePath(pathname, p.to));
+    .sort((a, b) => b.to.length - a.to.length).find((p) => isActivePath(pathname, p.to) || (p.activeFor ?? []).some((pre) => isActivePath(pathname, pre)));
   return (
     <nav className="mn-tabs" aria-label={`${area.label} pages`}>
       <span className="mn-tabs-title">{area.label}</span>

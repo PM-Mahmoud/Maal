@@ -99,6 +99,24 @@
       "comfortableSingle": 595000,
       "comfortableCouple": 690000
     },
+    "ess": {
+      "maxDeferralYears": 15,
+      "upfrontReduction": { "amount": 1000, "maxAdjustedTaxableIncome": 180000 },
+      "salarySacrificeDeferredCapPerYear": 5000,
+      "maxEmployeeOwnershipRate": 0.1,
+      "startup": {
+        "maxCompanyAgeYears": 10,
+        "maxAggregatedTurnover": 50000000,
+        "maxShareDiscountRate": 0.15,
+        "minHoldingYears": 3
+      },
+      "sources": [
+        "https://www.ato.gov.au/individuals-and-families/investments-and-assets/employee-share-schemes",
+        "https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/employee-share-schemes/start-up-concession",
+        "https://www.legislation.gov.au/C2004A05138/latest/text (Income Tax Assessment Act 1997, Division 83A)"
+      ],
+      "_review": "Added by the Equity part agent (redesign session 3) for education-only ESS estimates. NEEDS HUMAN REVIEW against the ATO before merge; not covered by this set's `reviewed` date."
+    },
     "keyDates": {
       "eofy": "June 30",
       "newFY": "July 1",
@@ -224,6 +242,24 @@
       "comfortableSingle": 595000,
       "comfortableCouple": 690000
     },
+    "ess": {
+      "maxDeferralYears": 15,
+      "upfrontReduction": { "amount": 1000, "maxAdjustedTaxableIncome": 180000 },
+      "salarySacrificeDeferredCapPerYear": 5000,
+      "maxEmployeeOwnershipRate": 0.1,
+      "startup": {
+        "maxCompanyAgeYears": 10,
+        "maxAggregatedTurnover": 50000000,
+        "maxShareDiscountRate": 0.15,
+        "minHoldingYears": 3
+      },
+      "sources": [
+        "https://www.ato.gov.au/individuals-and-families/investments-and-assets/employee-share-schemes",
+        "https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/employee-share-schemes/start-up-concession",
+        "https://www.legislation.gov.au/C2004A05138/latest/text (Income Tax Assessment Act 1997, Division 83A)"
+      ],
+      "_review": "Added by the Equity part agent (redesign session 3) for education-only ESS estimates. NEEDS HUMAN REVIEW against the ATO before merge; not covered by this set's `reviewed` date."
+    },
     "keyDates": {
       "eofy": "June 30",
       "newFY": "July 1",
@@ -234,6 +270,107 @@
       "sgQ2Due": "January 28",
       "sgQ3Due": "April 28",
       "sgQ4Due": "July 28"
+    },
+    "forecast": {
+      "reviewed": null,
+      "needsHumanReview": true,
+      "_notes": [
+        "Forecast inputs (redesign session 3, HEL-150). Added 2026-11-30 by an agent and NOT yet human-reviewed: confirm every figure against the sources before relying on it.",
+        "agePension: Services Australia rates and means-test thresholds as at 20 September 2025 (maximum rates include the pension and energy supplements). Indexed every March and September; refresh on each indexation.",
+        "asfaRetirementStandard: annual spending for homeowners aged 65-84 (ASFA Retirement Standard, June quarter 2025). Used as the Frugal (modest) and Reasonable (comfortable) lifestyle anchors.",
+        "lifeExpectancy: ABS Life tables 2021-2023, life expectancy at birth. defaultPlanningAge is a Maal planning horizon, not an ABS figure.",
+        "assumptions: Maal modelling assumptions, not legislated values. Inflation sits inside the RBA 2-3% target band; nominal returns are long-run illustrative rates. The engine converts them to real (today's dollars) rates.",
+        "stateRevenueOffices: transfer (stamp) duty calculators. Maal does not estimate duty or LMI; the Buy a home event links to the state calculator instead."
+      ],
+      "sources": [
+        "https://www.servicesaustralia.gov.au/how-much-age-pension-you-can-get",
+        "https://www.servicesaustralia.gov.au/assets-test-for-age-pension",
+        "https://www.servicesaustralia.gov.au/income-test-for-age-pension",
+        "https://www.servicesaustralia.gov.au/deeming",
+        "https://www.superannuation.asn.au/resources/retirement-standard/",
+        "https://www.abs.gov.au/statistics/people/population/life-expectancy/latest-release",
+        "https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/when-you-can-access-your-super",
+        "https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/contributions-caps",
+        "https://www.rba.gov.au/inflation/inflation-target.html"
+      ],
+      "agePension": {
+        "qualifyingAge": 67,
+        "asAt": "2025-09-20",
+        "maxFortnightlySingle": 1178.7,
+        "maxFortnightlyCoupleCombined": 1777.0,
+        "assetsTest": {
+          "singleHomeowner": 321500,
+          "singleNonHomeowner": 579500,
+          "coupleHomeowner": 481500,
+          "coupleNonHomeowner": 739500,
+          "taperPerFortnightPer1000": 3
+        },
+        "incomeTest": {
+          "freeAreaSingleFortnightly": 218,
+          "freeAreaCoupleFortnightly": 380,
+          "taperRate": 0.5
+        },
+        "deeming": {
+          "thresholdSingle": 64200,
+          "thresholdCouple": 106200,
+          "lowerRate": 0.0075,
+          "upperRate": 0.0275
+        }
+      },
+      "super": {
+        "contributionsTaxRate": 0.15,
+        "unrestrictedAccessAge": 65
+      },
+      "asfaRetirementStandard": {
+        "asAt": "June quarter 2025",
+        "modestSingle": 33386,
+        "modestCouple": 48184,
+        "comfortableSingle": 52383,
+        "comfortableCouple": 73875
+      },
+      "lifestyle": {
+        "lavishMultipleOfComfortable": 1.5
+      },
+      "lifeExpectancy": {
+        "asAt": "ABS Life tables 2021-2023",
+        "atBirthMale": 81.1,
+        "atBirthFemale": 85.1,
+        "defaultPlanningAge": 92
+      },
+      "assumptions": {
+        "inflation": 0.025,
+        "nominalReturns": {
+          "cash": 0.03,
+          "investments": 0.07,
+          "super": 0.07,
+          "property": 0.045
+        },
+        "volatility": {
+          "investments": 0.12,
+          "super": 0.1,
+          "correlation": 0.8
+        },
+        "monteCarloRuns": 500,
+        "monteCarloSeed": 20261130,
+        "emergencyBufferMonths": 6,
+        "existingMortgageRate": 0.06,
+        "existingMortgageYears": 25,
+        "otherDebtRate": 0.12,
+        "otherDebtYears": 5,
+        "homeOngoingCostPct": 0.01,
+        "homeSellingCostPct": 0.02,
+        "lmiDepositThresholdPct": 0.2
+      },
+      "stateRevenueOffices": {
+        "NSW": "https://www.revenue.nsw.gov.au/taxes-duties-levies-royalties/transfer-duty",
+        "VIC": "https://www.sro.vic.gov.au/land-transfer-duty",
+        "QLD": "https://qro.qld.gov.au/duties/transfer-duty/",
+        "WA": "https://www.wa.gov.au/organisation/department-of-finance/transfer-duty-assessment",
+        "SA": "https://www.revenuesa.sa.gov.au/stampduty",
+        "TAS": "https://www.sro.tas.gov.au/property-transfer-duties",
+        "ACT": "https://www.revenue.act.gov.au/duties/conveyance-duty",
+        "NT": "https://treasury.nt.gov.au/dtf/territory-revenue-office/stamp-duty"
+      }
     }
   }
 }

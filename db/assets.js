@@ -431,7 +431,7 @@ function summarizeAssets({ cashAccounts = [], investments = [], properties = [],
 // live on property rows rather than in debts, so both liability components are
 // subtracted exactly once.
 function wealthTotalsFromSummary(summary = {}) {
-  const assetTotal = ['cashTotal', 'investmentsTotal', 'propertyTotal', 'superTotal', 'otherAssetsTotal']
+  const assetTotal = ['cashTotal', 'investmentsTotal', 'propertyTotal', 'superTotal', 'otherAssetsTotal', 'equityTotal']
     .reduce((total, field) => total + (Number(summary[field]) || 0), 0);
   const liabilityTotal = (Number(summary.propertyMortgageTotal) || 0) + (Number(summary.debtsTotal) || 0);
   return { assetTotal, liabilityTotal, netWorth: assetTotal - liabilityTotal };
@@ -460,7 +460,8 @@ function mergeAssetSummaryIntoProfile(profile, assetSummary) {
     property_value: totalOrProfile('propertyTotal', 'property_value'),
     total_debt: totalOrProfile('debtsTotal', 'total_debt'),
     property_mortgage_balance: s.propertyMortgageTotal ?? 0,
-    other_assets_total: s.otherAssetsTotal ?? 0,
+    // Visible vested equity (HEL-156) is an asset like other_assets for net worth.
+    other_assets_total: (s.otherAssetsTotal ?? 0) + (Number(s.equityTotal) || 0),
     // Income was computed by summarizeAssets but never merged, so a user whose
     // income lives only in the `incomes` table scored as if they earned $0 —
     // which floors the savings, debt and trajectory pillars at once.
@@ -500,7 +501,21 @@ function canonicalSummaryMatchesLegacy(canonical, legacy) {
 // Parity-gated dual read for the compatibility rollout. Canonical valuations
 // become authoritative only when every component matches the legacy register;
 // partial/stale backfills fail safely to the legacy summary.
+// Equity grants the user shows in net worth (HEL-156) sit outside both the
+// legacy register and the canonical snapshot, so they join the summary as
+// their own `equityTotal` component after the parity check.
+function withVisibleEquity(summary, equityTotal) {
+  summary.equityTotal = Math.round((Number(equityTotal) || 0) * 100) / 100;
+  return summary;
+}
+
 async function getAssetSummary(userId) {
+  const equity = require('./equity').visibleEquityTotal(userId);
+  equity.catch(() => {}); // awaited below; avoids an unhandled rejection meanwhile
+  return withVisibleEquity(await getRegisterAssetSummary(userId), await equity);
+}
+
+async function getRegisterAssetSummary(userId) {
   // Start the canonical read alongside the legacy one (each DB round-trip is
   // costly); its failure is captured here and handled in the catch below.
   const canonical = require('./canonical-wealth').getCanonicalSnapshot(userId)
@@ -541,5 +556,5 @@ module.exports = {
   deleteAssetsBySource,
   listBasiqAccountsForQuality,
   summarizeAssets, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
-  getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile,
+  getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile, withVisibleEquity,
 };

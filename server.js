@@ -412,6 +412,11 @@ app.use('/api', require('./routes/advisor-threads'));
 app.use('/api', require('./routes/account-security'));
 app.use('/api', require('./routes/risk-profile'));
 app.use('/api', require('./routes/spending-settings'));
+// Redesign session 3 part routers (scaffold).
+app.use('/api', require('./routes/invest'));
+app.use('/api', require('./routes/market-watch'));
+app.use('/api', require('./routes/forecast'));
+app.use('/api', require('./routes/equity'));
 // Redesign session 4 part router (scaffold).
 app.use('/api', require('./routes/estate-planning'));
 app.use('/api', require('./routes/api'));

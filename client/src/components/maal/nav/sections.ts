@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 
 /** `hash` links to a section of the page at `to` (used until a tab gets its own route). */
-export type SubPage = { to: string; label: string; hash?: string; icon?: LucideIcon; soon?: boolean };
+/** `activeFor` lists extra path prefixes that also highlight this tab (e.g. detail pages). */
+export type SubPage = { to: string; label: string; hash?: string; icon?: LucideIcon; soon?: boolean; activeFor?: string[] };
 export type Area = { key: string; label: string; to: string; pages: SubPage[]; icon: LucideIcon; soon?: boolean };
 
 export const TRACK: Area[] = [
@@ -33,8 +34,10 @@ export const TRACK: Area[] = [
   {
     key: "invest", label: "Invest", to: "/app/invest", icon: ChartPie,
     pages: [
+      // Session 3 (Invest) tab set: Overview, Holdings, Market watch first.
       { to: "/app/invest", label: "Overview" },
-      { to: "/app/wealth/investments", label: "Investments" },
+      { to: "/app/invest/holdings", label: "Holdings" },
+      { to: "/app/invest/market-watch", label: "Market watch", activeFor: ["/app/invest/holding"] },
       { to: "/app/wealth/super", label: "Super" },
       { to: "/app/wealth/property", label: "Property" },
       { to: "/app/wealth/cash", label: "Cash" },
@@ -44,7 +47,13 @@ export const TRACK: Area[] = [
       { to: "/app/portfolio-plan", label: "Portfolio plan" },
     ],
   },
-  { key: "equity", label: "Equity", to: "/app/equity", icon: ChartColumn, soon: true, pages: [] },
+  {
+    key: "equity", label: "Equity", to: "/app/equity", icon: ChartColumn,
+    pages: [
+      { to: "/app/equity", label: "Overview" },
+      { to: "/app/equity/portfolio", label: "Portfolio" },
+    ],
+  },
   {
     key: "forecast", label: "Forecast", to: "/app/forecast", icon: Binoculars,
     pages: [

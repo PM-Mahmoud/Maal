@@ -51,16 +51,31 @@ const TABLES = [
 
 type TableResult = { data: unknown; error: { message: string } | null };
 
+/** Vested equity grants the user chose to show in net worth (Equity, HEL-156). */
+async function fetchVisibleEquity(): Promise<Array<Record<string, any>>> {
+  try {
+    const response = await fetch("/api/v1/equity/net-worth", { credentials: "include" });
+    if (!response.ok) return [];
+    const body = await response.json() as { accounts?: Array<{ id: string; label: string; value: number }> } | null;
+    return Array.isArray(body?.accounts) ? body.accounts : [];
+  } catch {
+    return [];
+  }
+}
+
 async function loadAccounts() {
-  const results = (await Promise.all(
-    TABLES.map(([, table]) => supabase.from(table).select("*")),
-  )) as TableResult[];
+  const [results, equity] = await Promise.all([
+    Promise.all(TABLES.map(([, table]) => supabase.from(table).select("*"))) as Promise<TableResult[]>,
+    fetchVisibleEquity(),
+  ]);
   const rows: Record<string, Array<Record<string, any>>> = {};
   let failed = false;
   results.forEach((res, i) => {
     if (res.error) failed = true;
     rows[TABLES[i][0]] = Array.isArray(res.data) ? (res.data as Array<Record<string, any>>) : [];
   });
+  // Equity rows already carry an "equity:" id, so they never collide with other_assets ids.
+  rows.other = [...rows.other, ...equity];
   return {
     accounts: buildHomeAccounts(rows),
     hasAssetOrLiabilityRows: Object.values(rows).some((table) => table.length > 0),

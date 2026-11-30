@@ -1,0 +1,131 @@
+'use strict';
+// Deterministic tests for services/invest-portfolio.js with stubbed db/market
+// (no database, no network). Also checks the router's auth guard and 400s.
+const assert = require('assert');
+const { createInvestService, todayIso } = require('../services/invest-portfolio');
+
+const NOW = new Date('2026-11-30T01:00:00Z'); // Mon 12:00 AEDT, ASX open
+assert.equal(todayIso(NOW), '2026-11-30');
+
+const seen = [];
+const rows = [
+  { id: 7, name: 'Vanguard Australian Shares', kind: 'etf', ticker: 'VAS.AX', units: '10', value: '1000', cost_basis: '900', currency: 'AUD', source: 'manual',
+    manual_symbol: 'VAS.AX', manual_account: 'CommSec', manual_unit_cost: '90', manual_last_price: '100', manual_purchase_date: '2025-07-01' },
+  { id: 8, name: 'Crypto wallet', kind: 'crypto', ticker: 'BTC', units: '0.01', value: '1500', cost_basis: '1000', currency: 'AUD', source: 'manual' },
+];
+const created = [];
+const db = {
+  listHoldingRows: async (userId) => { seen.push(['rows', userId]); return rows; },
+  listInvestSeries: async (userId, days) => {
+    seen.push(['series', userId, days]);
+    return [
+      { date: '2026-10-15', value: 1800 },
+      { date: '2026-11-01', value: 2000 },
+      { date: '2026-11-29', value: 2400 },
+    ];
+  },
+  listManualAccountNames: async (userId) => { seen.push(['accounts', userId]); return ['CommSec']; },
+  createManualHolding: async (userId, h, figures) => { created.push({ userId, h, figures }); return '99'; },
+  deleteManualHolding: async (userId, id) => userId === 42 && id === '7',
+};
+const quoteCalls = [];
+const market = {
+  BENCHMARKS: [{ key: 'sp500', label: 'S&P 500', symbol: 'SPY', tracks: 'S&P 500 (ETF proxy)' }, { key: 'au', label: 'Australian shares', symbol: 'EWA', tracks: 'x' }],
+  quotable: (symbol, kind) => !!symbol && kind !== 'crypto',
+  getQuotesFor: async (items) => {
+    quoteCalls.push(items.map((i) => i.symbol));
+    return { 'VAS.AX': { price: 110, percent: 10, currency: 'AUD' } };
+  },
+  getMetricsFor: async () => ({ 'VAS.AX': { pe: 18.2, market_cap: null, avg_volume: 1000, week52_change_pct: 7.5 } }),
+  getDailyCloses: async (symbol) => (symbol === 'SPY'
+    ? [{ date: '2026-11-03', value: 500 }, { date: '2026-11-27', value: 510 }]
+    : []),
+};
+const svc = createInvestService({
+  db, market, now: () => NOW,
+  riskProfile: async (userId) => (userId === 42 ? { profile: 'growth', label: 'Growth', summary: 'Higher risk, higher potential return' } : null),
+});
+
+(async () => {
+  // Overview (stored values)
+  const o = await svc.overview(42, { range: '1M' });
+  assert.ok(seen.every((s) => s[1] === 42), 'every query is scoped to the session user');
+  assert.equal(o.connected, true);
+  assert.equal(o.market.open, true);
+  assert.equal(o.total, 2500);
+  assert.deepEqual(o.series.map((p) => p.date), ['2026-11-01', '2026-11-29', '2026-11-30']);
+  assert.equal(o.series[o.series.length - 1].value, 2500); // ends on the headline total
+  assert.deepEqual(o.change, { amount: 500, pct: 25 });
+  assert.deepEqual(o.allocation.map((a) => [a.key, a.pct]), [['crypto', 60], ['etf', 40]]);
+  assert.deepEqual(o.top_movers.map((m) => m.symbol), ['VAS.AX']);
+  assert.deepEqual(o.largest.map((m) => m.id), ['8', '7']);
+  assert.equal(o.risk.profile, 'growth');
+  assert.deepEqual(o.accounts.map((a) => a.name), ['Manual holdings', 'CommSec']);
+  assert.equal(o.live, false);
+
+  // Live estimate: VAS at $110 × 10 units
+  const l = await svc.overview(42, { range: '1M', live: true });
+  assert.equal(l.total, 2600);
+  assert.equal(l.stored_total, 2500);
+  assert.equal(l.live, true);
+
+  // Bad range falls back to 1M; empty user → not connected, no fabricated point
+  const emptySvc = createInvestService({ db: { ...db, listHoldingRows: async () => [], listInvestSeries: async () => [] }, market, now: () => NOW });
+  const e = await emptySvc.overview(5, { range: 'ALL' });
+  assert.equal(e.range, '1M');
+  assert.equal(e.connected, false);
+  assert.deepEqual(e.series, []);
+  assert.equal(e.risk, null);
+
+  // Holdings list carries pro metrics and manual account names
+  const hl = await svc.holdingsList(42);
+  assert.equal(hl.holdings.find((h) => h.symbol === 'VAS.AX').metrics.pe, 18.2);
+  assert.deepEqual(hl.manual_accounts, ['CommSec']);
+
+  // Benchmarks: portfolio rebased from snapshots, SPY rebased, missing EWA → null
+  const b = await svc.benchmarks(42, { range: '1M' });
+  assert.equal(b.start, '2026-10-30');
+  assert.deepEqual(b.series.map((s) => [s.key, s.change_pct]), [['portfolio', 20], ['sp500', 2], ['au', null]]);
+
+  // Add manual holding: validation errors, then AUD listing priced by quote
+  const bad = await svc.addManualHolding(42, { symbol: '', units: -1 });
+  assert.ok(bad.errors.symbol && bad.errors.units);
+  const ok = await svc.addManualHolding(42, { symbol: 'vas.ax', name: 'Vanguard Australian Shares', units: 5, unit_cost: 95, kind: 'etf' });
+  assert.deepEqual(ok, { id: '99', symbol: 'VAS.AX', value: 550 });
+  assert.equal(created[0].userId, 42);
+  assert.equal(created[0].figures.cost_whole, 475);
+  // US listing: not priced by a USD quote, valued at cost in AUD
+  await svc.addManualHolding(42, { symbol: 'AAPL', units: 2, unit_cost: 300, kind: 'stock' });
+  assert.equal(created[1].figures.value, 600);
+  // No price and no cost → cannot value
+  const unpriced = await svc.addManualHolding(42, { symbol: 'AAPL', units: 2, kind: 'stock' });
+  assert.ok(unpriced.errors.unit_cost);
+
+  // Delete is scoped by user
+  assert.equal(await svc.deleteManualHolding(42, '7'), true);
+  assert.equal(await svc.deleteManualHolding(43, '7'), false);
+
+  // Router: auth guard and validation
+  const express = require('express');
+  const { createInvestRouter } = require('../routes/invest');
+  const app = express();
+  app.use((req, _res, next) => { req.session = req.headers['x-user'] ? { userId: Number(req.headers['x-user']) } : {}; next(); });
+  app.use('/api', createInvestRouter(() => svc));
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}/api/v1/invest`;
+  try {
+    assert.equal((await fetch(`${base}/overview`)).status, 401);
+    const r1 = await fetch(`${base}/overview?range=3M`, { headers: { 'x-user': '42' } });
+    assert.equal(r1.status, 200);
+    assert.equal((await r1.json()).range, '3M');
+    const r2 = await fetch(`${base}/holdings`, { method: 'POST', headers: { 'x-user': '42', 'content-type': 'application/json' }, body: JSON.stringify({ symbol: '' }) });
+    assert.equal(r2.status, 400);
+    assert.ok((await r2.json()).fields.symbol);
+    assert.equal((await fetch(`${base}/holdings/abc`, { method: 'DELETE', headers: { 'x-user': '42' } })).status, 400);
+    assert.equal((await fetch(`${base}/holdings/7`, { method: 'DELETE', headers: { 'x-user': '43' } })).status, 404);
+    assert.equal((await fetch(`${base}/holdings/7`, { method: 'DELETE', headers: { 'x-user': '42' } })).status, 200);
+  } finally {
+    server.close();
+  }
+  console.log('invest-portfolio tests passed');
+})().catch((e) => { console.error(e); process.exit(1); });
