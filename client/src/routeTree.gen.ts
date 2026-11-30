@@ -68,6 +68,7 @@ import { Route as AuthenticatedAppServicesCfpSessionsRouteImport } from './route
 import { Route as AuthenticatedAppServicesBrokerageRouteImport } from './routes/_authenticated/app.services.brokerage'
 import { Route as AuthenticatedAppInvestMarketWatchRouteImport } from './routes/_authenticated/app.invest_.market-watch'
 import { Route as AuthenticatedAppInvestHoldingsRouteImport } from './routes/_authenticated/app.invest_.holdings'
+import { Route as AuthenticatedAppForecastNewRouteImport } from './routes/_authenticated/app.forecast_.new'
 import { Route as AuthenticatedAppEquityPortfolioRouteImport } from './routes/_authenticated/app.equity_.portfolio'
 import { Route as AuthenticatedAppAdvisorThreadIdRouteImport } from './routes/_authenticated/app.advisor.$threadId'
 import { Route as AuthenticatedAppAccountsConnectRouteImport } from './routes/_authenticated/app.accounts.connect'
@@ -408,6 +409,12 @@ const AuthenticatedAppInvestHoldingsRoute =
     path: '/invest/holdings',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppForecastNewRoute =
+  AuthenticatedAppForecastNewRouteImport.update({
+    id: '/forecast_/new',
+    path: '/forecast/new',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppEquityPortfolioRoute =
   AuthenticatedAppEquityPortfolioRouteImport.update({
     id: '/equity_/portfolio',
@@ -469,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
   '/app/equity/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
+  '/app/forecast/new': typeof AuthenticatedAppForecastNewRoute
   '/app/invest/holdings': typeof AuthenticatedAppInvestHoldingsRoute
   '/app/invest/market-watch': typeof AuthenticatedAppInvestMarketWatchRoute
   '/app/services/brokerage': typeof AuthenticatedAppServicesBrokerageRoute
@@ -531,6 +539,7 @@ export interface FileRoutesByTo {
   '/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
   '/app/equity/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
+  '/app/forecast/new': typeof AuthenticatedAppForecastNewRoute
   '/app/invest/holdings': typeof AuthenticatedAppInvestHoldingsRoute
   '/app/invest/market-watch': typeof AuthenticatedAppInvestMarketWatchRoute
   '/app/services/brokerage': typeof AuthenticatedAppServicesBrokerageRoute
@@ -597,6 +606,7 @@ export interface FileRoutesById {
   '/_authenticated/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/_authenticated/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
   '/_authenticated/app/equity_/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
+  '/_authenticated/app/forecast_/new': typeof AuthenticatedAppForecastNewRoute
   '/_authenticated/app/invest_/holdings': typeof AuthenticatedAppInvestHoldingsRoute
   '/_authenticated/app/invest_/market-watch': typeof AuthenticatedAppInvestMarketWatchRoute
   '/_authenticated/app/services/brokerage': typeof AuthenticatedAppServicesBrokerageRoute
@@ -663,6 +673,7 @@ export interface FileRouteTypes {
     | '/app/accounts/connect'
     | '/app/advisor/$threadId'
     | '/app/equity/portfolio'
+    | '/app/forecast/new'
     | '/app/invest/holdings'
     | '/app/invest/market-watch'
     | '/app/services/brokerage'
@@ -725,6 +736,7 @@ export interface FileRouteTypes {
     | '/app/accounts/connect'
     | '/app/advisor/$threadId'
     | '/app/equity/portfolio'
+    | '/app/forecast/new'
     | '/app/invest/holdings'
     | '/app/invest/market-watch'
     | '/app/services/brokerage'
@@ -790,6 +802,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/accounts/connect'
     | '/_authenticated/app/advisor/$threadId'
     | '/_authenticated/app/equity_/portfolio'
+    | '/_authenticated/app/forecast_/new'
     | '/_authenticated/app/invest_/holdings'
     | '/_authenticated/app/invest_/market-watch'
     | '/_authenticated/app/services/brokerage'
@@ -1242,6 +1255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppInvestHoldingsRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/forecast_/new': {
+      id: '/_authenticated/app/forecast_/new'
+      path: '/forecast/new'
+      fullPath: '/app/forecast/new'
+      preLoaderRoute: typeof AuthenticatedAppForecastNewRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/app/equity_/portfolio': {
       id: '/_authenticated/app/equity_/portfolio'
       path: '/equity/portfolio'
@@ -1350,6 +1370,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppAccountsConnectRoute: typeof AuthenticatedAppAccountsConnectRoute
   AuthenticatedAppAdvisorThreadIdRoute: typeof AuthenticatedAppAdvisorThreadIdRoute
   AuthenticatedAppEquityPortfolioRoute: typeof AuthenticatedAppEquityPortfolioRoute
+  AuthenticatedAppForecastNewRoute: typeof AuthenticatedAppForecastNewRoute
   AuthenticatedAppInvestHoldingsRoute: typeof AuthenticatedAppInvestHoldingsRoute
   AuthenticatedAppInvestMarketWatchRoute: typeof AuthenticatedAppInvestMarketWatchRoute
   AuthenticatedAppServicesBrokerageRoute: typeof AuthenticatedAppServicesBrokerageRoute
@@ -1402,6 +1423,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppAccountsConnectRoute: AuthenticatedAppAccountsConnectRoute,
   AuthenticatedAppAdvisorThreadIdRoute: AuthenticatedAppAdvisorThreadIdRoute,
   AuthenticatedAppEquityPortfolioRoute: AuthenticatedAppEquityPortfolioRoute,
+  AuthenticatedAppForecastNewRoute: AuthenticatedAppForecastNewRoute,
   AuthenticatedAppInvestHoldingsRoute: AuthenticatedAppInvestHoldingsRoute,
   AuthenticatedAppInvestMarketWatchRoute:
     AuthenticatedAppInvestMarketWatchRoute,
