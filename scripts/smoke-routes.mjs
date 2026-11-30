@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(await readFile(new URL('../public/app/route-manifest.json', import.meta.url)));
 const knownFailures = JSON.parse(await readFile(new URL('./smoke-known-failures.json', import.meta.url)));
-const sampleParams = { threadId: '1' }; // The synthetic advisor thread in preview-static.
+const sampleParams = { threadId: '1', symbol: 'BHP' }; // Synthetic advisor thread and holding served by preview-static.
 const viewports = [
   { width: 1440, height: 900 },
   { width: 375, height: 812 },
