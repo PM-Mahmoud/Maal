@@ -74,6 +74,7 @@ import { Route as AuthenticatedAppAdvisorThreadIdRouteImport } from './routes/_a
 import { Route as AuthenticatedAppAccountsConnectRouteImport } from './routes/_authenticated/app.accounts.connect'
 import { Route as AuthenticatedAppServicesEstatePlanningPlanRouteImport } from './routes/_authenticated/app.services.estate-planning_.plan'
 import { Route as AuthenticatedAppInvestHoldingSymbolRouteImport } from './routes/_authenticated/app.invest_.holding.$symbol'
+import { Route as AuthenticatedAppServicesBrokerageBundlesSlugRouteImport } from './routes/_authenticated/app.services.brokerage_.bundles.$slug'
 
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
@@ -446,6 +447,12 @@ const AuthenticatedAppInvestHoldingSymbolRoute =
     path: '/invest/holding/$symbol',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppServicesBrokerageBundlesSlugRoute =
+  AuthenticatedAppServicesBrokerageBundlesSlugRouteImport.update({
+    id: '/services/brokerage_/bundles/$slug',
+    path: '/services/brokerage/bundles/$slug',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -512,6 +519,7 @@ export interface FileRoutesByFullPath {
   '/app/settings/': typeof AuthenticatedAppSettingsIndexRoute
   '/app/invest/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
   '/app/services/estate-planning/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
+  '/app/services/brokerage/bundles/$slug': typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -576,6 +584,7 @@ export interface FileRoutesByTo {
   '/app/settings': typeof AuthenticatedAppSettingsIndexRoute
   '/app/invest/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
   '/app/services/estate-planning/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
+  '/app/services/brokerage/bundles/$slug': typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -644,6 +653,7 @@ export interface FileRoutesById {
   '/_authenticated/app/settings/': typeof AuthenticatedAppSettingsIndexRoute
   '/_authenticated/app/invest_/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
   '/_authenticated/app/services/estate-planning_/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
+  '/_authenticated/app/services/brokerage_/bundles/$slug': typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -712,6 +722,7 @@ export interface FileRouteTypes {
     | '/app/settings/'
     | '/app/invest/holding/$symbol'
     | '/app/services/estate-planning/plan'
+    | '/app/services/brokerage/bundles/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -776,6 +787,7 @@ export interface FileRouteTypes {
     | '/app/settings'
     | '/app/invest/holding/$symbol'
     | '/app/services/estate-planning/plan'
+    | '/app/services/brokerage/bundles/$slug'
   id:
     | '__root__'
     | '/'
@@ -843,6 +855,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/settings/'
     | '/_authenticated/app/invest_/holding/$symbol'
     | '/_authenticated/app/services/estate-planning_/plan'
+    | '/_authenticated/app/services/brokerage_/bundles/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1310,6 +1323,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppInvestHoldingSymbolRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/services/brokerage_/bundles/$slug': {
+      id: '/_authenticated/app/services/brokerage_/bundles/$slug'
+      path: '/services/brokerage/bundles/$slug'
+      fullPath: '/app/services/brokerage/bundles/$slug'
+      preLoaderRoute: typeof AuthenticatedAppServicesBrokerageBundlesSlugRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
   }
 }
 
@@ -1411,6 +1431,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppAdvisorIndexRoute: typeof AuthenticatedAppAdvisorIndexRoute
   AuthenticatedAppInvestHoldingSymbolRoute: typeof AuthenticatedAppInvestHoldingSymbolRoute
   AuthenticatedAppServicesEstatePlanningPlanRoute: typeof AuthenticatedAppServicesEstatePlanningPlanRoute
+  AuthenticatedAppServicesBrokerageBundlesSlugRoute: typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
@@ -1477,6 +1498,8 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppInvestHoldingSymbolRoute,
   AuthenticatedAppServicesEstatePlanningPlanRoute:
     AuthenticatedAppServicesEstatePlanningPlanRoute,
+  AuthenticatedAppServicesBrokerageBundlesSlugRoute:
+    AuthenticatedAppServicesBrokerageBundlesSlugRoute,
 }
 
 const AuthenticatedAppRouteWithChildren =
