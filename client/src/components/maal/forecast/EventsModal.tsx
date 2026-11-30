@@ -136,6 +136,8 @@ export function EventsModal({ open, onOpenChange, settings, events, newIds, setu
   const [view, setView] = useState<View>({ kind: "list" });
   const thisYear = Number(setup.asOf.slice(0, 4));
   useEffect(() => { if (!open) { setView({ kind: "list" }); setTab("events"); } }, [open]);
+  // Each view starts at the top (the header is sticky and would cover the tabs).
+  useEffect(() => { document.querySelector(".fc-modal")?.scrollTo({ top: 0 }); }, [view, tab]);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
