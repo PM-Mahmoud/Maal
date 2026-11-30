@@ -5,13 +5,16 @@ import { Disclaimer } from "@/components/maal/Disclaimer";
 import { Sparkline } from "@/components/maal/Sparkline";
 import "../../nav/nav.css";
 import "../services.css";
-import { BUNDLE_THEMES } from "./bundle-themes";
+import { BUNDLES, BUNDLE_ICONS } from "./bundle-catalogue";
 import { ExploreBundles } from "./ExploreBundles";
 import { ServiceFaq, ServiceNotify } from "./ServiceShared";
 import "./brokerage.css";
 
 const brokeragePath = "/app/services/brokerage";
 const bundlesSearch = { tab: "bundles" } as const;
+const heroBundles = ["renewables-battery-metals", "dividend-payers", "global-earners"]
+  .map((slug) => BUNDLES.find((bundle) => bundle.slug === slug))
+  .filter((bundle) => bundle !== undefined);
 const balanceHistory = [62, 65, 64, 69, 67, 71, 75, 74, 78, 83, 80, 85];
 
 const benefits = [
@@ -74,9 +77,7 @@ export function BrokeragePage({ showBundles }: { showBundles: boolean }) {
 
       <div className="service-body">
         {showBundles ? (
-          <ExploreBundles renderNotify={(themeName) => (
-            <ServiceNotify interestKey="brokerage-bundles" label={`Notify me about ${themeName}`} />
-          )} />
+          <ExploreBundles />
         ) : (
           <>
             <BrokerageHero />
@@ -161,9 +162,10 @@ function BrokerageHero() {
             action={<ServiceNotify interestKey="brokerage-bundles" label="Notify me about themed bundles" />}
           >
             <ul className="brokerage-product-rows">
-              {BUNDLE_THEMES.map(({ name, icon: Icon }) => (
-                <li key={name}><Icon size={16} aria-hidden="true" />{name}</li>
-              ))}
+              {heroBundles.map(({ slug, name, icon }) => {
+                const Icon = BUNDLE_ICONS[icon];
+                return <li key={slug}><Icon size={16} aria-hidden="true" />{name}</li>;
+              })}
             </ul>
             <Link to={brokeragePath} search={bundlesSearch} className="service-cta" data-variant="outline">
               Explore bundles
