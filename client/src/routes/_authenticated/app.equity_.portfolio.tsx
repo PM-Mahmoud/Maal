@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EmptyPage } from "@/components/maal/nav/EmptyPage";
+import { EquityPage } from "@/components/maal/equity/EquityPage";
 
-// Scaffold (redesign session 3). Owned by the Equity part agent.
+// Equity › Portfolio (redesign session 3, HEL-153/155/156) at /app/equity/portfolio.
 export const Route = createFileRoute("/_authenticated/app/equity_/portfolio")({ component: Page });
 
 function Page() {
-  return <EmptyPage title="Equity portfolio" />;
+  return <EquityPage tab="portfolio" />;
 }
