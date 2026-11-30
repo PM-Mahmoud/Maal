@@ -84,7 +84,8 @@ export function ProjectionChart({ projection, mode, events, highlight }: { proje
 
   useEffect(() => { if (highlight) setActive(highlight); }, [highlight]);
 
-  const every = compact ? 8 : 4;
+  // Label every 4, 8, 12… years so neighbouring labels never collide.
+  const every = Math.max(4, Math.ceil(64 / (innerW / n) / 4) * 4);
   const xLabels = rows.filter((r) => r.t === 0 || (r.t % every === 0 && r.t <= n - 2 && x(r.t) - x(0) > 84));
 
   const linePath = (pick: (r: Row) => number) => rows.map((r, i) => `${i ? "L" : "M"}${x(r.t).toFixed(1)},${y(pick(r)).toFixed(1)}`).join("");

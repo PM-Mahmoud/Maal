@@ -78,7 +78,7 @@ export function ForecastWizard() {
         ) : !setup || !s ? (
           <div className="fw-center"><div className="fc-skeleton fw-skel" aria-busy="true" aria-label="Loading" /></div>
         ) : step === "creating" ? (
-          <Creating settings={s} name={`Scenario ${count + 1}`} onDone={(id) => navigate({ to: "/app/forecast", search: then === "events" ? { scenario: id, events: "1" } : { scenario: id } })} onError={() => go("ready")} />
+          <Creating settings={s} name={`Scenario ${count + 1}`} onDone={(id) => navigate({ to: "/app/forecast", search: then === "events" ? { scenario: Number(id), events: 1 } : { scenario: Number(id) } })} onError={() => go("ready")} />
         ) : step === "ready" ? (
           <Ready onView={() => { setThen("view"); go("creating"); }} onEvents={() => { setThen("events"); go("creating"); }} />
         ) : (

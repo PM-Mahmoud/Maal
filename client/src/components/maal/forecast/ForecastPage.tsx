@@ -54,8 +54,8 @@ export function ForecastPage({ scenarioId, openEvents }: { scenarioId?: string; 
         data={data}
         scenario={active}
         openEvents={!!openEvents}
-        onSelect={(id) => navigate({ to: "/app/forecast", search: { scenario: id } })}
-        onReload={(id) => { getForecast().then((d) => { setData(d); if (id) navigate({ to: "/app/forecast", search: { scenario: id } }); }); }}
+        onSelect={(id) => navigate({ to: "/app/forecast", search: { scenario: Number(id) } })}
+        onReload={(id) => { getForecast().then((d) => { setData(d); if (id) navigate({ to: "/app/forecast", search: { scenario: Number(id) } }); }); }}
       />
     </div>
   );
