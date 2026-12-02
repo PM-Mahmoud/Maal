@@ -143,6 +143,58 @@ function classifySession(stripeSession, userId) {
   return 'pending';
 }
 
+// ─── Subscription → plan (HEL-178) ──────────────────────────────────────────
+// Which plan a Stripe subscription pays for. Subscription metadata wins (set at
+// Checkout since HEL-178); older subscriptions have none, so fall back to the
+// price, which is unique per plan and interval. Legacy Pro/Max map back to
+// their own plan so grandfathered members are never moved onto Membership.
+// Returns null when the price isn't recognised — callers then change nothing.
+function planForSubscription(subscription) {
+  if (!subscription) return null;
+  const metaPlan = String((subscription.metadata && subscription.metadata.plan) || '').toLowerCase();
+  if (PLANS[metaPlan]) return metaPlan;
+  const item = subscription.items && subscription.items.data && subscription.items.data[0];
+  const price = item && item.price;
+  const amount = price && Number(price.unit_amount);
+  const interval = price && price.recurring && price.recurring.interval;
+  if (!amount || !interval) return null;
+  for (const [key, plan] of Object.entries(PLANS)) {
+    if (plan[interval] === amount) return key;
+  }
+  return null;
+}
+
+// Stripe subscription statuses that still pay for access. past_due is kept:
+// Stripe is still retrying the card, so the member keeps access meanwhile.
+const LIVE_SUBSCRIPTION_STATUSES = Object.freeze(['active', 'trialing', 'past_due']);
+
+// The subscription id on an invoice: newer API versions nest it under
+// parent.subscription_details, older ones put it at the top level.
+function invoiceSubscriptionId(invoice) {
+  if (!invoice) return null;
+  const nested = invoice.parent && invoice.parent.subscription_details && invoice.parent.subscription_details.subscription;
+  const id = nested || invoice.subscription;
+  return typeof id === 'string' ? id : (id && id.id) || null;
+}
+
+// HEL-185: a paid Checkout session only grants a plan while its subscription
+// is still active. Without this, reloading an old success URL after cancelling
+// would hand the plan back. Fails closed when there's no subscription.
+async function sessionSubscriptionActive(stripe, stripeSession) {
+  const subId = typeof stripeSession.subscription === 'string'
+    ? stripeSession.subscription
+    : stripeSession.subscription && stripeSession.subscription.id;
+  if (!subId) return false;
+  const subscription = await stripe.subscriptions.retrieve(subId);
+  return !!subscription && ['active', 'trialing'].includes(subscription.status);
+}
+
+async function userIdForCustomer(customerId) {
+  if (!customerId) return null;
+  const { rows } = await pool.query('SELECT id FROM users WHERE stripe_customer_id = $1', [customerId]);
+  return rows.length ? rows[0].id : null;
+}
+
 function requireAuth(req, res, next) {
   if (!req.session.userId) return res.redirect('/login');
   next();
@@ -167,15 +219,17 @@ router.post('/webhook',
     const sig = req.headers['stripe-signature'];
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
+    // Missing config is a server fault, not a delivered event: answer 503 so
+    // Stripe keeps retrying instead of marking the event delivered and losing it.
     if (!webhookSecret) {
-      console.warn('[billing] STRIPE_WEBHOOK_SECRET not set — webhook verification skipped');
-      return res.json({ received: true });
+      console.error('[billing] STRIPE_WEBHOOK_SECRET not set — refusing webhook (503) so Stripe retries');
+      return res.status(503).json({ error: 'Webhook not configured' });
     }
 
     const stripe = getStripe();
     if (!stripe) {
-      console.warn('[billing] Stripe not configured — ignoring webhook');
-      return res.json({ received: true });
+      console.error('[billing] Stripe not configured — refusing webhook (503) so Stripe retries');
+      return res.status(503).json({ error: 'Stripe not configured' });
     }
 
     let event;
@@ -209,30 +263,67 @@ router.post('/webhook',
           }
           break;
         }
-        case 'customer.subscription.deleted':
-        case 'invoice.payment_failed': {
-          // Downgrade to free on cancellation or failed payment
-          const customerId = event.data.object.customer;
-          if (customerId) {
-            const { rows } = await pool.query(
-              'SELECT id FROM users WHERE stripe_customer_id = $1',
-              [customerId]
-            );
-            if (rows.length) {
-              await setUserPlan(rows[0].id, 'free');
-              console.log(`[billing] Downgraded to free via webhook (${event.type})`);
+        case 'customer.subscription.deleted': {
+          // The subscription has ended. Downgrade unless the same customer
+          // still has another live subscription (e.g. re-joined before the
+          // old one lapsed).
+          const subscription = event.data.object;
+          const userId = await userIdForCustomer(subscription.customer);
+          if (userId) {
+            const live = await stripe.subscriptions.list({ customer: subscription.customer, status: 'active', limit: 10 });
+            if (live.data.some(s => s.id !== subscription.id)) {
+              console.log('[billing] Subscription ended but another is active — plan unchanged');
+            } else {
+              await setUserPlan(userId, 'free');
+              console.log('[billing] Downgraded to free via webhook (customer.subscription.deleted)');
             }
           }
           break;
         }
-        case 'invoice.payment_succeeded': {
-          // Renewal — plan stays current. A yearly renewal uses up any
-          // referral reward that was applied to it.
+        case 'customer.subscription.updated': {
+          // Stripe has given up on the card (unpaid) or the subscription was
+          // cancelled outright. past_due is NOT a downgrade: retries continue.
+          const subscription = event.data.object;
+          if (['unpaid', 'canceled'].includes(subscription.status)) {
+            const userId = await userIdForCustomer(subscription.customer);
+            if (userId) {
+              await setUserPlan(userId, 'free');
+              console.log(`[billing] Downgraded to free via webhook (subscription ${subscription.status})`);
+            }
+          }
+          break;
+        }
+        case 'invoice.payment_failed': {
+          // Stripe retries a failed renewal over several days (Smart Retries).
+          // The member keeps access meanwhile; only customer.subscription.deleted
+          // or an unpaid/canceled update ends it.
           const invoice = event.data.object;
-          console.log('[billing] Invoice paid');
-          if (invoice.billing_reason === 'subscription_cycle' && invoice.customer) {
-            const { rows } = await pool.query('SELECT id FROM users WHERE stripe_customer_id = $1', [invoice.customer]);
-            if (rows.length) await referrals.onRenewalPaid(rows[0].id);
+          console.warn(`[billing] Renewal payment failed (attempt ${Number(invoice.attempt_count) || 1}) — plan unchanged while Stripe retries`);
+          break;
+        }
+        case 'invoice.paid':
+        case 'invoice.payment_succeeded': {
+          // A paid subscription invoice (first payment, renewal or a retry that
+          // finally succeeded) — make sure the member has their plan. The plan
+          // comes from the live subscription, so a stale event for an ended
+          // subscription grants nothing.
+          const invoice = event.data.object;
+          const subId = invoiceSubscriptionId(invoice);
+          const userId = await userIdForCustomer(invoice.customer);
+          if (subId && userId) {
+            const subscription = await stripe.subscriptions.retrieve(subId);
+            const planKey = planForSubscription(subscription);
+            if (planKey && LIVE_SUBSCRIPTION_STATUSES.includes(subscription.status)) {
+              await setUserPlan(userId, planKey);
+              console.log(`[billing] Plan '${planKey}' confirmed via webhook (${event.type})`);
+            } else if (!planKey) {
+              console.warn('[billing] Paid invoice for an unrecognised subscription price — plan unchanged');
+            }
+          }
+          // A yearly renewal uses up any referral reward applied to it. Only on
+          // payment_succeeded so the paired invoice.paid event doesn't count twice.
+          if (event.type === 'invoice.payment_succeeded' && invoice.billing_reason === 'subscription_cycle' && userId) {
+            await referrals.onRenewalPaid(userId);
           }
           break;
         }
@@ -299,7 +390,8 @@ router.post('/checkout', requireAuth, async (req, res) => {
     // Only new members get the first-year price; someone re-joining after
     // cancelling pays the normal yearly price.
     const { rows: priorRows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
-    const returning = !!(priorRows[0] && priorRows[0].stripe_customer_id);
+    const existingCustomer = (priorRows[0] && priorRows[0].stripe_customer_id) || null;
+    const returning = !!existingCustomer;
     const discounts = discount > 0 && !returning
       ? [{ coupon: (await ensureFirstYearCoupon(stripe)).id }]
       : undefined;
@@ -307,7 +399,11 @@ router.post('/checkout', requireAuth, async (req, res) => {
       mode: 'subscription',
       discounts,
       payment_method_types: ['card'],
-      customer_email: req.session.email || undefined,
+      // Reuse the member's Stripe customer so webhook lookups by
+      // stripe_customer_id keep matching (Stripe rejects customer + email).
+      ...(existingCustomer
+        ? { customer: existingCustomer }
+        : { customer_email: req.session.email || undefined }),
       line_items: [{
         quantity: 1,
         price_data: {
@@ -322,6 +418,8 @@ router.post('/checkout', requireAuth, async (req, res) => {
       }],
       ...checkoutUrls(baseUrl, planKey, returnTarget),
       metadata: { userId: String(req.session.userId), plan: planKey, interval },
+      // Carried on the subscription so renewal webhooks know the plan.
+      subscription_data: { metadata: { userId: String(req.session.userId), plan: planKey } },
     });
     // Save Stripe customer ID for webhook lookups
     if (session.customer) {
@@ -350,7 +448,8 @@ router.get('/success', requireAuth, async (req, res) => {
         stripeSession.payment_status === 'paid' &&
         PLANS[planKey] &&
         stripeSession.metadata &&
-        String(stripeSession.metadata.userId) === String(req.session.userId)
+        String(stripeSession.metadata.userId) === String(req.session.userId) &&
+        await sessionSubscriptionActive(stripe, stripeSession)
       ) {
         await setUserPlan(req.session.userId, planKey);
         await referrals.onPaid(req.session.userId, stripe, stripeSession.subscription || undefined);
@@ -387,6 +486,10 @@ router.get('/status', async (req, res) => {
 
     const stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
     const verdict = classifySession(stripeSession, req.session.userId);
+    if (verdict === 'paid' && !(await sessionSubscriptionActive(stripe, stripeSession))) {
+      // HEL-185: an old session for a subscription that has since ended.
+      return res.json({ state: 'failed', plan, demo: false, offer });
+    }
     if (verdict === 'paid') {
       const planKey = String(stripeSession.metadata.plan).toLowerCase();
       await setUserPlan(req.session.userId, planKey);
@@ -470,3 +573,5 @@ module.exports.noStripeRedirect = noStripeRedirect;
 module.exports.gstIncludedCents = gstIncludedCents;
 module.exports.offerSummary = offerSummary;
 module.exports.classifySession = classifySession;
+module.exports.planForSubscription = planForSubscription;
+module.exports.invoiceSubscriptionId = invoiceSubscriptionId;

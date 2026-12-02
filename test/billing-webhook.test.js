@@ -1,0 +1,371 @@
+'use strict';
+// Deterministic tests for the Stripe webhook and Checkout paths in
+// routes/billing.js (HEL-178, HEL-185). Stripe, the database and referrals are
+// stubbed through the require cache: no network, no database, no real keys.
+//
+// Covers: a failed renewal leaves the member on their plan; a successful retry
+// restores it (and keeps legacy Pro/Max plans); a cancelled subscription goes
+// to free; a missing webhook secret returns 503 so Stripe retries; Checkout
+// reuses the stored Stripe customer; an old Checkout session can't be replayed
+// to regain a plan once the subscription has ended.
+
+const assert = require('assert');
+const path = require('path');
+const express = require('express');
+
+// ─── Stubs ───────────────────────────────────────────────────────────────────
+
+// users: id → { plan, stripe_customer_id }
+const users = new Map();
+const planCalls = [];
+const usersStub = {
+  setUserPlan: async (id, plan) => {
+    planCalls.push([Number(id), plan]);
+    const u = users.get(Number(id));
+    if (u) u.plan = plan;
+  },
+};
+const poolStub = {
+  query: async (sql, params = []) => {
+    if (/SELECT id FROM users WHERE stripe_customer_id = \$1/.test(sql)) {
+      const rows = [...users.entries()]
+        .filter(([, u]) => u.stripe_customer_id === params[0])
+        .map(([id]) => ({ id }));
+      return { rows };
+    }
+    if (/SELECT plan, stripe_customer_id FROM users WHERE id = \$1/.test(sql)) {
+      const u = users.get(Number(params[0]));
+      return { rows: u ? [{ plan: u.plan, stripe_customer_id: u.stripe_customer_id }] : [] };
+    }
+    if (/SELECT plan FROM users WHERE id = \$1/.test(sql)) {
+      const u = users.get(Number(params[0]));
+      return { rows: u ? [{ plan: u.plan }] : [] };
+    }
+    if (/UPDATE users SET stripe_customer_id/.test(sql)) {
+      const u = users.get(Number(params[1]));
+      if (u) u.stripe_customer_id = params[0];
+      return { rows: [] };
+    }
+    throw new Error('Unexpected query in test: ' + sql);
+  },
+};
+const referralsStub = {
+  onPaid: async () => {},
+  onRenewalPaid: async () => {},
+  onRefund: async () => {},
+};
+
+// Fake Stripe: events are the JSON body; the signature must be 'good'.
+const subscriptions = new Map(); // id → subscription object
+const sessions = new Map();      // id → checkout session object
+const checkoutCreates = [];
+function fakeStripe() {
+  return {
+    webhooks: {
+      constructEvent(body, sig) {
+        if (sig !== 'good') throw new Error('bad signature');
+        return JSON.parse(Buffer.isBuffer(body) ? body.toString('utf8') : body);
+      },
+    },
+    subscriptions: {
+      retrieve: async (id) => {
+        const s = subscriptions.get(id);
+        if (!s) { const e = new Error('No such subscription'); e.statusCode = 404; throw e; }
+        return s;
+      },
+      list: async ({ customer, status }) => ({
+        data: [...subscriptions.values()].filter(s => s.customer === customer && (!status || s.status === status)),
+      }),
+    },
+    checkout: {
+      sessions: {
+        create: async (params) => { checkoutCreates.push(params); return { id: 'cs_new', url: 'https://checkout.stripe.test/cs_new', customer: params.customer || null }; },
+        retrieve: async (id) => sessions.get(id),
+      },
+    },
+    coupons: { retrieve: async (id) => ({ id }) },
+  };
+}
+
+function cache(rel, exports) {
+  const file = path.resolve(__dirname, rel);
+  require.cache[file] = { id: file, filename: file, loaded: true, exports };
+}
+cache('../db/users.js', usersStub);
+cache('../db/pool.js', poolStub);
+cache('../services/referrals.js', referralsStub);
+require.cache[require.resolve('stripe')] = {
+  id: 'stripe', filename: require.resolve('stripe'), loaded: true, exports: fakeStripe,
+};
+
+process.env.STRIPE_SECRET_KEY = 'sk_test_fake_for_unit_tests';
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_fake';
+process.env.BASE_URL = 'https://maal.test';
+
+const billing = require('../routes/billing');
+
+function makeApp(session) {
+  const app = express();
+  // Mirrors server.js: JSON/urlencoded parsing is skipped for the webhook.
+  app.use((req, res, next) => (req.path === '/billing/webhook' ? next() : express.urlencoded({ extended: false })(req, res, next)));
+  app.use((req, _res, next) => { req.session = session || {}; next(); });
+  app.use('/billing', billing);
+  return app;
+}
+
+async function request(app, method, url, { body, headers = {} } = {}) {
+  const server = app.listen(0);
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers, body, redirect: 'manual' });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* not JSON */ }
+    return { status: res.status, json, location: res.headers.get('location') };
+  } finally {
+    server.close();
+  }
+}
+
+function sendEvent(app, event, sig = 'good') {
+  return request(app, 'POST', '/billing/webhook', {
+    body: JSON.stringify(event),
+    headers: { 'Content-Type': 'application/json', 'stripe-signature': sig },
+  });
+}
+
+// A subscription shaped like the ones Checkout creates (price_data line item).
+function sub(id, customer, status, { amount = 4999, interval = 'year', metadata = {} } = {}) {
+  return {
+    id, object: 'subscription', customer, status, metadata,
+    items: { data: [{ price: { unit_amount: amount, currency: 'aud', recurring: { interval } } }] },
+  };
+}
+// Invoice in the current API shape (parent.subscription_details) or the legacy one.
+function invoice(customer, subscriptionId, { legacy = false, billing_reason = 'subscription_cycle', attempt_count = 1 } = {}) {
+  const base = { id: 'in_' + subscriptionId, object: 'invoice', customer, billing_reason, attempt_count };
+  return legacy
+    ? { ...base, subscription: subscriptionId }
+    : { ...base, parent: { type: 'subscription_details', subscription_details: { subscription: subscriptionId } } };
+}
+
+function reset() {
+  users.clear(); subscriptions.clear(); sessions.clear();
+  planCalls.length = 0; checkoutCreates.length = 0;
+}
+
+let passed = 0;
+let failed = 0;
+async function test(name, fn) {
+  reset();
+  try { await fn(); console.log(`  ✓ ${name}`); passed++; }
+  catch (e) { console.error(`  ✗ ${name}`); console.error(`    ${e.stack || e.message}`); failed++; }
+}
+
+(async () => {
+  const app = makeApp();
+
+  console.log('\nbilling webhook: renewal failure and retry (HEL-178)');
+
+  await test('invoice.payment_failed leaves a paying member on their plan', async () => {
+    users.set(1, { plan: 'member', stripe_customer_id: 'cus_1' });
+    subscriptions.set('sub_1', sub('sub_1', 'cus_1', 'past_due'));
+    const r = await sendEvent(app, { id: 'evt_1', type: 'invoice.payment_failed', data: { object: invoice('cus_1', 'sub_1') } });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(users.get(1).plan, 'member');
+    assert.deepStrictEqual(planCalls, []);
+  });
+
+  await test('a successful retry restores a member who had been set to free', async () => {
+    users.set(2, { plan: 'free', stripe_customer_id: 'cus_2' });
+    subscriptions.set('sub_2', sub('sub_2', 'cus_2', 'active'));
+    const r = await sendEvent(app, { id: 'evt_2', type: 'invoice.payment_succeeded', data: { object: invoice('cus_2', 'sub_2') } });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(users.get(2).plan, 'member');
+  });
+
+  await test('fail, then retry success: member throughout', async () => {
+    users.set(3, { plan: 'member', stripe_customer_id: 'cus_3' });
+    subscriptions.set('sub_3', sub('sub_3', 'cus_3', 'past_due'));
+    await sendEvent(app, { id: 'evt_3a', type: 'invoice.payment_failed', data: { object: invoice('cus_3', 'sub_3') } });
+    assert.strictEqual(users.get(3).plan, 'member');
+    subscriptions.get('sub_3').status = 'active';
+    await sendEvent(app, { id: 'evt_3b', type: 'invoice.payment_succeeded', data: { object: invoice('cus_3', 'sub_3', { legacy: true }) } });
+    assert.strictEqual(users.get(3).plan, 'member');
+  });
+
+  await test('the plan comes from subscription metadata when present', async () => {
+    users.set(4, { plan: 'free', stripe_customer_id: 'cus_4' });
+    subscriptions.set('sub_4', sub('sub_4', 'cus_4', 'active', { amount: 1, metadata: { plan: 'member' } }));
+    await sendEvent(app, { id: 'evt_4', type: 'invoice.paid', data: { object: invoice('cus_4', 'sub_4') } });
+    assert.strictEqual(users.get(4).plan, 'member');
+  });
+
+  await test('legacy Pro (monthly) and Max (yearly) renewals keep their own plan', async () => {
+    users.set(5, { plan: 'pro', stripe_customer_id: 'cus_5' });
+    users.set(6, { plan: 'max', stripe_customer_id: 'cus_6' });
+    subscriptions.set('sub_5', sub('sub_5', 'cus_5', 'active', { amount: 2000, interval: 'month' }));
+    subscriptions.set('sub_6', sub('sub_6', 'cus_6', 'active', { amount: 200000, interval: 'year' }));
+    await sendEvent(app, { id: 'evt_5', type: 'invoice.payment_succeeded', data: { object: invoice('cus_5', 'sub_5') } });
+    await sendEvent(app, { id: 'evt_6', type: 'invoice.payment_succeeded', data: { object: invoice('cus_6', 'sub_6') } });
+    assert.strictEqual(users.get(5).plan, 'pro');
+    assert.strictEqual(users.get(6).plan, 'max');
+  });
+
+  await test('an unrecognised price never changes the plan', async () => {
+    users.set(7, { plan: 'pro', stripe_customer_id: 'cus_7' });
+    subscriptions.set('sub_7', sub('sub_7', 'cus_7', 'active', { amount: 12345 }));
+    await sendEvent(app, { id: 'evt_7', type: 'invoice.payment_succeeded', data: { object: invoice('cus_7', 'sub_7') } });
+    assert.strictEqual(users.get(7).plan, 'pro');
+    assert.deepStrictEqual(planCalls, []);
+  });
+
+  await test('a stale payment_succeeded for an ended subscription grants nothing', async () => {
+    users.set(8, { plan: 'free', stripe_customer_id: 'cus_8' });
+    subscriptions.set('sub_8', sub('sub_8', 'cus_8', 'canceled'));
+    await sendEvent(app, { id: 'evt_8', type: 'invoice.payment_succeeded', data: { object: invoice('cus_8', 'sub_8') } });
+    assert.strictEqual(users.get(8).plan, 'free');
+  });
+
+  console.log('\nbilling webhook: cancellation');
+
+  await test('customer.subscription.deleted moves the member to free', async () => {
+    users.set(10, { plan: 'member', stripe_customer_id: 'cus_10' });
+    const s = sub('sub_10', 'cus_10', 'canceled');
+    const r = await sendEvent(app, { id: 'evt_10', type: 'customer.subscription.deleted', data: { object: s } });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(users.get(10).plan, 'free');
+  });
+
+  await test('subscription.deleted keeps the plan while another subscription is still active', async () => {
+    users.set(11, { plan: 'member', stripe_customer_id: 'cus_11' });
+    subscriptions.set('sub_11b', sub('sub_11b', 'cus_11', 'active'));
+    await sendEvent(app, { id: 'evt_11', type: 'customer.subscription.deleted', data: { object: sub('sub_11a', 'cus_11', 'canceled') } });
+    assert.strictEqual(users.get(11).plan, 'member');
+  });
+
+  await test('subscription.updated to unpaid or canceled moves to free; past_due does not', async () => {
+    users.set(12, { plan: 'member', stripe_customer_id: 'cus_12' });
+    await sendEvent(app, { id: 'evt_12a', type: 'customer.subscription.updated', data: { object: sub('sub_12', 'cus_12', 'past_due') } });
+    assert.strictEqual(users.get(12).plan, 'member');
+    await sendEvent(app, { id: 'evt_12b', type: 'customer.subscription.updated', data: { object: sub('sub_12', 'cus_12', 'unpaid') } });
+    assert.strictEqual(users.get(12).plan, 'free');
+    users.set(13, { plan: 'pro', stripe_customer_id: 'cus_13' });
+    await sendEvent(app, { id: 'evt_13', type: 'customer.subscription.updated', data: { object: sub('sub_13', 'cus_13', 'canceled', { amount: 2000, interval: 'month' }) } });
+    assert.strictEqual(users.get(13).plan, 'free');
+  });
+
+  console.log('\nbilling webhook: configuration and signature');
+
+  await test('missing STRIPE_WEBHOOK_SECRET returns 503 so Stripe retries', async () => {
+    const saved = process.env.STRIPE_WEBHOOK_SECRET;
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    try {
+      users.set(20, { plan: 'member', stripe_customer_id: 'cus_20' });
+      const r = await sendEvent(app, { id: 'evt_20', type: 'customer.subscription.deleted', data: { object: sub('sub_20', 'cus_20', 'canceled') } });
+      assert.strictEqual(r.status, 503);
+      assert.strictEqual(users.get(20).plan, 'member');
+    } finally {
+      process.env.STRIPE_WEBHOOK_SECRET = saved;
+    }
+  });
+
+  await test('missing STRIPE_SECRET_KEY returns 503 so Stripe retries', async () => {
+    const saved = process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_SECRET_KEY;
+    try {
+      const r = await sendEvent(app, { id: 'evt_21', type: 'invoice.payment_succeeded', data: { object: invoice('cus_x', 'sub_x') } });
+      assert.strictEqual(r.status, 503);
+    } finally {
+      process.env.STRIPE_SECRET_KEY = saved;
+    }
+  });
+
+  await test('a bad signature is rejected with 400 and changes nothing', async () => {
+    users.set(22, { plan: 'member', stripe_customer_id: 'cus_22' });
+    const r = await sendEvent(app, { id: 'evt_22', type: 'customer.subscription.deleted', data: { object: sub('sub_22', 'cus_22', 'canceled') } }, 'forged');
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual(users.get(22).plan, 'member');
+  });
+
+  console.log('\nbilling checkout: reuse the Stripe customer');
+
+  await test('a returning member checks out on their existing Stripe customer', async () => {
+    users.set(30, { plan: 'free', stripe_customer_id: 'cus_30' });
+    const r = await request(makeApp({ userId: 30, email: 'returning@example.test' }), 'POST', '/billing/checkout', {
+      body: 'plan=member', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    assert.strictEqual(r.status, 303);
+    const p = checkoutCreates[0];
+    assert.strictEqual(p.customer, 'cus_30');
+    assert.strictEqual(p.customer_email, undefined, 'Stripe rejects customer and customer_email together');
+    assert.strictEqual(p.discounts, undefined, 'returning members pay the normal price');
+    assert.deepStrictEqual(p.subscription_data.metadata, { userId: '30', plan: 'member' });
+  });
+
+  await test('a new member checks out by email with the first-year coupon', async () => {
+    users.set(31, { plan: 'free', stripe_customer_id: null });
+    await request(makeApp({ userId: 31, email: 'new@example.test' }), 'POST', '/billing/checkout', {
+      body: 'plan=member', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    const p = checkoutCreates[0];
+    assert.strictEqual(p.customer, undefined);
+    assert.strictEqual(p.customer_email, 'new@example.test');
+    assert.ok(Array.isArray(p.discounts) && p.discounts.length === 1);
+  });
+
+  console.log('\nbilling success/status: no replay of an old session (HEL-185)');
+
+  const oldSession = { id: 'cs_old', customer: 'cus_40', subscription: 'sub_40', payment_status: 'paid', status: 'complete', metadata: { userId: '40', plan: 'member' } };
+
+  await test('/billing/success refuses a paid session whose subscription has ended', async () => {
+    users.set(40, { plan: 'free', stripe_customer_id: 'cus_40' });
+    sessions.set('cs_old', oldSession);
+    subscriptions.set('sub_40', sub('sub_40', 'cus_40', 'canceled'));
+    const r = await request(makeApp({ userId: 40 }), 'GET', '/billing/success?session_id=cs_old');
+    assert.strictEqual(r.status, 302);
+    assert.strictEqual(r.location, '/app/billing?billing=error');
+    assert.strictEqual(users.get(40).plan, 'free');
+  });
+
+  await test('/billing/status refuses a paid session whose subscription has ended', async () => {
+    users.set(40, { plan: 'free', stripe_customer_id: 'cus_40' });
+    sessions.set('cs_old', oldSession);
+    subscriptions.set('sub_40', sub('sub_40', 'cus_40', 'canceled'));
+    const r = await request(makeApp({ userId: 40 }), 'GET', '/billing/status?session_id=cs_old');
+    assert.strictEqual(r.status, 200);
+    assert.notStrictEqual(r.json.state, 'active');
+    assert.strictEqual(users.get(40).plan, 'free');
+  });
+
+  await test('/billing/success and /billing/status still activate a live subscription', async () => {
+    users.set(40, { plan: 'free', stripe_customer_id: null });
+    sessions.set('cs_old', oldSession);
+    subscriptions.set('sub_40', sub('sub_40', 'cus_40', 'active'));
+    const r = await request(makeApp({ userId: 40 }), 'GET', '/billing/status?session_id=cs_old');
+    assert.strictEqual(r.json.state, 'active');
+    assert.strictEqual(users.get(40).plan, 'member');
+    users.get(40).plan = 'free';
+    const s = await request(makeApp({ userId: 40 }), 'GET', '/billing/success?session_id=cs_old');
+    assert.strictEqual(s.location, '/app/billing?billing=success&plan=member');
+    assert.strictEqual(users.get(40).plan, 'member');
+  });
+
+  console.log('\nbilling: planForSubscription (pure)');
+
+  await test('maps subscription prices to plans, legacy plans included', async () => {
+    const f = billing.planForSubscription;
+    assert.strictEqual(f(sub('s', 'c', 'active')), 'member');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 2000, interval: 'month' })), 'pro');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 20000, interval: 'year' })), 'pro');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 20000, interval: 'month' })), 'max');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 200000, interval: 'year' })), 'max');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 999 })), null);
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 999, metadata: { plan: 'MAX' } })), 'max');
+    assert.strictEqual(f(sub('s', 'c', 'active', { metadata: { plan: 'free' } })), 'member', 'metadata only counts if it names a plan');
+    assert.strictEqual(f(null), null);
+  });
+
+  console.log(`\n${passed} passed, ${failed} failed\n`);
+  process.exit(failed ? 1 : 0);
+})();
