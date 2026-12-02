@@ -2,7 +2,7 @@
 
 // Opt-in PostgreSQL contract test for household membership consent (HEL-184).
 // It recreates only a local *_test database:
-//   DATABASE_URL=postgres://user:pass@localhost:5432/maal_test node test/household-consent-db.test.js
+//   DATABASE_URL=postgres://localhost:5432/maal_test npm run test:household-consent-db
 const assert = require('assert');
 const { Pool } = require('pg');
 
