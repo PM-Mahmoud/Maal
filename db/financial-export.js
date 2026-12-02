@@ -27,12 +27,13 @@ async function loadFinancialExport(userId) {
     `SELECT h.id,h.name,h.created_by,h.created_at,hm.role,hm.ownership
        FROM households h
        JOIN household_members hm ON hm.household_id=h.id
-      WHERE hm.user_id=$1 ORDER BY h.id`, [userId]
+      WHERE hm.user_id=$1 AND hm.status='active' ORDER BY h.id`, [userId]
   )).rows;
   data.household_members = (await pool.query(
     `SELECT hm.household_id,hm.user_id,hm.role,hm.ownership,hm.joined_at
        FROM household_members hm
-      WHERE hm.household_id IN (SELECT household_id FROM household_members WHERE user_id=$1)
+      WHERE hm.status='active'
+        AND hm.household_id IN (SELECT household_id FROM household_members WHERE user_id=$1 AND status='active')
       ORDER BY hm.household_id,hm.user_id`, [userId]
   )).rows;
   data.access_grants = (await pool.query(

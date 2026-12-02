@@ -11,6 +11,12 @@ const {
 } = require('../lib/collaboration');
 const { summarizeCanonicalSnapshot, summarizeCanonicalAllocation, valuationFreshness } = require('../lib/canonical-wealth');
 
+// Household membership is invite-and-accept (HEL-184). A household_members
+// row only grants access while status = 'active', and a member only becomes
+// active by accepting an invite sent to their own email address. Every read
+// below checks status = 'active' for the viewer and for each member whose
+// data or details it returns.
+
 async function createHousehold(userId, name) {
   const client = await pool.connect();
   try {
@@ -20,7 +26,7 @@ async function createHousehold(userId, name) {
       [normalizeHouseholdName(name), userId]
     )).rows[0];
     await client.query(
-      "INSERT INTO household_members(household_id,user_id,role,ownership) VALUES($1,$2,'owner',100)",
+      "INSERT INTO household_members(household_id,user_id,role,ownership,status) VALUES($1,$2,'owner',100,'active')",
       [household.id, userId]
     );
     await client.query('COMMIT');
@@ -38,7 +44,7 @@ async function listHouseholds(userId) {
     `SELECT h.*, hm.role, hm.ownership
        FROM households h
        JOIN household_members hm ON hm.household_id = h.id
-      WHERE hm.user_id = $1
+      WHERE hm.user_id = $1 AND hm.status = 'active'
       ORDER BY h.created_at`,
     [userId]
   )).rows;
@@ -49,7 +55,7 @@ async function getHousehold(householdId, userId) {
     `SELECT h.*, hm.role, hm.ownership
        FROM households h
        JOIN household_members hm ON hm.household_id = h.id
-      WHERE h.id = $1 AND hm.user_id = $2`,
+      WHERE h.id = $1 AND hm.user_id = $2 AND hm.status = 'active'`,
     [householdId, userId]
   )).rows[0];
   if (!household) return null;
@@ -58,32 +64,116 @@ async function getHousehold(householdId, userId) {
     `SELECT hm.household_id, hm.user_id, u.email, u.name, hm.role, hm.ownership, hm.joined_at
        FROM household_members hm
        JOIN users u ON u.id = hm.user_id
-      WHERE hm.household_id = $1
+      WHERE hm.household_id = $1 AND hm.status = 'active'
       ORDER BY CASE WHEN hm.role = 'owner' THEN 0 ELSE 1 END, hm.joined_at, hm.user_id`,
     [householdId]
   )).rows;
-  return { ...household, members };
+  // Pending invites are shown to the owner only, and only as typed: no join
+  // to users, so an invite never confirms an account, a name or a user id.
+  const invites = household.role === 'owner' ? (await pool.query(
+    `SELECT id, household_id, invitee_email, ownership, status, created_at
+       FROM household_invites
+      WHERE household_id = $1 AND status = 'pending'
+      ORDER BY created_at, id`,
+    [householdId]
+  )).rows : [];
+  return { ...household, members, invites };
 }
 
-async function addMember(householdId, actorId, userId, ownership = 100) {
+const INVITE_COLUMNS = 'id,household_id,invitee_email,ownership,status,created_at';
+
+async function inviteMember(householdId, actorId, email, ownership = 100) {
   const share = normalizeOwnership(ownership);
-  if (String(actorId) === String(userId)) return null;
+  const inviteeEmail = normalizeEmail(email);
+  const actor = (await pool.query('SELECT email FROM users WHERE id = $1', [actorId])).rows[0];
+  if (actor && normalizeEmail(actor.email) === inviteeEmail) {
+    throw new Error('Invalid invite: you cannot invite yourself.');
+  }
   return (await pool.query(
-    `INSERT INTO household_members(household_id,user_id,role,ownership)
-     SELECT $1, $3, 'member', $4
-       FROM households h
-      WHERE h.id = $1
+    `INSERT INTO household_invites(household_id,invitee_email,invited_by,ownership)
+     SELECT $1, $3, $2, $4
+      WHERE EXISTS (
+        SELECT 1 FROM household_members owner
+         WHERE owner.household_id = $1 AND owner.user_id = $2
+           AND owner.role = 'owner' AND owner.status = 'active'
+      )
+     ON CONFLICT (household_id,invitee_email) WHERE status = 'pending'
+     DO UPDATE SET ownership = EXCLUDED.ownership, invited_by = EXCLUDED.invited_by
+     RETURNING ${INVITE_COLUMNS}`,
+    [householdId, actorId, inviteeEmail, share]
+  )).rows[0] || null;
+}
+
+async function listHouseholdInvites(userId) {
+  return (await pool.query(
+    `SELECT i.id, i.household_id, h.name AS household_name, i.ownership, i.status, i.created_at,
+            inviter.name AS invited_by_name
+       FROM household_invites i
+       JOIN households h ON h.id = i.household_id
+       LEFT JOIN users inviter ON inviter.id = i.invited_by
+      WHERE i.status = 'pending'
+        AND i.invitee_email = (SELECT LOWER(email) FROM users WHERE id = $1)
+      ORDER BY i.created_at DESC`,
+    [userId]
+  )).rows;
+}
+
+async function acceptHouseholdInvite(inviteId, userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const invite = (await client.query(
+      `UPDATE household_invites
+          SET status = 'accepted', invitee_user_id = $2, responded_at = NOW()
+        WHERE id = $1 AND status = 'pending'
+          AND invitee_email = (SELECT LOWER(email) FROM users WHERE id = $2)
+        RETURNING household_id, ownership`,
+      [inviteId, userId]
+    )).rows[0];
+    if (!invite) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const member = (await client.query(
+      `INSERT INTO household_members(household_id,user_id,role,ownership,status)
+       VALUES ($1,$2,'member',$3,'active')
+       ON CONFLICT (household_id,user_id) DO UPDATE SET status = 'active'
+       RETURNING household_id,user_id,role,ownership,status,joined_at`,
+      [invite.household_id, userId, invite.ownership]
+    )).rows[0];
+    await client.query('COMMIT');
+    return member;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function declineHouseholdInvite(inviteId, userId) {
+  return (await pool.query(
+    `UPDATE household_invites
+        SET status = 'declined', invitee_user_id = $2, responded_at = NOW()
+      WHERE id = $1 AND status = 'pending'
+        AND invitee_email = (SELECT LOWER(email) FROM users WHERE id = $2)
+      RETURNING id, household_id, status`,
+    [inviteId, userId]
+  )).rows[0] || null;
+}
+
+async function revokeHouseholdInvite(householdId, actorId, inviteId) {
+  return (await pool.query(
+    `UPDATE household_invites invite
+        SET status = 'revoked', responded_at = NOW()
+      WHERE invite.id = $3 AND invite.household_id = $1 AND invite.status = 'pending'
         AND EXISTS (
           SELECT 1 FROM household_members owner
-           WHERE owner.household_id = $1 AND owner.user_id = $2 AND owner.role = 'owner'
+           WHERE owner.household_id = $1 AND owner.user_id = $2
+             AND owner.role = 'owner' AND owner.status = 'active'
         )
-     ON CONFLICT (household_id,user_id)
-     DO UPDATE SET ownership = CASE
-       WHEN household_members.role = 'owner' THEN household_members.ownership
-       ELSE EXCLUDED.ownership
-     END
-     RETURNING *`,
-    [householdId, actorId, userId, share]
+      RETURNING invite.id, invite.household_id, invite.status`,
+    [householdId, actorId, inviteId]
   )).rows[0] || null;
 }
 
@@ -95,54 +185,91 @@ async function updateMemberOwnership(householdId, actorId, userId, ownership) {
        FROM household_members owner
       WHERE member.household_id = $1
         AND member.user_id = $3
+        AND member.status = 'active'
         AND owner.household_id = $1
         AND owner.user_id = $2
         AND owner.role = 'owner'
+        AND owner.status = 'active'
         AND member.role = 'member'
       RETURNING member.*`,
     [householdId, actorId, userId, share]
   )).rows[0] || null;
 }
 
-async function removeMember(householdId, actorId, userId) {
-  return (await pool.query(
-    `DELETE FROM household_members member
-      USING household_members owner
-      WHERE member.household_id = $1
-        AND member.user_id = $3
-        AND member.role = 'member'
-        AND owner.household_id = $1
-        AND owner.user_id = $2
-        AND owner.role = 'owner'
-      RETURNING member.*`,
-    [householdId, actorId, userId]
-  )).rows[0] || null;
+// Deletes a non-owner membership and withdraws the household allocations of
+// that member's own subjects. Allocations naming the member as a co-owner are
+// removed by the ownership_household_member_fk cascade.
+async function deleteMembership(householdId, userId, ownerId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const removed = (await client.query(
+      `DELETE FROM household_members member
+        WHERE member.household_id = $1
+          AND member.user_id = $2
+          AND member.role = 'member'
+          AND ($3::bigint IS NULL OR EXISTS (
+            SELECT 1 FROM household_members owner
+             WHERE owner.household_id = $1 AND owner.user_id = $3
+               AND owner.role = 'owner' AND owner.status = 'active'
+          ))
+        RETURNING member.household_id, member.user_id`,
+      [householdId, userId, ownerId]
+    )).rows[0];
+    if (!removed) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query(
+      `UPDATE ownership_interests
+          SET effective_to = NOW(), updated_at = NOW()
+        WHERE household_id = $1 AND user_id = $2 AND effective_to IS NULL`,
+      [householdId, userId]
+    );
+    await client.query('COMMIT');
+    return removed;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
+async function removeMember(householdId, actorId, userId) {
+  return deleteMembership(householdId, userId, actorId);
+}
+
+async function leaveHousehold(householdId, userId) {
+  return deleteMembership(householdId, userId, null);
+}
+
+// A member's subjects are only ever allocated by that member: the actor must
+// be the subject's owner and an active member, and every allocation must name
+// an active member. Nobody can place another user's assets in a household.
 async function replaceHouseholdOwnership(householdId, actorId, subjectOwnerUserId, subjectType, subjectKey, values) {
   const allocations = normalizeOwnershipAllocations(values);
+  if (String(actorId) !== String(subjectOwnerUserId)) return null;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const allowed = await client.query(
       `SELECT EXISTS (
-         SELECT 1 FROM household_members owner
-          WHERE owner.household_id = $1 AND owner.user_id = $2 AND owner.role = 'owner'
-       ) AS actor_is_owner,
-       EXISTS (
          SELECT 1 FROM household_members subject_owner
-          WHERE subject_owner.household_id = $1 AND subject_owner.user_id = $3
+          WHERE subject_owner.household_id = $1 AND subject_owner.user_id = $2
+            AND subject_owner.status = 'active'
        ) AS subject_owner_is_member,
        EXISTS (
          SELECT 1 FROM valuations
-          WHERE user_id = $3 AND subject_type = $4 AND subject_key = $5
+          WHERE user_id = $2 AND subject_type = $3 AND subject_key = $4
        ) AS subject_exists,
        (SELECT COUNT(*)::int FROM household_members member
-         WHERE member.household_id = $1 AND member.user_id = ANY($6::bigint[])) AS allocation_members`,
-      [householdId, actorId, subjectOwnerUserId, subjectType, subjectKey, allocations.map((row) => row.userId)]
+         WHERE member.household_id = $1 AND member.user_id = ANY($5::bigint[])
+           AND member.status = 'active') AS allocation_members`,
+      [householdId, subjectOwnerUserId, subjectType, subjectKey, allocations.map((row) => row.userId)]
     );
     const guard = allowed.rows[0];
-    if (!guard.actor_is_owner || !guard.subject_owner_is_member || !guard.subject_exists ||
+    if (!guard.subject_owner_is_member || !guard.subject_exists ||
         guard.allocation_members !== allocations.length) {
       await client.query('ROLLBACK');
       return null;
@@ -186,7 +313,8 @@ async function replaceHouseholdOwnership(householdId, actorId, subjectOwnerUserI
 
 async function getHouseholdCanonicalSnapshot(householdId, userId) {
   const member = (await pool.query(
-    'SELECT role FROM household_members WHERE household_id = $1 AND user_id = $2',
+    `SELECT viewer.role FROM household_members viewer
+      WHERE viewer.household_id = $1 AND viewer.user_id = $2 AND viewer.status = 'active'`,
     [householdId, userId]
   )).rows[0];
   if (!member) return null;
@@ -201,10 +329,12 @@ async function getHouseholdCanonicalSnapshot(householdId, userId) {
           AND EXISTS (
             SELECT 1 FROM household_members viewer
              WHERE viewer.household_id = oi.household_id AND viewer.user_id = $2
+               AND viewer.status = 'active'
           )
           AND EXISTS (
             SELECT 1 FROM household_members subject_owner
              WHERE subject_owner.household_id = oi.household_id AND subject_owner.user_id = oi.user_id
+               AND subject_owner.status = 'active'
           )
           AND (oi.effective_to IS NULL OR oi.effective_to > NOW())
         ORDER BY v.as_of, v.created_at, v.id`,
@@ -215,14 +345,17 @@ async function getHouseholdCanonicalSnapshot(householdId, userId) {
          FROM ownership_interests oi
          JOIN household_members hm
            ON hm.household_id = oi.household_id AND hm.user_id = oi.owner_user_id
+          AND hm.status = 'active'
         WHERE oi.household_id = $1 AND oi.effective_from <= NOW()
           AND EXISTS (
             SELECT 1 FROM household_members viewer
              WHERE viewer.household_id = oi.household_id AND viewer.user_id = $2
+               AND viewer.status = 'active'
           )
           AND EXISTS (
             SELECT 1 FROM household_members subject_owner
              WHERE subject_owner.household_id = oi.household_id AND subject_owner.user_id = oi.user_id
+               AND subject_owner.status = 'active'
           )
           AND (oi.effective_to IS NULL OR oi.effective_to > NOW())
         ORDER BY oi.created_at, oi.id`,
@@ -239,10 +372,12 @@ async function getHouseholdCanonicalSnapshot(householdId, userId) {
           AND EXISTS (
             SELECT 1 FROM household_members viewer
              WHERE viewer.household_id = oi.household_id AND viewer.user_id = $2
+               AND viewer.status = 'active'
           )
           AND EXISTS (
             SELECT 1 FROM household_members subject_owner
              WHERE subject_owner.household_id = oi.household_id AND subject_owner.user_id = oi.user_id
+               AND subject_owner.status = 'active'
           )
           AND (oi.effective_to IS NULL OR oi.effective_to > NOW())
         ORDER BY h.as_of DESC, h.id DESC`,
@@ -424,9 +559,14 @@ module.exports = {
   createHousehold,
   listHouseholds,
   getHousehold,
-  addMember,
+  inviteMember,
+  listHouseholdInvites,
+  acceptHouseholdInvite,
+  declineHouseholdInvite,
+  revokeHouseholdInvite,
   updateMemberOwnership,
   removeMember,
+  leaveHousehold,
   replaceHouseholdOwnership,
   getHouseholdCanonicalSnapshot,
   createGrant,
