@@ -100,7 +100,7 @@ test('database access methods keep owner, member, grant and vault links tenant-s
   assert.match(source, /grantee_user_id = \$1/);
   assert.match(source, /vault_files\.id = \$2 AND vault_files\.user_id = \$1/);
   assert.match(source, /d\.id = \$1 AND d\.user_id = \$2/);
-  assert.match(source, /subject_owner\.household_id = \$1 AND subject_owner\.user_id = \$3/);
+  assert.match(source, /subject_owner\.household_id = \$1 AND subject_owner\.user_id = \$2/);
   assert.match(source, /oi\.household_id = \$1/);
 });
 

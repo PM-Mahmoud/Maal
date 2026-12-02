@@ -38,6 +38,7 @@ async function main() {
     await require('../migrations/1750800000000_asset_tables').up(admin);
     await require('../migrations/1755500000000_canonical_wealth').up(admin);
     await require('../migrations/1757430000074_household_ownership').up(admin);
+    await require('../migrations/1764600610000_household_member_consent').up(admin);
 
     const firstUser = (await admin.query("INSERT INTO users(email,name) VALUES('owner@example.com','Owner') RETURNING id")).rows[0].id;
     const secondUser = (await admin.query("INSERT INTO users(email,name) VALUES('adviser@example.com','Adviser') RETURNING id")).rows[0].id;
@@ -54,9 +55,11 @@ async function main() {
     const household = await collaboration.createHousehold(firstUser, '  Family wealth ');
     assert.equal((await collaboration.listHouseholds(secondUser)).length, 0, 'membership must not be implicit');
     assert.equal(await collaboration.getHousehold(household.id, secondUser), null, 'non-members cannot inspect a household');
-    assert.ok(await collaboration.addMember(household.id, firstUser, secondUser, 50));
+    const invite = await collaboration.inviteMember(household.id, firstUser, 'adviser@example.com', 50);
+    assert.equal(await collaboration.getHousehold(household.id, secondUser), null, 'pending invitees cannot inspect a household');
+    assert.ok(await collaboration.acceptHouseholdInvite(invite.id, secondUser));
     assert.equal((await collaboration.getHousehold(household.id, secondUser)).members.length, 2);
-    assert.equal(await collaboration.addMember(household.id, secondUser, thirdUser), null, 'members cannot manage membership');
+    assert.equal(await collaboration.inviteMember(household.id, secondUser, 'other@example.com'), null, 'members cannot manage membership');
     assert.equal(await collaboration.updateMemberOwnership(household.id, secondUser, thirdUser, 25), null);
     assert.equal((await collaboration.updateMemberOwnership(household.id, firstUser, secondUser, 60)).ownership, '60.00');
     assert.equal(await collaboration.removeMember(household.id, secondUser, thirdUser), null);

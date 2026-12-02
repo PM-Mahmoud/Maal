@@ -13,6 +13,7 @@ const {
   normalizeHouseholdName,
   normalizeOwnership,
   normalizeOwnershipAllocations,
+  normalizeHouseholdInvite,
   normalizeGrant,
   isDeletionConfirmed,
 } = require('../lib/collaboration');
@@ -36,7 +37,7 @@ function bodyData(req) {
 }
 
 function sendError(res, error, fallback = 'Could not update collaboration settings.') {
-  const status = error.statusCode || (/^(Household name|Ownership|Household ownership|At least one household|Each ownership|A household member|A valid grantee|Grant role|Grant scopes|Grant expiry|Tax year|Document type|Invalid)/.test(error.message) ? 400 : 500);
+  const status = error.statusCode || (/^(Household name|Ownership|Household ownership|At least one household|Each ownership|A household member|A valid (grantee|invitee)|Grant role|Grant scopes|Grant expiry|Tax year|Document type|Invalid)/.test(error.message) ? 400 : 500);
   if (status >= 500) console.error('[collaboration]', safeError(error));
   res.status(status).json({ error: status < 500 ? error.message : fallback });
 }
@@ -63,18 +64,62 @@ async function getHouseholdHandler(req, res) {
   } catch (error) { sendError(res, error, 'Could not load household.'); }
 }
 
+// Invites by email; the invitee becomes a member only by accepting.
 async function addMemberHandler(req, res) {
   const actorId = currentUserId(req, res); if (!actorId) return;
   try {
-    const data = bodyData(req);
-    const userId = positiveId(data.userId || data.user_id, 'member user id');
-    const row = await collaborationDb.addMember(
-      positiveId(req.params.householdId, 'household id'), actorId, userId,
-      normalizeOwnership(data.ownership)
+    const invite = normalizeHouseholdInvite(bodyData(req));
+    const row = await collaborationDb.inviteMember(
+      positiveId(req.params.householdId, 'household id'), actorId, invite.email, invite.ownership
     );
-    if (!row) return res.status(403).json({ error: 'Only the household owner can add members.' });
+    if (!row) return res.status(403).json({ error: 'Only the household owner can invite members.' });
     res.status(201).json(row);
   } catch (error) { sendError(res, error); }
+}
+
+async function revokeHouseholdInviteHandler(req, res) {
+  const actorId = currentUserId(req, res); if (!actorId) return;
+  try {
+    const row = await collaborationDb.revokeHouseholdInvite(
+      positiveId(req.params.householdId, 'household id'), actorId,
+      positiveId(req.params.inviteId, 'invite id')
+    );
+    if (!row) return res.status(404).json({ error: 'Pending invite not found.' });
+    res.json(row);
+  } catch (error) { sendError(res, error, 'Could not withdraw the invite.'); }
+}
+
+async function listHouseholdInvitesHandler(req, res) {
+  const userId = currentUserId(req, res); if (!userId) return;
+  try { res.json(await collaborationDb.listHouseholdInvites(userId)); }
+  catch (error) { sendError(res, error, 'Could not load household invites.'); }
+}
+
+async function acceptHouseholdInviteHandler(req, res) {
+  const userId = currentUserId(req, res); if (!userId) return;
+  try {
+    const row = await collaborationDb.acceptHouseholdInvite(positiveId(req.params.inviteId, 'invite id'), userId);
+    if (!row) return res.status(404).json({ error: 'Pending invite not found.' });
+    res.json(row);
+  } catch (error) { sendError(res, error, 'Could not accept the invite.'); }
+}
+
+async function declineHouseholdInviteHandler(req, res) {
+  const userId = currentUserId(req, res); if (!userId) return;
+  try {
+    const row = await collaborationDb.declineHouseholdInvite(positiveId(req.params.inviteId, 'invite id'), userId);
+    if (!row) return res.status(404).json({ error: 'Pending invite not found.' });
+    res.json(row);
+  } catch (error) { sendError(res, error, 'Could not decline the invite.'); }
+}
+
+async function leaveHouseholdHandler(req, res) {
+  const userId = currentUserId(req, res); if (!userId) return;
+  try {
+    const row = await collaborationDb.leaveHousehold(positiveId(req.params.householdId, 'household id'), userId);
+    if (!row) return res.status(404).json({ error: 'Household membership not found. Owners cannot leave their own household.' });
+    res.json({ ok: true });
+  } catch (error) { sendError(res, error, 'Could not leave the household.'); }
 }
 
 async function updateMemberHandler(req, res) {
@@ -115,7 +160,7 @@ async function replaceOwnershipHandler(req, res) {
       positiveId(data.subjectOwnerUserId || data.subject_owner_user_id, 'subject owner user id'),
       subjectType, subjectKey, normalizeOwnershipAllocations(data.allocations)
     );
-    if (!rows) return res.status(403).json({ error: 'Only the household owner can allocate member-owned household assets.' });
+    if (!rows) return res.status(403).json({ error: 'Only an active member can allocate their own assets to this household.' });
     res.json({ ownershipInterests: rows });
   } catch (error) { sendError(res, error); }
 }
@@ -290,6 +335,8 @@ async function deleteAccountHandler(req, res) {
 module.exports = {
   listHouseholdsHandler, createHouseholdHandler, getHouseholdHandler,
   addMemberHandler, updateMemberHandler, removeMemberHandler,
+  revokeHouseholdInviteHandler, listHouseholdInvitesHandler,
+  acceptHouseholdInviteHandler, declineHouseholdInviteHandler, leaveHouseholdHandler,
   replaceOwnershipHandler, householdSnapshotHandler,
   listGrantsHandler, createGrantHandler, acceptGrantHandler, revokeGrantHandler,
   listDocumentsHandler, linkDocumentHandler, unlinkDocumentHandler,

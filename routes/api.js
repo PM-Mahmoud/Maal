@@ -842,6 +842,11 @@ router.get('/v1/collaboration/households/:householdId', collaboration.getHouseho
 router.post('/v1/collaboration/households/:householdId/members', collaboration.addMemberHandler);
 router.patch('/v1/collaboration/households/:householdId/members/:userId', collaboration.updateMemberHandler);
 router.delete('/v1/collaboration/households/:householdId/members/:userId', collaboration.removeMemberHandler);
+router.delete('/v1/collaboration/households/:householdId/invites/:inviteId', collaboration.revokeHouseholdInviteHandler);
+router.post('/v1/collaboration/households/:householdId/leave', collaboration.leaveHouseholdHandler);
+router.get('/v1/collaboration/household-invites', collaboration.listHouseholdInvitesHandler);
+router.post('/v1/collaboration/household-invites/:inviteId/accept', collaboration.acceptHouseholdInviteHandler);
+router.post('/v1/collaboration/household-invites/:inviteId/decline', collaboration.declineHouseholdInviteHandler);
 router.put('/v1/collaboration/households/:householdId/ownership', collaboration.replaceOwnershipHandler);
 router.get('/v1/collaboration/households/:householdId/wealth', collaboration.householdSnapshotHandler);
 router.get('/v1/collaboration/grants', collaboration.listGrantsHandler);
