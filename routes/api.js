@@ -2269,31 +2269,41 @@ const ASSET_TABLES = new Set([
   // supplied transaction_id is the caller's). Do not add them.
 ]);
 
-function parseFilters(raw) {
+// HEL-177: a filter that can't be parsed is an ERROR, never silently dropped.
+// Dropping one left only `WHERE user_id = $1`, so a PATCH/DELETE hit every row
+// the user owns. `not` is deliberately unsupported (no caller uses it).
+// `firstIndex` is the first free $N placeholder (PATCH offsets it past its SET
+// params). `hasIdFilter` lets writes insist on a row id.
+const FILTER_RE = /^(\w+)=(eq|neq|gte|lte|is|in)\.(.+)$/;
+const FILTER_OPS = { eq: '=', neq: '!=', gte: '>=', lte: '<=' };
+
+function parseFilters(raw, firstIndex = 2) {
   const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
   const clauses = [];
   const vals = [];
+  let hasIdFilter = false;
   for (const f of list) {
     // col=op.val  or  col=in.(v1,v2)
-    const m = f.match(/^(\w+)=(eq|neq|gte|lte|is|in|not)\.(.+)$/);
-    if (!m) continue;
+    const m = typeof f === 'string' && f.match(FILTER_RE);
+    if (!m) return { error: 'Unsupported filter.' };
     const [, col, op, val] = m;
-    const safe = /^\w+$/.test(col) ? col : null;
-    if (!safe) continue;
-    if (op === 'eq')  { clauses.push(`${col} = $${vals.length + 2}`); vals.push(val); }
-    else if (op === 'neq') { clauses.push(`${col} != $${vals.length + 2}`); vals.push(val); }
-    else if (op === 'gte') { clauses.push(`${col} >= $${vals.length + 2}`); vals.push(val); }
-    else if (op === 'lte') { clauses.push(`${col} <= $${vals.length + 2}`); vals.push(val); }
-    else if (op === 'is')  { clauses.push(val === 'null' ? `${col} IS NULL` : `${col} IS NOT NULL`); }
-    else if (op === 'in')  {
+    if (op in FILTER_OPS) {
+      clauses.push(`${col} ${FILTER_OPS[op]} $${firstIndex + vals.length}`);
+      vals.push(val);
+      if (col === 'id' && op === 'eq') hasIdFilter = true;
+    } else if (op === 'is') {
+      if (val !== 'null') return { error: 'Unsupported filter.' };
+      clauses.push(`${col} IS NULL`);
+    } else {
       const items = val.replace(/^\(/, '').replace(/\)$/, '').split(',').map(s => s.trim()).filter(Boolean);
-      if (!items.length) continue;
-      const ph = items.map((_, i) => `$${vals.length + i + 2}`).join(', ');
+      if (!items.length) return { error: 'Unsupported filter.' };
+      const ph = items.map((_, i) => `$${firstIndex + vals.length + i}`).join(', ');
       clauses.push(`${col} IN (${ph})`);
       vals.push(...items);
+      if (col === 'id') hasIdFilter = true;
     }
   }
-  return { where: clauses.length ? ' AND ' + clauses.join(' AND ') : '', vals };
+  return { where: clauses.length ? ' AND ' + clauses.join(' AND ') : '', vals, hasIdFilter };
 }
 
 // ─── Session 2 – Reports (/app/spending/reports, HEL-106/HEL-107) ──────────
@@ -2439,6 +2449,8 @@ const MANUAL_NET_WORTH_TABLES = new Set([
   'cash_accounts', 'investments', 'properties', 'debts', 'super_accounts', 'other_assets',
 ]);
 
+const READ_ONLY_TABLES = new Set(['linked_accounts', 'transactions']);
+
 router.all('/v1/:table', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
   const { table } = req.params;
@@ -2447,8 +2459,18 @@ router.all('/v1/:table', async (req, res) => {
   const uid = req.session.userId;
   const ucol = 'user_id';
   const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && key.toLowerCase() !== ucol);
+  // HEL-177: CDR-sourced tables are read-only here (CLAUDE.md: never alter
+  // transactions / linked_accounts). Their writes go through dedicated routes.
+  if (READ_ONLY_TABLES.has(table) && req.method !== 'GET') {
+    return res.status(403).json({ error: 'This table is read-only.' });
+  }
   const raw = req.query.filter;
-  const { where, vals } = parseFilters(raw);
+  const parsed = parseFilters(raw);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  const { where, vals } = parsed;
+  if ((req.method === 'PATCH' || req.method === 'DELETE') && !parsed.hasIdFilter) {
+    return res.status(400).json({ error: 'An id filter is required.' });
+  }
   const isSingle = req.query.single === '1';
 
   if (MANUAL_NET_WORTH_TABLES.has(table) && (req.method === 'POST' || req.method === 'PATCH')) {
@@ -2485,31 +2507,9 @@ router.all('/v1/:table', async (req, res) => {
       const keys = writableColumns(body);
       if (!keys.length) return res.json({ ok: true });
       const setClause = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
-      // BUG-3 FIX: rebuild filter placeholders offset after SET params to avoid collisions
-      // SET uses $2..$N+1 (N body keys, $1=uid). Filters start at $N+2.
-      const rawFilters = Array.isArray(raw) ? raw : raw ? [raw] : [];
-      const filterClauses = [];
-      const filterVals = [];
-      for (const f of rawFilters) {
-        const m = f.match(/^(\w+)=(eq|neq|gte|lte|is|in|not)\.(.+)$/);
-        if (!m) continue;
-        const [, col, op, val] = m;
-        if (!/^\w+$/.test(col)) continue;
-        const idx = keys.length + 2 + filterVals.length;
-        if (op === 'eq')  { filterClauses.push(`${col} = $${idx}`); filterVals.push(val); }
-        else if (op === 'neq') { filterClauses.push(`${col} != $${idx}`); filterVals.push(val); }
-        else if (op === 'gte') { filterClauses.push(`${col} >= $${idx}`); filterVals.push(val); }
-        else if (op === 'lte') { filterClauses.push(`${col} <= $${idx}`); filterVals.push(val); }
-        else if (op === 'is')  { filterClauses.push(val === 'null' ? `${col} IS NULL` : `${col} IS NOT NULL`); }
-        else if (op === 'in')  {
-          const items = val.replace(/^\(/, '').replace(/\)$/, '').split(',').map(s => s.trim()).filter(Boolean);
-          if (!items.length) continue;
-          const ph = items.map((_, i) => `$${idx + i}`).join(', ');
-          filterClauses.push(`${col} IN (${ph})`);
-          filterVals.push(...items);
-        }
-      }
-      const whereExtra = filterClauses.length ? ' AND ' + filterClauses.join(' AND ') : '';
+      // BUG-3 FIX: SET uses $2..$N+1 (N body keys, $1=uid), so filters start at
+      // $N+2. Same parser as above (already validated), just offset.
+      const { where: whereExtra, vals: filterVals } = parseFilters(raw, keys.length + 2);
       const { rows } = await pool.query(
         `UPDATE ${table} SET ${setClause}, updated_at = NOW() WHERE ${ucol} = $1${whereExtra} RETURNING *`,
         [uid, ...keys.map(k => body[k]), ...filterVals]
