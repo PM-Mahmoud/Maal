@@ -1,6 +1,7 @@
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CreditCard, Check, Sparkles, Clock } from "lucide-react";
+import { Check, Sparkles, Clock } from "lucide-react";
+import { PageHeader } from "@/components/maal/page/PageHeader";
 import { searchSchema as makeSearchSchema, optEnum, optString } from "@/lib/search-params";
 import { getUsage, type Usage } from "@/lib/usage.functions";
 import { InviteFriendsCard } from "@/components/maal/app/InviteFriendsCard";
@@ -53,79 +54,70 @@ function BillingPage() {
   const banner = search.billing ? BANNERS[search.billing] : null;
 
   return (
-    <div className="max-w-4xl mx-auto px-6 md:px-10 py-10">
-      <div className="flex items-center gap-2.5 mb-1">
-        <CreditCard className="size-5" />
-        <h1 className="text-[22px] font-bold tracking-display">Plan &amp; Usage</h1>
+    <div className="mp">
+      <PageHeader title="Plan & usage" />
+      <div className="mp-body mp-billing">
+        <p className="mp-lede">Your membership and usage. Monthly usage resets on the 1st of each month.</p>
+
+        {banner && <p className="mp-alert" data-tone={banner.tone} role="status">{banner.text}</p>}
+
+        {/* Usage */}
+        <section className="mp-section" aria-labelledby="billing-usage">
+          <h2 id="billing-usage" className="mp-h2">Your usage</h2>
+          <div className="mp-card">
+            {loading ? (
+              <p className="mp-small" aria-busy="true">Loading usage…</p>
+            ) : !usage ? (
+              <p className="mp-small">Couldn't load usage right now.</p>
+            ) : (
+              <>
+                <ul className="mp-list mp-usage">
+                  {Object.entries(usage.features).map(([key, f]) => {
+                    const label = FEATURE_LABELS[key] ?? key;
+                    const concurrent = key === "active_radars";
+                    // limit === null: the number is deliberately not shown (member chat cap).
+                    const hidden = f.limit === null;
+                    const lim = f.limit ?? 0;
+                    const pct = lim > 0 ? Math.min(100, Math.round((f.used / lim) * 100)) : 0;
+                    const tone = hidden || lim === 0 ? "quiet" : pct >= 90 ? "bad" : undefined;
+                    return (
+                      <li key={key}>
+                        <div className="mp-usage-line">
+                          <span className="mp-usage-label">
+                            {label}
+                            {concurrent && <span className="mp-small"> (currently active)</span>}
+                          </span>
+                          <span className="mp-small mp-num">
+                            {hidden ? `${f.used} this month` : lim > 0 ? `${f.used} / ${lim}` : "Paused"}
+                          </span>
+                        </div>
+                        <div className="mp-progress" data-tone={tone}>
+                          <span style={{ width: hidden ? "100%" : lim > 0 ? `${pct}%` : "100%" }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="mp-hint" style={{ marginTop: 16 }}>
+                  Usage resets on {usage.resetsOn}. Active radars counts radars running right now; pause or delete one to free a slot.
+                </p>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Membership */}
+        <section className="mp-section" aria-labelledby="billing-membership">
+          <h2 id="billing-membership" className="mp-h2">Membership</h2>
+          {usage && <MembershipCard usage={usage} />}
+        </section>
+
+        {/* Referrals */}
+        <section className="mp-section" aria-labelledby="billing-invite">
+          <h2 id="billing-invite" className="mp-h2">Invite friends</h2>
+          <InviteFriendsCard />
+        </section>
       </div>
-      <p className="text-[13px] text-muted-foreground mb-6">
-        Your membership and usage. Monthly usage resets on the 1st of each month.
-      </p>
-
-      {banner && (
-        <div className={`mb-6 px-4 py-3 rounded-[10px] border text-[13px] font-medium ${banner.tone === "good" ? "border-mint/40 bg-mint/10" : "border-red-500/40 bg-red-500/10"}`}>
-          {banner.text}
-        </div>
-      )}
-
-      {/* Usage */}
-      <section className="mb-8">
-        <h2 className="text-[15px] font-bold tracking-display mb-3">Your usage</h2>
-        <div className="rounded-[14px] border border-border bg-[var(--surface)] p-5">
-          {loading ? (
-            <p className="text-[13px] text-muted-foreground">Loading usage…</p>
-          ) : !usage ? (
-            <p className="text-[13px] text-muted-foreground">Couldn't load usage right now.</p>
-          ) : (
-            <>
-              <ul className="space-y-4">
-                {Object.entries(usage.features).map(([key, f]) => {
-                  const label = FEATURE_LABELS[key] ?? key;
-                  const concurrent = key === "active_radars";
-                  // limit === null: the number is deliberately not shown (member chat cap).
-                  const hidden = f.limit === null;
-                  const lim = f.limit ?? 0;
-                  const pct = lim > 0 ? Math.min(100, Math.round((f.used / lim) * 100)) : 0;
-                  return (
-                    <li key={key}>
-                      <div className="flex items-baseline justify-between text-[13px]">
-                        <span className="font-medium">
-                          {label}
-                          {concurrent && <span className="ml-1.5 text-[11px] text-muted-foreground">(currently active)</span>}
-                        </span>
-                        <span className="text-muted-foreground tabular-nums">
-                          {hidden ? `${f.used} this month` : lim > 0 ? `${f.used} / ${lim}` : "Paused"}
-                        </span>
-                      </div>
-                      <div className="h-1.5 bg-[var(--secondary)] rounded-full overflow-hidden mt-1.5">
-                        <div
-                          className={`h-full rounded-full ${hidden ? "bg-foreground/30" : lim === 0 ? "bg-border" : pct >= 90 ? "bg-red-500" : "bg-foreground"}`}
-                          style={{ width: hidden ? "100%" : lim > 0 ? `${pct}%` : "100%" }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-[12px] text-muted-foreground mt-4">
-                Usage resets on {usage.resetsOn}. Active radars counts radars running right now; pause or delete one to free a slot.
-              </p>
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* Membership */}
-      <section>
-        <h2 className="text-[15px] font-bold tracking-display mb-3">Membership</h2>
-        {usage && <MembershipCard usage={usage} />}
-      </section>
-
-      {/* Referrals */}
-      <section className="mt-8">
-        <h2 className="text-[15px] font-bold tracking-display mb-3">Invite friends</h2>
-        <InviteFriendsCard />
-      </section>
     </div>
   );
 }
@@ -151,50 +143,44 @@ function MembershipCard({ usage }: { usage: Usage }) {
       : "Your free trial has ended. Join to keep using Maal.";
 
   return (
-    <div className={`rounded-[14px] border p-5 bg-[var(--surface)] ${paid ? "border-foreground" : "border-border"}`}>
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-bold tracking-display">Maal Membership</h3>
-        <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[var(--secondary)] inline-flex items-center gap-1">
-          {paid ? "Active" : trial?.active ? (<><Clock className="size-3" /> Trial</>) : "Trial ended"}
+    <div className={`mp-card mp-section${paid ? " mp-card--strong" : ""}`}>
+      <div className="mp-goal-top">
+        <h3 className="mp-h3">Maal Membership</h3>
+        <span className={`mp-badge${paid ? " mp-badge--good" : trial?.active ? "" : " mp-badge--quiet"}`}>
+          {paid ? "Active" : trial?.active ? (<><Clock aria-hidden /> Trial</>) : "Trial ended"}
         </span>
       </div>
-      <p className="mt-2 text-[13px]">{status}</p>
+      <p className="mp-text" style={{ color: "var(--mh-ink)" }}>{status}</p>
 
       {!paid && (
-        <>
-          <p className="mt-3 text-[26px] font-bold tracking-display">
+        <div>
+          <p className="mp-big">
             {offer.firstYear}
-            <span className="text-[12px] font-medium text-muted-foreground"> AUD for your first year</span>
+            <span className="mp-small"> AUD for your first year</span>
           </p>
-          <p className="text-[12px] text-muted-foreground">Then {offer.renewal}/year, renewing automatically. Cancel anytime.</p>
-        </>
+          <p className="mp-hint">Then {offer.renewal}/year, renewing automatically. Cancel anytime.</p>
+        </div>
       )}
 
-      <ul className="mt-4 space-y-1.5">
+      <ul className="mp-list mp-features">
         {MEMBER_FEATURES.map((f) => (
-          <li key={f} className="flex items-start gap-1.5 text-[12.5px]">
-            <Check className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" /> {f}
-          </li>
+          <li key={f}><Check aria-hidden /> {f}</li>
         ))}
       </ul>
 
-      <div className="mt-5">
+      <div>
         {paid ? (
           <form method="post" action="/billing/downgrade">
-            <button type="submit" className="w-full md:w-auto px-4 py-2 rounded-[10px] border border-border text-[13px] font-semibold hover:border-foreground transition-colors">
-              Cancel at period end
-            </button>
+            <button type="submit" className="mh-btn-outline">Cancel at period end</button>
           </form>
         ) : (
           <form method="post" action="/billing/checkout">
             <input type="hidden" name="plan" value="member" />
-            <button type="submit" className="w-full md:w-auto px-5 py-2.5 rounded-[10px] bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-1.5">
-              <Sparkles className="size-3.5" /> Join for {offer.firstYear}
-            </button>
+            <button type="submit" className="mh-btn-ink"><Sparkles aria-hidden /> Join for {offer.firstYear}</button>
           </form>
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground mt-4">
+      <p className="mp-hint">
         Billed yearly in AUD via Stripe. {paid ? "Cancelling keeps your access until the end of the year you've paid for." : `${offer.line}`}
       </p>
     </div>

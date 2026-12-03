@@ -1,4 +1,7 @@
-// App navigation (2026-11-15): Track · Services · Calculators · Account.
+// App navigation (2026-11-15): Track · Services · Account.
+// 2026-12-03 (HEL-196): Zakat moved to Services as Soon; the Calculators group,
+// Purification and Roadmap are gone. HEL-192: ID protection left the nav and
+// CFP sessions + Financial planning merged into "Planner sessions".
 // Research and Radar are deliberately not in nav (they will fold into the
 // Maal AI advisor); their routes still exist.
 // Each Track area groups the existing pages that belong to it; the shell shows
@@ -9,8 +12,8 @@
 
 import {
   House, ArrowLeftRight, ChartPie, ChartColumn, Binoculars, Gauge, Target, ListChecks,
-  TrendingUp, ScrollText, Receipt, NotebookPen, Contact, ShieldCheck, HandCoins, Droplets, Archive,
-  Settings, CreditCard, Map as MapIcon, type LucideIcon,
+  TrendingUp, ScrollText, Receipt, NotebookPen, ShieldCheck, HandCoins, Archive,
+  Settings, CreditCard, type LucideIcon,
 } from "lucide-react";
 
 /** `hash` links to a section of the page at `to` (used until a tab gets its own route). */
@@ -74,21 +77,14 @@ export const SERVICES: SubPage[] = [
   { to: "/app/services/brokerage", label: "Brokerage", icon: TrendingUp },
   { to: "/app/services/estate-planning", label: "Estate planning", icon: ScrollText },
   { to: "/app/services/tax", label: "Tax", icon: Receipt },
-  { to: "/app/services/financial-planner", label: "Financial planning", icon: NotebookPen, soon: true },
-  { to: "/app/services/cfp-sessions", label: "CFP sessions", icon: Contact, soon: true },
-  { to: "/app/services/id-protection", label: "ID protection", icon: ShieldCheck, soon: true },
-];
-
-export const CALCULATORS: SubPage[] = [
-  { to: "/app/zakat", label: "Zakat", icon: HandCoins },
-  { to: "/app/purification", label: "Purification", icon: Droplets },
+  { to: "/app/services/financial-planner", label: "Planner sessions", icon: NotebookPen, soon: true },
+  { to: "/app/services/zakat", label: "Zakat", icon: HandCoins, soon: true },
 ];
 
 export const ACCOUNT: SubPage[] = [
   { to: "/app/settings", label: "Settings", icon: Settings },
   { to: "/app/settings/security", label: "Privacy & Security", icon: ShieldCheck },
   { to: "/app/billing", label: "Plan & Usage", icon: CreditCard },
-  { to: "/app/roadmap", label: "Roadmap", icon: MapIcon },
 ];
 
 const matches = (path: string, to: string) =>

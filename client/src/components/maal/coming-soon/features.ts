@@ -9,11 +9,11 @@
 import {
   Gauge, Lightbulb, ShieldCheck, CalendarClock, ChartColumn, Receipt, ScrollText, Users, FolderLock,
   Target, MessageCircle, ListChecks, FileText, CalendarCheck, ScanSearch, BellRing, KeyRound,
-  UserRound, Share2, type LucideIcon,
+  Coins, BookOpen, type LucideIcon,
 } from "lucide-react";
 
 export type ComingSoonKey =
-  | "credit-score" | "equity" | "estate-planning" | "financial-planner" | "tax" | "id-protection" | "cfp-sessions";
+  | "credit-score" | "equity" | "estate-planning" | "financial-planner" | "tax" | "id-protection" | "zakat";
 
 export type Benefit = { icon: LucideIcon; title: string; text: string };
 export type Faq = { q: string; a: string };
@@ -37,7 +37,7 @@ export type Preview =
   | { kind: "equity"; company: string; price: string; valuation: string; grants: { name: string; type: string; total: string; vested: string }[] }
   | { kind: "sessions"; sessions: Session[] }
   | { kind: "plans"; plans: Plan[] }
-  | { kind: "tax"; year: string; rows: { label: string; value: string; strong?: boolean }[]; note: string }
+  | { kind: "tax"; label?: string; year: string; rows: { label: string; value: string; strong?: boolean }[]; note: string }
   | { kind: "id"; rows: { item: string; status: string; alert?: boolean }[] };
 
 export type ComingSoonFeature = {
@@ -51,8 +51,9 @@ export type ComingSoonFeature = {
   /** Small reassurance line under the button. */
   reassurance: string;
   mood: Mood;
-  /** Hero photo (client/public/images/coming-soon/<key>.jpg + <key>-900.jpg), Unsplash Licence. */
-  photo: Photo;
+  /** Hero photo (client/public/images/coming-soon/<key>.jpg + <key>-900.jpg), Unsplash Licence.
+   *  Omit it and the hero shows the CSS texture built from `mood`. */
+  photo?: Photo;
   preview: Preview;
   benefits: [Benefit, Benefit, Benefit];
   /** Estate planning only: tier comparison. */
@@ -205,9 +206,10 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
   },
   "financial-planner": {
     key: "financial-planner",
-    title: "Financial planning",
+    // HEL-192: "CFP sessions" and "Financial planning" merged into one item.
+    title: "Planner sessions",
     headline: { italic: "Plan", rest: "the years ahead" },
-    lines: ["Book time with a Certified Financial Planner", "to shape a plan around your goals."],
+    lines: ["Pick a topic and book time with a qualified financial planner", "to shape a plan around your goals."],
     reassurance: FREE,
     mood: { base: "#0C1A0C", a: "#4F8A2B", b: "#1F4A1A", c: "#B8D85A" },
     photo: { width: 1600, height: 1065, credit: { name: "Josefin", url: "https://unsplash.com/photos/dIEa0BytZ_g" } },
@@ -220,7 +222,7 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
     faqs: [
       LAUNCH,
       { q: "Is Maal giving me advice?", a: "No. Maal does not provide financial advice. Any advice would come from the planner you meet, not from Maal." },
-      { q: "Who are the planners?", a: "Certified Financial Planner professionals. We'll share who you can book with before launch." },
+      { q: "Who are the planners?", a: "Qualified financial planners. We'll share who you can book with before launch." },
       dataFaq("prepare for your session"),
       COST,
     ],
@@ -285,25 +287,33 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
       COST,
     ],
   },
-  "cfp-sessions": {
-    key: "cfp-sessions",
-    title: "CFP sessions",
-    headline: { italic: "Meet", rest: "a financial planner" },
-    lines: ["Book a one-on-one session with a Certified Financial Planner,", "with your Maal numbers ready if you choose."],
+  zakat: {
+    key: "zakat",
+    title: "Zakat",
+    headline: { italic: "Estimate", rest: "your zakat with care" },
+    lines: ["Bring your cash, savings and investments together", "for a clear zakat estimate each lunar year."],
     reassurance: FREE,
-    mood: { base: "#0E1A0B", a: "#5E8F35", b: "#24461C", c: "#C9DE7A" },
-    photo: { width: 1600, height: 1065, credit: { name: "Jonathan Dick, OSFS", url: "https://unsplash.com/photos/3Pe084m26hg" } },
-    preview: SESSION_PREVIEW,
+    mood: { base: "#1A1406", a: "#A8862F", b: "#4F3E12", c: "#E3C86E" },
+    preview: {
+      kind: "tax", label: "Zakat", year: "Lunar year estimate",
+      rows: [
+        { label: "Cash and savings", value: "$18,400" },
+        { label: "Shares and funds", value: "$9,200" },
+        { label: "Short-term debts", value: "−$2,100" },
+        { label: "Zakat at 2.5%", value: "$637.50", strong: true },
+      ],
+      note: "Confirm each classification with a scholar you trust.",
+    },
     benefits: [
-      { icon: CalendarCheck, title: "Book a time", text: "Pick a session length and a time that suits you." },
-      { icon: UserRound, title: "One-on-one", text: "Your session, with a Certified Financial Planner." },
-      { icon: Share2, title: "Share if you want", text: "Bring your Maal numbers along, only with your consent." },
+      { icon: Coins, title: "Your wealth in one place", text: "Start from the accounts and assets you already track in Maal." },
+      { icon: CalendarClock, title: "Each lunar year", text: "A reminder when your zakat year comes around again." },
+      { icon: BookOpen, title: "A clear method", text: "See how each figure is worked out, step by step." },
     ],
     faqs: [
       LAUNCH,
-      { q: "Who are the planners?", a: "Certified Financial Planner professionals. We'll share who you can book with before launch." },
-      { q: "Is Maal giving me advice?", a: "No. Maal does not provide financial advice. Any advice would come from the planner you meet, not from Maal." },
-      dataFaq("prepare for your session"),
+      { q: "Is this a religious ruling?", a: "No. Maal doesn't issue rulings. Estimates follow a stated method, and you should confirm with a scholar you trust." },
+      { q: "Which method will it use?", a: "We'll set out the method and nisab basis before launch, so you can see how each figure is worked out." },
+      dataFaq("estimate your zakat"),
       COST,
     ],
   },

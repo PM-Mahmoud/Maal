@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Gift, Copy, Check, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { getReferrals, type ReferralSummary } from "@/lib/referrals.functions";
+import "@/components/maal/page/page.css";
 
 // "Refer 3 friends, renew for $4.99" — the member's link and progress.
 // Reused by the onboarding referral step (onboarding v2, PR 4).
@@ -43,38 +44,38 @@ export function InviteFriendsCard() {
         : `${data.towardsNext} of ${data.needed} friends have joined.`;
 
   return (
-    <div className="rounded-[14px] border border-border p-5 bg-[var(--surface)]">
-      <div className="flex items-center gap-2">
-        <Gift className="size-4" />
-        <h3 className="text-[15px] font-bold tracking-display">Refer 3 friends, renew for $4.99</h3>
+    <div className="mp mp-card mp-section">
+      <div className="mp-invite-head">
+        <Gift aria-hidden />
+        <h3 className="mp-h3">Refer 3 friends, renew for $4.99</h3>
       </div>
-      <p className="mt-1 text-[12.5px] text-muted-foreground">
+      <p className="mp-text">
         Your link lets friends skip the waitlist. When 3 of them become members, your next yearly renewal is $4.99 instead of $49.99.
       </p>
 
-      <div className="mt-4 flex gap-1.5" role="img" aria-label={`${data.towardsNext} of ${data.needed} friends joined`}>
+      <div className="mp-invite-steps" role="img" aria-label={`${data.towardsNext} of ${data.needed} friends joined`}>
         {Array.from({ length: data.needed }).map((_, i) => (
-          <div key={i} className={`h-1.5 flex-1 rounded-full ${i < data.towardsNext ? "bg-foreground" : "bg-[var(--secondary)]"}`} />
+          <span key={i} data-done={i < data.towardsNext} />
         ))}
       </div>
-      <p className="mt-2 text-[12.5px] font-medium">{reward}</p>
+      <p className="mp-usage-label" style={{ margin: 0, fontSize: 14 }}>{reward}</p>
 
-      <div className="mt-4 flex flex-col sm:flex-row gap-2">
+      <div className="mp-invite-row">
         <input
           readOnly
           value={data.link}
           onFocus={(e) => e.currentTarget.select()}
-          className="flex-1 min-w-0 px-3 py-2 rounded-[10px] border border-border bg-transparent text-[13px] tabular-nums"
+          className="mp-input mp-num"
           aria-label="Your referral link"
         />
-        <button type="button" onClick={copy} className="px-4 py-2 rounded-[10px] border border-border text-[13px] font-semibold hover:border-foreground transition-colors inline-flex items-center justify-center gap-1.5">
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} Copy link
+        <button type="button" onClick={copy} className="mh-btn-outline">
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />} Copy link
         </button>
-        <button type="button" onClick={share} className="px-4 py-2 rounded-[10px] bg-foreground text-background text-[13px] font-semibold hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-1.5">
-          <Share2 className="size-3.5" /> Share
+        <button type="button" onClick={share} className="mh-btn-ink">
+          <Share2 aria-hidden /> Share
         </button>
       </div>
-      <p className="mt-3 text-[11px] text-muted-foreground">
+      <p className="mp-hint">
         {data.signedUp} signed up with your link so far. Each link can let in up to 20 people. Rewards count friends who pay, not refunds.
       </p>
     </div>

@@ -1,3 +1,4 @@
+import "@/components/maal/page/page.css";
 // Shared wealth/portfolio page. Lives outside routes/ so the seven wealth
 // routes can import it without pulling a route module into the main bundle
 // (importing from a route file defeats TanStack Router auto code-splitting).
@@ -157,13 +158,12 @@ export function WealthPortfolioPage({ section = "overview", initialAdd }: { sect
   const openEdit = (cat: Cat, row: any) => { setEditingRow(row); setActiveCat(cat); };
 
   return (
-    <div className="px-4 sm:px-6 md:px-10 py-6 md:py-8">
+    <div className="mp mp-frame">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground mb-1">My Wealth</p>
-          <h1 className="text-[28px] tracking-display font-bold leading-tight">{sectionConfig?.title ?? "Net worth"}</h1>
-          <p className="mt-1 text-[12px] text-muted-foreground">{sectionConfig?.description ?? "One reconciled view of everything you own and owe."}</p>
+          <h1 className="mh-greeting">{sectionConfig?.title ?? "Net worth"}</h1>
+          <p className="mp-lede" style={{ marginTop: 6 }}>{sectionConfig?.description ?? "One reconciled view of everything you own and owe."}</p>
         </div>
         <ViewToggle view={view} onChange={setView} />
       </div>
@@ -247,9 +247,9 @@ function WealthSummary() {
   return (
     <section aria-label="Wealth totals" className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
       {cards.map((card) => (
-        <div key={card.label} className="rounded-[12px] border border-border bg-[var(--surface)] px-4 py-3">
-          <p className="text-[11px] font-semibold text-muted-foreground">{card.label}</p>
-          <p className="mt-1 text-[20px] font-bold tabular-nums">{card.value === undefined ? "—" : formatAUD(card.value)}</p>
+        <div key={card.label} className="mp-card" style={{ padding: "16px 20px" }}>
+          <p className="mp-small" style={{ margin: 0 }}>{card.label}</p>
+          <p className="mp-big" style={{ marginTop: 4 }}>{card.value === undefined ? "—" : formatAUD(card.value)}</p>
         </div>
       ))}
       {summary && trackedClasses < 5 && (
@@ -274,17 +274,17 @@ function WealthSummary() {
 
 function ViewToggle({ view, onChange }: { view: "cards" | "list"; onChange: (v: "cards" | "list") => void }) {
   return (
-    <div className="inline-flex items-center rounded-full border border-border bg-[var(--surface)] p-1 text-[12px] font-semibold">
+    <div className="mp-seg" role="group" aria-label="View">
       {([
         { key: "cards", label: "Cards", Icon: LayoutGrid },
         { key: "list", label: "List", Icon: ListIcon },
       ] as const).map(({ key, label, Icon }) => (
         <button
           key={key}
+          type="button"
           onClick={() => onChange(key)}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors ${
-            view === key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-          }`}
+          aria-pressed={view === key}
+          className="inline-flex items-center gap-1.5"
         >
           <Icon className="h-3.5 w-3.5" />
           {label}
@@ -313,7 +313,7 @@ function PortfolioSection({
 }) {
   return (
     <section>
-      <h2 className="text-[15px] font-bold tracking-display text-muted-foreground mb-3">{title}</h2>
+      <h2 className="mp-h2 mb-3">{title}</h2>
       {view === "cards" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {cats.map((c) => <CategoryCard key={c.key} cat={c} onAdd={onAdd} onEdit={onEdit} />)}
@@ -462,7 +462,7 @@ function CategoryCard({ cat, onAdd, onEdit }: { cat: Cat; onAdd: (c: Cat) => voi
   }, null);
 
   return (
-    <div className="rounded-[14px] border border-border bg-[var(--surface)] overflow-hidden flex flex-col min-h-[200px]">
+    <div className="rounded-[var(--mh-radius)] border border-[var(--mh-line)] bg-[var(--mh-card)] overflow-hidden flex flex-col min-h-[200px]">
       {/* Header */}
       <button
         onClick={() => onAdd(cat)}
@@ -536,7 +536,7 @@ function CategoryRow({ cat, onAdd, onEdit }: { cat: Cat; onAdd: (c: Cat) => void
   const total = rows.reduce((a, r) => a + rowAmount(cat, r), 0);
 
   return (
-    <div className="rounded-[12px] border border-border bg-[var(--surface)] overflow-hidden">
+    <div className="rounded-[var(--mh-radius)] border border-[var(--mh-line)] bg-[var(--mh-card)] overflow-hidden">
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
         <div className="flex items-center gap-2">
           <cat.Icon className="h-4 w-4 text-muted-foreground" />
@@ -588,9 +588,9 @@ function AddPanel({ onPick }: { onPick: (c: Cat) => void }) {
   const cats = side === "asset" ? ASSET_CATS : LIABILITY_CATS;
 
   return (
-    <div className="rounded-[14px] border border-border bg-[var(--surface)] p-4">
+    <div className="rounded-[var(--mh-radius)] border border-[var(--mh-line)] bg-[var(--mh-card)] p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-[14px] font-bold tracking-tight">
+        <h3 className="text-[16px] font-medium">
           {side === "asset" ? "Add an Asset" : "Add a Liability"}
         </h3>
         <div className="inline-flex items-center rounded-full border border-border p-0.5 text-[11px] font-semibold">
@@ -772,15 +772,15 @@ function ConnectPanel() {
   }
 
   return (
-    <div className="rounded-[14px] border border-border bg-[var(--surface)] p-4">
-      <h3 className="text-[14px] font-bold tracking-tight mb-3">Connect Accounts</h3>
+    <div className="rounded-[var(--mh-radius)] border border-[var(--mh-line)] bg-[var(--mh-card)] p-4">
+      <h3 className="text-[16px] font-medium mb-3">Connect Accounts</h3>
 
       {status?.live ? (
         <div className="space-y-3">
           {status.connected ? (
             <>
-              <div className="flex items-center gap-2 text-[12px] text-[var(--mint)] font-medium">
-                <span className="size-2 rounded-full bg-[var(--mint)]" />
+              <div className="flex items-center gap-2 text-[12px] text-[var(--mh-good)] font-medium">
+                <span className="size-2 rounded-full bg-[var(--mh-good)]" />
                 Open Banking connected
               </div>
               <button
@@ -854,7 +854,7 @@ function ConnectPanel() {
                 {lunchFlowStatus.connected ? "Connected as an additional data provider" : "Global bank and brokerage coverage"}
               </p>
             </div>
-            {lunchFlowStatus.connected && <span className="size-2 rounded-full bg-[var(--mint)] shrink-0" />}
+            {lunchFlowStatus.connected && <span className="size-2 rounded-full bg-[var(--mh-good)] shrink-0" />}
           </div>
           {lunchFlowStatus.connected ? (
             <div className="grid grid-cols-2 gap-2">

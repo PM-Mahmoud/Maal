@@ -1,3 +1,4 @@
+import "@/components/maal/page/page.css";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/api";
@@ -217,23 +218,19 @@ function OnboardingWizard() {
   // sees empty boxes that then fill in (which reads as "my data was lost").
   if (hydrating) {
     return (
-      <div className="max-w-2xl mx-auto px-6 md:px-10 py-12">
-        <p className="text-[13px] text-muted-foreground">Loading your details…</p>
+      <div className="mp mp-frame" style={{ maxWidth: 720 }}>
+        <p className="mp-small" aria-busy="true">Loading your details…</p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-6 md:px-10 py-12">
-      <div className="flex items-center gap-1.5 mb-6">
-        {STEPS.map((_, i) => (
-          <div key={i} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-[var(--mint)]" : "bg-[var(--secondary)]"}`} />
-        ))}
+    <div className="mp mp-frame" style={{ maxWidth: 720 }}>
+      <div className="mp-invite-steps mb-4" aria-hidden>
+        {STEPS.map((_, i) => <span key={i} data-done={i <= step} />)}
       </div>
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-2">
-        Step {step + 1} of {STEPS.length}
-      </p>
-      <h1 className="text-[28px] tracking-display font-bold leading-tight mb-8">{STEPS[step]}</h1>
+      <p className="mp-small mb-2">Step {step + 1} of {STEPS.length}</p>
+      <h1 className="mh-greeting mb-8">{STEPS[step]}</h1>
 
       <div className="space-y-4">
         {step === 0 && (
@@ -316,22 +313,22 @@ function OnboardingWizard() {
         <button
           onClick={() => setStep((x) => Math.max(0, x - 1))}
           disabled={step === 0}
-          className="text-[13px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-30"
+          className="mp-link mp-link--muted disabled:opacity-30"
         >
-          ← Back
+          Back
         </button>
         {step < STEPS.length - 1 ? (
           <button
             onClick={() => setStep((x) => x + 1)}
-            className="bg-foreground text-background px-5 py-2.5 rounded-[8px] text-[13px] font-semibold"
+            className="mh-btn-ink"
           >
-            Continue →
+            Continue
           </button>
         ) : (
           <button
             onClick={finish}
             disabled={saving}
-            className="bg-foreground text-background px-5 py-2.5 rounded-[8px] text-[13px] font-semibold disabled:opacity-50"
+            className="mh-btn-ink"
           >
             {saving ? "Saving…" : "Finish & see my Score"}
           </button>
@@ -341,12 +338,12 @@ function OnboardingWizard() {
   );
 }
 
-const inp = "w-full h-11 px-3.5 rounded-[8px] border border-border bg-[var(--surface)] text-[14px] focus:outline-none focus:border-foreground";
+const inp = "mp-input";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-[12px] font-medium text-muted-foreground mb-2">{label}</span>
+      <span className="mp-field-label block mb-2">{label}</span>
       {children}
     </label>
   );
@@ -356,15 +353,13 @@ function Segmented<T extends string>({
   value, onChange, options,
 }: { value: T; onChange: (v: T) => void; options: { v: T; l: string }[] }) {
   return (
-    <div className="flex flex-wrap gap-1.5 p-1 bg-[var(--secondary)] rounded-[10px] w-fit">
+    <div className="mp-seg flex-wrap" role="group">
       {options.map((o) => (
         <button
           key={o.v}
           type="button"
           onClick={() => onChange(o.v)}
-          className={`px-3.5 h-9 rounded-[8px] text-[12.5px] font-medium transition-colors ${
-            value === o.v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-          }`}
+          aria-pressed={value === o.v}
         >
           {o.l}
         </button>

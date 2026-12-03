@@ -36,9 +36,9 @@ export function RulesModal({ onClose, onApplied }: { onClose: () => void; onAppl
     <>
       <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
         <div role="dialog" aria-modal="true" aria-label="Transaction rules"
-          className="w-full max-w-xl rounded-[16px] border border-border bg-[var(--surface)] p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          className="w-full max-w-xl rounded-[21px] border border-border bg-[var(--surface)] p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-[15px] font-bold tracking-display">Transaction rules</h3>
+            <h3 className="font-[Lora,Georgia,serif] text-[22px] font-normal leading-tight">Transaction rules</h3>
             <button onClick={onClose} aria-label="Close"><X className="size-4 text-muted-foreground hover:text-foreground" /></button>
           </div>
           <p className="text-[12px] text-muted-foreground mb-4">
