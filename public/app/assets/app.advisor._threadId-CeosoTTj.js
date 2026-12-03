@@ -1,1 +1,0 @@
-import{b0 as s,u as o,j as r,aD as n}from"./index-D50L2WRv.js";function d(){const{threadId:t}=s.useParams(),a=o();return r.jsx(n,{variant:"page",activeId:t,onSelect:e=>{a(e?{to:"/app/advisor/$threadId",params:{threadId:e}}:{to:"/app/advisor"})}})}export{d as component};
