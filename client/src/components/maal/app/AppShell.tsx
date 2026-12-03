@@ -14,7 +14,7 @@ import { LogoutIconButton, LogoutRow } from "@/components/maal/app/Logout";
 import { initPrivacy } from "@/components/maal/home/prefs";
 import "@/components/maal/home/home.css";
 import { MessageSquare, LifeBuoy, ChevronDown, X, Lightbulb, Menu, Sparkles, type LucideIcon } from "lucide-react";
-import { TRACK, SERVICES, CALCULATORS, ACCOUNT, areaFor } from "@/components/maal/nav/sections";
+import { TRACK, SERVICES, ACCOUNT, areaFor } from "@/components/maal/nav/sections";
 import { SectionTabs } from "@/components/maal/nav/SectionTabs";
 
 // Single source for the two contact details users see in-app. The old
@@ -27,7 +27,7 @@ export const OPEN_SUPPORT_EVENT = "maal:open-support";
 
 type Item = { to: string; label: string; icon: LucideIcon; area?: string; soon?: boolean };
 
-// Track · Services · Calculators · Account (2026-11-15). Pages inside each
+// Track · Services · Account (2026-11-15; Calculators removed 2026-12-03). Pages inside each
 // Track area are shown as tabs by <SectionTabs/> — see nav/sections.ts, which
 // also owns each item's icon and "Soon" flag. One lucide line icon per item,
 // drawn at one size (.mh-nav svg) and one stroke (NAV_STROKE).
@@ -36,14 +36,12 @@ const TOP: Item[] = TRACK.map((a) => ({ to: a.to, label: a.label, icon: a.icon, 
 const toItem = (p: { to: string; label: string; icon?: LucideIcon; soon?: boolean }): Item =>
   ({ to: p.to, label: p.label, icon: p.icon ?? Sparkles, soon: p.soon });
 const SERVICE_ITEMS: Item[] = SERVICES.map(toItem);
-const TOOLS: Item[] = CALCULATORS.map(toItem);
 const BOTTOM: Item[] = ACCOUNT.map(toItem);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [email, setEmail] = useState<string>("");
   const [servicesOpen, setServicesOpen] = useState(true);
-  const [toolsOpen, setToolsOpen] = useState(true);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -103,7 +101,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav aria-label="Main navigation" className="mh-side-nav flex-1 min-h-0 overflow-y-auto">
           <Section label="Track" items={TOP} />
           <Section label="Services" items={SERVICE_ITEMS} open={servicesOpen} onToggle={() => setServicesOpen((v) => !v)} />
-          <Section label="Calculators" items={TOOLS} open={toolsOpen} onToggle={() => setToolsOpen((v) => !v)} />
           <p className="mh-side-label">Account</p>
           <div className="space-y-0.5">
             {BOTTOM.map((b) => <NavLink key={b.to} item={b} />)}
@@ -171,7 +168,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {[
                 { label: "Track", items: TOP },
                 { label: "Services", items: SERVICE_ITEMS },
-                { label: "Calculators", items: TOOLS },
                 { label: "Account", items: BOTTOM },
               ].map((group) => (
                 <section key={group.label}>
@@ -258,7 +254,7 @@ function FeedbackModal({ onClose }: { onClose: () => void }) {
           <div className="flex items-start justify-between px-5 pt-5">
             <div>
               <DialogPrimitive.Title asChild>
-                <h2 className="text-[17px] font-bold tracking-display">Share Your Feedback</h2>
+                <h2 className="font-[Lora,Georgia,serif] text-[22px] font-normal leading-tight">Share Your Feedback</h2>
               </DialogPrimitive.Title>
               <DialogPrimitive.Description asChild>
                 <p className="text-[12px] text-muted-foreground mt-1">
@@ -367,7 +363,7 @@ function SupportModal({ onClose }: { onClose: () => void }) {
           <div className="flex items-start justify-between px-5 pt-5">
             <div>
               <DialogPrimitive.Title asChild>
-                <h2 className="text-[17px] font-bold tracking-display">Report an Error</h2>
+                <h2 className="font-[Lora,Georgia,serif] text-[22px] font-normal leading-tight">Report an Error</h2>
               </DialogPrimitive.Title>
               <DialogPrimitive.Description asChild>
                 <p className="text-[12px] text-muted-foreground mt-1">

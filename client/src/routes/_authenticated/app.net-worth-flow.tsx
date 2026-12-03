@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import { Reveal } from "@/components/maal/Reveal";
-import { Disclaimer } from "@/components/maal/Disclaimer";
-import { Card } from "@/components/ui/card";
+import "@/components/maal/page/page.css";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { formatAUD } from "@/lib/score";
@@ -132,17 +131,11 @@ function NetWorthFlow() {
   const savingNodes = flow.nodes.filter((n) => ["super", "investments", "savings"].includes(n.id));
 
   return (
-    <div id="net-worth-flow" className="max-w-6xl mx-auto px-6 md:px-10 py-10">
+    <div id="net-worth-flow" className="mp"><div className="mp-body">
       <div>
         <Reveal className="max-w-2xl">
-          <div className="flex items-center gap-3">
-            <span className="section-number">📊</span>
-            <span className="eyebrow-bullet text-teal-800! dark:text-teal-300!">Net Worth Flow</span>
-          </div>
-          <h2 className="mt-3 tracking-display text-3xl sm:text-4xl">
-            See where every dollar <span className="text-gradient-mint">actually goes.</span>
-          </h2>
-          <p className="mt-3 text-muted-foreground">
+          <h1 className="mh-greeting">See where every dollar actually goes</h1>
+          <p className="mp-lede" style={{ marginTop: 6 }}>
             A flow diagram of your monthly cash: income in, expenses out,
             savings building, and your net worth composition.
           </p>
@@ -151,27 +144,27 @@ function NetWorthFlow() {
         {/* Quick stats */}
         <Reveal delay={50}>
           <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="kpi-tile rounded-xl border border-hairline bg-card p-4">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Monthly income</p>
-              <p className="mt-1 tracking-display text-lg tabular-nums">{formatAUD(flow.income)}</p>
+            <div className="mp-card">
+              <p className="mp-small" style={{ margin: 0 }}>Monthly income</p>
+              <p className="mp-big">{formatAUD(flow.income)}</p>
             </div>
-            <div className="kpi-tile rounded-xl border border-hairline bg-card p-4">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Expenses</p>
-              <p className="mt-1 tracking-display text-lg tabular-nums text-rose-700 dark:text-rose-300">{formatAUD(flow.totalExpenses)}</p>
+            <div className="mp-card">
+              <p className="mp-small" style={{ margin: 0 }}>Expenses</p>
+              <p className="mp-big text-rose-700 dark:text-rose-300">{formatAUD(flow.totalExpenses)}</p>
             </div>
-            <div className="kpi-tile rounded-xl border border-hairline bg-card p-4">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Savings rate</p>
+            <div className="mp-card">
+              <p className="mp-small" style={{ margin: 0 }}>Savings rate</p>
               <p
-                className={`mt-1 tracking-display text-lg tabular-nums ${
+                className={`mp-big ${
                   flow.savingsRate >= 20 ? "text-emerald-800 dark:text-emerald-300" : flow.savingsRate >= 10 ? "text-teal-800 dark:text-teal-300" : "text-amber-800 dark:text-amber-300"
                 }`}
               >
                 {flow.savingsRate.toFixed(0)}%
               </p>
             </div>
-            <div className="kpi-tile rounded-xl border border-hairline bg-card p-4">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Net worth</p>
-              <p className="mt-1 tracking-display text-lg tabular-nums text-gradient-mint">{formatAUD(flow.netWorth)}</p>
+            <div className="mp-card">
+              <p className="mp-small" style={{ margin: 0 }}>Net worth</p>
+              <p className="mp-big">{formatAUD(flow.netWorth)}</p>
             </div>
           </div>
         </Reveal>
@@ -179,8 +172,8 @@ function NetWorthFlow() {
         <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_340px]">
           {/* Flow diagram */}
           <Reveal delay={100}>
-            <Card className="border-hairline p-6">
-              <h3 className="mb-4 tracking-display text-base">Monthly cash flow</h3>
+            <div className="mp-card">
+              <h2 className="mp-h3" style={{ marginBottom: 16 }}>Monthly cash flow</h2>
               <div className="grid grid-cols-3 gap-4">
                 {/* Income column */}
                 <div className="space-y-3">
@@ -189,13 +182,13 @@ function NetWorthFlow() {
                     const Icon = node.icon;
                     const color = NODE_COLORS[node.type];
                     return (
-                      <div key={node.id} className="rounded-lg border border-hairline bg-card p-3">
+                      <div key={node.id} className="rounded-lg border border-[var(--mh-line)] bg-card p-3">
                         <div className="flex items-center gap-1.5">
                           <Icon className={`h-3 w-3 ${color.text}`} />
                           <span className="text-[11px] text-muted-foreground">{node.label}</span>
                         </div>
                         <p className="mt-1 text-xs font-medium tabular-nums">{formatAUD(node.amount)}</p>
-                        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-2">
+                        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--mh-chip)]">
                           <div
                             className={`h-full ${color.bar} transition-all duration-700`}
                             style={{ width: `${pct(node.amount, flow.income)}%` }}
@@ -208,9 +201,9 @@ function NetWorthFlow() {
 
                 {/* Center hub */}
                 <div className="flex flex-col items-center justify-center">
-                  <div className="rounded-full border-2 border-mint/40 bg-mint-soft p-4 text-center w-full">
+                  <div className="rounded-[14px] border border-[var(--mh-line)] bg-[var(--mh-chip)] p-4 text-center w-full">
                     <p className="text-[10px] uppercase tracking-widest text-teal-800 dark:text-teal-300">Total income</p>
-                    <p className="mt-1 tracking-display text-base tabular-nums">{formatAUD(flow.income)}</p>
+                    <p className="mt-1 text-base font-medium tabular-nums">{formatAUD(flow.income)}</p>
                   </div>
                   <ArrowDown className="my-2 h-4 w-4 text-muted-foreground" />
                   <div className="grid w-full grid-cols-2 gap-2">
@@ -234,7 +227,7 @@ function NetWorthFlow() {
                         const Icon = node.icon;
                         const color = NODE_COLORS[node.type];
                         return (
-                          <div key={node.id} className="rounded-lg border border-hairline bg-card p-2.5">
+                          <div key={node.id} className="rounded-lg border border-[var(--mh-line)] bg-card p-2.5">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1">
                                 <Icon className={`h-2.5 w-2.5 ${color.text}`} />
@@ -254,7 +247,7 @@ function NetWorthFlow() {
                         const Icon = node.icon;
                         const color = NODE_COLORS[node.type];
                         return (
-                          <div key={node.id} className="rounded-lg border border-hairline bg-card p-2.5">
+                          <div key={node.id} className="rounded-lg border border-[var(--mh-line)] bg-card p-2.5">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1">
                                 <Icon className={`h-2.5 w-2.5 ${color.text}`} />
@@ -271,11 +264,11 @@ function NetWorthFlow() {
               </div>
 
               {/* Net worth composition */}
-              <div className="mt-6 border-t border-hairline pt-4">
+              <div className="mt-6 border-t border-[var(--mh-line)] pt-4">
                 <p className="mb-3 text-[10px] uppercase tracking-widest text-muted-foreground">
                   Net worth composition
                 </p>
-                <div className="flex h-3 overflow-hidden rounded-full bg-surface-2">
+                <div className="flex h-3 overflow-hidden rounded-full bg-[var(--mh-chip)]">
                   {/* Every segment uses the same current values that make up
                       flow.netWorth — no projected annual figures mixed in. */}
                   <div
@@ -314,13 +307,13 @@ function NetWorthFlow() {
                   </span>
                 </div>
               </div>
-            </Card>
+            </div>
           </Reveal>
 
           {/* Controls */}
           <Reveal delay={150}>
-            <Card className="border-hairline p-5 space-y-4">
-              <h3 className="tracking-display text-sm">Adjust your monthly cash</h3>
+            <div className="mp-card mp-section">
+              <h2 className="mp-h3">Adjust your monthly cash</h2>
 
               <div className="space-y-2">
                 <Label className="text-[11px] text-muted-foreground">
@@ -370,11 +363,10 @@ function NetWorthFlow() {
                 />
               </div>
 
-              <Disclaimer variant="inline" />
-            </Card>
+            </div>
           </Reveal>
         </div>
       </div>
-    </div>
+    </div></div>
   );
 }

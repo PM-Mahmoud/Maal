@@ -1,3 +1,4 @@
+import "@/components/maal/page/page.css";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useEffect, useRef, useState } from "react";
@@ -128,11 +129,11 @@ function RadarPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-6 md:px-10 py-10">
+    <div className="mp mp-frame">
       <header className="mb-8">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-[32px] md:text-[36px] tracking-display font-bold leading-tight">Radar</h1>
+            <h1 className="mh-greeting">Radar</h1>
             <p className="mt-2 text-[14px] text-muted-foreground max-w-2xl">
               Tell Maal what to watch. It checks on your schedule, alerts you in-app, on your phone and by email the moment something material changes.
             </p>
@@ -142,7 +143,7 @@ function RadarPage() {
               onClick={toggleDigest}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors ${
                 dailyDigest
-                  ? "border-[var(--mint)]/40 bg-[var(--mint)]/10 text-[var(--mint)]"
+                  ? "border-[var(--mh-ink)] bg-[var(--mh-chip)] text-[var(--mh-ink)]"
                   : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
               }`}
             >
@@ -155,7 +156,7 @@ function RadarPage() {
 
       {limit && <div className="mb-4"><UsageLimitPrompt message={limit} /></div>}
       {toast && (
-        <div className="mb-4 px-4 py-2 rounded-[8px] border border-mint/30 bg-mint/10 text-[12px] text-foreground">
+        <div className="mb-4 px-4 py-2 rounded-[8px] border border-[var(--mh-line)] bg-[var(--mh-card)] text-[12px] text-foreground">
           {toast}
         </div>
       )}
@@ -164,10 +165,10 @@ function RadarPage() {
       <div className="grid lg:grid-cols-3 gap-4 mb-10">
         <form
           onSubmit={submit}
-          className="lg:col-span-2 relative p-5 md:p-6 border border-border rounded-[14px] bg-[var(--surface)] focus-within:border-foreground/40 transition-colors"
+          className="lg:col-span-2 relative p-5 md:p-6 border border-border rounded-[var(--mh-radius)] bg-[var(--mh-card)] focus-within:border-foreground/40 transition-colors"
         >
           {templateId && (
-            <div className="mb-3 inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[var(--mint)]/15 text-[var(--mint)] text-[10px] font-semibold uppercase tracking-[0.12em]">
+            <div className="mb-3 inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[var(--mh-badge)] text-[var(--mh-badge-ink)] text-[10px] font-semibold uppercase tracking-[0.12em]">
               <Pencil className="w-3 h-3" /> Editing template — tweak the prompt below
             </div>
           )}
@@ -188,11 +189,11 @@ function RadarPage() {
             <div className="space-y-3">
               <div className="flex items-center gap-4 flex-wrap">
                 <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <input type="checkbox" checked={notifyEmail} onChange={(e) => setNotifyEmail(e.target.checked)} className="accent-[var(--mint)]" />
+                  <input type="checkbox" checked={notifyEmail} onChange={(e) => setNotifyEmail(e.target.checked)} className="accent-[var(--mh-ink)]" />
                   Email
                 </label>
                 <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <input type="checkbox" checked={notifySms} onChange={(e) => setNotifySms(e.target.checked)} className="accent-[var(--mint)]" />
+                  <input type="checkbox" checked={notifySms} onChange={(e) => setNotifySms(e.target.checked)} className="accent-[var(--mh-ink)]" />
                   SMS
                 </label>
                 <div className="flex border border-border rounded-[8px] overflow-hidden">
@@ -212,7 +213,7 @@ function RadarPage() {
               type="submit"
               disabled={busy || !prompt.trim()}
               aria-label="Create radar"
-              className="w-9 h-9 rounded-full bg-[var(--mint)] text-[#0E0E10] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40 self-end"
+              className="w-9 h-9 rounded-full bg-[var(--mh-btn)] text-[var(--mh-btn-ink)] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40 self-end"
             >
               {busy ? (
                 <span className="w-3.5 h-3.5 border-2 border-current border-r-transparent rounded-full animate-spin" />
@@ -224,7 +225,7 @@ function RadarPage() {
         </form>
 
         {/* History rail */}
-        <aside className="p-5 md:p-6 border border-border rounded-[14px] bg-[var(--surface)] min-h-[180px]">
+        <aside className="p-5 md:p-6 border border-border rounded-[var(--mh-radius)] bg-[var(--mh-card)] min-h-[180px]">
           <div className="flex items-center justify-between mb-3">
             <p className="text-[12px] font-semibold">Radar history</p>
             <div className="flex items-center gap-1.5">
@@ -301,7 +302,7 @@ function RadarPage() {
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-[12.5px] text-foreground line-clamp-2">{e.message}</p>
                           {e.email_status && (
-                            <span className={`shrink-0 text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase tracking-wider ${(e.email_status === "queued" || e.email_status === "sent" || e.email_status === "delivered") ? "bg-[var(--mint)]/15 text-[var(--mint)]" : "bg-secondary text-muted-foreground"}`}>
+                            <span className={`shrink-0 text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase tracking-wider ${(e.email_status === "queued" || e.email_status === "sent" || e.email_status === "delivered") ? "bg-[var(--mh-badge)] text-[var(--mh-badge-ink)]" : "bg-secondary text-muted-foreground"}`}>
                               {/* "sent" is reserved for a delivered status; queued mail shows as queued */}
                               {e.email_status === "queued" ? "queued" : (e.email_status === "sent" || e.email_status === "delivered") ? "sent" : "skipped"}
                             </span>
@@ -329,7 +330,7 @@ function RadarPage() {
 
       {/* Smart readiness checklist */}
       {readiness && !readiness.ready && (
-        <section className="mb-6 p-5 border border-border rounded-[14px] bg-[var(--surface)]">
+        <section className="mb-6 p-5 border border-border rounded-[var(--mh-radius)] bg-[var(--mh-card)]">
           <div className="flex items-start justify-between gap-4 mb-4">
             <div>
               <p className="text-[13px] font-semibold">Sharpen your Radar</p>
@@ -338,7 +339,7 @@ function RadarPage() {
               </p>
             </div>
             <div className="w-32 h-1.5 rounded-full bg-secondary overflow-hidden">
-              <div className="h-full bg-[var(--mint)]" style={{ width: `${readiness.score}%` }} />
+              <div className="h-full bg-[var(--mh-good)]" style={{ width: `${readiness.score}%` }} />
             </div>
           </div>
           <ul className="grid sm:grid-cols-2 gap-2">
@@ -359,8 +360,8 @@ function RadarPage() {
         </section>
       )}
       {readiness?.ready && (
-        <div className="mb-6 flex items-center gap-2 px-4 py-2.5 rounded-[10px] border border-[var(--mint)]/30 bg-[var(--mint)]/10 text-[12px]">
-          <CheckCircle2 className="w-3.5 h-3.5 text-[var(--mint)]" />
+        <div className="mb-6 flex items-center gap-2 px-4 py-2.5 rounded-[10px] border border-[var(--mh-line)] bg-[var(--mh-card)] text-[12px]">
+          <CheckCircle2 className="w-3.5 h-3.5 text-[var(--mh-good)]" />
           All inputs connected — Radar is operating at full accuracy.
         </div>
       )}
@@ -374,7 +375,7 @@ function RadarPage() {
             type="button"
             onClick={() => pickTemplate(t)}
             disabled={busy}
-            className={`text-left px-4 py-3 border rounded-[10px] bg-[var(--surface)] transition-colors disabled:opacity-50 focus:outline-none ${templateId === t.id ? "border-foreground/40" : "border-border hover:border-foreground/30"}`}
+            className={`text-left px-4 py-3 border rounded-[10px] bg-[var(--mh-card)] transition-colors disabled:opacity-50 focus:outline-none ${templateId === t.id ? "border-foreground/40" : "border-border hover:border-foreground/30"}`}
           >
             <p className="text-[13px] font-semibold text-foreground">{t.title}</p>
             <p className="text-[11.5px] text-muted-foreground mt-0.5 line-clamp-1">{t.sub}</p>
@@ -391,12 +392,12 @@ function RadarPage() {
       </div>
 
       {/* How Radar works — forest band */}
-      <section className="relative p-6 md:p-8 rounded-[14px] surface-forest text-white overflow-hidden">
+      <section className="mp-card">
         <div className="flex items-start gap-4">
-          <div className="shrink-0 w-10 h-10 rounded-[10px] bg-white/10 backdrop-blur flex items-center justify-center font-bold text-[15px]">M</div>
+          <div className="mp-empty-icon shrink-0 font-[family-name:var(--mh-serif)] text-[17px]">M</div>
           <div className="min-w-0">
-            <h2 className="text-[15px] font-bold mb-1.5">How Radar works</h2>
-            <p className="text-[13px] leading-relaxed text-white/80">
+            <h2 className="mp-h3 mb-1.5">How Radar works</h2>
+            <p className="mp-text">
               Write what you'd want a CFO to flag — moves in your holdings, rate changes, spending drift, EOFY deadlines. Maal evaluates on your schedule using live market data and your profile, and emails you only when something material happens. Education only, never personal advice.
             </p>
           </div>
@@ -404,7 +405,7 @@ function RadarPage() {
       </section>
 
       {/* About expander */}
-      <div className="mt-6 rounded-[12px] border border-border bg-[var(--surface)]">
+      <div className="mt-6 rounded-[12px] border border-border bg-[var(--mh-card)]">
         <button type="button" onClick={() => setShowAbout((v) => !v)}
           className="w-full flex items-center justify-between px-5 py-3 text-left">
           <span className="text-[13px] font-semibold">What is Radar?</span>
@@ -415,12 +416,6 @@ function RadarPage() {
             Radars are standing watches over anything in your financial life — transactions, portfolio, stocks, rates, institutions. Example: "If BHP moves more than 10%, tell me what caused it." Maal checks on the schedule you set and emails you when conditions are met.
           </div>
         )}
-      </div>
-
-      <div className="mt-10 pt-6 border-t border-border text-center">
-        <p className="text-[11px] text-muted-foreground leading-relaxed max-w-2xl mx-auto">
-          <span className="font-semibold uppercase tracking-[0.1em]">Disclaimer:</span> Maal does not provide financial advice. Information is for educational purposes only.
-        </p>
       </div>
 
     </div>

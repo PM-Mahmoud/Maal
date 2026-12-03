@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchPortfolio, type Portfolio } from "@/lib/portfolio";
 import { projectRetirement, ASFA_SINGLE_TARGET, ASFA_COUPLE_TARGET, RETIREMENT_AGE } from "@/lib/retirement";
 import { formatAUD } from "@/lib/score";
-import { Disclaimer } from "@/components/maal/Disclaimer";
+import "@/components/maal/page/page.css";
 
 export const Route = createFileRoute("/_authenticated/app/retirement")({
   component: RetirementPage,
@@ -61,50 +61,45 @@ function RetirementPage() {
   const targetY = ys(targetNominal);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 md:px-10 py-10">
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-2">Retirement</p>
-      <h1 className="text-[32px] tracking-display font-bold leading-tight mb-1">Will your super get you there?</h1>
-      <p className="text-[13px] text-muted-foreground mb-8">
-        Monte Carlo projection of your super balance to age {RETIREMENT_AGE}, compared with the ASFA Comfortable target.
-      </p>
-
-      <div className="grid md:grid-cols-3 gap-3 mb-6">
-        <Stat label="Years to retirement" value={`${yearsToRetire}`} />
-        <Stat label={`ASFA ${household} target`} value={formatAUD(projection.targetReal)} tone="gold" />
-        <Stat label="Probability of hitting target" value={`${prob}%`} tone={prob >= 70 ? "mint" : prob >= 40 ? "default" : "gold"} />
+    <div className="mp"><div className="mp-body">
+      <div>
+        <h1 className="mh-greeting">Will your super get you there?</h1>
+        <p className="mp-lede" style={{ marginTop: 6 }}>
+          Monte Carlo projection of your super balance to age {RETIREMENT_AGE}, compared with the ASFA Comfortable target.
+        </p>
       </div>
 
-      <div className="p-6 border border-border rounded-[12px] bg-[var(--surface)] mb-6">
-        <div className="flex items-baseline justify-between mb-4">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Balance trajectory (nominal AUD)</p>
-          <p className={`text-[12px] font-semibold ${onTrack ? "text-teal-800 dark:text-teal-300" : "text-amber-800 dark:text-amber-300"}`}>
+      <div className="mp-grid mp-grid--3">
+        <Stat label="Years to retirement" value={`${yearsToRetire}`} />
+        <Stat label={`ASFA ${household} target`} value={formatAUD(projection.targetReal)} />
+        <Stat label="Probability of hitting target" value={`${prob}%`} tone={prob >= 70 ? "good" : prob >= 40 ? "default" : "bad"} />
+      </div>
+
+      <div className="mp-card mp-section">
+        <div className="mp-goal-top" style={{ flexWrap: "wrap" }}>
+          <h2 className="mp-label">Balance trajectory (nominal AUD)</h2>
+          <p className="mp-small" style={{ margin: 0, fontWeight: 500, color: onTrack ? "var(--mh-good)" : "var(--mh-bad)" }}>
             {onTrack ? `On track — surplus ${formatAUD(shortfall)} (today's $)` : `Shortfall ${formatAUD(Math.abs(shortfall))} (today's $)`}
           </p>
         </div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
-          <path d={band} fill="hsl(var(--foreground))" opacity={0.08} />
-          <path d={medianPath} stroke="hsl(var(--foreground))" strokeWidth={2} fill="none" />
-          <line x1={pad} x2={W - pad} y1={targetY} y2={targetY} stroke="var(--gold)" strokeDasharray="4 4" />
-          <text x={W - pad} y={targetY - 6} textAnchor="end" fontSize="10" fill="currentColor" className="text-amber-800 dark:text-amber-300" fontWeight="700">ASFA target</text>
-          <text x={pad} y={H - 8} fontSize="10" fill="hsl(var(--muted-foreground))">Age {portfolio.age}</text>
-          <text x={W - pad} y={H - 8} textAnchor="end" fontSize="10" fill="hsl(var(--muted-foreground))">Age {RETIREMENT_AGE}</text>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Projected super balance range to retirement">
+          <path d={band} fill="var(--mh-chart-fill)" />
+          <path d={medianPath} stroke="var(--mh-chart)" strokeWidth={2} fill="none" />
+          <line x1={pad} x2={W - pad} y1={targetY} y2={targetY} stroke="var(--mh-ink)" strokeDasharray="4 4" />
+          <text x={W - pad} y={targetY - 6} textAnchor="end" fontSize="10" fill="var(--mh-ink)" fontWeight="500">ASFA target</text>
+          <text x={pad} y={H - 8} fontSize="10" fill="var(--mh-faint)">Age {portfolio.age}</text>
+          <text x={W - pad} y={H - 8} textAnchor="end" fontSize="10" fill="var(--mh-faint)">Age {RETIREMENT_AGE}</text>
         </svg>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-4 p-6 border border-border rounded-[12px] bg-[var(--surface)]">
+      <div className="mp-card mp-grid mp-grid--3" style={{ gap: 20 }}>
         <Slider label="Total contribution %" value={contrib} min={9.5} max={25} step={0.5} onChange={setContrib} suffix="%" />
         <Slider label="Expected return" value={ret} min={3} max={10} step={0.25} onChange={setRet} suffix="%" />
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground mb-2">Household</p>
-          <div className="flex gap-2">
+        <div className="mp-field">
+          <span className="mp-field-label">Household</span>
+          <div className="mp-seg" role="group" aria-label="Household">
             {(["single", "couple"] as const).map((h) => (
-              <button
-                key={h}
-                onClick={() => setHousehold(h)}
-                className={`flex-1 px-3 py-2 rounded-[8px] text-[12px] font-semibold border ${
-                  household === h ? "bg-foreground text-background border-foreground" : "border-border text-muted-foreground hover:text-foreground"
-                }`}
-              >
+              <button key={h} type="button" onClick={() => setHousehold(h)} aria-pressed={household === h}>
                 {h.charAt(0).toUpperCase() + h.slice(1)}
               </button>
             ))}
@@ -112,23 +107,19 @@ function RetirementPage() {
         </div>
       </div>
 
-      <p className="mt-6 text-[12px] text-muted-foreground">
+      <p className="mp-hint">
         You can compare scenarios here by adjusting the sliders. Saving scenarios is currently unavailable.
       </p>
-
-      <div className="mt-10">
-        <Disclaimer variant="inline" />
-      </div>
-    </div>
+    </div></div>
   );
 }
 
-function Stat({ label, value, tone = "default" }: { label: string; value: string; tone?: "default" | "mint" | "gold" }) {
-  const color = tone === "mint" ? "text-teal-800 dark:text-teal-300" : tone === "gold" ? "text-amber-800 dark:text-amber-300" : "text-foreground";
+function Stat({ label, value, tone = "default" }: { label: string; value: string; tone?: "default" | "good" | "bad" }) {
+  const color = tone === "good" ? "var(--mh-good)" : tone === "bad" ? "var(--mh-bad)" : undefined;
   return (
-    <div className="p-5 border border-border rounded-[12px] bg-[var(--surface)]">
-      <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
-      <p className={`mt-2 text-[22px] font-bold tracking-display ${color}`}>{value}</p>
+    <div className="mp-card mp-section" style={{ gap: 6 }}>
+      <p className="mp-small" style={{ margin: 0 }}>{label}</p>
+      <p className="mp-big" style={{ color }}>{value}</p>
     </div>
   );
 }
@@ -137,10 +128,10 @@ function Slider({
   label, value, min, max, step, onChange, suffix,
 }: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; suffix?: string }) {
   return (
-    <div>
-      <div className="flex items-baseline justify-between mb-2">
-        <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
-        <p className="text-[12px] tabular-nums font-semibold">{value}{suffix}</p>
+    <div className="mp-field">
+      <div className="mp-usage-line" style={{ marginBottom: 0 }}>
+        <span className="mp-field-label">{label}</span>
+        <span className="mp-small mp-num">{value}{suffix}</span>
       </div>
       <input
         type="range"
@@ -150,7 +141,7 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-[var(--mint)]"
+        className="mp-range"
       />
     </div>
   );

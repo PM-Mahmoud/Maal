@@ -79,11 +79,11 @@ export function MemoryPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-[16px] border border-border bg-[var(--surface)] p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-lg rounded-[21px] border border-border bg-[var(--surface)] p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Brain className="size-4" />
-            <h3 className="text-[15px] font-bold tracking-display">Memory &amp; instructions</h3>
+            <h3 className="font-[Lora,Georgia,serif] text-[22px] font-normal leading-tight">Memory &amp; instructions</h3>
           </div>
           <button onClick={onClose} aria-label="Close"><X className="size-4 text-muted-foreground hover:text-foreground" /></button>
         </div>

@@ -2,9 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, Target } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Disclaimer } from "@/components/maal/Disclaimer";
+import { PageHeader } from "@/components/maal/page/PageHeader";
 import { listRecommendationActions, measureRecommendationOutcome, refreshRecommendationActions, updateRecommendationAction, type RecommendationAction } from "@/lib/recommendation-actions.functions";
 
 export const Route = createFileRoute("/_authenticated/app/action-plan")({ component: ActionPlanPage });
@@ -27,19 +25,43 @@ function ActionPlanPage() {
     try { await measureRecommendationOutcome(action.id); await load(); toast.success("Outcome check-in recorded"); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not measure outcome"); }
   }
-  return <div className="mx-auto max-w-6xl px-6 py-10 md:px-10">
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-xs uppercase tracking-[0.14em] text-teal-800 dark:text-teal-300">Build 7 · Recommendations</p><h1 className="mt-1 text-[32px] font-bold tracking-display">Action plan</h1><p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">Actions ranked by expected impact, urgency, evidence confidence and effort. Complete an action to capture its measured financial-health outcome.</p></div>
-      <Button variant="outline" onClick={() => load(true)} disabled={loading}><RefreshCw className="mr-2 size-4" />Refresh from my score</Button>
+  const scores: [string, keyof RecommendationAction][] = [["Impact", "impact_score"], ["Urgency", "urgency_score"], ["Confidence", "confidence_score"], ["Effort", "effort_score"]];
+  return <div className="mp">
+    <PageHeader
+      title="Action plan"
+      actions={actions.length > 0 && <button type="button" className="mh-btn-outline mp-btn-sm" onClick={() => load(true)} disabled={loading}><RefreshCw aria-hidden />Refresh from my score</button>}
+    />
+    <div className="mp-body">
+      <p className="mp-lede">Actions ranked by expected impact, urgency, evidence confidence and effort. Complete an action to capture its measured financial-health outcome.</p>
+      {loading && !actions.length ? <p className="mp-small" aria-busy="true">Loading your action plan…</p> : !actions.length ? <div className="mp-card mp-empty">
+        <span className="mp-empty-icon"><Target aria-hidden /></span>
+        <h2 className="mp-h2">No ranked actions yet</h2>
+        <p className="mp-text">Refresh from your Maal Score to create an evidence-based plan.</p>
+        <button type="button" className="mh-btn-ink" onClick={() => load(true)} disabled={loading}>Refresh from my score</button>
+      </div> : <ol className="mp-list mp-ap-list">{actions.map((action, index) => <li key={action.id} className="mp-card mp-ap">
+        <div className="mp-ap-top">
+          <div className="mp-ap-title">
+            <span className="mp-ap-rank" aria-label={`Rank ${index + 1}`}>{index + 1}</span>
+            <div className="min-w-0">
+              <div className="mp-ap-heading"><h2 className="mp-h3">{action.title}</h2><Status status={action.status} /></div>
+              <p className="mp-text mp-ap-desc">{action.description}</p>
+            </div>
+          </div>
+          <p className="mp-ap-score"><span className="mp-big">{Number(action.rank_score)}</span><span className="mp-small">ranking score</span></p>
+        </div>
+        <dl className="mp-ap-scores">{scores.map(([label, key]) => <div key={label}><dt>{label}</dt><dd className="mp-num">{String(action[key])}/5</dd></div>)}</dl>
+        <details className="mp-details"><summary>Why this rank?</summary><p className="mp-small mp-ap-formula">{action.ranking.formula}</p>{action.target && <p className="mp-small">Baseline: {action.baseline.value ?? "unavailable"} {action.baseline.unit} · Target {action.target.operator} {action.target.value} {action.target.unit}</p>}</details>
+        <div className="mp-actions">
+          {action.status === "pending" && <button type="button" className="mh-btn-ink mp-btn-sm" onClick={() => transition(action, "in_progress")}>Start action</button>}
+          {["pending", "in_progress"].includes(action.status) && <button type="button" className="mh-btn-outline mp-btn-sm" onClick={() => transition(action, "completed")}><CheckCircle2 aria-hidden />Complete</button>}
+          {action.status === "in_progress" && <button type="button" className="mp-link" onClick={() => transition(action, "pending")}>Pause</button>}
+          {action.status !== "completed" && action.status !== "dismissed" && <button type="button" className="mp-link mp-link--muted" onClick={() => transition(action, "dismissed")}>Dismiss</button>}
+          {action.status === "dismissed" && <button type="button" className="mh-btn-outline mp-btn-sm" onClick={() => transition(action, "pending")}>Restore</button>}
+          {action.status === "completed" && <button type="button" className="mh-btn-outline mp-btn-sm" onClick={() => checkIn(action)}>Measure again</button>}
+        </div>
+        {action.outcomes.length > 0 && <div className="mp-ap-outcomes"><h3 className="mp-label">Measured outcomes</h3>{action.outcomes.map(outcome => <p key={outcome.id} className="mp-small mp-num"><span className="mp-ap-strong">{Number(outcome.value)} {outcome.unit}</span>{outcome.delta != null && <span data-tone={Number(outcome.delta) >= 0 ? "good" : "bad"}> · {Number(outcome.delta) >= 0 ? "+" : ""}{Number(outcome.delta)} improvement</span>}<span data-tone={outcome.target_met ? "good" : undefined}> · {outcome.target_met ? "Target met" : "Target not yet met"}</span><span> · {new Date(outcome.measured_at).toLocaleDateString("en-AU")}</span></p>)}</div>}
+      </li>)}</ol>}
     </div>
-    {loading && !actions.length ? <p className="mt-8 text-sm text-muted-foreground">Loading your action plan…</p> : !actions.length ? <Card className="mt-8 border-dashed p-8 text-center"><Target className="mx-auto size-6 text-teal-800 dark:text-teal-300" /><p className="mt-3 text-sm font-medium">No ranked actions yet</p><p className="mt-1 text-xs text-muted-foreground">Refresh from your Maal Score to create an evidence-based plan.</p></Card> : <div className="mt-8 space-y-4">{actions.map((action, index) => <Card key={action.id} className="p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-full bg-mint/15 text-xs font-bold text-teal-800 dark:text-teal-300">{index + 1}</span><h2 className="font-semibold">{action.title}</h2><Status status={action.status} /></div><p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">{action.description}</p></div><p className="text-right text-xs"><b className="text-lg tabular-nums">{Number(action.rank_score)}</b><span className="block text-muted-foreground">ranking score</span></p></div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Impact",action.impact_score],["Urgency",action.urgency_score],["Confidence",action.confidence_score],["Effort",action.effort_score]].map(([label,value])=><div key={String(label)} className="rounded-lg bg-secondary/60 p-2 text-center"><p className="text-[10px] text-muted-foreground">{label}</p><p className="text-sm font-semibold">{value}/5</p></div>)}</div>
-      <details className="mt-3 text-[11px] text-muted-foreground"><summary className="cursor-pointer text-teal-800 dark:text-teal-300">Why this rank?</summary><p className="mt-2 font-mono">{action.ranking.formula}</p>{action.target&&<p className="mt-1">Baseline: {action.baseline.value ?? "unavailable"} {action.baseline.unit} · Target {action.target.operator} {action.target.value} {action.target.unit}</p>}</details>
-      <div className="mt-4 flex flex-wrap gap-2">{action.status === "pending" && <Button size="sm" onClick={() => transition(action,"in_progress")}>Start action</Button>}{["pending","in_progress"].includes(action.status)&&<Button size="sm" variant="outline" onClick={() => transition(action,"completed")}><CheckCircle2 className="mr-1.5 size-3.5" />Complete</Button>}{action.status === "in_progress"&&<Button size="sm" variant="ghost" onClick={() => transition(action,"pending")}>Pause</Button>}{action.status !== "completed"&&action.status!=="dismissed"&&<Button size="sm" variant="ghost" onClick={() => transition(action,"dismissed")}>Dismiss</Button>}{action.status === "dismissed"&&<Button size="sm" variant="outline" onClick={() => transition(action,"pending")}>Restore</Button>}{action.status === "completed"&&<Button size="sm" variant="outline" onClick={() => checkIn(action)}>Measure again</Button>}</div>
-      {action.outcomes.length>0&&<div className="mt-4 border-t border-border pt-3"><p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Measured outcomes</p>{action.outcomes.map(outcome=><p key={outcome.id} className="mt-2 text-xs"><span className="font-medium">{Number(outcome.value)} {outcome.unit}</span>{outcome.delta!=null&&<span className={Number(outcome.delta)>=0?"text-emerald-500":"text-amber-500"}> · {Number(outcome.delta)>=0?"+":""}{Number(outcome.delta)} improvement</span>}<span className={outcome.target_met?"text-emerald-500":"text-muted-foreground"}> · {outcome.target_met?"Target met":"Target not yet met"}</span><span className="text-muted-foreground"> · {new Date(outcome.measured_at).toLocaleDateString("en-AU")}</span></p>)}</div>}
-    </Card>)}</div>}
-    <div className="mt-10"><Disclaimer variant="inline" /></div>
   </div>;
 }
-function Status({ status }: { status: RecommendationAction["status"] }) { return <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] capitalize text-muted-foreground">{status.replace("_", " ")}</span>; }
+function Status({ status }: { status: RecommendationAction["status"] }) { return <span className={`mp-badge${status === "completed" ? " mp-badge--good" : status === "in_progress" ? "" : " mp-badge--quiet"}`}>{status.replace("_", " ").replace(/^./, (c) => c.toUpperCase())}</span>; }

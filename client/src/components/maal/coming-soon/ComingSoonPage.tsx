@@ -28,11 +28,16 @@ export function ComingSoonPage({ feature }: { feature: ComingSoonKey }) {
         <FaqRow id={`cs-${f.key}-faq`} faqs={f.faqs} />
         <p className="cs-fine">
           Coming soon features aren't available yet. Details, providers and pricing may change before launch.
-          Maal does not provide financial advice.{" "}
-          <span className="cs-credit">
-            Photo:{" "}
-            <a href={f.photo.credit.url} target="_blank" rel="noopener noreferrer">{f.photo.credit.name} / Unsplash</a>
-          </span>
+          Maal does not provide financial advice.
+          {f.photo && (
+            <>
+              {" "}
+              <span className="cs-credit">
+                Photo:{" "}
+                <a href={f.photo.credit.url} target="_blank" rel="noopener noreferrer">{f.photo.credit.name} / Unsplash</a>
+              </span>
+            </>
+          )}
         </p>
       </div>
     </div>
@@ -75,15 +80,15 @@ const photoUrl = (key: string, w?: 900) => `/app/images/coming-soon/${key}${w ? 
 
 function Hero({ f, interest }: { f: ComingSoonFeature; interest: Interest }) {
   // The CSS texture sits underneath and shows on its own if the photo fails.
-  const [photoFailed, setPhotoFailed] = useState(false);
-  useEffect(() => setPhotoFailed(false), [f.key]);
+  const [photoFailed, setPhotoFailed] = useState(!f.photo);
+  useEffect(() => setPhotoFailed(!f.photo), [f.key, f.photo]);
   // Session and plan cards carry their own "Coming soon" buttons.
   const cardsHaveButtons = f.preview.kind === "sessions" || f.preview.kind === "plans";
   const style = { "--m-base": f.mood.base, "--m-a": f.mood.a, "--m-b": f.mood.b, "--m-c": f.mood.c } as CSSProperties;
   return (
     <section className="cs-hero" data-photo={photoFailed ? undefined : "true"} style={style} aria-labelledby={`cs-${f.key}-headline`}>
       <div className="cs-hero-bg" aria-hidden />
-      {!photoFailed && (
+      {!photoFailed && f.photo && (
         <img
           key={f.key}
           className="cs-hero-photo"
@@ -216,7 +221,7 @@ function PreviewCards({ preview: p, interest }: { preview: Preview; interest: In
     case "tax":
       return (
         <div className="cs-glass cs-glass-sm">
-          <GlassHead label="Tax time" />
+          <GlassHead label={p.label ?? "Tax time"} />
           <div className="cs-glass-body">
             <p className="cs-muted-w cs-small">{p.year}</p>
             <dl className="cs-kv cs-kv-rows">

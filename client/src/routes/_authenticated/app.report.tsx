@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { useState } from "react";
 import { generateReport, emailDataFile } from "@/lib/report.functions";
-import { Disclaimer } from "@/components/maal/Disclaimer";
+import { Check } from "lucide-react";
+import "@/components/maal/page/page.css";
 
 import { UsageLimitError } from "@/lib/usage-limit.mjs";
 import { UsageLimitPrompt } from "@/components/maal/UsageLimitPrompt";
@@ -93,93 +94,84 @@ function ReportPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-6 md:px-10 py-10">
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-2">Report</p>
-      <h1 className="text-[28px] tracking-display font-bold leading-tight mb-1">Your CFO report, in one PDF.</h1>
-      <p className="text-[13px] text-muted-foreground mb-8">
-        A clean snapshot of your Maal Score, retirement outlook, asset register, and a 5-step action plan.
-      </p>
+    <div className="mp"><div className="mp-body" style={{ maxWidth: 880 }}>
+      <div>
+        <h1 className="mh-greeting">Your CFO report, in one PDF</h1>
+        <p className="mp-lede" style={{ marginTop: 6 }}>
+          A clean snapshot of your Maal Score, retirement outlook, asset register, and a 5-step action plan.
+        </p>
+      </div>
 
-      <div className="p-6 border border-border rounded-[12px] bg-[var(--surface)]">
-        <ul className="space-y-2 text-[13px] mb-6">
-          <li className="flex items-center gap-2"><Tick /> Maal Score, pillar breakdown, net worth</li>
-          <li className="flex items-center gap-2"><Tick /> Retirement projection vs ASFA target</li>
-          <li className="flex items-center gap-2"><Tick /> Itemised assets & debts statement</li>
-          <li className="flex items-center gap-2"><Tick /> 5-step prioritised action plan</li>
+      <div className="mp-card mp-section">
+        <ul className="mp-list mp-features">
+          <li><Tick /> Maal Score, pillar breakdown, net worth</li>
+          <li><Tick /> Retirement projection vs ASFA target</li>
+          <li><Tick /> Itemised assets & debts statement</li>
+          <li><Tick /> 5-step prioritised action plan</li>
         </ul>
-        <button
-          onClick={build}
-          disabled={busy}
-          className="bg-foreground text-background px-5 py-2.5 rounded-[8px] text-[13px] font-semibold disabled:opacity-40"
-        >
-          {busy ? "Generating…" : "Generate PDF report"}
-        </button>
-        {lastFile && (
-          <p className="mt-4 text-[12px] text-[var(--mint)]">Downloaded {lastFile}</p>
-        )}
-        {error && <p className="mt-4 text-[12px] text-[var(--gold)]">{error}</p>}
-      </div>
-
-      <div className="mt-6 p-6 border border-border rounded-[12px] bg-[var(--surface)]">
-        <h2 className="text-[16px] font-bold tracking-display mb-1">Monthly financial close</h2>
-        <p className="text-[13px] text-muted-foreground mb-4">Create an immutable record of balances, cash flow, reconciliation exceptions, and investment performance.</p>
-        <div className="flex items-end gap-3">
-          <label><span className="block text-[11px] uppercase tracking-[0.12em] text-muted-foreground mb-1">Month</span><input type="month" value={closeMonth} onChange={(e) => setCloseMonth(e.target.value)} className="px-3 py-2 border border-border rounded-[8px] bg-background text-[13px]" /></label>
-          <button onClick={createClose} disabled={busy} className="px-5 py-2.5 rounded-[8px] border border-border bg-background text-[13px] font-semibold disabled:opacity-40">Close month</button>
+        <div>
+          <button type="button" onClick={build} disabled={busy} className="mh-btn-ink">
+            {busy ? "Generating…" : "Generate PDF report"}
+          </button>
         </div>
-        {closeMsg && <p className="mt-3 text-[12px] text-[var(--mint)]">{closeMsg}</p>}
+        {lastFile && <p className="mp-small" role="status" style={{ margin: 0, color: "var(--mh-good)" }}>Downloaded {lastFile}</p>}
+        {error && <p className="mp-error" role="alert">{error}</p>}
       </div>
 
-      <div className="mt-6 p-6 border border-border rounded-[12px] bg-[var(--surface)]">
-        <h2 className="text-[16px] font-bold tracking-display mb-1">Complete financial export</h2>
-        <p className="text-[13px] text-muted-foreground mb-4">Download all financial records and audit history in a portable, lossless format.</p>
-        <div className="flex gap-2">
-          <button onClick={() => downloadCompleteExport("json")} disabled={!!exportBusy} className="px-4 py-2 border border-border rounded-[8px] text-[13px] font-semibold disabled:opacity-40">{exportBusy === "json" ? "Preparing…" : "Download JSON"}</button>
-          <button onClick={() => downloadCompleteExport("csv")} disabled={!!exportBusy} className="px-4 py-2 border border-border rounded-[8px] text-[13px] font-semibold disabled:opacity-40">{exportBusy === "csv" ? "Preparing…" : "Download CSV"}</button>
+      <div className="mp-card mp-section">
+        <div>
+          <h2 className="mp-h3">Monthly financial close</h2>
+          <p className="mp-text" style={{ marginTop: 4 }}>Create an immutable record of balances, cash flow, reconciliation exceptions, and investment performance.</p>
+        </div>
+        <div className="mp-actions" style={{ alignItems: "flex-end", gap: 12 }}>
+          <label className="mp-field"><span className="mp-field-label">Month</span><input type="month" value={closeMonth} onChange={(e) => setCloseMonth(e.target.value)} className="mp-input" /></label>
+          <button type="button" onClick={createClose} disabled={busy} className="mh-btn-outline" style={{ height: 44 }}>Close month</button>
+        </div>
+        {closeMsg && <p className="mp-small" role="status" style={{ margin: 0, color: "var(--mh-good)" }}>{closeMsg}</p>}
+      </div>
+
+      <div className="mp-card mp-section">
+        <div>
+          <h2 className="mp-h3">Complete financial export</h2>
+          <p className="mp-text" style={{ marginTop: 4 }}>Download all financial records and audit history in a portable, lossless format.</p>
+        </div>
+        <div className="mp-actions">
+          <button type="button" onClick={() => downloadCompleteExport("json")} disabled={!!exportBusy} className="mh-btn-outline">{exportBusy === "json" ? "Preparing…" : "Download JSON"}</button>
+          <button type="button" onClick={() => downloadCompleteExport("csv")} disabled={!!exportBusy} className="mh-btn-outline">{exportBusy === "csv" ? "Preparing…" : "Download CSV"}</button>
         </div>
       </div>
 
       {/* Email a data file (Pro/Max) */}
-      <div className="mt-6 p-6 border border-border rounded-[12px] bg-[var(--surface)]">
-        <h2 className="text-[16px] font-bold tracking-display mb-1">Email me my data as a file</h2>
-        <p className="text-[13px] text-muted-foreground mb-5">
-          Built from your own Maal data and sent to your inbox. Pro & Max plans.
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="block">
-            <span className="block text-[11px] uppercase tracking-[0.12em] text-muted-foreground mb-1">Data</span>
-            <select value={dataset} onChange={(e) => setDataset(e.target.value)}
-              className="px-3 py-2 border border-border rounded-[8px] bg-background text-[13px]">
+      <div className="mp-card mp-section">
+        <div>
+          <h2 className="mp-h3">Email me my data as a file</h2>
+          <p className="mp-text" style={{ marginTop: 4 }}>Built from your own Maal data and sent to your inbox. Pro & Max plans.</p>
+        </div>
+        <div className="mp-actions" style={{ alignItems: "flex-end", gap: 12 }}>
+          <label className="mp-field">
+            <span className="mp-field-label">Data</span>
+            <select value={dataset} onChange={(e) => setDataset(e.target.value)} className="mp-input">
               {DATASETS.map((d) => <option key={d.v} value={d.v}>{d.label}</option>)}
             </select>
           </label>
-          <label className="block">
-            <span className="block text-[11px] uppercase tracking-[0.12em] text-muted-foreground mb-1">Format</span>
-            <select value={fileType} onChange={(e) => setFileType(e.target.value)}
-              className="px-3 py-2 border border-border rounded-[8px] bg-background text-[13px]">
+          <label className="mp-field">
+            <span className="mp-field-label">Format</span>
+            <select value={fileType} onChange={(e) => setFileType(e.target.value)} className="mp-input">
               {FILE_TYPES.map((t) => <option key={t.v} value={t.v}>{t.label}</option>)}
             </select>
           </label>
-          <button
-            onClick={emailFile}
-            disabled={emailBusy}
-            className="px-5 py-2.5 rounded-[8px] border border-border bg-background hover:border-foreground text-[13px] font-semibold disabled:opacity-40"
-          >
+          <button type="button" onClick={emailFile} disabled={emailBusy} className="mh-btn-outline" style={{ height: 44 }}>
             {emailBusy ? "Sending…" : "Email me this file"}
           </button>
         </div>
-        {emailMsg && <p className="mt-4 text-[12px] text-[var(--mint)]">{emailMsg}</p>}
+        {emailMsg && <p className="mp-small" role="status" style={{ margin: 0, color: "var(--mh-good)" }}>{emailMsg}</p>}
         {emailLimit && <UsageLimitPrompt message={emailLimit} />}
-        {emailErr && <p role="alert" className="mt-4 text-[12px] text-[var(--gold)]">{emailErr}</p>}
+        {emailErr && <p role="alert" className="mp-error">{emailErr}</p>}
       </div>
-
-      <div className="mt-10"><Disclaimer variant="inline" /></div>
-    </div>
+    </div></div>
   );
 }
 
 function Tick() {
-  return (
-    <svg viewBox="0 0 16 16" className="size-3.5 shrink-0 text-[var(--mint)]"><path d="M3 8.5l3.2 3.2L13 4.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
+  return <Check aria-hidden />;
 }

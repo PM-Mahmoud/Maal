@@ -1,3 +1,4 @@
+import "@/components/maal/page/page.css";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { useEffect, useRef, useState } from "react";
@@ -150,18 +151,18 @@ function ResearchPage() {
   // -------- Viewing a saved report --------------------------------------
   if (active) {
     return (
-      <div className="max-w-6xl mx-auto px-6 md:px-10 py-10">
+      <div className="mp mp-frame">
         <button
           onClick={() => { setErr(null); setActive(null); }}
           className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground hover:text-foreground mb-6"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Research
         </button>
-        <article className="p-8 md:p-10 border border-border rounded-[16px] bg-[var(--surface)]">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-2">
+        <article className="p-8 md:p-10 border border-border rounded-[var(--mh-radius)] bg-[var(--mh-card)]">
+          <p className="mp-small mb-2">
             Research · {formatDay(active.created_at)}
           </p>
-          <h1 className="text-[28px] md:text-[32px] tracking-display font-bold leading-tight mb-3">
+          <h1 className="mh-greeting mb-3">
             {active.body?.title ?? active.topic}
           </h1>
           <p className="text-[14px] text-muted-foreground leading-relaxed mb-8">
@@ -169,13 +170,13 @@ function ResearchPage() {
           </p>
           {(active.body?.sections ?? []).map((s: any, i: number) => (
             <section key={i} className="mb-6">
-              <h2 className="text-[16px] font-bold mb-2">{s.heading}</h2>
+              <h2 className="mp-h3 mb-2">{s.heading}</h2>
               <p className="text-[13.5px] leading-7 text-foreground/90 whitespace-pre-wrap">{s.body}</p>
             </section>
           ))}
           {active.body?.key_facts?.length > 0 && (
             <section className="mb-6">
-              <h2 className="text-[16px] font-bold mb-2">Key facts</h2>
+              <h2 className="mp-h3 mb-2">Key facts</h2>
               <ul className="text-[13.5px] space-y-1.5 list-disc pl-5">
                 {active.body.key_facts.map((f: string, i: number) => <li key={i}>{f}</li>)}
               </ul>
@@ -183,7 +184,7 @@ function ResearchPage() {
           )}
           {active.body?.risks?.length > 0 && (
             <section className="mb-6">
-              <h2 className="text-[16px] font-bold mb-2">Risks</h2>
+              <h2 className="mp-h3 mb-2">Risks</h2>
               <ul className="text-[13.5px] space-y-1.5 list-disc pl-5">
                 {active.body.risks.map((f: string, i: number) => <li key={i}>{f}</li>)}
               </ul>
@@ -191,7 +192,7 @@ function ResearchPage() {
           )}
           {active.body?.considerations && (
             <section className="mb-6">
-              <h2 className="text-[16px] font-bold mb-2">Other considerations</h2>
+              <h2 className="mp-h3 mb-2">Other considerations</h2>
               <p className="text-[13.5px] leading-7">{active.body.considerations}</p>
             </section>
           )}
@@ -203,7 +204,7 @@ function ResearchPage() {
             <div className="flex items-center gap-4">
               <button
                 onClick={() => downloadResearchPdf(active.id).catch((e) => setErr(e?.message ?? "PDF failed"))}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground hover:text-mint"
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground hover:underline"
               >
                 <Download className="w-3.5 h-3.5" /> Download PDF
               </button>
@@ -231,9 +232,9 @@ function ResearchPage() {
 
   // -------- Landing / composer view -------------------------------------
   return (
-    <div className="max-w-6xl mx-auto px-6 md:px-10 py-10">
+    <div className="mp mp-frame">
       <header className="mb-8">
-        <h1 className="text-[32px] md:text-[36px] tracking-display font-bold leading-tight">Research</h1>
+        <h1 className="mh-greeting">Research</h1>
         <p className="mt-2 text-[14px] text-muted-foreground max-w-2xl">
           Ask anything. Maal grounds the answer in live market data and web research, then explains it.
         </p>
@@ -243,7 +244,7 @@ function ResearchPage() {
         {/* Composer */}
         <form
           onSubmit={onSubmit}
-          className="lg:col-span-2 relative p-5 md:p-6 border border-border rounded-[14px] bg-[var(--surface)] focus-within:border-foreground/40 transition-colors"
+          className="lg:col-span-2 relative p-5 md:p-6 border border-border rounded-[var(--mh-radius)] bg-[var(--mh-card)] focus-within:border-foreground/40 transition-colors"
         >
           <textarea
             ref={taRef}
@@ -258,8 +259,8 @@ function ResearchPage() {
           />
           <div className="flex items-end justify-between mt-6">
             {loading && phase ? (
-              <p className="text-[11px] text-mint flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-mint animate-pulse" />
+              <p className="text-[11px] text-[var(--mh-good)] flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[var(--mh-good)] animate-pulse" />
                 {PHASE_LABEL[phase] ?? "Working…"}
                 <span className="text-muted-foreground">
                   ({Math.min(PHASE_ORDER.indexOf(phase) + 1, PHASE_ORDER.length)}/{PHASE_ORDER.length})
@@ -272,7 +273,7 @@ function ResearchPage() {
               type="submit"
               disabled={loading || !topic.trim()}
               aria-label="Submit research question"
-              className="w-9 h-9 rounded-full bg-[var(--mint)] text-[#0E0E10] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
+              className="w-9 h-9 rounded-full bg-[var(--mh-btn)] text-[var(--mh-btn-ink)] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
             >
               {loading ? (
                 <span className="w-3.5 h-3.5 border-2 border-current border-r-transparent rounded-full animate-spin" />
@@ -286,7 +287,7 @@ function ResearchPage() {
         </form>
 
         {/* History */}
-        <aside className="p-5 md:p-6 border border-border rounded-[14px] bg-[var(--surface)] min-h-[180px]">
+        <aside className="p-5 md:p-6 border border-border rounded-[var(--mh-radius)] bg-[var(--mh-card)] min-h-[180px]">
           <p className="text-[12px] font-semibold mb-3">Research history</p>
           {reports.length === 0 ? (
             <p className="text-[12px] text-muted-foreground leading-relaxed">
@@ -306,7 +307,7 @@ function ResearchPage() {
                       </p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">{formatDay(r.created_at)}</p>
                     </div>
-                    <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--mint)]/15 text-[var(--mint)]">
+                    <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--mh-badge)] text-[var(--mh-badge-ink)]">
                       complete
                     </span>
                   </button>
@@ -328,33 +329,26 @@ function ResearchPage() {
               taRef.current?.focus();
             }}
             disabled={loading}
-            className="text-left px-4 py-3 border border-border rounded-[10px] bg-[var(--surface)] text-[12.5px] text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
+            className="text-left px-4 py-3 border border-border rounded-[10px] bg-[var(--mh-card)] text-[12.5px] text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
           >
             {p}
           </button>
         ))}
       </div>
 
-      <section className="relative p-6 md:p-8 rounded-[14px] surface-forest text-white overflow-hidden">
+      <section className="mp-card">
         <div className="flex items-start gap-4">
-          <div className="shrink-0 w-10 h-10 rounded-[10px] bg-white/10 backdrop-blur flex items-center justify-center font-bold text-[15px]">
+          <div className="mp-empty-icon shrink-0 font-[family-name:var(--mh-serif)] text-[17px]">
             M
           </div>
           <div className="min-w-0">
-            <h2 className="text-[15px] font-bold mb-1.5">How Research works</h2>
-            <p className="text-[13px] leading-relaxed text-white/80">
+            <h2 className="mp-h3 mb-1.5">How Research works</h2>
+            <p className="mp-text">
               Ask a question and Maal pulls live market data and recent news, reads them against your profile, and writes a grounded report with sources — in seconds. Education only, never personal advice.
             </p>
           </div>
         </div>
       </section>
-
-      <div className="mt-10 pt-6 border-t border-border text-center">
-        <p className="text-[11px] text-muted-foreground leading-relaxed max-w-2xl mx-auto">
-          <span className="font-semibold uppercase tracking-[0.1em]">Disclaimer:</span> Maal does not provide
-          financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
-        </p>
-      </div>
     </div>
   );
 }

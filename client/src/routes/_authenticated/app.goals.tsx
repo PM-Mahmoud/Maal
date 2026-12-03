@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { listGoals, upsertGoal, deleteGoal } from "@/lib/goals.functions";
 import { formatAUD } from "@/lib/score";
+import { Plus, Target, X } from "lucide-react";
+import { PageHeader } from "@/components/maal/page/PageHeader";
 
 export const Route = createFileRoute("/_authenticated/app/goals")({ component: GoalsPage });
 
@@ -58,88 +60,71 @@ function GoalsPage() {
   function openEdit(g: Goal) { setEditing(g); setOpen(true); }
 
   return (
-    <div className="max-w-6xl mx-auto px-6 md:px-10 py-10">
-      <div className="flex items-start justify-between mb-6">
-        <div>
-          <h1 className="text-[32px] tracking-display font-bold">Goals</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Set targets and let Maal keep score — automatically.</p>
-        </div>
-        <button onClick={openCreate}
-          className="px-4 py-2 rounded-[10px] border border-border bg-[var(--surface)] hover:border-mint/40 text-[13px] font-medium">
-          + Add Goal
-        </button>
-      </div>
+    <div className="mp">
+      <PageHeader
+        title="Goals"
+        actions={<button type="button" onClick={openCreate} className="mh-btn-ink mp-btn-sm"><Plus aria-hidden /> Add goal</button>}
+      />
+      <div className="mp-body">
+        <p className="mp-lede">Set targets and let Maal keep score automatically.</p>
 
-      <div className="inline-flex items-center gap-1 p-1 bg-[var(--secondary)] rounded-[10px] mb-6">
-        {TABS.map((t) => {
-          const active = tab === t.id;
-          const count = t.cats ? goals.filter((g) => (t.cats as readonly string[]).includes(g.category)).length : goals.length;
-          return (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className={`px-3 py-1.5 rounded-[8px] text-[12px] font-medium transition ${active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-              {t.label}{count > 0 && <span className="ml-1 text-[10px] opacity-70">{count}</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="rounded-[14px] border border-border bg-[var(--surface)] py-16 px-6 text-center">
-          <p className="text-[15px] font-semibold mb-2">No goals found</p>
-          <p className="text-[13px] text-muted-foreground max-w-md mx-auto mb-6">
-            You haven't created any financial goals yet. Set your financial goals to track your progress.
-          </p>
-          <button onClick={openCreate}
-            className="px-4 py-2 border border-border rounded-[10px] text-[13px] font-semibold bg-background hover:border-foreground transition-colors">
-            Create your first goal
-          </button>
-        </div>
-      ) : (
-        <ul className="grid md:grid-cols-2 gap-4">
-          {filtered.map((g) => {
-            const pct = g.progress_pct ?? (g.target_amount > 0 ? Math.min(100, Math.round((g.current_amount / g.target_amount) * 100)) : 0);
-            const remaining = Math.max(0, g.target_amount - g.current_amount);
-            const due = g.target_date ? new Date(g.target_date) : null;
-            const daysLeft = due ? Math.ceil((due.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null;
+        <div className="mp-pills" role="group" aria-label="Filter goals">
+          {TABS.map((t) => {
+            const active = tab === t.id;
+            const count = t.cats ? goals.filter((g) => (t.cats as readonly string[]).includes(g.category)).length : goals.length;
             return (
-              <li key={g.id} className="p-5 border border-border rounded-[14px] bg-[var(--surface)]">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <p className="text-[14px] font-semibold">{g.name}</p>
-                    <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                      {categoryLabel(g.category)}
-                      {g.auto_tracked && (
-                        <span className="inline-flex items-center gap-1 normal-case tracking-normal text-mint">
-                          <span className="w-1.5 h-1.5 rounded-full bg-mint" />{sourceLabel(g.source_type)}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">{pct}%</span>
-                </div>
-                <p className="text-[20px] font-bold tabular-nums">{formatAUD(g.current_amount)} <span className="text-[13px] text-muted-foreground font-normal">/ {formatAUD(g.target_amount)}</span></p>
-                <div className="h-1.5 bg-[var(--secondary)] rounded-full overflow-hidden mt-3">
-                  <div className="h-full bg-mint" style={{ width: `${pct}%`, transition: "width 600ms ease-out" }} />
-                </div>
-                <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>{remaining > 0 ? `${formatAUD(remaining)} to go` : "Reached"}{daysLeft !== null ? ` · ${daysLeft > 0 ? `${daysLeft}d left` : "due"}` : ""}</span>
-                  <div className="flex items-center gap-3">
-                    <button onClick={() => openEdit(g)} className="hover:text-foreground">Edit</button>
-                    <button onClick={async () => { await deleteGoal({ id: g.id }); refresh(); }} className="hover:text-foreground">Delete</button>
-                  </div>
-                </div>
-              </li>
+              <button key={t.id} type="button" onClick={() => setTab(t.id)} className="mh-tab" data-active={active} aria-pressed={active}>
+                {t.label}{count > 0 && <span className="mp-pill-count">{count}</span>}
+              </button>
             );
           })}
-        </ul>
-      )}
+        </div>
 
-      <SuggestionsPanel goals={goals} />
+        {filtered.length === 0 ? (
+          <div className="mp-card mp-empty">
+            <span className="mp-empty-icon"><Target aria-hidden /></span>
+            <h2 className="mp-h2">No goals yet</h2>
+            <p className="mp-text">You haven't created any financial goals yet. Set your financial goals to track your progress.</p>
+            <button type="button" onClick={openCreate} className="mh-btn-ink">Create your first goal</button>
+          </div>
+        ) : (
+          <ul className="mp-list mp-grid">
+            {filtered.map((g) => {
+              const pct = g.progress_pct ?? (g.target_amount > 0 ? Math.min(100, Math.round((g.current_amount / g.target_amount) * 100)) : 0);
+              const remaining = Math.max(0, g.target_amount - g.current_amount);
+              const due = g.target_date ? new Date(g.target_date) : null;
+              const daysLeft = due ? Math.ceil((due.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null;
+              return (
+                <li key={g.id} className="mp-card mp-goal">
+                  <div className="mp-goal-top">
+                    <div className="min-w-0">
+                      <h2 className="mp-h3">{g.name}</h2>
+                      <p className="mp-goal-meta">
+                        {categoryLabel(g.category)}
+                        {g.auto_tracked && <span className="mp-badge">{sourceLabel(g.source_type)}</span>}
+                      </p>
+                    </div>
+                    <span className="mp-small mp-num">{pct}%</span>
+                  </div>
+                  <p className="mp-big">{formatAUD(g.current_amount)} <span className="mp-goal-of">of {formatAUD(g.target_amount)}</span></p>
+                  <div className="mp-progress" data-tone="good" role="progressbar" aria-label={`${g.name} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                    <span style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="mp-goal-foot">
+                    <span className="mp-small mp-num">{remaining > 0 ? `${formatAUD(remaining)} to go` : "Reached"}{daysLeft !== null ? ` · ${daysLeft > 0 ? `${daysLeft} days left` : "due"}` : ""}</span>
+                    <div className="mp-actions">
+                      <button type="button" onClick={() => openEdit(g)} className="mp-link">Edit</button>
+                      <button type="button" onClick={async () => { await deleteGoal({ id: g.id }); refresh(); }} className="mp-link mp-link--muted">Delete</button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-      <p className="mt-12 text-center text-[11px] text-muted-foreground">
-        DISCLAIMER: Maal does not provide financial advice. Any information provided by Maal is for educational purposes only.
-        You should do your own research. Investing is risky and you can lose all of your money.
-      </p>
+        <SuggestionsPanel goals={goals} />
+      </div>
 
       {open && (
         <GoalModal
@@ -185,21 +170,19 @@ function SuggestionsPanel({ goals }: { goals: Goal[] }) {
   }
 
   return (
-    <section className="mt-10">
-      <h2 className="text-[16px] font-semibold mb-3">Suggestions</h2>
+    <section className="mp-section" aria-labelledby="goal-suggestions">
+      <h2 id="goal-suggestions" className="mp-h2">Suggestions</h2>
       {suggestions.length === 0 ? (
-        <div className="rounded-[14px] border border-border bg-[var(--surface)] py-12 px-6 text-center">
-          <p className="text-[14px] font-semibold mb-1">No Suggestions Available</p>
-          <p className="text-[12px] text-muted-foreground max-w-md mx-auto">
-            Connect more accounts to get personalised suggestions for your financial goals.
-          </p>
+        <div className="mp-card mp-empty">
+          <h3 className="mp-h3">No suggestions right now</h3>
+          <p className="mp-text">Connect more accounts to get personalised suggestions for your financial goals.</p>
         </div>
       ) : (
-        <ul className="grid md:grid-cols-3 gap-3">
+        <ul className="mp-list mp-grid mp-grid--3">
           {suggestions.map((s) => (
-            <li key={s.title} className="p-4 rounded-[12px] border border-border bg-[var(--surface)]">
-              <p className="text-[13px] font-semibold mb-1">{s.title}</p>
-              <p className="text-[11px] text-muted-foreground">{s.body}</p>
+            <li key={s.title} className="mp-card">
+              <h3 className="mp-h3">{s.title}</h3>
+              <p className="mp-text" style={{ marginTop: 6 }}>{s.body}</p>
             </li>
           ))}
         </ul>
@@ -272,101 +255,97 @@ function GoalModal({ initial, onClose, onSave }: {
     } finally { setBusy(false); }
   }
 
-  const inputCls = "w-full px-3 py-2 border border-border rounded-[8px] text-[13px] bg-background placeholder:text-muted-foreground";
-  const labelCls = "text-[12px] font-semibold block mb-1.5";
-
   return (
-    <div role="dialog" aria-modal="true" aria-label={initial ? "Edit goal" : "Create New Goal"}
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-[16px] border border-border bg-[var(--surface)] p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-start justify-between mb-1">
-          <h2 className="text-[18px] font-bold tracking-display">{initial ? "Edit Goal" : "Create New Goal"}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground text-[18px] leading-none">×</button>
-        </div>
-        <p className="text-[12px] text-muted-foreground mb-5">Set up a goal and let Maal track it against your live position.</p>
-
-        <div className="mb-4">
-          <label htmlFor="goal-name" className={labelCls}>Goal</label>
-          <input id="goal-name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="E.g. Emergency Fund, Grow Net Worth" className={inputCls} />
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="goal-description" className={labelCls}>Description (Optional)</label>
-          <textarea id="goal-description" value={description ?? ""} onChange={(e) => setDescription(e.target.value)} placeholder="Add details about your goal" rows={2} className={`${inputCls} resize-none`} />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 mb-4">
+    <div className="mp-overlay" onClick={onClose}>
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true"
+        aria-labelledby="goal-dialog-title" className="mp-dialog mp">
+        <div className="mp-dialog-head">
           <div>
-            <label htmlFor="goal-type" className={labelCls}>Goal Type</label>
-            <select id="goal-type" value={goalType} onChange={(e) => changeType(e.target.value as GoalType)} className={inputCls}>
-              {GOAL_TYPES.map((g) => <option key={g.v} value={g.v}>{g.label}</option>)}
-            </select>
+            <h2 id="goal-dialog-title" className="mp-h2">{initial ? "Edit goal" : "Create a goal"}</h2>
+            <p className="mp-hint" style={{ marginTop: 4 }}>Set up a goal and let Maal track it against your live position.</p>
           </div>
-          <div>
-            <label htmlFor="goal-source" className={labelCls}>Track against</label>
-            <select id="goal-source" value={sourceType} onChange={(e) => setSourceType(e.target.value)} className={inputCls}>
-              {sourceChoices.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-            </select>
-          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="mp-close"><X aria-hidden /></button>
         </div>
 
-        {!isManual && (
-          <p className="text-[11px] text-muted-foreground mb-4 -mt-1">
-            {goalType === "payoff"
-              ? "Progress rises automatically as your total debts fall."
-              : `Progress updates automatically from your live ${sourceLabel(sourceType).toLowerCase()}.`}
-          </p>
-        )}
+        <div className="mp-dialog-body">
+          <label className="mp-field" htmlFor="goal-name">
+            <span className="mp-field-label">Goal</span>
+            <input id="goal-name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="E.g. Emergency fund, grow net worth" className="mp-input" />
+          </label>
 
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          {isManual && (
-            <div>
-              <label htmlFor="goal-current" className={labelCls}>Current Amount</label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[13px]">$</span>
-                <input id="goal-current" type="number" min={0} value={current} onChange={(e) => setCurrent(Number(e.target.value))} className={`${inputCls} pl-7`} />
-              </div>
-            </div>
-          )}
-          <div className={isManual ? "" : "col-span-2"}>
-            <label htmlFor={targetKind === "percent" && !isManual ? "goal-target-pct" : "goal-target"} className={labelCls}>Target</label>
+          <label className="mp-field" htmlFor="goal-description">
+            <span className="mp-field-label">Description (optional)</span>
+            <textarea id="goal-description" value={description ?? ""} onChange={(e) => setDescription(e.target.value)} placeholder="Add details about your goal" rows={2} className="mp-input" />
+          </label>
+
+          <div className="mp-form-grid">
+            <label className="mp-field" htmlFor="goal-type">
+              <span className="mp-field-label">Goal type</span>
+              <select id="goal-type" value={goalType} onChange={(e) => changeType(e.target.value as GoalType)} className="mp-input">
+                {GOAL_TYPES.map((g) => <option key={g.v} value={g.v}>{g.label}</option>)}
+              </select>
+            </label>
+            <label className="mp-field" htmlFor="goal-source">
+              <span className="mp-field-label">Track against</span>
+              <select id="goal-source" value={sourceType} onChange={(e) => setSourceType(e.target.value)} className="mp-input">
+                {sourceChoices.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+              </select>
+            </label>
             {!isManual && (
-              <div className="inline-flex items-center gap-1 p-0.5 bg-[var(--secondary)] rounded-[8px] mb-2">
-                {(["amount", "percent"] as const).map((k) => (
-                  <button key={k} type="button" onClick={() => setTargetKind(k)}
-                    className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium ${targetKind === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
-                    {k === "amount" ? "$ amount" : "% of source"}
-                  </button>
-                ))}
-              </div>
-            )}
-            {targetKind === "percent" && !isManual ? (
-              <div className="relative">
-                <input id="goal-target-pct" type="number" min={0} value={targetPct} onChange={(e) => setTargetPct(Number(e.target.value))} className={`${inputCls} pr-7`} placeholder="e.g. 120" />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[13px]">%</span>
-              </div>
-            ) : (
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[13px]">$</span>
-                <input id="goal-target" type="number" min={0} required value={target} onChange={(e) => setTarget(Number(e.target.value))} className={`${inputCls} pl-7`} />
-              </div>
+              <p className="mp-hint mp-span-2">
+                {goalType === "payoff"
+                  ? "Progress rises automatically as your total debts fall."
+                  : `Progress updates automatically from your live ${sourceLabel(sourceType).toLowerCase()}.`}
+              </p>
             )}
           </div>
-        </div>
 
-        <div className="mb-6">
-          <label htmlFor="goal-date" className={labelCls}>Target Date</label>
-          <input id="goal-date" type="date" value={date ?? ""} onChange={(e) => setDate(e.target.value)} className={`${inputCls} w-auto`} />
-        </div>
+          <div className="mp-form-grid">
+            {isManual && (
+              <div className="mp-field">
+                <label htmlFor="goal-current" className="mp-field-label">Current amount</label>
+                <div className="mp-affix">
+                  <span>$</span>
+                  <input id="goal-current" type="number" min={0} value={current} onChange={(e) => setCurrent(Number(e.target.value))} className="mp-input mp-input--pre" />
+                </div>
+              </div>
+            )}
+            <div className={`mp-field${isManual ? "" : " mp-span-2"}`}>
+              <label htmlFor={targetKind === "percent" && !isManual ? "goal-target-pct" : "goal-target"} className="mp-field-label">Target</label>
+              {!isManual && (
+                <div className="mp-seg" role="group" aria-label="Target type">
+                  {(["amount", "percent"] as const).map((k) => (
+                    <button key={k} type="button" onClick={() => setTargetKind(k)} aria-pressed={targetKind === k}>
+                      {k === "amount" ? "$ amount" : "% of source"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {targetKind === "percent" && !isManual ? (
+                <div className="mp-affix">
+                  <input id="goal-target-pct" type="number" min={0} value={targetPct} onChange={(e) => setTargetPct(Number(e.target.value))} className="mp-input mp-input--post" placeholder="e.g. 120" />
+                  <span>%</span>
+                </div>
+              ) : (
+                <div className="mp-affix">
+                  <span>$</span>
+                  <input id="goal-target" type="number" min={0} required value={target} onChange={(e) => setTarget(Number(e.target.value))} className="mp-input mp-input--pre" />
+                </div>
+              )}
+            </div>
+          </div>
 
-        <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-3 py-2 text-[12px] text-muted-foreground hover:text-foreground">Cancel</button>
-          <button type="submit" disabled={busy || !name.trim()}
-            className="px-4 py-2 bg-foreground text-background rounded-[8px] text-[12px] font-semibold disabled:opacity-50">
-            {busy ? "Saving…" : initial ? "Save changes" : "Create Goal"}
-          </button>
+          <label className="mp-field" htmlFor="goal-date">
+            <span className="mp-field-label">Target date</span>
+            <input id="goal-date" type="date" value={date ?? ""} onChange={(e) => setDate(e.target.value)} className="mp-input" style={{ maxWidth: 220 }} />
+          </label>
+
+          <div className="mp-dialog-foot">
+            <button type="button" onClick={onClose} className="mh-btn-outline">Cancel</button>
+            <button type="submit" disabled={busy || !name.trim()} className="mh-btn-ink">
+              {busy ? "Saving…" : initial ? "Save changes" : "Create goal"}
+            </button>
+          </div>
         </div>
       </form>
     </div>
