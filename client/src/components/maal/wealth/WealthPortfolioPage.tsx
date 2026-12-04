@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { formatAUD } from "@/lib/score";
 import { INSTITUTIONS } from "@/lib/institutions";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
+import { HecsTrackerCard } from "@/components/maal/wealth/HecsTrackerCard";
 import {
   Dialog,
   DialogContent,
@@ -173,6 +174,8 @@ export function WealthPortfolioPage({ section = "overview", initialAdd }: { sect
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-8 items-start">
         {/* Main column: 3 sections */}
         <div className="space-y-10 min-w-0">
+          {section === "liabilities" && <HecsTrackerCard />}
+
           {sectionConfig ? (
             <PortfolioSection key={`${section}-${bumps}`} title={sectionConfig.title} cats={sectionCats} view={view} onAdd={openAdd} onEdit={openEdit} />
           ) : (
