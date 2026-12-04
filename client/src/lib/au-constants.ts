@@ -10,6 +10,7 @@
  */
 
 import rawSets from "../../../shared/au-constants.json";
+import * as privateHealthEngine from "../../../shared/private-health.mjs";
 
 /* -------------------------------------------------------------------------- */
 /*  Types                                                                      */
@@ -84,6 +85,21 @@ export interface AsfaConstants {
   comfortableCouple: number;
 }
 
+/** MLS family thresholds + Lifetime Health Cover loading (HEL-211). */
+export interface PrivateHealthConstants {
+  needsHumanReview?: boolean;
+  reviewed: string;
+  sources: { url: string; pageUpdated?: string; accessed: string; covers: string }[];
+  mlsFamilyTiers: { upTo: number | null; rate: number }[];
+  mlsFamilyChildIncrement: number;
+  lhc: {
+    loadingPerYear: number;
+    loadingFreeAge: number;
+    maxLoading: number;
+    removedAfterContinuousYears: number;
+  };
+}
+
 export interface ConstantSet {
   fy: string;
   effectiveFrom: string;
@@ -92,6 +108,7 @@ export interface ConstantSet {
   incomeTaxBrackets: IncomeTaxBracket[];
   medicare: MedicareConstants;
   mlsSinglesTiers: MlsTier[];
+  privateHealth: PrivateHealthConstants;
   hecs: HecsConstants;
   super: SuperConstants;
   cgt: CgtConstants;
@@ -299,23 +316,23 @@ export function combinedMarginalRate(taxableIncome: number, date?: string | Date
 }
 
 /**
- * Medicare Levy Surcharge for a single taxpayer from the FY-keyed singles
- * tiers (0 when the taxpayer has private hospital cover).
+ * Medicare Levy Surcharge for a single taxpayer (0 with private hospital
+ * cover). Thin wrapper over the shared engine in shared/private-health.mjs,
+ * which the server score engine uses too. Families: call
+ * privateHealthEngine.computeMls directly with family/partner inputs.
  */
 export function computeMls(
   taxableIncome: number,
   hasPrivateCover: boolean,
   date?: string | Date,
 ): number {
-  if (hasPrivateCover) return 0;
-  const c = getConstants(date);
-  const ti = Math.max(0, Number(taxableIncome) || 0);
-  for (const tier of c.mlsSinglesTiers) {
-    if (ti <= tier.upTo) return ti * tier.rate;
-  }
-  const top = c.mlsSinglesTiers[c.mlsSinglesTiers.length - 1];
-  return ti * top.rate;
+  return privateHealthEngine.computeMls(
+    { income: taxableIncome, hasHospitalCover: hasPrivateCover },
+    getConstants(date),
+  ).surcharge;
 }
+
+export { privateHealthEngine };
 
 /** Base income above which the MLS starts for singles (first tier ceiling). */
 export function mlsBaseThreshold(date?: string | Date): number {
