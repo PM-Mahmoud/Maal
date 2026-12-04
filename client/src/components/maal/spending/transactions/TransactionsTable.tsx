@@ -59,7 +59,7 @@ export function TransactionsTable({
   // Rendered twice (table header on desktop, a row above the list on phones); a callback ref keeps both in sync.
   const some = nSel > 0 && !all;
   const selectAll = (
-    <input ref={(el) => { if (el) el.indeterminate = some; }} type="checkbox" className="tx-check" checked={all}
+    <input ref={(el) => { if (el) el.indeterminate = some; }} type="checkbox" className="tx-rowcheck" checked={all}
       aria-label={all ? "Clear selection" : `Select all ${shownIds.length.toLocaleString("en-AU")} transactions shown`}
       onChange={() => onToggleMany(shownIds, !all)} />
   );
@@ -122,7 +122,7 @@ export function TransactionsTable({
             return (
               <tr key={t.id} className="tx-tr" data-muted={!counted} data-selected={isSel} onClick={open}>
                 <td className="tx-col-sel" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" className="tx-check" checked={isSel} onChange={() => onToggle(id)}
+                  <input type="checkbox" className="tx-rowcheck" checked={isSel} onChange={() => onToggle(id)}
                     aria-label={`Select ${name}, ${signedCents(amt)}, ${longDate(dayOf(t))}`} />
                 </td>
                 <td className="tx-col-name">

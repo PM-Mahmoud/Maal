@@ -345,8 +345,8 @@ html.dark .tx-field input, html.dark .tx-field textarea, html.dark .tx-select se
 /* ---------- HEL-206: selection, day headers, bulk bar ---------- */
 .tx-col-sel { width: 52px; padding-right: 0 !important; }
 .tx-table th.tx-col-sel { padding-right: 0; }
-.tx-check { width: 18px; height: 18px; margin: 0; accent-color: var(--mh-btn); cursor: pointer; vertical-align: middle; }
-.tx-check:focus-visible { outline: 2px solid var(--mh-badge-ink); outline-offset: 2px; }
+.tx-rowcheck { width: 18px; height: 18px; margin: 0; accent-color: var(--mh-btn); cursor: pointer; vertical-align: middle; }
+.tx-rowcheck:focus-visible { outline: 2px solid var(--mh-badge-ink); outline-offset: 2px; }
 .tx-tr[data-selected="true"] { background: var(--mh-hover); }
 .tx-name-btn:focus-visible { outline: 2px solid var(--mh-badge-ink); outline-offset: 2px; border-radius: 4px; }
 .tx-day th {
