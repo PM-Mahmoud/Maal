@@ -105,12 +105,17 @@
 /* ---------- Active filter chips ---------- */
 .tx-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px 4px; }
 @media (max-width: 767.98px) { .tx-chips { padding: 8px 16px 4px; } }
+/* HEL-208: same pill as the category select chip (.tx-chip). */
 .tx-filter-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--mh-line-strong);
-  border-radius: 99px; background: var(--mh-chip); color: var(--mh-ink); font: inherit; font-size: 13px; cursor: pointer; max-width: 100%;
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px 0 12px; border: 0;
+  border-radius: 99px; background: var(--mh-chip); color: var(--mh-ink); font: inherit; font-size: 13.5px; cursor: pointer; max-width: 100%;
 }
-.tx-filter-chip:hover { border-color: var(--mh-ink); }
-.tx-filter-chip svg { width: 13px; height: 13px; flex: none; }
+.tx-filter-chip:hover { background: var(--mh-hover); box-shadow: inset 0 0 0 1px var(--mh-line-strong); }
+.tx-filter-chip:focus-visible { outline: 2px solid var(--mh-badge-ink); outline-offset: 2px; }
+.tx-filter-chip-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-filter-chip svg { width: 14px; height: 14px; flex: none; color: var(--mh-muted); }
+.tx-search-block { display: flex; width: 100%; max-width: none; margin: 0 0 12px; }
+.tx-pad-row { padding: 14px 16px; }
 
 /* ---------- Table ---------- */
 .tx-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; table-layout: fixed; }

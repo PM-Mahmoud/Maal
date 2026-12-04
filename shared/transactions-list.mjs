@@ -81,12 +81,12 @@ export function detailFlags(rows) {
 // Filters
 // ---------------------------------------------------------------------------
 
-/** @typedef {{ query: string, from: string|null, to: string|null, accounts: string[], groups: string[], min: number|null, max: number|null, type: "all"|"expense"|"income", visibility: "all"|"visible"|"hidden", review: "all"|"reviewed"|"unreviewed" }} TxnFilters */
+/** @typedef {{ query: string, from: string|null, to: string|null, accounts: string[], groups: string[], merchants: string[], tags: string[], min: number|null, max: number|null, type: "all"|"expense"|"income", visibility: "all"|"visible"|"hidden", review: "all"|"reviewed"|"unreviewed" }} TxnFilters */
 
 /** @returns {TxnFilters} */
 export function emptyFilters() {
   return {
-    query: "", from: null, to: null, accounts: [], groups: [],
+    query: "", from: null, to: null, accounts: [], groups: [], merchants: [], tags: [],
     min: null, max: null, type: "all", visibility: "all", review: "all",
   };
 }
@@ -98,6 +98,8 @@ export function activeFilterCount(f) {
   if (f.from || f.to) n++;
   if (f.accounts?.length) n++;
   if (f.groups?.length) n++;
+  if (f.merchants?.length) n++;
+  if (f.tags?.length) n++;
   if (f.min != null || f.max != null) n++;
   if (f.type && f.type !== "all") n++;
   if (f.visibility && f.visibility !== "all") n++;
@@ -125,11 +127,23 @@ export function matchesSearch(t, query) {
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
+/** The name a row shows under "Merchant" (a renamed merchant wins, then the bank description). */
+export function merchantOf(t) {
+  return String((t && (t.merchant || t.description)) || "").trim() || "Transaction";
+}
+
+/** Ids of the tags on a row (GET /transactions adds `tags: [{ id, name, color }]`). */
+export function tagIdsOf(t) {
+  return Array.isArray(t?.tags) ? t.tags.map((g) => String(g?.id ?? "")).filter(Boolean) : [];
+}
+
 /** Apply search + every filter. Never invents rows; the output is a subset of the input. */
 export function filterTransactions(rows, f) {
   const filters = { ...emptyFilters(), ...(f || {}) };
   const accounts = new Set(filters.accounts || []);
   const groups = new Set(filters.groups || []);
+  const merchants = new Set(filters.merchants || []);
+  const tags = new Set((filters.tags || []).map(String));
   const min = filters.min != null && Number.isFinite(Number(filters.min)) ? toCents(Number(filters.min)) : null;
   const max = filters.max != null && Number.isFinite(Number(filters.max)) ? toCents(Number(filters.max)) : null;
   return (rows || []).filter((t) => {
@@ -145,6 +159,8 @@ export function filterTransactions(rows, f) {
     }
     if (accounts.size && !accounts.has(accountKey(t))) return false;
     if (groups.size && !groups.has(groupOf(t))) return false;
+    if (merchants.size && !merchants.has(merchantOf(t))) return false;
+    if (tags.size && !tagIdsOf(t).some((id) => tags.has(id))) return false;
     if (min != null || max != null) {
       const abs = Math.abs(toCents(amt));
       if (min != null && abs < min) return false;
@@ -585,4 +601,97 @@ export function buildManualTransaction(form, today = new Date()) {
     body: { occurred_on: date, description, amount },
     category: group ? { group, ...(form.category ? { category: String(form.category) } : {}) } : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Active-filter chips + URL search params (HEL-208)
+// ---------------------------------------------------------------------------
+
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "3 December 2026" for "YYYY-MM-DD" (fixed names, locale independent). */
+function longDay(day) {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return String(day || "");
+  const [y, m, d] = day.split("-").map(Number);
+  return `${d} ${MONTHS_LONG[m - 1]} ${y}`;
+}
+/** "$100" or "$12.50". */
+function dollars(n) {
+  const v = Number(n);
+  return `$${Number.isInteger(v) ? v.toLocaleString("en-AU") : v.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
+ * One removable chip per active filter (not the search box), in the order the
+ * Filters drawer lists them: [{ key, label, patch }]. Applying `patch` to the
+ * filters removes just that chip. Lists (accounts, categories, merchants,
+ * tags) give one chip per value. `accountLabel` / `tagLabel` name the ids.
+ */
+export function filterChips(f, { today = new Date(), accountLabel = (k) => k, tagLabel = (id) => id } = {}) {
+  const x = { ...emptyFilters(), ...(f || {}) };
+  const out = [];
+  if (x.from || x.to) {
+    const id = presetFor(x.from, x.to, today);
+    const label = id === "custom"
+      ? (x.from ? `${longDay(x.from)} – ${x.to ? longDay(x.to) : "today"}` : `up to ${longDay(x.to)}`)
+      : (datePresets(today).find((p) => p.id === id)?.label || "Custom");
+    out.push({ key: "date", label: `Date: ${label}`, patch: { from: null, to: null } });
+  }
+  for (const a of x.accounts) out.push({ key: `account:${a}`, label: `Account: ${accountLabel(a)}`, patch: { accounts: x.accounts.filter((v) => v !== a) } });
+  for (const g of x.groups) out.push({ key: `category:${g}`, label: `Category: ${g}`, patch: { groups: x.groups.filter((v) => v !== g) } });
+  for (const m of x.merchants) out.push({ key: `merchant:${m}`, label: `Merchant: ${m}`, patch: { merchants: x.merchants.filter((v) => v !== m) } });
+  for (const t of x.tags) out.push({ key: `tag:${t}`, label: `Tag: ${tagLabel(t)}`, patch: { tags: x.tags.filter((v) => v !== t) } });
+  if (x.min != null || x.max != null) {
+    const label = x.min != null && x.max != null ? `${dollars(x.min)} – ${dollars(x.max)}`
+      : x.min != null ? `over ${dollars(x.min)}` : `under ${dollars(x.max)}`;
+    out.push({ key: "amount", label: `Amount: ${label}`, patch: { min: null, max: null } });
+  }
+  if (x.type !== "all") out.push({ key: "type", label: `Type: ${x.type === "expense" ? "Money out" : "Money in"}`, patch: { type: "all" } });
+  if (x.visibility !== "all") out.push({ key: "visibility", label: x.visibility === "hidden" ? "Hidden only" : "Visible only", patch: { visibility: "all" } });
+  if (x.review !== "all") out.push({ key: "review", label: x.review === "reviewed" ? "Reviewed" : "Not reviewed", patch: { review: "all" } });
+  return out;
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const LIST_PARAMS = [["accounts", "account"], ["groups", "category"], ["merchants", "merchant"], ["tags", "tag"]];
+/** Every URL param the filters own, so other params (?txn, ?import) are kept. */
+export const FILTER_PARAMS = ["q", "from", "to", "min", "max", "type", "visibility", "review", ...LIST_PARAMS.map(([, p]) => p)];
+
+/** Filters → [[name, value], ...] for the URL. Defaults are left out; lists repeat the name. */
+export function filtersToParams(f) {
+  const x = { ...emptyFilters(), ...(f || {}) };
+  const out = [];
+  if (x.query.trim()) out.push(["q", x.query]);
+  if (x.from) out.push(["from", x.from]);
+  if (x.to) out.push(["to", x.to]);
+  for (const [k, p] of LIST_PARAMS) for (const v of x[k] || []) out.push([p, String(v)]);
+  if (x.min != null) out.push(["min", String(x.min)]);
+  if (x.max != null) out.push(["max", String(x.max)]);
+  if (x.type !== "all") out.push(["type", x.type]);
+  if (x.visibility !== "all") out.push(["visibility", x.visibility]);
+  if (x.review !== "all") out.push(["review", x.review]);
+  return out;
+}
+
+/** URL params (URLSearchParams or anything with get/getAll) → filters. Bad values are ignored, never trusted. */
+export function filtersFromParams(params) {
+  const f = emptyFilters();
+  if (!params) return f;
+  const get = (k) => params.get(k);
+  const money = (v) => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= MAX_MANUAL_AMOUNT ? n : null;
+  };
+  f.query = String(get("q") || "").slice(0, 200);
+  f.from = DAY_RE.test(get("from") || "") ? get("from") : null;
+  f.to = DAY_RE.test(get("to") || "") ? get("to") : null;
+  for (const [k, p] of LIST_PARAMS) {
+    f[k] = [...new Set(params.getAll(p).map((v) => String(v).slice(0, 200)).filter(Boolean))].slice(0, 100);
+  }
+  f.min = money(get("min"));
+  f.max = money(get("max"));
+  if (["expense", "income"].includes(get("type"))) f.type = get("type");
+  if (["visible", "hidden"].includes(get("visibility"))) f.visibility = get("visibility");
+  if (["reviewed", "unreviewed"].includes(get("review"))) f.review = get("review");
+  return f;
 }

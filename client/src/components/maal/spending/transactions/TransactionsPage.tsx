@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   ArrowLeft, Check, Download, ListFilter, MoreVertical, Plus, Repeat, RotateCcw, Scale, Search,
@@ -10,8 +10,9 @@ import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { signedCents } from "@/components/maal/home/format";
 import { RulesModal } from "@/components/maal/transactions/RulesModal";
 import {
-  accountKey, activeFilterCount, datePresets, detailFlags, emptyFilters, exportFilename, fetchRange, filterTransactions,
-  groupOf, presetFor, sortTransactions, summarise, transactionsToCsv, type SortKey, type TxnFilters,
+  accountKey, activeFilterCount, detailFlags, emptyFilters, exportFilename, fetchRange, FILTER_PARAMS, filterChips,
+  filtersFromParams, filtersToParams, filterTransactions, groupOf, merchantOf, sortTransactions, summarise,
+  transactionsToCsv, type SortKey, type TxnFilters,
 } from "../../../../../../shared/transactions-list.mjs";
 import {
   bulkEdit, TransactionDetailMount, TransactionEditDrawer, undoPlan, type EditableRow, type EditView,
@@ -43,12 +44,18 @@ type Toast = { tone: "ok" | "error"; text: string; onUndo?: () => void } | null;
  */
 export function TransactionsPage() {
   const search = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
-  const navigate = useNavigate();
   const statementRequested = search.get("import") === "statement";
   const importRun = search.get("basiq") === "queued" ? search.get("import_run") : null;
   const bankSyncRunId = importRun && /^[1-9]\d{0,18}$/.test(importRun) ? importRun : null;
   const today = useMemo(() => new Date(), []);
-  const [filters, setFilters] = useState<TxnFilters>(emptyFilters);
+  // HEL-208: filters live in the URL (?category=…&min=…) so they survive reloads and can be shared.
+  const [filters, setFilters] = useState<TxnFilters>(() => filtersFromParams(new URLSearchParams(window.location.search)));
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    for (const k of FILTER_PARAMS) url.searchParams.delete(k);
+    for (const [k, v] of filtersToParams(filters)) url.searchParams.append(k, v);
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [filters]);
   const range = useMemo(() => fetchRange(filters, today), [filters.from, filters.to, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const data = useTransactionsData(range.from, range.to);
   const { reload } = data;
@@ -73,8 +80,10 @@ export function TransactionsPage() {
   function closeImport() {
     setImportOpen(false);
     if (statementRequested) {
-      search.delete("import");
-      void navigate({ to: "/app/transactions", search: Object.fromEntries(search), replace: true });
+      // Read the live URL: it carries the filter params this page writes with replaceState.
+      const live = new URL(window.location.href);
+      live.searchParams.delete("import");
+      window.history.replaceState(window.history.state, "", live);
     }
   }
 
@@ -104,6 +113,24 @@ export function TransactionsPage() {
     return [...names].map((group) => ({ group, count: counts.get(group) || 0 }))
       .sort((a, b) => b.count - a.count || a.group.localeCompare(b.group));
   }, [data.rows, data.groups]);
+  const merchantOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of data.rows) counts.set(merchantOf(t), (counts.get(merchantOf(t)) || 0) + 1);
+    return [...counts.entries()].map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [data.rows]);
+  const tagOptions = useMemo(() => {
+    const byId = new Map<string, { id: string; name: string; color?: string; count: number }>();
+    for (const t of data.rows) {
+      for (const g of t.tags || []) {
+        const id = String(g.id);
+        const cur = byId.get(id) || { id, name: g.name, color: g.color, count: 0 };
+        cur.count++;
+        byId.set(id, cur);
+      }
+    }
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [data.rows]);
 
   const clearSelection = useCallback(() => setSelected(new Set()), []);
   const toggle = useCallback((id: string) => setSelected((s) => {
@@ -182,8 +209,22 @@ export function TransactionsPage() {
     say("ok", `Exported ${sorted.length.toLocaleString("en-AU")} transaction${sorted.length === 1 ? "" : "s"} as CSV.`);
   }
 
-  const removeChip = (patch: Partial<TxnFilters>) => setFilters((f) => ({ ...f, ...patch }));
-  const chips = filterChips(filters, today, (k) => describeAccount(k, data.accounts).label, removeChip);
+  const chips = filterChips(filters, {
+    today,
+    accountLabel: (k) => describeAccount(k, data.accounts).label,
+    tagLabel: (id) => tagOptions.find((g) => g.id === id)?.name || "Tag",
+  });
+  const chipRow = chips.length > 0 && (
+    <div className="tx-chips" role="group" aria-label="Filters in use">
+      {chips.map((c) => (
+        <button key={c.key} type="button" className="tx-filter-chip" onClick={() => setFilters((f) => ({ ...f, ...c.patch }))}
+          aria-label={`Remove filter: ${c.label}`}>
+          <span className="tx-filter-chip-text">{c.label}</span><X aria-hidden />
+        </button>
+      ))}
+      <button type="button" className="tx-link tx-small" onClick={() => setFilters((f) => ({ ...emptyFilters(), query: f.query }))}>Clear all</button>
+    </div>
+  );
   // "No transactions yet" only without a date filter; a filtered empty range is a "no match".
   const empty = !data.loading && !data.error && data.rows.length === 0 && !filters.from && !filters.to;
 
@@ -278,6 +319,7 @@ export function TransactionsPage() {
             </div>
           ) : (
             <>
+              {chipRow}
               {data.error && <p className="tx-error tx-pad-x" role="alert">Couldn’t refresh: {data.error} Showing what was loaded earlier.</p>}
               {sorted.length > 0 && <dl className="tx-summary" aria-label="Summary of the transactions shown">
                 <div><dt>Transactions</dt><dd>{summary.count.toLocaleString("en-AU")}</dd></div>
@@ -296,16 +338,6 @@ export function TransactionsPage() {
                   Showing up to 3 years at a time, from {longDate(range.from)} to {longDate(range.to)}.
                 </p>
               )}
-              {chips.length > 0 && (
-                <div className="tx-chips" aria-label="Filters in use">
-                  {chips.map((c) => (
-                    <button key={c.key} type="button" className="tx-filter-chip" onClick={c.remove} aria-label={`Remove filter: ${c.label}`}>
-                      {c.label}<X aria-hidden />
-                    </button>
-                  ))}
-                  <button type="button" className="tx-link tx-small" onClick={() => setFilters((f) => ({ ...emptyFilters(), query: f.query }))}>Clear all</button>
-                </div>
-              )}
               {sorted.length === 0 ? (
                 <div className="mh-empty tx-pad">
                   <p className="m-0">No transactions match{filters.query ? ` “${filters.query}”` : ""}{nFilters ? " with these filters" : ""}.</p>
@@ -322,7 +354,7 @@ export function TransactionsPage() {
       </div>
 
       <FiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} value={filters} onApply={setFilters}
-        accounts={accountOptions} groups={groupOptions} flags={flags} today={today} />
+        accounts={accountOptions} groups={groupOptions} merchants={merchantOptions} tags={tagOptions} flags={flags} today={today} />
       <AddTransactionDrawer open={addOpen} onOpenChange={setAddOpen} groups={data.groups} accounts={data.accounts} today={today}
         onAdded={(msg) => { say("ok", msg); void refresh(); }} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} count={sorted.length} filtered={narrowing}
@@ -345,25 +377,4 @@ export function TransactionsPage() {
       )}
     </div>
   );
-}
-
-/** Removable chips for each active filter. */
-function filterChips(f: TxnFilters, today: Date, accountLabel: (k: string) => string, remove: (p: Partial<TxnFilters>) => void) {
-  const out: Array<{ key: string; label: string; remove: () => void }> = [];
-  if (f.from || f.to) {
-    const id = presetFor(f.from, f.to, today);
-    const label = id === "custom"
-      ? (f.from ? `${longDate(f.from)} – ${f.to ? longDate(f.to) : "today"}` : `3 years to ${longDate(f.to as string)}`)
-      : datePresets(today).find((p) => p.id === id)?.label || "Date";
-    out.push({ key: "date", label, remove: () => remove({ from: null, to: null }) });
-  }
-  for (const a of f.accounts) out.push({ key: `a:${a}`, label: accountLabel(a), remove: () => remove({ accounts: f.accounts.filter((x) => x !== a) }) });
-  for (const g of f.groups) out.push({ key: `g:${g}`, label: g, remove: () => remove({ groups: f.groups.filter((x) => x !== g) }) });
-  if (f.min != null || f.max != null) {
-    out.push({ key: "amt", label: `$${f.min ?? 0} – ${f.max != null ? `$${f.max}` : "any"}`, remove: () => remove({ min: null, max: null }) });
-  }
-  if (f.type !== "all") out.push({ key: "type", label: f.type === "expense" ? "Money out" : "Money in", remove: () => remove({ type: "all" }) });
-  if (f.visibility !== "all") out.push({ key: "vis", label: f.visibility === "hidden" ? "Hidden only" : "Visible only", remove: () => remove({ visibility: "all" }) });
-  if (f.review !== "all") out.push({ key: "rev", label: f.review === "reviewed" ? "Reviewed" : "Not reviewed", remove: () => remove({ review: "all" }) });
-  return out;
 }
