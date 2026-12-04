@@ -419,7 +419,10 @@ function previewTransactions() {
     account_reference: txAccount(t),
     category_source: 'manual',
     ...(txFlags(req) ? { hidden: t.relationship_type === 'transfer', reviewed: i % 4 === 0 } : {}),
-  }))].map((t) => (txCats.has(String(t.id)) ? { ...t, ...txCats.get(String(t.id)), category_source: 'manual' } : t));
+  }))].map((t) => (txCats.has(String(t.id)) ? { ...t, ...txCats.get(String(t.id)), category_source: 'manual' } : t))
+    // HEL-206: bulk edits (categorise / tag / exclude) made through the mock
+    // POST /transactions/bulk-edit below show up in the list too.
+    .map((t) => ({ ...t, ...(app.locals.previewExtras?.(t) || {}) }));
   app.get('/api/v1/transactions', (req, res, next) => {
     if (!onTxPage(req)) return next();
     if (previewEmpty(req)) return res.json([]);
@@ -499,6 +502,15 @@ function previewTransactions() {
   };
   const find = (id) => app.locals.previewAddedTransaction?.(id) || previewTransactions().find((t) => t.id === id);
   app.locals.previewDecorate = decorate; // reused by the Reports preview block
+  // Only what the user changed in this preview session (the Transactions list keeps its own base fields).
+  app.locals.previewExtras = (t) => {
+    const out = { tags: (pvTxnTags.get(t.id) || []).map((id) => pvTags.find((g) => g.id === id)).filter(Boolean) };
+    const m = pvMeta.get(t.id);
+    if (m) Object.assign(out, { hidden: !!m.hidden, reviewed: !!m.reviewed, merchant_name: m.merchant_name || null, description_override: m.description || null }, m.merchant_name ? { merchant: m.merchant_name } : {});
+    const cat = pvCats.get(t.id);
+    if (cat) Object.assign(out, cat, { category_source: 'manual' });
+    return out;
+  };
   app.get('/api/v1/transactions', (req, res) => res.json(previewEmpty(req) ? [] : previewTransactions().map(decorate)));
   app.get('/api/v1/transactions/:id/detail', (req, res) => {
     const t = find(req.params.id);

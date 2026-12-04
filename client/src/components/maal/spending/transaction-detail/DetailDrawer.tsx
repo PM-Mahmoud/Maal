@@ -9,7 +9,7 @@ import {
   getCategoryGroups, getTransactionDetail, listTags, patchMeta, setCategory, setTags,
   type CategoryGroup, type Tag, type TxnDetail,
 } from "./api";
-import { CategoryEditor, EditFlow, TextEditor, type EditableRow } from "./EditFlow";
+import { CategoryEditor, EditFlow, TextEditor, type EditableRow, type View as EditView } from "./EditFlow";
 import { CreateTagDialog, TagList } from "./pickers";
 import { ManageTagsDialog } from "./ManageTagsDialog";
 import { SplitPanel } from "./SplitPanel";
@@ -322,7 +322,9 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
  * Bulk "Editing N transactions" drawer for list pages that support multi-select
  * (HEL-97). Pass the selected rows from GET /api/v1/transactions.
  */
-export function TransactionEditDrawer({ rows, onClose, onChanged }: { rows: EditableRow[]; onClose: () => void; onChanged?: () => void }) {
+export function TransactionEditDrawer({ rows, onClose, onChanged, initialView }: {
+  rows: EditableRow[]; onClose: () => void; onChanged?: () => void; initialView?: EditView;
+}) {
   const [groups, setGroups] = useState<CategoryGroup[]>([]);
   const [tags, setTagList] = useState<Tag[]>([]);
   const [toast, setToast] = useToast();
@@ -341,7 +343,7 @@ export function TransactionEditDrawer({ rows, onClose, onChanged }: { rows: Edit
             <div className="td-actions"><button type="button" className="td-btn-sm td-btn-ink" onClick={onClose}>Done</button></div></div>
         </>
       ) : (
-        <EditFlow rows={rows} groups={groups} tags={tags} onTagCreated={(t) => setTagList((l) => [...l, t])}
+        <EditFlow rows={rows} groups={groups} tags={tags} initialView={initialView} onTagCreated={(t) => setTagList((l) => [...l, t])}
           onApplied={(count, undo) => {
             onChanged?.();
             setDone(true);

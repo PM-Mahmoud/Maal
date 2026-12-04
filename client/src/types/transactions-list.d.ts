@@ -37,6 +37,9 @@ declare module "*transactions-list.mjs" {
   export function filterTransactions<T extends Txn>(rows: T[], f: Partial<TxnFilters>): T[];
   export function sortTransactions<T extends Txn>(rows: T[], key?: SortKey, dir?: "asc" | "desc"): T[];
   export function summarise(rows: Txn[]): TxnSummary;
+  export function dayLabel(day: string | null, currentYear?: number | null): string;
+  export function dayTotals(rows: Txn[]): Map<string, number>;
+  export function groupByDay<T extends Txn>(rows: T[], allRows?: T[]): Array<{ day: string | null; net: number; rows: T[] }>;
   export function fyStartYear(d: Date): number;
   export function datePresets(today?: Date): DatePreset[];
   export function presetFor(from: string | null, to: string | null, today?: Date): string;
