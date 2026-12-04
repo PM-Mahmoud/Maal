@@ -120,13 +120,13 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
               <HomeCard label="Your position" labelId="mw-pos-label">
                 {h.isLoading ? <Skel h={60} /> : d?.position ? (
                   <>
-                    <p className="mw-position-big">{aud(d.position.value)}</p>
+                    <p className="mw-position-big mh-amount">{aud(d.position.value)}</p>
                     {d.position.gain != null && (
-                      <p className="mw-hd-delta" data-tone={tone(d.position.gain)}>{signedCents(d.position.gain)} ({pct(d.position.gainPercent)}) <span className="mh-muted">since you bought</span></p>
+                      <p className="mw-hd-delta" data-tone={tone(d.position.gain)}><span className="mh-amount">{signedCents(d.position.gain)}</span> ({pct(d.position.gainPercent)}) <span className="mh-muted">since you bought</span></p>
                     )}
                     <dl className="mw-stats" style={{ gridTemplateColumns: "minmax(0,1fr)", marginTop: 12 }}>
-                      <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Units</dt><dd>{d.position.units.toLocaleString("en-AU")}</dd></div>
-                      <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Cost base</dt><dd>{d.position.costBasis != null ? aud(d.position.costBasis) : "Not recorded"}</dd></div>
+                      <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Units</dt><dd className="mh-amount">{d.position.units.toLocaleString("en-AU")}</dd></div>
+                      <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Cost base</dt><dd className="mh-amount">{d.position.costBasis != null ? aud(d.position.costBasis) : "Not recorded"}</dd></div>
                     </dl>
                     <p className="mw-note">From your investments in Maal{d.position.accounts > 1 ? `, across ${d.position.accounts} accounts` : ""}. Values in AUD as last recorded.</p>
                   </>
