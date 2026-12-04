@@ -61,6 +61,49 @@
         "rate": 0.015
       }
     ],
+    "privateHealth": {
+      "_note": "MLS family thresholds and Lifetime Health Cover (LHC) loading. Family = a spouse or any dependent child; every family threshold rises by mlsFamilyChildIncrement for each MLS dependent child after the first. LHC: loadingPerYear for each year over loadingFreeAge (age on the 1 July before joining), capped at maxLoading, removed after removedAfterContinuousYears of continuous hospital cover. Added for HEL-211; needs human review.",
+      "needsHumanReview": true,
+      "reviewed": "2026-12-04",
+      "sources": [
+        {
+          "url": "https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy-surcharge/medicare-levy-surcharge-income-thresholds-and-rates",
+          "pageUpdated": "2026-06-22",
+          "accessed": "2026-12-04",
+          "covers": "mlsFamilyTiers, mlsFamilyChildIncrement"
+        },
+        {
+          "url": "https://www.privatehealth.gov.au/health_insurance/surcharges_incentives/lifetime_health_cover.htm",
+          "accessed": "2026-12-04",
+          "covers": "lhc"
+        }
+      ],
+      "mlsFamilyTiers": [
+        {
+          "upTo": 202000,
+          "rate": 0
+        },
+        {
+          "upTo": 236000,
+          "rate": 0.01
+        },
+        {
+          "upTo": 316000,
+          "rate": 0.0125
+        },
+        {
+          "upTo": null,
+          "rate": 0.015
+        }
+      ],
+      "mlsFamilyChildIncrement": 1500,
+      "lhc": {
+        "loadingPerYear": 0.02,
+        "loadingFreeAge": 30,
+        "maxLoading": 0.7,
+        "removedAfterContinuousYears": 10
+      }
+    },
     "hecs": {
       "system": "marginal",
       "minThreshold": 67000,
@@ -193,6 +236,49 @@
         "rate": 0.015
       }
     ],
+    "privateHealth": {
+      "_note": "MLS family thresholds and Lifetime Health Cover (LHC) loading. Family = a spouse or any dependent child; every family threshold rises by mlsFamilyChildIncrement for each MLS dependent child after the first. LHC: loadingPerYear for each year over loadingFreeAge (age on the 1 July before joining), capped at maxLoading, removed after removedAfterContinuousYears of continuous hospital cover. Added for HEL-211; needs human review.",
+      "needsHumanReview": true,
+      "reviewed": "2026-12-04",
+      "sources": [
+        {
+          "url": "https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy-surcharge/medicare-levy-surcharge-income-thresholds-and-rates",
+          "pageUpdated": "2026-06-22",
+          "accessed": "2026-12-04",
+          "covers": "mlsFamilyTiers, mlsFamilyChildIncrement"
+        },
+        {
+          "url": "https://www.privatehealth.gov.au/health_insurance/surcharges_incentives/lifetime_health_cover.htm",
+          "accessed": "2026-12-04",
+          "covers": "lhc"
+        }
+      ],
+      "mlsFamilyTiers": [
+        {
+          "upTo": 210000,
+          "rate": 0
+        },
+        {
+          "upTo": 246000,
+          "rate": 0.01
+        },
+        {
+          "upTo": 328000,
+          "rate": 0.0125
+        },
+        {
+          "upTo": null,
+          "rate": 0.015
+        }
+      ],
+      "mlsFamilyChildIncrement": 1500,
+      "lhc": {
+        "loadingPerYear": 0.02,
+        "loadingFreeAge": 30,
+        "maxLoading": 0.7,
+        "removedAfterContinuousYears": 10
+      }
+    },
     "hecs": {
       "system": "marginal",
       "minThreshold": 69528,

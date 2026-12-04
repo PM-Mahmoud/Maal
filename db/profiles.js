@@ -118,6 +118,8 @@ function normalizeProfile(row, user) {
     hecs_balance: num(r.hecs_balance),
     monthly_expenses: num(r.monthly_expenses),
     retirement_age: num(r.retirement_age) || 67,
+    // Read-only here: the MLS check on the Tax page prefills from it (HEL-211).
+    has_private_health: r.has_private_health === true,
     completed_onboarding: !!r.completed_onboarding,
     onboarded: !!r.completed_onboarding, // React alias
     created_at: (user && user.created_at) || null, // account-creation date (dashboard "All" range floor)
