@@ -5,15 +5,17 @@ const test = require('node:test');
 const { estimateTax } = require('../lib/tax');
 
 const years = [
-  { label: '2025-26', date: new Date(2026, 5, 30), taxAt45k: 4288, hecsStart: 67000, hecsMiddle: 125000, hecsTop: 179286, middlePayment: 8700 },
-  { label: '2026-27', date: new Date(2026, 6, 1), taxAt45k: 4020, hecsStart: 69528, hecsMiddle: 129717, hecsTop: 186050, middlePayment: 9028 },
+  { label: '2025-26', date: new Date(2026, 5, 30), sd: 0, taxAt45k: 4288, hecsStart: 67000, hecsMiddle: 125000, hecsTop: 179286, middlePayment: 8700 },
+  { label: '2026-27', date: new Date(2026, 6, 1), sd: 1000, taxAt45k: 4020, hecsStart: 69528, hecsMiddle: 129717, hecsTop: 186050, middlePayment: 9028 },
 ];
 
 for (const year of years) {
   test(`${year.label} income tax edges and Medicare phase-in`, (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: year.date });
-    const tax = (annual_income) => estimateTax({ annual_income });
-    assert.deepEqual(tax(0), { hasData: false });
+    // Inputs are TAXABLE amounts: from 2026-27 the $1,000 standard deduction (year.sd)
+    // is added back to the profile income so the bracket and Medicare edges stay exact.
+    const tax = (taxable) => estimateTax({ annual_income: taxable + year.sd });
+    assert.deepEqual(estimateTax({ annual_income: 0 }), { hasData: false });
     assert.equal(tax(18200).incomeTax, 0);
     // At $45k the taxable part is $26,800 at 16% or 15% (ATO resident rates).
     assert.equal(tax(45000).incomeTax, year.taxAt45k);
@@ -27,12 +29,14 @@ for (const year of years) {
     assert.equal(tax(28011).medicare, 0);
     assert.equal(tax(29011).medicare, 100);
     assert.equal(tax(36000).medicare, 720);
-    assert.equal(tax(45000).takeHome, 45000 - year.taxAt45k - 900);
+    assert.equal(tax(45000).takeHome, 45000 + year.sd - year.taxAt45k - 900);
+    assert.equal(tax(45000).standardDeduction, year.sd);
+    assert.equal(tax(45000).taxableIncome, 45000);
   });
 
   test(`${year.label} marginal HELP repayments and balance cap`, (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: year.date });
-    const repayment = (annual_income, hecs_balance = 50000) => estimateTax({ annual_income, hecs_balance }).hecs;
+    const repayment = (annual_income, hecs_balance = 50000) => estimateTax({ annual_income: annual_income + year.sd, hecs_balance }).hecs; // repayment income = taxable income (deduction not added back)
     assert.equal(repayment(year.hecsStart), 0);
     // $100 above the lower threshold at 15c per dollar = $15.
     assert.equal(repayment(year.hecsStart + 100), 15);

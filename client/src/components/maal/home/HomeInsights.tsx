@@ -47,6 +47,11 @@ export function HomeInsights({ estimates, loading, error }: {
             <p className="mh-muted mh-small mb-0 mt-2">
               Includes income tax, Medicare levy and any HELP repayment. Educational estimate only.
             </p>
+            {tax.standardDeduction ? (
+              <p className="mh-muted mh-small mb-0 mt-2">
+                Includes the {aud(tax.standardDeduction)} standard deduction, assuming all income is from work and no other work-related expenses are claimed.
+              </p>
+            ) : null}
           </>
         )}
       </HomeCard>

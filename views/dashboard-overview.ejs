@@ -276,7 +276,7 @@
     <% } %>
     <div class="row-item"><div><div class="row-main">Take-home pay</div><div class="row-sub"><%= tax.effectiveRate %>% effective · <%= tax.marginalRate %>% marginal</div></div><div class="row-val" style="color:var(--accent-strong);"><%= aud(tax.takeHomeMonthly) %>/mo</div></div>
     <p style="font-size:0.72rem; color:var(--fg-faint); margin:0.7rem 0 0; line-height:1.6;">
-      Indicative only — excludes deductions, offsets and salary packaging. Ask Maal to explore strategies.
+      <% if (tax.standardDeduction > 0) { %>Includes the <%= aud(tax.standardDeduction) %> standard deduction, assuming all income is from work and no other work-related expenses are claimed. <% } %>Indicative only — excludes other deductions, offsets and salary packaging. Ask Maal to explore strategies.
     </p>
     <% } else { %>
     <div class="empty"><h3>Add your income</h3><p>Set your annual income and Maal estimates tax, Medicare and HECS withholding instantly.</p><a href="/dashboard/profile" class="btn btn-ghost btn-sm">Complete profile</a></div>

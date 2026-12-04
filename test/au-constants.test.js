@@ -11,6 +11,7 @@ const {
   fyForDate,
   getConstants,
   computeIncomeTax,
+  standardDeduction,
   computeHecsRepayment,
   medicareLevy,
   buildConstantsPrompt,
@@ -94,7 +95,7 @@ console.log('\ncomputeIncomeTax (FY2026-27)');
 const D = '2026-07-15'; // a date inside FY2026-27
 
 test('$45,000: $4,020 bracket tax − $325 LITO + $900 Medicare = $4,595', () => {
-  const r = computeIncomeTax(45000, D);
+  const r = computeIncomeTax(45000, D, { standardDeduction: false });
   assert.strictEqual(r.incomeTax, 3695);
   assert.strictEqual(r.medicare, 900);
   assert.strictEqual(r.totalTax, 4595);
@@ -102,14 +103,14 @@ test('$45,000: $4,020 bracket tax − $325 LITO + $900 Medicare = $4,595', () =>
 });
 
 test('$100,000: $20,520 bracket tax (no LITO) + $2,000 Medicare = $22,520', () => {
-  const r = computeIncomeTax(100000, D);
+  const r = computeIncomeTax(100000, D, { standardDeduction: false });
   assert.strictEqual(r.incomeTax, 20520);
   assert.strictEqual(r.medicare, 2000);
   assert.strictEqual(r.totalTax, 22520);
 });
 
 test('$18,200: zero tax, zero Medicare (below low-income threshold)', () => {
-  const r = computeIncomeTax(18200, D);
+  const r = computeIncomeTax(18200, D, { standardDeduction: false });
   assert.strictEqual(r.totalTax, 0);
 });
 
@@ -140,9 +141,49 @@ test('the band is continuous where it meets the full-levy line', () => {
 });
 
 test('same income taxed MORE in FY2025-26 (16% vs 15% second bracket)', () => {
-  const now = computeIncomeTax(45000, D).totalTax;
-  const prior = computeIncomeTax(45000, '2026-06-15').totalTax;
+  const now = computeIncomeTax(45000, D, { standardDeduction: false }).totalTax;
+  const prior = computeIncomeTax(45000, '2026-06-15', { standardDeduction: false }).totalTax;
   assert.strictEqual(prior - now, 268); // the legislated $268 cut
+});
+
+// ─── Standard deduction (from 2026-27) ────────────────────────────────────────
+console.log('\nstandardDeduction');
+
+test('standardDeduction is limited to labour income and capped at $1,000', () => {
+  assert.strictEqual(standardDeduction(500, D), 500);
+  assert.strictEqual(standardDeduction(5000, D), 1000);
+  assert.strictEqual(standardDeduction(5000, '2026-01-01'), 0, 'not available in 2025-26');
+});
+
+test('2025-26 is unchanged: computeIncomeTax equals the opt-out result', () => {
+  const a = computeIncomeTax(100000, '2026-01-01');
+  assert.deepStrictEqual(a, Object.assign(computeIncomeTax(100000, '2026-01-01', { standardDeduction: false }), {}));
+  assert.strictEqual(a.standardDeduction, 0);
+  assert.strictEqual(a.taxableIncome, 100000);
+});
+
+test('2026-27 $100,000: deduction of $1,000 comes off before brackets and Medicare', () => {
+  const r = computeIncomeTax(100000, D);
+  assert.strictEqual(r.grossIncome, 100000);
+  assert.strictEqual(r.standardDeduction, 1000);
+  assert.strictEqual(r.taxableIncome, 99000);
+  assert.strictEqual(r.incomeTax, 20220);
+  assert.strictEqual(r.medicare, 1980);
+  assert.strictEqual(r.totalTax, 22200);
+  assert.strictEqual(r.netIncome, 77800);
+});
+
+test('2026-27 $600: deduction limited to income, no tax', () => {
+  const r = computeIncomeTax(600, D);
+  assert.strictEqual(r.standardDeduction, 600);
+  assert.strictEqual(r.taxableIncome, 0);
+  assert.strictEqual(r.totalTax, 0);
+});
+
+test('HELP repayment income is taxable income: the deduction is not added back', () => {
+  // 15% x (99,000 - 69,528) in 2026-27; 15% x (100,000 - 69,528) rounds to 4,571 only without a deduction
+  assert.strictEqual(estimateTax({ annual_income: 100000, hecs_balance: 50000 }, D).hecs, 4421);
+  assert.strictEqual(estimateTax({ annual_income: 100000, hecs_balance: 50000 }, '2026-01-01').hecs, 4950);
 });
 
 // ─── HECS marginal system (FY2026-27) ─────────────────────────────────────────
@@ -175,7 +216,7 @@ test('zero HECS balance never triggers a repayment regardless of income', () => 
 });
 
 test('negative taxable income is clamped to zero (no negative tax)', () => {
-  const r = computeIncomeTax(-5000, D);
+  const r = computeIncomeTax(-5000, D, { standardDeduction: false });
   assert.strictEqual(r.grossIncome, 0);
   assert.strictEqual(r.totalTax, 0);
   assert.strictEqual(r.netIncome, 0);
@@ -197,11 +238,12 @@ console.log('\nlib/tax.js (single source of truth)');
 
 test('estimateTax uses the current-FY brackets and HECS bands', () => {
   // $100k is past LITO phase-out, so tax.js (no LITO) must match computeIncomeTax exactly
+  // (both apply the standard deduction where the current FY has one).
   const r = estimateTax({ annual_income: 100000, hecs_balance: 30000 });
   const expected = computeIncomeTax(100000);
   assert.strictEqual(r.incomeTax, expected.incomeTax);
   assert.strictEqual(r.medicare, expected.medicare);
-  assert.strictEqual(r.hecs, computeHecsRepayment(100000, 30000).annualRepayment);
+  assert.strictEqual(r.hecs, computeHecsRepayment(r.taxableIncome, 30000).annualRepayment);
 });
 
 // ─── Prompt injection stays in sync with the data ─────────────────────────────
@@ -222,6 +264,29 @@ test('historical prompt renders the historical figures', () => {
   assert.ok(p.includes('FY2025-26'));
   assert.ok(p.includes('16%'));
   assert.ok(p.includes('$67,000'));
+});
+
+// ─── Key dates, standard deduction prompt, forecast block ─────────────────────
+console.log('\nkey dates and prompt');
+
+test('2026-27 has Payday Super date instead of quarterly SG dates; 2025-26 keeps them', () => {
+  const k = CONSTANT_SETS['2026-27'].keyDates;
+  for (const q of ['sgQ1Due', 'sgQ2Due', 'sgQ3Due', 'sgQ4Due']) assert.ok(!(q in k), q + ' removed');
+  assert.ok(k.superGuaranteeDue, 'superGuaranteeDue present');
+  assert.strictEqual(CONSTANT_SETS['2025-26'].keyDates.sgQ4Due, 'July 28');
+});
+
+test('prompt mentions Payday Super and the standard deduction only where they apply', () => {
+  const now = buildConstantsPrompt(D);
+  assert.ok(now.includes('Payday Super') && now.includes('Standard deduction') && !now.includes('SG Q4'));
+  const prior = buildConstantsPrompt('2026-06-15');
+  assert.ok(prior.includes('SG Q4 due July 28') && !prior.includes('Standard deduction'));
+});
+
+test('forecast block stays flagged for human review', () => {
+  const f = CONSTANT_SETS['2026-27'].forecast;
+  assert.strictEqual(f.needsHumanReview, true);
+  assert.strictEqual(f.reviewed, null);
 });
 
 // ─── CGT reform (royal assent 26 June 2026, applies 1 July 2027) ──────────────

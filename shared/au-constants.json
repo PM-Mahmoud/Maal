@@ -137,7 +137,9 @@
       "https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents",
       "https://www.ato.gov.au/tax-rates-and-codes/study-and-training-support-loans-rates-and-repayment-thresholds",
       "https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/contributions-caps",
-      "https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy-surcharge/medicare-levy-surcharge-income-thresholds-and-rates"
+      "https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy-surcharge/medicare-levy-surcharge-income-thresholds-and-rates",
+      "https://www.ato.gov.au/businesses-and-organisations/super-for-employers/about-payday-super",
+      "https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/standard-deduction-for-work-related-expenses"
     ],
     "_notes": [
       "Second bracket cut 16% -> 15% from 1 July 2026 (Treasury Laws Amendment (More Cost of Living Relief) Act 2025); falls again to 14% on 1 July 2027.",
@@ -145,7 +147,9 @@
       "HECS thresholds indexed 2.8% for 2026-27. Sanity: 15c on ($129,717 - $69,528) = $9,028, which is exactly the base of the 17c band; the marginal curve meets 10%-of-total at $186,050. Continuous - verified.",
       "Super concessional cap $32,500 is AWOTE-indexed from 1 July 2026.",
       "CGT reform (royal assent 26 June 2026): the 50% discount ends for gains accruing on or after 1 July 2027, replaced by CPI cost-base indexation with a 30% minimum rate on real gains for individuals, trusts and partnerships. The 50% discount still applies for all of FY2026-27 and to gains accrued before 1 July 2027 (transitional). Encoded under cgt.reform; the 2027-28 CONSTANT_SET must apply it when that FY entry is human-reviewed.",
-      "upTo: null represents Infinity (no upper bound) — wrappers convert on load."
+      "upTo: null represents Infinity (no upper bound) — wrappers convert on load.",
+      "Payday Super (from 1 July 2026): employers must pay super guarantee for each payday, and it must reach the fund within 7 business days after payday (ATO \"About Payday Super\", last updated 10 August 2026). The quarterly due dates (28 Oct, 28 Jan, 28 Apr, 28 Jul) stay in the 2025-26 set only; the last one, 28 July 2026, covers the April-June 2026 quarter.",
+      "Standard deduction for work-related expenses (HEL-210): up to $1,000 (or total assessable labour income if lower) for residents with labour income, applied automatically from the 2026-27 income year and reduced dollar for dollar by covered work-related expenses claimed. Not available for 2025-26. Source: ATO page last updated 2 November 2026; draft ruling LCR 2026/D5 (published 26 August 2026). HELP repayment income starts from taxable income and the ATO add-backs (reportable fringe benefits, net investment loss, reportable super, exempt foreign employment income) do not include it, so it also lowers repayment income (ATO repayment thresholds page, last updated 30 June 2026)."
     ],
     "incomeTaxBrackets": [
       {
@@ -238,6 +242,17 @@
       "phaseOut2Rate": 0.015,
       "phaseOut2End": 66667
     },
+    "standardDeduction": {
+      "amount": 1000,
+      "effectiveFrom": "2026-07-01",
+      "appliesTo": "Australian residents with assessable labour income; capped at that labour income",
+      "reducedBy": "Covered work-related expenses claimed in the return (dollar for dollar)",
+      "notIn": "2025-26",
+      "sources": [
+        "https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/standard-deduction-for-work-related-expenses (last updated 2 November 2026)",
+        "https://www.ato.gov.au/law/view/document?DocID=COD/LCR2026D5/NAT/ATO/00001 (draft LCR 2026/D5, published 26 August 2026)"
+      ]
+    },
     "asfa": {
       "comfortableSingle": 595000,
       "comfortableCouple": 690000
@@ -266,21 +281,22 @@
       "hecsIndexation": "June 1",
       "taxReturnDeadline": "October 31",
       "taxAgentDeadline": "May 15",
-      "sgQ1Due": "October 28",
-      "sgQ2Due": "January 28",
-      "sgQ3Due": "April 28",
-      "sgQ4Due": "July 28"
+      "superGuaranteeDue": "Within 7 business days after each payday (Payday Super)"
     },
     "forecast": {
       "reviewed": null,
       "needsHumanReview": true,
       "_notes": [
         "Forecast inputs (redesign session 3, HEL-150). Added 2026-11-30 by an agent and NOT yet human-reviewed: confirm every figure against the sources before relying on it.",
-        "agePension: Services Australia rates and means-test thresholds as at 20 September 2025 (maximum rates include the pension and energy supplements). Indexed every March and September; refresh on each indexation.",
-        "asfaRetirementStandard: annual spending for homeowners aged 65-84 (ASFA Retirement Standard, June quarter 2025). Used as the Frugal (modest) and Reasonable (comfortable) lifestyle anchors.",
+        "agePension: Services Australia rates and means-test thresholds as at 20 September 2026 (pages last updated 20 September 2026; maximum rates include the pension and energy supplements). Indexed every March and September; refresh on each indexation. Rechecked in HEL-210 on 4 December 2026.",
+        "asfaRetirementStandard: annual spending for homeowners aged 65-84 (ASFA Retirement Standard, June quarter 2026, read 4 December 2026). Used as the Frugal (modest) and Reasonable (comfortable) lifestyle anchors.",
         "lifeExpectancy: ABS Life tables 2021-2023, life expectancy at birth. defaultPlanningAge is a Maal planning horizon, not an ABS figure.",
         "assumptions: Maal modelling assumptions, not legislated values. Inflation sits inside the RBA 2-3% target band; nominal returns are long-run illustrative rates. The engine converts them to real (today's dollars) rates.",
-        "stateRevenueOffices: transfer (stamp) duty calculators. Maal does not estimate duty or LMI; the Buy a home event links to the state calculator instead."
+        "stateRevenueOffices: transfer (stamp) duty calculators. Maal does not estimate duty or LMI; the Buy a home event links to the state calculator instead.",
+        "agePension.workBonus: $300 a fortnight of employment income is not counted in the income test; unused credit builds to an $11,800 balance (Services Australia \"How the Work Bonus works\", last updated 14 February 2025). The engine applies the steady-state $300 x 26 a year and does not model the banked balance.",
+        "super.minimumPensionDrawdown: minimum annual payment factors for account-based pensions from 2023-24 onwards, by age at 1 July (ATO \"Payments from super\" Table 11, last updated 16 September 2026; indicative, the SIS Regulations have the rounding and pro-rating rules). `underAge: null` means no upper bound.",
+        "Transfer balance cap: the engine uses the FY set super.transferBalanceCap ($2.1m for 2026-27, ATO \"Transfer balance cap\" Table 26, last updated 27 April 2026).",
+        "HEL-210 recheck (4 December 2026): every changed figure is listed with old and new values in the PR for Mahmoud to sign off. needsHumanReview stays true and reviewed stays null until he approves."
       ],
       "sources": [
         "https://www.servicesaustralia.gov.au/how-much-age-pension-you-can-get",
@@ -291,42 +307,81 @@
         "https://www.abs.gov.au/statistics/people/population/life-expectancy/latest-release",
         "https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/when-you-can-access-your-super",
         "https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/contributions-caps",
-        "https://www.rba.gov.au/inflation/inflation-target.html"
+        "https://www.rba.gov.au/inflation/inflation-target.html",
+        "https://www.servicesaustralia.gov.au/deeming?context=22526",
+        "https://www.servicesaustralia.gov.au/how-work-bonus-works",
+        "https://www.servicesaustralia.gov.au/who-can-get-age-pension",
+        "https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/payments-from-super",
+        "https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/transfer-balance-cap"
       ],
       "agePension": {
         "qualifyingAge": 67,
-        "asAt": "2025-09-20",
-        "maxFortnightlySingle": 1178.7,
-        "maxFortnightlyCoupleCombined": 1777.0,
+        "asAt": "2026-09-20",
+        "maxFortnightlySingle": 1237.7,
+        "maxFortnightlyCoupleCombined": 1866,
         "assetsTest": {
-          "singleHomeowner": 321500,
-          "singleNonHomeowner": 579500,
-          "coupleHomeowner": 481500,
-          "coupleNonHomeowner": 739500,
+          "singleHomeowner": 333000,
+          "singleNonHomeowner": 600000,
+          "coupleHomeowner": 499000,
+          "coupleNonHomeowner": 766000,
           "taperPerFortnightPer1000": 3
         },
         "incomeTest": {
-          "freeAreaSingleFortnightly": 218,
-          "freeAreaCoupleFortnightly": 380,
+          "freeAreaSingleFortnightly": 226,
+          "freeAreaCoupleFortnightly": 396,
           "taperRate": 0.5
         },
         "deeming": {
-          "thresholdSingle": 64200,
-          "thresholdCouple": 106200,
-          "lowerRate": 0.0075,
-          "upperRate": 0.0275
+          "thresholdSingle": 66800,
+          "thresholdCouple": 110600,
+          "lowerRate": 0.0175,
+          "upperRate": 0.0375
+        },
+        "workBonus": {
+          "fortnightly": 300,
+          "maxBalance": 11800
         }
       },
       "super": {
         "contributionsTaxRate": 0.15,
-        "unrestrictedAccessAge": 65
+        "unrestrictedAccessAge": 65,
+        "minimumPensionDrawdown": [
+          {
+            "underAge": 65,
+            "rate": 0.04
+          },
+          {
+            "underAge": 75,
+            "rate": 0.05
+          },
+          {
+            "underAge": 80,
+            "rate": 0.06
+          },
+          {
+            "underAge": 85,
+            "rate": 0.07
+          },
+          {
+            "underAge": 90,
+            "rate": 0.09
+          },
+          {
+            "underAge": 95,
+            "rate": 0.11
+          },
+          {
+            "underAge": null,
+            "rate": 0.14
+          }
+        ]
       },
       "asfaRetirementStandard": {
-        "asAt": "June quarter 2025",
-        "modestSingle": 33386,
-        "modestCouple": 48184,
-        "comfortableSingle": 52383,
-        "comfortableCouple": 73875
+        "asAt": "June quarter 2026",
+        "modestSingle": 36548,
+        "modestCouple": 52690,
+        "comfortableSingle": 56166,
+        "comfortableCouple": 78998
       },
       "lifestyle": {
         "lavishMultipleOfComfortable": 1.5

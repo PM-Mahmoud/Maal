@@ -48,9 +48,10 @@ test('Age Pension: full rate, assets-test taper and income-test taper', () => {
   // Non-homeowners get a higher assets threshold.
   assert.equal(engine.agePensionAnnual({ partner: false, homeowner: false, financialAssets: assets }, ctx) >
     engine.agePensionAnnual({ partner: false, homeowner: true, financialAssets: assets }, ctx), true);
-  // Employment income only (no assets): income test.
+  // Employment income only (no assets): income test, after the Work Bonus.
   const employment = 52000; // $2,000 a fortnight
-  const expected = Math.round(Math.max(0, ap.maxFortnightlySingle - (2000 - ap.incomeTest.freeAreaSingleFortnightly) * ap.incomeTest.taperRate) * 26);
+  const wb = ap.workBonus.fortnightly;
+  const expected = Math.round(Math.max(0, ap.maxFortnightlySingle - (2000 - wb - ap.incomeTest.freeAreaSingleFortnightly) * ap.incomeTest.taperRate) * 26);
   assert.equal(engine.agePensionAnnual({ partner: false, homeowner: true, financialAssets: 0, employment }, ctx), expected);
   // Very large assets cut it to zero.
   assert.equal(engine.agePensionAnnual({ partner: false, homeowner: true, financialAssets: 5_000_000 }, ctx), 0);
@@ -186,4 +187,45 @@ test('suggestions report the change each what-if makes at the planning age', () 
   const lower = engine.project(base({ settings: { ...base().settings, monthlyExpenses: 2880 } }), { monteCarlo: false, suggestions: false });
   assert.equal(p.suggestions.find((s) => s.id === 'expenses_10').impact, lower.future.netWorth - p.future.netWorth);
   assert.ok(p.suggestions.find((s) => s.id === 'expenses_10').impact > 0);
+});
+
+test('Work Bonus: $300 a fortnight of employment income is not assessed', () => {
+  const args = { partner: false, homeowner: true, financialAssets: 0, employment: 52000 };
+  assert.equal(engine.agePensionAnnual(args, ctx), 13018);
+  const off = { ...ctx, forecast: { ...ctx.forecast, agePension: { ...ctx.forecast.agePension, workBonus: undefined } } };
+  assert.equal(engine.agePensionAnnual(args, off), 9118);
+});
+
+test('minimum pension drawdown rates follow the age bands', () => {
+  const cases = [[64, 0.04], [65, 0.05], [74, 0.05], [75, 0.06], [84, 0.07], [85, 0.09], [94, 0.11], [95, 0.14]];
+  for (const [age, rate] of cases) assert.equal(engine.minimumDrawdownRate(age, ctx), rate, `age ${age}`);
+});
+
+const retiredSettings = (spend) => ({ annualIncome: 0, monthlyExpenses: spend, lifestyle: 'custom', retirementSpendMonthly: spend, retirementAge: 70, lifeExpectancy: 80 });
+const QUIET = { monteCarlo: false, suggestions: false };
+
+test('minimum drawdown binds when spending needs are far below it', () => {
+  const p = engine.project({ asOf: AS_OF, age: 70, balances: { cash: 0, super: 1_000_000 }, settings: retiredSettings(500) }, QUIET);
+  const y1 = p.rows[1];
+  assert.ok(y1.cashflow.superDrawn >= Math.round(0.05 * 1_000_000) - 1, `superDrawn ${y1.cashflow.superDrawn}`);
+  // The excess beyond spending lands in cash (up to the buffer), then investments.
+  assert.ok(y1.assets.cash + y1.assets.investments >= y1.cashflow.superDrawn - y1.cashflow.expenses - 5, 'excess is held outside super');
+  assert.ok(y1.assets.investments > 0, 'excess beyond the cash buffer goes to investments');
+});
+
+test('transfer balance cap: only up to the cap moves into the retirement phase', () => {
+  const run = (sup) => engine.project({ asOf: AS_OF, age: 66, balances: { cash: 0, super: sup }, settings: { ...retiredSettings(0), retirementAge: 66 } }, QUIET).rows[1];
+  const big = run(3_000_000);
+  const capped = run(2_100_000);
+  const A = ctx.forecast.assumptions;
+  const infl = A.inflation;
+  const rSuper = (1 + A.nominalReturns.super) / (1 + infl) - 1;
+  const gross = (1 + rSuper) * (1 + infl) - 1;
+  const rTaxed = (1 + gross * (1 - ctx.super.earningsRateInAccumulation)) / (1 + infl) - 1;
+  assert.ok(big.superRetirementPhase <= 2_100_000 * (1 + rSuper) + 1, `retirement phase ${big.superRetirementPhase}`);
+  assert.equal(big.cashflow.agePension, 0);
+  assert.equal(capped.cashflow.agePension, 0);
+  // The extra $900,000 sits in accumulation, earning the taxed rate (no minimum is drawn on it).
+  assert.ok(Math.abs((big.assets.super - capped.assets.super) - 900_000 * (1 + rTaxed)) <= 2,
+    `difference ${big.assets.super - capped.assets.super}`);
 });

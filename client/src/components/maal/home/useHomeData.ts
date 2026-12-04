@@ -21,7 +21,7 @@ export type Txn = {
 
 export type HomeEstimates = {
   cashRunwayMonths: number | null;
-  taxImpact: { fiscalYear: string; total: number | null };
+  taxImpact: { fiscalYear: string; total: number | null; standardDeduction?: number };
 };
 
 export type HomeData = {
