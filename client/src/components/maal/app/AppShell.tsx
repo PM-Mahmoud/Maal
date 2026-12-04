@@ -8,6 +8,7 @@ import { MaalMark } from "@/components/maal/MaalMark";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ThemeToggle } from "@/components/maal/ThemeToggle";
 import { NotificationBell } from "@/components/maal/app/NotificationBell";
+import { PrivacyToggle } from "@/components/maal/app/PrivacyToggle";
 import { TrainingConsentProvider } from "@/components/maal/app/TrainingConsentProvider";
 import { TrainingNotice } from "@/components/maal/app/TrainingNotice";
 import { LogoutIconButton, LogoutRow } from "@/components/maal/app/Logout";
@@ -128,6 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         {!isHome && (
           <header className="mh-topbar mh-gutter-x hidden md:flex sticky top-0 z-30 h-12 items-center justify-end gap-2">
+            <PrivacyToggle />
             <NotificationBell />
           </header>
         )}
@@ -136,6 +138,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MaalLogo height={26} />
           </Link>
           <div className="flex items-center gap-2">
+            <PrivacyToggle />
             <NotificationBell />
             <button onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"
               className="grid size-9 place-items-center rounded-[8px] border border-[var(--mh-line)] bg-[var(--mh-card)]">

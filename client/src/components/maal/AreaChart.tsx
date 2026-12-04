@@ -187,7 +187,7 @@ export function AreaChart({
               textAnchor="end"
               fontSize="10"
               fill="var(--muted-foreground)"
-              className="tabular-nums"
+              className="tabular-nums mh-amount"
             >
               {formatY ? formatY(t.v) : Math.round(t.v).toString()}
             </text>
@@ -251,14 +251,14 @@ export function AreaChart({
               <text x={12} y={20} fontSize="10" fill="var(--muted-foreground)" style={{ textTransform: "uppercase", letterSpacing: "0.08em" }}>
                 {sel.label}
               </text>
-              <text x={12} y={42} fontSize="15" fontWeight={700} fill="var(--foreground)" className="tabular-nums">
+              <text x={12} y={42} fontSize="15" fontWeight={700} fill="var(--foreground)" className="tabular-nums mh-amount">
                 {formatY ? formatY(sel.v) : sel.v.toString()}
               </text>
-              <text x={12} y={62} fontSize="11" fill={deltaFromFirst >= 0 ? "var(--mint)" : "var(--foreground)"} className="tabular-nums">
+              <text x={12} y={62} fontSize="11" fill={deltaFromFirst >= 0 ? "var(--mint)" : "var(--foreground)"} className="tabular-nums mh-amount">
                 {deltaFromFirst >= 0 ? "▲" : "▼"} {formatY ? formatY(Math.abs(deltaFromFirst)) : Math.abs(deltaFromFirst)}{pctFromFirst !== null ? ` (${pctFromFirst >= 0 ? "+" : ""}${pctFromFirst.toFixed(1)}%)` : ""} vs start
               </text>
               {deltaPrev !== null && (
-                <text x={12} y={80} fontSize="11" fill="var(--muted-foreground)" className="tabular-nums">
+                <text x={12} y={80} fontSize="11" fill="var(--muted-foreground)" className="tabular-nums mh-amount">
                   {deltaPrev >= 0 ? "▲" : "▼"} {formatY ? formatY(Math.abs(deltaPrev)) : Math.abs(deltaPrev)}{pctPrev !== null ? ` (${pctPrev >= 0 ? "+" : ""}${pctPrev.toFixed(1)}%)` : ""} vs prev
                 </text>
               )}

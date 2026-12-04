@@ -692,7 +692,7 @@ function ManualForm({
             <span className="cx-field-label">{isLiability ? "Amount owing" : copy.amount}</span>
             <span className="cx-money">
               <span>$</span>
-              <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={copy.amount} />
+              <input className="mh-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={copy.amount} />
             </span>
           </label>
           <label className="cx-field">
@@ -702,7 +702,7 @@ function ManualForm({
           <div className="cx-summary">
             <div className="cx-summary-top">
               <span>Total amount</span>
-              <span className="cx-summary-total">{aud(total)}</span>
+              <span className="cx-summary-total mh-amount">{aud(total)}</span>
             </div>
             <div className="cx-summary-foot">
               <label className="cx-check cx-net-worth-check">

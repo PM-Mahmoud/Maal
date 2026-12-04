@@ -126,7 +126,7 @@ export function ReconcileView() {
           <p className="tx-muted tx-small m-0">Adjustments create a permanent audit entry. To correct one later, add an equal reversing adjustment.</p>
           <label className="tx-field">
             <span className="tx-field-label">Adjustment amount</span>
-            <input type="number" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            <input className="mh-amount" type="number" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
           </label>
           <label className="tx-field">
             <span className="tx-field-label">Effective date</span>
