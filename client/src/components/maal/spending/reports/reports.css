@@ -20,6 +20,10 @@
   border: 1px solid var(--mh-line-strong); background: var(--mh-card); color: var(--mh-ink); cursor: pointer;
 }
 .rp-filter-btn:hover { background: var(--mh-chip); }
+.rp-filter-btn:disabled { opacity: .45; cursor: not-allowed; }
+.rp-filter-btn:disabled:hover { background: var(--mh-card); }
+/* Print-only heading; shown by src/print.css. */
+.rp-print-title { display: none; }
 .rp-filter-btn svg { width: 18px; height: 18px; }
 .rp-badge {
   position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px;
