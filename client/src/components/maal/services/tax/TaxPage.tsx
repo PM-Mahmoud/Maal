@@ -12,6 +12,7 @@ import { Disclaimer } from "@/components/maal/Disclaimer";
 import { getConstants } from "@/lib/au-constants";
 import { ServiceFaq, ServiceNotify } from "../brokerage/ServiceShared";
 import { daysUntilTaxDeadline, sydneyCalendarDate } from "./deadline.mjs";
+import { MlsCheck } from "./MlsCheck";
 import "../../nav/nav.css";
 import "../services.css";
 import "./tax.css";
@@ -157,6 +158,10 @@ export function TaxPage() {
               </li>
             ))}
           </ol>
+        </section>
+        <section className="service-panel" aria-labelledby="tax-mls-heading">
+          <h2 className="service-panel-label service-label" id="tax-mls-heading">Private health and the MLS</h2>
+          <MlsCheck />
         </section>
         <ServiceFaq items={taxFaqs(deadline)} />
         <footer className="service-fine">

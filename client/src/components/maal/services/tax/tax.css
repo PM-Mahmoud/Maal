@@ -154,3 +154,168 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Medicare levy surcharge check (HEL-211) */
+.tax-mls {
+  display: grid;
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.tax-mls-head h3 {
+  margin: 0 0 4px;
+  color: var(--foreground);
+  font-family: var(--mh-serif, Lora, Georgia, serif);
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.tax-mls-head p,
+.tax-mls-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.tax-mls-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.tax-mls-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tax-mls-field label,
+.tax-mls-field-label {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.tax-mls-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.tax-mls-field input:focus-visible,
+.tax-mls-toggle button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tax-mls-help {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.tax-mls-toggle {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--muted);
+}
+
+.tax-mls-toggle button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tax-mls-toggle button[aria-checked="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.tax-mls-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tax-mls-tile {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.tax-mls-tile h4 {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.tax-mls-figure {
+  margin: 6px 0 10px;
+  color: var(--foreground);
+  font-family: var(--mh-serif, Lora, Georgia, serif);
+  font-size: clamp(1.75rem, 3.4vw, 2.25rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.tax-mls-tile ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.tax-mls-empty {
+  margin: 10px 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.tax-mls-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 760px) {
+  .tax-mls-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .tax-mls-results {
+    grid-template-columns: 1fr;
+  }
+}
