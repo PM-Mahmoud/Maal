@@ -1,0 +1,1 @@
+import{j as t,L as i}from"./index-DJl245gd.js";/* empty css                          */import{S as n}from"./settings-BCvSl9MV.js";function a(){return t.jsx(i,{to:"/app/spending/settings",className:"ss-cog","aria-label":"Spending settings",title:"Spending settings",children:t.jsx(n,{"aria-hidden":!0})})}export{a as S};
