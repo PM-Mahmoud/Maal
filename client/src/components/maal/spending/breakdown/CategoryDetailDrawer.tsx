@@ -110,7 +110,7 @@ export function CategoryDetailDrawer({ name, transactions, excluded, budgets, cu
                     <div className="bd-bform-row">
                       <label className="bd-field">
                         <span>Monthly budget from {monthLabel(today.getFullYear(), today.getMonth(), "long").split(" ")[0]}</span>
-                        <span className="bd-field-in">$<input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`Monthly budget for ${name}`} /></span>
+                        <span className="bd-field-in">$<input className="mh-amount" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`Monthly budget for ${name}`} /></span>
                       </label>
                       <button type="submit" className="ss-btn-sm ss-btn-ink" disabled={!valid || busy}>{busy ? "Saving…" : "Save"}</button>
                       <button type="button" className="ss-iconbtn" onClick={() => setEditing(false)} aria-label="Cancel"><X aria-hidden /></button>

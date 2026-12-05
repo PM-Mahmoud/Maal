@@ -283,7 +283,7 @@ function ProfileSettings() {
               <div>
                 <Field id="ms-income" label="Annual gross income (before tax)" filled={!!form.annual_income}>
                   <span className="ms-prefix" aria-hidden>$</span>
-                  <input id="ms-income" className="ms-input ms-input--prefixed" inputMode="numeric"
+                  <input id="ms-income" className="ms-input ms-input--prefixed mh-amount" inputMode="numeric"
                     value={fmtIncome(form.annual_income)}
                     onChange={(e) => set("annual_income", digitsOnly(e.target.value).slice(0, 9))} />
                 </Field>

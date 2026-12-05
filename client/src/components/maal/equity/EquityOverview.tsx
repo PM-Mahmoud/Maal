@@ -50,17 +50,17 @@ export function EquityOverview({ companies, company, onSelect, asOf }: { compani
             <div className="eq-value-main">
               <p className="eq-value-label">Estimated net grant value <Tip text="What all your grants would be worth at the latest share price, less the exercise price of options. Before tax." /></p>
               <p className="eq-value mh-amount">{aud(s.netGrantValue)}</p>
-              <p className="eq-value-sub">{plural(s.totalUnits, "unit")}</p>
+              <p className="eq-value-sub mh-amount">{plural(s.totalUnits, "unit")}</p>
             </div>
             <div>
               <p className="eq-value-label">Vested</p>
               <p className="eq-value eq-value--sm mh-amount">{aud(s.vestedValue)}</p>
-              <p className="eq-value-sub">{plural(s.vestedUnits, "unit")}</p>
+              <p className="eq-value-sub mh-amount">{plural(s.vestedUnits, "unit")}</p>
             </div>
             <div>
               <p className="eq-value-label">Unvested</p>
               <p className="eq-value eq-value--sm mh-amount">{aud(s.unvestedValue)}</p>
-              <p className="eq-value-sub">{plural(s.unvestedUnits, "unit")}</p>
+              <p className="eq-value-sub mh-amount">{plural(s.unvestedUnits, "unit")}</p>
             </div>
           </div>
         </section>
@@ -110,7 +110,7 @@ function ExerciseCard({ company }: { company: Company }) {
             <span className="mh-amount">{aud(e.tax)}</span></li>
         </ul>
         <div className="eq-ring-total">
-          <p>Total from exercising {plural(e.units, "vested unit")}</p>
+          <p>Total from exercising <span className="mh-amount">{plural(e.units, "vested unit")}</span></p>
           <p className="eq-ring-total-value mh-amount">{audCents(total)}</p>
         </div>
         {hasOptions && n(e.incomeUsed) <= 0 && e.tax > 0 && (

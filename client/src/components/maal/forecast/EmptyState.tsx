@@ -53,7 +53,7 @@ function GlassPreview() {
       <div className="fc-glass-body">
         <div className="fc-glass-stats">
           <div><small>Chance of success</small><strong>86%</strong></div>
-          <div><small>Median net worth at 92</small><strong>$1,240,000</strong></div>
+          <div><small>Median net worth at 92</small><strong className="mh-amount">$1,240,000</strong></div>
         </div>
         <svg viewBox={`0 0 ${w} ${h}`} className="fc-glass-chart" aria-hidden>
           <path d={`${path}L${w},${h}L0,${h}Z`} className="fc-glass-fill" />

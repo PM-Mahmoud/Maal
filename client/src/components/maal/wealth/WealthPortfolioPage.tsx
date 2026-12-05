@@ -260,10 +260,10 @@ function WealthSummary() {
       {cards.map((card) => (
         <div key={card.label} className="mp-card" style={{ padding: "16px 20px" }}>
           <p className="mp-small" style={{ margin: 0 }}>{card.label}</p>
-          <p className="mp-big" style={{ marginTop: 4 }}>{card.value === undefined ? "—" : formatAUD(card.value)}</p>
+          <p className="mp-big mh-amount" style={{ marginTop: 4 }}>{card.value === undefined ? "—" : formatAUD(card.value)}</p>
           {card.change !== null && (
-            <p className="mp-change" data-tone={changeTone(card.change, { favourable: card.favourable })}>
-              {card.change > 0 ? "+" : card.change < 0 ? "−" : ""}{formatAUD(Math.abs(card.change))} past month
+            <p className="mp-change mh-amount" data-tone={changeTone(card.change, { favourable: card.favourable })}>
+              {card.change > 0 ? "+" : card.change < 0 ? "−" : ""}<span className="mh-amount">{formatAUD(Math.abs(card.change))}</span> past month
             </p>
           )}
         </div>
@@ -275,8 +275,8 @@ function WealthSummary() {
       )}
       {summary && latestSnapshot && (
         <p className="sm:col-span-3 text-[11px] text-muted-foreground">
-          Latest daily snapshot ({new Date(`${latestSnapshot.date}T00:00:00`).toLocaleDateString("en-AU")}): {formatAUD(latestSnapshot.netWorth)}
-          {latestSnapshot.netWorth !== summary.netWorth ? ` · current wealth has changed by ${formatAUD(summary.netWorth - latestSnapshot.netWorth)}` : " · reconciled with current wealth"}.
+          Latest daily snapshot ({new Date(`${latestSnapshot.date}T00:00:00`).toLocaleDateString("en-AU")}): <span className="mh-amount">{formatAUD(latestSnapshot.netWorth)}</span>
+          {latestSnapshot.netWorth !== summary.netWorth ? <> · current wealth has changed by <span className="mh-amount">{formatAUD(summary.netWorth - latestSnapshot.netWorth)}</span></> : " · reconciled with current wealth"}.
         </p>
       )}
     </section>
@@ -529,7 +529,7 @@ function CategoryCard({ cat, onAdd, onEdit }: { cat: Cat; onAdd: (c: Cat) => voi
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className={`tabular-nums text-[13px] font-semibold${r.include_in_net_worth === false ? " text-muted-foreground" : ""}`}>{formatAUD(Number(r[cat.amountKey] ?? 0))}</span>
+                    <span className={`tabular-nums text-[13px] font-semibold mh-amount${r.include_in_net_worth === false ? " text-muted-foreground" : ""}`}>{formatAUD(Number(r[cat.amountKey] ?? 0))}</span>
                     <AccountRowMenu cat={cat} row={r} onEdit={onEdit} onDelete={deleteRow} onUpdate={updatePreference} />
                   </div>
                 </li>
@@ -538,7 +538,7 @@ function CategoryCard({ cat, onAdd, onEdit }: { cat: Cat; onAdd: (c: Cat) => voi
             {/* Footer total */}
             <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-[12px]">
               <span className="text-muted-foreground">{rows.length} {rows.length === 1 ? "entry" : "entries"}{latestUpdate ? ` · updated ${new Date(latestUpdate).toLocaleDateString("en-AU")}` : ""}</span>
-              <span className="tabular-nums font-semibold">{cat.netAgainst ? "equity = " : "= "}{formatAUD(total)}</span>
+              <span className="tabular-nums font-semibold">{cat.netAgainst ? "equity = " : "= "}<span className="mh-amount">{formatAUD(total)}</span></span>
             </div>
           </>
         )}
@@ -560,7 +560,7 @@ function CategoryRow({ cat, onAdd, onEdit }: { cat: Cat; onAdd: (c: Cat) => void
           <span className="text-[11px] text-muted-foreground">· {rows.length}</span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="tabular-nums text-[13px] font-semibold">{formatAUD(total)}</span>
+          <span className="tabular-nums text-[13px] font-semibold mh-amount">{formatAUD(total)}</span>
           <button onClick={() => onAdd(cat)} className="text-muted-foreground hover:text-foreground" aria-label={`Add ${cat.title}`}>
             <Plus className="h-4 w-4" />
           </button>
@@ -576,7 +576,7 @@ function CategoryRow({ cat, onAdd, onEdit }: { cat: Cat; onAdd: (c: Cat) => void
                 {r.include_in_net_worth === false && <span className="ml-1.5"><HiddenChip /></span>}
               </span>
               <div className="flex items-center gap-1.5">
-                <span className={`tabular-nums${r.include_in_net_worth === false ? " text-muted-foreground" : ""}`}>{formatAUD(Number(r[cat.amountKey] ?? 0))}</span>
+                <span className={`tabular-nums mh-amount${r.include_in_net_worth === false ? " text-muted-foreground" : ""}`}>{formatAUD(Number(r[cat.amountKey] ?? 0))}</span>
                 <AccountRowMenu cat={cat} row={r} onEdit={onEdit} onDelete={deleteRow} onUpdate={updatePreference} />
               </div>
             </li>
@@ -1285,7 +1285,7 @@ function FormDialog({
                   aria-required={f.required || undefined}
                   aria-invalid={!!errors[f.key] || undefined}
                   aria-describedby={errors[f.key] ? `err-${f.key}` : undefined}
-                  className={`mt-1.5 ${errors[f.key] ? "border-[#C2701E]" : ""}`}
+                  className={`mt-1.5 ${errors[f.key] ? "border-[#C2701E]" : ""}${f.type === "number" && !/rate/.test(f.key) ? " mh-amount" : ""}`}
                   type={f.type ?? "text"}
                   step={f.type === "number" ? "any" : undefined}
                   placeholder={f.placeholder}

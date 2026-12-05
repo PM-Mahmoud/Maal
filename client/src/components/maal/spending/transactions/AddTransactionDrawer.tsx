@@ -97,7 +97,7 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
         <Field label="Amount" error={errors.amount} htmlFor="tx-add-amt">
           <span className="tx-money tx-money--lg">
             <span aria-hidden>$</span>
-            <input id="tx-add-amt" inputMode="decimal" value={String(form.amount)} placeholder="0.00"
+            <input id="tx-add-amt" className="mh-amount" inputMode="decimal" value={String(form.amount)} placeholder="0.00"
               aria-invalid={Boolean(errors.amount)} onChange={(e) => set({ amount: e.target.value })} />
           </span>
         </Field>

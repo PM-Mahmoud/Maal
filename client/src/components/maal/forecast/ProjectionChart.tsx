@@ -177,7 +177,7 @@ export function ProjectionChart({ projection, mode, events, highlight }: { proje
       })}
       {hoverRow && !active && width > 0 && (
         <div className="fc-tip" style={{ left: Math.min(Math.max(x(hoverRow.t), 70), width - 90), top: 4 }} aria-hidden>
-          <strong>{aud(mode === "success" ? band[hoverRow.t]?.p50 ?? 0 : valueOf(mode, hoverRow))}</strong>
+          <strong className="mh-amount">{aud(mode === "success" ? band[hoverRow.t]?.p50 ?? 0 : valueOf(mode, hoverRow))}</strong>
           <span>{hoverRow.t === 0 ? "Today" : `Age ${hoverRow.age} · ${hoverRow.year}`}</span>
         </div>
       )}
@@ -190,7 +190,7 @@ function MarkerCard({ milestone: m, icon, value, mode, alignRight }: { milestone
     <div className="fc-mcard" data-align={alignRight ? "right" : "left"} role="tooltip">
       <p className="fc-mcard-title">{icon}{m.label}</p>
       <dl className="fc-mcard-kv">
-        <div><dt>{mode === "cashflow" ? "Net cash flow" : mode === "success" ? "Median net worth" : "Net worth"}</dt><dd>{aud(value)}</dd></div>
+        <div><dt>{mode === "cashflow" ? "Net cash flow" : mode === "success" ? "Median net worth" : "Net worth"}</dt><dd className="mh-amount">{aud(value)}</dd></div>
         <div><dt>Age</dt><dd>{m.age} in {m.year}</dd></div>
       </dl>
       <p className="fc-mcard-detail">{m.detail}</p>

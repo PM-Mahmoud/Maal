@@ -62,7 +62,7 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
                   <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
                   <span>
                     {s.text}
-                    <small data-tone={s.impact >= 0 ? "up" : "down"}>{signedAud(s.impact)} net worth at {futureAge}</small>
+                    <small data-tone={s.impact >= 0 ? "up" : "down"}><span className="mh-amount">{signedAud(s.impact)}</span> net worth at {futureAge}</small>
                   </span>
                 </label>
               </li>
@@ -100,7 +100,7 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
               <li key={s.id}>
                 <button type="button" onClick={() => onSelect(s.id)} data-active={s.id === activeId}>
                   <span>{s.name}{s.id === activeId && <em> · viewing</em>}</span>
-                  <span className="fc-num">{results[s.id] == null ? "…" : aud(results[s.id] as number)}</span>
+                  <span className="fc-num mh-amount">{results[s.id] == null ? "…" : aud(results[s.id] as number)}</span>
                 </button>
               </li>
             ))}
@@ -130,7 +130,7 @@ export function ForecastTable({ projection }: { projection: Projection }) {
   const [open, setOpen] = useState({ assets: true, liabilities: true });
   const rows = projection.rows;
   const head = (r: Row) => (r.t === 0 ? "Today" : `Age ${r.age}`);
-  const cell = (v: number) => <td className="fc-num" data-neg={v < 0 || undefined}>{aud(v)}</td>;
+  const cell = (v: number) => <td className="fc-num mh-amount" data-neg={v < 0 || undefined}>{aud(v)}</td>;
   return (
     <section className="mh-card">
       <div className="mh-card-head">
@@ -167,7 +167,7 @@ function GroupRow({ label, open, onToggle, values }: { label: string; open: bool
           <ChevronDown aria-hidden data-open={open || undefined} />{label}
         </button>
       </th>
-      {values.map((v, i) => <td key={i} className="fc-num" data-neg={v < 0 || undefined}>{aud(v)}</td>)}
+      {values.map((v, i) => <td key={i} className="fc-num mh-amount" data-neg={v < 0 || undefined}>{aud(v)}</td>)}
     </tr>
   );
 }

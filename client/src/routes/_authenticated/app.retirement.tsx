@@ -79,7 +79,7 @@ function RetirementPage() {
         <div className="mp-goal-top" style={{ flexWrap: "wrap" }}>
           <h2 className="mp-label">Balance trajectory (nominal AUD)</h2>
           <p className="mp-small" style={{ margin: 0, fontWeight: 500, color: onTrack ? "var(--mh-good)" : "var(--mh-bad)" }}>
-            {onTrack ? `On track — surplus ${formatAUD(shortfall)} (today's $)` : `Shortfall ${formatAUD(Math.abs(shortfall))} (today's $)`}
+            {onTrack ? <>On track — surplus <span className="mh-amount">{formatAUD(shortfall)}</span> (today's $)</> : <>Shortfall <span className="mh-amount">{formatAUD(Math.abs(shortfall))}</span> (today's $)</>}
           </p>
         </div>
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Projected super balance range to retirement">
