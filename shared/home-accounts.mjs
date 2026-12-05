@@ -122,7 +122,7 @@ export function holdingReturn(value, costBasis) {
   return { gain, pct: Math.round((gain / c) * 10000) / 100 };
 }
 
-export const RANGES = ["1W", "1M", "3M", "YTD", "ALL"];
+export const RANGES = ["1W", "1M", "3M", "YTD", "1Y", "ALL"];
 
 /** Inclusive start date (YYYY-MM-DD) for a range, or null for ALL. */
 export function rangeStart(range, now = new Date()) {
@@ -132,6 +132,7 @@ export function rangeStart(range, now = new Date()) {
     case "1M": d.setUTCMonth(d.getUTCMonth() - 1); break;
     case "3M": d.setUTCMonth(d.getUTCMonth() - 3); break;
     case "YTD": return `${now.getFullYear()}-01-01`;
+    case "1Y": d.setUTCFullYear(d.getUTCFullYear() - 1); break;
     default: return null;
   }
   return d.toISOString().slice(0, 10);
@@ -156,6 +157,18 @@ export function seriesChange(series) {
   const change = Math.round((last - first) * 100) / 100;
   const pct = first !== 0 ? Math.round((change / Math.abs(first)) * 10000) / 100 : null;
   return { change, pct };
+}
+
+/**
+ * Colour tone for a change. `favourable` says which direction is good news:
+ * "up" for net worth and assets, "down" for a liability balance, so a falling
+ * debt reads green. Returns "good", "bad" or "flat" (no change or not a number).
+ */
+export function changeTone(change, { favourable = "up" } = {}) {
+  const c = Number(change);
+  if (!Number.isFinite(c) || c === 0) return "flat";
+  const rising = c > 0;
+  return rising === (favourable !== "down") ? "good" : "bad";
 }
 
 /**

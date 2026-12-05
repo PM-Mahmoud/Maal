@@ -1,5 +1,6 @@
-import { useId, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { usePrivacy } from "@/components/maal/home/prefs";
+import { ChartTip } from "@/components/maal/home/ChartTip";
 import { aud, audCents, pct, shortDate } from "./format";
 
 const W = 1000;
@@ -54,6 +55,18 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
     return { t0, t1, x, y, paths, ticks, zero: y(0) };
   }, [drawn, mode, H]);
 
+  // Touch fires pointerleave as soon as the finger lifts, so a tapped
+  // read-out stays until the next tap outside the chart.
+  const tapped = hover !== null;
+  useEffect(() => {
+    if (!tapped) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setHover(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [tapped]);
+
   function onMove(e: PointerEvent<HTMLDivElement>) {
     if (!geo || !wrap.current) return;
     const rect = wrap.current.getBoundingClientRect();
@@ -83,7 +96,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
 
   return (
     <div ref={wrap} className="iv-chart" style={{ height: H }} role="img" aria-label={summary}
-      onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
+      onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(null); }}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden
         style={{ position: "absolute", left: 0, top: 0, width: `calc(100% - ${AXIS_PX}px)`, height: H }}>
         <defs>
@@ -123,16 +136,14 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
         }} />
       )}
       {tip && (
-        <div className="iv-tip" style={{ left: `calc((100% - ${AXIS_PX}px) * ${tip.left / 100})` }} data-flip={tip.left > 60 ? "true" : undefined}>
-          <p className="iv-tip-date">{new Date(`${tip.date}T00:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</p>
-          {tip.rows.map((r) => (
-            <p key={r.key} className="iv-tip-row">
-              {mode === "compare" && <i style={{ background: r.colour }} />}
-              <span>{mode === "compare" ? r.label : "Balance"}</span>
-              <b className={mode === "value" ? "mh-amount" : undefined}>{mode === "compare" ? pct(r.p.v, true) : audCents(r.p.v)}</b>
-            </p>
-          ))}
-        </div>
+        <ChartTip left={`calc((100% - ${AXIS_PX}px) * ${tip.left / 100})`} fraction={tip.left / 100} date={tip.date}
+          rows={tip.rows.map((r) => ({
+            key: r.key,
+            label: mode === "compare" ? r.label : "Balance",
+            value: mode === "compare" ? pct(r.p.v, true) : audCents(r.p.v),
+            colour: mode === "compare" ? r.colour : undefined,
+            amount: mode === "value",
+          }))} />
       )}
       {!geo && <div className="mh-chart-empty">{emptyMessage}</div>}
     </div>
