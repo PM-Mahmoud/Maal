@@ -137,7 +137,7 @@ export function SplitPanel({ txn, title, groups, onBack, onSaved }: {
                   <label htmlFor={amtId} className="td-field-label">Amount</label>
                   <span className="td-money">
                     <span aria-hidden>$</span>
-                    <input id={amtId} inputMode="decimal" value={p.amount} readOnly={mode === "equal"} placeholder="0.00"
+                    <input id={amtId} className="mh-amount" inputMode="decimal" value={p.amount} readOnly={mode === "equal"} placeholder="0.00"
                       aria-invalid={!!err} aria-describedby={err ? `${amtId}-err` : undefined}
                       onBlur={() => setTouched((t) => { const n = [...t]; n[i] = true; return n; })}
                       onChange={(e) => update(i, { amount: e.target.value })} />
@@ -155,7 +155,7 @@ export function SplitPanel({ txn, title, groups, onBack, onSaved }: {
 
         {parts.length >= 2 && !check.ok && (
           <p className="td-muted td-small m-0" aria-live="polite">
-            {left === 0 ? check.error : left > 0 ? `${audCents(left / 100)} left to allocate.` : `${audCents(Math.abs(left) / 100)} over the total.`}
+            {left === 0 ? check.error : left > 0 ? <><span className="mh-amount">{audCents(left / 100)}</span> left to allocate.</> : <><span className="mh-amount">{audCents(Math.abs(left) / 100)}</span> over the total.</>}
           </p>
         )}
         {parts.length < 2 && <p className="td-muted td-small m-0">Add a split to divide this transaction across categories.</p>}

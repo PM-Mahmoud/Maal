@@ -65,15 +65,18 @@ export function HecsTrackerCard() {
     {
       label: `Estimated indexation on ${longDate(t.indexation.date)}`,
       value: formatAUD(t.indexation.amount),
-      note: `${pct(t.indexation.rate)} (the FY${t.fy} rate) on ${formatAUD(t.balance)}. Estimate only: the ATO indexes only debt unpaid for more than 11 months, at the lower of CPI and WPI.`,
+      amount: true,
+      note: <>{pct(t.indexation.rate)} (the FY{t.fy} rate) on <span className="mh-amount">{formatAUD(t.balance)}</span>. Estimate only: the ATO indexes only debt unpaid for more than 11 months, at the lower of CPI and WPI.</>,
     },
     {
       label: `Compulsory repayment, FY${t.fy}`,
       value: formatAUD(t.repayment.amount),
-      note: `At a repayment income of ${formatAUD(t.repayment.income)}. ${bandText(t.repayment.band, t.repayment)}`,
+      amount: true,
+      note: <>At a repayment income of <span className="mh-amount">{formatAUD(t.repayment.income)}</span>. {bandText(t.repayment.band, t.repayment)}</>,
     },
     {
       label: "Estimated payoff",
+      amount: false,
       value: t.payoff.fy ? `FY${t.payoff.fy}` : `Not within ${t.payoff.horizonYears} years`,
       note: t.payoff.fy
         ? `About ${t.payoff.years} ${t.payoff.years === 1 ? "year" : "years"} of compulsory repayments.`
@@ -85,13 +88,13 @@ export function HecsTrackerCard() {
     <section className="mp-card" aria-labelledby="hecs-tracker-title">
       <p className="mp-label">HECS-HELP</p>
       <h2 id="hecs-tracker-title" className="mp-h2" style={{ marginTop: 6 }}>Your HECS-HELP balance</h2>
-      <p className="mp-big" style={{ marginTop: 8 }}>{formatAUD(t.balance)}</p>
+      <p className="mp-big mh-amount" style={{ marginTop: 8 }}>{formatAUD(t.balance)}</p>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4" style={{ marginTop: 16 }}>
         {stats.map((s) => (
           <div key={s.label} style={{ borderTop: "1px solid var(--mh-line)", paddingTop: 12 }}>
             <p className="mp-small" style={{ margin: 0 }}>{s.label}</p>
-            <p className="mp-num" style={{ margin: "4px 0 0", fontSize: 20, lineHeight: 1.3 }}>{s.value}</p>
+            <p className={s.amount ? "mp-num mh-amount" : "mp-num"} style={{ margin: "4px 0 0", fontSize: 20, lineHeight: 1.3 }}>{s.value}</p>
             <p className="mp-small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>{s.note}</p>
           </div>
         ))}

@@ -28,6 +28,10 @@
           el.setAttribute('data-theme', dark ? 'dark' : 'light');
           if (dark) el.classList.add('dark');
           el.style.colorScheme = dark ? 'dark' : 'light';
+          // Privacy mode before first paint too (src/components/maal/home/prefs.ts).
+          var priv;
+          try { priv = localStorage.getItem('maal-privacy'); } catch (e) {}
+          if (priv === 'on') el.setAttribute('data-privacy', 'on');
         } catch (e) {}
       })();
     </script>
@@ -39,7 +43,7 @@
     <script type="speculationrules">
       {"prefetch":[{"where":{"or":[{"href_matches":"/login"},{"href_matches":"/signup"},{"href_matches":"/waitlist"},{"href_matches":"/forgot-password"},{"href_matches":"/pricing"},{"href_matches":"/about"},{"href_matches":"/security"},{"href_matches":"/contact"},{"href_matches":"/score"}]},"eagerness":"moderate"}]}
     </script>
-    <script type="module" crossorigin src="/assets/index-C3tKhYqv.js"></script>
+    <script type="module" crossorigin src="/assets/index-IElBTxCp.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-MaTzQ1i3.css">
   </head>
   <body>

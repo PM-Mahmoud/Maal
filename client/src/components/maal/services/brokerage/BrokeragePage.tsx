@@ -148,7 +148,7 @@ function BrokerageHero() {
             action={<ServiceNotify interestKey="brokerage-index" label="Notify me about automated index investing" />}
           >
             <div className="brokerage-chart">
-              <span className="brokerage-balance">$8,450</span>
+              <span className="brokerage-balance mh-amount">$8,450</span>
               <span className="brokerage-balance-label">Portfolio balance</span>
               <div className="brokerage-sparkline" aria-hidden="true">
                 <Sparkline data={balanceHistory} width={280} height={68} />

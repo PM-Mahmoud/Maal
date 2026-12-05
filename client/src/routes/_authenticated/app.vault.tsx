@@ -167,7 +167,7 @@ function VaultPage() {
                   {extractResult.fields.map((f) => (
                     <li key={f.field} className="mp-row mp-vault-figure">
                       <span className="mp-small">{f.label}</span>
-                      <span className="mp-num mp-vault-amount">{audFmt(f.amount)}</span>
+                      <span className="mp-num mp-vault-amount mh-amount">{audFmt(f.amount)}</span>
                     </li>
                   ))}
                 </ul>

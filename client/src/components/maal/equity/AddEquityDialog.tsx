@@ -254,7 +254,7 @@ function DetailsStep({ draft, set, companyType, editing }: { draft: Draft; set: 
       <div className="eq-pair">
         <Field label="Grant ID"><input value={draft.grant_ref} onChange={(e) => set({ grant_ref: e.target.value })} placeholder="e.g. KR-001" maxLength={40} /></Field>
         <Field label={draft.grant_type === "share" ? "Number of shares" : "Quantity"}>
-          <input inputMode="numeric" value={draft.quantity} onChange={(e) => set({ quantity: e.target.value.replace(/[^\d]/g, "") })} placeholder="0" />
+          <input className="mh-amount" inputMode="numeric" value={draft.quantity} onChange={(e) => set({ quantity: e.target.value.replace(/[^\d]/g, "") })} placeholder="0" />
         </Field>
       </div>
       <h3 className="eq-label">{draft.grant_type === "share" ? "Purchase" : "Grant"}</h3>
@@ -265,7 +265,7 @@ function DetailsStep({ draft, set, companyType, editing }: { draft: Draft; set: 
         <Field label={priceLabel} prefix="$"><input inputMode="decimal" value={draft.exercise_price} onChange={(e) => set({ exercise_price: e.target.value })} placeholder="0.00" /></Field>
       </div>
       {editing && draft.grant_type !== "share" && (
-        <Field label="Units exercised or converted"><input inputMode="numeric" value={draft.exercised} onChange={(e) => set({ exercised: e.target.value.replace(/[^\d]/g, "") })} /></Field>
+        <Field label="Units exercised or converted"><input className="mh-amount" inputMode="numeric" value={draft.exercised} onChange={(e) => set({ exercised: e.target.value.replace(/[^\d]/g, "") })} /></Field>
       )}
       <Select label="Tax treatment" value={draft.tax_treatment} options={treatments} onChange={(tax_treatment) => set({ tax_treatment })}
         help="Your offer documents say whether the scheme is tax-deferred, taxed upfront or uses the startup concession. Most are tax-deferred." />

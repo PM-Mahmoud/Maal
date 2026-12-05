@@ -225,7 +225,7 @@ function PreviewCards({ preview: p, interest }: { preview: Preview; interest: In
           <div className="cs-glass-body">
             <p className="cs-muted-w cs-small">{p.year}</p>
             <dl className="cs-kv cs-kv-rows">
-              {p.rows.map((r) => <div key={r.label} data-strong={r.strong ? "true" : undefined}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
+              {p.rows.map((r) => <div key={r.label} data-strong={r.strong ? "true" : undefined}><dt>{r.label}</dt><dd className="mh-amount">{r.value}</dd></div>)}
             </dl>
             <p className="cs-muted-w cs-small">{p.note}</p>
           </div>

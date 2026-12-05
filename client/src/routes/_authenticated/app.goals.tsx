@@ -106,12 +106,12 @@ function GoalsPage() {
                     </div>
                     <span className="mp-small mp-num">{pct}%</span>
                   </div>
-                  <p className="mp-big">{formatAUD(g.current_amount)} <span className="mp-goal-of">of {formatAUD(g.target_amount)}</span></p>
+                  <p className="mp-big"><span className="mh-amount">{formatAUD(g.current_amount)}</span> <span className="mp-goal-of">of <span className="mh-amount">{formatAUD(g.target_amount)}</span></span></p>
                   <div className="mp-progress" data-tone="good" role="progressbar" aria-label={`${g.name} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                     <span style={{ width: `${pct}%` }} />
                   </div>
                   <div className="mp-goal-foot">
-                    <span className="mp-small mp-num">{remaining > 0 ? `${formatAUD(remaining)} to go` : "Reached"}{daysLeft !== null ? ` · ${daysLeft > 0 ? `${daysLeft} days left` : "due"}` : ""}</span>
+                    <span className="mp-small mp-num">{remaining > 0 ? <><span className="mh-amount">{formatAUD(remaining)}</span> to go</> : "Reached"}{daysLeft !== null ? ` · ${daysLeft > 0 ? `${daysLeft} days left` : "due"}` : ""}</span>
                     <div className="mp-actions">
                       <button type="button" onClick={() => openEdit(g)} className="mp-link">Edit</button>
                       <button type="button" onClick={async () => { await deleteGoal({ id: g.id }); refresh(); }} className="mp-link mp-link--muted">Delete</button>
@@ -306,7 +306,7 @@ function GoalModal({ initial, onClose, onSave }: {
                 <label htmlFor="goal-current" className="mp-field-label">Current amount</label>
                 <div className="mp-affix">
                   <span>$</span>
-                  <input id="goal-current" type="number" min={0} value={current} onChange={(e) => setCurrent(Number(e.target.value))} className="mp-input mp-input--pre" />
+                  <input id="goal-current" type="number" min={0} value={current} onChange={(e) => setCurrent(Number(e.target.value))} className="mp-input mp-input--pre mh-amount" />
                 </div>
               </div>
             )}
@@ -329,7 +329,7 @@ function GoalModal({ initial, onClose, onSave }: {
               ) : (
                 <div className="mp-affix">
                   <span>$</span>
-                  <input id="goal-target" type="number" min={0} required value={target} onChange={(e) => setTarget(Number(e.target.value))} className="mp-input mp-input--pre" />
+                  <input id="goal-target" type="number" min={0} required value={target} onChange={(e) => setTarget(Number(e.target.value))} className="mp-input mp-input--pre mh-amount" />
                 </div>
               )}
             </div>

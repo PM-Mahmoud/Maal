@@ -254,7 +254,7 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
           <button type="button" className="td-row" onClick={() => onOpen("split")}>
             <span className="td-row-label td-row-stack">
               Split transaction
-              {split && <span className="td-row-sub">{audCents(Math.abs(amount))} split into {txn.splits.length}</span>}
+              {split && <span className="td-row-sub"><span className="mh-amount">{audCents(Math.abs(amount))}</span> split into {txn.splits.length}</span>}
             </span>
             <span className="td-row-value">{split ? <Pencil className="td-chev" aria-hidden /> : <ChevronRight className="td-chev" aria-hidden />}</span>
           </button>

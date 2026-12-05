@@ -46,7 +46,7 @@ function buildSlides(r: WeeklyRecap): StorySlide[] {
             <div className="mb-panel">
               <p className="mb-panel-label">Net worth</p>
               <div className="mb-figure">
-                <strong>{aud(nw.closing, 0)}</strong>
+                <strong className="mh-amount">{aud(nw.closing, 0)}</strong>
                 <span className={nw.direction === "up" ? "up" : nw.direction === "down" ? "down" : ""}>
                   {signedPct(nw.changePct ?? 0)}
                 </span>
@@ -69,14 +69,14 @@ function buildSlides(r: WeeklyRecap): StorySlide[] {
             <div className="mb-panel">
               <p className="mb-panel-label">Spent this week</p>
               <div className="mb-figure">
-                <strong>{aud(sp.total)}</strong>
-                {sp.previousTotal > 0 ? <span>vs {aud(sp.previousTotal)} last week</span> : null}
+                <strong className="mh-amount">{aud(sp.total)}</strong>
+                {sp.previousTotal > 0 ? <span>vs <span className="mh-amount">{aud(sp.previousTotal)}</span> last week</span> : null}
               </div>
               <div className="mb-cats">
                 {sp.categories.map((c) => (
                   <div className="mb-cat-row" key={c.group}>
                     <span>{c.group}</span>
-                    <span className="amt">{aud(c.amount)}</span>
+                    <span className="amt mh-amount">{aud(c.amount)}</span>
                     <div className="mb-cat-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, c.share)}%` }} /></div>
                   </div>
                 ))}
@@ -98,19 +98,19 @@ function buildSlides(r: WeeklyRecap): StorySlide[] {
             <div className="mb-panel">
               <p className="mb-panel-label">Cash flow</p>
               <div className="mb-figure">
-                <strong>{cf.net >= 0 ? "+" : "-"}{aud(Math.abs(cf.net))}</strong>
+                <strong className="mh-amount">{cf.net >= 0 ? "+" : "-"}{aud(Math.abs(cf.net))}</strong>
                 <span>net for the week</span>
               </div>
               <div className="mb-flow">
                 <div className="mb-flow-row">
                   <span>Money in</span>
                   <div className="bar" aria-hidden="true"><i className="in" style={{ width: `${(cf.moneyIn / flowMax) * 100}%` }} /></div>
-                  <span className="amt">{aud(cf.moneyIn)}</span>
+                  <span className="amt mh-amount">{aud(cf.moneyIn)}</span>
                 </div>
                 <div className="mb-flow-row">
                   <span>Money out</span>
                   <div className="bar" aria-hidden="true"><i className="out" style={{ width: `${(cf.moneyOut / flowMax) * 100}%` }} /></div>
-                  <span className="amt">{aud(cf.moneyOut)}</span>
+                  <span className="amt mh-amount">{aud(cf.moneyOut)}</span>
                 </div>
               </div>
             </div>
@@ -133,7 +133,7 @@ function buildSlides(r: WeeklyRecap): StorySlide[] {
                 <div className="mb-goal" key={goal.name}>
                   <div className="mb-goal-head">
                     <strong style={{ fontWeight: 400 }}>{goal.name}</strong>
-                    <span>{aud(goal.current, 0)} of {aud(goal.target, 0)}</span>
+                    <span><span className="mh-amount">{aud(goal.current, 0)}</span> of <span className="mh-amount">{aud(goal.target, 0)}</span></span>
                   </div>
                   <div className="mb-cat-bar" aria-label={`${Math.round(goal.progressPct)}% complete`}>
                     <i className={goal.reached ? "done" : ""} style={{ width: `${Math.max(2, goal.progressPct)}%` }} />

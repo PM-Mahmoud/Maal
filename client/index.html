@@ -28,6 +28,10 @@
           el.setAttribute('data-theme', dark ? 'dark' : 'light');
           if (dark) el.classList.add('dark');
           el.style.colorScheme = dark ? 'dark' : 'light';
+          // Privacy mode before first paint too (src/components/maal/home/prefs.ts).
+          var priv;
+          try { priv = localStorage.getItem('maal-privacy'); } catch (e) {}
+          if (priv === 'on') el.setAttribute('data-privacy', 'on');
         } catch (e) {}
       })();
     </script>
