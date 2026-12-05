@@ -117,16 +117,6 @@ html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
 .iv-axis { position: absolute; right: 0; top: 0; bottom: 0; width: 56px; pointer-events: none; }
 .iv-axis span { position: absolute; right: 0; transform: translateY(-50%); font-size: 11px; color: var(--mh-faint); font-variant-numeric: tabular-nums; }
 .iv-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 4px color-mix(in srgb, var(--iv-line) 22%, transparent); pointer-events: none; }
-.iv-tip {
-  position: absolute; top: 8px; transform: translateX(12px); min-width: 170px; padding: 10px 12px; border-radius: 10px; pointer-events: none;
-  background: var(--mh-card); border: 1px solid var(--mh-line); box-shadow: 0 8px 24px rgba(0,0,0,.1); font-size: 13px; z-index: 3;
-}
-.iv-tip[data-flip="true"] { transform: translateX(calc(-100% - 12px)); }
-.iv-tip p { margin: 0; }
-.iv-tip-date { color: var(--mh-muted); margin-bottom: 6px !important; }
-.iv-tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-.iv-tip-row i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.iv-tip-row b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 .iv-chips { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .iv-chip {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 132px; padding: 10px 12px; border-radius: 12px;
