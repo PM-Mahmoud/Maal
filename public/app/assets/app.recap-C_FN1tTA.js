@@ -1,1 +1,0 @@
-import{u as e,j as o}from"./index-CD0egQfc.js";import{W as a}from"./WeeklyRecapStory-YMx90gQ1.js";import"./api-Dx8Y3fr0.js";import"./parts-3tsp0DC9.js";import"./MaalMark-BPFu1wWU.js";import"./sparkles-ChJM7rOT.js";function c(){const t=e();return o.jsx("div",{className:"mb mb-page",children:o.jsx(a,{onClose:()=>t({to:"/app"})})})}export{c as component};
