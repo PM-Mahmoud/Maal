@@ -273,6 +273,59 @@ const ROWS = [
     assert.ok(m.buildManualTransaction({ description: 'x'.repeat(161), amount: '1', date: '2026-11-01' }, today).errors.description);
   });
 
+  await test('dayLabel: fixed en-AU style names, year only outside the current year', () => {
+    assert.strictEqual(m.dayLabel('2026-12-01', 2026), 'Tue 1 December');
+    assert.strictEqual(m.dayLabel('2026-10-03', 2026), 'Sat 3 October');
+    assert.strictEqual(m.dayLabel('2025-06-30', 2026), 'Mon 30 June 2025');
+    assert.strictEqual(m.dayLabel('2026-02-28'), 'Sat 28 February');
+    assert.strictEqual(m.dayLabel(null), 'No date');
+    assert.strictEqual(m.dayLabel('junk'), 'No date');
+  });
+
+  await test('groupByDay: consecutive days, cent-exact nets, hidden rows listed but not counted', () => {
+    const rows = [
+      { id: 'a', amount: '-0.10', post_date: '2026-12-03' },
+      { id: 'b', amount: '-0.20', post_date: '2026-12-03T22:00:00Z' },
+      { id: 'c', amount: 3650, post_date: '2026-12-03' },
+      { id: 'd', amount: -500, post_date: '2026-12-03', hidden: true },
+      { id: 'e', amount: -1950, post_date: '2026-12-02' },
+      { id: 'f', amount: -5, post_date: null },
+    ];
+    const g = m.groupByDay(rows);
+    assert.deepStrictEqual(g.map((x) => [x.day, x.net, x.rows.map((r) => r.id).join('')]), [
+      ['2026-12-03', 3649.7, 'abcd'],
+      ['2026-12-02', -1950, 'e'],
+      [null, -5, 'f'],
+    ]);
+  });
+
+  await test('groupByDay: split transactions count only their visible parts', () => {
+    const rows = [
+      { id: 1, amount: -100, post_date: '2026-12-03', splits: [
+        { amount: 60, category_group: 'Food & Dining', hidden: false },
+        { amount: 40, category_group: 'Shopping', hidden: true },
+      ] },
+      { id: 2, amount: -71.95, post_date: '2026-12-03', splits: [
+        { amount: 23.99, category_group: 'Shopping' }, { amount: 23.98, category_group: 'Shopping' }, { amount: 23.98, category_group: 'Shopping' },
+      ] },
+      { id: 3, amount: 20, post_date: '2026-12-03', splits: [{ amount: 20, category_group: 'Income' }] }, // one part = not split
+    ];
+    assert.deepStrictEqual(m.groupByDay(rows).map((x) => x.net), [-111.95]);
+    assert.strictEqual(m.dayTotals(rows).get('2026-12-03'), -111.95);
+  });
+
+  await test('groupByDay: totals come from all rows, so a paged-off day keeps its full net', () => {
+    const all = [
+      { id: 1, amount: -10, post_date: '2026-12-03' },
+      { id: 2, amount: -15.5, post_date: '2026-12-03' },
+    ];
+    const g = m.groupByDay(all.slice(0, 1), all);
+    assert.strictEqual(g.length, 1);
+    assert.strictEqual(g[0].rows.length, 1);
+    assert.strictEqual(g[0].net, -25.5);
+    assert.deepStrictEqual(m.groupByDay([]), []);
+  });
+
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed) process.exit(1);
 })();

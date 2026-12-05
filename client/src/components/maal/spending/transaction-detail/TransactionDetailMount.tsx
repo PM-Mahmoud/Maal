@@ -8,7 +8,9 @@ import { useCallback, useEffect, useState } from "react";
 import { TransactionDetailDrawer } from "./DetailDrawer";
 
 export { TransactionEditDrawer } from "./DetailDrawer";
-export type { EditableRow } from "./EditFlow";
+export type { EditableRow, View as EditView } from "./EditFlow";
+export { undoPlan } from "./EditFlow";
+export { bulkEdit } from "./api";
 
 const PARAM = "txn";
 

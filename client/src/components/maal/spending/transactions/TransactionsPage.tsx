@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
-  ArrowLeft, Check, Download, ListFilter, MoreVertical, Plus, Repeat, Scale, Search,
+  ArrowLeft, Check, Download, ListFilter, MoreVertical, Plus, Repeat, RotateCcw, Scale, Search,
   SlidersHorizontal, Upload, X,
 } from "lucide-react";
 import { setTransactionCategory } from "@/lib/transactions-depth.functions";
@@ -13,7 +13,10 @@ import {
   accountKey, activeFilterCount, datePresets, detailFlags, emptyFilters, exportFilename, fetchRange, filterTransactions,
   groupOf, presetFor, sortTransactions, summarise, transactionsToCsv, type SortKey, type TxnFilters,
 } from "../../../../../../shared/transactions-list.mjs";
-import { TransactionDetailMount } from "../transaction-detail/TransactionDetailMount";
+import {
+  bulkEdit, TransactionDetailMount, TransactionEditDrawer, undoPlan, type EditableRow, type EditView,
+} from "../transaction-detail/TransactionDetailMount";
+import { BulkBar } from "./BulkBar";
 import { BankSyncNotice } from "./BankSyncNotice";
 import { AddTransactionDrawer } from "./AddTransactionDrawer";
 import { ExportDialog } from "./ExportDialog";
@@ -26,7 +29,7 @@ import "@/components/maal/home/home.css";
 import "./transactions.css";
 
 type View = "list" | "recurring" | "reconcile";
-type Toast = { tone: "ok" | "error"; text: string } | null;
+type Toast = { tone: "ok" | "error"; text: string; onUndo?: () => void } | null;
 
 /**
  * Transactions list (/app/transactions, redesign session 2, HEL-91..95):
@@ -59,6 +62,10 @@ export function TransactionsPage() {
   const [importOpen, setImportOpen] = useState(statementRequested);
   const [toast, setToast] = useState<Toast>(null);
   const [version, setVersion] = useState(0);
+  // HEL-206 multi-select: ids of selected rows; only rows still on screen count.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkView, setBulkView] = useState<EditView | null>(null);
+  const [excluding, setExcluding] = useState(false);
   useEffect(() => {
     if (statementRequested) setImportOpen(true);
   }, [statementRequested]);
@@ -78,6 +85,7 @@ export function TransactionsPage() {
   const filtered = useMemo(() => filterTransactions(data.rows, filters), [data.rows, filters]);
   const sorted = useMemo(() => sortTransactions(filtered, sort.key, sort.dir), [filtered, sort]);
   const summary = useMemo(() => summarise(filtered), [filtered]);
+  const selectedRows = useMemo(() => sorted.filter((t) => selected.has(String(t.id))), [sorted, selected]);
   const nFilters = activeFilterCount(filters);
   const narrowing = nFilters > 0 || filters.query.trim() !== "";
 
@@ -96,6 +104,60 @@ export function TransactionsPage() {
     return [...names].map((group) => ({ group, count: counts.get(group) || 0 }))
       .sort((a, b) => b.count - a.count || a.group.localeCompare(b.group));
   }, [data.rows, data.groups]);
+
+  const clearSelection = useCallback(() => setSelected(new Set()), []);
+  const toggle = useCallback((id: string) => setSelected((s) => {
+    const next = new Set(s);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  }), []);
+  const toggleMany = useCallback((ids: string[], on: boolean) => setSelected((s) => {
+    const next = new Set(s);
+    for (const id of ids) { if (on) next.add(id); else next.delete(id); }
+    return next;
+  }), []);
+
+  // Esc clears the selection (drawers and menus handle their own Esc first).
+  const hasSelection = selectedRows.length > 0;
+  useEffect(() => {
+    if (!hasSelection || bulkView) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      clearSelection();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hasSelection, bulkView, clearSelection]);
+
+  const asEditable = (rows: Txn[]) => rows as unknown as EditableRow[];
+  const plural = (n: number) => `${n.toLocaleString("en-AU")} transaction${n === 1 ? "" : "s"}`;
+
+  async function excludeSelected() {
+    const rows = asEditable(selectedRows);
+    const changes = { hidden: true };
+    const plan = undoPlan(rows, changes);
+    setExcluding(true);
+    try {
+      const count = await bulkEdit(rows.map((r) => r.id), changes);
+      clearSelection();
+      void refresh();
+      setToast({
+        tone: "ok", text: `Excluded ${plural(count)} from your spending.`,
+        onUndo: () => {
+          setToast(null);
+          void (async () => {
+            try {
+              for (const step of plan) await bulkEdit(step.ids, step.changes);
+              say("ok", "Changes undone.");
+            } catch (e) { say("error", (e as Error).message); }
+            void refresh();
+          })();
+        },
+      });
+    } catch (e) { say("error", (e as Error).message); }
+    finally { setExcluding(false); }
+  }
 
   function onSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "date" || key === "amount" ? "desc" : "asc" }));
@@ -135,6 +197,9 @@ export function TransactionsPage() {
           <div className="tx-toast" data-tone={toast.tone} role={toast.tone === "error" ? "alert" : "status"}>
             {toast.tone === "ok" && <Check aria-hidden className="tx-toast-icon" />}
             <span className="flex-1">{toast.text}</span>
+            {toast.onUndo && (
+              <button type="button" className="tx-toast-undo" onClick={toast.onUndo}><RotateCcw aria-hidden /> Undo</button>
+            )}
             <button type="button" className="tx-iconbtn" onClick={() => setToast(null)} aria-label="Dismiss"><X aria-hidden /></button>
           </div>
         )}
@@ -248,7 +313,8 @@ export function TransactionsPage() {
                 </div>
               ) : (
                 <TransactionsTable key={JSON.stringify(filters) + sort.key + sort.dir} rows={sorted} accounts={data.accounts}
-                  groups={data.groups} sort={sort} onSort={onSort} onCategory={onCategory} query={filters.query} />
+                  groups={data.groups} sort={sort} onSort={onSort} onCategory={onCategory} query={filters.query}
+                  selected={selected} onToggle={toggle} onToggleMany={toggleMany} />
               )}
             </>
           )}
@@ -268,6 +334,15 @@ export function TransactionsPage() {
       }} />}
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} onApplied={() => void refresh()} />}
       <TransactionDetailMount onChanged={() => void refresh()} />
+      {view === "list" && !bulkView && (
+        <BulkBar count={selectedRows.length} busy={excluding} onClear={clearSelection}
+          onCategorise={() => setBulkView("category")} onTag={() => setBulkView("tags")} onExclude={() => void excludeSelected()} />
+      )}
+      {bulkView && selectedRows.length > 0 && (
+        <TransactionEditDrawer key={bulkView} rows={asEditable(selectedRows)} initialView={bulkView}
+          onClose={() => setBulkView(null)}
+          onChanged={() => void refresh()} />
+      )}
     </div>
   );
 }

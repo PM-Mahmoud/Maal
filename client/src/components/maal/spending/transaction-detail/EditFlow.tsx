@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { iconForGroup } from "../overview/categoryIcons";
 import { catVars } from "../categoryColour";
@@ -20,7 +20,7 @@ export type EditableRow = {
   tags?: Tag[];
 };
 
-type View = "list" | "category" | "visibility" | "merchant" | "description" | "tags" | "status" | "review";
+export type View = "list" | "category" | "visibility" | "merchant" | "description" | "tags" | "status" | "review";
 const VIEW_TITLE: Record<Exclude<View, "list" | "review">, string> = {
   category: "Update category", visibility: "Transaction visibility", merchant: "Rename merchant",
   description: "Change description", tags: "Tags", status: "Review",
@@ -55,16 +55,21 @@ export function undoPlan(rows: EditableRow[], changes: BulkChanges): Array<{ ids
  * "Editing N transactions" (HEL-97..99, HEL-103): stage category, visibility,
  * merchant name, description, tags and review status, review, then apply in
  * one bulk edit. Calls onApplied with an undo callback.
+ *
+ * `initialView` opens straight on one editor (the bulk bar's Categorise and
+ * Tag, HEL-206); saving that first editor goes straight to the review step.
  */
-export function EditFlow({ rows, groups, tags, onTagCreated, onBack, onApplied }: {
+export function EditFlow({ rows, groups, tags, onTagCreated, onBack, onApplied, initialView = "list" }: {
   rows: EditableRow[];
   groups: CategoryGroup[];
   tags: Tag[];
   onTagCreated: (t: Tag) => void;
   onBack?: () => void;
   onApplied: (count: number, undo: () => Promise<void>) => void;
+  initialView?: View;
 }) {
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<View>(initialView);
+  const direct = useRef(initialView !== "list");
   const [staged, setStaged] = useState<BulkChanges>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +84,8 @@ export function EditFlow({ rows, groups, tags, onTagCreated, onBack, onApplied }
       if (drop) delete next[drop];
       return next;
     });
-    setView("list");
+    setView(direct.current && !drop ? "review" : "list");
+    direct.current = false;
   };
 
   async function apply() {
@@ -144,7 +150,7 @@ export function EditFlow({ rows, groups, tags, onTagCreated, onBack, onApplied }
 
   return (
     <>
-      <PanelHeader title={title} onBack={() => setView("list")} backLabel="Back to editing" />
+      <PanelHeader title={title} onBack={() => { direct.current = false; setView("list"); }} backLabel="Back to editing" />
       <div className="td-body">
         {view === "category" && (
           <CategoryEditor groups={groups} initial={staged.category ? { group: staged.category.category_group, category: staged.category.category } : null}
