@@ -124,7 +124,7 @@ export function MlsCheck() {
           <Toggle label="Do you hold private hospital cover?" options={["No", "Yes"]} value={form.hasCover} onChange={(v) => update("hasCover", v)} />
         </Field>
         <Field id="mls-income" label="Your income" help="We use your profile income as an estimate of income for MLS purposes. The ATO also adds reportable fringe benefits, net investment losses and reportable super contributions.">
-          <input id="mls-income" type="number" inputMode="numeric" min={0} step={1000} placeholder="0" value={form.income} onChange={(e) => update("income", e.target.value)} />
+          <input id="mls-income" className="mh-amount" type="number" inputMode="numeric" min={0} step={1000} placeholder="0" value={form.income} onChange={(e) => update("income", e.target.value)} />
         </Field>
         <Field id="mls-age" label="Your age on 1 July">
           <input id="mls-age" type="number" inputMode="numeric" min={18} max={99} value={form.age} onChange={(e) => update("age", e.target.value)} />
@@ -132,7 +132,7 @@ export function MlsCheck() {
         {form.family && (
           <>
             <Field id="mls-partner" label="Partner’s income">
-              <input id="mls-partner" type="number" inputMode="numeric" min={0} step={1000} placeholder="0" value={form.partnerIncome} onChange={(e) => update("partnerIncome", e.target.value)} />
+              <input id="mls-partner" className="mh-amount" type="number" inputMode="numeric" min={0} step={1000} placeholder="0" value={form.partnerIncome} onChange={(e) => update("partnerIncome", e.target.value)} />
             </Field>
             <Field id="mls-children" label="Dependent children" help={`Each child after the first raises the family threshold by ${aud.format(mlsFamilyChildIncrement)}.`}>
               <input id="mls-children" type="number" inputMode="numeric" min={0} max={15} value={form.children} onChange={(e) => update("children", e.target.value)} />
@@ -140,31 +140,31 @@ export function MlsCheck() {
           </>
         )}
         <Field id="mls-premium" label="Annual hospital premium you’re considering (optional)" help="Type in a premium quote. Maal doesn’t compare or name policies.">
-          <input id="mls-premium" type="number" inputMode="decimal" min={0} step={50} placeholder="0" value={form.premium} onChange={(e) => update("premium", e.target.value)} />
+          <input id="mls-premium" className="mh-amount" type="number" inputMode="decimal" min={0} step={50} placeholder="0" value={form.premium} onChange={(e) => update("premium", e.target.value)} />
         </Field>
       </div>
 
       <div className="tax-mls-results" aria-live="polite">
         <article className="tax-mls-tile">
           <h4>Medicare levy surcharge, {mls.fy}</h4>
-          <p className="tax-mls-figure">{aud.format(form.hasCover ? 0 : mls.surcharge)}</p>
+          <p className="tax-mls-figure mh-amount">{aud.format(form.hasCover ? 0 : mls.surcharge)}</p>
           <ul>
             <li>Your tier: {mls.tier === 0 ? "Base tier (no surcharge)" : `Tier ${mls.tier} · ${pct(mls.rate)}`}</li>
             <li>{mls.family ? "Family" : "Single"} threshold: {aud.format(mls.threshold)}</li>
-            {mls.family && <li>Tier set by combined income of {aud.format(mls.incomeForTier)}; the surcharge applies to your own income.</li>}
-            {form.hasCover && r.mlsWithoutCover > 0 && <li>Without hospital cover it would be {aud.format(r.mlsWithoutCover)}.</li>}
+            {mls.family && <li>Tier set by combined income of <span className="mh-amount">{aud.format(mls.incomeForTier)}</span>; the surcharge applies to your own income.</li>}
+            {form.hasCover && r.mlsWithoutCover > 0 && <li>Without hospital cover it would be <span className="mh-amount">{aud.format(r.mlsWithoutCover)}</span>.</li>}
           </ul>
         </article>
         <article className="tax-mls-tile">
           <h4>Hospital premium you entered</h4>
           {hasPremium ? (
             <>
-              <p className="tax-mls-figure">{aud.format(r.premiumWithLoading)}</p>
+              <p className="tax-mls-figure mh-amount">{aud.format(r.premiumWithLoading)}</p>
               <ul>
-                <li>Premium {aud.format(r.basePremium)}</li>
+                <li>Premium <span className="mh-amount">{aud.format(r.basePremium)}</span></li>
                 {form.hasCover
                   ? <li>No new loading: you already hold cover.</li>
-                  : <li>Lifetime Health Cover loading {pct(r.loadingRate)} (+{aud.format(r.loadingAmount)})</li>}
+                  : <li>Lifetime Health Cover loading {pct(r.loadingRate)} (+<span className="mh-amount">{aud.format(r.loadingAmount)}</span>)</li>}
                 {r.loadingRate > 0 && <li>The loading is removed after {r.loadingRemovedAfterYears} years of continuous hospital cover.</li>}
               </ul>
             </>
