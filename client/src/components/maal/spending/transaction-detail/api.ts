@@ -88,9 +88,16 @@ export async function removeSplits(id: string | number) {
   await json(r, "Couldn't remove the split.");
 }
 
+/** The server takes at most 200 ids per call (lib/transaction-detail MAX_BULK_IDS); larger selections go in batches. */
+const BULK_BATCH = 200;
+
 export async function bulkEdit(ids: Array<string | number>, changes: BulkChanges): Promise<number> {
-  const r = await fetch("/api/v1/transactions/bulk-edit", send("POST", { ids, changes }));
-  return (await json<{ updated: number }>(r, "Couldn't update those transactions.")).updated;
+  let updated = 0;
+  for (let i = 0; i < ids.length; i += BULK_BATCH) {
+    const r = await fetch("/api/v1/transactions/bulk-edit", send("POST", { ids: ids.slice(i, i + BULK_BATCH), changes }));
+    updated += (await json<{ updated: number }>(r, "Couldn't update those transactions.")).updated;
+  }
+  return updated;
 }
 
 export async function listTags(): Promise<Tag[]> {
