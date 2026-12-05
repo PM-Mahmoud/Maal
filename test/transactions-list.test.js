@@ -326,6 +326,68 @@ const ROWS = [
     assert.deepStrictEqual(m.groupByDay([]), []);
   });
 
+  await test('filterChips: one prefixed, removable chip per active filter (HEL-208)', () => {
+    const today = new Date(2026, 11, 4);
+    assert.deepStrictEqual(m.filterChips(m.emptyFilters(), { today }), []);
+    const f = { ...m.emptyFilters(), query: 'ignored', groups: ['Food & Dining', 'Shopping'], min: 100, merchants: ['Woolworths'],
+      tags: ['2'], accounts: ['basiq:cba1'], type: 'expense', visibility: 'hidden', review: 'unreviewed',
+      from: '2026-12-01', to: '2026-12-04' };
+    const chips = m.filterChips(f, { today, accountLabel: (k) => (k === 'basiq:cba1' ? 'CommBank ••7781' : k), tagLabel: (id) => (id === '2' ? 'Tax deductible' : id) });
+    assert.deepStrictEqual(chips.map((c) => c.label), [
+      'Date: This month', 'Account: CommBank ••7781', 'Category: Food & Dining', 'Category: Shopping',
+      'Merchant: Woolworths', 'Tag: Tax deductible', 'Amount: over $100', 'Type: Money out', 'Hidden only', 'Not reviewed',
+    ]);
+    assert.deepStrictEqual(chips.find((c) => c.key === 'category:Food & Dining').patch, { groups: ['Shopping'] });
+    assert.deepStrictEqual(chips.find((c) => c.key === 'date').patch, { from: null, to: null });
+    assert.deepStrictEqual(chips.find((c) => c.key === 'amount').patch, { min: null, max: null });
+    // Removing every chip in turn leaves no active filters (the search box is untouched).
+    let cleared = f;
+    for (let i = 0; i < 20; i++) {
+      const next = m.filterChips(cleared, { today })[0];
+      if (!next) break;
+      cleared = { ...cleared, ...next.patch };
+    }
+    assert.strictEqual(m.activeFilterCount(cleared), 0);
+    assert.strictEqual(cleared.query, 'ignored');
+  });
+
+  await test('filterChips: amount and custom date wording', () => {
+    const today = new Date(2026, 11, 4);
+    const label = (patch) => m.filterChips({ ...m.emptyFilters(), ...patch }, { today })[0].label;
+    assert.strictEqual(label({ max: 50 }), 'Amount: under $50');
+    assert.strictEqual(label({ min: 10, max: 1250.5 }), 'Amount: $10 – $1,250.50');
+    assert.strictEqual(label({ min: 0 }), 'Amount: over $0');
+    assert.strictEqual(label({ from: '2026-10-03', to: '2026-11-20' }), 'Date: 3 October 2026 – 20 November 2026');
+    assert.strictEqual(label({ from: '2026-10-03' }), 'Date: 3 October 2026 – today');
+  });
+
+  await test('merchant and tag filters', () => {
+    const rows = [
+      { id: 1, description: 'WOOLWORTHS 1234', merchant: 'Woolworths', amount: -10, tags: [{ id: '2', name: 'Tax' }] },
+      { id: 2, description: 'Coles', amount: -5, tags: [] },
+      { id: 3, description: 'Coles', amount: -7, tags: [{ id: 1 }, { id: '2' }] },
+    ];
+    const ids = (patch) => m.filterTransactions(rows, { ...m.emptyFilters(), ...patch }).map((t) => t.id);
+    assert.deepStrictEqual(ids({ merchants: ['Woolworths'] }), [1]);
+    assert.deepStrictEqual(ids({ merchants: ['Coles', 'Woolworths'] }), [1, 2, 3]);
+    assert.deepStrictEqual(ids({ tags: ['2'] }), [1, 3]);
+    assert.deepStrictEqual(ids({ tags: ['1'], merchants: ['Coles'] }), [3]);
+    assert.strictEqual(m.activeFilterCount({ ...m.emptyFilters(), merchants: ['a'], tags: ['b'] }), 2);
+    assert.strictEqual(m.merchantOf({}), 'Transaction');
+  });
+
+  await test('filters round-trip through URL params; bad values are dropped', () => {
+    const f = { ...m.emptyFilters(), query: 'rent', from: '2026-11-01', to: '2026-11-30', accounts: ['manual'], groups: ['Housing', 'Food & Dining'],
+      merchants: ['Ray White'], tags: ['2'], min: 12.5, max: 2000, type: 'expense', visibility: 'visible', review: 'reviewed' };
+    const params = new URLSearchParams(m.filtersToParams(f));
+    assert.strictEqual(params.getAll('category').length, 2);
+    assert.deepStrictEqual(m.filtersFromParams(new URLSearchParams(params.toString())), f);
+    assert.deepStrictEqual(m.filtersToParams(m.emptyFilters()), []);
+    const bad = m.filtersFromParams(new URLSearchParams('from=2026-13&to=x&min=-5&max=abc&type=all-the-things&visibility=nope&review=1&category=&txn=9'));
+    assert.deepStrictEqual(bad, m.emptyFilters());
+    assert.ok(m.FILTER_PARAMS.includes('merchant') && !m.FILTER_PARAMS.includes('txn'));
+  });
+
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed) process.exit(1);
 })();
