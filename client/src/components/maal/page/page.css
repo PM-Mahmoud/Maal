@@ -71,6 +71,9 @@
 .mp-progress[data-tone="good"] > span { background: var(--mh-good); }
 .mp-progress[data-tone="bad"] > span { background: var(--mh-bad); }
 .mp-progress[data-tone="quiet"] > span { background: var(--mh-line-strong); }
+.mp-change { margin: 4px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--mh-muted); }
+.mp-change[data-tone="good"] { color: var(--mh-good); }
+.mp-change[data-tone="bad"] { color: var(--mh-bad); }
 
 /* Notices */
 .mp-alert { margin: 0; padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.5; border: 1px solid var(--mh-line); background: var(--mh-card); }

@@ -6,8 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase, handleUnauthenticated } from "@/integrations/api";
 import { toast } from "sonner";
 import { formatAUD } from "@/lib/score";
+import { changeTone, seriesChange } from "../../../../../shared/home-accounts.mjs";
 import { INSTITUTIONS } from "@/lib/institutions";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
+import { HecsTrackerCard } from "@/components/maal/wealth/HecsTrackerCard";
 import {
   Dialog,
   DialogContent,
@@ -173,6 +175,8 @@ export function WealthPortfolioPage({ section = "overview", initialAdd }: { sect
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-8 items-start">
         {/* Main column: 3 sections */}
         <div className="space-y-10 min-w-0">
+          {section === "liabilities" && <HecsTrackerCard />}
+
           {sectionConfig ? (
             <PortfolioSection key={`${section}-${bumps}`} title={sectionConfig.title} cats={sectionCats} view={view} onAdd={openAdd} onEdit={openEdit} />
           ) : (
@@ -211,7 +215,9 @@ export function WealthPortfolioPage({ section = "overview", initialAdd }: { sect
 
 function WealthSummary() {
   const [summary, setSummary] = useState<{ assetTotal: number; liabilityTotal: number; netWorth: number; components: Record<string, number> } | null>(null);
-  const [latestSnapshot, setLatestSnapshot] = useState<{ date: string; netWorth: number } | null>(null);
+  type SnapshotRow = { date: string; netWorth: number; assets: number; debts: number };
+  const [monthSnapshots, setMonthSnapshots] = useState<SnapshotRow[]>([]);
+  const latestSnapshot = monthSnapshots.length ? monthSnapshots[monthSnapshots.length - 1] : null;
 
   useEffect(() => {
     fetch("/api/v1/wealth-summary", { credentials: "include" })
@@ -225,16 +231,21 @@ function WealthSummary() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/v1/snapshots?days=1", { credentials: "include" })
+    // A month of daily snapshots: the last one reconciles with current
+    // wealth, and first-to-last gives each total's change over the month.
+    fetch("/api/v1/snapshots?days=31", { credentials: "include" })
       .then((response) => response.ok ? response.json() : [])
-      .then((rows) => setLatestSnapshot(Array.isArray(rows) && rows.length ? rows[rows.length - 1] : null))
-      .catch(() => setLatestSnapshot(null));
+      .then((rows) => setMonthSnapshots(Array.isArray(rows) ? rows : []))
+      .catch(() => setMonthSnapshots([]));
   }, []);
 
+  // Liabilities falling is good news, so their change reads green when it drops.
+  const monthChange = (pick: (s: SnapshotRow) => number) => monthSnapshots.length < 2 ? null
+    : seriesChange([{ value: Number(pick(monthSnapshots[0])) }, { value: Number(pick(monthSnapshots[monthSnapshots.length - 1])) }]).change;
   const cards = [
-    { label: "Net worth", value: summary?.netWorth },
-    { label: "Total assets", value: summary?.assetTotal },
-    { label: "Total liabilities", value: summary?.liabilityTotal },
+    { label: "Net worth", value: summary?.netWorth, change: monthChange((s) => s.netWorth), favourable: "up" as const },
+    { label: "Total assets", value: summary?.assetTotal, change: monthChange((s) => s.assets), favourable: "up" as const },
+    { label: "Total liabilities", value: summary?.liabilityTotal, change: monthChange((s) => s.debts), favourable: "down" as const },
   ];
   const trackedClasses = summary ? [
     summary.components.cashTotal,
@@ -250,6 +261,11 @@ function WealthSummary() {
         <div key={card.label} className="mp-card" style={{ padding: "16px 20px" }}>
           <p className="mp-small" style={{ margin: 0 }}>{card.label}</p>
           <p className="mp-big" style={{ marginTop: 4 }}>{card.value === undefined ? "—" : formatAUD(card.value)}</p>
+          {card.change !== null && (
+            <p className="mp-change" data-tone={changeTone(card.change, { favourable: card.favourable })}>
+              {card.change > 0 ? "+" : card.change < 0 ? "−" : ""}{formatAUD(Math.abs(card.change))} past month
+            </p>
+          )}
         </div>
       ))}
       {summary && trackedClasses < 5 && (
