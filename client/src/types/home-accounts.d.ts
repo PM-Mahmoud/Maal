@@ -14,7 +14,8 @@ declare module "*home-accounts.mjs" {
   };
   export type HomeTotals = Record<HomeCategory, number> & { netWorth: number };
   export type SeriesPoint = { date: string; value: number };
-  export type HomeRange = "1W" | "1M" | "3M" | "YTD" | "ALL";
+  export type HomeRange = "1W" | "1M" | "3M" | "YTD" | "1Y" | "ALL";
+  export type ChangeTone = "good" | "bad" | "flat";
   type Row = Record<string, unknown>;
 
   export const RANGES: HomeRange[];
@@ -31,6 +32,7 @@ declare module "*home-accounts.mjs" {
   ): SeriesPoint[];
   export function rangeStart(range: HomeRange, now?: Date): string | null;
   export function sliceSeries(series: SeriesPoint[], range: HomeRange, now?: Date): SeriesPoint[];
+  export function changeTone(change: number, opts?: { favourable?: "up" | "down" }): ChangeTone;
   export function seriesChange(series: Array<{ value: number }>): { change: number; pct: number | null };
   export function holdingReturn(value: unknown, costBasis: unknown): { gain: number | null; pct: number | null };
   export function monthSpending(

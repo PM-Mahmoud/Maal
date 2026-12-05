@@ -5,7 +5,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { MoreVertical, RefreshCw, EyeOff, Eye, ListFilter, Settings, ChevronRight, ShieldOff, Shield } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import {
-  RANGES, filteredSeries, filteredTotals, isPartialSelection, seriesChange, sliceSeries,
+  RANGES, changeTone, filteredSeries, filteredTotals, isPartialSelection, seriesChange, sliceSeries,
   type HomeAccount, type HomeRange, type SeriesPoint,
 } from "../../../../../shared/home-accounts.mjs";
 import { AreaChart } from "./AreaChart";
@@ -79,7 +79,7 @@ export function NetWorthCard({
     return s;
   }, [series, range, totals.netWorth, filtered]);
   const { change, pct } = seriesChange(visible);
-  const tone = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const tone = changeTone(change);
   const hasAccounts = accounts.length > 0;
   const flag = privacy || filtered || graphHidden;
 
