@@ -119,6 +119,8 @@ async function test(name, fn) {
     assert.strictEqual(m.rangeStart('1M', now), '2026-10-15');
     assert.strictEqual(m.rangeStart('3M', now), '2026-08-15');
     assert.strictEqual(m.rangeStart('YTD', now), '2026-01-01');
+    assert.strictEqual(m.rangeStart('1Y', now), '2025-11-15');
+    assert.deepStrictEqual(m.RANGES, ['1W', '1M', '3M', 'YTD', '1Y', 'ALL']);
     assert.strictEqual(m.rangeStart('ALL', now), null);
     const series = [{ date: '2026-01-01', value: 1 }, { date: '2026-11-10', value: 2 }, { date: '2026-11-15', value: 3 }];
     assert.deepStrictEqual(m.sliceSeries(series, '1W', now).map((p) => p.value), [2, 3]);
@@ -164,6 +166,30 @@ async function test(name, fn) {
     assert.deepStrictEqual(m.holdingReturn(900, 1000), { gain: -100, pct: -10 });
     assert.deepStrictEqual(m.holdingReturn(900, 0), { gain: null, pct: null });
     assert.deepStrictEqual(m.holdingReturn(900, null), { gain: null, pct: null });
+  });
+
+  await test('rangeStart 1Y on 29 Feb rolls to 1 Mar the year before', () => {
+    assert.strictEqual(m.rangeStart('1Y', new Date(2028, 1, 29)), '2027-03-01');
+  });
+
+  await test('changeTone: up is good by default (net worth, assets)', () => {
+    assert.strictEqual(m.changeTone(1074.51), 'good');
+    assert.strictEqual(m.changeTone(-20), 'bad');
+    assert.strictEqual(m.changeTone(0), 'flat');
+    assert.strictEqual(m.changeTone(5, { favourable: 'up' }), 'good');
+  });
+
+  await test('changeTone: down is good for a liability balance', () => {
+    assert.strictEqual(m.changeTone(-1500, { favourable: 'down' }), 'good');
+    assert.strictEqual(m.changeTone(250, { favourable: 'down' }), 'bad');
+    assert.strictEqual(m.changeTone(0, { favourable: 'down' }), 'flat');
+  });
+
+  await test('changeTone: BIGINT strings coerce; junk reads flat', () => {
+    assert.strictEqual(m.changeTone('-300', { favourable: 'down' }), 'good');
+    assert.strictEqual(m.changeTone('120'), 'good');
+    assert.strictEqual(m.changeTone(NaN), 'flat');
+    assert.strictEqual(m.changeTone(undefined), 'flat');
   });
 
   console.log(`\n  ${passed} passed, ${failed} failed\n`);

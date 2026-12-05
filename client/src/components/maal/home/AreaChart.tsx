@@ -1,6 +1,7 @@
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { audTick, aud, shortDate } from "./format";
 import { usePrivacy } from "./prefs";
+import { ChartTip } from "./ChartTip";
 
 type Point = { date: string; value: number };
 
@@ -11,6 +12,7 @@ const GUTTER_PX = 60;    // fixed pixel column for the right-hand axis labels
  * Responsive area chart in the Home style: soft blue fill, 2px line, dashed
  * gridlines, a dot on the latest value and compact AUD labels on the right.
  * With fewer than two points it draws a faint placeholder and an overlay message.
+ * Hover or touch shows a hairline and a read-out with the date and value.
  */
 export function AreaChart({
   points,
@@ -25,6 +27,8 @@ export function AreaChart({
 }) {
   const gid = useId().replace(/:/g, "");
   const privacy = usePrivacy();
+  const wrap = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<number | null>(null); // point index
   const H = height;
   const pad = 8;
 
@@ -49,8 +53,32 @@ export function AreaChart({
       const v = max - (span * (k + 0.5)) / 4;
       return { v, y: y(v) };
     });
-    return { line, area, ticks, span, lastY: y(points[points.length - 1].value) };
+    return { line, area, ticks, span, x, y, lastY: y(points[points.length - 1].value) };
   }, [points, H]);
+
+  // Touch fires pointerleave as soon as the finger lifts, so a tapped
+  // read-out stays until the next tap outside the chart.
+  const tapped = hover !== null;
+  useEffect(() => {
+    if (!tapped) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setHover(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [tapped]);
+
+  function onMove(e: PointerEvent<HTMLDivElement>) {
+    if (!geo || !wrap.current) return;
+    const rect = wrap.current.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (e.clientX - rect.left) / (rect.width - GUTTER_PX)));
+    setHover(Math.round(f * (points.length - 1)));
+  }
+  // The index can outlive a shorter series (range change), so clamp it.
+  const hi = geo && hover !== null ? Math.min(hover, points.length - 1) : null;
+  const hp = hi !== null ? points[hi] : null;
+  const hf = hi !== null ? hi / (points.length - 1) : 0;
+  const plotLeft = (f: number) => `calc((100% - ${GUTTER_PX}px) * ${f})`;
 
   const first = points[0];
   const last = points[points.length - 1];
@@ -61,7 +89,9 @@ export function AreaChart({
     : `${label}: not enough history yet`;
 
   return (
-    <div className="mh-chart" style={{ height: H }} role="img" aria-label={summary}>
+    <div ref={wrap} className="mh-chart" style={{ height: H }} role="img" aria-label={summary}
+      data-interactive={geo ? "true" : undefined}
+      onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(null); }}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden
         style={{ position: "absolute", left: 0, top: 0, width: `calc(100% - ${GUTTER_PX}px)`, height: H }}>
         <defs>
@@ -77,6 +107,9 @@ export function AreaChart({
           <>
             <path d={geo.area} fill={`url(#mh-fill-${gid})`} />
             <path d={geo.line} fill="none" stroke="var(--mh-chart)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            {hi !== null && (
+              <line x1={geo.x(hi)} x2={geo.x(hi)} y1="0" y2={H} stroke="var(--mh-line-strong)" vectorEffect="non-scaling-stroke" />
+            )}
           </>
         ) : (
           <path d={`M0,${H * 0.7} C${W * 0.3},${H * 0.62} ${W * 0.6},${H * 0.6} ${W},${H * 0.2}`}
@@ -85,11 +118,11 @@ export function AreaChart({
       </svg>
       {geo && (
         <>
-          <span aria-hidden style={{
-            position: "absolute", left: `calc(100% - ${GUTTER_PX}px)`, top: geo.lastY,
-            width: 10, height: 10, marginLeft: -5, marginTop: -5, borderRadius: 99, background: "var(--mh-chart)",
-            boxShadow: "0 0 0 3px var(--mh-card)",
-          }} />
+          {hp ? (
+            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(hf), top: geo.y(hp.value) }} />
+          ) : (
+            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: geo.lastY }} />
+          )}
           {geo.ticks.map((t) => (
             <span key={t.y} aria-hidden className="mh-amount" style={{
               position: "absolute", right: 0, width: GUTTER_PX - 10, top: t.y, transform: "translateY(-50%)",
@@ -97,6 +130,10 @@ export function AreaChart({
             }}>{audTick(t.v, geo.span)}</span>
           ))}
         </>
+      )}
+      {hp && (
+        <ChartTip left={plotLeft(hf)} fraction={hf} date={hp.date}
+          rows={[{ key: "value", label, value: aud(hp.value), amount: true }]} />
       )}
       {!geo && emptyMessage && <div className="mh-chart-empty">{emptyMessage}</div>}
     </div>
