@@ -20,7 +20,7 @@ export function TrainingNotice() {
 
   return (
     <div role="region" aria-label="AI improvement notice"
-      className="mx-4 md:mx-8 mt-4 rounded-[12px] border border-border bg-[var(--surface)] px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
+      className="rp-no-print mx-4 md:mx-8 mt-4 rounded-[12px] border border-border bg-[var(--surface)] px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
       <p className="text-[13px] leading-relaxed flex-1">
         <Sparkles className="inline size-3.5 mr-1.5 -mt-0.5" />
         <span className="font-semibold">Help improve Maal.</span>{" "}
