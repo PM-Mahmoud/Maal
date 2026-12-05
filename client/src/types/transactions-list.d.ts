@@ -7,6 +7,8 @@ declare module "*transactions-list.mjs" {
     to: string | null;
     accounts: string[];
     groups: string[];
+    merchants: string[];
+    tags: string[];
     min: number | null;
     max: number | null;
     type: "all" | "expense" | "income";
@@ -40,6 +42,13 @@ declare module "*transactions-list.mjs" {
   export function dayLabel(day: string | null, currentYear?: number | null): string;
   export function dayTotals(rows: Txn[]): Map<string, number>;
   export function groupByDay<T extends Txn>(rows: T[], allRows?: T[]): Array<{ day: string | null; net: number; rows: T[] }>;
+  export function merchantOf(t: Txn): string;
+  export function tagIdsOf(t: Txn): string[];
+  export type FilterChip = { key: string; label: string; patch: Partial<TxnFilters> };
+  export function filterChips(f: TxnFilters, opts?: { today?: Date; accountLabel?: (k: string) => string; tagLabel?: (id: string) => string }): FilterChip[];
+  export const FILTER_PARAMS: string[];
+  export function filtersToParams(f: TxnFilters): Array<[string, string]>;
+  export function filtersFromParams(params: { get(k: string): string | null; getAll(k: string): string[] }): TxnFilters;
   export function fyStartYear(d: Date): number;
   export function datePresets(today?: Date): DatePreset[];
   export function presetFor(from: string | null, to: string | null, today?: Date): string;

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Search } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { datePresets, emptyFilters, presetFor, rangeError, type TxnFilters } from "../../../../../../shared/transactions-list.mjs";
 import { iconForGroup } from "../overview/categoryIcons";
 import { TxDrawer } from "./TxDrawer";
 import type { AccountInfo } from "./useTransactionsData";
 
-type Panel = "root" | "date" | "accounts" | "categories" | "amount" | "type" | "visibility" | "review";
+type Panel = "root" | "date" | "accounts" | "categories" | "merchants" | "tags" | "amount" | "type" | "visibility" | "review";
 const TITLES: Record<Panel, string> = {
-  root: "Filters", date: "Date", accounts: "Accounts", categories: "Categories", amount: "Amount",
+  root: "Filters", date: "Date", accounts: "Accounts", categories: "Categories", merchants: "Merchant", tags: "Tag", amount: "Amount",
   type: "Type", visibility: "Visibility", review: "Review status",
 };
 
@@ -18,7 +18,7 @@ const TITLES: Record<Panel, string> = {
  * everything except the search box.
  */
 export function FiltersDrawer({
-  open, onOpenChange, value, onApply, accounts, groups, flags, today,
+  open, onOpenChange, value, onApply, accounts, groups, merchants, tags, flags, today,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,13 +26,23 @@ export function FiltersDrawer({
   onApply: (next: TxnFilters) => void;
   accounts: Array<AccountInfo & { count: number }>;
   groups: Array<{ group: string; count: number }>;
+  merchants: Array<{ name: string; count: number }>;
+  tags: Array<{ id: string; name: string; count: number }>;
   flags: { hidden: boolean; reviewed: boolean };
   today: Date;
 }) {
   const [panel, setPanel] = useState<Panel>("root");
   const [draft, setDraft] = useState<TxnFilters>(value);
   // Each time the drawer opens, start from the filters in force.
-  useEffect(() => { if (open) { setDraft(value); setPanel("root"); } }, [open, value]);
+  useEffect(() => { if (open) { setDraft(value); setPanel("root"); setMerchantQuery(""); } }, [open, value]);
+  const [merchantQuery, setMerchantQuery] = useState("");
+  // Selected merchants stay listed first; the rest are searchable, capped so long histories stay fast.
+  const merchantList = useMemo(() => {
+    const q = merchantQuery.trim().toLowerCase();
+    const picked = merchants.filter((m) => draft.merchants.includes(m.name));
+    const rest = merchants.filter((m) => !draft.merchants.includes(m.name) && (!q || m.name.toLowerCase().includes(q)));
+    return { picked, rest: rest.slice(0, 60), more: Math.max(0, rest.length - 60) };
+  }, [merchants, merchantQuery, draft.merchants]);
 
   const presets = useMemo(() => datePresets(today), [today]);
   const presetId = presetFor(draft.from, draft.to, today);
@@ -48,6 +58,8 @@ export function FiltersDrawer({
       : presets.find((p) => p.id === presetId)?.label,
     accounts: draft.accounts.length ? `${draft.accounts.length} selected` : "",
     categories: draft.groups.length ? `${draft.groups.length} selected` : "",
+    merchants: draft.merchants.length === 1 ? draft.merchants[0] : draft.merchants.length ? `${draft.merchants.length} selected` : "",
+    tags: draft.tags.length === 1 ? (tags.find((t) => t.id === draft.tags[0])?.name || "1 selected") : draft.tags.length ? `${draft.tags.length} selected` : "",
     amount: draft.min != null || draft.max != null
       ? `${draft.min != null ? `$${draft.min}` : "$0"} – ${draft.max != null ? `$${draft.max}` : "any"}` : "",
     type: draft.type === "expense" ? "Money out" : draft.type === "income" ? "Money in" : "",
@@ -78,7 +90,7 @@ export function FiltersDrawer({
         <>
           <p className="tx-section-label">Filter by</p>
           <div className="tx-rowcard">
-            {(["date", "accounts", "categories", "amount", "type"] as Panel[]).map((p) => (
+            {(["date", "accounts", "categories", "merchants", "tags", "amount", "type"] as Panel[]).map((p) => (
               <NavRow key={p} label={TITLES[p]} value={summary[p]} onClick={() => setPanel(p)} />
             ))}
           </div>
@@ -151,6 +163,41 @@ export function FiltersDrawer({
             );
           })}
         </fieldset>
+      )}
+
+      {panel === "merchants" && (
+        <>
+          <label className="tx-search tx-search-block">
+            <Search aria-hidden />
+            <span className="sr-only">Search merchants</span>
+            <input type="search" value={merchantQuery} placeholder="Search merchants" onChange={(e) => setMerchantQuery(e.target.value)} />
+          </label>
+          {merchants.length === 0 ? <p className="tx-muted">No merchants to filter yet.</p> : (
+            <fieldset className="tx-rowcard tx-fieldset">
+              <legend className="sr-only">Merchants</legend>
+              {[...merchantList.picked, ...merchantList.rest].map((m) => (
+                <Check2 key={m.name} checked={draft.merchants.includes(m.name)}
+                  onChange={() => set({ merchants: toggle(draft.merchants, m.name) })} label={m.name} meta={`${m.count}`} />
+              ))}
+              {merchantList.picked.length + merchantList.rest.length === 0 && (
+                <p className="tx-muted tx-pad-row m-0">No merchants match “{merchantQuery}”.</p>
+              )}
+            </fieldset>
+          )}
+          {merchantList.more > 0 && <p className="tx-muted tx-small m-0">{merchantList.more.toLocaleString("en-AU")} more — search to narrow the list.</p>}
+        </>
+      )}
+
+      {panel === "tags" && (
+        tags.length === 0 ? <p className="tx-muted">No tagged transactions yet. Add tags from a transaction’s details or the bulk-edit bar.</p> : (
+          <fieldset className="tx-rowcard tx-fieldset">
+            <legend className="sr-only">Tags</legend>
+            {tags.map((t) => (
+              <Check2 key={t.id} checked={draft.tags.includes(t.id)}
+                onChange={() => set({ tags: toggle(draft.tags, t.id) })} label={t.name} meta={`${t.count}`} />
+            ))}
+          </fieldset>
+        )
       )}
 
       {panel === "amount" && (
