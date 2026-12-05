@@ -24,6 +24,9 @@ export type Txn = {
   hidden?: boolean;
   reviewed?: boolean;
   reviewed_at?: string | null;
+  merchant_name?: string | null;
+  description_override?: string | null;
+  tags?: Array<{ id: string | number; name: string; color?: string }>;
 };
 
 /** What the Account column shows for an account_reference. */
