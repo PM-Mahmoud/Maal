@@ -187,6 +187,23 @@ const iso = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString();
 
 app.get('/api/me', (_req, res) => res.json(PREVIEW_USER));
 
+// Settings → Download my data (HEL-207): the real zip builder over fixture rows.
+app.get('/api/v1/data-export', (_req, res) => {
+  const { createZip } = require('../lib/zip');
+  const { buildDataExportFiles } = require('../lib/data-export');
+  const uid = PREVIEW_USER.id;
+  const { files } = buildDataExportFiles(uid, {
+    cash_accounts: [{ user_id: uid, id: 1, label: 'Everyday', institution: 'Commonwealth Bank', account_type: 'transaction', balance: '4210', currency: 'AUD', source: 'manual', created_at: iso(200) }],
+    transactions: [{ user_id: uid, id: 1, post_date: iso(2).slice(0, 10), description: 'WOOLWORTHS 1234 SYDNEY', amount: '-82.40', status: 'posted', category_group: 'Groceries', category: 'Supermarket', category_source: 'manual' }],
+    goals: [{ user_id: uid, id: 1, name: 'House deposit', type: 'Save', target_amount: '80000', current_amount: '12000', created_at: iso(90) }],
+    debts: [{ user_id: uid, id: 1, label: 'HECS-HELP', kind: 'hecs', balance: '18000', updated_at: iso(5) }],
+    budgets: [{ user_id: uid, id: 1, category_group: 'Groceries', monthly_amount: '600.00', updated_at: iso(10) }],
+  });
+  const buffer = createZip(files);
+  res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="maal-data-export-${new Date().toISOString().slice(0, 10)}.zip"`, 'Cache-Control': 'no-store' });
+  res.send(buffer);
+});
+
 // Local-only fixtures for the checked-in app routes. Never call a provider.
 app.get('/billing/offer', (_req, res) => res.json(require('../routes/billing').offerSummary()));
 app.get('/basiq/institutions', (_req, res) => {

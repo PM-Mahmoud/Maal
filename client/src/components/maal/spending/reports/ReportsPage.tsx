@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, GitFork, ListFilter, PieChart, SquareSplitVertical } from "lucide-react";
+import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, GitFork, ListFilter, PieChart, Printer, SquareSplitVertical } from "lucide-react";
 import {
   activeFilterCount, applyFilters, breakdown, cashFlowByPeriod, cashFlowTotals, emptyFilters, periodChanges,
   presetLabel, resolveRange, sameConfig, stackedByPeriod, suggestViewName, totalsOf, transfersByPeriod,
@@ -16,6 +16,8 @@ import { iconForGroup } from "../overview/categoryIcons";
 import { createView, deleteView, updateView, type ChartType, type ReportConfig, type SavedView } from "./api";
 import { Donut, PeriodBars, Sankey, type BarsInput } from "./charts";
 import { catColour, catVars, dataColour, dataVars, incomeColour, incomeVars, useCustomColours } from "../categoryColour";
+import { saveBlob } from "@/components/maal/settings/dataExport";
+import { toCsv } from "./csv";
 import { FiltersDialog, type FilterDraft } from "./FiltersDialog";
 import { PER, PERIOD_NOUN, longLabel, rangeText, shortLabel } from "./labels";
 import { ConfirmDeleteDialog, NameDialog, SavedReportsCard } from "./SavedReports";
@@ -238,7 +240,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   }
 
   // ---------- Table ----------
-  type Row = { key: string; first: ReactNode; firstSort: string | number; cells: Array<{ node: ReactNode; sort: number }> };
+  type Row = { key: string; first: ReactNode; firstSort: string | number; csv: string[]; cells: Array<{ node: ReactNode; sort: number }> };
   let head: string[] = [];
   let rows: Row[] = [];
   let firstIsPeriod = true;
@@ -246,6 +248,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
     head = [PERIOD_NOUN[config.interval], "Income", "Expenses", "Net cash flow"];
     rows = cash.map((r) => ({
       key: r.key, first: longLabel(r, config.interval, today), firstSort: r.key,
+      csv: [longLabel(r, config.interval, today), r.start, money(r.income), money(r.expenses), money(r.net)],
       cells: [{ node: aud(r.income), sort: r.income }, { node: aud(r.expenses), sort: r.expenses }, { node: signedAud(r.net), sort: r.net }],
     }));
   } else if (share && config.chart === "donut") {
@@ -257,6 +260,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
       return {
         key: r.label,
         firstSort: r.label,
+        csv: [r.label, money(r.amount), (Math.round(r.pct * 100) / 100).toFixed(2)],
         first: (
           <span className="rp-cat">
             {config.viewBy === "merchant"
@@ -274,6 +278,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
     head = [PERIOD_NOUN[config.interval], cap(noun), `Change vs previous ${PERIOD_NOUN[config.interval].toLowerCase()}`];
     rows = stacked.rows.map((r, i) => ({
       key: r.key, first: longLabel(r, config.interval, today), firstSort: r.key,
+      csv: [longLabel(r, config.interval, today), r.start, money(r.total), changes[i] === null ? "" : (Math.round(changes[i]! * 10) / 10).toFixed(1)],
       cells: [{ node: aud(r.total), sort: r.total }, { node: <Change pct={changes[i]} tab={config.tab} />, sort: changes[i] ?? -Infinity }],
     }));
   }
@@ -288,6 +293,16 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   }
   function toggleSort(col: number) {
     setSort(sortBy.col === col ? { col, dir: sortBy.dir === "desc" ? "asc" : "desc" } : { col, dir: "desc" });
+  }
+
+  const tabLabel = TABS.find((t) => t.tab === config.tab)?.label ?? "Report";
+  const hasTable = !data.loading && !data.error && hasAny && hasKind && rows.length > 0;
+  function exportCsv() {
+    if (!hasTable) return;
+    // Period tables get a sortable ISO start date next to the label.
+    const csvHead = firstIsPeriod ? [head[0], "Period start", ...head.slice(1)] : head;
+    const text = toCsv([csvHead, ...rows.map((r) => r.csv)]);
+    saveBlob(new Blob(["\uFEFF", text], { type: "text/csv;charset=utf-8" }), `maal-report-${config.tab}-${range.from}-to-${range.to}.csv`);
   }
 
   const charts = CHARTS[isCash ? "cashflow" : "other"];
@@ -307,6 +322,14 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
                     <ListFilter aria-hidden />
                     {filterCount > 0 && <span className="rp-badge" aria-hidden>{filterCount}</span>}
                   </button>
+                  <button type="button" className="rp-filter-btn rp-no-print" onClick={exportCsv} disabled={!hasTable}
+                    aria-label="Export CSV" title="Export CSV">
+                    <Download aria-hidden />
+                  </button>
+                  <button type="button" className="rp-filter-btn rp-no-print" onClick={() => window.print()}
+                    aria-label="Print report" title="Print report">
+                    <Printer aria-hidden />
+                  </button>
                   <AskSparkButton label="Ask Maal about this report" question={askQuestion} />
                 </>
               )}>
@@ -318,6 +341,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
               </div>
 
               <div className="rp-panel" id="rp-panel" role="tabpanel" aria-labelledby={`rp-tab-${config.tab}`}>
+                <p className="rp-print-title">{tabLabel} report · {rText}</p>
                 <div className="rp-top">
                   <button type="button" className="rp-range" onClick={() => setFiltersOpen(true)} aria-label={`Date range: ${presetLabel(range.preset)}, ${rText}. Change`}>
                     <span className="rp-range-title">{presetLabel(range.preset)} <CalendarRange aria-hidden /></span>
@@ -441,6 +465,8 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   );
 }
 
+/** Plain money for CSV: 2 decimals, no symbol. */
+const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Period-on-period change chip. Lower expenses / higher income read as good. */
