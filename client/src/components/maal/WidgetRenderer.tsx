@@ -24,7 +24,7 @@ function Donut({ data }: { data: any }) {
           offset += dash;
           return el;
         })}
-        <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground" style={{ fontSize: 13, fontWeight: 700 }}>
+        <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground mh-amount" style={{ fontSize: 13, fontWeight: 700 }}>
           {data?.totalLabel ?? ""}
         </text>
         <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: 8 }}>total</text>
@@ -34,7 +34,7 @@ function Donut({ data }: { data: any }) {
           <li key={i} className="flex items-center gap-2">
             <span className="size-2.5 rounded-[3px] shrink-0" style={{ background: DONUT_SHADES[i % DONUT_SHADES.length] }} />
             <span className="flex-1 truncate">{s.label}</span>
-            <span className="tabular-nums text-muted-foreground">{s.valueLabel} · {s.pct}%</span>
+            <span className="tabular-nums text-muted-foreground"><span className="mh-amount">{s.valueLabel}</span> · {s.pct}%</span>
           </li>
         ))}
       </ul>
@@ -59,7 +59,7 @@ function Table({ data }: { data: any }) {
         <tbody>
           {rows.map((row, i) => (
             <tr key={i} className="border-b border-border/50 last:border-0">
-              {columns.map((c) => <td key={c} className="py-1.5 pr-4 tabular-nums">{String(row[c] ?? "")}</td>)}
+              {columns.map((c, ci) => <td key={c} className={`py-1.5 pr-4 tabular-nums${ci > 0 ? " mh-amount" : ""}`}>{String(row[c] ?? "")}</td>)}
             </tr>
           ))}
         </tbody>
@@ -75,7 +75,7 @@ function StatCards({ data }: { data: any }) {
       {cards.map((c, i) => (
         <div key={i} className="rounded-[10px] border border-border bg-background p-3">
           <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
-          <p className="text-[16px] font-bold tracking-display tabular-nums mt-0.5">{c.value}</p>
+          <p className="text-[16px] font-bold tracking-display tabular-nums mt-0.5 mh-amount">{c.value}</p>
         </div>
       ))}
     </div>

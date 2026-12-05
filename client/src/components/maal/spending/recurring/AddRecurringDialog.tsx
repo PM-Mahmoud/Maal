@@ -258,7 +258,7 @@ function FormStep({ draft, setDraft, picked, editing, today, onSaved }: {
         <span className="rc-field-label">Amount</span>
         <span className="rc-field-row">
           <span aria-hidden>$</span>
-          <input inputMode="decimal" value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" required aria-describedby="rc-amount-note" />
+          <input className="mh-amount" inputMode="decimal" value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" required aria-describedby="rc-amount-note" />
         </span>
         <span id="rc-amount-note" className="sr-only">Australian dollars</span>
       </label>

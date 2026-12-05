@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -343,10 +343,10 @@ function AllList({ items, today, handlers }: { items: RecurringItem[]; today: Da
             <ul className="rc-rows">
               {rows.map((item) => {
                 const next = rollForward(item.nextEstimate, item.cadence, today) || item.nextEstimate;
-                const perMonth = item.cadence === "monthly" ? "" : ` · about ${audCents(monthlyEquivalent(item.averageAmount, item.cadence))} a month`;
+                const perMonth = item.cadence === "monthly" ? null : <> · about <span className="mh-amount">{audCents(monthlyEquivalent(item.averageAmount, item.cadence))}</span> a month</>;
                 return (
                   <Row key={item.id} item={item} kind={item.kind} name={item.merchant} amount={item.averageAmount}
-                    sub={`${FREQUENCY_LABELS[item.cadence]} · next ${dayMonth(next)}${perMonth}`} handlers={handlers} />
+                    sub={<>{FREQUENCY_LABELS[item.cadence]} · next {dayMonth(next)}{perMonth}</>} handlers={handlers} />
                 );
               })}
             </ul>
@@ -366,7 +366,7 @@ function Row({ item, kind, name, amount, sub, handlers }: {
   kind: RecurringKind;
   name: string;
   amount: number;
-  sub: string;
+  sub: ReactNode;
   handlers: RowHandlers;
 }) {
   const detected = item?.source === "detected";

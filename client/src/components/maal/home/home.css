@@ -384,3 +384,6 @@ html[data-privacy="on"] .mh-amount:hover { filter: blur(9px); }
 html[data-privacy="on"] .mh-day .mh-amount,
 html[data-privacy="on"] .mh-txn-amt.mh-amount,
 html[data-privacy="on"] .mh-delta.mh-amount { filter: blur(6px); }
+/* Prefilled money inputs stay blurred until you click in to edit them. */
+html[data-privacy="on"] input.mh-amount { filter: blur(5px); }
+html[data-privacy="on"] input.mh-amount:focus { filter: none; user-select: auto; }

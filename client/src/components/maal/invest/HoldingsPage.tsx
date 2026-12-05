@@ -71,7 +71,7 @@ export function HoldingsPage() {
   const setPro = (v: boolean) => { setProState(v); writePref(PREF_PRO, v); };
 
   const standardCols: Col[] = useMemo(() => [
-    { key: "units", label: "Units", align: "right", sort: (h) => h.units, render: (h) => units(h.units) },
+    { key: "units", label: "Units", align: "right", sort: (h) => h.units, render: (h) => <span className="mh-amount">{units(h.units)}</span> },
     { key: "value", label: "Total value", align: "right", sort: (h) => h.value, render: (h) => <span className="mh-amount">{audCents(h.value)}</span> },
     { key: "price", label: "Unit price", align: "right", sort: (h) => h.price, render: (h) => unitPrice(h.price) },
     period === "all"
@@ -86,7 +86,7 @@ export function HoldingsPage() {
     { key: "price", label: "Unit price", align: "right", sort: (h) => h.price, render: (h) => unitPrice(h.price) },
     { key: "day_change", label: "Daily performance", align: "right", sort: (h) => h.day_change_pct,
       render: (h) => h.day_change_pct === null ? "–" : <span className="iv-daily"><ToneAmt n={h.day_change} /><Pill value={h.day_change_pct} /></span> },
-    { key: "avg_cost", label: "Avg cost", align: "right", sort: (h) => h.avg_cost, render: (h) => unitPrice(h.avg_cost) },
+    { key: "avg_cost", label: "Avg cost", align: "right", sort: (h) => h.avg_cost, render: (h) => <span className="mh-amount">{unitPrice(h.avg_cost)}</span> },
     { key: "cost_basis", label: "Cost basis", align: "right", sort: (h) => h.cost_basis, render: (h) => <span className="mh-amount">{money(h.cost_basis)}</span> },
     { key: "allocation_pct", label: "Allocation", align: "right", sort: (h) => h.allocation_pct, render: (h) => `${h.allocation_pct.toFixed(1)}%` },
     { key: "avg_volume", label: "Avg volume", align: "right", sort: (h) => h.metrics?.avg_volume ?? null, render: (h) => compactNumber(h.metrics?.avg_volume ?? null) },

@@ -280,7 +280,7 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, baseProj
               ) : (
                 <div className="fc-input">
                   {f.kind === "money" && <span aria-hidden>$</span>}
-                  <input id={id} inputMode={f.kind === "text" ? "text" : "decimal"} value={String(e[f.key] ?? "")}
+                  <input id={id} className={f.kind === "money" ? "mh-amount" : undefined} inputMode={f.kind === "text" ? "text" : "decimal"} value={String(e[f.key] ?? "")}
                     aria-invalid={!!err} aria-describedby={err ? `${id}-err` : undefined}
                     onChange={(ev) => set(f.key, f.kind === "text" ? ev.target.value : ev.target.value.replace(/[^\d.]/g, ""))} />
                   {f.kind === "pct" && <span aria-hidden>%</span>}
@@ -288,7 +288,7 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, baseProj
               )}
               {err && <small id={`${id}-err`} className="fc-err">{err}</small>}
               {f.key === "depositPct" && price > 0 && (
-                <small>Your deposit is {aud(deposit)}.{Number(e.depositPct) < 20 && " With a deposit under 20%, lenders usually charge lenders mortgage insurance (LMI), which isn’t included here."}</small>
+                <small>Your deposit is <span className="mh-amount">{aud(deposit)}</span>.{Number(e.depositPct) < 20 && " With a deposit under 20%, lenders usually charge lenders mortgage insurance (LMI), which isn’t included here."}</small>
               )}
               {f.key === "region" && revenueUrl && (
                 <small><a href={revenueUrl} target="_blank" rel="noopener noreferrer">Estimate transfer duty with the {String(e.region)} revenue office <ArrowUpRight className="inline size-3" aria-hidden /></a></small>
@@ -302,9 +302,9 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, baseProj
             <p className="fc-modal-sub">Impact on expenses</p>
             {impact ? (
               <dl>
-                <div><dt>Mortgage, rates and upkeep{e.payingRent ? " less rent" : ""}</dt><dd>{impact.delta >= 0 ? "+" : "-"}{aud(Math.abs(impact.delta))}/mo</dd></div>
-                <div><dt>Base monthly expenses<small>From your forecast</small></dt><dd>{aud(settings.monthlyExpenses)}/mo</dd></div>
-                <div data-strong><dt>Updated total</dt><dd>{aud(settings.monthlyExpenses + impact.delta)}/mo</dd></div>
+                <div><dt>Mortgage, rates and upkeep{e.payingRent ? " less rent" : ""}</dt><dd><span className="mh-amount">{impact.delta >= 0 ? "+" : "-"}{aud(Math.abs(impact.delta))}</span>/mo</dd></div>
+                <div><dt>Base monthly expenses<small>From your forecast</small></dt><dd><span className="mh-amount">{aud(settings.monthlyExpenses)}</span>/mo</dd></div>
+                <div data-strong><dt>Updated total</dt><dd><span className="mh-amount">{aud(settings.monthlyExpenses + impact.delta)}</span>/mo</dd></div>
               </dl>
             ) : <p className="mh-muted mh-small">Enter a price and year to see the change to your monthly expenses.</p>}
             <p className="fc-fine">First full year after purchase, today’s dollars.</p>
@@ -354,7 +354,7 @@ function CustomiseForm({ settings, setup, onApply }: { settings: ForecastSetting
       <label htmlFor={`fc-c-${k}`}>{label}</label>
       <div className="fc-input">
         {unit === "$" && <span aria-hidden>$</span>}
-        <input id={`fc-c-${k}`} inputMode="decimal" value={String(s[k] ?? "")} onChange={(e) => num(k)(e.target.value)} />
+        <input id={`fc-c-${k}`} className={unit === "$" ? "mh-amount" : undefined} inputMode="decimal" value={String(s[k] ?? "")} onChange={(e) => num(k)(e.target.value)} />
         {unit === "%" && <span aria-hidden>%</span>}
       </div>
       {hint && <small>{hint}</small>}

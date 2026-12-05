@@ -95,13 +95,13 @@ export function ChartModal({
           </DialogDescription>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[34px] font-bold tracking-display leading-none">{valueFormatted}</p>
+              <p className="text-[34px] font-bold tracking-display leading-none mh-amount">{valueFormatted}</p>
               <p
                 className={`mt-2 text-[13px] font-semibold tabular-nums ${
                   delta >= 0 ? "text-[var(--mint)]" : "text-foreground"
                 }`}
               >
-                {delta >= 0 ? "▲" : "▼"} {formatAUD(Math.abs(delta))} ({pct >= 0 ? "+" : ""}
+                {delta >= 0 ? "▲" : "▼"} <span className="mh-amount">{formatAUD(Math.abs(delta))}</span> ({pct >= 0 ? "+" : ""}
                 {pct.toFixed(1)}%) <span className="text-muted-foreground font-normal">over {range === "ALL" ? "all time" : range}</span>
               </p>
             </div>

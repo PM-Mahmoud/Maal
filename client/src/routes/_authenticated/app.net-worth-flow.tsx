@@ -146,11 +146,11 @@ function NetWorthFlow() {
           <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="mp-card">
               <p className="mp-small" style={{ margin: 0 }}>Monthly income</p>
-              <p className="mp-big">{formatAUD(flow.income)}</p>
+              <p className="mp-big mh-amount">{formatAUD(flow.income)}</p>
             </div>
             <div className="mp-card">
               <p className="mp-small" style={{ margin: 0 }}>Expenses</p>
-              <p className="mp-big text-rose-700 dark:text-rose-300">{formatAUD(flow.totalExpenses)}</p>
+              <p className="mp-big text-rose-700 dark:text-rose-300 mh-amount">{formatAUD(flow.totalExpenses)}</p>
             </div>
             <div className="mp-card">
               <p className="mp-small" style={{ margin: 0 }}>Savings rate</p>
@@ -164,7 +164,7 @@ function NetWorthFlow() {
             </div>
             <div className="mp-card">
               <p className="mp-small" style={{ margin: 0 }}>Net worth</p>
-              <p className="mp-big">{formatAUD(flow.netWorth)}</p>
+              <p className="mp-big mh-amount">{formatAUD(flow.netWorth)}</p>
             </div>
           </div>
         </Reveal>
@@ -187,7 +187,7 @@ function NetWorthFlow() {
                           <Icon className={`h-3 w-3 ${color.text}`} />
                           <span className="text-[11px] text-muted-foreground">{node.label}</span>
                         </div>
-                        <p className="mt-1 text-xs font-medium tabular-nums">{formatAUD(node.amount)}</p>
+                        <p className="mt-1 text-xs font-medium tabular-nums mh-amount">{formatAUD(node.amount)}</p>
                         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--mh-chip)]">
                           <div
                             className={`h-full ${color.bar} transition-all duration-700`}
@@ -203,17 +203,17 @@ function NetWorthFlow() {
                 <div className="flex flex-col items-center justify-center">
                   <div className="rounded-[14px] border border-[var(--mh-line)] bg-[var(--mh-chip)] p-4 text-center w-full">
                     <p className="text-[10px] uppercase tracking-widest text-teal-800 dark:text-teal-300">Total income</p>
-                    <p className="mt-1 text-base font-medium tabular-nums">{formatAUD(flow.income)}</p>
+                    <p className="mt-1 text-base font-medium tabular-nums mh-amount">{formatAUD(flow.income)}</p>
                   </div>
                   <ArrowDown className="my-2 h-4 w-4 text-muted-foreground" />
                   <div className="grid w-full grid-cols-2 gap-2">
                     <div className="rounded-lg border border-rose-200 bg-rose-50/50 dark:bg-rose-900/10 p-2 text-center">
                       <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Out</p>
-                      <p className="text-[11px] font-medium tabular-nums text-rose-700 dark:text-rose-300">{formatAUD(flow.totalExpenses)}</p>
+                      <p className="text-[11px] font-medium tabular-nums text-rose-700 dark:text-rose-300 mh-amount">{formatAUD(flow.totalExpenses)}</p>
                     </div>
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-900/10 p-2 text-center">
                       <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Saved</p>
-                      <p className="text-[11px] font-medium tabular-nums text-emerald-800 dark:text-emerald-300">{formatAUD(flow.totalSavings)}</p>
+                      <p className="text-[11px] font-medium tabular-nums text-emerald-800 dark:text-emerald-300 mh-amount">{formatAUD(flow.totalSavings)}</p>
                     </div>
                   </div>
                 </div>
@@ -233,7 +233,7 @@ function NetWorthFlow() {
                                 <Icon className={`h-2.5 w-2.5 ${color.text}`} />
                                 <span className="text-[10px] text-muted-foreground">{node.label}</span>
                               </div>
-                              <span className="text-[10px] font-medium tabular-nums">{formatAUD(node.amount)}</span>
+                              <span className="text-[10px] font-medium tabular-nums mh-amount">{formatAUD(node.amount)}</span>
                             </div>
                           </div>
                         );
@@ -253,7 +253,7 @@ function NetWorthFlow() {
                                 <Icon className={`h-2.5 w-2.5 ${color.text}`} />
                                 <span className="text-[10px] text-muted-foreground">{node.label}</span>
                               </div>
-                              <span className="text-[10px] font-medium tabular-nums">{formatAUD(node.amount)}</span>
+                              <span className="text-[10px] font-medium tabular-nums mh-amount">{formatAUD(node.amount)}</span>
                             </div>
                           </div>
                         );
@@ -317,42 +317,42 @@ function NetWorthFlow() {
 
               <div className="space-y-2">
                 <Label className="text-[11px] text-muted-foreground">
-                  Salary — <span className="text-foreground font-medium">{formatAUD(salary)}</span>
+                  Salary — <span className="text-foreground font-medium mh-amount">{formatAUD(salary)}</span>
                 </Label>
                 <Slider aria-label="Salary" value={[salary]} onValueChange={([v]) => setSalary(v)} min={0} max={30_000} step={500} />
               </div>
 
               <div className="space-y-2">
                 <Label className="text-[11px] text-muted-foreground">
-                  Locum — <span className="text-foreground font-medium">{formatAUD(locum)}</span>
+                  Locum — <span className="text-foreground font-medium mh-amount">{formatAUD(locum)}</span>
                 </Label>
                 <Slider aria-label="Locum" value={[locum]} onValueChange={([v]) => setLocum(v)} min={0} max={10_000} step={500} />
               </div>
 
               <div className="space-y-2">
                 <Label className="text-[11px] text-muted-foreground">
-                  Mortgage — <span className="text-foreground font-medium">{formatAUD(mortgage)}</span>
+                  Mortgage — <span className="text-foreground font-medium mh-amount">{formatAUD(mortgage)}</span>
                 </Label>
                 <Slider aria-label="Mortgage" value={[mortgage]} onValueChange={([v]) => setMortgage(v)} min={0} max={8_000} step={250} />
               </div>
 
               <div className="space-y-2">
                 <Label className="text-[11px] text-muted-foreground">
-                  Super contrib — <span className="text-foreground font-medium">{formatAUD(superContrib)}</span>
+                  Super contrib — <span className="text-foreground font-medium mh-amount">{formatAUD(superContrib)}</span>
                 </Label>
                 <Slider aria-label="Super contribution" value={[superContrib]} onValueChange={([v]) => setSuperContrib(v)} min={0} max={5_000} step={250} />
               </div>
 
               <div className="space-y-2">
                 <Label className="text-[11px] text-muted-foreground">
-                  Investments — <span className="text-foreground font-medium">{formatAUD(investments)}</span>
+                  Investments — <span className="text-foreground font-medium mh-amount">{formatAUD(investments)}</span>
                 </Label>
                 <Slider aria-label="Investments" value={[investments]} onValueChange={([v]) => setInvestments(v)} min={0} max={5_000} step={250} />
               </div>
 
               <div className="space-y-2">
                 <Label className="text-[11px] text-muted-foreground">
-                  Property equity — <span className="text-foreground font-medium">{formatAUD(propertyEquity)}</span>
+                  Property equity — <span className="text-foreground font-medium mh-amount">{formatAUD(propertyEquity)}</span>
                 </Label>
                 <Slider
                   aria-label="Property equity" value={[propertyEquity]}
