@@ -262,7 +262,7 @@ function WealthSummary() {
           <p className="mp-small" style={{ margin: 0 }}>{card.label}</p>
           <p className="mp-big mh-amount" style={{ marginTop: 4 }}>{card.value === undefined ? "—" : formatAUD(card.value)}</p>
           {card.change !== null && (
-            <p className="mp-change" data-tone={changeTone(card.change, { favourable: card.favourable })}>
+            <p className="mp-change mh-amount" data-tone={changeTone(card.change, { favourable: card.favourable })}>
               {card.change > 0 ? "+" : card.change < 0 ? "−" : ""}<span className="mh-amount">{formatAUD(Math.abs(card.change))}</span> past month
             </p>
           )}
