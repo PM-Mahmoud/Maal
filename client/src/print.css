@@ -1,0 +1,65 @@
+/* Print stylesheet: light, ink-friendly output for any page (HEL-207). */
+@media print {
+  @page { margin: 14mm; }
+
+  html, body, .mh, .mh-shell { background: #fff !important; color-scheme: light; }
+
+  .mh, .mh-shell, :root.dark .mh, :root.dark .mh-shell, html.dark .mh, html.dark .mh-shell {
+    --mh-bg: #FFFFFF;
+    --mh-card: #FFFFFF;
+    --mh-line: #DDDDDD;
+    --mh-line-strong: #B9BAB8;
+    --mh-btn-line: #777875;
+    --mh-ink: #000000;
+    --mh-muted: #3D3E3E;
+    --mh-faint: #4A4C4A;
+    --mh-chip: #F5F5F4;
+    --mh-hover: #FFFFFF;
+    --mh-good: #007758;
+    --mh-bad: #D14343;
+    --mh-btn: #020109;
+    --mh-btn-ink: #FFFFFF;
+    color-scheme: light;
+    color: #000;
+  }
+
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  body, .mh, .mh-shell { font-family: var(--mh-sans); }
+  h1, h2, h3, .mh-card-label { font-family: var(--mh-serif); }
+
+  /* Chrome that has no place on paper. */
+  .mh-side, .mh-topbar, .mn-tabs, header, nav, .rp-no-print, .rp-filter-btn, .mh-spark-btn,
+  [data-sonner-toaster], .rp-tabs, .rp-top .so-seg, .rp-viewby, .mx-adv, .mx-adv-pop-overlay, .mx-adv-pop, .rp-grid > aside, .mh-ask { display: none !important; }
+
+  .mh-shell { display: block !important; min-height: 0 !important; }
+  .mh-main, .mh-page { padding: 0 !important; max-width: none !important; }
+  .rp-grid { display: block !important; grid-template-columns: 1fr !important; }
+  .rp-grid > .mh-col { width: 100% !important; max-width: none !important; }
+
+  /* The disclaimer footer must stay. */
+  .mh-app-footer {
+    display: block !important;
+    border-top: 1px solid #000 !important;
+    margin-top: 16px; padding: 8px 0 !important;
+    font-size: 10px !important; color: #000 !important;
+  }
+  .mh-app-footer * { color: #000 !important; font-size: 10px !important; }
+
+  .mh-card {
+    box-shadow: none !important; border: 1px solid #ddd !important; background: #fff !important;
+    break-inside: auto;
+  }
+  tr, svg, img, canvas, .rp-strip > div { break-inside: avoid; }
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+
+  /* Sort buttons read as plain headings. */
+  .rp-sort {
+    border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important;
+    color: inherit !important; font: inherit !important;
+  }
+  .rp-sort svg { display: none; }
+
+  .rp-print-title { display: block; font-family: var(--mh-serif); font-size: 18px; margin: 0 0 12px; color: #000; }
+}

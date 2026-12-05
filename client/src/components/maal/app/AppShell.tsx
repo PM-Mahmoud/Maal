@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="mh-main flex-1 min-w-0"><SectionTabs /><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></main>
         {!isAdvisorRoute && <AdvisorPopup />}
-        <footer className="mh-gutter-x border-t border-[var(--mh-line)] py-4">
+        <footer className="mh-app-footer mh-gutter-x border-t border-[var(--mh-line)] py-4">
           <Disclaimer variant="inline" />
         </footer>
       </div>

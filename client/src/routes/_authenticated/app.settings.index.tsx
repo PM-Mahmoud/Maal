@@ -3,10 +3,12 @@ import { useState, type ReactNode } from "react";
 import { InviteFriendsCard } from "@/components/maal/app/InviteFriendsCard";
 import {
   UserCircle2, Bell, BadgeCheck, Lock, Landmark, CircleDollarSign, Gauge, Palette, LifeBuoy, FileText,
-  LogOut, Trash2, ChevronRight, Gift,
+  LogOut, Trash2, ChevronRight, Gift, Download,
 } from "lucide-react";
 import { useLogout } from "@/components/maal/app/Logout";
 import { OPEN_SUPPORT_EVENT } from "@/components/maal/app/AppShell";
+import { toast } from "sonner";
+import { downloadDataExport } from "@/components/maal/settings/dataExport";
 
 // Settings menu (Figma "Settings" → Account menu): grouped Account /
 // Preferences / Resources lists, invite offer on top, log out and delete at the
@@ -62,6 +64,20 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 function SettingsMenu() {
   const [showInvite, setShowInvite] = useState(false);
   const { logout: logOut, pending: loggingOut } = useLogout();
+  const [exporting, setExporting] = useState(false);
+
+  async function exportData() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await downloadDataExport();
+      toast.success("Your data export has downloaded");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : "Couldn't prepare your export. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <div className="ms-menu">
@@ -76,7 +92,17 @@ function SettingsMenu() {
         {showInvite && <div className="mt-3"><InviteFriendsCard /></div>}
       </section>
 
-      <Group label="Account">{ACCOUNT_ITEMS.map((e) => <Row key={e.href} entry={e} />)}</Group>
+      <Group label="Account">
+        {ACCOUNT_ITEMS.map((e) => <Row key={e.href} entry={e} />)}
+        <button type="button" className="ms-item" onClick={() => void exportData()} disabled={exporting} aria-busy={exporting}>
+          <Download aria-hidden />
+          <span>
+            Download my data
+            <span className="ms-item-sub">{exporting ? "Preparing your export…" : "A zip of CSVs: accounts, transactions, goals, assets and liabilities, budgets"}</span>
+          </span>
+          <ChevronRight className="ms-item-chev" aria-hidden />
+        </button>
+      </Group>
       <Group label="Preferences">{PREFERENCE_ITEMS.map((e) => <Row key={e.href} entry={e} />)}</Group>
       <Group label="Resources">
         <button type="button" className="ms-item" onClick={() => window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT))}>
