@@ -28,7 +28,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter } = require('../lib/rate-limiters');
+const { authLimiter, dataExportLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin } = require('../db/users');
 
 router.post('/auth/login', authLimiter, async (req, res) => {
@@ -935,6 +935,8 @@ router.get('/v1/cash-risks', require('../services/cash-risks').cashRiskHandler);
 router.post('/v1/monthly-closes/:month', require('../services/monthly-close').monthlyCloseHandler);
 router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthlyClosesHandler);
 router.post('/v1/financial-export', require('../services/financial-export').financialExportHandler);
+// Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
+router.get('/v1/data-export', dataExportLimiter, require('../services/data-export').defaultHandler());
 router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
 router.post('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
 router.post('/v1/account/deletion', require('../services/collaboration').deleteAccountHandler);
