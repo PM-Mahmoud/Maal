@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Gift, HelpCircle, Plus, Settings } from "lucide-react";
 import { NotificationBell } from "@/components/maal/app/NotificationBell";
+import { PrivacyToggle } from "@/components/maal/app/PrivacyToggle";
 import { OPEN_SUPPORT_EVENT } from "@/components/maal/app/AppShell";
 import { CONNECT_PATH } from "./NetWorthCard";
 
@@ -38,6 +39,7 @@ export function HomeHeader({ name }: { name: string }) {
           <button type="button" className="mh-iconbtn" onClick={() => router.history.push(CONNECT_PATH)} aria-label="Add account" title="Add account">
             <Plus aria-hidden />
           </button>
+          <span className="hidden md:inline-flex"><PrivacyToggle variant="home" /></span>
           <span className="hidden md:inline-flex"><NotificationBell /></span>
           <button type="button" className="mh-iconbtn hidden sm:inline-grid" onClick={() => window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT))}
             aria-label="Help and support" title="Help and support">

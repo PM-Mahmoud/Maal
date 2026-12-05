@@ -255,31 +255,31 @@ function OnboardingWizard() {
         )}
         {step === 1 && (
           <Field label="Annual income before tax (AUD)">
-            <input className={inp} inputMode="numeric" value={s.annual_income}
+            <input className={inp + " mh-amount"} inputMode="numeric" value={s.annual_income}
               onChange={(e) => u("annual_income", e.target.value)} placeholder="120000" />
           </Field>
         )}
         {step === 2 && (
           <Field label="Total super balance (AUD)">
-            <input className={inp} inputMode="numeric" value={s.super_balance}
+            <input className={inp + " mh-amount"} inputMode="numeric" value={s.super_balance}
               onChange={(e) => u("super_balance", e.target.value)} placeholder="85000" />
           </Field>
         )}
         {step === 3 && (
           <>
             <Field label="Investments — ETFs, shares, funds (AUD)">
-              <input className={inp} inputMode="numeric" value={s.investments_value}
+              <input className={inp + " mh-amount"} inputMode="numeric" value={s.investments_value}
                 onChange={(e) => u("investments_value", e.target.value)} placeholder="20000" />
             </Field>
             <Field label="Cash & savings (AUD)">
-              <input className={inp} inputMode="numeric" value={s.cash_balance}
+              <input className={inp + " mh-amount"} inputMode="numeric" value={s.cash_balance}
                 onChange={(e) => u("cash_balance", e.target.value)} placeholder="15000" />
             </Field>
           </>
         )}
         {step === 4 && (
           <Field label="HECS / HELP balance (AUD)">
-            <input className={inp} inputMode="numeric" value={s.hecs_balance}
+            <input className={inp + " mh-amount"} inputMode="numeric" value={s.hecs_balance}
               onChange={(e) => u("hecs_balance", e.target.value)} placeholder="0" />
           </Field>
         )}
@@ -302,7 +302,7 @@ function OnboardingWizard() {
                 onChange={(e) => u("retirement_age", e.target.value)} />
             </Field>
             <Field label="Monthly expenses (AUD)">
-              <input className={inp} inputMode="numeric" value={s.monthly_expenses}
+              <input className={inp + " mh-amount"} inputMode="numeric" value={s.monthly_expenses}
                 onChange={(e) => u("monthly_expenses", e.target.value)} placeholder="4500" />
             </Field>
           </>

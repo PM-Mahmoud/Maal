@@ -102,7 +102,7 @@ export function EditBudget({ transactions, excluded, budgets, custom, today, loa
             <form className="ss-card bd-mform" onSubmit={(e) => { e.preventDefault(); if (dirty) void save(); }}>
               <label className="bd-field">
                 <span>Monthly budget</span>
-                <span className="bd-field-in">$<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></span>
+                <span className="bd-field-in">$<input className="mh-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></span>
               </label>
               <button type="submit" className="mh-btn-ink" disabled={!dirty || busy}>{busy ? "Saving…" : "Save"}</button>
             </form>

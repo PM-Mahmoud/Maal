@@ -290,14 +290,14 @@ function BudgetPanel({ settings, total, onChange, onSaved, onReset, onError }: {
               <label className="sr-only" htmlFor="ss-amount">Monthly budget in AUD</label>
               <span className="ss-amount-field">
                 <span aria-hidden>$</span>
-                <input id="ss-amount" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="2,500" />
+                <input id="ss-amount" className="mh-amount" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="2,500" />
               </span>
               <button type="submit" className="ss-btn-sm ss-btn-ink" disabled={saving || !amount.trim()}>{saving ? "Saving…" : "Save"}</button>
               <button type="button" className="ss-btn-sm" onClick={() => setEditing(false)}>Cancel</button>
             </form>
           ) : (
             <span className="ss-setting-sub">
-              {total === null ? "Loading…" : total > 0 ? `${aud(total)} a month` : "No budget set yet"}
+              {total === null ? "Loading…" : total > 0 ? <><span className="mh-amount">{aud(total)}</span> a month</> : "No budget set yet"}
             </span>
           )}
         </div>

@@ -100,7 +100,7 @@ export function StatementImportDialog({ onClose, onImport }: {
                   <tr key={index}>
                     <td>{longDate(row.occurred_on)}</td>
                     <td>{row.description}</td>
-                    <td>{signedCents(Math.round(row.amount * 100))}</td>
+                    <td className="mh-amount">{signedCents(Math.round(row.amount * 100))}</td>
                   </tr>
                 ))}
               </tbody>

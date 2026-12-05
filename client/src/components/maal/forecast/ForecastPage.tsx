@@ -261,21 +261,21 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
               <>
                 <div><p className="fc-stat-label">Chance of success</p><p className="mh-big">{projection.success ? `${projection.success.probability}%` : "–"}</p>
                   <p className="fc-fine">Savings last to {future.age}{projection.summary.legacy ? " with your legacy" : ""} in {projection.success?.runs ?? 0} simulated markets</p></div>
-                <div><p className="fc-stat-label">Median net worth at {future.age}</p><p className="mh-big">{aud(projection.success?.band.at(-1)?.p50 ?? future.netWorth)}</p>
-                  <p className="fc-fine">Range {aud(projection.success?.band.at(-1)?.p10 ?? 0)} to {aud(projection.success?.band.at(-1)?.p90 ?? 0)} (10th–90th percentile)</p></div>
+                <div><p className="fc-stat-label">Median net worth at {future.age}</p><p className="mh-big mh-amount">{aud(projection.success?.band.at(-1)?.p50 ?? future.netWorth)}</p>
+                  <p className="fc-fine">Range <span className="mh-amount">{aud(projection.success?.band.at(-1)?.p10 ?? 0)} to {aud(projection.success?.band.at(-1)?.p90 ?? 0)}</span> (10th–90th percentile)</p></div>
               </>
             ) : mode === "cashflow" ? (
               <>
-                <div><p className="fc-stat-label">Cash flow this year</p><p className="mh-big">{signedAud(projection.rows[1]?.cashflow.net ?? 0)}</p>
+                <div><p className="fc-stat-label">Cash flow this year</p><p className="mh-big mh-amount">{signedAud(projection.rows[1]?.cashflow.net ?? 0)}</p>
                   <p className="fc-fine">Take-home pay and income less spending</p></div>
-                <div><p className="fc-stat-label">Cash flow in retirement</p><p className="mh-big">{signedAud(projection.rows.find((r) => r.phase === "retired")?.cashflow.net ?? 0)}</p>
+                <div><p className="fc-stat-label">Cash flow in retirement</p><p className="mh-big mh-amount">{signedAud(projection.rows.find((r) => r.phase === "retired")?.cashflow.net ?? 0)}</p>
                   <p className="fc-fine">First retirement year, before drawing on savings{projection.summary.agePensionStartAge ? `; Age Pension from ${projection.summary.agePensionStartAge}` : ""}</p></div>
               </>
             ) : (
               <>
-                <div><p className="fc-stat-label">Current net worth</p><p className="mh-big">{aud(projection.current.netWorth)}</p></div>
-                <div><p className="fc-stat-label">Future net worth at {future.age}</p><p className="mh-big">{aud(future.netWorth)}</p>
-                  <p className="mh-delta" data-tone={tone}>{signedAud(future.change)}{future.changePct != null && ` (${pct(future.changePct)})`}</p></div>
+                <div><p className="fc-stat-label">Current net worth</p><p className="mh-big mh-amount">{aud(projection.current.netWorth)}</p></div>
+                <div><p className="fc-stat-label">Future net worth at {future.age}</p><p className="mh-big mh-amount">{aud(future.netWorth)}</p>
+                  <p className="mh-delta" data-tone={tone}><span className="mh-amount">{signedAud(future.change)}</span>{future.changePct != null && ` (${pct(future.changePct)})`}</p></div>
               </>
             )}
           </div>
