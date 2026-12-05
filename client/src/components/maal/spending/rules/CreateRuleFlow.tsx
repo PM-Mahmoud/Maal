@@ -517,7 +517,7 @@ function MatchRow({ item, muted, trailing }: { item: MatchItem; muted?: boolean;
         <span className="cr-txn-name">{item.description || "Transaction"}</span>
         <span className="cr-txn-date">{auDate(item.post_date)}{item.status === "pending" ? " · Pending" : ""}</span>
       </span>
-      <span className={`cr-txn-amt${item.amount > 0 ? " is-in" : ""}`}>{txnAmount(item.amount)}</span>
+      <span className={`cr-txn-amt mh-amount${item.amount > 0 ? " is-in" : ""}`}>{txnAmount(item.amount)}</span>
       {trailing}
     </li>
   );

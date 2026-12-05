@@ -101,13 +101,13 @@ export function VestingChart({ points, todayMonth }: { points: SchedulePoint[]; 
             <>
               <div className="eq-tooltip-row eq-tooltip-head"><span>New units vesting</span><span>Value</span></div>
               {p.events.map((e) => (
-                <div key={e.grantId} className="eq-tooltip-row"><span>{e.grantRef}: {plural(e.units, "unit")}</span><span>{audCents(e.value)}</span></div>
+                <div key={e.grantId} className="eq-tooltip-row"><span>{e.grantRef}: <span className="mh-amount">{plural(e.units, "unit")}</span></span><span className="mh-amount">{audCents(e.value)}</span></div>
               ))}
-              <div className="eq-tooltip-row"><span>Monthly total<small>{plural(p.monthUnits, "unit")}</small></span><span>{audCents(p.monthValue)}</span></div>
+              <div className="eq-tooltip-row"><span>Monthly total<small className="mh-amount">{plural(p.monthUnits, "unit")}</small></span><span className="mh-amount">{audCents(p.monthValue)}</span></div>
             </>
           )}
           {!p.events.length && <p className="eq-tooltip-none">Nothing vests this month.</p>}
-          <div className="eq-tooltip-row eq-tooltip-strong"><span>Total vested<small>{plural(p.vested, "unit")}</small></span><span>{audCents(p.vestedValue)}</span></div>
+          <div className="eq-tooltip-row eq-tooltip-strong"><span>Total vested<small className="mh-amount">{plural(p.vested, "unit")}</small></span><span className="mh-amount">{audCents(p.vestedValue)}</span></div>
         </div>
       )}
       <ul className="eq-legend">

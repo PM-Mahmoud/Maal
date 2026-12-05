@@ -123,7 +123,7 @@ function Money({ id, label, value, onChange, hint, suffix }: { id: string; label
       <label htmlFor={id}>{label}</label>
       <div className="fc-input">
         {!suffix && <span aria-hidden>$</span>}
-        <input id={id} inputMode="decimal" value={value == null ? "" : String(value)} onChange={(e) => onChange(Number(e.target.value.replace(/[^\d.]/g, "")) || 0)} />
+        <input id={id} className={suffix ? undefined : "mh-amount"} inputMode="decimal" value={value == null ? "" : String(value)} onChange={(e) => onChange(Number(e.target.value.replace(/[^\d.]/g, "")) || 0)} />
         {suffix && <span aria-hidden>{suffix}</span>}
       </div>
       {hint && <small>{hint}</small>}
@@ -158,7 +158,7 @@ function IntroPreview() {
     <div className="fw-preview">
       <div className="fw-preview-card">
         <p className="fc-label">Scenario 1 · Buy a home</p>
-        <div className="fw-preview-stats"><div><small>Current net worth</small><strong>$156,000</strong></div><div><small>Net worth at 92</small><strong>$1,180,000</strong></div></div>
+        <div className="fw-preview-stats"><div><small>Current net worth</small><strong className="mh-amount">$156,000</strong></div><div><small>Net worth at 92</small><strong className="mh-amount">$1,180,000</strong></div></div>
         <svg viewBox="0 0 300 100" aria-hidden><path d="M0,80 L30,74 L60,70 L90,58 L120,64 L150,44 L180,36 L210,24 L240,20 L270,28 L300,38" className="fw-preview-line" /></svg>
         <div className="fw-preview-tabs"><span data-on>Net worth</span><span>Cash flow</span><span>Success %</span></div>
         <p className="fw-preview-sum">Your net worth steadily grows until retirement, then gradually draws down. <span className="fc-example fw-ex">Example</span></p>
@@ -224,7 +224,7 @@ function Accounts({ setup, onNext }: { setup: Setup; onNext: () => void }) {
               <h2><InstitutionLogo name={g.institution} size={24} />{g.institution}</h2>
               <ul>
                 {g.accounts.map((a, k) => (
-                  <li key={k}><span>{a.label}<small> · {KIND_LABEL[a.kind] ?? a.kind}</small></span><span className="fc-num">{aud(a.balance)}</span></li>
+                  <li key={k}><span>{a.label}<small> · {KIND_LABEL[a.kind] ?? a.kind}</small></span><span className="fc-num mh-amount">{aud(a.balance)}</span></li>
                 ))}
               </ul>
             </section>
@@ -308,7 +308,7 @@ function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partia
                 <div key={m.key} className="fw-bar"><span style={{ height: `${Math.max(2, (m.expenses / max) * 100)}%` }} title={`${label(m.key)}: ${aud(m.expenses)}`} /><small>{label(m.key).slice(0, 1)}</small></div>
               ))}
             </div>
-            <dl className="fw-totals"><div><dt>Total expenses</dt><dd>{aud(total)}</dd></div><div><dt>Average per month</dt><dd>{aud(avg)}</dd></div></dl>
+            <dl className="fw-totals"><div><dt>Total expenses</dt><dd className="mh-amount">{aud(total)}</dd></div><div><dt>Average per month</dt><dd className="mh-amount">{aud(avg)}</dd></div></dl>
           </>
         )}
       </section>
@@ -328,7 +328,7 @@ function Liabilities({ setup, onNext }: { setup: Setup; onNext: () => void }) {
       {setup.liabilities.length ? (
         <ul className="fw-debts">
           {setup.liabilities.map((d, k) => (
-            <li key={k}><span>{d.label}<small> · {DEBT_LABEL[d.kind] ?? "Debt"}{d.interestRate ? ` · ${d.interestRate}%` : ""}</small></span><span className="fc-num">{aud(d.balance)}</span></li>
+            <li key={k}><span>{d.label}<small> · {DEBT_LABEL[d.kind] ?? "Debt"}{d.interestRate ? ` · ${d.interestRate}%` : ""}</small></span><span className="fc-num mh-amount">{aud(d.balance)}</span></li>
           ))}
         </ul>
       ) : (

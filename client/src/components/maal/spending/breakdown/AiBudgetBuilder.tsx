@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, CircleCheck, PieChart, Sparkles, X } from "lucide-react";
 import { potentialSavings, type Suggestion, type SuggestFact } from "../../../../../../shared/spending-breakdown.mjs";
@@ -164,7 +164,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
               {wording?.summary && (
                 <div className="bd-ai-box">
                   <p className="bd-ai-eyebrow">What this means</p>
-                  <p>{wording.summary}</p>
+                  <p className={hasMoney(wording.summary) ? "mh-amount" : undefined}>{wording.summary}</p>
                 </div>
               )}
               <button type="button" className="bd-ai-primary" onClick={() => go("suggested")}>Continue</button>
@@ -177,9 +177,9 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
               <p className="bd-ai-big mh-amount">{aud(s.suggested)}</p>
               <MonthsChart s={s} />
               <div className="bd-ai-box">
-                <p className="bd-ai-eyebrow">Why {aud(s.suggested)}?</p>
+                <p className="bd-ai-eyebrow">Why <span className="mh-amount">{aud(s.suggested)}</span>?</p>
                 <ul className="bd-ai-why">
-                  {(wording?.why?.length ? wording.why : ruleWhy(s)).map((w) => <li key={w}>{w}</li>)}
+                  {(wording?.why?.length ? wording.why : ruleWhy(s)).map((w, i) => <li key={i} className={typeof w === "string" && hasMoney(w) ? "mh-amount" : undefined}>{w}</li>)}
                 </ul>
               </div>
               {data?.wording_status === "plan" && <UsageLimitPrompt message="Join Maal to get a written explanation alongside your suggested budget." />}
@@ -191,7 +191,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
           {step === "finalise" && s && (
             <div className="bd-ai-flow">
               <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title">Fine-tune your budget</h1>
-              <p className="bd-ai-lede">{s.avgIncome > 0 ? `Based on your average income of ${aud(s.avgIncome)}, here’s a range to aim for.` : "Here’s a range to aim for, based on what you usually spend."}</p>
+              <p className="bd-ai-lede">{s.avgIncome > 0 ? <>Based on your average income of {A(s.avgIncome)}, here’s a range to aim for.</> : "Here’s a range to aim for, based on what you usually spend."}</p>
               <Slider s={s} value={value} onChange={setValue} />
               <Savings s={s} value={value} />
               {err && <ErrorLine>{err}</ErrorLine>}
@@ -202,7 +202,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
           {step === "done" && (
             <div className="bd-ai-center">
               <CircleCheck aria-hidden className="bd-ai-mark" />
-              <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title">Your budget is set at {aud(value)}</h1>
+              <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title">Your budget is set at {A(value)}</h1>
               <p className="bd-ai-lede">Add category budgets to keep the big ones in check.</p>
               <div className="bd-ai-actions">
                 <button type="button" className="bd-ai-primary" onClick={() => go("categories")}>Set category budgets</button>
@@ -227,7 +227,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
                         <span className="bd-trunc">{c.group}</span>
                         <span className="bd-ai-catsub">usually <span className="mh-amount">{aud(s?.categories[i]?.average ?? 0)}</span> a month</span>
                       </span>
-                      <span className="bd-ai-money">$<input inputMode="decimal" value={c.budget} disabled={!c.on} aria-label={`${c.group} monthly budget`}
+                      <span className="bd-ai-money">$<input className="mh-amount" inputMode="decimal" value={c.budget} disabled={!c.on} aria-label={`${c.group} monthly budget`}
                         onChange={(e) => setCats((l) => l.map((x, j) => (j === i ? { ...x, budget: e.target.value } : x)))} /></span>
                     </li>
                   ))}
@@ -263,23 +263,26 @@ function factTitle(f: SuggestFact) {
     case "uncategorised": return "A lot sits in Other";
   }
 }
-function factText(f: SuggestFact) {
+/** Model wording is free text, so a line that quotes a dollar figure is blurred whole in privacy mode. */
+const hasMoney = (s: string) => /\$\s?\d/.test(s);
+const A = (n: number) => <span className="mh-amount">{aud(n)}</span>;
+function factText(f: SuggestFact): ReactNode {
   switch (f.id) {
     case "no_income": return `Maal didn’t see any income in your connected accounts over ${f.months} month${f.months === 1 ? "" : "s"}. If your pay lands in another account, connecting it gives a truer picture.`;
-    case "negative_cash_flow": return `In ${f.negativeMonths} of ${f.months} months more went out than came in, about ${aud(f.shortfall)} a month on average.`;
-    case "saving": return `On average ${aud(f.savings)} a month stayed unspent, about ${Math.round(f.rate)}% of your income.`;
-    case "top_category": return `About ${aud(f.average)} a month, or ${Math.round(f.share)}% of your spending.`;
-    case "uncategorised": return `About ${aud(f.average)} a month (${Math.round(f.share)}%) isn’t categorised, which makes it harder to see where to save.`;
+    case "negative_cash_flow": return <>In {f.negativeMonths} of {f.months} months more went out than came in, about {A(f.shortfall)} a month on average.</>;
+    case "saving": return <>On average {A(f.savings)} a month stayed unspent, about {Math.round(f.rate)}% of your income.</>;
+    case "top_category": return <>About {A(f.average)} a month, or {Math.round(f.share)}% of your spending.</>;
+    case "uncategorised": return <>About {A(f.average)} a month ({Math.round(f.share)}%) isn’t categorised, which makes it harder to see where to save.</>;
   }
 }
 /** The arithmetic behind the suggestion, in words (used when there's no model wording). */
-function ruleWhy(s: Suggestion): string[] {
-  const out = [`You usually spend about ${aud(s.avgExpenses)} a month.`];
+function ruleWhy(s: Suggestion): ReactNode[] {
+  const out: ReactNode[] = [<>You usually spend about {A(s.avgExpenses)} a month.</>];
   // Same test as suggestBudget(): spending at or under 80% of income stays put.
-  if (s.avgIncome > 0 && s.avgIncome * 0.8 >= s.avgExpenses) out.push(`That already leaves at least 20% of your ${aud(s.avgIncome)} income unspent, so the budget keeps your spending where it is.`);
+  if (s.avgIncome > 0 && s.avgIncome * 0.8 >= s.avgExpenses) out.push(<>That already leaves at least 20% of your {A(s.avgIncome)} income unspent, so the budget keeps your spending where it is.</>);
   else if (s.avgIncome > 0) out.push(`Maal aims for spending at about 80% of your income, without asking you to cut more than 15% in one go.`);
   else out.push("With no income to compare against, Maal suggests trimming your usual spending by up to 15%.");
-  out.push(`Anywhere between ${aud(s.range.min)} and ${aud(s.range.max)} is a sensible place to start.`);
+  out.push(<>Anywhere between {A(s.range.min)} and {A(s.range.max)} is a sensible place to start.</>);
   return out;
 }
 
