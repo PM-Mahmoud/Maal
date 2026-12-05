@@ -1,0 +1,1 @@
+import{j as e}from"./index-BI_8lcmB.js";function r({title:a,actions:s}){return e.jsx("header",{className:"mn-tabs mp-head",children:e.jsxs("div",{className:"mp-head-row",children:[e.jsx("h1",{className:"mn-tabs-title mp-title",children:a}),s&&e.jsx("div",{className:"mp-head-actions",children:s})]})})}export{r as P};
