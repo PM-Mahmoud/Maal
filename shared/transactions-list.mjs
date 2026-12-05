@@ -14,6 +14,8 @@
 // flags. Those flags are read defensively: absent means "not hidden" and
 // "not reviewed", and the matching filters only appear when the data has them.
 
+import { effectiveTransactions } from "./transaction-splits.mjs";
+
 const pad2 = (n) => String(n).padStart(2, "0");
 
 /** Signed amount as a finite number (strings like "-12.50" or "$1,200" accepted). */
@@ -167,6 +169,62 @@ export function sortTransactions(rows, key = "date", dir = "desc") {
     merchant: (a, b) => norm(a.merchant || a.description).localeCompare(norm(b.merchant || b.description)),
   }[key] || byDate;
   return [...(rows || [])].sort((a, b) => sign * cmp(a, b) || -byDate(a, b));
+}
+
+// ---------------------------------------------------------------------------
+// Day headers (HEL-206): date-sorted rows grouped under "Tue 3 December · −$1,950.00"
+// ---------------------------------------------------------------------------
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/**
+ * "Tue 3 December" for "YYYY-MM-DD" (the year is added when it isn't
+ * `currentYear`); "No date" for null. Fixed names, so it never depends on the
+ * runtime's locale data.
+ */
+export function dayLabel(day, currentYear = null) {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return "No date";
+  const [y, m, d] = day.split("-").map(Number);
+  const weekday = WEEKDAYS[new Date(y, m - 1, d).getDay()];
+  return `${weekday} ${d} ${MONTHS[m - 1]}${currentYear != null && y !== currentYear ? ` ${y}` : ""}`;
+}
+
+/**
+ * Each day's net (money in minus money out, in dollars, cent-exact) across
+ * `rows`, keyed by "YYYY-MM-DD" (rows without a date under ""). Counts what
+ * spending counts: hidden transactions are left out and a split transaction
+ * contributes only its visible parts (shared/transaction-splits.mjs).
+ */
+export function dayTotals(rows) {
+  const cents = new Map();
+  for (const e of effectiveTransactions(rows || [])) {
+    const k = dayOf(e) || "";
+    cents.set(k, (cents.get(k) || 0) + toCents(amountOf(e)));
+  }
+  const out = new Map();
+  for (const [k, c] of cents) out.set(k, c / 100);
+  return out;
+}
+
+/**
+ * Group date-sorted `rows` into consecutive days: [{ day, net, rows }]. The
+ * net comes from `allRows` (default `rows`), so a day cut off by paging still
+ * shows its full total. Every row (hidden ones too) stays listed under its day.
+ */
+export function groupByDay(rows, allRows = rows) {
+  const totals = dayTotals(allRows);
+  const groups = [];
+  let cur = null;
+  for (const t of rows || []) {
+    const day = dayOf(t);
+    if (!cur || cur.day !== day) {
+      cur = { day, net: totals.get(day || "") || 0, rows: [] };
+      groups.push(cur);
+    }
+    cur.rows.push(t);
+  }
+  return groups;
 }
 
 /**
