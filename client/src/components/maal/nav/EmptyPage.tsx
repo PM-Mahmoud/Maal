@@ -12,7 +12,7 @@ export function EmptyPage({ title }: { title: string }) {
         <p className="mn-empty-text">This page is being designed. Check back soon.</p>
       </div>
       <p className="mn-empty-disclaimer">
-        Maal does not provide financial advice. Any information provided by Maal is for educational purposes only.
+        HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only.
         You should do your own research. Investing is risky and you can lose all of your money.
       </p>
     </div>

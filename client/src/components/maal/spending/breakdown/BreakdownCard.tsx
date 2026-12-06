@@ -85,7 +85,7 @@ export function BreakdownCard({
   return (
     <HomeCard label="Category breakdown" labelId="bd-cat-label" className="bd-cat" bodyClassName="bd-cat-body"
       actions={<>
-        <AskSparkButton label="Ask Maal about this breakdown" question={`Looking at my spending by category ${when}, which categories stand out and where could I realistically spend less?`} />
+        <AskSparkButton label="Ask HelloMaal about this breakdown" question={`Looking at my spending by category ${when}, which categories stand out and where could I realistically spend less?`} />
         <button type="button" className="mh-spark-btn bd-ink-btn" onClick={onManage} aria-label="Manage categories" title="Manage categories"><Settings2 aria-hidden /></button>
       </>}>
       {tabs}
@@ -168,10 +168,10 @@ export function BreakdownCard({
           ) : budgets.length === 0 ? (
             <div className="bd-budget-empty">
               <p className="bd-serif">Create your budget</p>
-              <p className="mh-muted mh-small m-0">Set a monthly budget to stay on top of your spending. Maal can suggest one from your last three months.</p>
+              <p className="mh-muted mh-small m-0">Set a monthly budget to stay on top of your spending. HelloMaal can suggest one from your last three months.</p>
               <Gauge pct={0} />
               <div className="bd-btn-row">
-                <button type="button" className="mh-btn-ink" onClick={onAi}><Sparkles aria-hidden size={15} /> Create a budget with Maal</button>
+                <button type="button" className="mh-btn-ink" onClick={onAi}><Sparkles aria-hidden size={15} /> Create a budget with HelloMaal</button>
                 <button type="button" className="mh-btn-outline" onClick={onEditBudget}><Pencil aria-hidden /> Set it myself</button>
               </div>
             </div>

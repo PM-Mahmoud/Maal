@@ -157,7 +157,7 @@ export function WelcomeState({ onPick, disabled, compact }: { onPick: (q: string
     <div className="mx-adv-welcome" style={compact ? { minHeight: 0, padding: "20px 8px" } : undefined}>
       <Sparkle className="size-6 mx-adv-sparkle" fill="currentColor" aria-hidden="true" />
       <h2 className="mx-adv-welcome-title">
-        Your Maal <em>money advisor</em><br />is ready to help you.
+        Your HelloMaal <em>money advisor</em><br />is ready to help you.
       </h2>
       <div className="mx-adv-chips">
         {ADVISOR_SUGGESTIONS.map((s) => (
@@ -176,7 +176,7 @@ export function MemoryHint({ onOpenMemory }: { onOpenMemory: () => void }) {
   return (
     <div className="mx-adv-hint">
       <span>
-        Maal remembers what matters from your chats.{" "}
+        HelloMaal remembers what matters from your chats.{" "}
         <button type="button" className="mx-adv-linkish" onClick={onOpenMemory}>Review your financial memory</button>
       </span>
       <button type="button" className="mx-adv-icon-btn" style={{ width: 28, height: 28 }} aria-label="Dismiss tip"
@@ -243,7 +243,7 @@ export function Composer({
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onSubmit(); }
           }}
           placeholder="Ask anything…"
-          aria-label="Ask Maal a question about your money"
+          aria-label="Ask HelloMaal a question about your money"
         />
         {voiceSupported && (
           <button type="button" className="mx-adv-icon-btn mx-adv-mic" data-on={listening} onClick={toggleVoice}
@@ -388,8 +388,8 @@ export function ChatConversation({
   }
 
   function download() {
-    const lines = messagesRef.current.map((m) => (m.role === "user" ? "You" : "Maal") + ":\n" + m.content).join("\n\n");
-    const blob = new Blob([lines + "\n\n---\nMaal does not provide financial advice. Any information provided by Maal is for educational purposes only.\n"], { type: "text/plain;charset=utf-8" });
+    const lines = messagesRef.current.map((m) => (m.role === "user" ? "You" : "HelloMaal") + ":\n" + m.content).join("\n\n");
+    const blob = new Blob([lines + "\n\n---\nMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only.\n"], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `maal-chat-${threadId}.txt`;
@@ -449,7 +449,7 @@ export function ChatConversation({
         {messages.length === 0 && <MemoryHint onOpenMemory={onOpenMemory} />}
         <Composer value={input} onChange={onInput} onSubmit={() => submit(input)} busy={busy} onStop={() => abortRef.current?.abort()} inputRef={inputRef} />
         <p className="mx-adv-foot-note">
-          Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
+          HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
         </p>
       </div>
     </div>

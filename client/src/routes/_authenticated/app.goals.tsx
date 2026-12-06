@@ -66,7 +66,7 @@ function GoalsPage() {
         actions={<button type="button" onClick={openCreate} className="mh-btn-ink mp-btn-sm"><Plus aria-hidden /> Add goal</button>}
       />
       <div className="mp-body">
-        <p className="mp-lede">Set targets and let Maal keep score automatically.</p>
+        <p className="mp-lede">Set targets and let HelloMaal keep score automatically.</p>
 
         <div className="mp-pills" role="group" aria-label="Filter goals">
           {TABS.map((t) => {
@@ -262,7 +262,7 @@ function GoalModal({ initial, onClose, onSave }: {
         <div className="mp-dialog-head">
           <div>
             <h2 id="goal-dialog-title" className="mp-h2">{initial ? "Edit goal" : "Create a goal"}</h2>
-            <p className="mp-hint" style={{ marginTop: 4 }}>Set up a goal and let Maal track it against your live position.</p>
+            <p className="mp-hint" style={{ marginTop: 4 }}>Set up a goal and let HelloMaal track it against your live position.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="mp-close"><X aria-hidden /></button>
         </div>

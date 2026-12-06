@@ -56,7 +56,7 @@ test('membership resolves to the yearly price with its first-year discount', () 
   assert.strictEqual(r.amount, 4999);
   assert.strictEqual(r.interval, 'year');
   assert.strictEqual(r.discount, 4500);
-  assert.strictEqual(r.plan.name, 'Maal Membership');
+  assert.strictEqual(r.plan.name, 'HelloMaal Membership');
 });
 
 test('membership is always yearly, whatever interval is passed', () => {

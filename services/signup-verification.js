@@ -41,8 +41,8 @@ async function requestSignup(req, { email, name, password, phone }) {
   if (user.email_verified) {
     sendEmail({
       to: user.email,
-      subject: 'Continue to Maal',
-      text: 'This address already has a Maal account. Sign in or request a reset link from the Maal sign-in page. If you did not request this email, you can ignore it.',
+      subject: 'Continue to HelloMaal',
+      text: 'This address already has a HelloMaal account. Sign in or request a reset link from the HelloMaal sign-in page. If you did not request this email, you can ignore it.',
     }).catch(error => console.error('[signup] Existing account email failed:', safeError(error)));
   } else {
     const code = String(randomInt(100000, 1000000));

@@ -535,7 +535,7 @@
       (currentValue ? (isLiability ? 'Edit liability' : 'Edit asset') : (isLiability ? 'Add a liability' : 'Add an asset')),
       '<div class="field"><label>Category</label><select id="mz-asset-field">' + opts + '</select></div>' +
       '<div class="field"><label>Current value (AUD)</label><input type="number" id="mz-asset-amount" min="0" step="100" placeholder="e.g. 40000"' + (currentValue ? ' value="' + currentValue + '"' : '') + '></div>' +
-      '<p style="font-size:0.75rem;color:var(--fg-faint);margin:0;">Updates your dashboard and Maal Score instantly.</p>',
+      '<p style="font-size:0.75rem;color:var(--fg-faint);margin:0;">Updates your dashboard and HelloMaal Score instantly.</p>',
       function (overlay) {
         var amountEl = $('#mz-asset-amount', overlay);
         clearFieldError(amountEl);
@@ -758,7 +758,7 @@
       openModal(
         'Connect ' + name,
         '<p style="font-size:0.85rem;color:var(--fg-muted);margin:0 0 0.8rem;">This is a demo of the Basiq (Consumer Data Right) flow. In production you would be redirected to ' + name + ' to approve read-only access.</p>' +
-        '<p style="font-size:0.75rem;color:var(--fg-faint);margin:0;">🔒 Maal can never move money. Access is revocable anytime.</p>',
+        '<p style="font-size:0.75rem;color:var(--fg-faint);margin:0;">🔒 HelloMaal can never move money. Access is revocable anytime.</p>',
         function () {
           fetch('/dashboard/accounts', {
             method: 'POST',
@@ -852,7 +852,7 @@
   if (radarCreate) {
     radarCreate.addEventListener('click', function () {
       var text = (($('#radar-text') || {}).value || '').trim();
-      if (!text) { toast('Describe what Maal should watch'); $('#radar-text').focus(); return; }
+      if (!text) { toast('Describe what HelloMaal should watch'); $('#radar-text').focus(); return; }
       var freqTab = $('#radar-freq .tab.active');
       var frequency = (freqTab ? freqTab.textContent.trim() : 'Daily').toLowerCase();
       radarCreate.disabled = true;
@@ -912,7 +912,6 @@
 
   /* ─── 7. Shared advisor chat (session-persistent via /dashboard/ask/*) ── */
   var _advisorSessionId = null; // persisted session for the Ask Maal page
-
   function makeChatSession(threadEl, opts) {
     // opts.persistent: if true, this session creates/resumes a server-side session
     var isPersistent = opts && opts.persistent;
@@ -930,7 +929,7 @@
     return function send(text) {
       bubble('user', text);
       history.push({ role: 'user', content: text });
-      var typing = bubble('assistant', 'Maal is thinking…');
+      var typing = bubble('assistant', 'HelloMaal is thinking…');
       typing.style.opacity = '0.6';
       typing.setAttribute('role', 'status');
       typing.setAttribute('aria-live', 'polite');
@@ -1198,7 +1197,7 @@
     }).join('');
     openModal(
       'Add figures from this document',
-      '<p style="font-size:0.82rem; color:var(--fg-muted); margin:0 0 0.9rem;">Maal read “' + escapeHtml(fname) +
+      '<p style="font-size:0.82rem; color:var(--fg-muted); margin:0 0 0.9rem;">HelloMaal read “' + escapeHtml(fname) +
         '”. Review the figures below and choose which to save to your profile. Nothing is saved until you confirm.</p>' +
       rows +
       '<p style="font-size:0.72rem; color:var(--fg-faint); margin:0.3rem 0 0;">Each selected value replaces the current balance for that category.</p>',

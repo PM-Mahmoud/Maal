@@ -11,10 +11,10 @@ import { useWaitlistGated, signupLink } from "../lib/waitlist";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Maal: Your interest-free ecosystem" },
-      { name: "description", content: "Maal brings your accounts, super, debt and net worth into one place, with a Maal Score, a plan and AI chat. Interest-free by default." },
-      { property: "og:title", content: "Maal: Your interest-free ecosystem" },
-      { property: "og:description", content: "Your accounts, super, debt and net worth in one place, with a Maal Score, a plan and AI chat." },
+      { title: "HelloMaal: Your interest-free ecosystem" },
+      { name: "description", content: "HelloMaal brings your accounts, super, debt and net worth into one place, with a HelloMaal Score, a plan and AI chat. Interest-free by default." },
+      { property: "og:title", content: "HelloMaal: Your interest-free ecosystem" },
+      { property: "og:description", content: "Your accounts, super, debt and net worth in one place, with a HelloMaal Score, a plan and AI chat." },
     ],
   }),
   component: Index,
@@ -79,7 +79,7 @@ function Index() {
       <header className={`v2-header${scrolled ? " is-scrolled" : ""}`}>
         <div className="v2-header-inner">
           <div style={{ display: "flex", alignItems: "center", gap: "2.5rem" }}>
-            <a href="/" className="v2-brand" aria-label="Maal home">
+            <a href="/" className="v2-brand" aria-label="HelloMaal home">
               <MaalLogo height={29} />
             </a>
             <nav className="v2-nav" aria-label="Main">
@@ -105,7 +105,7 @@ function Index() {
           <h1 className="v2-hero-h1">Your <em>interest-free</em> ecosystem</h1>
           <p className="v2-hero-sub">
             <strong>One place for your whole financial life.</strong> See your accounts, super, debt and net worth together,
-            get a Maal Score and a plan, and grow your money the profit-based way.
+            get a HelloMaal Score and a plan, and grow your money the profit-based way.
           </p>
           <div className="v2-hero-actions">
             <a href="/score" className="v2-btn v2-btn-light v2-btn-lg">Get your free score →</a>
@@ -117,7 +117,7 @@ function Index() {
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={ASK_PROMPTS[promptIdx]}
-              aria-label="Ask Maal a question"
+              aria-label="Ask HelloMaal a question"
               maxLength={300}
             />
             <button type="submit" aria-label="Ask">
@@ -130,7 +130,7 @@ function Index() {
 
       {/* Product preview */}
       <div className="v2-preview v2-wrap">
-        <div className="v2-preview-card" aria-label="Example Maal dashboard">
+        <div className="v2-preview-card" aria-label="Example HelloMaal dashboard">
           <div className="v2-panel">
             <div className="v2-panel-head">
               <span className="v2-kicker">Net worth</span>
@@ -153,7 +153,7 @@ function Index() {
           </div>
           <div className="v2-panel">
             <div className="v2-panel-head">
-              <span className="v2-kicker">Maal Score</span>
+              <span className="v2-kicker">HelloMaal Score</span>
               <span className="v2-tag">On track</span>
             </div>
             <div className="v2-ring">
@@ -175,7 +175,7 @@ function Index() {
             </div>
             <div className="v2-guide">
               <span className="v2-kicker">Your setup</span>
-              <p style={{ fontFamily: "var(--v2-serif)", fontSize: "1.35rem", marginTop: 4 }}>Make the most of Maal</p>
+              <p style={{ fontFamily: "var(--v2-serif)", fontSize: "1.35rem", marginTop: 4 }}>Make the most of HelloMaal</p>
               <div className="v2-guide-bar"><span className="on" /><span className="on" /><span /><span /></div>
             </div>
           </div>
@@ -187,10 +187,10 @@ function Index() {
         <div className="v2-wrap v2-reveal">
           <span className="v2-kicker">Everything in one place</span>
           <h2 className="v2-h2">Your money, finally<br />in one clear picture.</h2>
-          <p className="v2-lede">Not another budgeting app. Maal turns your accounts, super and debt into one number and a plan to move it, then helps you grow the profit-based way.</p>
+          <p className="v2-lede">Not another budgeting app. HelloMaal turns your accounts, super and debt into one number and a plan to move it, then helps you grow the profit-based way.</p>
           <div className="v2-grid v2-grid-2">
             <a href={signup.href} className="v2-card">
-              <span className="v2-kicker">Maal Score</span>
+              <span className="v2-kicker">HelloMaal Score</span>
               <h3>Your money in one number.</h3>
               <p>A 0–100 read across five pillars: savings, debt, super, wealth trajectory and protection.</p>
               <div className="v2-card-mock">
@@ -200,7 +200,7 @@ function Index() {
               </div>
             </a>
             <a href={signup.href} className="v2-card">
-              <span className="v2-kicker">Ask Maal</span>
+              <span className="v2-kicker">Ask HelloMaal</span>
               <h3>Ask anything, grounded in your data.</h3>
               <p>AI chat that answers with your real numbers, Australian tax and super rules, and plain English.</p>
               <div className="v2-card-mock">
@@ -244,13 +244,13 @@ function Index() {
             </div>
             <div className="v2-card">
               <span className="v2-step-num">02</span>
-              <h3>Get your Maal Score</h3>
+              <h3>Get your HelloMaal Score</h3>
               <p>A weighted 0–100 read of your financial health, with what’s helping and what’s holding you back.</p>
             </div>
             <div className="v2-card">
               <span className="v2-step-num">03</span>
               <h3>Improve, the interest-free way</h3>
-              <p>Ask Maal questions, let Radar watch for changes, and see profit-based ways to grow, so your score keeps climbing.</p>
+              <p>Ask HelloMaal questions, let Radar watch for changes, and see profit-based ways to grow, so your score keeps climbing.</p>
             </div>
           </div>
         </div>
@@ -259,16 +259,16 @@ function Index() {
       {/* Why Maal */}
       <section className="v2-section">
         <div className="v2-wrap v2-reveal">
-          <span className="v2-kicker">Why Maal</span>
+          <span className="v2-kicker">Why HelloMaal</span>
           <h2 className="v2-h2">Super, HECS and tax,<br />worked into every number.</h2>
           <div className="v2-why">
-            <div className="v2-why-item"><h3>Interest-free by default</h3><p>Maal analyses the debts you already have honestly, and points you to profit-based alternatives rather than new interest-bearing products.</p></div>
+            <div className="v2-why-item"><h3>Interest-free by default</h3><p>HelloMaal analyses the debts you already have honestly, and points you to profit-based alternatives rather than new interest-bearing products.</p></div>
             <div className="v2-why-item"><h3>Tax and super, kept current</h3><p>Super, HECS-HELP, EOFY and the ATO, with tax and super figures kept up to date for each financial year.</p></div>
-            <div className="v2-why-item"><h3>Secure and read-only</h3><p>Bank connections run through Basiq under the Consumer Data Right. Maal can never move your money, never stores your bank password and never sells your data.</p></div>
-            <div className="v2-why-item"><h3>Not a credit score</h3><p>A credit score exists for lenders. The Maal Score measures your whole financial wellbeing, and it exists for you.</p></div>
+            <div className="v2-why-item"><h3>Secure and read-only</h3><p>Bank connections run through Basiq under the Consumer Data Right. HelloMaal can never move your money, never stores your bank password and never sells your data.</p></div>
+            <div className="v2-why-item"><h3>Not a credit score</h3><p>A credit score exists for lenders. The HelloMaal Score measures your whole financial wellbeing, and it exists for you.</p></div>
           </div>
           <p className="v2-fine">
-            Maal’s score and insights are general and educational only, not personal financial advice. They don’t take into
+            HelloMaal’s score and insights are general and educational only, not personal financial advice. They don’t take into
             account your full financial situation. For advice tailored to you, speak with a licensed financial adviser.
           </p>
         </div>
@@ -281,14 +281,14 @@ function Index() {
           <h2 className="v2-h2">One membership.<br />Try it free for 14 days.</h2>
           <div className="v2-price" style={{ textAlign: "left" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="v2-kicker">Maal Membership</span>
+              <span className="v2-kicker">HelloMaal Membership</span>
               <span className="v2-tag">Limited time</span>
             </div>
             <div className="v2-price-amt"><span className="v2-price-big">$4.99</span><span className="v2-price-per">for your first year</span></div>
             <p className="v2-muted" style={{ marginTop: ".4rem" }}>Then $49.99/year. Starts with a 14-day free trial, no card needed. Cancel anytime.</p>
             <ul className="v2-list">
-              <li>Access to AI chat with Ask Maal</li>
-              <li>Your Maal Score, plan and net worth in one place</li>
+              <li>Access to AI chat with Ask HelloMaal</li>
+              <li>Your HelloMaal Score, plan and net worth in one place</li>
               <li>Open banking, tax &amp; super tools and retirement projections</li>
               <li>Profit-based investment options from our partners (coming soon, general information only)</li>
             </ul>
@@ -301,7 +301,7 @@ function Index() {
       <section className="v2-cta">
         <div className="v2-wrap v2-reveal">
           <h2>Stop guessing.<br /><em style={{ fontStyle: "italic" }}>Start knowing.</em></h2>
-          <p>Two minutes to your first Maal Score. No bank login, no card.</p>
+          <p>Two minutes to your first HelloMaal Score. No bank login, no card.</p>
           <div className="v2-hero-actions">
             <a href="/score" className="v2-btn v2-btn-light v2-btn-lg">Get your free score →</a>
           </div>
@@ -319,7 +319,7 @@ function Index() {
             <div>
               <p className="v2-kicker">Product</p>
               <ul>
-                <li><a href="/score">Free Maal Score</a></li>
+                <li><a href="/score">Free HelloMaal Score</a></li>
                 <li><a href="/financial-wellbeing-score">Financial wellbeing score</a></li>
                 <li><a href="/pricing">Pricing</a></li>
               </ul>
@@ -341,12 +341,12 @@ function Index() {
             </div>
           </div>
           <div className="v2-disclaimer">
-            <p>Maal connects to your bank accounts on a read-only basis through the Consumer Data Right (CDR). Every product and option Maal shows is interest-free by default. Maal provides general education, not personal financial advice.</p>
-            <p>DISCLAIMER: Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
-            <p>Maal Pty Ltd is not an Australian Financial Services Licensee. Information provided is general in nature and does not take into account your individual objectives, financial situation, or needs. Always consider seeking advice from a qualified financial adviser before making investment decisions. Past performance is not a reliable indicator of future performance.</p>
+            <p>HelloMaal connects to your bank accounts on a read-only basis through the Consumer Data Right (CDR). Every product and option HelloMaal shows is interest-free by default. HelloMaal provides general education, not personal financial advice.</p>
+            <p>DISCLAIMER: HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+            <p>HelloMaal Pty Ltd is not an Australian Financial Services Licensee. Information provided is general in nature and does not take into account your individual objectives, financial situation, or needs. Always consider seeking advice from a qualified financial adviser before making investment decisions. Past performance is not a reliable indicator of future performance.</p>
           </div>
           <div className="v2-footer-bottom">
-            <span>© {new Date().getFullYear()} Maal Pty Ltd.</span>
+            <span>© {new Date().getFullYear()} HelloMaal Pty Ltd.</span>
             <span>All amounts in AUD</span>
           </div>
         </div>

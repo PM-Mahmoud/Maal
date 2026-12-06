@@ -31,7 +31,7 @@ const GOALS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "debt", label: "Pay down debt", icon: <Wallet className="size-4" /> },
   { id: "super", label: "Grow my super", icon: <Landmark className="size-4" /> },
   { id: "invest", label: "Invest the profit-based way", icon: <Sprout className="size-4" /> },
-  { id: "ask", label: "Ask Maal anything", icon: <Sparkles className="size-4" /> },
+  { id: "ask", label: "Ask HelloMaal anything", icon: <Sparkles className="size-4" /> },
   { id: "unsure", label: "Not sure yet", icon: <Ellipsis className="size-4" /> },
 ];
 
@@ -118,7 +118,7 @@ function Welcome() {
 
         {step === "goals" && (
           <div className="wl-col">
-            <h1 className="wl-h1">Welcome to Maal{firstName ? `, ${firstName}` : ""}! Where would you like to start?</h1>
+            <h1 className="wl-h1">Welcome to HelloMaal{firstName ? `, ${firstName}` : ""}! Where would you like to start?</h1>
             <p className="wl-sub">Choose what matters most to you right now. You can change this later.</p>
             <div className="wl-options" role="group" aria-label="Your goals">
               {GOALS.map((g) => {
@@ -167,7 +167,7 @@ function Welcome() {
           <div className="wl-col">
             <h1 className="wl-h1">How did you hear about us?</h1>
             <p className="wl-sub">Please choose one option below.</p>
-            <div className="wl-options wl-options-tight" role="radiogroup" aria-label="How did you hear about Maal">
+            <div className="wl-options wl-options-tight" role="radiogroup" aria-label="How did you hear about HelloMaal">
               {HEARD.map(([id, label]) => (
                 <button key={id} type="button" role="radio" aria-checked={heard === id}
                   className={`wl-option wl-option-plain${heard === id ? " on" : ""}`} onClick={() => setHeard(id)}>
@@ -183,10 +183,10 @@ function Welcome() {
 
       {step !== "referral" && step !== "linked" && (
         <footer className="wl-foot">
-          <a href="/security" target="_blank" rel="noreferrer">Learn how Maal keeps your data safe</a>
+          <a href="/security" target="_blank" rel="noreferrer">Learn how HelloMaal keeps your data safe</a>
         </footer>
       )}
-      <p className="wl-disclaimer">Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+      <p className="wl-disclaimer">HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
     </div>
   );
 }

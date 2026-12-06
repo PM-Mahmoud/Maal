@@ -58,7 +58,7 @@ export function RiskAssessmentDialog({ questionnaire, initialAnswers, onClose, o
           <h2 id="mst-risk-title" style={{ marginTop: 18 }}>Let’s work out your risk profile</h2>
           <p className="mst-lede">
             {total} quick questions about your goals, timeframe and how you feel about ups and downs. It takes about two minutes,
-            and Maal uses the result to tailor the examples and explanations you see.
+            and HelloMaal uses the result to tailor the examples and explanations you see.
           </p>
         </div>
       </Dialog>

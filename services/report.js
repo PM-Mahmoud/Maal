@@ -81,7 +81,7 @@ function buildActionPlan(maal) {
     'Learn how compound growth shapes your super and long-term investments.',
   ];
   for (const g of generic) { if (plan.length >= 3) break; plan.push(g); }
-  plan.push('Keep your assets, debts and income up to date so your Maal Score reflects reality.');
+  plan.push('Keep your assets, debts and income up to date so your HelloMaal Score reflects reality.');
   plan.push('This report is educational only - do your own research and consider a licensed adviser for big decisions.');
   return plan.slice(0, 5);
 }
@@ -139,7 +139,7 @@ async function renderReportPdf({ user, maal, snap, retirement, actionPlan }) {
   };
   const rule = () => { y -= 4; page.drawLine({ start: { x: margin, y }, end: { x: 547, y }, thickness: 0.75, color: rgb(0.91, 0.91, 0.92) }); y -= 12; };
 
-  line('Maal', { size: 20, f: bold });
+  line('HelloMaal', { size: 20, f: bold });
   line('Your financial snapshot', { size: 13, color: grey, gap: 2 });
   line(new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) + '  ·  ' + sanitize(user && user.email ? user.email : ''), { size: 9, color: grey });
   rule();
@@ -171,7 +171,7 @@ async function renderReportPdf({ user, maal, snap, retirement, actionPlan }) {
   actionPlan.forEach((step, i) => line(`${i + 1}. ${step}`, { size: 10, gap: 5 }));
   rule();
 
-  line('Maal does not provide financial advice. Information is for educational purposes only.', { size: 8, color: grey, gap: 2 });
+  line('HelloMaal does not provide financial advice. Information is for educational purposes only.', { size: 8, color: grey, gap: 2 });
   line('You should do your own research. Investing is risky and you can lose all of your money.', { size: 8, color: grey });
 
   const bytes = await pdf.save();
@@ -216,7 +216,7 @@ async function renderResearchPdf({ user, question, body, quant, sources }) {
 
   // COVER
   page.drawRectangle({ x: 0, y: H - 6, width: W, height: 6, color: mint });
-  para('Maal Research', { size: 22, f: bold, gap: 2 });
+  para('HelloMaal Research', { size: 22, f: bold, gap: 2 });
   para('Education-only research report', { size: 11, color: grey, gap: 10 });
   para(sanitize(question), { size: 16, f: bold, gap: 6, lead: 6 });
   para(new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -308,14 +308,14 @@ async function renderResearchPdf({ user, question, body, quant, sources }) {
 
   // DISCLAIMER
   rule();
-  para('Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. '
+  para('HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. '
     + 'You should do your own research. Investing is risky and you can lose all of your money.', { size: 8, color: grey });
 
   // Running footer with page numbers on every page.
   const pages = pdf.getPages();
   pages.forEach((pg, i) => {
     pg.drawLine({ start: { x: margin, y: 50 }, end: { x: right, y: 50 }, thickness: 0.5, color: hair });
-    pg.drawText('Maal Research  -  education only', { x: margin, y: 38, size: 7.5, font, color: grey });
+    pg.drawText('HelloMaal Research  -  education only', { x: margin, y: 38, size: 7.5, font, color: grey });
     const label = `Page ${i + 1} of ${pages.length}`;
     pg.drawText(label, { x: right - font.widthOfTextAtSize(label, 7.5), y: 38, size: 7.5, font, color: grey });
   });

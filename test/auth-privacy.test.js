@@ -97,7 +97,7 @@ test('the lock transition issues one emailed token and stores only its hash', as
   assert.equal(userId, verifiedMember.id);
   assert.equal(maxAttempts, 5);
   assert.ok(expiresAt > Date.now());
-  const unlockEmail = delivered.find(({ subject }) => subject === 'Unlock your Maal account');
+  const unlockEmail = delivered.find(({ subject }) => subject === 'Unlock your HelloMaal account');
   const raw = new URL(unlockEmail.text.match(/https?:\/\/\S+\/unlock-account\?token=[0-9a-f]+/)[0]).searchParams.get('token');
   assert.equal(hashResetToken(raw), tokenHash);
   assert.notEqual(raw, tokenHash);

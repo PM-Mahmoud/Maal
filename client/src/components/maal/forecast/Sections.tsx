@@ -31,11 +31,11 @@ export function SummaryCard({ text, settings, events }: { text: string; settings
       <div className="fc-summary-head">
         <h3 id="fc-summary-label" className="fc-label"><Sparkles aria-hidden className="fc-spark" />Summary</h3>
         <button type="button" className="fc-text-btn" onClick={reword} disabled={state === "loading"}>
-          {state === "loading" ? "Wording…" : ai?.source === "ai" ? "Reword again" : "Reword with Maal AI"}
+          {state === "loading" ? "Wording…" : ai?.source === "ai" ? "Reword again" : "Reword with HelloMaal AI"}
         </button>
       </div>
       <p className="fc-summary-text">{ai?.text || text}</p>
-      {ai?.source === "ai" && <p className="fc-fine">Worded by Maal AI from your forecast’s own numbers.</p>}
+      {ai?.source === "ai" && <p className="fc-fine">Worded by HelloMaal AI from your forecast’s own numbers.</p>}
       {state === "limited" && <UsageLimitPrompt message={limit} />}
       {state === "error" && <p className="fc-fine" role="alert">Couldn’t reword the summary just now. The summary above is from your forecast.</p>}
     </section>
@@ -175,9 +175,9 @@ function GroupRow({ label, open, onToggle, values }: { label: string; open: bool
 // ─── FAQ ─────────────────────────────────────────────────────────────────────
 
 const FAQS = [
-  { q: "How does the forecast work?", a: "Maal starts from your current balances, then steps forward one year at a time: income after tax, Medicare and HELP repayments, your spending, super contributions at the Super Guarantee rate, investment growth and, from age 67, any Age Pension you would qualify for under the assets and income tests. All figures are in today’s dollars." },
+  { q: "How does the forecast work?", a: "HelloMaal starts from your current balances, then steps forward one year at a time: income after tax, Medicare and HELP repayments, your spending, super contributions at the Super Guarantee rate, investment growth and, from age 67, any Age Pension you would qualify for under the assets and income tests. All figures are in today’s dollars." },
   { q: "What are simulated markets?", a: "Markets don’t return the same amount every year. The success % runs your plan through 500 simulated sequences of returns (a Monte Carlo simulation) and counts how often your savings last to your planning age and meet any legacy you set." },
-  { q: "Is the forecast AI-generated?", a: "No. Every number comes from Maal’s forecast calculator using published Australian rules. You can ask Maal AI to reword the summary, and it may only use the numbers the calculator produced." },
+  { q: "Is the forecast AI-generated?", a: "No. Every number comes from HelloMaal’s forecast calculator using published Australian rules. You can ask HelloMaal AI to reword the summary, and it may only use the numbers the calculator produced." },
   { q: "Which Australian rules are included?", a: "Income tax and Medicare, HELP repayments, the Super Guarantee and concessional cap, super preservation age, the Age Pension assets and income tests with deeming, and ASFA retirement standards for lifestyle. Stamp duty, LMI and super minimum drawdowns are not modelled." },
   { q: "Is this financial advice?", a: "No. The forecast is an illustration for education. It doesn’t consider your full circumstances, and actual results will differ. Consider speaking with a licensed financial adviser before making decisions." },
 ];
@@ -215,9 +215,9 @@ export function FaqRow() {
 export function IllustrativeDisclaimer() {
   return (
     <div className="fc-disclaimer">
-      <p>The Maal forecast is hypothetical and based on the information you and your linked accounts provide. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
+      <p>The HelloMaal forecast is hypothetical and based on the information you and your linked accounts provide. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
       <p>All projections are illustrative and shown in today’s dollars. They assume long-run returns, inflation within the Reserve Bank’s target band and current tax, super and Age Pension rules, all of which change over time. Simulated markets do not reflect every possible outcome, and past returns do not guarantee future returns.</p>
-      <p>Maal does not estimate stamp duty, lenders mortgage insurance, fees or the tax on investment earnings outside super. Check the rules that apply to you with the ATO, Services Australia or your state revenue office, and consider advice from a licensed financial adviser before acting.</p>
+      <p>HelloMaal does not estimate stamp duty, lenders mortgage insurance, fees or the tax on investment earnings outside super. Check the rules that apply to you with the ATO, Services Australia or your state revenue office, and consider advice from a licensed financial adviser before acting.</p>
     </div>
   );
 }

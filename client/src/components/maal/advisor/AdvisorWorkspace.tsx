@@ -123,7 +123,7 @@ export function AdvisorWorkspace({
             >
               <PanelLeft className="size-5" />
             </button>
-            <span className="mx-adv-kicker">Maal advisor</span>
+            <span className="mx-adv-kicker">HelloMaal advisor</span>
           </div>
           <div className="mx-adv-header-actions">
             <button type="button" className="mx-adv-icon-btn" onClick={() => setShowRadar(true)} aria-label="Radar watches" title="Radar watches">
@@ -183,7 +183,7 @@ export function AdvisorWorkspace({
                 <MemoryHint onOpenMemory={() => setShowMemory(true)} />
                 <Composer value={newInput} onChange={setNewInput} onSubmit={() => startWith(newInput)} busy={starting} autoFocus={variant === "popup"} />
                 <p className="mx-adv-foot-note">
-                  Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
+                  HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
                 </p>
               </div>
             </div>

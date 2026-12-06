@@ -146,8 +146,8 @@ function Intro({ onNext }: { onNext: () => void }) {
         <li><CalendarHeart aria-hidden /><div><strong>Add life’s big moments</strong><p>From buying a home to having a child, see how each event could change your path.</p></div></li>
         <li><Gauge aria-hidden /><div><strong>Pressure-test your plans</strong><p>Simulated markets estimate how likely your savings are to last.</p></div></li>
       </ul>
-      <p className="fc-fine">Illustration only. Maal doesn’t guarantee results. The forecast uses current Australian tax, super and Age Pension rules; the method is explained in the FAQ on the Forecast page.</p>
-      <div className="fw-note"><ShieldCheck aria-hidden /><span>Education only. Maal doesn’t provide financial advice or recommend products.</span></div>
+      <p className="fc-fine">Illustration only. HelloMaal doesn’t guarantee results. The forecast uses current Australian tax, super and Age Pension rules; the method is explained in the FAQ on the Forecast page.</p>
+      <div className="fw-note"><ShieldCheck aria-hidden /><span>Education only. HelloMaal doesn’t provide financial advice or recommend products.</span></div>
       <Continue onClick={onNext} label="Get started" />
     </>
   );

@@ -8,14 +8,14 @@ import { AskSparkButton, HomeCard } from "./HomeCard";
 /** Maal Score summary — the single 0–100 composite, with its pillars. */
 export function MaalScoreCard({ score, error }: { score: MaalScore | null; error?: boolean }) {
   return (
-    <HomeCard label="Maal Score" to="/app/action-plan" labelId="mh-score-label"
-      actions={score?.hasData ? <AskSparkButton label="Ask Maal how to lift your score" question="What are the two most useful things I could do to lift my Maal Score?" /> : undefined}>
+    <HomeCard label="HelloMaal Score" to="/app/action-plan" labelId="mh-score-label"
+      actions={score?.hasData ? <AskSparkButton label="Ask HelloMaal how to lift your score" question="What are the two most useful things I could do to lift my HelloMaal Score?" /> : undefined}>
       {!score ? (
         error ? <p className="mh-muted mh-small m-0">Your score couldn’t load right now.</p>
           : <div className="mh-skel" style={{ height: 64 }} />
       ) : !score.hasData ? (
         <>
-          <p className="mh-serif-title" style={{ fontSize: 22 }}>Get your Maal Score.</p>
+          <p className="mh-serif-title" style={{ fontSize: 22 }}>Get your HelloMaal Score.</p>
           <p className="mh-muted mh-small mt-2">Add your income, super and balances for a score out of 100 and a plan to lift it.</p>
           <Link to="/app/onboarding" className="mh-btn-ink mh-btn-ink--block mt-4">Add my details</Link>
         </>
@@ -26,7 +26,7 @@ export function MaalScoreCard({ score, error }: { score: MaalScore | null; error
             <span className="mh-muted">of 100</span>
             {score.band && <span className="mh-badge ml-auto">{score.band}</span>}
           </div>
-          <div className="mh-bar mt-4" role="img" aria-label={`Maal Score ${Math.round(score.score)} out of 100`}>
+          <div className="mh-bar mt-4" role="img" aria-label={`HelloMaal Score ${Math.round(score.score)} out of 100`}>
             <i style={{ width: `${Math.max(0, Math.min(100, score.score))}%` }} />
           </div>
           {score.pillars.length > 0 && (
@@ -63,7 +63,7 @@ export function MarketWatchCard() {
 
   return (
     <HomeCard label="Market watch" to="/app/invest" labelId="mh-mkt-label"
-      actions={<AskSparkButton label="Ask Maal about today’s markets" question="What's moving markets today and does any of it matter for my portfolio?" />}>
+      actions={<AskSparkButton label="Ask HelloMaal about today’s markets" question="What's moving markets today and does any of it matter for my portfolio?" />}>
       {error ? (
         <p className="mh-muted mh-small m-0">Market data is unavailable right now. Check back shortly.</p>
       ) : !items ? (

@@ -118,7 +118,7 @@ export function EquityPage({ tab }: { tab: "overview" | "portfolio" }) {
                 <DialogPrimitive.Title className="eq-eyebrow">Delete grant</DialogPrimitive.Title>
                 <DialogPrimitive.Close className="eq-iconbtn" aria-label="Close"><X aria-hidden /></DialogPrimitive.Close>
               </header>
-              <div className="eq-form-body"><p id="eq-del-text" className="eq-lead">Delete {confirm.grant_ref}? This removes the grant and its vesting from Maal. It can't be undone.</p></div>
+              <div className="eq-form-body"><p id="eq-del-text" className="eq-lead">Delete {confirm.grant_ref}? This removes the grant and its vesting from HelloMaal. It can't be undone.</p></div>
               <footer className="eq-dialog-foot eq-dialog-foot--end">
                 <div className="eq-foot-btns">
                   <button type="button" className="mh-btn-outline" onClick={() => setConfirm(null)}>Cancel</button>

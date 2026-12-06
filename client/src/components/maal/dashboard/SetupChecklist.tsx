@@ -56,7 +56,7 @@ export function SetupChecklist() {
         </div>
       </div>
       <div className="mh-card-body" style={{ paddingTop: 0 }}>
-        <h2 id="mh-guide-title" className="mh-serif-title">Make the most of Maal</h2>
+        <h2 id="mh-guide-title" className="mh-serif-title">Make the most of HelloMaal</h2>
         <div className="mh-segs" role="progressbar" aria-valuemin={0} aria-valuemax={act.total} aria-valuenow={act.completed}
           aria-label={`${act.completed} of ${act.total} setup steps done`}>
           {act.steps.map((s) => <span key={s.id} className="mh-seg" data-done={s.done} />)}
@@ -66,7 +66,7 @@ export function SetupChecklist() {
         {act.lowData && (
           <p className="flex items-start gap-2 mt-3 mb-0 mh-small" style={{ opacity: .85 }}>
             <Sparkles className="size-3.5 mt-0.5 shrink-0" aria-hidden />
-            Add an account, asset or loan so Maal can give you a real score and answers about your money.
+            Add an account, asset or loan so HelloMaal can give you a real score and answers about your money.
           </p>
         )}
 

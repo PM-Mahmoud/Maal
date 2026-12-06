@@ -188,7 +188,7 @@ export function WealthPortfolioPage({ section = "overview", initialAdd }: { sect
           )}
 
           <p className="text-[11px] text-muted-foreground pt-6 text-center">
-            Maal does not provide financial advice. Information is for educational purposes only.
+            HelloMaal does not provide financial advice. Information is for educational purposes only.
           </p>
         </div>
 

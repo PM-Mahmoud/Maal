@@ -19,7 +19,7 @@ import "../../../../../public/css/not-found.css";
 export function NotFoundPage({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     const prev = document.title;
-    document.title = "Page not found | Maal";
+    document.title = "Page not found | HelloMaal";
     return () => { document.title = prev; };
   }, []);
   const body = (
@@ -34,7 +34,7 @@ export function NotFoundPage({ signedIn }: { signedIn: boolean }) {
           {signedIn ? (
             <>
               <Link to="/app" className="nf-btn">Go back home</Link>
-              <button type="button" className="nf-link" onClick={() => openAdvisorPopup()}>Ask Maal</button>
+              <button type="button" className="nf-link" onClick={() => openAdvisorPopup()}>Ask HelloMaal</button>
             </>
           ) : (
             <>
@@ -51,7 +51,7 @@ export function NotFoundPage({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="nf nf-page">
       <header className="nf-top">
-        <a href="/" className="nf-logo" aria-label="Maal home"><MaalLogo height={26} /></a>
+        <a href="/" className="nf-logo" aria-label="HelloMaal home"><MaalLogo height={26} /></a>
       </header>
       {body}
       <footer className="nf-foot"><Disclaimer variant="inline" /></footer>

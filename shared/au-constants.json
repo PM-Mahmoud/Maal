@@ -278,9 +278,9 @@
         "Forecast inputs (redesign session 3, HEL-150). Added 2026-11-30 by an agent and NOT yet human-reviewed: confirm every figure against the sources before relying on it.",
         "agePension: Services Australia rates and means-test thresholds as at 20 September 2025 (maximum rates include the pension and energy supplements). Indexed every March and September; refresh on each indexation.",
         "asfaRetirementStandard: annual spending for homeowners aged 65-84 (ASFA Retirement Standard, June quarter 2025). Used as the Frugal (modest) and Reasonable (comfortable) lifestyle anchors.",
-        "lifeExpectancy: ABS Life tables 2021-2023, life expectancy at birth. defaultPlanningAge is a Maal planning horizon, not an ABS figure.",
-        "assumptions: Maal modelling assumptions, not legislated values. Inflation sits inside the RBA 2-3% target band; nominal returns are long-run illustrative rates. The engine converts them to real (today's dollars) rates.",
-        "stateRevenueOffices: transfer (stamp) duty calculators. Maal does not estimate duty or LMI; the Buy a home event links to the state calculator instead."
+        "lifeExpectancy: ABS Life tables 2021-2023, life expectancy at birth. defaultPlanningAge is a HelloMaal planning horizon, not an ABS figure.",
+        "assumptions: HelloMaal modelling assumptions, not legislated values. Inflation sits inside the RBA 2-3% target band; nominal returns are long-run illustrative rates. The engine converts them to real (today's dollars) rates.",
+        "stateRevenueOffices: transfer (stamp) duty calculators. HelloMaal does not estimate duty or LMI; the Buy a home event links to the state calculator instead."
       ],
       "sources": [
         "https://www.servicesaustralia.gov.au/how-much-age-pension-you-can-get",

@@ -366,10 +366,10 @@ router.delete('/ask/session/:id', async (req, res) => {
 router.get('/ask', async (req, res) => {
   try {
     const ctx = await dashboardContext(req);
-    res.render('dashboard-ask', { ...ctx, pageTitle: 'Ask Maal' });
+    res.render('dashboard-ask', { ...ctx, pageTitle: 'Ask HelloMaal' });
   } catch (err) {
     console.error('/ask error:', safeError(err));
-    res.status(500).render('error', { layout: false, message: 'Failed to load Ask Maal.' });
+    res.status(500).render('error', { layout: false, message: 'Failed to load Ask HelloMaal.' });
   }
 });
 
@@ -445,7 +445,7 @@ router.get('/radar', async (req, res) => {
 router.post('/radar', async (req, res) => {
   try {
     const prompt = String(req.body.prompt || '').trim().slice(0, 600);
-    if (!prompt) return res.status(400).json({ error: 'Describe what Maal should watch.' });
+    if (!prompt) return res.status(400).json({ error: 'Describe what HelloMaal should watch.' });
     const freq = ['daily', 'weekly', 'monthly'].includes(req.body.frequency) ? req.body.frequency : 'daily';
     const id = await radarDb.createRadar(req.session.userId, {
       prompt,
@@ -570,7 +570,7 @@ router.post('/vault/extract/:id', async (req, res) => {
     if (!doc) return res.status(404).json({ error: 'Document not found.' });
     if (!doc.extracted_text) {
       return res.json({ ok: true, fields: [], reason: 'no-text',
-        message: 'Maal could not read text from this file. Scanned or image files need OCR (coming soon) — try a digital PDF, Word or CSV.' });
+        message: 'HelloMaal could not read text from this file. Scanned or image files need OCR (coming soon) — try a digital PDF, Word or CSV.' });
     }
     if (!advisor.hasAdvisor()) {
       return res.json({ ok: true, fields: [], reason: 'ai-unavailable',
@@ -871,7 +871,7 @@ router.post('/settings/2fa', async (req, res) => {
 router.get('/settings', async (req, res) => {
   try {
     const ctx = await dashboardContext(req);
-    const planNames = { pro: 'Maal Pro ($20/mo)', max: 'Maal Max ($200/mo)' };
+    const planNames = { pro: 'HelloMaal Pro ($20/mo)', max: 'HelloMaal Max ($200/mo)' };
     res.render('dashboard-settings', {
       ...ctx,
       pageTitle: 'Settings',
@@ -1248,7 +1248,7 @@ router.get('/projections', async (req, res) => {
       const { complete } = require('../services/advisor');
       const gap = mc.asfaTarget - mc.p50;
       const msgs = [
-        { role: 'system', content: 'You are an educational financial wellness assistant for Maal, an Australian platform for everyday Australians. Keep responses factual, concise, and educational — never personal financial advice.' },
+        { role: 'system', content: 'You are an educational financial wellness assistant for HelloMaal, an Australian platform for everyday Australians. Keep responses factual, concise, and educational — never personal financial advice.' },
         { role: 'user', content: `Write a 3-sentence retirement projection summary for an everyday Australian (educational purposes only):
 Age ${age}, salary $${salary.toLocaleString('en-AU')}, current super $${superBal.toLocaleString('en-AU')}, retiring at ${retirementAge}.
 Median projection: $${mc.p50.toLocaleString('en-AU')} | ASFA comfortable target: $${mc.asfaTarget.toLocaleString('en-AU')} | Success rate: ${mc.successRate}%

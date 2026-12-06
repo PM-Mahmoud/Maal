@@ -156,7 +156,7 @@ export function SecurityNote() {
   return (
     <p className="eq-security">
       <Lock aria-hidden />
-      <span>Your equity details are encrypted and only visible to you. Maal never sells your data. <Link to="/app/settings/security">Privacy settings</Link></span>
+      <span>Your equity details are encrypted and only visible to you. HelloMaal never sells your data. <Link to="/app/settings/security">Privacy settings</Link></span>
     </p>
   );
 }
@@ -202,7 +202,7 @@ export function Tip({ text }: { text: string }) {
 function CompanyStep({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
   return (
     <>
-      <p className="eq-lead">Add the company details so Maal can chart your vesting, value your grants and estimate tax.</p>
+      <p className="eq-lead">Add the company details so HelloMaal can chart your vesting, value your grants and estimate tax.</p>
       <Field label="Company name">
         <input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Kestrel Robotics" maxLength={80} autoFocus />
       </Field>
@@ -220,7 +220,7 @@ function CompanyStep({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) =>
 function GrantTypeStep({ value, onChange }: { value: GrantType; onChange: (v: GrantType) => void }) {
   return (
     <fieldset className="eq-fieldset">
-      <legend className="eq-lead">What kind of grant is it? Adding it lets Maal chart your vesting and estimate what it's worth.</legend>
+      <legend className="eq-lead">What kind of grant is it? Adding it lets HelloMaal chart your vesting and estimate what it's worth.</legend>
       {GRANT_TYPES.map((g) => (
         <Radio key={g.key} name="gtype" card checked={value === g.key} onChange={() => onChange(g.key)}>
           <span className="eq-gt-title">{g.label} <span className="eq-tag" style={tagStyle(g.key)}>{g.tag}</span></span>

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#020109">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <title>Free Maal Score Calculator in 2 minutes</title>
-  <meta name="description" content="Get your 0–100 Maal Financial Health Score in 2 minutes. No bank login, no credit card.">
+  <title>Free HelloMaal Score Calculator in 2 minutes</title>
+  <meta name="description" content="Get your 0–100 HelloMaal Financial Health Score in 2 minutes. No bank login, no credit card.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <%- include('partials/v2-public-styles') %>
@@ -114,7 +114,7 @@
 </head>
 <body class="public-v2 v2-score<%= locals.kiosk ? ' sc-kiosk' : '' %>">
   <% if (locals.kiosk) { %>
-    <div class="sc-kiosk-brand"><span><%- include('partials/v2-logo', { height: 28 }) %></span><small>Free Maal Score · 2 minutes</small></div>
+    <div class="sc-kiosk-brand"><span><%- include('partials/v2-logo', { height: 28 }) %></span><small>Free HelloMaal Score · 2 minutes</small></div>
   <% } else { %>
     <%- include('partials/navbar') %>
   <% } %>
@@ -239,9 +239,9 @@
     }
 
     function renderIntro() {
-      var html = '<p class="sc-kicker">Free Maal Score</p>';
-      html += '<h1 class="sc-h1">Get your free Maal Score.</h1>';
-      html += '<p class="sc-intro-body">Answer a few questions about your income, savings, debts, super, HECS and investments. Maal will estimate your financial wellbeing score and show the main drivers behind it.</p>';
+      var html = '<p class="sc-kicker">Free HelloMaal Score</p>';
+      html += '<h1 class="sc-h1">Get your free HelloMaal Score.</h1>';
+      html += '<p class="sc-intro-body">Answer a few questions about your income, savings, debts, super, HECS and investments. HelloMaal will estimate your financial wellbeing score and show the main drivers behind it.</p>';
       html += '<p class="sc-intro-trust">Takes about two minutes. No bank login required. Educational only, not financial advice.</p>';
       html += '<button class="sc-intro-start" id="sc-intro-start">Get started</button>';
       root.innerHTML = html;
@@ -282,7 +282,7 @@
       html += '<button class="sc-back" id="sc-back-btn">← Back</button>';
       html += '<button class="sc-next" id="sc-next-btn">' + (step === 3 ? 'See my score' : 'Continue') + '</button>';
       html += '</div>';
-      html += '<div class="sc-disclaimer">Maal does not provide financial advice. This calculator is for educational purposes only.</div>';
+      html += '<div class="sc-disclaimer">HelloMaal does not provide financial advice. This calculator is for educational purposes only.</div>';
       root.innerHTML = html;
 
       root.querySelectorAll('.sc-input').forEach(function(inp) {
@@ -356,7 +356,7 @@
       var nextSteps = ascending.slice(0, 3);
 
       var html = '<p class="sc-kicker">Your result</p>';
-      html += '<h1 class="sc-h1">Your Maal Score is in.</h1>';
+      html += '<h1 class="sc-h1">Your HelloMaal Score is in.</h1>';
 
       html += '<div class="sc-result-box">';
       html += '<div class="sc-result-top">';
@@ -418,7 +418,7 @@
       html += '<input class="sc-email-input" id="sc-email" type="email" placeholder="you@example.com" autocomplete="' + ac + '" autocapitalize="off" spellcheck="false">';
       html += '<button class="sc-email-btn" id="sc-email-btn" type="submit">Send my score</button>';
       html += '</div>';
-      html += '<label class="sc-consent"><input id="sc-consent" type="checkbox"> Also put me on the waitlist and email my early-access invite and occasional Maal updates. Unsubscribe any time.</label>';
+      html += '<label class="sc-consent"><input id="sc-consent" type="checkbox"> Also put me on the waitlist and email my early-access invite and occasional HelloMaal updates. Unsubscribe any time.</label>';
       html += '<p class="sc-email-error" id="sc-email-error" style="display:none"></p>';
       html += '</form>';
       html += '</div>';
@@ -427,7 +427,7 @@
       html += '<button class="sc-restart" id="sc-restart">← Start over</button>';
       if (!KIOSK) html += '<a href="/pricing" style="font-size:13px;font-weight:600;color:var(--fg);text-decoration:none">See pricing →</a>';
       html += '</div>';
-      html += '<div class="sc-disclaimer">Maal does not provide financial advice. This calculator is for educational purposes only.</div>';
+      html += '<div class="sc-disclaimer">HelloMaal does not provide financial advice. This calculator is for educational purposes only.</div>';
 
       root.innerHTML = html;
 
@@ -491,7 +491,7 @@
       var c = document.getElementById('sc-email-container');
       if (!c) return;
       var title = data.emailed ? 'Check your inbox.' : 'You\'re on the list.';
-      var body = data.emailed ? 'Your Maal Score is on its way.' : 'We couldn\'t send your score email just now, but your spot is saved.';
+      var body = data.emailed ? 'Your HelloMaal Score is on its way.' : 'We couldn\'t send your score email just now, but your spot is saved.';
       if (data.waitlisted) body += ' You\'re on the waitlist, and we\'ll email your invite as soon as your spot opens.';
       var html = '<div class="sc-email-sent" id="sc-email-container"><p class="sc-email-sent-title">' + title + '</p><p class="sc-email-sent-body">' + body + '</p>';
       if (KIOSK) html += '<p class="sc-countdown" id="sc-countdown"></p>';

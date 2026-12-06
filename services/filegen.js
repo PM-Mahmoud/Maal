@@ -49,7 +49,7 @@ async function generateFile(userId, { type, dataset }) {
   if (t === 'pdf') {
     const { generateFinancialReport } = require('./report');
     const { filename, base64 } = await generateFinancialReport(userId);
-    return { filename, base64, mime: 'application/pdf', title: 'Your Maal financial snapshot' };
+    return { filename, base64, mime: 'application/pdf', title: 'Your HelloMaal financial snapshot' };
   }
 
   const ds = DATASETS.has(dataset) ? dataset : 'net_worth';

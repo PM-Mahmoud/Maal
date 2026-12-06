@@ -50,7 +50,7 @@ export function LinkedAccountsStep({
     <div className="wl-col wl-col-wide wl-linked-col">
       <div>
         <h1 className="wl-h1">Nice work{firstName ? `, ${firstName}` : ""}. You’ve successfully linked {what}.</h1>
-        <p className="wl-sub">Link more accounts for a fuller picture, or start exploring Maal.</p>
+        <p className="wl-sub">Link more accounts for a fuller picture, or start exploring HelloMaal.</p>
         <ul className="wl-linked" aria-label="Linked accounts">
           {groups.length ? groups.slice(0, 6).map((g) => (
             <li key={g.name} className="wl-linked-row">
@@ -71,7 +71,7 @@ export function LinkedAccountsStep({
       </div>
 
       <div className="wl-linked-foot">
-        <p className="wl-fine">Maal has read-only access through Australia’s Consumer Data Right, so it can see your balances and transactions but can’t move your money.</p>
+        <p className="wl-fine">HelloMaal has read-only access through Australia’s Consumer Data Right, so it can see your balances and transactions but can’t move your money.</p>
         <button type="button" className="v2-btn v2-btn-ink v2-btn-lg v2-btn-block" onClick={onContinue}>Continue</button>
       </div>
     </div>

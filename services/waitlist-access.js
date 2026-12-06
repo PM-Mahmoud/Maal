@@ -9,7 +9,7 @@ const gate = require('../lib/waitlist-gate');
 const waitlistDb = require('../db/waitlist');
 
 const NOT_INVITED_MESSAGE =
-  'Maal is invite-only for now, and this email hasn’t been invited yet. Join the waitlist and we’ll email you when your spot opens.';
+  'HelloMaal is invite-only for now, and this email hasn’t been invited yet. Join the waitlist and we’ll email you when your spot opens.';
 
 // Matches across address forms (e.g. Gmail dots), see lib/waitlist-gate.js.
 async function findEntry(email) {

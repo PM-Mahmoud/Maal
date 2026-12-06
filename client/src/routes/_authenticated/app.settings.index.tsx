@@ -14,7 +14,7 @@ import { downloadDataExport } from "@/components/maal/settings/dataExport";
 // Preferences / Resources lists, invite offer on top, log out and delete at the
 // foot. Links to routes other agents own are plain hrefs (see app.settings.tsx).
 export const Route = createFileRoute("/_authenticated/app/settings/")({
-  head: () => ({ meta: [{ title: "Settings · Maal" }] }),
+  head: () => ({ meta: [{ title: "Settings · HelloMaal" }] }),
   component: SettingsMenu,
 });
 

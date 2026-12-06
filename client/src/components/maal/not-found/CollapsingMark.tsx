@@ -39,7 +39,7 @@ export function CollapsingMark({ className = "" }: { className?: string }) {
       className={`nf-mark ${className}`}
       data-still={still ? "" : undefined}
       tabIndex={still ? -1 : 0}
-      aria-label={still ? "The Maal logo with a few blocks fallen off" : "The Maal logo, built from blocks that fall apart and rebuild. Press to rebuild it."}
+      aria-label={still ? "The HelloMaal logo with a few blocks fallen off" : "The HelloMaal logo, built from blocks that fall apart and rebuild. Press to rebuild it."}
     >
       <svg ref={svg} aria-hidden="true" focusable="false" />
     </button>

@@ -43,7 +43,7 @@ export function SiteFooter() {
       <Disclaimer />
       <div className="border-t border-border">
         <div className="max-w-7xl mx-auto px-6 py-6 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>© {new Date().getFullYear()} Maal Pty Ltd.</span>
+          <span>© {new Date().getFullYear()} HelloMaal Pty Ltd.</span>
           <span className="tracking-wider uppercase">All amounts in AUD</span>
         </div>
       </div>

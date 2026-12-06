@@ -323,7 +323,7 @@ export function ConnectAccountsFlow({
       <button type="button" className="cx-btn cx-btn-light cx-btn-block cx-intro-cta" onClick={() => setStep("choose")}>
         Connect my accounts
       </button>
-      <p className="cx-intro-note">Read-only access through Australia’s Consumer Data Right. Maal can never move your money.</p>
+      <p className="cx-intro-note">Read-only access through Australia’s Consumer Data Right. HelloMaal can never move your money.</p>
     </div>
   );
 
@@ -489,7 +489,7 @@ export function ConnectAccountsFlow({
       <h1 className="cx-h1">
         Nice work{firstName ? `, ${firstName}` : ""}. {connectionSummary}
       </h1>
-      <p className="cx-sub">Link more accounts for a fuller picture, or start exploring Maal.</p>
+      <p className="cx-sub">Link more accounts for a fuller picture, or start exploring HelloMaal.</p>
       <div className="cx-linked">
         {groups.map((g) => (
           <div key={g.name} className="cx-linked-row">
@@ -595,7 +595,7 @@ export function ConnectAccountsFlow({
       <main className="cx-main">{step === "connected" ? connectedBody : intro}</main>
       {chrome && (
         <footer>
-          <p className="cx-foot"><a href="/security" target="_blank" rel="noreferrer">How Maal keeps your data safe</a></p>
+          <p className="cx-foot"><a href="/security" target="_blank" rel="noreferrer">How HelloMaal keeps your data safe</a></p>
           <div className="cx-disclaimer"><Disclaimer variant="inline" /></div>
         </footer>
       )}

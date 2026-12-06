@@ -65,7 +65,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
             <button type="button" aria-pressed={view === "balance"} onClick={() => setView("balance")} title="Balance" aria-label="Show balance"><ChartLine aria-hidden /></button>
             <button type="button" aria-pressed={view === "compare"} onClick={() => setView("compare")} title="Compare with benchmarks" aria-label="Compare with benchmarks"><ChartSpline aria-hidden /></button>
           </div>
-          <AskSparkButton label="Ask Maal about your portfolio" question="How has my investment portfolio performed recently, and how does it compare with the broader market?" />
+          <AskSparkButton label="Ask HelloMaal about your portfolio" question="How has my investment portfolio performed recently, and how does it compare with the broader market?" />
         </div>
       </div>
       <div className="iv-port-body" data-rail={railOpen ? "open" : "closed"}>
@@ -132,7 +132,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
                 )}
               </div>
               <InvestChart mode="value" lines={valueLines} label="Investments balance" height={230}
-                emptyMessage="Your balance history fills in as Maal records daily values." />
+                emptyMessage="Your balance history fills in as HelloMaal records daily values." />
             </>
           ) : (
             <>

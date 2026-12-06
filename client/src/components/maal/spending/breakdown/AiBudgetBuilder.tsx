@@ -84,10 +84,10 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
   const canBack = !["intro", "loading", "done"].includes(step);
 
   return (
-    <div className="mh-shell bd-ai" role="dialog" aria-modal="true" aria-label="Create a budget with Maal">
+    <div className="mh-shell bd-ai" role="dialog" aria-modal="true" aria-label="Create a budget with HelloMaal">
       <header className="bd-ai-head">
         {canBack ? <button type="button" className="mh-btn-outline" onClick={back}><ArrowLeft aria-hidden /> Back</button> : <span />}
-        <span className="bd-ai-brand">Maal</span>
+        <span className="bd-ai-brand">HelloMaal</span>
         <button type="button" className="mh-btn-outline" onClick={onClose}>Close <X aria-hidden /></button>
       </header>
       <main className="bd-ai-stage">
@@ -96,7 +96,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
             <div className="bd-ai-center">
               <PieChart aria-hidden className="bd-ai-mark" />
               <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title">Let’s build your budget</h1>
-              <p className="bd-ai-lede">Maal looks at what came in and went out over your last three months and suggests a monthly budget you can fine-tune.</p>
+              <p className="bd-ai-lede">HelloMaal looks at what came in and went out over your last three months and suggests a monthly budget you can fine-tune.</p>
               <div className="bd-ai-actions">
                 <button type="button" className="bd-ai-primary" onClick={generate}><Sparkles aria-hidden /> Suggest a budget for me</button>
                 <button type="button" className="bd-ai-secondary" onClick={onManual}>Set my budget myself</button>
@@ -122,7 +122,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
           {step === "error" && (
             <div className="bd-ai-center">
               <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title">That didn’t work</h1>
-              <p className="bd-ai-lede">{err || "Maal couldn’t work out a budget right now."}</p>
+              <p className="bd-ai-lede">{err || "HelloMaal couldn’t work out a budget right now."}</p>
               <div className="bd-ai-actions">
                 <button type="button" className="bd-ai-primary" onClick={generate}>Try again</button>
                 <button type="button" className="bd-ai-secondary" onClick={onManual}>Set my budget myself</button>
@@ -134,7 +134,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
             <div className="bd-ai-center">
               <div className="bd-ai-dialog">
                 <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title bd-ai-title--sm">We need a bit more history</h1>
-                <p>A suggested budget works best with a few months of your spending. {s && s.monthsUsed > 0 ? `So far Maal can see ${s.spendCount} purchase${s.spendCount === 1 ? "" : "s"} across ${s.monthsUsed} full month${s.monthsUsed === 1 ? "" : "s"}.` : "Maal can’t see a full month of spending yet."}</p>
+                <p>A suggested budget works best with a few months of your spending. {s && s.monthsUsed > 0 ? `So far HelloMaal can see ${s.spendCount} purchase${s.spendCount === 1 ? "" : "s"} across ${s.monthsUsed} full month${s.monthsUsed === 1 ? "" : "s"}.` : "HelloMaal can’t see a full month of spending yet."}</p>
                 <p>Connect the accounts you spend from, or set a budget yourself for now.</p>
                 <div className="bd-ai-actions bd-ai-actions--row">
                   <Link to="/app/accounts/connect" className="mh-btn-ink">Connect accounts</Link>
@@ -182,8 +182,8 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
                   {(wording?.why?.length ? wording.why : ruleWhy(s)).map((w, i) => <li key={i} className={typeof w === "string" && hasMoney(w) ? "mh-amount" : undefined}>{w}</li>)}
                 </ul>
               </div>
-              {data?.wording_status === "plan" && <UsageLimitPrompt message="Join Maal to get a written explanation alongside your suggested budget." />}
-              {data?.wording_status === "limit" && <UsageLimitPrompt message="You’ve reached this month’s Ask Maal limit for written explanations. Your suggested budget is ready to use." />}
+              {data?.wording_status === "plan" && <UsageLimitPrompt message="Join HelloMaal to get a written explanation alongside your suggested budget." />}
+              {data?.wording_status === "limit" && <UsageLimitPrompt message="You’ve reached this month’s Ask HelloMaal limit for written explanations. Your suggested budget is ready to use." />}
               <button type="button" className="bd-ai-primary" onClick={() => go("finalise")}>Continue</button>
             </div>
           )}
@@ -216,7 +216,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
               <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title">Set up category budgets</h1>
               <p className="bd-ai-lede">We’ve started you off with your biggest categories, scaled to fit your budget. Change them any time.</p>
               {cats.length === 0 ? (
-                <p className="bd-ai-note">No category suggestions yet. Once more of your spending is categorised, Maal can suggest some.</p>
+                <p className="bd-ai-note">No category suggestions yet. Once more of your spending is categorised, HelloMaal can suggest some.</p>
               ) : (
                 <ul className="bd-ai-cats">
                   {cats.map((c, i) => (
@@ -242,7 +242,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
           )}
         </div>
       </main>
-      <footer className="bd-ai-foot">Maal does not provide financial advice. Suggestions are for educational purposes only and are worked out from your own transactions.</footer>
+      <footer className="bd-ai-foot">HelloMaal does not provide financial advice. Suggestions are for educational purposes only and are worked out from your own transactions.</footer>
     </div>
   );
 }
@@ -268,7 +268,7 @@ const hasMoney = (s: string) => /\$\s?\d/.test(s);
 const A = (n: number) => <span className="mh-amount">{aud(n)}</span>;
 function factText(f: SuggestFact): ReactNode {
   switch (f.id) {
-    case "no_income": return `Maal didn’t see any income in your connected accounts over ${f.months} month${f.months === 1 ? "" : "s"}. If your pay lands in another account, connecting it gives a truer picture.`;
+    case "no_income": return `HelloMaal didn’t see any income in your connected accounts over ${f.months} month${f.months === 1 ? "" : "s"}. If your pay lands in another account, connecting it gives a truer picture.`;
     case "negative_cash_flow": return <>In {f.negativeMonths} of {f.months} months more went out than came in, about {A(f.shortfall)} a month on average.</>;
     case "saving": return <>On average {A(f.savings)} a month stayed unspent, about {Math.round(f.rate)}% of your income.</>;
     case "top_category": return <>About {A(f.average)} a month, or {Math.round(f.share)}% of your spending.</>;
@@ -280,8 +280,8 @@ function ruleWhy(s: Suggestion): ReactNode[] {
   const out: ReactNode[] = [<>You usually spend about {A(s.avgExpenses)} a month.</>];
   // Same test as suggestBudget(): spending at or under 80% of income stays put.
   if (s.avgIncome > 0 && s.avgIncome * 0.8 >= s.avgExpenses) out.push(<>That already leaves at least 20% of your {A(s.avgIncome)} income unspent, so the budget keeps your spending where it is.</>);
-  else if (s.avgIncome > 0) out.push(`Maal aims for spending at about 80% of your income, without asking you to cut more than 15% in one go.`);
-  else out.push("With no income to compare against, Maal suggests trimming your usual spending by up to 15%.");
+  else if (s.avgIncome > 0) out.push(`HelloMaal aims for spending at about 80% of your income, without asking you to cut more than 15% in one go.`);
+  else out.push("With no income to compare against, HelloMaal suggests trimming your usual spending by up to 15%.");
   out.push(<>Anywhere between {A(s.range.min)} and {A(s.range.max)} is a sensible place to start.</>);
   return out;
 }

@@ -262,7 +262,7 @@ export function Hub({ state, go, refresh }: StepProps) {
   return (
     <div className="es-q">
       <h1>{complete ? "Your answers are complete." : HUB_TITLE[next!]}</h1>
-      {complete && <p>Maal will draft your will from your answers so you can check it before anything is sent.</p>}
+      {complete && <p>HelloMaal will draft your will from your answers so you can check it before anything is sent.</p>}
       <div className="es-card es-hub">
         <div className="es-card-head"><p className="es-label">{state.tiers.find((t) => t.key === state.plan.plan_tier)?.name}</p></div>
         <div className="es-card-body" style={{ display: "grid", gap: 4 }}>

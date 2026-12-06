@@ -14,7 +14,7 @@ import { PhoneVerifyDialog } from "@/components/maal/settings/PhoneVerifyDialog"
 // Details persist through PATCH /api/v1/profile (validated server-side in
 // lib/profile-details.js); the phone only changes after SMS verification.
 export const Route = createFileRoute("/_authenticated/app/settings/profile")({
-  head: () => ({ meta: [{ title: "Profile · Settings · Maal" }] }),
+  head: () => ({ meta: [{ title: "Profile · Settings · HelloMaal" }] }),
   component: ProfileSettings,
 });
 

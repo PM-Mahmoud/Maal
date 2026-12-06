@@ -28,9 +28,9 @@ export function InviteFriendsCard() {
   };
 
   const share = async () => {
-    const text = "I'm using Maal to get on top of my money. Here's my invite, so you can skip the waitlist:";
+    const text = "I'm using HelloMaal to get on top of my money. Here's my invite, so you can skip the waitlist:";
     if (navigator.share) {
-      try { await navigator.share({ title: "Join me on Maal", text, url: data.link }); } catch { /* cancelled */ }
+      try { await navigator.share({ title: "Join me on HelloMaal", text, url: data.link }); } catch { /* cancelled */ }
     } else {
       await copy();
     }

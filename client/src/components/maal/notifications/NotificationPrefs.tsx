@@ -45,7 +45,7 @@ export function NotificationPrefs() {
             <Mail className="mt-row-icon" aria-hidden />
             <span className="mt-row-text" id="mt-digest-label">
               Daily portfolio summary
-              <span className="mt-row-sub">A morning email with your net worth and Maal Score.</span>
+              <span className="mt-row-sub">A morning email with your net worth and HelloMaal Score.</span>
             </span>
             <button
               type="button"

@@ -22,7 +22,7 @@ export function PriceFacts({ company, withEmployment }: { company: Company; with
   return (
     <dl className="eq-facts">
       <div><dt>Latest share price:</dt><dd>{audCents(company.latest_share_price)}</dd>
-        <Tip text="The most recent price per share. Maal uses it to value your grants." /></div>
+        <Tip text="The most recent price per share. HelloMaal uses it to value your grants." /></div>
       <div><dt>Market value:</dt><dd>{audCents(company.market_value)}</dd>
         <Tip text="Market value per share, used to estimate the taxable discount on your grants." /></div>
       {withEmployment && (
@@ -73,7 +73,7 @@ export function EquityOverview({ companies, company, onSelect, asOf }: { compani
         <section className="mh-card" aria-labelledby="eq-how">
           <div className="mh-card-head"><h2 className="mh-card-label m-0 font-normal" id="eq-how">How it's calculated</h2></div>
           <div className="mh-card-body">
-            <p className="eq-side-text">Learn how Maal values your grants and estimates the cost and tax of exercising.</p>
+            <p className="eq-side-text">Learn how HelloMaal values your grants and estimates the cost and tax of exercising.</p>
             <button type="button" className="mh-btn-outline eq-btn-block" onClick={() => setExplain(true)}>Learn about your equity</button>
           </div>
         </section>
@@ -139,7 +139,7 @@ function HowItsCalculated({ onClose }: { onClose: () => void }) {
             <h3>Cost of exercise</h3>
             <p>The exercise price multiplied by your vested options that you haven't exercised yet.</p>
             <h3>Tax from exercise</h3>
-            <p>Under Australia's employee share scheme rules, the discount on tax-deferred options and rights (market value less exercise price) is generally taxed as income at the deferred taxing point. That is usually when the units have vested, been exercised where needed, and can be sold, and at the latest 15 years after the grant. Maal adds the discount on your vested units to the income in your profile and shows the extra income tax, Medicare levy and HELP repayment.</p>
+            <p>Under Australia's employee share scheme rules, the discount on tax-deferred options and rights (market value less exercise price) is generally taxed as income at the deferred taxing point. That is usually when the units have vested, been exercised where needed, and can be sold, and at the latest 15 years after the grant. HelloMaal adds the discount on your vested units to the income in your profile and shows the extra income tax, Medicare levy and HELP repayment.</p>
             <p>Grants taxed upfront were taxed in the year you received them. Grants under the startup concession are generally not taxed until you sell, when capital gains tax applies (with the CGT discount if held long enough).</p>
             <h3>Net worth</h3>
             <p>Only the vested value of grants you choose to show (the eye icon on the Portfolio tab) counts in your net worth. Unvested units never count.</p>
