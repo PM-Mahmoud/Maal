@@ -50,7 +50,7 @@ async function sendSms(to, body) {
 }
 
 async function sendOtpSms(phone, otp) {
-  await sendSms(phone, `Your Maal verification code is: ${otp}. It expires in 10 minutes.`);
+  await sendSms(phone, `Your HelloMaal verification code is: ${otp}. It expires in 10 minutes.`);
 }
 
 // ─── Inbound SMS → advisor (PR 10) ─────────────────────────────────────────
@@ -66,7 +66,7 @@ async function handleInboundSms({ from, body }) {
   const { findUserByPhone } = require('../db/users');
   const user = await findUserByPhone(from);
   if (!user) {
-    return { messages: ['This number isn\'t linked to a Maal account. Reply from the mobile number registered on your Maal profile to chat with Maal.'] };
+    return { messages: ['This number isn\'t linked to a HelloMaal account. Reply from the mobile number registered on your HelloMaal profile to chat with HelloMaal.'] };
   }
 
   // Meter against the advisor-message budget (SMS shares it). Free tier = 0.
@@ -90,7 +90,7 @@ async function handleInboundSms({ from, body }) {
 
   const advisor = require('./advisor');
   if (!advisor.hasAdvisor()) {
-    return { messages: ['Maal\'s assistant is temporarily unavailable. Please try again shortly.'] };
+    return { messages: ['HelloMaal\'s assistant is temporarily unavailable. Please try again shortly.'] };
   }
 
   const { getProfileByUserId } = require('../db/profiles');

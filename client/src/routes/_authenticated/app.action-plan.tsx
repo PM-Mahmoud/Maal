@@ -36,7 +36,7 @@ function ActionPlanPage() {
       {loading && !actions.length ? <p className="mp-small" aria-busy="true">Loading your action plan…</p> : !actions.length ? <div className="mp-card mp-empty">
         <span className="mp-empty-icon"><Target aria-hidden /></span>
         <h2 className="mp-h2">No ranked actions yet</h2>
-        <p className="mp-text">Refresh from your Maal Score to create an evidence-based plan.</p>
+        <p className="mp-text">Refresh from your HelloMaal Score to create an evidence-based plan.</p>
         <button type="button" className="mh-btn-ink" onClick={() => load(true)} disabled={loading}>Refresh from my score</button>
       </div> : <ol className="mp-list mp-ap-list">{actions.map((action, index) => <li key={action.id} className="mp-card mp-ap">
         <div className="mp-ap-top">

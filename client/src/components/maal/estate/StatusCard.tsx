@@ -35,7 +35,7 @@ export function StatusCard({ state, compact }: { state: ActiveEstate; compact?: 
   if (!s) {
     if (!state.progress.complete) {
       title = "Finish your plan";
-      next = "Answer the remaining questions and Maal drafts your will for you to check.";
+      next = "Answer the remaining questions and HelloMaal drafts your will for you to check.";
       action = <Link className="es-btn" to={WIZARD_PATH} search={{ step: nextStep ? SECTION_START[nextStep] : "hub" }}>Continue</Link>;
     } else {
       title = "Your draft will is ready to send";

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 const activeMessages = {
   queued: "Bank sync queued. We’ll import your latest transactions shortly.",
   running: "Syncing your bank transactions…",
-  retrying: "Your bank is temporarily unavailable. Maal will retry automatically.",
+  retrying: "Your bank is temporarily unavailable. HelloMaal will retry automatically.",
 };
 
 const messages = {

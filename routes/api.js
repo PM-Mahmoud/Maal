@@ -221,7 +221,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       // (the reply renders as markdown, which mangled the underscored names).
       console.warn('[advisor] no model configured — set AZURE_OPENAI_API_KEY or GROQ_API_KEY in the host env');
       return res.json({
-        reply: "I'm not able to answer right now because Maal's advisor is offline. Please try again a little later.",
+        reply: "I'm not able to answer right now because HelloMaal's advisor is offline. Please try again a little later.",
         live: false,
       });
     }
@@ -1192,7 +1192,7 @@ router.post('/v1/alerts', async (req, res) => {
     const { extractSymbols } = require('../services/radar');
     const d = unwrap(req.body);
     const prompt = String(d.prompt || '').trim().slice(0, 600);
-    if (!prompt) return res.status(400).json({ error: 'Describe what Maal should watch.' });
+    if (!prompt) return res.status(400).json({ error: 'Describe what HelloMaal should watch.' });
 
     // Metering: active radars is a CONCURRENT limit (not monthly). The count +
     // insert happen atomically inside createRadarIfUnderActiveLimit (per-user

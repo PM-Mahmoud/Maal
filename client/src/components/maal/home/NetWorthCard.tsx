@@ -127,7 +127,7 @@ export function NetWorthCard({
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
-              <AskSparkButton label="Ask Maal about your net worth"
+              <AskSparkButton label="Ask HelloMaal about your net worth"
                 question="Explain how my net worth has changed recently and what's driving it." />
             </div>
           </Popover.Anchor>
@@ -186,7 +186,7 @@ export function NetWorthCard({
               emptyMessage={
                 filtered && !selectedHistory ? "Loading account history…"
                   : selectedHistory?.failed ? "Couldn’t load account history."
-                  : hasAccounts ? "Maal records your balance once a day. Your graph fills in over the next few days."
+                  : hasAccounts ? "HelloMaal records your balance once a day. Your graph fills in over the next few days."
                   : "Add an account to start tracking your net worth here."
               }
             />

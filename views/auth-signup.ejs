@@ -16,7 +16,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#020109">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <title>Create your account | Maal</title>
+  <title>Create your account | HelloMaal</title>
   <%- include("partials/v2-public-theme") %>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +28,7 @@
   <main class="v2-auth">
     <section class="v2-auth-card">
       <div class="v2-auth-inner">
-        <a href="/" class="v2-auth-logo" aria-label="Maal home">
+        <a href="/" class="v2-auth-logo" aria-label="HelloMaal home">
           <svg class="maal-logo" width="68" height="26" viewBox="0 0 485 186" fill="none" role="img" aria-label="maal"><path d="M26.88 183.989H0V67.1094H26.88V99.0294C29.28 88.9494 33.6 80.7094 39.84 74.3094C46.08 67.9094 54.4 64.7094 64.8 64.7094C75.36 64.7094 83.52 67.6694 89.28 73.5894C95.04 79.5094 98.24 88.0694 98.88 99.2694C101.12 89.0294 105.36 80.7094 111.6 74.3094C118 67.9094 126.4 64.7094 136.8 64.7094C147.84 64.7094 156.24 67.9894 162 74.5494C167.92 81.1094 170.88 90.4694 170.88 102.629V183.989H144V110.789C144 94.6294 136.48 86.5494 121.44 86.5494C106.4 86.5494 98.88 97.1894 98.88 118.469V183.989H72V110.789C72 94.6294 64.48 86.5494 49.44 86.5494C34.4 86.5494 26.88 97.1894 26.88 118.469V183.989Z" fill="currentColor"/><circle cx="238.559" cy="124.349" r="61.4292" fill="currentColor"/><circle cx="238.558" cy="124.349" r="35.784" fill="#fff"/><rect x="274.343" y="64.7094" width="25.6452" height="119.28" fill="currentColor"/><circle cx="367.667" cy="124.349" r="61.4292" fill="currentColor"/><circle cx="367.667" cy="124.349" r="35.784" fill="#fff"/><rect x="403.451" y="64.7094" width="25.6452" height="119.28" fill="currentColor"/><path d="M484.771 0L481.151 36.27L448.501 3.62L484.771 0Z" fill="currentColor"/><path d="M439.176 183.985V45.595L464.826 19.945V183.985H439.176Z" fill="currentColor"/><circle cx="251.131" cy="118" r="18.6077" fill="#101010"/><circle cx="257.09" cy="112.05" r="5.02407" fill="#fff"/><circle cx="377.323" cy="114.096" r="18.6077" fill="#101010"/><circle cx="383.283" cy="108.146" r="5.02407" fill="#fff"/></svg>
         </a>
 
@@ -43,9 +43,9 @@
           </div>
 
           <% if (locals.referred) { %>
-            <div class="v2-note">A friend invited you to Maal, so you can skip the waitlist.</div>
+            <div class="v2-note">A friend invited you to HelloMaal, so you can skip the waitlist.</div>
           <% } else if (locals.gated && !locals.notInvited) { %>
-            <div class="v2-note">Maal is <strong>invite-only</strong> for now. Use the email address your invite was sent to. Not invited yet? <a href="/waitlist">Join the waitlist</a>.</div>
+            <div class="v2-note">HelloMaal is <strong>invite-only</strong> for now. Use the email address your invite was sent to. Not invited yet? <a href="/waitlist">Join the waitlist</a>.</div>
           <% } %>
           <% if (locals.error && locals.notInvited) { %>
             <div class="v2-alert" role="alert"><%= error %> <a href="/waitlist">Join the waitlist →</a></div>
@@ -118,9 +118,9 @@
           </form>
         </div>
 
-        <p class="v2-legal">By creating an account you agree to <% if (locals.publicTermsUrl) { %><a href="<%= publicTermsUrl %>">Maal’s terms</a><% } else { %>Maal’s terms<% } %> and acknowledge how we handle your data on our <a href="/security">Security &amp; privacy</a> page.</p>
-        <p class="v2-legal" data-training-disclosure>Maal never uses your data to improve its AI unless you choose to. You can decide after you sign up, under Privacy &amp; Security. <a href="/ai-transparency">How Maal uses AI</a></p>
-        <p class="v2-disclaimer-line">Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+        <p class="v2-legal">By creating an account you agree to <% if (locals.publicTermsUrl) { %><a href="<%= publicTermsUrl %>">HelloMaal’s terms</a><% } else { %>HelloMaal’s terms<% } %> and acknowledge how we handle your data on our <a href="/security">Security &amp; privacy</a> page.</p>
+        <p class="v2-legal" data-training-disclosure>HelloMaal never uses your data to improve its AI unless you choose to. You can decide after you sign up, under Privacy &amp; Security. <a href="/ai-transparency">How HelloMaal uses AI</a></p>
+        <p class="v2-disclaimer-line">HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
       </div>
     </section>
 

@@ -42,7 +42,7 @@ export function EstateLanding({ state }: { state: EstateState }) {
         <div className="es-hero-inner">
           <h2 id="es-hero-title"><em>Protect</em> your family with an estate plan</h2>
           <p className="es-hero-lines">
-            Answer a few questions and Maal drafts your will. Our licensed will provider reviews it, then you sign it with two witnesses.
+            Answer a few questions and HelloMaal drafts your will. Our licensed will provider reviews it, then you sign it with two witnesses.
           </p>
           <button type="button" className="es-hero-btn" onClick={() => cards.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
             Find your plan
@@ -64,7 +64,7 @@ export function EstateLanding({ state }: { state: EstateState }) {
             ))}
           </div>
           <p className="es-hero-fine">
-            Your answers stay in Maal until you choose to send them. Nothing is shared with our will provider without your consent.
+            Your answers stay in HelloMaal until you choose to send them. Nothing is shared with our will provider without your consent.
           </p>
         </div>
       </section>

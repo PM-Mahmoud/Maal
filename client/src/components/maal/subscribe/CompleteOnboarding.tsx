@@ -55,7 +55,7 @@ async function loadTasks(): Promise<OnboardingTask[]> {
       done: Array.isArray(goals) && goals.length > 0,
     },
     {
-      id: "ask", label: "Ask Maal a question", cta: "Ask Maal", href: "/app/advisor",
+      id: "ask", label: "Ask HelloMaal a question", cta: "Ask HelloMaal", href: "/app/advisor",
       blurb: "Ask anything about your money, from your budget to your super, and get answers based on your own numbers.",
       done: (usage?.features?.advisor_messages?.used ?? 0) > 0,
     },
@@ -125,7 +125,7 @@ export function CompleteOnboardingCard({ autoOpen, onDismiss, showAccountNudge }
         <button type="button" className="ms-icon-btn" onClick={dismiss} aria-label="Hide onboarding card">
           <X className="size-5" strokeWidth={1.6} />
         </button>
-        <h3 id={titleId}>Make the most of Maal</h3>
+        <h3 id={titleId}>Make the most of HelloMaal</h3>
         <Segments done={done} total={total} />
         <p className="ms-onb-pct" id={progressId}>{pct}% complete</p>
         {showAccountNudge && !tasks.find((task) => task.id === "accounts")?.done && (
@@ -162,7 +162,7 @@ export function CompleteOnboardingDialog({ tasks, onClose }: { tasks: Onboarding
         </div>
         <div className="ms-dialog-body">
           <h2 id="ms-onb-title">Complete your onboarding</h2>
-          <p className="ms-dialog-lede">Finishing your Maal setup gives you the clearest view of your whole financial picture.</p>
+          <p className="ms-dialog-lede">Finishing your HelloMaal setup gives you the clearest view of your whole financial picture.</p>
           <div style={{ marginTop: 10 }}><Segments done={done} total={tasks.length} /></div>
           <p className="ms-onb-pct">{pct}% complete</p>
 

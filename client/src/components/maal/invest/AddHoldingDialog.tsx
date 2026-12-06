@@ -166,7 +166,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts }: {
                   {(Object.keys(KIND_LABELS) as Holding["kind"][]).map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
                 </select>
               </Field>
-              <p className="iv-hint">Where no live AUD price is available, Maal values the holding at the price you paid.</p>
+              <p className="iv-hint">Where no live AUD price is available, HelloMaal values the holding at the price you paid.</p>
               {formError && <p className="iv-error" role="alert">{formError}</p>}
               <div className="iv-dialog-foot">
                 <button type="button" className="mh-btn-outline" onClick={onClose}>Cancel</button>

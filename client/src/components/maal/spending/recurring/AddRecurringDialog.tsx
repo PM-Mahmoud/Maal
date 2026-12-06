@@ -246,7 +246,7 @@ function FormStep({ draft, setDraft, picked, editing, today, onSaved }: {
         </p>
       )}
       {editing && editing.source === "detected" && (
-        <p className="ss-muted ss-small m-0">Maal spotted this from your transactions. Saving keeps your version instead.</p>
+        <p className="ss-muted ss-small m-0">HelloMaal spotted this from your transactions. Saving keeps your version instead.</p>
       )}
       {showName && (
         <label className="rc-field">

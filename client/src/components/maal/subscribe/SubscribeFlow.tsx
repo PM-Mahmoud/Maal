@@ -41,8 +41,8 @@ export type SubscribeFlowProps = {
 const BENEFITS: { icon: ReactNode; label: string }[] = [
   { icon: <PieChart className="size-[17px]" strokeWidth={1.6} />, label: "Spending & budget tracking" },
   { icon: <BarChart3 className="size-[17px]" strokeWidth={1.6} />, label: "Net worth & portfolio tracking" },
-  { icon: <Sparkles className="size-[17px]" strokeWidth={1.6} />, label: "Ask Maal anything about your money" },
-  { icon: <Gauge className="size-[17px]" strokeWidth={1.6} />, label: "Your Maal Score & action plan" },
+  { icon: <Sparkles className="size-[17px]" strokeWidth={1.6} />, label: "Ask HelloMaal anything about your money" },
+  { icon: <Gauge className="size-[17px]" strokeWidth={1.6} />, label: "Your HelloMaal Score & action plan" },
   { icon: <Sprout className="size-[17px]" strokeWidth={1.6} />, label: "Profit-based options from partners" },
   { icon: <Receipt className="size-[17px]" strokeWidth={1.6} />, label: "Tax & super tools" },
 ];
@@ -157,7 +157,7 @@ function PlanCard({ offer, phase, errorReason, submitting, preview, onSubmitStar
       </div>
 
       <div className="ms-fine">
-        <span>Secure checkout by Stripe. Maal never sees your card details.</span>
+        <span>Secure checkout by Stripe. HelloMaal never sees your card details.</span>
         <span>Your {offer.trialDays}-day free trial needs no card.</span>
       </div>
 
@@ -182,7 +182,7 @@ export function TermsNote({ offer, dark }: { offer: Offer; dark?: boolean }) {
 /** Right-hand sky panel (frame 02 "Wealth overview"), desktop only. */
 function SkyPanel({ onBack }: { onBack?: () => void }) {
   return (
-    <aside className="ms-hero ms-sky" aria-label="About Maal membership" style={{ position: "relative" }}>
+    <aside className="ms-hero ms-sky" aria-label="About HelloMaal membership" style={{ position: "relative" }}>
       {onBack && (
         <button type="button" className="ms-hero-close" onClick={onBack} aria-label="Close">
           <X className="size-6" strokeWidth={1.4} />

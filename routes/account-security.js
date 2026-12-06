@@ -47,9 +47,9 @@ function codeEmail(code, purpose) {
 <body style="margin:0;padding:0;background:#F8F9F6;font-family:Inter,system-ui,sans-serif;color:#202321;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8F9F6;padding:40px 16px;"><tr><td align="center">
     <table width="520" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E5E5E2;border-radius:16px;max-width:520px;width:100%;"><tr><td style="padding:36px;">
-      <p style="margin:0 0 20px;font-size:18px;font-weight:600;color:#08090B;">Maal</p>
+      <p style="margin:0 0 20px;font-size:18px;font-weight:600;color:#08090B;">HelloMaal</p>
       <h1 style="margin:0 0 10px;font-size:22px;font-weight:500;font-family:Lora,Georgia,serif;color:#08090B;">Your security code</h1>
-      <p style="margin:0 0 24px;font-size:14px;color:#646663;line-height:1.6;">Enter this code in Maal to ${action}. It expires in 10 minutes.</p>
+      <p style="margin:0 0 24px;font-size:14px;color:#646663;line-height:1.6;">Enter this code in HelloMaal to ${action}. It expires in 10 minutes.</p>
       <div style="background:#F8F9F6;border:1px solid #E5E5E2;border-radius:12px;padding:20px;text-align:center;margin-bottom:24px;">
         <span style="font-size:32px;font-weight:600;letter-spacing:0.3em;color:#08090B;">${code}</span>
       </div>
@@ -57,7 +57,7 @@ function codeEmail(code, purpose) {
     </td></tr></table>
   </td></tr></table>
 </body></html>`;
-  return { subject: 'Your Maal security code', html, text: `Your Maal security code: ${code}\nUse it to ${action}. Expires in 10 minutes.` };
+  return { subject: 'Your HelloMaal security code', html, text: `Your HelloMaal security code: ${code}\nUse it to ${action}. Expires in 10 minutes.` };
 }
 
 function createAccountSecurityRouter({

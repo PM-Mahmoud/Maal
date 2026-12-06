@@ -105,7 +105,7 @@ export function PaymentStatusOverlay({
   } else if (phase === "success") {
     toast = (
       <Toast tone="ok" icon={<Check className="size-3" strokeWidth={3} />} title="Success" onClose={onDone}
-        body="Your payment went through. Welcome to Maal, your membership is active."
+        body="Your payment went through. Welcome to HelloMaal, your membership is active."
         bar={<Bar value={countdown} ok />}
         actions={<button type="button" className="ms-btn ms-btn-ink" onClick={onDone}>Go to my dashboard</button>} />
     );

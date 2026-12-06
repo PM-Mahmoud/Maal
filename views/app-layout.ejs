@@ -6,7 +6,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
-  <title><%= pageTitle %> — Maal</title>
+  <title><%= pageTitle %> — HelloMaal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -234,7 +234,7 @@
   <aside class="lv-sidebar" id="lv-sidebar">
     <div class="lv-sidebar-header">
       <svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g class="mm-a" fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/></g><g class="mm-b" fill="currentColor"><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>
-      <a href="/" class="lv-sidebar-wordmark">Maal</a>
+      <a href="/" class="lv-sidebar-wordmark">HelloMaal</a>
     </div>
 
     <nav class="lv-sidebar-nav">
@@ -242,9 +242,9 @@
         <svg class="lv-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
         Dashboard
       </a>
-      <a href="/dashboard/ask" class="lv-nav-item <%= pageTitle === 'Ask Maal' ? 'active' : '' %>">
+      <a href="/dashboard/ask" class="lv-nav-item <%= pageTitle === 'Ask HelloMaal' ? 'active' : '' %>">
         <svg class="lv-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg>
-        Ask Maal
+        Ask HelloMaal
       </a>
       <a href="/dashboard/research" class="lv-nav-item <%= pageTitle === 'Research' ? 'active' : '' %>">
         <svg class="lv-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -324,10 +324,10 @@
 
   <!-- Mobile top bar -->
   <div class="lv-mobile-bar">
-    <a href="/" class="lv-mobile-wordmark"><svg class="maal-mark" width="16" height="16" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><g class="mm-a" fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/></g><g class="mm-b" fill="currentColor"><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>Maal</a>
+    <a href="/" class="lv-mobile-wordmark"><svg class="maal-mark" width="16" height="16" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><g class="mm-a" fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/></g><g class="mm-b" fill="currentColor"><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>HelloMaal</a>
     <select class="lv-mobile-select" onchange="window.location.href=this.value" aria-label="Navigate to page">
       <option value="/dashboard" <%= pageTitle === 'Dashboard' ? 'selected' : '' %>>Dashboard</option>
-      <option value="/dashboard/ask" <%= pageTitle === 'Ask Maal' ? 'selected' : '' %>>Ask Maal</option>
+      <option value="/dashboard/ask" <%= pageTitle === 'Ask HelloMaal' ? 'selected' : '' %>>Ask HelloMaal</option>
       <option value="/dashboard/research" <%= pageTitle === 'Research' ? 'selected' : '' %>>Research</option>
       <option value="/dashboard/radar" <%= pageTitle === 'Radar' ? 'selected' : '' %>>Radar</option>
       <option value="/dashboard/assets" <%= pageTitle === 'Assets & Liabilities' ? 'selected' : '' %>>Assets &amp; Liabilities</option>
@@ -348,7 +348,7 @@
       <%- body %>
     </main>
     <footer class="lv-app-footer">
-      DISCLAIMER: Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
+      DISCLAIMER: HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
     </footer>
   </div>
 
@@ -358,7 +358,7 @@
       <div class="lv-modal-head">
         <div>
           <p class="lv-modal-title">Share Your Feedback</p>
-          <p class="lv-modal-sub">We'd love to hear your thoughts on how we can improve Maal</p>
+          <p class="lv-modal-sub">We'd love to hear your thoughts on how we can improve HelloMaal</p>
         </div>
         <button class="lv-icon-btn" onclick="document.getElementById('lv-feedback-modal').style.display='none'" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -404,7 +404,7 @@
     <div class="chat-head">
       <div class="avatar" style="width:34px;height:34px;font-size:0.85rem;">M</div>
       <div>
-        <div style="font-size:0.88rem;font-weight:600;">Chat with Maal</div>
+        <div style="font-size:0.88rem;font-weight:600;">Chat with HelloMaal</div>
         <div class="status">● Online</div>
       </div>
       <button class="icon-btn chat-close" id="chat-close" title="Close" aria-label="Close chat">✕</button>
@@ -413,12 +413,12 @@
       <div class="chat-msg bot">Hey <%= (session.name || 'there').split(' ')[0] %>, how can I help you today?</div>
     </div>
     <div class="chat-input-row">
-      <input type="text" id="chat-input" aria-label="Ask Maal a financial question" placeholder="Ask me anything about your finances">
+      <input type="text" id="chat-input" aria-label="Ask HelloMaal a financial question" placeholder="Ask me anything about your finances">
       <button class="chat-send" id="chat-send" title="Send" aria-label="Send message">↑</button>
     </div>
     <div class="chat-disclaimer">Educational guidance only — not financial advice.</div>
   </div>
-  <button class="chat-fab" id="chat-fab" title="Chat with Maal" aria-label="Open chat with Maal">
+  <button class="chat-fab" id="chat-fab" title="Chat with HelloMaal" aria-label="Open chat with HelloMaal">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg>
   </button>
 

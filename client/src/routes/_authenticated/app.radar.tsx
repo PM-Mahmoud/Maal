@@ -135,7 +135,7 @@ function RadarPage() {
           <div>
             <h1 className="mh-greeting">Radar</h1>
             <p className="mt-2 text-[14px] text-muted-foreground max-w-2xl">
-              Tell Maal what to watch. It checks on your schedule, alerts you in-app, on your phone and by email the moment something material changes.
+              Tell HelloMaal what to watch. It checks on your schedule, alerts you in-app, on your phone and by email the moment something material changes.
             </p>
           </div>
           <div className="shrink-0 flex items-center gap-2">
@@ -387,7 +387,7 @@ function RadarPage() {
           className="text-left px-4 py-3 border border-dashed border-border rounded-[10px] bg-transparent hover:border-foreground/30 transition-colors md:col-span-2"
         >
           <p className="text-[13px] font-semibold text-foreground">＋ Create your own</p>
-          <p className="text-[11.5px] text-muted-foreground mt-0.5">Describe anything you want Maal to watch.</p>
+          <p className="text-[11.5px] text-muted-foreground mt-0.5">Describe anything you want HelloMaal to watch.</p>
         </button>
       </div>
 
@@ -398,7 +398,7 @@ function RadarPage() {
           <div className="min-w-0">
             <h2 className="mp-h3 mb-1.5">How Radar works</h2>
             <p className="mp-text">
-              Write what you'd want a CFO to flag — moves in your holdings, rate changes, spending drift, EOFY deadlines. Maal evaluates on your schedule using live market data and your profile, and emails you only when something material happens. Education only, never personal advice.
+              Write what you'd want a CFO to flag — moves in your holdings, rate changes, spending drift, EOFY deadlines. HelloMaal evaluates on your schedule using live market data and your profile, and emails you only when something material happens. Education only, never personal advice.
             </p>
           </div>
         </div>
@@ -413,7 +413,7 @@ function RadarPage() {
         </button>
         {showAbout && (
           <div className="px-5 pb-4 text-[12px] text-muted-foreground leading-relaxed border-t border-border pt-3">
-            Radars are standing watches over anything in your financial life — transactions, portfolio, stocks, rates, institutions. Example: "If BHP moves more than 10%, tell me what caused it." Maal checks on the schedule you set and emails you when conditions are met.
+            Radars are standing watches over anything in your financial life — transactions, portfolio, stocks, rates, institutions. Example: "If BHP moves more than 10%, tell me what caused it." HelloMaal checks on the schedule you set and emails you when conditions are met.
           </div>
         )}
       </div>

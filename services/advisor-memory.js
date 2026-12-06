@@ -69,7 +69,7 @@ async function mergeMemory(existing, transcript) {
 function transcriptFromMessages(messages) {
   return (messages || [])
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.content)
-    .map((m) => (m.role === 'user' ? 'User: ' : 'Maal: ') + String(m.content))
+    .map((m) => (m.role === 'user' ? 'User: ' : 'HelloMaal: ') + String(m.content))
     .join('\n');
 }
 

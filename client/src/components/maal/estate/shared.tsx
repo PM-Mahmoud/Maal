@@ -22,7 +22,7 @@ export function useRefreshEstate() {
   return () => qc.invalidateQueries({ queryKey: ESTATE_QUERY });
 }
 
-export const LEGAL_LINE = "Maal does not provide legal advice; your will is prepared and reviewed by our licensed partner.";
+export const LEGAL_LINE = "HelloMaal does not provide legal advice; your will is prepared and reviewed by our licensed partner.";
 export const DRAFT_LABEL = "Draft will — not valid until reviewed by our will provider and signed with two witnesses";
 
 /** Legal line + the mandatory Maal disclaimer. On every Estate planning page. */

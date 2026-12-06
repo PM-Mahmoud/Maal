@@ -28,7 +28,7 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
   );
   return (
     <HomeCard label="Latest transactions" to="/app/transactions" labelId="so-latest-label"
-      actions={<AskSparkButton label="Ask Maal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
+      actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
       bodyClassName="so-list-body">
       {loading ? (
         <div className="space-y-3 p-5">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
@@ -97,7 +97,7 @@ export function UpcomingCard({ recurring, loading, error, today }: {
 
   return (
     <HomeCard label="Upcoming transactions" labelId="so-upcoming-label" className="so-upcoming"
-      actions={<AskSparkButton label="Ask Maal about upcoming bills" question="What bills and subscriptions do I have coming up in the next two weeks, and can I afford them comfortably?" />}>
+      actions={<AskSparkButton label="Ask HelloMaal about upcoming bills" question="What bills and subscriptions do I have coming up in the next two weeks, and can I afford them comfortably?" />}>
       {loading ? <div className="mh-skel" style={{ height: 220 }} /> : (
         <div className="so-week-wrap">
           <div className="so-week" role="table" aria-label="This week and next">

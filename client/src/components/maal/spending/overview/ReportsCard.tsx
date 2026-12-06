@@ -51,7 +51,7 @@ export function ReportsCard({ transactions, excluded, loading, error, today }: {
 
   return (
     <HomeCard label="Reports" labelId="so-reports-label" className="so-reports"
-      actions={<AskSparkButton label="Ask Maal about your cash flow" question="Looking at my last six months of income and spending, how is my cash flow trending and what's driving it?" />}>
+      actions={<AskSparkButton label="Ask HelloMaal about your cash flow" question="Looking at my last six months of income and spending, how is my cash flow trending and what's driving it?" />}>
       <div id="reports" className="so-anchor" />
       <div className="so-rep-top">
         <div>
@@ -70,7 +70,7 @@ export function ReportsCard({ transactions, excluded, loading, error, today }: {
       {loading ? <div className="mh-skel mt-4" style={{ height: 240 }} /> : error ? (
         <p className="mh-muted mh-small mt-4 mb-0">Your transactions couldn’t load right now.</p>
       ) : empty ? (
-        <div className="mh-empty mt-2"><p className="m-0">Reports appear once Maal has a few weeks of your transactions.</p></div>
+        <div className="mh-empty mt-2"><p className="m-0">Reports appear once HelloMaal has a few weeks of your transactions.</p></div>
       ) : (
         <>
           {view === "flow" ? (

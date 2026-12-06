@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#020109">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <title>Pricing | Maal</title>
-  <meta name="description" content="One Maal membership: a 14-day free trial, then $4.99 for your first year and $49.99/year after. Prices in AUD.">
+  <title>Pricing | HelloMaal</title>
+  <meta name="description" content="One HelloMaal membership: a 14-day free trial, then $4.99 for your first year and $49.99/year after. Prices in AUD.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <%- include('partials/v2-public-styles') %>
@@ -72,8 +72,8 @@
     %>
     <section class="pr-section">
       <p class="pr-kicker">Pricing</p>
-      <h1 class="pr-h1">One Maal membership</h1>
-      <p class="pr-sub">Try every part of Maal free for <%= m.TRIAL_DAYS %> days, no card needed. Then <%= first %> for your first year and <%= renew %>/year after that. Cancel anytime. All amounts in AUD.</p>
+      <h1 class="pr-h1">One HelloMaal membership</h1>
+      <p class="pr-sub">Try every part of HelloMaal free for <%= m.TRIAL_DAYS %> days, no card needed. Then <%= first %> for your first year and <%= renew %>/year after that. Cancel anytime. All amounts in AUD.</p>
     </section>
 
     <div class="tiers" style="grid-template-columns:minmax(0,520px);justify-content:center;">
@@ -88,13 +88,13 @@
         </div>
         <p class="tier-desc">Then <%= renew %>/year, renewing automatically until you cancel. Starts with a <%= m.TRIAL_DAYS %>-day free trial, no card required.</p>
         <ul class="tier-list">
-          <li><span class="tier-check">&#10003;</span> Ask Maal about your finances</li>
-          <li><span class="tier-check">&#10003;</span> See your Maal Score, plan and net worth in one place</li>
+          <li><span class="tier-check">&#10003;</span> Ask HelloMaal about your finances</li>
+          <li><span class="tier-check">&#10003;</span> See your HelloMaal Score, plan and net worth in one place</li>
           <li><span class="tier-check">&#10003;</span> Track bank accounts, super, property, investments and debt</li>
           <li><span class="tier-check">&#10003;</span> Explore cited research and set up Radar alerts</li>
         </ul>
         <a href="<%= ctaHref %>" class="tier-cta solid"><%= gated ? 'Join the waitlist' : 'Start your free trial' %></a>
-        <p style="margin-top:.75rem;font-size:12px;opacity:.75;text-align:center;"><%= gated ? 'Maal is invite-only right now. Your invite includes the free trial.' : 'No card needed for the trial.' %></p>
+        <p style="margin-top:.75rem;font-size:12px;opacity:.75;text-align:center;"><%= gated ? 'HelloMaal is invite-only right now. Your invite includes the free trial.' : 'No card needed for the trial.' %></p>
       </div>
     </div>
 
@@ -104,7 +104,7 @@
         <table class="compare-table">
           <tbody>
             <tr><th scope="row">Days 1–<%= m.TRIAL_DAYS %></th><td>Full access, free. No card.</td></tr>
-            <tr><th scope="row">After your trial</th><td>Join for <%= first %> for your first year to keep using Maal.</td></tr>
+            <tr><th scope="row">After your trial</th><td>Join for <%= first %> for your first year to keep using HelloMaal.</td></tr>
             <tr><th scope="row">Every year after</th><td><%= renew %>/year. Cancel anytime in Plan &amp; Usage before it renews.</td></tr>
           </tbody>
         </table>
@@ -112,7 +112,7 @@
     </section>
 
     <div class="disclaimer-block">
-      DISCLAIMER: Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
+      DISCLAIMER: HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
     </div>
   </main>
 

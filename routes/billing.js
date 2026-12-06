@@ -26,13 +26,13 @@ const referrals = require('../services/referrals');
 const PLANS = {
   member: {
     name: membership.MEMBERSHIP.name,
-    blurb: 'Access to AI chat, your Maal Score and every money tool',
+    blurb: 'Access to AI chat, your HelloMaal Score and every money tool',
     year: membership.MEMBERSHIP.yearCents,                 // $49.99/yr
     firstYearDiscount: membership.FIRST_YEAR_DISCOUNT_CENTS, // → $4.99 first year
     forSale: true,
   },
-  pro: { name: 'Maal Pro', blurb: 'Legacy plan', month: 2000, year: 20000, forSale: false },
-  max: { name: 'Maal Max', blurb: 'Legacy plan', month: 20000, year: 200000, forSale: false },
+  pro: { name: 'HelloMaal Pro', blurb: 'Legacy plan', month: 2000, year: 20000, forSale: false },
+  max: { name: 'HelloMaal Max', blurb: 'Legacy plan', month: 20000, year: 200000, forSale: false },
 };
 
 // Resolve a plan to its Stripe line item, or null if it isn't for sale.

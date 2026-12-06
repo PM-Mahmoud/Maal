@@ -95,7 +95,7 @@ function VaultPage() {
       const res: any = await extract({ data: { id } });
       const fields: ExtractField[] = Array.isArray(res?.fields) ? res.fields : [];
       if (fields.length) setExtractResult({ id, fields });
-      else setErr("Maal couldn't read any figures from this document. Try a digital PDF, Word, or CSV.");
+      else setErr("HelloMaal couldn't read any figures from this document. Try a digital PDF, Word, or CSV.");
       await refresh();
     } catch (e: any) { setErr(e?.message ?? "Extraction failed"); }
     finally { setBusy(null); }
@@ -149,7 +149,7 @@ function VaultPage() {
       <div className="mp-body">
         {applied && (
           <p className="mp-alert" data-tone="good" role="status">
-            Figures applied to your profile. Your dashboard and Maal Score now reflect them.
+            Figures applied to your profile. Your dashboard and HelloMaal Score now reflect them.
           </p>
         )}
 
@@ -158,11 +158,11 @@ function VaultPage() {
           <div className="mp-overlay" onClick={closeExtractModal}>
             <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="vault-extract-title" className="mp-dialog mp" style={{ maxWidth: 460 }}>
               <div className="mp-dialog-head">
-                <h2 id="vault-extract-title" className="mp-h2">Figures Maal read from this document</h2>
+                <h2 id="vault-extract-title" className="mp-h2">Figures HelloMaal read from this document</h2>
                 <button type="button" onClick={closeExtractModal} aria-label="Close" className="mp-close"><X aria-hidden /></button>
               </div>
               <div className="mp-dialog-body">
-                <p className="mp-hint">Apply them to your profile to update your dashboard and Maal Score. Nothing is saved until you confirm.</p>
+                <p className="mp-hint">Apply them to your profile to update your dashboard and HelloMaal Score. Nothing is saved until you confirm.</p>
                 <ul className="mp-list">
                   {extractResult.fields.map((f) => (
                     <li key={f.field} className="mp-row mp-vault-figure">

@@ -47,7 +47,7 @@ export function HoldingsSummaryCard({ data, onAdd }: { data: Overview; onAdd: ()
     <HomeCard label="Holdings" to="/app/invest/holdings" labelId="iv-holdings-label"
       actions={<>
         <button type="button" className="iv-icon-btn iv-icon-btn--line" onClick={onAdd} aria-label="Add a holding" title="Add a holding"><Plus aria-hidden /></button>
-        <AskSparkButton label="Ask Maal about your holdings" question="Which of my holdings moved the most today, and what might explain it?" />
+        <AskSparkButton label="Ask HelloMaal about your holdings" question="Which of my holdings moved the most today, and what might explain it?" />
       </>}>
       <div className="iv-pair">
         <div className="iv-sub">
@@ -86,7 +86,7 @@ export function AllocationCard({ data }: { data: Overview }) {
   const [tab, setTab] = useState<"allocation" | "risk">("allocation");
   return (
     <HomeCard label="Allocation & risk" labelId="iv-alloc-label"
-      actions={<AskSparkButton label="Ask Maal about your allocation" question="How is my investment portfolio split across asset classes, and how does that compare with my risk profile?" />}>
+      actions={<AskSparkButton label="Ask HelloMaal about your allocation" question="How is my investment portfolio split across asset classes, and how does that compare with my risk profile?" />}>
       <div className="iv-tabs" role="tablist" aria-label="Allocation and risk">
         <button type="button" role="tab" id="iv-tab-alloc" aria-controls="iv-panel-alloc" aria-selected={tab === "allocation"} onClick={() => setTab("allocation")}>Asset allocation</button>
         <button type="button" role="tab" id="iv-tab-risk" aria-controls="iv-panel-risk" aria-selected={tab === "risk"} onClick={() => setTab("risk")}>Risk assessment</button>

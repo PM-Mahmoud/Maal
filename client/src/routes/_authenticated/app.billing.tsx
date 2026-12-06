@@ -20,14 +20,14 @@ export const Route = createFileRoute("/_authenticated/app/billing")({
 });
 
 const FEATURE_LABELS: Record<string, string> = {
-  advisor_messages: "Ask Maal messages",
+  advisor_messages: "Ask HelloMaal messages",
   research_runs: "Research reports",
   active_radars: "Active radars",
   ai_files: "AI file exports",
 };
 
 const BANNERS: Record<string, { tone: "good" | "bad"; text: string }> = {
-  success: { tone: "good", text: "Payment received. Welcome to Maal, your membership is active." },
+  success: { tone: "good", text: "Payment received. Welcome to HelloMaal, your membership is active." },
   demo: { tone: "good", text: "Plan updated (demo mode, no payment was taken)." },
   downgraded: { tone: "good", text: "Your membership has ended." },
   cancel_scheduled: { tone: "good", text: "Your subscription will end when the current billing period finishes. You keep full access until then." },
@@ -123,8 +123,8 @@ function BillingPage() {
 }
 
 const MEMBER_FEATURES = [
-  "Access to AI chat with Ask Maal",
-  "Your Maal Score, plan and net worth in one place",
+  "Access to AI chat with Ask HelloMaal",
+  "Your HelloMaal Score, plan and net worth in one place",
   "Connect banks, super, property, crypto and debt",
   "Research reports and Radar alerts",
   "Profit-based investment options from partners (coming soon, general information only)",
@@ -137,15 +137,15 @@ function MembershipCard({ usage }: { usage: Usage }) {
   const status = paid
     ? legacy
       ? `You're on the ${basePlan === "pro" ? "Pro" : "Max"} plan. It's no longer sold, and you keep it for as long as you stay subscribed.`
-      : `You're a Maal member. Your membership renews at ${offer.renewal}/year.`
+      : `You're a HelloMaal member. Your membership renews at ${offer.renewal}/year.`
     : trial?.active
       ? `Free trial: ${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left. Join any time to keep everything when it ends.`
-      : "Your free trial has ended. Join to keep using Maal.";
+      : "Your free trial has ended. Join to keep using HelloMaal.";
 
   return (
     <div className={`mp-card mp-section${paid ? " mp-card--strong" : ""}`}>
       <div className="mp-goal-top">
-        <h3 className="mp-h3">Maal Membership</h3>
+        <h3 className="mp-h3">HelloMaal Membership</h3>
         <span className={`mp-badge${paid ? " mp-badge--good" : trial?.active ? "" : " mp-badge--quiet"}`}>
           {paid ? "Active" : trial?.active ? (<><Clock aria-hidden /> Trial</>) : "Trial ended"}
         </span>

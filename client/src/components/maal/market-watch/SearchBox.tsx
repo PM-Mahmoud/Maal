@@ -89,7 +89,7 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
             <li role="option" id={`${listId}-${results.length}`} aria-selected={active === results.length}>
               <button type="button" className="mw-result" data-active={active === results.length} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(results.length)}>
                 <Sparkles aria-hidden />
-                <span className="mw-result-name" style={{ color: "var(--mh-ink)" }}>Ask Maal about “{debounced}”</span>
+                <span className="mw-result-name" style={{ color: "var(--mh-ink)" }}>Ask HelloMaal about “{debounced}”</span>
               </button>
             </li>
           )}

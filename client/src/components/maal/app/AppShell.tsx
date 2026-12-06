@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <X className="size-4" />
               </DialogPrimitive.Close>
             </div>
-            <DialogPrimitive.Description className="sr-only">Navigate to any Maal dashboard feature or account action.</DialogPrimitive.Description>
+            <DialogPrimitive.Description className="sr-only">Navigate to any HelloMaal dashboard feature or account action.</DialogPrimitive.Description>
             <nav aria-label="Mobile dashboard navigation">
               {[
                 { label: "Track", items: TOP },
@@ -261,7 +261,7 @@ function FeedbackModal({ onClose }: { onClose: () => void }) {
               </DialogPrimitive.Title>
               <DialogPrimitive.Description asChild>
                 <p className="text-[12px] text-muted-foreground mt-1">
-                  We'd love to hear your thoughts on how we can improve Maal
+                  We'd love to hear your thoughts on how we can improve HelloMaal
                 </p>
               </DialogPrimitive.Description>
             </div>

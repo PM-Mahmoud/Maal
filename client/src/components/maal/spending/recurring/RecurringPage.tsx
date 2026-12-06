@@ -182,7 +182,7 @@ function UpcomingCard({ items, loading, error, manualError, today, offset, setOf
         <button type="button" className="mh-spark-btn rc-add-btn" onClick={onAdd} aria-label="Add recurring transaction" title="Add recurring transaction">
           <Plus aria-hidden />
         </button>
-        <AskSparkButton label="Ask Maal about your recurring payments"
+        <AskSparkButton label="Ask HelloMaal about your recurring payments"
           question="Look at my recurring bills, subscriptions and income. Is there anything I could cancel, switch or plan around in the next month?" />
       </>}>
       <div className="rc-toolbar">
@@ -204,7 +204,7 @@ function UpcomingCard({ items, loading, error, manualError, today, offset, setOf
         </div>
       </div>
 
-      {manualError && <p className="rc-warn" role="alert">Your own recurring items couldn’t load right now, so only ones Maal detected are shown.</p>}
+      {manualError && <p className="rc-warn" role="alert">Your own recurring items couldn’t load right now, so only ones HelloMaal detected are shown.</p>}
 
       {loading ? (
         <div className="mh-skel" style={{ height: 260 }} />
@@ -379,7 +379,7 @@ function Row({ item, kind, name, amount, sub, handlers }: {
         </span>
         <span className="rc-row-sub">
           {sub}
-          {detected && !item?.confirmed && <span className="rc-chip" title="Maal spotted this in your transactions">Detected</span>}
+          {detected && !item?.confirmed && <span className="rc-chip" title="HelloMaal spotted this in your transactions">Detected</span>}
         </span>
       </span>
       <span className="rc-row-amt mh-amount" data-in={kind === "income"}>{money(kind, amount)}</span>
@@ -424,7 +424,7 @@ function CardBillsCard({ transactions, loading, error, today }: {
   const cards = useMemo(() => creditCardPayments(transactions, today), [transactions, today]);
   return (
     <HomeCard label="Credit card bills" labelId="rc-cards-label" className="rc-cards"
-      actions={<AskSparkButton label="Ask Maal about your credit card repayments"
+      actions={<AskSparkButton label="Ask HelloMaal about your credit card repayments"
         question="Looking at my credit card repayments, am I paying them off in full each month, and is there anything I should change?" />}
       bodyClassName={cards.length && !loading && !error ? "so-list-body" : "mh-card-body"}>
       {loading ? (
