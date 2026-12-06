@@ -347,7 +347,7 @@ router.post('/resend-otp-sms', otpLimiter, async (req, res) => {
   if (!phone) return res.status(400).json({ error: 'No phone number on file for this account.' });
 
   const user = await findUserByEmail(email);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!user) return res.json({ ok: true });
   if (user.email_verified) return res.json({ ok: true });
 
   const otp = generateOtp();
