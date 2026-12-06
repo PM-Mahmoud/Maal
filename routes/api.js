@@ -28,7 +28,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, dataExportLimiter } = require('../lib/rate-limiters');
+const { authLimiter, dataExportLimiter, marketDataLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin } = require('../db/users');
 
 router.post('/auth/login', authLimiter, async (req, res) => {
@@ -576,14 +576,14 @@ router.get(
 
 // ─── Markets ─────────────────────────────────────────────────────────────
 
-router.get('/v1/markets/indices', async (req, res) => {
+router.get('/v1/markets/indices', marketDataLimiter, async (req, res) => {
   try {
     const { getGlobalIndices } = require('../services/marketdata');
     res.json(await getGlobalIndices() || []);
   } catch { res.json([]); }
 });
 
-router.get('/v1/markets/news', async (req, res) => {
+router.get('/v1/markets/news', marketDataLimiter, async (req, res) => {
   try {
     const { getMarketNews } = require('../services/marketdata');
     res.json(await getMarketNews() || []);
