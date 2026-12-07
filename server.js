@@ -494,7 +494,7 @@ process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
   const pool = require('./db/pool');
   server.close(() => {
-    pool.end(() => process.exit(0));
+    require('./services/agnost').shutdown().finally(() => pool.end(() => process.exit(0)));
   });
   setTimeout(() => process.exit(1), 10000);
 });

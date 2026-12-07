@@ -51,3 +51,9 @@ export function useTrainingConsent() {
   if (!context) throw new Error("Training consent settings require the app shell.");
   return context;
 }
+
+// For components that can also render outside the app shell (e.g. the advisor
+// popup): null instead of throwing when there is no provider.
+export function useOptionalTrainingConsent() {
+  return useContext(TrainingConsentContext);
+}

@@ -5,6 +5,7 @@ import { ADVISOR_STAGES, getThreadMessages, saveMessageFeedback, sendAdvisorMess
 import { addWidget, type WidgetSpec } from "@/lib/widgets.functions";
 import { WidgetRenderer } from "@/components/maal/WidgetRenderer";
 import { AdvisorMarkdown } from "./AdvisorMarkdown";
+import { useOptionalTrainingConsent } from "@/components/maal/app/TrainingConsentProvider";
 
 function CitationBadge({ citation }: { citation: Citation }) {
   const href = citation.url && /^https?:\/\//i.test(citation.url) ? citation.url : undefined;
@@ -184,6 +185,24 @@ export function MemoryHint({ onOpenMemory }: { onOpenMemory: () => void }) {
         <X className="size-4" />
       </button>
     </div>
+  );
+}
+
+// Under the composer: a privacy reminder for everyone, plus an opt-in nudge
+// for members who haven't allowed Maal to learn from their chats.
+export function ComposerPrivacyNote() {
+  const training = useOptionalTrainingConsent();
+  const notOptedIn = !!training && !training.loading && training.consent?.general.granted === false;
+  return (
+    <p className="mx-adv-privacy-note">
+      Please don't share passwords, card or account numbers, or other sensitive details in chat.
+      {notOptedIn && (
+        <>
+          {" "}Allowing Maal to learn from your chats helps us find and fix mistakes, so answers get better and more accurate over time.{" "}
+          <Link to="/app/settings/security">Turn it on in Settings</Link>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -448,6 +467,7 @@ export function ChatConversation({
       <div style={{ maxWidth: 980, width: "100%", margin: "0 auto" }}>
         {messages.length === 0 && <MemoryHint onOpenMemory={onOpenMemory} />}
         <Composer value={input} onChange={onInput} onSubmit={() => submit(input)} busy={busy} onStop={() => abortRef.current?.abort()} inputRef={inputRef} />
+        <ComposerPrivacyNote />
         <p className="mx-adv-foot-note">
           Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
         </p>

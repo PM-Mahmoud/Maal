@@ -201,6 +201,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   const disconnect = () => controller.abort();
   let heartbeat;
   let streaming = false;
+  let turn = null; // Agnost analytics for this turn (metadata only)
   const event = (name, data) => {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -209,7 +210,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   if (stream) res.once('close', disconnect);
   try {
     const advisor = require('../services/advisor');
-    const { message, history = [] } = req.body || {};
+    const { message, history = [], threadId } = req.body || {};
     if (stream && (typeof message !== 'string' || !message.trim() || !Array.isArray(history)
       || history.slice(-10).some(turn => !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string'))) {
       return res.status(400).json({ error: 'Provide a valid message and history.' });
@@ -250,6 +251,16 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // Apply the appropriate quota before sending stream headers.
     const gate = await gateMonthlyAiUsage(req, res, question === null ? 'advisor_messages' : 'research_runs');
     if (!gate) return;
+    const agnost = require('../services/agnost');
+    turn = agnost.startTurn({
+      userId: req.session.userId,
+      threadId,
+      route: stream ? 'stream' : 'message',
+      kind: question === null ? 'chat' : 'research',
+      captureContent: await agnost.canCaptureContent(req.session.userId),
+      input: message,
+      userName: gate.user && gate.user.name,
+    });
     signal?.throwIfAborted();
     if (stream) {
       res.set({
@@ -290,6 +301,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     if (question !== null) {
       const research = await researchTool.runResearchTool({ user, profile, maal, question, signal, onStep, requireVerification: stream });
       const { reply, widgets, followUps, citations, live } = research;
+      turn.end(true, { live: live !== false, output: reply });
       if (stream) {
         event('final', { reply, widgets, followUps, citations });
         event('done', {});
@@ -348,6 +360,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     signal?.throwIfAborted();
     const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream });
     const { reply, widgets, followUps, citations, live } = rich;
+    turn.end(true, { live: live !== false, output: reply });
     if (stream) {
       event('final', { reply, widgets, followUps, citations });
       event('done', {});
@@ -369,6 +382,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       });
     }
   } catch (err) {
+    turn?.end(false, { outcome: signal?.aborted || (stream && res.destroyed) ? 'aborted' : 'error' });
     if (signal?.aborted || (stream && res.destroyed)) return;
     if (streaming) {
       console.warn('[advisor] streaming answer could not be completed');
@@ -381,6 +395,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       res.status(500).json({ reply: 'The advisor hit a snag — try again in a moment.', live: false });
     }
   } finally {
+    turn?.end(false, { outcome: 'incomplete' }); // no-op once ended above
     clearInterval(heartbeat);
     if (stream) res.removeListener('close', disconnect);
   }

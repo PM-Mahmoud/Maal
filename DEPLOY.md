@@ -31,6 +31,9 @@ The build runs pending database migrations and builds the React client and its r
 | `BASIQ_API_KEY` | Enables bank consent and synchronisation. Set it on both the web service and import worker when bank connections are enabled |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
 | `EXA_API_KEY` | Web grounding for research and radar when enabled |
+| `AGNOST_PROJECT_ID` | Advisor analytics in Agnost. Unset = off. Member and conversation ids are keyed hashes. Message and reply text are sent de-identified, and only for members who opted in to AI improvement and have no bank data; everyone else is metadata only |
+| `AGNOST_ID_KEY` | Optional. Key for the hashed Agnost ids; defaults to one derived from `SESSION_SECRET` (rotating either changes the ids) |
+| `AGNOST_ENDPOINT` | Optional. Agnost API base, defaults to `https://api.agnost.ai` |
 | `WILL_PROVIDER_BASE_URL`, `WILL_PROVIDER_API_KEY`, `WILL_PROVIDER_WEBHOOK_SECRET` | Estate planning hand-off to our licensed will provider and webhook signature verification. Unset leaves the hand-off in sandbox mode (submissions recorded, statuses simulated) |
 
 Set environment values in Render. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
