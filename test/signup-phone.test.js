@@ -14,22 +14,22 @@ const referrals = require('../services/referrals');
 const otpEmail = require('../services/auth-otp-email');
 const sms = require('../services/sms');
 
-const CODE = '123456';
 const PHONE = '+61400000000';
 const EMAIL = 'new@example.invalid';
-let account, phonesSaved, textsSent;
+let account, phonesSaved, textsSent, liveCode;
 
 beforeEach(() => {
   account = null;
   phonesSaved = [];
   textsSent = [];
+  liveCode = null;
 });
 
 users.findUserByEmail = async (email) => (account && email === account.email ? account : null);
 users.createUser = async ({ email, name }) => (account = { id: 31, email, name, email_verified: false, two_factor_enabled: false });
-users.setOtp = async () => {};
+users.setOtp = async (userId, code) => { liveCode = code; };
 users.setPhone = async (userId, phone) => { phonesSaved.push([userId, phone]); };
-users.findUserByOtp = async (email, code) => (code === CODE && account && email === account.email ? account : null);
+users.findUserByOtp = async (email, code) => (code === liveCode && account && email === account.email ? account : null);
 users.clearOtp = async () => {};
 users.getOtpLockStatus = async () => null;
 users.incrementOtpAttempts = async () => null;
@@ -85,7 +85,7 @@ test('signup keeps the phone in the session and does not save it to the account'
 test('verifying with the emailed code does not save the phone', async () => {
   const session = newSession();
   await signUp(session);
-  const result = await call(post('/verify-email'), session, { email: EMAIL, code: CODE });
+  const result = await call(post('/verify-email'), session, { email: EMAIL, code: liveCode });
   assert.equal(result.location, '/welcome');
   assert.deepEqual(phonesSaved, []);
 });
@@ -96,7 +96,7 @@ test('verifying with the texted code saves the phone', async () => {
   const sent = await call(post('/resend-otp-sms'), session, { email: EMAIL });
   assert.equal(sent.body.ok, true);
   assert.deepEqual(textsSent, [PHONE]);
-  await call(post('/verify-email'), session, { email: EMAIL, code: CODE });
+  await call(post('/verify-email'), session, { email: EMAIL, code: liveCode });
   assert.deepEqual(phonesSaved, [[31, PHONE]]);
 });
 
@@ -105,6 +105,15 @@ test('a later emailed code no longer proves the phone', async () => {
   await signUp(session);
   await call(post('/resend-otp-sms'), session, { email: EMAIL });
   await call(post('/resend-otp'), session, { email: EMAIL });
-  await call(post('/verify-email'), session, { email: EMAIL, code: CODE });
+  await call(post('/verify-email'), session, { email: EMAIL, code: liveCode });
+  assert.deepEqual(phonesSaved, []);
+});
+
+test('the texted code proves the phone only for the account it was sent for', async () => {
+  const session = newSession();
+  await signUp(session);
+  await call(post('/resend-otp-sms'), session, { email: EMAIL });
+  session.smsOtpProof.userId = 999;
+  await call(post('/verify-email'), session, { email: EMAIL, code: liveCode });
   assert.deepEqual(phonesSaved, []);
 });

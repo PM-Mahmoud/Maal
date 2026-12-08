@@ -17,7 +17,7 @@ async function requestSignup(req, { email, name, password, phone }) {
   const passwordHash = password == null ? null : await bcrypt.hash(password, 12);
   let user = await findUserByEmail(email);
   delete req.session.pendingPhone;
-  delete req.session.otpSentToPhone;
+  delete req.session.smsOtpProof;
   if (!user) {
     let created = false;
     try {
