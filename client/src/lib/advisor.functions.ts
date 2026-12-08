@@ -183,7 +183,7 @@ export async function sendAdvisorMessage(
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: content, history: history.slice(-10) }),
+      body: JSON.stringify({ message: content, history: history.slice(-10), threadId }),
       signal: opts?.signal,
     };
     let response = await fetch("/api/v1/advisor/stream", request);

@@ -331,7 +331,15 @@ async function applyCategoryAssignments(userId, assignments) {
   return r.rowCount;
 }
 
+// True when the user has any transaction row (bank-imported or manual).
+// Used to treat advisor chats as possibly bank-derived for analytics consent.
+async function hasAnyTransactions(userId) {
+  const r = await pool.query('SELECT 1 FROM transactions WHERE user_id = $1 LIMIT 1', [userId]);
+  return r.rowCount > 0;
+}
+
 module.exports = {
+  hasAnyTransactions,
   upsertBasiqTransactions, getTransactionIncrementalSince,
   getRecentTransactions, getTxnsSince,
   getCashFlowTransactions,
