@@ -3,7 +3,6 @@
 const { safeError } = require('../lib/safe-log');
 const crypto = require('crypto');
 const collaborationDb = require('../db/collaboration');
-const { deleteUser } = require('../db/users');
 const { getAssetSummary, wealthTotalsFromSummary } = require('../db/assets');
 const { loadTaxReadyExport } = require('../db/financial-export');
 const { serializeFinancialExport } = require('../lib/financial-export');
@@ -324,12 +323,25 @@ async function deleteAccountHandler(req, res) {
     return res.status(400).json({ error: 'Type DELETE MY ACCOUNT to confirm permanent deletion.' });
   }
   try {
-    await deleteUser(userId);
+    // Same canonical erasure as POST /api/account/delete: cancels Stripe billing
+    // first, removes Vault files from object storage, purges other sessions,
+    // then deletes the user. Fails closed (nothing deleted) if billing or
+    // storage cannot be cleaned up.
+    const result = await require('./account-deletion').deleteAccount(userId);
+    if (!result.deleted) return req.session.destroy(() => res.status(404).json({ error: 'Account not found.' }));
     req.session.destroy((error) => {
       if (error) return res.status(500).json({ error: 'Account was deleted but the session could not be closed.' });
       res.json({ ok: true });
     });
-  } catch (error) { sendError(res, error, 'Could not delete account.'); }
+  } catch (error) {
+    if (error.code === 'billing_cancel_failed') {
+      return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
+    }
+    if (error.code === 'storage_delete_failed') {
+      return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });
+    }
+    sendError(res, error, 'Could not delete account.');
+  }
 }
 
 module.exports = {
