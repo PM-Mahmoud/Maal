@@ -481,7 +481,8 @@ router.post('/api/account/delete', async (req, res) => {
 // The new number is held in the session with a hashed 6-digit code; users.phone
 // only changes once the code is confirmed. Pure logic: lib/profile-details.js.
 
-router.post('/api/account/phone/send-code', otpLimiter, async (req, res) => {
+const { phoneChangeDailyLimiter } = require('../lib/rate-limiters');
+router.post('/api/account/phone/send-code', otpLimiter, phoneChangeDailyLimiter, async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
   const pd = require('../lib/profile-details');
   const phone = pd.normalisePhone(req.body && req.body.country, req.body && req.body.number);
