@@ -481,6 +481,7 @@ app.use((err, req, res, next) => {
 
 const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
+  require('./services/agnost').preload();
   // Deep-research jobs run in-process (PR 8). A job left 'running' after a
   // restart is an orphan from a killed process — reap them so the client can
   // offer a retry instead of polling forever. Best-effort (pre-migration safe).

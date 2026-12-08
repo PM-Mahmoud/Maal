@@ -70,14 +70,33 @@ function pseudonym(prefix, value) {
 let client = null;      // the agnostai module (or a test stub)
 let initialised = false;
 let attempted = false;
+let sdkModule = null;
+let sdkLoad = null;
+
+// agnostai depends on an ESM-only package, so require() fails on Node 20
+// (ERR_REQUIRE_ESM). Load it with import() instead; preload() starts this at
+// boot, and turns before it finishes are simply not tracked.
+function preload() {
+  if (!(process.env.AGNOST_PROJECT_ID || '').trim() || client) return Promise.resolve();
+  if (!sdkLoad) {
+    sdkLoad = import('agnostai').then((m) => { sdkModule = m; }).catch((e) => {
+      attempted = true;
+      console.warn('[agnost] SDK unavailable; advisor analytics disabled:', e && e.code ? e.code : 'error');
+    });
+  }
+  return sdkLoad;
+}
 
 function ensureClient() {
   if (attempted) return initialised ? client : null;
-  attempted = true;
   const projectId = (process.env.AGNOST_PROJECT_ID || '').trim();
   if (!projectId) return null;
+  if (!client) {
+    if (!sdkModule) { preload(); return null; }
+    client = sdkModule;
+  }
+  attempted = true;
   try {
-    client = client || require('agnostai');
     // agnostai registers SIGINT/SIGTERM handlers that call process.exit(0),
     // which would cut short server.js's graceful shutdown. Drop the ones it
     // adds; server.js calls shutdown() below from its own SIGTERM handler.
@@ -85,9 +104,9 @@ function ensureClient() {
       SIGINT: process.listeners('SIGINT'),
       SIGTERM: process.listeners('SIGTERM'),
     };
-    initialised = client.init(projectId, {
-      endpoint: (process.env.AGNOST_ENDPOINT || '').trim() || undefined,
-    }) === true;
+    // Pass endpoint only when set: an explicit undefined breaks the SDK's default.
+    const endpoint = (process.env.AGNOST_ENDPOINT || '').trim();
+    initialised = client.init(projectId, endpoint ? { endpoint } : {}) === true;
     for (const sig of Object.keys(before)) {
       for (const fn of process.listeners(sig)) {
         if (!before[sig].includes(fn)) process.off(sig, fn);
@@ -96,7 +115,7 @@ function ensureClient() {
     if (!initialised) console.warn('[agnost] init failed; advisor analytics disabled');
   } catch (e) {
     initialised = false;
-    console.warn('[agnost] SDK unavailable; advisor analytics disabled:', e && e.code ? e.code : 'error');
+    console.warn('[agnost] init failed; advisor analytics disabled:', e && e.code ? e.code : 'error');
   }
   return initialised ? client : null;
 }
@@ -190,6 +209,8 @@ function _reset(stub = null) {
   idKey = null;
   initialised = false;
   attempted = false;
+  sdkModule = null;
+  sdkLoad = null;
 }
 
-module.exports = { startTurn, canCaptureContent, isEnabled, shutdown, conversationIdFor, cleanContent, pseudonym, AGENT_NAME, _reset };
+module.exports = { preload, startTurn, canCaptureContent, isEnabled, shutdown, conversationIdFor, cleanContent, pseudonym, AGENT_NAME, _reset };

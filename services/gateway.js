@@ -196,7 +196,11 @@ async function anthropicComplete(cfg, messages, opts) {
   }, opts.timeoutMs, opts.signal);
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error('Anthropic ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
+    const err = new Error('Anthropic ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
+    err.status = res.status;
+    // Anthropic's error type (e.g. not_found_error) names the cause without request data.
+    try { err.providerErrorType = String(JSON.parse(detail).error.type).slice(0, 60); } catch { /* not JSON */ }
+    throw err;
   }
   const json = await res.json();
   // Pick the first `text` block — with extended thinking the first block can be
@@ -320,8 +324,12 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
     }
   } catch (e) {
     opts?.signal?.throwIfAborted();
-    if (opts?.requireVerification) throw new Error('Advisor verification failed');
-    console.error('[gateway] verify pass failed (shipping draft):', safeError(e));
+    const why = { ...safeError(e), ...(e && e.providerErrorType ? { type: e.providerErrorType } : {}) };
+    if (opts?.requireVerification) {
+      console.error('[gateway] verify pass failed (answer withheld):', why);
+      throw new Error('Advisor verification failed');
+    }
+    console.error('[gateway] verify pass failed (shipping draft):', why);
   }
   return result;
 }
