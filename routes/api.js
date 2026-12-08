@@ -2461,7 +2461,7 @@ router.delete('/v1/report-views/:id', async (req, res) => {
 
 // ─── HEL-42: account "⋯" menu — Rename / Show in net worth ──────────────────
 // PATCH /api/v1/account-preferences/:table/:id  { display_name?, include_in_net_worth? }
-// Refresh / Disconnect wait for the Fiskil migration (Mahmoud, 29 Nov 2026).
+// Refresh / Disconnect wait for the bank-feed provider migration (Mahmoud, 29 Nov 2026).
 router.patch('/v1/account-preferences/:table/:id', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
   const { validatePreferenceInput } = require('../lib/account-preferences');
