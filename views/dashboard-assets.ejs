@@ -50,7 +50,7 @@
           <div><div class="row-main"><%= r.label || 'Super fund' %></div><div class="row-sub"><%= r.fund_name || 'Superannuation' %></div></div>
           <div class="row-val"><%= aud(r.balance) %></div>
           <div class="row-actions">
-            <button class="btn-icon" data-row-edit data-row-type="super" data-row-id="<%= r.id %>" data-row-json='<%- JSON.stringify(r) %>' aria-label="Edit super fund">✎</button>
+            <button class="btn-icon" data-row-edit data-row-type="super" data-row-id="<%= r.id %>" data-row-json="<%= JSON.stringify(r) %>" aria-label="Edit super fund">✎</button>
             <button class="btn-icon btn-icon-danger" data-row-delete data-row-type="super" data-row-id="<%= r.id %>" data-row-label="<%= r.label || 'Super fund' %>" aria-label="Remove super fund">✕</button>
           </div>
         </div>
@@ -72,7 +72,7 @@
           <div><div class="row-main"><%= r.name || 'Investment' %></div><div class="row-sub"><%= INVEST_KIND_LABELS[r.kind] || r.kind || 'Other' %></div></div>
           <div class="row-val"><%= aud(r.value) %></div>
           <div class="row-actions">
-            <button class="btn-icon" data-row-edit data-row-type="investments" data-row-id="<%= r.id %>" data-row-json='<%- JSON.stringify(r) %>' aria-label="Edit investment">✎</button>
+            <button class="btn-icon" data-row-edit data-row-type="investments" data-row-id="<%= r.id %>" data-row-json="<%= JSON.stringify(r) %>" aria-label="Edit investment">✎</button>
             <button class="btn-icon btn-icon-danger" data-row-delete data-row-type="investments" data-row-id="<%= r.id %>" data-row-label="<%= r.name || 'Investment' %>" aria-label="Remove investment">✕</button>
           </div>
         </div>
@@ -82,7 +82,7 @@
           <div><div class="row-main"><%= r.label || 'Property' %></div><div class="row-sub"><%= PROPERTY_TYPE_LABELS[r.property_type] || 'Residential' %><%= Number(r.mortgage_balance) > 0 ? ' · ' + aud(r.mortgage_balance) + ' mortgage' : '' %></div></div>
           <div class="row-val"><%= aud(r.value) %></div>
           <div class="row-actions">
-            <button class="btn-icon" data-row-edit data-row-type="properties" data-row-id="<%= r.id %>" data-row-json='<%- JSON.stringify(r) %>' aria-label="Edit property">✎</button>
+            <button class="btn-icon" data-row-edit data-row-type="properties" data-row-id="<%= r.id %>" data-row-json="<%= JSON.stringify(r) %>" aria-label="Edit property">✎</button>
             <button class="btn-icon btn-icon-danger" data-row-delete data-row-type="properties" data-row-id="<%= r.id %>" data-row-label="<%= r.label || 'Property' %>" aria-label="Remove property">✕</button>
           </div>
         </div>
@@ -107,7 +107,7 @@
           <div><div class="row-main"><%= r.label || 'Other asset' %></div><div class="row-sub"><%= OTHER_KIND_LABELS[r.kind] || 'Other' %></div></div>
           <div class="row-val"><%= aud(r.value) %></div>
           <div class="row-actions">
-            <button class="btn-icon" data-row-edit data-row-type="other" data-row-id="<%= r.id %>" data-row-json='<%- JSON.stringify(r) %>' aria-label="Edit asset">✎</button>
+            <button class="btn-icon" data-row-edit data-row-type="other" data-row-id="<%= r.id %>" data-row-json="<%= JSON.stringify(r) %>" aria-label="Edit asset">✎</button>
             <button class="btn-icon btn-icon-danger" data-row-delete data-row-type="other" data-row-id="<%= r.id %>" data-row-label="<%= r.label || 'Other asset' %>" aria-label="Remove asset">✕</button>
           </div>
         </div>
@@ -129,7 +129,7 @@
           <div><div class="row-main"><%= r.label || 'Bank account' %></div><div class="row-sub"><%= r.institution || 'Manual entry' %></div></div>
           <div class="row-val"><%= aud(r.balance) %></div>
           <div class="row-actions">
-            <button class="btn-icon" data-row-edit data-row-type="cash" data-row-id="<%= r.id %>" data-row-json='<%- JSON.stringify(r) %>' aria-label="Edit account">✎</button>
+            <button class="btn-icon" data-row-edit data-row-type="cash" data-row-id="<%= r.id %>" data-row-json="<%= JSON.stringify(r) %>" aria-label="Edit account">✎</button>
             <button class="btn-icon btn-icon-danger" data-row-delete data-row-type="cash" data-row-id="<%= r.id %>" data-row-label="<%= r.label || 'Bank account' %>" aria-label="Remove account">✕</button>
           </div>
         </div>
@@ -151,7 +151,7 @@
           <div><div class="row-main"><%= r.label || 'Debt' %></div><div class="row-sub"><%= DEBT_KIND_LABELS[r.kind] || 'Other debt' %><%= Number(r.interest_rate) > 0 ? ' · ' + r.interest_rate + '% p.a.' : '' %></div></div>
           <div class="row-val"><%= aud(r.balance) %></div>
           <div class="row-actions">
-            <button class="btn-icon" data-row-edit data-row-type="debts" data-row-id="<%= r.id %>" data-row-json='<%- JSON.stringify(r) %>' aria-label="Edit debt">✎</button>
+            <button class="btn-icon" data-row-edit data-row-type="debts" data-row-id="<%= r.id %>" data-row-json="<%= JSON.stringify(r) %>" aria-label="Edit debt">✎</button>
             <button class="btn-icon btn-icon-danger" data-row-delete data-row-type="debts" data-row-id="<%= r.id %>" data-row-label="<%= r.label || 'Debt' %>" aria-label="Remove debt">✕</button>
           </div>
         </div>

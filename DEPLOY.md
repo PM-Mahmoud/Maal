@@ -35,6 +35,7 @@ The build runs pending database migrations and builds the React client and its r
 | `AGNOST_ID_KEY` | Optional. Key for the hashed Agnost ids; defaults to one derived from `SESSION_SECRET` (rotating either changes the ids) |
 | `NODE_OPTIONS` | `--max-old-space-size=1536` on a 2 GB instance (about 75% of RAM). Without it Node caps its heap near 1 GB whatever the plan size. `npm start` passes the same flag |
 | `MEMORY_WATCHDOG_MB` | Optional. Heap size that triggers the `[memory]` log of in-flight request paths; default 600 |
+| `VAULT_QUOTA_MB` | Optional. Total Vault storage per user in MB; default 500 |
 | `AGNOST_ENDPOINT` | Optional. Agnost API base, defaults to `https://api.agnost.ai` |
 | `WILL_PROVIDER_BASE_URL`, `WILL_PROVIDER_API_KEY`, `WILL_PROVIDER_WEBHOOK_SECRET` | Estate planning hand-off to our licensed will provider and webhook signature verification. Unset leaves the hand-off in sandbox mode (submissions recorded, statuses simulated) |
 
