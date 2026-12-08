@@ -216,3 +216,27 @@ test('cleanContent catches self-introduced names', () => {
   assert.equal(agnost.cleanContent('I am retiring soon'), 'I am retiring soon');
   assert.equal(agnost.cleanContent('My name is Omar Haddad, email omar@example.com.'), 'My name is [name], email [email].');
 });
+
+test('without AGNOST_ENDPOINT, init gets no endpoint key (explicit undefined breaks the SDK default)', () => {
+  const sdk = stubSdk();
+  agnost._reset(sdk);
+  agnost.startTurn({ userId: 1, route: 'stream', kind: 'chat' }).end(true);
+  assert.deepEqual(sdk.calls.init[0], ['test-project', {}]);
+});
+
+test('with AGNOST_ENDPOINT, init gets that endpoint', () => {
+  process.env.AGNOST_ENDPOINT = 'https://agnost.example.test';
+  const sdk = stubSdk();
+  agnost._reset(sdk);
+  agnost.startTurn({ userId: 1, route: 'stream', kind: 'chat' }).end(true);
+  assert.deepEqual(sdk.calls.init[0], ['test-project', { endpoint: 'https://agnost.example.test' }]);
+});
+
+test('real SDK loads with import() (require() fails on Node 20 before 20.19)', async () => {
+  agnost._reset();
+  assert.equal(agnost.isEnabled(), false, 'not ready before the import finishes');
+  await agnost.preload();
+  assert.equal(agnost.isEnabled(), true);
+  await agnost.shutdown();
+  agnost._reset();
+});
