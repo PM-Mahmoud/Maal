@@ -43,35 +43,46 @@ async function loadFinancialExport(userId) {
   return data;
 }
 
+// HEL-231: tax-scoped grantees (for example an accountant) get an allow-list
+// of tax records for one financial year, never the full portability export.
+// Add a table here only if a tax return genuinely needs it.
+const TAX_TABLES = [
+  'incomes', 'properties', 'investments', 'holdings', 'instruments', 'valuations', 'debts', 'super_accounts',
+];
+
 async function loadTaxReadyExport(userId, taxYear) {
   const year = Number(taxYear);
   if (!Number.isInteger(year) || year < 2000 || year > 2200) {
     throw new Error('Tax year must be a four-digit year.');
   }
-
-  const data = await loadFinancialExport(userId);
   const start = `${year - 1}-07-01`;
   const end = `${year}-07-01`;
-  const transactions = (await pool.query(
+
+  const data = {};
+  // Owner identity is limited to a name.
+  data.users = (await pool.query(`SELECT name FROM users WHERE id=$1`, [userId])).rows;
+  for (const table of TAX_TABLES) {
+    data[table] = (await pool.query(`SELECT * FROM ${table} WHERE user_id = $1`, [userId])).rows;
+  }
+  data.transactions = (await pool.query(
     `SELECT * FROM transactions
       WHERE user_id=$1 AND post_date >= $2::date AND post_date < $3::date
       ORDER BY post_date,id`, [userId, start, end]
   )).rows;
-  const transactionIds = new Set(transactions.map((row) => String(row.id)));
-  data.transactions = transactions;
-  data.transaction_categories = (data.transaction_categories || []).filter((row) => transactionIds.has(String(row.transaction_id)));
-  data.transaction_provider_details = (data.transaction_provider_details || []).filter((row) => transactionIds.has(String(row.transaction_id)));
-  data.supporting_documents = (data.supporting_documents || []).filter((row) => Number(row.tax_year) === year);
+  const transactionIds = new Set(data.transactions.map((row) => String(row.id)));
+  data.transaction_categories = (await pool.query(
+    `SELECT c.* FROM transaction_categories c JOIN transactions t ON t.id=c.transaction_id
+      WHERE t.user_id=$1 AND t.post_date >= $2::date AND t.post_date < $3::date
+      ORDER BY c.transaction_id`, [userId, start, end]
+  )).rows.filter((row) => transactionIds.has(String(row.transaction_id)));
+  data.supporting_documents = (await pool.query(
+    `SELECT id,vault_file_id,tax_year,document_type,entity_type,entity_id,created_at
+       FROM supporting_documents WHERE user_id=$1 AND tax_year=$2 ORDER BY id`, [userId, year]
+  )).rows.filter((row) => Number(row.tax_year) === year);
   const documentFileIds = new Set(data.supporting_documents.map((row) => String(row.vault_file_id)));
-  data.vault_files = (data.vault_files || []).filter((row) => documentFileIds.has(String(row.id)));
-  data.notifications = [];
-  data.activity_ledger = [];
-  // Access relationships and household membership are collaboration metadata,
-  // not tax records. Keep them in the full portability export, but do not
-  // disclose them to a grantee receiving a tax-scoped export.
-  data.access_grants = [];
-  data.households = [];
-  data.household_members = [];
+  data.vault_files = (await pool.query(
+    `SELECT id,kind,filename,mime,size_bytes,created_at FROM vault_files WHERE user_id=$1 ORDER BY id`, [userId]
+  )).rows.filter((row) => documentFileIds.has(String(row.id)));
   return { tax_year: year, tax_year_start: start, tax_year_end: end, ...data };
 }
 module.exports = { loadFinancialExport, loadTaxReadyExport };
