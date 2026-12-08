@@ -42,6 +42,8 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     // Enforce 2FA — don't complete login here if 2FA is enabled
     if (user.two_factor_enabled) {
       req.session.pendingEmail = user.email;
+      // HEL-230: /verify-email only accepts a 2FA user's code after this step.
+      req.session.twoFactorPasswordUserId = user.id;
       await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
       return res.json({ ok: true, requires2fa: true });
     }
