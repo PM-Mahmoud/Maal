@@ -2,7 +2,7 @@
 
 const { randomInt } = require('node:crypto');
 const bcrypt = require('bcryptjs');
-const { createUser, findUserByEmail, setOtp, setPhone } = require('../db/users');
+const { createUser, findUserByEmail, setOtp } = require('../db/users');
 const waitlist = require('./waitlist-access');
 const { onSignup } = require('./referrals');
 const { sendOtpEmail } = require('./auth-otp-email');
@@ -17,6 +17,7 @@ async function requestSignup(req, { email, name, password, phone }) {
   const passwordHash = password == null ? null : await bcrypt.hash(password, 12);
   let user = await findUserByEmail(email);
   delete req.session.pendingPhone;
+  delete req.session.smsOtpProof;
   if (!user) {
     let created = false;
     try {
@@ -31,8 +32,10 @@ async function requestSignup(req, { email, name, password, phone }) {
     if (created) {
       await waitlist.recordJoined(email);
       await onSignup(req, user);
+      // The number stays in the session until an SMS code sent to it is
+      // confirmed (routes/auth.js /verify-email). Saving it now would let an
+      // unverified signup claim someone else's number.
       if (typeof phone === 'string' && phone.trim()) {
-        await setPhone(user.id, phone.trim());
         req.session.pendingPhone = phone.trim();
       }
     }
