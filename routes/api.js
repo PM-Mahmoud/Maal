@@ -29,7 +29,9 @@ router.get('/me', async (req, res) => {
 });
 
 const { authLimiter, dataExportLimiter, marketDataLimiter } = require('../lib/rate-limiters');
-const { resetFailedAttempts, recordLogin: _recordLogin } = require('../db/users');
+const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
+const { sendOtpEmail } = require('../services/auth-otp-email');
+const crypto = require('crypto');
 
 router.post('/auth/login', authLimiter, async (req, res) => {
   const { email, password } = req.body || {};
@@ -39,13 +41,23 @@ router.post('/auth/login', authLimiter, async (req, res) => {
   try {
     const user = await verifyPasswordLogin(email.toLowerCase().trim(), password);
     if (!user) return res.status(401).json({ error: LOGIN_ERROR });
-    // Enforce 2FA — don't complete login here if 2FA is enabled
-    if (user.two_factor_enabled) {
+    // HEL-232: match the form login. An unverified address finishes signup
+    // verification first; a 2FA account needs its emailed code. Either way the
+    // code is sent now and /verify-email completes the sign-in.
+    if (!user.email_verified || user.two_factor_enabled) {
+      const verifying = !user.email_verified;
+      const otp = crypto.randomInt(100000, 1000000).toString();
+      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000));
+      try { await sendOtpEmail(user.email, user.name, otp); }
+      catch (e) { console.error('/api/auth/login code email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
+      req.session.otpPurpose = verifying ? 'verify' : 'login';
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
-      req.session.twoFactorPasswordUserId = user.id;
+      if (!verifying) req.session.twoFactorPasswordUserId = user.id;
       await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
-      return res.json({ ok: true, requires2fa: true });
+      return res.status(202).json(verifying
+        ? { ok: true, requiresVerification: true, next: '/verify-email' }
+        : { ok: true, requires2fa: true, next: '/verify-email' });
     }
     await resetFailedAttempts(user.id);
     await _recordLogin(user.id, req.ip);

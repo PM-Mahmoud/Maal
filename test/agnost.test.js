@@ -59,7 +59,8 @@ test('default is metadata only: input and output are empty', () => {
   const [begin] = sdk.calls.begin;
   assert.equal(begin.input, '');
   assert.match(begin.userId, /^m_[0-9a-f]{24}$/);
-  assert.notEqual(begin.userId.includes('42'), true);
+  // The 24-hex-digit digest format above already rules out the raw id. (A
+  // check for the substring '42' failed by chance when the digest held it.)
   assert.equal(begin.agentName, 'advisor');
   assert.match(begin.conversationId, /^c_[0-9a-f]{24}$/);
   assert.deepEqual(begin.properties, { route: 'stream', kind: 'chat', content: 'none' });
