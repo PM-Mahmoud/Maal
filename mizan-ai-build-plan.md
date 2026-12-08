@@ -214,7 +214,7 @@ heavier obligations and closer to the advice boundary.)
 - **Do NOT build screen scraping.**
 
 *(Fallback intermediaries if Basiq's DX/pricing disappoint: **another intermediary** — developer-experience
-focused, fast integration; **Adatree** — enterprise/compliance-oriented. All three hold
+focused, fast integration; **a third** — enterprise/compliance-oriented. All three hold
 accreditation so you don't. Stay on Basiq for the build; treat others as switch options.)*
 
 ### 6c. Live market data
