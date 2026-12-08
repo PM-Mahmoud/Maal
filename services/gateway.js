@@ -189,7 +189,9 @@ async function anthropicComplete(cfg, messages, opts) {
     body: JSON.stringify({
       model: cfg.model,
       max_tokens: opts.maxTokens,
-      temperature: opts.temperature,
+      // No temperature: Claude Sonnet 5 and later reject sampling parameters
+      // with a 400. Thinking is on by default; effort keeps it short.
+      ...(opts.effort ? { output_config: { effort: opts.effort } } : {}),
       ...(system ? { system } : {}),
       messages: turns,
     }),
@@ -234,6 +236,7 @@ async function completeAs(role, messages, opts) {
     maxTokens: (opts && opts.maxTokens) || 600,
     signal: opts?.signal,
     tools: opts?.tools,
+    effort: opts?.effort,
     temperature: opts && opts.temperature != null ? opts.temperature : 0.6,
   };
   let lastErr;
@@ -287,7 +290,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
           '<question>\n' + String(lastUser ? lastUser.content : '').slice(0, 4000) + '\n</question>\n\n' +
           '<draft>\n' + String(draft).slice(0, 12000) + '\n</draft>',
       },
-    ], { maxTokens: 500, temperature: 0, signal: opts?.signal });
+    ], { maxTokens: 4000, temperature: 0, effort: 'low', signal: opts?.signal }); // room for thinking before the JSON verdict
     onStep?.('verifying', 'end');
 
     const m = String(raw || '').match(/\{[\s\S]*\}/);
