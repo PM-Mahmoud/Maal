@@ -28,8 +28,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, dataExportLimiter, marketDataLimiter } = require('../lib/rate-limiters');
-const { radarEvaluateLimiter } = require('../lib/rate-limiters');
+const { authLimiter, dataExportLimiter, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const crypto = require('crypto');
@@ -839,7 +838,7 @@ router.post('/v1/wealth/valuations', async (req, res) => {
   }
 });
 
-router.post('/v1/wealth/import-statement', require('../services/wealth-statement-import').statementImportHandler);
+router.post('/v1/wealth/import-statement', importLimiter, require('../services/wealth-statement-import').statementImportHandler);
 
 // Governed wealth services. Every calculation persists its exact input snapshot,
 // methodology version and evidence lines; partner access is explicit and revocable.
@@ -888,7 +887,7 @@ router.get('/v1/collaboration/documents', collaboration.listDocumentsHandler);
 router.post('/v1/collaboration/documents', collaboration.linkDocumentHandler);
 router.delete('/v1/collaboration/documents/:documentId', collaboration.unlinkDocumentHandler);
 router.get('/v1/collaboration/shared/:ownerUserId/documents/:documentId', collaboration.sharedDocumentHandler);
-router.get('/v1/collaboration/shared/:ownerUserId/tax-export', collaboration.taxExportHandler);
+router.get('/v1/collaboration/shared/:ownerUserId/tax-export', dataExportLimiter, collaboration.taxExportHandler);
 router.get('/v1/collaboration/shared/:ownerUserId/:scope', collaboration.sharedReadHandler);
 
 router.patch('/v1/profile', async (req, res) => {
@@ -965,7 +964,7 @@ router.get('/v1/cashflow-forecast', require('../services/cashflow-forecast').for
 router.get('/v1/cash-risks', require('../services/cash-risks').cashRiskHandler);
 router.post('/v1/monthly-closes/:month', require('../services/monthly-close').monthlyCloseHandler);
 router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthlyClosesHandler);
-router.post('/v1/financial-export', require('../services/financial-export').financialExportHandler);
+router.post('/v1/financial-export', dataExportLimiter, require('../services/financial-export').financialExportHandler);
 // Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
 router.get('/v1/data-export', dataExportLimiter, require('../services/data-export').defaultHandler());
 router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);

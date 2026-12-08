@@ -22,6 +22,7 @@ const { sendOtpEmail } = require('../services/auth-otp-email');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const { requestSignup } = require('../services/signup-verification');
 const { sendOtpSms } = require('../services/sms');
+const { hashOtp } = require('../lib/otp-hash');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
@@ -308,6 +309,13 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   await markEmailVerified(user.id);
   await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
+  // The signup phone is saved only when the code that just matched is the
+  // one texted to it, for this user, which proves they hold that number.
+  const smsProof = req.session.smsOtpProof;
+  if (smsProof && smsProof.userId === user.id && smsProof.phone === req.session.pendingPhone &&
+      smsProof.codeHash === hashOtp(code)) {
+    await setPhone(user.id, smsProof.phone);
+  }
 
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
@@ -378,7 +386,8 @@ router.post('/resend-otp-sms', otpLimiter, async (req, res) => {
   await resetOtpAttempts(user.id);
   try {
     await sendOtpSms(phone, otp);
-    res.json({ ok: true });
+    req.session.smsOtpProof = { userId: user.id, phone, codeHash: hashOtp(otp) };
+    req.session.save(() => res.json({ ok: true }));
   } catch (err) {
     console.error('[auth] SMS send failed:', safeError(err));
     res.status(500).json({ error: 'Failed to send SMS. Try email instead.' });
