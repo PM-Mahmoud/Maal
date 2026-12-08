@@ -27,7 +27,6 @@ export default defineConfig({
       "/contact": "http://localhost:3000",
       "/financial-wellbeing-score": "http://localhost:3000",
       "/billing": "http://localhost:3000",
-      "/basiq": "http://localhost:3000",
     },
   },
   build: {

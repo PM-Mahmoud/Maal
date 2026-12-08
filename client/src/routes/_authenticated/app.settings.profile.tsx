@@ -1,18 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import {
-  ApiError, AU_STATES, EMPLOYMENT_OPTIONS, PHONE_COUNTRIES, TAX_RESIDENCY_OPTIONS,
-  getSettingsProfile, patchSettingsProfile, sendPhoneCode, splitPhone,
+  ApiError, AU_STATES, EMPLOYMENT_OPTIONS, TAX_RESIDENCY_OPTIONS,
+  getSettingsProfile, patchSettingsProfile,
   type ProfilePatch, type SettingsProfile,
 } from "@/components/maal/settings/api";
 import { Field, SectionRule, SettingsToast } from "@/components/maal/settings/parts";
-import { PhoneVerifyDialog } from "@/components/maal/settings/PhoneVerifyDialog";
 
 // "Updating profile from Settings" flow: initial → changes entered → saved
-// (toast) → phone verification (code sent → code entered) → phone updated.
-// Details persist through PATCH /api/v1/profile (validated server-side in
-// lib/profile-details.js); the phone only changes after SMS verification.
+// (toast). Details persist through PATCH /api/v1/profile (validated
+// server-side in lib/profile-details.js).
 export const Route = createFileRoute("/_authenticated/app/settings/profile")({
   head: () => ({ meta: [{ title: "Profile · Settings · Maal" }] }),
   component: ProfileSettings,
@@ -21,8 +19,6 @@ export const Route = createFileRoute("/_authenticated/app/settings/profile")({
 type Form = {
   legal_name: string;
   date_of_birth: string;
-  country: string;
-  number: string;
   line1: string;
   suburb: string;
   state: string;
@@ -36,12 +32,9 @@ type Form = {
 const MAX_DEPENDANTS = 20;
 
 function toForm(p: SettingsProfile): Form {
-  const { country, number } = splitPhone(p.phone);
   return {
     legal_name: p.legal_name ?? "",
     date_of_birth: p.date_of_birth ?? "",
-    country,
-    number,
     line1: p.address?.line1 ?? "",
     suburb: p.address?.suburb ?? "",
     state: p.address?.state ?? "",
@@ -53,9 +46,8 @@ function toForm(p: SettingsProfile): Form {
   };
 }
 
-const fmtIncome = (raw: string) => (raw ? Number(raw).toLocaleString("en-AU") : "");
 const digitsOnly = (s: string) => s.replace(/\D/g, "");
-const phoneKey = (country: string, number: string) => `${country}:${digitsOnly(number).replace(/^0/, "")}`;
+const fmtIncome = (raw: string) => (raw ? Number(raw).toLocaleString("en-AU") : "");
 
 /** Only the detail fields that changed, in API shape. */
 function buildPatch(form: Form, base: Form): ProfilePatch {
@@ -81,8 +73,6 @@ function ProfileSettings() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [verify, setVerify] = useState<{ phone: string; resendIn: number } | null>(null);
-  const [phoneJustVerified, setPhoneJustVerified] = useState(false);
 
   async function load() {
     setLoadError(null);
@@ -99,18 +89,16 @@ function ProfileSettings() {
   useEffect(() => { void load(); }, []);
 
   const patch = useMemo(() => (form && base ? buildPatch(form, base) : {}), [form, base]);
-  const phoneChanged = !!form && !!base && digitsOnly(form.number) !== "" && phoneKey(form.country, form.number) !== phoneKey(base.country, base.number);
-  const dirty = Object.keys(patch).length > 0 || phoneChanged;
+  const dirty = Object.keys(patch).length > 0;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => (f ? { ...f, [key]: value } : f));
     setErrors((e) => {
-      const errKey = ["line1", "suburb", "state", "postcode"].includes(key) ? "address" : ["country", "number"].includes(key) ? "phone" : key;
+      const errKey = ["line1", "suburb", "state", "postcode"].includes(key) ? "address" : key;
       if (!e[errKey]) return e;
       const { [errKey]: _drop, ...rest } = e;
       return rest;
     });
-    if (key === "country" || key === "number") setPhoneJustVerified(false);
   };
 
   async function save() {
@@ -121,19 +109,10 @@ function ProfileSettings() {
       if (Object.keys(patch).length) {
         const updated = await patchSettingsProfile(patch);
         setProfile(updated);
-        // The stored phone stays the baseline until the new one is verified.
         const fresh = toForm(updated);
         setBase(fresh);
-        setForm((f) => (f ? { ...fresh, country: f.country, number: f.number } : f));
+        setForm(fresh);
         setToast("Profile updated.");
-      }
-      if (phoneChanged) {
-        try {
-          const r = await sendPhoneCode(form.country, form.number);
-          setVerify({ phone: r.phone, resendIn: r.resendIn });
-        } catch (e) {
-          setErrors((prev) => ({ ...prev, phone: e instanceof Error ? e.message : "Could not send a code." }));
-        }
       }
     } catch (e) {
       if (e instanceof ApiError && e.fields) setErrors(e.fields);
@@ -141,16 +120,6 @@ function ProfileSettings() {
     } finally {
       setSaving(false);
     }
-  }
-
-  function onPhoneVerified(phone: string) {
-    setVerify(null);
-    setProfile((p) => (p ? { ...p, phone } : p));
-    const parts = splitPhone(phone);
-    setBase((b) => (b ? { ...b, ...parts } : b));
-    setForm((f) => (f ? { ...f, ...parts } : f));
-    setPhoneJustVerified(true);
-    setToast("Phone number updated.");
   }
 
   if (loadError) {
@@ -172,8 +141,6 @@ function ProfileSettings() {
       </div>
     );
   }
-
-  const country = PHONE_COUNTRIES.find((c) => c.value === form.country) ?? PHONE_COUNTRIES[0];
 
   return (
     <>
@@ -205,29 +172,7 @@ function ProfileSettings() {
               </div>
             </div>
 
-            <div className="ms-grid2" style={{ marginTop: 6 }}>
-              <div>
-                <SectionRule>Phone</SectionRule>
-                <div className="ms-row ms-row--phone">
-                  <Field id="ms-country" label="Country" filled select>
-                    <select id="ms-country" className="ms-input" value={form.country} onChange={(e) => set("country", e.target.value)}
-                      aria-label="Country calling code">
-                      {PHONE_COUNTRIES.map((c) => <option key={c.value} value={c.value}>{c.flag} {c.dial}</option>)}
-                    </select>
-                  </Field>
-                  <Field id="ms-phone" label="Mobile number" filled={!!form.number} invalid={!!errors.phone}>
-                    <input id="ms-phone" className="ms-input" type="tel" inputMode="tel" autoComplete="tel-national"
-                      placeholder={country.value === "AU" ? "0412 345 678" : ""} value={form.number}
-                      onChange={(e) => set("number", e.target.value)} maxLength={20}
-                      aria-describedby="ms-phone-help" />
-                  </Field>
-                </div>
-                {errors.phone
-                  ? <p className="ms-err" id="ms-phone-help" role="alert">{errors.phone}</p>
-                  : phoneJustVerified
-                    ? <p className="ms-verified" id="ms-phone-help"><CheckCircle2 className="size-4" aria-hidden /> Verified</p>
-                    : <p className="ms-hint" id="ms-phone-help">{phoneChanged ? "We'll text you a code to confirm this number when you save." : "Used for sign-in codes and alerts."}</p>}
-              </div>
+            <div style={{ marginTop: 6 }}>
               <div>
                 <SectionRule>Address</SectionRule>
                 <div className="ms-stack">
@@ -326,16 +271,6 @@ function ProfileSettings() {
         </div>
       </form>
 
-      {verify && (
-        <PhoneVerifyDialog
-          phoneDisplay={verify.phone}
-          country={form.country}
-          number={form.number}
-          resendIn={verify.resendIn}
-          onVerified={onPhoneVerified}
-          onClose={() => setVerify(null)}
-        />
-      )}
       {toast && <SettingsToast title={toast} onDismiss={() => setToast(null)} />}
     </>
   );

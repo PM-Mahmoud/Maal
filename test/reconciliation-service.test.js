@@ -11,12 +11,12 @@ const {
       assert.equal(userId, 7);
       return {
         accounts: [
-          { account_reference: 'basiq:a1', balance: 120 },
-          { account_reference: 'basiq:a2', balance: 50 },
+          { account_reference: 'bank:a1', balance: 120 },
+          { account_reference: 'bank:a2', balance: 50 },
         ],
         transactions: [
-          { account_reference: 'basiq:a1', transaction_id: 1, amount: 10, balance_after: 100, post_date: '2026-07-01' },
-          { account_reference: 'basiq:a1', transaction_id: 2, amount: 20, balance_after: 120, post_date: '2026-07-02' },
+          { account_reference: 'bank:a1', transaction_id: 1, amount: 10, balance_after: 100, post_date: '2026-07-01' },
+          { account_reference: 'bank:a1', transaction_id: 2, amount: 20, balance_after: 120, post_date: '2026-07-02' },
         ],
       };
     },
@@ -39,7 +39,7 @@ const {
   const handler = createListReconciliationsHandler({
     listReconciliations: async (userId) => {
       queriedUserId = userId;
-      return [{ account_reference: 'basiq:owned' }];
+      return [{ account_reference: 'bank:owned' }];
     },
   });
   const response = () => ({
@@ -55,7 +55,7 @@ const {
   await handler({ session: { userId: 91 } }, authenticated);
   assert.equal(queriedUserId, 91);
   assert.deepStrictEqual(authenticated.body, {
-    reconciliations: [{ account_reference: 'basiq:owned' }],
+    reconciliations: [{ account_reference: 'bank:owned' }],
   });
   console.log('✓ reconciliation service groups transactions by user-scoped account');
 })().catch((error) => {

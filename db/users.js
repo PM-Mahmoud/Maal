@@ -31,7 +31,7 @@ async function findUserByEmail(email) {
 async function findUserById(id) {
   const result = await pool.query(
     `SELECT id, email, name, provider, email_verified, created_at,
-            plan, basiq_user_id, phone, two_factor_enabled, notification_prefs
+            plan, phone, two_factor_enabled, notification_prefs
      FROM users WHERE id = $1`,
     [id]
   );
@@ -235,14 +235,10 @@ module.exports = {
   setPhone,
 };
 
-// ─── Subscription plan + Basiq linkage ───────────────────────────────────────
+// ─── Subscription plan ───────────────────────────────────────────────
 
 async function setUserPlan(userId, plan) {
   await pool.query(`UPDATE users SET plan = $2 WHERE id = $1`, [userId, plan]);
-}
-
-async function setBasiqUserId(userId, basiqUserId) {
-  await pool.query(`UPDATE users SET basiq_user_id = $2 WHERE id = $1`, [userId, basiqUserId]);
 }
 
 async function setTwoFactor(userId, enabled) {
@@ -321,7 +317,6 @@ async function usersWithDigestOptIn() {
 module.exports = {
   ...module.exports,
   setUserPlan,
-  setBasiqUserId,
   setTwoFactor,
   setNotificationPref,
   incrementOtpAttempts,

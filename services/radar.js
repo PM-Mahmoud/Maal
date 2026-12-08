@@ -12,7 +12,6 @@ const { isRadarDue } = require('../lib/radar-logic');
 const { findUserById } = require('../db/users');
 const { getProfileByUserId } = require('../db/profiles');
 const { sendEmail } = require('./email');
-const { sendSms } = require('./sms');
 
 // Pull ticker-like tokens from a free-text prompt, e.g. "NVDA", "BHP".
 function extractSymbols(text) {
@@ -88,9 +87,6 @@ async function notify(radar, user, summary) {
 
   if (radar.notify_email && user.email) {
     await sendEmail({ to: user.email, subject, html, text }).catch((e) => console.error('Radar email failed:', safeError(e)));
-  }
-  if (radar.notify_sms && (user.phone || radar.user_phone)) {
-    await sendSms(user.phone || radar.user_phone, `Maal Radar: ${summary}`.slice(0, 320)).catch((e) => console.error('Radar SMS failed:', safeError(e)));
   }
 }
 

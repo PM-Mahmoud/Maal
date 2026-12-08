@@ -6,7 +6,7 @@ const { createProviderImportHandler } = require('../services/provider-import-job
 (async () => {
   const events = [];
   const handler = createProviderImportHandler({
-    provider: 'lunchflow',
+    provider: 'fake-bank',
     sync: async (_userId, options) => { await options.onProgress('accounts', { imported: 2 }); return { accounts: 2, transactions: 5 }; },
     imports: {
       startImportRun: async () => ({ status: 'running' }),
@@ -23,11 +23,11 @@ const { createProviderImportHandler } = require('../services/provider-import-job
   });
   const result = await handler({ id: 2, attempts: 1, max_attempts: 3, locked_by: 'worker', attempt_token: 'token', payload: { import_run_id: 8, user_id: 42 } }, { heartbeat: async () => events.push('heartbeat') });
   assert.deepStrictEqual(result, { import_run_id: 8, accounts: 2, transactions: 5 });
-  assert.deepStrictEqual(events, ['heartbeat', 'progress', 'complete', 'lunchflow:healthy', 'sync_succeeded']);
+  assert.deepStrictEqual(events, ['heartbeat', 'progress', 'complete', 'fake-bank:healthy', 'sync_succeeded']);
 
   let failureHealth;
   const failing = createProviderImportHandler({
-    provider: 'lunchflow', sync: async () => { const error = new Error('token revoked'); error.status = 401; throw error; },
+    provider: 'fake-bank', sync: async () => { const error = new Error('token revoked'); error.status = 401; throw error; },
     imports: { startImportRun: async () => ({ status: 'running' }), withImportFence: async (_r, _u, _a, mutation) => mutation(), failImportRun: async () => null },
     healthStore: { getHealth: async () => ({ consecutive_failures: 1 }), upsertHealth: async (_u, _p, patch) => { failureHealth = patch; } },
     eventStore: { recordEvent: async () => null },
