@@ -58,9 +58,13 @@ function createSyncService(dependencies = {}) {
           const holdings = Array.isArray(holdingResponse)
             ? holdingResponse
             : (holdingResponse?.holdings || []);
+          const mappedTransactions = transactions.map(mapTransaction);
           return {
             account: mapAccount(account, balance),
-            transactions: transactions.map(mapTransaction).filter(Boolean),
+            transactions: mappedTransactions.filter(Boolean),
+            // Any record that fails mapping makes this account's window incomplete,
+            // so stale-row cleanup must not run for it.
+            transactionsComplete: mappedTransactions.every(Boolean),
             holdings: holdings.map((holding) => mapHolding(holding, account.id, observedAt)).filter(Boolean),
             holdingsSupported: Array.isArray(holdingResponse) || holdingResponse?.supported === true,
             observedAt,
@@ -92,7 +96,9 @@ function createSyncService(dependencies = {}) {
       await options.onProgress?.('accounts', { imported: mappedAccounts.length });
       await withFence(() => transactionStore.upsertTransactions(userId, mappedTransactions, {
         windowStart,
-        accountReferences: mappedAccounts.map((account) => account.account_reference),
+        accountReferences: accountGroups
+          .filter((group) => group.account && group.transactionsComplete)
+          .map((group) => group.account.account_reference),
       }));
       await options.onProgress?.('transactions', { imported: mappedTransactions.length });
       const canonical = accountStore.promoteCanonicalAccounts

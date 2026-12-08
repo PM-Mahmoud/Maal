@@ -2488,6 +2488,14 @@ const MANUAL_NET_WORTH_TABLES = new Set([
 
 const READ_ONLY_TABLES = new Set(['linked_accounts', 'transactions']);
 
+// Tables whose rows can be mirrored from a provider (source = 'basiq' / 'lunchflow').
+// Users may not forge provenance via `source` / `account_reference`, and may only
+// toggle include_in_net_worth on provider-mirrored rows; other edits and deletes
+// apply to user-owned rows only. Provider syncs own those fields.
+const PROVIDER_MIRRORED_TABLES = new Set(['cash_accounts', 'investments', 'debts', 'super_accounts', 'properties']);
+const PROVIDER_SOURCES_SQL = `COALESCE(source, 'manual') NOT IN ('basiq', 'lunchflow')`;
+const PROVIDER_ROW_EDITABLE = new Set(['include_in_net_worth']);
+
 router.all('/v1/:table', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
   const { table } = req.params;
@@ -2495,7 +2503,9 @@ router.all('/v1/:table', async (req, res) => {
 
   const uid = req.session.userId;
   const ucol = 'user_id';
-  const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && key.toLowerCase() !== ucol);
+  const mirrored = PROVIDER_MIRRORED_TABLES.has(table);
+  const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && key.toLowerCase() !== ucol
+    && !(mirrored && ['source', 'account_reference'].includes(key.toLowerCase())));
   // HEL-177: CDR-sourced tables are read-only here (CLAUDE.md: never alter
   // transactions / linked_accounts). Their writes go through dedicated routes.
   if (READ_ONLY_TABLES.has(table) && req.method !== 'GET') {
@@ -2547,15 +2557,20 @@ router.all('/v1/:table', async (req, res) => {
       // BUG-3 FIX: SET uses $2..$N+1 (N body keys, $1=uid), so filters start at
       // $N+2. Same parser as above (already validated), just offset.
       const { where: whereExtra, vals: filterVals } = parseFilters(raw, keys.length + 2);
+      const onlyProviderSafe = keys.every((k) => PROVIDER_ROW_EDITABLE.has(k.toLowerCase()));
+      const userOwned = mirrored && !onlyProviderSafe ? ` AND ${PROVIDER_SOURCES_SQL}` : '';
       const { rows } = await pool.query(
-        `UPDATE ${table} SET ${setClause}, updated_at = NOW() WHERE ${ucol} = $1${whereExtra} RETURNING *`,
+        `UPDATE ${table} SET ${setClause}, updated_at = NOW() WHERE ${ucol} = $1${whereExtra}${userOwned} RETURNING *`,
         [uid, ...keys.map(k => body[k]), ...filterVals]
       );
       return res.json(isSingle ? (rows[0] || null) : rows);
     }
 
     if (req.method === 'DELETE') {
-      await pool.query(`DELETE FROM ${table} WHERE ${ucol} = $1${where}`, [uid, ...vals]);
+      await pool.query(
+        `DELETE FROM ${table} WHERE ${ucol} = $1${where}${mirrored ? ` AND ${PROVIDER_SOURCES_SQL}` : ''}`,
+        [uid, ...vals]
+      );
       return res.json({ ok: true });
     }
 

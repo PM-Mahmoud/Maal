@@ -115,7 +115,15 @@ async function getTransactions(accountId, accessToken, options = {}) {
     `/accounts/${encodeURIComponent(accountId)}/transactions?${query}`,
     accessToken
   );
-  return Array.isArray(json) ? json : (json.transactions || json.data || []);
+  // A 200 with an unexpected shape must not look like "no transactions": the
+  // importer deletes local rows missing from the response, so fail loudly instead.
+  const list = Array.isArray(json) ? json : (json && (json.transactions ?? json.data));
+  if (!Array.isArray(list)) {
+    const error = new Error('Lunch Flow returned a malformed transactions response');
+    error.provider = 'lunchflow';
+    throw error;
+  }
+  return list;
 }
 
 async function getHoldings(accountId, accessToken) {

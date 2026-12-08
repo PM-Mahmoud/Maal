@@ -220,7 +220,8 @@ async function replaceHoldings(userId, holdings, options = {}) {
         );
         await client.query(
           `UPDATE ownership_interests SET effective_to=$3, updated_at=NOW()
-            WHERE user_id=$1 AND subject_type='holding' AND subject_key=$2 AND effective_to IS NULL`,
+            WHERE user_id=$1 AND subject_type='holding' AND subject_key=$2 AND effective_to IS NULL
+              AND household_id IS NULL`,
           [userId, `holding:${stale.id}`, removedAt]
         );
       }
