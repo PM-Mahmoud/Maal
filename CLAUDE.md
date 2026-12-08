@@ -35,34 +35,34 @@ Keep the mandatory disclaimer on every page. “Maal does not provide financial 
 - **AU constants (FY-keyed, 2026-07-12)**: `lib/au-constants.js` — CONSTANT_SETS keyed by financial year ('2025-26', '2026-27', …), each with effectiveFrom/reviewed/sources; date-based `getConstants()` switches automatically on 1 July, so legislated future changes are entered in advance. AUTHORITATIVE over model knowledge/RAG/web (enforced by the verifier). `lib/tax.js` consumes it (no duplicated brackets). **ANNUAL REVIEW CONTRACT**: `test/au-constants.test.js` FAILS every July until the new FY entry is human-reviewed against the ATO. Monthly drift-check: GET /internal/constants/drift?token=RADAR_CRON_SECRET (`services/constants-audit.js`, Exa search over ato.gov.au + cheap model, propose-only — never auto-applies)
 - **Transactions depth**: 18-group AU category taxonomy in `lib/transaction-categories.js` (+ keyword `autoCategorize()` fallback). Rules engine + subscriptions detection are PURE in `services/transaction-rules.js` (`matchRule`/`computeAssignments`/`detectSubscriptions` — deterministic-tested in `test/transaction-rules.test.js`). Categories are stored in a SEPARATE `transaction_categories` table (FK to transactions) so the **protected `transactions` table is never altered**; rules in `transaction_rules` (migration 1752600000000, both additive/FK-only). Endpoints (all before `/v1/:table`): GET `/v1/transaction-categories`, dedicated GET `/v1/transactions` (joins category + auto-category fallback for display), GET `/v1/transactions/subscriptions`, PATCH `/v1/transactions/:id/category`, GET/POST/DELETE `/v1/transaction-rules`, POST `/v1/transaction-rules/apply`. Client: transactions page All/Subscriptions toggle + `RulesModal.tsx` (create rules, apply-to-all). `db/transactions.js` gains the category/rules helpers
 - **Advisor memory + custom instructions**: `services/advisor-memory.js` synthesizes a per-user markdown memory doc (`advisor_memory` table, migration 1752500000000, `db/advisor-memory.js`) via the **cheap** role on a DEFERRED debounce (`setImmediate` after the reply, `MERGE_DEBOUNCE_MS` default 10min) — never per turn, never blocking. `redactSensitive()` strips account numbers/BSBs/$balances before storage (belt over the prompt rule). Memory + user-authored **custom instructions** (stored in `user_profiles.onboarding_data.custom_instructions`, 500-char cap) are injected into `buildSystemPrompt` via `extra.memory`/`extra.customInstructions` (each in an XML wrapper, subordinate to guardrails/constants). User-steerable: GET/PUT/DELETE `/api/v1/advisor/memory` + `MemoryPanel.tsx` (view/edit instructions, inspect/edit/clear memory). Composer niceties on the thread page: stop button (AbortController → `/message` signal), draft autosave (localStorage per thread), download conversation, voice input (Web Speech API). Tests: `test/advisor-memory.test.js`
-- **Advisor chat**: `services/advisor.js` — prompt building + orchestration on top of the gateway (Azure endpoint schemes: classic `*.openai.azure.com` and Foundry v1 `*.services.ai.azure.com` both supported in the gateway). Exposes `complete(messages, opts)` (opts.role: reasoner/cheap; legacy opts.tier maps to reasoner) reused by research/radar; `extractFigures` uses the cheap role. `chat()` = text-only (SMS/email), `chatRich()` = web (generative UI). Endpoint: POST /api/v1/advisor/message. Education-only guardrails + profile (incl. onboarding_data preferences) + Maal Score in system prompt
+- **Advisor chat**: `services/advisor.js` — prompt building + orchestration on top of the gateway (Azure endpoint schemes: classic `*.openai.azure.com` and Foundry v1 `*.services.ai.azure.com` both supported in the gateway). Exposes `complete(messages, opts)` (opts.role: reasoner/cheap; legacy opts.tier maps to reasoner) reused by research/radar; `extractFigures` uses the cheap role. `chat()` = text-only (email), `chatRich()` = web (generative UI). Endpoint: POST /api/v1/advisor/message. Education-only guardrails + profile (incl. onboarding_data preferences) + Maal Score in system prompt
 - **Agentic advisor / generative UI**: `services/advisor-widgets.js` — the reasoner may emit fenced `maal-widget {"source":...}` + `maal-followups [...]` directives; `advisor.chatRich()` parses them out, fills each widget's data SERVER-SIDE from the user's real data (never the model — no fabricated figures) via a `WIDGET_SOURCES` whitelist (networth_composition/net_worth_trend/cashflow_summary/score_breakdown/goals_summary), returns `{reply, widgets, followUps, citations}`. **Citations are internal-only** (user's portfolio/transactions/goals/Vault doc — NEVER web/RAG, per user directive). **Add to Dashboard** persists only the widget SOURCE to `user_widgets` (`db/widgets.js`, migration 1752400000000); GET /api/v1/widgets re-renders saved widgets LIVE from current data (`renderSaved`). Client: `WidgetRenderer.tsx` (monochrome donut/line/table/stat-cards), advisor thread renders widgets+chips+cites, `SavedWidgets.tsx` under the dashboard. RAG chunks are explicitly subordinate to FY constants + app data in the prompt. Tests: `test/advisor-widgets.test.js`
-- **Diagnostics**: GET /health returns boolean integration flags (basiq/advisor/azure/stripe) — first stop when an env var "isn't working"
+- **Diagnostics**: GET /health returns boolean integration flags (advisor/azure/stripe) — first stop when an env var "isn't working"
 - **Gotcha**: Postgres BIGINT columns return as strings — always `Number()` profile money fields before arithmetic (string concat bug bit us once)
 
 - **Membership and metering** use `routes/billing.js`, `lib/membership.js`, `lib/plan-limits.js` and `db/usage.js`. The plan limits module is authoritative for member and legacy plan quotas.
 - **Research and radar** use Finnhub for market data and Exa (`EXA_API_KEY`) for web grounding. `services/grounding.js` handles search. Missing Exa credentials leave the market data path available.
-- **Basiq (CDR open banking)** connects via hosted consent and processes imports through the worker declared in `render.yaml`.
+- **Bank feeds**: no provider is connected right now (the previous providers were removed). `/app/accounts/connect` shows a "coming soon" state with the manual account flow. Provider-neutral plumbing remains for the next adapters: `lib/provider-adapter-contract.js`, `services/provider-import-job.js`, `services/provider-token-crypto.js`, `db/import-runs.js`, `services/connection-health.js` and the worker declared in `render.yaml`. Rows written by the retired providers (`source` of `basiq` or `lunchflow`, `basiq:`/`lunchflow:` references) stay as read-only history.
 - **Vault** uses PostgreSQL by default and supports object storage. See [DEPLOY.md](DEPLOY.md#object-storage-for-vault-cloudflare-r2--s3).
 - **Transactional email** uses Resend (`RESEND_API_KEY` and `EMAIL_FROM`). In-app feedback and support notification emails use `FEEDBACK_EMAIL`. Submissions are still saved if the team inbox is unset.
 
 ## Engineering rules
 
-Maal touches consumer financial data through Basiq, a CDR (Consumer Data Right) intermediary.
+Maal touches consumer financial data through a bank-feed provider (Consumer Data Right or similar).
 These rules exist because "looks right" is not sufficient assurance for code that touches
 that data path. They apply to every agent session, not just this one.
 
 **Never violate:**
-- Never log, print, or commit a real `BASIQ_API_KEY`, Basiq access/refresh token, Azure OpenAI
+- Never log, print, or commit a real bank-feed provider key or access/refresh token, Azure OpenAI
   key, Stripe secret key, `ISAACUS_API_KEY`, or any user PII (email, balance, transaction
   description) to console output that could land in a committed log file.
-- Never call the Basiq API, Stripe, Azure OpenAI, or Isaacus against production credentials
-  from a dev/test branch. `services/basiq.js`/`services/isaacus.js` read their API keys from
+- Never call a bank-feed provider, Stripe, Azure OpenAI, or Isaacus against production credentials
+  from a dev/test branch. Provider services (e.g. `services/isaacus.js`) read their API keys from
   env only — never hardcode.
-- Treat all data returned by Basiq (`services/basiq.js` `getAccounts`/`getTransactions`) as PII
+- Treat all data returned by a bank-feed provider (an adapter's `getAccounts`/`getTransactions`) as PII
   until it's been through the existing mapping/sanitisation layer.
 - Never alter `users`, `linked_accounts`, `transactions` or `session`. Store new data in additive side tables and flag migrations for human review in the PR.
-- Financial calculations and Basiq data-mapping logic (balance rounding, transaction field
+- Financial calculations and bank-feed data-mapping logic (balance rounding, transaction field
   coercion, score/tax/projection math) must be covered by a deterministic test in `test/`
   before merge — never "looks right" verification alone.
 - Every query against a
@@ -73,4 +73,4 @@ that data path. They apply to every agent session, not just this one.
 
 - On a failing test: read the error, retry the fix up to 3 times in the same session, then
   stop and report to the human rather than guessing further.
-- Use Basiq sandbox and Stripe test credentials for development.
+- Use the bank-feed provider's sandbox and Stripe test credentials for development.
