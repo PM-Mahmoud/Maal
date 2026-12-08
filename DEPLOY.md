@@ -30,6 +30,9 @@ The build runs pending database migrations and builds the React client and its r
 | `EMAIL_FROM` | Verified sender address for signup, password reset and other transactional email |
 | `FEEDBACK_EMAIL` | Team inbox for in-app feedback and support notifications. Set this to the team feedback alias. If unset, the app saves submissions to the database and skips the notification email |
 | `BASIQ_API_KEY` | Enables bank consent and synchronisation. Set it on both the web service and import worker when bank connections are enabled |
+| `BANKFEED_A_ENABLED`, `BANKFEED_A_BASE_URL`, `BANKFEED_A_CLIENT_ID`, `BANKFEED_A_CLIENT_SECRET` | Sandbox bank feed A. Off unless `BANKFEED_A_ENABLED` is exactly `true`. Set on both the web service and import worker. No defaults: every URL comes from env |
+| `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_AUTH_URL`, `BANKFEED_B_TOKEN_URL`, `BANKFEED_B_CLIENT_ID`, `BANKFEED_B_CLIENT_SECRET`, `BANKFEED_B_SCOPE` | Sandbox bank feed B (scope optional). Off unless `BANKFEED_B_ENABLED` is exactly `true`. Set on both the web service and import worker |
+| `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use either bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
 | `EXA_API_KEY` | Web grounding for research and radar when enabled |
 | `AGNOST_PROJECT_ID` | Advisor analytics in Agnost. Unset = off. Member and conversation ids are keyed hashes. Message and reply text are sent de-identified, and only for members who opted in to AI improvement and have no bank data; everyone else is metadata only |

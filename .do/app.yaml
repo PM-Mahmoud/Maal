@@ -32,6 +32,19 @@ envs:
   - { key: BASIQ_API_KEY, type: SECRET, scope: RUN_TIME }
   - { key: LUNCHFLOW_CLIENT_ID, type: SECRET, scope: RUN_TIME }
   - { key: LUNCHFLOW_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
+  # Sandbox bank-feed comparison (off unless *_ENABLED is 'true'). Values set in the dashboard.
+  - { key: BANKFEED_A_ENABLED, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_A_BASE_URL, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_A_CLIENT_ID, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_A_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_ENABLED, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_BASE_URL, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_AUTH_URL, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_TOKEN_URL, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_CLIENT_ID, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_SCOPE, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_TEST_EMAILS, type: SECRET, scope: RUN_TIME }
   # AI gateway
   - { key: AZURE_OPENAI_ENDPOINT, type: SECRET, scope: RUN_TIME }
   - { key: AZURE_OPENAI_API_KEY, type: SECRET, scope: RUN_TIME }
