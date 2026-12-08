@@ -9,12 +9,13 @@ const router = express.Router();
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendWaitlistConfirmation } = require('../services/email');
 const gate = require('../lib/waitlist-gate');
+const { formLimiter } = require('../lib/rate-limiters');
 
 router.get('/status', (_req, res) => {
   res.json({ gated: gate.isGateOn() });
 });
 
-router.post('/', async (req, res) => {
+router.post('/', formLimiter, async (req, res) => {
   const body = req.body || {};
   const email = gate.normaliseEmail(body.email);
   if (!email) {

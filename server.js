@@ -107,16 +107,22 @@ app.use(expressLayouts);
 
 // ─── Health (no DB) ───────────────────────────────────────────────────────
 
+// The DB ping is cached briefly so a flood of unauthenticated /health hits
+// costs at most one query per HEALTH_DB_CACHE_MS, not one per request.
+const HEALTH_DB_CACHE_MS = 5000;
+let healthDbCheck = { at: 0, ok: false, pending: null };
+async function healthDbOk() {
+  if (healthDbCheck.pending) return healthDbCheck.pending;
+  if (Date.now() - healthDbCheck.at < HEALTH_DB_CACHE_MS) return healthDbCheck.ok;
+  healthDbCheck.pending = require('./db/pool').query('SELECT 1')
+    .then(() => true, (e) => { console.error('Health check DB error:', safeError(e)); return false; })
+    .then((ok) => { healthDbCheck = { at: Date.now(), ok, pending: null }; return ok; });
+  return healthDbCheck.pending;
+}
+
 app.get('/health', async (_req, res) => {
   // Integration flags are booleans only — never expose key values.
-  const pool = require('./db/pool');
-  let dbOk = false;
-  try {
-    await pool.query('SELECT 1');
-    dbOk = true;
-  } catch (e) {
-    console.error('Health check DB error:', safeError(e));
-  }
+  const dbOk = await healthDbOk();
   if (!dbOk) {
     return res.status(503).json({ status: 'unhealthy', db: false });
   }
@@ -374,10 +380,14 @@ app.get('/contact', (req, res) => {
   });
 });
 
-app.post('/contact', async (req, res) => {
+app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res) => {
   const { buildAnalyticsSnippet } = require('./lib/landing-context');
   const { addFeedback } = require('./db/feedback');
-  const { name, email, message } = req.body;
+  // Cap field lengths so one submission can't store or email a huge message.
+  const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const name = clip(req.body.name, 100);
+  const email = clip(req.body.email, 254);
+  const message = clip(req.body.message, 5000);
   const renderArgs = { layout: false,
     analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
