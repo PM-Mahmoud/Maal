@@ -308,6 +308,11 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   await markEmailVerified(user.id);
   await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
+  // The signup phone is saved only when the code that just matched was the
+  // one texted to it, which proves the user holds that number.
+  const verifiedPhone = req.session.otpSentToPhone && req.session.otpSentToPhone === req.session.pendingPhone
+    ? req.session.pendingPhone : null;
+  if (verifiedPhone) await setPhone(user.id, verifiedPhone);
 
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
@@ -353,6 +358,8 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
       await resetOtpAttempts(user.id);
       await sendOtpEmail(email, user.name, otp);
+      // A new emailed code replaces the texted one, so it no longer proves the phone.
+      delete req.session.otpSentToPhone;
     }
   } catch (e) {
     console.error('[resend-otp] error:', safeError(e));
@@ -378,7 +385,8 @@ router.post('/resend-otp-sms', otpLimiter, async (req, res) => {
   await resetOtpAttempts(user.id);
   try {
     await sendOtpSms(phone, otp);
-    res.json({ ok: true });
+    req.session.otpSentToPhone = phone;
+    req.session.save(() => res.json({ ok: true }));
   } catch (err) {
     console.error('[auth] SMS send failed:', safeError(err));
     res.status(500).json({ error: 'Failed to send SMS. Try email instead.' });
