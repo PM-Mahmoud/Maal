@@ -13,6 +13,9 @@ process.on('unhandledRejection', (reason) => console.error('Unhandled rejection:
 process.on('uncaughtException', (err) => { console.error('Uncaught exception:', safeError(err)); process.exit(1); });
 
 const app = express();
+// HEL-228: log heap size + in-flight request paths when memory spikes.
+const memoryWatchdog = require('./lib/memory-watchdog').createWatchdog();
+app.use(memoryWatchdog.middleware);
 app.use(require('./lib/origin-lock').createOriginLock());
 const port = process.env.PORT || 3000;
 const queryMetrics = require('./db/query-metrics');
@@ -482,6 +485,7 @@ app.use((err, req, res, next) => {
 const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
   require('./services/agnost').preload();
+  memoryWatchdog.start();
   // Deep-research jobs run in-process (PR 8). A job left 'running' after a
   // restart is an orphan from a killed process — reap them so the client can
   // offer a retry instead of polling forever. Best-effort (pre-migration safe).
