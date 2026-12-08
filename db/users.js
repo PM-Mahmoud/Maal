@@ -3,6 +3,7 @@
 // Pool comes from db/auth.js (singleton).
 
 const { pool } = require('./auth');
+const { hashOtp } = require('../lib/otp-hash');
 
 // ─── Create ─────────────────────────────────────────────────────────────────
 
@@ -151,26 +152,33 @@ module.exports = {
 };
 // ─── OTP ────────────────────────────────────────────────────────────────────
 
+// HEL-232: codes are stored as an HMAC in user_otp_codes, never as typed.
 async function setOtp(userId, code, expiresAt) {
   await pool.query(
-    `UPDATE users SET otp_code = $2, otp_expires_at = $3, updated_at = NOW() WHERE id = $1`,
-    [userId, code, expiresAt]
+    `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at)
+     VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_at = NOW()`,
+    [userId, hashOtp(code), expiresAt]
   );
 }
 
 async function findUserByOtp(email, code) {
   const result = await pool.query(
-    `SELECT id, email, name, email_verified
-     FROM users
-     WHERE email = $1 AND otp_code = $2 AND otp_expires_at > NOW()`,
-    [email, code]
+    `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled
+     FROM users u
+     JOIN user_otp_codes o ON o.user_id = u.id
+     WHERE u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()`,
+    [email, hashOtp(code)]
   );
   return result.rows[0] || null;
 }
 
 async function clearOtp(userId) {
+  await pool.query(`DELETE FROM user_otp_codes WHERE user_id = $1`, [userId]);
+  // Legacy plaintext column: make sure nothing usable is left in it.
   await pool.query(
-    `UPDATE users SET otp_code = NULL, otp_expires_at = NULL, updated_at = NOW() WHERE id = $1`,
+    `UPDATE users SET otp_code = NULL, otp_expires_at = NULL, updated_at = NOW()
+     WHERE id = $1 AND (otp_code IS NOT NULL OR otp_expires_at IS NOT NULL)`,
     [userId]
   );
 }
