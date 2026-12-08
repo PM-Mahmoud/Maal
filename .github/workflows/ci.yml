@@ -138,6 +138,10 @@ jobs:
   eval:
     name: Advisor content evals
     runs-on: ubuntu-latest
+    # This job gets model API secrets and runs code from the checkout, so it
+    # only runs on pushes to main, never on pull requests. Evals for a PR can
+    # be run locally with `npm run eval`.
+    if: github.event_name == 'push'
     # Soft-gated on secrets being configured — see evals/advisor-education.md.
     # Add AZURE_OPENAI_ENDPOINT/_API_KEY/_DEPLOYMENT (or GROQ_API_KEY) as repo
     # secrets to activate this as a real merge gate; until then it runs but
