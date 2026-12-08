@@ -35,6 +35,12 @@ function generateOtp() {
   return crypto.randomInt(100000, 1000000).toString();
 }
 
+async function sendTwoFactorPasswordNotice(user) {
+  const signIn = `${(process.env.BASE_URL || 'https://hellomaal.com').replace(/\/+$/, '')}/login`;
+  const text = `Someone asked for a sign-in code for your Maal account. Your account uses two-step sign-in, so codes are only sent after you enter your password.\n\nSign in with your password here: ${signIn}\n\nIf this wasn't you, you can ignore this email. Your account is safe.`;
+  await sendEmail({ to: user.email, subject: 'Sign in to Maal with your password', text });
+}
+
 function getIp(req) {
   return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 }
@@ -115,6 +121,8 @@ router.post('/login', authLimiter,
       req.session.pendingEmail = user.email;
       // 2FA on an established account — completing it is a login, not signup.
       req.session.otpPurpose = 'login';
+      // HEL-230: /verify-email only accepts a 2FA user's code after this step.
+      req.session.twoFactorPasswordUserId = user.id;
       req.session.postLoginRedirect = requestedNext(req) || null;
       return req.session.save(() => res.redirect('/verify-email'));
     }
@@ -208,7 +216,13 @@ router.post('/login/email-code', authLimiter,
 
     const { email } = req.body;
     const user = await findUserByEmail(email);
-    if (user) {
+    if (user && user.two_factor_enabled) {
+      // HEL-230: an emailed code alone can't sign in a 2FA account, so don't
+      // issue one. Tell the owner to use their password; the page response
+      // stays the same as for any other address.
+      try { await sendTwoFactorPasswordNotice(user); }
+      catch (e) { console.error('[login/email-code] 2FA notice email failed:', safeError(e)); }
+    } else if (user) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
       await sendOtpEmail(email, user.name, otp);
@@ -283,6 +297,13 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     return renderOtp(req, res, { email, error: 'Invalid or expired code. Check your email or request a new code.' });
   }
 
+  if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
+    // HEL-230: the code is only the second step for 2FA accounts. Burn it so
+    // it can't be replayed, and send the user back to the password step.
+    await clearOtp(user.id);
+    return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Sign in with your password first, then enter the code we email you.' });
+  }
+
   await resetOtpAttempts(user.id);
   await markEmailVerified(user.id);
   await clearOtp(user.id);
@@ -325,7 +346,9 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     const resendingLoginCode = req.session.otpPurpose === 'login' &&
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
-    if (user && (!user.email_verified || resendingLoginCode)) {
+    // HEL-230: a 2FA account only gets a code after its password step.
+    const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
+    if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
       await resetOtpAttempts(user.id);
