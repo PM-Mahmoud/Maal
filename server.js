@@ -134,6 +134,8 @@ app.get('/health', async (_req, res) => {
       lunchflow: !!((process.env.LUNCHFLOW_CLIENT_ID || '').trim()
         && (process.env.LUNCHFLOW_CLIENT_SECRET || '').trim()
         && (process.env.PROVIDER_TOKEN_ENCRYPTION_KEY || '').trim()),
+      bankfeedA: require('./services/bankfeed-a').isConfigured(),
+      bankfeedB: require('./services/bankfeed-b').isConfigured(),
       advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY || '').trim()),
       azure: !!((process.env.AZURE_OPENAI_API_KEY || '').trim() && (process.env.AZURE_OPENAI_ENDPOINT || '').trim() && (process.env.AZURE_OPENAI_DEPLOYMENT || '').trim()),
       stripe: !!(process.env.STRIPE_SECRET_KEY || '').trim(),
@@ -306,6 +308,7 @@ app.use('/dashboard', require('./routes/dashboard-redirect'));
 app.use('/billing', require('./routes/billing'));
 app.use('/basiq', require('./routes/basiq'));
 app.use('/lunchflow', require('./routes/lunchflow'));
+app.use(require('./routes/bank-feeds'));
 app.use('/onboarding', require('./routes/onboarding-redirect'));
 app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));

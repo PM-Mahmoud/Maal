@@ -1,0 +1,180 @@
+'use strict';
+
+const assert = require('assert');
+const http = require('http');
+const express = require('express');
+
+let failed = 0;
+async function test(name, fn) {
+  try { await fn(); console.log(`  ✓ ${name}`); } catch (error) { console.error(`  ✗ ${name}\n    ${error.message}`); failed++; }
+}
+
+function fakeAdapter(extra = {}) {
+  return {
+    manifest: { id: 'x' },
+    isConfigured: () => true,
+    getAuthorizationUrl: async ({ state }) => `https://hosted.test/consent?state=${state}`,
+    exchangeAuthorizationCode: async () => ({ access_token: 'a', refresh_token: 'r' }),
+    ...extra,
+  };
+}
+
+async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'] } = {}) {
+  const queries = [];
+  const events = [];
+  const deps = {
+    connectionStore: {
+      upsertConnection: async (u, p, t) => { queries.push(['upsert', u, p]); return t; },
+      getConnectionMetadata: async (u, p) => { queries.push(['meta', u, p]); return { connected_at: '2026-01-01T00:00:00Z' }; },
+      deleteConnection: async (u, p) => { queries.push(['delete', u, p]); return { id: 1 }; },
+      recordEvent: async (u, p, type) => { events.push([u, p, type]); },
+    },
+    userStore: { findUserById: async (id) => { queries.push(['user', id]); return { id, email: userEmail }; } },
+    importRuns: { enqueueImportRun: async (u, o) => { queries.push(['enqueue', u, o.provider, o.jobType]); return { run: { id: 'run1' } }; } },
+    healthStore: { getHealth: async (u, p) => { queries.push(['health', u, p]); return { status: 'healthy' }; }, upsertHealth: async (u, p) => { queries.push(['upsertHealth', u, p]); } },
+    tokenProtection: { isConfigured: () => true },
+    adapterFor: () => adapter,
+    storeFor: (p) => ({ getLastImport: async (u) => { queries.push(['lastImport', u, p]); return { status: 'succeeded', summary: { accounts: 2, transactions: 30 }, completed_at: 'T' }; } }),
+    isEnabled: (p) => flags.includes(p),
+    isAllowlisted: (email) => allow.includes(email),
+  };
+  const app = express();
+  app.use((req, _res, next) => { req.session = session; next(); });
+  app.use(require('../routes/bank-feeds').createRouter(deps));
+  const server = await new Promise((resolve) => { const s = http.createServer(app).listen(0, () => resolve(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const get = (path, options = {}) => fetch(base + path, { redirect: 'manual', ...options });
+  return { get, queries, events, session, close: () => server.close() };
+}
+
+(async () => {
+  await test('unknown provider is 404 on every route', async () => {
+    const h = await harness();
+    for (const [method, path] of [['GET', '/bank-feeds/nope/connect'], ['GET', '/bank-feeds/nope/callback'], ['GET', '/api/v1/bank-feeds/nope/status'], ['POST', '/api/v1/bank-feeds/nope/disconnect']]) {
+      assert.equal((await h.get(path, { method })).status, 404, path);
+    }
+    h.close();
+  });
+
+  await test('flag off -> 404 for connect and callback, and nothing is queried', async () => {
+    const h = await harness({ flags: [] });
+    assert.equal((await h.get('/bank-feeds/bankfeed-a/connect')).status, 404);
+    assert.equal((await h.get('/bank-feeds/bankfeed-a/callback?state=x')).status, 404);
+    assert.equal(h.queries.length, 0);
+    h.close();
+  });
+
+  await test('non-allow-listed account -> 403', async () => {
+    const h = await harness({ userEmail: 'other@example.test' });
+    assert.equal((await h.get('/bank-feeds/bankfeed-a/connect')).status, 403);
+    assert.equal((await h.get('/api/v1/bank-feeds/bankfeed-a/status')).status, 403);
+    h.close();
+  });
+
+  await test('no session: pages redirect to login, API gives 401', async () => {
+    const h = await harness({ session: {} });
+    const page = await h.get('/bank-feeds/bankfeed-a/connect');
+    assert.equal(page.status, 302);
+    assert.equal(page.headers.get('location'), '/login');
+    assert.equal((await h.get('/api/v1/bank-feeds/bankfeed-a/status')).status, 401);
+    assert.equal((await h.get('/api/v1/bank-feeds/bankfeed-a/disconnect', { method: 'POST' })).status, 401);
+    h.close();
+  });
+
+  await test('connect redirects to hosted consent and binds state to the session', async () => {
+    const h = await harness();
+    const res = await h.get('/bank-feeds/bankfeed-a/connect');
+    assert.equal(res.status, 302);
+    const state = h.session.bankfeed.state;
+    assert.ok(state.length >= 32);
+    assert.equal(res.headers.get('location'), `https://hosted.test/consent?state=${state}`);
+    assert.equal(h.session.bankfeed.provider, 'bankfeed-a');
+    h.close();
+  });
+
+  await test('callback rejects state mismatch, missing state, wrong provider and expired state', async () => {
+    for (const [pending, query] of [
+      [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'state=bad&code=c'],
+      [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'code=c'],
+      [undefined, 'state=good&code=c'],
+      [{ provider: 'bankfeed-b', state: 'good', at: Date.now() }, 'state=good&code=c'],
+      [{ provider: 'bankfeed-a', state: 'good', at: Date.now() - 3_600_000 }, 'state=good&code=c'],
+    ]) {
+      const h = await harness({ session: { userId: 7, bankfeed: pending } });
+      const res = await h.get(`/bank-feeds/bankfeed-a/callback?${query}`);
+      assert.match(res.headers.get('location'), /bankfeed=invalid_state/);
+      assert.ok(!h.queries.some((q) => q[0] === 'upsert' || q[0] === 'enqueue'));
+      assert.equal(h.session.bankfeed, undefined, 'state is single use');
+      h.close();
+    }
+  });
+
+  await test('callback with valid state stores the connection and enqueues an import for this user only', async () => {
+    const h = await harness({ session: { userId: 7, bankfeed: { provider: 'bankfeed-a', state: 'good', at: Date.now() } } });
+    const res = await h.get('/bank-feeds/bankfeed-a/callback?state=good&code=c');
+    assert.match(res.headers.get('location'), /bankfeed=connected/);
+    assert.deepStrictEqual(h.queries.filter((q) => ['upsert', 'enqueue'].includes(q[0])), [['upsert', 7, 'bankfeed-a'], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
+    assert.deepStrictEqual(h.events.map((e) => e[2]), ['connected', 'sync_started']);
+    h.close();
+  });
+
+  await test('callback requires a code unless the adapter has no code step', async () => {
+    const pending = () => ({ userId: 7, bankfeed: { provider: 'bankfeed-a', state: 'good', at: Date.now(), endUserId: 'eu' } });
+    let h = await harness({ session: pending() });
+    assert.match((await h.get('/bank-feeds/bankfeed-a/callback?state=good')).headers.get('location'), /missing_code/);
+    h.close();
+    let seen;
+    h = await harness({ session: pending(), adapter: fakeAdapter({ callbackRequiresCode: false, exchangeAuthorizationCode: async (a) => { seen = a; return { access_token: 't' }; } }) });
+    assert.match((await h.get('/bank-feeds/bankfeed-a/callback?state=good')).headers.get('location'), /connected/);
+    assert.equal(seen.endUserId, 'eu');
+    h.close();
+  });
+
+  await test('status returns booleans and counts only, scoped to the session user', async () => {
+    const h = await harness();
+    const body = await (await h.get('/api/v1/bank-feeds/bankfeed-a/status')).json();
+    assert.deepStrictEqual(Object.keys(body).sort(), ['configured', 'connection', 'enabled', 'last_import', 'provider']);
+    assert.equal(body.enabled, true);
+    assert.deepStrictEqual(body.last_import, { status: 'succeeded', accounts: 2, transactions: 30, completed_at: 'T' });
+    assert.ok(h.queries.filter((q) => ['meta', 'health', 'lastImport'].includes(q[0])).every((q) => q[1] === 7));
+    h.close();
+  });
+
+  await test('disconnect deletes only the session user connection, even with the flag off', async () => {
+    const h = await harness({ flags: [] });
+    const res = await h.get('/api/v1/bank-feeds/bankfeed-b/disconnect', { method: 'POST' });
+    assert.equal(res.status, 200);
+    assert.deepStrictEqual(h.queries.filter((q) => q[0] === 'delete'), [['delete', 7, 'bankfeed-b']]);
+    assert.deepStrictEqual(h.events, [[7, 'bankfeed-b', 'revoked']]);
+    h.close();
+  });
+
+  await test('registry: flags must equal "true" and allow-list is case-insensitive and required', () => {
+    const registry = require('../lib/bank-feed-registry');
+    delete process.env.BANKFEED_A_ENABLED;
+    assert.equal(registry.isEnabled('bankfeed-a'), false);
+    process.env.BANKFEED_A_ENABLED = 'yes';
+    assert.equal(registry.isEnabled('bankfeed-a'), false);
+    process.env.BANKFEED_A_ENABLED = 'true';
+    assert.equal(registry.isEnabled('bankfeed-a'), true);
+    assert.equal(registry.isEnabled('bankfeed-b'), false);
+    delete process.env.BANKFEED_TEST_EMAILS;
+    assert.equal(registry.isAllowlisted('a@b.test'), false);
+    process.env.BANKFEED_TEST_EMAILS = ' A@B.test , c@d.test';
+    assert.equal(registry.isAllowlisted('a@b.TEST'), true);
+    assert.equal(registry.isAllowlisted('e@f.test'), false);
+    assert.equal(registry.providerRegistry().manifests().length, 2);
+    delete process.env.BANKFEED_A_ENABLED;
+    delete process.env.BANKFEED_TEST_EMAILS;
+  });
+
+  await test('every SQL statement in the bank-feed stores filters by user_id', () => {
+    const source = require('fs').readFileSync(require('path').join(__dirname, '../db/bankfeed-import.js'), 'utf8');
+    const statements = source.match(/`(?:DELETE|SELECT|INSERT|UPDATE)[\s\S]*?`/g);
+    assert.ok(statements.length >= 6);
+    for (const sql of statements.filter((s) => /^`(DELETE|SELECT|UPDATE)/.test(s))) assert.match(sql, /user_id/);
+  });
+
+  if (failed) { console.error(`${failed} failed`); process.exit(1); }
+  console.log('✓ bank-feed routes enforce flags, allow-list, state and user scoping');
+})();

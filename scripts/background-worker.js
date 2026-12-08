@@ -4,6 +4,7 @@ const jobs = require('../db/background-jobs');
 const { createBackgroundWorker } = require('../services/background-worker');
 const { basiqImportHandler } = require('../services/basiq-import-job');
 const { lunchflowImportHandler } = require('../services/lunchflow-import-job');
+const { bankfeedAImportHandler, bankfeedBImportHandler } = require('../services/bankfeed-import-job');
 const {
   basiqConnectionHealthJob,
   seedConnectionHealthJobs,
@@ -17,6 +18,8 @@ const worker = createBackgroundWorker({
   handlers: {
     basiq_import: basiqImportHandler,
     lunchflow_import: lunchflowImportHandler,
+    bankfeed_a_import: bankfeedAImportHandler,
+    bankfeed_b_import: bankfeedBImportHandler,
     basiq_connection_health: basiqConnectionHealthJob,
   },
 });
