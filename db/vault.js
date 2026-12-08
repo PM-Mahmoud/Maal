@@ -16,7 +16,26 @@ const { safeError } = require('../lib/safe-log');
 const { pool } = require('./auth');
 const storage = require('../services/storage');
 
+// HEL-234: total Vault storage per user (VAULT_QUOTA_MB, default 500 MB).
+function vaultQuotaBytes() {
+  const mb = Number(process.env.VAULT_QUOTA_MB);
+  return (Number.isFinite(mb) && mb > 0 ? mb : 500) * 1024 * 1024;
+}
+
+class VaultQuotaError extends Error {
+  constructor() {
+    super('Your Vault is full. Delete some files to upload more.');
+    this.code = 'VAULT_QUOTA';
+    this.status = 413;
+  }
+}
+
 async function addFile(userId, { kind, filename, mime, size, content, extractedText }) {
+  const used = Number((await pool.query(
+    'SELECT COALESCE(SUM(size_bytes), 0) AS used FROM vault_files WHERE user_id = $1', [userId]
+  )).rows[0].used);
+  if (used + Number(size || 0) > vaultQuotaBytes()) throw new VaultQuotaError();
+
   let storageKey = null;
   let dbContent = content;
 
@@ -104,4 +123,4 @@ async function deleteFile(id, userId) {
   }
 }
 
-module.exports = { addFile, listFiles, getFile, getTextById, getReadableDocs, deleteFile };
+module.exports = { addFile, listFiles, getFile, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };

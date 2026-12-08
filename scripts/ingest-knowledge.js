@@ -14,6 +14,7 @@ const { safeError } = require('../lib/safe-log');
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { databaseSsl } = require('../db/ssl');
 const { embedBatch } = require('../services/embeddings');
 
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -110,7 +111,7 @@ async function main() {
   console.log('\nEmbedding complete.');
 
   // Upsert into database
-  const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: databaseSsl(process.env.DATABASE_URL) });
   await db.connect();
 
   console.log('Upserting into knowledge_chunks...');

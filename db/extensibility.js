@@ -111,10 +111,19 @@ async function createRuleRun(userId, ruleId, eventId, event) {
   )).rows[0] || null;
 }
 
+// HEL-234: each event fans out to every active webhook, so cap how many a
+// user can register. The count check and insert are one statement.
+const MAX_ACTIVE_WEBHOOKS = 10;
+
 async function createWebhook(userId, url, secret, events) {
-  return (await pool.query(
-    'INSERT INTO webhooks(user_id,url,secret_encrypted,events) VALUES($1,$2,$3,$4) RETURNING id,url,events,active,created_at', [userId, url, secret, events],
+  const row = (await pool.query(
+    `INSERT INTO webhooks(user_id,url,secret_encrypted,events)
+       SELECT $1,$2,$3,$4
+        WHERE (SELECT COUNT(*) FROM webhooks WHERE user_id=$1 AND active=TRUE) < $5
+     RETURNING id,url,events,active,created_at`, [userId, url, secret, events, MAX_ACTIVE_WEBHOOKS],
   )).rows[0];
+  if (!row) throw new Error(`You can have up to ${MAX_ACTIVE_WEBHOOKS} active webhooks. Revoke one to add another.`);
+  return row;
 }
 
 async function listWebhooks(userId) {
@@ -157,6 +166,6 @@ module.exports = {
   createNotification, listNotifications, markNotificationsRead, recordActivity, listActivity,
   createApiToken, listApiTokens, revokeApiToken, authenticateToken,
   createRule, listRules, updateRule, deleteRule, createRuleRun,
-  createWebhook, listWebhooks, listActiveWebhooks, revokeWebhook,
+  MAX_ACTIVE_WEBHOOKS, createWebhook, listWebhooks, listActiveWebhooks, revokeWebhook,
   createWebhookDelivery, updateWebhookDelivery,
 };

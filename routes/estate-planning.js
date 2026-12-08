@@ -39,6 +39,7 @@ const assetsDb = () => require('../db/assets');
 const provider = () => require('../services/will-provider');
 
 function fail(res, e, where) {
+  if (e && e.code === 'VAULT_QUOTA') return res.status(413).json({ error: e.message });
   console.error(`[estate-planning] ${where} failed:`, safeError(e));
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }

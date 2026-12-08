@@ -556,6 +556,7 @@ router.post('/vault/upload', upload.single('file'), async (req, res) => {
     });
     res.json({ ok: true, id, filename: req.file.originalname, size: req.file.size, hasText: !!extractedText });
   } catch (err) {
+    if (err && err.code === 'VAULT_QUOTA') return res.status(413).json({ error: err.message });
     console.error('vault upload error:', safeError(err));
     res.status(500).json({ error: 'Upload failed.' });
   }

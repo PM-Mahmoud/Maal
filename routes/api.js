@@ -1035,6 +1035,7 @@ router.post('/v1/vault',
     });
     res.json({ ok: true, id: String(id), filename: req.file.originalname, size_bytes: req.file.size, hasText: !!extractedText });
   } catch (err) {
+    if (err && err.code === 'VAULT_QUOTA') return res.status(413).json({ error: err.message });
     console.error('/api/v1/vault POST error:', safeError(err));
     res.status(500).json({ error: 'Upload failed.' });
   }
