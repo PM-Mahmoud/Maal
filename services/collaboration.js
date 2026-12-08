@@ -292,7 +292,10 @@ async function taxExportHandler(req, res) {
     const format = String(req.query.format || 'json').toLowerCase();
     if (!['json', 'csv'].includes(format)) return res.status(400).json({ error: 'Format must be json or csv.' });
     const taxYear = Number(req.query.taxYear || req.query.tax_year);
-    const taxData = await loadTaxReadyExport(context.ownerId, taxYear);
+    const taxData = await loadTaxReadyExport(context.ownerId, taxYear, {
+      // Document metadata needs the separate `documents` grant.
+      includeDocuments: Array.isArray(context.access.scopes) && context.access.scopes.includes('documents'),
+    });
     const { tax_year, tax_year_start, tax_year_end, ...data } = taxData;
     const bundle = {
       exported_at: new Date().toISOString(), schema_version: 1,

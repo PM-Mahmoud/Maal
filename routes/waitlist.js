@@ -9,12 +9,15 @@ const router = express.Router();
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendWaitlistConfirmation } = require('../services/email');
 const gate = require('../lib/waitlist-gate');
+const { publicEmailLimiter } = require('../lib/rate-limiters');
+const { createRecipientThrottle } = require('../lib/recipient-throttle');
+const recipientThrottle = createRecipientThrottle();
 
 router.get('/status', (_req, res) => {
   res.json({ gated: gate.isGateOn() });
 });
 
-router.post('/', async (req, res) => {
+router.post('/', publicEmailLimiter, async (req, res) => {
   const body = req.body || {};
   const email = gate.normaliseEmail(body.email);
   if (!email) {
@@ -41,7 +44,8 @@ router.post('/', async (req, res) => {
       return res.json({ ok: true, message: 'You’re already on the waitlist.' });
     }
 
-    sendWaitlistConfirmation(email).catch((err) => {
+    // Only a first-time signup is emailed, and each address is capped per day.
+    if (recipientThrottle.allow(email)) sendWaitlistConfirmation(email).catch((err) => {
       console.error('[waitlist] Confirmation email failed:', safeError(err));
     });
     res.json({ ok: true });

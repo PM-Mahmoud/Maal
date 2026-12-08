@@ -64,7 +64,7 @@ async function markInvited(ids) {
   if (!ids.length) return [];
   const { rows } = await pool.query(
     `UPDATE waitlist_emails SET status = 'invited', invited_at = NOW()
-      WHERE id = ANY($1::int[]) AND status = 'pending'
+      WHERE id = ANY($1::int[]) AND status = 'pending' AND consent_contact = TRUE
       RETURNING id, email, name`,
     [ids]
   );

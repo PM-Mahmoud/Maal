@@ -15,7 +15,9 @@ const { computeQuickScore } = require('../lib/quick-score');
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendScoreReport } = require('../services/email');
 const gate = require('../lib/waitlist-gate');
-const { authLimiter } = require('../lib/rate-limiters');
+const { authLimiter, publicEmailLimiter } = require('../lib/rate-limiters');
+const { createRecipientThrottle } = require('../lib/recipient-throttle');
+const recipientThrottle = createRecipientThrottle();
 
 // GET /score — render the multi-step calculator
 router.get('/', (req, res) => {
@@ -97,7 +99,7 @@ router.post('/calculate', async (req, res) => {
 // client-side number is never trusted for what we email. Consent gates ONLY the
 // waitlist + updates: someone who asks for their score without ticking the box
 // still gets that one email, and nothing else.
-router.post('/save', authLimiter, async (req, res) => {
+router.post('/save', authLimiter, publicEmailLimiter, async (req, res) => {
   const body = req.body || {};
   const email = gate.normaliseEmail(body.email);
   if (!email) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
@@ -123,14 +125,18 @@ router.post('/save', authLimiter, async (req, res) => {
   }
 
   let emailed = false;
+  // Cap emails per recipient address so this public form cannot be used to
+  // spam a third party's inbox. A capped request still shows the score.
+  const mailAllowed = recipientThrottle.allow(email);
   try {
+    if (!mailAllowed) throw new Error('recipient cap reached');
     await sendScoreReport(email, { name, report, waitlisted });
     emailed = true;
   } catch (e) {
     console.error('[score/save] score email failed:', safeError(e));
   }
 
-  if (!emailed && !waitlisted) {
+  if (!emailed && !waitlisted && mailAllowed) {
     return res.status(502).json({ ok: false, error: 'We couldn’t send your score just now. Please try again.' });
   }
   res.json({ ok: true, emailed, waitlisted, score: report.total });

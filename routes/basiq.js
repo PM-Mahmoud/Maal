@@ -20,6 +20,8 @@ const institutions = require('../services/basiq-institutions');
 
 // JSON endpoint — registered before the redirecting auth guard so fetch()
 // callers get a 401 instead of the login page.
+const { requireSameOriginIntent } = require('../lib/security-headers');
+
 router.get('/institutions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   const live = basiq.hasBasiq();
@@ -57,7 +59,7 @@ async function ensureBasiqUser(req) {
   return basiqUserId;
 }
 
-router.get('/connect', async (req, res) => {
+router.get('/connect', requireSameOriginIntent, async (req, res) => {
   if (!basiq.hasBasiq()) {
     return res.redirect('/dashboard/transactions?basiq=nokey');
   }
@@ -74,7 +76,7 @@ router.get('/connect', async (req, res) => {
   }
 });
 
-router.get('/reauthorise', async (req, res) => {
+router.get('/reauthorise', requireSameOriginIntent, async (req, res) => {
   if (!basiq.hasBasiq()) {
     return res.redirect('/dashboard/transactions?basiq=nokey');
   }
@@ -114,7 +116,7 @@ router.get('/callback', async (req, res) => {
   }
 });
 
-router.get('/sync', async (req, res) => {
+router.get('/sync', requireSameOriginIntent, async (req, res) => {
   try {
     const { run } = await syncAccountsToDb(req);
     res.redirect('/dashboard/transactions?basiq=queued&import_run=' + run.id);

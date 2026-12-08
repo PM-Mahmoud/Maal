@@ -187,3 +187,25 @@ NODE
 After the column and index are present, run `node scripts/ingest-knowledge.js`
 with the configured embedding credentials to populate the vectors. The ingestion
 upserts existing chunks by article slug and chunk index.
+
+## Internal cron endpoints (`/internal/*`)
+
+External schedulers (not `render.yaml`) call `/internal/radar/run`,
+`/internal/digest/run`, `/internal/constants/drift` (secret `RADAR_CRON_SECRET`)
+and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
+
+Send the secret as a header: `Authorization: Bearer <secret>`. The `?token=`
+query form is deprecated: it still works, and each use logs
+`[cron] DEPRECATED ... ?token=` (path only, never the value). After every
+scheduler is switched to the header, set `CRON_ALLOW_QUERY_TOKEN=false` on
+Render to refuse the query form.
+
+## Cross-site request protection
+
+`lib/security-headers.js` refuses POST/PUT/PATCH/DELETE that carry the session
+cookie unless the request is provably same-origin (Sec-Fetch-Site, else Origin,
+else Referer must match the app host or `BASE_URL`). Requests without a session
+cookie (Stripe, Basiq, Twilio and estate provider webhooks, which verify their
+own signatures) are unaffected. The few GETs that act (`/basiq/connect`,
+`/basiq/reauthorise`, `/basiq/sync`, `/api/v1/data-export`) also refuse
+cross-site navigations.
