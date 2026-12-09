@@ -1,7 +1,6 @@
 <%
   function aud(n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-AU', { maximumFractionDigits: 0 }); }
   // Number() — Postgres returns BIGINT as strings; avoid string concatenation
-  var liveAcc      = (typeof liveAccounts !== 'undefined' && liveAccounts) ? liveAccounts : [];
   var cashRows      = (typeof cashAccounts !== 'undefined' && cashAccounts) ? cashAccounts : [];
   var investRows    = (typeof investments !== 'undefined' && investments) ? investments : [];
   var propertyRows  = (typeof properties !== 'undefined' && properties) ? properties : [];
@@ -25,27 +24,11 @@
 <div class="widget-grid">
   <div class="col-8">
 
-    <% if (liveAcc.length) { %>
-    <div class="panel" style="margin-bottom:1rem;">
-      <div class="panel-title">Connected accounts <span class="chip chip-accent">● Live via Basiq</span>
-        <a class="more" href="/basiq/sync">↻ Sync</a>
-      </div>
-      <% liveAcc.forEach(function(a) { %>
-      <div class="row-item">
-        <div><div class="row-main"><%= a.institution_name || 'Bank account' %></div><div class="row-sub"><%= (a.institution_type || 'account') %> · live balance</div></div>
-        <div class="row-val"><%= aud(a.balance) %></div>
-      </div>
-      <% }); %>
-      <p style="font-size:0.72rem; color:var(--fg-faint); margin:0.7rem 0 0; line-height:1.6;">
-        Live balances sync automatically — you don't need to add these manually below.
-      </p>
-    </div>
-    <% } %>
 
     <!-- ── Superannuation ── -->
     <div class="panel" style="margin-bottom:1rem;">
       <div class="panel-title">Superannuation <span class="chip chip-muted">Manual</span></div>
-      <% superRows.filter(function(r) { return r.source !== 'basiq'; }).forEach(function(r) { %>
+      <% superRows.forEach(function(r) { %>
         <div class="row-item">
           <div><div class="row-main"><%= r.label || 'Super fund' %></div><div class="row-sub"><%= r.fund_name || 'Superannuation' %></div></div>
           <div class="row-val"><%= aud(r.balance) %></div>
@@ -55,7 +38,7 @@
           </div>
         </div>
       <% }); %>
-      <% if (!superRows.filter(function(r) { return r.source !== 'basiq'; }).length) { %>
+      <% if (!superRows.length) { %>
         <div class="empty">
           <h3>No super fund added</h3>
           <p>Add your super — AustralianSuper, HESTA, Hostplus, Aware, UniSuper or any fund — to track Australia's biggest retirement asset.</p>
@@ -67,7 +50,7 @@
     <!-- ── Assets: investments + property ── -->
     <div class="panel" style="margin-bottom:1rem;">
       <div class="panel-title">Assets</div>
-      <% investRows.filter(function(r) { return r.source !== 'basiq'; }).forEach(function(r) { %>
+      <% investRows.forEach(function(r) { %>
         <div class="row-item">
           <div><div class="row-main"><%= r.name || 'Investment' %></div><div class="row-sub"><%= INVEST_KIND_LABELS[r.kind] || r.kind || 'Other' %></div></div>
           <div class="row-val"><%= aud(r.value) %></div>
@@ -87,7 +70,7 @@
           </div>
         </div>
       <% }); %>
-      <% if (!investRows.filter(function(r) { return r.source !== 'basiq'; }).length && !propertyRows.length) { %>
+      <% if (!investRows.length && !propertyRows.length) { %>
         <div class="empty">
           <h3>No assets yet</h3>
           <p>Add cash, shares, ETFs, property, crypto or anything else you own.</p>
@@ -124,7 +107,7 @@
     <!-- ── Cash ── -->
     <div class="panel" style="margin-bottom:1rem;">
       <div class="panel-title">Cash &amp; Savings</div>
-      <% cashRows.filter(function(r) { return r.source !== 'basiq'; }).forEach(function(r) { %>
+      <% cashRows.forEach(function(r) { %>
         <div class="row-item">
           <div><div class="row-main"><%= r.label || 'Bank account' %></div><div class="row-sub"><%= r.institution || 'Manual entry' %></div></div>
           <div class="row-val"><%= aud(r.balance) %></div>
@@ -134,7 +117,7 @@
           </div>
         </div>
       <% }); %>
-      <% if (!cashRows.filter(function(r) { return r.source !== 'basiq'; }).length) { %>
+      <% if (!cashRows.length) { %>
         <div class="empty">
           <h3>No cash accounts added</h3>
           <p>Add a bank account, savings account or term deposit.</p>
@@ -146,7 +129,7 @@
     <!-- ── Liabilities ── -->
     <div class="panel">
       <div class="panel-title">Liabilities</div>
-      <% debtRows.filter(function(r) { return r.source !== 'basiq'; }).forEach(function(r) { %>
+      <% debtRows.forEach(function(r) { %>
         <div class="row-item">
           <div><div class="row-main"><%= r.label || 'Debt' %></div><div class="row-sub"><%= DEBT_KIND_LABELS[r.kind] || 'Other debt' %><%= Number(r.interest_rate) > 0 ? ' · ' + r.interest_rate + '% p.a.' : '' %></div></div>
           <div class="row-val"><%= aud(r.balance) %></div>
@@ -159,7 +142,7 @@
       <p style="font-size:0.72rem; color:var(--fg-faint); margin:0.5rem 0;">
         HECS-HELP is tracked separately on your <a href="/dashboard/profile" style="color:var(--accent);">Profile</a> page (it's income-contingent, not a commercial debt).
       </p>
-      <% if (!debtRows.filter(function(r) { return r.source !== 'basiq'; }).length) { %>
+      <% if (!debtRows.length) { %>
         <div class="empty">
           <h3>No other liabilities</h3>
           <p>Track mortgages, car loans and credit cards.</p>
@@ -168,28 +151,5 @@
       <button class="btn btn-danger-soft btn-sm" data-row-add data-row-type="debts">+ Add Liability</button>
     </div>
 
-  </div>
-
-  <div class="col-4">
-    <div class="panel">
-      <div class="panel-title">Connect Accounts <span class="chip chip-accent">via Basiq</span></div>
-      <div class="field"><input type="search" data-inst-search placeholder="Search institutions…"></div>
-      <div class="inst-grid" <%= (typeof basiqEnabled !== 'undefined' && basiqEnabled) ? 'data-basiq-live' : '' %>>
-        <div class="inst"><span class="inst-logo" style="background:#FFCC00; color:#000;">CBA</span><span class="inst-name">CommBank</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#DA1710;">W</span><span class="inst-name">Westpac</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#C20000;">NAB</span><span class="inst-name">NAB</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#007DBA;">ANZ</span><span class="inst-name">ANZ</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#1D252C;">MQ</span><span class="inst-name">Macquarie</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#FF6200;">ING</span><span class="inst-name">ING</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#FF7A64;">Up</span><span class="inst-name">Up</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#0EBB5F;">UB</span><span class="inst-name">UBank</span></div>
-        <div class="inst"><span class="inst-logo" style="background:#A8003D;">BEN</span><span class="inst-name">Bendigo</span></div>
-      </div>
-      <p style="font-size:0.72rem; color:var(--fg-faint); margin:0.9rem 0 0; line-height:1.6;">
-        🔒 Your data is secure. Connections are made through Basiq under Australia's Consumer Data Right (open banking).
-        Maal is read-only — it cannot move money or make changes to your accounts. Revoke access anytime.
-        We never store banking credentials and your data is never sold.
-      </p>
-    </div>
   </div>
 </div>

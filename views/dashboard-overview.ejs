@@ -39,7 +39,6 @@
   var steps = [
     { label: 'Create your account', done: true, href: null },
     { label: 'Complete onboarding', done: !!(profile && profile.completed_onboarding), href: '/onboarding' },
-    { label: 'Connect a bank via Basiq', done: !!(user && user.basiq_user_id), href: '/dashboard/transactions' },
     { label: 'Add your super fund', done: superBal > 0, href: '/dashboard/assets' },
     { label: 'Add an asset or liability', done: hasData, href: '/dashboard/assets' },
     { label: 'Upload a statement to Vault', done: false, href: '/dashboard/vault' },
@@ -131,12 +130,6 @@
   </div>
 </div>
 
-<% if (conn.count) { %>
-<div style="font-size:0.74rem; color:var(--fg-faint); margin:-0.3rem 0 0.6rem; line-height:1.6;">
-  Totals combine your manual entries with <%= conn.count %> live account<%= conn.count > 1 ? 's' : '' %> via Basiq.
-  Entered an account that's now connected? <a href="/dashboard/assets" style="color:var(--accent);">Clear its manual figure</a> so it isn't counted twice.
-</div>
-<% } %>
 
 <!-- ── The Maal Score (single composite wellbeing score) ── -->
 <%
@@ -209,7 +202,7 @@
     <div class="panel-title">Radar <a class="more" href="/dashboard/radar">Explore →</a></div>
     <div class="empty">
       <h3>Set up your first radar</h3>
-      <p>Tell Maal what to watch — your spending, the ASX, rate moves — and get alerted by email or SMS.</p>
+      <p>Tell Maal what to watch — your spending, the ASX, rate moves — and get alerted by email.</p>
       <a href="/dashboard/radar" class="btn btn-ghost btn-sm">Explore Radar</a>
     </div>
   </div>
@@ -332,8 +325,7 @@
     <% } else { %>
     <div class="empty">
       <h3>No transactions yet</h3>
-      <p>Connect your bank securely via Basiq (Consumer Data Right), then press Sync — your spending appears here.</p>
-      <a href="/dashboard/transactions" class="btn btn-accent btn-sm">Connect with Basiq</a>
+      <p>Add a transaction or import a statement and your spending appears here.</p>
     </div>
     <% } %>
   </div>

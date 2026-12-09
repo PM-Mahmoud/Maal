@@ -13,7 +13,7 @@ const {
   setResetToken,
   setOtp, findUserByOtp, clearOtp,
   resetFailedAttempts, recordLogin,
-  markEmailVerified, setPhone,
+  markEmailVerified,
   incrementOtpAttempts, resetOtpAttempts, getOtpLockStatus,
 } = require('../db/users');
 
@@ -21,8 +21,6 @@ const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const { requestSignup } = require('../services/signup-verification');
-const { sendOtpSms } = require('../services/sms');
-const { hashOtp } = require('../lib/otp-hash');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
@@ -195,7 +193,7 @@ router.post('/signup', authLimiter,
       return res.render('auth-signup', { layout: false, error: strengthError, email, name });
     }
 
-    if (!(await requestSignup(req, { email, name, password, phone: req.body.phone }))) {
+    if (!(await requestSignup(req, { email, name, password }))) {
       return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
     }
     req.session.save((err) => {
@@ -309,14 +307,6 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   await markEmailVerified(user.id);
   await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
-  // The signup phone is saved only when the code that just matched is the
-  // one texted to it, for this user, which proves they hold that number.
-  const smsProof = req.session.smsOtpProof;
-  if (smsProof && smsProof.userId === user.id && smsProof.phone === req.session.pendingPhone &&
-      smsProof.codeHash === hashOtp(code)) {
-    await setPhone(user.id, smsProof.phone);
-  }
-
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
   const isPasswordlessLogin = req.session.otpPurpose === 'login';
@@ -368,31 +358,6 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
   res.json({ ok: true, message: 'If that email is registered and unverified, a new code has been sent.' });
 });
 
-
-// ─── API: /resend-otp-sms ─────────────────────────────────────────────────────
-
-router.post('/resend-otp-sms', otpLimiter, async (req, res) => {
-  const email = req.body.email || req.session.pendingEmail;
-  const phone = req.session.pendingPhone;
-  if (!email) return res.status(400).json({ error: 'No email' });
-  if (!phone) return res.status(400).json({ error: 'No phone number on file for this account.' });
-
-  const user = await findUserByEmail(email);
-  if (!user) return res.json({ ok: true });
-  if (user.email_verified) return res.json({ ok: true });
-
-  const otp = generateOtp();
-  await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-  await resetOtpAttempts(user.id);
-  try {
-    await sendOtpSms(phone, otp);
-    req.session.smsOtpProof = { userId: user.id, phone, codeHash: hashOtp(otp) };
-    req.session.save(() => res.json({ ok: true }));
-  } catch (err) {
-    console.error('[auth] SMS send failed:', safeError(err));
-    res.status(500).json({ error: 'Failed to send SMS. Try email instead.' });
-  }
-});
 
 // ─── Page: /forgot-password ────────────────────────────────────────────────────
 // Figma "Resetting password from Logging in": Reset your password → Check your
@@ -486,54 +451,6 @@ router.post('/api/account/delete', async (req, res) => {
     }
     console.error('Delete account error:', safeError(err));
     res.status(500).json({ error: 'Failed to delete account.' });
-  }
-});
-
-// ─── API: change phone number (Settings → Profile, SMS-verified) ──────────────
-// The new number is held in the session with a hashed 6-digit code; users.phone
-// only changes once the code is confirmed. Pure logic: lib/profile-details.js.
-
-router.post('/api/account/phone/send-code', otpLimiter, async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
-  const pd = require('../lib/profile-details');
-  const phone = pd.normalisePhone(req.body && req.body.country, req.body && req.body.number);
-  if (!phone) {
-    return res.status(400).json({ error: 'Enter a valid mobile number, for example 0412 345 678.' });
-  }
-  const wait = pd.resendWaitSeconds(req.session.phoneVerify);
-  if (wait > 0 && req.session.phoneVerify.phone === phone) {
-    return res.status(429).json({ error: `Wait ${wait}s before requesting another code.`, retryAfter: wait });
-  }
-  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER) {
-    return res.status(503).json({ error: "Text messages aren't available right now, so your number can't be verified. Please try again later." });
-  }
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  try {
-    await sendOtpSms(phone, code);
-  } catch (e) {
-    console.error('[phone-verify] SMS send failed:', safeError(e));
-    return res.status(502).json({ error: "We couldn't send a text to that number. Check it and try again." });
-  }
-  req.session.phoneVerify = pd.createPhoneChallenge(phone, code);
-  req.session.save(() => res.json({ ok: true, phone: pd.formatPhone(phone), resendIn: Math.round(pd.PHONE_RESEND_MS / 1000) }));
-});
-
-router.post('/api/account/phone/verify', otpLimiter, async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
-  const pd = require('../lib/profile-details');
-  const state = req.session.phoneVerify;
-  const result = pd.checkPhoneCode(state, req.body && req.body.code);
-  if (!result.ok) {
-    if (result.reason === 'expired' || result.reason === 'locked') delete req.session.phoneVerify;
-    return req.session.save(() => res.status(400).json({ error: result.error, reason: result.reason }));
-  }
-  try {
-    await setPhone(req.session.userId, result.phone);
-    delete req.session.phoneVerify;
-    req.session.save(() => res.json({ ok: true, phone: result.phone }));
-  } catch (e) {
-    console.error('[phone-verify] save failed:', safeError(e));
-    res.status(500).json({ error: 'Could not save your number. Please try again.' });
   }
 });
 

@@ -1,0 +1,86 @@
+'use strict';
+
+// Generic sandbox sync: read accounts, balances and transactions through a
+// provider adapter, map them, and persist through the provider's own store.
+// Canonical-account promotion and holdings are intentionally not wired up for
+// sandbox comparison.
+
+const connections = require('../db/provider-connections');
+
+function transactionWindowStart(now = new Date(), days = 120) {
+  const start = new Date(now);
+  start.setUTCDate(start.getUTCDate() - days);
+  return start.toISOString().slice(0, 10);
+}
+
+function createBankfeedSync({ providerId, adapter, mapping, store, connectionStore = connections, now = () => new Date() }) {
+  const activeUsers = new Set();
+
+  return async function syncBankfeed(userId, options = {}) {
+    const key = `${providerId}:${userId}`;
+    if (activeUsers.has(key)) throw new Error(`${providerId} sync already in progress`);
+    activeUsers.add(key);
+    try {
+      let connection = await connectionStore.getConnection(userId, providerId);
+      if (!connection) throw new Error(`No ${providerId} provider connection`);
+
+      async function refreshConnection() {
+        const refreshed = await adapter.refreshTokens(connection);
+        await connectionStore.upsertConnection(userId, providerId, refreshed);
+        connection = {
+          ...connection,
+          access_token: refreshed.access_token,
+          refresh_token: refreshed.refresh_token || connection.refresh_token,
+        };
+      }
+
+      if (connection.token_expires_at && new Date(connection.token_expires_at).getTime() <= Date.now() + 60_000) {
+        await refreshConnection();
+      }
+
+      const windowStart = transactionWindowStart(now());
+      async function load() {
+        const rawAccounts = await adapter.getAccounts(connection);
+        const groups = [];
+        for (const account of rawAccounts) {
+          const accountId = account.account_id ?? account.accountId ?? account.id;
+          if (accountId === undefined) continue;
+          const [balance, transactions] = await Promise.all([
+            adapter.getBalance(connection, accountId),
+            adapter.getTransactions(connection, accountId, { from: windowStart }),
+          ]);
+          groups.push({
+            account: mapping.mapAccount(account, balance),
+            transactions: transactions.map((row) => mapping.mapTransaction(row, accountId)).filter(Boolean),
+          });
+        }
+        return groups.filter((group) => group.account);
+      }
+
+      let groups;
+      try {
+        groups = await load();
+      } catch (error) {
+        if (error.status !== 401) throw error;
+        await refreshConnection();
+        groups = await load();
+      }
+
+      const accounts = groups.map((group) => group.account);
+      const transactions = groups.flatMap((group) => group.transactions);
+      const withFence = options.withFence || (async (mutation) => mutation());
+      await withFence(() => store.replaceAccounts(userId, accounts));
+      await options.onProgress?.('accounts', { imported: accounts.length });
+      await withFence(() => store.upsertTransactions(userId, transactions, {
+        windowStart,
+        accountReferences: accounts.map((account) => account.account_reference),
+      }));
+      await options.onProgress?.('transactions', { imported: transactions.length });
+      return { accounts: accounts.length, transactions: transactions.length };
+    } finally {
+      activeUsers.delete(key);
+    }
+  };
+}
+
+module.exports = { transactionWindowStart, createBankfeedSync };
