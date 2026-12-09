@@ -144,9 +144,9 @@ function createForecastRouter(overrides = {}) {
     if (Object.keys(p.errors).length) return badRequest(res, p.errors);
     try {
       const userId = req.session.userId;
-      const count = await deps.db.countScenarios(userId);
-      if (count >= scenario.MAX_SCENARIOS) return res.status(409).json({ error: `You can keep up to ${scenario.MAX_SCENARIOS} scenarios. Delete one to add another.` });
-      const created = await deps.db.createScenario(userId, { name: p.name || `Scenario ${count + 1}`, settings: p.settings, events: p.events });
+      // Atomic count-and-insert: concurrent creates cannot both pass the cap.
+      const created = await deps.db.createScenarioIfUnder(userId, { name: p.name, settings: p.settings, events: p.events }, scenario.MAX_SCENARIOS);
+      if (!created) return res.status(409).json({ error: `You can keep up to ${scenario.MAX_SCENARIOS} scenarios. Delete one to add another.` });
       const records = await deps.db.loadRecords(userId);
       res.status(201).json({ scenario: created, projection: run(records, p.settings, p.events, asOf) });
     } catch (e) {

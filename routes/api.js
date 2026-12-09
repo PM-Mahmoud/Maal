@@ -28,7 +28,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, dataExportLimiter, marketDataLimiter, importLimiter } = require('../lib/rate-limiters');
+const { authLimiter, dataExportLimiter, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const crypto = require('crypto');
@@ -359,7 +359,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
 
     // Cross-session memory + the user's custom instructions, injected into the prompt.
     const memoryDb = require('../db/advisor-memory');
-    let memoryRow = { content: '', last_merged_at: null };
+    let memoryRow = { content: '', last_merged_at: null, updated_at: null };
     let customInstructions = '';
     try {
       [memoryRow, customInstructions] = await Promise.all([
@@ -391,7 +391,8 @@ async function advisorMessage(req, res, { stream = false } = {}) {
         try {
           const transcript = memoryService.transcriptFromMessages([...clean, { role: 'assistant', content: rich.reply }]);
           const updated = await memoryService.mergeMemory(memoryRow.content, transcript);
-          if (updated) await memoryDb.saveMemory(req.session.userId, updated);
+          // Compare-and-set: dropped if the user cleared/edited memory meanwhile.
+          if (updated) await memoryDb.saveMergedMemory(req.session.userId, updated, memoryRow.updated_at);
         } catch (e) { console.error('[advisor] deferred memory merge failed:', safeError(e)); }
       });
     }
@@ -1063,6 +1064,8 @@ router.post('/v1/vault/:id/extract', async (req, res) => {
     if (!advisor.hasAdvisor()) {
       return res.json({ ok: true, fields: [], reason: 'ai-unavailable' });
     }
+    // Model call ahead: consume one monthly ai_files credit (402 when over/free).
+    if (!(await gateMonthlyAiUsage(req, res, 'ai_files'))) return;
     const { fields, reason } = await advisor.extractFigures(doc.extracted_text);
     res.json({ ok: true, fields: fields || [], reason, filename: doc.filename });
   } catch (err) {
@@ -1270,7 +1273,7 @@ router.post('/v1/alerts/toggle', async (req, res) => {
 });
 
 // Run radars now (manual). One if alertId given, else all the user's radars.
-router.post('/v1/alerts/evaluate', async (req, res) => {
+router.post('/v1/alerts/evaluate', radarEvaluateLimiter, async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const radarDb = require('../db/radar');
