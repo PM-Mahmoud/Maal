@@ -74,12 +74,49 @@ async function run() {
       const res = await fetch(base + '/write', { method: 'POST', headers: { 'Sec-Fetch-Site': 'cross-site' } });
       assert.strictEqual(res.status, 403);
     }],
-    ['same-origin, same-site, user-initiated and header-less POSTs pass', async () => {
+    ['same-origin, user-initiated and cookie-less POSTs pass', async () => {
       for (const site of ['same-origin', 'same-site', 'none', null]) {
         const headers = site ? { 'Sec-Fetch-Site': site } : {};
         const res = await fetch(base + '/write', { method: 'POST', headers });
         assert.strictEqual(res.status, 200, `Sec-Fetch-Site=${site}`);
       }
+    }],
+    ['cookie-authenticated POSTs must prove same origin (sibling origin, legacy browsers)', async () => {
+      const cookie = require('../lib/session-cookie').name + '=abc';
+      const host = new URL(base).host;
+      const cases = [
+        [{ 'Sec-Fetch-Site': 'same-origin' }, 200],
+        [{ 'Sec-Fetch-Site': 'same-site', Origin: 'https://evil.' + host }, 403],
+        [{ 'Sec-Fetch-Site': 'same-site' }, 403],
+        [{ 'Sec-Fetch-Site': 'same-site', Origin: 'http://' + host }, 200],
+        [{ Origin: 'https://attacker.example' }, 403],
+        [{ Origin: 'null' }, 403],
+        [{ Origin: 'http://' + host }, 200],
+        [{ Referer: 'https://attacker.example/x' }, 403],
+        [{ Referer: base + '/app' }, 200],
+        [{}, 403],
+      ];
+      for (const [extra, status] of cases) {
+        const res = await fetch(base + '/write', { method: 'POST', headers: { Cookie: cookie, ...extra } });
+        assert.strictEqual(res.status, status, JSON.stringify(extra));
+      }
+    }],
+    ['requireSameOriginIntent guards action GETs', async () => {
+      const sec = require('../lib/security-headers');
+      const run = (headers) => {
+        let code = 200;
+        const req = { get: (n) => headers[n] };
+        req.get = (n) => (n.toLowerCase() === 'host' ? 'app.test' : headers[n]);
+        const res = { status(c) { code = c; return this; }, type() { return this; }, send() {} };
+        sec.requireSameOriginIntent(req, res, () => {});
+        return code;
+      };
+      assert.strictEqual(run({ 'Sec-Fetch-Site': 'cross-site' }), 403);
+      assert.strictEqual(run({ 'Sec-Fetch-Site': 'same-site' }), 403);
+      assert.strictEqual(run({ 'Sec-Fetch-Site': 'same-origin' }), 200);
+      assert.strictEqual(run({ 'Sec-Fetch-Site': 'none' }), 200);
+      assert.strictEqual(run({ Referer: 'https://evil.example/' }), 403);
+      assert.strictEqual(run({ Referer: 'https://app.test/x' }), 200);
     }],
     ['cross-site GET navigation still passes', async () => {
       const res = await fetch(base + '/page', { headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate' } });

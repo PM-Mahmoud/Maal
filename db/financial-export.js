@@ -50,7 +50,9 @@ const TAX_TABLES = [
   'incomes', 'properties', 'investments', 'holdings', 'instruments', 'valuations', 'debts', 'super_accounts',
 ];
 
-async function loadTaxReadyExport(userId, taxYear) {
+// Supporting-document links and Vault file metadata (names, types, sizes) are the
+// `documents` scope's data, so they are only included when the caller holds it.
+async function loadTaxReadyExport(userId, taxYear, { includeDocuments = false } = {}) {
   const year = Number(taxYear);
   if (!Number.isInteger(year) || year < 2000 || year > 2200) {
     throw new Error('Tax year must be a four-digit year.');
@@ -75,6 +77,7 @@ async function loadTaxReadyExport(userId, taxYear) {
       WHERE t.user_id=$1 AND t.post_date >= $2::date AND t.post_date < $3::date
       ORDER BY c.transaction_id`, [userId, start, end]
   )).rows.filter((row) => transactionIds.has(String(row.transaction_id)));
+  if (!includeDocuments) return { tax_year: year, tax_year_start: start, tax_year_end: end, ...data };
   data.supporting_documents = (await pool.query(
     `SELECT id,vault_file_id,tax_year,document_type,entity_type,entity_id,created_at
        FROM supporting_documents WHERE user_id=$1 AND tax_year=$2 ORDER BY id`, [userId, year]

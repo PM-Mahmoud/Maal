@@ -29,7 +29,7 @@ const ALLOWED = [
 
 test('the tax export holds only allow-listed, tax-relevant data', async () => {
   queries.length = 0;
-  const data = await loadTaxReadyExport(42, 2026);
+  const data = await loadTaxReadyExport(42, 2026, { includeDocuments: true });
   assert.deepEqual(Object.keys(data).sort(), ALLOWED);
   // Owner identity is limited to a name.
   assert.deepEqual(data.users, [{ name: 'Fixture owner' }]);
@@ -41,7 +41,7 @@ test('the tax export holds only allow-listed, tax-relevant data', async () => {
 
 test('every tax export query is scoped to the owner', async () => {
   queries.length = 0;
-  await loadTaxReadyExport(42, 2026);
+  await loadTaxReadyExport(42, 2026, { includeDocuments: true });
   for (const { sql, params } of queries) {
     assert.match(sql, /user_id\s*=\s*\$1|\bid\s*=\s*\$1/, sql);
     assert.equal(params[0], 42);
@@ -54,4 +54,12 @@ test('every tax export query is scoped to the owner', async () => {
 
 test('the tax year is validated', async () => {
   await assert.rejects(() => loadTaxReadyExport(42, 'abc'), /four-digit year/);
+});
+
+test('document metadata is withheld unless the documents scope is held', async () => {
+  queries.length = 0;
+  const data = await loadTaxReadyExport(42, 2026);
+  assert.equal('supporting_documents' in data, false);
+  assert.equal('vault_files' in data, false);
+  assert.ok(!queries.some(({ sql }) => /supporting_documents|vault_files/.test(sql)));
 });
