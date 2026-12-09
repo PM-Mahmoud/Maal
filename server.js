@@ -157,33 +157,8 @@ app.get('/health', async (_req, res) => {
   });
 });
 
-// Shared secret check for internal cron endpoints. Callers must send
-// `Authorization: Bearer <secret>`: secrets in URLs leak into access logs,
-// proxies and Referer headers. A `?token=` query param is DEPRECATED: still
-// honoured only while existing external schedulers are migrated, and every use
-// logs a warning (path only, never the value). Set CRON_ALLOW_QUERY_TOKEN=false
-// to turn the query form off once the schedulers send the header.
-// Comparison is timing-safe and length-independent (both sides hashed).
-function checkCronSecret(req, envName) {
-  const secret = (process.env[envName] || '').trim();
-  if (!secret) return false;
-  const auth = req.get('authorization') || '';
-  const bearer = /^Bearer /i.test(auth) ? auth.slice(7).trim() : '';
-  let provided = bearer;
-  let viaQuery = false;
-  if (!provided && (process.env.CRON_ALLOW_QUERY_TOKEN || '').trim().toLowerCase() !== 'false') {
-    provided = typeof req.query.token === 'string' ? req.query.token : '';
-    viaQuery = !!provided;
-  }
-  if (!provided) return false;
-  const crypto = require('crypto');
-  const digest = (v) => crypto.createHash('sha256').update(v).digest();
-  const ok = crypto.timingSafeEqual(digest(provided), digest(secret));
-  if (ok && viaQuery) {
-    console.warn(`[cron] DEPRECATED: ${req.path} authenticated via ?token= query string. Switch the scheduler to "Authorization: Bearer <secret>".`);
-  }
-  return ok;
-}
+// Internal cron endpoints authenticate with Authorization: Bearer (lib/cron-auth.js).
+const { checkCronSecret } = require('./lib/cron-auth');
 
 // ─── Radar cron sweep ──────────────────────────────────────────────────────
 // Hit by an external scheduler (e.g. cron-job.org) on whatever cadence you
@@ -221,7 +196,7 @@ app.get('/internal/constants/drift', async (req, res) => {
 });
 
 // ─── Knowledge ingest trigger (one-time HTTP trigger, no shell needed) ─────
-// POST /internal/ingest-knowledge?token=<INGEST_SECRET>
+// GET /internal/ingest-knowledge with header Authorization: Bearer <INGEST_SECRET>
 // Fires the RAG ingest pipeline in the background; returns immediately.
 // Watch Render logs for progress. Protected by INGEST_SECRET env var.
 app.get('/internal/ingest-knowledge', (req, res) => {

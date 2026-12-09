@@ -196,11 +196,10 @@ External schedulers (not `render.yaml`) call `/internal/radar/run`,
 `/internal/digest/run`, `/internal/constants/drift` (secret `RADAR_CRON_SECRET`)
 and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
 
-Send the secret as a header: `Authorization: Bearer <secret>`. The `?token=`
-query form is deprecated: it still works, and each use logs
-`[cron] DEPRECATED ... ?token=` (path only, never the value). After every
-scheduler is switched to the header, set `CRON_ALLOW_QUERY_TOKEN=false` on
-Render to refuse the query form.
+Send the secret as a header: `Authorization: Bearer <secret>`. The old `?token=`
+query form is refused. `CRON_ALLOW_QUERY_TOKEN=true` re-enables it temporarily
+for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
+(path only, never the value). Remove that variable once the scheduler is fixed.
 
 ## Cross-site request protection
 
