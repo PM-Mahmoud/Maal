@@ -130,7 +130,6 @@ app.get('/health', async (_req, res) => {
     status: 'healthy',
     db: true,
     integrations: {
-        && (process.env.PROVIDER_TOKEN_ENCRYPTION_KEY || '').trim()),
       bankfeedA: require('./services/bankfeed-a').isConfigured(),
       bankfeedB: require('./services/bankfeed-b').isConfigured(),
       advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY || '').trim()),
