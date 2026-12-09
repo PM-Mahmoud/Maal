@@ -4,7 +4,7 @@ async function loadReconciliationInputs(userId) {
   const [accounts, transactions] = await Promise.all([
     pool.query(
       `SELECT account_reference, balance FROM linked_accounts
-        WHERE user_id = $1 AND account_reference LIKE 'basiq:%'`,
+        WHERE user_id = $1 AND account_reference ~ '^[a-z][a-z0-9_-]*:'`,
       [userId]
     ),
     pool.query(

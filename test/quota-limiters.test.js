@@ -28,19 +28,7 @@ test('radarEvaluateLimiter caps manual evaluations per user (6), not across user
   } finally { a.close(); b.close(); }
 });
 
-test('phoneChangeDailyLimiter allows 5 sent texts per user a day, ignores failed attempts', async () => {
-  const failing = await hit(limiters.phoneChangeDailyLimiter, 201, [400]);
-  try { for (let i = 0; i < 8; i++) assert.equal(await failing.call(), 400); } finally { failing.close(); }
-  const ok = await hit(limiters.phoneChangeDailyLimiter, 202);
-  try {
-    for (let i = 0; i < 5; i++) assert.equal(await ok.call(), 200);
-    assert.equal(await ok.call(), 429);
-  } finally { ok.close(); }
-});
-
 test('routes carry the limiters', () => {
   const find = (router, path) => router.stack.find(({ route }) => route?.path === path && route.methods.post).route.stack.map((l) => l.handle);
   assert.ok(find(require('../routes/api'), '/v1/alerts/evaluate').includes(limiters.radarEvaluateLimiter));
-  const send = find(require('../routes/auth'), '/api/account/phone/send-code');
-  assert.ok(send.includes(limiters.otpLimiter) && send.includes(limiters.phoneChangeDailyLimiter));
 });

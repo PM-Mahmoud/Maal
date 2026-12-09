@@ -99,12 +99,12 @@ async function test(name, fn) {
 
   await test('account snapshots preserve signed cents and connected IDs across syncs', () => {
     const captured = (cashId) => m.accountSnapshotValues(m.buildHomeAccounts({
-      cash: [{ id: cashId, account_reference: 'basiq:demo-saver', balance: '500.25' }],
+      cash: [{ id: cashId, account_reference: 'bank:demo-saver', balance: '500.25' }],
       properties: [{ id: 2, value: '1000.02', mortgage_balance: '1100.05' }],
       debts: [{ id: 3, balance: '15.50' }],
     }));
     assert.deepStrictEqual(captured(1), [
-      { account_key: 'basiq:demo-saver', net_worth: 500.25 },
+      { account_key: 'bank:demo-saver', net_worth: 500.25 },
       { account_key: 'property:2', net_worth: -100.03 },
       { account_key: 'debt:3', net_worth: -15.50 },
     ]);

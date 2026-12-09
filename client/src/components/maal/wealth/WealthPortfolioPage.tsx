@@ -588,8 +588,8 @@ function CategoryRow({ cat, onAdd, onEdit }: { cat: Cat; onAdd: (c: Cat) => void
 }
 
 function sourceLabel(source: unknown) {
-  if (source === "basiq") return "Connected";
-  if (source === "lunchflow") return "Lunch Flow";
+  // Rows from retired bank-feed providers stay as read-only history.
+  if (source === "basiq" || source === "lunchflow") return "Connected (read-only)";
   if (source === "import") return "Imported";
   if (source === "manual") return "Manual";
   return "Source unavailable";
@@ -650,7 +650,7 @@ function AddPanel({ onPick }: { onPick: (c: Cat) => void }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Right rail: Connect Accounts panel (visual stub)                   */
+/*  Right rail: Connect Accounts panel (coming soon)                   */
 /* ------------------------------------------------------------------ */
 
 /** Banks shown in the Connect Accounts panel, in display order. Brand colors,
@@ -671,240 +671,33 @@ const CONNECT_BANKS: string[] = [
 ];
 
 function ConnectPanel() {
-  const [status, setStatus] = useState<{ connected: boolean; live: boolean } | null>(null);
-  const [lunchFlowStatus, setLunchFlowStatus] = useState<{ connected: boolean; live: boolean } | null>(null);
-  const [statusFailed, setStatusFailed] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState<string | null>(null);
-  const [lunchFlowSyncing, setLunchFlowSyncing] = useState(false);
-  const [lunchFlowMsg, setLunchFlowMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/v1/basiq/status", { credentials: "include" })
-      .then(r => {
-        if (r.status === 401) handleUnauthenticated();
-        return r.ok ? r.json() : null;
-      })
-      .then(j => (j && typeof j.live === "boolean" ? setStatus(j) : setStatusFailed(true)))
-      .catch(() => setStatusFailed(true));
-    fetch("/lunchflow/status", { credentials: "include" })
-      .then(r => r.ok ? r.json() : null)
-      .then(j => j && typeof j.live === "boolean" ? setLunchFlowStatus(j) : null)
-      .catch(() => null);
-  }, []);
-
-  async function handleLunchFlowSync() {
-    setLunchFlowSyncing(true);
-    setLunchFlowMsg(null);
-    try {
-      const response = await fetch("/lunchflow/sync", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Lunch Flow sync failed");
-      setLunchFlowMsg("Lunch Flow sync queued…");
-      for (let attempt = 0; attempt < 120; attempt++) {
-        await new Promise(resolve => window.setTimeout(resolve, 1000));
-        const statusResponse = await fetch(`/api/v1/import-runs/${encodeURIComponent(result.import_run_id)}`, { credentials: "include" });
-        if (!statusResponse.ok) throw new Error("Could not check Lunch Flow sync progress");
-        const { import_run: run } = await statusResponse.json();
-        if (run.status === "succeeded") {
-          const accounts = Number(run.summary?.accounts ?? 0);
-          const transactions = Number(run.summary?.transactions ?? 0);
-          const holdings = Number(run.summary?.holdings ?? 0);
-          setLunchFlowMsg(`Synced ${accounts} account${accounts === 1 ? "" : "s"}, ${transactions} transactions, and ${holdings} holding${holdings === 1 ? "" : "s"}.`);
-          window.setTimeout(() => window.location.reload(), 700);
-          return;
-        }
-        if (run.status === "dead") throw new Error(run.last_error || "Lunch Flow sync failed after several attempts");
-        setLunchFlowMsg(run.status === "retrying" ? "Lunch Flow is temporarily unavailable — retrying…" : `Syncing ${run.current_stage || "accounts"}…`);
-      }
-      setLunchFlowMsg("Sync is taking longer than expected. You can safely leave this page.");
-    } catch (error) {
-      setLunchFlowMsg(error instanceof Error ? error.message : "Lunch Flow sync failed.");
-    } finally {
-      setLunchFlowSyncing(false);
-    }
-  }
-
-  async function handleLunchFlowDisconnect() {
-    if (!window.confirm("Disconnect Lunch Flow and remove its stored access tokens?")) return;
-    const response = await fetch("/lunchflow/disconnect", { method: "POST", credentials: "include" });
-    const result = await response.json();
-    if (!response.ok) { setLunchFlowMsg(result.error || "Could not disconnect Lunch Flow."); return; }
-    setLunchFlowStatus(current => current ? { ...current, connected: false } : current);
-    setLunchFlowMsg(result.remote_revoke_failed ? "Disconnected locally. Lunch Flow could not confirm remote revocation; review access in Lunch Flow." : "Lunch Flow disconnected.");
-  }
-
-  async function handleSync() {
-    setSyncing(true);
-    setSyncMsg(null);
-    try {
-      const r = await fetch("/api/v1/basiq/sync", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-      });
-      const j = await r.json();
-      if (!r.ok || !j.import_run_id) {
-        setSyncMsg(j.error || "Sync failed.");
-        return;
-      }
-      setSyncMsg("Sync queued — securely importing your latest data…");
-      for (let attempt = 0; attempt < 120; attempt++) {
-        await new Promise(resolve => window.setTimeout(resolve, 1000));
-        const statusResponse = await fetch(
-          `/api/v1/import-runs/${encodeURIComponent(j.import_run_id)}`,
-          { credentials: "include" }
-        );
-        if (statusResponse.status === 401) {
-          handleUnauthenticated();
-          return;
-        }
-        if (!statusResponse.ok) throw new Error("Could not check sync progress");
-        const { import_run: run } = await statusResponse.json();
-        if (run.status === "succeeded") {
-          const accounts = Number(run.summary?.accounts ?? 0);
-          setSyncMsg(`Synced ${accounts} account${accounts === 1 ? "" : "s"} — balances updated.`);
-          window.location.reload();
-          return;
-        }
-        if (run.status === "dead") {
-          setSyncMsg(run.last_error || "Sync failed after several attempts.");
-          return;
-        }
-        setSyncMsg(run.status === "retrying"
-          ? "Your bank is temporarily unavailable — retrying automatically…"
-          : `Syncing ${run.current_stage || "your accounts"}…`);
-      }
-      setSyncMsg("Sync is taking longer than expected. You can leave this page and try again later.");
-    } catch {
-      setSyncMsg("Sync failed — check your connection.");
-    } finally {
-      setSyncing(false);
-    }
-  }
-
   return (
     <div className="rounded-[var(--mh-radius)] border border-[var(--mh-line)] bg-[var(--mh-card)] p-4">
       <h3 className="text-[16px] font-medium mb-3">Connect Accounts</h3>
-
-      {status?.live ? (
-        <div className="space-y-3">
-          {status.connected ? (
-            <>
-              <div className="flex items-center gap-2 text-[12px] text-[var(--mh-good)] font-medium">
-                <span className="size-2 rounded-full bg-[var(--mh-good)]" />
-                Open Banking connected
-              </div>
-              <button
-                onClick={handleSync}
-                disabled={syncing}
-                className="w-full py-2 rounded-[10px] bg-foreground text-background text-[12px] font-semibold disabled:opacity-50 transition"
-              >
-                {syncing ? "Syncing…" : "Sync now"}
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="text-[12px] text-muted-foreground mb-2">Connect your bank to auto-import balances and transactions via Open Banking (CDR).</p>
-              <a
-                href="/basiq/connect"
-                className="block w-full py-2 rounded-[10px] bg-foreground text-background text-[12px] font-semibold text-center transition hover:opacity-90"
-              >
-                Connect your bank
-              </a>
-            </>
-          )}
-          {syncMsg && <p className="text-[11px] text-muted-foreground mt-2">{syncMsg}</p>}
-
-          <div className="grid grid-cols-3 gap-2 mt-2">
-            {CONNECT_BANKS.slice(0, 9).map((slug) => {
-              const info = INSTITUTIONS[slug];
-              if (!info) return null;
-              return (
-                <div
-                  key={slug}
-                  title={info.name}
-                  className="aspect-square rounded-[10px] flex items-center justify-center"
-                >
-                  <InstitutionLogo name={info.name} size={44} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-3 gap-2 mb-3">
-            {CONNECT_BANKS.map((slug) => {
-              const info = INSTITUTIONS[slug];
-              if (!info) return null;
-              return (
-                <div
-                  key={slug}
-                  title={info.name}
-                  className="aspect-square rounded-[10px] flex items-center justify-center opacity-40"
-                >
-                  <InstitutionLogo name={info.name} size={44} />
-                </div>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            {status === null
-              ? (statusFailed ? "Couldn't check Open Banking status — refresh to try again." : "Checking Open Banking status…")
-              : "Open Banking connections are coming soon."}
-          </p>
-        </>
-      )}
-
-      {lunchFlowStatus?.live && (
-        <div className="border-t border-border pt-3 mt-3 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[12px] font-semibold">Lunch Flow</p>
-              <p className="text-[11px] text-muted-foreground">
-                {lunchFlowStatus.connected ? "Connected as an additional data provider" : "Global bank and brokerage coverage"}
-              </p>
-            </div>
-            {lunchFlowStatus.connected && <span className="size-2 rounded-full bg-[var(--mh-good)] shrink-0" />}
-          </div>
-          {lunchFlowStatus.connected ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={handleLunchFlowSync}
-                disabled={lunchFlowSyncing}
-                className="w-full py-2 rounded-[10px] border border-border text-[12px] font-semibold disabled:opacity-50 transition hover:bg-[var(--secondary)]"
-              >
-                {lunchFlowSyncing ? "Syncing…" : "Sync now"}
-              </button>
-              <button
-                onClick={handleLunchFlowDisconnect}
-                disabled={lunchFlowSyncing}
-                className="w-full py-2 rounded-[10px] border border-border text-[12px] font-semibold text-muted-foreground disabled:opacity-50 transition hover:bg-[var(--secondary)]"
-              >
-                Disconnect
-              </button>
-            </div>
-          ) : (
-            <a
-              href="/lunchflow/connect"
-              className="block w-full py-2 rounded-[10px] border border-border text-[12px] font-semibold text-center transition hover:bg-[var(--secondary)]"
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        {CONNECT_BANKS.map((slug) => {
+          const info = INSTITUTIONS[slug];
+          if (!info) return null;
+          return (
+            <div
+              key={slug}
+              title={info.name}
+              className="aspect-square rounded-[10px] flex items-center justify-center opacity-40"
             >
-              Connect with Lunch Flow
-            </a>
-          )}
-          {lunchFlowMsg && <p className="text-[11px] text-muted-foreground">{lunchFlowMsg}</p>}
-        </div>
-      )}
-
-      <div className="flex items-start gap-2 text-[11px] text-muted-foreground border-t border-border pt-3 mt-3">
-        <Lock className="h-3 w-3 mt-0.5 shrink-0 text-[color:var(--accent)]" />
-        <p><span className="font-semibold text-foreground">Your data is secure.</span> Basiq and Lunch Flow connections are read-only.</p>
+              <InstitutionLogo name={info.name} size={44} />
+            </div>
+          );
+        })}
       </div>
+      <p className="text-[11px] text-muted-foreground">
+        Bank connections are coming soon. Add accounts manually for now.
+      </p>
+      <a
+        href="/app/accounts/connect"
+        className="block w-full mt-3 py-2 rounded-[10px] border border-border text-[12px] font-semibold text-center transition hover:bg-[var(--secondary)]"
+      >
+        Add an account manually
+      </a>
     </div>
   );
 }

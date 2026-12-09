@@ -7,6 +7,7 @@
 // return null on no match rather than fetching then checking ownership.
 
 const pool = require('./pool');
+const { PROVIDER_SOURCES } = require('../lib/data-quality');
 
 // Builds a `col1 = $2, col2 = $3, ...` SET clause + matching params for a
 // partial update, skipping any key not present in `data`. Internal helper
@@ -359,36 +360,27 @@ async function deleteOtherAsset(id, userId) {
   return rows[0] || null;
 }
 
-// ─── Basiq sync support ─────────────────────────────────────────────────────
+// ─── Provider-account quality support ───────────────────────────────────────
 
-// Deletes all rows a given source previously wrote for this user, in one of
-// the 4 tables a Basiq account can classify into (see lib/connected.js
-// classifyAccountType). routes/basiq.js calls this before re-inserting the
-// fresh account list on every sync — delete-then-recreate, same pattern
-// already used for linked_accounts, rather than an upsert.
-async function deleteAssetsBySource(table, userId, source) {
-  const allowed = ['cash_accounts', 'investments', 'debts', 'super_accounts'];
-  if (!allowed.includes(table)) throw new Error(`deleteAssetsBySource: unsupported table "${table}"`);
-  await pool.query(`DELETE FROM ${table} WHERE user_id = $1 AND source = $2`, [userId, source]);
-}
-
-// Projects every Basiq-owned financial account into the common shape consumed
-// by the integrity checker. Values remain in their stored financial meaning;
-// debt balances are positive liabilities, which is valid for this check.
-async function listBasiqAccountsForQuality(userId) {
+// Projects every provider-owned financial account into the common shape
+// consumed by the integrity checker. Values remain in their stored financial
+// meaning; debt balances are positive liabilities, which is valid for this
+// check. Rows from retired providers ('basiq', 'lunchflow') are included so
+// existing history keeps being checked.
+async function listProviderAccountsForQuality(userId) {
   const { rows } = await pool.query(
     `SELECT 'cash:' || id AS id, account_reference, balance, source, updated_at
-       FROM cash_accounts WHERE user_id = $1 AND source = 'basiq'
+       FROM cash_accounts WHERE user_id = $1 AND source = ANY($2::text[])
      UNION ALL
      SELECT 'investment:' || id, account_reference, value AS balance, source, updated_at
-       FROM investments WHERE user_id = $1 AND source = 'basiq'
+       FROM investments WHERE user_id = $1 AND source = ANY($2::text[])
      UNION ALL
      SELECT 'debt:' || id, account_reference, balance, source, updated_at
-       FROM debts WHERE user_id = $1 AND source = 'basiq'
+       FROM debts WHERE user_id = $1 AND source = ANY($2::text[])
      UNION ALL
      SELECT 'super:' || id, account_reference, balance, source, updated_at
-       FROM super_accounts WHERE user_id = $1 AND source = 'basiq'`,
-    [userId]
+       FROM super_accounts WHERE user_id = $1 AND source = ANY($2::text[])`,
+    [userId, [...PROVIDER_SOURCES]]
   );
   return rows;
 }
@@ -553,8 +545,7 @@ module.exports = {
   listSuperAccounts, getSuperAccount, createSuperAccount, updateSuperAccount, deleteSuperAccount,
   listIncomes, getIncome, createIncome, updateIncome, deleteIncome,
   listOtherAssets, getOtherAsset, createOtherAsset, updateOtherAsset, deleteOtherAsset,
-  deleteAssetsBySource,
-  listBasiqAccountsForQuality,
+  listProviderAccountsForQuality,
   summarizeAssets, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
   getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile, withVisibleEquity,
 };

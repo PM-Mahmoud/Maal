@@ -35,7 +35,7 @@ These are not coding details. They gate the whole project. Mahmoud must get a
   is ~**A$250k** and **3–6 months** via the ACCC. **Do NOT do this yourself at this stage.**
 - **CHOSEN: Basiq** — an ACCC-accredited ADR that sponsors you, so you avoid ~A$250k/3–6mo
   unrestricted accreditation. Sponsored/affiliate or Insights arrangement is the startup path.
-  See Section 6b for the access-model decision. (Fiskil / Adatree are fallback options.)
+  See Section 6b for the access-model decision. (Other intermediaries are fallback options.)
 - **Screen scraping (asking users for bank logins) is explicitly OUT.** It's being phased out
   and is a compliance/security liability.
 - **Broker data is separate from CDR.** It needs per-broker API agreements or a broker
@@ -213,8 +213,8 @@ heavier obligations and closer to the advice boundary.)
   aggregator separately; confirm what each broker offers. Do not assume CDR covers brokers.
 - **Do NOT build screen scraping.**
 
-*(Fallback intermediaries if Basiq's DX/pricing disappoint: **Fiskil** — developer-experience
-focused, fast integration; **Adatree** — enterprise/compliance-oriented. All three hold
+*(Fallback intermediaries if Basiq's DX/pricing disappoint: **another intermediary** — developer-experience
+focused, fast integration; **a third** — enterprise/compliance-oriented. All three hold
 accreditation so you don't. Stay on Basiq for the build; treat others as switch options.)*
 
 ### 6c. Live market data

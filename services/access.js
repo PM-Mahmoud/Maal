@@ -3,7 +3,7 @@
 //
 // Joins the user's stored plan (users.plan) with their 14-day trial
 // (user_trials) using the pure rules in lib/membership.js. Every usage gate
-// (routes/api.js, services/sms.js) and the Plan & Usage endpoint ask here, so
+// (routes/api.js) and the Plan & Usage endpoint ask here, so
 // trial users get member limits and expired trials hit the paywall.
 
 const { safeError } = require('../lib/safe-log');
