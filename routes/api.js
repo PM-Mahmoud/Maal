@@ -538,18 +538,6 @@ router.delete('/v1/widgets/:id', async (req, res) => {
   }
 });
 
-// ─── Basiq (open banking) ─────────────────────────────────────────────────
-
-router.get('/v1/basiq/status', async (req, res) => {
-  if (!req.session.userId) return res.json({ connected: false, live: false });
-  try {
-    const basiq = require('../services/basiq');
-    const { findUserById } = require('../db/users');
-    const user = await findUserById(req.session.userId);
-    res.json({ connected: !!user.basiq_user_id, live: basiq.hasBasiq() });
-  } catch { res.json({ connected: false, live: false }); }
-});
-
 // Latest persisted integrity result. This route is deliberately registered
 // before the generic /v1/:table handler and is always scoped to the session.
 router.get('/v1/data-health', async (req, res) => {
@@ -585,16 +573,6 @@ router.get(
   '/v1/reconciliations/:accountReference/adjustments',
   require('../services/reconciliation').listAdjustmentsHandler
 );
-
-// POST /api/v1/basiq/sync — trigger account + transaction sync, return JSON
-router.post('/v1/basiq/sync', async (req, res) => {
-  return require('../services/imports').enqueueBasiqImportHandler(req, res);
-});
-
-// Save the ownership label on selected accounts after a completed Basiq import.
-router.post('/v1/basiq/ownership', (req, res) => {
-  return require('../services/imports').saveBasiqOwnershipHandler(req, res);
-});
 
 router.get('/v1/import-runs/:id', require('../services/imports').getImportRunHandler);
 
@@ -645,7 +623,7 @@ router.post('/v1/notifications/read', async (req, res) => { if (!req.session.use
 
 // Notification preferences (PR 10) — currently the daily portfolio digest opt-in.
 // Whitelisted keys only, stored in users.notification_prefs JSONB.
-const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email', 'radar_sms']);
+const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email']);
 
 router.get('/v1/notification-prefs', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -1236,7 +1214,6 @@ router.post('/v1/alerts', async (req, res) => {
       symbols: extractSymbols(prompt),
       frequency: freq,
       notifyEmail: d.notify_email !== false,
-      notifySms: !!d.notify_sms,
       timeAest: d.time_aest,
       scheduleDay: d.schedule_day,
       templateSlug: d.template,

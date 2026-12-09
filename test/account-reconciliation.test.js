@@ -1,13 +1,13 @@
 const assert = require('assert');
 const { calculateReconciliation } = require('../lib/account-reconciliation');
 
-const account = { account_reference: 'basiq:a1', balance: 125 };
+const account = { account_reference: 'bank:a1', balance: 125 };
 assert.deepStrictEqual(calculateReconciliation(account, [
   { transaction_id: 1, post_date: '2026-07-01', amount: 10, balance_after: 100 },
   { transaction_id: 2, post_date: '2026-07-02', amount: 20, balance_after: 120 },
   { transaction_id: 3, post_date: '2026-07-03', amount: 5, balance_after: 125 },
 ]), {
-  account_reference: 'basiq:a1', provider_balance: 125, calculated_balance: 125,
+  account_reference: 'bank:a1', provider_balance: 125, calculated_balance: 125,
   difference: 0, status: 'matched', transaction_count: 3, anchor_transaction_id: 1,
 });
 assert.equal(calculateReconciliation({ ...account, balance: 140 }, [

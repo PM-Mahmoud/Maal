@@ -26,12 +26,9 @@ envs:
   - { key: GOOGLE_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: RESEND_API_KEY, type: SECRET, scope: RUN_TIME }
   - { key: EMAIL_FROM, type: SECRET, scope: RUN_TIME }
-  # Money + bank data
+  # Money
   - { key: STRIPE_SECRET_KEY, type: SECRET, scope: RUN_TIME }
   - { key: STRIPE_WEBHOOK_SECRET, type: SECRET, scope: RUN_TIME }
-  - { key: BASIQ_API_KEY, type: SECRET, scope: RUN_TIME }
-  - { key: LUNCHFLOW_CLIENT_ID, type: SECRET, scope: RUN_TIME }
-  - { key: LUNCHFLOW_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
   # Sandbox bank-feed comparison (off unless *_ENABLED is 'true'). Values set in the dashboard.
   - { key: BANKFEED_A_ENABLED, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_A_BASE_URL, type: SECRET, scope: RUN_TIME }
@@ -66,7 +63,7 @@ envs:
   # Cron + ops
   - { key: RADAR_CRON_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: OPERATIONAL_ALERT_WEBHOOK_URL, type: SECRET, scope: RUN_TIME }
-  # Any other key set on Render (TWILIO_*, MAAL_WATCHLIST, GATEWAY_*, …) — add
+  # Any other key set on Render (MAAL_WATCHLIST, GATEWAY_*, …) — add
   # here or in the dashboard. Copy the full list from Render; see the runbook.
 
 services:

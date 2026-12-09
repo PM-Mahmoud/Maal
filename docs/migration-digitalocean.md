@@ -71,7 +71,7 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
 **Encrypt** for each secret.
 
 - The spec pre-declares the known keys; any extra key on Render (e.g.
-  `TWILIO_*`, `MAAL_WATCHLIST`, `GATEWAY_*`, `LUNCHFLOW_REDIRECT_URI`,
+  `MAAL_WATCHLIST`, `GATEWAY_*`,
   `POLSIA_ANALYTICS_SLUG`, `FEEDBACK_EMAIL`) must be added too. Compare the two
   lists side by side before continuing.
 - Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY` and
@@ -138,10 +138,7 @@ The domain doesn't change, so most integrations need nothing. Verify anyway:
 |---|---|---|
 | Google sign-in | Google Cloud Console → Credentials | Redirect URI `https://hellomaal.com/auth/google/callback` still listed |
 | Stripe | Dashboard → Developers → Webhooks | Endpoint `https://hellomaal.com/billing/webhook`; **send a test event** and confirm 200 |
-| Lunch Flow | provider console / `LUNCHFLOW_REDIRECT_URI` | Redirect points at hellomaal.com |
-| Basiq | — | No redirect back to Maal (users press "Sync now") — nothing to change |
 | cron-job.org | job list | Radar / digest / constants-drift URLs use hellomaal.com; next runs return 200 |
-| Twilio | — | Inbound SMS is dormant; nothing to do |
 
 ## Step 8 — Final checks and clean-up
 

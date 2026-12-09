@@ -1,97 +1,9 @@
 // db/transactions.js
-// Basiq transactions persisted at sync time (see routes/basiq.js).
+// Transaction queries: listing, categories, rules and quality inputs.
 
 const { pool } = require('./auth');
-const { mapBasiqTransaction } = require('../lib/basiq-mapping');
 const { getEffectiveTransactions } = require('./transaction-detail');
 const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
-
-async function getTransactionIncrementalSince(userId, overlapDays = 7) {
-  const { rows } = await pool.query(
-    `SELECT (last_post_date - $2::int)::text AS since
-       FROM transaction_sync_cursors
-      WHERE user_id = $1 AND provider = 'basiq' AND last_post_date IS NOT NULL`,
-    [userId, Math.max(0, Number(overlapDays) || 0)]
-  );
-  return rows[0]?.since || null;
-}
-
-async function upsertBasiqTransactions(userId, txns) {
-  const client = await pool.connect();
-  let saved = 0;
-  try {
-    await client.query('BEGIN');
-    const mapped = txns.map(mapBasiqTransaction).filter(Boolean);
-    const removed = await client.query(
-      `DELETE FROM transactions
-        WHERE user_id = $1 AND status = 'pending' AND basiq_id IS NOT NULL`,
-      [userId]
-    );
-    for (const t of mapped) {
-      const inserted = await client.query(
-        `INSERT INTO transactions (user_id, basiq_id, description, amount, status, post_date)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (user_id, basiq_id) WHERE basiq_id IS NOT NULL DO UPDATE
-           SET description = EXCLUDED.description,
-               amount = EXCLUDED.amount,
-               status = EXCLUDED.status,
-               post_date = EXCLUDED.post_date
-         RETURNING id`,
-        [userId, t.basiq_id, t.description, t.amount, t.status, t.post_date]
-      );
-      if (t.account_reference) {
-        await client.query(
-          `INSERT INTO transaction_provider_details
-             (transaction_id, user_id, account_reference, balance_after, provider_posted_at, observed_at)
-           VALUES ($1, $2, $3, $4, $5, NOW())
-           ON CONFLICT (transaction_id)
-           DO UPDATE SET account_reference = EXCLUDED.account_reference,
-             balance_after = EXCLUDED.balance_after,
-             provider_posted_at = EXCLUDED.provider_posted_at, observed_at = NOW()`,
-          [inserted.rows[0].id, userId, t.account_reference, t.balance_after, t.provider_posted_at]
-        );
-      } else {
-        await client.query(
-          'DELETE FROM transaction_provider_details WHERE transaction_id = $1 AND user_id = $2',
-          [inserted.rows[0].id, userId]
-        );
-      }
-      saved++;
-    }
-    const lastPostDate = mapped
-      .filter((row) => row.status === 'posted' && row.post_date)
-      .map((row) => row.post_date)
-      .sort()
-      .at(-1) || null;
-    const pendingSaved = mapped.filter((row) => row.status === 'pending').length;
-    await client.query(
-      `INSERT INTO transaction_sync_cursors
-         (user_id, provider, last_post_date, last_synced_at, last_saved_count,
-          last_pending_removed, last_pending_saved)
-       VALUES ($1, 'basiq', $2, NOW(), $3, $4, $5)
-       ON CONFLICT (user_id) DO UPDATE
-         SET last_post_date = GREATEST(
-               transaction_sync_cursors.last_post_date, EXCLUDED.last_post_date
-             ),
-             last_synced_at = NOW(), last_saved_count = EXCLUDED.last_saved_count,
-             last_pending_removed = EXCLUDED.last_pending_removed,
-             last_pending_saved = EXCLUDED.last_pending_saved`,
-      [userId, lastPostDate, saved, removed.rowCount, pendingSaved]
-    );
-    await client.query('COMMIT');
-    return {
-      saved,
-      pending_removed: removed.rowCount,
-      pending_saved: pendingSaved,
-      last_post_date: lastPostDate,
-    };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
 
 async function getRecentTransactions(userId, limit = 10) {
   const result = await pool.query(
@@ -340,7 +252,6 @@ async function hasAnyTransactions(userId) {
 
 module.exports = {
   hasAnyTransactions,
-  upsertBasiqTransactions, getTransactionIncrementalSince,
   getRecentTransactions, getTxnsSince,
   getCashFlowTransactions,
   getTransactionsForQuality,

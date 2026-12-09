@@ -45,7 +45,7 @@ type Toast = { tone: "ok" | "error"; text: string; onUndo?: () => void } | null;
 export function TransactionsPage() {
   const search = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const statementRequested = search.get("import") === "statement";
-  const importRun = search.get("basiq") === "queued" ? search.get("import_run") : null;
+  const importRun = search.get("sync") === "queued" ? search.get("import_run") : null;
   const bankSyncRunId = importRun && /^[1-9]\d{0,18}$/.test(importRun) ? importRun : null;
   const today = useMemo(() => new Date(), []);
   // HEL-208: filters live in the URL (?category=…&min=…) so they survive reloads and can be shared.

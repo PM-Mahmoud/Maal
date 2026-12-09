@@ -1,8 +1,8 @@
 # Maal — Architecture
 
 One page. Written by a human, not an agent. This is what stops an agent from "helpfully"
-restructuring the auth model or the Basiq flow because it looked inefficient — read this
-before touching auth, session, or Basiq code.
+restructuring the auth model or the bank-feed import flow because it looked inefficient — read this
+before touching auth, session, or bank-feed code.
 
 ## Stack (actual, not aspirational)
 
@@ -29,48 +29,31 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
   for the reference pattern (fetch is scoped by both `id` and `user_id`, returns null/404 on
   mismatch rather than leaking existence). A query missing that clause is an IDOR bug.
 
-## Basiq (CDR / open banking) data flow
+## Bank-feed data flow
 
-Basiq is Maal's Consumer Data Right intermediary — it's the only path by which Maal ever
-touches a user's real bank data. `services/basiq.js` wraps the Basiq v3 REST API (plain
-`fetch`, no SDK); `routes/basiq.js` orchestrates the flow, mounted at `/basiq`.
+No bank-feed provider is connected right now. The earlier open-banking and bank-feed
+providers were removed, and `/app/accounts/connect` shows a "coming soon" state with the
+manual account flow. Rows those providers wrote (`source` of `basiq` or `lunchflow`,
+`basiq:` / `lunchflow:` account references, `users.basiq_user_id`) remain in the database
+as read-only history; no migration drops or alters them.
 
-**This is a pull model, not a webhook.** There is no Basiq webhook receiver in this codebase.
-The flow is entirely user-initiated:
+What stays, ready for the next adapters:
 
-```
-User clicks "Connect a bank" (dashboard/transactions)
-  -> GET /basiq/connect
-       -> ensureBasiqUser(): creates a Basiq user (server-side, SERVER_ACCESS token)
-          the first time, stores basiq_user_id on users
-       -> getConsentUrl(): mints a short-lived CLIENT_ACCESS token, builds the
-          Basiq-hosted consent UI URL, redirects the browser there
-User picks their bank + approves consent entirely inside Basiq's hosted UI
-  (Basiq does NOT redirect back automatically)
-User clicks "Sync now" on /dashboard/transactions
-  -> GET /basiq/sync (same code path as /basiq/callback)
-       -> syncAccountsToDb(): getAccounts() from Basiq, delete previously-synced
-          `basiq:*` rows in linked_accounts, insert fresh rows; getTransactions()
-          from Basiq, upsert into transactions (ON CONFLICT basiq_id)
-```
+- `lib/provider-adapter-contract.js` — the adapter manifest and method contract, with
+  `test/provider-adapter-contract.test.js` using an inline fake adapter.
+- `services/provider-import-job.js` — the durable import job wrapper (import runs, fenced
+  writes, connection health, provider events).
+- `services/provider-token-crypto.js` — encrypted provider token storage.
+- `db/import-runs.js`, `db/connection-health.js`, `services/connection-health.js`,
+  `GET /api/v1/import-runs/:id` and `GET /api/v1/connection-health?provider=<id>`.
+- `scripts/background-worker.js` — register `<provider>_import` handlers in its `handlers` map.
 
-Consent state itself lives in Basiq's system, not in a local `consents` table — Maal only
-stores the resulting `basiq_user_id` link (`users.basiq_user_id`) and the synced
-account/transaction rows. There is no local consent-lifecycle state machine to reason about;
-the trust boundary is "does Basiq still return data for this basiq_user_id."
-
-**Server-to-server token** (`getServerToken()`) is cached ~50 min and used for all
-account/transaction reads. **Client token** (`getClientToken()`) is short-lived and scoped to
-one Basiq user, used only to build the consent URL — it is never persisted.
-
-Deterministic parts of this flow (account/transaction field mapping — balance rounding,
-institution name cleanup, transaction description fallback, amount coercion) are extracted
-into `lib/basiq-mapping.js` and covered by `test/basiq-sync.test.js`. See
-`specs/basiq-sync.md` for the contract those tests check against.
+A new adapter must keep every per-user query filtered by `user_id`, treat provider data as
+PII until it has passed the mapping layer, and ship a deterministic mapping test.
 
 ## Where Azure OpenAI sits
 
-`services/advisor.js` — financial education chat only. It is never in the Basiq
+`services/advisor.js` — financial education chat only. It is never in the bank-feed
 data-sync path and never in the money-movement path (there is no money movement; Maal is
 read-only against bank data and does not initiate transfers). RAG retrieval
 (`lib/rag.js` + `knowledge_chunks`), prompt-injection guards, and `<user_preferences>` /

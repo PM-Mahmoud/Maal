@@ -66,7 +66,7 @@ async function loadPortfolio(): Promise<Portfolio> {
   const cashRows = rowsOf(cash, "cash_accounts");
   const debtRows = rowsOf(debts, "debts");
   const sourceOf = (rows: Record<string, any>[]): "manual" | "connected" | "mixed" => {
-    const values = new Set(rows.map((row) => row.source === "basiq" ? "connected" : "manual"));
+    const values = new Set(rows.map((row) => row.source === "basiq" || row.source === "lunchflow" ? "connected" : "manual"));
     return values.size > 1 ? "mixed" : values.has("connected") ? "connected" : "manual";
   };
   const combinedSource = (...groups: Record<string, any>[][]) => sourceOf(groups.flat());

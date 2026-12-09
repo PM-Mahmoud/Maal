@@ -6,14 +6,14 @@ const {
 } = require('../services/reconciliation');
 
 const adjusted = applyAdjustment({
-  account_reference: 'basiq:everyday',
+  account_reference: 'bank:everyday',
   provider_balance: 125,
   calculated_balance: 120,
   difference: 5,
   status: 'mismatch',
 }, { amount: 5, id: 11, reason: 'Opening balance correction' });
 assert.deepStrictEqual(adjusted, {
-  account_reference: 'basiq:everyday',
+  account_reference: 'bank:everyday',
   provider_balance: 125,
   calculated_balance: 120,
   difference: 0,
@@ -26,12 +26,12 @@ assert.deepStrictEqual(adjusted, {
 let aggregated;
 const reconcileWithBackdatedAdjustment = require('../services/reconciliation').createReconciliationService({
   loadReconciliationInputs: async () => ({
-    accounts: [{ account_reference: 'basiq:everyday', balance: 125 }],
-    transactions: [{ account_reference: 'basiq:everyday', transaction_id: 1, amount: 1, balance_after: 120, post_date: '2026-08-01' }],
+    accounts: [{ account_reference: 'bank:everyday', balance: 125 }],
+    transactions: [{ account_reference: 'bank:everyday', transaction_id: 1, amount: 1, balance_after: 120, post_date: '2026-08-01' }],
   }),
   listAdjustments: async () => [
-    { id: 30, account_reference: 'basiq:everyday', amount: 2, effective_at: '2026-07-01' },
-    { id: 20, account_reference: 'basiq:everyday', amount: 3, effective_at: '2026-08-01' },
+    { id: 30, account_reference: 'bank:everyday', amount: 2, effective_at: '2026-07-01' },
+    { id: 20, account_reference: 'bank:everyday', amount: 3, effective_at: '2026-08-01' },
   ],
   saveReconciliations: async (_userId, rows) => { [aggregated] = rows; },
 });
@@ -61,27 +61,27 @@ const response = () => ({
 
   const invalid = response();
   await handler({
-    session: { userId: 7 }, params: { accountReference: 'basiq:everyday' },
+    session: { userId: 7 }, params: { accountReference: 'bank:everyday' },
     body: { amount: '', reason: 'Correction' },
   }, invalid);
   assert.equal(invalid.statusCode, 400);
 
   const impossibleDate = response();
   await handler({
-    session: { userId: 7 }, params: { accountReference: 'basiq:everyday' },
+    session: { userId: 7 }, params: { accountReference: 'bank:everyday' },
     body: { amount: 5, reason: 'Correction', effective_at: '2026-02-30' },
   }, impossibleDate);
   assert.equal(impossibleDate.statusCode, 400);
 
   const valid = response();
   await handler({
-    session: { userId: 7 }, params: { accountReference: 'basiq:everyday' },
+    session: { userId: 7 }, params: { accountReference: 'bank:everyday' },
     body: { amount: 5, reason: 'Opening balance correction', effective_at: '2026-08-06' },
   }, valid);
   assert.equal(valid.statusCode, 201);
   assert.deepStrictEqual(created, {
     userId: 7,
-    accountReference: 'basiq:everyday',
+    accountReference: 'bank:everyday',
     amount: 5,
     reason: 'Opening balance correction',
     effectiveAt: '2026-08-06',
@@ -95,9 +95,9 @@ const response = () => ({
   });
   const history = response();
   await listHandler({
-    session: { userId: 7 }, params: { accountReference: 'basiq:everyday' },
+    session: { userId: 7 }, params: { accountReference: 'bank:everyday' },
   }, history);
-  assert.deepStrictEqual(listedFor, { userId: 7, accountReference: 'basiq:everyday' });
+  assert.deepStrictEqual(listedFor, { userId: 7, accountReference: 'bank:everyday' });
   assert.equal(history.body.adjustments.length, 1);
   console.log('✓ reconciliation adjustments are validated and user-scoped');
 })().catch((error) => { console.error(error); process.exit(1); });
