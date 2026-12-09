@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const { safeError } = require('../lib/safe-log');
+const { requireSameOriginIntent } = require('../lib/security-headers');
 const { stateMatches } = require('../lib/bankfeed-shared');
 const registry = require('../lib/bank-feed-registry');
 const connections = require('../db/provider-connections');
@@ -69,7 +70,7 @@ function createRouter(dependencies = {}) {
     }
   }
 
-  router.get('/bank-feeds/:provider/connect', flagOn, requireSession('page'), requireAllowlisted, async (req, res) => {
+  router.get('/bank-feeds/:provider/connect', requireSameOriginIntent, flagOn, requireSession('page'), requireAllowlisted, async (req, res) => {
     const id = req.providerId;
     if (!req.adapter.isConfigured() || !tokenProtection.isConfigured()) return res.redirect(result(id, 'not_configured'));
     try {

@@ -212,6 +212,7 @@ const POLISH_SYSTEM = [
 
 function createEstatePlanningRouter() {
   const router = express.Router();
+  const replayGuard = sub.createReplayGuard();
 
   // Provider webhook: authenticated by HMAC signature, not a session. Registered before
   // the session guard, which also skips exactly this path.
@@ -221,6 +222,9 @@ function createEstatePlanningRouter() {
     const raw = Buffer.isBuffer(req.body) ? req.body : JSON.stringify(req.body || {});
     const out = provider().handleWebhook(raw, req.get('X-Signature'));
     if (!out.ok) return res.status(401).json({ error: 'Invalid signature' });
+    // A verified signature is honoured once: a replayed capture is acknowledged
+    // but never applied.
+    if (!replayGuard.firstSeen(req.get('X-Signature'))) return res.json({ received: true });
     if (!out.event) return res.json({ received: true });
     try {
       const db = estateDb();
