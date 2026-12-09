@@ -23,6 +23,7 @@ const pool = require('../db/pool');
 // and webhooks still resolve — they can't be bought any more.
 const membership = require('../lib/membership');
 const referrals = require('../services/referrals');
+const { listLiveSubscriptions } = require('../services/stripe-subscriptions');
 const PLANS = {
   member: {
     name: membership.MEMBERSHIP.name,
@@ -332,7 +333,7 @@ router.post('/webhook',
           const customerId = event.data.object.customer;
           if (customerId) {
             const { rows } = await pool.query('SELECT id FROM users WHERE stripe_customer_id = $1', [customerId]);
-            if (rows.length) await referrals.onRefund(rows[0].id);
+            if (rows.length) await referrals.onRefund(rows[0].id, stripe);
           }
           break;
         }
@@ -539,15 +540,21 @@ router.post('/downgrade', requireAuth, async (req, res) => {
       return res.redirect('/app/billing?billing=downgraded');
     }
 
-    const subs = await stripe.subscriptions.list({ customer: customerId, status: 'active', limit: 10 });
-    if (!subs.data.length) {
+    // Every live subscription (active, trialing, past_due, ...; all pages), so a
+    // second or trialing subscription can't be left billing after "cancel".
+    const live = await listLiveSubscriptions(stripe, customerId);
+    if (!live.length) {
       await setUserPlan(req.session.userId, 'free');
       return res.redirect('/app/billing?billing=downgraded');
     }
 
-    await Promise.all(subs.data.map(sub =>
-      stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })
-    ));
+    // allSettled so one failure doesn't hide the others; any failure => error
+    // page, and a retry is safe (setting the flag again is idempotent).
+    const results = await Promise.allSettled(live
+      .filter(sub => !sub.cancel_at_period_end)
+      .map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })));
+    const failed = results.filter(r => r.status === 'rejected');
+    if (failed.length) throw failed[0].reason;
 
     // Deliberately NOT calling setUserPlan here: they keep the plan they paid
     // for until the period ends. The webhook downgrades them when Stripe says so.

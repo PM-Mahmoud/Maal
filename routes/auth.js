@@ -446,6 +446,9 @@ router.post('/api/account/delete', async (req, res) => {
     if (err.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
     }
+    if (err.code === 'storage_delete_failed') {
+      return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });
+    }
     console.error('Delete account error:', safeError(err));
     res.status(500).json({ error: 'Failed to delete account.' });
   }

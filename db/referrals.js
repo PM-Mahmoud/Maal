@@ -4,7 +4,29 @@
  * Every per-user read filters by user id in the SQL (ownership check).
  */
 const pool = require('./pool');
-const { generateCode } = require('../lib/referrals');
+const rules = require('../lib/referrals');
+const { generateCode } = rules;
+
+// Run fn(client) in a transaction holding a Postgres advisory lock on
+// (namespace, id). Concurrent callers for the same id queue up, so the
+// count-then-insert checks below are atomic. Released on COMMIT/ROLLBACK.
+async function withLock(namespace, id, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1, $2)', [namespace, Number(id)]);
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch { /* connection already gone */ }
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+const LOCK_CODE_SIGNUPS = 7201; // keyed by the code owner's user id
+const LOCK_REFERRER_REWARDS = 7202; // keyed by the referrer's user id
 
 /** The member's code, creating one on first use (retries on the rare clash). */
 async function getOrCreateCode(userId) {
@@ -36,13 +58,24 @@ async function findCode(code) {
   return rows[0] || null;
 }
 
-/** Link a new account to its referrer. No-op if already referred. */
+/**
+ * Link a new account to its referrer. No-op if already referred. Enforces the
+ * per-code invite cap atomically (lock on the code owner, then count + insert),
+ * so concurrent sign-ups can't all slip under the cap. Returns true if linked.
+ */
 async function recordSignup(referrerUserId, referredUserId, code) {
-  await pool.query(
-    `INSERT INTO referrals (referrer_user_id, referred_user_id, code)
-     VALUES ($1, $2, $3) ON CONFLICT (referred_user_id) DO NOTHING`,
-    [referrerUserId, referredUserId, code]
-  );
+  return withLock(LOCK_CODE_SIGNUPS, referrerUserId, async (client) => {
+    const { rows } = await client.query(
+      'SELECT COUNT(*)::int AS n FROM referrals WHERE code = $1', [code]
+    );
+    if (!rules.inviteAllowed({ code }, rows[0].n)) return false;
+    const r = await client.query(
+      `INSERT INTO referrals (referrer_user_id, referred_user_id, code)
+       VALUES ($1, $2, $3) ON CONFLICT (referred_user_id) DO NOTHING`,
+      [referrerUserId, referredUserId, code]
+    );
+    return r.rowCount === 1;
+  });
 }
 
 /** First payment by a referred user → 'paid'. Returns the referrer id if this call changed it. */
@@ -56,12 +89,14 @@ async function markPaid(referredUserId) {
   return rows[0] ? rows[0].referrer_user_id : null;
 }
 
-/** A refunded first payment no longer counts toward a reward. */
+/** A refunded first payment no longer counts toward a reward. Returns the referrer id if this call changed it. */
 async function markRefunded(referredUserId) {
-  await pool.query(
-    `UPDATE referrals SET status = 'refunded' WHERE referred_user_id = $1 AND status = 'paid'`,
+  const { rows } = await pool.query(
+    `UPDATE referrals SET status = 'refunded' WHERE referred_user_id = $1 AND status = 'paid'
+      RETURNING referrer_user_id`,
     [referredUserId]
   );
+  return rows[0] ? rows[0].referrer_user_id : null;
 }
 
 async function stats(referrerUserId) {
@@ -77,12 +112,60 @@ async function stats(referrerUserId) {
   return rows[0];
 }
 
-async function createReward(referrerUserId) {
-  const { rows } = await pool.query(
-    `INSERT INTO referral_rewards (referrer_user_id) VALUES ($1) RETURNING id`,
-    [referrerUserId]
-  );
-  return rows[0].id;
+/**
+ * Grant a reward if one is now due. The stats read and the insert happen under
+ * a per-referrer lock, so two referred users paying at the same moment can't
+ * both see "due" and issue duplicate rewards. Returns the reward id or null.
+ */
+async function grantRewardIfDue(referrerUserId) {
+  return withLock(LOCK_REFERRER_REWARDS, referrerUserId, async (client) => {
+    const { rows } = await client.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM referrals WHERE referrer_user_id = $1 AND status = 'paid') AS paid,
+         (SELECT COUNT(*)::int FROM referral_rewards WHERE referrer_user_id = $1) AS rewards,
+         EXISTS (SELECT 1 FROM referral_rewards WHERE referrer_user_id = $1 AND status IN ('pending','applied')) AS open_reward`,
+      [referrerUserId]
+    );
+    const s = rows[0];
+    if (!rules.shouldGrantReward(s.paid, s.rewards, s.open_reward)) return null;
+    const ins = await client.query(
+      `INSERT INTO referral_rewards (referrer_user_id) VALUES ($1) RETURNING id`, [referrerUserId]
+    );
+    return ins.rows[0].id;
+  });
+}
+
+/**
+ * After a refund: if the referrer now has fewer paid referrals than rewards
+ * earned, withdraw the newest reward that hasn't been used yet. `beforeDelete`
+ * (async, gets the reward row) runs under the lock, e.g. to remove an applied
+ * Stripe discount; if it throws, nothing is deleted. A reward already 'used'
+ * (the renewal was paid) is never clawed back. Returns the revoked row or null.
+ */
+async function revokeExcessReward(referrerUserId, beforeDelete) {
+  return withLock(LOCK_REFERRER_REWARDS, referrerUserId, async (client) => {
+    const { rows } = await client.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM referrals WHERE referrer_user_id = $1 AND status = 'paid') AS paid,
+         (SELECT COUNT(*)::int FROM referral_rewards WHERE referrer_user_id = $1) AS rewards`,
+      [referrerUserId]
+    );
+    const { paid, rewards } = rows[0];
+    if (Math.floor(paid / rules.REQUIRED_PAID) >= rewards) return null;
+    const open = await client.query(
+      `SELECT id, status, stripe_subscription_id FROM referral_rewards
+        WHERE referrer_user_id = $1 AND status IN ('pending','applied')
+        ORDER BY granted_at DESC, id DESC LIMIT 1 FOR UPDATE`,
+      [referrerUserId]
+    );
+    const reward = open.rows[0];
+    if (!reward) return null;
+    if (beforeDelete) await beforeDelete(reward);
+    await client.query(
+      `DELETE FROM referral_rewards WHERE id = $1 AND referrer_user_id = $2`, [reward.id, referrerUserId]
+    );
+    return reward;
+  });
 }
 
 async function pendingReward(userId) {
@@ -113,5 +196,5 @@ async function markAppliedRewardUsed(userId) {
 
 module.exports = {
   getOrCreateCode, findCode, recordSignup, markPaid, markRefunded, stats,
-  createReward, pendingReward, markRewardApplied, markAppliedRewardUsed,
+  grantRewardIfDue, revokeExcessReward, pendingReward, markRewardApplied, markAppliedRewardUsed,
 };

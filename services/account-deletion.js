@@ -13,9 +13,9 @@
 //   1. Active Stripe subscriptions are cancelled FIRST. If that fails we stop
 //      and delete nothing — erasing the account while billing carries on would
 //      leave the person paying for an account they can no longer reach.
-//   2. Vault files held in object storage (R2/S3) are removed. The DB cascade
-//      only drops the vault_files rows, which would orphan the uploaded
-//      documents (statements, payslips — PII) in the bucket.
+//   2. Vault files held in object storage (R2/S3) are removed BEFORE the
+//      cascade (which only drops the vault_files rows). If any cannot be
+//      removed we stop and delete nothing, so no document is orphaned.
 //   3. Every other signed-in session for the user (other devices) is purged
 //      from the session store, not just the current one.
 //
@@ -24,6 +24,7 @@
 // Nothing here logs user PII — only counts.
 
 const { safeError } = require('../lib/safe-log');
+const { listLiveSubscriptions, CANCELLABLE } = require('./stripe-subscriptions');
 async function defaultDeps() {
   const pool = require('../db/pool');
   const storage = require('./storage');
@@ -34,12 +35,14 @@ async function defaultDeps() {
   return { pool, stripe, storage: storage.isConfigured() ? storage : null };
 }
 
-const CANCELLABLE = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
-
 /**
  * Erase a user's account. Returns a summary of what was cleaned up.
- * Throws with err.code = 'billing_cancel_failed' when Stripe could not cancel
- * an active subscription (nothing is deleted in that case).
+ * Fails closed, deleting nothing, when:
+ *   - err.code = 'billing_cancel_failed': the user has a Stripe customer but
+ *     Stripe is unavailable/unconfigured, or a subscription could not be cancelled;
+ *   - err.code = 'storage_delete_failed': Vault files sit in object storage and
+ *     object storage is unavailable or a file could not be removed.
+ * Both are safe to retry (Stripe cancel and object delete are idempotent).
  */
 async function deleteAccount(userId, deps) {
   const { pool, stripe, storage, log = console } = deps || (await defaultDeps());
@@ -54,11 +57,17 @@ async function deleteAccount(userId, deps) {
   const customerId = userRows[0].stripe_customer_id;
 
   let subscriptionsCancelled = 0;
-  if (customerId && stripe) {
+  if (customerId) {
+    // Fail closed: with a Stripe customer on record we must be able to cancel,
+    // otherwise the person keeps paying for an account they can no longer reach.
+    if (!stripe) {
+      log.error('[account-deletion] Stripe unavailable; account NOT deleted');
+      const err = new Error('Billing is unavailable, so the subscription could not be checked');
+      err.code = 'billing_cancel_failed';
+      throw err;
+    }
     try {
-      const subs = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20 });
-      for (const sub of subs.data || []) {
-        if (!CANCELLABLE.has(sub.status)) continue;
+      for (const sub of await listLiveSubscriptions(stripe, customerId)) {
         await stripe.subscriptions.cancel(sub.id);
         subscriptionsCancelled += 1;
       }
@@ -70,10 +79,32 @@ async function deleteAccount(userId, deps) {
     }
   }
 
-  // ── 2. Collect object-storage keys before the cascade drops the rows ───────
+  // ── 2. Remove Vault files from object storage BEFORE the cascade ───────────
+  // Once the rows are gone the keys are unrecoverable and the documents
+  // (statements, payslips — PII) would be orphaned in the bucket. So a bucket
+  // failure refuses the deletion; the person retries and nothing is lost.
   const { rows: fileRows } = await pool.query(
     'SELECT storage_key FROM vault_files WHERE user_id = $1 AND storage_key IS NOT NULL', [id]
   );
+  let filesRemoved = 0;
+  if (fileRows.length) {
+    if (!storage) {
+      log.error(`[account-deletion] ${fileRows.length} stored file(s) but object storage is unavailable; account NOT deleted`);
+      const err = new Error('Stored documents could not be removed');
+      err.code = 'storage_delete_failed';
+      throw err;
+    }
+    let failed = 0;
+    for (const { storage_key: key } of fileRows) {
+      try { await storage.deleteObject(key); filesRemoved += 1; } catch { failed += 1; }
+    }
+    if (failed) {
+      log.error(`[account-deletion] ${failed} stored file(s) could not be removed; account NOT deleted`);
+      const err = new Error('Stored documents could not be removed');
+      err.code = 'storage_delete_failed';
+      throw err;
+    }
+  }
 
   // ── 3. Delete the user (cascades to every per-user table) ─────────────────
   await pool.query('DELETE FROM users WHERE id = $1', [id]);
@@ -89,17 +120,7 @@ async function deleteAccount(userId, deps) {
     log.error('[account-deletion] session purge failed:', safeError(e));
   }
 
-  // ── 5. Remove stored documents (best effort; the rows are already gone) ───
-  let filesRemoved = 0;
-  let filesFailed = 0;
-  if (storage && fileRows.length) {
-    for (const { storage_key: key } of fileRows) {
-      try { await storage.deleteObject(key); filesRemoved += 1; } catch { filesFailed += 1; }
-    }
-    if (filesFailed) log.error(`[account-deletion] ${filesFailed} stored file(s) could not be removed`);
-  }
-
-  return { deleted: true, subscriptionsCancelled, sessionsPurged, filesRemoved, filesFailed };
+  return { deleted: true, subscriptionsCancelled, sessionsPurged, filesRemoved, filesFailed: 0 };
 }
 
 module.exports = { deleteAccount, CANCELLABLE };
