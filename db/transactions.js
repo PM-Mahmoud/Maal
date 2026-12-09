@@ -226,6 +226,9 @@ async function getLearnedCategoryPreferences(userId) {
 // them via getTransactionsWithCategory scoped by user_id), and the INSERT filters
 // to transactions owned by the user, so no per-row ownership lookup is needed
 // here (that check stays in the single-row setTransactionCategory helper).
+// Manual categories always win: the conditional upsert never overwrites a row
+// whose source is 'manual', even if the user edits it while a rule run is in
+// flight (the apply handler's read-then-write window).
 async function applyCategoryAssignments(userId, assignments) {
   if (!assignments.length) return 0;
   const ids = assignments.map((a) => a.transaction_id);
@@ -237,7 +240,8 @@ async function applyCategoryAssignments(userId, assignments) {
        FROM unnest($2::bigint[], $3::text[], $4::text[]) AS x(tid, grp, cat)
        JOIN transactions t ON t.id = x.tid AND t.user_id = $1
      ON CONFLICT (transaction_id)
-     DO UPDATE SET category_group = EXCLUDED.category_group, category = EXCLUDED.category, source = 'rule', updated_at = NOW()`,
+     DO UPDATE SET category_group = EXCLUDED.category_group, category = EXCLUDED.category, source = 'rule', updated_at = NOW()
+       WHERE transaction_categories.source IS DISTINCT FROM 'manual'`,
     [userId, ids, groups, cats]
   );
   return r.rowCount;

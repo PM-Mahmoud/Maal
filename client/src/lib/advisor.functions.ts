@@ -2,7 +2,7 @@
 // comes from /api/v1/advisor/stream, with /message as a compatibility fallback,
 // after which the turn is persisted to the chat.
 import type { WidgetSpec } from "@/lib/widgets.functions";
-import { handleUnauthenticated } from "@/integrations/api";
+import { handleUnauthenticated, supabaseAuth } from "@/integrations/api";
 
 export type Thread = { id: string; title: string; is_favourite: boolean; created_at?: string; updated_at: string };
 export type Citation = { label: string; url?: string };
@@ -41,15 +41,31 @@ async function api<T>(path: string, init: RequestInit = {}, fallback = "Somethin
 }
 
 // ─── One-time import of chats kept in localStorage before server storage ────
+// These keys were never scoped to an account, so on a shared browser they could
+// be imported into whichever account opened the advisor next. The first account
+// to reach this code on the browser claims them (recorded in LEGACY_OWNER_KEY);
+// every other account skips the import and never sees them.
 const LEGACY_THREADS_KEY = "maal_advisor_threads";
-let importPromise: Promise<void> | null = null;
+const LEGACY_OWNER_KEY = "maal_advisor_legacy_owner";
+const importsByUser = new Map<string, Promise<void>>();
 
-function importLegacyThreads(): Promise<void> {
-  if (importPromise) return importPromise;
-  importPromise = (async () => {
+async function importLegacyThreads(): Promise<void> {
+  const { data } = await supabaseAuth.getUser().catch(() => ({ data: { user: null } }));
+  const userId = data.user?.id ? String(data.user.id) : null;
+  if (!userId) return; // not signed in: never import
+  let p = importsByUser.get(userId);
+  if (!p) { p = importLegacyFor(userId); importsByUser.set(userId, p); }
+  return p;
+}
+
+function importLegacyFor(userId: string): Promise<void> {
+  return (async () => {
     let legacy: { id: string; title: string }[] = [];
     try { legacy = JSON.parse(localStorage.getItem(LEGACY_THREADS_KEY) || "[]"); } catch { legacy = []; }
     if (!Array.isArray(legacy) || legacy.length === 0) return;
+    const owner = localStorage.getItem(LEGACY_OWNER_KEY);
+    if (owner && owner !== userId) return; // someone else's old chats
+    localStorage.setItem(LEGACY_OWNER_KEY, userId);
     for (const lt of legacy.slice(0, 20)) {
       let msgs: Message[] = [];
       try { msgs = JSON.parse(localStorage.getItem(`maal_msgs_${lt.id}`) || "[]"); } catch { msgs = []; }
@@ -68,8 +84,8 @@ function importLegacyThreads(): Promise<void> {
       } catch { return; /* keep the rest for next time */ }
     }
     localStorage.removeItem(LEGACY_THREADS_KEY);
+    localStorage.removeItem(LEGACY_OWNER_KEY);
   })().catch(() => { /* never block the list on the import */ });
-  return importPromise;
 }
 
 // ─── Threads ────────────────────────────────────────────────────────────────

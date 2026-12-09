@@ -52,6 +52,36 @@ async function createScenario(userId, { name, settings, events }) {
   return toScenario(rows[0]);
 }
 
+/**
+ * Create a scenario only while the user holds fewer than `max`. The count and
+ * insert run in one transaction under a per-user advisory lock, so concurrent
+ * requests cannot both pass the cap. Returns null at the cap. A blank name
+ * becomes "Scenario N".
+ */
+async function createScenarioIfUnder(userId, { name, settings, events }, max) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [userId]);
+    const c = await client.query('SELECT COUNT(*)::int AS n FROM forecast_scenarios WHERE user_id = $1', [userId]);
+    const n = Number(c.rows[0] && c.rows[0].n) || 0;
+    if (n >= max) { await client.query('ROLLBACK'); return null; }
+    const { rows } = await client.query(
+      `INSERT INTO forecast_scenarios (user_id, name, settings, events, is_primary)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING ${COLUMNS}`,
+      [userId, name || `Scenario ${n + 1}`, JSON.stringify(settings), JSON.stringify(events), n === 0],
+    );
+    await client.query('COMMIT');
+    return toScenario(rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 async function updateScenario(userId, id, { name, settings, events }) {
   const { rows } = await pool.query(
     `UPDATE forecast_scenarios
@@ -93,4 +123,4 @@ async function loadRecords(userId) {
   };
 }
 
-module.exports = { listScenarios, getScenario, countScenarios, createScenario, updateScenario, deleteScenario, loadRecords, toScenario };
+module.exports = { listScenarios, getScenario, countScenarios, createScenario, createScenarioIfUnder, updateScenario, deleteScenario, loadRecords, toScenario };
