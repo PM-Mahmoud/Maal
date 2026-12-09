@@ -225,7 +225,7 @@ The KPI sparklines on the dashboard (`KpiSparkline` in `Dashboard.tsx`) mark the
 4. **Transactions page** — reads from `transactions` table via stub. Real endpoint wired but no UI filter/search yet.
 5. **Goals page** — reads/writes via real CRUD but `goals` table has no `updated_at` column update trigger.
 6. **Vault** — file bytes stored in DB (bytea). Not ideal for large files; should move to S3/Cloudflare R2.
-7. **Radar cron** — requires external cron hitting `GET /internal/radar/run?token=RADAR_CRON_SECRET`. Not configured.
+7. **Radar cron** — requires an external cron hitting `GET /internal/radar/run` with `Authorization: Bearer <RADAR_CRON_SECRET>`. Not configured on Render; the Sydney DigitalOcean spec defines it.
 8. **2FA** — backend implemented, front-end toggle works but the React settings page doesn't exist yet (only in EJS).
 9. **Billing/settings pages** — exist in EJS at `/billing` and `/dashboard/settings` but not yet ported to React SPA routes.
 10. **Mobile nav** — some React pages have layout issues on mobile (sidebar overlap).
