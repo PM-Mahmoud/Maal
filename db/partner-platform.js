@@ -32,7 +32,7 @@ async function listConsents(userId){return (await pool.query(`SELECT c.*,p.partn
 async function upsertPartner(adminUserId,manifest){
   const {validateManifest}=require('../lib/partner-platform');const valid=validateManifest(manifest);
   const row=(await pool.query(`INSERT INTO partner_registry(partner_key,name,status,enabled,sponsored,display_rank,scopes,fields,manifest)
-    VALUES($1,$2,'review',FALSE,$3,$4,$5,$6,$7) ON CONFLICT(partner_key) DO UPDATE SET name=EXCLUDED.name,scopes=EXCLUDED.scopes,fields=EXCLUDED.fields,manifest=EXCLUDED.manifest,status='review',enabled=FALSE,updated_at=NOW() RETURNING *`,[valid.partnerKey,valid.name,valid.sponsored===true,Number(valid.rank||1000),valid.scopes,valid.fields,valid])).rows[0];
+    VALUES($1,$2,'review',FALSE,$3,$4,$5,$6,$7) ON CONFLICT(partner_key) DO UPDATE SET name=EXCLUDED.name,scopes=EXCLUDED.scopes,fields=EXCLUDED.fields,manifest=EXCLUDED.manifest,status='review',enabled=FALSE,sandbox_status='pending',approved_by=NULL,approved_at=NULL,health_status='disabled',updated_at=NOW() RETURNING *`,[valid.partnerKey,valid.name,valid.sponsored===true,Number(valid.rank||1000),valid.scopes,valid.fields,valid])).rows[0];
   await pool.query(`INSERT INTO partner_audit_events(user_id,partner_id,action,metadata) VALUES($1,$2,'manifest_submitted',$3)`,[adminUserId,row.id,valid]);return row;
 }
 async function setPartnerApproval(adminUserId,partnerKey,approved,enabled){

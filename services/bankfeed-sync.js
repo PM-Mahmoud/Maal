@@ -49,9 +49,13 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
             adapter.getBalance(connection, accountId),
             adapter.getTransactions(connection, accountId, { from: windowStart }),
           ]);
+          const mappedTransactions = transactions.map((row) => mapping.mapTransaction(row, accountId));
           groups.push({
             account: mapping.mapAccount(account, balance),
-            transactions: transactions.map((row) => mapping.mapTransaction(row, accountId)).filter(Boolean),
+            transactions: mappedTransactions.filter(Boolean),
+            // Any record that fails mapping makes this account's window incomplete,
+            // so stale-row cleanup must not run for it.
+            transactionsComplete: mappedTransactions.every(Boolean),
           });
         }
         return groups.filter((group) => group.account);
@@ -73,7 +77,9 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
       await options.onProgress?.('accounts', { imported: accounts.length });
       await withFence(() => store.upsertTransactions(userId, transactions, {
         windowStart,
-        accountReferences: accounts.map((account) => account.account_reference),
+        accountReferences: groups
+          .filter((group) => group.transactionsComplete)
+          .map((group) => group.account.account_reference),
       }));
       await options.onProgress?.('transactions', { imported: transactions.length });
       return { accounts: accounts.length, transactions: transactions.length };

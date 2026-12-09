@@ -40,13 +40,29 @@ const mapping = require('../lib/bankfeed-a-mapping');
       getBalance: async () => ({ current_balance: '10' }),
       getTransactions: async () => [{ transaction_id: 't1', amount: '-3', posted_datetime: '2026-03-01T00:00:00Z' }, { amount: '1' }],
     },
-    store: { replaceAccounts: async (u, a) => { saved.accounts = [u, a.length]; }, upsertTransactions: async (u, t) => { saved.tx = [u, t.length]; } },
+    store: { replaceAccounts: async (u, a) => { saved.accounts = [u, a.length]; }, upsertTransactions: async (u, t, o) => { saved.tx = [u, t.length]; saved.refs = o.accountReferences; } },
     connectionStore: { getConnection: async (u, p) => { assert.equal(p, 'bankfeed-a'); return { access_token: 'old', provider_user_id: 'eu' }; }, upsertConnection: async (u, p, t) => upserts.push([u, p, t.access_token]) },
   });
   const summary = await sync(5);
   assert.deepStrictEqual(summary, { accounts: 1, transactions: 1 });
-  assert.deepStrictEqual(saved, { accounts: [5, 1], tx: [5, 1] });
+  // one transaction failed mapping, so a1's window is incomplete: no stale-row cleanup for it
+  assert.deepStrictEqual(saved, { accounts: [5, 1], tx: [5, 1], refs: [] });
   assert.deepStrictEqual(upserts, [[5, 'bankfeed-a', 'new']]);
   assert.equal(calls, 2);
+
+  // every transaction maps: the account is eligible for stale-row cleanup
+  const complete = {};
+  await createBankfeedSync({
+    providerId: 'bankfeed-a', mapping,
+    adapter: {
+      refreshTokens: async () => ({}),
+      getAccounts: async () => [{ account_id: 'a1', display_name: 'X' }],
+      getBalance: async () => ({ current_balance: '10' }),
+      getTransactions: async () => [{ transaction_id: 't1', amount: '-3', posted_datetime: '2026-03-01T00:00:00Z' }],
+    },
+    store: { replaceAccounts: async () => {}, upsertTransactions: async (u, t, o) => { complete.refs = o.accountReferences; } },
+    connectionStore: { getConnection: async () => ({ access_token: 'ok', provider_user_id: 'eu' }), upsertConnection: async () => {} },
+  })(5);
+  assert.equal(complete.refs.length, 1);
   console.log('✓ comparison summary and generic sync');
 })().catch((e) => { console.error(e); process.exit(1); });
