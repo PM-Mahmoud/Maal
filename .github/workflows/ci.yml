@@ -96,7 +96,6 @@ jobs:
       # These contract tests deliberately reset public in the disposable DB.
       - run: npm run test:integrity-db
       - run: npm run test:collaboration-db
-      - run: npm run test:lunchflow-db
 
   secret-scan:
     name: Secret scan

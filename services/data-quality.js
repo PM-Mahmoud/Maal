@@ -19,7 +19,7 @@ const ALL_CHECKS = [...TRANSACTION_CHECKS, ...ACCOUNT_CHECKS];
 function createDataQualityService(dependencies) {
   const {
     getTransactionsForQuality,
-    listBasiqAccountsForQuality,
+    listProviderAccountsForQuality,
     syncFindings,
     getDataHealth,
     recordDataQualityFailure,
@@ -29,7 +29,7 @@ function createDataQualityService(dependencies) {
     async run(userId, options = {}) {
       const [transactions, accounts] = await Promise.all([
         getTransactionsForQuality(userId),
-        listBasiqAccountsForQuality(userId),
+        listProviderAccountsForQuality(userId),
       ]);
       const findings = [
         ...checkTransactions(transactions, { now: options.now }),
@@ -67,7 +67,7 @@ function defaultService() {
   const integrityDb = require('../db/financial-integrity');
   return createDataQualityService({
     getTransactionsForQuality: transactionsDb.getTransactionsForQuality,
-    listBasiqAccountsForQuality: assetsDb.listBasiqAccountsForQuality,
+    listProviderAccountsForQuality: assetsDb.listProviderAccountsForQuality,
     syncFindings: integrityDb.syncFindings,
     getDataHealth: integrityDb.getDataHealth,
     recordDataQualityFailure: integrityDb.recordDataQualityFailure,

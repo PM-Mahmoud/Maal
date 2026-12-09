@@ -35,3 +35,24 @@ test('admin invites only mark rows that gave contact consent', async () => {
   await require('../db/waitlist').markInvited([1, 2]);
   assert.match(calls[0].sql, /consent_contact = TRUE/);
 });
+
+test('bank-feed connect refuses cross-site navigations but allows typed URLs and same-origin', () => {
+  const { requireSameOriginIntent } = require('../lib/security-headers');
+  const run = (headers) => {
+    let status = 200;
+    let passed = false;
+    const req = { get: (h) => headers[h], headers: { host: 'hellomaal.com' }, hostname: 'hellomaal.com' };
+    const res = { status(code) { status = code; return this; }, type() { return this; }, send() { return this; } };
+    requireSameOriginIntent(req, res, () => { passed = true; });
+    return passed ? 'next' : status;
+  };
+  assert.equal(run({ 'Sec-Fetch-Site': 'cross-site' }), 403);
+  assert.equal(run({ 'Sec-Fetch-Site': 'same-origin' }), 'next');
+  assert.equal(run({ 'Sec-Fetch-Site': 'none' }), 'next');
+
+  const router = require('../routes/bank-feeds');
+  const stack = (router.stack || router.router?.stack || []);
+  const connect = stack.find((l) => l.route && l.route.path === '/bank-feeds/:provider/connect');
+  assert.ok(connect, 'connect route exists');
+  assert.equal(connect.route.stack[0].handle, requireSameOriginIntent);
+});

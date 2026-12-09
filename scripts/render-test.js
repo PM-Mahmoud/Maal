@@ -13,7 +13,7 @@ const VIEWS = path.join(__dirname, '..', 'views');
 const session = { userId: 1, name: 'Mahmoud Sair', email: 'test@example.com' };
 const user = {
   id: 1, email: 'test@example.com', name: 'Mahmoud Sair', provider: 'credentials',
-  email_verified: true, created_at: new Date(), plan: 'free', basiq_user_id: null, phone: null,
+  email_verified: true, created_at: new Date(), plan: 'free', phone: null,
   two_factor_enabled: false,
 };
 const profile = {

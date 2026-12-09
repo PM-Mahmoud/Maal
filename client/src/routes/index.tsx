@@ -264,7 +264,7 @@ function Index() {
           <div className="v2-why">
             <div className="v2-why-item"><h3>Interest-free by default</h3><p>Maal analyses the debts you already have honestly, and points you to profit-based alternatives rather than new interest-bearing products.</p></div>
             <div className="v2-why-item"><h3>Tax and super, kept current</h3><p>Super, HECS-HELP, EOFY and the ATO, with tax and super figures kept up to date for each financial year.</p></div>
-            <div className="v2-why-item"><h3>Secure and read-only</h3><p>Bank connections run through Basiq under the Consumer Data Right. Maal can never move your money, never stores your bank password and never sells your data.</p></div>
+            <div className="v2-why-item"><h3>Secure and read-only</h3><p>Maal can never move your money, never stores your bank password and never sells your data.</p></div>
             <div className="v2-why-item"><h3>Not a credit score</h3><p>A credit score exists for lenders. The Maal Score measures your whole financial wellbeing, and it exists for you.</p></div>
           </div>
           <p className="v2-fine">

@@ -206,13 +206,6 @@ app.get('/api/v1/data-export', (_req, res) => {
 
 // Local-only fixtures for the checked-in app routes. Never call a provider.
 app.get('/billing/offer', (_req, res) => res.json(require('../routes/billing').offerSummary()));
-app.get('/basiq/institutions', (_req, res) => {
-  const catalogue = require('../services/basiq-institutions');
-  res.json({ live: false, source: 'static', popular: catalogue.pickPopular(catalogue.STATIC_INSTITUTIONS), institutions: catalogue.STATIC_INSTITUTIONS });
-});
-app.get('/lunchflow/status', (_req, res) => res.json({
-  live: false, connected: false, scopes: [], scopes_confirmed: false,
-}));
 app.get('/api/v1/planning', (_req, res) => res.json(
   require('../lib/planning').buildPlanningSummary({ cash: 21000, monthlyEssentialExpenses: 3200 })
 ));
@@ -420,16 +413,16 @@ function previewTransactions() {
   const txAdded = [];
   // HEL-114 — preview-owned cash accounts include one account without a bank feed.
   const txAccounts = [
-    { id: '101', label: 'Savings Maximiser', institution: 'ING', account_reference: 'basiq:ing-0412', balance: 18600 },
-    { id: '102', label: 'Everyday Smart Access', institution: 'CommBank', account_reference: 'basiq:cba-7781', balance: 2400 },
+    { id: '101', label: 'Savings Maximiser', institution: 'ING', account_reference: 'bank:ing-0412', balance: 18600 },
+    { id: '102', label: 'Everyday Smart Access', institution: 'CommBank', account_reference: 'bank:cba-7781', balance: 2400 },
     { id: '103', label: 'Cash wallet', institution: null, account_reference: null, balance: 75 },
   ];
   app.locals.previewAddedTransaction = (id) => txAdded.find((row) => String(row.id) === id);
   const txCats = new Map();
   const txAccount = (t) => {
     if (t.category === 'Cafes') return null; // manual entries
-    if (t.category_group === 'Income' || t.description.startsWith('Transfer to savings')) return 'basiq:ing-0412';
-    return 'basiq:cba-7781';
+    if (t.category_group === 'Income' || t.description.startsWith('Transfer to savings')) return 'bank:ing-0412';
+    return 'bank:cba-7781';
   };
   const txRows = (req) => [...txAdded, ...previewTransactions().map((t, i) => ({
     ...t,
@@ -739,13 +732,11 @@ app.get('/api/v1/alerts', (req, res) => res.json({
 app.get('/api/v1/notifications', (_req, res) => res.json([]));
 app.get('/api/v1/notification-prefs', (_req, res) => res.json({}));
 app.get('/api/v1/advisor/memory', (_req, res) => res.json({ memory: null, customInstructions: null }));
-// ?banks=live on the page URL previews the live Basiq connect step.
 // HEL-117 — a completed mock run for the Transactions bank sync notice.
 app.get('/api/v1/import-runs/:id', (req, res) => {
   if (req.params.id !== '1') return res.status(404).json({ error: 'Import run not found' });
   res.json({ import_run: { id: '1', status: 'succeeded' } });
 });
-app.get('/api/v1/basiq/status', (req, res) => res.json({ connected: false, live: /banks=live/.test(req.headers.referer || '') }));
 app.patch('/api/v1/profile', express.json(), (req, res) => res.json({ ...req.body, ok: true }));
 // ─── HEL-42 mock: account "⋯" menu (Rename / Show in net worth) ─────────────
 app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) => {

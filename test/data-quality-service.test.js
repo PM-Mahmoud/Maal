@@ -20,7 +20,7 @@ async function main() {
         assert.equal(userId, 7);
         return [{ id: 1, basiq_id: 'txn-1', amount: null, post_date: '2026-07-01' }];
       },
-      listBasiqAccountsForQuality: async () => [
+      listProviderAccountsForQuality: async () => [
         { id: 2, source: 'basiq', account_reference: 'basiq:2', balance: 100, updated_at: null },
       ],
       syncFindings: async (userId, findings, checkCodes, options) => {
@@ -33,14 +33,14 @@ async function main() {
     });
 
     const result = await service.run(7, {
-      trigger: 'basiq_sync',
+      trigger: 'provider_sync',
       now: '2026-07-30T00:00:00Z',
     });
     assert.equal(result.status, 'critical');
     assert.deepStrictEqual(result.checked, { transactions: 1, accounts: 1 });
     assert.equal(persisted.userId, 7);
     assert.deepStrictEqual(persisted.checkCodes, ALL_CHECKS);
-    assert.equal(persisted.options.trigger, 'basiq_sync');
+    assert.equal(persisted.options.trigger, 'provider_sync');
     assert.deepStrictEqual(
       persisted.findings.map((item) => item.check_code).sort(),
       ['account.missing_freshness', 'transaction.invalid_amount']
@@ -53,7 +53,7 @@ async function main() {
       getTransactionsForQuality: async () => [
         { id: 1, basiq_id: 'txn-1', amount: -20, post_date: '2026-07-01' },
       ],
-      listBasiqAccountsForQuality: async () => [
+      listProviderAccountsForQuality: async () => [
         { id: 2, source: 'basiq', account_reference: 'basiq:2', balance: 100, updated_at: '2026-07-29T00:00:00Z' },
       ],
       syncFindings: async (_userId, findings) => {
@@ -71,7 +71,7 @@ async function main() {
   await test('health reads remain scoped to the supplied user', async () => {
     const service = createDataQualityService({
       getTransactionsForQuality: async () => [],
-      listBasiqAccountsForQuality: async () => [],
+      listProviderAccountsForQuality: async () => [],
       syncFindings: async () => null,
       getDataHealth: async (userId) => ({ userId, status: 'healthy' }),
       recordDataQualityFailure: async () => null,
@@ -84,7 +84,7 @@ async function main() {
     let persistedChecks;
     const service = createDataQualityService({
       getTransactionsForQuality: async () => [],
-      listBasiqAccountsForQuality: async () => [],
+      listProviderAccountsForQuality: async () => [],
       syncFindings: async (_userId, _findings, checks, options) => {
         persistedChecks = checks;
         persistedOptions = options;
@@ -108,15 +108,15 @@ async function main() {
     let recorded;
     const service = createDataQualityService({
       getTransactionsForQuality: async () => [],
-      listBasiqAccountsForQuality: async () => [],
+      listProviderAccountsForQuality: async () => [],
       syncFindings: async () => null,
       getDataHealth: async () => null,
       recordDataQualityFailure: async (userId, options) => { recorded = { userId, options }; },
     });
-    await service.recordFailure(10, { trigger: 'basiq_sync', message: 'database unavailable' });
+    await service.recordFailure(10, { trigger: 'provider_sync', message: 'database unavailable' });
     assert.deepStrictEqual(recorded, {
       userId: 10,
-      options: { trigger: 'basiq_sync', message: 'database unavailable' },
+      options: { trigger: 'provider_sync', message: 'database unavailable' },
     });
   });
 

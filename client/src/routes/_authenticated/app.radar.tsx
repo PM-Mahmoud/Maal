@@ -37,7 +37,6 @@ function RadarPage() {
   const [templateId, setTemplateId] = useState<string | undefined>(undefined);
   const [templateSlug, setTemplateSlug] = useState<string | undefined>(undefined);
   const [notifyEmail, setNotifyEmail] = useState(true);
-  const [notifySms, setNotifySms] = useState(false);
   const [frequency, setFrequency] = useState<typeof FREQS[number]>("daily");
   const [time, setTime] = useState("09:00");
   const [busy, setBusy] = useState(false);
@@ -103,7 +102,7 @@ function RadarPage() {
     setBusy(true);
     setLimit(null);
     try {
-      await create({ data: { prompt: prompt.trim(), template: (templateSlug as any), frequency, notify_email: notifyEmail, notify_sms: notifySms, time_aest: time } } as any);
+      await create({ data: { prompt: prompt.trim(), template: (templateSlug as any), frequency, notify_email: notifyEmail, time_aest: time } } as any);
       setPrompt(""); setTemplateId(undefined); setTemplateSlug(undefined);
       setToast("Radar created. We'll email you when something changes.");
       setTimeout(() => setToast(null), 3500);
@@ -192,10 +191,6 @@ function RadarPage() {
                   <input type="checkbox" checked={notifyEmail} onChange={(e) => setNotifyEmail(e.target.checked)} className="accent-[var(--mh-ink)]" />
                   Email
                 </label>
-                <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <input type="checkbox" checked={notifySms} onChange={(e) => setNotifySms(e.target.checked)} className="accent-[var(--mh-ink)]" />
-                  SMS
-                </label>
                 <div className="flex border border-border rounded-[8px] overflow-hidden">
                   {FREQS.map((f) => (
                     <button key={f} type="button" onClick={() => setFrequency(f)}
@@ -259,7 +254,7 @@ function RadarPage() {
                         <p className="text-[12.5px] text-foreground line-clamp-2">{a.prompt ?? a.kind}</p>
                         <div className="flex items-center justify-between mt-1.5">
                           <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                            {a.frequency} · {a.time_aest}{a.notify_email ? " · Email" : ""}{a.notify_sms ? " · SMS" : ""}
+                            {a.frequency} · {a.time_aest}{a.notify_email ? " · Email" : ""}
                           </span>
                           <div className="flex items-center gap-2">
                             <button onClick={() => evalOne(a.id)} disabled={evalBusy !== null}

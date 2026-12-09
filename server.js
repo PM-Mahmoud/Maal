@@ -130,10 +130,9 @@ app.get('/health', async (_req, res) => {
     status: 'healthy',
     db: true,
     integrations: {
-      basiq: !!(process.env.BASIQ_API_KEY || '').trim(),
-      lunchflow: !!((process.env.LUNCHFLOW_CLIENT_ID || '').trim()
-        && (process.env.LUNCHFLOW_CLIENT_SECRET || '').trim()
         && (process.env.PROVIDER_TOKEN_ENCRYPTION_KEY || '').trim()),
+      bankfeedA: require('./services/bankfeed-a').isConfigured(),
+      bankfeedB: require('./services/bankfeed-b').isConfigured(),
       advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY || '').trim()),
       azure: !!((process.env.AZURE_OPENAI_API_KEY || '').trim() && (process.env.AZURE_OPENAI_ENDPOINT || '').trim() && (process.env.AZURE_OPENAI_DEPLOYMENT || '').trim()),
       stripe: !!(process.env.STRIPE_SECRET_KEY || '').trim(),
@@ -190,7 +189,7 @@ function checkCronSecret(req, envName) {
 // ─── Radar cron sweep ──────────────────────────────────────────────────────
 // Hit by an external scheduler (e.g. cron-job.org) on whatever cadence you
 // like, e.g. hourly, with header: Authorization: Bearer <RADAR_CRON_SECRET>.
-// Evaluates every radar whose frequency interval has elapsed and emails/SMSes
+// Evaluates every radar whose frequency interval has elapsed and emails
 // alerts. Protected by a shared secret; returns 403 if unset or mismatched.
 app.get('/internal/radar/run', async (req, res) => {
   if (!checkCronSecret(req, 'RADAR_CRON_SECRET')) return res.status(403).json({ error: 'forbidden' });
@@ -259,40 +258,6 @@ app.get('/internal/digest/run', async (req, res) => {
   }
 });
 
-// ─── Inbound SMS webhook (PR 10) — DORMANT until Twilio is provisioned ──────
-// POST /webhooks/twilio/sms. Feature-flagged off by default (TWILIO_INBOUND_ENABLED
-// !== 'true') so it is a no-op until Mahmoud provisions a full Twilio account +
-// AU inbound number. When enabled: verify the Twilio signature, match the sender
-// to a user, run advisor.chat (metered against the advisor-message budget), and
-// reply via TwiML. Unknown senders get a canned reply. Body is the urlencoded
-// form Twilio POSTs (parsed by the global urlencoded middleware).
-app.post('/webhooks/twilio/sms', async (req, res) => {
-  const { buildTwiml, validateTwilioSignature } = require('./lib/twilio-sms');
-  const respondTwiml = (messages) => res.type('text/xml').send(buildTwiml(messages));
-
-  // Dormant unless explicitly enabled — return empty TwiML so Twilio doesn't error.
-  if ((process.env.TWILIO_INBOUND_ENABLED || '').trim() !== 'true') {
-    return respondTwiml([]);
-  }
-
-  try {
-    const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
-    const signature = req.get('X-Twilio-Signature') || '';
-    const url = (process.env.TWILIO_WEBHOOK_URL || '').trim()
-      || `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-    if (!validateTwilioSignature(authToken, url, req.body || {}, signature)) {
-      return res.status(403).type('text/xml').send(buildTwiml([]));
-    }
-
-    const { handleInboundSms } = require('./services/sms');
-    const { messages } = await handleInboundSms({ from: req.body.From, body: req.body.Body });
-    return respondTwiml(messages);
-  } catch (e) {
-    console.error('[twilio] inbound SMS failed:', safeError(e));
-    return respondTwiml(['Sorry — something went wrong handling your message. Please try again shortly.']);
-  }
-});
-
 // (Static assets are served earlier, before the session middleware — see above.)
 
 // ─── Route mounts ──────────────────────────────────────────────────────────
@@ -314,8 +279,7 @@ app.use(require('./routes/feedback'));
 app.use('/dashboard', require('./routes/dashboard-redirect'));
 
 app.use('/billing', require('./routes/billing'));
-app.use('/basiq', require('./routes/basiq'));
-app.use('/lunchflow', require('./routes/lunchflow'));
+app.use(require('./routes/bank-feeds'));
 app.use('/onboarding', require('./routes/onboarding-redirect'));
 app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));
@@ -475,8 +439,8 @@ const fs = require('fs');
 const appRoutes = require('./lib/app-routes');
 const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, 'public', 'app', 'route-manifest.json'));
 app.use('*', (req, res, next) => {
-  // Skip API, dashboard (EJS), billing, basiq, score, onboarding, admin paths
-  const skip = ['/api/', '/dashboard', '/billing', '/basiq', '/onboarding', '/score', '/login', '/signup', '/logout', '/forgot-password', '/reset-password', '/verify-email', '/admin', '/health', '/feedback', '/internal'];
+  // Skip API, dashboard (EJS), billing, score, onboarding, admin paths
+  const skip = ['/api/', '/dashboard', '/billing', '/onboarding', '/score', '/login', '/signup', '/logout', '/forgot-password', '/reset-password', '/verify-email', '/admin', '/health', '/feedback', '/internal'];
   if (skip.some(p => req.originalUrl.startsWith(p))) return next();
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
