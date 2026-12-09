@@ -2,15 +2,17 @@ const { safeError } = require('../lib/safe-log');
 const os = require('os');
 const jobs = require('../db/background-jobs');
 const { createBackgroundWorker } = require('../services/background-worker');
+const { bankfeedAImportHandler, bankfeedBImportHandler } = require('../services/bankfeed-import-job');
 
 const worker = createBackgroundWorker({
   jobs,
   workerId: process.env.WORKER_ID || `${os.hostname()}:${process.pid}`,
   queues: ['imports', 'monitoring'],
   leaseSeconds: Number(process.env.WORKER_LEASE_SECONDS) || 60,
-  // Register provider import handlers here, keyed by job type, e.g.
-  //   `${providerId}_import`: createProviderImportHandler({ provider, sync }).
-  handlers: {},
+  handlers: {
+    bankfeed_a_import: bankfeedAImportHandler,
+    bankfeed_b_import: bankfeedBImportHandler,
+  },
 });
 
 let stopping = false;
