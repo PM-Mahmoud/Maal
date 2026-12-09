@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <h1>Radar</h1>
-    <div class="sub">Tell Maal what to watch. It checks on schedule and alerts you by email or SMS.</div>
+    <div class="sub">Tell Maal what to watch. It checks on schedule and alerts you by email.</div>
   </div>
 </div>
 
@@ -28,7 +28,7 @@
             <div class="row-main"><%= r.prompt %></div>
             <div class="row-sub">
               <%= r.frequency %> ·
-              <%= [r.notify_email ? 'email' : null, r.notify_sms ? 'SMS' : null].filter(Boolean).join(' + ') || 'no alerts' %>
+              <%= [r.notify_email ? 'email' : null].filter(Boolean).join(' + ') || 'no alerts' %>
               <% if (r.last_run_at) { %> · last checked <%= new Date(r.last_run_at).toLocaleDateString('en-AU', {day:'numeric',month:'short'}) %><% if (r.last_alerted) { %> <span class="chip chip-warn">alerted</span><% } %><% } %>
             </div>
             <% if (r.last_result) { %><div class="row-sub" style="margin-top:0.3rem; white-space:normal; color:var(--fg-muted);"><%= r.last_result %></div><% } %>
@@ -92,7 +92,6 @@
         <label>Notify me</label>
         <div style="display:flex; gap:1.2rem; font-size:0.84rem; color:var(--fg-muted);">
           <label style="display:flex; gap:0.4rem; align-items:center; font-weight:400;"><input type="checkbox" id="radar-email" checked style="width:auto;"> Email</label>
-          <label style="display:flex; gap:0.4rem; align-items:center; font-weight:400;"><input type="checkbox" id="radar-sms" style="width:auto;"> SMS</label>
         </div>
       </div>
       <div class="field">

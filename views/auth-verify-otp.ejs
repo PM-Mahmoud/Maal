@@ -3,7 +3,7 @@
   //   purpose 'verify' — confirming a new account's email (sign-up)
   //   purpose 'login'  — passwordless sign-in or email two-factor at sign-in
   // A future authenticator-app (TOTP) step can reuse it by passing its own
-  // heading / subtitle / action / submitLabel and resend:false, sms:false.
+  // heading / subtitle / action / submitLabel and resend:false.
   // Locals: email, error, purpose, and the optional overrides above.
   const purpose = locals.purpose || 'verify';
   const isLogin = purpose === 'login';
@@ -11,7 +11,6 @@
   const submitLabel = locals.submitLabel || (isLogin ? 'Sign in' : 'Verify email');
   const action = locals.action || '/verify-email';
   const allowResend = locals.resend !== false;
-  const allowSms = locals.sms !== undefined ? !!locals.sms : !isLogin;
   const email = locals.email || '';
 %><!DOCTYPE html>
 <html lang="en">
@@ -46,9 +45,6 @@
         <button type="button" class="v2-linkbtn" id="btn-resend" hidden>Resend code</button>
         <span id="resend-status" class="v2-status" aria-live="polite"></span>
       </p>
-      <% } %>
-      <% if (allowSms) { %>
-      <p class="v2-switch">No email? <button type="button" class="v2-linkbtn" id="btn-sms">Text me a code instead</button> <span id="sms-status" class="v2-status" aria-live="polite"></span></p>
       <% } %>
     </div>
   </main>
@@ -95,18 +91,6 @@
       });
     }
 
-    var sms = document.getElementById('btn-sms');
-    if (sms) {
-      var smsStatus = document.getElementById('sms-status');
-      sms.addEventListener('click', function () {
-        sms.disabled = true;
-        smsStatus.textContent = 'Sending…';
-        post('/resend-otp-sms').then(function (d) {
-          smsStatus.textContent = d.ok ? 'Code sent to your phone.' : (d.error || 'Couldn’t send a text.');
-          setTimeout(function () { sms.disabled = false; }, d.ok ? 30000 : 0);
-        }).catch(function () { smsStatus.textContent = 'Something went wrong.'; sms.disabled = false; });
-      });
-    }
     boxes.focus();
   })();
   </script>

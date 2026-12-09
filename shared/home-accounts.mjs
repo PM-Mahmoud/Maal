@@ -44,7 +44,7 @@ export function buildHomeAccounts(rows = {}) {
     // Linked providers can replace row IDs on every sync. Use their stable
     // reference for history while retaining the UI's existing filter IDs.
     const reference = String(row.account_reference || "");
-    const historyKey = /^(basiq|lunchflow):[A-Za-z0-9_-]+$/.test(reference) ? reference : id;
+    const historyKey = /^(?!(?:cash|investment|debt|super|property|other|manual):)[a-z][a-z0-9_-]*:[A-Za-z0-9_-]+$/.test(reference) ? reference : id;
     out.push({ id, historyKey, kind, name, institution: institution || null, categories: c, balance, ...extra });
   };
   for (const r of rows.cash || []) {

@@ -16,11 +16,11 @@ async function test(name, fn) {
 }
 
 const ROWS = [
-  { id: 1, description: 'Woolworths Metro', amount: '-92.35', post_date: '2026-11-20', category_group: 'Food & Dining', category: 'Groceries', account_reference: 'basiq:cba1' },
-  { id: 2, description: 'Salary — Acme Pty Ltd', amount: 3650, post_date: '2026-11-15', category_group: 'Income', category: 'Salary & wages', account_reference: 'basiq:ing1' },
-  { id: 3, description: 'Netflix', amount: -18.99, post_date: '2026-11-06', category_group: 'Recurring & Subscriptions', account_reference: 'basiq:cba1' },
+  { id: 1, description: 'Woolworths Metro', amount: '-92.35', post_date: '2026-11-20', category_group: 'Food & Dining', category: 'Groceries', account_reference: 'bank:cba1' },
+  { id: 2, description: 'Salary — Acme Pty Ltd', amount: 3650, post_date: '2026-11-15', category_group: 'Income', category: 'Salary & wages', account_reference: 'bank:ing1' },
+  { id: 3, description: 'Netflix', amount: -18.99, post_date: '2026-11-06', category_group: 'Recurring & Subscriptions', account_reference: 'bank:cba1' },
   { id: 4, description: 'Café Sydney', amount: -0.1, post_date: '2026-10-31T09:00:00.000Z', category_group: 'Food & Dining', category: 'Cafes' },
-  { id: 5, description: 'Rent', amount: -1950, post_date: '2026-10-03', category_group: 'Housing', account_reference: 'basiq:cba1' },
+  { id: 5, description: 'Rent', amount: -1950, post_date: '2026-10-03', category_group: 'Housing', account_reference: 'bank:cba1' },
   { id: 6, description: 'Refund', amount: 0.2, post_date: '2026-06-30' },
 ];
 
@@ -36,7 +36,7 @@ const ROWS = [
   });
 
   await test('accountKey falls back to manual', () => {
-    assert.strictEqual(m.accountKey(ROWS[0]), 'basiq:cba1');
+    assert.strictEqual(m.accountKey(ROWS[0]), 'bank:cba1');
     assert.strictEqual(m.accountKey(ROWS[3]), 'manual');
     assert.strictEqual(m.accountKey({ account_reference: '  ' }), 'manual');
   });
@@ -67,7 +67,7 @@ const ROWS = [
     assert.deepStrictEqual(ids({ from: '2026-11-01', to: '2026-11-30' }), [1, 2, 3]);
     assert.deepStrictEqual(ids({ to: '2026-10-31' }), [4, 5, 6]); // timestamp day counts
     assert.deepStrictEqual(ids({ accounts: ['manual'] }), [4, 6]);
-    assert.deepStrictEqual(ids({ accounts: ['basiq:ing1', 'manual'] }), [2, 4, 6]);
+    assert.deepStrictEqual(ids({ accounts: ['bank:ing1', 'manual'] }), [2, 4, 6]);
     assert.deepStrictEqual(ids({ groups: ['Food & Dining'] }), [1, 4]);
     assert.deepStrictEqual(ids({ groups: ['Other'] }), [6]);
     assert.deepStrictEqual(ids({ type: 'income' }), [2, 6]);
@@ -330,9 +330,9 @@ const ROWS = [
     const today = new Date(2026, 11, 4);
     assert.deepStrictEqual(m.filterChips(m.emptyFilters(), { today }), []);
     const f = { ...m.emptyFilters(), query: 'ignored', groups: ['Food & Dining', 'Shopping'], min: 100, merchants: ['Woolworths'],
-      tags: ['2'], accounts: ['basiq:cba1'], type: 'expense', visibility: 'hidden', review: 'unreviewed',
+      tags: ['2'], accounts: ['bank:cba1'], type: 'expense', visibility: 'hidden', review: 'unreviewed',
       from: '2026-12-01', to: '2026-12-04' };
-    const chips = m.filterChips(f, { today, accountLabel: (k) => (k === 'basiq:cba1' ? 'CommBank ••7781' : k), tagLabel: (id) => (id === '2' ? 'Tax deductible' : id) });
+    const chips = m.filterChips(f, { today, accountLabel: (k) => (k === 'bank:cba1' ? 'CommBank ••7781' : k), tagLabel: (id) => (id === '2' ? 'Tax deductible' : id) });
     assert.deepStrictEqual(chips.map((c) => c.label), [
       'Date: This month', 'Account: CommBank ••7781', 'Category: Food & Dining', 'Category: Shopping',
       'Merchant: Woolworths', 'Tag: Tax deductible', 'Amount: over $100', 'Type: Money out', 'Hidden only', 'Not reviewed',

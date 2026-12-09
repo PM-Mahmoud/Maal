@@ -82,50 +82,6 @@ test('generic handler ignores forged source and account_reference', async (t) =>
   assert.doesNotMatch(calls[1].sql.split('WHERE')[0], /source/);
 });
 
-test('Lunch Flow getTransactions rejects a malformed 200 instead of returning an empty list', async () => {
-  process.env.LUNCHFLOW_CLIENT_ID = 'x'; process.env.LUNCHFLOW_CLIENT_SECRET = 'y';
-  delete require.cache[require.resolve('../services/lunchflow')];
-  const lunchflow = require('../services/lunchflow');
-  const realFetch = global.fetch;
-  try {
-    for (const body of [{}, { error: 'oops' }, { transactions: 'nope' }, null]) {
-      global.fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
-      await assert.rejects(() => lunchflow.getTransactions('a1', 'tok'), /malformed/);
-    }
-    global.fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ transactions: [] }) });
-    assert.deepEqual(await lunchflow.getTransactions('a1', 'tok'), []);
-  } finally { global.fetch = realFetch; }
-});
-
-test('Lunch Flow sync skips stale cleanup for accounts with unmappable transactions', async () => {
-  const { createSyncService } = require('../services/lunchflow-sync');
-  const seen = {};
-  const sync = createSyncService({
-    provider: {
-      getAccounts: async () => [{ id: 'a1' }, { id: 'a2' }],
-      getBalance: async () => ({ amount: 1, currency: 'AUD' }),
-      getTransactions: async (id) => (id === 'a1'
-        ? [{ id: 't1', accountId: 'a1', amount: 1, date: '2026-01-01' }]
-        : [{ id: 't2', accountId: 'a2', amount: 1, date: '2026-01-01' }, { amount: 5 }]),
-    },
-    connectionStore: { getConnection: async () => ({ access_token: 't' }) },
-    accountStore: {
-      replaceAccounts: async () => {},
-      promoteCanonicalAccounts: async () => ({}),
-    },
-    transactionStore: { upsertTransactions: async (_u, _t, options) => { seen.options = options; return {}; } },
-    holdingStore: {},
-  });
-  await sync(1);
-  assert.deepEqual(seen.options.accountReferences, ['lunchflow:a1']);
-});
-
-test('Lunch Flow stale holding cleanup never expires household allocations', () => {
-  const source = fs.readFileSync(path.join(__dirname, '../db/lunchflow-import.js'), 'utf8');
-  const stmt = source.match(/UPDATE ownership_interests SET effective_to=\$3[\s\S]*?`/)[0];
-  assert.match(stmt, /household_id IS NULL/);
-});
-
 test('re-submitting a partner manifest resets sandbox certification and approval', async (t) => {
   const calls = [];
   t.mock.method(pool, 'query', async (sql) => { calls.push(sql); return { rows: [{ id: 1 }] }; });

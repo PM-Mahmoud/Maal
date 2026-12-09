@@ -34,7 +34,7 @@ Career-agnostic and values-agnostic — built for all Australians.
 - `client/src/lib/` — page-level functions (advisor, alerts, goals, etc.)
 - `routes/api.js` — JSON REST API consumed by the React SPA
 - `routes/dashboard.js` — Express EJS routes (still used for some server-side features)
-- `services/` — external integrations (advisor AI, Basiq, Finnhub, Bing, email, SMS)
+- `services/` — external integrations (advisor AI, Finnhub, Bing, email) and provider-neutral import plumbing
 - `migrations/` — timestamped JS migration files, run by `migrate.js` on deploy
 
 ---
@@ -58,21 +58,21 @@ Same session is used by both `/api/*` and `/dashboard/*` routes.
 ```js
 app.use('*', (req, res) => res.sendFile('public/app/index.html'));
 ```
-(After skipping `/api/`, `/dashboard/`, `/basiq/`, `/billing/`, etc.)
+(After skipping `/api/`, `/dashboard/`, `/billing/`, etc.)
 
 ---
 
 ## Database Tables (Neon PostgreSQL)
 
 ### Auth & Sessions
-- `users` — email, password_hash, provider, plan, basiq_user_id, two_factor_enabled
+- `users` — email, password_hash, provider, plan, two_factor_enabled (the legacy `basiq_user_id` column is retained but unused)
 - `session` — express-session store (connect-pg-simple)
 
 ### User Data
 - `user_profiles` — onboarding data, financial preferences, age_band, cash_savings, monthly_expenses
 - `financial_scores` — score history (financial_health, super_health, ethical_score [legacy column retained for non-destructive compat; not surfaced in UI])
 - `recommendations` — personalised action items
-- `linked_accounts` — Basiq-synced accounts (institution, balance, account_reference)
+- `linked_accounts` — bank-feed accounts (institution, balance, account_reference). Rows from the retired providers stay as read-only history
 
 ### Asset/Liability Tables (migration 1750800000000 — NEW)
 - `cash_accounts` — bank/brokerage accounts (label, balance, source, account_reference)
@@ -86,7 +86,7 @@ app.use('*', (req, res) => res.sendFile('public/app/index.html'));
 ### Features
 - `goals` — financial goals (CRUD)
 - `vault_files` — uploaded documents (bytea, multer, 10MB cap)
-- `transactions` — bank transactions (Basiq-synced + manual)
+- `transactions` — bank transactions (manual, imported and historical bank-feed rows)
 - `radars` + `radar_events` — watch conditions + AI evaluation results
 - `research_reports` — AI-generated research reports
 - `net_worth_snapshots` — daily portfolio snapshots per user
@@ -105,7 +105,7 @@ app.use('*', (req, res) => res.sendFile('public/app/index.html'));
 |---|---|---|
 | `/app` | `app.index.tsx` | Dashboard with KPI tiles, sparklines, AI ask bar |
 | `/app/advisor` | `app.advisor.index.tsx` + `app.advisor.$threadId.tsx` | AI chat (threads in localStorage) |
-| `/app/assets` | `app.assets.tsx` | Add/edit/delete assets & liabilities, Basiq connect |
+| `/app/assets` | `app.assets.tsx` | Add/edit/delete assets & liabilities |
 | `/app/goals` | `app.goals.tsx` | Financial goals CRUD |
 | `/app/radar` | `app.radar.tsx` | AI watch conditions (Radar) |
 | `/app/research` | `app.research.tsx` | AI research reports |
@@ -132,12 +132,8 @@ app.use('*', (req, res) => res.sendFile('public/app/index.html'));
 - `POST /api/v1/advisor/message` — send message, get AI reply (uses services/advisor.js)
 - `GET /api/v1/advisor/status` — `{ live: bool }` — is AI configured?
 
-### Basiq (Open Banking)
-- `GET /api/v1/basiq/status` — `{ connected: bool, live: bool }`
-- `POST /api/v1/basiq/sync` — sync accounts + transactions, mirrors to `cash_accounts`
-- `GET /basiq/connect` — redirect to Basiq consent UI (starts CDR flow)
-- `GET /basiq/callback` — post-consent, pulls accounts
-- `GET /basiq/sync` — manual sync redirect (legacy EJS route)
+### Bank feeds
+Bank connections are not available yet (the previous providers were removed). `/app/accounts/connect` shows a "coming soon" state and the manual account flow. Provider-neutral plumbing stays: `lib/provider-adapter-contract.js`, `services/provider-import-job.js`, `services/provider-token-crypto.js`, `GET /api/v1/import-runs/:id` and `GET /api/v1/connection-health?provider=<id>`.
 
 ### Markets
 - `GET /api/v1/markets/indices` — global indices (Finnhub)
@@ -160,13 +156,11 @@ app.use('*', (req, res) => res.sendFile('public/app/index.html'));
 | Azure OpenAI (preferred) | `AZURE_OPENAI_ENDPOINT`, `_API_KEY`, `_DEPLOYMENT`, `_API_VERSION` | Advisor chat, Research, Radar evaluation |
 | OpenAI-compatible fallback | `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | Same (e.g. Groq, Together AI) |
 | Groq fallback | `GROQ_API_KEY` | Same |
-| Basiq (CDR open banking) | `BASIQ_API_KEY` | Bank account connections, transactions |
 | Finnhub | `FINNHUB_API_KEY` | Market data, movers, company news |
 | Bing Search | `BING_SEARCH_KEY` | Research grounding |
 | Stripe | `STRIPE_SECRET_KEY` | Subscriptions (Free/Pro/Max) |
 | Neon PostgreSQL | `DATABASE_URL` | Everything |
 | Polsia Email Proxy | `POLSIA_EMAIL_PROXY_URL`, `POLSIA_API_KEY` | Transactional email |
-| Twilio | `TWILIO_*` | SMS alerts |
 
 **Check integration health:** `GET /health` returns boolean flags for each.
 
@@ -202,11 +196,11 @@ The KPI sparklines on the dashboard (`KpiSparkline` in `Dashboard.tsx`) mark the
 - Provider-agnostic AI advisor (Azure → Groq → DeepSeek fallback)
 - Maal Score engine (`lib/maal-score.js`) — 5 pillars (savings 25%, debt 25%, super 20%, trajectory 15%, protection 15%)
 - RAG knowledge base (pgvector, 39 AU financial articles)
-- Basiq CDR open banking integration
+- Bank-feed integration (since removed; see the bank-feed note above)
 - Stripe checkout with plan persistence
 - Real-time market data (Finnhub movers, indices, news)
 - AI Research reports (Finnhub + Bing → Azure synthesis)
-- AI Radar (scheduled watch conditions, email/SMS alerts)
+- AI Radar (scheduled watch conditions, email alerts)
 
 ### Phase 4 — React SPA Migration (June 2026)
 - Replaced EJS frontend with Lovable-built React 19 SPA (TanStack Router + shadcn/ui)
@@ -220,7 +214,6 @@ The KPI sparklines on the dashboard (`KpiSparkline` in `Dashboard.tsx`) mark the
 - **Chart upgrades:** actual/projected toggle, x-axis date ticks, expand button always visible, entry markers on sparklines
 - **Real asset CRUD:** migration + API for all 7 asset tables; dashboard numbers now reflect actual entries
 - **AI advisor fixed:** new `/api/v1/advisor/message` JSON endpoint (no redirect, works cross-origin within same domain)
-- **Basiq reconnected:** live connect/sync buttons in Assets page, synced accounts mirror to `cash_accounts`
 
 ---
 
