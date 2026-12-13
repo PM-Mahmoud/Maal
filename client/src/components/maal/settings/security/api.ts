@@ -40,3 +40,23 @@ export async function fetchTwoFactor(): Promise<TwoFactorStatus> {
 export const startTwoFactor = (purpose: "enable" | "disable") => call<{ ok: true; sentTo: string; expiresInSeconds: number }>("/start", { purpose });
 export const confirmTwoFactor = (code: string) => call<{ ok: true; enabled: boolean }>("/confirm", { code });
 export const disableTwoFactorWithPassword = (password: string) => call<{ ok: true; enabled: false }>("/disable", { password });
+
+// Recent security events (HEL-284). Worded on the server; newest first.
+export interface SecurityEvent {
+  id: string;
+  type: string;
+  label: string;
+  detail: string | null;
+  outcome: "success" | "failure";
+  network: string | null;
+  device: string | null;
+  at: string;
+}
+
+export async function fetchSecurityEvents(): Promise<{ events: SecurityEvent[]; retentionDays: number }> {
+  const r = await fetch("/api/v1/security/events", { credentials: "include", headers: { Accept: "application/json" } });
+  if (r.status === 401) handleUnauthenticated();
+  if (!r.ok) throw new SecurityError("Could not load your recent activity.", null, r.status);
+  const j = await r.json();
+  return { events: Array.isArray(j.events) ? j.events : [], retentionDays: Number(j.retentionDays) || 0 };
+}

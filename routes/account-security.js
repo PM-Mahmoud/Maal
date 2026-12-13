@@ -67,6 +67,8 @@ function createAccountSecurityRouter({
   generateCode = () => crypto.randomInt(100000, 1000000).toString(),
   limiters = require('../lib/rate-limiters'),
   now = () => Date.now(),
+  securityEvents = require('../lib/security-events'),
+  securityEventsDb = require('../db/security-events'),
 } = {}) {
   const router = express.Router();
 
@@ -154,6 +156,7 @@ function createAccountSecurityRouter({
       const match = await users.findUserByOtp(u.user.email, code);
       if (!match || match.id !== u.user.id) {
         const st = await users.incrementOtpAttempts(u.user.id);
+        securityEvents.record(req, 'two_factor_change_failed', { userId: u.user.id });
         if (lockedUntil(st)) return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
         return res.status(400).json({ error: 'That code isn’t right. Check your email and try again.', code: 'wrong_code' });
       }
@@ -161,6 +164,7 @@ function createAccountSecurityRouter({
       await users.resetOtpAttempts(u.user.id);
       const enable = setup.purpose === 'enable';
       await users.setTwoFactor(u.user.id, enable);
+      securityEvents.record(req, enable ? 'two_factor_enabled' : 'two_factor_disabled', { userId: u.user.id });
       delete req.session.twoFactorSetup;
       res.json({ ok: true, enabled: enable });
     } catch (e) { fail(res, 'confirm', e); }
@@ -180,14 +184,24 @@ function createAccountSecurityRouter({
       const ok = await bcrypt.compare(password, u.passwordHash);
       if (!ok) {
         const st = await users.incrementOtpAttempts(u.user.id);
+        securityEvents.record(req, 'two_factor_change_failed', { userId: u.user.id });
         if (lockedUntil(st)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.', code: 'locked' });
         return res.status(400).json({ error: 'That password isn’t right.', code: 'wrong_password' });
       }
       await users.resetOtpAttempts(u.user.id);
       await users.setTwoFactor(u.user.id, false);
+      securityEvents.record(req, 'two_factor_disabled', { userId: u.user.id });
       delete req.session.twoFactorSetup;
       res.json({ ok: true, enabled: false });
     } catch (e) { fail(res, 'disable', e); }
+  });
+
+  // The member's own recent security events (HEL-284).
+  router.get('/v1/security/events', requireAuth, async (req, res) => {
+    try {
+      const rows = await securityEventsDb.listForUser(req.session.userId, 50);
+      res.json({ events: rows.map(securityEvents.present), retentionDays: securityEventsDb.RETENTION_DAYS });
+    } catch (e) { fail(res, 'events', e); }
   });
 
   return router;

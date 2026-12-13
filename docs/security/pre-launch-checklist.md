@@ -42,7 +42,7 @@ new host before switching DNS.
 | Two-factor cannot be skipped | Pass, automated | `test/two-factor-login.test.js`. |
 | Password reset | Pass, automated | Random token, only its hash stored, single use, expiry (`lib/auth-tokens.js`, `test/reset-flow.test.js`, `test/auth-tokens.test.js`). |
 | Cross-site requests (CSRF) | Pass, automated | Cross-site writes are refused by Fetch Metadata and origin checks in `lib/security-headers.js` (`test/security-headers.test.js`, `test/aikido-web-hardening.test.js`). No CORS headers are sent, so other origins cannot read responses. |
-| Admin area | Pass with a gap | `routes/admin.js` requires `ADMIN_PASSWORD` (timing-safe compare, rate limited). **Gap:** one shared password, no per-person identity or second factor. See open gap 1. |
+| Admin area | Pass with a gap | `routes/admin.js` requires `ADMIN_PASSWORD` (timing-safe compare, rate limited). **Gap:** one shared password, no per-person identity or second factor. HEL-282. |
 | Cron and internal endpoints | Pass, automated | Bearer secret only (`test/cron-auth.test.js`). |
 
 ## Access to each user's data
@@ -84,28 +84,23 @@ new host before switching DNS.
 | Errors shown to users | Pass, manual | Handlers return fixed messages and log through `safeError`; `server.js` has a final error handler. |
 | Outbound webhooks (SSRF) | Pass, automated | Private addresses are refused after DNS lookup (`lib/webhook-http.js`, `test/extensibility.test.js`). |
 | Backups can be restored | Pass, automated | Daily `scripts/verify-backup-restore.js`; see `docs/backup-restore-verification.md`. |
-| Database role | **Open** | Nothing records which database role the app connects as, or whether it is narrower than the owner role. See open gap 2. |
-| Security event log | **Open** | Failed one-time codes are recorded, but there is no single log of sign-ins, password changes, admin access and exports. See open gap 3. |
+| Database role | **Open** | Nothing records which database role the app connects as, or whether it is narrower than the owner role. HEL-283. |
+| Security event log | Pass, automated | Sign-ins, failed sign-ins, sign-outs, password resets, two-step changes, exports, bank connections and admin sign-ins go to `security_events` (`lib/security-events.js`, `test/security-events.test.js`). Members see their own in Settings → Security. Kept 400 days. |
 | Agent guardrails | Pass, automated | `.claude/settings.json` runs `.claude/guards/agent-guard.js` before each agent shell or file call (`test/agent-guard.test.js`). See `docs/security/agent-guardrails.md`. |
 
 ## Open gaps
 
-Found on the 14 December 2026 pass. They have no Linear issues of their own yet
-and are listed on HEL-244.
+Found on the 14 December 2026 pass.
 
-1. **Admin access is one shared password.** `routes/admin.js` checks a single
-   `ADMIN_PASSWORD` and also accepts it over HTTP Basic auth. There is no record
-   of which person used the admin area and no second factor. Suggested fix: an
-   allow-list of named accounts with two-factor required, and drop Basic auth.
-2. **Database role is not recorded.** The web app, worker and migration step
-   share one `DATABASE_URL`. Check which role it is; run the app on a role with
-   table read and write only, keep the owner role for migrations, and give the
-   backup verification job a read-only role. Best done during the hosting move.
-3. **No security event log.** Add an additive, append-only table for sign-ins,
-   password and two-factor changes, resets, admin sign-ins, exports, deletions
-   and bank-connection consent changes, with a retention period.
+1. **Admin access is one shared password** (HEL-282). `routes/admin.js` checks a
+   single `ADMIN_PASSWORD` and also accepts it over HTTP Basic auth. There is no
+   record of which person used the admin area and no second factor.
+2. **Database role is not recorded** (HEL-283). The web app, worker and migration
+   step share one `DATABASE_URL`. Check which role it is; run the app on a role
+   with table read and write only, and keep the owner role for migrations.
 
-Already tracked elsewhere: git-history secret scan (HEL-261).
+Also tracked: git-history secret scan (HEL-261), error and uptime alerting
+(HEL-285), a shared store for rate limits (HEL-286).
 
 ## Hosting move
 

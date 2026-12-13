@@ -75,3 +75,11 @@
 .mst-privacy-link { justify-self: start; padding: 0; font-size: 14.5px; }
 .mst-privacy .mst-method { align-items: flex-start; }
 .mst-privacy .mst-method-icon svg { width: 17px; height: 17px; }
+
+/* Settings → Recent activity (HEL-284). */
+.mst-activity-list { list-style: none; margin: 0; padding: 0; }
+.mst-activity .mst-method { align-items: flex-start; }
+.mst-activity .mst-method-icon svg { width: 17px; height: 17px; }
+.mst-activity .mst-method-text { overflow-wrap: anywhere; }
+.mst-activity .mst-method.is-failure .mst-method-icon { background: #FFF4F2; color: var(--mst-bad); }
+html.dark .mst-activity .mst-method.is-failure .mst-method-icon { background: #3A1714; color: #F7B5AC; }

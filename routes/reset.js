@@ -83,6 +83,7 @@ async function submitReset(req, res) {
   const hash = await bcrypt.hash(password, 12);
   const user = await users.consumeResetToken(tokenHash, hash);
   if (!user) return render(res, { token: '', error: INVALID_LINK });
+  require('../lib/security-events').record(req, 'password_reset', { userId: user.id });
   // Second sweep for any session started with the old password while the new
   // one was hashing. Best effort: the sweep above already succeeded.
   sessions.destroyUserSessions(user.id, keepSid)

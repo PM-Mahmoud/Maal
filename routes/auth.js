@@ -21,6 +21,7 @@ const { hashIp, lockMessage } = require('../lib/otp-lockout');
 const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
+const securityEvents = require('../lib/security-events');
 const { requestSignup } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
@@ -96,7 +97,10 @@ router.post('/login', authLimiter,
 
     const { email, password } = req.body;
     const user = await verifyPasswordLogin(email, password);
-    if (!user) return renderLogin(req, res, { error: LOGIN_ERROR, email });
+    if (!user) {
+      securityEvents.record(req, 'sign_in_failed', { email, method: 'password' });
+      return renderLogin(req, res, { error: LOGIN_ERROR, email });
+    }
 
     // Check email verified
     if (!user.email_verified) {
@@ -129,6 +133,7 @@ router.post('/login', authLimiter,
 
     await resetFailedAttempts(user.id);
     await recordLogin(user.id, getIp(req));
+    securityEvents.record(req, 'sign_in', { userId: user.id, method: 'password' });
 
     // SECURITY: regenerate session ID before writing auth state (prevents session fixation)
     const pendingLink = req.session.pendingGoogleLink || null;
@@ -294,6 +299,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
 
   const user = await findUserByOtp(email, code.trim());
   if (!user) {
+    if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
     return renderOtp(req, res, { email, error: 'Invalid or expired code. Check your email or request a new code.' });
   }
 
@@ -308,6 +314,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   await markEmailVerified(user.id);
   await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
+  securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
   const isPasswordlessLogin = req.session.otpPurpose === 'login';
@@ -465,6 +472,7 @@ router.post('/api/account/delete', async (req, res) => {
 
 
 function logout(req, res) {
+  if (req.session.userId) securityEvents.record(req, 'sign_out', { userId: req.session.userId });
   req.session.destroy((err) => {
     if (err) console.error('[logout] session destroy failed:', safeError(err));
     clearSessionCookie(res);

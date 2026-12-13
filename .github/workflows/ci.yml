@@ -101,6 +101,7 @@ jobs:
       - run: npm run test:integrity-db
       - run: npm run test:collaboration-db
       - run: npm run test:stripe-events-db
+      - run: npm run test:security-events-db
 
   secret-scan:
     name: Secret scan

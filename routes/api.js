@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const { findUserById } = require('../db/users');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
+const securityEvents = require('../lib/security-events');
 const { requestSignup } = require('../services/signup-verification');
 const pool = require('../db/pool');
 const multer = require('multer');
@@ -40,7 +41,10 @@ router.post('/auth/login', authLimiter, async (req, res) => {
   }
   try {
     const user = await verifyPasswordLogin(email.toLowerCase().trim(), password);
-    if (!user) return res.status(401).json({ error: LOGIN_ERROR });
+    if (!user) {
+      securityEvents.record(req, 'sign_in_failed', { email, method: 'password' });
+      return res.status(401).json({ error: LOGIN_ERROR });
+    }
     // HEL-232: match the form login. An unverified address finishes signup
     // verification first; a 2FA account needs its emailed code. Either way the
     // code is sent now and /verify-email completes the sign-in.
@@ -61,6 +65,7 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     }
     await resetFailedAttempts(user.id);
     await _recordLogin(user.id, req.ip);
+    securityEvents.record(req, 'sign_in', { userId: user.id, method: 'password' });
     // SECURITY: regenerate session ID to prevent fixation
     await new Promise((resolve, reject) => req.session.regenerate(e => e ? reject(e) : resolve()));
     req.session.userId = user.id;
@@ -97,6 +102,7 @@ router.post('/auth/signup', authLimiter, body('email').isEmail().normalizeEmail(
 });
 
 router.post('/auth/logout', (req, res) => {
+  if (req.session.userId) securityEvents.record(req, 'sign_out', { userId: req.session.userId });
   req.session.destroy(() => {
     clearSessionCookie(res);
     res.json({ ok: true });
@@ -870,7 +876,7 @@ router.get('/v1/collaboration/documents', collaboration.listDocumentsHandler);
 router.post('/v1/collaboration/documents', collaboration.linkDocumentHandler);
 router.delete('/v1/collaboration/documents/:documentId', collaboration.unlinkDocumentHandler);
 router.get('/v1/collaboration/shared/:ownerUserId/documents/:documentId', collaboration.sharedDocumentHandler);
-router.get('/v1/collaboration/shared/:ownerUserId/tax-export', dataExportLimiter, collaboration.taxExportHandler);
+router.get('/v1/collaboration/shared/:ownerUserId/tax-export', dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'tax' }), collaboration.taxExportHandler);
 router.get('/v1/collaboration/shared/:ownerUserId/:scope', collaboration.sharedReadHandler);
 
 router.patch('/v1/profile', async (req, res) => {
@@ -947,9 +953,9 @@ router.get('/v1/cashflow-forecast', require('../services/cashflow-forecast').for
 router.get('/v1/cash-risks', require('../services/cash-risks').cashRiskHandler);
 router.post('/v1/monthly-closes/:month', require('../services/monthly-close').monthlyCloseHandler);
 router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthlyClosesHandler);
-router.post('/v1/financial-export', attachTokenPrincipal, dataExportLimiter, require('../services/financial-export').financialExportHandler);
+router.post('/v1/financial-export', attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'financial' }), require('../services/financial-export').financialExportHandler);
 // Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
-router.get('/v1/data-export', require('../lib/security-headers').requireSameOriginIntent, dataExportLimiter, require('../services/data-export').defaultHandler());
+router.get('/v1/data-export', require('../lib/security-headers').requireSameOriginIntent, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'full' }), require('../services/data-export').defaultHandler());
 router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
 router.post('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
 router.post('/v1/account/deletion', require('../services/collaboration').deleteAccountHandler);

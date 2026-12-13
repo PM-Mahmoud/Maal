@@ -54,8 +54,10 @@ router.post('/admin/login', authLimiter, (req, res) => {
   const adminPass = process.env.ADMIN_PASSWORD;
   if (safeEqual(req.body.password, adminPass)) {
     req.session.isAdmin = true;
+    require('../lib/security-events').record(req, 'admin_sign_in');
     return req.session.save(() => res.redirect('/admin'));
   }
+  require('../lib/security-events').record(req, 'admin_sign_in_failed');
   res.redirect('/admin?error=1');
 });
 

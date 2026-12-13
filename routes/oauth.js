@@ -144,6 +144,7 @@ router.get('/auth/google/callback', async (req, res) => {
     }
 
     await recordLogin(user.id, getIp(req));
+    require('../lib/security-events').record(req, 'sign_in', { userId: user.id, method: 'google' });
 
     // SECURITY: regenerate session ID to prevent fixation
     req.session.regenerate((regenErr) => {
