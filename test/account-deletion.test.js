@@ -104,8 +104,15 @@ function fakeStorage({ failKeys = [] } = {}) {
     const r = await deleteAccount(7, { pool, stripe, storage: null, log: quietLog });
     assert.strictEqual(r.deleted, true);
     assert.deepStrictEqual(stripe.events, [], 'Stripe is not called without a customer id');
-    const r2 = await deleteAccount(7, { pool: fakePool({ customerId: 'cus_9' }), stripe: null, storage: null, log: quietLog });
-    assert.strictEqual(r2.deleted, true);
+  });
+
+  await test('a Stripe customer with Stripe unavailable fails closed', async () => {
+    const pool = fakePool({ customerId: 'cus_9' });
+    await assert.rejects(
+      () => deleteAccount(7, { pool, stripe: null, storage: null, log: quietLog }),
+      (e) => e.code === 'billing_cancel_failed'
+    );
+    assert.ok(!pool.calls.some((c) => /^DELETE/.test(c.sql)));
   });
 
   await test('purges other devices’ sessions for this user only', async () => {
@@ -118,20 +125,28 @@ function fakeStorage({ failKeys = [] } = {}) {
     assert.strictEqual(r.sessionsPurged, 3);
   });
 
-  await test('removes Vault files from object storage after the cascade (best effort)', async () => {
+  await test('removes Vault files from object storage BEFORE the cascade', async () => {
     const order = [];
-    const pool = fakePool({ storageKeys: ['vault/7/a.pdf', 'vault/7/b.pdf', 'vault/7/c.pdf'] });
+    const pool = fakePool({ storageKeys: ['vault/7/a.pdf', 'vault/7/b.pdf'] });
     const origQuery = pool.query.bind(pool);
     pool.query = async (sql, params) => { if (/^DELETE FROM users/.test(sql)) order.push('delete-user'); return origQuery(sql, params); };
-    const storage = fakeStorage({ failKeys: ['vault/7/b.pdf'] });
+    const storage = fakeStorage();
     const origDel = storage.deleteObject;
     storage.deleteObject = async (k) => { order.push('blob'); return origDel(k); };
     const r = await deleteAccount(7, { pool, stripe: null, storage, log: quietLog });
-    assert.strictEqual(order[0], 'delete-user', 'blobs are removed only after the user row is gone');
-    assert.deepStrictEqual(storage.removed, ['vault/7/a.pdf', 'vault/7/c.pdf']);
+    assert.deepStrictEqual(order, ['blob', 'blob', 'delete-user']);
+    assert.deepStrictEqual(storage.removed, ['vault/7/a.pdf', 'vault/7/b.pdf']);
     assert.strictEqual(r.filesRemoved, 2);
-    assert.strictEqual(r.filesFailed, 1);
-    assert.strictEqual(r.deleted, true, 'a bucket error never un-deletes the account');
+  });
+
+  await test('a bucket error refuses the deletion (fail closed)', async () => {
+    const pool = fakePool({ storageKeys: ['vault/7/a.pdf', 'vault/7/b.pdf'] });
+    const storage = fakeStorage({ failKeys: ['vault/7/b.pdf'] });
+    await assert.rejects(
+      () => deleteAccount(7, { pool, stripe: null, storage, log: quietLog }),
+      (e) => e.code === 'storage_delete_failed'
+    );
+    assert.ok(!pool.calls.some((c) => /^DELETE FROM users/.test(c.sql)));
   });
 
   await test('unknown user → not_found, nothing deleted', async () => {

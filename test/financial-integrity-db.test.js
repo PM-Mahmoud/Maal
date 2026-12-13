@@ -48,7 +48,7 @@ async function main() {
   const pool = new Pool({ connectionString: url.toString() });
   try {
     await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-    await pool.query('CREATE TABLE users (id BIGSERIAL PRIMARY KEY, basiq_user_id TEXT)');
+    await pool.query('CREATE TABLE users (id BIGSERIAL PRIMARY KEY)');
     await pool.query(`
       CREATE TABLE linked_accounts (
         id BIGSERIAL PRIMARY KEY, user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
@@ -127,7 +127,7 @@ async function main() {
     assert.equal(closeInputs.snapshots.length, 2);
     await pool.query(
       `INSERT INTO investments (user_id, name, kind, value, source, account_reference)
-       VALUES ($1, 'Broker', 'brokerage', 1000, 'basiq', 'basiq:broker')`, [firstUser]
+       VALUES ($1, 'Broker', 'brokerage', 1000, 'connected', 'bank:broker')`, [firstUser]
     );
     const performanceTransactions = (await pool.query(
       `INSERT INTO transactions (user_id, basiq_id, description, amount, status, post_date)
@@ -138,7 +138,7 @@ async function main() {
     await pool.query(
       `INSERT INTO transaction_provider_details
          (transaction_id, user_id, account_reference)
-       VALUES ($1, $3, 'basiq:broker'), ($2, $3, 'basiq:cash')`,
+       VALUES ($1, $3, 'bank:broker'), ($2, $3, 'bank:cash')`,
       [performanceTransactions[0].id, performanceTransactions[1].id, firstUser]
     );
     const performanceInputs = await require('../db/investment-performance')
@@ -151,45 +151,6 @@ async function main() {
       `INSERT INTO transactions (user_id, description, amount, status, post_date)
        VALUES ($1, 'Manual pending item', 5, 'pending', '2026-07-01')`,
       [firstUser]
-    );
-    await incrementalTransactionsDb.upsertBasiqTransactions(firstUser, [{
-      id: 'pending-old', status: 'pending', amount: '-12.50',
-      transactionDate: '2026-07-01T10:00:00Z', account: 'account-1',
-    }]);
-    const incrementalResult = await incrementalTransactionsDb.upsertBasiqTransactions(firstUser, [
-      {
-        id: 'posted-new', status: 'posted', amount: '-12.50',
-        postDate: '2026-07-02T10:00:00Z', account: 'account-1',
-      },
-      {
-        id: 'pending-current', status: 'pending', amount: '-4.00',
-        transactionDate: '2026-07-03T10:00:00Z', account: 'account-1',
-      },
-    ]);
-    assert.equal(incrementalResult.pending_removed, 1);
-    assert.equal(incrementalResult.pending_saved, 1);
-    assert.equal(
-      Number((await pool.query(
-        `SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND status = 'pending'`,
-        [firstUser]
-      )).rows[0].count),
-      2,
-      'provider pending transactions must be replaced without deleting manual rows'
-    );
-    await incrementalTransactionsDb.upsertBasiqTransactions(secondUser, [{
-      id: 'posted-new', status: 'posted', amount: '2.00',
-      postDate: '2026-07-04T10:00:00Z', account: 'account-2',
-    }]);
-    assert.equal(
-      Number((await pool.query(
-        `SELECT COUNT(*) FROM transactions WHERE basiq_id = 'posted-new'`
-      )).rows[0].count),
-      2,
-      'provider transaction IDs must be tenant-scoped'
-    );
-    assert.equal(
-      await incrementalTransactionsDb.getTransactionIncrementalSince(firstUser),
-      '2026-06-25'
     );
     const feedbackTransactions = (await pool.query(
       `INSERT INTO transactions (user_id, description, amount, status, post_date)
@@ -389,93 +350,44 @@ async function main() {
       Number(baselineBefore.generation) + 1,
       'backup source markers must advance monotonically'
     );
-    await connectionHealthDb.upsertHealth(firstUser, 'basiq', {
+    await connectionHealthDb.upsertHealth(firstUser, 'fake-bank', {
       status: 'expiring',
       providerStatus: 'active',
       consentExpiresAt: '2026-08-03T00:00:00Z',
       consecutiveFailures: 0,
     });
     assert.equal(
-      (await connectionHealthDb.getHealth(firstUser)).status,
+      (await connectionHealthDb.getHealth(firstUser, 'fake-bank')).status,
       'expiring'
     );
     assert.equal(
-      await connectionHealthDb.getHealth(secondUser),
+      await connectionHealthDb.getHealth(secondUser, 'fake-bank'),
       null,
       'connection health must remain tenant-scoped'
     );
-    await connectionHealthDb.upsertHealth(firstUser, 'basiq', {
+    await connectionHealthDb.upsertHealth(firstUser, 'fake-bank', {
       status: 'healthy',
       consentExpiresAt: null,
       replaceConsent: true,
       consecutiveFailures: 0,
     });
     assert.equal(
-      (await connectionHealthDb.getHealth(firstUser)).consent_expires_at,
+      (await connectionHealthDb.getHealth(firstUser, 'fake-bank')).consent_expires_at,
       null,
       'an authoritative provider check must clear stale consent expiry'
     );
-    await pool.query(
-      'UPDATE users SET basiq_user_id = $2 WHERE id = $1',
-      [firstUser, 'provider-existing-user']
-    );
-    const connectionHealthService = require('../services/connection-health');
-    await connectionHealthService.seedConnectionHealthJobs();
-    await connectionHealthService.seedConnectionHealthJobs();
-    assert.equal(
-      Number((await pool.query(
-        `SELECT COUNT(*) AS count FROM background_jobs
-          WHERE user_id = $1 AND job_type = 'basiq_connection_health'`,
-        [firstUser]
-      )).rows[0].count),
-      1,
-      'monitoring bootstrap must be idempotent for existing linked users'
-    );
-    await connectionHealthDb.scheduleBasiqHealthCheck(
-      firstUser, new Date('2026-08-02T05:00:00Z')
-    );
-    assert.equal(
-      Number((await pool.query(
-        `SELECT COUNT(*) AS count FROM background_jobs
-          WHERE user_id = $1 AND job_type = 'basiq_connection_health'
-            AND status IN ('queued','running')`,
-        [firstUser]
-      )).rows[0].count),
-      1,
-      'a restart in a different hour must not create another active monitor'
-    );
-    await pool.query(
-      `UPDATE background_jobs SET run_at = NOW()
-        WHERE user_id = $1 AND queue = 'monitoring'
-          AND job_type = 'basiq_connection_health' AND status = 'queued'`,
-      [firstUser]
-    );
-    const healthJob = await jobsDb.claimNextJob({
-      workerId: 'health-worker', queues: ['monitoring'], leaseSeconds: 30,
-    });
-    await connectionHealthDb.scheduleBasiqHealthCheck(
-      firstUser, new Date('2026-08-03T05:00:00Z'), healthJob.id
-    );
-    await jobsDb.completeJob(healthJob.id, 'health-worker', { status: 'healthy' });
-    assert.equal(
-      Number((await pool.query(
-        `SELECT COUNT(*) AS count FROM background_jobs
-          WHERE user_id = $1 AND job_type = 'basiq_connection_health'
-            AND status IN ('queued','running')`,
-        [firstUser]
-      )).rows[0].count),
-      1,
-      'a completed health check must leave exactly one durable successor'
-    );
     const queuedImport = await importRunsDb.enqueueImportRun(firstUser, {
+      provider: 'fake-bank',
       requestKey: 'manual-sync-1',
     });
     const duplicateImport = await importRunsDb.enqueueImportRun(firstUser, {
+      provider: 'fake-bank',
       requestKey: 'manual-sync-1',
     });
     assert.equal(duplicateImport.run.id, queuedImport.run.id);
     assert.equal(duplicateImport.job.id, queuedImport.job.id);
     const otherImport = await importRunsDb.enqueueImportRun(secondUser, {
+      provider: 'fake-bank',
       requestKey: 'manual-sync-1',
     });
     assert.notEqual(otherImport.run.id, queuedImport.run.id);
@@ -530,6 +442,7 @@ async function main() {
       { accounts: 2, transactions: 4 }
     );
     const crashImport = await importRunsDb.enqueueImportRun(firstUser, {
+      provider: 'fake-bank',
       requestKey: 'crash-recovery',
     });
     await pool.query(
@@ -575,7 +488,7 @@ async function main() {
         await pool.query(
           `INSERT INTO raw_financial_records
              (user_id, source, entity_type, source_record_id, payload, payload_hash)
-           VALUES ($1, 'basiq', 'account', 'fenced-write', '{}', 'fenced-hash')`,
+           VALUES ($1, 'fake-bank', 'account', 'fenced-write', '{}', 'fenced-hash')`,
           [firstUser]
         );
       }
@@ -635,81 +548,21 @@ async function main() {
       () => pool.query(
         `INSERT INTO transaction_provider_details
            (transaction_id, user_id, account_reference, balance_after)
-         VALUES ($1, $2, 'basiq:a1', 10)`,
+         VALUES ($1, $2, 'bank:a1', 10)`,
         [ownedTransaction, secondUser]
       ),
       'P0001'
     );
     await pool.query('DELETE FROM transactions WHERE id = $1', [ownedTransaction]);
 
-    delete require.cache[require.resolve('../db/transactions')];
-    const transactionDb = require('../db/transactions');
-    await transactionDb.upsertBasiqTransactions(firstUser, [{
-      id: 'stale-link', amount: 1, postDate: '2026-07-01T01:00:00Z',
-      account: 'a1', balance: 10,
-    }]);
-    await transactionDb.upsertBasiqTransactions(firstUser, [{
-      id: 'stale-link', amount: 1, postDate: '2026-07-01T01:00:00Z',
-    }]);
-    const staleDetails = await pool.query(
-      `SELECT 1 FROM transaction_provider_details d
-        JOIN transactions t ON t.id = d.transaction_id
-       WHERE t.basiq_id = 'stale-link'`
-    );
-    assert.equal(staleDetails.rowCount, 0, 'removed provider account links must not remain as evidence');
-    await pool.query(`DELETE FROM transactions WHERE basiq_id = 'stale-link'`);
-
-    await pool.query(
-      `INSERT INTO linked_accounts
-         (user_id, institution_name, account_reference, balance)
-       VALUES ($1, 'Preserve', 'basiq:a-bad', 50),
-              ($1, 'Gone', 'basiq:gone', 60)`,
-      [firstUser]
-    );
-    await pool.query(
-      `INSERT INTO cash_accounts
-         (user_id, label, balance, source, account_reference)
-       VALUES ($1, 'Preserve', 50, 'basiq', 'basiq:a-bad'),
-              ($1, 'Gone', 60, 'basiq', 'basiq:gone')`,
-      [firstUser]
-    );
     global.__maalPool = pool;
     delete require.cache[require.resolve('../db/pool')];
-    delete require.cache[require.resolve('../db/basiq-import')];
-    const basiqImport = require('../db/basiq-import');
-    await basiqImport.replaceBasiqAccounts(firstUser, [{
-      linked: {
-        institution_name: 'Good', institution_type: 'bank',
-        account_reference: 'basiq:good', balance: 100,
-      },
-      bucket: 'cash',
-      row: {
-        label: 'Good', institution: 'Good', balance: 100,
-        account_reference: 'basiq:good',
-      },
-    }], ['basiq:a-bad']);
-    const accountRefs = (await pool.query(
-      'SELECT account_reference FROM cash_accounts WHERE user_id = $1 ORDER BY account_reference',
+    await pool.query(
+      `INSERT INTO linked_accounts
+         (user_id, institution_name, institution_type, account_reference, balance)
+       VALUES ($1, 'Good', 'bank', 'bank:good', 100)`,
       [firstUser]
-    )).rows.map((row) => row.account_reference);
-    assert.deepStrictEqual(accountRefs, ['basiq:a-bad', 'basiq:good']);
-
-    await assert.rejects(
-      () => basiqImport.replaceBasiqAccounts(firstUser, [{
-        linked: {
-          institution_name: 'Broken', institution_type: 'bank',
-          account_reference: 'basiq:broken', balance: 1,
-        },
-        bucket: 'unsupported',
-        row: {},
-      }]),
-      /Unsupported Basiq account bucket/
     );
-    const refsAfterRollback = (await pool.query(
-      'SELECT account_reference FROM cash_accounts WHERE user_id = $1 ORDER BY account_reference',
-      [firstUser]
-    )).rows.map((row) => row.account_reference);
-    assert.deepStrictEqual(refsAfterRollback, accountRefs, 'failed replacement must roll back atomically');
 
     const reconciliationTxns = (await pool.query(
       `INSERT INTO transactions (user_id, basiq_id, amount, status, post_date)
@@ -721,8 +574,8 @@ async function main() {
     await pool.query(
       `INSERT INTO transaction_provider_details
          (transaction_id, user_id, account_reference, balance_after)
-       VALUES ($1, $3, 'basiq:good', 80),
-              ($2, $3, 'basiq:good', 100)`,
+       VALUES ($1, $3, 'bank:good', 80),
+              ($2, $3, 'bank:good', 100)`,
       [reconciliationTxns[0].id, reconciliationTxns[1].id, firstUser]
     );
     delete require.cache[require.resolve('../db/reconciliation')];
@@ -730,21 +583,21 @@ async function main() {
     const reconciliationService = require('../services/reconciliation');
     const reconciliationRows = await reconciliationService.reconcileAccounts(firstUser);
     assert.equal(
-      reconciliationRows.find((row) => row.account_reference === 'basiq:good').status,
+      reconciliationRows.find((row) => row.account_reference === 'bank:good').status,
       'matched'
     );
     await pool.query(
       `UPDATE linked_accounts SET balance = 105
-        WHERE user_id = $1 AND account_reference = 'basiq:good'`, [firstUser]
+        WHERE user_id = $1 AND account_reference = 'bank:good'`, [firstUser]
     );
     await reconciliationService.reconcileAccounts(firstUser);
     const adjustment = await require('../db/reconciliation').createAdjustment(firstUser, {
-      accountReference: 'basiq:good', amount: 5,
+      accountReference: 'bank:good', amount: 5,
       reason: 'Verified opening balance correction', effectiveAt: '2026-08-06',
     });
     const adjustedRow = (await pool.query(
       `SELECT status, adjustment_total, adjusted_balance FROM account_reconciliations
-        WHERE user_id = $1 AND account_reference = 'basiq:good'`, [firstUser]
+        WHERE user_id = $1 AND account_reference = 'bank:good'`, [firstUser]
     )).rows[0];
     assert.equal(adjustedRow.status, 'matched');
     assert.equal(Number(adjustedRow.adjustment_total), 5);
@@ -758,7 +611,7 @@ async function main() {
       () => pool.query(
         `INSERT INTO account_reconciliations
            (user_id, account_reference, status, latest_adjustment_id)
-         VALUES ($1, 'basiq:foreign-adjustment', 'mismatch', $2)`,
+         VALUES ($1, 'bank:foreign-adjustment', 'mismatch', $2)`,
         [secondUser, adjustment.id]
       ), 'P0001'
     );
@@ -766,7 +619,7 @@ async function main() {
       () => pool.query(
         `INSERT INTO account_reconciliations
            (user_id, account_reference, status, anchor_transaction_id)
-         VALUES ($2, 'basiq:foreign-anchor', 'matched', $1)`,
+         VALUES ($2, 'bank:foreign-anchor', 'matched', $1)`,
         [reconciliationTxns[0].id, secondUser]
       ),
       'P0001'
@@ -774,21 +627,21 @@ async function main() {
     await pool.query('DELETE FROM transactions WHERE basiq_id IN ($1, $2)', ['recon-1', 'recon-2']);
     const clearedAnchor = await pool.query(
       `SELECT anchor_transaction_id FROM account_reconciliations
-        WHERE user_id = $1 AND account_reference = 'basiq:good'`,
+        WHERE user_id = $1 AND account_reference = 'bank:good'`,
       [firstUser]
     );
     assert.equal(clearedAnchor.rows[0].anchor_transaction_id, null);
     await pool.query(
       `INSERT INTO data_quality_runs
          (user_id, trigger, status, warning_count)
-       VALUES ($1, 'basiq_sync', 'attention', 1)`,
+       VALUES ($1, 'provider_sync', 'attention', 1)`,
       [firstUser]
     );
     await pool.query(
       `INSERT INTO data_quality_runs
          (user_id, trigger, status, coverage)
        VALUES ($1, 'manual', 'healthy', '{"accounts":"complete","transactions":"complete"}'),
-              ($2, 'basiq_sync', 'failed', '{"accounts":"failed"}')`,
+              ($2, 'provider_sync', 'failed', '{"accounts":"failed"}')`,
       [firstUser, secondUser]
     );
     await pool.query(
@@ -808,26 +661,10 @@ async function main() {
     assert.equal(health.findings.length, 1);
     assert.equal(health.findings[0].entity_key, 'own', 'other users findings must never leak');
 
-    delete require.cache[require.resolve('../db/transactions')];
-    const transactionsDb = require('../db/transactions');
-    const beforeFailedBatchCount = Number((await pool.query(
-      'SELECT COUNT(*) AS count FROM transactions WHERE user_id = $1', [firstUser]
-    )).rows[0].count);
-    await assert.rejects(
-      () => transactionsDb.upsertBasiqTransactions(firstUser, [
-        { id: 'valid-first', amount: 1, postDate: '2026-07-01' },
-        { id: 'invalid-second', amount: 2, postDate: 'not-a-date' },
-      ])
-    );
-    assert.equal(
-      Number((await pool.query('SELECT COUNT(*) AS count FROM transactions WHERE user_id = $1', [firstUser])).rows[0].count),
-      beforeFailedBatchCount,
-      'a failed Basiq transaction batch must roll back every row'
-    );
     const raw = (await pool.query(
       `INSERT INTO raw_financial_records
          (user_id, source, entity_type, source_record_id, payload, payload_hash)
-       VALUES ($1, 'basiq', 'transaction', 'txn-1', '{"amount":10}', 'hash-1')
+       VALUES ($1, 'fake-bank', 'transaction', 'txn-1', '{"amount":10}', 'hash-1')
        RETURNING id`,
       [firstUser]
     )).rows[0].id;

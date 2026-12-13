@@ -13,12 +13,15 @@ process.on('unhandledRejection', (reason) => console.error('Unhandled rejection:
 process.on('uncaughtException', (err) => { console.error('Uncaught exception:', safeError(err)); process.exit(1); });
 
 const app = express();
+// HEL-228: log heap size + in-flight request paths when memory spikes.
+const memoryWatchdog = require('./lib/memory-watchdog').createWatchdog();
+app.use(memoryWatchdog.middleware);
 app.use(require('./lib/origin-lock').createOriginLock());
 const port = process.env.PORT || 3000;
 const queryMetrics = require('./db/query-metrics');
 if (queryMetrics.enabled) app.use('/api', queryMetrics.beginRequest);
 
-// ─── Security headers (Helmet + report-only strict CSP + CSRF guard) ───────
+// ─── Security headers (Helmet + nonce-based CSP + CSRF guard) ───────
 // See lib/security-headers.js for what each piece does and why.
 require('./lib/security-headers').applySecurityHeaders(app, {
   reportLimiter: require('./lib/rate-limiters').cspReportLimiter,
@@ -104,16 +107,22 @@ app.use(expressLayouts);
 
 // ─── Health (no DB) ───────────────────────────────────────────────────────
 
+// The DB ping is cached briefly so a flood of unauthenticated /health hits
+// costs at most one query per HEALTH_DB_CACHE_MS, not one per request.
+const HEALTH_DB_CACHE_MS = 5000;
+let healthDbCheck = { at: 0, ok: false, pending: null };
+async function healthDbOk() {
+  if (healthDbCheck.pending) return healthDbCheck.pending;
+  if (Date.now() - healthDbCheck.at < HEALTH_DB_CACHE_MS) return healthDbCheck.ok;
+  healthDbCheck.pending = require('./db/pool').query('SELECT 1')
+    .then(() => true, (e) => { console.error('Health check DB error:', safeError(e)); return false; })
+    .then((ok) => { healthDbCheck = { at: Date.now(), ok, pending: null }; return ok; });
+  return healthDbCheck.pending;
+}
+
 app.get('/health', async (_req, res) => {
   // Integration flags are booleans only — never expose key values.
-  const pool = require('./db/pool');
-  let dbOk = false;
-  try {
-    await pool.query('SELECT 1');
-    dbOk = true;
-  } catch (e) {
-    console.error('Health check DB error:', safeError(e));
-  }
+  const dbOk = await healthDbOk();
   if (!dbOk) {
     return res.status(503).json({ status: 'unhealthy', db: false });
   }
@@ -121,10 +130,8 @@ app.get('/health', async (_req, res) => {
     status: 'healthy',
     db: true,
     integrations: {
-      basiq: !!(process.env.BASIQ_API_KEY || '').trim(),
-      lunchflow: !!((process.env.LUNCHFLOW_CLIENT_ID || '').trim()
-        && (process.env.LUNCHFLOW_CLIENT_SECRET || '').trim()
-        && (process.env.PROVIDER_TOKEN_ENCRYPTION_KEY || '').trim()),
+      bankfeedA: require('./services/bankfeed-a').isConfigured(),
+      bankfeedB: require('./services/bankfeed-b').isConfigured(),
       advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY || '').trim()),
       azure: !!((process.env.AZURE_OPENAI_API_KEY || '').trim() && (process.env.AZURE_OPENAI_ENDPOINT || '').trim() && (process.env.AZURE_OPENAI_DEPLOYMENT || '').trim()),
       stripe: !!(process.env.STRIPE_SECRET_KEY || '').trim(),
@@ -150,28 +157,13 @@ app.get('/health', async (_req, res) => {
   });
 });
 
-// Shared secret check for internal cron endpoints. Prefers the
-// `Authorization: Bearer <secret>` header (OWASP advises against secrets in URLs
-// — query strings leak into access logs). A `?token=` query param is still
-// accepted for backward-compat with existing schedulers but is discouraged.
-// Comparison is timing-safe.
-function checkCronSecret(req, envName) {
-  const secret = (process.env[envName] || '').trim();
-  if (!secret) return false;
-  const auth = req.get('authorization') || '';
-  const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  const provided = bearer || String(req.query.token || '');
-  if (!provided) return false;
-  const crypto = require('crypto');
-  const a = Buffer.from(provided);
-  const b = Buffer.from(secret);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
+// Internal cron endpoints authenticate with Authorization: Bearer (lib/cron-auth.js).
+const { checkCronSecret } = require('./lib/cron-auth');
 
 // ─── Radar cron sweep ──────────────────────────────────────────────────────
 // Hit by an external scheduler (e.g. cron-job.org) on whatever cadence you
 // like, e.g. hourly, with header: Authorization: Bearer <RADAR_CRON_SECRET>.
-// Evaluates every radar whose frequency interval has elapsed and emails/SMSes
+// Evaluates every radar whose frequency interval has elapsed and emails
 // alerts. Protected by a shared secret; returns 403 if unset or mismatched.
 app.get('/internal/radar/run', async (req, res) => {
   if (!checkCronSecret(req, 'RADAR_CRON_SECRET')) return res.status(403).json({ error: 'forbidden' });
@@ -204,7 +196,7 @@ app.get('/internal/constants/drift', async (req, res) => {
 });
 
 // ─── Knowledge ingest trigger (one-time HTTP trigger, no shell needed) ─────
-// POST /internal/ingest-knowledge?token=<INGEST_SECRET>
+// GET /internal/ingest-knowledge with header Authorization: Bearer <INGEST_SECRET>
 // Fires the RAG ingest pipeline in the background; returns immediately.
 // Watch Render logs for progress. Protected by INGEST_SECRET env var.
 app.get('/internal/ingest-knowledge', (req, res) => {
@@ -240,40 +232,6 @@ app.get('/internal/digest/run', async (req, res) => {
   }
 });
 
-// ─── Inbound SMS webhook (PR 10) — DORMANT until Twilio is provisioned ──────
-// POST /webhooks/twilio/sms. Feature-flagged off by default (TWILIO_INBOUND_ENABLED
-// !== 'true') so it is a no-op until Mahmoud provisions a full Twilio account +
-// AU inbound number. When enabled: verify the Twilio signature, match the sender
-// to a user, run advisor.chat (metered against the advisor-message budget), and
-// reply via TwiML. Unknown senders get a canned reply. Body is the urlencoded
-// form Twilio POSTs (parsed by the global urlencoded middleware).
-app.post('/webhooks/twilio/sms', async (req, res) => {
-  const { buildTwiml, validateTwilioSignature } = require('./lib/twilio-sms');
-  const respondTwiml = (messages) => res.type('text/xml').send(buildTwiml(messages));
-
-  // Dormant unless explicitly enabled — return empty TwiML so Twilio doesn't error.
-  if ((process.env.TWILIO_INBOUND_ENABLED || '').trim() !== 'true') {
-    return respondTwiml([]);
-  }
-
-  try {
-    const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
-    const signature = req.get('X-Twilio-Signature') || '';
-    const url = (process.env.TWILIO_WEBHOOK_URL || '').trim()
-      || `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-    if (!validateTwilioSignature(authToken, url, req.body || {}, signature)) {
-      return res.status(403).type('text/xml').send(buildTwiml([]));
-    }
-
-    const { handleInboundSms } = require('./services/sms');
-    const { messages } = await handleInboundSms({ from: req.body.From, body: req.body.Body });
-    return respondTwiml(messages);
-  } catch (e) {
-    console.error('[twilio] inbound SMS failed:', safeError(e));
-    return respondTwiml(['Sorry — something went wrong handling your message. Please try again shortly.']);
-  }
-});
-
 // (Static assets are served earlier, before the session middleware — see above.)
 
 // ─── Route mounts ──────────────────────────────────────────────────────────
@@ -295,16 +253,23 @@ app.use(require('./routes/feedback'));
 app.use('/dashboard', require('./routes/dashboard-redirect'));
 
 app.use('/billing', require('./routes/billing'));
-app.use('/basiq', require('./routes/basiq'));
-app.use('/lunchflow', require('./routes/lunchflow'));
+app.use(require('./routes/bank-feeds'));
 app.use('/onboarding', require('./routes/onboarding-redirect'));
 app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));
+app.use('/waitlist/confirm', require('./routes/waitlist-confirm'));
 app.use(require('./routes/referrals'));
 
 // Public pages
 const { publicTermsUrl, termsLocals } = require('./lib/public-terms');
 app.locals.publicTermsUrl = publicTermsUrl();
+
+// Crawler files (lib/seo.js). /terms joins the sitemap once the terms are approved.
+const seo = require('./lib/seo');
+app.get('/robots.txt', (_req, res) => res.type('text/plain').send(seo.robotsTxt()));
+app.get('/sitemap.xml', (_req, res) => {
+  res.type('application/xml').send(seo.sitemapXml({ includeTerms: !!publicTermsUrl() }));
+});
 
 app.get('/terms', (_req, res) => {
   const terms = termsLocals();
@@ -315,68 +280,56 @@ app.get('/terms', (_req, res) => {
 });
 
 app.get('/pricing', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('pricing', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/waitlist', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('waitlist', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/about', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('about', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/ai-transparency', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('ai-transparency', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || ''),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/security', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('security', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/financial-wellbeing-score', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('financial-wellbeing-score', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/contact', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('contact', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
     success: false, name: '', email: '', message: '',
   });
 });
 
-app.post('/contact', async (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
+app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res) => {
   const { addFeedback } = require('./db/feedback');
-  const { name, email, message } = req.body;
+  // Cap field lengths so one submission can't store or email a huge message.
+  const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const name = clip(req.body.name, 100);
+  const email = clip(req.body.email, 254);
+  const message = clip(req.body.message, 5000);
   const renderArgs = { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
     success: false, name: name || '', email: email || '', message: message || '',
   };
@@ -452,8 +405,8 @@ const fs = require('fs');
 const appRoutes = require('./lib/app-routes');
 const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, 'public', 'app', 'route-manifest.json'));
 app.use('*', (req, res, next) => {
-  // Skip API, dashboard (EJS), billing, basiq, score, onboarding, admin paths
-  const skip = ['/api/', '/dashboard', '/billing', '/basiq', '/onboarding', '/score', '/login', '/signup', '/logout', '/forgot-password', '/reset-password', '/verify-email', '/admin', '/health', '/feedback', '/internal'];
+  // Skip API, dashboard (EJS), billing, score, onboarding, admin paths
+  const skip = ['/api/', '/dashboard', '/billing', '/onboarding', '/score', '/login', '/signup', '/logout', '/forgot-password', '/reset-password', '/verify-email', '/admin', '/health', '/feedback', '/internal'];
   if (skip.some(p => req.originalUrl.startsWith(p))) return next();
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
@@ -462,10 +415,12 @@ app.use('*', (req, res, next) => {
   }
   if (fs.existsSync(reactBuild)) {
     if (kind === 'spa-404') res.status(404);
-    return require('./lib/security-headers').sendShell(res, reactBuild);
+    // The homepage is the only indexable page the shell serves.
+    const transform = req.path === '/' && kind !== 'spa-404' ? seo.withHomeMeta : undefined;
+    return require('./lib/security-headers').sendShell(res, reactBuild, transform);
   }
   // Fallback: render EJS landing if no React build
-  res.render('layout', { layout: false, ...buildLandingContext(res.locals.cspNonce) });
+  res.render('layout', { layout: false, ...buildLandingContext() });
 });
 
 // ─── Start ─────────────────────────────────────────────────────────────────
@@ -481,6 +436,8 @@ app.use((err, req, res, next) => {
 
 const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
+  require('./services/agnost').preload();
+  memoryWatchdog.start();
   // Deep-research jobs run in-process (PR 8). A job left 'running' after a
   // restart is an orphan from a killed process — reap them so the client can
   // offer a retry instead of polling forever. Best-effort (pre-migration safe).
@@ -494,7 +451,7 @@ process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
   const pool = require('./db/pool');
   server.close(() => {
-    pool.end(() => process.exit(0));
+    require('./services/agnost').shutdown().finally(() => pool.end(() => process.exit(0)));
   });
   setTimeout(() => process.exit(1), 10000);
 });

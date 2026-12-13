@@ -111,10 +111,35 @@ async function createRuleRun(userId, ruleId, eventId, event) {
   )).rows[0] || null;
 }
 
+// HEL-234: each event fans out to every active webhook, so cap how many a
+// user can register. The count check and insert are one statement.
+const MAX_ACTIVE_WEBHOOKS = 10;
+
+// A per-user transaction-scoped advisory lock serialises concurrent creations
+// for the same user, so the count-then-insert below cannot overshoot the cap
+// under READ COMMITTED (the same pattern as db/otp-lockout.js). It locks no
+// table row.
 async function createWebhook(userId, url, secret, events) {
-  return (await pool.query(
-    'INSERT INTO webhooks(user_id,url,secret_encrypted,events) VALUES($1,$2,$3,$4) RETURNING id,url,events,active,created_at', [userId, url, secret, events],
-  )).rows[0];
+  const client = await pool.connect();
+  let row;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`webhooks:${userId}`]);
+    row = (await client.query(
+      `INSERT INTO webhooks(user_id,url,secret_encrypted,events)
+         SELECT $1,$2,$3,$4
+          WHERE (SELECT COUNT(*) FROM webhooks WHERE user_id=$1 AND active=TRUE) < $5
+       RETURNING id,url,events,active,created_at`, [userId, url, secret, events, MAX_ACTIVE_WEBHOOKS],
+    )).rows[0];
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection already unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
+  if (!row) throw new Error(`You can have up to ${MAX_ACTIVE_WEBHOOKS} active webhooks. Revoke one to add another.`);
+  return row;
 }
 
 async function listWebhooks(userId) {
@@ -126,7 +151,8 @@ async function listWebhooks(userId) {
 async function listActiveWebhooks(userId, eventType) {
   return (await pool.query(
     `SELECT id,url,secret_encrypted,events,active FROM webhooks
-       WHERE user_id=$1 AND active=TRUE AND $2=ANY(events)`, [userId, eventType],
+       WHERE user_id=$1 AND active=TRUE AND $2=ANY(events)
+       ORDER BY id LIMIT $3`, [userId, eventType, MAX_ACTIVE_WEBHOOKS],
   )).rows;
 }
 
@@ -149,7 +175,7 @@ async function updateWebhookDelivery(id, userId, result) {
   return (await pool.query(
     `UPDATE webhook_deliveries SET status=$3,attempts=$4,response_status=$5,response_body=$6,delivered_at=$7,error=$8
        WHERE id=$1 AND user_id=$2 RETURNING *`,
-    [id, userId, result.status, result.attempts || 1, result.responseStatus || null, result.responseBody || null, result.deliveredAt || null, result.error || null],
+    [id, userId, result.status, result.attempts ?? 1, result.responseStatus || null, result.responseBody || null, result.deliveredAt || null, result.error || null],
   )).rows[0];
 }
 
@@ -157,6 +183,6 @@ module.exports = {
   createNotification, listNotifications, markNotificationsRead, recordActivity, listActivity,
   createApiToken, listApiTokens, revokeApiToken, authenticateToken,
   createRule, listRules, updateRule, deleteRule, createRuleRun,
-  createWebhook, listWebhooks, listActiveWebhooks, revokeWebhook,
+  MAX_ACTIVE_WEBHOOKS, createWebhook, listWebhooks, listActiveWebhooks, revokeWebhook,
   createWebhookDelivery, updateWebhookDelivery,
 };

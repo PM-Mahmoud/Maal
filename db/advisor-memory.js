@@ -24,8 +24,42 @@ async function saveMemory(userId, content) {
   );
 }
 
+// Clearing leaves an EMPTY row rather than deleting it, so it bumps updated_at.
+// That lets saveMergedMemory detect a clear that happened while a deferred merge
+// was running (see below) instead of resurrecting the cleared memory.
 async function clearMemory(userId) {
-  await pool.query(`DELETE FROM advisor_memory WHERE user_id = $1`, [userId]);
+  await pool.query(
+    `INSERT INTO advisor_memory (user_id, content, last_merged_at, updated_at)
+     VALUES ($1, '', NULL, NOW())
+     ON CONFLICT (user_id)
+     DO UPDATE SET content = '', last_merged_at = NULL, updated_at = NOW()`,
+    [userId]
+  );
+}
+
+// Write a deferred merge result only if the memory row is exactly as it was when
+// the merge began (compare-and-set on updated_at, ms precision to survive the JS
+// Date round-trip). `expectedUpdatedAt` is the row's updated_at at read time, or
+// null when there was no row. A clear, a manual edit or another merge in between
+// changes updated_at, so the stale merge is dropped. Returns true if written.
+async function saveMergedMemory(userId, content, expectedUpdatedAt) {
+  const text = String(content || '').slice(0, 6000);
+  if (!expectedUpdatedAt) {
+    const r = await pool.query(
+      `INSERT INTO advisor_memory (user_id, content, last_merged_at, updated_at)
+       VALUES ($1, $2, NOW(), NOW())
+       ON CONFLICT (user_id) DO NOTHING`,
+      [userId, text]
+    );
+    return r.rowCount > 0;
+  }
+  const r = await pool.query(
+    `UPDATE advisor_memory
+        SET content = $2, last_merged_at = NOW(), updated_at = NOW()
+      WHERE user_id = $1 AND date_trunc('milliseconds', updated_at) = $3::timestamptz`,
+    [userId, text, new Date(expectedUpdatedAt)]
+  );
+  return r.rowCount > 0;
 }
 
 // ─── Custom instructions (authored) ───────────────────────────────────────────
@@ -49,4 +83,4 @@ async function setCustomInstructions(userId, text) {
   return value;
 }
 
-module.exports = { getMemory, saveMemory, clearMemory, getCustomInstructions, setCustomInstructions };
+module.exports = { getMemory, saveMemory, saveMergedMemory, clearMemory, getCustomInstructions, setCustomInstructions };

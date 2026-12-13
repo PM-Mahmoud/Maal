@@ -279,6 +279,8 @@ html[data-theme="dark"] .mx-adv .mx-adv-think { border-color: #3B3766; }
 }
 .mx-adv-send:disabled { background: var(--a-hair); color: var(--a-faint); cursor: default; }
 .mx-adv-mic[data-on="true"] { color: var(--a-danger); }
+.mx-adv-privacy-note { text-align: center; margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--a-muted); padding: 0 8px; }
+.mx-adv-privacy-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; font-weight: 500; }
 .mx-adv-foot-note { text-align: center; margin-top: 10px; font-size: 11.5px; line-height: 1.5; color: var(--a-faint); padding: 0 8px; }
 
 /* ---------- Dialogs ---------- */

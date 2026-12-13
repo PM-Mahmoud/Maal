@@ -24,6 +24,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const { Client } = require('pg');
+const { databaseSsl } = require('../db/ssl');
 const assetsDb = require('../db/assets');
 
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -102,7 +103,7 @@ async function verifyUser(profile) {
 }
 
 async function main() {
-  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: databaseSsl(process.env.DATABASE_URL) });
   await client.connect();
 
   try {

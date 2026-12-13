@@ -21,6 +21,7 @@ The build runs pending database migrations and builds the React client and its r
 | `NODE_ENV` | Set to `production` by the blueprint |
 | `DATABASE_URL` | PostgreSQL connection string from Neon |
 | `SESSION_SECRET` | Random secret for signing session cookies |
+| `OTP_HMAC_KEY` | Optional. Key for hashing one-time sign-in codes; defaults to one derived from `SESSION_SECRET` (rotating either invalidates codes already sent) |
 | `BASE_URL` | Canonical public HTTPS origin used by checkout and auth links |
 | `PUBLIC_TERMS_LINKS` | Set to `1` only after counsel approves the Terms text and the reviewed copy is deployed. The default keeps links hidden and the draft excluded from indexing. |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
@@ -28,9 +29,17 @@ The build runs pending database migrations and builds the React client and its r
 | `RESEND_API_KEY` | Sends transactional email through Resend |
 | `EMAIL_FROM` | Verified sender address for signup, password reset and other transactional email |
 | `FEEDBACK_EMAIL` | Team inbox for in-app feedback and support notifications. Set this to the team feedback alias. If unset, the app saves submissions to the database and skips the notification email |
-| `BASIQ_API_KEY` | Enables bank consent and synchronisation. Set it on both the web service and import worker when bank connections are enabled |
+| `BANKFEED_A_ENABLED`, `BANKFEED_A_BASE_URL`, `BANKFEED_A_CLIENT_ID`, `BANKFEED_A_CLIENT_SECRET` | Sandbox bank feed A. Off unless `BANKFEED_A_ENABLED` is exactly `true`. Set on both the web service and import worker. No defaults: every URL comes from env |
+| `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_AUTH_URL`, `BANKFEED_B_TOKEN_URL`, `BANKFEED_B_CLIENT_ID`, `BANKFEED_B_CLIENT_SECRET`, `BANKFEED_B_SCOPE` | Sandbox bank feed B (scope optional). Off unless `BANKFEED_B_ENABLED` is exactly `true`. Set on both the web service and import worker |
+| `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use either bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
 | `EXA_API_KEY` | Web grounding for research and radar when enabled |
+| `AGNOST_PROJECT_ID` | Advisor analytics in Agnost. Unset = off. Member and conversation ids are keyed hashes. Message and reply text are sent de-identified, and only for members who opted in to AI improvement and have no bank data; everyone else is metadata only |
+| `AGNOST_ID_KEY` | Optional. Key for the hashed Agnost ids; defaults to one derived from `SESSION_SECRET` (rotating either changes the ids) |
+| `NODE_OPTIONS` | `--max-old-space-size=1536` on a 2 GB instance (about 75% of RAM). Without it Node caps its heap near 1 GB whatever the plan size. `npm start` passes the same flag |
+| `MEMORY_WATCHDOG_MB` | Optional. Heap size that triggers the `[memory]` log of in-flight request paths; default 600 |
+| `VAULT_QUOTA_MB` | Optional. Total Vault storage per user in MB; default 500 |
+| `AGNOST_ENDPOINT` | Optional. Agnost API base, defaults to `https://api.agnost.ai` |
 | `WILL_PROVIDER_BASE_URL`, `WILL_PROVIDER_API_KEY`, `WILL_PROVIDER_WEBHOOK_SECRET` | Estate planning hand-off to our licensed will provider and webhook signature verification. Unset leaves the hand-off in sandbox mode (submissions recorded, statuses simulated) |
 
 Set environment values in Render. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
@@ -180,3 +189,24 @@ NODE
 After the column and index are present, run `node scripts/ingest-knowledge.js`
 with the configured embedding credentials to populate the vectors. The ingestion
 upserts existing chunks by article slug and chunk index.
+
+## Internal cron endpoints (`/internal/*`)
+
+External schedulers (not `render.yaml`) call `/internal/radar/run`,
+`/internal/digest/run`, `/internal/constants/drift` (secret `RADAR_CRON_SECRET`)
+and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
+
+Send the secret as a header: `Authorization: Bearer <secret>`. The old `?token=`
+query form is refused. `CRON_ALLOW_QUERY_TOKEN=true` re-enables it temporarily
+for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
+(path only, never the value). Remove that variable once the scheduler is fixed.
+
+## Cross-site request protection
+
+`lib/security-headers.js` refuses POST/PUT/PATCH/DELETE that carry the session
+cookie unless the request is provably same-origin (Sec-Fetch-Site, else Origin,
+else Referer must match the app host or `BASE_URL`). Requests without a session
+cookie (Stripe, Basiq, Twilio and estate provider webhooks, which verify their
+own signatures) are unaffected. The few GETs that act (`/basiq/connect`,
+`/basiq/reauthorise`, `/basiq/sync`, `/api/v1/data-export`) also refuse
+cross-site navigations.

@@ -126,11 +126,10 @@ function normalizeProfile(row, user) {
     heard_from: od.heard_from || null,
     welcome_completed_at: od.welcome_completed_at || null,
     dashboard_layout_updated_at: od.dashboard_layout_updated_at || null,
-    // Settings → Profile (lib/profile-details.js). Email + phone come from the
-    // users row: email is read-only here, phone changes only via SMS verification.
+    // Settings → Profile (lib/profile-details.js). Email comes from the users
+    // row and is read-only here.
     ...profileDetails.detailsFromOnboardingData(od),
     email: (user && user.email) || null,
-    phone: (user && user.phone) || null,
   };
 }
 

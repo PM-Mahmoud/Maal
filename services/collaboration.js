@@ -3,7 +3,6 @@
 const { safeError } = require('../lib/safe-log');
 const crypto = require('crypto');
 const collaborationDb = require('../db/collaboration');
-const { deleteUser } = require('../db/users');
 const { getAssetSummary, wealthTotalsFromSummary } = require('../db/assets');
 const { loadTaxReadyExport } = require('../db/financial-export');
 const { serializeFinancialExport } = require('../lib/financial-export');
@@ -247,7 +246,10 @@ async function unlinkDocumentHandler(req, res) {
 async function sharedScope(req, res, scope) {
   const requesterId = currentUserId(req, res); if (!requesterId) return null;
   const ownerId = positiveId(req.params.ownerUserId, 'owner user id');
-  if (!READ_SCOPES.includes(scope)) return res.status(404).json({ error: 'Unknown collaboration scope.' });
+  if (!READ_SCOPES.includes(scope)) {
+    res.status(404).json({ error: 'Unknown collaboration scope.' });
+    return null;
+  }
   const access = await collaborationDb.getReadAccess(requesterId, ownerId, scope);
   if (!access) {
     res.status(403).json({ error: 'This read-only scope has not been granted.' });
@@ -256,15 +258,21 @@ async function sharedScope(req, res, scope) {
   return { requesterId, ownerId, access };
 }
 
+// Scopes this generic route serves. tax_export has its own route (with its own
+// documents rule), so it must not fall through to the documents listing here.
+const GENERIC_READ_SCOPES = new Set(['overview', 'transactions', 'documents']);
+
 async function sharedReadHandler(req, res) {
   try {
     const scope = String(req.params.scope || '').toLowerCase();
+    if (!GENERIC_READ_SCOPES.has(scope)) return res.status(404).json({ error: 'Unknown collaboration scope.' });
     const context = await sharedScope(req, res, scope); if (!context) return;
     if (scope === 'overview') {
       const components = await getAssetSummary(context.ownerId);
       return res.json({ ownerUserId: context.ownerId, scope, totals: wealthTotalsFromSummary(components), components });
     }
     if (scope === 'transactions') return res.json({ ownerUserId: context.ownerId, scope, transactions: await collaborationDb.listSharedTransactions(context.ownerId, req.query.limit) });
+    if (scope !== 'documents') return res.status(404).json({ error: 'Unknown collaboration scope.' });
     return res.json({
       ownerUserId: context.ownerId, scope: 'documents',
       documents: (await collaborationDb.listDocuments(context.ownerId, req.query.taxYear || req.query.tax_year)).map((document) => ({
@@ -292,7 +300,10 @@ async function taxExportHandler(req, res) {
     const format = String(req.query.format || 'json').toLowerCase();
     if (!['json', 'csv'].includes(format)) return res.status(400).json({ error: 'Format must be json or csv.' });
     const taxYear = Number(req.query.taxYear || req.query.tax_year);
-    const taxData = await loadTaxReadyExport(context.ownerId, taxYear);
+    const taxData = await loadTaxReadyExport(context.ownerId, taxYear, {
+      // Document metadata needs the separate `documents` grant.
+      includeDocuments: Array.isArray(context.access.scopes) && context.access.scopes.includes('documents'),
+    });
     const { tax_year, tax_year_start, tax_year_end, ...data } = taxData;
     const bundle = {
       exported_at: new Date().toISOString(), schema_version: 1,
@@ -324,12 +335,25 @@ async function deleteAccountHandler(req, res) {
     return res.status(400).json({ error: 'Type DELETE MY ACCOUNT to confirm permanent deletion.' });
   }
   try {
-    await deleteUser(userId);
+    // Same canonical erasure as POST /api/account/delete: cancels Stripe billing
+    // first, removes Vault files from object storage, purges other sessions,
+    // then deletes the user. Fails closed (nothing deleted) if billing or
+    // storage cannot be cleaned up.
+    const result = await require('./account-deletion').deleteAccount(userId);
+    if (!result.deleted) return req.session.destroy(() => res.status(404).json({ error: 'Account not found.' }));
     req.session.destroy((error) => {
       if (error) return res.status(500).json({ error: 'Account was deleted but the session could not be closed.' });
       res.json({ ok: true });
     });
-  } catch (error) { sendError(res, error, 'Could not delete account.'); }
+  } catch (error) {
+    if (error.code === 'billing_cancel_failed') {
+      return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
+    }
+    if (error.code === 'storage_delete_failed') {
+      return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });
+    }
+    sendError(res, error, 'Could not delete account.');
+  }
 }
 
 module.exports = {

@@ -13,7 +13,7 @@ const VIEWS = path.join(__dirname, '..', 'views');
 const session = { userId: 1, name: 'Mahmoud Sair', email: 'test@example.com' };
 const user = {
   id: 1, email: 'test@example.com', name: 'Mahmoud Sair', provider: 'credentials',
-  email_verified: true, created_at: new Date(), plan: 'free', basiq_user_id: null, phone: null,
+  email_verified: true, created_at: new Date(), plan: 'free', phone: null,
   two_factor_enabled: false,
 };
 const profile = {
@@ -32,17 +32,18 @@ const base = { session, user, profile, pageTitle: 'Test' };
 // React app at /app) and intentionally no longer rendered here.
 const cases = {
   'layout': require('../lib/landing-context').buildLandingContext('n0nce'),
-  'waitlist': { analyticsSnippet: '', user: null },
-  'score': { analyticsSnippet: '', themeCSS: '', kiosk: false },
+  'waitlist': { user: null },
+  'waitlist-confirm': { success: true },
+  'score': { themeCSS: '', kiosk: false },
   'auth-google-link': { email: 'test@example.invalid' },
   'auth-login': { error: null, email: '' },
   'auth-signup': { error: null, email: '', name: '', membership: require('../lib/membership') },
-  'pricing': { analyticsSnippet: '', user: null, membership: require('../lib/membership') },
-  'about': { analyticsSnippet: '', user: null },
-  'security': { analyticsSnippet: '', user: null },
-  'ai-transparency': { analyticsSnippet: '', user: null },
-  'financial-wellbeing-score': { analyticsSnippet: '', user: null },
-  'contact': { analyticsSnippet: '', user: null, success: false, name: '', email: '', message: '' },
+  'pricing': { user: null, membership: require('../lib/membership') },
+  'about': { user: null },
+  'security': { user: null },
+  'ai-transparency': { user: null },
+  'financial-wellbeing-score': { user: null },
+  'contact': { user: null, success: false, name: '', email: '', message: '' },
   'auth-forgot-password': { error: null, sent: false, email: '' },
   'auth-reset-password': { error: null, success: null, token: 'tok' },
   'auth-verify-otp': { email: 'test@example.com', error: null },
@@ -80,6 +81,8 @@ async function main() {
     ['auth-verify-otp', { email: 'test@example.com', error: 'Invalid or expired code.', purpose: 'login' }],
     ['auth-verify-otp', { email: '', error: null, purpose: 'totp', heading: 'Enter your authenticator code', subtitle: 'Open your authenticator app.', action: '/login/totp', resend: false, sms: false }],
     ['auth-verify-email', { success: false, error: null }],
+    ['waitlist-confirm', { success: false }],
+    ['waitlist-confirm', { pending: true, token: 'a'.repeat(64) }],
     ['not-found', { signedIn: true, cspNonce: 'n0nce' }],
   ];
   for (const [view, locals] of variants) {

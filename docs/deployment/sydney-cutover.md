@@ -31,7 +31,7 @@ and record that ownership.
 | Radar and constants jobs | `SCHEDULER_BASE_URL`, `RADAR_CRON_SECRET` |
 | Web checkout and outbound webhooks | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `WEBHOOK_SECRET_ENCRYPTION_KEY` |
 | Import worker and web data protection | `PROVIDER_TOKEN_ENCRYPTION_KEY`, `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_REGION` |
-| Advisor, research and mail or SMS options | `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `GATEWAY_MODEL`, `GATEWAY_MODEL_REASONER`, `GATEWAY_MODEL_CHEAP`, `GATEWAY_MODEL_VERIFIER`, `EXA_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` |
+| Advisor, research and mail options | `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `GATEWAY_MODEL`, `GATEWAY_MODEL_REASONER`, `GATEWAY_MODEL_CHEAP`, `GATEWAY_MODEL_VERIFIER`, `EXA_API_KEY` |
 | Backup verification and marker, if moved | `BACKUP_RESTORE_DATABASE_URL`, `OPERATIONAL_ALERT_WEBHOOK_URL`, `DATABASE_URL` |
 
 Compare these names against the enabled configuration of each Render

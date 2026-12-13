@@ -5,7 +5,7 @@
 // figures and has the cheap model compare them against the constants in force.
 // PROPOSE-ONLY — it reports discrepancies for a human to confirm; it never
 // changes a constant. Wire an external cron to:
-//   GET /internal/constants/drift?token=<RADAR_CRON_SECRET>
+//   GET /internal/constants/drift  (header Authorization: Bearer <RADAR_CRON_SECRET>)
 // Degrades gracefully: no EXA_API_KEY or no cheap model → { skipped: reason }.
 
 const gateway = require('./gateway');

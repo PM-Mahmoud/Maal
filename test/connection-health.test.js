@@ -3,21 +3,13 @@ const {
   errorStatus,
   summarizeConnections,
   createConnectionHealthHandler,
-  shouldRecordProviderFailure,
-  seedConnectionHealthJobs,
 } = require('../services/connection-health');
 
 (async () => {
-  assert.equal(errorStatus(Object.assign(new Error('Forbidden'), {
-    status: 403, path: '/users/u1/connections',
-  })),
+  assert.equal(errorStatus(Object.assign(new Error('Forbidden'), { status: 403 })),
     'reauthorization_required');
   assert.equal(errorStatus(Object.assign(new Error('Invalid API key'), { status: 401 })),
     'degraded');
-  assert.equal(shouldRecordProviderFailure(new Error('database unavailable')), false);
-  assert.equal(shouldRecordProviderFailure(Object.assign(new Error('fetch failed'), {
-    provider: 'basiq',
-  })), true);
   assert.equal(errorStatus(new Error('Consent has expired')), 'reauthorization_required');
   assert.equal(errorStatus(new Error('Provider timeout')), 'degraded');
 
@@ -36,16 +28,9 @@ const {
     { id: 'current', status: 'active', consentExpiresAt: '2027-07-01T00:00:00Z' },
   ], now).status, 'healthy');
 
-  const scheduled = [];
-  await seedConnectionHealthJobs(
-    { listLinkedBasiqUserIds: async () => [4, 7] },
-    async (userId) => scheduled.push(userId)
-  );
-  assert.deepStrictEqual(scheduled, [4, 7]);
-
   const handler = createConnectionHealthHandler({
-    getHealth: async (userId) => ({
-      provider: 'basiq', status: userId === 7 ? 'expiring' : 'healthy',
+    getHealth: async (userId, provider) => ({
+      provider, status: userId === 7 ? 'expiring' : 'healthy',
     }),
   });
   const response = () => {
@@ -57,11 +42,15 @@ const {
     };
   };
   const unauthenticated = response();
-  await handler({ session: {} }, unauthenticated);
+  await handler({ session: {}, query: { provider: 'fake-bank' } }, unauthenticated);
   assert.equal(unauthenticated.state.code, 401);
+  const noProvider = response();
+  await handler({ session: { userId: 7 }, query: {} }, noProvider);
+  assert.equal(noProvider.state.code, 400);
   const expiring = response();
-  await handler({ session: { userId: 7 } }, expiring);
-  assert.equal(expiring.state.body.reauthorise_url, '/basiq/reauthorise');
+  await handler({ session: { userId: 7 }, query: { provider: 'fake-bank' } }, expiring);
+  assert.equal(expiring.state.body.connection_health.status, 'expiring');
+  assert.equal(expiring.state.body.connection_health.provider, 'fake-bank');
 
   console.log('✓ connection health classifies provider and consent states');
 })().catch((error) => {

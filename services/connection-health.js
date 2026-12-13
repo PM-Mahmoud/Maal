@@ -1,15 +1,11 @@
 const { safeError } = require('../lib/safe-log');
 const db = require('../db/connection-health');
-const users = require('../db/users');
-const basiq = require('./basiq');
 
 const EXPIRY_WARNING_MS = 7 * 24 * 60 * 60 * 1000;
 
 function errorStatus(error) {
   const message = String(error?.message || error || '').toLowerCase();
-  const userResourceForbidden = Number(error?.status) === 403
-    && /^\/users\/[^/]+\/(accounts|transactions|connections)/.test(error?.path || '');
-  if (userResourceForbidden
+  if (Number(error?.status) === 403
       || /consent|reauthor|revoked|connection (?:is )?invalid|consent.*expired/.test(message)) {
     return 'reauthorization_required';
   }
@@ -47,84 +43,39 @@ function summarizeConnections(connections, now = new Date()) {
   };
 }
 
-async function recordImportSuccess(userId) {
-  const current = await db.getHealth(userId);
+async function recordImportSuccess(userId, provider) {
+  const current = await db.getHealth(userId, provider);
   const expiry = current?.consent_expires_at ? new Date(current.consent_expires_at) : null;
   const status = expiry && expiry.getTime() - Date.now() <= EXPIRY_WARNING_MS
     ? (expiry <= new Date() ? 'reauthorization_required' : 'expiring')
     : 'healthy';
-  const health = await db.upsertHealth(userId, 'basiq', {
+  return db.upsertHealth(userId, provider, {
     status, successAt: new Date(), consecutiveFailures: 0, lastError: null,
   });
-  return health;
 }
 
-async function recordImportFailure(userId, error) {
-  const current = await db.getHealth(userId);
-  const health = await db.upsertHealth(userId, 'basiq', {
+async function recordImportFailure(userId, provider, error) {
+  const current = await db.getHealth(userId, provider);
+  return db.upsertHealth(userId, provider, {
     status: errorStatus(error),
     failureAt: new Date(),
     consecutiveFailures: Number(current?.consecutive_failures || 0) + 1,
     lastError: String(error?.message || error || 'Connection check failed').slice(0, 1000),
   });
-  return health;
 }
 
-async function checkBasiqConnection(userId) {
-  const user = await users.findUserById(userId);
-  if (!user?.basiq_user_id) throw new Error('No Basiq account linked');
-  try {
-    const summary = summarizeConnections(await basiq.getConnections(user.basiq_user_id));
-    const health = await db.upsertHealth(userId, 'basiq', {
-      ...summary,
-      successAt: summary.status === 'healthy' ? new Date() : null,
-      consecutiveFailures: 0,
-    });
-    return health;
-  } catch (error) {
-    await recordImportFailure(userId, error);
-    throw error;
-  }
-}
-
-async function scheduleNextCheck(
-  userId,
-  { now = new Date(), delayMs = 24 * 60 * 60 * 1000, excludeJobId = null } = {}
-) {
-  const runAt = new Date(now.getTime() + delayMs);
-  return db.scheduleBasiqHealthCheck(userId, runAt, excludeJobId);
-}
-
-function shouldRecordProviderFailure(error) {
-  return error?.provider === 'basiq';
-}
-
-async function basiqConnectionHealthJob(job) {
-  let result;
-  try {
-    result = await checkBasiqConnection(job.payload.user_id);
-  } catch (error) {
-    result = await db.getHealth(job.payload.user_id);
-  }
-  await scheduleNextCheck(job.payload.user_id, { excludeJobId: job.id });
-  return result;
-}
-
-async function seedConnectionHealthJobs(database = db, schedule = scheduleNextCheck) {
-  const userIds = await database.listLinkedBasiqUserIds();
-  return Promise.all(userIds.map((userId) => schedule(userId, { delayMs: 0 })));
-}
-
+// GET /api/v1/connection-health?provider=<id> — health of one provider connection.
 function createConnectionHealthHandler(database) {
   return async (req, res) => {
     if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+    const provider = String(req.query?.provider || '').trim().toLowerCase();
+    if (!/^[a-z][a-z0-9_-]{0,39}$/.test(provider)) {
+      return res.status(400).json({ error: 'Choose a provider.' });
+    }
     try {
-      const health = await database.getHealth(req.session.userId);
+      const health = await database.getHealth(req.session.userId, provider);
       return res.json({
-        connection_health: health || { provider: 'basiq', status: 'unknown' },
-        reauthorise_url: health && ['expiring', 'reauthorization_required'].includes(health.status)
-          ? '/basiq/reauthorise'
-          : null,
+        connection_health: health || { provider, status: 'unknown' },
       });
     } catch (error) {
       console.error('connection health lookup error:', safeError(error));
@@ -139,11 +90,6 @@ module.exports = {
   summarizeConnections,
   recordImportSuccess,
   recordImportFailure,
-  checkBasiqConnection,
-  scheduleNextCheck,
-  basiqConnectionHealthJob,
-  seedConnectionHealthJobs,
-  shouldRecordProviderFailure,
   connectionHealthHandler: createConnectionHealthHandler(db),
   createConnectionHealthHandler,
 };

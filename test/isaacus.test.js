@@ -2,8 +2,8 @@
 
 // test/isaacus.test.js
 // Deterministic tests for services/isaacus.js — no real network calls, no
-// ISAACUS_API_KEY required. Mocks global.fetch, same pattern as
-// test/basiq-sync.test.js. Per CLAUDE.md hard rules: any code that shapes
+// ISAACUS_API_KEY required. Mocks global.fetch, same stubbed-fetch
+// pattern as test/gateway.test.js. Per CLAUDE.md hard rules: any code that shapes
 // data for/from a third-party integration needs a test before merge.
 
 const assert = require('assert');

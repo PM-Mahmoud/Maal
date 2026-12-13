@@ -3,7 +3,7 @@
    Visual layer only: the markup lives in routes/admin.js and every
    class it uses is styled here. Same tokens as public/css/v2.css.
    ============================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&display=swap');
+@import url('/css/fonts.css');
 
 html { background: #020109; }
 body.adm {

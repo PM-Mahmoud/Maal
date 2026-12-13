@@ -1,11 +1,12 @@
 const pool = require('./pool');
 
 async function enqueueImportRun(userId, {
-  provider = 'basiq',
+  provider,
   requestKey,
   maxAttempts = 3,
   jobType = `${provider}_import`,
 }) {
+  if (!provider) throw new Error('Import run requires provider');
   if (!requestKey) throw new Error('Import run requires requestKey');
   const client = await pool.connect();
   try {

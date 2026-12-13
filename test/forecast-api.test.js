@@ -32,6 +32,37 @@ test('every scenario query binds the caller as owner', async () => {
   global.__maalPool = realPool;
 });
 
+test('createScenarioIfUnder counts and inserts under one per-user advisory lock', async () => {
+  const stmts = [];
+  const client = {
+    query: async (sql, params) => {
+      stmts.push({ sql, params });
+      if (/COUNT\(\*\)/.test(sql)) return { rows: [{ n: stmts.cap }], rowCount: 1 };
+      return { rows: [{ id: 9, name: 'x', settings: {}, events: [], is_primary: false }], rowCount: 1 };
+    },
+    release() { stmts.released = true; },
+  };
+  const pool = require('../db/pool'); // the fake the db module captured
+  pool.connect = async () => client;
+  try {
+    stmts.cap = 10;
+    assert.equal(await forecastDb.createScenarioIfUnder(5, { name: '', settings: {}, events: [] }, 10), null);
+    const sqls = stmts.map((s) => s.sql);
+    assert.match(sqls[0], /BEGIN/);
+    assert.match(sqls[1], /pg_advisory_xact_lock/);
+    assert.ok(sqls.includes('ROLLBACK') && !sqls.includes('COMMIT'));
+    assert.ok(!sqls.some((q) => /INSERT/.test(q)), 'no insert once at the cap');
+    assert.equal(stmts[1].params[0], 5);
+    stmts.length = 0; stmts.cap = 3;
+    assert.ok(await forecastDb.createScenarioIfUnder(5, { name: '', settings: {}, events: [] }, 10));
+    const ins = stmts.find((s) => /INSERT/.test(s.sql));
+    assert.equal(ins.params[0], 5);
+    assert.equal(ins.params[1], 'Scenario 4');
+    assert.equal(ins.params[4], false);
+    assert.ok(stmts.some((s) => s.sql === 'COMMIT'));
+  } finally { delete pool.connect; }
+});
+
 // ─── Router ──────────────────────────────────────────────────────────────────
 const express = require('express');
 const { createForecastRouter } = require('../routes/forecast');
@@ -54,6 +85,12 @@ function memoryDb() {
     async getScenario(u, id) { seen.push(u); return rows.find((r) => r.userId === u && r.id === String(id)) || null; },
     async countScenarios(u) { seen.push(u); return rows.filter((r) => r.userId === u).length; },
     async createScenario(u, data) { seen.push(u); const r = { id: String(next++), userId: u, isPrimary: !rows.some((x) => x.userId === u), ...data }; rows.push(r); return r; },
+    async createScenarioIfUnder(u, data, max) {
+      seen.push(u);
+      const n = rows.filter((r) => r.userId === u).length;
+      if (n >= max) return null;
+      return this.createScenario(u, { ...data, name: data.name || `Scenario ${n + 1}` });
+    },
     async updateScenario(u, id, data) {
       seen.push(u);
       const r = rows.find((x) => x.userId === u && x.id === String(id));

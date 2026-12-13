@@ -6,6 +6,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const { Client } = require('pg');
+const { databaseSsl } = require('../db/ssl');
 const {
   projectLegacyWealthRows,
   compareLegacyAndCanonical,
@@ -134,7 +135,7 @@ async function backfillUser(client, userId) {
 }
 
 async function main() {
-  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: databaseSsl(process.env.DATABASE_URL) });
   await client.connect();
   try {
     const { rows: users } = await client.query(`

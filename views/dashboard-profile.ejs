@@ -8,7 +8,7 @@
 <div class="page-head">
   <div>
     <h1>Profile</h1>
-    <div class="sub">The more HelloMaal knows, the sharper your guidance gets. Everything here saves to your account.</div>
+    <div class="sub">The more Maal knows, the sharper your guidance gets. Everything here saves to your account.</div>
   </div>
 </div>
 
@@ -24,7 +24,7 @@
   <div class="panel" style="margin-bottom:1rem;">
     <div class="panel-title">Preferences</div>
     <p style="font-size:0.82rem; color:var(--fg-muted); margin:0 0 0.8rem;">
-      Tell HelloMaal how to respond — it reads this before every answer. Tone, priorities, anything to keep top of mind.
+      Tell Maal how to respond — it reads this before every answer. Tone, priorities, anything to keep top of mind.
     </p>
     <div class="field">
       <textarea name="preferences" rows="3" placeholder='e.g. "Always explain in plain language. I want to pay down debt and maximise super before anything else."'><%= od.preferences || '' %></textarea>
@@ -171,7 +171,7 @@
   <button type="button" class="btn btn-danger-soft btn-sm" id="delete-account-btn">Delete my account</button>
 </div>
 
-<script>
+<script nonce="<%= locals.cspNonce || '' %>">
   document.getElementById('delete-account-btn') && document.getElementById('delete-account-btn').addEventListener('click', function() {
     if (confirm('Are you sure you want to delete your account? This is irreversible.')) {
       if (confirm('Really delete? All your data will be permanently removed.')) {

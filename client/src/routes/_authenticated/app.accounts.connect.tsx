@@ -3,9 +3,10 @@ import { toast } from "sonner";
 import { searchSchema as makeSearchSchema, optEnum } from "@/lib/search-params";
 import { ConnectAccountsFlow, type ConnectResult } from "@/components/maal/connect/ConnectAccountsFlow";
 
-// /app/accounts/connect — in-app "Add account" (Figma add-account flow).
-// Link here from anywhere: <Link to="/app/accounts/connect" />, or
-// ?start=manual to open straight on manual accounts and assets.
+// /app/accounts/connect — in-app "Add account". Bank connections are coming
+// soon, so this page says so and opens the manual account flow. Link here from
+// anywhere: <Link to="/app/accounts/connect" />, or ?start=manual to open
+// straight on manual accounts and assets.
 // Closing or finishing returns to the dashboard.
 
 const searchSchema = makeSearchSchema({
@@ -22,9 +23,7 @@ function ConnectAccountsPage() {
   const { start } = Route.useSearch();
 
   const done = (result: ConnectResult) => {
-    if (result.source === "manual") toast.success("Success", { description: "Your asset was created." });
-    else if (result.source === "basiq" && result.refreshOnly) toast.success("Bank sync complete");
-    else if (result.source === "basiq") toast.success("Your account is now connected", { description: "All data will refresh automatically within the next few minutes." });
+    toast.success("Success", { description: "Your asset was created." });
     navigate({ to: "/app" });
   };
 
@@ -32,7 +31,7 @@ function ConnectAccountsPage() {
     <div style={{ minHeight: "60vh" }}>
       <ConnectAccountsFlow
         mode="app"
-        initialStep={start ?? "choose"}
+        initialStep={start === "manual" ? "manual" : "intro"}
         onDone={done}
         onClose={() => navigate({ to: "/app" })}
       />

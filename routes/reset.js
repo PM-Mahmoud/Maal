@@ -64,18 +64,29 @@ async function submitReset(req, res) {
     return render(res, { token, error: "Those passwords don't match. Please enter your new password again.", step: 'create' });
   }
 
+  const pending = await users.findUserByResetToken(tokenHash);
+  if (!pending) return render(res, { token: '', error: INVALID_LINK });
+
+  // HEL-232: sign the account out everywhere else BEFORE the link is used up.
+  // If that fails, stop: the password is unchanged and the link still works,
+  // so the user can try again rather than leaving other sessions signed in.
+  // If this browser is signed in as the same user, keep it.
+  const keepSid = req.session && String(req.session.userId) === String(pending.id) ? req.sessionID : null;
+  try {
+    await sessions.destroyUserSessions(pending.id, keepSid);
+  } catch (e) {
+    console.error('[reset] could not revoke other sessions:', safeError(e));
+    res.status(503);
+    return render(res, { token, error: 'We couldn’t finish resetting your password. Please try again.', step: 'create' });
+  }
+
   const hash = await bcrypt.hash(password, 12);
   const user = await users.consumeResetToken(tokenHash, hash);
   if (!user) return render(res, { token: '', error: INVALID_LINK });
-
-  // Sign the account out everywhere else. If this browser happens to be signed
-  // in as the same user, keep it; any other signed-in session is dropped.
-  const keepSid = req.session && String(req.session.userId) === String(user.id) ? req.sessionID : null;
-  try {
-    await sessions.destroyUserSessions(user.id, keepSid);
-  } catch (e) {
-    console.error('[reset] could not revoke other sessions:', safeError(e));
-  }
+  // Second sweep for any session started with the old password while the new
+  // one was hashing. Best effort: the sweep above already succeeded.
+  sessions.destroyUserSessions(user.id, keepSid)
+    .catch((e) => console.error('[reset] second session sweep failed:', safeError(e)));
 
   render(res, { success: true, token: '' });
 }

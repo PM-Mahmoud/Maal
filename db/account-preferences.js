@@ -48,7 +48,7 @@ async function setAccountPreference(userId, table, id, { displayName, include })
 
 /**
  * Re-apply stored choices to freshly imported provider rows. Called inside the
- * import transaction (db/basiq-import.js) with its client.
+ * import transaction with its client.
  */
 async function reapplyAccountPreferences(client, userId) {
   for (const table of PROVIDER_MIRROR_TABLES) {

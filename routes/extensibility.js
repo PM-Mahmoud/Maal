@@ -38,7 +38,7 @@ router.post('/v1/notifications/read', async (req, res) => {
   } catch { res.status(500).json({ error: 'Could not update notifications' }); }
 });
 
-const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email', 'radar_sms', 'portfolio_summary', 'market_alerts', 'research_reports', 'spending_alerts', 'score_changes', 'product_updates']);
+const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email', 'portfolio_summary', 'market_alerts', 'research_reports', 'spending_alerts', 'score_changes', 'product_updates']);
 router.get('/v1/notification-prefs', async (req, res) => {
   const user = await principal(req, res, 'read');
   if (!user) return;

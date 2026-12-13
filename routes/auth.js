@@ -13,15 +13,15 @@ const {
   setResetToken,
   setOtp, findUserByOtp, clearOtp,
   resetFailedAttempts, recordLogin,
-  markEmailVerified, setPhone,
-  incrementOtpAttempts, resetOtpAttempts, getOtpLockStatus,
+  markEmailVerified,
 } = require('../db/users');
+const otpLockoutDb = require('../db/otp-lockout');
+const { hashIp, lockMessage } = require('../lib/otp-lockout');
 
 const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const { requestSignup } = require('../services/signup-verification');
-const { sendOtpSms } = require('../services/sms');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
@@ -33,6 +33,12 @@ const OTP_TTL          = 10 * 60 * 1000;    // 10 minutes
 function generateOtp() {
   // Use crypto.randomInt for cryptographically secure OTP generation
   return crypto.randomInt(100000, 1000000).toString();
+}
+
+async function sendTwoFactorPasswordNotice(user) {
+  const signIn = `${(process.env.BASE_URL || 'https://hellomaal.com').replace(/\/+$/, '')}/login`;
+  const text = `Someone asked for a sign-in code for your Maal account. Your account uses two-step sign-in, so codes are only sent after you enter your password.\n\nSign in with your password here: ${signIn}\n\nIf this wasn't you, you can ignore this email. Your account is safe.`;
+  await sendEmail({ to: user.email, subject: 'Sign in to Maal with your password', text });
 }
 
 function getIp(req) {
@@ -115,6 +121,8 @@ router.post('/login', authLimiter,
       req.session.pendingEmail = user.email;
       // 2FA on an established account — completing it is a login, not signup.
       req.session.otpPurpose = 'login';
+      // HEL-230: /verify-email only accepts a 2FA user's code after this step.
+      req.session.twoFactorPasswordUserId = user.id;
       req.session.postLoginRedirect = requestedNext(req) || null;
       return req.session.save(() => res.redirect('/verify-email'));
     }
@@ -186,7 +194,7 @@ router.post('/signup', authLimiter,
       return res.render('auth-signup', { layout: false, error: strengthError, email, name });
     }
 
-    if (!(await requestSignup(req, { email, name, password, phone: req.body.phone }))) {
+    if (!(await requestSignup(req, { email, name, password }))) {
       return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
     }
     req.session.save((err) => {
@@ -208,7 +216,13 @@ router.post('/login/email-code', authLimiter,
 
     const { email } = req.body;
     const user = await findUserByEmail(email);
-    if (user) {
+    if (user && user.two_factor_enabled) {
+      // HEL-230: an emailed code alone can't sign in a 2FA account, so don't
+      // issue one. Tell the owner to use their password; the page response
+      // stays the same as for any other address.
+      try { await sendTwoFactorPasswordNotice(user); }
+      catch (e) { console.error('[login/email-code] 2FA notice email failed:', safeError(e)); }
+    } else if (user) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
       await sendOtpEmail(email, user.name, otp);
@@ -267,27 +281,33 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     return renderOtp(req, res, { email: email || '', error: 'Please enter the 6-digit code.' });
   }
 
-  // Brute-force lock: look up user by email first, check lock status
+  // HEL-235 brute-force lock: every guess is reserved per (account, network)
+  // before the code is checked, with a higher account-wide daily ceiling, so a
+  // stranger cannot lock the real owner out from another network.
   const userForLock = await findUserByEmail(email).catch(() => null);
   if (userForLock) {
-    const lockStatus = await getOtpLockStatus(userForLock.id);
-    if (lockStatus?.otp_locked_until && new Date(lockStatus.otp_locked_until) > new Date()) {
-      const mins = Math.ceil((new Date(lockStatus.otp_locked_until) - Date.now()) / 60000);
-      return renderOtp(req, res, { email, error: `Too many failed attempts. Try again in ${mins} minute(s).` });
+    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(getIp(req)));
+    if (!reserved.allowed) {
+      return renderOtp(req, res, { email, error: lockMessage(reserved.retryAt) });
     }
   }
 
   const user = await findUserByOtp(email, code.trim());
   if (!user) {
-    if (userForLock) await incrementOtpAttempts(userForLock.id);
     return renderOtp(req, res, { email, error: 'Invalid or expired code. Check your email or request a new code.' });
   }
 
-  await resetOtpAttempts(user.id);
+  if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
+    // HEL-230: the code is only the second step for 2FA accounts. Burn it so
+    // it can't be replayed, and send the user back to the password step.
+    await clearOtp(user.id);
+    return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Sign in with your password first, then enter the code we email you.' });
+  }
+
+  await otpLockoutDb.clearOtpFailures(user.id);
   await markEmailVerified(user.id);
   await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
-
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
   const isPasswordlessLogin = req.session.otpPurpose === 'login';
@@ -325,10 +345,13 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     const resendingLoginCode = req.session.otpPurpose === 'login' &&
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
-    if (user && (!user.email_verified || resendingLoginCode)) {
+    // HEL-230: a 2FA account only gets a code after its password step.
+    const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
+    if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-      await resetOtpAttempts(user.id);
+      // HEL-235: resending must not clear failed guesses, or a stranger could
+      // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp);
     }
   } catch (e) {
@@ -337,30 +360,6 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
   res.json({ ok: true, message: 'If that email is registered and unverified, a new code has been sent.' });
 });
 
-
-// ─── API: /resend-otp-sms ─────────────────────────────────────────────────────
-
-router.post('/resend-otp-sms', otpLimiter, async (req, res) => {
-  const email = req.body.email || req.session.pendingEmail;
-  const phone = req.session.pendingPhone;
-  if (!email) return res.status(400).json({ error: 'No email' });
-  if (!phone) return res.status(400).json({ error: 'No phone number on file for this account.' });
-
-  const user = await findUserByEmail(email);
-  if (!user) return res.status(404).json({ error: 'User not found' });
-  if (user.email_verified) return res.json({ ok: true });
-
-  const otp = generateOtp();
-  await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-  await resetOtpAttempts(user.id);
-  try {
-    await sendOtpSms(phone, otp);
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('[auth] SMS send failed:', safeError(err));
-    res.status(500).json({ error: 'Failed to send SMS. Try email instead.' });
-  }
-});
 
 // ─── Page: /forgot-password ────────────────────────────────────────────────────
 // Figma "Resetting password from Logging in": Reset your password → Check your
@@ -376,14 +375,14 @@ function resetEmailHtml(resetUrl) {
     <tr><td align="center">
       <table width="520" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E6E6E6;border-radius:20px;max-width:520px;width:100%;">
         <tr><td style="padding:40px 36px;text-align:center;">
-          <p style="margin:0 0 28px;font-family:Lora,Georgia,serif;font-size:22px;color:#202120;">HelloMaal</p>
+          <p style="margin:0 0 28px;font-family:Lora,Georgia,serif;font-size:22px;color:#202120;">Maal</p>
           <h1 style="margin:0 0 12px;font-family:Lora,Georgia,serif;font-weight:400;font-size:28px;color:#202120;">Reset your password</h1>
           <p style="margin:0 0 28px;font-size:15px;color:#666666;line-height:1.6;">Use the button below to choose a new password. The link works once and expires in 1 hour.</p>
           <a href="${resetUrl}" style="display:inline-block;background:#020109;color:#FFFFFF;font-size:15px;padding:14px 32px;border-radius:8px;text-decoration:none;">Reset password</a>
           <p style="margin:28px 0 0;font-size:12.5px;color:#999999;line-height:1.6;">Didn’t ask to reset your password? You can ignore this email — your password won’t change.</p>
         </td></tr>
       </table>
-      <p style="margin:20px 0 0;font-size:11px;color:#999999;max-width:520px;line-height:1.6;">HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+      <p style="margin:20px 0 0;font-size:11px;color:#999999;max-width:520px;line-height:1.6;">Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
     </td></tr>
   </table>
 </body></html>`;
@@ -396,8 +395,8 @@ async function sendResetLink(email) {
   await setResetToken(user.id, hash, new Date(Date.now() + RESET_TOKEN_TTL));
   const resetUrl = `${process.env.BASE_URL || 'https://hellomaal.com'}/reset-password?token=${token}`;
   await sendEmail({
-    to: user.email, subject: 'Reset your HelloMaal password', html: resetEmailHtml(resetUrl),
-    text: `Reset your HelloMaal password (link works once, expires in 1 hour): ${resetUrl}\n\nDidn't ask for this? Ignore this email.`,
+    to: user.email, subject: 'Reset your Maal password', html: resetEmailHtml(resetUrl),
+    text: `Reset your Maal password (link works once, expires in 1 hour): ${resetUrl}\n\nDidn't ask for this? Ignore this email.`,
   });
 }
 
@@ -439,9 +438,9 @@ router.post('/api/account/delete', async (req, res) => {
     if (user && user.email) {
       sendEmail({
         to: user.email,
-        subject: 'Your HelloMaal account has been deleted',
-        text: 'Your HelloMaal account and the financial data in it have been permanently deleted, and any active membership has been cancelled. If you did not ask for this, reply to this email straight away.',
-        html: '<p>Your HelloMaal account and the financial data in it have been permanently deleted, and any active membership has been cancelled.</p><p>If you did not ask for this, reply to this email straight away.</p>',
+        subject: 'Your Maal account has been deleted',
+        text: 'Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled. If you did not ask for this, reply to this email straight away.',
+        html: '<p>Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled.</p><p>If you did not ask for this, reply to this email straight away.</p>',
       }).catch((e) => console.error('[account-delete] confirmation email failed:', safeError(e)));
     }
     req.session.destroy(() => res.json({ ok: true }));
@@ -449,56 +448,11 @@ router.post('/api/account/delete', async (req, res) => {
     if (err.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
     }
+    if (err.code === 'storage_delete_failed') {
+      return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });
+    }
     console.error('Delete account error:', safeError(err));
     res.status(500).json({ error: 'Failed to delete account.' });
-  }
-});
-
-// ─── API: change phone number (Settings → Profile, SMS-verified) ──────────────
-// The new number is held in the session with a hashed 6-digit code; users.phone
-// only changes once the code is confirmed. Pure logic: lib/profile-details.js.
-
-router.post('/api/account/phone/send-code', otpLimiter, async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
-  const pd = require('../lib/profile-details');
-  const phone = pd.normalisePhone(req.body && req.body.country, req.body && req.body.number);
-  if (!phone) {
-    return res.status(400).json({ error: 'Enter a valid mobile number, for example 0412 345 678.' });
-  }
-  const wait = pd.resendWaitSeconds(req.session.phoneVerify);
-  if (wait > 0 && req.session.phoneVerify.phone === phone) {
-    return res.status(429).json({ error: `Wait ${wait}s before requesting another code.`, retryAfter: wait });
-  }
-  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER) {
-    return res.status(503).json({ error: "Text messages aren't available right now, so your number can't be verified. Please try again later." });
-  }
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  try {
-    await sendOtpSms(phone, code);
-  } catch (e) {
-    console.error('[phone-verify] SMS send failed:', safeError(e));
-    return res.status(502).json({ error: "We couldn't send a text to that number. Check it and try again." });
-  }
-  req.session.phoneVerify = pd.createPhoneChallenge(phone, code);
-  req.session.save(() => res.json({ ok: true, phone: pd.formatPhone(phone), resendIn: Math.round(pd.PHONE_RESEND_MS / 1000) }));
-});
-
-router.post('/api/account/phone/verify', otpLimiter, async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
-  const pd = require('../lib/profile-details');
-  const state = req.session.phoneVerify;
-  const result = pd.checkPhoneCode(state, req.body && req.body.code);
-  if (!result.ok) {
-    if (result.reason === 'expired' || result.reason === 'locked') delete req.session.phoneVerify;
-    return req.session.save(() => res.status(400).json({ error: result.error, reason: result.reason }));
-  }
-  try {
-    await setPhone(req.session.userId, result.phone);
-    delete req.session.phoneVerify;
-    req.session.save(() => res.json({ ok: true, phone: result.phone }));
-  } catch (e) {
-    console.error('[phone-verify] save failed:', safeError(e));
-    res.status(500).json({ error: 'Could not save your number. Please try again.' });
   }
 });
 

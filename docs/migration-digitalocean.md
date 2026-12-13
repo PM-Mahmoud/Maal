@@ -35,6 +35,8 @@ Singapore.
 ## Before you start
 
 - [ ] PR #76 merged (it removes wasted queries regardless of host).
+- [ ] Pre-launch security checklist worked through:
+      [docs/security/pre-launch-checklist.md](security/pre-launch-checklist.md).
 - [ ] A DigitalOcean account with billing set up. Rough cost for this spec:
       web 1 GB + worker 0.5 GB + short jobs — check current App Platform pricing.
 - [ ] Access to wherever **hellomaal.com's DNS** is managed (registrar or Cloudflare).
@@ -71,8 +73,8 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
 **Encrypt** for each secret.
 
 - The spec pre-declares the known keys; any extra key on Render (e.g.
-  `TWILIO_*`, `MAAL_WATCHLIST`, `GATEWAY_*`, `LUNCHFLOW_REDIRECT_URI`,
-  `POLSIA_ANALYTICS_SLUG`, `FEEDBACK_EMAIL`) must be added too. Compare the two
+  `MAAL_WATCHLIST`, `GATEWAY_*`,
+  `FEEDBACK_EMAIL`) must be added too. Compare the two
   lists side by side before continuing.
 - Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY` and
   `WEBHOOK_SECRET_ENCRYPTION_KEY` — a new value logs everyone out or makes
@@ -91,10 +93,12 @@ DO gives the app a URL like `maal-xxxxx.ondigitalocean.app`. Deploy, then check:
 - [ ] **Latency check** — the whole point. In a browser console on the temp URL:
       ```js
       async function t(p){const a=[];for(let i=0;i<6;i++){const s=performance.now();await fetch(p,{cache:'no-store'});a.push(performance.now()-s)}return a.sort((x,y)=>x-y)[3]}
-      [await t('/favicon.ico?x='+Math.random()), await t('/health')]
+      [await t('/favicon.png?x='+Math.random()), await t('/health')]
       ```
       The two numbers should now be within ~10 ms of each other (on Render the
       gap is ~175 ms).
+- [ ] **Load test** — run the k6 script against the temporary URL and record the
+      numbers: [docs/deployment/load-test.md](deployment/load-test.md).
 - [ ] Sign in with the **email code** (Google sign-in won't work on the temp URL —
       Google only allows registered redirect addresses; that's expected).
       Dashboard loads fast, balances and Maal Score show.
@@ -138,14 +142,17 @@ The domain doesn't change, so most integrations need nothing. Verify anyway:
 |---|---|---|
 | Google sign-in | Google Cloud Console → Credentials | Redirect URI `https://hellomaal.com/auth/google/callback` still listed |
 | Stripe | Dashboard → Developers → Webhooks | Endpoint `https://hellomaal.com/billing/webhook`; **send a test event** and confirm 200 |
-| Lunch Flow | provider console / `LUNCHFLOW_REDIRECT_URI` | Redirect points at hellomaal.com |
-| Basiq | — | No redirect back to Maal (users press "Sync now") — nothing to change |
 | cron-job.org | job list | Radar / digest / constants-drift URLs use hellomaal.com; next runs return 200 |
-| Twilio | — | Inbound SMS is dormant; nothing to do |
 
 ## Step 8 — Final checks and clean-up
 
 - [ ] Re-measure the dashboard load (sign in, reload, time it). Target: under ~3 s.
+- [ ] Re-run the [load test](deployment/load-test.md) on the live domain and fill in
+      its results table. Then read the
+      [scaling checklist](deployment/scaling-checklist.md): add a cache, CDN or
+      replica only if a trigger there is met.
+- [ ] Tick off the "Hosting move" section of the
+      [security checklist](security/pre-launch-checklist.md#hosting-move) on the new host.
 - [ ] Watch DO → App → **Insights** (CPU/memory) for a day; upsize the web
       instance if memory is close to the limit.
 - [ ] After a quiet week: suspend/delete the Render services, and delete

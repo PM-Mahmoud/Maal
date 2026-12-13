@@ -5,6 +5,7 @@ import { ADVISOR_STAGES, getThreadMessages, saveMessageFeedback, sendAdvisorMess
 import { addWidget, type WidgetSpec } from "@/lib/widgets.functions";
 import { WidgetRenderer } from "@/components/maal/WidgetRenderer";
 import { AdvisorMarkdown } from "./AdvisorMarkdown";
+import { useOptionalTrainingConsent } from "@/components/maal/app/TrainingConsentProvider";
 
 function CitationBadge({ citation }: { citation: Citation }) {
   const href = citation.url && /^https?:\/\//i.test(citation.url) ? citation.url : undefined;
@@ -157,7 +158,7 @@ export function WelcomeState({ onPick, disabled, compact }: { onPick: (q: string
     <div className="mx-adv-welcome" style={compact ? { minHeight: 0, padding: "20px 8px" } : undefined}>
       <Sparkle className="size-6 mx-adv-sparkle" fill="currentColor" aria-hidden="true" />
       <h2 className="mx-adv-welcome-title">
-        Your HelloMaal <em>money advisor</em><br />is ready to help you.
+        Your Maal <em>money advisor</em><br />is ready to help you.
       </h2>
       <div className="mx-adv-chips">
         {ADVISOR_SUGGESTIONS.map((s) => (
@@ -176,7 +177,7 @@ export function MemoryHint({ onOpenMemory }: { onOpenMemory: () => void }) {
   return (
     <div className="mx-adv-hint">
       <span>
-        HelloMaal remembers what matters from your chats.{" "}
+        Maal remembers what matters from your chats.{" "}
         <button type="button" className="mx-adv-linkish" onClick={onOpenMemory}>Review your financial memory</button>
       </span>
       <button type="button" className="mx-adv-icon-btn" style={{ width: 28, height: 28 }} aria-label="Dismiss tip"
@@ -184,6 +185,24 @@ export function MemoryHint({ onOpenMemory }: { onOpenMemory: () => void }) {
         <X className="size-4" />
       </button>
     </div>
+  );
+}
+
+// Under the composer: a privacy reminder for everyone, plus an opt-in nudge
+// for members who haven't allowed Maal to learn from their chats.
+export function ComposerPrivacyNote() {
+  const training = useOptionalTrainingConsent();
+  const notOptedIn = !!training && !training.loading && training.consent?.general.granted === false;
+  return (
+    <p className="mx-adv-privacy-note">
+      Please don't share passwords, card or account numbers, or other sensitive details in chat.
+      {notOptedIn && (
+        <>
+          {" "}Allowing Maal to learn from your chats helps us find and fix mistakes, so answers get better and more accurate over time.{" "}
+          <Link to="/app/settings/security">Turn it on in Settings</Link>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -243,7 +262,7 @@ export function Composer({
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onSubmit(); }
           }}
           placeholder="Ask anything…"
-          aria-label="Ask HelloMaal a question about your money"
+          aria-label="Ask Maal a question about your money"
         />
         {voiceSupported && (
           <button type="button" className="mx-adv-icon-btn mx-adv-mic" data-on={listening} onClick={toggleVoice}
@@ -388,8 +407,8 @@ export function ChatConversation({
   }
 
   function download() {
-    const lines = messagesRef.current.map((m) => (m.role === "user" ? "You" : "HelloMaal") + ":\n" + m.content).join("\n\n");
-    const blob = new Blob([lines + "\n\n---\nMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only.\n"], { type: "text/plain;charset=utf-8" });
+    const lines = messagesRef.current.map((m) => (m.role === "user" ? "You" : "Maal") + ":\n" + m.content).join("\n\n");
+    const blob = new Blob([lines + "\n\n---\nMaal does not provide financial advice. Any information provided by Maal is for educational purposes only.\n"], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `maal-chat-${threadId}.txt`;
@@ -448,8 +467,9 @@ export function ChatConversation({
       <div style={{ maxWidth: 980, width: "100%", margin: "0 auto" }}>
         {messages.length === 0 && <MemoryHint onOpenMemory={onOpenMemory} />}
         <Composer value={input} onChange={onInput} onSubmit={() => submit(input)} busy={busy} onStop={() => abortRef.current?.abort()} inputRef={inputRef} />
+        <ComposerPrivacyNote />
         <p className="mx-adv-foot-note">
-          HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
+          Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
         </p>
       </div>
     </div>

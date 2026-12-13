@@ -1,4 +1,4 @@
-# HelloMaal — AI Engine Build Plan (v2)
+# Mizan — AI Engine Build Plan (v2)
 
 **For:** Claude Code
 **Owner:** Mahmoud
@@ -8,10 +8,10 @@
 
 ## 0. Read this first (context + scope)
 
-HelloMaal is an AI platform for Australians that does **financial education + analysis of the
+Mizan is an AI platform for Australians that does **financial education + analysis of the
 user's own financial data**. Users can:
 - ask general financial-education questions (plain-English explanations),
-- have HelloMaal analyse their own financial data (pulled from banks + brokers),
+- have Mizan analyse their own financial data (pulled from banks + brokers),
 - run financial simulations (deterministic projections AND probabilistic/Monte Carlo),
 - get plain-English interpretation of live market data and their own positions.
 
@@ -35,15 +35,15 @@ These are not coding details. They gate the whole project. Mahmoud must get a
   is ~**A$250k** and **3–6 months** via the ACCC. **Do NOT do this yourself at this stage.**
 - **CHOSEN: Basiq** — an ACCC-accredited ADR that sponsors you, so you avoid ~A$250k/3–6mo
   unrestricted accreditation. Sponsored/affiliate or Insights arrangement is the startup path.
-  See Section 6b for the access-model decision. (Fiskil / Adatree are fallback options.)
+  See Section 6b for the access-model decision. (Other intermediaries are fallback options.)
 - **Screen scraping (asking users for bank logins) is explicitly OUT.** It's being phased out
   and is a compliance/security liability.
 - **Broker data is separate from CDR.** It needs per-broker API agreements or a broker
   aggregator. Treat as its own integration task; confirm what each broker offers.
 
 ### 1b. The "not financial advice" disclaimer is NOT a shield
-- Once HelloMaal ingests a specific user's real bank/broker holdings and runs simulations /
-  interprets their position, a disclaimer at the bottom may **not** keep HelloMaal outside
+- Once Mizan ingests a specific user's real bank/broker holdings and runs simulations /
+  interprets their position, a disclaimer at the bottom may **not** keep Mizan outside
   **personal financial advice** law.
 - Australian regulators judge **substance**: if a reasonable user would believe the output is
   tailored to their personal situation, it can be **personal advice** → requires an **AFSL**.
@@ -96,7 +96,7 @@ financial hallucination.
 
 ## 3. Model choice — two-tier (cheap now, strong when ready)
 
-HelloMaal has a mix of easy (explain a concept) and hard (interpret a portfolio, narrate a Monte
+Mizan has a mix of easy (explain a concept) and hard (interpret a portfolio, narrate a Monte
 Carlo) requests. Use **two models behind one wrapper** and route per request.
 
 | Tier | Use for | Example models (mid-2026) | Rough cost /1M (in/out) |
@@ -184,7 +184,7 @@ Pure, deterministic, unit-tested functions. No LLM involved.
 
 ### 6b. Bank data ingestion — via Basiq (CHOSEN intermediary)
 **Basiq is the chosen CDR intermediary** (already connected in sandbox). Basiq is itself an
-ACCC-accredited ADR, so HelloMaal does NOT need ~A$250k unrestricted accreditation. Basiq handles
+ACCC-accredited ADR, so Mizan does NOT need ~A$250k unrestricted accreditation. Basiq handles
 the hard CDR plumbing (CDR certificates, conformance test suite, dynamic client registration)
 and provides a single unified API + a compliant **consent UI**, connecting to 135+ AU banks.
 
@@ -194,7 +194,7 @@ and provides a single unified API + a compliant **consent UI**, connecting to 13
   compliance obligations.
 - **CDR Insights:** no external accreditation; you receive lower-risk *insights* (balances,
   income, expenses, account verification) rather than the full raw feed. Much lighter compliance.
-- **Trusted Adviser:** for accountants/advisers/brokers — likely NOT HelloMaal's fit.
+- **Trusted Adviser:** for accountants/advisers/brokers — likely NOT Mizan's fit.
 
 *Recommendation to discuss with the lawyer:* start with **CDR Insights** if it gives enough
 depth — lighter compliance AND it keeps you further from the personal-advice line. Move to
@@ -213,8 +213,8 @@ heavier obligations and closer to the advice boundary.)
   aggregator separately; confirm what each broker offers. Do not assume CDR covers brokers.
 - **Do NOT build screen scraping.**
 
-*(Fallback intermediaries if Basiq's DX/pricing disappoint: **Fiskil** — developer-experience
-focused, fast integration; **Adatree** — enterprise/compliance-oriented. All three hold
+*(Fallback intermediaries if Basiq's DX/pricing disappoint: **another intermediary** — developer-experience
+focused, fast integration; **a third** — enterprise/compliance-oriented. All three hold
 accreditation so you don't. Stay on Basiq for the build; treat others as switch options.)*
 
 ### 6c. Live market data
@@ -365,7 +365,7 @@ alter table qa_logs       enable row level security;
 
 ## 9. Guardrail system prompt (draft — refine with lawyer input before launch)
 
-> You are HelloMaal, a financial **education and analysis** assistant for Australians. You explain
+> You are Mizan, a financial **education and analysis** assistant for Australians. You explain
 > financial concepts clearly and help users understand their own financial data and simulation
 > results in general, factual terms.
 >

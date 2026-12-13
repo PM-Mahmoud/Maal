@@ -97,7 +97,7 @@ test('PATCH by id updates only that row with correctly numbered placeholders', a
   });
   assert.equal(res.statusCode, 200);
   assert.equal(calls.length, 1);
-  assert.match(calls[0].sql, /SET balance = \$2, label = \$3, updated_at = NOW\(\) WHERE user_id = \$1 AND id = \$4 AND kind = \$5 RETURNING/);
+  assert.match(calls[0].sql, /SET balance = \$2, label = \$3, updated_at = NOW\(\) WHERE user_id = \$1 AND id = \$4 AND kind = \$5 AND COALESCE\(source, 'manual'\) NOT IN \('basiq', 'lunchflow'\) RETURNING/);
   assert.deepEqual(calls[0].values, [7, 10, 'Car', '5', 'loan']);
 });
 
@@ -106,7 +106,7 @@ test('DELETE by id list deletes only those rows', async (t) => {
   const res = await call({ method: 'DELETE', params: { table: 'investments' }, query: { filter: 'id=in.(3,4)' } });
   assert.equal(res.statusCode, 200);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].sql, 'DELETE FROM investments WHERE user_id = $1 AND id IN ($2, $3)');
+  assert.equal(calls[0].sql, "DELETE FROM investments WHERE user_id = $1 AND id IN ($2, $3) AND COALESCE(source, 'manual') NOT IN ('basiq', 'lunchflow')");
   assert.deepEqual(calls[0].values, [7, '3', '4']);
 });
 

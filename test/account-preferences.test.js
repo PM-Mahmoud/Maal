@@ -51,11 +51,11 @@ test('validation: tables, ids, names and booleans', () => {
 });
 
 test('provider references are recognised; manual ids are not', () => {
-  assert.equal(isProviderReference('basiq:abc-123'), true);
-  assert.equal(isProviderReference('lunchflow:XYZ_9'), true);
+  assert.equal(isProviderReference('bank:abc-123'), true);
+  assert.equal(isProviderReference('other_bank:XYZ_9'), true);
   assert.equal(isProviderReference('cash:12'), false);
   assert.equal(isProviderReference(null), false);
-  assert.equal(isProviderReference('basiq:bad id'), false);
+  assert.equal(isProviderReference('bank:bad id'), false);
 });
 
 test('PATCH authenticates and validates before touching the database', async (t) => {
@@ -87,12 +87,12 @@ test('another user\'s row: 404 and nothing stored', async (t) => {
 });
 
 test('linked row: the choice is also kept by provider reference for the next refresh', async (t) => {
-  const { client, calls } = fakeClient([{ id: 7, label: 'Bills', account_reference: 'basiq:acc-1' }]);
+  const { client, calls } = fakeClient([{ id: 7, label: 'Bills', account_reference: 'bank:acc-1' }]);
   t.mock.method(pool, 'connect', async () => client);
   const row = await setAccountPreference(12, 'cash_accounts', '7', { include: false });
   assert.equal(row.id, 7);
   const upsert = calls.find((c) => /INSERT INTO account_preferences/.test(c.sql));
-  assert.deepEqual(upsert.values, [12, 'basiq:acc-1', null, false]);
+  assert.deepEqual(upsert.values, [12, 'bank:acc-1', null, false]);
   assert.match(upsert.sql, /ON CONFLICT \(user_id, account_key\)/);
 });
 

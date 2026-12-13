@@ -1,3 +1,5 @@
+> Retired: the bank-feed provider this spec described was removed, along with its code and tests. Kept as history only; rows it wrote stay as read-only data.
+
 # Spec: Basiq account & transaction sync
 
 Status: retrofit pilot for the agentic-engineering harness (see

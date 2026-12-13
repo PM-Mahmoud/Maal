@@ -23,16 +23,19 @@ const pool = require('../db/pool');
 // and webhooks still resolve — they can't be bought any more.
 const membership = require('../lib/membership');
 const referrals = require('../services/referrals');
+const { listLiveSubscriptions } = require('../services/stripe-subscriptions');
+const stripeEvents = require('../db/stripe-events');
+const crypto = require('crypto');
 const PLANS = {
   member: {
     name: membership.MEMBERSHIP.name,
-    blurb: 'Access to AI chat, your HelloMaal Score and every money tool',
+    blurb: 'Access to AI chat, your Maal Score and every money tool',
     year: membership.MEMBERSHIP.yearCents,                 // $49.99/yr
     firstYearDiscount: membership.FIRST_YEAR_DISCOUNT_CENTS, // → $4.99 first year
     forSale: true,
   },
-  pro: { name: 'HelloMaal Pro', blurb: 'Legacy plan', month: 2000, year: 20000, forSale: false },
-  max: { name: 'HelloMaal Max', blurb: 'Legacy plan', month: 20000, year: 200000, forSale: false },
+  pro: { name: 'Maal Pro', blurb: 'Legacy plan', month: 2000, year: 20000, forSale: false },
+  max: { name: 'Maal Max', blurb: 'Legacy plan', month: 20000, year: 200000, forSale: false },
 };
 
 // Resolve a plan to its Stripe line item, or null if it isn't for sale.
@@ -243,6 +246,25 @@ router.post('/webhook',
       return res.status(400).json({ error: `Webhook Error: ${err.message}` });
     }
 
+    // Stripe delivers at least once, so the same event can arrive again (or
+    // twice at once). Each event id runs its handler once (HEL-243). If the
+    // event store is unavailable we still handle the event: every handler
+    // below sets state from Stripe and is safe to repeat.
+    let claimedEvent = null;
+    if (event.id) {
+      try {
+        const claim = await stripeEvents.claimEvent(event.id, event.type);
+        if (claim === 'duplicate') return res.json({ received: true, duplicate: true });
+        if (claim === 'in_progress') {
+          // Not a 2xx: if the delivery in flight fails, Stripe must retry this one.
+          return res.status(409).json({ error: 'Event is already being processed' });
+        }
+        claimedEvent = event.id;
+      } catch (err) {
+        console.error('[billing] Webhook event store unavailable — handling without dedupe:', safeError(err));
+      }
+    }
+
     try {
       switch (event.type) {
         case 'checkout.session.completed': {
@@ -332,7 +354,7 @@ router.post('/webhook',
           const customerId = event.data.object.customer;
           if (customerId) {
             const { rows } = await pool.query('SELECT id FROM users WHERE stripe_customer_id = $1', [customerId]);
-            if (rows.length) await referrals.onRefund(rows[0].id);
+            if (rows.length) await referrals.onRefund(rows[0].id, stripe);
           }
           break;
         }
@@ -342,9 +364,17 @@ router.post('/webhook',
       }
     } catch (err) {
       console.error('[billing] Webhook handler error:', safeError(err));
+      if (claimedEvent) {
+        await stripeEvents.releaseEvent(claimedEvent)
+          .catch(e => console.error('[billing] Could not release webhook event claim:', safeError(e)));
+      }
       return res.status(500).json({ error: 'Webhook handler failed' });
     }
 
+    if (claimedEvent) {
+      await stripeEvents.markProcessed(claimedEvent)
+        .catch(e => console.error('[billing] Could not mark webhook event processed:', safeError(e)));
+    }
     res.json({ received: true });
   }
 );
@@ -357,6 +387,17 @@ router.post('/webhook',
 // closed everywhere else (never grant paid plans for free in production).
 function demoModeAllowed() {
   return ['development', 'test'].includes(process.env.NODE_ENV) && process.env.ALLOW_BILLING_DEMO === 'true';
+}
+
+// A double-click or a retried form post must not open two Checkout sessions
+// (two sessions can become two subscriptions). Stripe returns the first
+// session again for a repeated key. The key covers every parameter, so a
+// different plan, price or customer always gets its own session, and it
+// changes each minute so a later, deliberate attempt starts fresh.
+const CHECKOUT_KEY_WINDOW_MS = 60 * 1000;
+function checkoutIdempotencyKey(params, now = Date.now()) {
+  const bucket = Math.floor(now / CHECKOUT_KEY_WINDOW_MS);
+  return 'checkout-' + crypto.createHash('sha256').update(JSON.stringify([params, bucket])).digest('hex');
 }
 
 router.post('/checkout', requireAuth, async (req, res) => {
@@ -395,7 +436,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
     const discounts = discount > 0 && !returning
       ? [{ coupon: (await ensureFirstYearCoupon(stripe)).id }]
       : undefined;
-    const session = await stripe.checkout.sessions.create({
+    const params = {
       mode: 'subscription',
       discounts,
       payment_method_types: ['card'],
@@ -420,7 +461,8 @@ router.post('/checkout', requireAuth, async (req, res) => {
       metadata: { userId: String(req.session.userId), plan: planKey, interval },
       // Carried on the subscription so renewal webhooks know the plan.
       subscription_data: { metadata: { userId: String(req.session.userId), plan: planKey } },
-    });
+    };
+    const session = await stripe.checkout.sessions.create(params, { idempotencyKey: checkoutIdempotencyKey(params) });
     // Save Stripe customer ID for webhook lookups
     if (session.customer) {
       pool.query('UPDATE users SET stripe_customer_id = $1 WHERE id = $2', [session.customer, req.session.userId])
@@ -539,15 +581,21 @@ router.post('/downgrade', requireAuth, async (req, res) => {
       return res.redirect('/app/billing?billing=downgraded');
     }
 
-    const subs = await stripe.subscriptions.list({ customer: customerId, status: 'active', limit: 10 });
-    if (!subs.data.length) {
+    // Every live subscription (active, trialing, past_due, ...; all pages), so a
+    // second or trialing subscription can't be left billing after "cancel".
+    const live = await listLiveSubscriptions(stripe, customerId);
+    if (!live.length) {
       await setUserPlan(req.session.userId, 'free');
       return res.redirect('/app/billing?billing=downgraded');
     }
 
-    await Promise.all(subs.data.map(sub =>
-      stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })
-    ));
+    // allSettled so one failure doesn't hide the others; any failure => error
+    // page, and a retry is safe (setting the flag again is idempotent).
+    const results = await Promise.allSettled(live
+      .filter(sub => !sub.cancel_at_period_end)
+      .map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })));
+    const failed = results.filter(r => r.status === 'rejected');
+    if (failed.length) throw failed[0].reason;
 
     // Deliberately NOT calling setUserPlan here: they keep the plan they paid
     // for until the period ends. The webhook downgrades them when Stripe says so.
@@ -575,3 +623,4 @@ module.exports.offerSummary = offerSummary;
 module.exports.classifySession = classifySession;
 module.exports.planForSubscription = planForSubscription;
 module.exports.invoiceSubscriptionId = invoiceSubscriptionId;
+module.exports.checkoutIdempotencyKey = checkoutIdempotencyKey;

@@ -10,21 +10,22 @@ const express = require('express');
 const router = express.Router();
 const { computeScore } = require('../lib/score-engine');
 const { saveScoreSubmission } = require('../db/score');
-const { buildAnalyticsSnippet, buildThemeCSS } = require('../lib/landing-context');
+const { buildThemeCSS } = require('../lib/landing-context');
 const { computeQuickScore } = require('../lib/quick-score');
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendScoreReport } = require('../services/email');
 const gate = require('../lib/waitlist-gate');
-const { authLimiter } = require('../lib/rate-limiters');
+const { newConfirmToken, confirmUrl } = require('../lib/waitlist-confirm');
+const { authLimiter, publicEmailLimiter } = require('../lib/rate-limiters');
+const { createRecipientThrottle } = require('../lib/recipient-throttle');
+const recipientThrottle = createRecipientThrottle();
 
 // GET /score — render the multi-step calculator
 router.get('/', (req, res) => {
-  const slug = process.env.POLSIA_ANALYTICS_SLUG || '';
   res.render('score', { layout: false,
     // Event tablet mode: no site nav, touch-sized, resets between people.
     kiosk: req.query.kiosk === '1',
     themeCSS: buildThemeCSS(),
-    analyticsSnippet: buildAnalyticsSnippet(slug, res.locals.cspNonce),
     result: null,
     formData: null,
     error: null,
@@ -33,8 +34,6 @@ router.get('/', (req, res) => {
 
 // POST /score/calculate — compute score and render result
 router.post('/calculate', async (req, res) => {
-  const slug = process.env.POLSIA_ANALYTICS_SLUG || '';
-
   const {
     profession, stage, age,
     annualIncome, hecsBalance,
@@ -51,7 +50,6 @@ router.post('/calculate', async (req, res) => {
   if (incomeMissing || ageMissing) {
     return res.render('score', { layout: false,
       themeCSS: buildThemeCSS(),
-      analyticsSnippet: buildAnalyticsSnippet(slug, res.locals.cspNonce),
       result: null,
       formData: req.body,
       error: 'Please enter your age and gross annual income to calculate your score.',
@@ -85,7 +83,6 @@ router.post('/calculate', async (req, res) => {
 
   res.render('score', { layout: false,
     themeCSS: buildThemeCSS(),
-    analyticsSnippet: buildAnalyticsSnippet(slug, res.locals.cspNonce),
     result,
     formData,
     error: null,
@@ -95,9 +92,9 @@ router.post('/calculate', async (req, res) => {
 // POST /score/save — email the free score, and (with consent) join the waitlist.
 // The score is recomputed here from the raw answers (lib/quick-score.js); the
 // client-side number is never trusted for what we email. Consent gates ONLY the
-// waitlist + updates: someone who asks for their score without ticking the box
+// waitlist + updates (and the waitlist needs the owner to confirm by email): someone who asks for their score without ticking the box
 // still gets that one email, and nothing else.
-router.post('/save', authLimiter, async (req, res) => {
+router.post('/save', authLimiter, publicEmailLimiter, async (req, res) => {
   const body = req.body || {};
   const email = gate.normaliseEmail(body.email);
   if (!email) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
@@ -112,11 +109,27 @@ router.post('/save', authLimiter, async (req, res) => {
     result: { score: report.total, grade: report.band, components: report.pillars, recommendations: report.nextSteps },
   }).catch((e) => console.error('[score/save] submission:', safeError(e)));
 
+  // Cap emails per recipient address so this public form cannot be used to
+  // spam a third party's inbox. A capped request still shows the score.
+  const mailAllowed = recipientThrottle.allow(email);
+
+  // Double opt-in: the score email goes out straight away (they asked for it),
+  // but the address only counts as on the waitlist once its owner clicks the
+  // confirm link, which rides inside that same email (no second email).
   let waitlisted = false;
+  let confirmed = false;
+  let link = null;
   if (consent) {
     try {
-      await saveWaitlistEmail(email, { name, consent: true, source: gate.normaliseSource(body.source), score: report.total });
+      const confirm = mailAllowed ? newConfirmToken() : null;
+      const saved = await saveWaitlistEmail(email, {
+        name, consent: true, source: gate.normaliseSource(body.source), score: report.total,
+        confirmTokenHash: confirm && confirm.tokenHash,
+        confirmExpiresAt: confirm && confirm.expiresAt,
+      });
       waitlisted = true;
+      confirmed = saved.confirmed;
+      if (confirm && !confirmed) link = confirmUrl(confirm.token);
     } catch (e) {
       console.error('[score/save] waitlist:', safeError(e));
     }
@@ -124,15 +137,18 @@ router.post('/save', authLimiter, async (req, res) => {
 
   let emailed = false;
   try {
-    await sendScoreReport(email, { name, report, waitlisted });
+    if (!mailAllowed) throw new Error('recipient cap reached');
+    await sendScoreReport(email, { name, report, waitlisted, confirmUrl: link });
     emailed = true;
   } catch (e) {
     console.error('[score/save] score email failed:', safeError(e));
   }
 
-  if (!emailed && !waitlisted) {
+  if (!emailed && !waitlisted && mailAllowed) {
     return res.status(502).json({ ok: false, error: 'We couldn’t send your score just now. Please try again.' });
   }
+  // Deliberately no confirmed/confirmationPending fields: the response must not
+  // reveal whether this address has already confirmed.
   res.json({ ok: true, emailed, waitlisted, score: report.total });
 });
 

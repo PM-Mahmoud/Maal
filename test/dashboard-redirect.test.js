@@ -13,7 +13,7 @@ function redirect(path, originalUrl) {
 }
 
 test('legacy transaction redirects preserve the original encoded query and duplicate keys', () => {
-  const query = '?basiq=queued&tag=one%20two&tag=three%2Bfour';
+  const query = '?sync=queued&tag=one%20two&tag=three%2Bfour';
   assert.deepEqual(redirect('/transactions/', '/dashboard/transactions/' + query), {
     status: 301,
     location: '/app/transactions' + query,

@@ -165,7 +165,7 @@ async function logEvent(radarId, userId, alerted, summary) {
 // pre-filter" so we don't fetch radars that obviously can't be due yet.
 async function dueRadars() {
   const r = await pool.query(
-    `SELECT r.*, u.email AS user_email, u.phone AS user_phone
+    `SELECT r.*, u.email AS user_email
        FROM radars r JOIN users u ON u.id = r.user_id
       WHERE r.active = true AND (
         r.last_run_at IS NULL

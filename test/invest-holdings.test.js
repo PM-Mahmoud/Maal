@@ -42,8 +42,8 @@ assert.deepEqual(h.manualHoldingFigures({ units: 2, unit_cost: null }, null), { 
 const rows = [
   { id: 1, name: 'Vanguard Australian Shares', kind: 'etf', ticker: 'VAS.AX', units: '12.5', value: '1267', cost_basis: '1230', currency: 'AUD', source: 'manual',
     manual_symbol: 'VAS.AX', manual_account: 'CommSec', manual_unit_cost: '98.4', manual_last_price: '101.37', manual_purchase_date: '2025-07-01', updated_at: '2026-11-29T00:00:00Z' },
-  { id: 2, name: 'Pearler portfolio', kind: 'other', ticker: null, units: '0', value: '3733', cost_basis: '0', currency: 'AUD', source: 'basiq',
-    account_reference: 'basiq:acc-9', institution: 'Pearler', updated_at: '2026-11-30T00:00:00Z' },
+  { id: 2, name: 'Pearler portfolio', kind: 'other', ticker: null, units: '0', value: '3733', cost_basis: '0', currency: 'AUD', source: 'connected',
+    account_reference: 'bank:acc-9', institution: 'Pearler', updated_at: '2026-11-30T00:00:00Z' },
 ];
 const holdings = h.buildHoldings(rows, { quotes: { 'VAS.AX': { price: 104, percent: 2.6, currency: 'AUD' } } });
 assert.equal(holdings[0].value, 1267.13);
@@ -56,7 +56,7 @@ assert.equal(holdings[0].day_change, 32.11);
 assert.equal(holdings[0].account_key, 'manual:commsec');
 assert.equal(holdings[0].manual, true);
 assert.equal(holdings[1].return_pct, null);
-assert.equal(holdings[1].account_key, 'basiq:acc-9');
+assert.equal(holdings[1].account_key, 'bank:acc-9');
 assert.equal(holdings[1].manual, false);
 assert.equal(holdings[0].allocation_pct + holdings[1].allocation_pct, 100);
 
@@ -69,7 +69,7 @@ assert.equal(live[0].price, 104);
 // Accounts rail
 const accounts = h.summariseAccounts(holdings);
 assert.deepEqual(accounts.map((a) => [a.key, a.value, a.return_pct]), [
-  ['basiq:acc-9', 3733, null],
+  ['bank:acc-9', 3733, null],
   ['manual:commsec', 1267.13, 3.02],
 ]);
 

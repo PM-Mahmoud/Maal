@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -53,6 +55,8 @@ jobs:
       EXPECT_PGVECTOR: ${{ matrix.vector }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -96,7 +100,7 @@ jobs:
       # These contract tests deliberately reset public in the disposable DB.
       - run: npm run test:integrity-db
       - run: npm run test:collaboration-db
-      - run: npm run test:lunchflow-db
+      - run: npm run test:stripe-events-db
 
   secret-scan:
     name: Secret scan
@@ -104,6 +108,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Determine base ref
         id: base
@@ -121,6 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -138,12 +144,18 @@ jobs:
   eval:
     name: Advisor content evals
     runs-on: ubuntu-latest
+    # This job gets model API secrets and runs code from the checkout, so it
+    # only runs on pushes to main, never on pull requests. Evals for a PR can
+    # be run locally with `npm run eval`.
+    if: github.event_name == 'push'
     # Soft-gated on secrets being configured — see evals/advisor-education.md.
     # Add AZURE_OPENAI_ENDPOINT/_API_KEY/_DEPLOYMENT (or GROQ_API_KEY) as repo
     # secrets to activate this as a real merge gate; until then it runs but
     # evals/run-evals.js soft-skips with exit 0.
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'

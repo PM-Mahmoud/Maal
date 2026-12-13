@@ -203,6 +203,15 @@ async function main() {
     gateway._setFetchForTests(null);
   });
 
+  await test('Anthropic request sends no temperature (Claude Sonnet 5+ returns 400) and passes effort', async () => {
+    let body;
+    gateway._setFetchForTests(async (url, init) => { body = JSON.parse(init.body); return anthropicReply('{"pass": true}'); });
+    await gateway.completeAs('verifier', [{ role: 'user', content: 'check this' }], { maxTokens: 50, temperature: 0, effort: 'low' });
+    assert.strictEqual('temperature' in body, false);
+    assert.deepStrictEqual(body.output_config, { effort: 'low' });
+    gateway._setFetchForTests(null);
+  });
+
   // ─── Verify-and-revise ──────────────────────────────────────────────────────
   console.log('\nverify-and-revise');
 

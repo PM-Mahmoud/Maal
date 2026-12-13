@@ -42,9 +42,9 @@ function requireAdmin(req, res, next) {
   }
 
   // Show password form
-  res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — HelloMaal</title>
+  res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — Maal</title>
 <link rel="stylesheet" href="/css/v2-admin.css"></head>
-<body class="adm adm-login"><div class="box"><h2><svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>HelloMaal Admin</h2>
+<body class="adm adm-login"><div class="box"><h2><svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>Maal Admin</h2>
 ${req.query.error ? '<div class="err">Incorrect password.</div>' : ''}
 <form method="POST" action="/admin/login"><input type="password" name="password" placeholder="Admin password" autofocus><button>Enter</button></form>
 </div></body></html>`);
@@ -106,10 +106,10 @@ router.get('/admin', requireAdmin, async (req, res) => {
 
   res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin — HelloMaal</title>
+<title>Admin — Maal</title>
 <link rel="stylesheet" href="/css/v2-admin.css"></head><body class="adm">
 <div class="topbar">
-  <span class="topbar-logo"><svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>HelloMaal</span>
+  <span class="topbar-logo"><svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>Maal</span>
   <span class="topbar-title">Admin</span>
   <a href="/admin/waitlist" class="topbar-logout" style="margin-left:1.5rem">Waitlist</a>
   <a href="/admin/logout" class="topbar-logout" style="margin-left:auto">Sign out</a>
@@ -154,27 +154,29 @@ router.get('/admin/waitlist', requireAdmin, async (req, res) => {
   const qs = (o) => '?' + Object.entries(o).filter(([, v]) => v).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
   const tab = (label, s) => `<a class="tab${status === s ? ' on' : ''}" href="/admin/waitlist${qs({ status: s, source })}">${label}</a>`;
   const body = rows.length ? rows.map((r) => `<tr>
-      <td>${r.status === 'pending' ? `<input type="checkbox" name="ids" value="${esc(r.id)}" form="invite-form">` : ''}</td>
+      <td>${r.status === 'pending' && r.confirmed_at ? `<input type="checkbox" name="ids" value="${esc(r.id)}" form="invite-form">` : ''}</td>
       <td><strong>${esc(r.name) || '—'}</strong><br><span class="muted">${esc(r.email)}</span></td>
       <td><span class="badge ${badge[r.status] || 'creds'}">${esc(r.status)}</span></td>
       <td><a class="muted" href="/admin/waitlist${qs({ status, source: r.source })}">${esc(r.source)}</a></td>
       <td>${r.consent_contact ? '✓' : '<span class="muted">no</span>'}</td>
+      <td>${r.confirmed_at ? '✓' : '<span class="muted">unconfirmed</span>'}</td>
       <td>${r.score == null ? '<span class="muted">—</span>' : esc(r.score)}</td>
       <td class="muted">${day(r.created_at)}</td>
       <td class="muted">${day(r.invited_at)}</td>
-    </tr>`).join('') : '<tr><td colspan="8" class="muted">Nobody here yet.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="9" class="muted">Nobody here yet.</td></tr>';
 
   res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Waitlist — HelloMaal Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Waitlist — Maal Admin</title>
 <link rel="stylesheet" href="/css/v2-admin.css"></head><body class="adm">
-<div class="topbar"><a class="logo" href="/admin"><svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>HelloMaal</a><a href="/admin">Users</a><a href="/admin/waitlist" style="color:var(--fg)">Waitlist</a><a href="/admin/logout" style="margin-left:auto">Sign out</a></div>
+<div class="topbar"><a class="logo" href="/admin"><svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>Maal</a><a href="/admin">Users</a><a href="/admin/waitlist" style="color:var(--fg)">Waitlist</a><a href="/admin/logout" style="margin-left:auto">Sign out</a></div>
 <div class="main">
   ${flash}
-  <p class="note">Signups are <strong>${waitlistGate.isGateOn() ? 'invite-only' : 'open to everyone'}</strong> (WAITLIST_GATE ${waitlistGate.isGateOn() ? 'on' : 'off'}). Inviting someone emails them a link to create their account.</p>
+  <p class="note">Signups are <strong>${waitlistGate.isGateOn() ? 'invite-only' : 'open to everyone'}</strong> (WAITLIST_GATE ${waitlistGate.isGateOn() ? 'on' : 'off'}). Inviting someone emails them a link to create their account. Only people who confirmed their email can be invited.</p>
   <div class="stats">
     <div class="stat"><div class="stat-val">${counts.pending}</div><div class="stat-label">Waiting</div></div>
     <div class="stat"><div class="stat-val">${counts.invited}</div><div class="stat-label">Invited</div></div>
     <div class="stat"><div class="stat-val">${counts.joined}</div><div class="stat-label">Joined</div></div>
+    <div class="stat"><div class="stat-val">${counts.confirmed}</div><div class="stat-label">Email confirmed</div></div>
   </div>
   <div class="bar">
     ${tab('All', null)}${tab('Waiting', 'pending')}${tab('Invited', 'invited')}${tab('Joined', 'joined')}
@@ -186,7 +188,7 @@ router.get('/admin/waitlist', requireAdmin, async (req, res) => {
     </form>
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th><input type="checkbox" aria-label="Select all waiting" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=this.checked)"></th><th>Person</th><th>Status</th><th>Source</th><th>Consent</th><th>Score</th><th>Joined list</th><th>Invited</th></tr></thead>
+    <thead><tr><th><input type="checkbox" aria-label="Select all waiting" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=this.checked)"></th><th>Person</th><th>Status</th><th>Source</th><th>Consent</th><th>Confirmed</th><th>Score</th><th>Joined list</th><th>Invited</th></tr></thead>
     <tbody>${body}</tbody>
   </table></div>
 </div></body></html>`);

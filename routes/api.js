@@ -28,8 +28,10 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, dataExportLimiter } = require('../lib/rate-limiters');
-const { resetFailedAttempts, recordLogin: _recordLogin } = require('../db/users');
+const { authLimiter, aiLimiter, dataExportLimiter, attachTokenPrincipal, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
+const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
+const { sendOtpEmail } = require('../services/auth-otp-email');
+const crypto = require('crypto');
 
 router.post('/auth/login', authLimiter, async (req, res) => {
   const { email, password } = req.body || {};
@@ -39,11 +41,23 @@ router.post('/auth/login', authLimiter, async (req, res) => {
   try {
     const user = await verifyPasswordLogin(email.toLowerCase().trim(), password);
     if (!user) return res.status(401).json({ error: LOGIN_ERROR });
-    // Enforce 2FA — don't complete login here if 2FA is enabled
-    if (user.two_factor_enabled) {
+    // HEL-232: match the form login. An unverified address finishes signup
+    // verification first; a 2FA account needs its emailed code. Either way the
+    // code is sent now and /verify-email completes the sign-in.
+    if (!user.email_verified || user.two_factor_enabled) {
+      const verifying = !user.email_verified;
+      const otp = crypto.randomInt(100000, 1000000).toString();
+      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000));
+      try { await sendOtpEmail(user.email, user.name, otp); }
+      catch (e) { console.error('/api/auth/login code email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
+      req.session.otpPurpose = verifying ? 'verify' : 'login';
+      // HEL-230: /verify-email only accepts a 2FA user's code after this step.
+      if (!verifying) req.session.twoFactorPasswordUserId = user.id;
       await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
-      return res.json({ ok: true, requires2fa: true });
+      return res.status(202).json(verifying
+        ? { ok: true, requiresVerification: true, next: '/verify-email' }
+        : { ok: true, requires2fa: true, next: '/verify-email' });
     }
     await resetFailedAttempts(user.id);
     await _recordLogin(user.id, req.ip);
@@ -201,6 +215,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   const disconnect = () => controller.abort();
   let heartbeat;
   let streaming = false;
+  let turn = null; // Agnost analytics for this turn (metadata only)
   const event = (name, data) => {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -209,7 +224,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   if (stream) res.once('close', disconnect);
   try {
     const advisor = require('../services/advisor');
-    const { message, history = [] } = req.body || {};
+    const { message, history = [], threadId } = req.body || {};
     if (stream && (typeof message !== 'string' || !message.trim() || !Array.isArray(history)
       || history.slice(-10).some(turn => !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string'))) {
       return res.status(400).json({ error: 'Provide a valid message and history.' });
@@ -221,7 +236,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       // (the reply renders as markdown, which mangled the underscored names).
       console.warn('[advisor] no model configured — set AZURE_OPENAI_API_KEY or GROQ_API_KEY in the host env');
       return res.json({
-        reply: "I'm not able to answer right now because HelloMaal's advisor is offline. Please try again a little later.",
+        reply: "I'm not able to answer right now because Maal's advisor is offline. Please try again a little later.",
         live: false,
       });
     }
@@ -250,6 +265,16 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // Apply the appropriate quota before sending stream headers.
     const gate = await gateMonthlyAiUsage(req, res, question === null ? 'advisor_messages' : 'research_runs');
     if (!gate) return;
+    const agnost = require('../services/agnost');
+    turn = agnost.startTurn({
+      userId: req.session.userId,
+      threadId,
+      route: stream ? 'stream' : 'message',
+      kind: question === null ? 'chat' : 'research',
+      captureContent: await agnost.canCaptureContent(req.session.userId),
+      input: message,
+      userName: gate.user && gate.user.name,
+    });
     signal?.throwIfAborted();
     if (stream) {
       res.set({
@@ -290,6 +315,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     if (question !== null) {
       const research = await researchTool.runResearchTool({ user, profile, maal, question, signal, onStep, requireVerification: stream });
       const { reply, widgets, followUps, citations, live } = research;
+      turn.end(true, { live: live !== false, output: reply });
       if (stream) {
         event('final', { reply, widgets, followUps, citations });
         event('done', {});
@@ -333,7 +359,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
 
     // Cross-session memory + the user's custom instructions, injected into the prompt.
     const memoryDb = require('../db/advisor-memory');
-    let memoryRow = { content: '', last_merged_at: null };
+    let memoryRow = { content: '', last_merged_at: null, updated_at: null };
     let customInstructions = '';
     try {
       [memoryRow, customInstructions] = await Promise.all([
@@ -348,6 +374,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     signal?.throwIfAborted();
     const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream });
     const { reply, widgets, followUps, citations, live } = rich;
+    turn.end(true, { live: live !== false, output: reply });
     if (stream) {
       event('final', { reply, widgets, followUps, citations });
       event('done', {});
@@ -364,11 +391,13 @@ async function advisorMessage(req, res, { stream = false } = {}) {
         try {
           const transcript = memoryService.transcriptFromMessages([...clean, { role: 'assistant', content: rich.reply }]);
           const updated = await memoryService.mergeMemory(memoryRow.content, transcript);
-          if (updated) await memoryDb.saveMemory(req.session.userId, updated);
+          // Compare-and-set: dropped if the user cleared/edited memory meanwhile.
+          if (updated) await memoryDb.saveMergedMemory(req.session.userId, updated, memoryRow.updated_at);
         } catch (e) { console.error('[advisor] deferred memory merge failed:', safeError(e)); }
       });
     }
   } catch (err) {
+    turn?.end(false, { outcome: signal?.aborted || (stream && res.destroyed) ? 'aborted' : 'error' });
     if (signal?.aborted || (stream && res.destroyed)) return;
     if (streaming) {
       console.warn('[advisor] streaming answer could not be completed');
@@ -381,13 +410,14 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       res.status(500).json({ reply: 'The advisor hit a snag — try again in a moment.', live: false });
     }
   } finally {
+    turn?.end(false, { outcome: 'incomplete' }); // no-op once ended above
     clearInterval(heartbeat);
     if (stream) res.removeListener('close', disconnect);
   }
 }
 
-router.post('/v1/advisor/message', (req, res) => advisorMessage(req, res));
-router.post('/v1/advisor/stream', (req, res) => advisorMessage(req, res, { stream: true }));
+router.post('/v1/advisor/message', aiLimiter, (req, res) => advisorMessage(req, res));
+router.post('/v1/advisor/stream', aiLimiter, (req, res) => advisorMessage(req, res, { stream: true }));
 
 // ─── Advisor memory + custom instructions (inspect / edit / clear) ─────────
 router.get('/v1/advisor/memory', async (req, res) => {
@@ -411,7 +441,12 @@ router.put('/v1/advisor/memory', async (req, res) => {
   try {
     const memoryDb = require('../db/advisor-memory');
     const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
-    if (typeof d.memory === 'string') await memoryDb.saveMemory(req.session.userId, d.memory);
+    // Hand-edited memory gets the same redaction as the model-synthesised memory
+    // (account numbers, BSBs, $ amounts). Custom instructions are kept as typed:
+    // they steer the advisor ("my budget is $500"), and redacting them would
+    // break that without protecting anything the chat itself doesn't send.
+    const { redactSensitive } = require('../services/advisor-memory');
+    if (typeof d.memory === 'string') await memoryDb.saveMemory(req.session.userId, redactSensitive(d.memory));
     if (typeof d.customInstructions === 'string') await memoryDb.setCustomInstructions(req.session.userId, d.customInstructions);
     res.json({ ok: true });
   } catch (e) {
@@ -509,18 +544,6 @@ router.delete('/v1/widgets/:id', async (req, res) => {
   }
 });
 
-// ─── Basiq (open banking) ─────────────────────────────────────────────────
-
-router.get('/v1/basiq/status', async (req, res) => {
-  if (!req.session.userId) return res.json({ connected: false, live: false });
-  try {
-    const basiq = require('../services/basiq');
-    const { findUserById } = require('../db/users');
-    const user = await findUserById(req.session.userId);
-    res.json({ connected: !!user.basiq_user_id, live: basiq.hasBasiq() });
-  } catch { res.json({ connected: false, live: false }); }
-});
-
 // Latest persisted integrity result. This route is deliberately registered
 // before the generic /v1/:table handler and is always scoped to the session.
 router.get('/v1/data-health', async (req, res) => {
@@ -557,16 +580,6 @@ router.get(
   require('../services/reconciliation').listAdjustmentsHandler
 );
 
-// POST /api/v1/basiq/sync — trigger account + transaction sync, return JSON
-router.post('/v1/basiq/sync', async (req, res) => {
-  return require('../services/imports').enqueueBasiqImportHandler(req, res);
-});
-
-// Save the ownership label on selected accounts after a completed Basiq import.
-router.post('/v1/basiq/ownership', (req, res) => {
-  return require('../services/imports').saveBasiqOwnershipHandler(req, res);
-});
-
 router.get('/v1/import-runs/:id', require('../services/imports').getImportRunHandler);
 
 router.get(
@@ -576,14 +589,14 @@ router.get(
 
 // ─── Markets ─────────────────────────────────────────────────────────────
 
-router.get('/v1/markets/indices', async (req, res) => {
+router.get('/v1/markets/indices', marketDataLimiter, async (req, res) => {
   try {
     const { getGlobalIndices } = require('../services/marketdata');
     res.json(await getGlobalIndices() || []);
   } catch { res.json([]); }
 });
 
-router.get('/v1/markets/news', async (req, res) => {
+router.get('/v1/markets/news', marketDataLimiter, async (req, res) => {
   try {
     const { getMarketNews } = require('../services/marketdata');
     res.json(await getMarketNews() || []);
@@ -616,7 +629,7 @@ router.post('/v1/notifications/read', async (req, res) => { if (!req.session.use
 
 // Notification preferences (PR 10) — currently the daily portfolio digest opt-in.
 // Whitelisted keys only, stored in users.notification_prefs JSONB.
-const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email', 'radar_sms']);
+const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email']);
 
 router.get('/v1/notification-prefs', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -808,7 +821,7 @@ router.post('/v1/wealth/valuations', async (req, res) => {
   }
 });
 
-router.post('/v1/wealth/import-statement', require('../services/wealth-statement-import').statementImportHandler);
+router.post('/v1/wealth/import-statement', importLimiter, require('../services/wealth-statement-import').statementImportHandler);
 
 // Governed wealth services. Every calculation persists its exact input snapshot,
 // methodology version and evidence lines; partner access is explicit and revocable.
@@ -857,7 +870,7 @@ router.get('/v1/collaboration/documents', collaboration.listDocumentsHandler);
 router.post('/v1/collaboration/documents', collaboration.linkDocumentHandler);
 router.delete('/v1/collaboration/documents/:documentId', collaboration.unlinkDocumentHandler);
 router.get('/v1/collaboration/shared/:ownerUserId/documents/:documentId', collaboration.sharedDocumentHandler);
-router.get('/v1/collaboration/shared/:ownerUserId/tax-export', collaboration.taxExportHandler);
+router.get('/v1/collaboration/shared/:ownerUserId/tax-export', dataExportLimiter, collaboration.taxExportHandler);
 router.get('/v1/collaboration/shared/:ownerUserId/:scope', collaboration.sharedReadHandler);
 
 router.patch('/v1/profile', async (req, res) => {
@@ -934,9 +947,9 @@ router.get('/v1/cashflow-forecast', require('../services/cashflow-forecast').for
 router.get('/v1/cash-risks', require('../services/cash-risks').cashRiskHandler);
 router.post('/v1/monthly-closes/:month', require('../services/monthly-close').monthlyCloseHandler);
 router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthlyClosesHandler);
-router.post('/v1/financial-export', require('../services/financial-export').financialExportHandler);
+router.post('/v1/financial-export', attachTokenPrincipal, dataExportLimiter, require('../services/financial-export').financialExportHandler);
 // Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
-router.get('/v1/data-export', dataExportLimiter, require('../services/data-export').defaultHandler());
+router.get('/v1/data-export', require('../lib/security-headers').requireSameOriginIntent, dataExportLimiter, require('../services/data-export').defaultHandler());
 router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
 router.post('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
 router.post('/v1/account/deletion', require('../services/collaboration').deleteAccountHandler);
@@ -1006,6 +1019,7 @@ router.post('/v1/vault',
     });
     res.json({ ok: true, id: String(id), filename: req.file.originalname, size_bytes: req.file.size, hasText: !!extractedText });
   } catch (err) {
+    if (err && err.code === 'VAULT_QUOTA') return res.status(413).json({ error: err.message });
     console.error('/api/v1/vault POST error:', safeError(err));
     res.status(500).json({ error: 'Upload failed.' });
   }
@@ -1055,6 +1069,8 @@ router.post('/v1/vault/:id/extract', async (req, res) => {
     if (!advisor.hasAdvisor()) {
       return res.json({ ok: true, fields: [], reason: 'ai-unavailable' });
     }
+    // Model call ahead: consume one monthly ai_files credit (402 when over/free).
+    if (!(await gateMonthlyAiUsage(req, res, 'ai_files'))) return;
     const { fields, reason } = await advisor.extractFigures(doc.extracted_text);
     res.json({ ok: true, fields: fields || [], reason, filename: doc.filename });
   } catch (err) {
@@ -1192,7 +1208,7 @@ router.post('/v1/alerts', async (req, res) => {
     const { extractSymbols } = require('../services/radar');
     const d = unwrap(req.body);
     const prompt = String(d.prompt || '').trim().slice(0, 600);
-    if (!prompt) return res.status(400).json({ error: 'Describe what HelloMaal should watch.' });
+    if (!prompt) return res.status(400).json({ error: 'Describe what Maal should watch.' });
 
     // Metering: active radars is a CONCURRENT limit (not monthly). The count +
     // insert happen atomically inside createRadarIfUnderActiveLimit (per-user
@@ -1206,7 +1222,6 @@ router.post('/v1/alerts', async (req, res) => {
       symbols: extractSymbols(prompt),
       frequency: freq,
       notifyEmail: d.notify_email !== false,
-      notifySms: !!d.notify_sms,
       timeAest: d.time_aest,
       scheduleDay: d.schedule_day,
       templateSlug: d.template,
@@ -1263,7 +1278,7 @@ router.post('/v1/alerts/toggle', async (req, res) => {
 });
 
 // Run radars now (manual). One if alertId given, else all the user's radars.
-router.post('/v1/alerts/evaluate', async (req, res) => {
+router.post('/v1/alerts/evaluate', radarEvaluateLimiter, async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const radarDb = require('../db/radar');
@@ -2431,7 +2446,7 @@ router.delete('/v1/report-views/:id', async (req, res) => {
 
 // ─── HEL-42: account "⋯" menu — Rename / Show in net worth ──────────────────
 // PATCH /api/v1/account-preferences/:table/:id  { display_name?, include_in_net_worth? }
-// Refresh / Disconnect wait for the Fiskil migration (Mahmoud, 29 Nov 2026).
+// Refresh / Disconnect wait for the bank-feed provider migration (Mahmoud, 29 Nov 2026).
 router.patch('/v1/account-preferences/:table/:id', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
   const { validatePreferenceInput } = require('../lib/account-preferences');
@@ -2458,6 +2473,14 @@ const MANUAL_NET_WORTH_TABLES = new Set([
 
 const READ_ONLY_TABLES = new Set(['linked_accounts', 'transactions']);
 
+// Tables whose rows can be mirrored from a provider (source = 'basiq' / 'lunchflow').
+// Users may not forge provenance via `source` / `account_reference`, and may only
+// toggle include_in_net_worth on provider-mirrored rows; other edits and deletes
+// apply to user-owned rows only. Provider syncs own those fields.
+const PROVIDER_MIRRORED_TABLES = new Set(['cash_accounts', 'investments', 'debts', 'super_accounts', 'properties']);
+const PROVIDER_SOURCES_SQL = `COALESCE(source, 'manual') NOT IN ('basiq', 'lunchflow')`;
+const PROVIDER_ROW_EDITABLE = new Set(['include_in_net_worth']);
+
 router.all('/v1/:table', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
   const { table } = req.params;
@@ -2465,7 +2488,9 @@ router.all('/v1/:table', async (req, res) => {
 
   const uid = req.session.userId;
   const ucol = 'user_id';
-  const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && key.toLowerCase() !== ucol);
+  const mirrored = PROVIDER_MIRRORED_TABLES.has(table);
+  const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && key.toLowerCase() !== ucol
+    && !(mirrored && ['source', 'account_reference'].includes(key.toLowerCase())));
   // HEL-177: CDR-sourced tables are read-only here (CLAUDE.md: never alter
   // transactions / linked_accounts). Their writes go through dedicated routes.
   if (READ_ONLY_TABLES.has(table) && req.method !== 'GET') {
@@ -2517,15 +2542,20 @@ router.all('/v1/:table', async (req, res) => {
       // BUG-3 FIX: SET uses $2..$N+1 (N body keys, $1=uid), so filters start at
       // $N+2. Same parser as above (already validated), just offset.
       const { where: whereExtra, vals: filterVals } = parseFilters(raw, keys.length + 2);
+      const onlyProviderSafe = keys.every((k) => PROVIDER_ROW_EDITABLE.has(k.toLowerCase()));
+      const userOwned = mirrored && !onlyProviderSafe ? ` AND ${PROVIDER_SOURCES_SQL}` : '';
       const { rows } = await pool.query(
-        `UPDATE ${table} SET ${setClause}, updated_at = NOW() WHERE ${ucol} = $1${whereExtra} RETURNING *`,
+        `UPDATE ${table} SET ${setClause}, updated_at = NOW() WHERE ${ucol} = $1${whereExtra}${userOwned} RETURNING *`,
         [uid, ...keys.map(k => body[k]), ...filterVals]
       );
       return res.json(isSingle ? (rows[0] || null) : rows);
     }
 
     if (req.method === 'DELETE') {
-      await pool.query(`DELETE FROM ${table} WHERE ${ucol} = $1${where}`, [uid, ...vals]);
+      await pool.query(
+        `DELETE FROM ${table} WHERE ${ucol} = $1${where}${mirrored ? ` AND ${PROVIDER_SOURCES_SQL}` : ''}`,
+        [uid, ...vals]
+      );
       return res.json({ ok: true });
     }
 

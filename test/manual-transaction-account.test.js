@@ -91,7 +91,7 @@ test('connected-account links survive replacement of the cash-account mirror row
   assert.match(schema, /cash_account_id BIGINT REFERENCES cash_accounts/);
   assert.match(schema, /cash_account_reference TEXT/);
   assert.match(schema, /CHECK \(\(cash_account_id IS NULL\) <> \(cash_account_reference IS NULL\)\)/);
-  const storedLink = { account_reference: 'basiq:stable-saver' };
+  const storedLink = { account_reference: 'bank:stable-saver' };
   let currentCashAccountId = '73';
   t.mock.method(pool, 'query', async (sql, params) => {
     assert.match(sql, /COALESCE\(pd\.account_reference, ma\.cash_account_reference, 'cash:' \|\| ma\.cash_account_id::text\)/);

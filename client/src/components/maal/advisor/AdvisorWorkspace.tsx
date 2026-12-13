@@ -6,7 +6,7 @@ import {
 import { MemoryPanel } from "./MemoryPanel";
 import { RadarWatchDialog } from "./RadarWatchDialog";
 import { ChatList } from "./ChatList";
-import { ChatConversation, WelcomeState, MemoryHint, Composer } from "./ChatConversation";
+import { ChatConversation, WelcomeState, MemoryHint, Composer, ComposerPrivacyNote } from "./ChatConversation";
 import { RenameChatDialog, DeleteChatDialog, AdvisorToast, type ToastState } from "./ChatDialogs";
 import "./advisor.css";
 
@@ -123,7 +123,7 @@ export function AdvisorWorkspace({
             >
               <PanelLeft className="size-5" />
             </button>
-            <span className="mx-adv-kicker">HelloMaal advisor</span>
+            <span className="mx-adv-kicker">Maal advisor</span>
           </div>
           <div className="mx-adv-header-actions">
             <button type="button" className="mx-adv-icon-btn" onClick={() => setShowRadar(true)} aria-label="Radar watches" title="Radar watches">
@@ -182,8 +182,9 @@ export function AdvisorWorkspace({
                 {startError && <p className="mx-adv-error" role="alert" style={{ marginBottom: 8 }}>{startError}</p>}
                 <MemoryHint onOpenMemory={() => setShowMemory(true)} />
                 <Composer value={newInput} onChange={setNewInput} onSubmit={() => startWith(newInput)} busy={starting} autoFocus={variant === "popup"} />
+                <ComposerPrivacyNote />
                 <p className="mx-adv-foot-note">
-                  HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
+                  Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
                 </p>
               </div>
             </div>

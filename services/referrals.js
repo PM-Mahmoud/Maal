@@ -27,6 +27,8 @@ async function onSignup(req, newUser) {
   try {
     const row = await validInvite(raw, newUser.email);
     if (row && Number(row.user_id) !== Number(newUser.id)) {
+      // False when the code filled up between the gate check and now: the
+      // account exists but is not credited to (or counted against) this code.
       await db.recordSignup(row.user_id, newUser.id, row.code);
     }
   } catch (e) {
@@ -82,9 +84,7 @@ async function onPaid(userId, stripe, subscriptionId) {
   try {
     const referrerId = await db.markPaid(userId);
     if (referrerId) {
-      const s = await db.stats(referrerId);
-      if (rules.shouldGrantReward(s.paid, s.rewards, !!s.open_reward)) {
-        await db.createReward(referrerId);
+      if (await db.grantRewardIfDue(referrerId)) {
         console.log('[referrals] Granted reward');
         await applyPendingReward(referrerId, stripe);
       }
@@ -101,9 +101,32 @@ async function onRenewalPaid(userId) {
   catch (e) { console.error('[referrals] onRenewalPaid failed:', safeError(e)); }
 }
 
-async function onRefund(userId) {
-  try { await db.markRefunded(userId); }
-  catch (e) { console.error('[referrals] onRefund failed:', safeError(e)); }
+/** Take our renewal coupon off a subscription, leaving any other discounts alone. */
+async function removeRenewalDiscount(stripe, subscriptionId) {
+  const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['discounts'] });
+  const keep = (sub.discounts || [])
+    .filter((d) => d && typeof d === 'object' && !(d.coupon && d.coupon.id === RENEWAL_COUPON_ID))
+    .map((d) => ({ discount: d.id }));
+  await stripe.subscriptions.update(subscriptionId, { discounts: keep.length ? keep : '' });
+}
+
+/**
+ * A referred user's payment was refunded: it stops counting, and if that drops
+ * the referrer below the threshold for a reward they already hold (and haven't
+ * yet used on a renewal), withdraw it, including its Stripe discount.
+ */
+async function onRefund(userId, stripe) {
+  try {
+    const referrerId = await db.markRefunded(userId);
+    if (!referrerId) return;
+    const revoked = await db.revokeExcessReward(referrerId, async (reward) => {
+      if (reward.status === 'applied' && reward.stripe_subscription_id) {
+        if (!stripe) throw new Error('Stripe unavailable; cannot remove an applied reward');
+        await removeRenewalDiscount(stripe, reward.stripe_subscription_id);
+      }
+    });
+    if (revoked) console.log('[referrals] Revoked reward after refund');
+  } catch (e) { console.error('[referrals] onRefund failed:', safeError(e)); }
 }
 
 /** What the "Invite friends" card shows. */

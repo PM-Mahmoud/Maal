@@ -1,14 +1,14 @@
 # Maal — Architecture
 
 One page. Written by a human, not an agent. This is what stops an agent from "helpfully"
-restructuring the auth model or the Basiq flow because it looked inefficient — read this
-before touching auth, session, or Basiq code.
+restructuring the auth model or the bank-feed import flow because it looked inefficient — read this
+before touching auth, session, or bank-feed code.
 
 ## Stack (actual, not aspirational)
 
 Node.js + Express + EJS server-rendered dashboard, a small React/Vite SPA mounted at `/app`
 (built to `public/app/`), PostgreSQL on Neon accessed via a single shared `pg.Pool`
-(`db/pool.js`, `max: 8`). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
+(`db/pool.js`, `max: 10`). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
 modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, table
 `session`). Hosting on Render.
 
@@ -29,53 +29,70 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
   for the reference pattern (fetch is scoped by both `id` and `user_id`, returns null/404 on
   mismatch rather than leaking existence). A query missing that clause is an IDOR bug.
 
-## Basiq (CDR / open banking) data flow
+## Bank-feed data flow
 
-Basiq is Maal's Consumer Data Right intermediary — it's the only path by which Maal ever
-touches a user's real bank data. `services/basiq.js` wraps the Basiq v3 REST API (plain
-`fetch`, no SDK); `routes/basiq.js` orchestrates the flow, mounted at `/basiq`.
+No bank-feed provider is connected right now. The earlier open-banking and bank-feed
+providers were removed, and `/app/accounts/connect` shows a "coming soon" state with the
+manual account flow. Rows those providers wrote (`source` of `basiq` or `lunchflow`,
+`basiq:` / `lunchflow:` account references, `users.basiq_user_id`) remain in the database
+as read-only history; no migration drops or alters them.
 
-**This is a pull model, not a webhook.** There is no Basiq webhook receiver in this codebase.
-The flow is entirely user-initiated:
+What stays, ready for the next adapters:
 
-```
-User clicks "Connect a bank" (dashboard/transactions)
-  -> GET /basiq/connect
-       -> ensureBasiqUser(): creates a Basiq user (server-side, SERVER_ACCESS token)
-          the first time, stores basiq_user_id on users
-       -> getConsentUrl(): mints a short-lived CLIENT_ACCESS token, builds the
-          Basiq-hosted consent UI URL, redirects the browser there
-User picks their bank + approves consent entirely inside Basiq's hosted UI
-  (Basiq does NOT redirect back automatically)
-User clicks "Sync now" on /dashboard/transactions
-  -> GET /basiq/sync (same code path as /basiq/callback)
-       -> syncAccountsToDb(): getAccounts() from Basiq, delete previously-synced
-          `basiq:*` rows in linked_accounts, insert fresh rows; getTransactions()
-          from Basiq, upsert into transactions (ON CONFLICT basiq_id)
-```
+- `lib/provider-adapter-contract.js` — the adapter manifest and method contract, with
+  `test/provider-adapter-contract.test.js` using an inline fake adapter.
+- `services/provider-import-job.js` — the durable import job wrapper (import runs, fenced
+  writes, connection health, provider events).
+- `services/provider-token-crypto.js` — encrypted provider token storage.
+- `db/import-runs.js`, `db/connection-health.js`, `services/connection-health.js`,
+  `GET /api/v1/import-runs/:id` and `GET /api/v1/connection-health?provider=<id>`.
+- `scripts/background-worker.js` — register `<provider>_import` handlers in its `handlers` map.
 
-Consent state itself lives in Basiq's system, not in a local `consents` table — Maal only
-stores the resulting `basiq_user_id` link (`users.basiq_user_id`) and the synced
-account/transaction rows. There is no local consent-lifecycle state machine to reason about;
-the trust boundary is "does Basiq still return data for this basiq_user_id."
-
-**Server-to-server token** (`getServerToken()`) is cached ~50 min and used for all
-account/transaction reads. **Client token** (`getClientToken()`) is short-lived and scoped to
-one Basiq user, used only to build the consent URL — it is never persisted.
-
-Deterministic parts of this flow (account/transaction field mapping — balance rounding,
-institution name cleanup, transaction description fallback, amount coercion) are extracted
-into `lib/basiq-mapping.js` and covered by `test/basiq-sync.test.js`. See
-`specs/basiq-sync.md` for the contract those tests check against.
+A new adapter must keep every per-user query filtered by `user_id`, treat provider data as
+PII until it has passed the mapping layer, and ship a deterministic mapping test.
 
 ## Where Azure OpenAI sits
 
-`services/advisor.js` — financial education chat only. It is never in the Basiq
+`services/advisor.js` — financial education chat only. It is never in the bank-feed
 data-sync path and never in the money-movement path (there is no money movement; Maal is
 read-only against bank data and does not initiate transfers). RAG retrieval
 (`lib/rag.js` + `knowledge_chunks`), prompt-injection guards, and `<user_preferences>` /
 `<document>` XML delimiters live in `services/advisor.js` and `routes/dashboard.js`
 `/ask/message` — see `CLAUDE.md` "Key architecture" for the full breakdown.
+
+## Path of one advisor message
+
+What happens between a member pressing send and the reply, in order. Useful when
+a reply is slow or wrong: find the step first.
+
+1. **Browser** posts to `/api/v1/advisor/stream` (or `/message`). The stream
+   route answers with server-sent events, including step names and a keep-alive
+   every 15 seconds.
+2. **Session and limits** (`routes/api.js` `advisorMessage`): session check,
+   then the per-user burst limit (20 a minute, `lib/rate-limiters.js`), then the
+   monthly plan quota (`gateMonthlyAiUsage`, `lib/plan-limits.js`). A member over
+   quota gets a 402 before any model is called.
+3. **Short cuts**: a "watch this event" or "research" message goes to its own
+   tool (`services/advisor-radar.js`, `services/advisor-research.js`).
+4. **The member's data** is read from PostgreSQL, all filtered by user id:
+   profile and assets, Maal Score, readable Vault documents, 30 days of
+   transactions, 90 days of net-worth snapshots, goals. Advisor memory and custom
+   instructions are added.
+5. **Grounding**: passages from the member's own Vault documents, and knowledge
+   chunks. Both rank below the financial-year constants and the member's data in
+   the prompt.
+6. **Reasoner call** through `services/gateway.js` (`advisor.chatRich`). The
+   gateway picks the provider by role and falls back when one is missing.
+7. **Verify and revise**: one blocking critique by the verifier (maths, AU
+   constants, claims against the member's data) and at most one revision.
+8. **Widgets**: any chart the model asked for is filled on the server from the
+   member's real data (`services/advisor-widgets.js`). The model never supplies
+   the figures.
+9. **Reply** is sent. After it, memory is updated on a deferred, debounced job
+   with the cheap model; it never delays the reply.
+
+Slow reply: steps 6 and 7 are the model calls and dominate. Step 4 is the only
+part the hosting move speeds up.
 
 ## Billing
 
@@ -83,3 +100,27 @@ Stripe Checkout (`routes/billing.js`), test mode by default. Webhook uses
 `express.raw({ type: 'application/json' })` + `stripe.webhooks.constructEvent()` — this is
 the one place a raw (non-JSON-parsed) body is required; do not wrap it in the global
 `express.json()` middleware.
+
+### Consistency and idempotency (HEL-243)
+
+Strongly consistent, written in the request or webhook that causes them: the
+member's plan, Stripe customer id, referral counts and rewards, usage quotas,
+and account balances and transactions once imported. These must never be
+double-counted, so each write is either an upsert on a natural key or guarded
+by a key:
+
+- Stripe webhooks: one row per event id in `stripe_webhook_events`
+  (`db/stripe-events.js`). A redelivery is acknowledged without running the
+  handler; a delivery that overlaps one in flight gets 409 so Stripe retries.
+- Checkout: `checkoutIdempotencyKey()` in `routes/billing.js` sends Stripe a
+  key built from the session parameters and the current minute.
+- Bank-feed imports: `Idempotency-Key` header → `import_runs.request_key`,
+  `background_jobs.idempotency_key`, and transaction upserts on the provider id.
+
+Ask Maal chat is rate limited per user by a token bucket (`lib/token-bucket.js`,
+wired as `aiLimiter`): a burst of 20, refilling at 20 a minute. Buckets live in
+process memory, so the limit is per instance and resets on deploy; the monthly
+plan quota in PostgreSQL is the durable cap.
+
+Eventually consistent, safe to be minutes behind: Maal Score snapshots, daily
+net-worth snapshots, advisor memory, digests, radar runs and analytics.

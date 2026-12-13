@@ -40,41 +40,27 @@ async function api<T>(path: string, init: RequestInit = {}, fallback = "Somethin
   return json as T;
 }
 
-// ─── One-time import of chats kept in localStorage before server storage ────
+// ─── Chats kept in localStorage before server storage (June 2026) ──────────
+// These keys were never scoped to an account, so the browser cannot tell whose
+// chats they are: importing them could hand one person's old chats to whoever
+// signs in next on a shared browser. They are deleted instead, never imported.
 const LEGACY_THREADS_KEY = "maal_advisor_threads";
-let importPromise: Promise<void> | null = null;
+const LEGACY_OWNER_KEY = "maal_advisor_legacy_owner";
+let legacyCleared = false;
 
-function importLegacyThreads(): Promise<void> {
-  if (importPromise) return importPromise;
-  importPromise = (async () => {
-    let legacy: { id: string; title: string }[] = [];
-    try { legacy = JSON.parse(localStorage.getItem(LEGACY_THREADS_KEY) || "[]"); } catch { legacy = []; }
-    if (!Array.isArray(legacy) || legacy.length === 0) return;
-    for (const lt of legacy.slice(0, 20)) {
-      let msgs: Message[] = [];
-      try { msgs = JSON.parse(localStorage.getItem(`maal_msgs_${lt.id}`) || "[]"); } catch { msgs = []; }
-      const clean = msgs
-        .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-        .slice(-60)
-        .map((m) => ({
-          role: m.role,
-          content: m.content.slice(0, 4000),
-          meta: m.role === "assistant" ? { followUps: m.followUps, citations: m.citations } : undefined,
-        }));
-      try {
-        // One chat per request — the server's JSON body limit is 50kb.
-        if (clean.length) await api("/import", { method: "POST", body: JSON.stringify({ threads: [{ title: lt.title, messages: clean }] }) });
-        localStorage.removeItem(`maal_msgs_${lt.id}`);
-      } catch { return; /* keep the rest for next time */ }
+function clearLegacyThreads(): void {
+  if (legacyCleared) return;
+  legacyCleared = true;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key === LEGACY_THREADS_KEY || key === LEGACY_OWNER_KEY || key.startsWith("maal_msgs_")) localStorage.removeItem(key);
     }
-    localStorage.removeItem(LEGACY_THREADS_KEY);
-  })().catch(() => { /* never block the list on the import */ });
-  return importPromise;
+  } catch { /* storage unavailable */ }
 }
 
 // ─── Threads ────────────────────────────────────────────────────────────────
 export async function listThreads(): Promise<Thread[]> {
-  await importLegacyThreads();
+  clearLegacyThreads();
   const j = await api<{ threads: Thread[] }>("", {}, "Couldn't load your chats.");
   return j.threads ?? [];
 }
@@ -183,7 +169,7 @@ export async function sendAdvisorMessage(
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: content, history: history.slice(-10) }),
+      body: JSON.stringify({ message: content, history: history.slice(-10), threadId }),
       signal: opts?.signal,
     };
     let response = await fetch("/api/v1/advisor/stream", request);

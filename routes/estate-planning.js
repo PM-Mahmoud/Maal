@@ -27,7 +27,7 @@ const CONSENT_ITEMS = Object.freeze([
   'Your funeral, burial and other wishes',
   'Your draft will',
 ]);
-const CONSENT_PURPOSE = 'A licensed will provider we partner with reviews your draft, prepares your will and contacts you if they need anything. HelloMaal sends only what your will needs.';
+const CONSENT_PURPOSE = 'A licensed will provider we partner with reviews your draft, prepares your will and contacts you if they need anything. Maal sends only what your will needs.';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic']]);
@@ -39,6 +39,7 @@ const assetsDb = () => require('../db/assets');
 const provider = () => require('../services/will-provider');
 
 function fail(res, e, where) {
+  if (e && e.code === 'VAULT_QUOTA') return res.status(413).json({ error: e.message });
   console.error(`[estate-planning] ${where} failed:`, safeError(e));
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
@@ -211,6 +212,7 @@ const POLISH_SYSTEM = [
 
 function createEstatePlanningRouter() {
   const router = express.Router();
+  const replayGuard = sub.createReplayGuard();
 
   // Provider webhook: authenticated by HMAC signature, not a session. Registered before
   // the session guard, which also skips exactly this path.
@@ -220,6 +222,9 @@ function createEstatePlanningRouter() {
     const raw = Buffer.isBuffer(req.body) ? req.body : JSON.stringify(req.body || {});
     const out = provider().handleWebhook(raw, req.get('X-Signature'));
     if (!out.ok) return res.status(401).json({ error: 'Invalid signature' });
+    // A verified signature is honoured once: a replayed capture is acknowledged
+    // but never applied.
+    if (!replayGuard.firstSeen(req.get('X-Signature'))) return res.json({ received: true });
     if (!out.event) return res.json({ received: true });
     try {
       const db = estateDb();

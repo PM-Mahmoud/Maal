@@ -2,12 +2,7 @@ const { safeError } = require('../lib/safe-log');
 const os = require('os');
 const jobs = require('../db/background-jobs');
 const { createBackgroundWorker } = require('../services/background-worker');
-const { basiqImportHandler } = require('../services/basiq-import-job');
-const { lunchflowImportHandler } = require('../services/lunchflow-import-job');
-const {
-  basiqConnectionHealthJob,
-  seedConnectionHealthJobs,
-} = require('../services/connection-health');
+const { bankfeedAImportHandler, bankfeedBImportHandler } = require('../services/bankfeed-import-job');
 
 const worker = createBackgroundWorker({
   jobs,
@@ -15,9 +10,8 @@ const worker = createBackgroundWorker({
   queues: ['imports', 'monitoring'],
   leaseSeconds: Number(process.env.WORKER_LEASE_SECONDS) || 60,
   handlers: {
-    basiq_import: basiqImportHandler,
-    lunchflow_import: lunchflowImportHandler,
-    basiq_connection_health: basiqConnectionHealthJob,
+    bankfeed_a_import: bankfeedAImportHandler,
+    bankfeed_b_import: bankfeedBImportHandler,
   },
 });
 
@@ -26,7 +20,6 @@ process.on('SIGTERM', () => { stopping = true; });
 process.on('SIGINT', () => { stopping = true; });
 
 async function run() {
-  await seedConnectionHealthJobs();
   while (!stopping) {
     const result = await worker.runOnce();
     if (result.status === 'idle') {

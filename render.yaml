@@ -18,8 +18,6 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
-      - key: BASIQ_API_KEY
-        sync: false
   - type: cron
     runtime: node
     name: maal-backup-verification

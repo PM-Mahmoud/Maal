@@ -47,6 +47,7 @@ function fakeRes() {
   res.set = (k, v) => { res.headers[k] = v; return res; };
   res.render = (view, locals) => { res.view = view; res.locals = locals; return res; };
   res.redirect = (to) => { res.redirected = to; return res; };
+  res.status = (code) => { res.statusCode = code; return res; };
   return res;
 }
 const TOKEN = 'b'.repeat(64);
@@ -162,6 +163,25 @@ async function test(name, fn) {
     seed();
     await submitReset({ body: { token: TOKEN, password: GOOD, confirm: GOOD }, session: { userId: 7 }, sessionID: 'laptop' }, fakeRes());
     assert.deepStrictEqual(db.sessions.map((s) => s.sid).sort(), ['laptop', 'someone-else']);
+  });
+
+  await test('HEL-232: if other sessions cannot be signed out, the reset stops and the link still works', async () => {
+    seed();
+    const real = sessionsStub.destroyUserSessions;
+    sessionsStub.destroyUserSessions = async () => { throw new Error('session store down'); };
+    const res = fakeRes();
+    try {
+      await submitReset({ body: { token: TOKEN, password: GOOD, confirm: GOOD }, session: {} }, res);
+    } finally { sessionsStub.destroyUserSessions = real; }
+    assert.strictEqual(res.statusCode, 503);
+    assert.ok(res.locals.error && !res.locals.success);
+    assert.strictEqual(db.users[0].password_hash, 'old');
+    assert.strictEqual(db.users[0].reset_token, sha(TOKEN));
+    // Retrying once the store is back completes the reset.
+    const retry = fakeRes();
+    await submitReset({ body: { token: TOKEN, password: GOOD, confirm: GOOD }, session: {} }, retry);
+    assert.strictEqual(retry.locals.success, true);
+    assert.deepStrictEqual(db.sessions.map((s) => s.sid), ['someone-else']);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
