@@ -48,7 +48,7 @@
   var pct = Math.round(doneCount / steps.length * 100);
 %>
 
-<script>
+<script nonce="<%= locals.cspNonce || '' %>">
   // Real balance history for the charts (daily snapshots from the database)
   window.MAAL_SNAPSHOTS = <%- JSON.stringify((typeof snapshots !== 'undefined' && snapshots ? snapshots : []).map(function(s) {
     var inv = Number(s.invest_balance), sup = Number(s.super_balance);

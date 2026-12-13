@@ -142,7 +142,7 @@
       <%- body %>
     </main>
   </div>
-  <script>
+  <script nonce="<%= locals.cspNonce || '' %>">
     document.addEventListener('DOMContentLoaded', function() {
       document.querySelectorAll('.rec-accept, .rec-dismiss').forEach(function(btn) {
         btn.addEventListener('click', async function() {
