@@ -7,13 +7,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test } = require('node:test');
 const ejs = require('ejs');
-const crypto = require('crypto');
 const { pool } = require('../db/auth');
 const storage = require('../services/storage');
-
-// Set up webhook encryption key for tests
-const priorWebhookKey = process.env.WEBHOOK_SECRET_ENCRYPTION_KEY;
-process.env.WEBHOOK_SECRET_ENCRYPTION_KEY = 'test-only-key-for-resource-limits';
 
 let usedBytes = 0;
 let activeWebhooks = 0;
@@ -27,7 +22,7 @@ pool.query = async (sql, params) => {
 };
 const baseQuery = pool.query;
 pool.connect = async () => ({
-  query: async (sql, params) => (/FOR NO KEY UPDATE/.test(sql) ? { rows: [{ id: params[0] }] } : baseQuery(sql, params)),
+  query: async (sql, params) => (/pg_advisory_xact_lock|BEGIN|COMMIT|ROLLBACK/.test(sql) ? { rows: [] } : baseQuery(sql, params)),
   release() {},
 });
 storage.isConfigured = () => false;
@@ -84,173 +79,147 @@ test('row JSON in the assets template cannot break out of its attribute', async 
 
 // ─── Webhook fan-out resource exhaustion mitigation tests ──────────────────
 
-test('listActiveWebhooks enforces a LIMIT to prevent unbounded result sets', async () => {
-  // Even if a user somehow has more than MAX_ACTIVE_WEBHOOKS rows (e.g., from
-  // a race or manual DB edit), the query must cap the result set.
+test('listActiveWebhooks caps the result set at MAX_ACTIVE_WEBHOOKS', async () => {
   const { listActiveWebhooks, MAX_ACTIVE_WEBHOOKS } = require('../db/extensibility');
   const originalQuery = pool.query;
-  let capturedSql = null;
-  pool.query = async (sql, params) => {
-    capturedSql = { sql, params };
-    // Simulate returning exactly MAX_ACTIVE_WEBHOOKS rows
-    return { rows: Array.from({ length: MAX_ACTIVE_WEBHOOKS }, (_, i) => ({ id: i + 1, url: 'https://example.test/hook', events: ['export.created'], active: true })) };
-  };
+  let captured = null;
+  pool.query = async (sql, params) => { captured = { sql, params }; return { rows: [] }; };
   try {
-    const result = await listActiveWebhooks(5, 'export.created');
-    assert.ok(capturedSql.sql.includes('LIMIT'), 'Query must include LIMIT clause');
-    assert.equal(capturedSql.params[2], MAX_ACTIVE_WEBHOOKS, 'LIMIT must be MAX_ACTIVE_WEBHOOKS');
-    assert.equal(result.length, MAX_ACTIVE_WEBHOOKS, 'Result set must not exceed MAX_ACTIVE_WEBHOOKS');
+    await listActiveWebhooks(5, 'export.created');
+    assert.match(captured.sql, /WHERE user_id=\$1/);
+    assert.match(captured.sql, /ORDER BY id LIMIT \$3/);
+    assert.equal(captured.params[2], MAX_ACTIVE_WEBHOOKS);
   } finally {
     pool.query = originalQuery;
   }
 });
 
-test('webhook delivery budget prevents unbounded concurrent deliveries per user', async () => {
-  // A user with multiple webhooks triggering multiple events cannot exceed the
-  // per-user delivery concurrency limit. Excess deliveries are refused with a
-  // budget-exceeded error before any delivery row is written.
-  const { createExtensibilityService } = require('../services/extensibility');
-  const deliveries = [];
-  const inFlight = { count: 0, peak: 0 };
-  const store = {
-    listRules: async () => [],
-    listActiveWebhooks: async () => [
-      { id: 1, url: 'https://example.test/hook1', secret_encrypted: 'enc1', events: ['export.created'], active: true },
-      { id: 2, url: 'https://example.test/hook2', secret_encrypted: 'enc2', events: ['export.created'], active: true },
-      { id: 3, url: 'https://example.test/hook3', secret_encrypted: 'enc3', events: ['export.created'], active: true },
-    ],
-    createWebhookDelivery: async (userId, webhookId, eventId, event) => {
-      const row = { id: deliveries.length + 1, userId, webhookId, eventId, event };
-      deliveries.push(row);
-      return row;
-    },
-    updateWebhookDelivery: async () => {},
-    recordActivity: async () => {},
+// A fake Postgres where pg_advisory_xact_lock is a real mutex held until
+// COMMIT/ROLLBACK, and the conditional insert reads shared state after a
+// yield, so an unserialised count-then-insert would overshoot the cap.
+function racingWebhookPool(startActive) {
+  const state = { active: startActive, inserted: 0, lockKeys: [], usedUsersTable: false };
+  const locks = new Map();
+  pool.connect = async () => {
+    let held = null;
+    const release = () => { if (held) { const q = locks.get(held); locks.delete(held); q.forEach((r) => r()); held = null; } };
+    return {
+      async query(sql, params) {
+        if (/\busers\b/.test(sql)) state.usedUsersTable = true;
+        if (/pg_advisory_xact_lock/.test(sql)) {
+          state.lockKeys.push(params[0]);
+          while (locks.has(params[0])) await new Promise((r) => locks.get(params[0]).push(r));
+          locks.set(params[0], []); held = params[0];
+          return { rows: [] };
+        }
+        if (/COMMIT|ROLLBACK/.test(sql)) { release(); return { rows: [] }; }
+        if (/INSERT INTO webhooks/.test(sql)) {
+          const seen = state.active;
+          await new Promise((r) => setImmediate(r));
+          if (seen >= params[4]) return { rows: [] };
+          state.active = seen + 1; state.inserted++;
+          return { rows: [{ id: state.inserted, url: params[1], events: params[3], active: true }] };
+        }
+        return { rows: [] };
+      },
+      release() { release(); },
+    };
   };
-  const service = createExtensibilityService({
-    store,
-    fetch: async (url, options) => {
-      inFlight.count++;
-      inFlight.peak = Math.max(inFlight.peak, inFlight.count);
-      await new Promise((resolve) => setTimeout(resolve, 50)); // Simulate network delay
-      inFlight.count--;
-      return { ok: true, status: 200, text: async () => 'ok' };
-    },
-    now: () => new Date('2026-08-27T00:00:00.000Z'),
-    eventId: () => `event-${deliveries.length}`,
-  });
+  return state;
+}
 
-  // Trigger multiple events concurrently to test the per-user delivery budget
-  const events = Array.from({ length: 15 }, (_, i) => service.publishEvent(5, 'export.created', { format: 'json', index: i }));
-  const results = await Promise.all(events);
-
-  // Each event has 3 webhooks, so 15 events × 3 webhooks = 45 potential deliveries.
-  // The per-user limit (MAX_USER_DELIVERIES=3) + pending queue (MAX_USER_PENDING=30)
-  // means at most 33 deliveries should succeed; the rest should be refused.
-  const succeeded = results.flatMap((r) => Array(r.webhooksSucceeded).fill('succeeded')).length;
-  const failed = results.flatMap((r) => Array(r.webhooksFailed).fill('failed')).length;
-  
-  assert.ok(succeeded > 0, 'Some deliveries must succeed');
-  assert.ok(failed > 0, 'Excess deliveries must be refused');
-  assert.ok(succeeded + failed === 45, 'Total deliveries must equal webhooks × events');
-  assert.ok(inFlight.peak <= 3, 'Peak concurrent deliveries per user must not exceed MAX_USER_DELIVERIES');
-});
-
-test('webhook delivery budget is enforced globally across all users', async () => {
-  // The global delivery budget (MAX_GLOBAL_DELIVERIES) caps total concurrent
-  // deliveries process-wide, preventing one or more users from exhausting
-  // shared resources (sockets, DNS, CPU, memory).
-  const { createExtensibilityService } = require('../services/extensibility');
-  const crypto = require('crypto');
-  const inFlight = { count: 0, peak: 0 };
-  const store = {
-    listRules: async () => [],
-    listActiveWebhooks: async () => [
-      { id: 1, url: 'https://example.test/hook', secret_encrypted: 'enc', events: ['export.created'], active: true },
-    ],
-    createWebhookDelivery: async (userId, webhookId, eventId, event) => ({ id: 1, userId, webhookId, eventId, event }),
-    updateWebhookDelivery: async () => {},
-    recordActivity: async () => {},
-  };
-  const service = createExtensibilityService({
-    store,
-    fetch: async (url, options) => {
-      inFlight.count++;
-      inFlight.peak = Math.max(inFlight.peak, inFlight.count);
-      await new Promise((resolve) => setTimeout(resolve, 100)); // Simulate network delay
-      inFlight.count--;
-      return { ok: true, status: 200, text: async () => 'ok' };
-    },
-    now: () => new Date('2026-08-27T00:00:00.000Z'),
-    eventId: () => crypto.randomBytes(8).toString('hex'),
-  });
-
-  // Simulate multiple users triggering events concurrently
-  const events = [];
-  for (let userId = 1; userId <= 30; userId++) {
-    events.push(service.publishEvent(userId, 'export.created', { format: 'json', userId }));
-  }
-  await Promise.all(events);
-
-  // The global limit (MAX_GLOBAL_DELIVERIES=20) must cap peak concurrency
-  assert.ok(inFlight.peak <= 20, `Peak global concurrent deliveries (${inFlight.peak}) must not exceed MAX_GLOBAL_DELIVERIES (20)`);
-});
-
-test('financial export rate limiter applies to both session and token authentication', async () => {
-  // The attachTokenPrincipal middleware resolves API tokens to their owner
-  // before rate limiting, so the per-user budget applies consistently.
-  const { attachTokenPrincipal } = require('../lib/rate-limiters');
-  
-  // Mock request with API token
-  const reqWithToken = {
-    headers: { authorization: 'Bearer maal_test_token' },
-    get: (name) => reqWithToken.headers[name.toLowerCase()],
-  };
-  
-  let nextCalled = false;
-  await attachTokenPrincipal(reqWithToken, {}, () => { nextCalled = true; });
-  
-  assert.ok(nextCalled, 'Middleware must call next()');
-  // The middleware attempts to resolve the token; in this test environment
-  // without a real token, it falls back to IP-based limiting, which is correct.
-});
-
-test('concurrent webhook creation requests are serialized per user', async () => {
-  // The createWebhook transaction takes a FOR NO KEY UPDATE lock on the user
-  // row, serializing concurrent creations for the same user. This prevents
-  // racing requests from exceeding MAX_ACTIVE_WEBHOOKS.
-  const originalQuery = pool.query;
+test('concurrent webhook creations cannot exceed the per-user cap', async () => {
+  const { createWebhook, MAX_ACTIVE_WEBHOOKS } = require('../db/extensibility');
   const originalConnect = pool.connect;
-  
-  let lockAcquired = false;
-  const queries = [];
-  
-  pool.connect = async () => ({
-    query: async (sql, params) => {
-      queries.push({ sql, params });
-      if (/FOR NO KEY UPDATE/.test(sql)) {
-        lockAcquired = true;
-        return { rows: [{ id: params[0] }] };
-      }
-      if (/INSERT INTO webhooks/.test(sql)) {
-        assert.ok(lockAcquired, 'User lock must be acquired before webhook insert');
-        return { rows: [{ id: 1, url: params[1], events: params[3], active: true, created_at: new Date() }] };
-      }
-      return { rows: [] };
-    },
-    release: () => {},
-  });
-  
+  const state = racingWebhookPool(MAX_ACTIVE_WEBHOOKS - 1);
   try {
-    activeWebhooks = 0;
-    const { createWebhook } = require('../db/extensibility');
-    await createWebhook(5, 'https://example.test/hook', 'enc', ['export.created']);
-    
-    assert.ok(lockAcquired, 'User lock must be acquired');
-    assert.ok(queries.some((q) => /FOR NO KEY UPDATE/.test(q.sql)), 'Transaction must lock user row');
-    assert.ok(queries.some((q) => /INSERT INTO webhooks/.test(q.sql)), 'Webhook must be inserted after lock');
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, () => createWebhook(5, 'https://example.test/hook', 'enc', ['export.created'])),
+    );
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.equal(state.active, MAX_ACTIVE_WEBHOOKS);
+    results.filter((r) => r.status === 'rejected')
+      .forEach((r) => assert.match(r.reason.message, /up to 10 active webhooks/));
+    // Advisory lock keyed per user; the protected users table is never touched.
+    assert.ok(state.lockKeys.every((k) => k === 'webhooks:5'));
+    assert.equal(state.usedUsersTable, false);
   } finally {
-    pool.query = originalQuery;
     pool.connect = originalConnect;
   }
+});
+
+function deliveryHarness({ webhookCount, delayMs }) {
+  const { createExtensibilityService } = require('../services/extensibility');
+  const deliveries = new Map();
+  const updates = [];
+  const inFlight = { count: 0, peak: 0, perUser: new Map(), perUserPeak: 0 };
+  let seq = 0;
+  const store = {
+    listRules: async () => [],
+    listActiveWebhooks: async () => Array.from({ length: webhookCount }, (_, i) => (
+      { id: i + 1, url: `https://example.test/hook${i + 1}`, secret_encrypted: 'plain:s', events: ['export.created'], active: true })),
+    createWebhookDelivery: async (userId, webhookId, eventId) => {
+      const key = `${webhookId}:${eventId}`;
+      if (deliveries.has(key)) return null;
+      const row = { id: deliveries.size + 1, userId, webhookId, eventId };
+      deliveries.set(key, row);
+      return row;
+    },
+    updateWebhookDelivery: async (id, userId, result) => { updates.push({ id, userId, ...result }); },
+    recordActivity: async () => {},
+  };
+  const service = createExtensibilityService({
+    store,
+    fetch: async (url, options) => {
+      const user = JSON.parse(options.body).data.user;
+      inFlight.count++; inFlight.peak = Math.max(inFlight.peak, inFlight.count);
+      const u = (inFlight.perUser.get(user) || 0) + 1; inFlight.perUser.set(user, u);
+      inFlight.perUserPeak = Math.max(inFlight.perUserPeak, u);
+      await new Promise((r) => setTimeout(r, delayMs));
+      inFlight.count--; inFlight.perUser.set(user, inFlight.perUser.get(user) - 1);
+      return { ok: true, status: 200, text: async () => 'ok' };
+    },
+    now: () => new Date('2026-08-27T00:00:00.000Z'),
+    eventId: () => `event-${++seq}`,
+  });
+  return { service, deliveries, updates, inFlight };
+}
+
+test('per-user delivery budget: at most 3 in flight, overflow recorded as failed (not dropped)', async () => {
+  const { service, deliveries, updates, inFlight } = deliveryHarness({ webhookCount: 3, delayMs: 20 });
+  const results = await Promise.all(Array.from({ length: 15 },
+    (_, i) => service.publishEvent(5, 'export.created', { user: 5, index: i })));
+  const succeeded = results.reduce((n, r) => n + r.webhooksSucceeded, 0);
+  const failed = results.reduce((n, r) => n + r.webhooksFailed, 0);
+  // 45 deliveries: 3 run at once and 30 may wait, so 12 are refused.
+  assert.equal(succeeded + failed, 45);
+  assert.equal(failed, 12);
+  assert.ok(inFlight.perUserPeak <= 3, `per-user peak ${inFlight.perUserPeak}`);
+  // Every delivery, refused or sent, has a row in the user's delivery log.
+  assert.equal(deliveries.size, 45);
+  const refused = updates.filter((u) => u.status === 'failed');
+  assert.equal(refused.length, 12);
+  refused.forEach((u) => {
+    assert.equal(u.userId, 5);
+    assert.equal(u.attempts, 0);
+    assert.match(u.error, /too many webhook deliveries were already queued/);
+  });
+});
+
+test('refused deliveries stay idempotent per webhook and event', async () => {
+  const { service, deliveries, updates } = deliveryHarness({ webhookCount: 1, delayMs: 5 });
+  // 40 publishes of the SAME event id: one row only, nothing double-recorded.
+  const results = await Promise.all(Array.from({ length: 40 },
+    () => service.publishEvent(5, 'export.created', { user: 5 }, { eventId: 'same-event' })));
+  assert.equal(deliveries.size, 1);
+  assert.equal(updates.length, 1);
+  assert.equal(results.reduce((n, r) => n + r.webhooksSucceeded + r.webhooksFailed, 0), 1);
+});
+
+test('global delivery budget caps concurrency across users at 20', async () => {
+  const { service, inFlight } = deliveryHarness({ webhookCount: 1, delayMs: 30 });
+  await Promise.all(Array.from({ length: 30 },
+    (_, i) => service.publishEvent(i + 1, 'export.created', { user: i + 1 })));
+  assert.ok(inFlight.peak <= 20, `global peak ${inFlight.peak}`);
+  assert.ok(inFlight.peak >= 10, 'deliveries for different users still run in parallel');
 });

@@ -14,7 +14,8 @@ const WEBHOOK_TIMEOUT_MS = 5000;
 // publishEvent() calls overlap, at most MAX_GLOBAL_DELIVERIES native requests
 // are in flight process-wide and at most MAX_USER_DELIVERIES per user. A user
 // may queue at most MAX_USER_PENDING further deliveries; the rest are refused
-// before any delivery row is written.
+// and recorded as failed deliveries with the reason, so they stay visible in
+// the user's delivery log instead of vanishing.
 const MAX_GLOBAL_DELIVERIES = 20;
 const MAX_USER_DELIVERIES = 3;
 const MAX_USER_PENDING = 30;
@@ -35,6 +36,8 @@ function createSemaphore(max) {
   };
 }
 
+const DELIVERY_BUDGET_ERROR = 'Not sent: too many webhook deliveries were already queued for this account';
+const DELIVERY_REFUSED = Symbol('delivery-refused');
 const globalDeliveries = createSemaphore(MAX_GLOBAL_DELIVERIES);
 const userDeliveries = new Map();
 
@@ -44,7 +47,7 @@ async function runWithinDeliveryBudget(userId, task) {
   if (!entry) { entry = { semaphore: createSemaphore(MAX_USER_DELIVERIES), refs: 0 }; userDeliveries.set(key, entry); }
   if (entry.semaphore.pending >= MAX_USER_PENDING) {
     if (entry.refs === 0) userDeliveries.delete(key);
-    return { status: 'failed', error: 'Webhook delivery budget exceeded' };
+    return DELIVERY_REFUSED;
   }
   entry.refs++;
   try {
@@ -123,6 +126,17 @@ function createExtensibilityService(dependencies = {}) {
     }
   }
 
+  // Over-budget delivery: write the delivery row (still idempotent per
+  // webhook+event) and mark it failed with the reason, without sending.
+  async function recordRefusedDelivery(userId, webhook, envelope) {
+    const delivery = await store.createWebhookDelivery(userId, webhook.id, envelope.id, envelope);
+    if (!delivery) return { status: 'skipped' };
+    await store.updateWebhookDelivery(delivery.id, userId, {
+      status: 'failed', attempts: 0, error: DELIVERY_BUDGET_ERROR, deliveredAt: null,
+    });
+    return { status: 'failed', error: DELIVERY_BUDGET_ERROR };
+  }
+
   async function publishEvent(userId, eventType, data = {}, options = {}) {
     const envelope = eventEnvelope(eventType, data, now, options.eventId || nextEventId());
     const [rules, webhooks] = await Promise.all([
@@ -153,7 +167,10 @@ function createExtensibilityService(dependencies = {}) {
       rulesTriggered++;
     }
     const webhookResults = await Promise.all(
-      webhooks.map((webhook) => runWithinDeliveryBudget(userId, () => deliverWebhook(userId, webhook, envelope))),
+      webhooks.map(async (webhook) => {
+        const result = await runWithinDeliveryBudget(userId, () => deliverWebhook(userId, webhook, envelope));
+        return result === DELIVERY_REFUSED ? recordRefusedDelivery(userId, webhook, envelope) : result;
+      }),
     );
     await store.recordActivity({
       actorUserId: userId, subjectUserId: userId, action: 'event.published', resourceType: 'event', resourceId: envelope.id,
@@ -197,17 +214,12 @@ function extractBearerToken(req) {
   return value.startsWith('Bearer ') ? value.slice(7).trim() : null;
 }
 
-const principalCache = new WeakMap();
-
 async function resolvePrincipal(req, store = storeDefault) {
   if (req.session?.userId) return { userId: req.session.userId, kind: 'session', scopes: null };
   const bearer = extractBearerToken(req);
   if (!bearer) return null;
-  if (store === storeDefault && principalCache.has(req)) return principalCache.get(req);
   const token = await store.authenticateToken(bearer);
-  const principal = token ? { userId: token.user_id, kind: 'token', scopes: token.scopes || [] } : null;
-  if (store === storeDefault && principal) principalCache.set(req, principal);
-  return principal;
+  return token ? { userId: token.user_id, kind: 'token', scopes: token.scopes || [] } : null;
 }
 
 function principalHasScope(principal, scope) {

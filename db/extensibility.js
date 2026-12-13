@@ -115,18 +115,16 @@ async function createRuleRun(userId, ruleId, eventId, event) {
 // user can register. The count check and insert are one statement.
 const MAX_ACTIVE_WEBHOOKS = 10;
 
-// The count and insert run in one transaction that first takes a row lock on
-// the owning user (FOR NO KEY UPDATE), so concurrent creations for the same
-// user are serialised. Under READ COMMITTED each later statement then sees the
-// rows committed by the creation that held the lock, so the cap cannot be
-// exceeded by racing requests.
+// A per-user transaction-scoped advisory lock serialises concurrent creations
+// for the same user, so the count-then-insert below cannot overshoot the cap
+// under READ COMMITTED (the same pattern as db/otp-lockout.js). It locks no
+// table row.
 async function createWebhook(userId, url, secret, events) {
   const client = await pool.connect();
   let row;
   try {
     await client.query('BEGIN');
-    const locked = (await client.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE', [userId])).rows[0];
-    if (!locked) throw new Error('User not found');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`webhooks:${userId}`]);
     row = (await client.query(
       `INSERT INTO webhooks(user_id,url,secret_encrypted,events)
          SELECT $1,$2,$3,$4
@@ -177,7 +175,7 @@ async function updateWebhookDelivery(id, userId, result) {
   return (await pool.query(
     `UPDATE webhook_deliveries SET status=$3,attempts=$4,response_status=$5,response_body=$6,delivered_at=$7,error=$8
        WHERE id=$1 AND user_id=$2 RETURNING *`,
-    [id, userId, result.status, result.attempts || 1, result.responseStatus || null, result.responseBody || null, result.deliveredAt || null, result.error || null],
+    [id, userId, result.status, result.attempts ?? 1, result.responseStatus || null, result.responseBody || null, result.deliveredAt || null, result.error || null],
   )).rows[0];
 }
 
