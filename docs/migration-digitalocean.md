@@ -93,10 +93,12 @@ DO gives the app a URL like `maal-xxxxx.ondigitalocean.app`. Deploy, then check:
 - [ ] **Latency check** — the whole point. In a browser console on the temp URL:
       ```js
       async function t(p){const a=[];for(let i=0;i<6;i++){const s=performance.now();await fetch(p,{cache:'no-store'});a.push(performance.now()-s)}return a.sort((x,y)=>x-y)[3]}
-      [await t('/favicon.ico?x='+Math.random()), await t('/health')]
+      [await t('/favicon.png?x='+Math.random()), await t('/health')]
       ```
       The two numbers should now be within ~10 ms of each other (on Render the
       gap is ~175 ms).
+- [ ] **Load test** — run the k6 script against the temporary URL and record the
+      numbers: [docs/deployment/load-test.md](deployment/load-test.md).
 - [ ] Sign in with the **email code** (Google sign-in won't work on the temp URL —
       Google only allows registered redirect addresses; that's expected).
       Dashboard loads fast, balances and Maal Score show.
@@ -145,6 +147,10 @@ The domain doesn't change, so most integrations need nothing. Verify anyway:
 ## Step 8 — Final checks and clean-up
 
 - [ ] Re-measure the dashboard load (sign in, reload, time it). Target: under ~3 s.
+- [ ] Re-run the [load test](deployment/load-test.md) on the live domain and fill in
+      its results table. Then read the
+      [scaling checklist](deployment/scaling-checklist.md): add a cache, CDN or
+      replica only if a trigger there is met.
 - [ ] Tick off the "Hosting move" section of the
       [security checklist](security/pre-launch-checklist.md#hosting-move) on the new host.
 - [ ] Watch DO → App → **Insights** (CPU/memory) for a day; upsize the web

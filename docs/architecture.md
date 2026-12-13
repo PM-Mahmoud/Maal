@@ -8,7 +8,7 @@ before touching auth, session, or bank-feed code.
 
 Node.js + Express + EJS server-rendered dashboard, a small React/Vite SPA mounted at `/app`
 (built to `public/app/`), PostgreSQL on Neon accessed via a single shared `pg.Pool`
-(`db/pool.js`, `max: 8`). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
+(`db/pool.js`, `max: 10`). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
 modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, table
 `session`). Hosting on Render.
 
@@ -59,6 +59,40 @@ read-only against bank data and does not initiate transfers). RAG retrieval
 (`lib/rag.js` + `knowledge_chunks`), prompt-injection guards, and `<user_preferences>` /
 `<document>` XML delimiters live in `services/advisor.js` and `routes/dashboard.js`
 `/ask/message` — see `CLAUDE.md` "Key architecture" for the full breakdown.
+
+## Path of one advisor message
+
+What happens between a member pressing send and the reply, in order. Useful when
+a reply is slow or wrong: find the step first.
+
+1. **Browser** posts to `/api/v1/advisor/stream` (or `/message`). The stream
+   route answers with server-sent events, including step names and a keep-alive
+   every 15 seconds.
+2. **Session and limits** (`routes/api.js` `advisorMessage`): session check,
+   then the per-user burst limit (20 a minute, `lib/rate-limiters.js`), then the
+   monthly plan quota (`gateMonthlyAiUsage`, `lib/plan-limits.js`). A member over
+   quota gets a 402 before any model is called.
+3. **Short cuts**: a "watch this event" or "research" message goes to its own
+   tool (`services/advisor-radar.js`, `services/advisor-research.js`).
+4. **The member's data** is read from PostgreSQL, all filtered by user id:
+   profile and assets, Maal Score, readable Vault documents, 30 days of
+   transactions, 90 days of net-worth snapshots, goals. Advisor memory and custom
+   instructions are added.
+5. **Grounding**: passages from the member's own Vault documents, and knowledge
+   chunks. Both rank below the financial-year constants and the member's data in
+   the prompt.
+6. **Reasoner call** through `services/gateway.js` (`advisor.chatRich`). The
+   gateway picks the provider by role and falls back when one is missing.
+7. **Verify and revise**: one blocking critique by the verifier (maths, AU
+   constants, claims against the member's data) and at most one revision.
+8. **Widgets**: any chart the model asked for is filled on the server from the
+   member's real data (`services/advisor-widgets.js`). The model never supplies
+   the figures.
+9. **Reply** is sent. After it, memory is updated on a deferred, debounced job
+   with the cheap model; it never delays the reply.
+
+Slow reply: steps 6 and 7 are the model calls and dominate. Step 4 is the only
+part the hosting move speeds up.
 
 ## Billing
 
