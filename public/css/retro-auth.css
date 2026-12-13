@@ -6,7 +6,7 @@
    classes. No markup/form/JS changes. (signup is a full retro
    split rewrite in its own view; login already uses retro.css.)
    ============================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('/css/fonts.css');
 
 :root, html[data-theme="light"] {
   --bg: #F8F9F6;
