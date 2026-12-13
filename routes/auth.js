@@ -38,8 +38,8 @@ function generateOtp() {
 
 async function sendTwoFactorPasswordNotice(user) {
   const signIn = `${(process.env.BASE_URL || 'https://hellomaal.com').replace(/\/+$/, '')}/login`;
-  const text = `Someone asked for a sign-in code for your Maal account. Your account uses two-step sign-in, so codes are only sent after you enter your password.\n\nSign in with your password here: ${signIn}\n\nIf this wasn't you, you can ignore this email. Your account is safe.`;
-  await sendEmail({ to: user.email, subject: 'Sign in to Maal with your password', text });
+  const text = `Someone asked for a sign-in code for your HelloMaal account. Your account uses two-step sign-in, so codes are only sent after you enter your password.\n\nSign in with your password here: ${signIn}\n\nIf this wasn't you, you can ignore this email. Your account is safe.`;
+  await sendEmail({ to: user.email, subject: 'Sign in to HelloMaal with your password', text });
 }
 
 function getIp(req) {
@@ -382,14 +382,14 @@ function resetEmailHtml(resetUrl) {
     <tr><td align="center">
       <table width="520" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E6E6E6;border-radius:20px;max-width:520px;width:100%;">
         <tr><td style="padding:40px 36px;text-align:center;">
-          <p style="margin:0 0 28px;font-family:Lora,Georgia,serif;font-size:22px;color:#202120;">Maal</p>
+          <p style="margin:0 0 28px;font-family:Lora,Georgia,serif;font-size:22px;color:#202120;">HelloMaal</p>
           <h1 style="margin:0 0 12px;font-family:Lora,Georgia,serif;font-weight:400;font-size:28px;color:#202120;">Reset your password</h1>
           <p style="margin:0 0 28px;font-size:15px;color:#666666;line-height:1.6;">Use the button below to choose a new password. The link works once and expires in 1 hour.</p>
           <a href="${resetUrl}" style="display:inline-block;background:#020109;color:#FFFFFF;font-size:15px;padding:14px 32px;border-radius:8px;text-decoration:none;">Reset password</a>
           <p style="margin:28px 0 0;font-size:12.5px;color:#999999;line-height:1.6;">Didn’t ask to reset your password? You can ignore this email — your password won’t change.</p>
         </td></tr>
       </table>
-      <p style="margin:20px 0 0;font-size:11px;color:#999999;max-width:520px;line-height:1.6;">Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+      <p style="margin:20px 0 0;font-size:11px;color:#999999;max-width:520px;line-height:1.6;">HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
     </td></tr>
   </table>
 </body></html>`;
@@ -402,8 +402,8 @@ async function sendResetLink(email) {
   await setResetToken(user.id, hash, new Date(Date.now() + RESET_TOKEN_TTL));
   const resetUrl = `${process.env.BASE_URL || 'https://hellomaal.com'}/reset-password?token=${token}`;
   await sendEmail({
-    to: user.email, subject: 'Reset your Maal password', html: resetEmailHtml(resetUrl),
-    text: `Reset your Maal password (link works once, expires in 1 hour): ${resetUrl}\n\nDidn't ask for this? Ignore this email.`,
+    to: user.email, subject: 'Reset your HelloMaal password', html: resetEmailHtml(resetUrl),
+    text: `Reset your HelloMaal password (link works once, expires in 1 hour): ${resetUrl}\n\nDidn't ask for this? Ignore this email.`,
   });
 }
 
@@ -445,9 +445,9 @@ router.post('/api/account/delete', async (req, res) => {
     if (user && user.email) {
       sendEmail({
         to: user.email,
-        subject: 'Your Maal account has been deleted',
-        text: 'Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled. If you did not ask for this, reply to this email straight away.',
-        html: '<p>Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled.</p><p>If you did not ask for this, reply to this email straight away.</p>',
+        subject: 'Your HelloMaal account has been deleted',
+        text: 'Your HelloMaal account and the financial data in it have been permanently deleted, and any active membership has been cancelled. If you did not ask for this, reply to this email straight away.',
+        html: '<p>Your HelloMaal account and the financial data in it have been permanently deleted, and any active membership has been cancelled.</p><p>If you did not ask for this, reply to this email straight away.</p>',
       }).catch((e) => console.error('[account-delete] confirmation email failed:', safeError(e)));
     }
     req.session.destroy(() => res.json({ ok: true }));

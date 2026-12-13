@@ -81,7 +81,7 @@ export function AdvisorPopup({
 
   return createPortal(
     <div className="mx-adv mx-adv-pop-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <div className="mx-adv-pop" data-size={expanded ? "expanded" : "compact"} role="dialog" aria-modal="true" aria-label="Maal advisor">
+      <div className="mx-adv-pop" data-size={expanded ? "expanded" : "compact"} role="dialog" aria-modal="true" aria-label="HelloMaal advisor">
         <AdvisorWorkspace
           variant="popup"
           activeId={activeId}

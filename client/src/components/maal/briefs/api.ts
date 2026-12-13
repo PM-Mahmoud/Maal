@@ -136,4 +136,4 @@ export function relativeUpdated(iso: string | undefined): string {
 }
 
 export const MANDATORY_DISCLAIMER =
-  "Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";
+  "HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";

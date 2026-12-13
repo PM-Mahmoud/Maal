@@ -80,7 +80,7 @@ export function DashboardOffer({ open, onClose, onJoin, usage: usageProp }: Dash
           <X className="size-5" strokeWidth={1.6} />
         </button>
         <p className="ms-offer-kicker">
-          {daysLeft ? `Join Maal today · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left in your trial` : "Join Maal today"}
+          {daysLeft ? `Join HelloMaal today · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left in your trial` : "Join HelloMaal today"}
         </p>
         <span className="ms-offer-badge">Limited time offer · {offer.discountPercent}% off</span>
         <h2 id="ms-offer-price" className="ms-offer-price">{offer.firstYear}</h2>

@@ -75,7 +75,7 @@ export function EditBudget({ transactions, excluded, budgets, custom, today, loa
         <button type="button" className="ss-iconbtn" onClick={onBack} aria-label="Back to breakdown"><ArrowLeft aria-hidden /></button>
         <h2 id="bd-edit-title" className="mh-card-label m-0 font-normal">Monthly budget</h2>
         <div className="mh-card-actions">
-          <button type="button" className="mh-btn-outline" onClick={onAi} aria-label="Budget with Maal"><Sparkles aria-hidden className="bd-spark" /><span className="bd-sm-hide">Budget with Maal</span></button>
+          <button type="button" className="mh-btn-outline" onClick={onAi} aria-label="Budget with HelloMaal"><Sparkles aria-hidden className="bd-spark" /><span className="bd-sm-hide">Budget with HelloMaal</span></button>
         </div>
       </div>
       {loading ? <div className="mh-skel m-5" style={{ height: 320 }} /> : budgetError ? (
@@ -97,7 +97,7 @@ export function EditBudget({ transactions, excluded, budgets, custom, today, loa
           <div className="bd-edit-main">
             <div>
               <h3 className="bd-serif bd-h3">{overall ? "Your monthly budget" : "Now, set your monthly budget"}</h3>
-              <p className="mh-muted mh-small m-0">Maal takes your budget away from your income to work out what you could save.</p>
+              <p className="mh-muted mh-small m-0">HelloMaal takes your budget away from your income to work out what you could save.</p>
             </div>
             <form className="ss-card bd-mform" onSubmit={(e) => { e.preventDefault(); if (dirty) void save(); }}>
               <label className="bd-field">
@@ -111,7 +111,7 @@ export function EditBudget({ transactions, excluded, budgets, custom, today, loa
               <p className="bd-banner" role="note"><AlertTriangle aria-hidden />This budget is more than your average income, so you’d be drawing on savings or credit. Bring it down to stay on track.</p>
             )}
             {overall && income === 0 && (
-              <p className="bd-banner bd-banner--soft" role="note">No income has come into your connected accounts in the last three months, so Maal can’t work out a savings target yet.</p>
+              <p className="bd-banner bd-banner--soft" role="note">No income has come into your connected accounts in the last three months, so HelloMaal can’t work out a savings target yet.</p>
             )}
 
             <div>

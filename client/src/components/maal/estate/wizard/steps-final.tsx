@@ -232,11 +232,11 @@ export function Consent({ state, go }: StepProps) {
           <p className="es-p">{state.consent.purpose}</p>
           <p className="es-h3">What we'll send</p>
           <ul>{state.consent.items.map((i) => <li key={i}>{i}</li>)}</ul>
-          <p className="es-small es-muted">We don't send your account numbers, balances outside your asset list, or anything else in Maal. Your will isn't valid until our provider has reviewed it and you've signed it with two witnesses.</p>
+          <p className="es-small es-muted">We don't send your account numbers, balances outside your asset list, or anything else in HelloMaal. Your will isn't valid until our provider has reviewed it and you've signed it with two witnesses.</p>
           {!state.canSubmit && <p className="es-error">Finish every step of your plan before you send it.</p>}
           <label className="es-check">
             <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(null); }} />
-            <span>I agree to Maal sending this information to its licensed will provider partner so they can review my draft and prepare my will.</span>
+            <span>I agree to HelloMaal sending this information to its licensed will provider partner so they can review my draft and prepare my will.</span>
           </label>
           {error && <p className="es-error" role="alert">{error}</p>}
           <div className="es-actions">

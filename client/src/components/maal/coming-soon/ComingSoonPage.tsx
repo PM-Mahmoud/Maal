@@ -28,7 +28,7 @@ export function ComingSoonPage({ feature }: { feature: ComingSoonKey }) {
         <FaqRow id={`cs-${f.key}-faq`} faqs={f.faqs} />
         <p className="cs-fine">
           Coming soon features aren't available yet. Details, providers and pricing may change before launch.
-          Maal does not provide financial advice.
+          HelloMaal does not provide financial advice.
           {f.photo && (
             <>
               {" "}

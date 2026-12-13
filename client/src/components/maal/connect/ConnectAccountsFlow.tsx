@@ -128,7 +128,7 @@ export function ConnectAccountsFlow({
       <button type="button" className="cx-btn cx-btn-light cx-btn-block cx-intro-cta" onClick={() => setStep("manual")}>
         Add an account manually
       </button>
-      <p className="cx-intro-note">Maal can never move your money.</p>
+      <p className="cx-intro-note">HelloMaal can never move your money.</p>
     </div>
   );
 
@@ -200,7 +200,7 @@ export function ConnectAccountsFlow({
       <main className="cx-main">{intro}</main>
       {chrome && (
         <footer>
-          <p className="cx-foot"><a href="/security" target="_blank" rel="noreferrer">How Maal keeps your data safe</a></p>
+          <p className="cx-foot"><a href="/security" target="_blank" rel="noreferrer">How HelloMaal keeps your data safe</a></p>
           <div className="cx-disclaimer"><Disclaimer variant="inline" /></div>
         </footer>
       )}

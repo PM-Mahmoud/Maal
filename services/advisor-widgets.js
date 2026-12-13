@@ -84,8 +84,8 @@ const WIDGET_SOURCES = {
 
   score_breakdown: {
     type: 'table',
-    defaultTitle: 'Maal Score breakdown',
-    cite: 'Your Maal Score',
+    defaultTitle: 'HelloMaal Score breakdown',
+    cite: 'Your HelloMaal Score',
     compute(ctx) {
       const maal = ctx.maal || {};
       const pillars = (maal.pillars || []).map((p) => ({ Pillar: p.label, Score: p.score + '/100' }));

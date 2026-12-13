@@ -18,11 +18,11 @@
 </head>
 <body class="nf nf-page">
   <header class="nf-top">
-    <a href="/" class="nf-logo" aria-label="Maal home"><%- include('partials/v2-mark', { size: 18 }) %><span>Maal</span></a>
+    <a href="/" class="nf-logo" aria-label="HelloMaal home"><%- include('partials/v2-mark', { size: 18 }) %><span>HelloMaal</span></a>
   </header>
   <main class="nf-main">
     <div class="nf-inner">
-      <button type="button" class="nf-mark" aria-label="The Maal logo, built from blocks that fall apart and rebuild. Press to rebuild it.">
+      <button type="button" class="nf-mark" aria-label="The HelloMaal logo, built from blocks that fall apart and rebuild. Press to rebuild it.">
         <svg viewBox="-2.5 -1 12 8.8" aria-hidden="true" focusable="false"><g fill="currentColor"><% cells.forEach(function (c) { %><rect x="<%= c[0] + 0.05 %>" y="<%= c[1] + 0.05 %>" width="0.9" height="0.9" rx="0.07"/><% }) %></g></svg>
       </button>
       <h1>Page not found</h1>
@@ -30,7 +30,7 @@
       <div class="nf-actions">
         <% if (signedIn) { %>
           <a href="/app" class="nf-btn">Go back home</a>
-          <a href="/app/advisor" class="nf-link">Ask Maal</a>
+          <a href="/app/advisor" class="nf-link">Ask HelloMaal</a>
         <% } else { %>
           <a href="/" class="nf-btn">Go back home</a>
           <a href="/contact" class="nf-link">Contact support</a>
@@ -39,7 +39,7 @@
     </div>
   </main>
   <footer class="nf-foot">
-    <p>Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+    <p>HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
   </footer>
   <script type="module" nonce="<%= locals.cspNonce || '' %>">
     import { mountCollapsingMark } from '/js/collapsing-mark.mjs';
@@ -52,7 +52,7 @@
       const reduced = !!(mq && mq.matches);
       btn.toggleAttribute('data-still', reduced);
       btn.tabIndex = reduced ? -1 : 0;
-      if (reduced) btn.setAttribute('aria-label', 'The Maal logo with a few blocks fallen off');
+      if (reduced) btn.setAttribute('aria-label', 'The HelloMaal logo with a few blocks fallen off');
       cleanup = mountCollapsingMark(svg, { reducedMotion: reduced, target: btn });
     };
     mount();

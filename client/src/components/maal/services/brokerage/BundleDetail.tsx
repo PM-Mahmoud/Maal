@@ -26,7 +26,7 @@ export function BundleDetail({ slug }: { slug: string }) {
         </div>
 
         <footer className="service-fine">
-          <p>Bundles are illustrative themed lists of ASX-listed companies for education. They are not recommendations or advice, and weights are equal for illustration. Maal does not offer these as a product today.</p>
+          <p>Bundles are illustrative themed lists of ASX-listed companies for education. They are not recommendations or advice, and weights are equal for illustration. HelloMaal does not offer these as a product today.</p>
           <p>Brokerage products are currently unavailable. Any future account would be opened with the provider directly and be subject to its terms.</p>
           <Disclaimer variant="inline" />
         </footer>
@@ -70,7 +70,7 @@ function BundleContent({ bundle }: { bundle: Bundle }) {
           </section>
           <section className="service-panel bundle-notify" aria-label="Get notified">
             <ServiceNotify interestKey="brokerage-bundles" label={`Notify me about ${bundle.name} and other bundles`} />
-            <p>Maal doesn’t offer bundles today. We’ll let you know if themed investing becomes available through a licensed Australian provider.</p>
+            <p>HelloMaal doesn’t offer bundles today. We’ll let you know if themed investing becomes available through a licensed Australian provider.</p>
           </section>
         </div>
       </div>

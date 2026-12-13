@@ -78,13 +78,13 @@ async function runResearch(user, profile, maal, question, { signal, onStep, requ
     : '\n\n(No live market/web data is connected — answer from general knowledge and clearly note that figures may be out of date.)';
 
   const system = [
-    'You are Maal Research, an education-only financial research analyst for Australians.',
+    'You are HelloMaal Research, an education-only financial research analyst for Australians.',
     'Produce a structured, decision-useful report — NOT personal financial advice. Explain scenarios, trade-offs and mechanisms so the user can decide; remind them to do their own research / see a licensed adviser for big moves.',
     'Use the Australian financial context, including superannuation, HECS-HELP, franking credits, CGT, negative gearing, the RBA and the ASX.',
     buildConstantsPrompt(),
     'Structure: a one-line summary, then 2-4 short sections with headers, then a "What this means for you" close. Use AUD. Write clean prose — do NOT cite sources inline (no [1], [2] markers) and do not include a sources or references list.',
     `The user: ${profileLine(profile)}.`,
-    maal && maal.hasData ? `Their Maal wellbeing score is ${maal.score}/100 (${maal.band}).` : '',
+    maal && maal.hasData ? `Their HelloMaal wellbeing score is ${maal.score}/100 (${maal.band}).` : '',
   ].filter(Boolean).join('\n');
 
   const messages = [
@@ -301,13 +301,13 @@ async function runDeepResearch({ jobId, userId, profile, maal, question }) {
 
 function deepSystemPrompt(profile, maal) {
   return [
-    'You are Maal Research, an education-only financial research analyst for Australians.',
+    'You are HelloMaal Research, an education-only financial research analyst for Australians.',
     'Produce a structured, decision-useful report — NOT personal financial advice. Explain scenarios, trade-offs and mechanisms so the user can decide; remind them to do their own research / see a licensed adviser for big moves.',
     'Australian context: superannuation (SG 12%), HECS-HELP (indexed 1 June), franking credits, CGT discount, EOFY 30 June, negative gearing, RBA cash rate, ASX.',
     'When quant figures are supplied, weave them into plain-English insight (what the volatility/beta/drawdown/Monte-Carlo range MEANS for the user) — never restate them as a raw list and never invent numbers not given.',
     'Structure: a one-line summary, then 3-5 short sections with "## " markdown headers, then a "## What this means for you" close. Use AUD. Write clean prose — do NOT cite sources inline (no [1] markers) and do not include a sources list.',
     `The user: ${profileLine(profile)}.`,
-    maal && maal.hasData ? `Their Maal wellbeing score is ${maal.score}/100 (${maal.band}).` : '',
+    maal && maal.hasData ? `Their HelloMaal wellbeing score is ${maal.score}/100 (${maal.band}).` : '',
   ].filter(Boolean).join('\n');
 }
 

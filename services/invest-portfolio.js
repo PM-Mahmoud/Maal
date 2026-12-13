@@ -104,7 +104,7 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
       if (quotes[h.symbol] && quotes[h.symbol].currency === 'AUD') price = quotes[h.symbol].price;
     }
     const figures = H.manualHoldingFigures(h, price);
-    if (!(figures.value > 0)) return { errors: { unit_cost: 'Enter the price you paid per unit so Maal can value this holding.' } };
+    if (!(figures.value > 0)) return { errors: { unit_cost: 'Enter the price you paid per unit so HelloMaal can value this holding.' } };
     const id = await db.createManualHolding(userId, h, figures);
     return { id, symbol: h.symbol, value: figures.value };
   }

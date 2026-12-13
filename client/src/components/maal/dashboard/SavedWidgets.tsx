@@ -38,8 +38,8 @@ export function SavedWidgets() {
     <section className="mh-page" style={{ paddingTop: 0 }} aria-labelledby="mh-saved-label">
       <div className="flex items-center gap-2 mb-3">
         <MessageCircle className="size-4 mh-muted" aria-hidden />
-        <h2 id="mh-saved-label" className="mh-card-label m-0 font-normal">Saved from Ask Maal</h2>
-        <Link to="/app/advisor" className="ml-auto mh-small mh-muted hover:underline">Open Ask Maal →</Link>
+        <h2 id="mh-saved-label" className="mh-card-label m-0 font-normal">Saved from Ask HelloMaal</h2>
+        <Link to="/app/advisor" className="ml-auto mh-small mh-muted hover:underline">Open Ask HelloMaal →</Link>
       </div>
       <div className="grid md:grid-cols-2 gap-5">
         {widgets.map((w) => (

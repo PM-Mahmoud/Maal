@@ -236,7 +236,7 @@ function ResearchPage() {
       <header className="mb-8">
         <h1 className="mh-greeting">Research</h1>
         <p className="mt-2 text-[14px] text-muted-foreground max-w-2xl">
-          Ask anything. Maal grounds the answer in live market data and web research, then explains it.
+          Ask anything. HelloMaal grounds the answer in live market data and web research, then explains it.
         </p>
       </header>
 
@@ -255,7 +255,7 @@ function ResearchPage() {
             disabled={loading}
             placeholder="What happens to my borrowing power if the RBA cuts rates 0.5%?"
             className="w-full bg-transparent text-[14px] leading-relaxed placeholder:text-muted-foreground/60 resize-none focus:outline-none disabled:opacity-60"
-            aria-label="Ask Maal Research"
+            aria-label="Ask HelloMaal Research"
           />
           <div className="flex items-end justify-between mt-6">
             {loading && phase ? (
@@ -344,7 +344,7 @@ function ResearchPage() {
           <div className="min-w-0">
             <h2 className="mp-h3 mb-1.5">How Research works</h2>
             <p className="mp-text">
-              Ask a question and Maal pulls live market data and recent news, reads them against your profile, and writes a grounded report with sources — in seconds. Education only, never personal advice.
+              Ask a question and HelloMaal pulls live market data and recent news, reads them against your profile, and writes a grounded report with sources — in seconds. Education only, never personal advice.
             </p>
           </div>
         </div>

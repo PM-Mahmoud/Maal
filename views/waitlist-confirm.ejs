@@ -14,7 +14,7 @@
     <div class="v2-focus-inner">
       <% if (locals.pending) { %>
         <h1>Confirm your email</h1>
-        <p class="v2-focus-sub">Tap the button to confirm this address and join the Maal waitlist.</p>
+        <p class="v2-focus-sub">Tap the button to confirm this address and join the HelloMaal waitlist.</p>
         <form method="post" action="/waitlist/confirm" class="v2-focus-actions">
           <input type="hidden" name="token" value="<%= locals.token %>">
           <button type="submit" class="v2-btn v2-btn-ink">Confirm my email</button>
@@ -23,7 +23,7 @@
         <%- include('partials/v2-icon', { name: 'check' }) %>
         <h1>You’re on the waitlist</h1>
         <p class="v2-focus-sub">Thanks, your email is confirmed. We’ll email your invite as soon as your spot opens.</p>
-        <div class="v2-focus-actions"><a href="/" class="v2-btn v2-btn-ink">Back to Maal</a></div>
+        <div class="v2-focus-actions"><a href="/" class="v2-btn v2-btn-ink">Back to HelloMaal</a></div>
       <% } else { %>
         <%- include('partials/v2-icon', { name: 'cross' }) %>
         <h1>This link isn’t valid</h1>

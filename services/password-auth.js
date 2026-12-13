@@ -18,8 +18,8 @@ async function sendUnlockEmail(email, token) {
   url.searchParams.set('token', token);
   await sendEmail({
     to: email,
-    subject: 'Unlock your Maal account',
-    text: `There were several unsuccessful Maal sign-in attempts. This single-use link lets you unlock your account and expires in 15 minutes.\n\n${url}\n\nIf you did not try to sign in, you can ignore this email.`,
+    subject: 'Unlock your HelloMaal account',
+    text: `There were several unsuccessful HelloMaal sign-in attempts. This single-use link lets you unlock your account and expires in 15 minutes.\n\n${url}\n\nIf you did not try to sign in, you can ignore this email.`,
   });
 }
 
