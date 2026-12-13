@@ -74,7 +74,7 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
 
 - The spec pre-declares the known keys; any extra key on Render (e.g.
   `MAAL_WATCHLIST`, `GATEWAY_*`,
-  `POLSIA_ANALYTICS_SLUG`, `FEEDBACK_EMAIL`) must be added too. Compare the two
+  `FEEDBACK_EMAIL`) must be added too. Compare the two
   lists side by side before continuing.
 - Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY` and
   `WEBHOOK_SECRET_ENCRYPTION_KEY` — a new value logs everyone out or makes

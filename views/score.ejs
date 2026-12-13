@@ -125,7 +125,6 @@
   </main>
 
   <% if (!locals.kiosk) { %><%- include('partials/footer') %><% } %>
-  <%- analyticsSnippet %>
 
   <script nonce="<%= locals.cspNonce || '' %>">
   (function() {

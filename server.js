@@ -280,64 +280,49 @@ app.get('/terms', (_req, res) => {
 });
 
 app.get('/pricing', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('pricing', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/waitlist', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('waitlist', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/about', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('about', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/ai-transparency', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('ai-transparency', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/security', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('security', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/financial-wellbeing-score', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('financial-wellbeing-score', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/contact', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('contact', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
     success: false, name: '', email: '', message: '',
   });
 });
 
 app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   const { addFeedback } = require('./db/feedback');
   // Cap field lengths so one submission can't store or email a huge message.
   const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -345,7 +330,6 @@ app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res
   const email = clip(req.body.email, 254);
   const message = clip(req.body.message, 5000);
   const renderArgs = { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
     success: false, name: name || '', email: email || '', message: message || '',
   };
@@ -436,7 +420,7 @@ app.use('*', (req, res, next) => {
     return require('./lib/security-headers').sendShell(res, reactBuild, transform);
   }
   // Fallback: render EJS landing if no React build
-  res.render('layout', { layout: false, ...buildLandingContext(res.locals.cspNonce) });
+  res.render('layout', { layout: false, ...buildLandingContext() });
 });
 
 // ─── Start ─────────────────────────────────────────────────────────────────
