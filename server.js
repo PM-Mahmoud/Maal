@@ -438,6 +438,13 @@ const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
   require('./services/agnost').preload();
   memoryWatchdog.start();
+  // HEL-283: say so in the log when the app is connected with a database role
+  // that can change the schema. Never blocks start-up; no role name is logged.
+  if (process.env.NODE_ENV === 'production') {
+    require('./lib/db-role').inspectRole(require('./db/pool'))
+      .then((role) => { if (!role.leastPrivilege) console.warn(`[db-role] the app database role is not least-privilege: it ${role.reasons.join('; ')}. See DEPLOY.md, "Database roles".`); })
+      .catch((e) => console.error('[db-role] could not inspect the database role:', safeError(e)));
+  }
   // Deep-research jobs run in-process (PR 8). A job left 'running' after a
   // restart is an orphan from a killed process — reap them so the client can
   // offer a retry instead of polling forever. Best-effort (pre-migration safe).

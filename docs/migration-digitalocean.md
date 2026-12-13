@@ -82,6 +82,10 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
 - Keep `BASE_URL=https://hellomaal.com` (not the temporary DO URL).
 - Never paste keys into chat, commits, or this repo (CLAUDE.md hard rule).
 
+- [ ] **Database roles** (optional at this step, recommended): follow "Database roles"
+      in `DEPLOY.md` so the new host starts on the app role. `npm run db:role-check`
+      should print `OK`.
+
 ## Step 4 — Deploy and test on the temporary URL
 
 DO gives the app a URL like `maal-xxxxx.ondigitalocean.app`. Deploy, then check:

@@ -101,6 +101,11 @@ jobs:
     build_command: npm install
     run_command: npm run migrate
     instance_size_slug: apps-s-1vcpu-0.5gb
+    envs:
+      # Owner role for schema changes, on this job only; the app-wide
+      # DATABASE_URL is the narrower app role (HEL-283, see DEPLOY.md).
+      - { key: MIGRATION_DATABASE_URL, type: SECRET, scope: RUN_TIME }
+      - { key: DB_APP_ROLE, scope: RUN_TIME }
 
   # Render cron schedules were UTC; kept identical.
   - name: backup-verification
