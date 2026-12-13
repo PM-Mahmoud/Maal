@@ -84,6 +84,9 @@ test('secrets: env files and secret variables cannot be printed', () => {
   blocked('cat ".env"');
   blocked("cat '.env.production'");
   blocked('cat .env*');
+  blocked('cat<.env');
+  blocked('cat .e*');
+  blocked('cat .[e]nv');
   blocked('tail -n 3 "$PWD/.env"');
   blocked('printenv');
   blocked('env | grep KEY');
@@ -93,6 +96,8 @@ test('secrets: env files and secret variables cannot be printed', () => {
   blocked(`STRIPE_SECRET_KEY=${LIVE} node scripts/x.js`);
   allowed('cat .env.example');
   allowed('cat ".env.example"');
+  allowed('cat .eslintrc*');
+  allowed('ls *');
   allowed('git commit -m "Document the .env file guard"');
   allowed('[ -n "$STRIPE_SECRET_KEY" ] && echo set');
   allowed('grep -rn "STRIPE_SECRET_KEY" routes lib');
@@ -108,6 +113,8 @@ test('database: hosted databases and protected tables are off limits from the sh
   blocked(`psql "${PG}db.example.com:5432/maal?sslmode=require"`);
   blocked('psql -h db.example.com -U app maal');
   blocked('pg_dump --host=db.example.com maal');
+  blocked('psql -h localhost -h db.example.com maal');
+  blocked('psql -h $(cat host.txt) maal');
   blocked('PGHOST=db.example.com psql maal');
   blocked('psql "host=db.example.com dbname=maal user=app"');
   blocked('psql "$DATABASE_URL" -c "DROP TABLE users"');
@@ -121,6 +128,7 @@ test('database: hosted databases and protected tables are off limits from the sh
   allowed(`psql ${PG}localhost/maal_test -c "select 1"`);
   allowed('psql -h localhost -U postgres maal_test -c "select 1"');
   allowed('PGHOST=127.0.0.1 psql maal_test');
+  allowed('psql -h "$PGHOST" maal_test');
   allowed('psql "$DATABASE_URL" -c "select 1"');
   allowed('psql --help');
   allowed(`cat > docs/x.md <<'EOF'\nExample: ${PG}user:pass@db.example.com/maal\nEOF`);
@@ -156,6 +164,9 @@ test('file tools: env files are closed, templates and code are open', () => {
   assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '.env*' }).block, true);
   assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '**/.env.production' }).block, true);
   assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '*.js' }).block, false);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '.e*' }).block, true);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '{.env,x.js}' }).block, true);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '*.{ts,tsx}' }).block, false);
   assert.equal(evaluate('Grep', { pattern: 'KEY', path: '/repo/.env.example' }).block, false);
 });
 

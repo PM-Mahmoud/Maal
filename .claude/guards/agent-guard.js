@@ -72,8 +72,29 @@ const unquote = (command) => stripHeredocs(command).replace(/'([^']*)'/g, '$1').
 function namesSecretEnvFile(arg) {
   const value = String(arg || '').replace(/^[<>]+/, '');
   if (isSecretEnvFile(value)) return true;
-  const base = path.basename(value);
-  return /^\.env/.test(base) && /[*?\[{]/.test(base);
+  return globHitsEnvFile(path.basename(value));
+}
+
+// True when a glob aimed at dotfiles (`.e*`, `.[e]nv`, `{.env,x}`) can expand
+// to an env file. A bare `*` is left alone: it is not aimed at dotfiles.
+const ENV_SAMPLES = ['.env', '.env.local', '.env.production', '.env.development.local'];
+function globHitsEnvFile(base) {
+  if (!/[*?\[{]/.test(base) || !/^[.\[{]/.test(base)) return false;
+  let source = '';
+  for (let i = 0; i < base.length; i += 1) {
+    const c = base[i];
+    if (c === '*') source += '.*';
+    else if (c === '?') source += '.';
+    else if (c === '[') { const end = base.indexOf(']', i + 1); if (end < 0) { source += '\\['; } else { source += base.slice(i, end + 1); i = end; } }
+    else if (c === '{') source += '(?:';
+    else if (c === '}') source += ')';
+    else if (c === ',') source += '|';
+    else source += c.replace(/[.+^$()|\\]/g, '\\$&');
+  }
+  try {
+    const pattern = new RegExp(`^(?:${source})$`);
+    return ENV_SAMPLES.some((name) => pattern.test(name));
+  } catch { return true; } // unreadable glob aimed at dotfiles: refuse
 }
 
 const segments = (command) => command.split(/&&|\|\||[;\n|]/).map((s) => s.trim()).filter(Boolean);
@@ -148,8 +169,8 @@ function checkSecrets(raw, stripped) {
     return block('A live Stripe key is in this command. Development and tests use Stripe test keys only.');
   }
   for (const segment of segments(unquote(raw))) {
-    const m = segment.match(/^(?:sudo\s+)?(cat|less|more|head|tail|bat|nl|strings|xxd|base64|source|\.|open|code|cp|scp|grep|rg|awk|sed)(\s.*)$/);
-    if (m && m[2].split(/\s+/).some(namesSecretEnvFile)) {
+    const m = segment.match(/^(?:sudo\s+)?(cat|less|more|head|tail|bat|nl|strings|xxd|base64|source|\.|open|code|cp|scp|grep|rg|awk|sed)([\s<>].*)$/);
+    if (m && m[2].split(/[\s<>]+/).some(namesSecretEnvFile)) {
       return block('Reading an env file from the shell is blocked: it would print real keys into the transcript.');
     }
   }
@@ -167,7 +188,8 @@ function checkSecrets(raw, stripped) {
 
 const isLocalDbHost = (host) => {
   const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === '' || h.startsWith('/') || h.startsWith('$') || LOCAL_DB_HOSTS.has(h) || LOCAL_DB_HOSTS.has(`[${h}]`);
+  // A plain $VAR is allowed (its value is not visible here); $(…) and backticks are not.
+  return h === '' || h.startsWith('/') || /^\$\{?\w+\}?$/.test(h) || LOCAL_DB_HOSTS.has(h) || LOCAL_DB_HOSTS.has(`[${h}]`);
 };
 const hostedDb = (host) => block(`A database on ${host} is named in this command. Agents work against a local or disposable database only, never a hosted one.`);
 
@@ -186,8 +208,9 @@ function checkDatabase(raw) {
   }
   for (const segment of segments(plain)) {
     if (!/^(?:\w+=\S*\s+)*(psql|pg_dump|pg_dumpall|pg_restore|createdb|dropdb|pgbench)\b/.test(segment)) continue;
-    const m = segment.match(/\s(?:-h\s*|--host[=\s]\s*)([^\s-][^\s]*)/);
-    if (m && !isLocalDbHost(m[1])) return hostedDb(m[1]);
+    for (const m of segment.matchAll(/\s(?:-h\s*|--host[=\s]\s*)([^\s-][^\s]*)/g)) {
+      if (!isLocalDbHost(m[1])) return hostedDb(m[1]);
+    }
   }
   const tables = PROTECTED_TABLES.join('|');
   if (new RegExp(`\\b(DROP\\s+TABLE|TRUNCATE(\\s+TABLE)?|ALTER\\s+TABLE|DELETE\\s+FROM)\\s+(IF\\s+EXISTS\\s+)?(ONLY\\s+)?"?(public\\.)?(${tables})"?\\b`, 'i').test(raw)
@@ -237,8 +260,8 @@ function evaluate(toolName, toolInput = {}, options = {}) {
   }
   if (toolName === 'Grep') {
     // Searching inside an env file, or with a glob aimed at one, prints its lines.
-    const globs = String(toolInput.glob || '').split(/[,\s{}]+/);
-    if (toolName === 'Grep' && [toolInput.path, ...globs].some(namesSecretEnvFile)) {
+    const glob = String(toolInput.glob || '');
+    if ([toolInput.path, glob, ...glob.split(/[,\s{}]+/)].some(namesSecretEnvFile)) {
       return block('Searching env files is blocked: matches would print real keys. Use the variable names in DEPLOY.md instead.');
     }
   }

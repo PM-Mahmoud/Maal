@@ -25,6 +25,9 @@ Merging a reviewed PR with `gh pr merge` is not blocked: that is the normal way 
 
 - It guards against mistakes. It is not a sandbox: a command inside `bash -c "…"`,
   a script file or an `npm` script is not inspected.
+- A content search over a whole folder is not blocked. The search tool skips
+  git-ignored files such as `.env` by default; the guard blocks searches aimed
+  at an env file by path or glob.
 - It covers Claude Code only. Other agent tools need their own rule files.
 - CI stays the real gate: secret scan, protected-migration guard and tests.
 - If the guard script cannot read its input it allows the call, so a fault in
