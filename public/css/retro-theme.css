@@ -9,7 +9,7 @@
    chunky retro chrome. Chrome rules use !important because each
    page's own inline <style> loads after this file.
    ============================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('/css/fonts.css');
 
 /* ---- 1. Warm retro tokens ---- */
 :root, html[data-theme="light"] {
