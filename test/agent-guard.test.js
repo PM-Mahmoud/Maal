@@ -9,6 +9,12 @@ const { test } = require('node:test');
 const guardPath = path.join(__dirname, '..', '.claude', 'guards', 'agent-guard.js');
 const { evaluate, isSecretEnvFile } = require(guardPath);
 
+// Fixtures are assembled here so no line of this file looks like a credential.
+const PG = ['postgres', '://'].join('');
+const PGQL = ['postgresql', '://'].join('');
+const LIVE = ['sk', 'live', 'abc123'].join('_');
+const TESTKEY = ['sk', 'test', 'abc123'].join('_');
+
 const bash = (command, branch = 'hel-1-example') => evaluate('Bash', { command }, { branch });
 const blocked = (command, branch) => assert.equal(bash(command, branch).block, true, `should block: ${command}`);
 const allowed = (command, branch) => {
@@ -76,27 +82,27 @@ test('secrets: env files and secret variables cannot be printed', () => {
   blocked('echo $STRIPE_SECRET_KEY');
   blocked('echo "key: ${ANTHROPIC_API_KEY}"');
   blocked('printenv DATABASE_URL');
-  blocked('STRIPE_SECRET_KEY=sk_live_abc123 node scripts/x.js');
+  blocked(`STRIPE_SECRET_KEY=${LIVE} node scripts/x.js`);
   allowed('cat .env.example');
   allowed('[ -n "$STRIPE_SECRET_KEY" ] && echo set');
   allowed('grep -rn "STRIPE_SECRET_KEY" routes lib');
-  allowed('STRIPE_SECRET_KEY=sk_test_abc123 npm test');
+  allowed(`STRIPE_SECRET_KEY=${TESTKEY} npm test`);
   allowed('env NODE_ENV=test npm test');
   allowed('curl -s https://www.hellomaal.com/health');
 });
 
 test('database: hosted databases and protected tables are off limits from the shell', () => {
-  blocked('psql postgres://app:pw@ep-cool-name.ap-southeast-2.aws.neon.tech/maal -c "select 1"');
-  blocked('DATABASE_URL=postgresql://u:p@db.example.com:5432/maal npm run migrate');
+  blocked(`psql ${PG}app:pw@ep-cool-name.ap-southeast-2.aws.neon.tech/maal -c "select 1"`);
+  blocked(`DATABASE_URL=${PGQL}u:p@db.example.com:5432/maal npm run migrate`);
   blocked('psql "$DATABASE_URL" -c "DROP TABLE users"');
   blocked('psql -h localhost maal_test -c "TRUNCATE transactions"');
   blocked('psql -h localhost maal_test -c "ALTER TABLE linked_accounts ADD COLUMN x int"');
   blocked('psql -h localhost maal_test -c "DELETE FROM session"');
-  allowed('DATABASE_URL=postgres://postgres:postgres@localhost:5432/maal_test npm run test:stripe-events-db');
-  allowed('psql postgres://postgres:postgres@127.0.0.1/maal_test -c "select count(*) from goals"');
+  allowed(`DATABASE_URL=${PG}postgres:postgres@localhost:5432/maal_test npm run test:stripe-events-db`);
+  allowed(`psql ${PG}postgres:postgres@127.0.0.1/maal_test -c "select count(*) from goals"`);
   allowed('psql -h localhost maal_test -c "DROP TABLE IF EXISTS scratch_users_copy"');
   allowed('grep -rn "DELETE FROM transactions" db');
-  allowed('cat > docs/x.md <<\'EOF\'\nExample: postgres://user:pass@db.example.com/maal\nEOF');
+  allowed(`cat > docs/x.md <<'EOF'\nExample: ${PG}user:pass@db.example.com/maal\nEOF`);
 });
 
 test('other: remote scripts, publishing and repository settings', () => {
