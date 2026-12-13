@@ -25,6 +25,10 @@ function makePublic() {
   fs.writeFileSync(path.join(dir, 'app', 'assets', 'app-abc.js'), 'console.log(1)');
   fs.writeFileSync(path.join(dir, 'css', 'theme.css'), 'body{}');
   fs.writeFileSync(path.join(dir, 'favicon.png'), 'png');
+  fs.mkdirSync(path.join(dir, 'fonts', 'LICENSES'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'fonts', 'inter-latin.woff2'), 'woff2');
+  fs.writeFileSync(path.join(dir, 'fonts', 'LICENSES', 'inter.txt'), 'OFL');
+  fs.writeFileSync(path.join(dir, 'css', 'fonts.css'), '@font-face{}');
   return dir;
 }
 
@@ -85,6 +89,11 @@ async function run() {
       assert.strictEqual(res.status, 200);
       assert.match(res.headers.get('content-type'), /javascript/);
       assert.match(await res.text(), /export function mountCollapsingMark/);
+    }],
+    ['self-hosted woff2 fonts are cached for a year; fonts.css and licences are not', async () => {
+      assert.strictEqual((await get('/fonts/inter-latin.woff2')).cache, IMMUTABLE);
+      assert.strictEqual((await get('/css/fonts.css')).cache, 'public, max-age=0');
+      assert.strictEqual((await get('/fonts/LICENSES/inter.txt')).cache, 'public, max-age=0');
     }],
     ['unhashed static files keep revalidating (max-age=0)', async () => {
       assert.strictEqual((await get('/css/theme.css')).cache, 'public, max-age=0');
