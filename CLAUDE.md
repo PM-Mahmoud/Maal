@@ -75,3 +75,4 @@ that data path. They apply to every agent session, not just this one.
 - On a failing test: read the error, retry the fix up to 3 times in the same session, then
   stop and report to the human rather than guessing further.
 - Use the bank-feed provider's sandbox and Stripe test credentials for development.
+- `.claude/settings.json` runs a guard before agent shell and file calls. It blocks pushes to `main`, force pushes, `--no-verify`, env-file reads, hosted database URLs and broad deletes. When it blocks a call, take the route its message names. See [docs/security/agent-guardrails.md](docs/security/agent-guardrails.md).
