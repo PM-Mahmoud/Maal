@@ -148,9 +148,6 @@ A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white
 - **Brand colours:** page `#F8F9F6`, ink `#020109`, white, and teal `#0F8FA6` as the single accent.
 - **Typefaces:** Lora for headings, Inter for everything else.
 - **Imagery:** close-up natural textures; no stock people, no illustrations of money.
-- **Voice:** plain, calm, educational. HelloMaal explains; it does not give financial advice.
-
-Proposed, not yet decided (needs Mahmoud's sign-off before anyone relies on it):
-
 - **Clear space:** half the logo's height on every side.
 - **Minimum size:** 20px high on screen. The sidebar uses 26px.
+- **Voice:** plain, calm, educational. HelloMaal explains; it does not give financial advice.
