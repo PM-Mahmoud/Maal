@@ -82,6 +82,7 @@ async function main() {
     ['auth-verify-otp', { email: '', error: null, purpose: 'totp', heading: 'Enter your authenticator code', subtitle: 'Open your authenticator app.', action: '/login/totp', resend: false, sms: false }],
     ['auth-verify-email', { success: false, error: null }],
     ['waitlist-confirm', { success: false }],
+    ['waitlist-confirm', { pending: true, token: 'a'.repeat(64) }],
     ['not-found', { signedIn: true, cspNonce: 'n0nce' }],
   ];
   for (const [view, locals] of variants) {

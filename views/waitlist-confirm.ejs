@@ -1,17 +1,25 @@
 <%
-  // Waitlist double opt-in result. Locals: success (bool). Same layout as
+  // Waitlist double opt-in. Locals: pending + token (show the confirm button)
+  // or success (bool) for the result. Same layout as
   // auth-verify-email.ejs; the focus footer carries the mandatory disclaimer.
 %><!DOCTYPE html>
 <html lang="en-AU">
 <head>
-<%- include('partials/v2-head', { title: locals.success ? 'Waitlist confirmed' : 'Link not valid' }) %>
+<%- include('partials/v2-head', { title: locals.pending ? 'Confirm your email' : (locals.success ? 'Waitlist confirmed' : 'Link not valid') }) %>
   <meta name="robots" content="noindex">
 </head>
 <body class="v2 v2-focus-page">
 <%- include('partials/v2-focus-header', { back: null }) %>
   <main class="v2-focus">
     <div class="v2-focus-inner">
-      <% if (locals.success) { %>
+      <% if (locals.pending) { %>
+        <h1>Confirm your email</h1>
+        <p class="v2-focus-sub">Tap the button to confirm this address and join the Maal waitlist.</p>
+        <form method="post" action="/waitlist/confirm" class="v2-focus-actions">
+          <input type="hidden" name="token" value="<%= locals.token %>">
+          <button type="submit" class="v2-btn v2-btn-ink">Confirm my email</button>
+        </form>
+      <% } else if (locals.success) { %>
         <%- include('partials/v2-icon', { name: 'check' }) %>
         <h1>You’re on the waitlist</h1>
         <p class="v2-focus-sub">Thanks, your email is confirmed. We’ll email your invite as soon as your spot opens.</p>

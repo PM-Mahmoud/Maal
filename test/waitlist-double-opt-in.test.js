@@ -103,16 +103,16 @@ test('confirming marks the row confirmed and the link is single use', async () =
   await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'new3@example.com', consent: true } });
   await flush();
   const token = tokenFromUrl(sent.confirm[0].confirmUrl);
-  const confirm = handler(confirmRouter, 'get', '/');
+  const confirm = handler(confirmRouter, 'post', '/');
 
-  const first = await call(confirm, { query: { token } });
+  const first = await call(confirm, { body: { token } });
   assert.equal(first.status, 200);
   assert.equal(first.view, 'waitlist-confirm');
   assert.equal(first.locals.success, true);
   assert.ok(rows[0].confirmed_at instanceof Date);
   assert.equal(rows[0].confirm_token_hash, null);
 
-  const second = await call(confirm, { query: { token } });
+  const second = await call(confirm, { body: { token } });
   assert.equal(second.status, 400);
   assert.equal(second.locals.success, false);
 });
@@ -121,15 +121,15 @@ test('expired, unknown and malformed tokens are refused', async () => {
   await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'new4@example.com', consent: true } });
   await flush();
   const token = tokenFromUrl(sent.confirm[0].confirmUrl);
-  const confirm = handler(confirmRouter, 'get', '/');
+  const confirm = handler(confirmRouter, 'post', '/');
 
   rows[0].confirm_expires_at = new Date(Date.now() - 1000);
-  const expired = await call(confirm, { query: { token } });
+  const expired = await call(confirm, { body: { token } });
   assert.equal(expired.locals.success, false);
   assert.equal(rows[0].confirmed_at, null);
 
   for (const bad of [newConfirmToken().token, 'nope', '', undefined, ['a'], 'x'.repeat(64)]) {
-    const r = await call(confirm, { query: { token: bad } });
+    const r = await call(confirm, { body: { token: bad } });
     assert.equal(r.locals.success, false, String(bad));
   }
   assert.equal(rows[0].confirmed_at, null);
@@ -144,9 +144,9 @@ test('re-submitting an unconfirmed address resends a fresh link; the old one sto
   assert.equal(sent.confirm.length, 2);
   const [t1, t2] = sent.confirm.map((c) => tokenFromUrl(c.confirmUrl));
   assert.notEqual(t1, t2);
-  const confirm = handler(confirmRouter, 'get', '/');
-  assert.equal((await call(confirm, { query: { token: t1 } })).locals.success, false);
-  assert.equal((await call(confirm, { query: { token: t2 } })).locals.success, true);
+  const confirm = handler(confirmRouter, 'post', '/');
+  assert.equal((await call(confirm, { body: { token: t1 } })).locals.success, false);
+  assert.equal((await call(confirm, { body: { token: t2 } })).locals.success, true);
 });
 
 test('the per-recipient throttle still caps confirm emails, without rotating the live token', async () => {
@@ -230,4 +230,18 @@ test('score/save for an already confirmed address sends no link', async () => {
   assert.equal(r.json.confirmationPending, false);
   assert.equal(sent.score[0].confirmUrl, null);
   assert.equal(sent.score[0].waitlisted, true);
+});
+
+test('opening the link (GET) only shows the confirm button and never confirms', async () => {
+  await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'scanner@example.com', consent: true } });
+  await flush();
+  const token = tokenFromUrl(sent.confirm.at(-1).confirmUrl);
+  const row = rows.find((r) => r.email === 'scanner@example.com');
+  const view = await call(handler(confirmRouter, 'get', '/'), { query: { token } });
+  assert.equal(view.locals.pending, true);
+  assert.equal(view.locals.token, token);
+  assert.equal(row.confirmed_at, null);
+  const bad = await call(handler(confirmRouter, 'get', '/'), { query: { token: 'nope' } });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.locals.success, false);
 });
