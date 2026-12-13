@@ -98,13 +98,13 @@ function ReportPage() {
       <div>
         <h1 className="mh-greeting">Your CFO report, in one PDF</h1>
         <p className="mp-lede" style={{ marginTop: 6 }}>
-          A clean snapshot of your Maal Score, retirement outlook, asset register, and a 5-step action plan.
+          A clean snapshot of your HelloMaal Score, retirement outlook, asset register, and a 5-step action plan.
         </p>
       </div>
 
       <div className="mp-card mp-section">
         <ul className="mp-list mp-features">
-          <li><Tick /> Maal Score, pillar breakdown, net worth</li>
+          <li><Tick /> HelloMaal Score, pillar breakdown, net worth</li>
           <li><Tick /> Retirement projection vs ASFA target</li>
           <li><Tick /> Itemised assets & debts statement</li>
           <li><Tick /> 5-step prioritised action plan</li>
@@ -145,7 +145,7 @@ function ReportPage() {
       <div className="mp-card mp-section">
         <div>
           <h2 className="mp-h3">Email me my data as a file</h2>
-          <p className="mp-text" style={{ marginTop: 4 }}>Built from your own Maal data and sent to your inbox. Pro & Max plans.</p>
+          <p className="mp-text" style={{ marginTop: 4 }}>Built from your own HelloMaal data and sent to your inbox. Pro & Max plans.</p>
         </div>
         <div className="mp-actions" style={{ alignItems: "flex-end", gap: 12 }}>
           <label className="mp-field">

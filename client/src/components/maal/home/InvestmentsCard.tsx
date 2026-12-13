@@ -33,7 +33,7 @@ export function InvestmentsCard({
 
   return (
     <HomeCard label="Investments" to="/app/wealth/investments" labelId="mh-inv-label"
-      actions={<AskSparkButton label="Ask Maal about your investments" question="How are my investments tracking, and is my mix sensible for my age?" />}>
+      actions={<AskSparkButton label="Ask HelloMaal about your investments" question="How are my investments tracking, and is my mix sensible for my age?" />}>
       {empty ? (
         <div className="mh-empty">
           <p>Add your ETFs, shares or crypto to see how they’re tracking.</p>
@@ -52,7 +52,7 @@ export function InvestmentsCard({
             )}
           </div>
           <AreaChart label="Investments value" points={points} height={130}
-            emptyMessage="Your investment history fills in as Maal records daily balances." />
+            emptyMessage="Your investment history fills in as HelloMaal records daily balances." />
           <div className="mh-ranges" role="group" aria-label="Investments chart range">
             {INV_RANGES.map((r) => (
               <button key={r} type="button" className="mh-range" aria-pressed={range === r} onClick={() => setRange(r)}>{r}</button>

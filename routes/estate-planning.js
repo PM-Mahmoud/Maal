@@ -27,7 +27,7 @@ const CONSENT_ITEMS = Object.freeze([
   'Your funeral, burial and other wishes',
   'Your draft will',
 ]);
-const CONSENT_PURPOSE = 'A licensed will provider we partner with reviews your draft, prepares your will and contacts you if they need anything. Maal sends only what your will needs.';
+const CONSENT_PURPOSE = 'A licensed will provider we partner with reviews your draft, prepares your will and contacts you if they need anything. HelloMaal sends only what your will needs.';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic']]);

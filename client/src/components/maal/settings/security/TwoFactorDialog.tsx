@@ -90,7 +90,7 @@ export function TwoFactorDialog({ mode, status, onClose, onChanged }: {
           <h2 id="mst-2fa-title" style={{ marginTop: 14 }}>{mode === "enable" ? "Add a second step to sign-in" : "Confirm it’s you"}</h2>
           {mode === "enable" ? (
             <>
-              <p className="mst-lede">With two-factor authentication on, signing in to Maal needs your password and a one-time code we email you — so your finances stay private even if your password leaks.</p>
+              <p className="mst-lede">With two-factor authentication on, signing in to HelloMaal needs your password and a one-time code we email you — so your finances stay private even if your password leaks.</p>
               <ol className="mst-steps">
                 <li><b>1</b><span>We’ll email a 6-digit code to <strong>{status.email}</strong>.</span></li>
                 <li><b>2</b><span>Enter it here to prove the inbox is yours.</span></li>
@@ -167,7 +167,7 @@ export function TwoFactorDialog({ mode, status, onClose, onChanged }: {
       </div>
       {mode === "enable" && (
         <div style={{ marginTop: 18 }}>
-          <InfoLine>Keep access to this inbox. If you change email providers, update your Maal email first so you don’t get locked out.</InfoLine>
+          <InfoLine>Keep access to this inbox. If you change email providers, update your HelloMaal email first so you don’t get locked out.</InfoLine>
         </div>
       )}
     </Dialog>

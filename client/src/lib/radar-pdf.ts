@@ -23,7 +23,7 @@ function header(doc: jsPDF) {
   doc.rect(0, 0, 210, 6, "F");
   doc.setFontSize(11);
   doc.setTextColor(14, 14, 16);
-  doc.text("Maal Radar", 20, 18);
+  doc.text("HelloMaal Radar", 20, 18);
   doc.setFontSize(9);
   doc.setTextColor(107, 111, 118);
   doc.text(`Exported ${fmt(new Date().toISOString())}`, 20, 24);
@@ -35,7 +35,7 @@ function disclaimer(doc: jsPDF, y: number) {
   doc.setFontSize(8);
   doc.setTextColor(156, 163, 175);
   doc.text(
-    "Maal does not provide financial advice. Information is for educational purposes only.",
+    "HelloMaal does not provide financial advice. Information is for educational purposes only.",
     20, y + 6, { maxWidth: 170 },
   );
 }

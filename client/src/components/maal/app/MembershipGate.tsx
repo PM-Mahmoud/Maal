@@ -58,7 +58,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
                 className="absolute top-3 right-3 grid place-items-center size-9 rounded-[10px] bg-white/10 hover:bg-white/20 text-white">
                 <X className="size-5" strokeWidth={1.6} />
               </button>
-              <p className="text-[11px] uppercase tracking-[.08em] text-white/80">Your free trial has ended · Join Maal today</p>
+              <p className="text-[11px] uppercase tracking-[.08em] text-white/80">Your free trial has ended · Join HelloMaal today</p>
               <span className="inline-block mt-4 px-3 py-1 rounded-[6px] text-[13px] bg-[#1191A9] text-white">Limited time offer</span>
               <h2 id="paywall-title" className="mt-3 text-[64px] leading-none" style={{ fontFamily: "Lora, Georgia, serif" }}>{usage.offer.firstYear}</h2>
               <p className="mt-2 text-[24px]" style={{ fontFamily: "Lora, Georgia, serif" }}>for your first year</p>
@@ -75,7 +75,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
               style={{ background: "linear-gradient(180deg, #0C1218, #18222C)" }}>
               <span className="flex-1 min-w-[180px] text-[13px]">
                 <span className="font-semibold">Your free trial has ended.</span>{" "}
-                <span className="text-white/75">Join for {usage.offer.firstYear} to unlock Maal.</span>
+                <span className="text-white/75">Join for {usage.offer.firstYear} to unlock HelloMaal.</span>
               </span>
               <JoinButton label="Join today" />
               <a href="/app/billing" className="text-[12.5px] text-white/85 underline underline-offset-2">Plan &amp; Usage</a>

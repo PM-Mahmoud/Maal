@@ -7,7 +7,7 @@ import { useEffect } from "react";
 // server also 301s /auth → /login, so this only runs on client-side nav.
 export const Route = createFileRoute("/auth")({
   head: () => ({
-    meta: [{ title: "Sign in — Maal" }],
+    meta: [{ title: "Sign in — HelloMaal" }],
   }),
   component: AuthRedirect,
 });

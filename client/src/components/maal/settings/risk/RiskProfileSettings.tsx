@@ -58,8 +58,8 @@ export function RiskProfileSettings() {
               </div>
             )}
             <InfoLine>
-              Your risk profile shapes the examples Maal shows you — like the sample mix on your{" "}
-              <Link to="/app/portfolio-plan">Portfolio plan</Link> and how Ask Maal frames investing questions. It doesn’t change
+              Your risk profile shapes the examples HelloMaal shows you — like the sample mix on your{" "}
+              <Link to="/app/portfolio-plan">Portfolio plan</Link> and how Ask HelloMaal frames investing questions. It doesn’t change
               your super fund’s investment option or any account you’ve linked.
             </InfoLine>
           </>

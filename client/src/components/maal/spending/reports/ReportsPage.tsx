@@ -330,7 +330,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
                     aria-label="Print report" title="Print report">
                     <Printer aria-hidden />
                   </button>
-                  <AskSparkButton label="Ask Maal about this report" question={askQuestion} />
+                  <AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />
                 </>
               )}>
               <div className="so-tabs rp-tabs" role="tablist" aria-label="Report type">

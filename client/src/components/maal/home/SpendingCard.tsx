@@ -47,11 +47,11 @@ export function SpendingCard({ transactions, loading, error }: { transactions: T
 
   return (
     <HomeCard label={`Spent in ${monthName}`} to="/app/transactions" labelId="mh-spend-label"
-      actions={<AskSparkButton label="Ask Maal about your spending" question={`Where did my money go in ${monthName}? Anything unusual?`} />}>
+      actions={<AskSparkButton label="Ask HelloMaal about your spending" question={`Where did my money go in ${monthName}? Anything unusual?`} />}>
       {empty ? (
         <div className="mh-empty">
           <p className="mh-serif-title" style={{ fontSize: 22 }}>See where your money goes</p>
-          <p className="mt-2">Connect your everyday bank account and Maal will build this calendar from your real transactions.</p>
+          <p className="mt-2">Connect your everyday bank account and HelloMaal will build this calendar from your real transactions.</p>
           <button type="button" className="mh-btn-ink mt-4" onClick={() => router.history.push(CONNECT_PATH)}>Connect a bank</button>
         </div>
       ) : (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export function ScoreRing({ value, label = "Maal Score", size = 144 }: { value: number; label?: string; size?: number }) {
+export function ScoreRing({ value, label = "HelloMaal Score", size = 144 }: { value: number; label?: string; size?: number }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
     const start = performance.now();

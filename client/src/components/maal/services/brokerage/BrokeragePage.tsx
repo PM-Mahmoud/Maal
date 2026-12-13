@@ -21,7 +21,7 @@ const benefits = [
   {
     icon: Compass,
     title: "Profit-based by default",
-    description: "Maal’s approach focuses on profit-based options and avoids recommending new interest-bearing debt.",
+    description: "HelloMaal’s approach focuses on profit-based options and avoids recommending new interest-bearing debt.",
   },
   {
     icon: ShieldCheck,
@@ -31,18 +31,18 @@ const benefits = [
   {
     icon: LayoutGrid,
     title: "One view of your finances",
-    description: "See supported investments alongside your other accounts in Maal.",
+    description: "See supported investments alongside your other accounts in HelloMaal.",
   },
 ];
 
 const faqs = [
   {
-    question: "What is Maal Brokerage?",
+    question: "What is HelloMaal Brokerage?",
     answer: "It’s a preview of cash and investing options that may become available through Australian providers. You can register your interest in the options you’d like to hear about.",
   },
   {
-    question: "Does Maal hold my money?",
-    answer: "No. Maal does not open brokerage accounts, hold your money or place trades on your behalf.",
+    question: "Does HelloMaal hold my money?",
+    answer: "No. HelloMaal does not open brokerage accounts, hold your money or place trades on your behalf.",
   },
   {
     question: "Who would provide the accounts?",

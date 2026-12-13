@@ -17,7 +17,7 @@ const FAQS = [
   { q: "Who can be a witness?", a: "Any adult who is not a beneficiary or the partner of a beneficiary. Both witnesses must watch you sign, and each other sign, at the same time." },
   { q: "Do I need a Justice of the Peace?", a: "Not to sign your will. A JP can certify copies of it later, for example for your executor." },
   { q: "What about my super?", a: "Super is not covered by a will. Your fund pays it, usually under a binding death benefit nomination you make with the fund. Ask your fund about nominations." },
-  { q: "Where should I keep the original?", a: "Somewhere safe and dry, such as a fireproof box or with a solicitor, and tell your executor where it is. Upload a copy to Maal so it's stored in your Vault." },
+  { q: "Where should I keep the original?", a: "Somewhere safe and dry, such as a fireproof box or with a solicitor, and tell your executor where it is. Upload a copy to HelloMaal so it's stored in your Vault." },
 ];
 
 function FaqCarousel() {
@@ -312,7 +312,7 @@ export function DocumentsTab({ state }: { state: ActiveEstate }) {
                 ) : state.draftReady ? (
                   <div className="es-actions"><button type="button" className="es-btn" onClick={regenerate}>Create documents</button></div>
                 ) : (
-                  <p className="es-p es-muted">Finish your plan and Maal creates your draft will and signing guide here.</p>
+                  <p className="es-p es-muted">Finish your plan and HelloMaal creates your draft will and signing guide here.</p>
                 )}
               </div>
               <div>

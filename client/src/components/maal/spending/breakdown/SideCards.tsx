@@ -15,7 +15,7 @@ export function CashFlowCard({ transactions, excluded, year, month, loading, err
   const max = Math.max(cf.income, cf.expenses, 1);
   return (
     <HomeCard label="Cash flow" labelId="bd-cf-label" className="bd-cf"
-      actions={<AskSparkButton label="Ask Maal about this month’s cash flow" question={`How did my income compare with my spending in ${monthLabel(year, month)}, and what could I do differently next month?`} />}>
+      actions={<AskSparkButton label="Ask HelloMaal about this month’s cash flow" question={`How did my income compare with my spending in ${monthLabel(year, month)}, and what could I do differently next month?`} />}>
       {loading ? <div className="mh-skel" style={{ height: 120 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Your cash flow couldn’t load right now.</p>
       ) : (

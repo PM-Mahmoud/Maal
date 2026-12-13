@@ -50,7 +50,7 @@ export function SpendThisMonthCard({
           <button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Show chart" title="Chart"><LineChart aria-hidden /></button>
           <button type="button" aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="Show calendar" title="Calendar"><CalendarDays aria-hidden /></button>
         </div>
-        <AskSparkButton label="Ask Maal about this month's spending"
+        <AskSparkButton label="Ask HelloMaal about this month's spending"
           question={`How is my spending tracking in ${name} compared with ${cmpName}? Anything I should watch?`} />
       </>}>
       <div className="so-spend-top">
@@ -80,7 +80,7 @@ export function SpendThisMonthCard({
       ) : empty ? (
         <div className="mh-empty">
           <p className="mh-serif-title" style={{ fontSize: 22 }}>See how your month is tracking</p>
-          <p className="mt-2">Connect your everyday bank account and Maal will chart your spending day by day.</p>
+          <p className="mt-2">Connect your everyday bank account and HelloMaal will chart your spending day by day.</p>
           <Link to="/app/accounts/connect" className="mh-btn-ink mt-4">Connect a bank</Link>
         </div>
       ) : view === "chart" ? (
