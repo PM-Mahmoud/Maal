@@ -6,7 +6,7 @@ import { createThread } from "@/lib/advisor.functions";
 const CHIPS = [
   "Am I on track to retire?",
   "Where is my money going?",
-  "How's my Maal Score looking?",
+  "How's my HelloMaal Score looking?",
   "Should I pay down debt or invest?",
 ];
 
@@ -40,7 +40,7 @@ export function AskMaalTile() {
   return (
     <section className="mh-card" aria-labelledby="mh-ask-label">
       <div className="mh-card-head">
-        <h2 id="mh-ask-label" className="mh-card-label m-0 font-normal">Ask Maal</h2>
+        <h2 id="mh-ask-label" className="mh-card-label m-0 font-normal">Ask HelloMaal</h2>
         <div className="mh-card-actions"><Sparkles className="size-5" style={{ color: "var(--mh-spark)" }} aria-hidden /></div>
       </div>
       <div className="mh-card-body">
@@ -49,7 +49,7 @@ export function AskMaalTile() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Ask anything about your money…"
-            aria-label="Ask Maal a question"
+            aria-label="Ask HelloMaal a question"
           />
           <button type="submit" disabled={busy || !q.trim()} aria-label="Ask" className="mh-btn-ink" style={{ height: 40, padding: "0 14px" }}>
             <ArrowRight className="size-4" />

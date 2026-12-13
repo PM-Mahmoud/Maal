@@ -42,9 +42,9 @@ export async function fetchMaalScore(): Promise<MaalScore> {
   try {
     const r = await fetch("/api/v1/score", { credentials: "include" });
     if (r.status === 401) handleUnauthenticated();
-    if (!r.ok) throw new Error("Could not load your Maal Score.");
+    if (!r.ok) throw new Error("Could not load your HelloMaal Score.");
     const j = await r.json();
-    if (!j || j.ok === false) throw new Error("Could not load your Maal Score.");
+    if (!j || j.ok === false) throw new Error("Could not load your HelloMaal Score.");
     return {
       score: Number(j.score) || 0,
       band: typeof j.band === "string" ? j.band : "",
@@ -55,6 +55,6 @@ export async function fetchMaalScore(): Promise<MaalScore> {
       history: Array.isArray(j.history) ? j.history : [],
     };
   } catch (error) {
-    throw error instanceof Error ? error : new Error("Could not load your Maal Score.");
+    throw error instanceof Error ? error : new Error("Could not load your HelloMaal Score.");
   }
 }

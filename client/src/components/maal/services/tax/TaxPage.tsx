@@ -22,13 +22,13 @@ const atoTaxReturnGuide =
 const steps = [
   {
     icon: ClipboardList,
-    title: "Review your Maal records",
-    description: <>Use your <Link to="/app/transactions" className="underline underline-offset-2">Maal transactions</Link> to help organise your income and expenses.</>,
+    title: "Review your HelloMaal records",
+    description: <>Use your <Link to="/app/transactions" className="underline underline-offset-2">HelloMaal transactions</Link> to help organise your income and expenses.</>,
   },
   {
     icon: Files,
     title: "Gather your documents",
-    description: <>Find receipts and statements you’ve saved in <Link to="/app/vault" className="underline underline-offset-2">Maal Vault</Link>.</>,
+    description: <>Find receipts and statements you’ve saved in <Link to="/app/vault" className="underline underline-offset-2">HelloMaal Vault</Link>.</>,
   },
   {
     icon: FileQuestion,
@@ -50,12 +50,12 @@ function taxFaqs(deadline: string) {
       answer: `The standard date for lodging your own return is ${day} ${month}. If that falls on a weekend, the due date is the next business day. Registered tax agents generally have later lodgement dates.`,
     },
     {
-      question: "Can Maal lodge for me?",
-      answer: "Maal helps you organise your records. You lodge through the ATO’s myTax service or a registered tax agent. Maal does not lodge returns or provide tax advice.",
+      question: "Can HelloMaal lodge for me?",
+      answer: "HelloMaal helps you organise your records. You lodge through the ATO’s myTax service or a registered tax agent. HelloMaal does not lodge returns or provide tax advice.",
     },
     {
       question: "What’s pre-filled?",
-      answer: "The ATO can pre-fill information in myTax, such as income details from your employer. Check and complete your return before lodging. Maal doesn’t send your records to myTax.",
+      answer: "The ATO can pre-fill information in myTax, such as income details from your employer. Check and complete your return before lodging. HelloMaal doesn’t send your records to myTax.",
     },
     {
       question: "Do I need a tax agent?",
@@ -94,7 +94,7 @@ function TaxHero({ days }: { days: number }) {
               <p>Free</p>
             </div>
             <PlanFeatures items={[
-              "Use the checklist below with the records you keep in Maal",
+              "Use the checklist below with the records you keep in HelloMaal",
               "Gather records of expenses for your deductions summary",
               "Lodge for free using myTax",
             ]} />

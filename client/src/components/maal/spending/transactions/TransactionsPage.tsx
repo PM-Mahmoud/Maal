@@ -274,7 +274,7 @@ export function TransactionsPage() {
                   </button>
                 </>
               )}
-              <AskSparkButton label="Ask Maal about your transactions"
+              <AskSparkButton label="Ask HelloMaal about your transactions"
                 question="Can you look over my recent transactions and point out anything unusual, any subscriptions I might have forgotten, and where my money is mostly going?" />
               <Menu.Root modal={false}>
                 <Menu.Trigger className="tx-toolbtn" aria-label="More transaction options"><MoreVertical aria-hidden /></Menu.Trigger>

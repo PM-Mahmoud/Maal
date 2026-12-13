@@ -23,8 +23,8 @@ export function TrainingNotice() {
       className="rp-no-print mx-4 md:mx-8 mt-4 rounded-[12px] border border-border bg-[var(--surface)] px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
       <p className="text-[13px] leading-relaxed flex-1">
         <Sparkles className="inline size-3.5 mr-1.5 -mt-0.5" />
-        <span className="font-semibold">Help improve Maal.</span>{" "}
-        With your permission, Maal can use de-identified data from your chats, uploads and details you enter to improve its AI. Bank data
+        <span className="font-semibold">Help improve HelloMaal.</span>{" "}
+        With your permission, HelloMaal can use de-identified data from your chats, uploads and details you enter to improve its AI. Bank data
         from the Consumer Data Right is never included. You can change this anytime in{" "}
         <Link to="/app/settings/security" className="underline underline-offset-2">Privacy &amp; Security</Link>.
         {saveFailed && <span role="alert" className="block mt-1">Couldn’t save your choice. Please try again.</span>}

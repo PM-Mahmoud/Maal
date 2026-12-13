@@ -12,7 +12,7 @@ import { Field, SectionRule, SettingsToast } from "@/components/maal/settings/pa
 // (toast). Details persist through PATCH /api/v1/profile (validated
 // server-side in lib/profile-details.js).
 export const Route = createFileRoute("/_authenticated/app/settings/profile")({
-  head: () => ({ meta: [{ title: "Profile · Settings · Maal" }] }),
+  head: () => ({ meta: [{ title: "Profile · Settings · HelloMaal" }] }),
   component: ProfileSettings,
 });
 

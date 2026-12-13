@@ -59,7 +59,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
           <div className="mh-grid">
             <div className="mh-col">
               <HomeCard label="Price" labelId="mw-price-label"
-                actions={<AskSparkButton label={`Ask Maal about ${sym}`} question={`Explain what ${d?.profile?.name || sym} (${sym}) does and what usually moves its share price. General information only, from an Australian investor's point of view.`} />}>
+                actions={<AskSparkButton label={`Ask HelloMaal about ${sym}`} question={`Explain what ${d?.profile?.name || sym} (${sym}) does and what usually moves its share price. General information only, from an Australian investor's point of view.`} />}>
                 {h.isLoading ? <Skel h={40} w="40%" /> : d?.quote ? (
                   <>
                     <p className="mw-hd-price">{price(d.quote.price, currency)}</p>
@@ -67,7 +67,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                       {d.quote.change > 0 ? "+" : d.quote.change < 0 ? "−" : ""}{price(Math.abs(d.quote.change), currency)} ({pct(d.quote.percent)}) <span className="mh-muted">today</span>
                     </p>
                   </>
-                ) : <p className="mw-err">A live price isn’t available for {sym}. ASX-listed prices need a data plan Maal doesn’t have yet.</p>}
+                ) : <p className="mw-err">A live price isn’t available for {sym}. ASX-listed prices need a data plan HelloMaal doesn’t have yet.</p>}
 
                 <div className="mh-chart" style={{ height: 240 }}>
                   {hist.isLoading ? <Skel h={240} /> : points.length >= 2 ? (
@@ -128,9 +128,9 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                       <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Units</dt><dd className="mh-amount">{d.position.units.toLocaleString("en-AU")}</dd></div>
                       <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Cost base</dt><dd className="mh-amount">{d.position.costBasis != null ? aud(d.position.costBasis) : "Not recorded"}</dd></div>
                     </dl>
-                    <p className="mw-note">From your investments in Maal{d.position.accounts > 1 ? `, across ${d.position.accounts} accounts` : ""}. Values in AUD as last recorded.</p>
+                    <p className="mw-note">From your investments in HelloMaal{d.position.accounts > 1 ? `, across ${d.position.accounts} accounts` : ""}. Values in AUD as last recorded.</p>
                   </>
-                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>You don’t hold {sym} in the investments you’ve added to Maal.</p>}
+                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>You don’t hold {sym} in the investments you’ve added to HelloMaal.</p>}
               </HomeCard>
 
               <HomeCard label="About" labelId="mw-about-label">

@@ -103,7 +103,7 @@ export function MemoryPanel({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <label className="block text-[12px] font-semibold mb-1.5">Custom instructions</label>
-            <p className="text-[11px] text-muted-foreground mb-2">How Maal should respond — tone, focus, format. Applied to every answer.</p>
+            <p className="text-[11px] text-muted-foreground mb-2">How HelloMaal should respond — tone, focus, format. Applied to every answer.</p>
             <textarea
               value={instructions}
               maxLength={500}
@@ -114,7 +114,7 @@ export function MemoryPanel({ onClose }: { onClose: () => void }) {
             <p className="text-[10px] text-muted-foreground text-right mb-4">{instructions.length}/500</p>
 
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[12px] font-semibold">What Maal remembers about you</label>
+              <label className="text-[12px] font-semibold">What HelloMaal remembers about you</label>
               {(memory || instructions) && (
                 <button onClick={forget} disabled={saving} className="text-[11px] text-muted-foreground hover:text-red-500 disabled:opacity-40">Forget everything</button>
               )}
@@ -123,7 +123,7 @@ export function MemoryPanel({ onClose }: { onClose: () => void }) {
             <textarea
               value={memory}
               onChange={(e) => setMemory(e.target.value)}
-              placeholder="Nothing yet — Maal builds this as you chat."
+              placeholder="Nothing yet — HelloMaal builds this as you chat."
               className="w-full h-32 rounded-[10px] border border-border bg-background px-3 py-2 text-[12px] font-mono outline-none focus:border-foreground/40 resize-none"
             />
 

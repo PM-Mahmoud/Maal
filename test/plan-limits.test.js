@@ -130,7 +130,7 @@ test('FREE_ADVISOR_MESSAGES is capped and touches only advisor_messages', () => 
 test('Free (trial ended) copy offers membership with the renewal price', () => {
   withFreeEnv('10', () => {
     const m = upgradeMessage('free', 'advisor_messages');
-    assert.ok(m.includes('free Ask Maal messages') && m.includes('$4.99') && m.includes('$49.99/year'), m);
+    assert.ok(m.includes('free Ask HelloMaal messages') && m.includes('$4.99') && m.includes('$49.99/year'), m);
     assert.ok(upgradeMessage('free', 'research_runs').includes('free trial has ended'));
   });
   withFreeEnv(undefined, () => {

@@ -44,11 +44,11 @@ export function BudgetPromoCard() {
   return (
     <section className="so-promo" aria-labelledby="so-promo-title">
       <div className="so-promo-head">
-        <p className="so-promo-eyebrow">New in Maal</p>
+        <p className="so-promo-eyebrow">New in HelloMaal</p>
         <button type="button" className="mh-close" onClick={dismiss} aria-label="Dismiss"><X aria-hidden size={18} /></button>
       </div>
-      <h2 id="so-promo-title" className="so-promo-title">Build a budget with Maal</h2>
-      <p className="so-promo-text">Maal looks at what you’ve actually spent over the last few months and suggests a monthly budget you can fine-tune.</p>
+      <h2 id="so-promo-title" className="so-promo-title">Build a budget with HelloMaal</h2>
+      <p className="so-promo-text">HelloMaal looks at what you’ve actually spent over the last few months and suggests a monthly budget you can fine-tune.</p>
       <button type="button" className="mh-btn-ink mt-4" disabled={busy}
         onClick={() => ask("Help me build a realistic monthly budget from my actual spending over the last three months. Suggest an amount for each category.")}>
         {busy ? "Opening…" : "Build my budget"}
@@ -95,7 +95,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
 
   return (
     <HomeCard label="Category breakdown" labelId="so-cat-label" className="so-cat" bodyClassName="so-cat-body"
-      actions={<AskSparkButton label="Ask Maal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />}>
+      actions={<AskSparkButton label="Ask HelloMaal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />}>
       <div id="breakdown" className="so-anchor" />
       {tabs}
       <div id="so-cb-panel" role="tabpanel" aria-labelledby={`so-cb-${tab}`} className="so-cat-panel">
@@ -263,7 +263,7 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
 
   return (
     <HomeCard label="Income this month" labelId="so-income-label" className="so-income"
-      actions={<AskSparkButton label="Ask Maal about your income" question="How does my income this month compare with my spending, and how much could I put aside?" />}>
+      actions={<AskSparkButton label="Ask HelloMaal about your income" question="How does my income this month compare with my spending, and how much could I put aside?" />}>
       {loading ? <div className="mh-skel" style={{ height: 80 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Your income couldn’t load right now.</p>
       ) : (
@@ -281,7 +281,7 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
               <span className="so-income-amt mh-amount">{signedCents(next.amount)}</span>
             </div>
           ) : (
-            <p className="mh-muted mh-small m-0">No regular income spotted yet. Once your pay comes in a few times, Maal will show when the next one is due.</p>
+            <p className="mh-muted mh-small m-0">No regular income spotted yet. Once your pay comes in a few times, HelloMaal will show when the next one is due.</p>
           )}
         </>
       )}

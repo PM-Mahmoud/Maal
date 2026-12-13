@@ -96,13 +96,13 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
     photo: { width: 1600, height: 899, credit: { name: "Lydia Verbeke", url: "https://unsplash.com/photos/aXBewnSyz7c" } },
     preview: { kind: "credit", score: 742, band: "Good", marker: 3, change: "+12 since last month" },
     benefits: [
-      { icon: Gauge, title: "Your score in one place", text: "Check where your credit score sits without leaving Maal." },
+      { icon: Gauge, title: "Your score in one place", text: "Check where your credit score sits without leaving HelloMaal." },
       { icon: Lightbulb, title: "Know what moves it", text: "Plain-English notes on the habits that lift or lower a score." },
       { icon: ShieldCheck, title: "Your permission first", text: "Nothing is checked unless you ask, and we'll explain how checks work." },
     ],
     faqs: [
       LAUNCH,
-      { q: "Will Maal offer loans or credit?", a: "No. Maal doesn't offer credit or loans. This is about understanding your score and looking after it." },
+      { q: "Will HelloMaal offer loans or credit?", a: "No. HelloMaal doesn't offer credit or loans. This is about understanding your score and looking after it." },
       { q: "Will checking lower my score?", a: "We'll explain exactly how checks work before launch, and nothing will be checked without your permission." },
       COST,
       dataFaq("show your score"),
@@ -198,7 +198,7 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
     ],
     faqs: [
       LAUNCH,
-      { q: "Is this legal advice?", a: "No. Maal isn't a law firm and doesn't give legal advice. Where you need it, we'll point you to a qualified professional." },
+      { q: "Is this legal advice?", a: "No. HelloMaal isn't a law firm and doesn't give legal advice. Where you need it, we'll point you to a qualified professional." },
       { q: "What's a testamentary trust?", a: "A trust set up by your will that takes effect after you die. It can help control when and how beneficiaries receive assets." },
       { q: "Does my will cover my super?", a: "Not automatically. Super is usually paid under your fund's beneficiary nomination, so it's worth checking that too." },
       COST,
@@ -215,13 +215,13 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
     photo: { width: 1600, height: 1065, credit: { name: "Josefin", url: "https://unsplash.com/photos/dIEa0BytZ_g" } },
     preview: SESSION_PREVIEW,
     benefits: [
-      { icon: Target, title: "Built on your goals", text: "Start from what matters to you, with your Maal numbers ready to share." },
+      { icon: Target, title: "Built on your goals", text: "Start from what matters to you, with your HelloMaal numbers ready to share." },
       { icon: MessageCircle, title: "Questions answered", text: "Talk things through with a qualified planner, one-on-one." },
-      { icon: ListChecks, title: "Clear next steps", text: "Leave with steps you can track in your Maal action plan." },
+      { icon: ListChecks, title: "Clear next steps", text: "Leave with steps you can track in your HelloMaal action plan." },
     ],
     faqs: [
       LAUNCH,
-      { q: "Is Maal giving me advice?", a: "No. Maal does not provide financial advice. Any advice would come from the planner you meet, not from Maal." },
+      { q: "Is HelloMaal giving me advice?", a: "No. HelloMaal does not provide financial advice. Any advice would come from the planner you meet, not from HelloMaal." },
       { q: "Who are the planners?", a: "Qualified financial planners. We'll share who you can book with before launch." },
       dataFaq("prepare for your session"),
       COST,
@@ -252,7 +252,7 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
     ],
     faqs: [
       LAUNCH,
-      { q: "Will Maal lodge my return?", a: "We'll confirm exactly what it covers before launch. For now, keep lodging through myGov or your registered tax agent." },
+      { q: "Will HelloMaal lodge my return?", a: "We'll confirm exactly what it covers before launch. For now, keep lodging through myGov or your registered tax agent." },
       { q: "Is the estimate tax advice?", a: "No. Any estimate would be indicative and educational only. Your actual result comes from the ATO." },
       dataFaq("organise your tax"),
       COST,
@@ -305,13 +305,13 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
       note: "Confirm each classification with a scholar you trust.",
     },
     benefits: [
-      { icon: Coins, title: "Your wealth in one place", text: "Start from the accounts and assets you already track in Maal." },
+      { icon: Coins, title: "Your wealth in one place", text: "Start from the accounts and assets you already track in HelloMaal." },
       { icon: CalendarClock, title: "Each lunar year", text: "A reminder when your zakat year comes around again." },
       { icon: BookOpen, title: "A clear method", text: "See how each figure is worked out, step by step." },
     ],
     faqs: [
       LAUNCH,
-      { q: "Is this a religious ruling?", a: "No. Maal doesn't issue rulings. Estimates follow a stated method, and you should confirm with a scholar you trust." },
+      { q: "Is this a religious ruling?", a: "No. HelloMaal doesn't issue rulings. Estimates follow a stated method, and you should confirm with a scholar you trust." },
       { q: "Which method will it use?", a: "We'll set out the method and nisab basis before launch, so you can see how each figure is worked out." },
       dataFaq("estimate your zakat"),
       COST,

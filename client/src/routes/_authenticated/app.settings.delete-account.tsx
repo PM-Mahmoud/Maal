@@ -11,7 +11,7 @@ import { SettingsToast } from "@/components/maal/settings/parts";
 // requires the session plus the typed phrase, cancels any membership first and
 // erases every per-user record.
 export const Route = createFileRoute("/_authenticated/app/settings/delete-account")({
-  head: () => ({ meta: [{ title: "Delete account · Settings · Maal" }] }),
+  head: () => ({ meta: [{ title: "Delete account · Settings · HelloMaal" }] }),
   component: DeleteAccountPage,
 });
 
@@ -48,7 +48,7 @@ function DeleteAccountPage() {
         <div className="mh-card-head"><h2 id="ms-delete" className="mh-card-label">Delete your account</h2></div>
         <div className="mh-card-body">
           <p className="ms-card-copy">
-            Deleting your account permanently removes your financial data from Maal, including linked accounts,
+            Deleting your account permanently removes your financial data from HelloMaal, including linked accounts,
             transactions, goals, documents in your Vault and your conversations with your advisor. You won't be able
             to sign in, create or change anything afterwards.
           </p>
@@ -71,16 +71,16 @@ function DeleteAccountPage() {
           <Dialog.Overlay className="ms-overlay" />
           <Dialog.Content className="mh ms-dialog" style={{ width: "min(720px, calc(100vw - 32px))" }}>
             <div className="ms-dialog-head">
-              <p className="ms-dialog-kicker">Deleting your Maal account</p>
+              <p className="ms-dialog-kicker">Deleting your HelloMaal account</p>
               <Dialog.Close className="mh-close" aria-label="Close" disabled={busy}><X className="size-4" /></Dialog.Close>
             </div>
             <form className="ms-dialog-body" onSubmit={(e) => { e.preventDefault(); void confirmDelete(); }}>
               <Dialog.Title className="ms-dialog-title ms-dialog-title--sans">
-                Are you sure you want to delete your Maal account?
+                Are you sure you want to delete your HelloMaal account?
               </Dialog.Title>
               <Dialog.Description className="ms-dialog-text">
                 This can't be undone. Your financial data will be permanently erased and you'll lose access to
-                everything in Maal.
+                everything in HelloMaal.
               </Dialog.Description>
               <p className="ms-dialog-text">
                 If you have an active membership, it will be cancelled as part of the deletion. We'll send a
