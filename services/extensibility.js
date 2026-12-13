@@ -150,6 +150,8 @@ async function resolvePrincipal(req, store = storeDefault) {
   if (req.session?.userId) return { userId: req.session.userId, kind: 'session', scopes: null };
   const bearer = extractBearerToken(req);
   if (!bearer) return null;
+  // attachTokenPrincipal (lib/rate-limiters.js) may already have resolved it.
+  if (store === storeDefault && Object.prototype.hasOwnProperty.call(req, 'tokenPrincipal')) return req.tokenPrincipal;
   const token = await store.authenticateToken(bearer);
   return token ? { userId: token.user_id, kind: 'token', scopes: token.scopes || [] } : null;
 }
