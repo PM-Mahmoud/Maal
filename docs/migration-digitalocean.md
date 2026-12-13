@@ -35,6 +35,8 @@ Singapore.
 ## Before you start
 
 - [ ] PR #76 merged (it removes wasted queries regardless of host).
+- [ ] Pre-launch security checklist worked through:
+      [docs/security/pre-launch-checklist.md](security/pre-launch-checklist.md).
 - [ ] A DigitalOcean account with billing set up. Rough cost for this spec:
       web 1 GB + worker 0.5 GB + short jobs — check current App Platform pricing.
 - [ ] Access to wherever **hellomaal.com's DNS** is managed (registrar or Cloudflare).
@@ -143,6 +145,8 @@ The domain doesn't change, so most integrations need nothing. Verify anyway:
 ## Step 8 — Final checks and clean-up
 
 - [ ] Re-measure the dashboard load (sign in, reload, time it). Target: under ~3 s.
+- [ ] Tick off the "Hosting move" section of the
+      [security checklist](security/pre-launch-checklist.md#hosting-move) on the new host.
 - [ ] Watch DO → App → **Insights** (CPU/memory) for a day; upsize the web
       instance if memory is close to the limit.
 - [ ] After a quiet week: suspend/delete the Render services, and delete
