@@ -76,8 +76,8 @@ test('CSV export escapes quotes/commas and blocks spreadsheet formulas', () => {
   assert.strictEqual(gate.csvCell(null), '');
   const csv = gate.toCsv([{ email: 'a@b.co', name: '+cmd', status: 'pending', source: 'website', consent_contact: true, score: 72, created_at: new Date('2026-11-14T00:00:00Z') }]);
   const [head, row] = csv.trim().split('\n');
-  assert.strictEqual(head, 'email,name,status,source,consent_contact,score,created_at,invited_at,joined_at');
-  assert.strictEqual(row, "a@b.co,'+cmd,pending,website,true,72,2026-11-14T00:00:00.000Z,,");
+  assert.strictEqual(head, 'email,name,status,source,consent_contact,confirmed_at,score,created_at,invited_at,joined_at');
+  assert.strictEqual(row, "a@b.co,'+cmd,pending,website,true,,72,2026-11-14T00:00:00.000Z,,");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

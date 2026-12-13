@@ -57,8 +57,8 @@
       <p class="wl-sub">We're opening access in waves. Join the list and we'll email your invite, plus your first Maal Score, the moment your wave goes live.</p>
 
       <div id="wl-success" class="wl-success" style="display:none">
-        <p class="wl-success-title">You're on the list.</p>
-        <p class="wl-success-body">We'll email you the moment your invite is ready.</p>
+        <p class="wl-success-title">Check your inbox.</p>
+        <p id="wl-success-body" class="wl-success-body">We've emailed you a link. Click it to confirm your email and you're on the waitlist. We'll email your invite the moment it's ready.</p>
       </div>
 
       <form id="wl-form" class="wl-form-wrap">
@@ -130,6 +130,10 @@
       }).then(function(r) { return r.json(); }).then(function(data) {
         if (data.ok) {
           form.style.display = 'none';
+          if (data.confirmed) {
+            successEl.querySelector('.wl-success-title').textContent = 'You\u2019re already on the list.';
+            document.getElementById('wl-success-body').textContent = 'Your email is confirmed. We\u2019ll email your invite the moment it\u2019s ready.';
+          }
           successEl.style.display = 'block';
         } else {
           errorEl.textContent = data.error || 'Something went wrong.';

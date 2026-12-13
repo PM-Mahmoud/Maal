@@ -7,31 +7,65 @@ const pool = require('./pool');
 
 /**
  * Add an email to the waitlist (or refresh an existing entry's consent/name).
- * Returns true if newly inserted, false if the email was already on the list.
+ * Returns { inserted, confirmed }: inserted is true if the row is new, confirmed
+ * is true if the address's owner has already clicked their confirm link.
  * An existing entry keeps its original source and status; consent is only
  * ever upgraded (false → true), never silently withdrawn by a re-signup.
+ *
+ * Double opt-in: pass confirmTokenHash (sha256 of the emailed token, never the
+ * token itself) and confirmExpiresAt. They are stored only while the row is
+ * unconfirmed; a confirmed row is never re-opened. Passing no hash leaves any
+ * existing token untouched.
  */
 async function saveWaitlistEmail(email, opts = {}) {
-  const { name = null, consent = false, source = 'website', score = null } = opts;
+  const {
+    name = null, consent = false, source = 'website', score = null,
+    confirmTokenHash = null, confirmExpiresAt = null,
+  } = opts;
   const result = await pool.query(
-    `INSERT INTO waitlist_emails (email, name, consent_contact, consent_at, source, score)
-     VALUES ($1, $2, $3, CASE WHEN $3 THEN NOW() END, $4, $5)
+    `INSERT INTO waitlist_emails (email, name, consent_contact, consent_at, source, score, confirm_token_hash, confirm_expires_at)
+     VALUES ($1, $2, $3, CASE WHEN $3 THEN NOW() END, $4, $5, $6, $7)
      ON CONFLICT (LOWER(email)) DO UPDATE SET
        name            = COALESCE(waitlist_emails.name, EXCLUDED.name),
        consent_contact = waitlist_emails.consent_contact OR EXCLUDED.consent_contact,
        consent_at      = COALESCE(waitlist_emails.consent_at, EXCLUDED.consent_at),
-       score           = COALESCE(EXCLUDED.score, waitlist_emails.score)
-     RETURNING (xmax = 0) AS inserted`,
-    [email, name, !!consent, source, score]
+       score           = COALESCE(EXCLUDED.score, waitlist_emails.score),
+       confirm_token_hash = CASE WHEN waitlist_emails.confirmed_at IS NULL
+                                 THEN COALESCE(EXCLUDED.confirm_token_hash, waitlist_emails.confirm_token_hash)
+                                 ELSE waitlist_emails.confirm_token_hash END,
+       confirm_expires_at = CASE WHEN waitlist_emails.confirmed_at IS NULL
+                                 THEN COALESCE(EXCLUDED.confirm_expires_at, waitlist_emails.confirm_expires_at)
+                                 ELSE waitlist_emails.confirm_expires_at END
+     RETURNING (xmax = 0) AS inserted, (confirmed_at IS NOT NULL) AS confirmed`,
+    [email, name, !!consent, source, score, confirmTokenHash, confirmExpiresAt]
   );
-  return !!(result.rows[0] && result.rows[0].inserted);
+  const row = result.rows[0] || {};
+  return { inserted: !!row.inserted, confirmed: !!row.confirmed };
+}
+
+/**
+ * Consume a confirm token: marks the row confirmed and clears the token so the
+ * link works once. Returns true if a valid, unexpired token was found.
+ */
+async function confirmByTokenHash(tokenHash) {
+  if (!tokenHash) return false;
+  const { rows } = await pool.query(
+    `UPDATE waitlist_emails
+        SET confirmed_at = NOW(), confirm_token_hash = NULL, confirm_expires_at = NULL
+      WHERE confirm_token_hash = $1
+        AND confirmed_at IS NULL
+        AND confirm_expires_at > NOW()
+      RETURNING id`,
+    [tokenHash]
+  );
+  return rows.length > 0;
 }
 
 /** Waitlist rows whose email domain is one of `domains` (lowercase). */
 async function listByDomains(domains) {
   if (!domains.length) return [];
   const { rows } = await pool.query(
-    `SELECT id, email, name, status, source, consent_contact, invited_at, joined_at
+    `SELECT id, email, name, status, source, consent_contact, confirmed_at, invited_at, joined_at
        FROM waitlist_emails WHERE split_part(LOWER(email), '@', 2) = ANY($1::text[])`,
     [domains]
   );
@@ -40,7 +74,7 @@ async function listByDomains(domains) {
 
 async function listWaitlist({ status = null, source = null } = {}) {
   const { rows } = await pool.query(
-    `SELECT id, email, name, status, source, consent_contact, score, created_at, invited_at, joined_at
+    `SELECT id, email, name, status, source, consent_contact, confirmed_at, score, created_at, invited_at, joined_at
        FROM waitlist_emails
       WHERE ($1::text IS NULL OR status = $1)
         AND ($2::text IS NULL OR source = $2)
@@ -52,19 +86,21 @@ async function listWaitlist({ status = null, source = null } = {}) {
 
 async function waitlistCounts() {
   const { rows } = await pool.query(
-    `SELECT status, COUNT(*)::int AS n FROM waitlist_emails GROUP BY status`
+    `SELECT status, COUNT(*)::int AS n, COUNT(confirmed_at)::int AS confirmed
+       FROM waitlist_emails GROUP BY status`
   );
-  const out = { pending: 0, invited: 0, joined: 0 };
-  rows.forEach((r) => { out[r.status] = r.n; });
+  const out = { pending: 0, invited: 0, joined: 0, confirmed: 0 };
+  rows.forEach((r) => { out[r.status] = r.n; out.confirmed += r.confirmed; });
   return out;
 }
 
-/** Mark pending entries invited. Returns the rows that changed (for emailing). */
+/** Mark pending entries invited. Only addresses whose owner confirmed are eligible. Returns the rows that changed (for emailing). */
 async function markInvited(ids) {
   if (!ids.length) return [];
   const { rows } = await pool.query(
     `UPDATE waitlist_emails SET status = 'invited', invited_at = NOW()
       WHERE id = ANY($1::int[]) AND status = 'pending' AND consent_contact = TRUE
+        AND confirmed_at IS NOT NULL
       RETURNING id, email, name`,
     [ids]
   );
@@ -79,4 +115,4 @@ async function markJoinedById(id) {
   );
 }
 
-module.exports = { saveWaitlistEmail, listByDomains, listWaitlist, waitlistCounts, markInvited, markJoinedById };
+module.exports = { saveWaitlistEmail, listByDomains, listWaitlist, confirmByTokenHash, waitlistCounts, markInvited, markJoinedById };
