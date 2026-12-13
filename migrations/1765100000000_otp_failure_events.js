@@ -15,9 +15,9 @@ module.exports = {
         ip_hash TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
-      CREATE INDEX IF NOT EXISTS otp_failure_events_user_created_idx
+      CREATE INDEX IF NOT EXISTS otp_failure_events_by_user
         ON otp_failure_events (user_id, created_at DESC);
-      CREATE INDEX IF NOT EXISTS otp_failure_events_user_ip_created_idx
+      CREATE INDEX IF NOT EXISTS otp_failure_events_by_user_ip
         ON otp_failure_events (user_id, ip_hash, created_at DESC);
     `);
   },
