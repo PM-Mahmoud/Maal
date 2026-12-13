@@ -28,7 +28,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, aiLimiter, dataExportLimiter, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
+const { authLimiter, aiLimiter, dataExportLimiter, attachTokenPrincipal, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const crypto = require('crypto');
@@ -947,7 +947,7 @@ router.get('/v1/cashflow-forecast', require('../services/cashflow-forecast').for
 router.get('/v1/cash-risks', require('../services/cash-risks').cashRiskHandler);
 router.post('/v1/monthly-closes/:month', require('../services/monthly-close').monthlyCloseHandler);
 router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthlyClosesHandler);
-router.post('/v1/financial-export', dataExportLimiter, require('../services/financial-export').financialExportHandler);
+router.post('/v1/financial-export', attachTokenPrincipal, dataExportLimiter, require('../services/financial-export').financialExportHandler);
 // Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
 router.get('/v1/data-export', require('../lib/security-headers').requireSameOriginIntent, dataExportLimiter, require('../services/data-export').defaultHandler());
 router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
