@@ -150,3 +150,50 @@ test('lockMessage rounds up and never shows zero minutes', () => {
   assert.equal(lib.lockMessage(new Date(61000), 0), 'Too many failed attempts. Try again in 2 minute(s).');
   assert.equal(lib.lockMessage(new Date(0), 5000), 'Too many failed attempts. Try again in 1 minute(s).');
 });
+
+test('reserveOtpAttempt serialises per user inside one transaction', async () => {
+  const path = require.resolve('../db/otp-lockout');
+  const poolPath = require.resolve('../db/pool');
+  const savedDb = require.cache[path];
+  const savedPool = require.cache[poolPath];
+  const calls = [];
+  let released = 0;
+  const makeClient = (insertRows, fail) => ({
+    query: async (sql, params) => {
+      calls.push({ sql: sql.trim().split(/\s+/).slice(0, 3).join(' '), params });
+      if (fail && /^INSERT/.test(sql.trim())) throw new Error('boom');
+      if (/^INSERT/.test(sql.trim())) return { rows: insertRows };
+      if (/GREATEST/.test(sql)) return { rows: [{ retry_at: new Date(0) }] };
+      return { rows: [] };
+    },
+    release: () => { released += 1; },
+  });
+  let nextClient;
+  require.cache[poolPath] = { id: poolPath, filename: poolPath, loaded: true, exports: { connect: async () => nextClient, query: async () => ({ rows: [] }) } };
+  delete require.cache[path];
+  try {
+    const db = require('../db/otp-lockout');
+    nextClient = makeClient([{ id: 1 }]);
+    assert.deepEqual(await db.reserveOtpAttempt(7, 'h'), { allowed: true });
+    assert.equal(calls[0].sql, 'BEGIN');
+    assert.match(calls[1].sql, /pg_advisory_xact_lock/);
+    assert.equal(calls[1].params[0], 'otp-failures:7');
+    assert.equal(calls.at(-1).sql, 'COMMIT');
+    for (const c of calls.slice(2, -1)) assert.equal(c.params[0], 7, 'every query is scoped to the user');
+
+    calls.length = 0;
+    nextClient = makeClient([]);
+    const blocked = await db.reserveOtpAttempt(7, 'h');
+    assert.equal(blocked.allowed, false);
+    assert.equal(calls.at(-1).sql, 'COMMIT');
+
+    calls.length = 0;
+    nextClient = makeClient([], true);
+    await assert.rejects(db.reserveOtpAttempt(7, 'h'), /boom/);
+    assert.equal(calls.at(-1).sql, 'ROLLBACK');
+    assert.equal(released, 3);
+  } finally {
+    if (savedPool) require.cache[poolPath] = savedPool; else delete require.cache[poolPath];
+    if (savedDb) require.cache[path] = savedDb; else delete require.cache[path];
+  }
+});
