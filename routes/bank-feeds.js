@@ -109,6 +109,7 @@ function createRouter(dependencies = {}) {
       });
       await connectionStore.upsertConnection(userId, id, tokens);
       await connectionStore.recordEvent?.(userId, id, 'connected', { scopes: tokens.scope || null });
+      require('../lib/security-events').record(req, 'bank_connection_added', { userId });
       const { run } = await imports.enqueueImportRun(userId, {
         provider: id, requestKey: crypto.randomUUID(), jobType: registry.definition(id).jobType,
       });
@@ -158,6 +159,7 @@ function createRouter(dependencies = {}) {
       const existing = await connectionStore.getConnectionMetadata(userId, id);
       await connectionStore.deleteConnection(userId, id);
       if (existing) await connectionStore.recordEvent?.(userId, id, 'revoked', { details: { revoked_by_user: true } });
+      if (existing) require('../lib/security-events').record(req, 'bank_connection_removed', { userId });
       await healthStore.upsertHealth?.(userId, id, {
         status: 'reauthorization_required', consecutiveFailures: 0, lastError: null, details: { revoked_by_user: true },
       });

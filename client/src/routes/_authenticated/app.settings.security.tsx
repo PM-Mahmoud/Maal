@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { RecentActivity } from "@/components/maal/settings/security/RecentActivity";
 import { TrainingPrivacy } from "@/components/maal/settings/security/TrainingPrivacy";
 import { TwoFactorSettings } from "@/components/maal/settings/security/TwoFactorSettings";
 
@@ -7,5 +8,5 @@ import { TwoFactorSettings } from "@/components/maal/settings/security/TwoFactor
 export const Route = createFileRoute("/_authenticated/app/settings/security")({ component: SecuritySettings });
 
 function SecuritySettings() {
-  return <><TrainingPrivacy /><TwoFactorSettings /></>;
+  return <><TrainingPrivacy /><TwoFactorSettings /><RecentActivity /></>;
 }
