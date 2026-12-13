@@ -86,7 +86,7 @@ new host before switching DNS.
 | Backups can be restored | Pass, automated | Daily `scripts/verify-backup-restore.js`; see `docs/backup-restore-verification.md`. |
 | Database role | **Open** | Nothing records which database role the app connects as, or whether it is narrower than the owner role. See open gap 2. |
 | Security event log | **Open** | Failed one-time codes are recorded, but there is no single log of sign-ins, password changes, admin access and exports. See open gap 3. |
-| Agent guardrails | **Open** | No deny rules or hooks for coding agents. Tracked in HEL-264. |
+| Agent guardrails | Pass, automated | `.claude/settings.json` runs `.claude/guards/agent-guard.js` before each agent shell or file call (`test/agent-guard.test.js`). See `docs/security/agent-guardrails.md`. |
 
 ## Open gaps
 
@@ -105,8 +105,7 @@ and are listed on HEL-244.
    password and two-factor changes, resets, admin sign-ins, exports, deletions
    and bank-connection consent changes, with a retention period.
 
-Already tracked elsewhere: git-history secret scan (HEL-261) and agent
-guardrails (HEL-264).
+Already tracked elsewhere: git-history secret scan (HEL-261).
 
 ## Hosting move
 
