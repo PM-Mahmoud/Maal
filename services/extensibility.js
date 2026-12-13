@@ -10,6 +10,55 @@ const {
 
 const WEBHOOK_TIMEOUT_MS = 5000;
 
+// Outbound delivery budget. Independent of how many webhooks exist or how many
+// publishEvent() calls overlap, at most MAX_GLOBAL_DELIVERIES native requests
+// are in flight process-wide and at most MAX_USER_DELIVERIES per user. A user
+// may queue at most MAX_USER_PENDING further deliveries; the rest are refused
+// before any delivery row is written.
+const MAX_GLOBAL_DELIVERIES = 20;
+const MAX_USER_DELIVERIES = 3;
+const MAX_USER_PENDING = 30;
+
+function createSemaphore(max) {
+  let active = 0;
+  const waiting = [];
+  return {
+    get pending() { return waiting.length; },
+    acquire() {
+      if (active < max) { active++; return Promise.resolve(); }
+      return new Promise((resolve) => waiting.push(resolve));
+    },
+    release() {
+      const next = waiting.shift();
+      if (next) next(); else active--;
+    },
+  };
+}
+
+const globalDeliveries = createSemaphore(MAX_GLOBAL_DELIVERIES);
+const userDeliveries = new Map();
+
+async function runWithinDeliveryBudget(userId, task) {
+  const key = String(userId);
+  let entry = userDeliveries.get(key);
+  if (!entry) { entry = { semaphore: createSemaphore(MAX_USER_DELIVERIES), refs: 0 }; userDeliveries.set(key, entry); }
+  if (entry.semaphore.pending >= MAX_USER_PENDING) {
+    if (entry.refs === 0) userDeliveries.delete(key);
+    return { status: 'failed', error: 'Webhook delivery budget exceeded' };
+  }
+  entry.refs++;
+  try {
+    await entry.semaphore.acquire();
+    try {
+      await globalDeliveries.acquire();
+      try { return await task(); } finally { globalDeliveries.release(); }
+    } finally { entry.semaphore.release(); }
+  } finally {
+    entry.refs--;
+    if (entry.refs === 0) userDeliveries.delete(key);
+  }
+}
+
 function eventEnvelope(eventType, data, now, eventId) {
   return {
     id: eventId,
@@ -103,7 +152,9 @@ function createExtensibilityService(dependencies = {}) {
       });
       rulesTriggered++;
     }
-    const webhookResults = await Promise.all(webhooks.map((webhook) => deliverWebhook(userId, webhook, envelope)));
+    const webhookResults = await Promise.all(
+      webhooks.map((webhook) => runWithinDeliveryBudget(userId, () => deliverWebhook(userId, webhook, envelope))),
+    );
     await store.recordActivity({
       actorUserId: userId, subjectUserId: userId, action: 'event.published', resourceType: 'event', resourceId: envelope.id,
       metadata: { event_type: envelope.type, rules_triggered: rulesTriggered, webhooks: webhookResults.length },
@@ -146,12 +197,17 @@ function extractBearerToken(req) {
   return value.startsWith('Bearer ') ? value.slice(7).trim() : null;
 }
 
+const principalCache = new WeakMap();
+
 async function resolvePrincipal(req, store = storeDefault) {
   if (req.session?.userId) return { userId: req.session.userId, kind: 'session', scopes: null };
   const bearer = extractBearerToken(req);
   if (!bearer) return null;
+  if (store === storeDefault && principalCache.has(req)) return principalCache.get(req);
   const token = await store.authenticateToken(bearer);
-  return token ? { userId: token.user_id, kind: 'token', scopes: token.scopes || [] } : null;
+  const principal = token ? { userId: token.user_id, kind: 'token', scopes: token.scopes || [] } : null;
+  if (store === storeDefault && principal) principalCache.set(req, principal);
+  return principal;
 }
 
 function principalHasScope(principal, scope) {

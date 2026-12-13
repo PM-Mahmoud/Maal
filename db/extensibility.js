@@ -115,13 +115,31 @@ async function createRuleRun(userId, ruleId, eventId, event) {
 // user can register. The count check and insert are one statement.
 const MAX_ACTIVE_WEBHOOKS = 10;
 
+// The count and insert run in one transaction that first takes a row lock on
+// the owning user (FOR NO KEY UPDATE), so concurrent creations for the same
+// user are serialised. Under READ COMMITTED each later statement then sees the
+// rows committed by the creation that held the lock, so the cap cannot be
+// exceeded by racing requests.
 async function createWebhook(userId, url, secret, events) {
-  const row = (await pool.query(
-    `INSERT INTO webhooks(user_id,url,secret_encrypted,events)
-       SELECT $1,$2,$3,$4
-        WHERE (SELECT COUNT(*) FROM webhooks WHERE user_id=$1 AND active=TRUE) < $5
-     RETURNING id,url,events,active,created_at`, [userId, url, secret, events, MAX_ACTIVE_WEBHOOKS],
-  )).rows[0];
+  const client = await pool.connect();
+  let row;
+  try {
+    await client.query('BEGIN');
+    const locked = (await client.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE', [userId])).rows[0];
+    if (!locked) throw new Error('User not found');
+    row = (await client.query(
+      `INSERT INTO webhooks(user_id,url,secret_encrypted,events)
+         SELECT $1,$2,$3,$4
+          WHERE (SELECT COUNT(*) FROM webhooks WHERE user_id=$1 AND active=TRUE) < $5
+       RETURNING id,url,events,active,created_at`, [userId, url, secret, events, MAX_ACTIVE_WEBHOOKS],
+    )).rows[0];
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection already unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
   if (!row) throw new Error(`You can have up to ${MAX_ACTIVE_WEBHOOKS} active webhooks. Revoke one to add another.`);
   return row;
 }
@@ -135,7 +153,8 @@ async function listWebhooks(userId) {
 async function listActiveWebhooks(userId, eventType) {
   return (await pool.query(
     `SELECT id,url,secret_encrypted,events,active FROM webhooks
-       WHERE user_id=$1 AND active=TRUE AND $2=ANY(events)`, [userId, eventType],
+       WHERE user_id=$1 AND active=TRUE AND $2=ANY(events)
+       ORDER BY id LIMIT $3`, [userId, eventType, MAX_ACTIVE_WEBHOOKS],
   )).rows;
 }
 
