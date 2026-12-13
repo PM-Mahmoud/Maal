@@ -490,9 +490,16 @@
     function showSent(data) {
       var c = document.getElementById('sc-email-container');
       if (!c) return;
-      var title = data.emailed ? 'Check your inbox.' : 'You\'re on the list.';
-      var body = data.emailed ? 'Your Maal Score is on its way.' : 'We couldn\'t send your score email just now, but your spot is saved.';
-      if (data.waitlisted) body += ' You\'re on the waitlist, and we\'ll email your invite as soon as your spot opens.';
+      var title, body;
+      if (data.emailed) {
+        title = 'Check your inbox.';
+        body = 'Your Maal Score is on its way.';
+        if (data.confirmationPending) body += ' To join the waitlist, click the confirm link inside that email. You\'re on the list once you do.';
+        else if (data.confirmed) body += ' You\'re already on the waitlist.';
+      } else {
+        title = 'We couldn\'t email you just now.';
+        body = 'Check your inbox for an earlier email from us, or try again a little later.';
+      }
       var html = '<div class="sc-email-sent" id="sc-email-container"><p class="sc-email-sent-title">' + title + '</p><p class="sc-email-sent-body">' + body + '</p>';
       if (KIOSK) html += '<p class="sc-countdown" id="sc-countdown"></p>';
       html += '</div>';

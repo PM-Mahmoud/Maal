@@ -68,21 +68,27 @@ async function sendEmail({ to, subject, html, text, attachments, replyTo }) {
   });
 }
 
-async function sendWaitlistConfirmation(email) {
+// Double opt-in: the address is not on the waitlist until its owner clicks this
+// link. `confirmUrl` is built by lib/waitlist-confirm.js; the raw token is never
+// stored or logged.
+async function sendWaitlistConfirmation(email, { confirmUrl } = {}) {
+  const url = escHtml(confirmUrl);
   const html = `
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>You're on the Maal waitlist</title></head>
+<title>Confirm your email for the Maal waitlist</title></head>
 <body style="margin:0;padding:0;background:#0A0F0D;font-family:'DM Sans',system-ui,sans-serif;color:#F0EFE9;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#0A0F0D;padding:40px 20px;">
     <tr><td align="center">
       <table width="560" cellpadding="0" cellspacing="0" style="background:#0F2E24;border:1px solid rgba(201,168,76,0.15);border-radius:16px;overflow:hidden;max-width:560px;width:100%;">
         <tr><td style="padding:40px 40px 32px;">
           <p style="margin:0 0 24px;font-size:1.5rem;font-weight:600;color:#C9A84C;"><img src="https://hellomaal.com/images/apple-touch-icon.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:-6px;border-radius:6px;margin-right:6px;">Maal</p>
-          <h1 style="margin:0 0 16px;font-size:1.5rem;font-weight:600;color:#F0EFE9;">You're on the Maal waitlist.</h1>
-          <p style="margin:0 0 20px;font-size:0.95rem;color:#8A8D83;line-height:1.7;">We're opening access in stages. When your spot is ready, you'll be the first to know.</p>
-          <p style="margin:0;font-size:0.85rem;color:rgba(138,141,131,0.6);line-height:1.5;">Maal is for informational purposes only and does not constitute personal financial advice.</p>
+          <h1 style="margin:0 0 16px;font-size:1.5rem;font-weight:600;color:#F0EFE9;">Confirm your email to join the Maal waitlist.</h1>
+          <p style="margin:0 0 24px;font-size:0.95rem;color:#8A8D83;line-height:1.7;">Someone asked to put this address on the Maal waitlist. If that was you, click the button to confirm. The link works once and expires in 7 days.</p>
+          <p style="margin:0 0 24px;"><a href="${url}" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#C9A84C;color:#0A0F0D;font-size:0.95rem;font-weight:600;text-decoration:none;">Confirm my email</a></p>
+          <p style="margin:0 0 20px;font-size:0.85rem;color:#8A8D83;line-height:1.6;">If you didn't ask for this, ignore this email and nothing will happen.</p>
+          <p style="margin:0;font-size:0.85rem;color:rgba(138,141,131,0.6);line-height:1.5;">Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
         </td></tr>
       </table>
     </td></tr>
@@ -91,9 +97,9 @@ async function sendWaitlistConfirmation(email) {
 
   return sendEmail({
     to: email,
-    subject: "You're on the Maal waitlist",
+    subject: 'Confirm your email for the Maal waitlist',
     html,
-    text: `You're on the Maal waitlist.\n\nWe're opening access in stages. When your spot is ready, you'll be the first to know.`,
+    text: `Confirm your email to join the Maal waitlist.\n\nSomeone asked to put this address on the Maal waitlist. If that was you, open this link to confirm (it works once and expires in 7 days):\n${confirmUrl}\n\nIf you didn't ask for this, ignore this email and nothing will happen.\n\nMaal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.`,
   });
 }
 
@@ -106,16 +112,21 @@ const BASE_URL = (process.env.BASE_URL || 'https://hellomaal.com').replace(/\/+$
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-async function sendScoreReport(email, { name, report, waitlisted }) {
+async function sendScoreReport(email, { name, report, waitlisted, confirmUrl }) {
   const first = String(name || '').trim().split(/\s+/)[0] || '';
   const hi = first ? `${escHtml(first)}, your` : 'Your';
   const pillarRows = report.pillars.map((p) => `
             <tr><td style="padding:6px 0;font-size:0.9rem;color:#F0EFE9;">${escHtml(p.label)}${p.key === 'protection' ? ' <span style="color:#8A8D83;font-size:0.8rem;">(estimate)</span>' : ''}</td>
                 <td style="padding:6px 0;font-size:0.9rem;color:#C9A84C;text-align:right;font-weight:600;">${p.score}</td></tr>`).join('');
   const list = (items) => items.map((t) => `<li style="margin:0 0 6px;">${escHtml(t)}</li>`).join('');
-  const waitlistHtml = waitlisted
-    ? `<p style="margin:24px 0 0;padding:14px 16px;border:1px solid rgba(201,168,76,0.25);border-radius:10px;font-size:0.9rem;color:#F0EFE9;line-height:1.6;"><strong>You're on the Maal waitlist.</strong> We're letting people in in waves. We'll email your invite as soon as your spot opens, so you can track your score over time and get a personalised plan.</p>`
-    : '';
+  // One email, not two: a waitlist signup made alongside the score request
+  // carries its confirm link here. Without a link (already confirmed) we just say so.
+  const waitlistBox = (inner) => `<p style="margin:24px 0 0;padding:14px 16px;border:1px solid rgba(201,168,76,0.25);border-radius:10px;font-size:0.9rem;color:#F0EFE9;line-height:1.6;">${inner}</p>`;
+  const waitlistHtml = confirmUrl
+    ? waitlistBox(`<strong>One more step to join the Maal waitlist.</strong> You asked to be on the list, so please <a href="${escHtml(confirmUrl)}" style="color:#C9A84C;font-weight:600;">confirm your email</a>. The link works once and expires in 7 days. Until you confirm, we won't email you an invite or updates. If this wasn't you, ignore this.`)
+    : waitlisted
+      ? waitlistBox("<strong>You're already on the Maal waitlist.</strong> We'll email your invite as soon as your spot opens.")
+      : '';
   const html = `
 <!DOCTYPE html>
 <html lang="en">
@@ -152,7 +163,9 @@ async function sendScoreReport(email, { name, report, waitlisted }) {
     "What's helping:", ...report.helping.map((t) => '- ' + t),
     ...(report.holdingBack.length ? ['', "What's holding you back:", ...report.holdingBack.map((t) => '- ' + t)] : []),
     '', 'Your next 3 things to understand:', ...report.nextSteps.map((t, i) => `${i + 1}. ${t}`),
-    ...(waitlisted ? ['', "You're on the Maal waitlist. We'll email your invite as soon as your spot opens."] : []),
+    ...(confirmUrl
+      ? ['', 'One more step to join the Maal waitlist: confirm your email using this link (works once, expires in 7 days). Until you confirm, we won\'t email you an invite or updates. If this wasn\'t you, ignore this.', confirmUrl]
+      : waitlisted ? ['', "You're already on the Maal waitlist. We'll email your invite as soon as your spot opens."] : []),
     '', 'Maal does not provide financial advice. Any information provided by Maal is for educational purposes only.',
   ].join('\n');
   return sendEmail({ to: email, subject: `Your Maal Score: ${report.total} / 100`, html, text });
