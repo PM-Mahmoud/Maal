@@ -27,6 +27,8 @@ users.findUserByOtp = async (email, code) => (code === liveCode && account && em
 users.clearOtp = async () => {};
 users.getOtpLockStatus = async () => null;
 users.incrementOtpAttempts = async () => null;
+require('../db/otp-lockout').reserveOtpAttempt = async () => ({ allowed: true });
+require('../db/otp-lockout').clearOtpFailures = async () => {};
 users.resetOtpAttempts = async () => {};
 users.markEmailVerified = async () => {};
 users.recordLogin = async () => {};
