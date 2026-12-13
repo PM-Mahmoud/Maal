@@ -25,8 +25,12 @@ const { safeError } = require('./lib/safe-log');
 const fs = require('fs');
 const path = require('path');
 
+const dbRole = require('./lib/db-role');
+
+// Migrations need the owner role. When the app runs on a narrower role
+// (HEL-283), the owner's connection string is MIGRATION_DATABASE_URL.
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL
+  connectionString: dbRole.migrationUrl()
 });
 
 async function migrate() {
@@ -51,6 +55,10 @@ async function migrate() {
 
     // 3. Run migrations from migrations/ folder
     await runFolderMigrations(client);
+
+    // 4. Keep the app role's privileges in step with the schema (no-op
+    //    unless DB_APP_ROLE is set).
+    await dbRole.applyGrants(client);
 
     console.log('Migrations complete.');
   } finally {

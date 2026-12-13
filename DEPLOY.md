@@ -19,7 +19,9 @@ The build runs pending database migrations and builds the React client and its r
 | Variable | Purpose |
 | --- | --- |
 | `NODE_ENV` | Set to `production` by the blueprint |
-| `DATABASE_URL` | PostgreSQL connection string from Neon |
+| `DATABASE_URL` | PostgreSQL connection string from Neon. Once database roles are set up (below), this is the app role |
+| `MIGRATION_DATABASE_URL` | Optional. Connection string for the owner role, used only by `npm run migrate`. Falls back to `DATABASE_URL` |
+| `DB_APP_ROLE` | Optional. Name of the app role. When set, each migration run grants it row access to every table |
 | `SESSION_SECRET` | Random secret for signing session cookies |
 | `OTP_HMAC_KEY` | Optional. Key for hashing one-time sign-in codes; defaults to one derived from `SESSION_SECRET` (rotating either invalidates codes already sent) |
 | `BASE_URL` | Canonical public HTTPS origin used by checkout and auth links |
@@ -70,6 +72,50 @@ The HTTPS site uses `__Host-maal.sid` with `Secure`, `Path=/` and no domain
 attribute. Deploy the rename in a quiet window. Existing members will sign in
 once more. If the parked app-subdomain work resumes, plan for independent
 host-only cookies. Continue to use the default cookie on local HTTP.
+
+## Database roles
+
+The app should not connect as the database owner. With two roles, a SQL
+injection or a leaked app connection string can read and write rows but cannot
+create, alter, drop or empty tables, or manage roles.
+
+| Role | Connection string | Used by | Can do |
+| --- | --- | --- | --- |
+| Owner | `MIGRATION_DATABASE_URL` | `npm run migrate` only | Everything, including schema changes |
+| App | `DATABASE_URL` | Web app, import worker, scheduled jobs | Read and write rows |
+
+Until this is set up, everything uses the single `DATABASE_URL` and behaves as before.
+
+**Check the current state** (read-only; prints no connection details):
+
+```bash
+npm run db:role-check
+```
+
+The web service also logs one `[db-role]` warning at start-up in production while the app role can change the schema.
+
+**Set-up, once per environment.** Do it in a quiet period; step 4 restarts the app.
+
+1. Create the app role **with SQL**, in the Neon SQL editor, signed in as the owner. Neon gives roles made in its console or API administrator membership (`neon_superuser`); a role made with SQL starts with no extra powers.
+
+   ```sql
+   CREATE ROLE maal_app LOGIN PASSWORD '<a long random password>';
+   ```
+
+   Its connection string is the owner's string with the user name and password swapped. Keep the password in the password manager, not in a file or a chat.
+2. On the host, on the migration step only: set `MIGRATION_DATABASE_URL` to the **current** (owner) connection string and `DB_APP_ROLE` to the new role's name.
+3. Deploy once. The migration step grants the app role row access to every table and to tables created later.
+4. Change `DATABASE_URL` on the web service, worker and scheduled jobs to the **app role's** connection string, and deploy.
+5. Run `npm run db:role-check` against the new `DATABASE_URL`. It should print `OK`. Sign in and load the dashboard.
+
+**Rollback:** set `DATABASE_URL` back to the owner connection string and deploy. Nothing else changes.
+
+Notes:
+
+- Every migration must still run as the owner. A table created by any other role would not be covered by the default grants.
+- The app role cannot write the `_migrations` ledger.
+- `BACKUP_RESTORE_DATABASE_URL` points at the separate restore target and is unchanged.
+- On Render, where migrations run inside each service's build, set `MIGRATION_DATABASE_URL` and `DB_APP_ROLE` on every service.
 
 ## Local development
 
