@@ -24,6 +24,8 @@ const pool = require('../db/pool');
 const membership = require('../lib/membership');
 const referrals = require('../services/referrals');
 const { listLiveSubscriptions } = require('../services/stripe-subscriptions');
+const stripeEvents = require('../db/stripe-events');
+const crypto = require('crypto');
 const PLANS = {
   member: {
     name: membership.MEMBERSHIP.name,
@@ -244,6 +246,25 @@ router.post('/webhook',
       return res.status(400).json({ error: `Webhook Error: ${err.message}` });
     }
 
+    // Stripe delivers at least once, so the same event can arrive again (or
+    // twice at once). Each event id runs its handler once (HEL-243). If the
+    // event store is unavailable we still handle the event: every handler
+    // below sets state from Stripe and is safe to repeat.
+    let claimedEvent = null;
+    if (event.id) {
+      try {
+        const claim = await stripeEvents.claimEvent(event.id, event.type);
+        if (claim === 'duplicate') return res.json({ received: true, duplicate: true });
+        if (claim === 'in_progress') {
+          // Not a 2xx: if the delivery in flight fails, Stripe must retry this one.
+          return res.status(409).json({ error: 'Event is already being processed' });
+        }
+        claimedEvent = event.id;
+      } catch (err) {
+        console.error('[billing] Webhook event store unavailable — handling without dedupe:', safeError(err));
+      }
+    }
+
     try {
       switch (event.type) {
         case 'checkout.session.completed': {
@@ -343,9 +364,17 @@ router.post('/webhook',
       }
     } catch (err) {
       console.error('[billing] Webhook handler error:', safeError(err));
+      if (claimedEvent) {
+        await stripeEvents.releaseEvent(claimedEvent)
+          .catch(e => console.error('[billing] Could not release webhook event claim:', safeError(e)));
+      }
       return res.status(500).json({ error: 'Webhook handler failed' });
     }
 
+    if (claimedEvent) {
+      await stripeEvents.markProcessed(claimedEvent)
+        .catch(e => console.error('[billing] Could not mark webhook event processed:', safeError(e)));
+    }
     res.json({ received: true });
   }
 );
@@ -358,6 +387,17 @@ router.post('/webhook',
 // closed everywhere else (never grant paid plans for free in production).
 function demoModeAllowed() {
   return ['development', 'test'].includes(process.env.NODE_ENV) && process.env.ALLOW_BILLING_DEMO === 'true';
+}
+
+// A double-click or a retried form post must not open two Checkout sessions
+// (two sessions can become two subscriptions). Stripe returns the first
+// session again for a repeated key. The key covers every parameter, so a
+// different plan, price or customer always gets its own session, and it
+// changes each minute so a later, deliberate attempt starts fresh.
+const CHECKOUT_KEY_WINDOW_MS = 60 * 1000;
+function checkoutIdempotencyKey(params, now = Date.now()) {
+  const bucket = Math.floor(now / CHECKOUT_KEY_WINDOW_MS);
+  return 'checkout-' + crypto.createHash('sha256').update(JSON.stringify([params, bucket])).digest('hex');
 }
 
 router.post('/checkout', requireAuth, async (req, res) => {
@@ -396,7 +436,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
     const discounts = discount > 0 && !returning
       ? [{ coupon: (await ensureFirstYearCoupon(stripe)).id }]
       : undefined;
-    const session = await stripe.checkout.sessions.create({
+    const params = {
       mode: 'subscription',
       discounts,
       payment_method_types: ['card'],
@@ -421,7 +461,8 @@ router.post('/checkout', requireAuth, async (req, res) => {
       metadata: { userId: String(req.session.userId), plan: planKey, interval },
       // Carried on the subscription so renewal webhooks know the plan.
       subscription_data: { metadata: { userId: String(req.session.userId), plan: planKey } },
-    });
+    };
+    const session = await stripe.checkout.sessions.create(params, { idempotencyKey: checkoutIdempotencyKey(params) });
     // Save Stripe customer ID for webhook lookups
     if (session.customer) {
       pool.query('UPDATE users SET stripe_customer_id = $1 WHERE id = $2', [session.customer, req.session.userId])
@@ -582,3 +623,4 @@ module.exports.offerSummary = offerSummary;
 module.exports.classifySession = classifySession;
 module.exports.planForSubscription = planForSubscription;
 module.exports.invoiceSubscriptionId = invoiceSubscriptionId;
+module.exports.checkoutIdempotencyKey = checkoutIdempotencyKey;
