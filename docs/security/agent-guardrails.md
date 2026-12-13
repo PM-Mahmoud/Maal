@@ -1,8 +1,8 @@
 # Agent guardrails
 
 Coding agents work on this repo in many worktrees at once. `.claude/settings.json`
-runs `.claude/guards/agent-guard.js` before every agent shell command and file
-read or edit (a Claude Code `PreToolUse` hook). The file is checked in, so every
+runs `.claude/guards/agent-guard.js` before every agent shell command, file
+read or edit, and content search (a Claude Code `PreToolUse` hook). The file is checked in, so every
 checkout and worktree gets it with no set-up.
 
 When the guard blocks a call, the agent sees the reason and the safe route.
@@ -16,7 +16,7 @@ When the guard blocks a call, the agent sees the reason and the safe route.
 | Git | Deleting `main` | — |
 | Files | `rm -r` on `/`, `~`, `.`, `*`, `.git` or a top-level system folder | Remove a named folder inside the project. |
 | Secrets | Reading or editing `.env` files (not `.env.example`); `printenv`, bare `env`; printing a known secret variable; a live Stripe key in a command | Check a variable is set without printing it, or read `/health`. Use test keys. |
-| Database | A `postgres://` URL whose host is not local; `DROP`, `TRUNCATE`, `ALTER` or `DELETE FROM` on `users`, `linked_accounts`, `transactions` or `session` through `psql` or `node -e` | Use a local or disposable database. Put new data in additive side tables. |
+| Database | A `postgres://` URL, `-h`/`--host`, `host=` or `PGHOST` that names a host that is not local; `DROP`, `TRUNCATE`, `ALTER` or `DELETE FROM` on `users`, `linked_accounts`, `transactions` or `session` through `psql` or `node -e` | Use a local or disposable database. Put new data in additive side tables. |
 | Other | `curl … | sh`, `npm publish`, deleting or re-scoping the repository, changing repository secrets, deleting hosting resources | Ask Mahmoud. |
 
 Merging a reviewed PR with `gh pr merge` is not blocked: that is the normal way to ship.

@@ -64,6 +64,18 @@ function stripQuoted(command) {
     .replace(/"(?:[^"\\]|\\.)*"/g, '""');
 }
 
+// Quote marks removed but the quoted text kept, so `cat ".env"` is still seen.
+// Used where missing a match is worse than an occasional false positive.
+const unquote = (command) => stripHeredocs(command).replace(/'([^']*)'/g, '$1').replace(/"((?:[^"\\]|\\.)*)"/g, '$1');
+
+// An argument that names an env file, or a glob that can expand to one.
+function namesSecretEnvFile(arg) {
+  const value = String(arg || '').replace(/^[<>]+/, '');
+  if (isSecretEnvFile(value)) return true;
+  const base = path.basename(value);
+  return /^\.env/.test(base) && /[*?\[{]/.test(base);
+}
+
 const segments = (command) => command.split(/&&|\|\||[;\n|]/).map((s) => s.trim()).filter(Boolean);
 
 // The words of a git subcommand, or null if the segment is not that subcommand.
@@ -89,7 +101,9 @@ function checkGit(segment, ctx) {
     if (push.includes('--no-verify')) return block('`git push --no-verify` is blocked: it skips the repo hooks.');
     const refs = push.filter((a) => !a.startsWith('-'));
     const targetsProtected = refs.slice(1).some((ref) => {
-      const target = ref.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, '');
+      let target = ref.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, '');
+      // `git push origin HEAD` (or `@`) pushes whatever branch is checked out.
+      if (target === 'HEAD' || target === '@') target = ctx.branch();
       return PROTECTED_BRANCHES.includes(target);
     });
     if (targetsProtected) return block('Pushing straight to main is blocked. Push your `hel-<number>-<slug>` branch and open a PR.');
@@ -133,11 +147,13 @@ function checkSecrets(raw, stripped) {
   if (/\b(sk|rk)_live_[A-Za-z0-9]/.test(raw)) {
     return block('A live Stripe key is in this command. Development and tests use Stripe test keys only.');
   }
-  for (const segment of segments(stripped)) {
-    const m = segment.match(/^(?:sudo\s+)?(cat|less|more|head|tail|bat|nl|strings|xxd|base64|source|\.|open|code|cp|scp|grep|rg|awk|sed)\b(.*)$/);
-    if (m && m[2].split(/\s+/).some((a) => isSecretEnvFile(a.replace(/^[<>]/, '')))) {
+  for (const segment of segments(unquote(raw))) {
+    const m = segment.match(/^(?:sudo\s+)?(cat|less|more|head|tail|bat|nl|strings|xxd|base64|source|\.|open|code|cp|scp|grep|rg|awk|sed)(\s.*)$/);
+    if (m && m[2].split(/\s+/).some(namesSecretEnvFile)) {
       return block('Reading an env file from the shell is blocked: it would print real keys into the transcript.');
     }
+  }
+  for (const segment of segments(stripped)) {
     if (/^(printenv|env|export\s+-p|set)\s*$/.test(segment)) {
       return block('Dumping the whole environment is blocked: it prints real keys. Check one non-secret variable by name, or use GET /health for integration flags.');
     }
@@ -149,12 +165,29 @@ function checkSecrets(raw, stripped) {
   return ALLOW;
 }
 
+const isLocalDbHost = (host) => {
+  const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
+  return h === '' || h.startsWith('/') || h.startsWith('$') || LOCAL_DB_HOSTS.has(h) || LOCAL_DB_HOSTS.has(`[${h}]`);
+};
+const hostedDb = (host) => block(`A database on ${host} is named in this command. Agents work against a local or disposable database only, never a hosted one.`);
+
 function checkDatabase(raw) {
-  for (const m of raw.matchAll(/\bpostgres(?:ql)?:\/\/[^\s'"@]*@([^\s'":/?]+|\[[^\]]+\])/gi)) {
-    const host = m[1].toLowerCase();
-    if (!LOCAL_DB_HOSTS.has(host)) {
-      return block(`A database URL for ${host} is in this command. Agents work against a local or disposable database only, never a hosted one.`);
-    }
+  // Connection URLs, with or without a user and password part.
+  for (const m of raw.matchAll(/\bpostgres(?:ql)?:\/\/([^\s'"`]*)/gi)) {
+    const authority = m[1].split(/[/?#]/)[0];
+    const hostPort = authority.slice(authority.lastIndexOf('@') + 1);
+    const host = hostPort.startsWith('[') ? hostPort.slice(0, hostPort.indexOf(']') + 1) : hostPort.split(':')[0];
+    if (!isLocalDbHost(host)) return hostedDb(host);
+  }
+  // PGHOST=…, host=… in a connection string, and -h/--host on the Postgres tools.
+  const plain = unquote(raw);
+  for (const m of plain.matchAll(/\b(?:PGHOST|host(?:addr)?)=([^\s;&|]+)/g)) {
+    if (!isLocalDbHost(m[1])) return hostedDb(m[1]);
+  }
+  for (const segment of segments(plain)) {
+    if (!/^(?:\w+=\S*\s+)*(psql|pg_dump|pg_dumpall|pg_restore|createdb|dropdb|pgbench)\b/.test(segment)) continue;
+    const m = segment.match(/\s(?:-h\s*|--host[=\s]\s*)([^\s-][^\s]*)/);
+    if (m && !isLocalDbHost(m[1])) return hostedDb(m[1]);
   }
   const tables = PROTECTED_TABLES.join('|');
   if (new RegExp(`\\b(DROP\\s+TABLE|TRUNCATE(\\s+TABLE)?|ALTER\\s+TABLE|DELETE\\s+FROM)\\s+(IF\\s+EXISTS\\s+)?(ONLY\\s+)?"?(public\\.)?(${tables})"?\\b`, 'i').test(raw)
@@ -201,6 +234,13 @@ function evaluate(toolName, toolInput = {}, options = {}) {
   if (toolName === 'Bash') return checkCommand(toolInput.command, ctx);
   if (['Read', 'Edit', 'Write', 'NotebookEdit'].includes(toolName)) {
     return checkFile(toolName, toolInput.file_path || toolInput.notebook_path);
+  }
+  if (toolName === 'Grep') {
+    // Searching inside an env file, or with a glob aimed at one, prints its lines.
+    const globs = String(toolInput.glob || '').split(/[,\s{}]+/);
+    if (toolName === 'Grep' && [toolInput.path, ...globs].some(namesSecretEnvFile)) {
+      return block('Searching env files is blocked: matches would print real keys. Use the variable names in DEPLOY.md instead.');
+    }
   }
   return ALLOW;
 }

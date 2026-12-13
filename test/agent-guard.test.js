@@ -40,11 +40,15 @@ test('git: pushes to main, force pushes and hook bypasses are blocked', () => {
   blocked('git config core.hooksPath /dev/null');
   blocked('git config --local core.hooksPath /dev/null');
   blocked('git branch -D main');
+  blocked('git push origin HEAD', 'main');
+  blocked('git push origin @', 'main');
+  blocked('git push -u origin HEAD:refs/heads/main');
 });
 
 test('git: normal branch work is allowed', () => {
   allowed('git push -u origin hel-1-example');
   allowed('git push');
+  allowed('git push -u origin HEAD');
   allowed('git push origin --delete hel-1-example');
   allowed('git push --force-with-lease origin hel-1-example');
   allowed('git fetch origin main -q && git merge origin/main');
@@ -77,6 +81,10 @@ test('secrets: env files and secret variables cannot be printed', () => {
   blocked('head -5 ~/Developer/maal/.env.production');
   blocked('source .env && node server.js');
   blocked('grep STRIPE .env.local');
+  blocked('cat ".env"');
+  blocked("cat '.env.production'");
+  blocked('cat .env*');
+  blocked('tail -n 3 "$PWD/.env"');
   blocked('printenv');
   blocked('env | grep KEY');
   blocked('echo $STRIPE_SECRET_KEY');
@@ -84,6 +92,8 @@ test('secrets: env files and secret variables cannot be printed', () => {
   blocked('printenv DATABASE_URL');
   blocked(`STRIPE_SECRET_KEY=${LIVE} node scripts/x.js`);
   allowed('cat .env.example');
+  allowed('cat ".env.example"');
+  allowed('git commit -m "Document the .env file guard"');
   allowed('[ -n "$STRIPE_SECRET_KEY" ] && echo set');
   allowed('grep -rn "STRIPE_SECRET_KEY" routes lib');
   allowed(`STRIPE_SECRET_KEY=${TESTKEY} npm test`);
@@ -94,6 +104,12 @@ test('secrets: env files and secret variables cannot be printed', () => {
 test('database: hosted databases and protected tables are off limits from the shell', () => {
   blocked(`psql ${PG}app:pw@ep-cool-name.ap-southeast-2.aws.neon.tech/maal -c "select 1"`);
   blocked(`DATABASE_URL=${PGQL}u:p@db.example.com:5432/maal npm run migrate`);
+  blocked(`psql ${PG}ep-cool-name.ap-southeast-2.aws.neon.tech/maal`);
+  blocked(`psql "${PG}db.example.com:5432/maal?sslmode=require"`);
+  blocked('psql -h db.example.com -U app maal');
+  blocked('pg_dump --host=db.example.com maal');
+  blocked('PGHOST=db.example.com psql maal');
+  blocked('psql "host=db.example.com dbname=maal user=app"');
   blocked('psql "$DATABASE_URL" -c "DROP TABLE users"');
   blocked('psql -h localhost maal_test -c "TRUNCATE transactions"');
   blocked('psql -h localhost maal_test -c "ALTER TABLE linked_accounts ADD COLUMN x int"');
@@ -102,6 +118,11 @@ test('database: hosted databases and protected tables are off limits from the sh
   allowed(`psql ${PG}postgres:postgres@127.0.0.1/maal_test -c "select count(*) from goals"`);
   allowed('psql -h localhost maal_test -c "DROP TABLE IF EXISTS scratch_users_copy"');
   allowed('grep -rn "DELETE FROM transactions" db');
+  allowed(`psql ${PG}localhost/maal_test -c "select 1"`);
+  allowed('psql -h localhost -U postgres maal_test -c "select 1"');
+  allowed('PGHOST=127.0.0.1 psql maal_test');
+  allowed('psql "$DATABASE_URL" -c "select 1"');
+  allowed('psql --help');
   allowed(`cat > docs/x.md <<'EOF'\nExample: ${PG}user:pass@db.example.com/maal\nEOF`);
 });
 
@@ -130,6 +151,12 @@ test('file tools: env files are closed, templates and code are open', () => {
   assert.equal(evaluate('Write', { file_path: '/repo/.git/hooks/pre-commit' }).block, true);
   assert.equal(evaluate('Read', { file_path: '/repo/.git/hooks/pre-commit' }).block, false);
   assert.equal(evaluate('Grep', { pattern: 'x' }).block, false);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', path: 'routes' }).block, false);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', path: '/repo/.env' }).block, true);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '.env*' }).block, true);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '**/.env.production' }).block, true);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', glob: '*.js' }).block, false);
+  assert.equal(evaluate('Grep', { pattern: 'KEY', path: '/repo/.env.example' }).block, false);
 });
 
 test('hook contract: exit 2 with a reason when blocked, exit 0 otherwise', () => {
@@ -145,7 +172,7 @@ test('hook contract: exit 2 with a reason when blocked, exit 0 otherwise', () =>
 test('settings.json wires the guard for shell and file tools', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.claude', 'settings.json'), 'utf8'));
   const [entry] = settings.hooks.PreToolUse;
-  for (const tool of ['Bash', 'Read', 'Edit', 'Write']) assert.ok(entry.matcher.split('|').includes(tool), tool);
+  for (const tool of ['Bash', 'Read', 'Edit', 'Write', 'Grep']) assert.ok(entry.matcher.split('|').includes(tool), tool);
   assert.match(entry.hooks[0].command, /\$CLAUDE_PROJECT_DIR\/\.claude\/guards\/agent-guard\.js/);
   assert.ok(settings.permissions.deny.includes('Read(./.env)'));
 });
