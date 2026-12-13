@@ -14,8 +14,9 @@ const {
   setOtp, findUserByOtp, clearOtp,
   resetFailedAttempts, recordLogin,
   markEmailVerified,
-  incrementOtpAttempts, resetOtpAttempts, getOtpLockStatus,
 } = require('../db/users');
+const otpLockoutDb = require('../db/otp-lockout');
+const { hashIp, lockMessage } = require('../lib/otp-lockout');
 
 const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
@@ -280,19 +281,19 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     return renderOtp(req, res, { email: email || '', error: 'Please enter the 6-digit code.' });
   }
 
-  // Brute-force lock: look up user by email first, check lock status
+  // HEL-235 brute-force lock: every guess is reserved per (account, network)
+  // before the code is checked, with a higher account-wide daily ceiling, so a
+  // stranger cannot lock the real owner out from another network.
   const userForLock = await findUserByEmail(email).catch(() => null);
   if (userForLock) {
-    const lockStatus = await getOtpLockStatus(userForLock.id);
-    if (lockStatus?.otp_locked_until && new Date(lockStatus.otp_locked_until) > new Date()) {
-      const mins = Math.ceil((new Date(lockStatus.otp_locked_until) - Date.now()) / 60000);
-      return renderOtp(req, res, { email, error: `Too many failed attempts. Try again in ${mins} minute(s).` });
+    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(getIp(req)));
+    if (!reserved.allowed) {
+      return renderOtp(req, res, { email, error: lockMessage(reserved.retryAt) });
     }
   }
 
   const user = await findUserByOtp(email, code.trim());
   if (!user) {
-    if (userForLock) await incrementOtpAttempts(userForLock.id);
     return renderOtp(req, res, { email, error: 'Invalid or expired code. Check your email or request a new code.' });
   }
 
@@ -303,7 +304,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Sign in with your password first, then enter the code we email you.' });
   }
 
-  await resetOtpAttempts(user.id);
+  await otpLockoutDb.clearOtpFailures(user.id);
   await markEmailVerified(user.id);
   await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
@@ -349,7 +350,8 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-      await resetOtpAttempts(user.id);
+      // HEL-235: resending must not clear failed guesses, or a stranger could
+      // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp);
     }
   } catch (e) {
