@@ -1,0 +1,15 @@
+<%# Title, description, canonical and Open Graph tags for an indexable public page.
+    Locals: title, path, description (optional), ogDescription (optional).
+    The origin mirrors SITE_ORIGIN in lib/seo.js (test/seo.test.js keeps them in step). %>
+<% const seoUrl = 'https://www.hellomaal.com' + path; const seoOg = locals.ogDescription || locals.description; %>
+  <title><%= title %></title>
+<% if (locals.description) { %>  <meta name="description" content="<%= description %>">
+<% } %>  <link rel="canonical" href="<%= seoUrl %>">
+  <meta property="og:title" content="<%= title %>">
+<% if (seoOg) { %>  <meta property="og:description" content="<%= seoOg %>">
+<% } %>  <meta property="og:url" content="<%= seoUrl %>">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Maal">
+  <meta property="og:image" content="https://www.hellomaal.com/images/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://www.hellomaal.com/images/og.png">
