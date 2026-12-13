@@ -494,8 +494,7 @@
       if (data.emailed) {
         title = 'Check your inbox.';
         body = 'Your Maal Score is on its way.';
-        if (data.confirmationPending) body += ' To join the waitlist, click the confirm link inside that email. You\'re on the list once you do.';
-        else if (data.confirmed) body += ' You\'re already on the waitlist.';
+        if (data.waitlisted) body += ' If that email has a confirm link, click it to finish joining the waitlist.';
       } else {
         title = 'We couldn\'t email you just now.';
         body = 'Check your inbox for an earlier email from us, or try again a little later.';

@@ -44,6 +44,18 @@ export function handleUnauthenticated() {
 
 // ── Auth ───────────────────────────────────────────────────────────────────
 
+// Advisor composer drafts (maal_draft_<thread>) and queued first messages
+// (maal_autosend_<thread>) live in localStorage; on a shared browser the next
+// person could read them, so sign-out wipes them. Every sign-out button goes
+// through supabase.auth.signOut(), so this is the one place that needs it.
+export function clearAdvisorLocalState() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("maal_draft_") || key.startsWith("maal_autosend_")) localStorage.removeItem(key);
+    }
+  } catch { /* storage unavailable */ }
+}
+
 export const supabaseAuth = {
   async getSession(): Promise<{ data: { session: Session | null } }> {
     if (_session) return { data: { session: _session } };
@@ -107,6 +119,7 @@ export const supabaseAuth = {
     } catch (e) {
       return { error: { message: e instanceof Error ? e.message : "Network error" } };
     }
+    clearAdvisorLocalState();
     _session = null;
     notifyListeners("SIGNED_OUT");
     return { error: null };

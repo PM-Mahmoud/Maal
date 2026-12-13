@@ -441,8 +441,11 @@ router.put('/v1/advisor/memory', async (req, res) => {
   try {
     const memoryDb = require('../db/advisor-memory');
     const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
-    if (typeof d.memory === 'string') await memoryDb.saveMemory(req.session.userId, d.memory);
-    if (typeof d.customInstructions === 'string') await memoryDb.setCustomInstructions(req.session.userId, d.customInstructions);
+    // Both fields are injected into the model prompt, so apply the same
+    // redaction as the model-synthesised memory (account numbers, BSBs, $ amounts).
+    const { redactSensitive } = require('../services/advisor-memory');
+    if (typeof d.memory === 'string') await memoryDb.saveMemory(req.session.userId, redactSensitive(d.memory));
+    if (typeof d.customInstructions === 'string') await memoryDb.setCustomInstructions(req.session.userId, redactSensitive(d.customInstructions));
     res.json({ ok: true });
   } catch (e) {
     console.error('/api/v1/advisor/memory PUT error:', safeError(e));
