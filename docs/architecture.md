@@ -66,3 +66,27 @@ Stripe Checkout (`routes/billing.js`), test mode by default. Webhook uses
 `express.raw({ type: 'application/json' })` + `stripe.webhooks.constructEvent()` — this is
 the one place a raw (non-JSON-parsed) body is required; do not wrap it in the global
 `express.json()` middleware.
+
+### Consistency and idempotency (HEL-243)
+
+Strongly consistent, written in the request or webhook that causes them: the
+member's plan, Stripe customer id, referral counts and rewards, usage quotas,
+and account balances and transactions once imported. These must never be
+double-counted, so each write is either an upsert on a natural key or guarded
+by a key:
+
+- Stripe webhooks: one row per event id in `stripe_webhook_events`
+  (`db/stripe-events.js`). A redelivery is acknowledged without running the
+  handler; a delivery that overlaps one in flight gets 409 so Stripe retries.
+- Checkout: `checkoutIdempotencyKey()` in `routes/billing.js` sends Stripe a
+  key built from the session parameters and the current minute.
+- Bank-feed imports: `Idempotency-Key` header → `import_runs.request_key`,
+  `background_jobs.idempotency_key`, and transaction upserts on the provider id.
+
+Ask Maal chat is rate limited per user by a token bucket (`lib/token-bucket.js`,
+wired as `aiLimiter`): a burst of 20, refilling at 20 a minute. Buckets live in
+process memory, so the limit is per instance and resets on deploy; the monthly
+plan quota in PostgreSQL is the durable cap.
+
+Eventually consistent, safe to be minutes behind: Maal Score snapshots, daily
+net-worth snapshots, advisor memory, digests, radar runs and analytics.

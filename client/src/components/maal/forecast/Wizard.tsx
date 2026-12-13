@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowLeft, ChartSpline, ChevronRight, CalendarHeart, Gauge, Info, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
+import { usePrivacy } from "@/components/maal/home/prefs";
 import { getSpendingSettings } from "@/components/maal/spending/settings/api";
 import { getReportTransactions } from "@/components/maal/spending/reports/api";
 import { cashFlowByPeriod } from "../../../../../shared/spending-reports.mjs";
@@ -286,6 +287,7 @@ function useMonthlyExpenses(asOf: string) {
 
 function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<ForecastSettings>) => void; onNext: () => void }) {
   const asOf = new Date().toISOString().slice(0, 10);
+  const privacy = usePrivacy();
   const { months, loading } = useMonthlyExpenses(asOf);
   const withData = months.filter((m) => m.expenses > 0);
   const total = withData.reduce((a, m) => a + m.expenses, 0);
@@ -303,9 +305,9 @@ function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partia
         ) : (
           <>
             <div className="fw-bars-head"><strong>Last 12 months</strong><span className="mh-muted">{label(months[0].key)} – {label(months[months.length - 1].key)}</span></div>
-            <div className="fw-bars" role="img" aria-label={`Monthly expenses over the last 12 months, average ${aud(avg)}`}>
+            <div className="fw-bars" role="img" aria-label={privacy ? "Monthly expenses over the last 12 months: amounts hidden" : `Monthly expenses over the last 12 months, average ${aud(avg)}`}>
               {months.map((m) => (
-                <div key={m.key} className="fw-bar"><span style={{ height: `${Math.max(2, (m.expenses / max) * 100)}%` }} title={`${label(m.key)}: ${aud(m.expenses)}`} /><small>{label(m.key).slice(0, 1)}</small></div>
+                <div key={m.key} className="fw-bar"><span style={{ height: `${Math.max(2, (m.expenses / max) * 100)}%` }} title={privacy ? label(m.key) : `${label(m.key)}: ${aud(m.expenses)}`} /><small>{label(m.key).slice(0, 1)}</small></div>
               ))}
             </div>
             <dl className="fw-totals"><div><dt>Total expenses</dt><dd className="mh-amount">{aud(total)}</dd></div><div><dt>Average per month</dt><dd className="mh-amount">{aud(avg)}</dd></div></dl>
