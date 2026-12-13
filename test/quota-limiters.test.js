@@ -28,7 +28,7 @@ test('radarEvaluateLimiter caps manual evaluations per user (6), not across user
   } finally { a.close(); b.close(); }
 });
 
-test('aiLimiter caps Ask Maal chat per user (20 a minute), not across users', async () => {
+test('aiLimiter is a token bucket per user: a burst of 20, then refused, not across users', async () => {
   const a = await hit(limiters.aiLimiter, 201);
   const b = await hit(limiters.aiLimiter, 202);
   try {
