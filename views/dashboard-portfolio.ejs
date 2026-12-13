@@ -316,7 +316,7 @@
   </form>
 </div>
 
-<script>
+<script nonce="<%= locals.cspNonce || '' %>">
 document.addEventListener('DOMContentLoaded', function() {
   // Toggle active class on radio change
   document.querySelectorAll('#risk-toggle .toggle-btn').forEach(function(label) {

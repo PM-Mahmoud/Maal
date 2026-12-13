@@ -21,7 +21,7 @@ const port = process.env.PORT || 3000;
 const queryMetrics = require('./db/query-metrics');
 if (queryMetrics.enabled) app.use('/api', queryMetrics.beginRequest);
 
-// ─── Security headers (Helmet + report-only strict CSP + CSRF guard) ───────
+// ─── Security headers (Helmet + nonce-based CSP + CSRF guard) ───────
 // See lib/security-headers.js for what each piece does and why.
 require('./lib/security-headers').applySecurityHeaders(app, {
   reportLimiter: require('./lib/rate-limiters').cspReportLimiter,
@@ -299,7 +299,7 @@ app.get('/about', (req, res) => {
 app.get('/ai-transparency', (req, res) => {
   const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('ai-transparency', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || ''),
+    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
