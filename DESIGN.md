@@ -37,7 +37,7 @@ Use the tokens, never the hex values, inside the app. Tokens are set on `.mh` an
 | Gain | `--mh-good` | `#007758` | `#2FC197` |
 | Loss | `--mh-bad` | `#D14343` | `#F07171` |
 | Single-series chart line | `--mh-chart` | `#2196E0` | `#3AA5EC` |
-| Ask Maal (AI) accent | `--mh-spark` | `#6B49DC` | `#A894FF` |
+| Ask HelloMaal (AI) accent | `--mh-spark` | `#6B49DC` | `#A894FF` |
 
 Landing and welcome pages use the matching `--v2-*` set, with one accent: `--v2-accent` `#0F8FA6` (light) for links, focus rings and small highlights.
 
@@ -142,7 +142,7 @@ A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white
 
 ## Brand
 
-- **Name:** HelloMaal for the company and domain; the product and logo read "maal", lowercase.
+- **Name:** HelloMaal for the company, the product and the domain. Never write "Maal" alone in copy. The logo wordmark still reads "maal", lowercase, until HEL-199 replaces it.
 - **Logo:** the `MaalLogo` component (`client/src/components/maal/MaalLogo.tsx`), a lowercase wordmark with eyes on the tip of the "l". Its ink follows the surrounding text colour, so it is near-black on light and off-white on dark; the eyes stay white with ink pupils. `MaalMark` is the compact mark. Static files: `public/logo.svg`, `public/favicon.png`.
 - **Do not** recolour, stretch, outline or rotate the logo, or place it on a photo without a plain backing.
 - **Brand colours:** page `#F8F9F6`, ink `#020109`, white, and teal `#0F8FA6` as the single accent.
