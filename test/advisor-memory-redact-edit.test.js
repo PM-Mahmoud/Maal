@@ -1,5 +1,5 @@
 'use strict';
-// Manual edits to advisor memory / custom instructions are redacted before
+// Manual edits to advisor memory are redacted before (custom instructions are kept as typed)
 // they reach the database (they are injected into the model prompt).
 
 const assert = require('node:assert/strict');
@@ -35,12 +35,10 @@ test('manual memory edit: account number, BSB and dollar balance are redacted be
   assert.match(t, /Prefers brevity/);
 });
 
-test('custom instructions are redacted too, including the { data } body shape', async () => {
-  const r = await run({ data: { customInstructions: 'Always show the maths. My card is 4111 1111 1111 1111 and I have $9,000.' } });
-  const t = r.saved.instructions.text;
-  assert.ok(!/4111/.test(t), t);
-  assert.ok(!/9,000/.test(t), t);
-  assert.match(t, /Always show the maths/);
+test('custom instructions are saved as typed, including the { data } body shape', async () => {
+  const text = 'Always show the maths. My monthly budget is $500.';
+  const r = await run({ data: { customInstructions: text } });
+  assert.equal(r.saved.instructions.text, text);
   assert.equal(r.saved.memory, undefined);
 });
 
