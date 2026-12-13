@@ -137,7 +137,7 @@
   Consult a licensed financial adviser for personal guidance.
 </p>
 
-<script>
+<script nonce="<%= locals.cspNonce || '' %>">
 (function () {
   // ─── Fan chart ─────────────────────────────────────────────────────────────
   const yearByYear = <%- JSON.stringify(projection.yearByYear) %>;

@@ -9,8 +9,8 @@
   <title><%= pageTitle %> — Maal</title>
   <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/app.css">
-  <script src="/js/app.js" defer></script>
-  <script>
+  <script src="/js/app.js" defer nonce="<%= locals.cspNonce || '' %>"></script>
+  <script nonce="<%= locals.cspNonce || '' %>">
     (function() {
       try {
         var t = localStorage.getItem('maal-theme') || 'light';
@@ -420,7 +420,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg>
   </button>
 
-  <script>
+  <script nonce="<%= locals.cspNonce || '' %>">
   document.addEventListener('DOMContentLoaded', function() {
     // Portfolio collapsible
     var portfolioToggle = document.getElementById('portfolio-toggle');

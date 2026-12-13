@@ -1,8 +1,9 @@
 'use strict';
 // Deterministic tests for lib/security-headers.js (the exact config server.js
 // applies). Loopback server only; no database or network.
-//  - enforced CSP keeps its allowlist and lets the Stripe Checkout redirect through
-//  - report-only CSP carries a fresh nonce per response; the shell gets it stamped
+//  - enforced CSP is nonce-based (no 'unsafe-inline' in script-src), keeps its
+//    other allowlists and lets the Stripe Checkout redirect through
+//  - the nonce is fresh per response; the shell gets it stamped
 //  - Permissions-Policy present; X-Powered-By gone
 //  - cross-site browser writes are refused, everything else passes
 //  - CSP reports are summarised without query strings
@@ -38,18 +39,24 @@ async function run() {
       const res = await fetch(base + '/page');
       const csp = res.headers.get('content-security-policy');
       assert.match(csp, /form-action 'self' https:\/\/checkout\.stripe\.com/);
-      assert.match(csp, /script-src 'self' 'unsafe-inline' https:\/\/cdn\.jsdelivr\.net https:\/\/js\.stripe\.com/);
       assert.match(csp, /frame-ancestors 'self'/);
       assert.match(csp, /object-src 'none'/);
+      assert.match(csp, /base-uri 'none'/);
+      assert.match(csp, /report-uri \/csp-report/);
+      assert.match(csp, /report-to csp-endpoint/);
+      assert.strictEqual(res.headers.get('content-security-policy-report-only'), null);
     }],
-    ['report-only CSP uses a fresh nonce that matches res.locals.cspNonce', async () => {
+    ['enforced script-src is nonce-based: fresh per request, matches res.locals.cspNonce, no unsafe-inline', async () => {
       const a = await fetch(base + '/page');
       const b = await fetch(base + '/page');
       const nonceA = await a.text();
-      const ro = a.headers.get('content-security-policy-report-only');
-      assert.ok(ro.includes(`'nonce-${nonceA}'`), ro);
-      assert.match(ro, /'strict-dynamic'/);
-      assert.match(ro, /report-uri \/csp-report/);
+      const csp = a.headers.get('content-security-policy');
+      const scriptSrc = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src '));
+      assert.ok(scriptSrc.includes(`'nonce-${nonceA}'`), scriptSrc);
+      assert.match(scriptSrc, /'strict-dynamic'/);
+      assert.ok(!scriptSrc.includes("'unsafe-inline'"), scriptSrc);
+      assert.ok(!scriptSrc.includes("'unsafe-eval'"), scriptSrc);
+      assert.match(csp, /script-src-attr 'none'/);
       assert.notStrictEqual(nonceA, await b.text());
       assert.match(a.headers.get('reporting-endpoints'), /csp-endpoint="\/csp-report"/);
     }],
@@ -64,7 +71,7 @@ async function run() {
     ['the React shell gets the nonce on every <script> and is not cached stale', async () => {
       const res = await fetch(base + '/shell');
       const html = await res.text();
-      const nonce = res.headers.get('content-security-policy-report-only').match(/'nonce-([^']+)'/)[1];
+      const nonce = res.headers.get('content-security-policy').match(/'nonce-([^']+)'/)[1];
       assert.strictEqual(html.split(`<script nonce="${nonce}"`).length - 1, 2, html);
       assert.ok(html.includes('<noscript>'), 'only <script> tags are touched');
       assert.strictEqual(res.headers.get('cache-control'), 'no-cache');

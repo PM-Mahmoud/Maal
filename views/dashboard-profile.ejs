@@ -171,7 +171,7 @@
   <button type="button" class="btn btn-danger-soft btn-sm" id="delete-account-btn">Delete my account</button>
 </div>
 
-<script>
+<script nonce="<%= locals.cspNonce || '' %>">
   document.getElementById('delete-account-btn') && document.getElementById('delete-account-btn').addEventListener('click', function() {
     if (confirm('Are you sure you want to delete your account? This is irreversible.')) {
       if (confirm('Really delete? All your data will be permanently removed.')) {
