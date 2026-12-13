@@ -379,6 +379,17 @@ html:not(.dark) .mh-bar { background: #EDEEEA; }
 /* ---------- Privacy mode ---------- */
 html[data-privacy="on"] .mh-amount { filter: blur(9px); user-select: none; }
 html[data-privacy="on"] .mh-amount:hover { filter: blur(9px); }
+/* Blur alone leaves the figure in the page text, so screen readers still read
+   it (HEL-237). Hide the real text (visibility also removes it from the
+   accessibility tree) and blur a stand-in word instead: it looks the same and
+   is announced as "Hidden". The zero-specificity position rule sits in the
+   base layer so any position an amount already has wins. */
+html[data-privacy="on"] .mh-amount:not(input) { visibility: hidden; }
+html[data-privacy="on"] .mh-amount:not(input)::after {
+  content: "Hidden"; visibility: visible; position: absolute; inset: 0;
+  overflow: hidden; white-space: nowrap; text-align: inherit;
+}
+@layer base { :where(html[data-privacy="on"] .mh-amount:not(input)) { position: relative; } }
 /* Small figures (calendar days, transaction rows, deltas) get a lighter blur so
    it doesn't bleed into neighbouring cells. */
 html[data-privacy="on"] .mh-day .mh-amount,
