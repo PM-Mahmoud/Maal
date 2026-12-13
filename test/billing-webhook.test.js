@@ -18,8 +18,10 @@ const express = require('express');
 // users: id → { plan, stripe_customer_id }
 const users = new Map();
 const planCalls = [];
+let failNextPlanWrite = false;
 const usersStub = {
   setUserPlan: async (id, plan) => {
+    if (failNextPlanWrite) { failNextPlanWrite = false; throw new Error('database unavailable'); }
     planCalls.push([Number(id), plan]);
     const u = users.get(Number(id));
     if (u) u.plan = plan;
@@ -49,16 +51,36 @@ const poolStub = {
     throw new Error('Unexpected query in test: ' + sql);
   },
 };
+let renewalsCounted = 0;
 const referralsStub = {
   onPaid: async () => {},
-  onRenewalPaid: async () => {},
+  onRenewalPaid: async () => { renewalsCounted++; },
   onRefund: async () => {},
+};
+
+// In-memory stand-in for db/stripe-events.js with the same contract (HEL-243).
+// The real SQL is covered by test/stripe-events-db.test.js against PostgreSQL.
+const eventRows = new Map(); // event id → { processed, inFlight }
+let eventStoreDown = false;
+const stripeEventsStub = {
+  claimEvent: async (id) => {
+    if (eventStoreDown) throw new Error('relation "stripe_webhook_events" does not exist');
+    const row = eventRows.get(id);
+    if (!row) { eventRows.set(id, { processed: false, inFlight: true }); return 'claimed'; }
+    if (row.processed) return 'duplicate';
+    if (row.inFlight) return 'in_progress';
+    row.inFlight = true;
+    return 'claimed';
+  },
+  markProcessed: async (id) => { Object.assign(eventRows.get(id), { processed: true, inFlight: false }); },
+  releaseEvent: async (id) => { eventRows.get(id).inFlight = false; },
 };
 
 // Fake Stripe: events are the JSON body; the signature must be 'good'.
 const subscriptions = new Map(); // id → subscription object
 const sessions = new Map();      // id → checkout session object
 const checkoutCreates = [];
+const checkoutOptions = [];
 function fakeStripe() {
   return {
     webhooks: {
@@ -79,7 +101,7 @@ function fakeStripe() {
     },
     checkout: {
       sessions: {
-        create: async (params) => { checkoutCreates.push(params); return { id: 'cs_new', url: 'https://checkout.stripe.test/cs_new', customer: params.customer || null }; },
+        create: async (params, options) => { checkoutCreates.push(params); checkoutOptions.push(options); return { id: 'cs_new', url: 'https://checkout.stripe.test/cs_new', customer: params.customer || null }; },
         retrieve: async (id) => sessions.get(id),
       },
     },
@@ -93,6 +115,7 @@ function cache(rel, exports) {
 }
 cache('../db/users.js', usersStub);
 cache('../db/pool.js', poolStub);
+cache('../db/stripe-events.js', stripeEventsStub);
 cache('../services/referrals.js', referralsStub);
 require.cache[require.resolve('stripe')] = {
   id: 'stripe', filename: require.resolve('stripe'), loaded: true, exports: fakeStripe,
@@ -151,7 +174,8 @@ function invoice(customer, subscriptionId, { legacy = false, billing_reason = 's
 
 function reset() {
   users.clear(); subscriptions.clear(); sessions.clear();
-  planCalls.length = 0; checkoutCreates.length = 0;
+  planCalls.length = 0; checkoutCreates.length = 0; checkoutOptions.length = 0;
+  eventRows.clear(); eventStoreDown = false; failNextPlanWrite = false; renewalsCounted = 0;
 }
 
 let passed = 0;
@@ -364,6 +388,98 @@ async function test(name, fn) {
     assert.strictEqual(f(sub('s', 'c', 'active', { amount: 999, metadata: { plan: 'MAX' } })), 'max');
     assert.strictEqual(f(sub('s', 'c', 'active', { metadata: { plan: 'free' } })), 'member', 'metadata only counts if it names a plan');
     assert.strictEqual(f(null), null);
+  });
+
+  console.log('\nbilling webhook: each event id is handled once (HEL-243)');
+
+  const renewal = (id) => ({ id, type: 'invoice.payment_succeeded', data: { object: invoice('cus_60', 'sub_60') } });
+  const member60 = () => {
+    users.set(60, { plan: 'member', stripe_customer_id: 'cus_60' });
+    subscriptions.set('sub_60', sub('sub_60', 'cus_60', 'active'));
+  };
+
+  await test('a redelivered event is acknowledged without running the handler again', async () => {
+    member60();
+    const first = await sendEvent(app, renewal('evt_dup'));
+    assert.strictEqual(first.status, 200);
+    assert.strictEqual(renewalsCounted, 1);
+    const callsAfterFirst = planCalls.length;
+    const again = await sendEvent(app, renewal('evt_dup'));
+    assert.strictEqual(again.status, 200);
+    assert.deepStrictEqual(again.json, { received: true, duplicate: true });
+    assert.strictEqual(renewalsCounted, 1, 'the renewal must not be counted twice');
+    assert.strictEqual(planCalls.length, callsAfterFirst, 'no second plan write');
+  });
+
+  await test('a different event id for the same invoice is still handled', async () => {
+    member60();
+    await sendEvent(app, renewal('evt_a'));
+    await sendEvent(app, renewal('evt_b'));
+    assert.strictEqual(renewalsCounted, 2);
+  });
+
+  await test('a failed handler returns 500 and the retry of the same event is handled', async () => {
+    member60();
+    failNextPlanWrite = true;
+    const failedTry = await sendEvent(app, renewal('evt_retry'));
+    assert.strictEqual(failedTry.status, 500);
+    assert.strictEqual(renewalsCounted, 0);
+    const retry = await sendEvent(app, renewal('evt_retry'));
+    assert.strictEqual(retry.status, 200);
+    assert.deepStrictEqual(retry.json, { received: true }, 'the retry runs the handler; it is not a duplicate');
+    assert.strictEqual(renewalsCounted, 1);
+  });
+
+  await test('an event already being handled is refused with 409 so Stripe retries', async () => {
+    member60();
+    eventRows.set('evt_busy', { processed: false, inFlight: true });
+    const r = await sendEvent(app, renewal('evt_busy'));
+    assert.strictEqual(r.status, 409);
+    assert.strictEqual(renewalsCounted, 0);
+    assert.strictEqual(planCalls.length, 0);
+  });
+
+  await test('the event store being down does not stop the event being handled', async () => {
+    member60();
+    eventStoreDown = true;
+    const r = await sendEvent(app, renewal('evt_nostore'));
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(renewalsCounted, 1);
+  });
+
+  await test('a forged event never reaches the event store', async () => {
+    const r = await sendEvent(app, renewal('evt_forged'), 'forged');
+    assert.strictEqual(r.status, 400);
+    assert.strictEqual(eventRows.size, 0);
+  });
+
+  console.log('\nbilling checkout: idempotency key (HEL-243)');
+
+  const checkout = (userId) => request(makeApp({ userId, email: 'member@example.test' }), 'POST', '/billing/checkout', {
+    body: 'plan=member', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+
+  await test('a double-clicked checkout sends Stripe the same idempotency key', async () => {
+    users.set(70, { plan: 'free', stripe_customer_id: null });
+    const realNow = Date.now;
+    Date.now = () => 1_800_000_030_000; // fixed, mid-window
+    try { await checkout(70); await checkout(70); } finally { Date.now = realNow; }
+    assert.strictEqual(checkoutOptions.length, 2);
+    assert.match(checkoutOptions[0].idempotencyKey, /^checkout-[0-9a-f]{64}$/);
+    assert.strictEqual(checkoutOptions[0].idempotencyKey, checkoutOptions[1].idempotencyKey);
+  });
+
+  await test('the key differs per member, per parameter set and per minute', async () => {
+    const key = billing.checkoutIdempotencyKey;
+    const t = 1_800_000_030_000;
+    const a = { metadata: { userId: '1', plan: 'member' }, line_items: [{ price_data: { unit_amount: 4999 } }] };
+    const b = { metadata: { userId: '2', plan: 'member' }, line_items: [{ price_data: { unit_amount: 4999 } }] };
+    const c = { metadata: { userId: '1', plan: 'member' }, line_items: [{ price_data: { unit_amount: 499 } }] };
+    assert.strictEqual(key(a, t), key(a, t + 20_000), 'same minute, same key');
+    assert.notStrictEqual(key(a, t), key(b, t), 'another member');
+    assert.notStrictEqual(key(a, t), key(c, t), 'another price');
+    assert.notStrictEqual(key(a, t), key(a, t + 60_000), 'a later attempt starts fresh');
+    assert.ok(!key(a, t).includes('member'), 'the key is a hash, not readable parameters');
   });
 
   console.log(`\n${passed} passed, ${failed} failed\n`);
