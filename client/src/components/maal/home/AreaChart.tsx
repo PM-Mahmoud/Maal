@@ -69,13 +69,13 @@ export function AreaChart({
   }, [tapped]);
 
   function onMove(e: PointerEvent<HTMLDivElement>) {
-    if (!geo || !wrap.current) return;
+    if (!geo || !wrap.current || privacy) return; // no read-out while amounts are hidden
     const rect = wrap.current.getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (e.clientX - rect.left) / (rect.width - GUTTER_PX)));
     setHover(Math.round(f * (points.length - 1)));
   }
   // The index can outlive a shorter series (range change), so clamp it.
-  const hi = geo && hover !== null ? Math.min(hover, points.length - 1) : null;
+  const hi = geo && hover !== null && !privacy ? Math.min(hover, points.length - 1) : null;
   const hp = hi !== null ? points[hi] : null;
   const hf = hi !== null ? hi / (points.length - 1) : 0;
   const plotLeft = (f: number) => `calc((100% - ${GUTTER_PX}px) * ${f})`;
@@ -103,7 +103,10 @@ export function AreaChart({
         {[0.02, 0.25, 0.5, 0.75, 0.98].map((f) => (
           <line key={f} x1="0" x2={W} y1={f * H} y2={f * H} stroke="var(--mh-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
         ))}
-        {geo ? (
+        {geo && privacy ? (
+          // Privacy mode: a flat line, so the shape gives nothing away (HEL-237).
+          <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--mh-chart)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        ) : geo ? (
           <>
             <path d={geo.area} fill={`url(#mh-fill-${gid})`} />
             <path d={geo.line} fill="none" stroke="var(--mh-chart)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
@@ -121,7 +124,7 @@ export function AreaChart({
           {hp ? (
             <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(hf), top: geo.y(hp.value) }} />
           ) : (
-            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: geo.lastY }} />
+            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: privacy ? H / 2 : geo.lastY }} />
           )}
           {geo.ticks.map((t) => (
             <span key={t.y} aria-hidden className="mh-amount" style={{

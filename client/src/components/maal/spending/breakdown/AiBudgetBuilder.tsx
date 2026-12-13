@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePrivacy } from "@/components/maal/home/prefs";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, CircleCheck, PieChart, Sparkles, X } from "lucide-react";
 import { potentialSavings, type Suggestion, type SuggestFact } from "../../../../../../shared/spending-breakdown.mjs";
@@ -288,10 +289,13 @@ function ruleWhy(s: Suggestion): ReactNode[] {
 
 /** Spending per month reviewed, with the suggested budget as a dashed line. */
 function MonthsChart({ s }: { s: Suggestion }) {
+  const privacy = usePrivacy();
   const max = Math.max(s.suggested, ...s.months.map((m) => m.expenses), 1) * 1.15;
   const y = (v: number) => 100 - (v / max) * 100;
   return (
-    <div className="bd-ai-chart" role="img" aria-label={`Monthly spending: ${s.months.map((m) => `${monthLabel(m.year, m.month, "short")} ${aud(m.expenses)}`).join(", ")}. Suggested budget ${aud(s.suggested)}.`}>
+    <div className="bd-ai-chart" role="img" aria-label={privacy
+      ? "Monthly spending and a suggested budget: amounts hidden"
+      : `Monthly spending: ${s.months.map((m) => `${monthLabel(m.year, m.month, "short")} ${aud(m.expenses)}`).join(", ")}. Suggested budget ${aud(s.suggested)}.`}>
       <div className="bd-ai-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {s.months.map((m, i) => {

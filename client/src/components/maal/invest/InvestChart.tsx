@@ -30,6 +30,9 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
   const H = height;
   const pad = 10;
   const drawn = lines.filter((l) => l.points.length > 1);
+  // Privacy mode: balances draw as a flat line so the shape gives nothing away
+  // (HEL-237). Compare mode is percentages only, so it stays.
+  const flat = privacy && mode === "value";
 
   const geo = useMemo(() => {
     if (!drawn.length) return null;
@@ -68,7 +71,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
   }, [tapped]);
 
   function onMove(e: PointerEvent<HTMLDivElement>) {
-    if (!geo || !wrap.current) return;
+    if (!geo || !wrap.current || flat) return; // no read-out while amounts are hidden
     const rect = wrap.current.getBoundingClientRect();
     const plotW = rect.width - AXIS_PX;
     const f = Math.min(1, Math.max(0, (e.clientX - rect.left) / plotW));
@@ -77,7 +80,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
 
   // Nearest point at or before the hovered time, per line.
   const tip = useMemo(() => {
-    if (hover === null || !geo) return null;
+    if (hover === null || !geo || flat) return null;
     const rows = drawn.map((l) => {
       let best = l.points[0];
       for (const p of l.points) { if (ts(p.date) <= hover + 43200000) best = p; else break; }
@@ -85,7 +88,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
     });
     const anchor = rows[0].p;
     return { rows, date: anchor.date, left: (geo.x(ts(anchor.date)) / W) * 100 };
-  }, [hover, geo, drawn]);
+  }, [hover, geo, drawn, flat]);
 
   const fmt = (v: number) => (mode === "compare" ? pct(v, true) : aud(v));
   const first = drawn[0]?.points[0];
@@ -111,7 +114,10 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
         {geo && mode === "compare" && (
           <line x1="0" x2={W} y1={geo.zero} y2={geo.zero} stroke="var(--mh-line-strong)" vectorEffect="non-scaling-stroke" />
         )}
-        {geo?.paths.map((p, i) => (
+        {geo && flat && (
+          <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--iv-line)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+        )}
+        {!flat && geo?.paths.map((p, i) => (
           <g key={p.key}>
             {mode === "value" && i === 0 && <path d={p.area} fill={`url(#iv-fill-${gid})`} />}
             <path d={p.d} fill="none" stroke={mode === "value" ? "var(--iv-line)" : p.colour}
@@ -131,7 +137,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
       )}
       {geo && last && !tip && (
         <span className="iv-dot" aria-hidden style={{
-          left: `calc((100% - ${AXIS_PX}px) * ${geo.x(ts(last.date)) / W})`, top: geo.y(last.v),
+          left: `calc((100% - ${AXIS_PX}px) * ${geo.x(ts(last.date)) / W})`, top: flat ? H / 2 : geo.y(last.v),
           background: mode === "value" ? "var(--iv-line)" : drawn[0].colour,
         }} />
       )}
