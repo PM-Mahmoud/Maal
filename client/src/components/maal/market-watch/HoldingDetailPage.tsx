@@ -72,7 +72,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                 <div className="mh-chart" style={{ height: 240 }}>
                   {hist.isLoading ? <Skel h={240} /> : points.length >= 2 ? (
                     <AreaChart data={points.map((p) => p.close)} labels={points.map((p) => day(p.date).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "2-digit" }))}
-                      height={240} positive={(hist.data?.change ?? 0) >= 0} formatY={(v) => price(v, currency)} ariaLabel={`${sym} closing prices, ${RANGE_LABEL[range]}`} />
+                      height={240} sensitive={false} positive={(hist.data?.change ?? 0) >= 0} formatY={(v) => price(v, currency)} ariaLabel={`${sym} closing prices, ${RANGE_LABEL[range]}`} />
                   ) : <div className="mh-chart-empty" style={{ height: 240, display: "grid", placeItems: "center" }}>Price history isn’t available for this range.</div>}
                 </div>
                 {hist.data?.changePercent != null && (

@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { usePrivacy } from "@/components/maal/home/prefs";
 
 type Point = { x: number; y: number; v: number; label: string };
 
@@ -10,7 +11,8 @@ export function AreaChart({
   formatY,
   formatX,
   ariaLabel,
-  interactive = true,
+  interactive: interactiveProp = true,
+  sensitive = true,
 }: {
   data: number[];
   /** Per-point labels (e.g. "Mar 2024"). Falls back to formatX or index. */
@@ -21,11 +23,17 @@ export function AreaChart({
   formatX?: (i: number, total: number) => string;
   ariaLabel?: string;
   interactive?: boolean;
+  /** The user's own money. Privacy mode then draws a flat line with no
+   *  read-out (HEL-237). Pass false for public data such as share prices. */
+  sensitive?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(560);
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoverRaw, setHoverIdx] = useState<number | null>(null);
+  const flat = usePrivacy() && sensitive;
+  const interactive = interactiveProp && !flat;
+  const hoverIdx = flat ? null : hoverRaw;
   const gradId = useId();
 
   useLayoutEffect(() => {
@@ -194,9 +202,9 @@ export function AreaChart({
           </g>
         ))}
 
-        <path d={area} fill={`url(#${gradId})`} />
+        {!flat && <path d={area} fill={`url(#${gradId})`} />}
         <path
-          d={line}
+          d={flat ? `M ${padX},${padY + innerH / 2} L ${width - padX},${padY + innerH / 2}` : line}
           fill="none"
           stroke={stroke}
           strokeWidth={1.75}
@@ -225,7 +233,7 @@ export function AreaChart({
         </text>
 
         {/* end point dot */}
-        <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={3.5} fill={stroke} />
+        <circle cx={pts[pts.length - 1].x} cy={flat ? padY + innerH / 2 : pts[pts.length - 1].y} r={3.5} fill={stroke} />
 
         {/* crosshair */}
         {hoverIdx != null && (
