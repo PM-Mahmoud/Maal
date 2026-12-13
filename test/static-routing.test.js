@@ -95,10 +95,17 @@ async function run() {
       assert.strictEqual((await get('/css/fonts.css')).cache, 'public, max-age=0');
       assert.strictEqual((await get('/fonts/LICENSES/inter.txt')).cache, 'public, max-age=0');
     }],
+    ['/app/index.html redirects to /app instead of serving the un-nonced build file', async () => {
+      const r = await get('/app/index.html');
+      assert.strictEqual(r.status, 301);
+      assert.strictEqual(r.location, '/app');
+      const q = await get('/app/index.html?ref=x');
+      assert.strictEqual(q.status, 301);
+      assert.strictEqual(q.location, '/app?ref=x');
+    }],
     ['unhashed static files keep revalidating (max-age=0)', async () => {
       assert.strictEqual((await get('/css/theme.css')).cache, 'public, max-age=0');
       assert.strictEqual((await get('/favicon.png')).cache, 'public, max-age=0');
-      assert.strictEqual((await get('/app/index.html')).cache, 'public, max-age=0');
     }],
   ];
 
