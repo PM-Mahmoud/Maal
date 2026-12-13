@@ -153,9 +153,9 @@ router.post('/save', authLimiter, publicEmailLimiter, async (req, res) => {
   if (!emailed && !waitlisted && mailAllowed) {
     return res.status(502).json({ ok: false, error: 'We couldn’t send your score just now. Please try again.' });
   }
-  // confirmationPending: the waitlist row is saved but its owner still has to
-  // click the link in the score email.
-  res.json({ ok: true, emailed, waitlisted, confirmed, confirmationPending: waitlisted && !confirmed && !!link && emailed, score: report.total });
+  // Deliberately no confirmed/confirmationPending fields: the response must not
+  // reveal whether this address has already confirmed.
+  res.json({ ok: true, emailed, waitlisted, score: report.total });
 });
 
 module.exports = router;

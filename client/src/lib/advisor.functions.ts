@@ -2,7 +2,7 @@
 // comes from /api/v1/advisor/stream, with /message as a compatibility fallback,
 // after which the turn is persisted to the chat.
 import type { WidgetSpec } from "@/lib/widgets.functions";
-import { handleUnauthenticated, supabaseAuth } from "@/integrations/api";
+import { handleUnauthenticated } from "@/integrations/api";
 
 export type Thread = { id: string; title: string; is_favourite: boolean; created_at?: string; updated_at: string };
 export type Citation = { label: string; url?: string };
@@ -40,57 +40,27 @@ async function api<T>(path: string, init: RequestInit = {}, fallback = "Somethin
   return json as T;
 }
 
-// ─── One-time import of chats kept in localStorage before server storage ────
-// These keys were never scoped to an account, so on a shared browser they could
-// be imported into whichever account opened the advisor next. The first account
-// to reach this code on the browser claims them (recorded in LEGACY_OWNER_KEY);
-// every other account skips the import and never sees them.
+// ─── Chats kept in localStorage before server storage (June 2026) ──────────
+// These keys were never scoped to an account, so the browser cannot tell whose
+// chats they are: importing them could hand one person's old chats to whoever
+// signs in next on a shared browser. They are deleted instead, never imported.
 const LEGACY_THREADS_KEY = "maal_advisor_threads";
 const LEGACY_OWNER_KEY = "maal_advisor_legacy_owner";
-const importsByUser = new Map<string, Promise<void>>();
+let legacyCleared = false;
 
-async function importLegacyThreads(): Promise<void> {
-  const { data } = await supabaseAuth.getUser().catch(() => ({ data: { user: null } }));
-  const userId = data.user?.id ? String(data.user.id) : null;
-  if (!userId) return; // not signed in: never import
-  let p = importsByUser.get(userId);
-  if (!p) { p = importLegacyFor(userId); importsByUser.set(userId, p); }
-  return p;
-}
-
-function importLegacyFor(userId: string): Promise<void> {
-  return (async () => {
-    let legacy: { id: string; title: string }[] = [];
-    try { legacy = JSON.parse(localStorage.getItem(LEGACY_THREADS_KEY) || "[]"); } catch { legacy = []; }
-    if (!Array.isArray(legacy) || legacy.length === 0) return;
-    const owner = localStorage.getItem(LEGACY_OWNER_KEY);
-    if (owner && owner !== userId) return; // someone else's old chats
-    localStorage.setItem(LEGACY_OWNER_KEY, userId);
-    for (const lt of legacy.slice(0, 20)) {
-      let msgs: Message[] = [];
-      try { msgs = JSON.parse(localStorage.getItem(`maal_msgs_${lt.id}`) || "[]"); } catch { msgs = []; }
-      const clean = msgs
-        .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-        .slice(-60)
-        .map((m) => ({
-          role: m.role,
-          content: m.content.slice(0, 4000),
-          meta: m.role === "assistant" ? { followUps: m.followUps, citations: m.citations } : undefined,
-        }));
-      try {
-        // One chat per request — the server's JSON body limit is 50kb.
-        if (clean.length) await api("/import", { method: "POST", body: JSON.stringify({ threads: [{ title: lt.title, messages: clean }] }) });
-        localStorage.removeItem(`maal_msgs_${lt.id}`);
-      } catch { return; /* keep the rest for next time */ }
+function clearLegacyThreads(): void {
+  if (legacyCleared) return;
+  legacyCleared = true;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key === LEGACY_THREADS_KEY || key === LEGACY_OWNER_KEY || key.startsWith("maal_msgs_")) localStorage.removeItem(key);
     }
-    localStorage.removeItem(LEGACY_THREADS_KEY);
-    localStorage.removeItem(LEGACY_OWNER_KEY);
-  })().catch(() => { /* never block the list on the import */ });
+  } catch { /* storage unavailable */ }
 }
 
 // ─── Threads ────────────────────────────────────────────────────────────────
 export async function listThreads(): Promise<Thread[]> {
-  await importLegacyThreads();
+  clearLegacyThreads();
   const j = await api<{ threads: Thread[] }>("", {}, "Couldn't load your chats.");
   return j.threads ?? [];
 }

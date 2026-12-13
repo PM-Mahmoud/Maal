@@ -79,7 +79,7 @@ test('signup stores an unconfirmed row and emails a confirm link', async () => {
   const r = await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'new1@example.com', consent: true } });
   await flush();
   assert.equal(r.json.ok, true);
-  assert.equal(r.json.confirmed, false);
+  assert.equal('confirmed' in r.json, false);
   assert.match(r.json.message, /inbox/i);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].confirmed_at, null);
@@ -158,17 +158,17 @@ test('the per-recipient throttle still caps confirm emails, without rotating the
   assert.equal(rows[0].confirm_token_hash, hashToken(lastSent));
 });
 
-test('an already confirmed address gets "already on the waitlist" and no email', async () => {
+test('an already confirmed address gets the identical response and no email', async () => {
   const post = handler(waitlistRouter, 'post', '/');
-  await call(post, { body: { email: 'new7@example.com', consent: true } });
+  const first = await call(post, { body: { email: 'new7@example.com', consent: true } });
   await flush();
   rows[0].confirmed_at = new Date();
   sent.confirm = [];
   const r = await call(post, { body: { email: 'new7@example.com', consent: true } });
   await flush();
   assert.equal(r.json.ok, true);
-  assert.equal(r.json.confirmed, true);
-  assert.match(r.json.message, /already on the waitlist/);
+  assert.equal(r.status, first.status);
+  assert.deepStrictEqual(r.json, first.json, 'confirmed and unconfirmed responses must not differ');
   assert.equal(sent.confirm.length, 0);
 });
 
@@ -199,7 +199,7 @@ test('score/save with consent puts the confirm link in the one score email', asy
   const r = await call(handler(scoreRouter, 'post', '/save'), { body: scoreBody({ email: 'score1@example.com', consent: true }) });
   assert.equal(r.json.ok, true);
   assert.equal(r.json.emailed, true);
-  assert.equal(r.json.confirmationPending, true);
+  assert.equal('confirmationPending' in r.json, false);
   assert.equal(sent.score.length, 1);
   assert.equal(sent.confirm.length, 0, 'no second email');
   const token = tokenFromUrl(sent.score[0].confirmUrl);
@@ -213,7 +213,7 @@ test('score/save without consent emails the score only and saves no waitlist row
   const r = await call(handler(scoreRouter, 'post', '/save'), { body: scoreBody({ email: 'score2@example.com' }) });
   assert.equal(r.json.emailed, true);
   assert.equal(r.json.waitlisted, false);
-  assert.equal(r.json.confirmationPending, false);
+  assert.equal('confirmationPending' in r.json, false);
   assert.equal(sent.score.length, 1);
   assert.equal(sent.score[0].confirmUrl, null);
   assert.equal(rows.length, 0);
@@ -222,12 +222,12 @@ test('score/save without consent emails the score only and saves no waitlist row
 
 test('score/save for an already confirmed address sends no link', async () => {
   const save = handler(scoreRouter, 'post', '/save');
-  await call(save, { body: scoreBody({ email: 'score3@example.com', consent: true }) });
+  const first = await call(save, { body: scoreBody({ email: 'score3@example.com', consent: true }) });
   rows[0].confirmed_at = new Date();
   sent.score = [];
   const r = await call(save, { body: scoreBody({ email: 'score3@example.com', consent: true }) });
-  assert.equal(r.json.confirmed, true);
-  assert.equal(r.json.confirmationPending, false);
+  assert.deepStrictEqual(r.json, first.json, 'confirmed and unconfirmed responses must not differ');
+  assert.equal('confirmed' in r.json, false);
   assert.equal(sent.score[0].confirmUrl, null);
   assert.equal(sent.score[0].waitlisted, true);
 });

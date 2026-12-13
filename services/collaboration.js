@@ -246,7 +246,10 @@ async function unlinkDocumentHandler(req, res) {
 async function sharedScope(req, res, scope) {
   const requesterId = currentUserId(req, res); if (!requesterId) return null;
   const ownerId = positiveId(req.params.ownerUserId, 'owner user id');
-  if (!READ_SCOPES.includes(scope)) return res.status(404).json({ error: 'Unknown collaboration scope.' });
+  if (!READ_SCOPES.includes(scope)) {
+    res.status(404).json({ error: 'Unknown collaboration scope.' });
+    return null;
+  }
   const access = await collaborationDb.getReadAccess(requesterId, ownerId, scope);
   if (!access) {
     res.status(403).json({ error: 'This read-only scope has not been granted.' });
@@ -255,15 +258,21 @@ async function sharedScope(req, res, scope) {
   return { requesterId, ownerId, access };
 }
 
+// Scopes this generic route serves. tax_export has its own route (with its own
+// documents rule), so it must not fall through to the documents listing here.
+const GENERIC_READ_SCOPES = new Set(['overview', 'transactions', 'documents']);
+
 async function sharedReadHandler(req, res) {
   try {
     const scope = String(req.params.scope || '').toLowerCase();
+    if (!GENERIC_READ_SCOPES.has(scope)) return res.status(404).json({ error: 'Unknown collaboration scope.' });
     const context = await sharedScope(req, res, scope); if (!context) return;
     if (scope === 'overview') {
       const components = await getAssetSummary(context.ownerId);
       return res.json({ ownerUserId: context.ownerId, scope, totals: wealthTotalsFromSummary(components), components });
     }
     if (scope === 'transactions') return res.json({ ownerUserId: context.ownerId, scope, transactions: await collaborationDb.listSharedTransactions(context.ownerId, req.query.limit) });
+    if (scope !== 'documents') return res.status(404).json({ error: 'Unknown collaboration scope.' });
     return res.json({
       ownerUserId: context.ownerId, scope: 'documents',
       documents: (await collaborationDb.listDocuments(context.ownerId, req.query.taxYear || req.query.tax_year)).map((document) => ({
