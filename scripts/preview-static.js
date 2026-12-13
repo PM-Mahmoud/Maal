@@ -128,7 +128,6 @@ app.get('/google-link', (_req, res, next) => {
 // ── Public marketing pages ──────────────────────────────────
 app.get('/score', (req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'score.ejs'), {
-    analyticsSnippet: '',
     ...previewTerms, themeCSS: '<link rel="stylesheet" href="/css/theme.css">',
     kiosk: req.query.kiosk === '1',
     result: null, formData: null, error: null,
@@ -147,32 +146,31 @@ app.get('/terms', (_req, res, next) => {
     .then(html => res.send(html)).catch(next);
 });
 app.get('/pricing', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'pricing.ejs'), { ...previewTerms, analyticsSnippet: '', user: null, membership: require('../lib/membership') })
+  ejs.renderFile(path.join(VIEWS, 'pricing.ejs'), { ...previewTerms, user: null, membership: require('../lib/membership') })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/waitlist', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'waitlist.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'waitlist.ejs'), { ...previewTerms, user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/about', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'about.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'about.ejs'), { ...previewTerms, user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/ai-transparency', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'ai-transparency.ejs'), { analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'ai-transparency.ejs'), { user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/security', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/financial-wellbeing-score', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'financial-wellbeing-score.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'financial-wellbeing-score.ejs'), { ...previewTerms, user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/contact', (_req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'contact.ejs'), {
-    analyticsSnippet: '',
     ...previewTerms, user: null, success: false, name: '', email: '', message: '',
   }).then(html => res.send(html)).catch(next);
 });
