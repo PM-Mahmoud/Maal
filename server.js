@@ -264,6 +264,13 @@ app.use(require('./routes/referrals'));
 const { publicTermsUrl, termsLocals } = require('./lib/public-terms');
 app.locals.publicTermsUrl = publicTermsUrl();
 
+// Crawler files (lib/seo.js). /terms joins the sitemap once the terms are approved.
+const seo = require('./lib/seo');
+app.get('/robots.txt', (_req, res) => res.type('text/plain').send(seo.robotsTxt()));
+app.get('/sitemap.xml', (_req, res) => {
+  res.type('application/xml').send(seo.sitemapXml({ includeTerms: !!publicTermsUrl() }));
+});
+
 app.get('/terms', (_req, res) => {
   const terms = termsLocals();
   if (terms.draft) {
@@ -424,7 +431,9 @@ app.use('*', (req, res, next) => {
   }
   if (fs.existsSync(reactBuild)) {
     if (kind === 'spa-404') res.status(404);
-    return require('./lib/security-headers').sendShell(res, reactBuild);
+    // The homepage is the only indexable page the shell serves.
+    const transform = req.path === '/' && kind !== 'spa-404' ? seo.withHomeMeta : undefined;
+    return require('./lib/security-headers').sendShell(res, reactBuild, transform);
   }
   // Fallback: render EJS landing if no React build
   res.render('layout', { layout: false, ...buildLandingContext(res.locals.cspNonce) });
