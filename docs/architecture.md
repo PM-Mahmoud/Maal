@@ -83,5 +83,10 @@ by a key:
 - Bank-feed imports: `Idempotency-Key` header → `import_runs.request_key`,
   `background_jobs.idempotency_key`, and transaction upserts on the provider id.
 
+Ask Maal chat is rate limited per user by a token bucket (`lib/token-bucket.js`,
+wired as `aiLimiter`): a burst of 20, refilling at 20 a minute. Buckets live in
+process memory, so the limit is per instance and resets on deploy; the monthly
+plan quota in PostgreSQL is the durable cap.
+
 Eventually consistent, safe to be minutes behind: Maal Score snapshots, daily
 net-worth snapshots, advisor memory, digests, radar runs and analytics.
