@@ -28,7 +28,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, dataExportLimiter, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
+const { authLimiter, aiLimiter, dataExportLimiter, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const crypto = require('crypto');
@@ -416,8 +416,8 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   }
 }
 
-router.post('/v1/advisor/message', (req, res) => advisorMessage(req, res));
-router.post('/v1/advisor/stream', (req, res) => advisorMessage(req, res, { stream: true }));
+router.post('/v1/advisor/message', aiLimiter, (req, res) => advisorMessage(req, res));
+router.post('/v1/advisor/stream', aiLimiter, (req, res) => advisorMessage(req, res, { stream: true }));
 
 // ─── Advisor memory + custom instructions (inspect / edit / clear) ─────────
 router.get('/v1/advisor/memory', async (req, res) => {
