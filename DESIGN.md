@@ -11,7 +11,9 @@ The visual rules for every HelloMaal surface, written for coding agents and anyo
 | App light tokens (`--mh-*`), shell, cards, buttons | `client/src/components/maal/home/home.css` |
 | Standalone page frame (`.mp-*`) | `client/src/components/maal/page/page.css` |
 | Dark palette and dark re-points | `client/src/theme-dark.css` |
-| Landing and welcome tokens (`--v2-*`) | `client/src/v2-landing.css` |
+| Public site chrome (floating nav, mobile menu, footer, `--hs-*` tokens) | `client/src/components/maal/site/` |
+| Homepage sections and app card previews | `client/src/components/maal/landing/` |
+| Welcome tokens (`--v2-*`) | `client/src/v2-landing.css` |
 | Category and data colours | `shared/category-colours.mjs`, `client/src/components/maal/spending/categoryColour.ts` |
 | Navigation and its icons | `client/src/components/maal/nav/sections.ts` |
 | Fonts | `public/css/fonts.css` (self-hosted) |
