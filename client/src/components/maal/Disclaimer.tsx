@@ -1,5 +1,5 @@
 // The exact mandatory disclaimer required on every page (see CLAUDE.md).
-const MANDATORY_DISCLAIMER =
+export const MANDATORY_DISCLAIMER =
   "HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";
 
 export function Disclaimer({ variant = "footer" }: { variant?: "footer" | "inline" }) {

@@ -62,15 +62,12 @@ function sendPreviewUsageLimit(res, feature) {
 
 const { publicTermsUrl, termsLocals } = require('../lib/public-terms');
 const previewTerms = { publicTermsUrl: publicTermsUrl() };
-const { buildLandingContext } = require('../lib/landing-context');
 
 app.use('/onboarding', require('../routes/onboarding-redirect'));
 
 // ── Landing + auth ──────────────────────────────────────────
-app.get('/', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'layout.ejs'), { ...buildLandingContext(), ...previewTerms })
-    .then(html => res.send(html)).catch(next);
-});
+// The homepage is the React route (client/src/routes/index.tsx), as on the real
+// server, so '/' falls through to the SPA below.
 app.get('/login', (req, res, next) => {
   // ?state=error | signedout previews the alert / notice banners.
   const s = req.query.state;
