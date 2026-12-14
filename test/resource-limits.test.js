@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test } = require('node:test');
 const ejs = require('ejs');
+const express = require('express');
 const { pool } = require('../db/auth');
 const storage = require('../services/storage');
 
@@ -50,6 +51,53 @@ test('the Vault quota defaults to 500 MB and follows VAULT_QUOTA_MB', () => {
   process.env.VAULT_QUOTA_MB = '50';
   assert.equal(vault.vaultQuotaBytes(), 50 * 1024 * 1024);
   delete process.env.VAULT_QUOTA_MB;
+});
+
+test('Vault multipart uploads accept one file and reject extra parts before storage', async (t) => {
+  const app = express();
+  app.use((req, _res, next) => {
+    req.session = req.get('X-Test-Session') ? { userId: 5 } : {};
+    next();
+  });
+  app.use('/api', require('../routes/api'));
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => {
+    server.closeAllConnections();
+    return new Promise((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+  });
+  await require('node:events').once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}/api/v1/vault`;
+  const upload = (body, signedIn = true) => fetch(url, {
+    method: 'POST', headers: signedIn ? { 'X-Test-Session': 'yes' } : {}, body,
+  });
+  const addFile = (form) => form.append('file', new Blob(['receipt'], { type: 'text/plain' }), 'receipt.txt');
+  const vaultInserts = () => queries.filter(({ sql }) => /INSERT INTO vault_files/.test(sql));
+  queries.length = 0;
+  usedBytes = 0;
+
+  const withField = new FormData();
+  withField.append('description', 'receipt');
+  addFile(withField);
+  const withTwoFiles = new FormData();
+  addFile(withTwoFiles);
+  addFile(withTwoFiles);
+
+  const signedOut = await upload(withField, false);
+  assert.equal(signedOut.status, 401);
+  await signedOut.json();
+  for (const form of [withField, withTwoFiles]) {
+    const res = await upload(form);
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: 'Upload one file with no additional form fields.' });
+  }
+  assert.equal(vaultInserts().length, 0);
+
+  const valid = new FormData();
+  addFile(valid);
+  const res = await upload(valid);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, id: '1', filename: 'receipt.txt', size_bytes: 7, hasText: true });
+  assert.equal(vaultInserts().length, 1);
 });
 
 test('a user cannot register more than the maximum active webhooks', async () => {

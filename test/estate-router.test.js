@@ -32,7 +32,9 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   const { port } = server.address();
   try {
     const res = await fetch(`http://127.0.0.1:${port}${url}`, {
-      method, headers: { 'Content-Type': 'application/json', ...headers }, body: body == null ? undefined : body,
+      method,
+      headers: body instanceof FormData ? headers : { 'Content-Type': 'application/json', ...headers },
+      body: body == null ? undefined : body,
     });
     return { status: res.status, json: await res.json().catch(() => null) };
   } finally {
@@ -80,6 +82,22 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   r = await request(authed, 'PATCH', '/api/v1/estate-planning/people/7/contact', { body: JSON.stringify({ email: 'nope' }) });
   assert.strictEqual(r.status, 400);
   assert.strictEqual(r.json.errors.email, 'Enter a valid email address.');
+
+  const upload = new FormData();
+  upload.append('file', new Blob(['signed'], { type: 'application/pdf' }), 'signed.pdf');
+  upload.append('signed_on', '24/06/2026');
+  upload.append('witnessed', 'true');
+  const signedPath = '/api/v1/estate-planning/documents/signed';
+  r = await request(authed, 'POST', signedPath, { body: upload });
+  assert.strictEqual(r.status, 404);
+  assert.strictEqual(r.json.error, 'Start your estate plan first.');
+
+  // The parser must refuse a nested name even when the number of parts fits.
+  upload.delete('signed_on');
+  upload.append('signed_on[day]', '24');
+  r = await request(authed, 'POST', signedPath, { body: upload });
+  assert.strictEqual(r.status, 400);
+  assert.strictEqual(r.json.error, 'Upload one file with the signing date and witness confirmation.');
 
   console.log('estate-router tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -11,9 +11,12 @@ const pool = require('../db/pool');
 const multer = require('multer');
 const { body, validationResult } = require('express-validator');
 
-// Vault uploads — in-memory buffer, 10MB cap (matches the EJS vault). Files are
-// stored as Postgres bytea via db/vault.js, not on disk or in object storage.
-const vaultUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+// Vault uploads accept one file part. Reject text fields before Multer parses
+// their names as nested paths.
+const vaultUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, fields: 0, files: 1, parts: 1 },
+});
 
 // ─── Auth ─────────────────────────────────────────────────────────────────
 
@@ -1014,6 +1017,13 @@ router.get('/v1/vault', async (req, res) => {
 router.post('/v1/vault',
   (req, res, next) => (req.session.userId ? next() : res.status(401).json({ error: 'Not authenticated' })),
   vaultUpload.single('file'),
+  (err, _req, res, next) => {
+    if (err instanceof multer.MulterError &&
+        ['LIMIT_FIELD_COUNT', 'LIMIT_FILE_COUNT', 'LIMIT_PART_COUNT'].includes(err.code)) {
+      return res.status(400).json({ error: 'Upload one file with no additional form fields.' });
+    }
+    next(err);
+  },
   async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file received.' });

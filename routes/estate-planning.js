@@ -29,7 +29,11 @@ const CONSENT_ITEMS = Object.freeze([
 ]);
 const CONSENT_PURPOSE = 'A licensed will provider we partner with reviews your draft, prepares your will and contacts you if they need anything. HelloMaal sends only what your will needs.';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+// Signed uploads use one file and the two flat fields signed_on and witnessed.
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 2, parts: 3, fieldNestingDepth: 0 },
+});
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic']]);
 
 // Lazy requires so the pure parts of this module load without a database (tests, preview).
@@ -392,7 +396,13 @@ function createEstatePlanningRouter() {
 
   // HEL-168: the signed and witnessed copy, stored in the Vault (kind 'vault', so it also
   // appears on the Vault page). Moves a ready-to-sign submission to signed.
-  router.post('/v1/estate-planning/documents/signed', upload.single('file'), async (req, res) => {
+  router.post('/v1/estate-planning/documents/signed', upload.single('file'), (err, _req, res, next) => {
+    if (err instanceof multer.MulterError &&
+        ['LIMIT_FIELD_COUNT', 'LIMIT_FILE_COUNT', 'LIMIT_PART_COUNT', 'LIMIT_FIELD_NESTING'].includes(err.code)) {
+      return res.status(400).json({ error: 'Upload one file with the signing date and witness confirmation.' });
+    }
+    next(err);
+  }, async (req, res) => {
     const f = req.file;
     if (!f) return res.status(400).json({ error: 'Choose the file to upload.' });
     const ext = SIGNED_TYPES.get(f.mimetype);
