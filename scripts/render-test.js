@@ -31,19 +31,19 @@ const base = { session, user, profile, pageTitle: 'Test' };
 // NOTE: the legacy EJS dashboard-*.ejs views are retired (superseded by the
 // React app at /app) and intentionally no longer rendered here.
 const cases = {
-  'layout': require('../lib/landing-context').buildLandingContext('n0nce'),
   'waitlist': { user: null },
   'waitlist-confirm': { success: true },
-  'score': { themeCSS: '', kiosk: false },
+  'score': { kiosk: false },
   'auth-google-link': { email: 'test@example.invalid' },
   'auth-login': { error: null, email: '' },
   'auth-signup': { error: null, email: '', name: '', membership: require('../lib/membership') },
   'pricing': { user: null, membership: require('../lib/membership') },
   'about': { user: null },
   'security': { user: null },
-  'ai-transparency': { user: null },
-  'financial-wellbeing-score': { user: null },
+  'ai-transparency': {},
   'contact': { user: null, success: false, name: '', email: '', message: '' },
+  'terms': require('../lib/public-terms').termsLocals(''),
+  'privacy': require('../lib/public-terms').termsLocals(''),
   'auth-forgot-password': { error: null, sent: false, email: '' },
   'auth-reset-password': { error: null, success: null, token: 'tok' },
   'auth-verify-otp': { email: 'test@example.com', error: null },
@@ -73,6 +73,8 @@ async function main() {
   // Extra states of the auth pages (each state is its own branch of the view).
   const variants = [
     ['auth-login', { error: 'Email or password is incorrect', notice: 'You’ve been logged out.', email: 'a@b.co', next: '/app/goals' }],
+    ['contact', { user: null, success: true, name: '', email: '', message: '' }],
+    ['contact', { user: null, success: false, name: 'A', email: 'a@b.co', message: 'Hi', error: 'We couldn’t send your message just now.' }],
     ['auth-forgot-password', { error: null, sent: true, email: '' }],
     ['auth-forgot-password', { error: 'Please enter a valid email address.', sent: false, email: 'x' }],
     ['auth-reset-password', { error: 'Password must contain at least one number.', success: null, token: 'tok' }],

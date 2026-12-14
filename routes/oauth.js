@@ -175,7 +175,7 @@ router.get('/auth/google/link-required', (req, res) => {
   if (!req.session.pendingGoogleLink) return res.redirect('/login');
   res.render('auth-google-link', {
     email: req.session.pendingGoogleLink.email,
-    layout: 'layout',
+    layout: false, // full document; 'layout' here used to render the old landing page instead
   });
 });
 

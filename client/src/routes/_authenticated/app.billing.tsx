@@ -125,9 +125,8 @@ function BillingPage() {
 const MEMBER_FEATURES = [
   "Access to AI chat with Ask HelloMaal",
   "Your HelloMaal Score, plan and net worth in one place",
-  "Connect banks, super, property, crypto and debt",
-  "Research reports and Radar alerts",
-  "Profit-based investment options from partners (coming soon, general information only)",
+  "Tax and super tools and retirement projections",
+  "Profit-based investment options from our partners (coming soon, general information only)",
 ];
 
 function MembershipCard({ usage }: { usage: Usage }) {

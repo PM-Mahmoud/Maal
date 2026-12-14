@@ -19,7 +19,7 @@ const port = Number(process.env.PORT || 4173);
 const host = process.env.MAAL_PREVIEW_HOST;
 
 // Same static mounts as server.js (lib/static-assets.js): /assets/* for the
-// React build, /js/collapsing-mark.mjs, and plain 404s for missing files.
+// React build and plain 404s for missing files.
 require('../lib/static-assets').mountStatic(app, path.join(__dirname, '..', 'public'));
 
 // Set PREVIEW_USAGE_LIMIT=1 or open a preview page with ?usage_limit=1
@@ -125,11 +125,12 @@ app.get('/google-link', (_req, res, next) => {
 // ── Public marketing pages ──────────────────────────────────
 app.get('/score', (req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'score.ejs'), {
-    ...previewTerms, themeCSS: '<link rel="stylesheet" href="/css/theme.css">',
+    ...previewTerms,
     kiosk: req.query.kiosk === '1',
     result: null, formData: null, error: null,
   }).then(html => res.send(html)).catch(next);
 });
+app.get('/score/quick-score.js', (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', 'quick-score.js')));
 // Mock of POST /score/save — no email is sent and nothing is stored in preview.
 app.post('/score/save', express.json(), (req, res) => {
   const { computeQuickScore } = require('../lib/quick-score');
@@ -140,6 +141,21 @@ app.get('/terms', (_req, res, next) => {
   const terms = termsLocals();
   if (terms.draft) res.set('X-Robots-Tag', 'noindex, nofollow');
   ejs.renderFile(path.join(VIEWS, 'terms.ejs'), terms)
+    .then(html => res.send(html)).catch(next);
+});
+// Design review only: the 500 page and the waitlist confirm states.
+app.get('/__preview/500', (_req, res, next) => {
+  ejs.renderFile(path.join(VIEWS, 'error.ejs'), { ...previewTerms })
+    .then(html => res.status(500).send(html)).catch(next);
+});
+app.get('/__preview/waitlist-confirm', (req, res, next) => {
+  ejs.renderFile(path.join(VIEWS, 'waitlist-confirm.ejs'), { ...previewTerms, pending: req.query.state === 'pending', token: 'x', success: req.query.state === 'ok' })
+    .then(html => res.send(html)).catch(next);
+});
+app.get('/privacy', (_req, res, next) => {
+  const terms = termsLocals();
+  if (terms.draft) res.set('X-Robots-Tag', 'noindex, nofollow');
+  ejs.renderFile(path.join(VIEWS, 'privacy.ejs'), terms)
     .then(html => res.send(html)).catch(next);
 });
 app.get('/pricing', (_req, res, next) => {
@@ -155,20 +171,16 @@ app.get('/about', (_req, res, next) => {
     .then(html => res.send(html)).catch(next);
 });
 app.get('/ai-transparency', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'ai-transparency.ejs'), { user: null })
+  ejs.renderFile(path.join(VIEWS, 'ai-transparency.ejs'), { ...previewTerms })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/security', (_req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, user: null })
     .then(html => res.send(html)).catch(next);
 });
-app.get('/financial-wellbeing-score', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'financial-wellbeing-score.ejs'), { ...previewTerms, user: null })
-    .then(html => res.send(html)).catch(next);
-});
 app.get('/contact', (_req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'contact.ejs'), {
-    ...previewTerms, user: null, success: false, name: '', email: '', message: '',
+    ...previewTerms, user: null, success: _req.query.sent === '1', name: '', email: '', message: '',
   }).then(html => res.send(html)).catch(next);
 });
 

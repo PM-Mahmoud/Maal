@@ -1,0 +1,40 @@
+<%# Public site footer (Figma Footer / Site 31:343, 31:344). Twin of
+    client/src/components/maal/site/PublicFooter.tsx; keep the two in step.
+    The social row waits for HEL-217, so it is left out. %>
+<% const footGated = locals.waitlistGated !== false; %>
+<footer class="hs-footer">
+  <div class="hs-footer-inner">
+    <div class="hs-footer-cols">
+      <div class="hs-footer-brand">
+        <a href="/" aria-label="HelloMaal home" style="display:inline-flex;width:fit-content"><%- include('v2-logo', { height: 32 }) %></a>
+        <p>Your interest-free finance ecosystem. See what you own and owe, in one place.</p>
+      </div>
+      <nav class="hs-footer-col" aria-labelledby="hs-f-product">
+        <h2 id="hs-f-product">Product</h2>
+        <a href="/score">Free HelloMaal Score</a>
+        <a href="/pricing">Pricing</a>
+      </nav>
+      <nav class="hs-footer-col" aria-labelledby="hs-f-company">
+        <h2 id="hs-f-company">Company</h2>
+        <a href="/about">About</a>
+        <a href="/security">Security</a>
+        <a href="/contact">Contact</a>
+      </nav>
+      <nav class="hs-footer-col" aria-labelledby="hs-f-account">
+        <h2 id="hs-f-account">Account</h2>
+        <a href="/login">Log in</a>
+        <a href="<%= footGated ? '/waitlist' : '/signup' %>"><%= footGated ? 'Join waitlist' : 'Start free trial' %></a>
+      </nav>
+    </div>
+    <div class="hs-footer-rule"></div>
+    <div class="hs-legal">
+      <p>HelloMaal Pty Ltd (ABN to be confirmed) is working towards becoming a CDR representative under the Australian Government’s Open Banking rules (the Consumer Data Right). Bank connections aren’t live yet. When they launch, they’ll be read-only and provided by accredited data recipients.</p>
+      <p>HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+      <p>HelloMaal is not a registered tax agent, a financial adviser or an Australian Financial Services Licensee. Any information provided is general in nature and doesn’t consider your personal objectives, financial situation or needs. Think about whether it suits your circumstances, and speak with a tax professional or financial adviser before making a decision.</p>
+      <div class="hs-legal-bottom">
+        <span>© <%= new Date().getFullYear() %> HelloMaal Pty Ltd. All rights reserved.</span>
+        <% if (locals.publicTermsUrl) { %><span class="hs-legal-links"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></span><% } %>
+      </div>
+    </div>
+  </div>
+</footer>

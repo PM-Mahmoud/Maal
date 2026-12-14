@@ -7,7 +7,7 @@ import "./site.css";
 // Public floating nav (Figma Nav / Floating 14:241) and the mobile menu sheet
 // (Figma page 12, Menu sheet 59:611). Glass over the Forest hero at the top,
 // deep ink green once the page scrolls. The sheet hides the link to the page
-// you are on (Figma 59:1000).
+// you are on (Figma 59:1000). Pages without the Forest hero pass solid.
 
 export type PublicPage = "home" | "score" | "pricing" | "about" | "security" | "contact" | "other";
 
@@ -26,7 +26,7 @@ export function trialLink(gated: boolean, long = false) {
   return { href: "/signup", label: long ? "Start your free trial" : "Start free trial" };
 }
 
-export function PublicNav({ current = "home" }: { current?: PublicPage }) {
+export function PublicNav({ current = "home", solid = false }: { current?: PublicPage; solid?: boolean }) {
   const trial = trialLink(useWaitlistGated());
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -56,7 +56,7 @@ export function PublicNav({ current = "home" }: { current?: PublicPage }) {
   return (
     <>
       <div className="hs-nav-wrap">
-        <nav className={`hs-nav${scrolled ? " is-scrolled" : ""}`} aria-label="Main">
+        <nav className={`hs-nav${solid ? " is-solid" : ""}${scrolled ? " is-scrolled" : ""}`} aria-label="Main">
           <div className="hs-nav-left">
             <a href="/" className="hs-brand" aria-label="HelloMaal home">
               <MaalLogo height={32} title="HelloMaal" />

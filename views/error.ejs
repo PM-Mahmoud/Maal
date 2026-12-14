@@ -1,17 +1,24 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-  <%- include('partials/v2-head', { title: 'Something went wrong' }) %>
+<%- include('partials/hm-head', { title: 'Something went wrong | HelloMaal', noindex: true }) %>
 </head>
-<body class="v2 v2-focus-page">
-  <%- include('partials/v2-focus-header', { backHref: '/' }) %>
-  <main class="v2-focus">
-    <div class="v2-focus-inner">
-      <h1 class="v2-focus-title">Something went wrong</h1>
-      <p class="v2-focus-sub"><%= locals.message || 'Please try again.' %></p>
-      <div class="v2-focus-actions"><a href="/app" class="v2-btn v2-btn-ink">Back to HelloMaal</a></div>
+<%# 500 (Figma page 11, 54:319). Locals: message (optional, shown in place of the default line),
+    code (optional status shown above the heading, default 500). %>
+<body class="hm-site">
+  <%- include('partials/hm-nav', { current: 'other' }) %>
+  <main class="hs-er">
+    <div class="hs-er-inner">
+      <%- include('partials/hm-eye') %>
+      <p class="hs-er-code"><%= locals.code || 500 %></p>
+      <h1>Something went wrong.</h1>
+      <p class="hs-er-lead"><%= locals.message || 'We hit a problem on our side. Please try again in a moment.' %></p>
+      <div class="hs-er-actions">
+        <a href="" class="hs-btn hs-btn-primary">Refresh the page</a>
+        <a href="/contact" class="hs-btn hs-btn-secondary">Contact support</a>
+      </div>
     </div>
   </main>
-  <%- include('partials/v2-focus-footer') %>
+  <%- include('partials/hm-footer') %>
 </body>
 </html>

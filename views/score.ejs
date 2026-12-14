@@ -1,540 +1,74 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#192C26">
-  <link rel="icon" type="image/png" href="/favicon.png">
-<%- include('partials/seo-meta', { title: "Free HelloMaal Score Calculator in 2 minutes", path: "/score", description: "Get your 0–100 HelloMaal Financial Health Score in 2 minutes. No bank login, no credit card." }) %>
-  <%- include('partials/v2-public-styles') %>
-  <link rel="stylesheet" href="/css/theme.css">
-  <style>
-    body { background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
-    main { flex: 1; }
-    .sc-wrap { max-width: 700px; margin: 0 auto; padding: 4rem 1.5rem 6rem; }
-    .sc-kicker { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .18em; color: var(--fg-muted); margin-bottom: .75rem; }
-    .sc-h1 { font-size: clamp(2rem,5vw,2.5rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
-    .sc-progress { height: 4px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 1.5rem; }
-    .sc-progress-fill { height: 100%; background: var(--mint); border-radius: 99px; transition: width .5s ease; }
-    .sc-fields { margin-top: 2.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
-    .sc-label { display: block; }
-    .sc-label-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: .5rem; }
-    .sc-label-text { font-size: 12px; font-weight: 600; }
-    .sc-label-hint-inline { font-size: 11px; color: var(--fg-muted); }
-    .sc-input { width: 100%; height: 52px; padding: 0 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; font-family: var(--font-body); color: var(--fg); outline: none; box-sizing: border-box; transition: border-color .15s; }
-    .sc-input:focus { border-color: var(--fg); }
-    .sc-hint { margin-top: .375rem; font-size: 11px; color: var(--fg-muted); }
-    .sc-nav { margin-top: 2.5rem; display: flex; align-items: center; justify-content: space-between; }
-    .sc-back { font-size: 13px; font-weight: 600; color: var(--fg-muted); background: none; border: none; cursor: pointer; font-family: var(--font-body); }
-    .sc-back:hover { color: var(--fg); }
-    .sc-back:disabled { opacity: .3; cursor: default; }
-    .sc-next { height: 44px; padding: 0 1.25rem; border-radius: 8px; background: var(--fg); color: #fff; font-size: 13px; font-weight: 600; border: none; cursor: pointer; font-family: var(--font-body); transition: opacity .15s; }
-    .sc-next:hover { opacity: .88; }
-    .sc-disclaimer { margin-top: 3rem; font-size: 11px; color: var(--fg-muted); line-height: 1.75; }
-    /* Result */
-    .sc-result-box { margin-top: 2.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.75rem; }
-    .sc-result-top { display: grid; grid-template-columns: auto 1fr; gap: 1.75rem; align-items: center; }
-    @media (max-width: 480px) { .sc-result-top { grid-template-columns: 1fr; justify-items: center; } }
-    .sc-ring-wrap { position: relative; width: 168px; height: 168px; flex-shrink: 0; }
-    .sc-ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .sc-ring-num { font-size: 2.5rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
-    .sc-ring-denom { font-size: 12px; color: var(--fg-muted); margin-top: .2rem; }
-    .sc-band-pill { display: inline-flex; align-items: center; gap: .375rem; padding: .2rem .625rem; border-radius: 99px; background: rgba(18,181,166,.1); border: 1px solid rgba(18,181,166,.2); }
-    .sc-band-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
-    .sc-band-text { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em; color: var(--mint); }
-    .sc-result-desc { margin-top: .75rem; font-size: 15px; color: var(--fg-muted); line-height: 1.65; }
-    .sc-signal-block { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
-    .sc-signal-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; margin-bottom: .625rem; }
-    .sc-signal-title--up { color: var(--accent-strong); }
-    .sc-signal-title--down { color: var(--gold); }
-    .sc-signal-row { display: flex; align-items: baseline; gap: .5rem; font-size: 13px; color: var(--fg); line-height: 1.6; margin-bottom: .375rem; }
-    .sc-signal-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: .5rem; }
-    .sc-signal-dot--up { background: var(--mint); }
-    .sc-signal-dot--down { background: var(--gold); }
-    .sc-next-title { font-size: 13px; font-weight: 700; }
-    .sc-next-list { margin: .875rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: .625rem; }
-    .sc-next-list li { font-size: 13.5px; color: var(--fg); line-height: 1.6; }
-    .sc-pillars { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: .875rem; }
-    .sc-pillar-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: .375rem; }
-    .sc-pillar-name { }
-    .sc-pillar-weight { color: var(--fg-muted); margin-left: .25rem; }
-    .sc-pillar-score { font-weight: 600; font-variant-numeric: tabular-nums; }
-    .sc-pillar-bar-bg { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
-    .sc-pillar-bar-fill { height: 100%; border-radius: 99px; transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
-    .sc-email-box { margin-top: 2rem; padding: 1.5rem; border-radius: 14px; border: 1px solid var(--border); background: rgba(0,0,0,.02); }
-    html[data-theme="dark"] .sc-email-box { background: rgba(255,255,255,.03); }
-    .sc-email-title { font-size: 13px; font-weight: 600; }
-    .sc-email-body { font-size: 12px; color: var(--fg-muted); margin-top: .25rem; margin-bottom: 1rem; }
-    .sc-email-row { display: flex; flex-direction: column; gap: .5rem; }
-    @media (min-width: 480px) { .sc-email-row { flex-direction: row; } }
-    .sc-email-input { flex: 1; height: 44px; padding: 0 .875rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; font-family: var(--font-body); color: var(--fg); outline: none; box-sizing: border-box; transition: border-color .15s; }
-    .sc-email-input:focus { border-color: var(--fg); }
-    .sc-email-input::placeholder { color: var(--fg-muted); }
-    .sc-email-btn { height: 44px; padding: 0 1.25rem; border-radius: 8px; background: var(--fg); color: #fff; font-size: 13px; font-weight: 600; border: none; cursor: pointer; font-family: var(--font-body); white-space: nowrap; transition: opacity .15s; }
-    .sc-email-btn:hover { opacity: .88; }
-    .sc-email-sent { padding: 1.5rem; border-radius: 14px; border: 1px solid rgba(18,181,166,.3); background: rgba(18,181,166,.05); }
-    .sc-email-sent-title { font-size: 13px; font-weight: 600; }
-    .sc-email-sent-body { font-size: 12px; color: var(--fg-muted); margin-top: .25rem; }
-    .sc-result-nav { margin-top: 2rem; display: flex; align-items: center; justify-content: space-between; }
-    .sc-restart { font-size: 13px; font-weight: 600; color: var(--fg-muted); background: none; border: none; cursor: pointer; font-family: var(--font-body); }
-    .sc-restart:hover { color: var(--fg); }
-    /* Intro */
-    .sc-intro-body { margin-top: 1rem; font-size: 15px; color: var(--fg-muted); line-height: 1.65; }
-    .sc-intro-trust { margin-top: 1.25rem; font-size: 12px; color: var(--fg-muted); }
-    .sc-intro-start { margin-top: 2rem; height: 48px; padding: 0 1.5rem; border-radius: 8px; background: var(--fg); color: #fff; font-size: 14px; font-weight: 600; border: none; cursor: pointer; font-family: var(--font-body); transition: opacity .15s; }
-    .sc-intro-start:hover { opacity: .88; }
-    /* Inputs default to a large intrinsic min-width in flex rows, which pushed
-       the button outside the box; let them shrink and keep the button whole. */
-    .sc-email-row > .sc-email-input { min-width: 0; }
-    .sc-email-name { flex: 0 1 32%; }
-    .sc-email-row > .sc-email-btn { flex-shrink: 0; }
-    /* Kiosk: big full-width button on its own row for touch. */
-    body.sc-kiosk .sc-email-row { flex-wrap: wrap; }
-    body.sc-kiosk .sc-email-row > .sc-email-btn { flex: 1 0 100%; }
-    .sc-consent { display: flex; gap: .5rem; align-items: flex-start; margin-top: .75rem; font-size: 12.5px; color: var(--fg-muted); line-height: 1.5; cursor: pointer; }
-    .sc-consent input { margin-top: .15rem; accent-color: var(--fg); width: 16px; height: 16px; flex-shrink: 0; }
-    .sc-email-error { margin-top: .6rem; font-size: 12.5px; color: #C2410C; }
-    .sc-countdown { margin-top: .75rem; font-size: 12px; color: var(--fg-muted); }
-    /* ── Event kiosk (?kiosk=1): no site chrome, touch-sized ── */
-    body.sc-kiosk main { padding-top: 2.5rem; }
-    body.sc-kiosk .sc-wrap { max-width: 720px; }
-    body.sc-kiosk .sc-h1 { font-size: clamp(2rem, 4.5vw, 2.8rem); }
-    body.sc-kiosk .sc-input, body.sc-kiosk .sc-email-input { height: 56px; font-size: 18px; }
-    body.sc-kiosk .sc-next, body.sc-kiosk .sc-back, body.sc-kiosk .sc-intro-start, body.sc-kiosk .sc-email-btn { height: 56px; font-size: 16px; padding: 0 1.75rem; }
-    body.sc-kiosk .sc-consent { font-size: 15px; }
-    body.sc-kiosk .sc-consent input { width: 22px; height: 22px; }
-    body.sc-kiosk .sc-kiosk-brand { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; width: 100%; max-width: 720px; box-sizing: border-box; margin: 0 auto; padding: 1.5rem 1.5rem 0; font-weight: 800; font-size: 22px; }
-    body.sc-kiosk .sc-kiosk-brand small { font-weight: 600; font-size: 13px; color: var(--fg-muted); }
-  </style>
-  <link rel="stylesheet" href="/css/v2-kiosk.css">
-  <link rel="stylesheet" href="/css/public-v2.css">
+<%- include('partials/hm-head', { title: 'Free HelloMaal Score: your financial health in 2 minutes', path: '/score', description: 'Get your free 0–100 HelloMaal Score in about two minutes. No bank login, no card. Educational only, not financial advice.' }) %>
 </head>
-<body class="public-v2 v2-score<%= locals.kiosk ? ' sc-kiosk' : '' %>">
+<%# Free HelloMaal Score (Figma page 03: intro 26:50, steps 26:89–26:227, result 27:148; mobile 27:269–27:356).
+    The intro is server-rendered; public/js/score-flow.js runs the four steps and the result with the
+    shared formula from /score/quick-score.js. ?kiosk=1 is the event-tablet mode (no site chrome). %>
+<body class="hm-site<%= locals.kiosk ? ' sc-kiosk' : '' %>" data-kiosk="<%= locals.kiosk ? '1' : '0' %>">
   <% if (locals.kiosk) { %>
-    <div class="sc-kiosk-brand"><span><%- include('partials/v2-logo', { height: 28 }) %></span><small>Free HelloMaal Score · 2 minutes</small></div>
+    <div class="sc-kiosk-brand"><%- include('partials/v2-logo', { height: 32 }) %><span class="pp-small">Free HelloMaal Score · 2 minutes</span></div>
   <% } else { %>
-    <%- include('partials/navbar') %>
+    <%- include('partials/hm-nav', { current: 'score' }) %>
   <% } %>
 
-  <main>
-    <section>
-      <div class="sc-wrap" id="sc-app">
-        <!-- JS renders the wizard here -->
-      </div>
-    </section>
+  <main class="pp-main" id="sc-root">
+    <div id="sc-intro">
+      <section class="sc-intro" aria-labelledby="sc-title">
+        <p class="pp-eyebrow">Free HelloMaal Score</p>
+        <h1 id="sc-title" class="pp-h1">Get your free <em>HelloMaal Score.</em></h1>
+        <p class="pp-lead">Takes about two minutes. No bank login required. Educational only, not financial advice.</p>
+        <ul class="pp-chips" aria-label="What we ask">
+          <li class="pp-chip">Age and income</li>
+          <li class="pp-chip">What you own</li>
+          <li class="pp-chip">What you owe</li>
+          <li class="pp-chip">Super</li>
+        </ul>
+        <button type="button" class="hs-btn hs-btn-primary" id="sc-start">Get started</button>
+      </section>
+
+      <% if (!locals.kiosk) { %>
+      <section class="sc-how" aria-labelledby="sc-how-title">
+        <div class="pp-inner">
+          <p class="pp-eyebrow">How your score works</p>
+          <h2 id="sc-how-title" class="pp-h2">Five pillars, one number.</h2>
+          <p class="pp-lead">Each pillar scores 0–100. Your HelloMaal Score is the weighted sum, so you can always see what’s driving it.</p>
+          <div class="pp-grid3">
+            <% [
+              ['wallet', '25%', 'Savings buffer', 'How many months of expenses your liquid savings and investments would cover. Six or more months scores full marks.'],
+              ['scale', '25%', 'Debt health', 'Your debt relative to income. HECS-HELP is weighted lightly, since it’s income-contingent and indexed rather than commercial debt.'],
+              ['sunrise', '20%', 'Super adequacy', 'Your projected super balance at retirement, measured against the ASFA comfortable standard for your age.'],
+              ['trending-up', '15%', 'Wealth trajectory', 'Your net worth as a multiple of income, benchmarked against people your age.'],
+              ['shield-check', '15%', 'Protection', 'Insurance cover, private health cover, and whether you have a retirement plan in place.'],
+            ].forEach(([icon, weight, name, body]) => { %>
+            <div class="pp-card sc-pillar">
+              <div class="pp-card-top"><span class="pp-tile"><%- include('partials/hm-icon', { name: icon, size: 24 }) %></span><span class="pp-num"><%= weight %></span></div>
+              <h3 class="pp-h4"><%= name %></h3>
+              <p><%= body %></p>
+            </div>
+            <% }) %>
+          </div>
+          <h3 class="pp-label">Score bands</h3>
+          <div class="sc-bands">
+            <% [['80–100', 'Excellent'], ['65–79', 'Strong'], ['50–64', 'Steady'], ['35–49', 'Stretched'], ['Under 35', 'At risk']].forEach(([range, band]) => { %>
+            <div class="sc-band"><span><%= range %></span><span><%= band %></span></div>
+            <% }) %>
+          </div>
+          <p class="pp-small">The free score is a quick estimate from five answers. Inside HelloMaal, your score uses your real accounts, spending, super and cover.</p>
+        </div>
+      </section>
+      <% } %>
+    </div>
+
+    <div id="sc-flow" hidden></div>
   </main>
 
-  <% if (!locals.kiosk) { %><%- include('partials/footer') %><% } %>
+  <% if (!locals.kiosk) { %><%- include('partials/hm-footer') %><% } else { %>
+  <footer class="sc-kiosk-foot"><p>HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p></footer>
+  <% } %>
 
-  <script nonce="<%= locals.cspNonce || '' %>">
-  (function() {
-    'use strict';
-
-    var root = document.getElementById('sc-app');
-    var step = 0;
-    var introShown = false;
-    var DEFAULT_INPUTS = { age: 35, income: 95000, assets: 250000, debts: 80000, superBalance: 90000 };
-    var inputs = Object.assign({}, DEFAULT_INPUTS);
-    var params = new URLSearchParams(window.location.search);
-    var KIOSK = <%= locals.kiosk ? 'true' : 'false' %>;
-    // ?src=<tag> marks where the signup came from (e.g. an event stall).
-    var SOURCE = params.get('src') || (KIOSK ? 'kiosk' : 'website');
-    var IDLE_RESET_MS = 90 * 1000;      // kiosk: untouched this long → back to start
-    var DONE_RESET_SECONDS = 15;        // kiosk: after sending, reset for the next person
-    var STEPS = [
-      { title: 'You', question: 'How old are you and what do you earn?',
-        fields: [
-          { key: 'age', label: 'Age', suffix: 'years', min: 16, max: 100, step: 1, prefix: false },
-          { key: 'income', label: 'Annual income (before tax)', prefix: '$', step: 1000, min: 0 }
-        ]
-      },
-      { title: 'Wealth', question: 'Roughly what do you own?',
-        fields: [
-          { key: 'assets', label: 'Total assets', prefix: '$', step: 1000, min: 0, hint: 'Home, investments, savings: everything you own.' }
-        ]
-      },
-      { title: 'Debt', question: 'And what do you owe?',
-        fields: [
-          { key: 'debts', label: 'Total debts', prefix: '$', step: 1000, min: 0, hint: 'Mortgage, HECS, car, credit cards.' }
-        ]
-      },
-      { title: 'Super', question: "What's your current super balance?",
-        fields: [
-          { key: 'superBalance', label: 'Super balance', prefix: '$', step: 1000, min: 0, hint: 'Combined across all your funds.' }
-        ]
-      },
-    ];
-
-    function computeScore(inp) {
-      var age = inp.age || 35;
-      var income = inp.income || 0;
-      var assets = inp.assets || 0;
-      var debts = inp.debts || 0;
-      var superBal = inp.superBalance || 0;
-      var netWorth = assets - debts;
-
-      // Savings pillar (25%): net worth vs income multiple
-      var savingsTarget = income * (age / 5);
-      var savingsScore = savingsTarget > 0 ? Math.min(100, (netWorth / savingsTarget) * 100) : 50;
-      savingsScore = Math.max(0, savingsScore);
-
-      // Debt pillar (25%): debt-to-assets ratio
-      var debtRatio = assets > 0 ? debts / assets : 1;
-      var debtScore = Math.max(0, Math.min(100, (1 - debtRatio) * 100));
-
-      // Super pillar (20%): vs ASFA benchmark for age
-      var asfaBenchmarks = { 25:50000, 30:100000, 35:175000, 40:275000, 45:400000, 50:550000, 55:720000, 60:950000 };
-      var benchmark = 0;
-      var ages = Object.keys(asfaBenchmarks).map(Number).sort(function(a,b){return a-b;});
-      for (var i = 0; i < ages.length; i++) { if (age >= ages[i]) benchmark = asfaBenchmarks[ages[i]]; }
-      if (!benchmark) benchmark = 50000;
-      var superScore = benchmark > 0 ? Math.min(100, (superBal / benchmark) * 100) : 50;
-      superScore = Math.max(0, superScore);
-
-      // Wealth trajectory (15%): assets vs income
-      var trajectoryScore = income > 0 ? Math.min(100, (assets / (income * 3)) * 100) : 50;
-      trajectoryScore = Math.max(0, trajectoryScore);
-
-      // Protection (15%): assume average (no data)
-      var protectionScore = 55;
-
-      var total = Math.round(
-        savingsScore * 0.25 +
-        debtScore * 0.25 +
-        superScore * 0.20 +
-        trajectoryScore * 0.15 +
-        protectionScore * 0.15
-      );
-
-      var pillars = [
-        { key: 'savings', label: 'Savings & Net Worth', weight: 25, score: Math.round(savingsScore) },
-        { key: 'debt', label: 'Debt Management', weight: 25, score: Math.round(debtScore) },
-        { key: 'super', label: 'Superannuation', weight: 20, score: Math.round(superScore) },
-        { key: 'trajectory', label: 'Wealth Trajectory', weight: 15, score: Math.round(trajectoryScore) },
-        { key: 'protection', label: 'Protection & Insurance', weight: 15, score: protectionScore },
-      ];
-
-      return { total: total, netWorth: netWorth, pillars: pillars };
-    }
-
-    function scoreBand(v) {
-      if (v >= 80) return 'Excellent';
-      if (v >= 65) return 'Good';
-      if (v >= 50) return 'Fair';
-      if (v >= 35) return 'Needs Work';
-      return 'At Risk';
-    }
-
-    function fmtAUD(n) {
-      var abs = Math.abs(n);
-      var s;
-      if (abs >= 1e6) s = '$' + (n/1e6).toFixed(1) + 'M';
-      else if (abs >= 1e3) s = '$' + Math.round(n/1e3) + 'k';
-      else s = '$' + n.toFixed(0);
-      return s;
-    }
-
-    function renderIntro() {
-      var html = '<p class="sc-kicker">Free HelloMaal Score</p>';
-      html += '<h1 class="sc-h1">Get your free HelloMaal Score.</h1>';
-      html += '<p class="sc-intro-body">Answer a few questions about your income, savings, debts, super, HECS and investments. HelloMaal will estimate your financial wellbeing score and show the main drivers behind it.</p>';
-      html += '<p class="sc-intro-trust">Takes about two minutes. No bank login required. Educational only, not financial advice.</p>';
-      html += '<button class="sc-intro-start" id="sc-intro-start">Get started</button>';
-      root.innerHTML = html;
-
-      document.getElementById('sc-intro-start').addEventListener('click', function() {
-        introShown = true;
-        step = 0;
-        renderWizard();
-      });
-    }
-
-    function renderWizard() {
-      var cur = STEPS[step];
-      var pct = ((step + 1) / 4) * 100;
-      var html = '<p class="sc-kicker">Step ' + (step + 1) + ' of 4 · ' + cur.title + '</p>';
-      html += '<h1 class="sc-h1">' + cur.question + '</h1>';
-      html += '<div class="sc-progress"><div class="sc-progress-fill" style="width:' + pct + '%"></div></div>';
-      html += '<div class="sc-fields">';
-      cur.fields.forEach(function(f) {
-        html += '<label class="sc-label">';
-        html += '<div class="sc-label-row">';
-        html += '<span class="sc-label-text">' + f.label + '</span>';
-        if (f.prefix || f.suffix) {
-          html += '<span class="sc-label-hint-inline">' + (f.prefix || f.suffix) + '</span>';
-        }
-        html += '</div>';
-        html += '<input class="sc-input" type="number" data-key="' + f.key + '"';
-        html += ' value="' + inputs[f.key] + '"';
-        if (f.min !== undefined) html += ' min="' + f.min + '"';
-        if (f.max !== undefined) html += ' max="' + f.max + '"';
-        if (f.step) html += ' step="' + f.step + '"';
-        html += '>';
-        if (f.hint) html += '<p class="sc-hint">' + f.hint + '</p>';
-        html += '</label>';
-      });
-      html += '</div>';
-      html += '<div class="sc-nav">';
-      html += '<button class="sc-back" id="sc-back-btn">← Back</button>';
-      html += '<button class="sc-next" id="sc-next-btn">' + (step === 3 ? 'See my score' : 'Continue') + '</button>';
-      html += '</div>';
-      html += '<div class="sc-disclaimer">HelloMaal does not provide financial advice. This calculator is for educational purposes only.</div>';
-      root.innerHTML = html;
-
-      root.querySelectorAll('.sc-input').forEach(function(inp) {
-        inp.addEventListener('change', function() { inputs[inp.dataset.key] = Number(inp.value); });
-        inp.addEventListener('input', function() { inputs[inp.dataset.key] = Number(inp.value); });
-      });
-      document.getElementById('sc-back-btn').addEventListener('click', function() {
-        if (step > 0) { step--; renderWizard(); }
-        else { renderIntro(); }
-      });
-      document.getElementById('sc-next-btn').addEventListener('click', function() {
-        if (step < 3) { step++; renderWizard(); }
-        else { renderResult(); }
-      });
-    }
-
-    function buildRingPath(value) {
-      var R = 72; var cx = 84; var cy = 84;
-      var circumference = 2 * Math.PI * R;
-      var gap = 24; // degrees of gap at bottom
-      var arcDeg = 360 - gap;
-      var arcLen = circumference * (arcDeg / 360);
-      var filledLen = arcLen * (value / 100);
-      var rot = 90 + (gap / 2);
-      return { arcLen: arcLen, filledLen: filledLen, circumference: circumference, rot: rot, R: R, cx: cx, cy: cy };
-    }
-
-    function renderRing(value) {
-      var d = buildRingPath(value);
-      var bgColor = 'var(--surface-2)';
-      var fgColor = 'var(--fg)';
-      return '<svg viewBox="0 0 168 168" width="168" height="168" style="display:block">' +
-        '<circle cx="84" cy="84" r="72" fill="none" stroke="' + bgColor + '" stroke-width="10" stroke-dasharray="' + d.arcLen + ' ' + d.circumference + '" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(' + d.rot + ' 84 84)"/>' +
-        '<circle id="sc-ring-fill" cx="84" cy="84" r="72" fill="none" stroke="' + fgColor + '" stroke-width="10" stroke-dasharray="' + d.filledLen + ' ' + d.circumference + '" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(' + d.rot + ' 84 84)" style="transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)"/>' +
-        '</svg>';
-    }
-
-
-      // Plain-English commentary for the four pillars this calculator actually
-      // derives from user input (Protection is a fixed estimate — see below —
-      // so it's excluded from the helping/dragging/next-steps narrative to
-      // avoid praising or blaming the user for something not based on their answers).
-      var HELPING_COPY = {
-        savings: 'ahead of where your age and income would suggest',
-        debt: 'well managed relative to what you own',
-        super: 'tracking well against the ASFA benchmark for your age',
-        trajectory: 'growing faster than your income alone would suggest',
-      };
-      var DRAGGING_COPY = {
-        savings: 'behind where your age and income would suggest',
-        debt: 'a large share of what you own',
-        super: 'behind the ASFA benchmark for your age',
-        trajectory: 'not yet keeping pace with your income',
-      };
-      var NEXT_STEP_COPY = {
-        savings: 'How building a cash buffer changes your net worth over time.',
-        debt: 'Whether paying down debt faster, or investing the difference, gets you further.',
-        super: 'Whether extra super contributions could close the gap to the ASFA benchmark for your age.',
-        trajectory: 'How consistent investing compounds over the next 10, 20, 30 years.',
-      };
-
-      function renderResult() {
-      var res = computeScore(inputs);
-      var band = scoreBand(res.total);
-      var realPillars = res.pillars.filter(function(p) { return p.key !== 'protection'; });
-      var ascending = realPillars.slice().sort(function(a, b) { return a.score - b.score; });
-      var descending = realPillars.slice().sort(function(a, b) { return b.score - a.score; });
-      var helping = descending.filter(function(p) { return p.score >= 60; }).slice(0, 2);
-      if (!helping.length) helping = [descending[0]];
-      var dragging = ascending.filter(function(p) { return p.score < 70; }).slice(0, 2);
-      var nextSteps = ascending.slice(0, 3);
-
-      var html = '<p class="sc-kicker">Your result</p>';
-      html += '<h1 class="sc-h1">Your HelloMaal Score is in.</h1>';
-
-      html += '<div class="sc-result-box">';
-      html += '<div class="sc-result-top">';
-      html += '<div class="sc-ring-wrap">' + renderRing(res.total) + '<div class="sc-ring-label"><span class="sc-ring-num">' + res.total + '</span><span class="sc-ring-denom">/ 100</span></div></div>';
-      html += '<div>';
-      html += '<div class="sc-band-pill"><span class="sc-band-dot"></span><span class="sc-band-text">' + band + '</span></div>';
-      html += '<p class="sc-result-desc">Based on what you told us, your net worth is <strong>' + fmtAUD(res.netWorth) + '</strong>. Here\'s what\'s helping, what\'s holding you back, and three things worth understanding next.</p>';
-      html += '</div>';
-      html += '</div>';
-
-      html += '<div class="sc-signal-block">';
-      html += '<p class="sc-signal-title sc-signal-title--up">What\'s helping</p>';
-      helping.forEach(function(p) {
-        html += '<p class="sc-signal-row"><span class="sc-signal-dot sc-signal-dot--up"></span>' + p.label + ' is ' + (HELPING_COPY[p.key] || 'a relative strength') + '.</p>';
-      });
-      html += '</div>';
-
-      if (dragging.length) {
-        html += '<div class="sc-signal-block">';
-        html += '<p class="sc-signal-title sc-signal-title--down">What\'s holding you back</p>';
-        dragging.forEach(function(p) {
-          html += '<p class="sc-signal-row"><span class="sc-signal-dot sc-signal-dot--down"></span>' + p.label + ' is ' + (DRAGGING_COPY[p.key] || 'behind where it could be') + '.</p>';
-        });
-        html += '</div>';
-      }
-
-      html += '<div class="sc-pillars">';
-      res.pillars.forEach(function(p) {
-        var color = p.score < 50 ? 'var(--gold)' : 'var(--fg)';
-        html += '<div>';
-        html += '<div class="sc-pillar-row">';
-        html += '<span class="sc-pillar-name">' + p.label + ' <span class="sc-pillar-weight">&middot; ' + p.weight + '%</span></span>';
-        html += '<span class="sc-pillar-score">' + p.score + '</span>';
-        html += '</div>';
-        html += '<div class="sc-pillar-bar-bg"><div class="sc-pillar-bar-fill" data-score="' + p.score + '" style="width:0%;background:' + color + '"></div></div>';
-        if (p.key === 'protection') html += '<p class="sc-hint" style="margin-top:.35rem;">Estimated, because this quick calculator doesn\'t ask about insurance or retirement planning yet.</p>';
-        html += '</div>';
-      });
-      html += '</div>';
-      html += '</div>';
-
-      html += '<div class="sc-result-box" style="margin-top:1.25rem;">';
-      html += '<p class="sc-next-title">Your next 3 things to understand</p>';
-      html += '<ol class="sc-next-list">';
-      nextSteps.forEach(function(p) {
-        html += '<li>' + (NEXT_STEP_COPY[p.key] || 'How ' + p.label.toLowerCase() + ' affects your score.') + '</li>';
-      });
-      html += '</ol>';
-      html += '<p class="sc-hint" style="margin-top:.75rem;">These are educational prompts, not personal financial advice.</p>';
-      html += '</div>';
-
-      var ac = KIOSK ? 'off' : 'email';
-      html += '<div class="sc-email-box" id="sc-email-container">';
-      html += '<p class="sc-email-title">Email me my score and save my spot.</p>';
-      html += '<p class="sc-email-body">Get your score breakdown and next 3 moves by email, and join the waitlist for early access. We won\'t sell or share your email.</p>';
-      html += '<form id="sc-email-form" autocomplete="' + (KIOSK ? 'off' : 'on') + '" novalidate>';
-      html += '<div class="sc-email-row">';
-      html += '<input class="sc-email-input sc-email-name" id="sc-name" type="text" placeholder="First name" maxlength="100" autocomplete="' + (KIOSK ? 'off' : 'given-name') + '">';
-      html += '<input class="sc-email-input" id="sc-email" type="email" placeholder="you@example.com" autocomplete="' + ac + '" autocapitalize="off" spellcheck="false">';
-      html += '<button class="sc-email-btn" id="sc-email-btn" type="submit">Send my score</button>';
-      html += '</div>';
-      html += '<label class="sc-consent"><input id="sc-consent" type="checkbox"> Also put me on the waitlist and email my early-access invite and occasional HelloMaal updates. Unsubscribe any time.</label>';
-      html += '<p class="sc-email-error" id="sc-email-error" style="display:none"></p>';
-      html += '</form>';
-      html += '</div>';
-
-      html += '<div class="sc-result-nav">';
-      html += '<button class="sc-restart" id="sc-restart">← Start over</button>';
-      if (!KIOSK) html += '<a href="/pricing" style="font-size:13px;font-weight:600;color:var(--fg);text-decoration:none">See pricing →</a>';
-      html += '</div>';
-      html += '<div class="sc-disclaimer">HelloMaal does not provide financial advice. This calculator is for educational purposes only.</div>';
-
-      root.innerHTML = html;
-
-      // Animate bars
-      setTimeout(function() {
-        root.querySelectorAll('.sc-pillar-bar-fill').forEach(function(el) {
-          el.style.width = el.dataset.score + '%';
-        });
-      }, 100);
-
-      // Email submit — server recomputes the score from these answers
-      // (lib/quick-score.js), emails it, and adds to the waitlist if ticked.
-      var form = document.getElementById('sc-email-form');
-      form.addEventListener('submit', function(e) {
-        e.preventDefault();
-        var emailBtn = document.getElementById('sc-email-btn');
-        var errEl = document.getElementById('sc-email-error');
-        var email = document.getElementById('sc-email').value.trim();
-        var name = document.getElementById('sc-name').value.trim();
-        var consent = document.getElementById('sc-consent').checked;
-        errEl.style.display = 'none';
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          errEl.textContent = 'Please enter a valid email address.';
-          errEl.style.display = 'block';
-          return;
-        }
-        emailBtn.disabled = true;
-        emailBtn.textContent = 'Sending…';
-        fetch('/score/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            age: inputs.age, income: inputs.income, assets: inputs.assets,
-            debts: inputs.debts, superBalance: inputs.superBalance,
-            email: email, name: name, consent: consent, source: SOURCE
-          })
-        }).then(function(resp) {
-          return resp.json().catch(function() { return {}; }).then(function(data) {
-            if (!resp.ok || !data.ok) throw new Error(data.error || 'We couldn\u2019t send your score just now. Please try again.');
-            return data;
-          });
-        }).then(function(data) {
-          showSent(data);
-        }).catch(function(err) {
-          errEl.textContent = err.message || 'Something went wrong. Please try again.';
-          errEl.style.display = 'block';
-          emailBtn.disabled = false;
-          emailBtn.textContent = 'Send my score';
-        });
-      });
-
-      // Restart
-      document.getElementById('sc-restart').addEventListener('click', function() {
-        if (KIOSK) { resetForNextPerson(); return; }
-        step = 0;
-        renderWizard();
-      });
-    }
-
-    function showSent(data) {
-      var c = document.getElementById('sc-email-container');
-      if (!c) return;
-      var title, body;
-      if (data.emailed) {
-        title = 'Check your inbox.';
-        body = 'Your HelloMaal Score is on its way.';
-        if (data.waitlisted) body += ' If that email has a confirm link, click it to finish joining the waitlist.';
-      } else {
-        title = 'We couldn\'t email you just now.';
-        body = 'Check your inbox for an earlier email from us, or try again a little later.';
-      }
-      var html = '<div class="sc-email-sent" id="sc-email-container"><p class="sc-email-sent-title">' + title + '</p><p class="sc-email-sent-body">' + body + '</p>';
-      if (KIOSK) html += '<p class="sc-countdown" id="sc-countdown"></p>';
-      html += '</div>';
-      c.outerHTML = html;
-      if (KIOSK) startDoneCountdown();
-    }
-
-    // ── Kiosk: never leave one person's answers or email for the next ──
-    var idleTimer = null, doneTimer = null;
-    function resetForNextPerson() {
-      clearInterval(doneTimer); doneTimer = null;
-      inputs = Object.assign({}, DEFAULT_INPUTS);
-      step = 0;
-      introShown = false;
-      window.scrollTo(0, 0);
-      renderIntro();
-    }
-    function startDoneCountdown() {
-      var left = DONE_RESET_SECONDS;
-      var el = document.getElementById('sc-countdown');
-      function tick() {
-        if (el) el.textContent = 'Thanks! Restarting for the next person in ' + left + 's…';
-        if (left-- <= 0) resetForNextPerson();
-      }
-      tick();
-      doneTimer = setInterval(tick, 1000);
-    }
-    function armIdleReset() {
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(function() { if (introShown || step > 0) resetForNextPerson(); armIdleReset(); }, IDLE_RESET_MS);
-    }
-    if (KIOSK) {
-      ['pointerdown', 'keydown', 'input', 'scroll'].forEach(function(ev) {
-        document.addEventListener(ev, armIdleReset, { passive: true });
-      });
-      armIdleReset();
-    }
-
-    renderIntro();
-  })();
-  </script>
+  <script src="/score/quick-score.js" nonce="<%= locals.cspNonce || '' %>"></script>
+  <script src="/js/score-flow.js" nonce="<%= locals.cspNonce || '' %>"></script>
 </body>
 </html>

@@ -1,118 +1,78 @@
 <!DOCTYPE html>
 <html lang="en-AU">
+<%
+  // res.locals.membership is set in server.js (one source: lib/membership.js).
+  // HEL-212 may change the price; until then the page shows today's plan.
+  const m = locals.membership;
+  const first = m.formatAud(m.MEMBERSHIP.firstYearCents);
+  const renew = m.formatAud(m.MEMBERSHIP.yearCents);
+  const days = m.TRIAL_DAYS;
+  const gated = locals.waitlistGated !== false;
+  const cta = gated ? { href: '/waitlist', label: 'Join the waitlist' } : { href: '/signup', label: 'Start your free trial' };
+%>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#192C26">
-  <link rel="icon" type="image/png" href="/favicon.png">
-<%- include('partials/seo-meta', { title: "Pricing | HelloMaal", path: "/pricing", description: "One HelloMaal membership: a 14-day free trial, then $4.99 for your first year and $49.99/year after. Prices in AUD." }) %>
-  <%- include('partials/v2-public-styles') %>
-  <link rel="stylesheet" href="/css/theme.css">
-  <style>
-    body { background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
-    main { flex: 1; }
-    .pr-section { padding: 5rem 1.5rem 3rem; text-align: center; }
-    .pr-kicker { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .18em; color: var(--fg-muted); margin-bottom: 1rem; }
-    .pr-h1 { font-size: clamp(2.2rem,6vw,3.5rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
-    .pr-sub { margin: 1.25rem auto 0; font-size: 1rem; color: var(--fg-muted); max-width: 480px; line-height: 1.65; }
-    .billing-toggle { display: flex; justify-content: center; gap: .25rem; margin: 0 auto 2.5rem; padding: .25rem; width: fit-content; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9999px; }
-    .bt-opt { border: none; background: none; padding: .5rem 1rem; border-radius: 9999px; font-size: 12.5px; font-weight: 600; color: var(--fg-muted); cursor: pointer; font-family: var(--font-body); transition: all .15s; display: flex; align-items: center; gap: .4rem; }
-    .bt-opt.active { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
-    .bt-save { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
-    .tiers { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 4rem; display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
-    @media (max-width: 800px) { .tiers { grid-template-columns: 1fr; } }
-    .tier { padding: 2rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; }
-    .tier.featured { border-color: var(--fg); }
-    .tier-top { display: flex; align-items: center; justify-content: space-between; }
-    .tier-name { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--fg-muted); }
-    .tier-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em; color: var(--mint); }
-    .tier-price { margin-top: 1rem; display: flex; align-items: baseline; gap: .5rem; }
-    .tier-price-num { font-size: 2.75rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-    .tier-price-per { font-size: 12px; color: var(--fg-muted); }
-    .tier-desc { margin-top: .75rem; font-size: 13px; color: var(--fg-muted); line-height: 1.6; }
-    .tier-list { margin-top: 1.5rem; list-style: none; padding: 0; display: flex; flex-direction: column; gap: .625rem; flex: 1; }
-    .tier-list li { display: flex; align-items: flex-start; gap: .5rem; font-size: 13px; }
-    .tier-check { color: var(--mint); font-size: 14px; margin-top: .1rem; flex-shrink: 0; }
-    .tier-cta { margin-top: 1.75rem; display: flex; align-items: center; justify-content: center; padding: .625rem 1rem; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; transition: all .15s; }
-    .tier-cta.solid { background: var(--fg); color: #fff; }
-    .tier-cta.solid:hover { opacity: .88; }
-    .tier-cta.outline { border: 1px solid var(--border); color: var(--fg); }
-    .tier-cta.outline:hover { background: var(--surface-2); }
-    .compare { padding: 5rem 1.5rem; border-top: 1px solid var(--border); background: rgba(0,0,0,.02); }
-    html[data-theme="dark"] .compare { background: rgba(255,255,255,.015); }
-    .compare-inner { max-width: 1100px; margin: 0 auto; }
-    .compare h2 { font-size: clamp(1.5rem,3vw,1.75rem); font-weight: 700; letter-spacing: -.03em; margin-bottom: 2.5rem; }
-    .compare-table { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; width: 100%; border-collapse: collapse; }
-    .compare-table thead tr { border-bottom: 1px solid var(--border); }
-    .compare-table th { padding: 1rem 1.25rem; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--fg-muted); text-align: center; }
-    .compare-table th:first-child { text-align: left; }
-    .compare-table td { padding: .875rem 1.25rem; font-size: 13px; text-align: center; border-bottom: 1px solid var(--border); }
-    .compare-table td:first-child { text-align: left; }
-    .compare-table tbody tr:last-child td { border-bottom: none; }
-    .c-check { color: var(--mint); }
-    .c-dash { color: var(--fg-muted); opacity: .35; }
-    .disclaimer-block { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 4rem; font-size: 11px; color: var(--fg-muted); line-height: 1.8; }
-  </style>
-  <link rel="stylesheet" href="/css/public-v2.css">
+<%- include('partials/hm-head', { title: 'Pricing | HelloMaal', path: '/pricing', description: `One HelloMaal membership: a ${days}-day free trial, then ${first} for your first year and ${renew}/year after. Prices in AUD.` }) %>
 </head>
-<body class="public-v2">
-  <%- include('partials/navbar') %>
+<%# Pricing (Figma page 04: desktop 36:31, mobile 36:204, dark 36:371 / 36:443). %>
+<body class="hm-site">
+  <%- include('partials/hm-nav', { current: 'pricing' }) %>
 
-  <main>
-    <%
-      // res.locals.membership is set in server.js (one source: lib/membership.js).
-      const m = locals.membership;
-      const first = m.formatAud(m.MEMBERSHIP.firstYearCents);
-      const renew = m.formatAud(m.MEMBERSHIP.yearCents);
-      const gated = locals.waitlistGated !== false;
-      const ctaHref = gated ? '/waitlist' : '/signup';
-    %>
-    <section class="pr-section">
-      <p class="pr-kicker">Pricing</p>
-      <h1 class="pr-h1">One HelloMaal membership</h1>
-      <p class="pr-sub">Try every part of HelloMaal free for <%= m.TRIAL_DAYS %> days, no card needed. Then <%= first %> for your first year and <%= renew %>/year after that. Cancel anytime. All amounts in AUD.</p>
-    </section>
+  <main class="pp-main">
+    <header class="pp-head">
+      <p class="pp-eyebrow">Pricing</p>
+      <h1 class="pp-h1">One HelloMaal membership.</h1>
+      <p class="pp-lead">Try every part of HelloMaal free for <%= days %> days, no card needed. Then <%= first %> for your first year and <%= renew %>/year after that. Cancel anytime. All amounts in AUD.</p>
+    </header>
 
-    <div class="tiers" style="grid-template-columns:minmax(0,520px);justify-content:center;">
-      <div class="tier featured">
-        <div class="tier-top">
-          <span class="tier-name"><%= m.MEMBERSHIP.name %></span>
-          <span class="tier-badge">Limited time</span>
+    <section class="pr-plan-wrap" aria-label="HelloMaal Membership">
+      <div class="hl-plan">
+        <div class="hl-plan-title">
+          <h2 class="pp-h3"><%= m.MEMBERSHIP.name %></h2>
+          <span class="hl-tag">Limited time</span>
         </div>
-        <div class="tier-price">
-          <span class="tier-price-num"><%= first %></span>
-          <span class="tier-price-per">for your first year</span>
-        </div>
-        <p class="tier-desc">Then <%= renew %>/year, renewing automatically until you cancel. Starts with a <%= m.TRIAL_DAYS %>-day free trial, no card required.</p>
-        <ul class="tier-list">
-          <li><span class="tier-check">&#10003;</span> Ask HelloMaal about your finances</li>
-          <li><span class="tier-check">&#10003;</span> See your HelloMaal Score, plan and net worth in one place</li>
-          <li><span class="tier-check">&#10003;</span> Track bank accounts, super, property, investments and debt</li>
-          <li><span class="tier-check">&#10003;</span> Explore cited research and set up Radar alerts</li>
+        <p class="hl-price"><span class="hl-price-num"><%= first %></span><span>for your first year</span></p>
+        <p class="hl-muted">Then <%= renew %>/year. Starts with a <%= days %>-day free trial, no card needed. Cancel anytime.</p>
+        <ul class="hl-includes">
+          <% [
+            'Access to AI chat with Ask HelloMaal',
+            'Your HelloMaal Score, plan and net worth in one place',
+            'Tax and super tools and retirement projections',
+            'Profit-based investment options from our partners (coming soon, general information only)',
+          ].forEach((item) => { %>
+          <li><span class="hl-check"><%- include('partials/hm-icon', { name: 'check', size: 13, stroke: 2.25 }) %></span><%= item %></li>
+          <% }) %>
         </ul>
-        <a href="<%= ctaHref %>" class="tier-cta solid"><%= gated ? 'Join the waitlist' : 'Start your free trial' %></a>
-        <p style="margin-top:.75rem;font-size:12px;opacity:.75;text-align:center;"><%= gated ? 'HelloMaal is invite-only right now. Your invite includes the free trial.' : 'No card needed for the trial.' %></p>
-      </div>
-    </div>
-
-    <section class="compare">
-      <div class="compare-inner">
-        <h2>How it works</h2>
-        <table class="compare-table">
-          <tbody>
-            <tr><th scope="row">Days 1–<%= m.TRIAL_DAYS %></th><td>Full access, free. No card.</td></tr>
-            <tr><th scope="row">After your trial</th><td>Join for <%= first %> for your first year to keep using HelloMaal.</td></tr>
-            <tr><th scope="row">Every year after</th><td><%= renew %>/year. Cancel anytime in Plan &amp; Usage before it renews.</td></tr>
-          </tbody>
-        </table>
+        <a href="<%= cta.href %>" class="hs-btn hs-btn-primary hs-btn-block"><%= cta.label %></a>
+        <% if (gated) { %><p class="pp-small" style="text-align:center">HelloMaal is invite-only right now. Your invite includes the free trial.</p><% } %>
       </div>
     </section>
 
-    <div class="disclaimer-block">
-      DISCLAIMER: HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
-    </div>
+    <section class="pp-section" aria-labelledby="pr-how">
+      <div class="pp-inner">
+        <h2 id="pr-how" class="pp-h2">How the membership works</h2>
+        <div class="pp-grid3 pr-steps">
+          <div class="pp-card pp-card-flat"><p class="pp-eyebrow">01</p><h3 class="pp-h4">Days 1–<%= days %></h3><p>Full access, free. No card.</p></div>
+          <div class="pp-card pp-card-flat"><p class="pp-eyebrow">02</p><h3 class="pp-h4">After your trial</h3><p>Join for <%= first %> for your first year to keep using HelloMaal.</p></div>
+          <div class="pp-card pp-card-flat"><p class="pp-eyebrow">03</p><h3 class="pp-h4">Every year after</h3><p><%= renew %>/year. Cancel anytime in Plan &amp; Usage before it renews.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pp-section" aria-labelledby="pr-faq">
+      <div class="pp-inner">
+        <h2 id="pr-faq" class="pp-h2">Questions</h2>
+        <div class="pp-faq">
+          <div class="pp-faq-item"><h3>Do I need a card to start?</h3><p>No. The <%= days %>-day trial gives you full member access without a card.</p></div>
+          <div class="pp-faq-item"><h3>What happens after my first year?</h3><p>Your membership renews at <%= renew %> a year until you cancel.</p></div>
+          <div class="pp-faq-item"><h3>How do I cancel?</h3><p>Cancel anytime in Plan &amp; Usage before your membership renews.</p></div>
+          <div class="pp-faq-item"><h3>I’m already a Pro or Max member.</h3><p>You keep your current plan. Nothing changes for you.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <%- include('partials/hm-closing', { id: 'pr-close' }) %>
   </main>
 
-  <%- include('partials/footer') %>
+  <%- include('partials/hm-footer') %>
 </body>
 </html>

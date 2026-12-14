@@ -203,3 +203,54 @@
     animation: none !important; transition: none !important; scroll-behavior: auto !important;
   }
 }
+
+/* Inner pages have no Forest hero, so the floating bar starts solid ink. */
+.hm-site .hs-nav.is-solid {
+  background: rgba(15, 26, 22, .86); border-color: rgba(255, 255, 255, .10);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+
+/* ── Buttons (extra variants of Figma Button 2:72) ───────────────── */
+.hm-site .hs-btn-secondary { background: var(--hs-muted); color: var(--hs-ink); }
+.hs-btn-secondary:hover { background: var(--hs-highlight); }
+.hm-site .hs-btn-ghost { background: transparent; color: var(--hs-accent); padding-left: 0; padding-right: 0; }
+.hs-btn-ghost:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hs-btn[disabled] { opacity: .5; cursor: default; }
+
+/* ── 404 and 500 (Figma page 11, 54:31 / 54:319) ───────────────────
+   Shared by views/not-found.ejs, views/error.ejs and the React NotFoundPage. */
+.hm-site.hs-er-shell { min-height: 0; background: transparent; }
+.hs-er-shell .hs-er { padding-top: 96px; }
+.hs-er { flex: 1; display: flex; justify-content: center; padding: 248px 24px 120px; }
+.hs-er-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 560px; text-align: center; }
+.hs-er-code { margin-top: 16px; font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-accent); }
+.hm-site .hs-er h1 { font-size: 44px; line-height: 50px; letter-spacing: -.02em; color: var(--hs-ink); }
+.hs-er p.hs-er-lead { font-size: 17px; line-height: 26px; color: var(--hs-ink-2); }
+.hs-er-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+@media (max-width: 720px) {
+  .hs-er { padding: 162px 20px 64px; }
+  .hm-site .hs-er h1 { font-size: 32px; line-height: 36px; }
+  .hs-er-actions { flex-direction: column; align-items: center; }
+}
+
+/* Logo · Eye motion (Figma 56:863, spec 56:903). Plays once on load: look left,
+   right, up, centre, blink, then the pupil poofs away and the empty "a" stays.
+   Only the pupil moves (transform, filter, opacity). Reduced motion: rest state. */
+.hm-eye { display: block; }
+.hm-eye-pupil {
+  transform-box: fill-box; transform-origin: center;
+  animation: hm-eye-look 4550ms 1 both;
+}
+@keyframes hm-eye-look {
+  0%, 13.19% { transform: translate(0, 0); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  22.42%, 30.11% { transform: translate(-2px, 0); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  40.66%, 47.25% { transform: translate(2px, 0); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  56.48%, 64.18% { transform: translate(0, -2px); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  72.53%, 79.12% { transform: translate(0, 0); animation-timing-function: cubic-bezier(.4, 0, 1, 1); }
+  81.10% { transform: scale(1, .1); animation-timing-function: cubic-bezier(0, 0, .2, 1); }
+  84.18%, 92.97% { transform: scale(1); filter: blur(0); opacity: 1; animation-timing-function: cubic-bezier(.4, 0, 1, 1); }
+  100% { transform: scale(1.5); filter: blur(3px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-eye-pupil { animation: none !important; }
+}

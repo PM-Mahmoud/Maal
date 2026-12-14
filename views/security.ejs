@@ -1,92 +1,46 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#192C26">
-  <link rel="icon" type="image/png" href="/favicon.png">
-<%- include('partials/seo-meta', { title: "Security | HelloMaal", path: "/security", description: "Privacy first. Security and confidentiality built into every layer. Encryption, read-only account access, your data stays yours." }) %>
-  <%- include('partials/v2-public-styles') %>
-  <link rel="stylesheet" href="/css/theme.css">
-  <style>
-    body { background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
-    main { flex: 1; }
-    .sc-section { padding: 5rem 1.5rem 2rem; text-align: center; }
-    .sc-kicker { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .18em; color: var(--fg-muted); margin-bottom: 1rem; }
-    .sc-h1 { font-size: clamp(2.2rem,6vw,3.5rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
-    .sc-sub { margin: 1.25rem auto 0; font-size: 1.05rem; color: var(--fg-muted); max-width: 560px; line-height: 1.7; }
-    .sc-badge-row { display: flex; justify-content: center; margin-top: 2rem; }
-    .sc-badge { display: inline-flex; align-items: center; gap: .5rem; font-size: 12px; font-weight: 600; color: var(--fg); border: 1px solid var(--border); border-radius: 9999px; padding: .5rem 1rem; background: var(--surface); }
-    .sc-grid { max-width: 1000px; margin: 3rem auto 4rem; padding: 0 1.5rem; display: grid; grid-template-columns: repeat(2,1fr); gap: 1rem; }
-    @media (max-width: 700px) { .sc-grid { grid-template-columns: 1fr; } }
-    .sc-card { padding: 1.75rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
-    .sc-card-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; }
-    .sc-card h3 { font-size: 15px; font-weight: 700; letter-spacing: -.01em; margin-bottom: .5rem; }
-    .sc-card p { font-size: 13.5px; color: var(--fg-muted); line-height: 1.65; }
-    .disclaimer-block { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 4rem; font-size: 11px; color: var(--fg-muted); line-height: 1.8; }
-  </style>
-  <link rel="stylesheet" href="/css/public-v2.css">
+<%- include('partials/hm-head', { title: 'Security | HelloMaal', path: '/security', description: 'How HelloMaal protects your data: encryption in transit and at rest, two-factor sign-in, restricted access, and you stay in control. Your data is never sold.' }) %>
 </head>
-<body class="public-v2">
-  <%- include('partials/navbar') %>
+<%# Security (Figma page 06: desktop 41:614, mobile 41:804, dark 41:743 / 41:925).
+    Bank connections aren't live yet (no provider is connected), so the CDR and
+    read-only cards speak in the future tense, as the homepage and footer do. %>
+<body class="hm-site">
+  <%- include('partials/hm-nav', { current: 'security' }) %>
 
-  <main>
-    <section class="sc-section">
-      <p class="sc-kicker">Security</p>
-      <h1 class="sc-h1">How HelloMaal protects your data</h1>
-      <p class="sc-sub">See how account connections work and how to manage the data you share.</p>
+  <main class="pp-main">
+    <header class="pp-head">
+      <p class="pp-eyebrow">Security</p>
+      <h1 class="pp-h1">How HelloMaal protects <em>your data.</em></h1>
+      <p class="pp-lead">Your financial data deserves care. Here is how account connections work, how your data is protected and how you stay in control of it.</p>
+    </header>
+
+    <section class="pp-section">
+      <div class="pp-inner">
+        <div class="pp-grid3">
+          <% [
+            ['landmark', 'Bank connections under the CDR', 'Bank connections aren’t live yet. When they launch, they’ll be provided by accredited data recipients under Australia’s Consumer Data Right. With your consent, they’ll collect your data from your bank and pass it on so HelloMaal can show you your finances. HelloMaal is working towards becoming a CDR representative, but isn’t one yet.'],
+            ['eye', 'Read-only access', 'Connections will be read-only and can’t move money. Your bank login stays with your bank. HelloMaal never sees or stores it.'],
+            ['lock', 'Encrypted everywhere', 'Your data is encrypted in transit and at rest, including statements and documents you upload to Vault.'],
+            ['shield-check', 'Two-factor sign-in', 'Turn on two-factor authentication in Settings to add a second check every time you log in.'],
+            ['key-round', 'Restricted access', 'Your data is linked to your account only. Access is limited to authorised systems and the operational needs of running HelloMaal.'],
+            ['sliders-horizontal', 'You stay in control', 'Choose what you add and what you share, and remove any account at any time. You can delete your HelloMaal account from Settings.'],
+          ].forEach(([icon, title, body]) => { %>
+          <div class="pp-card sec-card">
+            <span class="pp-tile"><%- include('partials/hm-icon', { name: icon, size: 24 }) %></span>
+            <h2 class="pp-h4"><%= title %></h2>
+            <p><%= body %></p>
+          </div>
+          <% }) %>
+        </div>
+        <p class="sec-note"><b class="pp-strong">Never sold.</b> Your data is not sold or used for advertising. How HelloMaal uses AI is explained on our <a class="pp-link" href="/ai-transparency">AI transparency page →</a></p>
+      </div>
     </section>
 
-    <div class="sc-grid">
-      <div class="sc-card">
-        <div class="sc-card-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        </div>
-        <h3>Encryption</h3>
-        <p>Your data is encrypted in transit and at rest.</p>
-      </div>
-      <div class="sc-card">
-        <div class="sc-card-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6z"/></svg>
-        </div>
-        <h3>Your data, your control</h3>
-        <p>You choose exactly what to connect (banks, brokerages, real estate, crypto and more), and you can disconnect or delete any of it at any time.</p>
-      </div>
-      <div class="sc-card">
-        <div class="sc-card-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
-        </div>
-        <h3>Read-only account access</h3>
-        <p>Your bank credentials stay with your bank. HelloMaal never sees or stores them, and connections are read-only and can't move money.</p>
-      </div>
-      <div class="sc-card">
-        <div class="sc-card-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/></svg>
-        </div>
-        <h3>Access controlled</h3>
-        <p>Your financial data is linked to your account so HelloMaal can personalise the experience. Access is restricted to authorised systems and operational needs.</p>
-      </div>
-      <div class="sc-card">
-        <div class="sc-card-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 12 2 2 4-4"/><path d="M12 2 4 6v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6z"/></svg>
-        </div>
-        <h3>Consumer Data Right</h3>
-        <p>Open banking in Australia operates under the Consumer Data Right. You can review what you’re sharing before you connect an account.</p>
-      </div>
-      <div class="sc-card">
-        <div class="sc-card-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6M9 16h6M9 8h6"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>
-        </div>
-        <h3>Vault encryption</h3>
-        <p>Statements and documents you upload to Vault are encrypted at rest and in transit, the same as every other layer of HelloMaal.</p>
-      </div>
-    </div>
-
-    <div class="disclaimer-block">
-      DISCLAIMER: HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.
-    </div>
+    <%- include('partials/hm-closing', { id: 'sec-close' }) %>
   </main>
 
-  <%- include('partials/footer') %>
+  <%- include('partials/hm-footer') %>
 </body>
 </html>

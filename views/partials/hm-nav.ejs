@@ -1,0 +1,48 @@
+<%# Public floating nav + mobile menu sheet (Figma Nav / Floating 14:241, Menu sheet 59:611).
+    Server-rendered twin of client/src/components/maal/site/PublicNav.tsx; keep the two in step.
+    Locals: current (score | pricing | about | security | contact | waitlist | other). Inner pages use the
+    solid ink bar (no Forest hero behind it). %>
+<% const navCurrent = locals.current || 'other';
+   const navGated = locals.waitlistGated !== false;
+   const navTrial = navGated ? { href: '/waitlist', label: 'Join waitlist' } : { href: '/signup', label: 'Start free trial' };
+   const navShowTrial = !(navCurrent === 'waitlist' && navGated);
+   const navLinks = [
+     { href: '/#how', label: 'How it works', page: 'how' },
+     { href: '/score', label: 'HelloMaal Score', page: 'score' },
+     { href: '/pricing', label: 'Pricing', page: 'pricing' },
+     { href: '/about', label: 'About', page: 'about', mobileOnly: true },
+     { href: '/security', label: 'Security', page: 'security', mobileOnly: true },
+     { href: '/contact', label: 'Contact', page: 'contact', mobileOnly: true },
+   ].filter((l) => l.page !== navCurrent); %>
+<div class="hs-nav-wrap">
+  <nav class="hs-nav is-solid" aria-label="Main">
+    <div class="hs-nav-left">
+      <a href="/" class="hs-brand" aria-label="HelloMaal home"><%- include('v2-logo', { height: 32 }) %></a>
+      <div class="hs-links">
+        <% navLinks.filter((l) => !l.mobileOnly).forEach((l) => { %><a href="<%= l.href %>"><%= l.label %></a><% }) %>
+      </div>
+    </div>
+    <div class="hs-nav-right">
+      <a href="/login" class="hs-login">Log in</a>
+      <% if (navShowTrial) { %><a href="<%= navTrial.href %>" class="hs-btn hs-btn-md hs-btn-glass hs-nav-trial"><%= navTrial.label %></a><% } %>
+      <% if (navCurrent !== 'score') { %><a href="/score" class="hs-btn hs-btn-md hs-btn-light"><span class="hs-score-long">Get your free score</span><span class="hs-score-short">Free score</span></a><% } %>
+      <button type="button" class="hs-menu-btn" id="hs-menu-open" aria-label="Open menu" aria-expanded="false" aria-controls="hs-menu"><%- include('hm-icon', { name: 'menu', size: 22 }) %></button>
+    </div>
+  </nav>
+</div>
+<div class="hs-scrim" id="hs-scrim" hidden></div>
+<div id="hs-menu" class="hs-sheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+  <div class="hs-sheet-head">
+    <a href="/" class="hs-brand" aria-label="HelloMaal home"><%- include('v2-logo', { height: 32 }) %></a>
+    <button type="button" class="hs-sheet-close" id="hs-menu-close" aria-label="Close menu"><%- include('hm-icon', { name: 'x', size: 22 }) %></button>
+  </div>
+  <div class="hs-sheet-links">
+    <% navLinks.forEach((l) => { %><a href="<%= l.href %>"><%= l.label %><%- include('hm-icon', { name: 'chevron-right', size: 20, cls: 'hs-chev' }) %></a><% }) %>
+  </div>
+  <div class="hs-sheet-actions">
+    <% if (navCurrent !== 'score') { %><a href="/score" class="hs-btn hs-btn-md hs-btn-light">Get your free score</a><% } %>
+    <% if (navShowTrial) { %><a href="<%= navTrial.href %>" class="hs-btn hs-btn-md hs-btn-glass"><%= navTrial.label %></a><% } %>
+    <a href="/login" class="hs-sheet-login">Log in</a>
+  </div>
+</div>
+<script src="/js/hm-site.js" nonce="<%= locals.cspNonce || '' %>" defer></script>
