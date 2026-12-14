@@ -832,6 +832,14 @@ router.post('/v1/wealth/import-statement', importLimiter, require('../services/w
 // Governed wealth services. Every calculation persists its exact input snapshot,
 // methodology version and evidence lines; partner access is explicit and revocable.
 const wealthServices = require('../services/wealth-services-api');
+// Zakat calculator page (Services → Zakat). Prices are public market data.
+const zakatApi = require('../services/zakat-api');
+router.get('/v1/zakat/metal-prices', marketDataLimiter, zakatApi.metalPricesHandler);
+router.get('/v1/zakat/prefill-accounts', zakatApi.prefillHandler);
+router.get('/v1/zakat/records', zakatApi.listHandler);
+router.post('/v1/zakat/records', zakatApi.saveHandler);
+router.patch('/v1/zakat/records/:id', zakatApi.updateHandler);
+router.delete('/v1/zakat/records/:id', zakatApi.deleteHandler);
 router.post('/v1/zakat/runs', wealthServices.calculateZakatHandler);
 router.get('/v1/zakat/prefill', wealthServices.zakatPrefillHandler);
 router.post('/v1/purification/runs', wealthServices.calculatePurificationHandler);

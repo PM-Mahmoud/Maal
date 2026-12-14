@@ -78,8 +78,9 @@ export const TRACK: Area[] = [
 // pages sit in the list as well as in the section tabs. Settings and the
 // account items live in the top bar's gear menu, not the sidebar. Brokerage is
 // gone (Mahmoud, 9 Dec). Soon tags follow the signed-off sidebar; a Soon item
-// with no route yet (Income fund) is not a link. Zakat shows Soon, not the
-// Figma Beta, until its calculator ships in the Services batch.
+// with no route yet (Income fund) is not a link. Zakat carries its own Beta
+// (Figma, DESIGN.md feature labels): the calculator is live, its rules await a
+// scholar's review.
 export type NavItem = {
   key: string; label: string; icon: LucideIcon; to?: string;
   /** Search params for the link (e.g. Budget opens the budget tab). */
@@ -119,7 +120,7 @@ export const SIDEBAR: NavItem[][] = [
     { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "soon" },
     { key: "tax", label: "Tax", icon: Receipt, to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
     { key: "planner", label: "Planner sessions", icon: NotebookPen, to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
-    { key: "zakat", label: "Zakat", icon: HandCoins, to: "/app/services/zakat", match: { prefix: ["/app/services/zakat"] }, tag: "soon" },
+    { key: "zakat", label: "Zakat", icon: HandCoins, to: "/app/services/zakat", match: { prefix: ["/app/services/zakat"] }, tag: "beta" },
     { key: "vault", label: "Vault", icon: Archive, to: "/app/vault", match: { prefix: ["/app/vault"] } },
   ],
 ];

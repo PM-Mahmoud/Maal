@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoonPage } from "@/components/maal/coming-soon/ComingSoonPage";
+import { ZakatPage } from "@/components/maal/zakat/ZakatPage";
 
-// Coming soon (HEL-196): Zakat sits under Services until it is ready to relaunch.
-// The server-side zakat code is unchanged.
-export const Route = createFileRoute("/_authenticated/app/services/zakat")({ component: Zakat });
-
-function Zakat() {
-  return <ComingSoonPage feature="zakat" />;
-}
+// Services → Zakat calculator (Figma page "32 Calculators · Zakat", signed off
+// 9 Dec 2026). Beta: the rules wait for a qualified scholar's review.
+export const Route = createFileRoute("/_authenticated/app/services/zakat")({ component: ZakatPage });
