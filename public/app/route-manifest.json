@@ -18,6 +18,7 @@
     "/app/forecast",
     "/app/forecast/new",
     "/app/goals",
+    "/app/goals/$goalId",
     "/app/invest",
     "/app/invest/holding/$symbol",
     "/app/invest/holdings",
