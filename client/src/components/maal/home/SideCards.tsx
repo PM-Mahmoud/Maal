@@ -46,7 +46,7 @@ export function FinancialHealthCard({ score, error, order }: { score: MaalScore 
   return (
     <section className="mh-card" aria-labelledby="hp-fh-label" style={orderStyle(order)}>
       <div className="mh-card-body hp-stack hp-gap14" style={{ paddingTop: 18 }}>
-        <Link to="/app/action-plan" className="hp-fh-head" id="hp-fh-label">
+        <Link to="/app/financial-health" className="hp-fh-head" id="hp-fh-label">
           <HeartPulse aria-hidden strokeWidth={1.75} />Financial health<ChevronRight aria-hidden />
         </Link>
         <div className="hp-tiles">
@@ -72,7 +72,7 @@ export function FinancialHealthCard({ score, error, order }: { score: MaalScore 
             <span className="hp-tile-sub">out of 1,000</span>
           </div>
         </div>
-        <Link to="/app/action-plan" className="hp-link">See your financial health <ChevronRight aria-hidden /></Link>
+        <Link to="/app/financial-health" className="hp-link">See your financial health <ChevronRight aria-hidden /></Link>
       </div>
     </section>
   );
