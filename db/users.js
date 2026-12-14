@@ -304,14 +304,51 @@ async function findUserByPhone(phone) {
   return rows[0] || null;
 }
 
-// Users who opted into the daily portfolio digest (notification_prefs.daily_digest = true).
+// Users who opted into the daily portfolio digest (notification_prefs.daily_digest = true)
+// and haven't switched optional email off (Settings › Notifications › Email).
 async function usersWithDigestOptIn() {
   const { rows } = await pool.query(
     `SELECT id, email, name FROM users
       WHERE COALESCE(notification_prefs->>'daily_digest','false') = 'true'
+        AND COALESCE(notification_prefs->>'email_enabled','true') <> 'false'
         AND email IS NOT NULL`
   );
   return rows;
+}
+
+// Merge several boolean keys at once (Settings › Notifications › Save). Keys
+// are validated by lib/notification-prefs.js before they reach here.
+async function setNotificationPrefs(userId, prefs) {
+  const entries = Object.entries(prefs || {});
+  if (!entries.length) return;
+  await pool.query(
+    `UPDATE users
+        SET notification_prefs = COALESCE(notification_prefs, '{}'::jsonb) || $2::jsonb
+      WHERE id = $1`,
+    [userId, JSON.stringify(Object.fromEntries(entries.map(([k, v]) => [k, !!v])))]
+  );
+}
+
+// Paid members who asked for a renewal reminder (cancel flow step 1).
+async function usersWithRenewalReminder() {
+  const { rows } = await pool.query(
+    `SELECT id, email, plan, stripe_customer_id, notification_prefs FROM users
+      WHERE COALESCE(notification_prefs->>'renewal_reminder','false') = 'true'
+        AND stripe_customer_id IS NOT NULL
+        AND email IS NOT NULL`
+  );
+  return rows;
+}
+
+// Remember which renewal (Stripe period end, unix seconds) was reminded, so
+// the daily sweep never sends twice for the same renewal.
+async function markRenewalReminderSent(userId, periodEnd) {
+  await pool.query(
+    `UPDATE users
+        SET notification_prefs = COALESCE(notification_prefs, '{}'::jsonb) || jsonb_build_object('renewal_reminder_sent_for', $2::bigint)
+      WHERE id = $1`,
+    [userId, Math.trunc(Number(periodEnd))]
+  );
 }
 
 module.exports = {
@@ -324,4 +361,7 @@ module.exports = {
   getOtpLockStatus,
   findUserByPhone,
   usersWithDigestOptIn,
+  setNotificationPrefs,
+  usersWithRenewalReminder,
+  markRenewalReminderSent,
 };

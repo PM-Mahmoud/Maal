@@ -8,7 +8,7 @@ import { useLogout } from "./Logout";
 // - After the trial without paying (usage.paywalled): the page renders blurred
 //   and non-interactive behind a card offering membership. The card can be
 //   closed (×/Escape), but the app stays locked: a slim bar keeps Join today,
-//   Plan & Usage, "Show offer" and Sign out in reach so nobody is ever stuck.
+//   Settings > Membership, "Show offer" and Sign out in reach so nobody is ever stuck.
 export function MembershipGate({ children }: { children: ReactNode }) {
   const [usage, setUsage] = useState<Usage | null>(null);
   useEffect(() => { getUsage().then(setUsage).catch(() => setUsage(null)); }, []);
@@ -62,9 +62,9 @@ export function MembershipGate({ children }: { children: ReactNode }) {
               <span className="inline-block mt-4 px-3 py-1 rounded-[6px] text-[13px] bg-[#1191A9] text-white">Limited time offer</span>
               <h2 id="paywall-title" className="mt-3 text-[64px] leading-none" style={{ fontFamily: "Lora, Georgia, serif" }}>{usage.offer.firstYear}</h2>
               <p className="mt-2 text-[24px]" style={{ fontFamily: "Lora, Georgia, serif" }}>for your first year</p>
-              <p className="mt-3 text-[13px] text-white/75">Then {usage.offer.renewal}/year. Cancel anytime in Plan &amp; Usage.</p>
+              <p className="mt-3 text-[13px] text-white/75">Then {usage.offer.renewal}/year. Cancel anytime in Settings &gt; Membership.</p>
               <div className="mt-6 flex justify-center"><JoinButton label="Join today" /></div>
-              <a href="/app/billing" className="mt-4 inline-block text-[12px] text-white/80 underline underline-offset-2">See what's included</a>
+              <a href="/app/settings/membership" className="mt-4 inline-block text-[12px] text-white/80 underline underline-offset-2">See what's included</a>
             </div>
           </div>
         )}
@@ -78,7 +78,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
                 <span className="text-white/75">Join for {usage.offer.firstYear} to unlock HelloMaal.</span>
               </span>
               <JoinButton label="Join today" />
-              <a href="/app/billing" className="text-[12.5px] text-white/85 underline underline-offset-2">Plan &amp; Usage</a>
+              <a href="/app/settings/membership" className="text-[12.5px] text-white/85 underline underline-offset-2">Settings &gt; Membership</a>
               <button type="button" onClick={() => setCardClosed(false)} className="text-[12.5px] text-white/85 underline underline-offset-2">Show offer</button>
               <button type="button" onClick={() => void logout()} disabled={loggingOut} className="text-[12.5px] text-white/85 underline underline-offset-2 disabled:opacity-60">Sign out</button>
             </div>

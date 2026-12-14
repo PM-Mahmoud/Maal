@@ -172,7 +172,7 @@ export function TermsNote({ offer, dark }: { offer: Offer; dark?: boolean }) {
   return (
     <p className={dark ? "ms-offer-renew" : "ms-alert ms-alert-info"} style={dark ? { fontSize: 13, opacity: 0.85, maxWidth: 520, margin: "12px auto 0" } : undefined}>
       The {offer.firstYear} first-year price (incl. {gst(offer.firstYearGstCents)} GST) is for new members. Your membership then renews
-      automatically each year at {offer.renewal} (incl. {gst(offer.renewalGstCents)} GST) unless you cancel in Plan &amp; Usage before
+      automatically each year at {offer.renewal} (incl. {gst(offer.renewalGstCents)} GST) unless you cancel in Settings &gt; Membership before
       the renewal date. All prices in Australian dollars.
       {offer.termsUrl === "/terms" && <> <a href={offer.termsUrl} className="underline">Read the full terms</a>.</>}
     </p>

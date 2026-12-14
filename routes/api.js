@@ -132,7 +132,7 @@ function send402(res, plan, feature, limit, used) {
     // Free here means the trial ended with no paid plan → client shows the paywall.
     trialEnded: p === 'free',
     upgrade: true,
-    upgradeUrl: '/app/billing',
+    upgradeUrl: '/app/settings/membership',
     feature,
     plan: p,
     // The member Ask Maal cap is never shown to users, so don't send it.
@@ -187,6 +187,9 @@ router.get('/v1/usage', async (req, res) => {
     // HelloMaal AI greys out its composer once this month's allowance is used,
     // without ever learning the member cap (reached is a yes/no).
     features.advisor_messages.reached = !planLimits.evaluate(plan, 'advisor_messages', features.advisor_messages.used).allowed;
+    // Settings › Membership draws a bar (Figma page 33): how full this month's
+    // allowance is, 0–100. The number behind it stays private.
+    features.advisor_messages.pct = planLimits.usagePercent(plan, 'advisor_messages', features.advisor_messages.used);
     // The member Ask Maal cap is never shown: send usage but no number to show.
     if (plan === 'member') features.advisor_messages.limit = null;
     // Usage resets at Sydney midnight on the 1st (planLimits.periodKey).
@@ -637,36 +640,7 @@ router.get('/v1/notifications', async (req, res) => {
 });
 router.post('/v1/notifications/read', async (req, res) => { if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' }); try { await require('../db/extensibility').markNotificationsRead(req.session.userId, Array.isArray(req.body?.ids) ? req.body.ids : []); res.json({ ok: true }); } catch (e) { res.status(500).json({ error: 'Could not update notifications' }); } });
 
-// Notification preferences (PR 10) — currently the daily portfolio digest opt-in.
-// Whitelisted keys only, stored in users.notification_prefs JSONB.
-const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email']);
-
-router.get('/v1/notification-prefs', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const user = await findUserById(req.session.userId);
-    const prefs = (user && user.notification_prefs) || {};
-    res.json({ daily_digest: prefs.daily_digest === true, ...prefs });
-  } catch (e) {
-    console.error('/api/v1/notification-prefs GET error:', safeError(e));
-    res.json({ daily_digest: false });
-  }
-});
-
-router.post('/v1/notification-prefs', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
-    const key = String(d.key || '');
-    if (!NOTIFICATION_PREF_KEYS.has(key)) return res.status(400).json({ error: 'Unknown preference.' });
-    const { setNotificationPref } = require('../db/users');
-    await setNotificationPref(req.session.userId, key, !!d.value);
-    res.json({ ok: true, key, value: !!d.value });
-  } catch (e) {
-    console.error('/api/v1/notification-prefs POST error:', safeError(e));
-    res.status(500).json({ error: 'Could not update preference.' });
-  }
-});
+// Notification preferences live in routes/extensibility.js (mounted first).
 
 // Model-training consent (Tier 3 PR 1, spec D4). Append-only log; the current
 // state is derived by lib/training-consent.js. Only the 'general' scope can be

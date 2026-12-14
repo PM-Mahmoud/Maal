@@ -138,11 +138,24 @@ export const changePassword = (current: string, password: string, confirm: strin
 export const DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
 export const deleteAccount = (confirmation: string) => call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
 
-// Membership
+// Membership (Figma pages 20 + 33). Server: routes/billing.js.
 export type MembershipSummary = {
-  paid: boolean; plan: string | null; memberSince: string | null; renewsOn: string | null; endsOn: string | null; paymentMethod: string | null;
+  paid: boolean; plan: string | null; legacy: boolean; memberSince: string | null; renewsOn: string | null;
+  endsOn: string | null; paymentMethod: string | null; pastDue: boolean; hasBilling: boolean;
 };
 export const getMembership = () => call<MembershipSummary>("/billing/membership");
+export const CANCEL_REASONS: { value: string; label: string }[] = [
+  { value: "too_expensive", label: "Too expensive" },
+  { value: "not_using", label: "Not using it enough" },
+  { value: "missing_features", label: "Missing features" },
+  { value: "switching", label: "Switching apps" },
+  { value: "hardship", label: "Financial hardship" },
+  { value: "other", label: "Other" },
+];
+export const cancelMembership = (reason: string | null, details: string) =>
+  call<{ ok: true; outcome: "cancel_scheduled" | "downgraded" }>("/billing/cancel", "POST", { reason, details });
+export const reactivateMembership = () => call<{ ok: true }>("/billing/reactivate", "POST", {});
+export const openBillingPortal = () => call<{ url: string }>("/billing/portal", "POST", {});
 
 /** "1994-03-14" → "14/03/1994" and back (DD/MM/YYYY as typed in Australia). */
 export function isoToAu(iso: string | null | undefined) {

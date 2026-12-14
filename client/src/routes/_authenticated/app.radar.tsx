@@ -64,7 +64,7 @@ function RadarPage() {
   }
   useEffect(() => {
     refresh();
-    getNotificationPrefs().then((p) => setDailyDigest(p.daily_digest));
+    getNotificationPrefs().then((p) => setDailyDigest(p.daily_digest)).catch(() => { /* keep the default */ });
   }, []);
 
   async function toggleDigest() {

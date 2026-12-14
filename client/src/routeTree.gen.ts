@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AccountDeletedRouteImport } from './routes/account-deleted'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
@@ -98,6 +99,11 @@ const SubscribeRoute = SubscribeRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountDeletedRoute = AccountDeletedRouteImport.update({
+  id: '/account-deleted',
+  path: '/account-deleted',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -520,6 +526,7 @@ const AuthenticatedAppInvestHoldingSymbolRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account-deleted': typeof AccountDeletedRoute
   '/auth': typeof AuthRoute
   '/subscribe': typeof SubscribeRoute
   '/welcome': typeof WelcomeRoute
@@ -596,6 +603,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account-deleted': typeof AccountDeletedRoute
   '/auth': typeof AuthRoute
   '/subscribe': typeof SubscribeRoute
   '/welcome': typeof WelcomeRoute
@@ -672,6 +680,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/account-deleted': typeof AccountDeletedRoute
   '/auth': typeof AuthRoute
   '/subscribe': typeof SubscribeRoute
   '/welcome': typeof WelcomeRoute
@@ -750,6 +759,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account-deleted'
     | '/auth'
     | '/subscribe'
     | '/welcome'
@@ -826,6 +836,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account-deleted'
     | '/auth'
     | '/subscribe'
     | '/welcome'
@@ -901,6 +912,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/account-deleted'
     | '/auth'
     | '/subscribe'
     | '/welcome'
@@ -979,6 +991,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AccountDeletedRoute: typeof AccountDeletedRoute
   AuthRoute: typeof AuthRoute
   SubscribeRoute: typeof SubscribeRoute
   WelcomeRoute: typeof WelcomeRoute
@@ -1005,6 +1018,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account-deleted': {
+      id: '/account-deleted'
+      path: '/account-deleted'
+      fullPath: '/account-deleted'
+      preLoaderRoute: typeof AccountDeletedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -1723,6 +1743,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AccountDeletedRoute: AccountDeletedRoute,
   AuthRoute: AuthRoute,
   SubscribeRoute: SubscribeRoute,
   WelcomeRoute: WelcomeRoute,

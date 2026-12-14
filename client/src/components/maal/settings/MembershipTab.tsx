@@ -1,16 +1,49 @@
-// Settings → Membership (Figma 124:1005 desktop + ⋯ menu, 554:159450 mobile,
-// 554:160273 more-menu sheet). Plan details come from GET /billing/membership
-// (Stripe, read-only) and trial state from GET /api/v1/usage. Cancelling uses
-// the existing POST /billing/downgrade (cancels at period end), now behind a
-// confirm step. The full membership states and cancel flow are page 33.
-import { useEffect, useState } from "react";
+// Settings → Membership (Figma page 33 "Settings & Plan", 488:30; signed off
+// 13 Dec). Folds the old Plan & usage page into Settings: membership states
+// (active 488:31, trial 488:393, trial ended 488:732, legacy Pro 488:1056,
+// cancelled + reactivate 489:1265), "This month" HelloMaal AI usage (a bar and
+// "Used N times", never the cap), What's included, the ⋯ menu, the two-step
+// cancel flow (489:1053 Before you cancel, 489:1163 confirm) and the banners
+// board (489:1589).
+//
+// Data: GET /billing/membership (Stripe, read-only), GET /api/v1/usage (plan,
+// trial, usage). Actions: POST /billing/cancel, /billing/reactivate,
+// /billing/portal (Stripe billing portal, new tab), PUT /api/v1/notification-prefs
+// (renewal reminder). Prices come from lib/membership.js via the usage API.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { CreditCard, EllipsisVertical, Headphones, X } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import {
+  Archive, ChartSpline, CircleCheck, Clock, CreditCard, EllipsisVertical, Headphones, Hourglass, Info, Sparkles, Target, X,
+} from "lucide-react";
+import { toast } from "sonner";
 import { OPEN_SUPPORT_EVENT } from "@/components/maal/app/SettingsMenu";
 import { getUsage, type Usage } from "@/lib/usage.functions";
-import { getMembership, type MembershipSummary } from "./api";
-import { Card, ConfirmDialog, Drawer, LoadError } from "./ui";
+import { getNotificationPrefs, saveNotificationPrefs } from "@/lib/notification-prefs.functions";
+import {
+  CANCEL_REASONS, cancelMembership, getMembership, openBillingPortal, reactivateMembership, type MembershipSummary,
+} from "./api";
+import { Card, Drawer, LoadError } from "./ui";
+
+export type BillingBanner =
+  | "success" | "demo" | "downgraded" | "cancel_scheduled" | "reactivated" | "cancel" | "error" | "error_config" | "error_stripe";
+
+const LONG = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" });
+const DAY_MONTH = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", timeZone: "UTC" });
+const TRIAL_DAYS = 14;
+
+function longDate(iso: string | null | undefined) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : LONG.format(d);
+}
+
+/** "2027-01-01" → "1 January". */
+function resetLabel(ymd: string | undefined) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || "");
+  return m ? DAY_MONTH.format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]))) : "the 1st";
+}
 
 function useIsPhone() {
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767.98px)").matches);
@@ -23,15 +56,19 @@ function useIsPhone() {
   return phone;
 }
 
-export function MembershipTab() {
+type State = "active" | "cancelled" | "trial" | "ended";
+
+export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner?: BillingBanner; onBannerShown?: () => void }) {
   const [m, setM] = useState<MembershipSummary | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<BillingBanner | undefined>(initialBanner);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [reactivating, setReactivating] = useState(false);
   const phone = useIsPhone();
 
-  async function load() {
+  const load = useCallback(async () => {
     setError(null);
     try {
       const [summary, u] = await Promise.all([getMembership(), getUsage()]);
@@ -40,37 +77,61 @@ export function MembershipTab() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your membership.");
     }
-  }
-  useEffect(() => { void load(); }, []);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  // The ?billing= banner shows once; drop it from the address bar so a reload doesn't repeat it.
+  useEffect(() => { if (initialBanner) onBannerShown?.(); }, [initialBanner]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <LoadError message={error} onRetry={load} />;
-  if (!m) return <div className="st-skel" style={{ minHeight: 132 }} aria-busy="true" aria-label="Loading your membership" />;
+  if (!m || !usage) {
+    return (
+      <div className="st-body" style={{ marginTop: 0 }} aria-busy="true" aria-label="Loading your membership">
+        <div className="st-skel" style={{ minHeight: 132 }} />
+        <div className="st-skel" style={{ minHeight: 120 }} />
+      </div>
+    );
+  }
 
-  const trial = usage?.trial;
-  const rows: { label: string; value: string }[] = m.paid
-    ? [
-      { label: "Plan", value: m.plan ?? "HelloMaal Membership" },
-      ...(m.memberSince ? [{ label: "Member since", value: m.memberSince }] : []),
-      ...(m.renewsOn ? [{ label: "Renews on", value: m.renewsOn }] : []),
-      ...(m.endsOn ? [{ label: "Ends on", value: m.endsOn }] : []),
-      ...(m.paymentMethod ? [{ label: "Payment method", value: m.paymentMethod }] : []),
-    ]
-    : [
-      { label: "Plan", value: trial?.active ? "Free trial" : "No membership" },
-      ...(trial?.active ? [{ label: "Trial ends in", value: `${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"}` }] : []),
-    ];
+  const trial = usage.trial;
+  const state: State = m.paid ? (m.endsOn ? "cancelled" : "active") : trial?.active ? "trial" : "ended";
+  const ai = usage.features.advisor_messages;
+  const renewsOn = m.renewsOn;
 
   const openSupport = () => { setMenuOpen(false); window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT)); };
-  const items = (close: () => void, inMenu: boolean) => (
+  async function manageBilling() {
+    setMenuOpen(false);
+    // Open the tab inside the click so pop-up blockers allow it, then point it at Stripe.
+    const tab = window.open("about:blank", "_blank");
+    try {
+      const { url } = await openBillingPortal();
+      if (tab) { tab.opener = null; tab.location.href = url; } else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      toast.error(e instanceof Error ? e.message : "We couldn’t open billing just now. Please try again.");
+    }
+  }
+  async function reactivate() {
+    setReactivating(true);
+    try {
+      await reactivateMembership();
+      await load();
+      setBanner("reactivated");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "We couldn’t reactivate your membership. Please try again.");
+    } finally {
+      setReactivating(false);
+    }
+  }
+
+  const items = (inMenu: boolean) => (
     <>
-      <MenuItem inMenu={inMenu} to="/app/billing" icon={<CreditCard aria-hidden />} label="Manage billing" onSelect={close} />
+      {m.hasBilling && <MenuItem inMenu={inMenu} icon={<CreditCard aria-hidden />} label="Manage billing" onSelect={() => void manageBilling()} />}
       <MenuItem inMenu={inMenu} icon={<Headphones aria-hidden />} label="Get support" onSelect={openSupport} />
-      {m.paid && !m.endsOn && (
-        <MenuItem inMenu={inMenu} danger icon={<X aria-hidden />} label="Cancel membership" onSelect={() => { close(); setCancelOpen(true); }} />
+      {state === "active" && (
+        <MenuItem inMenu={inMenu} danger icon={<X aria-hidden />} label="Cancel membership" onSelect={() => { setMenuOpen(false); setStep(1); }} />
       )}
     </>
   );
-
   const more = phone ? (
     <button type="button" className="st-iconbtn" aria-label="Membership options" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
       <EllipsisVertical aria-hidden />
@@ -82,57 +143,298 @@ export function MembershipTab() {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={8} collisionPadding={16} className="mh st-menu">
-          {items(() => setMenuOpen(false), true)}
+          {items(true)}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
 
+  const trialEnds = trial?.endsAt ? new Date(trial.endsAt) : null;
+  const trialStarted = trialEnds ? new Date(trialEnds.getTime() - TRIAL_DAYS * 86400000).toISOString() : null;
+  const rows: { label: string; value: string }[] = state === "trial"
+    ? [
+      { label: "Plan", value: "HelloMaal Membership · Free trial" },
+      ...(trialStarted ? [{ label: "Trial started", value: longDate(trialStarted)! }] : []),
+      ...(trial?.endsAt ? [{ label: "Trial ends", value: longDate(trial.endsAt)! }] : []),
+      { label: "Payment", value: "No card needed" },
+    ]
+    : state === "ended"
+      ? [
+        { label: "Plan", value: "No active membership" },
+        ...(trial?.endsAt ? [{ label: "Trial ended", value: longDate(trial.endsAt)! }] : []),
+        { label: "Your data", value: "Kept safe in HelloMaal" },
+        { label: "Payment", value: m.paymentMethod ?? "None on file" },
+      ]
+      : [
+        { label: "Plan", value: m.plan ?? "HelloMaal Membership · Annual" },
+        ...(m.memberSince ? [{ label: "Member since", value: m.memberSince }] : []),
+        ...(state === "cancelled"
+          ? [{ label: "Access until", value: m.endsOn! }]
+          : renewsOn ? [{ label: "Renews on", value: renewsOn }] : []),
+        ...(m.paymentMethod ? [{ label: "Payment method", value: m.paymentMethod }] : []),
+      ];
+
+  const badge = state === "active" ? { icon: <CircleCheck aria-hidden />, label: "Active", tone: "good" }
+    : state === "cancelled" ? { icon: <X aria-hidden />, label: "Cancelled", tone: "quiet" }
+      : state === "trial" ? { icon: <Clock aria-hidden />, label: `Trial · ${trial!.daysLeft} day${trial!.daysLeft === 1 ? "" : "s"} left`, tone: "good" }
+        : { icon: <Hourglass aria-hidden />, label: "Trial ended", tone: "quiet" };
+
   return (
     <div className="st-body" style={{ marginTop: 0 }}>
-      <Card label="Your membership" labelId="st-membership" aside={more}>
+      {m.pastDue && (
+        <Banner tone="bad">We couldn’t take your renewal payment. Update your card in Manage billing to keep your membership.</Banner>
+      )}
+      {banner && <BillingBannerView kind={banner} m={m} onDismiss={() => setBanner(undefined)} />}
+
+      <Card label="Your membership" labelId="st-membership" aside={(
+        <div className="st-head-aside">
+          <span className="st-badge" data-tone={badge.tone}>{badge.icon}{badge.label}</span>
+          <span className="st-spacer" />
+          {more}
+        </div>
+      )}>
         <dl className="st-details" style={{ margin: 0 }}>
           {rows.map((r) => (
             <div key={r.label} className="st-detail"><dt><span>{r.label}</span></dt><dd style={{ margin: 0 }}><b>{r.value}</b></dd></div>
           ))}
         </dl>
-        {!m.paid && (
-          <div style={{ marginTop: 20 }}>
-            <Link to="/subscribe" className="st-btn">{trial?.active ? "Become a member" : "Join HelloMaal"}</Link>
-          </div>
+        {m.legacy && (
+          <p className="st-inline-note"><Info aria-hidden />{(m.plan ?? "This plan").replace(/^HelloMaal /, "").replace(/ ·.*$/, "")} is no longer sold. You keep it, with the same features, for as long as you stay subscribed.</p>
         )}
+      </Card>
+
+      {state === "trial" && (
+        <JoinCard title="Keep everything when your trial ends"
+          text={`${usage.offer.firstYear} for your first year, then ${usage.offer.renewal} a year. Renews automatically, cancel any time.`} />
+      )}
+      {state === "ended" && (
+        <JoinCard title="Your free trial has ended"
+          text={`Your accounts, goals and documents are still here. Join to pick up where you left off: ${usage.offer.firstYear} for your first year, then ${usage.offer.renewal} a year.`} />
+      )}
+      {state === "cancelled" && (
+        <section className="st-promo" aria-labelledby="st-reactivate">
+          <h2 id="st-reactivate">Changed your mind?</h2>
+          <p>Reactivate and your membership carries on as before. You won’t be charged until {m.endsOn}.</p>
+          <button type="button" className="st-btn" onClick={() => void reactivate()} disabled={reactivating}>
+            {reactivating ? "Reactivating…" : "Reactivate membership"}
+          </button>
+        </section>
+      )}
+
+      {state !== "ended" && (
+        <Card label="This month" labelId="st-usage" aside={<span className="st-note">Resets {resetLabel(usage.resetsOn)}</span>}>
+          <div className="st-usage-row">
+            <Sparkles aria-hidden />
+            <span className="st-usage-name">HelloMaal AI</span>
+            <span className="st-note st-usage-count">Used {ai?.used ?? 0} time{(ai?.used ?? 0) === 1 ? "" : "s"}</span>
+          </div>
+          <div className="st-usage-bar" role="img" aria-label={`HelloMaal AI used ${ai?.used ?? 0} times this month${ai?.reached ? ", limit reached" : ""}`}>
+            <span style={{ width: `${Math.max(0, Math.min(100, ai?.pct ?? 0))}%` }} />
+          </div>
+          <p className="st-note" style={{ marginTop: 12 }}>
+            {ai?.reached
+              ? `You’ve reached this month’s HelloMaal AI limit. It resets on ${resetLabel(usage.resetsOn)}. Everything else in HelloMaal keeps working as usual.`
+              : "Your membership includes access to HelloMaal AI. If you reach this month’s limit, we’ll let you know and it resets on the 1st."}
+          </p>
+        </Card>
+      )}
+
+      <Card label="What’s included" labelId="st-included">
+        <ul className="st-checks">
+          {INCLUDED.map((t) => <li key={t}><CircleCheck aria-hidden />{t}</li>)}
+        </ul>
       </Card>
 
       {phone && (
         <Drawer open={menuOpen} onOpenChange={setMenuOpen} title="Membership options" variant="menu">
-          {items(() => setMenuOpen(false), false)}
+          {items(false)}
         </Drawer>
       )}
 
-      <ConfirmDialog
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
-        title="Cancel your membership?"
-        description={`You keep full access until ${m.renewsOn ?? "the end of the period you’ve paid for"}. After that your membership ends and you won’t be charged again.`}
-        actions={(
-          <form method="post" action="/billing/downgrade" style={{ display: "contents" }}>
-            <button type="button" className="st-btn st-btn--secondary" onClick={() => setCancelOpen(false)}>Keep membership</button>
-            <button type="submit" className="st-btn st-btn--danger-solid">Cancel membership</button>
-          </form>
-        )}
-      />
+      {step === 1 && (
+        <BeforeYouCancel renewsOn={renewsOn} onClose={() => setStep(0)} onContinue={() => setStep(2)} />
+      )}
+      {step === 2 && (
+        <ConfirmCancel renewsOn={renewsOn} onClose={() => setStep(0)} onDone={async (outcome) => {
+          setStep(0);
+          await load();
+          setBanner(outcome === "downgraded" ? "downgraded" : "cancel_scheduled");
+        }} />
+      )}
     </div>
   );
 }
 
-function MenuItem({ icon, label, onSelect, danger, to, inMenu }: {
-  icon: React.ReactNode; label: string; onSelect: () => void; danger?: boolean; to?: string; inMenu: boolean;
+const INCLUDED = [
+  "HelloMaal AI answers based on your own accounts and goals",
+  "Net worth, spending, budget and goals in one place",
+  "Forecast, Financial health and your HelloMaal Score",
+  "Vault for your documents",
+];
+
+function JoinCard({ title, text }: { title: string; text: string }) {
+  return (
+    <section className="st-promo" aria-labelledby="st-join">
+      <h2 id="st-join">{title}</h2>
+      <p>{text}</p>
+      <Link to="/subscribe" className="st-btn">Join HelloMaal</Link>
+    </section>
+  );
+}
+
+function Banner({ tone, children, onDismiss }: { tone: "good" | "bad"; children: ReactNode; onDismiss?: () => void }) {
+  return (
+    <div className="st-banner" data-tone={tone} role="status">
+      {tone === "good" ? <CircleCheck aria-hidden /> : <Info aria-hidden />}
+      <span>{children}</span>
+      {onDismiss && <button type="button" className="st-iconbtn" aria-label="Dismiss" onClick={onDismiss}><X aria-hidden /></button>}
+    </div>
+  );
+}
+
+function BillingBannerView({ kind, m, onDismiss }: { kind: BillingBanner; m: MembershipSummary; onDismiss: () => void }) {
+  const until = m.endsOn ?? m.renewsOn;
+  const copy: Record<BillingBanner, { tone: "good" | "bad"; text: string }> = {
+    success: { tone: "good", text: "Payment received. Welcome to HelloMaal, your membership is active." },
+    demo: { tone: "good", text: "Membership turned on for testing. No payment was taken." },
+    reactivated: { tone: "good", text: m.renewsOn ? `Welcome back. Your membership will renew on ${m.renewsOn}.` : "Welcome back. Your membership will renew as before." },
+    cancel_scheduled: { tone: "good", text: until ? `Your membership won’t renew. You keep full access until ${until}.` : "Your membership won’t renew. You keep full access until the end of the period you’ve paid for." },
+    downgraded: { tone: "good", text: "Your membership has ended. Your data is still here whenever you’re ready to come back." },
+    cancel: { tone: "bad", text: "Checkout was cancelled, so your membership hasn’t changed." },
+    error: { tone: "bad", text: "Something went wrong with checkout. Nothing was charged. Please try again." },
+    error_config: { tone: "bad", text: "Payments aren’t fully set up yet, so checkout couldn’t start. Nothing was charged. Please contact support." },
+    error_stripe: { tone: "bad", text: "Something went wrong with checkout. Nothing was charged. Please try again." },
+  };
+  const c = copy[kind];
+  return c ? <Banner tone={c.tone} onDismiss={onDismiss}>{c.text}</Banner> : null;
+}
+
+/** Centred dialog with a title row and close button (Figma 489:1053 / 489:1163). */
+function FlowDialog({ title, onClose, children, busy }: { title: string; onClose: () => void; children: ReactNode; busy?: boolean }) {
+  return (
+    <DialogPrimitive.Root open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="st-scrim" />
+        <DialogPrimitive.Content className="mh st-dialog st-dialog--flow" aria-describedby={undefined}>
+          <div className="st-dialog-head">
+            <DialogPrimitive.Title asChild><h2>{title}</h2></DialogPrimitive.Title>
+            <DialogPrimitive.Close className="st-iconbtn" aria-label="Close" disabled={busy}><X aria-hidden /></DialogPrimitive.Close>
+          </div>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+function BeforeYouCancel({ renewsOn, onClose, onContinue }: { renewsOn: string | null; onClose: () => void; onContinue: () => void }) {
+  const [remind, setRemind] = useState<boolean | null>(null);
+  const initial = useRef<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    getNotificationPrefs().then((p) => { initial.current = p.renewal_reminder; setRemind(p.renewal_reminder); }).catch(() => setRemind(false));
+  }, []);
+
+  async function keep() {
+    if (remind !== null && remind !== initial.current) {
+      setSaving(true);
+      try {
+        await saveNotificationPrefs({ renewal_reminder: remind, ...(remind ? { email_enabled: true } : {}) });
+        toast.success(remind ? "We’ll email you 30 days before your membership renews." : "Renewal reminder turned off.");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Couldn’t save your reminder. Please try again.");
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
+    }
+    onClose();
+  }
+
+  return (
+    <FlowDialog title="Before you cancel" onClose={onClose} busy={saving}>
+      <p>You keep everything until {renewsOn ?? "the end of the period you’ve paid for"}. After that, you’ll lose access to:</p>
+      <ul className="st-lose">
+        <li><Sparkles aria-hidden />HelloMaal AI answers based on your data</li>
+        <li><ChartSpline aria-hidden />Forecast and Financial health</li>
+        <li><Target aria-hidden />Budget and goal tracking</li>
+        <li><Archive aria-hidden />Adding new files to your Vault</li>
+      </ul>
+      <label className="st-check">
+        <input type="checkbox" checked={!!remind} disabled={remind === null} onChange={(e) => setRemind(e.target.checked)} />
+        <span>Remind me 30 days before my membership renews</span>
+      </label>
+      <div className="st-dialog-stack">
+        <button type="button" className="st-btn st-btn--lg st-btn--block" onClick={() => void keep()} disabled={saving}>
+          {saving ? "Saving…" : "Keep my membership"}
+        </button>
+        <button type="button" className="st-btn st-btn--lg st-btn--block st-btn--ghost" onClick={onContinue} disabled={saving}>Continue to cancel</button>
+      </div>
+    </FlowDialog>
+  );
+}
+
+function ConfirmCancel({ renewsOn, onClose, onDone }: {
+  renewsOn: string | null; onClose: () => void; onDone: (outcome: "cancel_scheduled" | "downgraded") => void | Promise<void>;
+}) {
+  const [reason, setReason] = useState<string | null>(null);
+  const [details, setDetails] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await cancelMembership(reason, details.trim());
+      await onDone(r.outcome);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "We couldn’t cancel your membership. Nothing has changed. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <FlowDialog title="Cancel your membership?" onClose={onClose} busy={busy}>
+      <p>
+        Your membership won’t renew. You keep full access until {renewsOn ?? "the end of the period you’ve paid for"}, and you won’t be charged again.
+      </p>
+      <fieldset className="st-chips-field">
+        <legend>What’s the main reason? (optional)</legend>
+        <div className="st-chips">
+          {CANCEL_REASONS.map((r) => (
+            <button key={r.value} type="button" className="st-chip" aria-pressed={reason === r.value}
+              onClick={() => setReason((v) => (v === r.value ? null : r.value))}>{r.label}</button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="st-field st-field--area">
+        <label className="st-flabel" htmlFor="st-cancel-details">Anything else we should know? (optional)</label>
+        <textarea id="st-cancel-details" className="st-input" rows={3} maxLength={1000} placeholder="Tell us more"
+          value={details} onChange={(e) => setDetails(e.target.value)} />
+      </div>
+      {error && <p className="st-err" role="alert">{error}</p>}
+      <div className="st-dialog-foot">
+        <button type="button" className="st-btn st-btn--secondary" onClick={onClose} disabled={busy}>Keep membership</button>
+        <button type="button" className="st-btn st-btn--danger-solid" onClick={() => void confirm()} disabled={busy}>
+          <X aria-hidden />{busy ? "Cancelling…" : "Cancel membership"}
+        </button>
+      </div>
+    </FlowDialog>
+  );
+}
+
+function MenuItem({ icon, label, onSelect, danger, inMenu }: {
+  icon: ReactNode; label: string; onSelect: () => void; danger?: boolean; inMenu: boolean;
 }) {
   const cls = `st-menu-item${danger ? " st-menu-item--danger" : ""}`;
-  const inner = <>{icon}<span>{label}</span></>;
-  const el = to
-    ? <Link to={to} className={cls} onClick={onSelect}>{inner}</Link>
-    : <button type="button" className={cls} onClick={onSelect}>{inner}</button>;
-  // In the desktop dropdown each row is a Radix menu item (arrow keys, typeahead).
-  return inMenu ? <DropdownMenu.Item asChild onSelect={to ? undefined : (e) => { e.preventDefault(); onSelect(); }}>{el}</DropdownMenu.Item> : el;
+  // In the desktop dropdown each row is a Radix menu item (arrow keys, typeahead), which fires onSelect itself.
+  if (inMenu) {
+    return (
+      <DropdownMenu.Item asChild onSelect={(e) => { e.preventDefault(); onSelect(); }}>
+        <button type="button" className={cls}>{icon}<span>{label}</span></button>
+      </DropdownMenu.Item>
+    );
+  }
+  return <button type="button" className={cls} onClick={onSelect}>{icon}<span>{label}</span></button>;
 }

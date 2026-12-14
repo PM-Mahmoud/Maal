@@ -85,7 +85,7 @@ export function DashboardOffer({ open, onClose, onJoin, usage: usageProp }: Dash
         <span className="ms-offer-badge">Limited time offer · {offer.discountPercent}% off</span>
         <h2 id="ms-offer-price" className="ms-offer-price">{offer.firstYear}</h2>
         <p className="ms-offer-per">for your first year</p>
-        <p className="ms-offer-renew">Renews at {offer.renewal}/year (incl. GST). Cancel anytime in Plan &amp; Usage.</p>
+        <p className="ms-offer-renew">Renews at {offer.renewal}/year (incl. GST). Cancel anytime in Settings &gt; Membership.</p>
         <div className="ms-offer-cta">
           <button type="button" className="ms-btn ms-btn-light" onClick={join}>Join today</button>
         </div>

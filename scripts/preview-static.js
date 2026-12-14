@@ -735,7 +735,7 @@ app.get('/api/v1/alerts', (req, res) => res.json({
   events: [],
 }));
 app.get('/api/v1/notifications', (_req, res) => res.json([]));
-app.get('/api/v1/notification-prefs', (_req, res) => res.json({}));
+// GET/PUT /api/v1/notification-prefs: scripts/preview-mocks/settings.js.
 // HEL-117 — a completed mock run for the Transactions bank sync notice.
 app.get('/api/v1/import-runs/:id', (req, res) => {
   if (req.params.id !== '1') return res.status(404).json({ error: 'Import run not found' });
@@ -862,7 +862,7 @@ app.get('/api/v1/usage', (req, res) => res.json({
   period: '2026-11', resetsOn: '2026-12-01',
   features: {
     // HelloMaal AI monthly limit card: open a preview page with ?ai=limit.
-    advisor_messages: { used: 37, limit: null, reached: /[?&]ai=limit/.test(req.headers.referer || '') },
+    advisor_messages: { used: 37, limit: null, reached: /[?&]ai=limit/.test(req.headers.referer || ''), pct: /[?&]ai=limit/.test(req.headers.referer || '') ? 100 : 37 },
     research_runs: { used: 2, limit: 10 },
     ai_files: { used: 1, limit: 10 },
     active_radars: { used: 1, limit: 10 },

@@ -6,13 +6,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Baby, ChevronRight, CircleCheck, CircleDollarSign, CreditCard, PiggyBank, ScrollText, SlidersHorizontal, Sparkles, Umbrella, X,
+  Baby, ChartPie, ChevronRight, CircleCheck, CircleDollarSign, CreditCard, PiggyBank, ScrollText, SlidersHorizontal, Sparkles, Umbrella, X,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
-import { RiskAssessmentDialog } from "./risk/RiskAssessmentDialog";
+import { RISK_EDUCATION, RiskAssessmentDialog } from "./risk/RiskAssessmentDialog";
 import { fetchRiskProfile, type RiskProfileState } from "./risk/api";
 import {
   ApiError, EMPLOYMENT_OPTIONS, HOUSING_OPTIONS, TAX_RESIDENCY_OPTIONS, getFinancialProfile, money, saveFinancialSection,
@@ -119,17 +119,30 @@ function SectionFields({ section, draft, set, errors, partner, risk, onRisk }: {
         </>
       );
     case "risk": {
+      // Risk profile drawer (Figma page 33: taken 493:4399, not taken 493:4521).
       const result = risk?.result ?? null;
+      const taken = result?.completed_at ? new Date(result.completed_at) : null;
       return (
         <>
-          <div className="st-field" data-readonly="true">
+          <div className="rk-current">
             <span className="st-flabel">Your risk profile</span>
-            <span className="st-colour-value">{result ? result.label : "Not started"}</span>
+            <div className="rk-current-row">
+              <b>{result ? result.label : "Not started"}</b>
+              {taken && !Number.isNaN(taken.getTime()) && (
+                <span className="st-badge" data-tone="quiet">Taken {taken.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}</span>
+              )}
+            </div>
+            {result && <p className="st-note">{result.summary}</p>}
           </div>
-          <p className="st-note">{result ? `${result.summary} ` : ""}Based on a short questionnaire. Retake it any time.</p>
-          <button type="button" className="st-btn st-btn--lg st-btn--block" disabled={!risk} onClick={onRisk}>
-            {result ? "Retake the questionnaire" : "Start the questionnaire"}
+          <button type="button" className={`st-btn st-btn--lg st-btn--block${result ? " st-btn--secondary" : ""}`} disabled={!risk} onClick={onRisk}>
+            {result ? "Retake the assessment" : "Take the assessment"}
           </button>
+          <div className="rk-used">
+            <span className="st-flabel">Where it’s used</span>
+            <p><ChartPie aria-hidden />Shown next to your allocation on Investments</p>
+            <p><Sparkles aria-hidden />Helps HelloMaal AI explain things in context</p>
+          </div>
+          <p className="st-note rk-edu">{RISK_EDUCATION}</p>
         </>
       );
     }
