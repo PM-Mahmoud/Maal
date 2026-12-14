@@ -40,6 +40,7 @@
     "/app/services/id-protection",
     "/app/services/tax",
     "/app/services/zakat",
+    "/app/services/zakat/past-years",
     "/app/settings",
     "/app/settings/",
     "/app/settings/appearance",
