@@ -43,12 +43,8 @@ export const TRACK: Area[] = [
       { to: "/app/invest", label: "Overview" },
       { to: "/app/invest/holdings", label: "Holdings" },
       { to: "/app/invest/market-watch", label: "Market watch", activeFor: ["/app/invest/holding"] },
-      { to: "/app/wealth/super", label: "Super" },
-      { to: "/app/wealth/property", label: "Property" },
-      { to: "/app/wealth/cash", label: "Cash" },
-      { to: "/app/wealth/liabilities", label: "Debts" },
-      { to: "/app/wealth/other", label: "Other assets" },
-      { to: "/app/assets", label: "Net worth" },
+      // Super, Property, Cash, Debts, Other assets and Net worth moved to
+      // Home › Accounts (Stage 3 Accounts, Figma page 22).
       { to: "/app/portfolio-plan", label: "Portfolio plan" },
     ],
   },
@@ -104,7 +100,7 @@ export const SIDEBAR: NavItem[][] = [
   ],
   [
     { key: "investments", label: "Investments", icon: ChartPie, to: "/app/invest",
-      match: { exact: ["/app/invest"], prefix: ["/app/wealth", "/app/assets", "/app/portfolio-plan"] } },
+      match: { exact: ["/app/invest"], prefix: ["/app/portfolio-plan"] } },
     { key: "holdings", label: "Holdings", icon: Briefcase, to: "/app/invest/holdings", match: { prefix: ["/app/invest/holdings"] } },
     { key: "market-watch", label: "Market watch", icon: ChartLine, to: "/app/invest/market-watch", match: { prefix: ["/app/invest/market-watch", "/app/invest/holding"] } },
   ],
@@ -197,4 +193,20 @@ export function pageTitleFor(path: string): string | null {
   for (const item of SIDEBAR.flat()) if (itemActive(item, p)) return item.label;
   if (area) return area.label;
   return null;
+}
+
+// A page can name itself in the desktop top bar (Accounts › account detail
+// shows the account's name, Figma 152:888). Cleared when the page unmounts.
+let titleOverride: { path: string; title: string } | null = null;
+const titleListeners = new Set<() => void>();
+export function setPageTitleOverride(path: string, title: string | null) {
+  titleOverride = title ? { path, title } : (titleOverride?.path === path ? null : titleOverride);
+  titleListeners.forEach((l) => l());
+}
+export function subscribePageTitle(l: () => void) {
+  titleListeners.add(l);
+  return () => { titleListeners.delete(l); };
+}
+export function pageTitleOverrideFor(path: string): string | null {
+  return titleOverride && titleOverride.path === path ? titleOverride.title : null;
 }

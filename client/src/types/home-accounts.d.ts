@@ -14,10 +14,13 @@ declare module "*home-accounts.mjs" {
     subtype?: string | null;
     source?: string | null;
     updatedAt?: string | null;
+    owner?: string | null;
+    accountReference?: string | null;
+    returnPct?: number | null;
   };
   export type HomeTotals = Record<HomeCategory, number> & { netWorth: number };
   export type SeriesPoint = { date: string; value: number };
-  export type HomeRange = "1W" | "1M" | "3M" | "YTD" | "1Y" | "ALL";
+  export type HomeRange = "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
   export type ChangeTone = "good" | "bad" | "flat";
   type Row = Record<string, unknown>;
 

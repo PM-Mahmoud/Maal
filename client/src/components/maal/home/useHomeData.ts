@@ -8,6 +8,7 @@ import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared
 import { getBudgets, getSpendingSettings } from "../spending/settings/api";
 import { buildHomeAccounts, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
 import { listGoals } from "@/lib/goals.functions";
+import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
 
 export type HomeGoal = {
   id: string;
@@ -168,6 +169,12 @@ export function useHomeData() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  // Add account / account settings changed something: reload balances.
+  useEffect(() => {
+    const onChange = () => { void load(); };
+    window.addEventListener(ACCOUNTS_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(ACCOUNTS_CHANGED_EVENT, onChange);
+  }, [load]);
 
   return { ...data, reload: load };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
@@ -11,6 +11,7 @@ import {
   changeTone, filteredSeries, filteredTotals, isPartialSelection, seriesChange, sliceSeries,
   type HomeAccount, type HomeRange, type SeriesPoint,
 } from "../../../../../shared/home-accounts.mjs";
+import { openAddAccount } from "../accounts/api";
 import { AreaChart } from "./AreaChart";
 import { AccountFilter } from "./AccountFilter";
 import { AskSparkButton } from "./HomeCard";
@@ -48,7 +49,6 @@ export function NetWorthCard({
   onViewChange?: (view: AccountsView) => void;
   order?: number;
 }) {
-  const router = useRouter();
   const [range, setRange] = useState<HomeRange>("YTD");
   const [mode, setMode] = useState<Mode>("net");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -150,7 +150,7 @@ export function NetWorthCard({
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
                   <DropdownMenu.Content align="end" sideOffset={8} className="mh mh-menu hp-menu">
-                    <DropdownMenu.Item className="mh-menu-item" onSelect={() => router.history.push(CONNECT_PATH)}>
+                    <DropdownMenu.Item className="mh-menu-item" onSelect={() => openAddAccount()}>
                       <Plus aria-hidden /> Add accounts
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className="mh-menu-item" onSelect={onRefresh}>
@@ -172,7 +172,7 @@ export function NetWorthCard({
                       <Filter aria-hidden /> Filter accounts
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className="mh-menu-item" asChild>
-                      <Link to="/app/assets" search={{ add: undefined }}><Settings aria-hidden /> Manage accounts</Link>
+                      <Link to="/app" search={{ tab: "accounts" }}><Settings aria-hidden /> Manage accounts</Link>
                     </DropdownMenu.Item>
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>

@@ -1564,7 +1564,7 @@ async function s2CategorisedTransactions(userId) {
   const { autoCategorize } = require('../lib/transaction-categories');
   const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
   const { getEffectiveTransactions } = require('../db/transaction-detail');
-  const rows = await txnDb.getTransactionsWithCategory(userId, 2000);
+  const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
   const relationships = indexRelationships(detectTransactionRelationships(rows));
   const annotated = rows.map((row) => ({
     ...row,
@@ -1730,13 +1730,20 @@ router.post('/v1/transactions', async (req, res) => {
 
 router.get('/v1/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  // ?account=<key>: one account's transactions (Accounts page, Recent
+  // transactions), whether or not it counts in Spending. Without it, accounts
+  // the member left out of Spending are dropped.
+  const account = req.query.account;
+  if (account !== undefined && !require('../lib/account-settings').isSpendingKey(account)) {
+    return res.status(400).json({ error: 'Choose an account.' });
+  }
   try {
     const txnDb = require('../db/transactions');
     const { autoCategorize } = require('../lib/transaction-categories');
     const { computeLearnedSuggestions } = require('../services/transaction-rules');
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
     const [rows, preferences] = await Promise.all([
-      txnDb.getTransactionsWithCategory(req.session.userId, 500),
+      txnDb.getTransactionsWithCategory(req.session.userId, 500, account ? { account } : { spendingOnly: true }),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
     ]);
     const learned = new Map(computeLearnedSuggestions(
@@ -1809,7 +1816,7 @@ router.get('/v1/transactions/recurring', async (req, res) => {
         return { rows: [], failed: true };
       }
     );
-    const rows = await txnDb.getTransactionsWithCategory(userId, 2000);
+    const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
     const relationships = indexRelationships(detectTransactionRelationships(rows));
     const ordinaryRows = rows.map((row) => relationships.has(String(row.id))
       ? { ...row, relationship_type: relationships.get(String(row.id)).type }
@@ -2527,6 +2534,33 @@ router.patch('/v1/account-preferences/:table/:id', async (req, res) => {
 });
 // ─── end HEL-42 ───────────────────────────────────────────────────────────
 
+// ─── Accounts page: Include in spending (Figma page 22) ──────────────────────
+// GET  /api/v1/account-spending → { excluded: [account_key] }
+// PUT  /api/v1/account-spending { account_key, include } → { excluded }
+router.get('/v1/account-spending', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    res.json({ excluded: await require('../db/account-settings').listSpendingExclusions(req.session.userId) });
+  } catch (e) {
+    console.error('/api/v1/account-spending GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your spending accounts.' });
+  }
+});
+
+router.put('/v1/account-spending', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const check = require('../lib/account-settings').validateSpendingInput(req.body);
+  if (!check.ok) return res.status(400).json({ error: check.error });
+  try {
+    const excluded = await require('../db/account-settings').setSpendingInclusion(req.session.userId, check.key, check.include);
+    res.json({ excluded });
+  } catch (e) {
+    console.error('/api/v1/account-spending PUT error:', safeError(e));
+    res.status(500).json({ error: 'Could not update this account.' });
+  }
+});
+// ─── end Accounts page ─────────────────────────────────────────────────────
+
 // ─── Manual account net-worth fields ────────────────────────────────────────
 const MANUAL_NET_WORTH_TABLES = new Set([
   'cash_accounts', 'investments', 'properties', 'debts', 'super_accounts', 'other_assets',
@@ -2574,6 +2608,11 @@ router.all('/v1/:table', async (req, res) => {
     if (included != null && typeof included !== 'boolean') {
       return res.status(400).json({ error: 'Show in net worth must be true or false.' });
     }
+    const settings = require('../lib/account-settings');
+    const owner = settings.validateOwner((req.body || {}).owner);
+    if (!owner.ok) return res.status(400).json({ error: owner.error });
+    const detail = settings.validateAccountDetail((req.body || {}).account_detail);
+    if (!detail.ok) return res.status(400).json({ error: detail.error });
   }
 
   try {

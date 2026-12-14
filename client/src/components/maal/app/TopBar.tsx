@@ -1,10 +1,10 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Ellipsis, Gift, Plus, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
-import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive, pageTitleFor } from "@/components/maal/nav/sections";
+import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive, pageTitleFor, pageTitleOverrideFor, subscribePageTitle } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
 import { PrivacyToggle } from "./PrivacyToggle";
 import { SettingsMenu, Sheet } from "./SettingsMenu";
@@ -99,7 +99,8 @@ export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
 export function DesktopTopBar({ showAi }: { showAi: boolean }) {
   const { pathname } = useLocation();
   const scrolled = useScrolled();
-  const title = pageTitleFor(pathname);
+  const override = useSyncExternalStore(subscribePageTitle, () => pageTitleOverrideFor(pathname), () => null);
+  const title = override ?? pageTitleFor(pathname);
   return (
     <header className="as-topbar" data-scrolled={scrolled}>
       {title && <p className="as-title">{title}</p>}

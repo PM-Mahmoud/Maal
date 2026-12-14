@@ -4,6 +4,8 @@
     "/",
     "/app",
     "/app/",
+    "/app/accounts/",
+    "/app/accounts/$accountId",
     "/app/accounts/connect",
     "/app/action-plan",
     "/app/advisor/",

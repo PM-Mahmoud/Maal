@@ -123,19 +123,19 @@ async function seed(pool) {
     );
 
     const { rows: [everyday] } = await client.query(
-      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source)
-       VALUES ($1, 'Everyday account', 'Commonwealth Bank', 'transaction', 4210, 'AUD', 'manual') RETURNING id`,
+      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, owner)
+       VALUES ($1, 'Everyday account', 'Commonwealth Bank', 'transaction', 4210, 'AUD', 'manual', 'me') RETURNING id`,
       [userId]
     );
     await client.query(
-      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source)
-       VALUES ($1, 'Saver', 'Commonwealth Bank', 'savings', 18400, 'AUD', 'manual'),
-              ($1, 'Savings account', 'ING', 'savings', 20600, 'AUD', 'manual')`,
+      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, owner, account_detail)
+       VALUES ($1, 'Saver', 'Commonwealth Bank', 'savings', 18400, 'AUD', 'manual', 'me', 'bonus_saver'),
+              ($1, 'Savings account', 'ING', 'savings', 20600, 'AUD', 'manual', 'me', 'online_saver')`,
       [userId]
     );
     await client.query(
-      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, include_in_net_worth)
-       VALUES ($1, 'Joint travel account', 'ING', 'savings', 1250, 'AUD', 'manual', false)`,
+      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, include_in_net_worth, owner)
+       VALUES ($1, 'Joint travel account', 'ING', 'savings', 1250, 'AUD', 'manual', false, 'shared')`,
       [userId]
     );
     await client.query(
@@ -177,6 +177,17 @@ async function seed(pool) {
            invest_balance, debts_total, cash_balance)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, snap_date) DO NOTHING`,
         [userId, s.date, s.netWorth, s.assets, s.super, s.investments, s.debts, s.cash]
+      );
+    }
+    // Accounts page (Figma 152:888): 120 days of Everyday account balances
+    // ending at today's $4,210 (pay day lifts, rent and spending drain it).
+    for (let d = 120; d >= 1; d--) {
+      const cycle = d % 14;
+      const value = Math.round(4210 + 1900 * Math.sin(d / 9) + (cycle < 3 ? 1200 : 0) + d * 6);
+      await client.query(
+        `INSERT INTO account_net_worth_snapshots (user_id, snap_date, account_key, net_worth)
+         VALUES ($1, CURRENT_DATE - $2::int, $3, $4) ON CONFLICT (user_id, account_key, snap_date) DO NOTHING`,
+        [userId, d, `cash:${everyday.id}`, value]
       );
     }
     for (const [weeksAgo, score] of [[4, 64], [3, 66], [2, 68], [1, 69]]) {

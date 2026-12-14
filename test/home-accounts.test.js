@@ -231,7 +231,7 @@ async function test(name, fn) {
 
   await test('groupAccounts puts banks by institution, the rest by type', () => {
     const groups = m.groupAccounts(accounts, 'institution');
-    assert.deepStrictEqual(groups.map((g) => g.name), ['ING', 'CommBank', 'Super', 'Investments', 'Property', 'Other assets', 'Debts']);
+    assert.deepStrictEqual(groups.map((g) => g.name), ['ING', 'CommBank', 'Investments', 'Super', 'Property', 'Other assets', 'Debts']);
     assert.strictEqual(groups.find((g) => g.name === 'Property').total, 150000);
     assert.strictEqual(groups.find((g) => g.name === 'Debts').total, -20000);
     const byType = m.groupAccounts(accounts, 'type');

@@ -41,7 +41,10 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
     // Default: accounts counted in net worth. { hidden: true }: only the ones
     // the member left out of it (Home Accounts tab, "Hidden from net worth").
     if ((row.include_in_net_worth === false) !== hidden) return;
-    extra = { subtype: row.account_type || row.kind || null, source: row.source || null, updatedAt: row.updated_at || row.created_at || null, ...extra };
+    extra = {
+      subtype: row.account_type || row.kind || null, source: row.source || null, updatedAt: row.updated_at || row.created_at || null,
+      owner: row.owner || null, accountReference: row.account_reference ? String(row.account_reference) : null, ...extra,
+    };
     const c = { ...emptyCategories(), ...categories };
     const balance = c.cash + c.investments + c.super + c.other - c.debts;
     // Linked providers can replace row IDs on every sync. Use their stable
@@ -56,7 +59,9 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
     });
   }
   for (const r of rows.investments || []) {
-    push(r, `investment:${r.id}`, "investment", r.name || r.ticker || "Investment", r.platform || r.institution || r.name, { investments: num(r.value) });
+    push(r, `investment:${r.id}`, "investment", r.name || r.ticker || "Investment", r.platform || r.institution || r.name, { investments: num(r.value) }, {
+      returnPct: holdingReturn(r.value, r.cost_basis).pct,
+    });
   }
   for (const r of rows.super || []) {
     push(r, `super:${r.id}`, "super", r.fund_name || r.label || "Super account", r.fund_name || r.label, { super: num(r.balance) });
@@ -134,6 +139,7 @@ export function rangeStart(range, now = new Date()) {
     case "1W": d.setUTCDate(d.getUTCDate() - 7); break;
     case "1M": d.setUTCMonth(d.getUTCMonth() - 1); break;
     case "3M": d.setUTCMonth(d.getUTCMonth() - 3); break;
+    case "6M": d.setUTCMonth(d.getUTCMonth() - 6); break;
     case "YTD": return `${now.getFullYear()}-01-01`;
     case "1Y": d.setUTCFullYear(d.getUTCFullYear() - 1); break;
     default: return null;
@@ -246,7 +252,8 @@ export function monthToDateComparison(transactions, today = new Date()) {
 const TYPE_GROUPS = {
   cash: "Cash", super: "Super", investment: "Investments", property: "Property", other: "Other assets", debt: "Debts",
 };
-const TYPE_ORDER = ["cash", "super", "investment", "property", "other", "debt"];
+// Figma 155:1847: Cash, Investments, Super, then Property, Other assets, Debts.
+const TYPE_ORDER = ["cash", "investment", "super", "property", "other", "debt"];
 
 /**
  * Groups Home accounts for the Accounts tab. "institution": bank accounts by
