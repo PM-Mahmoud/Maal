@@ -1,5 +1,5 @@
 'use strict';
-// routes/estate-planning.js: session guard, webhook signature path (no session), consent gate.
+// routes/estate-planning.js: session guard, webhook signature path, consent gate and signed upload.
 // db/estate is stubbed through the require cache, so no database is needed.
 const assert = require('assert');
 const path = require('path');
@@ -32,7 +32,8 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   const { port } = server.address();
   try {
     const res = await fetch(`http://127.0.0.1:${port}${url}`, {
-      method, headers: { 'Content-Type': 'application/json', ...headers }, body: body == null ? undefined : body,
+      method, headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      body: body == null ? undefined : body,
     });
     return { status: res.status, json: await res.json().catch(() => null) };
   } finally {
@@ -72,6 +73,27 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   r = await request(authed, 'POST', '/api/v1/estate-planning/submit', { body: JSON.stringify({ consent: true, consentVersion: 'old' }) });
   assert.strictEqual(r.status, 400);
   assert.strictEqual(calls.filter((c) => c[0] === 'consent').length, 0, 'no consent row without the box ticked');
+
+  const uploadPath = '/api/v1/estate-planning/documents/signed';
+  async function uploadSigned(app, fields) {
+    const form = new FormData();
+    form.append('file', new Blob(['%PDF-1.7'], { type: 'application/pdf' }), 'signed.pdf');
+    for (const [name, value] of fields) form.append(name, value);
+    return request(app, 'POST', uploadPath, { body: form });
+  }
+  const date = ['signed_on', '03/06/2026'];
+  const witnessed = ['witnessed', 'true'];
+  assert.strictEqual((await uploadSigned(anon, [date, witnessed])).status, 401);
+  r = await uploadSigned(authed, [date, ['witnessed[]', 'true']]);
+  assert.deepStrictEqual(r, { status: 400, json: { error: 'Invalid signed document upload.' } });
+  r = await uploadSigned(authed, [date, witnessed, ['extra', 'value']]);
+  assert.strictEqual(r.status, 400, 'the form accepts only two text parts');
+  r = await uploadSigned(authed, [date, ['witnessed', 'x'.repeat(64)]]);
+  assert.deepStrictEqual(r, { status: 400, json: { error: 'Invalid signed document upload.' } });
+  r = await uploadSigned(authed, [witnessed, witnessed]);
+  assert.deepStrictEqual(r, { status: 400, json: { error: 'Confirm that two adult witnesses watched you sign.' } });
+  r = await uploadSigned(authed, [date, witnessed]);
+  assert.deepStrictEqual(r, { status: 404, json: { error: 'Start your estate plan first.' } }, 'valid multipart reaches the plan lookup');
 
   // Validation errors never reach the database.
   r = await request(authed, 'PUT', '/api/v1/estate-planning/distributions', { body: JSON.stringify({ mode: 'custom', beneficiaries: [{ name: 'A', percent: '60' }, { name: 'B', percent: '30' }] }) });

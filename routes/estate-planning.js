@@ -29,7 +29,11 @@ const CONSENT_ITEMS = Object.freeze([
 ]);
 const CONSENT_PURPOSE = 'A licensed will provider we partner with reviews your draft, prepares your will and contacts you if they need anything. HelloMaal sends only what your will needs.';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  // One file and two short scalar fields. Reject bracket paths before Multer builds arrays.
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 2, parts: 3, fieldSize: 32, fieldNestingDepth: 0 },
+}).single('file');
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic']]);
 
 // Lazy requires so the pure parts of this module load without a database (tests, preview).
@@ -392,13 +396,19 @@ function createEstatePlanningRouter() {
 
   // HEL-168: the signed and witnessed copy, stored in the Vault (kind 'vault', so it also
   // appears on the Vault page). Moves a ready-to-sign submission to signed.
-  router.post('/v1/estate-planning/documents/signed', upload.single('file'), async (req, res) => {
+  router.post('/v1/estate-planning/documents/signed', (req, res, next) => {
+    upload(req, res, (err) => {
+      if (!(err instanceof multer.MulterError)) return next(err);
+      if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Choose a file no larger than 10 MB.' });
+      res.status(400).json({ error: 'Invalid signed document upload.' });
+    });
+  }, async (req, res) => {
     const f = req.file;
     if (!f) return res.status(400).json({ error: 'Choose the file to upload.' });
     const ext = SIGNED_TYPES.get(f.mimetype);
     if (!ext) return res.status(400).json({ error: 'Upload a PDF, JPG, PNG or HEIC file.' });
-    if (String(req.body.witnessed) !== 'true') return res.status(400).json({ error: 'Confirm that two adult witnesses watched you sign.' });
-    const signedOn = ep.parseDob(req.body.signed_on);
+    if (req.body.witnessed !== 'true') return res.status(400).json({ error: 'Confirm that two adult witnesses watched you sign.' });
+    const signedOn = typeof req.body.signed_on === 'string' ? ep.parseDob(req.body.signed_on) : null;
     const today = new Date().toISOString().slice(0, 10);
     if (!signedOn || signedOn > today) return res.status(400).json({ error: 'Enter the date you signed, as DD/MM/YYYY.' });
     try {
