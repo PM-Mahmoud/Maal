@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { RiskProfileSettings } from "@/components/maal/settings/risk/RiskProfileSettings";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// Settings → Risk profile (Figma: "Completing a risk assessment from Settings").
-// Renders standalone or inside the settings shell's <Outlet/>.
-export const Route = createFileRoute("/_authenticated/app/settings/risk-profile")({ component: RiskProfileSettings });
+// Risk profile now lives in Settings → Financial profile (Figma page 20).
+export const Route = createFileRoute("/_authenticated/app/settings/risk-profile")({
+  beforeLoad: () => { throw redirect({ to: "/app/settings/financial-profile", search: { section: "risk" }, replace: true }); },
+});
