@@ -10,7 +10,7 @@ export type Will = {
   people: Person[];
   executors: { executor: string | null; backup: string | null; guardian: string | null; attorney: string | null; enduringGuardian: string | null };
   assets: Asset[]; assetsSeeded: boolean;
-  inherits: { mode: "partner" | "shares"; shares: { personId: string; bps: number }[]; ifPredeceased: "children" | "others"; gifts: { id: string; item: string; personId: string }[] };
+  inherits: { mode: "partner" | "shares"; shares: { personId: string; bps: number }[]; ifPredeceased: "children" | "others"; trustAge: number; gifts: { id: string; item: string; personId: string }[] };
   islamic: { counts: Record<string, number>; expected: boolean; recordedAt: string | null; bequests: { personId: string; bps: number }[] };
   wishes: { funeral: string; funeralText: string; organ: "yes" | "no" | "unstated"; other: string };
   acknowledged: boolean;
@@ -22,6 +22,8 @@ export const TOTAL_BPS: number;
 export const BEQUEST_LIMIT_BPS: number;
 export const MAX_PEOPLE: number;
 export const MAX_ASSETS: number;
+export const TRUST_AGES: readonly number[];
+export const DEFAULT_TRUST_AGE: number;
 export const MAX_GIFTS: number;
 export const TEXT_MAX: number;
 export const WILL_TYPES: Readonly<Record<WillType, { key: WillType; name: string; badge: string; blurb: string; points: string[] }>>;

@@ -1,44 +1,23 @@
+// Cards under the Forecast chart (Figma page 24): AI summary banner,
+// Exploration, Compare scenarios, Assets and liabilities table, FAQ and the
+// illustrative disclaimer.
 import { Fragment, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, PenLine, Sparkles } from "lucide-react";
-import { UsageLimitPrompt } from "@/components/maal/UsageLimitPrompt";
-import { UsageLimitError } from "@/lib/usage-limit.mjs";
-import { aiSummary, type ForecastEvent, type ForecastSettings, type Projection, type Row, type Scenario, type Suggestion } from "./api";
+import { ChevronDown, ChevronLeft, ChevronRight, Info, PenLine, Plus, Sparkles } from "lucide-react";
+import { openAddAccount } from "@/components/maal/accounts/api";
+import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import type { Projection, Row, Scenario, Suggestion } from "./api";
 import { aud, signedAud } from "./format";
 
-// ─── Summary ─────────────────────────────────────────────────────────────────
+// ─── Summary by HelloMaal AI ─────────────────────────────────────────────────
 
-export function SummaryCard({ text, settings, events }: { text: string; settings: ForecastSettings; events: ForecastEvent[] }) {
-  const [ai, setAi] = useState<{ text: string; source: string } | null>(null);
-  const [state, setState] = useState<"idle" | "loading" | "limited" | "error">("idle");
-  const [limit, setLimit] = useState("");
-  const key = JSON.stringify([settings, events]);
-  const [forKey, setForKey] = useState(key);
-  if (forKey !== key) { setForKey(key); setAi(null); setState("idle"); }
-
-  async function reword() {
-    setState("loading");
-    try {
-      setAi(await aiSummary(settings, events));
-      setState("idle");
-    } catch (e) {
-      if (e instanceof UsageLimitError) { setLimit(e.message); setState("limited"); }
-      else setState("error");
-    }
-  }
-
+export function SummaryBanner({ text, scenarioName, futureAge, futureNetWorth }: { text: string; scenarioName: string; futureAge: number; futureNetWorth: number }) {
   return (
-    <section className="fc-summary" aria-labelledby="fc-summary-label">
-      <div className="fc-summary-head">
-        <h3 id="fc-summary-label" className="fc-label"><Sparkles aria-hidden className="fc-spark" />Summary</h3>
-        <button type="button" className="fc-text-btn" onClick={reword} disabled={state === "loading"}>
-          {state === "loading" ? "Wording…" : ai?.source === "ai" ? "Reword again" : "Reword with HelloMaal AI"}
-        </button>
-      </div>
-      <p className="fc-summary-text">{ai?.text || text}</p>
-      {ai?.source === "ai" && <p className="fc-fine">Worded by HelloMaal AI from your forecast’s own numbers.</p>}
-      {state === "limited" && <UsageLimitPrompt message={limit} />}
-      {state === "error" && <p className="fc-fine" role="alert">Couldn’t reword the summary just now. The summary above is from your forecast.</p>}
-    </section>
+    <button type="button" className="fc-summary"
+      onClick={() => openAdvisorPopup({ question: `Explain my forecast (${scenarioName}). My projected net worth at ${futureAge} is ${aud(futureNetWorth)}. Summary: ${text}` })}>
+      <span className="fc-summary-label"><Sparkles aria-hidden />Summary by HelloMaal AI</span>
+      <span className="fc-summary-text mh-amount">{text}</span>
+      <ChevronRight aria-hidden className="fc-chev" />
+    </button>
   );
 }
 
@@ -48,20 +27,20 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   return (
-    <section className="mh-card fc-explore">
-      <div className="mh-card-head"><h2 className="mh-card-label m-0 font-normal">Exploration</h2></div>
-      <div className="mh-card-body">
-        <p className="fc-card-lead">See how your forecast could change with a few what-ifs</p>
+    <section className="mh-card fc-card" aria-labelledby="fc-explore">
+      <div className="fc-card-head"><h2 id="fc-explore" className="mh-card-label m-0 font-normal">Exploration</h2></div>
+      <div className="fc-card-body">
+        <p className="fc-card-title">See how your forecast could change</p>
         {suggestions.length === 0 ? (
-          <p className="mh-muted mh-small">Add your income and expenses to see what-if ideas.</p>
+          <p className="fc-fine">Add your income and expenses to see what-if ideas.</p>
         ) : (
           <ul className="fc-checks">
             {suggestions.map((s) => (
               <li key={s.id}>
                 <label className="fc-check">
                   <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-                  <span>
-                    {s.text}
+                  <span className="fc-check-text">
+                    <span className="mh-amount">{s.text}</span>
                     <small data-tone={s.impact >= 0 ? "up" : "down"}><span className="mh-amount">{signedAud(s.impact)}</span> net worth at {futureAge}</small>
                   </span>
                 </label>
@@ -69,7 +48,7 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
             ))}
           </ul>
         )}
-        <button type="button" className="mh-btn-outline fc-wide" disabled={!picked.length}
+        <button type="button" className="fc-btn fc-btn--secondary fc-btn--block" disabled={!picked.length}
           onClick={() => { onApply(suggestions.filter((s) => picked.includes(s.id))); setPicked([]); }}>
           Update scenario
         </button>
@@ -80,36 +59,55 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
 
 // ─── Compare scenarios ───────────────────────────────────────────────────────
 
-export function CompareCard({ scenarios, activeId, results, futureAge, onSelect, onCreate, creating }: {
-  scenarios: Scenario[]; activeId: string; results: Record<string, number | undefined>; futureAge: number;
-  onSelect: (id: string) => void; onCreate: () => void; creating: boolean;
+export type CompareResult = { netWorth: number; success: number | null };
+
+export function CompareCard({ scenarios, activeId, results, futureAge, onSelect, onCreate }: {
+  scenarios: Scenario[]; activeId: string; results: Record<string, CompareResult | undefined>; futureAge: number;
+  onSelect: (id: string) => void; onCreate: () => void;
 }) {
-  const others = scenarios.filter((s) => s.id !== activeId);
+  const many = scenarios.length > 1;
+  const ask = () => {
+    const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${futureAge}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
+    openAdvisorPopup({ question: `Compare my forecast scenarios. ${lines.join("; ")}.` });
+  };
   return (
-    <section className="mh-card fc-compare">
-      <div className="mh-card-head"><h2 className="mh-card-label m-0 font-normal">Compare scenarios</h2></div>
-      <div className="mh-card-body fc-compare-body">
-        {others.length === 0 ? (
+    <section className="mh-card fc-card fc-compare" aria-labelledby="fc-compare">
+      <div className="fc-card-head">
+        <h2 id="fc-compare" className="mh-card-label m-0 font-normal">Compare scenarios</h2>
+        {many && (
+          <div className="fc-card-actions">
+            <button type="button" className="fc-iconbtn" aria-label="Compare with HelloMaal AI" onClick={ask}><Sparkles aria-hidden /></button>
+            <button type="button" className="fc-iconbtn" aria-label="Create new scenario" onClick={onCreate} disabled={scenarios.length >= 10}><Plus aria-hidden /></button>
+          </div>
+        )}
+      </div>
+      <div className="fc-card-body fc-compare-body">
+        {!many ? (
           <div className="fc-compare-empty">
             <PenLine aria-hidden />
             <p>Create a new scenario to compare it with your current one.</p>
           </div>
         ) : (
-          <ul className="fc-compare-list">
-            {scenarios.map((s) => (
-              <li key={s.id}>
-                <button type="button" onClick={() => onSelect(s.id)} data-active={s.id === activeId}>
-                  <span>{s.name}{s.id === activeId && <em> · viewing</em>}</span>
-                  <span className="fc-num mh-amount">{results[s.id] == null ? "…" : aud(results[s.id] as number)}</span>
-                </button>
-              </li>
-            ))}
-            <li className="fc-fine">Net worth at {futureAge}, today’s dollars.</li>
-          </ul>
+          <table className="fc-ctable">
+            <thead><tr><th scope="col">Title</th><th scope="col">Net worth at {futureAge}</th><th scope="col">Success</th></tr></thead>
+            <tbody>
+              {scenarios.map((s) => {
+                const r = results[s.id];
+                return (
+                  <tr key={s.id} data-active={s.id === activeId || undefined}>
+                    <th scope="row"><button type="button" className="fc-link" onClick={() => onSelect(s.id)} aria-current={s.id === activeId || undefined}>{s.name}</button></th>
+                    <td className="fc-num mh-amount">{r ? aud(r.netWorth) : "…"}</td>
+                    <td className="fc-num">{r?.success != null ? `${r.success}%` : "…"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-        <button type="button" className="mh-btn-outline fc-wide" onClick={onCreate} disabled={creating || scenarios.length >= 10}>
-          {creating ? "Creating…" : "Create new scenario"}
-        </button>
+        <div className="fc-compare-foot">
+          {many && <button type="button" className="fc-btn fc-btn--secondary" onClick={ask}><Sparkles aria-hidden />Compare with HelloMaal AI</button>}
+          <button type="button" className="fc-btn fc-btn--secondary" onClick={onCreate} disabled={scenarios.length >= 10}>Create new scenario</button>
+        </div>
       </div>
     </section>
   );
@@ -117,41 +115,64 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
 
 // ─── Assets and liabilities table ────────────────────────────────────────────
 
-const ASSET_ROWS: { key: keyof Row["assets"]; label: string }[] = [
-  { key: "cash", label: "Cash" }, { key: "investments", label: "Investments" }, { key: "super", label: "Super" },
-  { key: "property", label: "Property" }, { key: "other", label: "Other" },
-];
 const DEBT_ROWS: { key: keyof Row["liabilities"]; label: string }[] = [
   { key: "mortgage", label: "Mortgages" }, { key: "loans", label: "Loans" }, { key: "creditCards", label: "Credit cards" },
   { key: "hecs", label: "HECS-HELP" }, { key: "other", label: "Other" },
 ];
 
-export function ForecastTable({ projection }: { projection: Projection }) {
-  const [open, setOpen] = useState({ assets: true, liabilities: true });
+export function ForecastTable({ projection, onInfo }: { projection: Projection; onInfo: () => void }) {
+  const [open, setOpen] = useState({ assets: true, liabilities: true, super: false });
   const rows = projection.rows;
   const head = (r: Row) => (r.t === 0 ? "Today" : `Age ${r.age}`);
-  const cell = (v: number) => <td className="fc-num mh-amount" data-neg={v < 0 || undefined}>{aud(v)}</td>;
+  const cell = (v: number, i: number) => <td key={i} className="fc-num mh-amount" data-neg={v < 0 || undefined} data-extra={i > 1 || undefined}>{aud(v)}</td>;
+  const hasSuperPension = rows.some((r) => r.phase === "retired" && r.assets.super > 0);
   return (
-    <section className="mh-card">
-      <div className="mh-card-head">
-        <h2 className="mh-card-label m-0 font-normal">Assets and liabilities forecast</h2>
-        <span className="mh-card-actions fc-fine">Today’s dollars</span>
+    <section className="mh-card fc-card" aria-labelledby="fc-table">
+      <div className="fc-card-head">
+        <h2 id="fc-table" className="mh-card-label m-0 font-normal">Assets and liabilities forecast</h2>
+        <div className="fc-card-actions">
+          <button type="button" className="fc-iconbtn" aria-label="About this table" onClick={onInfo}><Info aria-hidden /></button>
+          <button type="button" className="fc-iconbtn" aria-label="Add an account" onClick={() => openAddAccount()}><Plus aria-hidden /></button>
+          <button type="button" className="fc-iconbtn" aria-label="Ask HelloMaal AI about this table"
+            onClick={() => openAdvisorPopup({ question: `Explain my projected assets and liabilities. Net worth today ${aud(rows[0].netWorth)}, at ${rows.at(-1)!.age} ${aud(rows.at(-1)!.netWorth)}.` })}>
+            <Sparkles aria-hidden />
+          </button>
+        </div>
       </div>
       <div className="fc-table-wrap" tabIndex={0} aria-label="Assets and liabilities by age (scrolls sideways)">
         <table className="fc-table">
           <thead>
-            <tr><th scope="col">Type</th>{rows.map((r) => <th key={r.t} scope="col">{head(r)}</th>)}</tr>
+            <tr><th scope="col">Type</th>{rows.map((r, i) => <th key={r.t} scope="col" data-extra={i > 1 || undefined}>{head(r)}</th>)}</tr>
           </thead>
           <tbody>
             <GroupRow label="Assets" open={open.assets} onToggle={() => setOpen((o) => ({ ...o, assets: !o.assets }))} values={rows.map((r) => r.assetsTotal)} />
-            {open.assets && ASSET_ROWS.map((a) => (
-              <tr key={a.key} className="fc-sub"><th scope="row">{a.label}</th>{rows.map((r) => <Fragment key={r.t}>{cell(r.assets[a.key])}</Fragment>)}</tr>
-            ))}
+            {open.assets && (
+              <>
+                <tr className="fc-sub"><th scope="row">Cash</th>{rows.map((r, i) => cell(r.assets.cash, i))}</tr>
+                <tr className="fc-sub"><th scope="row">Investments</th>{rows.map((r, i) => cell(r.assets.investments, i))}</tr>
+                <tr className="fc-sub">
+                  <th scope="row">
+                    <button type="button" className="fc-group-btn" aria-expanded={open.super} onClick={() => setOpen((o) => ({ ...o, super: !o.super }))}>
+                      Super<ChevronDown aria-hidden data-open={open.super || undefined} />
+                    </button>
+                  </th>
+                  {rows.map((r, i) => cell(r.assets.super, i))}
+                </tr>
+                {open.super && (
+                  <>
+                    <tr className="fc-sub2"><th scope="row">Accumulation</th>{rows.map((r, i) => cell(r.phase === "retired" ? 0 : r.assets.super, i))}</tr>
+                    {hasSuperPension && <tr className="fc-sub2"><th scope="row">Pension</th>{rows.map((r, i) => cell(r.phase === "retired" ? r.assets.super : 0, i))}</tr>}
+                  </>
+                )}
+                <tr className="fc-sub"><th scope="row">Property</th>{rows.map((r, i) => cell(r.assets.property, i))}</tr>
+                <tr className="fc-sub"><th scope="row">Other</th>{rows.map((r, i) => cell(r.assets.other, i))}</tr>
+              </>
+            )}
             <GroupRow label="Liabilities" open={open.liabilities} onToggle={() => setOpen((o) => ({ ...o, liabilities: !o.liabilities }))} values={rows.map((r) => r.liabilitiesTotal)} />
-            {open.liabilities && DEBT_ROWS.map((a) => (
-              <tr key={a.key} className="fc-sub"><th scope="row">{a.label}</th>{rows.map((r) => <Fragment key={r.t}>{cell(r.liabilities[a.key])}</Fragment>)}</tr>
+            {open.liabilities && DEBT_ROWS.filter((d) => rows.some((r) => r.liabilities[d.key] > 0)).map((a) => (
+              <tr key={a.key} className="fc-sub"><th scope="row">{a.label}</th>{rows.map((r, i) => cell(r.liabilities[a.key], i))}</tr>
             ))}
-            <tr className="fc-total"><th scope="row">Net worth</th>{rows.map((r) => <Fragment key={r.t}>{cell(r.netWorth)}</Fragment>)}</tr>
+            <tr className="fc-total"><th scope="row">Net worth</th>{rows.map((r, i) => <Fragment key={r.t}>{cell(r.netWorth, i)}</Fragment>)}</tr>
           </tbody>
         </table>
       </div>
@@ -167,7 +188,7 @@ function GroupRow({ label, open, onToggle, values }: { label: string; open: bool
           <ChevronDown aria-hidden data-open={open || undefined} />{label}
         </button>
       </th>
-      {values.map((v, i) => <td key={i} className="fc-num mh-amount" data-neg={v < 0 || undefined}>{aud(v)}</td>)}
+      {values.map((v, i) => <td key={i} className="fc-num mh-amount" data-neg={v < 0 || undefined} data-extra={i > 1 || undefined}>{aud(v)}</td>)}
     </tr>
   );
 }
@@ -175,11 +196,10 @@ function GroupRow({ label, open, onToggle, values }: { label: string; open: bool
 // ─── FAQ ─────────────────────────────────────────────────────────────────────
 
 const FAQS = [
-  { q: "How does the forecast work?", a: "HelloMaal starts from your current balances, then steps forward one year at a time: income after tax, Medicare and HELP repayments, your spending, super contributions at the Super Guarantee rate, investment growth and, from age 67, any Age Pension you would qualify for under the assets and income tests. All figures are in today’s dollars." },
-  { q: "What are simulated markets?", a: "Markets don’t return the same amount every year. The success % runs your plan through 500 simulated sequences of returns (a Monte Carlo simulation) and counts how often your savings last to your planning age and meet any legacy you set." },
-  { q: "Is the forecast AI-generated?", a: "No. Every number comes from HelloMaal’s forecast calculator using published Australian rules. You can ask HelloMaal AI to reword the summary, and it may only use the numbers the calculator produced." },
-  { q: "Which Australian rules are included?", a: "Income tax and Medicare, HELP repayments, the Super Guarantee and concessional cap, super preservation age, the Age Pension assets and income tests with deeming, and ASFA retirement standards for lifestyle. Stamp duty, LMI and super minimum drawdowns are not modelled." },
-  { q: "Is this financial advice?", a: "No. The forecast is an illustration for education. It doesn’t consider your full circumstances, and actual results will differ. Consider speaking with a licensed financial adviser before making decisions." },
+  { q: "A guide to the forecast", a: "The forecast starts from your linked and manual accounts, then steps forward one year at a time: income after tax, your spending, super contributions, investment growth, your events and, from age 67, any Age Pension you'd qualify for. Change anything with Add events or customise." },
+  { q: "How market scenarios work", a: "Markets don't return the same amount every year. The success % runs your plan through 500 market scenarios with different yearly returns and counts how often your savings last to your planning age and meet any net worth target." },
+  { q: "Is the forecast AI-generated?", a: "No. Every number comes from HelloMaal's forecast calculator using published Australian rules. HelloMaal built it; speaking with a financial planner is coming soon. HelloMaal AI can explain your forecast using the calculator's numbers." },
+  { q: "What assumptions does it use?", a: "Long-run returns of 3% for cash, 7% for investments and super and 4.5% for property, 2.5% inflation, current income tax, Medicare, HECS-HELP, super and Age Pension rules, and stamp duty from current state rates. Open the (i) above the chart for the full methodology." },
 ];
 
 export function FaqRow() {
@@ -187,20 +207,20 @@ export function FaqRow() {
   const [open, setOpen] = useState<number | null>(null);
   const scroll = (d: number) => ref.current?.scrollBy({ left: d * 300, behavior: "smooth" });
   return (
-    <section className="mh-card">
-      <div className="mh-card-head">
-        <h2 className="mh-card-label m-0 font-normal">FAQ</h2>
-        <div className="mh-card-actions">
-          <button type="button" className="mh-dots" aria-label="Previous questions" onClick={() => scroll(-1)}><ChevronLeft aria-hidden className="size-4" /></button>
-          <button type="button" className="mh-dots" aria-label="More questions" onClick={() => scroll(1)}><ChevronRight aria-hidden className="size-4" /></button>
+    <section className="mh-card fc-card" aria-labelledby="fc-faq">
+      <div className="fc-card-head">
+        <h2 id="fc-faq" className="mh-card-label m-0 font-normal">FAQ</h2>
+        <div className="fc-card-actions">
+          <button type="button" className="fc-iconbtn" aria-label="Previous questions" onClick={() => scroll(-1)}><ChevronLeft aria-hidden /></button>
+          <button type="button" className="fc-iconbtn" aria-label="More questions" onClick={() => scroll(1)}><ChevronRight aria-hidden /></button>
         </div>
       </div>
       <div className="fc-faq" ref={ref}>
         {FAQS.map((f, i) => (
           <article key={f.q} className="fc-faq-card">
             <h3>{f.q}</h3>
-            {open === i ? <p>{f.a}</p> : null}
-            <button type="button" className="fc-text-btn" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
+            {open === i && <p>{f.a}</p>}
+            <button type="button" className="fc-link" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
               {open === i ? "Show less" : "Read more"}
             </button>
           </article>
@@ -216,8 +236,8 @@ export function IllustrativeDisclaimer() {
   return (
     <div className="fc-disclaimer">
       <p>The HelloMaal forecast is hypothetical and based on the information you and your linked accounts provide. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
-      <p>All projections are illustrative and shown in today’s dollars. They assume long-run returns, inflation within the Reserve Bank’s target band and current tax, super and Age Pension rules, all of which change over time. Simulated markets do not reflect every possible outcome, and past returns do not guarantee future returns.</p>
-      <p>HelloMaal does not estimate stamp duty, lenders mortgage insurance, fees or the tax on investment earnings outside super. Check the rules that apply to you with the ATO, Services Australia or your state revenue office, and consider advice from a licensed financial adviser before acting.</p>
+      <p>Projections assume long-run returns, inflation within the Reserve Bank's target band and current tax, super, stamp duty and Age Pension rules, all of which change over time. Market scenarios don't reflect every possible outcome, and past returns don't guarantee future returns. Stamp duty, capital gains tax and employee share tax are estimates. Lenders mortgage insurance and fees are not included.</p>
+      <p>Check the rules that apply to you with the ATO, Services Australia or your state revenue office before acting.</p>
     </div>
   );
 }

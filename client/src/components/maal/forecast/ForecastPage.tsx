@@ -2,24 +2,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown, CircleUser, Info, MoreVertical, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, Info, MoreVertical, Pencil, Plus, Users } from "lucide-react";
+import { usePrivacy } from "@/components/maal/home/prefs";
 import {
   createScenario, deleteScenario, getForecast, getScenario, previewProjection, updateScenario,
   type ForecastEvent, type ForecastSettings, type Projection, type Scenario, type Setup, type Suggestion,
 } from "./api";
 import { ProjectionChart, type ChartMode } from "./ProjectionChart";
 import { EmptyState } from "./EmptyState";
-import { CompareCard, ExplorationCard, FaqRow, ForecastTable, IllustrativeDisclaimer, SummaryCard } from "./Sections";
+import { CompareCard, ExplorationCard, FaqRow, ForecastTable, IllustrativeDisclaimer, SummaryBanner, type CompareResult } from "./Sections";
 import { EventsModal } from "./EventsModal";
-import { RenameDialog, ReviewChangesDialog, SaveChoiceDialog } from "./SaveDialogs";
+import { CreateScenarioDialog, EditScenarioDialog, MethodologyDialog, ReviewChangesDialog, TableInfoDialog, ViewAgeDialog } from "./ScenarioDialogs";
 import { aud, diffScenario, pct, signedAud } from "./format";
+import { InfoTip } from "./ui";
 import "@/components/maal/home/home.css";
 import "./forecast.css";
 
 type Loaded = { scenarios: Scenario[]; setup: Setup };
 type Draft = { settings: ForecastSettings; events: ForecastEvent[]; newIds: string[] };
 
-/** /app/forecast — the Forecast overview (HEL-150) with events (HEL-152). */
+const VIEW_AGE_KEY = "maal.forecast.viewAge";
+const readViewAge = () => { try { const v = Number(localStorage.getItem(VIEW_AGE_KEY)); return Number.isInteger(v) && v > 0 ? v : null; } catch { return null; } };
+
+/** /app/forecast — the Forecast page (Figma page 24). */
 export function ForecastPage({ scenarioId, openEvents }: { scenarioId?: string; openEvents?: boolean }) {
   const navigate = useNavigate();
   const [data, setData] = useState<Loaded | null>(null);
@@ -35,27 +40,28 @@ export function ForecastPage({ scenarioId, openEvents }: { scenarioId?: string; 
 
   if (error) {
     return (
-      <div className="mh fc-root"><div className="fc-body">
-        <div className="mh-card mh-card-body" role="alert">
+      <div className="mh hp fc"><div className="fc-body">
+        <div className="mh-card fc-card fc-card-body" role="alert">
           <p className="m-0">{error}</p>
-          <button type="button" className="mh-btn-outline mt-3" onClick={() => setNonce((n) => n + 1)}>Try again</button>
+          <button type="button" className="fc-btn fc-btn--secondary fc-mt" onClick={() => setNonce((n) => n + 1)}>Try again</button>
         </div>
       </div></div>
     );
   }
-  if (!data) return <div className="mh fc-root"><div className="fc-body"><div className="fc-skeleton" aria-busy="true" aria-label="Loading your forecast" /></div></div>;
-  if (!data.scenarios.length) return <div className="mh fc-root"><EmptyState /></div>;
+  if (!data) return <div className="mh hp fc"><div className="fc-body"><div className="fc-skeleton" aria-busy="true" aria-label="Loading your forecast" /></div></div>;
+  if (!data.scenarios.length) return <div className="mh hp fc"><EmptyState /></div>;
 
   const active = data.scenarios.find((s) => s.id === scenarioId) ?? data.scenarios.find((s) => s.isPrimary) ?? data.scenarios[0];
+  const go = (id?: string) => navigate({ to: "/app/forecast", search: id ? { scenario: Number(id) } : {} });
   return (
-    <div className="mh fc-root">
+    <div className="mh hp fc">
       <ScenarioView
         key={active.id}
         data={data}
         scenario={active}
         openEvents={!!openEvents}
-        onSelect={(id) => navigate({ to: "/app/forecast", search: { scenario: Number(id) } })}
-        onReload={(id) => { getForecast().then((d) => { setData(d); if (id) navigate({ to: "/app/forecast", search: { scenario: Number(id) } }); }); }}
+        onSelect={go}
+        onReload={(id) => { getForecast().then((d) => { setData(d); if (id) go(id); }); }}
       />
     </div>
   );
@@ -64,6 +70,7 @@ export function ForecastPage({ scenarioId, openEvents }: { scenarioId?: string; 
 function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
   data: Loaded; scenario: Scenario; openEvents: boolean; onSelect: (id: string) => void; onReload: (selectId?: string) => void;
 }) {
+  const privacy = usePrivacy();
   const [saved, setSaved] = useState<{ scenario: Scenario; projection: Projection } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -72,26 +79,31 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
   const [mode, setMode] = useState<ChartMode>("networth");
   const [eventsOpen, setEventsOpen] = useState(openEvents);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [renameOpen, setRenameOpen] = useState(false);
+  const [editing, setEditing] = useState<Scenario | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [methodOpen, setMethodOpen] = useState(false);
+  const [viewAgeOpen, setViewAgeOpen] = useState(false);
+  const [tableInfoOpen, setTableInfoOpen] = useState(false);
+  const [viewAge, setViewAge] = useState<number | null>(readViewAge);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [compare, setCompare] = useState<Record<string, number | undefined>>({});
-  const [highlight, setHighlight] = useState<string | null>(null);
+  const [compare, setCompare] = useState<Record<string, CompareResult | undefined>>({});
+
+  const result = (p: Projection): CompareResult => ({ netWorth: p.future.netWorth, success: p.success?.probability ?? null });
 
   useEffect(() => {
     let live = true;
-    getScenario(scenario.id).then((r) => { if (live) { setSaved(r); setCompare((c) => ({ ...c, [scenario.id]: r.projection.future.netWorth })); } })
+    getScenario(scenario.id).then((r) => { if (live) setSaved(r); })
       .catch((e) => { if (live) setLoadError(e instanceof Error ? e.message : "Couldn't load this scenario."); });
     return () => { live = false; };
   }, [scenario.id]);
 
-  // Net worth at the planning age for the other scenarios (Compare card).
+  // Net worth and success at the planning age for the other scenarios (Compare card).
   useEffect(() => {
     let live = true;
     for (const s of data.scenarios) {
       if (s.id === scenario.id) continue;
-      getScenario(s.id).then((r) => { if (live) setCompare((c) => ({ ...c, [s.id]: r.projection.future.netWorth })); }).catch(() => {});
+      getScenario(s.id).then((r) => { if (live) setCompare((c) => ({ ...c, [s.id]: result(r.projection) })); }).catch(() => {});
     }
     return () => { live = false; };
   }, [data.scenarios, scenario.id]);
@@ -121,67 +133,66 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
 
   const edit = useCallback((patch: Partial<Draft>) => {
     if (!saved) return;
-    setDraft((d) => {
-      const base: Draft = d ?? { settings: saved.scenario.settings, events: saved.scenario.events, newIds: [] };
-      return { ...base, ...patch };
-    });
+    setDraft((d) => ({ ...(d ?? { settings: saved.scenario.settings, events: saved.scenario.events, newIds: [] }), ...patch }));
   }, [saved]);
 
   // A draft identical to the saved scenario is no draft.
   useEffect(() => { if (draft && saved && changes.length === 0) setDraft(null); }, [changes.length, draft, saved]);
 
-  if (loadError) return <div className="fc-body"><div className="mh-card mh-card-body" role="alert">{loadError}</div></div>;
+  if (loadError) return <div className="fc-body"><div className="mh-card fc-card fc-card-body" role="alert">{loadError}</div></div>;
   if (!saved || !projection || !settings) return <div className="fc-body"><div className="fc-skeleton" aria-busy="true" aria-label="Loading your forecast" /></div>;
 
-  const nextName = `Scenario ${data.scenarios.length + 1}`;
+  const nextName = () => {
+    const names = new Set(data.scenarios.map((s) => s.name));
+    let i = data.scenarios.length + 1;
+    while (names.has(`Scenario ${i}`)) i++;
+    return `Scenario ${i}`;
+  };
 
-  async function save(target: "existing" | "new", name: string) {
+  async function saveDraft() {
     if (!draft || !saved) return;
     setSaving(true);
     try {
-      if (target === "existing") {
-        const r = await updateScenario(saved.scenario.id, { settings: draft.settings, events: draft.events });
-        setSaved(r); setDraft(null);
-        toast.success("Scenario saved successfully.");
-      } else {
-        const r = await createScenario({ name, settings: draft.settings, events: draft.events });
-        setDraft(null);
-        toast.success("Scenario saved successfully.");
-        onReload(r.scenario.id);
-      }
-      setSaveOpen(false); setReviewOpen(false);
+      const r = await updateScenario(saved.scenario.id, { settings: draft.settings, events: draft.events });
+      setSaved(r); setDraft(null); setReviewOpen(false);
+      toast.success("Changes saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save this scenario.");
     } finally { setSaving(false); }
   }
 
-  async function createCopy() {
+  async function create(from: "duplicate" | "scratch") {
     setCreating(true);
     try {
-      const r = await createScenario({ name: nextName, settings: settings!, events });
-      toast.success(`${r.scenario.name} created. Change it and compare.`);
+      const body = from === "duplicate"
+        ? { name: nextName(), settings: settings!, events }
+        : { name: nextName(), settings: data.setup.defaults, events: [] };
+      const r = await createScenario(body);
+      setCreateOpen(false);
+      toast.success("Scenario created");
       onReload(r.scenario.id);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't create a scenario.");
     } finally { setCreating(false); }
   }
 
-  async function rename(name: string) {
+  async function saveScenario(target: Scenario, patch: { name: string; isPrimary: boolean }) {
     try {
-      const r = await updateScenario(saved!.scenario.id, { name });
-      setSaved((s) => (s ? { ...s, scenario: r.scenario } : s));
-      setRenameOpen(false);
+      const r = await updateScenario(target.id, { name: patch.name, ...(patch.isPrimary && !target.isPrimary ? { isPrimary: true as const } : {}) });
+      if (target.id === saved!.scenario.id) setSaved((s) => (s ? { ...s, scenario: { ...s.scenario, name: r.scenario.name, isPrimary: r.scenario.isPrimary } } : s));
+      setEditing(null);
+      toast.success("Changes saved");
       onReload();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't rename this scenario."); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save this scenario."); }
   }
 
-  async function remove() {
-    if (!window.confirm(`Delete ${saved!.scenario.name}? This can't be undone.`)) return;
+  async function removeScenario(target: Scenario) {
     try {
-      await deleteScenario(saved!.scenario.id);
-      toast.success("Scenario deleted.");
-      const other = data.scenarios.find((s) => s.id !== saved!.scenario.id);
-      onReload(other?.id);
+      await deleteScenario(target.id);
+      setEditing(null);
+      toast.success("Scenario deleted");
+      const stay = target.id !== saved!.scenario.id ? saved!.scenario.id : data.scenarios.find((s) => s.id !== target.id)?.id;
+      onReload(stay);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't delete this scenario."); }
   }
 
@@ -194,45 +205,61 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
       }
     }
     edit({ settings: s });
-    toast.message("Scenario updated. Save or discard the change when you’re ready.");
+    toast.success("Suggestion applied to your scenario");
   }
 
-  const future = projection.future;
-  const tone = future.change > 0 ? "up" : future.change < 0 ? "down" : "flat";
+  const rows = projection.rows;
+  const planning = projection.future.age;
+  const firstAge = rows[0].age;
+  const vAge = viewAge && viewAge > firstAge && viewAge <= planning ? viewAge : planning;
+  const vRow = rows.find((r) => r.age === vAge) ?? rows[rows.length - 1];
+  const change = vRow.netWorth - projection.current.netWorth;
+  const changePct = projection.current.netWorth !== 0 ? Math.round((change / Math.abs(projection.current.netWorth)) * 1000) / 10 : null;
+  const tone = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const runs = projection.success?.runs ?? projection.assumptions.monteCarloRuns ?? 500;
+  const prob = projection.success?.probability ?? null;
+  const working = rows.filter((r) => r.t > 0 && r.phase === "working");
+  const retired = rows.filter((r) => r.phase === "retired");
+  const avg = (list: typeof rows) => (list.length ? Math.round(list.reduce((s, r) => s + r.cashflow.net, 0) / list.length) : 0);
+  const retireAge = projection.summary.retirementAge;
+  const retireRow = rows.find((r) => r.age === retireAge);
+  const last = projection.success?.band.at(-1);
+  const target = settings.legacy ? settings.legacyAmount : 0;
+  const dollars = projection.realDollars ? "today's dollars" : "future dollars";
   const tabs: { key: ChartMode; label: string }[] = [
     { key: "networth", label: "Net worth" }, { key: "cashflow", label: "Cash flow" }, { key: "success", label: "Success %" },
   ];
+  const compact = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : aud(n));
 
   return (
     <div className="fc-body">
       <section className="mh-card fc-main" aria-label="Forecast">
         <div className="fc-main-head">
           <Menu.Root>
-            <Menu.Trigger className="fc-scenario-btn"><CircleUser aria-hidden /><span>{saved.scenario.name}</span><ChevronDown aria-hidden /></Menu.Trigger>
+            <Menu.Trigger className="fc-scenario-btn"><Users aria-hidden /><span>{saved.scenario.name}</span><ChevronDown aria-hidden /></Menu.Trigger>
             <Menu.Portal>
               <Menu.Content className="mh fc-menu" align="start" sideOffset={6}>
                 {data.scenarios.map((s) => (
-                  <Menu.Item key={s.id} className="fc-menu-item" onSelect={() => onSelect(s.id)}>
-                    <span>{s.name}</span>{s.id === saved.scenario.id && <Check aria-hidden />}
-                  </Menu.Item>
+                  <div key={s.id} className="fc-menu-row" data-active={s.id === saved.scenario.id || undefined}>
+                    <Menu.Item className="fc-menu-item" onSelect={() => onSelect(s.id)}>
+                      <span>{s.name}</span>{s.isPrimary && <span className="fc-badge">Default</span>}
+                    </Menu.Item>
+                    <Menu.Item className="fc-menu-icon" aria-label={`Edit ${s.name}`} onSelect={() => setEditing(s)}><Pencil aria-hidden /></Menu.Item>
+                  </div>
                 ))}
                 <Menu.Separator className="fc-menu-sep" />
-                <Menu.Item className="fc-menu-item" onSelect={createCopy} disabled={data.scenarios.length >= 10}><Plus aria-hidden />Create new scenario</Menu.Item>
+                <Menu.Item className="fc-menu-item" onSelect={() => setCreateOpen(true)} disabled={data.scenarios.length >= 10}><Plus aria-hidden />Create scenario</Menu.Item>
               </Menu.Content>
             </Menu.Portal>
           </Menu.Root>
           <div className="fc-main-actions">
-            <span className="fc-info" tabIndex={0} aria-label={`Figures are in today's dollars, using ${Math.round(projection.assumptions.inflation * 1000) / 10}% inflation and FY${projection.fy} tax and super rules.`}
-              title={`Today's dollars · ${Math.round(projection.assumptions.inflation * 1000) / 10}% inflation · FY${projection.fy} rules`}>
-              <Info aria-hidden />
-            </span>
+            <button type="button" className="fc-iconbtn" aria-label="How the forecast is calculated" onClick={() => setMethodOpen(true)}><Info aria-hidden /></button>
             <Menu.Root>
-              <Menu.Trigger className="mh-dots" aria-label="Scenario options"><MoreVertical className="size-4" aria-hidden /></Menu.Trigger>
+              <Menu.Trigger className="fc-iconbtn" aria-label="More options"><MoreVertical aria-hidden /></Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="mh fc-menu" align="end" sideOffset={6}>
-                  <Menu.Item className="fc-menu-item" onSelect={() => setRenameOpen(true)}><Pencil aria-hidden />Rename</Menu.Item>
-                  <Menu.Item className="fc-menu-item" asChild><a href="/app/forecast/new"><RotateCcw aria-hidden />Start a new forecast</a></Menu.Item>
-                  {data.scenarios.length > 1 && <Menu.Item className="fc-menu-item" data-danger onSelect={remove}><Trash2 aria-hidden />Delete scenario</Menu.Item>}
+                  <Menu.Item className="fc-menu-item" onSelect={() => setViewAgeOpen(true)}>Change view age</Menu.Item>
+                  <Menu.Item className="fc-menu-item" onSelect={() => setMethodOpen(true)}>How the forecast works</Menu.Item>
                 </Menu.Content>
               </Menu.Portal>
             </Menu.Root>
@@ -248,61 +275,61 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
             </div>
             <div className="fc-toolbar-actions">
               {changes.length > 0 && (
-                <button type="button" className="mh-btn-outline" onClick={() => setReviewOpen(true)}>
-                  Save or discard {changes.length} {changes.length === 1 ? "change" : "changes"}<span className="fc-hide-sm"> in {saved.scenario.name}</span>
+                <button type="button" className="fc-btn fc-btn--secondary" onClick={() => setReviewOpen(true)}>
+                  Save or discard {changes.length} {changes.length === 1 ? "change" : "changes"}
                 </button>
               )}
-              <button type="button" className="mh-btn-ink" onClick={() => setEventsOpen(true)}>Add events or customise</button>
+              <button type="button" className="fc-btn" onClick={() => setEventsOpen(true)}>Add events or customise</button>
             </div>
           </div>
 
           <div className="fc-stats" aria-live="polite">
-            {mode === "success" ? (
+            {mode === "networth" && (
               <>
-                <div><p className="fc-stat-label">Chance of success</p><p className="mh-big">{projection.success ? `${projection.success.probability}%` : "–"}</p>
-                  <p className="fc-fine">Savings last to {future.age}{projection.summary.legacy ? " with your legacy" : ""} in {projection.success?.runs ?? 0} simulated markets</p></div>
-                <div><p className="fc-stat-label">Median net worth at {future.age}</p><p className="mh-big mh-amount">{aud(projection.success?.band.at(-1)?.p50 ?? future.netWorth)}</p>
-                  <p className="fc-fine">Range <span className="mh-amount">{aud(projection.success?.band.at(-1)?.p10 ?? 0)} to {aud(projection.success?.band.at(-1)?.p90 ?? 0)}</span> (10th–90th percentile)</p></div>
+                <Stat label="Current net worth" value={<span className="mh-amount">{aud(projection.current.netWorth)}</span>} />
+                <Stat label={`Net worth at ${vAge}`} value={<span className="mh-amount">{aud(vRow.netWorth)}</span>}
+                  sub={<span className="fc-delta mh-amount" data-tone={tone}>{signedAud(change)}{changePct != null && ` (${pct(changePct)})`}</span>} />
+                <Stat label="Chance of success" value={prob != null ? `${prob}%` : "–"} sub={`Across ${runs} market scenarios`} />
               </>
-            ) : mode === "cashflow" ? (
+            )}
+            {mode === "cashflow" && (
               <>
-                <div><p className="fc-stat-label">Cash flow this year</p><p className="mh-big mh-amount">{signedAud(projection.rows[1]?.cashflow.net ?? 0)}</p>
-                  <p className="fc-fine">Take-home pay and income less spending</p></div>
-                <div><p className="fc-stat-label">Cash flow in retirement</p><p className="mh-big mh-amount">{signedAud(projection.rows.find((r) => r.phase === "retired")?.cashflow.net ?? 0)}</p>
-                  <p className="fc-fine">First retirement year, before drawing on savings{projection.summary.agePensionStartAge ? `; Age Pension from ${projection.summary.agePensionStartAge}` : ""}</p></div>
+                <Stat label="Before retirement" info="The average left over each year while you work, after tax and your spending. It adds to cash and investments."
+                  value={<><span className="mh-amount">{signedAud(avg(working))}</span><small> a year</small></>} sub="Average left over after tax and expenses" />
+                <Stat label="In retirement" info="The average gap each year between your retirement spending and any Age Pension, met from cash, investments and super."
+                  value={retired.length ? <><span className="mh-amount">{signedAud(avg(retired))}</span><small> a year</small></> : "–"} sub={retired.length ? "Average drawn from your savings" : "Retirement is off in this scenario"} />
+                <Stat label={retireAge ? `Retirement at ${retireAge}` : "Retirement"} value={retireRow ? String(retireRow.year) : "Off"}
+                  sub={retireAge ? <>Spending <span className="mh-amount">{aud(projection.summary.retirementSpendMonthly)}</span> a month</> : "Turn it on in Add events or customise"} />
               </>
-            ) : (
+            )}
+            {mode === "success" && (
               <>
-                <div><p className="fc-stat-label">Current net worth</p><p className="mh-big mh-amount">{aud(projection.current.netWorth)}</p></div>
-                <div><p className="fc-stat-label">Future net worth at {future.age}</p><p className="mh-big mh-amount">{aud(future.netWorth)}</p>
-                  <p className="mh-delta" data-tone={tone}><span className="mh-amount">{signedAud(future.change)}</span>{future.changePct != null && ` (${pct(future.changePct)})`}</p></div>
+                <Stat label="Chance of success" info={`The share of ${runs} market scenarios where your savings last to ${planning}${target > 0 ? " and meet your net worth target" : ""}.`}
+                  value={prob != null ? `${prob}%` : "–"} sub={prob != null ? `Savings last to ${planning} in ${Math.round((prob / 100) * runs)} of ${runs} market scenarios` : undefined} />
+                <Stat label={`Median net worth at ${planning}`} info="Half of the market scenarios end above this figure and half below."
+                  value={<span className="mh-amount">{aud(last?.p50 ?? projection.future.netWorth)}</span>} sub="Half of scenarios end above this" />
+                <Stat label={`Range at ${planning}`} value={last ? <span className="mh-amount">{compact(last.p10)} to {compact(last.p90)}</span> : "–"} sub="Middle 80% of scenarios" />
               </>
             )}
           </div>
 
           <div className="fc-chart-wrap" data-busy={calculating || undefined}>
-            <ProjectionChart projection={projection} mode={mode} events={events} highlight={highlight} />
+            <ProjectionChart projection={projection} mode={mode} events={events} privacy={privacy} target={target} />
           </div>
-          {projection.warnings.length > 0 && (
-            <ul className="fc-warnings">{projection.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-          )}
-          <ul className="fc-legend" aria-label="Milestones">
-            {projection.milestones.filter((m) => m.key !== "today").map((m) => (
-              <li key={m.key}><button type="button" onClick={() => setHighlight(m.key)}>{m.label} · {m.age}</button></li>
-            ))}
-          </ul>
+          {projection.warnings.length > 0 && <ul className="fc-warnings">{projection.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+          <p className="fc-fine fc-dollars">Figures in {dollars}.</p>
 
-          <SummaryCard text={projection.summaryText} settings={settings} events={events} />
+          <SummaryBanner text={projection.summaryText} scenarioName={saved.scenario.name} futureAge={planning} futureNetWorth={projection.future.netWorth} />
         </div>
       </section>
 
       <div className="fc-pair">
-        <ExplorationCard suggestions={projection.suggestions} futureAge={future.age} onApply={applySuggestions} />
-        <CompareCard scenarios={data.scenarios} activeId={saved.scenario.id} results={{ ...compare, [saved.scenario.id]: future.netWorth }}
-          futureAge={future.age} onSelect={onSelect} onCreate={createCopy} creating={creating} />
+        <ExplorationCard suggestions={projection.suggestions} futureAge={planning} onApply={applySuggestions} />
+        <CompareCard scenarios={data.scenarios} activeId={saved.scenario.id} results={{ ...compare, [saved.scenario.id]: result(projection) }}
+          futureAge={planning} onSelect={onSelect} onCreate={() => setCreateOpen(true)} />
       </div>
 
-      <ForecastTable projection={projection} />
+      <ForecastTable projection={projection} onInfo={() => setTableInfoOpen(true)} />
       <FaqRow />
       <IllustrativeDisclaimer />
 
@@ -313,18 +340,32 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
         events={events}
         newIds={draft?.newIds ?? []}
         setup={data.setup}
-        baseProjection={projection}
-        hasChanges={changes.length > 0}
         onEvents={(evs, added) => edit({ events: evs, newIds: added ? [...(draft?.newIds ?? []), added] : draft?.newIds ?? [] })}
         onSettings={(s) => edit({ settings: s })}
       />
-      <ReviewChangesDialog open={reviewOpen} onOpenChange={setReviewOpen} changes={changes}
-        onDiscard={() => { setDraft(null); setReviewOpen(false); toast.message("Changes discarded."); }}
-        onSave={() => { setReviewOpen(false); setSaveOpen(true); }} />
-      {saveOpen && (
-        <SaveChoiceDialog open={saveOpen} onOpenChange={setSaveOpen} scenarioName={saved.scenario.name} nextName={nextName} saving={saving} onSave={save} />
+      <ReviewChangesDialog open={reviewOpen} onOpenChange={setReviewOpen} changes={changes} scenarioName={saved.scenario.name} saving={saving}
+        onDiscard={() => { setDraft(null); setReviewOpen(false); toast.message("Changes discarded"); }} onSave={saveDraft} />
+      {editing && (
+        <EditScenarioDialog open onOpenChange={(o) => { if (!o) setEditing(null); }} scenario={editing} canDelete={data.scenarios.length > 1}
+          onSave={(p) => saveScenario(editing, p)} onDelete={() => removeScenario(editing)} />
       )}
-      {renameOpen && <RenameDialog open={renameOpen} onOpenChange={setRenameOpen} initial={saved.scenario.name} onSave={rename} />}
+      <CreateScenarioDialog open={createOpen} onOpenChange={setCreateOpen} busy={creating} onDuplicate={() => create("duplicate")} onScratch={() => create("scratch")} />
+      <MethodologyDialog open={methodOpen} onOpenChange={setMethodOpen} projection={projection} />
+      {viewAgeOpen && (
+        <ViewAgeDialog open onOpenChange={setViewAgeOpen} current={vAge} retirementAge={retireAge} planningAge={planning} minAge={firstAge}
+          onSave={(a) => { setViewAge(a); try { localStorage.setItem(VIEW_AGE_KEY, String(a)); } catch { /* private mode */ } setViewAgeOpen(false); }} />
+      )}
+      <TableInfoDialog open={tableInfoOpen} onOpenChange={setTableInfoOpen} realDollars={projection.realDollars} />
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, info }: { label: string; value: React.ReactNode; sub?: React.ReactNode; info?: string }) {
+  return (
+    <div className="fc-stat">
+      <p className="fc-stat-label">{label}{info && <InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip>}</p>
+      <p className="fc-stat-value">{value}</p>
+      {sub && <p className="fc-stat-sub">{sub}</p>}
     </div>
   );
 }

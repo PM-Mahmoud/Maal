@@ -38,6 +38,14 @@ form, not the form itself. "Wills for you and your partner" (mirror wills) is no
 The old tables from migration `1764600500000_estate_planning.js` stay in place (additive-only
 rule) and are unused. Drop them at the launch-gate cleanup.
 
+## Kept from the old build (rebuilt to fit)
+
+- Young beneficiaries: anyone under the chosen age (18, 21, 25 or 30; default 25; Islamic wills fixed at 18) has their share held on trust by the executor. Chosen on Who inherits; clause in the will PDF.
+- Signing advice on the PDF cover: single-sided, same pen, date in full, check your state's witnessing rules, no JP needed.
+- "Tidy my wording" for funeral and other wishes: a suggestion only (Use this / Keep mine), costs one HelloMaal AI message, never adds wishes or clauses. `POST /api/v1/estate/wishes/tidy`.
+
+Dropped on purpose: the partner hand-off (consents, submission, provider webhook and status timeline), plan prices, and the testamentary trust tier. A partner may later do final checking and signing: add it as a new step after "Create my will" rather than reviving the old code.
+
 ## Rules worth keeping
 
 - The server re-cleans and re-checks everything (`sanitiseWill`, `readiness`) before saving or creating.

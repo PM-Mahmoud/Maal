@@ -14,6 +14,9 @@ export const MAX_ASSETS = 60;
 export const MAX_GIFTS = 30;
 export const TEXT_MAX = 2000;
 export const NAME_MAX = 80;
+/** Age a young beneficiary receives their share (held on trust until then). */
+export const TRUST_AGES = Object.freeze([18, 21, 25, 30]);
+export const DEFAULT_TRUST_AGE = 25;
 
 export const WILL_TYPES = Object.freeze({
   basic: { key: "basic", name: "Basic will", badge: "Basic will", blurb: "A clear will for most people getting started.",
@@ -116,7 +119,7 @@ export function emptyWill(type = "basic") {
     people: [],
     executors: { executor: null, backup: null, guardian: null, attorney: null, enduringGuardian: null },
     assets: [], assetsSeeded: false,
-    inherits: { mode: "shares", shares: [], ifPredeceased: "children", gifts: [] },
+    inherits: { mode: "shares", shares: [], ifPredeceased: "children", gifts: [], trustAge: DEFAULT_TRUST_AGE },
     islamic: { counts: {}, expected: false, recordedAt: null, bequests: [] },
     wishes: { funeral: "", funeralText: "", organ: "unstated", other: "" },
     acknowledged: false,
@@ -177,6 +180,7 @@ export function sanitiseWill(raw = {}) {
     shares: (Array.isArray(i.shares) ? i.shares : []).map((s) => ({ personId: known(s?.personId), bps: bps(s?.bps) }))
       .filter((s) => s.personId && !shareSeen.has(s.personId) && shareSeen.add(s.personId)),
     ifPredeceased: i.ifPredeceased === "others" ? "others" : "children",
+    trustAge: TRUST_AGES.includes(Number(i.trustAge)) ? Number(i.trustAge) : DEFAULT_TRUST_AGE,
     gifts: (Array.isArray(i.gifts) ? i.gifts.slice(0, MAX_GIFTS) : []).map((g) => ({ id: id(g?.id), item: str(g?.item, 120), personId: known(g?.personId) }))
       .filter((g) => g.id && g.item && g.personId),
   };
@@ -391,6 +395,7 @@ export function reviewSummary(w, today) {
       : "Not chosen yet.";
   }
   if (w.willType !== "islamic" && w.inherits.gifts.length) inherits += ` ${w.inherits.gifts.length} gift${w.inherits.gifts.length === 1 ? "" : "s"}.`;
+  if (w.willType !== "islamic") inherits += ` Young beneficiaries receive their share at ${w.inherits.trustAge}.`;
 
   const ws = w.wishes;
   const wishes = [

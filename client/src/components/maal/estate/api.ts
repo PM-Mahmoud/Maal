@@ -55,3 +55,4 @@ export const niceDate = (iso: string | null | undefined) => {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 };
 export const newId = () => Math.random().toString(36).slice(2, 10);
+export const tidyWishes = (text: string) => request<{ text: string }>("/api/v1/estate/wishes/tidy", { method: "POST", body: JSON.stringify({ text }) });
