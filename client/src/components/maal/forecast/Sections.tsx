@@ -4,7 +4,7 @@
 import { Fragment, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Info, PenLine, Plus, Sparkles } from "lucide-react";
 import { openAddAccount } from "@/components/maal/accounts/api";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import type { Projection, Row, Scenario, Suggestion } from "./api";
 import { aud, signedAud } from "./format";
 

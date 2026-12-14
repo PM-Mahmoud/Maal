@@ -1,27 +1,19 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AdvisorWorkspace } from "@/components/maal/advisor/AdvisorWorkspace";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { AiPage } from "@/components/maal/ai/AiPage";
 
 export const Route = createFileRoute("/_authenticated/app/advisor/")({
-  // ?panel=personalise opens "Personalise your answers" (Settings → Financial profile links here).
-  validateSearch: (search: Record<string, unknown>): { panel?: "personalise" } => ({
-    panel: search.panel === "personalise" ? "personalise" : undefined,
+  // ?new=true opens a new chat on phones (desktop always shows it beside the
+  // history). The old ?panel=personalise link goes to the Personalise page.
+  validateSearch: (search: Record<string, unknown>): { new?: boolean } => ({
+    new: search.new === true || search.new === "true" || search.new === "1" ? true : undefined,
   }),
+  beforeLoad: ({ search }) => {
+    if ((search as Record<string, unknown>).panel === "personalise") throw redirect({ to: "/app/advisor/personalise" });
+  },
   component: AdvisorIndex,
 });
 
-// Advisor workspace with no chat selected: welcome + suggested questions. The
-// chat is created on the first message (no empty "New chat" rows).
 function AdvisorIndex() {
-  const navigate = useNavigate();
-  const { panel } = Route.useSearch();
-  return (
-    <AdvisorWorkspace
-      variant="page"
-      openMemory={panel === "personalise"}
-      activeId={null}
-      onSelect={(id) => {
-        if (id) navigate({ to: "/app/advisor/$threadId", params: { threadId: id } });
-      }}
-    />
-  );
+  const { new: isNew } = Route.useSearch();
+  return <AiPage threadId={null} isNew={!!isNew} />;
 }

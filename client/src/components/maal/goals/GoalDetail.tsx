@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { aud, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { getAccountHistory, getAccountTransactions, type AccountTxn } from "../accounts/api";
 import { goalMilestones, leftToGo, monthsBetween, progressSeries, toDate, type Point } from "../../../../../shared/goals.mjs";
 import type { Goal, GoalsData } from "./api";

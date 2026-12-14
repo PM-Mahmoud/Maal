@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, forwardRef, useImperativeHandle } f
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search, Sparkles } from "lucide-react";
-import { createThread } from "@/lib/advisor.functions";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { mwKeys, searchSymbols } from "./api";
 
 export type SearchHandle = { focus: () => void };
@@ -39,13 +39,8 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
 
   async function ask() {
     const question = `Help me understand this from an Australian investor's point of view (general information only): ${debounced}`;
-    try {
-      const thread = (await createThread()) as { id: string };
-      try { localStorage.setItem(`maal_autosend_${thread.id}`, question); } catch { /* ignore */ }
-      void navigate({ to: "/app/advisor/$threadId", params: { threadId: thread.id } });
-    } catch {
-      void navigate({ to: "/app/advisor" });
-    }
+    setOpen(false);
+    openAdvisorPopup({ question });
   }
   function choose(i: number) {
     if (i < results.length) {

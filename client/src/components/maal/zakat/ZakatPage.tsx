@@ -10,7 +10,7 @@ import {
   type ZakatInput, type ZakatItem, type ZakatResult,
 } from "../../../../../shared/zakat.mjs";
 import { PageHeader } from "@/components/maal/page/PageHeader";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { getMetalPrices, getPrefill, saveRecord, type MetalPrices, type Prefill } from "./api";
 import { aud, audWhole, grams, niceDate, pct, priceDate, todayIso } from "./format";
 import { Choice, Field, ItemRow, Note, RadioCards, Section, ZkDialog } from "./parts";

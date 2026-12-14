@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { createThread } from "@/lib/advisor.functions";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import {
   CalendarDays, ChartLine, ChevronRight, CircleDollarSign, FileStack, Filter, Layers, ListChecks, ListFilter,
   Repeat, Search, SlidersHorizontal, Sparkles, Tags, Target, Wallet, WandSparkles, type LucideIcon,
@@ -23,21 +23,7 @@ export function SpendingPage({ children, className = "", title }: { children: Re
 
 /** Opens HelloMaal AI with a question already sent (same as the card sparkle). */
 export function useAskHelloMaal() {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  return async (question: string) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const thread = (await createThread()) as { id: string };
-      try { localStorage.setItem(`maal_autosend_${thread.id}`, question); } catch { /* ignore */ }
-      navigate({ to: "/app/advisor/$threadId", params: { threadId: thread.id } });
-    } catch {
-      navigate({ to: "/app/advisor" });
-    } finally {
-      setBusy(false);
-    }
-  };
+  return (question: string) => openAdvisorPopup({ question });
 }
 
 /** Small summary strip: label over value, hairline cells (Figma "Total income · …"). */

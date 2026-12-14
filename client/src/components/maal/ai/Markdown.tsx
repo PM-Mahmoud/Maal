@@ -1,8 +1,21 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { splitMoney } from "../../../../../shared/ai-chats.mjs";
 
-// Minimal, safe markdown for advisor answers: headings, bullet/numbered lists,
-// **bold**, *italic*, `code`, horizontal rules, paragraphs. Builds React nodes
-// only (never innerHTML), so model output can't inject markup.
+// Safe markdown for HelloMaal AI answers: headings, bullet and numbered lists,
+// **bold**, *italic*, `code`, rules and paragraphs. React nodes only (never
+// innerHTML), so model output can't inject markup. Dollar figures are wrapped
+// in .mh-amount so privacy mode hides them like every other balance.
+
+/** Text with each $ figure in a privacy span. */
+export function Money({ text, k }: { text: string; k: string }) {
+  return (
+    <>
+      {splitMoney(text).map((p, i) => (p.money
+        ? <span key={`${k}m${i}`} className="mh-amount ai-money">{p.text}</span>
+        : <span key={`${k}t${i}`}>{p.text}</span>))}
+    </>
+  );
+}
 
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -11,15 +24,15 @@ function inline(text: string, keyBase: string): ReactNode[] {
   let m: RegExpExecArray | null;
   let i = 0;
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m.index > last) out.push(<Money key={`${keyBase}p${i}`} k={`${keyBase}p${i}`} text={text.slice(last, m.index)} />);
     const tok = m[0];
     const k = `${keyBase}-${i++}`;
-    if (tok.startsWith("**") || tok.startsWith("__")) out.push(<strong key={k}>{tok.slice(2, -2)}</strong>);
+    if (tok.startsWith("**") || tok.startsWith("__")) out.push(<strong key={k}><Money k={k} text={tok.slice(2, -2)} /></strong>);
     else if (tok.startsWith("`")) out.push(<code key={k}>{tok.slice(1, -1)}</code>);
-    else out.push(<em key={k}>{tok.slice(1, -1)}</em>);
+    else out.push(<em key={k}><Money k={k} text={tok.slice(1, -1)} /></em>);
     last = m.index + tok.length;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) out.push(<Money key={`${keyBase}end`} k={`${keyBase}end`} text={text.slice(last)} />);
   return out;
 }
 
@@ -62,10 +75,10 @@ export function parseBlocks(src: string): Block[] {
   return blocks;
 }
 
-export function AdvisorMarkdown({ text }: { text: string }) {
+export function AnswerText({ text }: { text: string }) {
   const blocks = parseBlocks(text);
   return (
-    <div className="mx-adv-md">
+    <div className="ai-md">
       {blocks.map((b, i) => {
         const k = `b${i}`;
         if (b.kind === "hr") return <hr key={k} />;
@@ -77,7 +90,7 @@ export function AdvisorMarkdown({ text }: { text: string }) {
           const List = b.kind;
           return <List key={k}>{b.items.map((it, j) => <li key={j}>{inline(it, `${k}-${j}`)}</li>)}</List>;
         }
-        if (b.kind === "p") return <p key={k}>{inline(b.text, k).map((n, j) => <Fragment key={j}>{n}</Fragment>)}</p>;
+        if (b.kind === "p") return <p key={k}>{inline(b.text, k)}</p>;
         return null;
       })}
     </div>
