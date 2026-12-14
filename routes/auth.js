@@ -199,6 +199,7 @@ router.post('/signup', authLimiter,
   body('email').isEmail().normalizeEmail(),
   body('password').isLength({ min: 8, max: 64 }),
   async (req, res) => {
+    if (req.session.userId) return res.redirect(303, '/login');
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.render('auth-signup', { layout: false, error: 'Please fill in all fields. Password must be 8 to 64 characters.', email: req.body.email, name: req.body.name });
@@ -259,6 +260,7 @@ router.post('/signup/email-code', authLimiter,
   body('name').trim().isLength({ min: 1, max: 100 }),
   body('email').isEmail().normalizeEmail(),
   async (req, res) => {
+    if (req.session.userId) return res.redirect(303, '/login');
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.render('auth-signup', { layout: false, error: 'Please enter your name and a valid email address.', email: req.body.email || '', name: req.body.name || '' });

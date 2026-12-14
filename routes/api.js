@@ -79,6 +79,7 @@ router.post('/auth/login', authLimiter, async (req, res) => {
 });
 
 router.post('/auth/signup', authLimiter, body('email').isEmail().normalizeEmail(), async (req, res) => {
+  if (req.session.userId) return res.status(409).json({ error: 'Sign out before creating an account.' });
   const { email, password } = req.body || {};
   if (!validationResult(req).isEmpty() || typeof email !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ error: 'Email and password required' });

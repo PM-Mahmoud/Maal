@@ -14,7 +14,35 @@ const pool = require('./pool');
 const session = require('express-session');
 const PgSessionStore = require('connect-pg-simple')(session);
 
-const sessionStore = new PgSessionStore({
+class SessionStore extends PgSessionStore {
+  #updateOnly = new WeakSet();
+
+  createSession(req, data) {
+    const loaded = super.createSession(req, data);
+    this.#updateOnly.add(loaded);
+    return loaded;
+  }
+
+  set(sid, sess, callback) {
+    // Express generates a new ID on a store miss or regeneration. Only the
+    // first save of a fresh session may insert; a loaded ID may have been
+    // deleted by logout since this request began.
+    if (!this.#updateOnly.has(sess)) {
+      this.#updateOnly.add(sess);
+      return super.set(sid, sess, callback);
+    }
+
+    const expires = sess.cookie.expires;
+    const expireTime = Math.ceil(expires ? new Date(expires).valueOf() / 1000 : Date.now() / 1000 + (this.ttl || 86400));
+    this.query(
+      'UPDATE ' + this.quotedTable() + ' SET sess = $1, expire = to_timestamp($2) WHERE sid = $3 RETURNING sid',
+      [sess, expireTime, sid],
+      (err, row) => callback?.(err || (row ? null : new Error('Session no longer exists')))
+    );
+  }
+}
+
+const sessionStore = new SessionStore({
   pool,
   tableName: 'session',
   createTableIfMissing: true,

@@ -39,8 +39,9 @@ otpEmail.sendOtpEmail = async (email) => { emailsSent.push(email); };
 
 const { requestSignup } = require('../services/signup-verification');
 const auth = require('../routes/auth');
+const api = require('../routes/api');
 
-const route = (path, method) => auth.stack.find(({ route: r }) => r?.path === path && r.methods[method]);
+const route = (path, method, router = auth) => router.stack.find(({ route: r }) => r?.path === path && r.methods[method]);
 
 function newSession() {
   return {
@@ -57,7 +58,11 @@ async function call(handler, session, body) {
       status(code) { result.status = code; return this; },
       json(b) { result.body = b; resolve(); },
       render(view, locals) { result.view = view; result.locals = locals; resolve(); },
-      redirect(location) { result.location = location; resolve(); },
+      redirect(status, location) {
+        if (location === undefined) result.location = status;
+        else Object.assign(result, { status, location });
+        resolve();
+      },
     };
     Promise.resolve(handler(req, res)).then(() => setImmediate(resolve));
   });
@@ -80,6 +85,24 @@ test('verifying with the emailed code completes signup', async () => {
   const result = await call(route('/verify-email', 'post').route.stack.at(-1).handle, session, { email: EMAIL, code: liveCode });
   assert.equal(result.location, '/welcome');
   assert.equal(session.userId, 31);
+});
+
+test('signed-in signup requests leave the account and session unchanged', async (t) => {
+  for (const [path, router, status] of [
+    ['/signup', auth, 303],
+    ['/signup/email-code', auth, 303],
+    ['/auth/signup', api, 409],
+  ]) {
+    const session = { userId: 42, save: t.mock.fn() };
+    const handler = route(path, 'post', router).route.stack.at(-1).handle;
+    const result = await call(handler, session, { email: EMAIL, name: 'Fixture', password: 'Fixture2!password' });
+    assert.equal(result.status, status, path);
+    if (router === auth) assert.equal(result.location, '/login');
+    assert.equal(session.save.mock.callCount(), 0);
+    assert.deepEqual(Object.keys(session), ['userId', 'save']);
+    assert.equal(account, null);
+    assert.deepEqual(emailsSent, []);
+  }
 });
 
 test('the SMS resend and phone-change routes no longer exist', () => {
