@@ -164,7 +164,7 @@ async function setOtp(userId, code, expiresAt) {
 
 async function findUserByOtp(email, code) {
   const result = await pool.query(
-    `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled
+    `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled, u.password_hash
      FROM users u
      JOIN user_otp_codes o ON o.user_id = u.id
      WHERE u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()`,

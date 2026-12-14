@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const { findUserById } = require('../db/users');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
+const { OTP_TTL, createTwoFactorApproval } = require('../lib/two-factor-approval');
 const securityEvents = require('../lib/security-events');
 const { requestSignup } = require('../services/signup-verification');
 const pool = require('../db/pool');
@@ -51,13 +52,15 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     if (!user.email_verified || user.two_factor_enabled) {
       const verifying = !user.email_verified;
       const otp = crypto.randomInt(100000, 1000000).toString();
-      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000));
+      const expiresAt = Date.now() + OTP_TTL;
+      await setOtp(user.id, otp, new Date(expiresAt));
       try { await sendOtpEmail(user.email, user.name, otp); }
       catch (e) { console.error('/api/auth/login code email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
       req.session.otpPurpose = verifying ? 'verify' : 'login';
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
-      if (!verifying) req.session.twoFactorPasswordUserId = user.id;
+      if (verifying) delete req.session.twoFactorApproval;
+      else req.session.twoFactorApproval = createTwoFactorApproval(user, expiresAt);
       await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
       return res.status(202).json(verifying
         ? { ok: true, requiresVerification: true, next: '/verify-email' }

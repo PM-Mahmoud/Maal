@@ -22,13 +22,13 @@ const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const authEmails = require('../services/auth-emails');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
+const { OTP_TTL, createTwoFactorApproval, hasTwoFactorApproval } = require('../lib/two-factor-approval');
 const securityEvents = require('../lib/security-events');
 const { requestSignup } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
 const RESET_TOKEN_TTL  = 3600 * 1000;       // 1 hour
-const OTP_TTL          = 10 * 60 * 1000;    // 10 minutes
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -114,6 +114,8 @@ router.post('/login', authLimiter,
       return renderLogin(req, res, { error: LOGIN_ERROR, email });
     }
 
+    delete req.session.twoFactorApproval;
+
     // Check email verified
     if (!user.email_verified) {
       // Resend OTP and send to verify page
@@ -130,15 +132,16 @@ router.post('/login', authLimiter,
     // Two-factor authentication — verified password, now require an email code.
     // Reuses the OTP machinery: /verify-email completes the sign-in.
     if (user.two_factor_enabled) {
+      const expiresAt = Date.now() + OTP_TTL;
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(expiresAt));
       try { await sendOtpEmail(user.email, user.name, otp, 'login'); }
       catch (e) { console.error('[login] 2FA OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
       // 2FA on an established account — completing it is a login, not signup.
       req.session.otpPurpose = 'login';
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
-      req.session.twoFactorPasswordUserId = user.id;
+      req.session.twoFactorApproval = createTwoFactorApproval(user, expiresAt);
       req.session.postLoginRedirect = requestedNext(req) || null;
       return req.session.save(() => res.redirect('/verify-email'));
     }
@@ -246,6 +249,7 @@ router.post('/login/email-code', authLimiter,
       await sendOtpEmail(email, user.name, otp, 'login');
     }
 
+    delete req.session.twoFactorApproval;
     req.session.pendingEmail = email;
     req.session.otpPurpose = 'login';
     req.session.postLoginRedirect = requestedNext(req) || null;
@@ -287,7 +291,7 @@ function maskEmail(email) {
 }
 
 function otpPurpose(req) {
-  if (req.session.otpPurpose === 'login') return req.session.twoFactorPasswordUserId ? 'twofactor' : 'login';
+  if (req.session.otpPurpose === 'login') return req.session.twoFactorApproval ? 'twofactor' : 'login';
   return req.session.otpPurpose === 'signup' ? 'signup' : 'verify';
 }
 
@@ -327,7 +331,8 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
   }
 
-  if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
+  const approval = req.session.twoFactorApproval;
+  if (user.two_factor_enabled && (req.session.otpPurpose !== 'login' || !hasTwoFactorApproval(approval, user))) {
     // HEL-230: the code is only the second step for 2FA accounts. Burn it so
     // it can't be replayed, and send the user back to the password step.
     await clearOtp(user.id);
@@ -338,7 +343,6 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   await markEmailVerified(user.id);
   await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
-  securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
   const isPasswordlessLogin = req.session.otpPurpose === 'login';
@@ -352,8 +356,20 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     req.session.name = user.name;
     req.session.provider = 'credentials';
     req.session.emailVerified = true;
-    req.session.save((err) => {
+    req.session.save(async (err) => {
       if (err) console.error('[verify-otp] Session save error:', safeError(err));
+      if (user.two_factor_enabled) {
+        // A reset can race with OTP verification and the session write. Check
+        // again before issuing the new cookie; a later reset can revoke this saved row.
+        const currentUser = err ? null : await findUserByEmail(user.email).catch(() => null);
+        if (!hasTwoFactorApproval(approval, currentUser)) {
+          return req.session.destroy((destroyErr) => {
+            if (destroyErr) console.error('[verify-otp] Session destroy error:', safeError(destroyErr));
+            res.redirect('/login');
+          });
+        }
+      }
+      securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
       // React app owns both destinations now: the EJS /dashboard is retired and
       // the EJS /onboarding wizard is legacy — new users get the React flow.
       // New accounts go through the welcome flow (onboarding v2, PR 4).
@@ -377,7 +393,8 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
     // HEL-230: a 2FA account only gets a code after its password step.
-    const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
+    const twoFactorBlocked = user && user.two_factor_enabled &&
+      (!resendingLoginCode || !hasTwoFactorApproval(req.session.twoFactorApproval, user));
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));

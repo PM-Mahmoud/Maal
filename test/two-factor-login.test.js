@@ -6,18 +6,22 @@
 
 const assert = require('node:assert/strict');
 const { test, beforeEach } = require('node:test');
+const { OTP_TTL } = require('../lib/two-factor-approval');
 const users = require('../db/users');
 const passwordAuth = require('../services/password-auth');
 const otpEmail = require('../services/auth-otp-email');
 const mail = require('../services/email');
 
 const CODE = '123456';
-const twoFactorUser = { id: 21, name: 'Fixture 2FA', email: '2fa@example.invalid', email_verified: true, two_factor_enabled: true };
+const twoFactorUser = { id: 21, name: 'Fixture 2FA', email: '2fa@example.invalid', email_verified: true, two_factor_enabled: true, password_hash: 'original-password-hash' };
 const plainUser = { id: 22, name: 'Fixture plain', email: 'plain@example.invalid', email_verified: true, two_factor_enabled: false };
 const byEmail = new Map([[twoFactorUser.email, twoFactorUser], [plainUser.email, plainUser]]);
 
 let issuedCodes, sentCodes, notices, cleared;
-beforeEach(() => { issuedCodes = []; sentCodes = []; notices = []; cleared = []; });
+beforeEach(() => {
+  issuedCodes = []; sentCodes = []; notices = []; cleared = [];
+  byEmail.set(twoFactorUser.email, twoFactorUser);
+});
 
 users.findUserByEmail = async (email) => byEmail.get(email) || null;
 users.findUserByOtp = async (email, code) => (code === CODE ? byEmail.get(email) || null : null);
@@ -45,6 +49,7 @@ function post(router, path) {
 function newSession() {
   return {
     save(cb) { if (cb) cb(); },
+    destroy(cb) { this.regenerate(cb); },
     regenerate(cb) { for (const k of Object.keys(this)) if (typeof this[k] !== 'function') delete this[k]; cb(); },
   };
 }
@@ -129,6 +134,48 @@ test('resending a code for a 2FA account needs the password step first', async (
   await call(post(auth, '/login'), withPassword, { email: twoFactorUser.email, password: 'right-password' });
   await call(resend, withPassword, { email: twoFactorUser.email });
   assert.deepEqual(issuedCodes, [twoFactorUser.id, twoFactorUser.id]);
+});
+
+for (const [kind, login] of [['form', post(auth, '/login')], ['JSON', post(api, '/auth/login')]]) {
+  test(`a password change invalidates pending ${kind} approval even if its session survives`, async () => {
+    const session = newSession();
+    await call(login, session, { email: twoFactorUser.email, password: 'right-password' });
+    byEmail.set(twoFactorUser.email, { ...twoFactorUser, password_hash: 'replacement-password-hash' });
+
+    const resend = await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
+    assert.equal(resend.body.ok, true);
+    assert.deepEqual(issuedCodes, [twoFactorUser.id]);
+    const verification = await enterCode(session, twoFactorUser.email);
+    assert.match(verification.locals.error, /password/i);
+    assert.equal(session.userId, undefined);
+  });
+}
+
+test('resending a code does not extend the password approval deadline', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  now += OTP_TTL - 1;
+  await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
+  now += 1;
+  await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
+  assert.deepEqual(issuedCodes, [twoFactorUser.id, twoFactorUser.id]);
+  const verification = await enterCode(session, twoFactorUser.email);
+  assert.match(verification.locals.error, /password/i);
+  assert.equal(session.userId, undefined);
+});
+
+test('a reset during the session write prevents the new session from being issued', async () => {
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  session.save = (cb) => {
+    byEmail.set(twoFactorUser.email, { ...twoFactorUser, password_hash: 'replacement-password-hash' });
+    cb();
+  };
+  const verification = await enterCode(session, twoFactorUser.email);
+  assert.equal(verification.location, '/login');
+  assert.equal(session.userId, undefined);
 });
 
 test('passwordless sign-in still works for accounts without 2FA', async () => {
