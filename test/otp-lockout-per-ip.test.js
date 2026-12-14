@@ -76,7 +76,7 @@ const OWNER_IP = '198.51.100.7';
 test('attacker network is locked after 5 wrong codes; owner network still signs in', async () => {
   for (let i = 0; i < 5; i++) {
     const r = await verify(ATTACKER, '000000');
-    assert.match(r.locals.error, /Invalid or expired/);
+    assert.match(r.locals.error, /code isn’t right/);
   }
   const locked = await verify(ATTACKER, CODE);
   assert.match(locked.locals.error, /Too many failed attempts\. Try again in 15 minute\(s\)\./);
@@ -141,7 +141,7 @@ test('resending a code cannot reset the failure counts', async () => {
 
 test('unknown emails are not tracked and reveal nothing extra', async () => {
   const r = await call('/verify-email', ATTACKER, { email: 'nobody@example.invalid', code: '000000' });
-  assert.match(r.locals.error, /Invalid or expired/);
+  assert.match(r.locals.error, /code isn’t right/);
   assert.equal(stored.length, 0);
 });
 

@@ -6,6 +6,7 @@ const { recordPasswordFailure } = require('../db/account-unlock');
 const { generateResetToken } = require('../lib/auth-tokens');
 const { safeError } = require('../lib/safe-log');
 const { sendEmail } = require('./email');
+const { unlockAccountEmail } = require('./auth-emails');
 
 const LOGIN_ERROR = 'Email or password is incorrect';
 const FAILED_ATTEMPT_LIMIT = 5;
@@ -16,11 +17,7 @@ const DUMMY_HASH = '$2b$12$LOzytFjHlAxJIx4MpO5Kp.Mh39Lwuecb4xQ0oyFbM9pLSvm2SvGSC
 async function sendUnlockEmail(email, token) {
   const url = new URL('/unlock-account', process.env.BASE_URL || 'https://hellomaal.com');
   url.searchParams.set('token', token);
-  await sendEmail({
-    to: email,
-    subject: 'Unlock your HelloMaal account',
-    text: `There were several unsuccessful HelloMaal sign-in attempts. This single-use link lets you unlock your account and expires in 15 minutes.\n\n${url}\n\nIf you did not try to sign in, you can ignore this email.`,
-  });
+  await sendEmail({ to: email, ...unlockAccountEmail({ url: url.toString() }) });
 }
 
 async function verifyPasswordLogin(email, password) {

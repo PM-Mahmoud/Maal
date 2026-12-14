@@ -1,18 +1,22 @@
-<!DOCTYPE html>
-<html lang="en-AU">
-<head>
-  <%- include('partials/v2-head', { title: 'Link your Google account' }) %>
-</head>
-<body class="v2 v2-focus-page">
-  <%- include('partials/v2-focus-header', { backHref: '/login' }) %>
-  <main class="v2-focus">
-    <div class="v2-focus-inner">
-      <h1 class="v2-focus-title">Link your Google account</h1>
-      <p class="v2-focus-sub">Sign in with the password for <strong class="v2-wrap-address"><%= email %></strong> to link this sign-in method.</p>
-      <div class="v2-focus-actions"><a href="/login" class="v2-btn v2-btn-ink">Sign in with password</a></div>
-      <p class="v2-switch"><a href="/">Cancel</a></p>
-    </div>
-  </main>
-  <%- include('partials/v2-focus-footer') %>
-</body>
-</html>
+<%
+  // Link Google to an existing password account (Figma page 17: Google link 78:31).
+  // The password posts to /login, which links the pending Google profile after a
+  // correct password (routes/auth.js). Locals: email, error.
+%><%- include('partials/hm-auth-top', { title: 'Link your Google account', mobileLink: { label: 'Log in', href: '/login' } }) %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <span class="ha-tile"><%- include('partials/hm-google', { size: 20 }) %></span>
+        <h1 class="ha-h1" id="ha-title">Link your Google account</h1>
+        <p class="ha-sub">You already have a HelloMaal account with <strong><%= locals.email || '' %></strong>. Enter its password once to link Google sign-in. After that, you can use either.</p>
+      </div>
+      <% if (locals.error) { %><div class="ha-notice is-error" role="alert"><%- include('partials/hm-icon', { name: 'circle-alert' }) %><div><p class="ha-notice-title"><%= error %></p></div></div><% } %>
+      <form method="POST" action="/login" id="link-form" novalidate>
+        <input type="hidden" name="email" value="<%= locals.email || '' %>">
+        <input type="hidden" name="from" value="google-link">
+        <%- include('partials/hm-auth-password', { id: 'link-password', name: 'password', label: 'Password for ' + (locals.email || 'your account'), autocomplete: 'current-password', error: !!locals.error }) %>
+        <button type="submit" class="hs-btn hs-btn-primary">Link and log in</button>
+      </form>
+      <form method="POST" action="/auth/google/link-cancel"><button type="submit" class="hs-btn hs-btn-text">Cancel</button></form>
+      <p class="ha-small">Forgot it? <a class="ha-link" href="/forgot-password">Reset your password</a></p>
+    </section>
+<%- include('partials/hm-auth-bottom', { scripts: ['/js/hm-auth.js'] }) %>
