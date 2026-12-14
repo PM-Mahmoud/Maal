@@ -32,12 +32,20 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   const { port } = server.address();
   try {
     const res = await fetch(`http://127.0.0.1:${port}${url}`, {
-      method, headers: { 'Content-Type': 'application/json', ...headers }, body: body == null ? undefined : body,
+      method, headers: body instanceof FormData ? headers : { 'Content-Type': 'application/json', ...headers },
+      body: body == null ? undefined : body,
     });
     return { status: res.status, json: await res.json().catch(() => null) };
   } finally {
     server.close();
   }
+}
+
+function signedForm(fields) {
+  const body = new FormData();
+  body.append('file', new Blob(['test'], { type: 'application/pdf' }), 'signed.pdf');
+  for (const [name, value] of fields) body.append(name, value);
+  return { body };
 }
 
 (async () => {
@@ -72,6 +80,18 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   r = await request(authed, 'POST', '/api/v1/estate-planning/submit', { body: JSON.stringify({ consent: true, consentVersion: 'old' }) });
   assert.strictEqual(r.status, 400);
   assert.strictEqual(calls.filter((c) => c[0] === 'consent').length, 0, 'no consent row without the box ticked');
+
+  const signedPath = '/api/v1/estate-planning/documents/signed';
+  const signedFields = [['witnessed', 'true'], ['signed_on', '07/03/2020']];
+  r = await request(authed, 'POST', signedPath, signedForm(signedFields));
+  assert.strictEqual(r.status, 404, 'valid flat form reaches the plan lookup');
+  assert.strictEqual(r.json.error, 'Start your estate plan first.');
+  r = await request(authed, 'POST', signedPath, signedForm([...signedFields, ['extra[0]', 'test']]));
+  assert.strictEqual(r.status, 400);
+  assert.strictEqual(r.json.error, 'Upload fields must not be nested.');
+  r = await request(authed, 'POST', signedPath, signedForm([...signedFields, ['signed_on', '08/03/2020']]));
+  assert.strictEqual(r.status, 400);
+  assert.match(r.json.error, /Enter the date you signed/);
 
   // Validation errors never reach the database.
   r = await request(authed, 'PUT', '/api/v1/estate-planning/distributions', { body: JSON.stringify({ mode: 'custom', beneficiaries: [{ name: 'A', percent: '60' }, { name: 'B', percent: '30' }] }) });
