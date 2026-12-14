@@ -68,8 +68,8 @@ export const TRACK: Area[] = [
 // in four groups split by dividers, no group labels. Spending and Investments
 // pages sit in the list as well as in the section tabs. Settings and the
 // account items live in the top bar's gear menu, not the sidebar. Brokerage is
-// gone (Mahmoud, 9 Dec). Soon tags follow the signed-off sidebar; a Soon item
-// with no route yet (Income fund) is not a link. Zakat carries its own Beta
+// gone (Mahmoud, 9 Dec). Soon tags follow the signed-off sidebar. Income fund
+// is live with no tag (the app-wide Beta badge covers it, Mahmoud 14 Dec). Zakat carries its own Beta
 // (Figma, DESIGN.md feature labels): the calculator is live, its rules await a
 // scholar's review.
 export type NavItem = {
@@ -107,7 +107,7 @@ export const SIDEBAR: NavItem[][] = [
     { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", match: { prefix: ["/app/advisor"] } },
   ],
   [
-    { key: "income-fund", label: "Income fund", icon: HandCoins, match: {}, tag: "soon" },
+    { key: "income-fund", label: "Income fund", icon: HandCoins, to: "/app/services/income-fund", match: { prefix: ["/app/services/income-fund"] } },
     { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "beta" },
     { key: "tax", label: "Tax", icon: Receipt, to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
     { key: "planner", label: "Planner sessions", icon: NotebookPen, to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
@@ -160,8 +160,8 @@ const EXTRA_TITLES: { prefix: string; title: string }[] = [
   { prefix: "/app/accounts", title: "Accounts" },
   { prefix: "/app/services/zakat/past-years", title: "Zakat" },
   { prefix: "/app/services/estate-planning", title: "Estate planning" },
-  { prefix: "/app/services/cfp-sessions", title: "Planner sessions" },
-  { prefix: "/app/services/brokerage", title: "Brokerage" },
+  { prefix: "/app/services/cfp-sessions", title: "Financial planning sessions" },
+  { prefix: "/app/services/financial-planner", title: "Financial planning sessions" },
   { prefix: "/app/services/id-protection", title: "ID protection" },
   { prefix: "/app/zakat", title: "Zakat" },
   { prefix: "/app/market-brief", title: "Market brief" },

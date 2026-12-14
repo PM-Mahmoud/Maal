@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 export type ComingSoonKey =
-  | "credit-score" | "equity" | "financial-planner" | "tax" | "id-protection" | "zakat";
+  | "credit-score" | "equity" | "id-protection";
 
 export type Benefit = { icon: LucideIcon; title: string; text: string };
 export type Faq = { q: string; a: string };
@@ -75,16 +75,6 @@ const dataFaq = (what: string): Faq => ({
 });
 const FREE = "Free to join the waitlist.";
 
-const SESSION_PREVIEW: Preview = {
-  kind: "sessions",
-  sessions: [
-    { length: "30 mins", blurb: "A focused chat to work through one question or decision.",
-      points: ["Talk through a big decision", "Weigh up your options", "Leave with clear next steps"] },
-    { length: "60 mins", blurb: "A fuller look at where you are and where you want to be.",
-      points: ["Review your whole picture", "Shape a plan for your goals", "Cover several goals at once"] },
-  ],
-};
-
 export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
   "credit-score": {
     key: "credit-score",
@@ -136,60 +126,6 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
       COST,
     ],
   },
-  "financial-planner": {
-    key: "financial-planner",
-    // HEL-192: "CFP sessions" and "Financial planning" merged into one item.
-    title: "Planner sessions",
-    headline: { italic: "Plan", rest: "the years ahead" },
-    lines: ["Pick a topic and book time with a qualified financial planner", "to shape a plan around your goals."],
-    reassurance: FREE,
-    mood: { base: "#0C1A0C", a: "#4F8A2B", b: "#1F4A1A", c: "#B8D85A" },
-    photo: { width: 1600, height: 1065, credit: { name: "Josefin", url: "https://unsplash.com/photos/dIEa0BytZ_g" } },
-    preview: SESSION_PREVIEW,
-    benefits: [
-      { icon: Target, title: "Built on your goals", text: "Start from what matters to you, with your HelloMaal numbers ready to share." },
-      { icon: MessageCircle, title: "Questions answered", text: "Talk things through with a qualified planner, one-on-one." },
-      { icon: ListChecks, title: "Clear next steps", text: "Leave with steps you can track in your HelloMaal action plan." },
-    ],
-    faqs: [
-      LAUNCH,
-      { q: "Is HelloMaal giving me advice?", a: "No. HelloMaal does not provide financial advice. Any advice would come from the planner you meet, not from HelloMaal." },
-      { q: "Who are the planners?", a: "Qualified financial planners. We'll share who you can book with before launch." },
-      dataFaq("prepare for your session"),
-      COST,
-    ],
-  },
-  tax: {
-    key: "tax",
-    title: "Tax",
-    headline: { italic: "Simplify", rest: "tax time" },
-    lines: ["Keep your income, deductions and records together", "so you know where you stand before 30 June."],
-    reassurance: FREE,
-    mood: { base: "#061B1C", a: "#1F8C86", b: "#0D4A4A", c: "#7FD6C8" },
-    photo: { width: 1600, height: 1065, credit: { name: "Louis Reed", url: "https://unsplash.com/photos/EWZAHjBzdb8" } },
-    preview: {
-      kind: "tax", year: "FY ending 30 June",
-      rows: [
-        { label: "Salary and wages", value: "$84,500" },
-        { label: "Work-related deductions", value: "$1,320" },
-        { label: "Tax withheld", value: "$17,950" },
-        { label: "Estimated refund", value: "$544", strong: true },
-      ],
-      note: "Lodge with the ATO through myGov or your tax agent.",
-    },
-    benefits: [
-      { icon: FileText, title: "Records together", text: "Keep receipts and statements in one place through the year." },
-      { icon: Receipt, title: "A rough estimate", text: "An indicative view of a possible refund or bill, before you lodge." },
-      { icon: CalendarCheck, title: "Key dates", text: "Reminders for the dates that matter around 30 June and after." },
-    ],
-    faqs: [
-      LAUNCH,
-      { q: "Will HelloMaal lodge my return?", a: "We'll confirm exactly what it covers before launch. For now, keep lodging through myGov or your registered tax agent." },
-      { q: "Is the estimate tax advice?", a: "No. Any estimate would be indicative and educational only. Your actual result comes from the ATO." },
-      dataFaq("organise your tax"),
-      COST,
-    ],
-  },
   "id-protection": {
     key: "id-protection",
     title: "ID protection",
@@ -216,36 +152,6 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
       { q: "What will it watch for?", a: "Details you choose, such as your email address or mobile number, checked against known data breaches." },
       { q: "Can it stop a breach?", a: "No service can stop a breach at another company. This is about finding out sooner and knowing what to do." },
       dataFaq("run those checks"),
-      COST,
-    ],
-  },
-  zakat: {
-    key: "zakat",
-    title: "Zakat",
-    headline: { italic: "Estimate", rest: "your zakat with care" },
-    lines: ["Bring your cash, savings and investments together", "for a clear zakat estimate each lunar year."],
-    reassurance: FREE,
-    mood: { base: "#1A1406", a: "#A8862F", b: "#4F3E12", c: "#E3C86E" },
-    preview: {
-      kind: "tax", label: "Zakat", year: "Lunar year estimate",
-      rows: [
-        { label: "Cash and savings", value: "$18,400" },
-        { label: "Shares and funds", value: "$9,200" },
-        { label: "Short-term debts", value: "−$2,100" },
-        { label: "Zakat at 2.5%", value: "$637.50", strong: true },
-      ],
-      note: "Confirm each classification with a scholar you trust.",
-    },
-    benefits: [
-      { icon: Coins, title: "Your wealth in one place", text: "Start from the accounts and assets you already track in HelloMaal." },
-      { icon: CalendarClock, title: "Each lunar year", text: "A reminder when your zakat year comes around again." },
-      { icon: BookOpen, title: "A clear method", text: "See how each figure is worked out, step by step." },
-    ],
-    faqs: [
-      LAUNCH,
-      { q: "Is this a religious ruling?", a: "No. HelloMaal doesn't issue rulings. Estimates follow a stated method, and you should confirm with a scholar you trust." },
-      { q: "Which method will it use?", a: "We'll set out the method and nisab basis before launch, so you can see how each figure is worked out." },
-      dataFaq("estimate your zakat"),
       COST,
     ],
   },
