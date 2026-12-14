@@ -11,6 +11,7 @@ const {
   normalizeHouseholdName,
   normalizeOwnership,
   normalizeOwnershipAllocations,
+  normalizeHouseholdInvite,
   normalizeGrant,
   isGrantActive,
   hasScope,
@@ -64,6 +65,20 @@ test('grants accept only read-only roles and allow-listed scopes', () => {
   assert.deepStrictEqual(READ_SCOPES, ['overview', 'transactions', 'documents', 'tax_export']);
   assert.throws(() => normalizeGrant({ email: 'a@example.com', role: 'admin' }), /accountant or adviser/);
   assert.throws(() => normalizeGrant({ email: 'a@example.com', role: 'adviser', scopes: ['write'] }), /scopes/);
+});
+
+test('invitations and grants validate normalized email addresses with the same length limit', () => {
+  const atLimit = `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(61)}`;
+  for (const [validate, field, errorMessage] of [
+    [normalizeHouseholdInvite, 'inviteeEmail', /valid invitee email/],
+    [normalizeGrant, 'granteeEmail', /valid grantee email/],
+  ]) {
+    const input = (email) => ({ [field]: email, role: 'adviser' });
+    assert.equal(validate(input(`  ${atLimit.toUpperCase()}  `)).email, atLimit);
+    for (const email of [`${atLimit}d`, 'person@.example', 'person@example.', 'person@local', 'person@a@b.co', 'per son@example.com']) {
+      assert.throws(() => validate(input(email)), errorMessage);
+    }
+  }
 });
 
 test('active access requires an accepted, unexpired grant and matching scope', () => {
