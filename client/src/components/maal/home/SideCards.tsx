@@ -97,7 +97,8 @@ const shortDay = (iso?: string) => {
  * the briefs that are ready; Next moves to the other one. × hides that brief
  * for its day or week. The stories open over the page.
  */
-export function BriefCard({ order }: { order?: number }) {
+/** `only` shows one brief on its own card (Investments stacks both, Figma 172:12501). */
+export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
   const [open, setOpen] = useState<BriefId | null>(null);
   const [index, setIndex] = useState(0);
   const [, bump] = useState(0);
@@ -107,7 +108,7 @@ export function BriefCard({ order }: { order?: number }) {
   const items = useMemo(() => {
     const out: Array<{ id: BriefId; period: string; label: string; title: string; text: string; cta: string }> = [];
     const m = market.data;
-    if (m?.available && !briefDismissed("market", m.date)) {
+    if (only !== "recap" && m?.available && !briefDismissed("market", m.date)) {
       out.push({
         id: "market", period: m.date, label: `Daily market brief · ${shortDay(m.date)}`,
         title: "Your daily market brief is ready.",
@@ -116,7 +117,7 @@ export function BriefCard({ order }: { order?: number }) {
       });
     }
     const r = recap.data;
-    if (r?.period?.start && !briefDismissed("recap", r.period.start)) {
+    if (only !== "market" && r?.period?.start && !briefDismissed("recap", r.period.start)) {
       out.push({
         id: "recap", period: r.period.start, label: `Weekly recap · ${r.period.label}`,
         title: "Your weekly recap is ready.",
@@ -126,7 +127,7 @@ export function BriefCard({ order }: { order?: number }) {
     }
     return out;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [market.data, recap.data, index]);
+  }, [market.data, recap.data, index, only]);
 
   const item = items.length ? items[index % items.length] : null;
   const story = open === "market" ? <MarketBriefStory onClose={() => setOpen(null)} />
@@ -141,7 +142,7 @@ export function BriefCard({ order }: { order?: number }) {
 
   return (
     <>
-      <HomeCard label={item.label} icon={Newspaper} labelId="hp-brief-label" order={order}
+      <HomeCard label={item.label} icon={Newspaper} labelId={`hp-brief-label${only ? `-${only}` : ""}`} order={order}
         actions={<button type="button" className="hp-iconbtn hp-close" onClick={dismiss} aria-label={`Hide ${item.id === "market" ? "today’s market brief" : "this week’s recap"}`}><X aria-hidden /></button>}>
         <p className="hp-brief-title">{item.title}</p>
         <p className="hp-brief-text">{item.text}</p>

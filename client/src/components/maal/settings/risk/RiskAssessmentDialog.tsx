@@ -2,7 +2,6 @@
 // "Tell us about you") and 07 (complete). Questions come from the server
 // (lib/risk-profile.js); the band is scored server-side on submit.
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { Artwork, DISCLAIMER, Dialog, InfoLine } from "./ui";
 import { submitRiskProfile, type RiskQuestionnaire, type RiskResult } from "./api";
 import { RiskMeter } from "./RiskMeter";
@@ -83,7 +82,7 @@ export function RiskAssessmentDialog({ questionnaire, initialAnswers, onClose, o
         <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
           <InfoLine>
             This describes how you answered — it isn’t a recommendation to buy, sell or switch anything, including your super
-            investment option. You can see an example mix for this profile on the <Link to="/app/portfolio-plan" onClick={onClose}>Portfolio plan</Link> page.
+            investment option.
           </InfoLine>
           <p className="mst-disclaimer">{DISCLAIMER}</p>
         </div>
