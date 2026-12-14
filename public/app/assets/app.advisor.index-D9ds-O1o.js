@@ -1,1 +1,0 @@
-import{u as o,as as t,j as r,at as n}from"./index-BosRUnRv.js";function i(){const e=o(),{panel:s}=t.useSearch();return r.jsx(n,{variant:"page",openMemory:s==="personalise",activeId:null,onSelect:a=>{a&&e({to:"/app/advisor/$threadId",params:{threadId:a}})}})}export{i as component};

@@ -15,6 +15,7 @@
     "/app/credit-score",
     "/app/equity",
     "/app/equity/portfolio",
+    "/app/financial-health",
     "/app/forecast",
     "/app/forecast/new",
     "/app/goals",
