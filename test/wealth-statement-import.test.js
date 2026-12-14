@@ -37,4 +37,20 @@ assert.equal(instrumentMatchKey(superImport.holdings[0].instrument), 'apir:ABC12
 assert.throws(() => normalizeStatementImport({ kind: 'brokerage', asOf: '2026-08-07', csv: 'Name,Units,Market Value\nETF,1.12345678901,2' }), /at most 10 decimals/);
 assert.throws(() => normalizeStatementImport({ kind: 'brokerage', asOf: '2026-08-07', csv: 'Name,Units,Market Value\nETF,1,12.345' }), /at most 2 decimals/);
 
+// Exporters may add unrelated fields and omit trailing cells. Preserve the
+// existing precedence of duplicate normalized headers and supported aliases.
+const sparse = normalizeStatementImport({
+  kind: 'brokerage', asOf: '2026-08-07',
+  csv: [
+    'Broker Note,Security,Quantity,Market Value,Name,NAME!,Currency,Cost Basis',
+    'ignored,Alias ETF,2,12,First name,Last name, aud ,2',
+    'ignored,Another ETF,1,6,Unused name',
+  ].join('\r\n'),
+});
+assert.deepStrictEqual(sparse.holdings.map(({ instrument, costBasisMinor, valueMinor, rowNumber }) =>
+  [instrument.name, instrument.currency, costBasisMinor, valueMinor, rowNumber]), [
+  ['Last name', 'AUD', '200', '1200', 2],
+  ['Another ETF', 'AUD', '000', '600', 3],
+]);
+
 console.log('✓ broker and super statements normalize into exact canonical import rows');
