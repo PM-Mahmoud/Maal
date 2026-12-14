@@ -77,7 +77,7 @@ function SettingsMenuBody({ close }: { close: () => void }) {
       <section className="as-mgroup" aria-labelledby="as-m-prefs">
         <h3 id="as-m-prefs" className="as-mlabel">Preferences</h3>
         <div className="as-mlist">
-          <MenuRow row={{ label: "Spending settings", icon: CircleDollarSign, to: "/app/spending/settings" }} close={close} />
+          <MenuRow row={{ label: "Spending settings", icon: CircleDollarSign, to: "/app/spending/categories", search: { view: "settings" } }} close={close} />
           <div>
             <button type="button" className="as-mrow" aria-expanded={appearanceOpen} aria-controls="as-appearance"
               onClick={() => setAppearanceOpen((o) => !o)}>

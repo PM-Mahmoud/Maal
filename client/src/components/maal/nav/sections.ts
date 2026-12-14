@@ -27,10 +27,12 @@ export const TRACK: Area[] = [
     key: "spending", label: "Spending", to: "/app/spending", icon: ArrowLeftRight,
     pages: [
       // Session 2 (Spending) tab set. Cash and Debts moved to Invest.
+      // Stage 3 Spending (Figma 167:14312): six tabs in this order.
       { to: "/app/spending", label: "Overview" },
-      { to: "/app/spending/breakdown", label: "Breakdown & budget" },
       { to: "/app/transactions", label: "Transactions" },
+      { to: "/app/spending/budget", label: "Budget" },
       { to: "/app/spending/recurring", label: "Recurring" },
+      { to: "/app/spending/categories", label: "Categories" },
       { to: "/app/spending/reports", label: "Reports" },
     ],
   },
@@ -95,9 +97,9 @@ export const SIDEBAR: NavItem[][] = [
     { key: "home", label: "Home", icon: House, to: "/app", match: { exact: ["/app"] } },
     { key: "spending", label: "Spending", icon: Wallet, to: "/app/spending", match: { exact: ["/app/spending"] } },
     { key: "transactions", label: "Transactions", icon: ArrowLeftRight, to: "/app/transactions", match: { prefix: ["/app/transactions"] } },
-    { key: "budget", label: "Budget", icon: Calculator, to: "/app/spending/breakdown", search: { tab: "budget" }, match: { prefix: ["/app/spending/breakdown"] } },
+    { key: "budget", label: "Budget", icon: Calculator, to: "/app/spending/budget", match: { prefix: ["/app/spending/budget"] } },
     { key: "recurring", label: "Recurring", icon: Repeat, to: "/app/spending/recurring", match: { prefix: ["/app/spending/recurring"] } },
-    { key: "categories", label: "Categories", icon: Tags, to: "/app/spending/settings", search: { panel: "categories" }, match: { prefix: ["/app/spending/settings"] } },
+    { key: "categories", label: "Categories", icon: Tags, to: "/app/spending/categories", match: { prefix: ["/app/spending/categories"] } },
     { key: "reports", label: "Reports", icon: FileChartColumn, to: "/app/spending/reports", match: { prefix: ["/app/spending/reports"] } },
   ],
   [

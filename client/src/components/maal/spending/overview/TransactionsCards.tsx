@@ -8,6 +8,11 @@ import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { iconForGroup } from "./categoryIcons";
+import { KindBadge } from "../recurring/KindIcon";
+import type { RecurringKind } from "../../../../../../shared/recurring.mjs";
+
+/** $19, $133, $3,650: whole dollars keep the calendar cells readable. */
+const audShort = (n: number) => aud(Math.round(Math.abs(n)));
 import { catVars } from "../categoryColour";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
 import type { Recurring, SpendTxn } from "./useSpendingData";
@@ -27,18 +32,15 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
     [transactions],
   );
   return (
-    <HomeCard label="Latest transactions" to="/app/transactions" labelId="so-latest-label"
+    <HomeCard label="Latest transactions" labelId="so-latest-label"
       actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
       bodyClassName="so-list-body">
       {loading ? (
-        <div className="space-y-3 p-5">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
+        <div className="space-y-3 py-4">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
       ) : error ? (
-        <p className="mh-muted mh-small p-5 m-0">Transactions couldn’t load right now.</p>
+        <p className="sp-muted sp-small py-4 m-0">Transactions couldn’t load right now.</p>
       ) : recent.length === 0 ? (
-        <div className="mh-empty p-5">
-          <p className="m-0">No transactions yet. Connect a bank account and they’ll show up here.</p>
-          <Link to="/app/accounts/connect" className="mh-btn-outline mt-4">Connect a bank</Link>
-        </div>
+        <p className="sp-muted sp-small py-4 m-0">No transactions yet.</p>
       ) : (
         <ul className="list-none m-0 p-0">
           {recent.map((t, i) => {
@@ -118,8 +120,9 @@ export function UpcomingCard({ recurring, loading, error, today }: {
                       </time>
                       {due.slice(0, 2).map((x, i) => (
                         <span key={i} className="so-due" title={privacy ? x.merchant : `${x.merchant} · ${aud(x.amount)}`}>
-                          <span className="so-due-name">{x.merchant}</span>
-                          <span className="so-due-amt mh-amount" aria-hidden={privacy || undefined}>{aud(x.amount)}</span>
+                          <KindBadge kind={(x.kind as RecurringKind) || "bill"} merchant={x.merchant} size="sm" />
+                          <span className="sr-only">{x.merchant}</span>
+                          <span className="so-due-amt mh-amount" data-in={x.kind === "income"} aria-hidden={privacy || undefined}>{audShort(x.amount)}</span>
                         </span>
                       ))}
                       {due.length > 2 && <span className="so-due-more">+{due.length - 2} more</span>}
