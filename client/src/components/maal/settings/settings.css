@@ -89,7 +89,7 @@ html.dark .ms-save .mh-btn-ink:disabled { background: var(--mh-chip); color: var
 .ms-item--danger, .ms-item--danger > svg:first-child, .ms-item--danger .ms-item-chev { color: var(--mh-bad); }
 .ms-offer {
   display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 18px; border-radius: 12px; text-decoration: none;
-  color: #fff; background: linear-gradient(100deg, #8FB8F0 0%, #3FA7B5 55%, #0E8F9E 100%); font-size: 15.5px;
+  color: #fff; background: linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); font-size: 15.5px;
 }
 .ms-offer svg { width: 18px; height: 18px; flex-shrink: 0; }
 .ms-offer .ms-item-chev { color: #fff; }
@@ -98,7 +98,7 @@ html.dark .ms-save .mh-btn-ink:disabled { background: var(--mh-chip); color: var
 .ms-card-copy { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--mh-ink); max-width: 860px; }
 .ms-danger-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 22px; min-width: 220px;
-  border-radius: 8px; border: 1px solid var(--mh-bad); background: var(--mh-card); color: var(--mh-bad); font-size: 15px; cursor: pointer;
+  border-radius: 10px; border: 1px solid var(--mh-bad); background: var(--mh-card); color: var(--mh-bad); font-size: 15px; cursor: pointer;
 }
 .ms-danger-btn:hover { background: color-mix(in srgb, var(--mh-bad) 8%, var(--mh-card)); }
 .ms-danger-btn--solid { background: var(--mh-bad); color: #fff; border-color: var(--mh-bad); }
@@ -110,7 +110,7 @@ html.dark .ms-save .mh-btn-ink:disabled { background: var(--mh-chip); color: var
 .ms-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(18, 19, 19, .45); }
 .ms-dialog {
   position: fixed; left: 50%; top: 50%; z-index: 61; transform: translate(-50%, -50%); width: min(640px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px); overflow-y: auto; background: var(--mh-card); color: var(--mh-ink); border-radius: 21px;
+  max-height: calc(100vh - 32px); overflow-y: auto; background: var(--mh-card); color: var(--mh-ink); border-radius: var(--mh-radius, 16px);
   box-shadow: 0 24px 60px rgba(0,0,0,.18); font-family: var(--mh-sans);
 }
 .ms-dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--mh-line); }

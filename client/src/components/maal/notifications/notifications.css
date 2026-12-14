@@ -69,7 +69,7 @@ button.mt-row:hover, a.mt-row:hover, label.mt-row:hover { background: var(--mh-h
 
 /* Toggle switch (preferences) */
 .mt-switch {
-  position: relative; flex-shrink: 0; width: 40px; height: 24px; border-radius: 999px; border: 0; padding: 0;
+  position: relative; flex-shrink: 0; width: 40px; height: 24px; border-radius: 10px; border: 0; padding: 0;
   background: var(--mh-line-strong); cursor: pointer; transition: background .15s;
 }
 .mt-switch::after {

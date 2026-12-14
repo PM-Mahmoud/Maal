@@ -68,7 +68,7 @@ export function NotificationBell() {
       <button
         onClick={toggle}
         aria-label={`Notifications${unread ? ` — ${unread} unread` : ""}`}
-        className="relative w-9 h-9 rounded-full hover:bg-[var(--secondary)] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+        className="relative w-9 h-9 rounded-[10px] hover:bg-[var(--secondary)] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
       >
         <Bell className="w-4 h-4" />
         {unread > 0 && (

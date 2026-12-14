@@ -37,7 +37,7 @@
   flex: none;
   padding: 3px 7px;
   border: 1px solid rgb(255 255 255 / .27);
-  border-radius: 999px;
+  border-radius: 10px;
   color: #fff;
   font-size: 10px;
   line-height: 1.2;
@@ -163,7 +163,7 @@
 
 .brokerage-benefits h3 {
   margin: 1px 0 0;
-  color: var(--mh-ink, #121313);
+  color: var(--mh-ink, #192C26);
   font-family: var(--mh-sans, Inter, sans-serif);
   font-size: 14px;
   font-weight: 600;
@@ -172,7 +172,7 @@
 
 .brokerage-benefits p {
   margin: 4px 0 0;
-  color: var(--mh-muted, #686969);
+  color: var(--mh-muted, #5F6B65);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -184,8 +184,8 @@
   height: 34px;
   place-items: center;
   border-radius: 9px;
-  background: var(--mh-chip, #F5F5F4);
-  color: var(--mh-ink, #121313);
+  background: var(--mh-chip, #F1F2EF);
+  color: var(--mh-ink, #192C26);
 }
 
 @media (min-width: 920px) {

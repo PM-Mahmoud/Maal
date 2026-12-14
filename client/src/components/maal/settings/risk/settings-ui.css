@@ -3,7 +3,7 @@
    Figma: "Completing a risk assessment from Settings" (settings card,
    question dialog, completion) — the same card/dialog language is used for
    "Setting up two-factor authentication from Settings".
-   v2 tokens (Lora + Inter, #020109 buttons, #D6F7FF/#006B87 badges),
+   v2 tokens (Lora + Inter, #192C26 buttons, #DCE4DE/#192C26 badges),
    scoped to .mst so nothing leaks into the app shell.
    ============================================================ */
 /* Lora + Inter load from the single Google Fonts <link> in client/index.html. */
@@ -18,14 +18,14 @@
   --mst-hair: #E5E5E2;
   --mst-line: #BDBFBA;
   --mst-chip: #F4F4F2;
-  --mst-btn: #020109;
+  --mst-btn: #192C26;
   --mst-btn-ink: #FFFFFF;
   --mst-line-soft: #CFCFCB;
   --mst-line-strong: #6E706C;
   --mst-track: #EFEFEC;
-  --mst-badge: #D6F7FF;
-  --mst-badge-ink: #006B87;
-  --mst-accent: #0F8FA6;
+  --mst-badge: #DCE4DE;
+  --mst-badge-ink: #192C26;
+  --mst-accent: #07583F;
   --mst-good: #00A274;
   --mst-bad: #B42318;
   --mst-serif: 'Lora', Georgia, 'Times New Roman', serif;
@@ -49,26 +49,26 @@
 .mst-card-body { padding: 20px; display: grid; gap: 12px; }
 .mst-card-foot { padding: 18px 20px; border-top: 1px solid var(--mst-hair); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
-.mst-field { width: min(100%, 560px); border: 1px solid var(--mst-line); border-radius: 6px; padding: 9px 14px 10px; background: var(--mst-surface); }
+.mst-field { width: min(100%, 560px); border: 1px solid var(--mst-line); border-radius: 10px; padding: 9px 14px 10px; background: var(--mst-surface); }
 .mst-field-label { display: block; font-size: 13px; color: var(--mst-ink); }
 .mst-field-value { display: block; margin-top: 3px; font-size: 17px; color: var(--mst-muted); }
 .mst-field-value.is-set { color: var(--mst-ink-strong); }
 .mst-info { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; color: var(--mst-muted); max-width: 72ch; }
 .mst-info svg { flex-shrink: 0; margin-top: 2px; }
 
-.mst-badge { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; background: var(--mst-badge); color: var(--mst-badge-ink); white-space: nowrap; }
+.mst-badge { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; font-weight: 500; background: var(--mst-badge); color: var(--mst-badge-ink); white-space: nowrap; }
 .mst-badge.is-off { background: var(--mst-chip); color: var(--mst-muted); }
 .mst-badge.is-on { background: #DDF5EC; color: #00704F; }
 
 /* ---------- Buttons ---------- */
-.mst-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 18px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; font-size: 15.5px; font-weight: 400; text-decoration: none; transition: opacity .15s, background .15s, border-color .15s; white-space: nowrap; }
+.mst-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-size: 15.5px; font-weight: 400; text-decoration: none; transition: opacity .15s, background .15s, border-color .15s; white-space: nowrap; }
 .mst-btn:disabled { opacity: .5; cursor: not-allowed; }
 .mst-btn-ink { background: var(--mst-btn); color: var(--mst-btn-ink); }
 .mst-btn-ink:hover:not(:disabled) { opacity: .9; }
 .mst-btn-line { background: var(--mst-surface); color: var(--mst-ink-strong); border-color: var(--mst-line); }
 .mst-btn-line:hover:not(:disabled) { border-color: var(--mst-ink-strong); }
 .mst-btn-text { background: transparent; color: var(--mst-ink-strong); padding: 0 6px; text-decoration: underline; text-underline-offset: 3px; height: auto; }
-.mst-btn-lg { height: 52px; padding: 0 28px; font-size: 17px; border-radius: 8px; }
+.mst-btn-lg { height: 52px; padding: 0 28px; font-size: 17px; border-radius: 10px; }
 
 /* ---------- Result summary (settings card + completion) ---------- */
 .mst-result { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; background: var(--mst-chip); border: 1px solid var(--mst-hair); }
@@ -98,7 +98,7 @@
 .mst-icon-btn:hover { background: var(--mst-chip); }
 .mst-dialog-body { flex: 1; overflow: auto; padding: 24px 24px 8px; }
 .mst-dialog-foot { flex-shrink: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 22px; }
-.mst-dialog-foot .mst-btn { min-width: 112px; height: 52px; font-size: 17px; border-radius: 8px; }
+.mst-dialog-foot .mst-btn { min-width: 112px; height: 52px; font-size: 17px; border-radius: 10px; }
 .mst-dialog h2 { font-family: var(--mst-serif); font-size: clamp(26px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -0.01em; color: var(--mst-ink-strong); }
 .mst-dialog-center { text-align: center; display: grid; gap: 14px; justify-items: center; }
 .mst-lede { font-size: 17px; line-height: 1.55; color: var(--mst-ink); max-width: 56ch; }
@@ -108,9 +108,7 @@
 /* Artwork made for Maal (no photography) */
 .mst-art { width: 100%; aspect-ratio: 700 / 300; border-radius: 18px; overflow: hidden; position: relative;
   background:
-    radial-gradient(120% 90% at 85% 110%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 55%),
-    radial-gradient(90% 120% at 10% -10%, #0B5F73 0%, rgba(11,95,115,0) 60%),
-    linear-gradient(160deg, #0F7F96 0%, #3FA9BE 52%, #D6F7FF 100%); }
+    linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); }
 .mst-art svg { position: absolute; inset: auto 0 0 0; width: 100%; height: 62%; }
 .mst-art.is-small { aspect-ratio: 700 / 220; }
 
@@ -126,7 +124,7 @@
 .mst-option:has(input:focus-visible) { outline: 2px solid var(--mst-accent); outline-offset: 2px; }
 
 /* Selects + text inputs inside dialogs (outlined, floating label like Figma) */
-.mst-input { display: block; width: 100%; border: 1px solid var(--mst-line-soft); border-radius: 8px; padding: 9px 14px 10px; background: var(--mst-surface); }
+.mst-input { display: block; width: 100%; border: 1px solid var(--mst-line-soft); border-radius: 10px; padding: 9px 14px 10px; background: var(--mst-surface); }
 .mst-input + .mst-input { margin-top: 18px; }
 .mst-input > span { display: block; font-size: 13px; color: var(--mst-muted); }
 .mst-input select, .mst-input input { display: block; width: 100%; margin-top: 2px; border: 0; padding: 2px 0; background: transparent; font-size: 17px; color: var(--mst-ink-strong); outline: none; appearance: none; -webkit-appearance: none; }
@@ -153,28 +151,28 @@
 
 /* Dark theme (html.dark, same switch as the app shell / Home). */
 html.dark .mst {
-  --mst-bg: #0B0D12;
-  --mst-surface: #13161B;
+  --mst-bg: #0B110F;
+  --mst-surface: #121A17;
   --mst-ink: #D9DBD8;
-  --mst-ink-strong: #F2F3F1;
-  --mst-muted: #A3A6A9;
+  --mst-ink-strong: #F2F5F3;
+  --mst-muted: #A9B5AF;
   --mst-faint: #73777C;
-  --mst-hair: #262A31;
+  --mst-hair: #24302B;
   --mst-line: #3A3F47;
   --mst-line-soft: #343941;
   --mst-line-strong: #8A8F96;
-  --mst-track: #262A31;
-  --mst-chip: #1D2127;
-  --mst-btn: #F2F3F1;
-  --mst-btn-ink: #020109;
-  --mst-badge: #0E3542;
-  --mst-badge-ink: #8FE3F7;
+  --mst-track: #24302B;
+  --mst-chip: #19231F;
+  --mst-btn: #F2F5F3;
+  --mst-btn-ink: #192C26;
+  --mst-badge: #26332D;
+  --mst-badge-ink: #F2F5F3;
 }
 html.dark .mst .mst-badge.is-on { background: #0F3B2E; color: #6FE0B8; }
 html.dark .mst .mst-alert { background: #3A1714; border-color: #6B2A23; color: #F7B5AC; }
 html.dark .mst .mst-alert-ok { background: #0F3B2E; border-color: #1F5C48; color: #9BE8C9; }
 html.dark .mst .mst-input.has-chevron { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23F2F3F1' stroke-width='1.6'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); }
-html.dark .mst-skel { background: linear-gradient(90deg, #1D2127 25%, #252A31 37%, #1D2127 63%); background-size: 400% 100%; }
+html.dark .mst-skel { background: linear-gradient(90deg, #19231F 25%, #252A31 37%, #19231F 63%); background-size: 400% 100%; }
 html.dark .mst-scrim { background: rgba(0,0,0,.65); }
 
 @media (max-width: 640px) {

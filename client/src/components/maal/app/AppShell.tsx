@@ -39,6 +39,15 @@ const toItem = (p: { to: string; label: string; icon?: LucideIcon; soon?: boolea
 const SERVICE_ITEMS: Item[] = SERVICES.map(toItem);
 const BOTTOM: Item[] = ACCOUNT.map(toItem);
 
+/**
+ * The single app-wide Beta badge (Figma Badge / Beta 747:287), beside the logo
+ * in the sidebar and the mobile top bar. It stands for the whole app until
+ * legal sign-off; features do not carry their own Beta badges (except Zakat).
+ */
+export function BetaBadge() {
+  return <span className="mh-beta" title="HelloMaal is in beta">Beta</span>;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [email, setEmail] = useState<string>("");
@@ -49,6 +58,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Home renders its own header (greeting + actions + notifications).
   const isAdvisorRoute = location.pathname === "/app/advisor" || location.pathname.startsWith("/app/advisor/");
   const isHome = location.pathname === "/app" || location.pathname === "/app/";
+  // The top bar is solid at rest and turns glass once content scrolls under it.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
@@ -95,9 +112,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mh-shell min-h-screen flex">
       <aside className="mh-side hidden md:flex shrink-0 flex-col sticky top-0 h-screen">
-        <Link to="/app" className="mh-side-brand flex items-center gap-2.5 text-[var(--mh-ink)] no-underline">
-          <MaalLogo height={35} />
-        </Link>
+        <div className="mh-side-brand flex items-center gap-2.5">
+          <Link to="/app" className="flex items-center text-[var(--mh-ink)] no-underline" aria-label="HelloMaal home">
+            <MaalLogo height={30} />
+          </Link>
+          <BetaBadge />
+        </div>
 
         <nav aria-label="Main navigation" className="mh-side-nav flex-1 min-h-0 overflow-y-auto">
           <Section label="Track" items={TOP} />
@@ -128,20 +148,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {!isHome && (
-          <header className="mh-topbar mh-gutter-x hidden md:flex sticky top-0 z-30 h-12 items-center justify-end gap-2">
+          <header data-scrolled={scrolled} className="mh-topbar mh-gutter-x hidden md:flex sticky top-0 z-30 h-12 items-center justify-end gap-2">
             <PrivacyToggle />
             <NotificationBell />
           </header>
         )}
-        <header className="mh-topbar mh-gutter-x md:hidden sticky top-0 z-30 h-14 flex items-center justify-between">
-          <Link to="/app" className="flex items-center gap-2 text-[var(--mh-ink)] no-underline">
-            <MaalLogo height={26} />
-          </Link>
+        <header data-scrolled={scrolled} className="mh-topbar mh-gutter-x md:hidden sticky top-0 z-30 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Link to="/app" className="flex items-center text-[var(--mh-ink)] no-underline" aria-label="HelloMaal home">
+              <MaalLogo height={26} />
+            </Link>
+            <BetaBadge />
+          </div>
           <div className="flex items-center gap-2">
             <PrivacyToggle />
             <NotificationBell />
             <button onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"
-              className="grid size-9 place-items-center rounded-[8px] border border-[var(--mh-line)] bg-[var(--mh-card)]">
+              className="grid size-9 place-items-center rounded-[10px] border border-[var(--mh-line)] bg-[var(--mh-card)]">
               <Menu className="size-4" />
             </button>
           </div>
@@ -157,10 +180,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <DialogPrimitive.Root open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 md:hidden" />
-          <DialogPrimitive.Content className="mh-shell fixed inset-y-0 right-0 z-50 w-[min(88vw,360px)] overflow-y-auto border-l border-[var(--mh-line)] p-4 shadow-xl md:hidden">
+          <DialogPrimitive.Content className="mh-shell mh-sheet fixed inset-y-0 right-0 z-50 w-[min(88vw,360px)] overflow-y-auto border-l border-[var(--mh-line)] p-4 md:hidden">
             <div className="mb-2 flex items-center justify-between">
               <DialogPrimitive.Title className="flex items-center gap-2">
                 <MaalLogo height={26} />
+                <BetaBadge />
               </DialogPrimitive.Title>
               <DialogPrimitive.Close aria-label="Close navigation" className="grid size-8 place-items-center text-[var(--mh-muted)]">
                 <X className="size-4" />
@@ -252,7 +276,7 @@ function FeedbackModal({ onClose }: { onClose: () => void }) {
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => { e.preventDefault(); textareaRef.current?.focus(); }}
-          className="fixed left-[50%] top-[50%] z-50 w-full max-w-md max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] bg-[var(--surface)] border border-border rounded-[14px] shadow-xl"
+          className="fixed left-[50%] top-[50%] z-50 w-full max-w-md max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] bg-[var(--popover)] border border-border rounded-[16px] shadow-xl"
         >
           <div className="flex items-start justify-between px-5 pt-5">
             <div>
@@ -312,7 +336,7 @@ function FeedbackModal({ onClose }: { onClose: () => void }) {
             <DialogPrimitive.Close asChild>
               <button
                 type="button"
-                className="px-4 py-2 rounded-[8px] text-[13px] font-medium border border-border hover:bg-[var(--secondary)]"
+                className="px-4 py-2 rounded-[10px] text-[13px] font-medium border border-border hover:bg-[var(--secondary)]"
               >
                 Cancel
               </button>
@@ -320,7 +344,7 @@ function FeedbackModal({ onClose }: { onClose: () => void }) {
             <button
               onClick={handleSubmit}
               disabled={!feedback.trim() || submitting}
-              className="px-4 py-2 rounded-[8px] text-[13px] font-medium bg-foreground text-background disabled:opacity-50"
+              className="px-4 py-2 rounded-[10px] text-[13px] font-medium bg-foreground text-background disabled:opacity-50"
             >
               {submitting ? "Submitting..." : "Submit Feedback"}
             </button>
@@ -361,7 +385,7 @@ function SupportModal({ onClose }: { onClose: () => void }) {
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => { e.preventDefault(); textareaRef.current?.focus(); }}
-          className="fixed left-[50%] top-[50%] z-50 w-full max-w-md max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] bg-[var(--surface)] border border-border rounded-[14px] shadow-xl"
+          className="fixed left-[50%] top-[50%] z-50 w-full max-w-md max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] bg-[var(--popover)] border border-border rounded-[16px] shadow-xl"
         >
           <div className="flex items-start justify-between px-5 pt-5">
             <div>
@@ -427,7 +451,7 @@ function SupportModal({ onClose }: { onClose: () => void }) {
             <DialogPrimitive.Close asChild>
               <button
                 type="button"
-                className="px-4 py-2 rounded-[8px] text-[13px] font-medium border border-border hover:bg-[var(--secondary)]"
+                className="px-4 py-2 rounded-[10px] text-[13px] font-medium border border-border hover:bg-[var(--secondary)]"
               >
                 Cancel
               </button>
@@ -435,7 +459,7 @@ function SupportModal({ onClose }: { onClose: () => void }) {
             <button
               onClick={handleSubmit}
               disabled={!description.trim() || submitting}
-              className="px-4 py-2 rounded-[8px] text-[13px] font-medium bg-foreground text-background disabled:opacity-50"
+              className="px-4 py-2 rounded-[10px] text-[13px] font-medium bg-foreground text-background disabled:opacity-50"
             >
               {submitting ? "Submitting..." : "Submit Report"}
             </button>

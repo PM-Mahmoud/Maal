@@ -34,7 +34,7 @@ html.dark .iv, html.dark .iv-dialog, html.dark .iv-menu {
 
 /* ---------- Small controls ---------- */
 .iv-icon-btn {
-  display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 0;
+  display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 0;
   background: none; color: var(--mh-ink); cursor: pointer; flex: none;
 }
 .iv-icon-btn:hover:not(:disabled) { background: var(--mh-chip); }
@@ -45,10 +45,10 @@ html.dark .iv, html.dark .iv-dialog, html.dark .iv-menu {
 .iv-seg button { display: grid; place-items: center; width: 38px; height: 38px; border: 0; background: var(--mh-card); color: var(--mh-muted); cursor: pointer; }
 .iv-seg button + button { border-left: 1px solid var(--mh-line); }
 .iv-seg button[aria-pressed="true"] { background: var(--mh-chip); color: var(--mh-ink); }
-html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
+html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEF2EF; }
 .iv-seg svg { width: 17px; height: 17px; }
 .iv-toggle { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; color: var(--mh-ink); cursor: pointer; white-space: nowrap; }
-.iv-switch { position: relative; width: 38px; height: 22px; border-radius: 99px; border: 0; padding: 0; background: var(--mh-line-strong); cursor: pointer; transition: background .15s; flex: none; }
+.iv-switch { position: relative; width: 38px; height: 22px; border-radius: 10px; border: 0; padding: 0; background: var(--mh-line-strong); cursor: pointer; transition: background .15s; flex: none; }
 .iv-switch i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
 .iv-switch[aria-checked="true"] { background: var(--mh-btn); }
 .iv-switch[aria-checked="true"] i { transform: translateX(16px); background: var(--mh-btn-ink); }
@@ -63,7 +63,7 @@ html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
 .iv-mono[data-kind="managed_fund"] { background: var(--iv-c-managed_fund); }
 .iv-mono[data-kind="crypto"] { background: var(--iv-c-crypto); }
 .iv-pill {
-  display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 6px; font-size: 13px;
+  display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 10px; font-size: 13px;
   font-variant-numeric: tabular-nums; white-space: nowrap; background: var(--mh-chip); color: var(--mh-muted);
 }
 .iv .iv-pill[data-tone="up"] { background: var(--iv-good-bg); color: var(--mh-good); }
@@ -153,7 +153,7 @@ html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
 .iv-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--mh-line); margin-bottom: 18px; }
 .iv-tabs button { padding: 10px 8px; border: 0; background: none; font-size: 15px; color: var(--mh-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .iv-tabs button[aria-selected="true"] { color: var(--mh-ink); border-bottom-color: var(--mh-ink); }
-.iv-stack { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; background: var(--mh-chip); }
+.iv-stack { display: flex; gap: 2px; height: 10px; border-radius: 10px; overflow: hidden; background: var(--mh-chip); }
 .iv-stack i { display: block; height: 100%; min-width: 2px; }
 .iv-tiles { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .iv-tile { border: 1px solid var(--mh-line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; }
@@ -183,10 +183,10 @@ html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
 .iv-hero-lines { margin: 14px 0 0; max-width: 520px; font-size: 15px; line-height: 1.55; color: rgba(255,255,255,.88); text-wrap: balance; }
 @media (min-width: 768px) { .iv-hero-lines span { display: block; } }
 .iv-hero-btn {
-  margin-top: 22px; display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 8px;
-  background: #fff; color: #020109; font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: 0 6px 20px -8px rgba(0,0,0,.5);
+  margin-top: 22px; display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 10px;
+  background: #fff; color: #192C26; font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: 0 6px 20px -8px rgba(0,0,0,.5);
 }
-.iv-hero-btn:hover { background: #F2F3F1; }
+.iv-hero-btn:hover { background: #F2F5F3; }
 .iv-hero-btn:focus-visible, .iv-hero-link:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .iv-hero-link { margin-top: 10px; border: 0; background: none; color: rgba(255,255,255,.86); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .iv-glass {
@@ -199,7 +199,7 @@ html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
 .iv-glass-row { margin-top: 12px; }
 .iv-glass-row p { margin: 0 0 4px; font-size: 13px; }
 .iv-glass-bar { height: 3px; margin: 3px 0; }
-.iv-glass-bar i { display: block; height: 100%; border-radius: 99px; background: #fff; max-width: 100%; }
+.iv-glass-bar i { display: block; height: 100%; border-radius: 10px; background: #fff; max-width: 100%; }
 .iv-glass-bar--dash i { background: repeating-linear-gradient(90deg, rgba(255,255,255,.75) 0 3px, transparent 3px 5px); }
 .iv-glass-meta { display: flex; justify-content: space-between; font-size: 11px !important; color: rgba(255,255,255,.72); }
 .iv-hero-foot { margin: 22px 0 0; max-width: 360px; font-size: 12px; color: rgba(255,255,255,.75); }
@@ -208,7 +208,7 @@ html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
 .iv-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; }
 .iv-select { position: relative; display: inline-flex; align-items: center; }
 .iv-select select {
-  appearance: none; height: 42px; padding: 0 36px 0 14px; border-radius: 8px; border: 1px solid var(--mh-btn-line);
+  appearance: none; height: 42px; padding: 0 36px 0 14px; border-radius: 10px; border: 1px solid var(--mh-btn-line);
   background: var(--mh-card); color: var(--mh-ink); font: inherit; font-size: 15px; cursor: pointer; max-width: 220px;
 }
 .iv-select svg { position: absolute; right: 12px; width: 16px; height: 16px; pointer-events: none; }
@@ -216,7 +216,7 @@ html:not(.dark) .iv-seg button[aria-pressed="true"] { background: #EEEFEC; }
 .iv-search { position: relative; display: inline-flex; align-items: center; margin-left: auto; }
 .iv-search svg { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--mh-faint); pointer-events: none; }
 .iv-search input {
-  width: 220px; height: 42px; padding: 0 12px 0 36px; border-radius: 8px; border: 1px solid var(--mh-line-strong);
+  width: 220px; height: 42px; padding: 0 12px 0 36px; border-radius: 10px; border: 1px solid var(--mh-line-strong);
   background: var(--mh-card); color: var(--mh-ink); font: inherit; font-size: 15px;
 }
 .iv-search input::placeholder { color: var(--mh-faint); }
@@ -299,7 +299,7 @@ a.iv-hlink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .iv-field { display: grid; gap: 6px; }
 .iv-field label { font-size: 14px; }
 .iv-field input, .iv-field select {
-  height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--mh-line-strong); background: var(--mh-card);
+  height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--mh-line-strong); background: var(--mh-card);
   color: var(--mh-ink); font: inherit; font-size: 15px; width: 100%; box-sizing: border-box;
 }
 .iv-field input:focus, .iv-field select:focus, .iv-search input:focus { outline: 2px solid var(--mh-chart); outline-offset: -1px; border-color: transparent; }

@@ -56,7 +56,7 @@
 .fw-totals-rows dd { margin: 0; }
 .fw-slider input[type="range"] { width: 100%; accent-color: var(--mh-btn); }
 .fw-stops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; }
-.fw-stops button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 4px 2px; color: var(--mh-muted); font: inherit; font-size: 12px; cursor: pointer; border-radius: 8px; text-align: center; }
+.fw-stops button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 4px 2px; color: var(--mh-muted); font: inherit; font-size: 12px; cursor: pointer; border-radius: 10px; text-align: center; }
 .fw-stops button[data-on] { color: var(--mh-ink); font-weight: 500; }
 .fw-stops small { font-size: 11px; font-variant-numeric: tabular-nums; }
 .fw-stops em { font-style: normal; margin-top: 4px; font-size: 10px; }
@@ -86,7 +86,7 @@
 .fw-preview-card svg { width: 100%; height: 100px; }
 .fw-preview-line { fill: none; stroke: var(--mh-chart); stroke-width: 2; }
 .fw-preview-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 12px; text-align: center; }
-.fw-preview-tabs span { padding: 6px; border: 1px solid var(--mh-line); border-radius: 6px; }
+.fw-preview-tabs span { padding: 6px; border: 1px solid var(--mh-line); border-radius: 10px; }
 .fw-preview-tabs span[data-on] { background: var(--mh-chip); border-color: transparent; }
 .fw-preview-sum { margin: 0; padding: 10px 12px; border: 1px solid var(--mh-line); border-radius: 10px; font-size: 12px; line-height: 1.5; }
 .fw-ex { color: var(--mh-muted); box-shadow: inset 0 0 0 1px var(--mh-line); background: var(--mh-chip); }

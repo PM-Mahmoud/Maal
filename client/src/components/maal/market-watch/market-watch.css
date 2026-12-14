@@ -16,7 +16,7 @@ html.dark .mw { --mw-up-bg: rgba(47, 193, 151, .14); --mw-down-bg: rgba(240, 113
 .mw-date { margin: 0; font-size: 16px; color: var(--mh-ink); }
 .mw-status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mw-down); }
 .mw-status[data-open="true"] { color: var(--mw-up); }
-.mw-status-dot { width: 10px; height: 10px; border-radius: 99px; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
+.mw-status-dot { width: 10px; height: 10px; border-radius: 10px; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
 
 /* Search */
 .mw-search { position: relative; margin-top: 14px; }
@@ -81,7 +81,7 @@ html.dark .mw { --mw-up-bg: rgba(47, 193, 151, .14); --mw-down-bg: rgba(240, 113
 .mw-row-name { font-size: 14px; color: var(--mh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mw-row-dot { color: var(--mh-muted); }
 .mw-row-price { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mw-chip { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; background: var(--mh-chip); color: var(--mh-muted); }
+.mw-chip { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; background: var(--mh-chip); color: var(--mh-muted); }
 .mw-chip[data-tone="up"] { background: var(--mw-up-bg); }
 .mw-chip[data-tone="down"] { background: var(--mw-down-bg); }
 .mw-star { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--mh-ink); cursor: pointer; flex: none; }
@@ -98,7 +98,7 @@ html.dark .mw { --mw-up-bg: rgba(47, 193, 151, .14); --mw-down-bg: rgba(240, 113
 .mw-logo[data-size="lg"] { width: 48px; height: 48px; font-size: 16px; }
 .mw-coin[data-coin="BTC"] { background: #F7931A; color: #fff; border: 0; }
 .mw-coin[data-coin="ETH"] { background: #627EEA; color: #fff; border: 0; }
-.mw-coin[data-coin="SOL"] { background: #14F195; color: #0B0D12; border: 0; }
+.mw-coin[data-coin="SOL"] { background: #14F195; color: #0B110F; border: 0; }
 
 /* Sectors */
 .mw-sectors { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -125,7 +125,7 @@ html.dark .mw { --mw-up-bg: rgba(47, 193, 151, .14); --mw-down-bg: rgba(240, 113
 .mw-cal-cell:first-child { border-left: 0; }
 .mw-cal-cell[data-past="true"] .mw-cal-num { color: var(--mh-faint); }
 .mw-cal-cell[data-weekend="true"] { background: color-mix(in srgb, var(--mh-chip) 50%, transparent); }
-.mw-cal-num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 99px; font-size: 13px; }
+.mw-cal-num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 10px; font-size: 13px; }
 .mw-cal-cell[data-today="true"] .mw-cal-num { background: var(--mh-ink); color: var(--mh-card); }
 .mw-cal-logos { display: flex; justify-content: center; align-items: center; gap: 0; min-height: 30px; }
 .mw-cal-logos .mw-logo + .mw-logo { margin-left: -6px; }
@@ -149,7 +149,7 @@ html.dark .mw { --mw-up-bg: rgba(47, 193, 151, .14); --mw-down-bg: rgba(240, 113
   width: min(560px, calc(100vw - 32px)); max-height: min(760px, calc(100dvh - 48px));
   display: flex; flex-direction: column; overflow: hidden; outline: none;
   background: var(--mh-card); color: var(--mh-ink); font-family: var(--mh-sans);
-  border-radius: 21px; box-shadow: 0 24px 60px rgba(0, 0, 0, .2); animation: mw-pop .18s ease-out;
+  border-radius: var(--mh-radius, 16px); box-shadow: 0 24px 60px rgba(0, 0, 0, .2); animation: mw-pop .18s ease-out;
 }
 @keyframes mw-pop { from { opacity: 0; transform: translate(-50%, -48%); } }
 @media (prefers-reduced-motion: reduce) { .mw-modal { animation: none; } }
@@ -164,7 +164,7 @@ html.dark .mw { --mw-up-bg: rgba(47, 193, 151, .14); --mw-down-bg: rgba(240, 113
 .mw-list-row:first-child { border-top: 0; }
 .mw-list-row a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
 .mw-list-row a:hover .mw-row-sym { text-decoration: underline; text-underline-offset: 3px; }
-.mw-tag { margin-left: auto; font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--mh-badge); color: var(--mh-badge-ink); white-space: nowrap; }
+.mw-tag { margin-left: auto; font-size: 11.5px; padding: 2px 8px; border-radius: 10px; background: var(--mh-badge); color: var(--mh-badge-ink); white-space: nowrap; }
 .mw-hour { font-size: 12.5px; color: var(--mh-muted); white-space: nowrap; }
 
 .mw-drawer .ss-body { padding: 0; }

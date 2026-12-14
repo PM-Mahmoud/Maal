@@ -15,7 +15,7 @@ export function PrivacyToggle({ variant = "topbar" }: { variant?: "topbar" | "ho
   const Icon = on ? EyeOff : Eye;
   const className = variant === "home"
     ? "mh-iconbtn"
-    : "w-9 h-9 rounded-full hover:bg-[var(--secondary)] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors";
+    : "w-9 h-9 rounded-[10px] hover:bg-[var(--secondary)] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors";
   return (
     <button type="button" onClick={() => setPrivacy(!on)} aria-label="Hide amounts" aria-pressed={on} title={tip} className={className}>
       <Icon className={variant === "home" ? undefined : "w-4 h-4"} aria-hidden />

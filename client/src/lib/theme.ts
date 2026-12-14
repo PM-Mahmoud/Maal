@@ -51,7 +51,7 @@ export function applyTheme(resolved: ResolvedTheme) {
   const meta = document.querySelector('meta[name="theme-color"]');
   // Safari uses this colour for the area exposed by rubber-band scrolling.
   if (meta) {
-    const canvas = resolved === "dark" ? "#050505" : inApp ? "#F8F9F6" : "#020109";
+    const canvas = resolved === "dark" ? "#050505" : inApp ? "#F8F9F6" : "#192C26";
     meta.setAttribute("content", canvas);
   }
 }

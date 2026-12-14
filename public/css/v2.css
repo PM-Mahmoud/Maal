@@ -2,18 +2,18 @@
    Maal v2 visual system — server-rendered pages (sign-up).
    Same tokens as client/src/v2-landing.css (homepage); keep the
    two in step. Matched to the reference design in Figma (frames
-   02–07): Lora + Inter, #F8F9F6 page, white card on #E6E6E6,
-   label-inside inputs on #BDBDBD, #020109 buttons, #00A274 rules.
+   02–07): Lora + Inter, #F8F9F6 page, white card on #E4E5E2,
+   label-inside inputs on #BDBDBD, #192C26 buttons, #00A274 rules.
    ============================================================ */
 /* Lora + Inter: linked from the page <head> (views/partials/v2-head.ejs and
    auth-signup.ejs), not @import'ed here, so the font CSS downloads in parallel
    with this file instead of after it. */
 
 .v2 {
-  --v2-bg: #F8F9F6; --v2-surface: #FFFFFF; --v2-surface-2: #F6F6F6;
-  --v2-ink: #202120; --v2-muted: #666666; --v2-faint: #999999; --v2-hair: #E6E6E6; --v2-hair-strong: #BDBDBD;
-  --v2-btn: #020109; --v2-accent: #0F8FA6; --v2-accent-soft: #D7F8FF; --v2-accent-ink: #007993;
-  --v2-bad: #D93A2B; --v2-good: #00A274;
+  --v2-bg: #F8F9F6; --v2-surface: #FFFFFF; --v2-surface-2: #F1F2EF;
+  --v2-ink: #192C26; --v2-muted: #5F6B65; --v2-faint: #667069; --v2-hair: #E4E5E2; --v2-hair-strong: #A3ABA6;
+  --v2-btn: #192C26; --v2-accent: #07583F; --v2-accent-soft: #DCE4DE; --v2-accent-ink: #192C26;
+  --v2-bad: #C2412D; --v2-good: #0B6B4C;
   --v2-serif: 'Lora', Georgia, 'Times New Roman', serif;
   --v2-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --v2-mono: 'Inter', system-ui, sans-serif;
@@ -28,7 +28,7 @@
 .v2-kicker { font-family: var(--v2-sans); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--v2-faint); }
 .v2-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%;
-  height: 48px; padding: 0 1.1rem; border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+  height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid transparent; cursor: pointer;
   font-family: var(--v2-sans); font-size: 16px; font-weight: 400; text-decoration: none;
   transition: opacity .15s, border-color .15s, background .15s, transform .1s;
 }
@@ -37,7 +37,7 @@
 .v2-btn-ink { background: var(--v2-btn); color: #fff; }
 .v2-btn-ink:hover { opacity: .88; }
 .v2-btn-ink:disabled { background: #D8D6D2; color: #fff; cursor: not-allowed; opacity: 1; }
-.v2-btn-line { background: var(--v2-surface); color: var(--v2-btn); border-color: #999; }
+.v2-btn-line { background: var(--v2-surface); color: var(--v2-btn); border-color: #78827C; }
 .v2-btn-line:hover { border-color: var(--v2-ink); }
 
 /* ---------- Auth split ---------- */
@@ -51,7 +51,7 @@
 .v2-auth-logo { display: flex; justify-content: center; align-items: center; gap: .45rem; text-decoration: none; margin-bottom: 1.4rem; }
 .v2-auth-logo { color: var(--v2-ink); }
 .v2-auth-logo span { font-family: var(--v2-serif); font-size: 24px; line-height: 1; }
-.v2-pill { display: inline-block; padding: .3rem .7rem; border-radius: 8px; background: var(--v2-accent-soft); color: var(--v2-accent-ink); font-family: var(--v2-sans); font-size: 13px; }
+.v2-pill { display: inline-block; padding: .3rem .7rem; border-radius: 10px; background: var(--v2-accent-soft); color: var(--v2-accent-ink); font-family: var(--v2-sans); font-size: 13px; }
 .v2-offer { text-align: center; }
 .v2-offer-big { font-family: var(--v2-serif); font-size: 84px; line-height: 1; margin-top: .4rem; color: var(--v2-ink); }
 .v2-offer-sub { font-family: var(--v2-serif); font-size: 40px; line-height: 1.15; color: var(--v2-muted); }
@@ -61,7 +61,7 @@
 
 .v2-field { position: relative; margin-top: .65rem; }
 .v2-input {
-  width: 100%; height: 54px; padding: 22px 12px 6px; border-radius: 8px; border: 1px solid var(--v2-hair-strong);
+  width: 100%; height: 54px; padding: 22px 12px 6px; border-radius: 10px; border: 1px solid var(--v2-hair-strong);
   background: var(--v2-surface); color: var(--v2-ink); font: inherit; font-size: 16px;
 }
 .v2-input:focus { border-color: var(--v2-ink); outline: none; }
@@ -115,7 +115,7 @@
 .v2-glass .v2-kicker { color: #A6B5BE; margin-top: 0; }
 .v2-glass-big { font-family: var(--v2-serif); font-size: 32px; line-height: 1.2; margin-top: .4rem; }
 .v2-glass-row { display: flex; justify-content: space-between; font-size: 13px; margin-top: .55rem; color: rgba(255,255,255,.85); }
-.v2-glass-bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,.2); margin-top: .3rem; overflow: hidden; }
+.v2-glass-bar { height: 4px; border-radius: 10px; background: rgba(255,255,255,.2); margin-top: .3rem; overflow: hidden; }
 .v2-glass-bar span { display: block; height: 100%; background: #fff; border-radius: inherit; }
 
 /* ---------- Figma pass 2 (frames 02–07) ---------- */
@@ -157,27 +157,27 @@
 @media (prefers-reduced-motion: reduce) { .v2-btn { transition: none; } }
 
 /* ─── Overscroll canvas + no top ribbon (landing polish) ─────
-   <html> gets its own background (v2 ink #020109) so the body background no
+   <html> gets its own background (v2 ink #192C26) so the body background no
    longer propagates to the canvas: rubber-band overscroll on macOS/iOS shows
    black instead of the page colour. The body keeps painting the page and
    fills at least the viewport, so black never appears as a gap. */
-html { background: #020109; }
+html { background: #192C26; }
 body { min-height: 100vh; }
 
 /* ─── Dark theme (2026-11, "Switching to dark mode") ─────────
    Same night palette as client/src/theme-dark.css. Applied when the inline
    head script sets html[data-theme="dark"] from localStorage maal-theme
    (light | dark | system). */
-html[data-theme="dark"] { color-scheme: dark; background: #050505; }
+html[data-theme="dark"] { color-scheme: dark; background: #0B110F; }
 html[data-theme="dark"] .v2 {
-  --v2-bg: #050505; --v2-surface: #101010; --v2-surface-2: #161616;
-  --v2-ink: #F2F2F2; --v2-muted: #A3A3A3; --v2-faint: #8A8A8A; --v2-hair: #232323; --v2-hair-strong: #383838;
-  --v2-btn: #F2F2F2; --v2-accent: #5CC8DC; --v2-accent-soft: #0E3542; --v2-accent-ink: #9BE7F8;
-  --v2-bad: #F07171; --v2-good: #2FC197;
+  --v2-bg: #0B110F; --v2-surface: #121A17; --v2-surface-2: #19231F;
+  --v2-ink: #F2F5F3; --v2-muted: #A9B5AF; --v2-faint: #8A9791; --v2-hair: #24302B; --v2-hair-strong: #7E8B85;
+  --v2-btn: #F2F5F3; --v2-accent: #DCE4DE; --v2-accent-soft: #26332D; --v2-accent-ink: #DCE4DE;
+  --v2-bad: #F08C78; --v2-good: #7FD49B;
 }
-html[data-theme="dark"] .v2 .v2-btn-ink { color: #050505; }
-html[data-theme="dark"] .v2 .v2-btn-ink:disabled { background: #2A2A2A; color: #8A8A8A; }
-html[data-theme="dark"] .v2 .v2-btn-line, html[data-theme="dark"] .v2 .v2-social .v2-btn { border-color: #5C5C5C; }
+html[data-theme="dark"] .v2 .v2-btn-ink { color: #0B110F; }
+html[data-theme="dark"] .v2 .v2-btn-ink:disabled { background: #24302B; color: #8A9791; }
+html[data-theme="dark"] .v2 .v2-btn-line, html[data-theme="dark"] .v2 .v2-social .v2-btn { border-color: #7E8B85; }
 html[data-theme="dark"] .v2 .v2-alert { color: #FDBA8C; border-color: rgba(253,186,140,.35); background: rgba(253,186,140,.08); }
 /* ─── Sign in + single-task auth pages (Figma "Logging in", "Resetting
    password from Logging in"; session 5). Sign in reuses the sign-up split
@@ -186,7 +186,7 @@ html[data-theme="dark"] .v2 .v2-alert { color: #FDBA8C; border-color: rgba(253,1
    footer with the security link and the disclaimer. ─────────────────── */
 .v2-forgot { margin-top: .9rem; text-align: center; font-size: 13.5px; }
 .v2-forgot a { color: var(--v2-ink); text-decoration: underline; text-underline-offset: 3px; }
-.v2-note-ok { background: #D6F7FF; border-color: #B4ECF8; color: #006B87; }
+.v2-note-ok { background: #DCE4DE; border-color: #A3ABA6; color: #192C26; }
 .v2-status { margin-left: .35rem; font-size: 12.5px; color: var(--v2-muted); }
 
 .v2-focus-page { display: flex; flex-direction: column; background: var(--v2-surface); }
@@ -230,7 +230,7 @@ html[data-theme="dark"] .v2 .v2-alert { color: #FDBA8C; border-color: rgba(253,1
 /* 6-digit code boxes */
 .v2-otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .v2-otp input {
-  width: 100%; height: 56px; padding: 0; text-align: center; border-radius: 8px;
+  width: 100%; height: 56px; padding: 0; text-align: center; border-radius: 10px;
   border: 1px solid var(--v2-hair-strong); background: var(--v2-surface); color: var(--v2-ink);
   font: inherit; font-size: 22px; font-weight: 500; caret-color: var(--v2-ink);
 }

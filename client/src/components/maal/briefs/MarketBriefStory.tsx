@@ -3,8 +3,8 @@ import { briefKeys, getMarketBrief, relativeUpdated, type MarketBrief } from "./
 import { StoryCover, StorySkeleton, StoryState, StoryViewer, type StorySlide } from "./StoryViewer";
 import { BriefDisclaimer, DiveDeeperButton, FeedbackButtons, TrendChart } from "./parts";
 
-const UP = "#139E7D";
-const DOWN = "#ED555B";
+const UP = "#0B6B4C";
+const DOWN = "#C2412D";
 const FLAT = "#5DB7E8";
 
 export function briefDateLabel(iso: string) {

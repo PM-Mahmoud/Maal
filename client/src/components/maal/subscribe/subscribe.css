@@ -19,10 +19,10 @@
   --ms-hair: #E5E5E2;
   --ms-list: #EFEFEC;
   --ms-list-hair: #D7D8D4;
-  --ms-btn: #020109;
-  --ms-badge: #D6F7FF;
-  --ms-badge-ink: #006B87;
-  --ms-accent: #0F8FA6;
+  --ms-btn: #192C26;
+  --ms-badge: #DCE4DE;
+  --ms-badge-ink: #192C26;
+  --ms-accent: #07583F;
   --ms-good: #00A274;
   --ms-serif: 'Lora', Georgia, 'Times New Roman', serif;
   --ms-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -94,7 +94,7 @@
 .ms-actions { width: 100%; max-width: 371px; display: grid; gap: 10px; margin-top: 26px; }
 .ms-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .6rem; width: 100%;
-  height: 58px; border-radius: 6px; border: 1px solid transparent; cursor: pointer;
+  height: 58px; border-radius: 10px; border: 1px solid transparent; cursor: pointer;
   font-size: 20px; font-weight: 500; transition: opacity .15s, transform .12s, background .15s;
 }
 .ms-btn:active { transform: translateY(1px); }
@@ -142,7 +142,7 @@
 @keyframes ms-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.88); opacity: .7; } }
 .ms-toast {
   position: fixed; z-index: 61; top: 38px; right: 38px; width: min(562px, calc(100vw - 32px));
-  background: #fff; border: 1px solid #D7DAD6; border-radius: 21px; overflow: hidden;
+  background: #fff; border: 1px solid #D7DAD6; border-radius: var(--mh-radius, 16px); overflow: hidden;
   box-shadow: 0 2px 6px rgba(0,0,0,.15); padding: 22px 64px 26px 61px; text-align: left;
 }
 @media (max-width: 640px) { .ms-toast { top: 16px; right: 16px; padding: 18px 52px 22px 52px; } }
@@ -179,13 +179,13 @@
   position: relative; width: min(560px, 100%);
   max-height: calc(100dvh - 2 * var(--ms-offer-gutter));
   overflow-y: auto; overscroll-behavior: contain;
-  border-radius: 21px; padding: clamp(42px, 7vh, 56px) clamp(20px, 5vw, 40px) 24px;
+  border-radius: var(--mh-radius, 16px); padding: clamp(42px, 7vh, 56px) clamp(20px, 5vw, 40px) 24px;
   text-align: center; box-shadow: 0 24px 68px rgba(5,30,45,.40);
 }
 .ms-dashboard-offer .ms-offer-kicker { margin: 0; font-size: 12px; line-height: 1.5; letter-spacing: .13em; text-transform: uppercase; color: #fff; }
 .ms-offer-badge {
   display: inline-flex; align-items: center; min-height: 30px; padding: 5px 12px;
-  border-radius: 9px; margin-top: 16px; background: #064B5C; color: #fff; font-size: 14px;
+  border-radius: 10px; margin-top: 16px; background: #064B5C; color: #fff; font-size: 14px;
 }
 .ms-dashboard-offer .ms-offer-price {
   margin: 10px 0 0; font-family: var(--ms-serif); font-size: clamp(62px, 10vw, 94px);
@@ -211,8 +211,8 @@
 
 /* ---------- Complete onboarding card + dialog ---------- */
 .ms-onb-card {
-  position: relative; border-radius: 21px; padding: 30px 21px 22px; color: #fff; text-align: left; width: 100%; border: 0;
-  background: linear-gradient(131deg, #4B660D 0%, #274200 33%, #3A5300 67%, #284200 83%);
+  position: relative; border-radius: var(--mh-radius, 16px); padding: 30px 21px 22px; color: #fff; text-align: left; width: 100%; border: 0;
+  background: linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%);
 }
 .ms-onb-card:hover { filter: brightness(1.05); }
 .ms-onb-trigger {
@@ -239,7 +239,7 @@
 .ms-seg { height: 10px; border-radius: 3px; background: #617741; }
 .ms-seg.on { background: #fff; }
 .ms-onb-pct { margin-top: 13px; font-size: 17px; color: #D2DCBD; }
-.ms-icon-btn { position: absolute; top: 26px; right: 22px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: 8px; }
+.ms-icon-btn { position: absolute; top: 26px; right: 22px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: 10px; }
 .ms-icon-btn:hover { background: rgba(255,255,255,.12); }
 
 .ms-dialog-wrap { position: fixed; inset: 0; z-index: 56; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.5); }
@@ -262,7 +262,7 @@
 .ms-task.done .ms-task-status { border-color: #9A9A9A; background: #9A9A9A; color: #fff; }
 .ms-task.done .ms-task-label { color: #999; }
 .ms-task-label { flex: 1; }
-.ms-done-badge { padding: 7px 11px; border-radius: 8px; background: #E5F7EF; color: #075940; font-size: 15px; }
+.ms-done-badge { padding: 7px 11px; border-radius: 10px; background: #E5F7EF; color: #075940; font-size: 15px; }
 .ms-task-chev { color: #333; transition: transform .15s; }
 .ms-task.open .ms-task-chev { transform: rotate(180deg); }
 .ms-task-panel { padding: 0 15px 20px 44px; }

@@ -2,27 +2,27 @@
    Create rule panel (Spending settings → Add rule) + Preview
    matches. Matched to the Figma "Creating a rule" / "Preview
    matches" frames at ~0.78 of the 1920px canvas, on the v2
-   tokens (Lora + Inter, #F8F9F6 shade, #020109 buttons,
-   #D6F7FF / #006B87 badges). Everything scoped under .cr.
+   tokens (Lora + Inter, #F8F9F6 shade, #192C26 buttons,
+   #DCE4DE / #192C26 badges). Everything scoped under .cr.
    Light by default; html.dark flips the tokens.
    ============================================================ */
 .cr {
   --cr-bg: #F8F9F6;
   --cr-surface: #FFFFFF;
   --cr-line: #E4E5E2;
-  --cr-line-strong: #B9BAB8;
-  --cr-btn-line: #777875;
-  --cr-ink: #121313;
-  --cr-muted: #686969;
+  --cr-line-strong: #A3ABA6;
+  --cr-btn-line: #78827C;
+  --cr-ink: #192C26;
+  --cr-muted: #5F6B65;
   --cr-faint: #999A97;
-  --cr-chip: #F2F2F0;
+  --cr-chip: #F2F5F3;
   --cr-hover: #F4F5F2;
-  --cr-good: #00956F;
+  --cr-good: #0B6B4C;
   --cr-bad: #C03A3A;
-  --cr-btn: #020109;
+  --cr-btn: #192C26;
   --cr-btn-ink: #FFFFFF;
-  --cr-badge: #D6F7FF;
-  --cr-badge-ink: #006B87;
+  --cr-badge: #DCE4DE;
+  --cr-badge-ink: #192C26;
   --cr-disabled-bg: #E9E9E6;
   --cr-disabled-ink: #9C9D9A;
   --cr-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -32,29 +32,29 @@
   line-height: 1.45;
 }
 html.dark .cr {
-  --cr-bg: #0B0D12;
-  --cr-surface: #13161B;
-  --cr-line: #262A31;
+  --cr-bg: #0B110F;
+  --cr-surface: #121A17;
+  --cr-line: #24302B;
   --cr-line-strong: #3A3F47;
   --cr-btn-line: #5A5F66;
-  --cr-ink: #F2F3F1;
-  --cr-muted: #A3A6A9;
+  --cr-ink: #F2F5F3;
+  --cr-muted: #A9B5AF;
   --cr-faint: #73777C;
-  --cr-chip: #1D2127;
+  --cr-chip: #19231F;
   --cr-hover: #1A1E24;
-  --cr-good: #2FC197;
-  --cr-bad: #F07171;
-  --cr-btn: #F2F3F1;
-  --cr-btn-ink: #020109;
-  --cr-badge: #0E3542;
-  --cr-badge-ink: #8FE3F7;
+  --cr-good: #7FD49B;
+  --cr-bad: #F08C78;
+  --cr-btn: #F2F5F3;
+  --cr-btn-ink: #192C26;
+  --cr-badge: #26332D;
+  --cr-badge-ink: #F2F5F3;
   --cr-disabled-bg: #22262C;
   --cr-disabled-ink: #6A6E74;
 }
 .cr *, .cr *::before, .cr *::after { box-sizing: border-box; }
 .cr p { margin: 0; }
 :where(.cr) button { font: inherit; color: inherit; }
-.cr :focus-visible { outline: 2px solid #0F8FA6; outline-offset: 2px; }
+.cr :focus-visible { outline: 2px solid #07583F; outline-offset: 2px; }
 
 /* ---------- Overlay + panel ---------- */
 .cr-overlay {
@@ -87,7 +87,7 @@ html.dark .cr {
 }
 .cr-icon-btn {
   display: inline-grid; place-items: center; width: 32px; height: 32px; margin: 0 -6px;
-  border: 0; border-radius: 8px; background: transparent; color: var(--cr-muted); cursor: pointer;
+  border: 0; border-radius: 10px; background: transparent; color: var(--cr-muted); cursor: pointer;
 }
 .cr-icon-btn:hover { background: var(--cr-hover); color: var(--cr-ink); }
 .cr-close { margin-left: auto; }
@@ -117,7 +117,7 @@ button.cr-row:hover { background: var(--cr-hover); }
 .cr-row-value + .cr-row-chev { margin-left: 4px; }
 .cr-row.is-soon { cursor: default; color: var(--cr-faint); }
 .cr-soon {
-  margin-left: auto; font-size: 11.5px; padding: 3px 9px; border-radius: 999px;
+  margin-left: auto; font-size: 11.5px; padding: 3px 9px; border-radius: 10px;
   background: var(--cr-chip); color: var(--cr-muted);
 }
 
@@ -138,7 +138,7 @@ button.cr-row:hover { background: var(--cr-hover); }
 
 .cr-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent;
+  height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
   font-size: 14px; cursor: pointer; white-space: nowrap; transition: opacity .15s, background .15s, border-color .15s;
 }
 .cr-btn-ink { background: var(--cr-btn); color: var(--cr-btn-ink); }
@@ -160,7 +160,7 @@ button.cr-row:hover { background: var(--cr-hover); }
 
 .cr-field {
   position: relative; display: flex; flex-direction: column; gap: 2px;
-  border: 1px solid var(--cr-line-strong); border-radius: 8px; padding: 7px 11px 6px;
+  border: 1px solid var(--cr-line-strong); border-radius: 10px; padding: 7px 11px 6px;
   background: var(--cr-surface);
 }
 .cr-field:focus-within { border-color: var(--cr-ink); box-shadow: 0 0 0 1px var(--cr-ink); }

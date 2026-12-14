@@ -37,9 +37,9 @@ html[data-theme="dark"] {
   --bg: #1C1710; --surface: #26201A; --surface-2: #302A22; --surface-3: #3B3329;
   --fg: #F3E9D2; --fg-muted: #C3B79E; --fg-faint: #8E836E;
   --border: #3B3329; --border-strong: #F3E9D2;
-  --accent: #F0754B; --accent-strong: #E4572E; --accent-soft: #3A2A20; --accent-softer: #2C221A;
-  --accent-bar: var(--bg); --mint: #F0754B; --ink: #F3E9D2; --on-ink: #1C1710;
-  --gold: #E7A937; --danger: #F0754B;
+  --accent: #F2F5F3; --accent-strong: #192C26; --accent-soft: #3A2A20; --accent-softer: #2C221A;
+  --accent-bar: var(--bg); --mint: #F2F5F3; --ink: #F3E9D2; --on-ink: #1C1710;
+  --gold: #E7A937; --danger: #F2F5F3;
 }
 
 body { font-family: var(--font-body); }
@@ -71,7 +71,7 @@ body::after {
 /* Primary button → orange pill with hard shadow */
 .btn-primary {
   background: var(--accent) !important; color: #fff !important;
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   box-shadow: 2px 2px 0 var(--ink) !important;
   font-weight: 700 !important; text-transform: uppercase; letter-spacing: .04em;
   transition: transform .1s ease, box-shadow .1s ease, background .12s;
@@ -81,7 +81,7 @@ body::after {
 
 /* Secondary / SMS button → paper outline pill */
 .btn-sms {
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   background: var(--surface) !important; box-shadow: 2px 2px 0 var(--ink) !important;
   font-weight: 700 !important;
 }
@@ -102,7 +102,7 @@ body::after {
       chrome rules. .btn-sms also gains the transition it lacked.
    2. Keyboard focus ring: 2px var(--accent) + 2px offset — in
       this skin --accent is the retro orange (light #D9531F /
-      dark #F0754B), matching the skin's own input-focus shadow.
+      dark #F2F5F3), matching the skin's own input-focus shadow.
       !important so the skin ring wins over theme.css's teal ring
       on these pages. Mouse focus shows no outline.
    No keyframed animations in this skin → no motion guard needed.
