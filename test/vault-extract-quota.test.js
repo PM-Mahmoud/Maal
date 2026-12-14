@@ -30,6 +30,25 @@ before(async () => { await new Promise((r) => { server = app.listen(0, '127.0.0.
 after(() => { server.closeAllConnections(); server.close(); });
 const extract = (id) => fetch(`${base}/${id}/extract`, { method: 'POST' });
 
+test('text upload normalizes extracted text before capping it and preserves file bytes', async () => {
+  const tail = 'a'.repeat(100000);
+  const raw = '  income\t  amount \t\u0000\n\n \t\nsubtotal \t\r\n' + tail + '  ';
+  const expected = 'income\t  amount\n\nsubtotal \t\r\n' + tail;
+  const originalAddFile = vault.addFile;
+  let saved;
+  vault.addFile = async (userId, file) => { saved = { userId, ...file }; return 42; };
+  try {
+    const body = new FormData();
+    body.append('file', new Blob([raw], { type: 'text/plain' }), 'summary.txt');
+    const res = await fetch(base, { method: 'POST', body });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).hasText, true);
+    assert.equal(saved.userId, 7);
+    assert.deepEqual(saved.content, Buffer.from(raw));
+    assert.equal(saved.extractedText, expected.slice(0, 100000));
+  } finally { vault.addFile = originalAddFile; }
+});
+
 test('extraction consumes one ai_files credit before calling the model', async () => {
   metered = []; modelCalls = 0;
   const res = await extract('doc1');
