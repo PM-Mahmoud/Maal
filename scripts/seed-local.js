@@ -143,13 +143,30 @@ async function seed(pool) {
        VALUES ($1, 'Super fund', 'Super fund', 79228, 13570, 'manual')`,
       [userId]
     );
-    await client.query(
-      `INSERT INTO investments (user_id, name, kind, ticker, units, value, cost_basis, currency, source)
-       VALUES ($1, 'Vanguard Australian Shares Index ETF', 'etf', 'VAS', 397, 41500, 36900, 'AUD', 'manual'),
-              ($1, 'Betashares Nasdaq 100 ETF', 'etf', 'NDQ', 473, 24200, 19800, 'AUD', 'manual'),
-              ($1, 'BHP Group', 'share', 'BHP', 360, 14382, 15100, 'AUD', 'manual')`,
-      [userId]
-    );
+    // Investments (Figma page 23 sample, $80,082): manual holdings with their
+    // side-table detail so Holdings › Edit holdings works locally.
+    const holdings = [
+      ['Vanguard MSCI Index International Shares ETF', 'etf', 'VGS.AX', 140, 112.4, 138.92, 'CommSec', '2023-08-14'],
+      ['Vanguard Australian Shares Index ETF', 'etf', 'VAS.AX', 182, 98.12, 104.55, 'CommSec', '2023-08-14'],
+      ['Bitcoin', 'crypto', 'BTC', 0.0815, 61250, 139820, 'Crypto wallet', '2024-11-21'],
+      ['Betashares Nasdaq 100 ETF', 'etf', 'NDQ.AX', 210, 38.9, 51.06, 'NAB Trade', '2024-05-07'],
+      ['Ethereum', 'crypto', 'ETH', 1.6, 3910, 5228, 'Crypto wallet', '2025-02-10'],
+      ['Commonwealth Bank of Australia', 'stock', 'CBA.AX', 40, 101.2, 158.31, 'CommSec', '2022-03-02'],
+      ['BHP Group', 'stock', 'BHP.AX', 120, 44.8, 39.92, 'NAB Trade', '2024-01-18'],
+    ];
+    for (const [name, kind, symbol, units, unitCost, price, account, date] of holdings) {
+      const { rows: inv } = await client.query(
+        `INSERT INTO investments (user_id, name, kind, ticker, units, value, cost_basis, currency, source)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'AUD', 'manual') RETURNING id`,
+        [userId, name, kind, symbol, units, Math.round(units * price), Math.round(units * unitCost)]
+      );
+      await client.query(
+        `INSERT INTO invest_manual_holdings
+           (investment_id, user_id, symbol, exchange, account_name, unit_cost, purchase_date, last_price, last_price_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+        [inv[0].id, userId, symbol, symbol.endsWith('.AX') ? 'ASX' : 'Crypto', account, unitCost, date, price]
+      );
+    }
     await client.query(
       `INSERT INTO debts (user_id, label, kind, balance, interest_rate, min_payment, source)
        VALUES ($1, 'HECS-HELP', 'hecs', 18200, 0, 0, 'manual')`,

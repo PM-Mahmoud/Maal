@@ -72,6 +72,7 @@ module.exports = function register(app) {
     coins: [
       { symbol: 'BTC', name: 'Bitcoin', priceAud: mw.usdToAud(91250.4, 0.6542), changePercent: 2.14 },
       { symbol: 'ETH', name: 'Ethereum', priceAud: mw.usdToAud(3025.8, 0.6542), changePercent: -1.08 },
+      { symbol: 'XRP', name: 'XRP', priceAud: mw.usdToAud(2.04, 0.6542), changePercent: 3.71 },
       { symbol: 'SOL', name: 'Solana', priceAud: mw.usdToAud(138.6, 0.6542), changePercent: 0.47 },
     ],
   }));

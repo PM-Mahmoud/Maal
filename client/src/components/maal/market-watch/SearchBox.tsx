@@ -58,8 +58,8 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
     <div className="mw-search">
       <label className="mw-search-box">
         <Search aria-hidden />
-        <span className="sr-only">Search for stocks or ETFs</span>
-        <input ref={inputRef} type="search" value={text} placeholder="Search for stocks, ETFs or describe what you’re looking for…"
+        <span className="sr-only">Search shares, ETFs or crypto</span>
+        <input ref={inputRef} type="search" value={text} placeholder="Search ASX shares, ETFs or crypto"
           role="combobox" aria-expanded={open && count > 0} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={open && count ? `${listId}-${active}` : undefined}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }}

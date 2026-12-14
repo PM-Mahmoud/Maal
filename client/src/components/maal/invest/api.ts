@@ -18,6 +18,8 @@ export type Holding = {
   name: string;
   kind: "stock" | "etf" | "managed_fund" | "crypto" | "other";
   manual: boolean;
+  /** Added through Add holding: can be edited or removed on Holdings. */
+  editable: boolean;
   account_key: string;
   account_name: string;
   institution: string | null;
@@ -32,13 +34,15 @@ export type Holding = {
   return_pct: number | null;
   day_change_pct: number | null;
   day_change: number | null;
+  /** Per-unit move today in AUD (public data). */
+  day_price_change: number | null;
   allocation_pct: number;
   purchase_date: string | null;
   updated_at: string | null;
   metrics: HoldingMetrics | null;
 };
 
-export type SlimHolding = Pick<Holding, "id" | "symbol" | "name" | "kind" | "value" | "units" | "day_change_pct" | "return_pct" | "account_name" | "institution">;
+export type SlimHolding = Pick<Holding, "id" | "symbol" | "name" | "kind" | "value" | "units" | "price" | "day_change_pct" | "day_change" | "day_price_change" | "return_pct" | "account_name" | "institution">;
 
 export type Account = {
   key: string;
@@ -108,6 +112,21 @@ export async function addHolding(body: NewHolding): Promise<{ id: string; symbol
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = new Error(data.error || "Could not add this holding.") as Error & { fields?: Record<string, string> };
+    err.fields = data.fields;
+    throw err;
+  }
+  return data;
+}
+
+export type HoldingEdit = { units: number; unit_cost: number | null; purchase_date: string | null; account_name: string };
+
+export async function updateHolding(id: string, body: HoldingEdit): Promise<{ id: string; symbol: string; value: number }> {
+  const r = await fetch(`/api/v1/invest/holdings/${encodeURIComponent(id)}`, {
+    method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(data.error || "Could not save this holding.") as Error & { fields?: Record<string, string> };
     err.fields = data.fields;
     throw err;
   }

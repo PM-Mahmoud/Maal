@@ -37,15 +37,15 @@ export const TRACK: Area[] = [
     ],
   },
   {
-    key: "invest", label: "Invest", to: "/app/invest", icon: ChartPie,
+    key: "invest", label: "Investments", to: "/app/invest", icon: ChartPie,
     pages: [
       // Session 3 (Invest) tab set: Overview, Holdings, Market watch first.
       { to: "/app/invest", label: "Overview" },
       { to: "/app/invest/holdings", label: "Holdings" },
       { to: "/app/invest/market-watch", label: "Market watch", activeFor: ["/app/invest/holding"] },
       // Super, Property, Cash, Debts, Other assets and Net worth moved to
-      // Home › Accounts (Stage 3 Accounts, Figma page 22).
-      { to: "/app/portfolio-plan", label: "Portfolio plan" },
+      // Home › Accounts (Stage 3 Accounts, Figma page 22). Portfolio plan is
+      // retired (Stage 3 Investments: three tabs, Figma 180:9565).
     ],
   },
   {
@@ -100,7 +100,7 @@ export const SIDEBAR: NavItem[][] = [
   ],
   [
     { key: "investments", label: "Investments", icon: ChartPie, to: "/app/invest",
-      match: { exact: ["/app/invest"], prefix: ["/app/portfolio-plan"] } },
+      match: { exact: ["/app/invest"] } },
     { key: "holdings", label: "Holdings", icon: Briefcase, to: "/app/invest/holdings", match: { prefix: ["/app/invest/holdings"] } },
     { key: "market-watch", label: "Market watch", icon: ChartLine, to: "/app/invest/market-watch", match: { prefix: ["/app/invest/market-watch", "/app/invest/holding"] } },
   ],

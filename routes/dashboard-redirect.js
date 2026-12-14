@@ -10,7 +10,7 @@ const DASHBOARD_REDIRECTS = {
   '/research': '/app/research',
   '/radar': '/app/radar',
   '/profile': '/app/onboarding',
-  '/portfolio': '/app/portfolio-plan',
+  '/portfolio': '/app/invest',
 };
 module.exports = function redirectDashboard(req, res) {
   const sub = (req.path.replace(/\/+$/, '') || '/');
