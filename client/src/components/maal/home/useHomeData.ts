@@ -78,7 +78,7 @@ async function fetchVisibleEquity(): Promise<Array<Record<string, any>>> {
   }
 }
 
-async function loadAccounts() {
+export async function loadAccounts() {
   const [results, equity] = await Promise.all([
     Promise.all(TABLES.map(([, table]) => supabase.from(table).select("*"))) as Promise<TableResult[]>,
     fetchVisibleEquity(),

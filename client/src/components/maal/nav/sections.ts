@@ -60,7 +60,7 @@ export const TRACK: Area[] = [
   },
   { key: "credit-score", label: "Credit score", to: "/app/credit-score", icon: Gauge, soon: true, pages: [] },
   { key: "goals", label: "Goals", to: "/app/goals", icon: Target, pages: [] },
-  { key: "action-plan", label: "Financial health", to: "/app/action-plan", icon: HeartPulse, pages: [] },
+  { key: "financial-health", label: "Financial health", to: "/app/financial-health", icon: HeartPulse, pages: [] },
   { key: "vault", label: "Vault", to: "/app/vault", icon: Archive, pages: [] },
 ];
 
@@ -103,7 +103,7 @@ export const SIDEBAR: NavItem[][] = [
     { key: "forecast", label: "Forecast", icon: Binoculars, to: "/app/forecast",
       match: { prefix: ["/app/forecast", "/app/retirement", "/app/planning", "/app/net-worth-flow", "/app/report"] } },
     { key: "goals", label: "Goals", icon: Target, to: "/app/goals", match: { prefix: ["/app/goals"] } },
-    { key: "financial-health", label: "Financial health", icon: HeartPulse, to: "/app/action-plan", match: { prefix: ["/app/action-plan"] } },
+    { key: "financial-health", label: "Financial health", icon: HeartPulse, to: "/app/financial-health", match: { prefix: ["/app/financial-health", "/app/action-plan"] } },
     { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", match: { prefix: ["/app/advisor"] } },
   ],
   [

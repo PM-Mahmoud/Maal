@@ -1,5 +1,5 @@
 /* Shared page frame for standalone app pages (HEL-196, 2026-12-03).
-   Goals, Action plan, Vault and Plan & usage use it so they read like the
+   Goals, Vault and Plan & usage use it so they read like the
    redesigned surfaces: a sticky Lora title bar (same as the section tabs and
    Coming soon pages), white 16px cards on the #F8F9F6 page, ink-green
    primary buttons with 10px corners. Colours come from the --mh-* tokens set by .mh-shell (home.css),
@@ -147,26 +147,6 @@ html.dark .mp-overlay { background: rgba(0, 0, 0, .6); }
 .mp-goal-of { font-size: 15px; color: var(--mh-muted); }
 .mp-goal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 
-/* Action plan */
-.mp-ap-list { display: flex; flex-direction: column; gap: 14px; }
-.mp-ap { display: flex; flex-direction: column; gap: 16px; }
-.mp-ap-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.mp-ap-title { display: flex; gap: 12px; min-width: 0; flex: 1 1 320px; }
-.mp-ap-rank { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--mh-chip); box-shadow: inset 0 0 0 1px var(--mh-line); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.mp-ap-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.mp-ap-desc { margin-top: 6px; max-width: 72ch; }
-.mp-ap-score { margin: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-.mp-ap-scores { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.mp-ap-scores > div { padding: 10px 12px; border-radius: 12px; background: var(--mh-chip); }
-.mp-ap-scores dt { font-size: 12.5px; color: var(--mh-muted); }
-.mp-ap-scores dd { margin: 2px 0 0; font-size: 16px; font-weight: 500; }
-@media (max-width: 560px) { .mp-ap-scores { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.mp-ap-formula { margin: 0 0 4px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
-.mp-ap-outcomes { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--mh-line); }
-.mp-ap-outcomes p { margin: 0; }
-.mp-ap-strong { color: var(--mh-ink); font-weight: 500; }
-.mp-ap-outcomes [data-tone="good"] { color: var(--mh-good); }
-.mp-ap-outcomes [data-tone="bad"] { color: var(--mh-bad); }
 
 /* Vault */
 .mp-vault { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }

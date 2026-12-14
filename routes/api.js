@@ -710,17 +710,12 @@ router.post('/v1/privacy/training-consent', async (req, res) => {
 router.get('/v1/score', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const { getProfileByUserId } = require('../db/profiles');
-    const assetsDb = require('../db/assets');
     const { computeMaalScore } = require('../lib/maal-score');
     const { recordScoreSnapshot, getScoreSnapshots, shapeScoreSnapshotHistory } = require('../db/score-snapshots');
 
-    // Independent reads/writes run in parallel — every DB round-trip is costly.
-    const [profileRow, assetSummary] = await Promise.all([
-      getProfileByUserId(req.session.userId),
-      assetsDb.getAssetSummary(req.session.userId),
-    ]);
-    const effectiveProfile = assetsDb.mergeAssetSummaryIntoProfile(profileRow || {}, assetSummary);
+    // Same effective profile as the Financial health page (age from a saved
+    // date of birth included), so Home and that page never disagree.
+    const { effective: effectiveProfile } = await require('../services/financial-health').effectiveProfile(req.session.userId);
     const score = computeMaalScore(effectiveProfile);
     const lineage = require('../services/calculation-lineage')
       .recordScoreMetric(req.session.userId, score, effectiveProfile)
@@ -1017,10 +1012,13 @@ router.post('/v1/account/deletion', require('../services/collaboration').deleteA
 router.get('/v1/planning', require('../services/planning').previewHandler);
 router.post('/v1/planning', require('../services/planning').saveHandler);
 router.get('/v1/planning/history', require('../services/planning').historyHandler);
-router.get('/v1/recommendation-actions', require('../services/recommendation-actions').listHandler);
-router.post('/v1/recommendation-actions/refresh', require('../services/recommendation-actions').refreshHandler);
-router.post('/v1/recommendation-actions/:id/status', require('../services/recommendation-actions').statusHandler);
-router.post('/v1/recommendation-actions/:id/outcomes', require('../services/recommendation-actions').outcomeHandler);
+// Financial health (Figma page 26): score parts, steps to consider and the
+// profile summary in one read; steps are kept in step with the member's data.
+router.get('/v1/financial-health', require('../services/financial-health').overviewHandler);
+router.get('/v1/recommendation-actions', require('../services/financial-health').listHandler);
+router.post('/v1/recommendation-actions/refresh', require('../services/financial-health').refreshHandler);
+router.post('/v1/recommendation-actions/:id/status', require('../services/financial-health').statusHandler);
+router.put('/v1/recommendation-actions/:id/context', require('../services/financial-health').contextHandler);
 
 // ─── Vault (real document storage — Postgres bytea via db/vault.js) ────────
 // The React vault page used a Supabase Storage bucket that doesn't exist (the

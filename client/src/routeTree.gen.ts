@@ -35,6 +35,7 @@ import { Route as AuthenticatedAppMarketBriefRouteImport } from './routes/_authe
 import { Route as AuthenticatedAppInvestRouteImport } from './routes/_authenticated/app.invest'
 import { Route as AuthenticatedAppGoalsRouteImport } from './routes/_authenticated/app.goals'
 import { Route as AuthenticatedAppForecastRouteImport } from './routes/_authenticated/app.forecast'
+import { Route as AuthenticatedAppFinancialHealthRouteImport } from './routes/_authenticated/app.financial-health'
 import { Route as AuthenticatedAppEquityRouteImport } from './routes/_authenticated/app.equity'
 import { Route as AuthenticatedAppCreditScoreRouteImport } from './routes/_authenticated/app.credit-score'
 import { Route as AuthenticatedAppBillingRouteImport } from './routes/_authenticated/app.billing'
@@ -223,6 +224,12 @@ const AuthenticatedAppForecastRoute =
   AuthenticatedAppForecastRouteImport.update({
     id: '/forecast',
     path: '/forecast',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppFinancialHealthRoute =
+  AuthenticatedAppFinancialHealthRouteImport.update({
+    id: '/financial-health',
+    path: '/financial-health',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppEquityRoute = AuthenticatedAppEquityRouteImport.update({
@@ -522,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/app/billing': typeof AuthenticatedAppBillingRoute
   '/app/credit-score': typeof AuthenticatedAppCreditScoreRoute
   '/app/equity': typeof AuthenticatedAppEquityRoute
+  '/app/financial-health': typeof AuthenticatedAppFinancialHealthRoute
   '/app/forecast': typeof AuthenticatedAppForecastRoute
   '/app/goals': typeof AuthenticatedAppGoalsRoute
   '/app/invest': typeof AuthenticatedAppInvestRoute
@@ -596,6 +604,7 @@ export interface FileRoutesByTo {
   '/app/billing': typeof AuthenticatedAppBillingRoute
   '/app/credit-score': typeof AuthenticatedAppCreditScoreRoute
   '/app/equity': typeof AuthenticatedAppEquityRoute
+  '/app/financial-health': typeof AuthenticatedAppFinancialHealthRoute
   '/app/forecast': typeof AuthenticatedAppForecastRoute
   '/app/goals': typeof AuthenticatedAppGoalsRoute
   '/app/invest': typeof AuthenticatedAppInvestRoute
@@ -672,6 +681,7 @@ export interface FileRoutesById {
   '/_authenticated/app/billing': typeof AuthenticatedAppBillingRoute
   '/_authenticated/app/credit-score': typeof AuthenticatedAppCreditScoreRoute
   '/_authenticated/app/equity': typeof AuthenticatedAppEquityRoute
+  '/_authenticated/app/financial-health': typeof AuthenticatedAppFinancialHealthRoute
   '/_authenticated/app/forecast': typeof AuthenticatedAppForecastRoute
   '/_authenticated/app/goals': typeof AuthenticatedAppGoalsRoute
   '/_authenticated/app/invest': typeof AuthenticatedAppInvestRoute
@@ -749,6 +759,7 @@ export interface FileRouteTypes {
     | '/app/billing'
     | '/app/credit-score'
     | '/app/equity'
+    | '/app/financial-health'
     | '/app/forecast'
     | '/app/goals'
     | '/app/invest'
@@ -823,6 +834,7 @@ export interface FileRouteTypes {
     | '/app/billing'
     | '/app/credit-score'
     | '/app/equity'
+    | '/app/financial-health'
     | '/app/forecast'
     | '/app/goals'
     | '/app/invest'
@@ -898,6 +910,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/billing'
     | '/_authenticated/app/credit-score'
     | '/_authenticated/app/equity'
+    | '/_authenticated/app/financial-health'
     | '/_authenticated/app/forecast'
     | '/_authenticated/app/goals'
     | '/_authenticated/app/invest'
@@ -1153,6 +1166,13 @@ declare module '@tanstack/react-router' {
       path: '/forecast'
       fullPath: '/app/forecast'
       preLoaderRoute: typeof AuthenticatedAppForecastRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/financial-health': {
+      id: '/_authenticated/app/financial-health'
+      path: '/financial-health'
+      fullPath: '/app/financial-health'
+      preLoaderRoute: typeof AuthenticatedAppFinancialHealthRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/equity': {
@@ -1554,6 +1574,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppBillingRoute: typeof AuthenticatedAppBillingRoute
   AuthenticatedAppCreditScoreRoute: typeof AuthenticatedAppCreditScoreRoute
   AuthenticatedAppEquityRoute: typeof AuthenticatedAppEquityRoute
+  AuthenticatedAppFinancialHealthRoute: typeof AuthenticatedAppFinancialHealthRoute
   AuthenticatedAppForecastRoute: typeof AuthenticatedAppForecastRoute
   AuthenticatedAppGoalsRoute: typeof AuthenticatedAppGoalsRoute
   AuthenticatedAppInvestRoute: typeof AuthenticatedAppInvestRoute
@@ -1614,6 +1635,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppBillingRoute: AuthenticatedAppBillingRoute,
   AuthenticatedAppCreditScoreRoute: AuthenticatedAppCreditScoreRoute,
   AuthenticatedAppEquityRoute: AuthenticatedAppEquityRoute,
+  AuthenticatedAppFinancialHealthRoute: AuthenticatedAppFinancialHealthRoute,
   AuthenticatedAppForecastRoute: AuthenticatedAppForecastRoute,
   AuthenticatedAppGoalsRoute: AuthenticatedAppGoalsRoute,
   AuthenticatedAppInvestRoute: AuthenticatedAppInvestRoute,
