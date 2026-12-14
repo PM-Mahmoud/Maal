@@ -19,10 +19,10 @@ type Row = { label: string; icon: LucideIcon; to?: string; hash?: string; search
 const ACCOUNT: Row[] = [
   { label: "Profile", icon: User, to: "/app/settings/profile" },
   { label: "Notifications", icon: Bell, to: "/app/settings/notifications" },
-  { label: "Membership", icon: Award, to: "/app/billing" },
+  { label: "Membership", icon: Award, to: "/app/settings/membership" },
   { label: "Privacy & Security", icon: Lock, to: "/app/settings/security" },
   { label: "Accounts", icon: Landmark, to: "/app/assets" },
-  { label: "Financial profile", icon: ScanFace, to: "/app/settings/risk-profile" },
+  { label: "Financial profile", icon: ScanFace, to: "/app/settings/financial-profile" },
 ];
 const RESOURCES: Row[] = [
   { label: "Support", icon: Headphones, event: OPEN_SUPPORT_EVENT },
@@ -66,7 +66,7 @@ function SettingsMenuBody({ close }: { close: () => void }) {
     <>
       <section className="as-mgroup" aria-labelledby="as-m-offer">
         <h3 id="as-m-offer" className="as-mlabel">Special offer</h3>
-        <Link to="/app/billing" hash="invite" className="as-offer" onClick={close}>
+        <Link to="/app/settings/refer" className="as-offer" onClick={close}>
           <Gift aria-hidden /><span>Invite friends to HelloMaal</span><ChevronRight aria-hidden className="size-4" />
         </Link>
       </section>

@@ -161,3 +161,38 @@ export function areaFor(path: string): Area | null {
 }
 
 export const isActivePath = matches;
+
+// Pages that are not in the sidebar but still need a top-bar title.
+const EXTRA_TITLES: { prefix: string; title: string }[] = [
+  { prefix: "/app/settings", title: "Settings" },
+  { prefix: "/app/billing", title: "Plan & usage" },
+  { prefix: "/app/accounts", title: "Accounts" },
+  { prefix: "/app/services/zakat/past-years", title: "Zakat" },
+  { prefix: "/app/services/estate-planning", title: "Estate planning" },
+  { prefix: "/app/services/cfp-sessions", title: "Planner sessions" },
+  { prefix: "/app/services/brokerage", title: "Brokerage" },
+  { prefix: "/app/services/id-protection", title: "ID protection" },
+  { prefix: "/app/zakat", title: "Zakat" },
+  { prefix: "/app/market-brief", title: "Market brief" },
+  { prefix: "/app/recap", title: "Weekly recap" },
+  { prefix: "/app/marketplace", title: "Marketplace" },
+  { prefix: "/app/research", title: "Research" },
+  { prefix: "/app/radar", title: "Radar" },
+  { prefix: "/app/onboarding", title: "Get started" },
+];
+
+/**
+ * The desktop top bar's page title (Figma App / Top bar 93:207): every app
+ * page shows one, top left in Lora. Areas with section tabs use the area name;
+ * other pages use their sidebar label. Home draws its own greeting instead.
+ */
+export function pageTitleFor(path: string): string | null {
+  const p = path.replace(/\/+$/, "") || "/";
+  if (p === "/app") return null;
+  const area = areaFor(p);
+  if (area && area.pages.length > 1) return area.label;
+  for (const x of EXTRA_TITLES) if (p === x.prefix || p.startsWith(x.prefix + "/")) return x.title;
+  for (const item of SIDEBAR.flat()) if (itemActive(item, p)) return item.label;
+  if (area) return area.label;
+  return null;
+}

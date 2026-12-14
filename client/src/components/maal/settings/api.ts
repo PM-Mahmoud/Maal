@@ -1,19 +1,25 @@
-// Settings (redesign S5): typed calls for the profile form and account
-// deletion. Server side: PATCH /api/v1/profile (lib/profile-details.js),
-// POST /api/account/delete.
+// Settings (Stage 3, Figma page 20): typed calls for every tab.
+// Server: GET/PATCH /api/v1/profile (lib/profile-details.js),
+// GET /api/v1/financial-profile + PUT /:section (lib/financial-profile.js),
+// POST /api/v1/security/password (routes/account-security.js),
+// GET /billing/membership (lib/membership-summary.js), POST /api/account/delete.
 import { handleUnauthenticated } from "@/integrations/api";
 
+/** Fired after Profile saves, so the top-bar avatar picks up a new colour. */
+export const PROFILE_UPDATED_EVENT = "maal:profile-updated";
+
 export type AuAddress = { line1: string; suburb: string; state: string; postcode: string };
+export type ProfileColour = "jade" | "ochre" | "ocean" | "plum" | "clay" | "slate";
+export type Partner = { name: string; date_of_birth: string | null; colour: ProfileColour | null; email: string | null; mobile: string | null };
 
 export type SettingsProfile = {
   display_name: string;
   legal_name: string | null;
   date_of_birth: string | null;
   address: AuAddress | null;
-  employment_status: string | null;
-  tax_residency: string | null;
-  dependants: number | null;
-  annual_income: number;
+  mobile: string | null;
+  profile_colour: ProfileColour | null;
+  partner: Partner | null;
   email: string | null;
 };
 
@@ -21,74 +27,143 @@ export type ProfilePatch = Partial<{
   legal_name: string;
   date_of_birth: string;
   address: AuAddress | null;
-  employment_status: string;
-  tax_residency: string;
-  dependants: number | "";
-  annual_income: number;
+  mobile: string;
+  profile_colour: string;
+  partner: Partial<Partner> | null;
 }>;
 
-export const AU_STATES: { value: string; label: string }[] = [
-  { value: "NSW", label: "New South Wales" },
-  { value: "VIC", label: "Victoria" },
-  { value: "QLD", label: "Queensland" },
-  { value: "WA", label: "Western Australia" },
-  { value: "SA", label: "South Australia" },
-  { value: "TAS", label: "Tasmania" },
-  { value: "ACT", label: "Australian Capital Territory" },
-  { value: "NT", label: "Northern Territory" },
+export const COLOURS: { value: ProfileColour; label: string }[] = [
+  { value: "jade", label: "Jade" },
+  { value: "ochre", label: "Ochre" },
+  { value: "ocean", label: "Ocean" },
+  { value: "plum", label: "Plum" },
+  { value: "clay", label: "Clay" },
+  { value: "slate", label: "Slate" },
 ];
 
+export const AU_STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"];
+
 export const EMPLOYMENT_OPTIONS: { value: string; label: string }[] = [
-  { value: "full_time", label: "Full-time employee" },
-  { value: "part_time", label: "Part-time employee" },
-  { value: "casual", label: "Casual employee" },
-  { value: "self_employed", label: "Self-employed / sole trader" },
+  { value: "full_time", label: "Employed full time" },
+  { value: "part_time", label: "Employed part time" },
+  { value: "casual", label: "Casual" },
+  { value: "self_employed", label: "Self-employed or sole trader" },
   { value: "contractor", label: "Contractor" },
-  { value: "unemployed", label: "Not currently working" },
+  { value: "unemployed", label: "Not working right now" },
   { value: "retired", label: "Retired" },
   { value: "student", label: "Student" },
-  { value: "home_duties", label: "Home duties / carer" },
+  { value: "home_duties", label: "Home duties or carer" },
 ];
 
 export const TAX_RESIDENCY_OPTIONS: { value: string; label: string }[] = [
-  { value: "resident", label: "Australian resident for tax purposes" },
+  { value: "resident", label: "Australian resident" },
   { value: "foreign_resident", label: "Foreign resident" },
   { value: "working_holiday_maker", label: "Working holiday maker" },
 ];
 
+export const HOUSING_OPTIONS: { value: string; label: string }[] = [
+  { value: "rent", label: "Rent" },
+  { value: "mortgage", label: "Own, with a mortgage" },
+  { value: "own_outright", label: "Own outright" },
+  { value: "family", label: "Live with family" },
+  { value: "other", label: "Something else" },
+];
+
 export class ApiError extends Error {
   fields?: Record<string, string>;
-  retryAfter?: number;
-  constructor(message: string, fields?: Record<string, string>, retryAfter?: number) {
+  code?: string;
+  constructor(message: string, fields?: Record<string, string>, code?: string) {
     super(message);
     this.fields = fields;
-    this.retryAfter = retryAfter;
+    this.code = code;
   }
 }
 
-async function call<T>(url: string, method: string, body?: unknown): Promise<T> {
+export async function call<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   let r: Response;
   try {
     r = await fetch(url, {
       method,
       credentials: "include",
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { Accept: "application/json", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError("You seem to be offline. Check your connection and try again.");
   }
   if (r.status === 401) {
     handleUnauthenticated();
-    throw new ApiError("Your session has expired. Please sign in again.");
+    throw new ApiError("Your session has expired. Please log in again.");
   }
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw new ApiError(j?.error || "Something went wrong. Please try again.", j?.fields, j?.retryAfter);
+  if (!r.ok) {
+    const fallback = r.status === 429 ? "Too many attempts. Please wait a few minutes." : "Something went wrong. Please try again.";
+    throw new ApiError(j?.error || fallback, j?.fields, j?.code);
+  }
   return j as T;
 }
 
-export const getSettingsProfile = () => call<SettingsProfile>("/api/v1/profile", "GET");
+export const getSettingsProfile = () => call<SettingsProfile>("/api/v1/profile");
 export const patchSettingsProfile = (patch: ProfilePatch) => call<SettingsProfile>("/api/v1/profile", "PATCH", patch);
+
+// Financial profile
+export type SectionKey = "dependants" | "income_tax" | "super_savings" | "risk" | "debt_credit" | "insurance" | "estate";
+export type YesNo = boolean | null;
+export type FinancialProfile = {
+  sections: SectionKey[];
+  values: {
+    dependants: { has_dependants: YesNo; count: number | null; ages: number[] };
+    income_tax: {
+      employment_status: string | null; partner_employment_status: string | null; annual_income: number | null;
+      partner_annual_income: number | null; tax_residency: string | null; private_hospital: YesNo; has_hecs: YesNo; hecs_balance: number | null;
+    };
+    super_savings: { super_balance: number | null; sg_rate: number | null; salary_sacrifice: number | null; personal_contributions: number | null; fhss: YesNo; smsf: YesNo };
+    risk: { label: string | null };
+    debt_credit: { housing: string | null; credit_card: YesNo; bnpl: YesNo; car_loan: YesNo };
+    insurance: Record<"life_cover" | "income_protection" | "tpd" | "private_health" | "home_contents", YesNo>;
+    estate: Record<"will" | "bdbn" | "epoa" | "enduring_guardian", YesNo>;
+  };
+  done: Record<SectionKey, boolean>;
+  completedCount: number;
+  total: number;
+  partner: { name: string } | null;
+};
+export const getFinancialProfile = () => call<FinancialProfile>("/api/v1/financial-profile");
+export const saveFinancialSection = (section: SectionKey, body: Record<string, unknown>) =>
+  call<FinancialProfile>(`/api/v1/financial-profile/${section}`, "PUT", body);
+
+// Security
+export const changePassword = (current: string, password: string, confirm: string) =>
+  call<{ ok: true }>("/api/v1/security/password", "POST", { current, password, confirm });
 export const DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
-export const deleteAccount = (confirmation: string) =>
-  call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
+export const deleteAccount = (confirmation: string) => call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
+
+// Membership
+export type MembershipSummary = {
+  paid: boolean; plan: string | null; memberSince: string | null; renewsOn: string | null; endsOn: string | null; paymentMethod: string | null;
+};
+export const getMembership = () => call<MembershipSummary>("/billing/membership");
+
+/** "1994-03-14" → "14/03/1994" and back (DD/MM/YYYY as typed in Australia). */
+export function isoToAu(iso: string | null | undefined) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+export function auToIso(au: string) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(au.trim());
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null;
+}
+/** Typing helper: digits only, slashes added after DD and MM. */
+export function maskAuDate(raw: string) {
+  const d = raw.replace(/\D/g, "").slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+}
+export function formatAddress(a: AuAddress | null) {
+  if (!a || !a.line1) return "";
+  return `${a.line1}, ${a.suburb} ${a.state} ${a.postcode}`.replace(/\s+/g, " ").trim();
+}
+export const money = (n: number | null | undefined) =>
+  n === null || n === undefined ? "" : "$" + Math.round(n).toLocaleString("en-AU");
+export const digits = (s: string) => s.replace(/[^\d]/g, "").slice(0, 10);

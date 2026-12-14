@@ -4,7 +4,7 @@ import { Check, Sparkles, Clock } from "lucide-react";
 import { PageHeader } from "@/components/maal/page/PageHeader";
 import { searchSchema as makeSearchSchema, optEnum, optString } from "@/lib/search-params";
 import { getUsage, type Usage } from "@/lib/usage.functions";
-import { InviteFriendsCard } from "@/components/maal/app/InviteFriendsCard";
+import { Link } from "@tanstack/react-router";
 
 const searchSchema = makeSearchSchema({
   billing: optEnum([
@@ -112,10 +112,10 @@ function BillingPage() {
           {usage && <MembershipCard usage={usage} />}
         </section>
 
-        {/* Referrals */}
+        {/* Referrals moved to Settings → Refer friends (Figma page 20). */}
         <section className="mp-section" aria-labelledby="billing-invite">
           <h2 id="billing-invite" className="mp-h2">Invite friends</h2>
-          <InviteFriendsCard />
+          <p className="mp-text">Share your invite link and track your reward in <Link to="/app/settings/refer">Settings → Refer friends</Link>.</p>
         </section>
       </div>
     </div>

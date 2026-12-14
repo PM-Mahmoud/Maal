@@ -204,7 +204,7 @@ function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals:
     { id: "goal", label: "Add your first goal", to: "/app/goals", icon: Target, done: state.goals > 0 },
     { id: "ask", label: "Ask HelloMaal a question", to: "/app/advisor", icon: Sparkles, done: extra.asked },
     { id: "notifications", label: "Turn on notifications", to: "/app/settings/notifications", icon: Bell, done: extra.notifications },
-    { id: "invite", label: "Invite a friend", to: "/app/billing", hash: "invite", icon: Gift, done: extra.invited },
+    { id: "invite", label: "Invite a friend", to: "/app/settings/refer", icon: Gift, done: extra.invited },
   ];
   return tasks;
 }

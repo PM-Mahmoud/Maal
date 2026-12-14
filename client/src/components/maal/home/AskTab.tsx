@@ -100,7 +100,7 @@ function OverviewCard({ accountCount, name, profileComplete }: { accountCount: n
           <span className="hp-stack"><span>Accounts</span><span className="hp-small hp-muted">{accountCount} added</span></span>
           <ChevronRight aria-hidden />
         </Link>
-        <Link to="/app/settings">
+        <Link to="/app/settings/financial-profile">
           <span className="hp-stack"><span>Financial profile</span><span className="hp-small hp-muted">{profileComplete === null ? "—" : profileComplete ? "Complete" : "In progress"}</span></span>
           <ChevronRight aria-hidden />
         </Link>

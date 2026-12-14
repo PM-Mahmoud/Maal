@@ -10,7 +10,7 @@
 
 /* ---------- Sidebar ---------- */
 .as-side {
-  --mh-side-w: clamp(224px, 10vw + 112px, 256px);
+  --mh-side-w: clamp(252px, 10vw + 112px, 256px); /* 252 min: "Planner sessions" + Soon fit at 1024 */
   width: var(--mh-side-w); background: var(--mh-bg); border-right: 1px solid var(--mh-line);
   transition: width var(--mh-dur-base) var(--mh-ease-in);
 }
@@ -126,6 +126,11 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   font-size: 14px; font-weight: 500; letter-spacing: .01em;
 }
 .as-avatar:hover { background: var(--mh-badge); border-color: var(--mh-line-strong); }
+/* "Your colour" (Settings → Profile) as a 2px ring; the fill stays brand tint for AA. */
+.as-avatar[data-colour] { box-shadow: 0 0 0 2px var(--as-ring); }
+.as-avatar[data-colour="jade"] { --as-ring: #1F8A63; } .as-avatar[data-colour="ochre"] { --as-ring: #C9853B; }
+.as-avatar[data-colour="ocean"] { --as-ring: #2F78B7; } .as-avatar[data-colour="plum"] { --as-ring: #8B4F9E; }
+.as-avatar[data-colour="clay"] { --as-ring: #C2563F; } .as-avatar[data-colour="slate"] { --as-ring: #5E6E78; }
 
 .as-mtop {
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 8px;

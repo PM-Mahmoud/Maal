@@ -609,6 +609,32 @@ router.post('/downgrade', requireAuth, async (req, res) => {
   }
 });
 
+// ─── GET /billing/membership — Settings → Membership card (Figma page 20) ──
+// Read-only: plan, start date, renewal date and card from Stripe for the
+// session user's own customer. Without Stripe (local/demo) the dates are null.
+router.get('/membership', requireAuth, async (req, res) => {
+  const { membershipSummary } = require('../lib/membership-summary');
+  try {
+    const { rows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
+    const plan = String((rows[0] && rows[0].plan) || 'free').toLowerCase();
+    const customerId = rows[0] && rows[0].stripe_customer_id;
+    const stripe = getStripe();
+    if (!membership.isPaidPlan(plan) || !stripe || !customerId) return res.json(membershipSummary({ plan }));
+    const live = await listLiveSubscriptions(stripe, customerId);
+    let sub = live[0] || null;
+    if (sub) sub = await stripe.subscriptions.retrieve(sub.id, { expand: ['default_payment_method'] });
+    let customerPm = null;
+    if (!sub || !sub.default_payment_method) {
+      const customer = await stripe.customers.retrieve(customerId, { expand: ['invoice_settings.default_payment_method'] });
+      customerPm = customer && customer.invoice_settings ? customer.invoice_settings.default_payment_method : null;
+    }
+    res.json(membershipSummary({ plan, sub, customerPm }));
+  } catch (err) {
+    console.error('[billing] membership summary error:', safeError(err));
+    res.status(500).json({ error: 'Could not load your membership details.' });
+  }
+});
+
 module.exports = router;
 // Named exports for the deterministic price tests. The router stays the default
 // export so `app.use('/billing', require('./routes/billing'))` is unchanged.
