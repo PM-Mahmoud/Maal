@@ -1,9 +1,12 @@
 /* Section tabs + service pages (Track / Services nav, 2026-11-15). Uses the
    Home tokens (--mh-*) defined in home/home.css, which AppShell loads. */
-.mn-tabs { position: sticky; top: 0; z-index: 20; background: var(--mh-bg, #F8F9F6); border-bottom: 1px solid var(--mh-line, #E4E5E2); padding: 14px var(--mh-gutter, 16px) 0; }
-@media (min-width: 768px) { .mn-tabs { top: 48px; } }
+/* Stage 3: the desktop top bar (68px) carries the area title, so the tabs row
+   shows its own title on phones only, under the 64px mobile top bar. */
+.mn-tabs { position: sticky; top: 64px; z-index: 20; background: var(--mh-bg, #F8F9F6); border-bottom: 1px solid var(--mh-line, #E4E5E2); padding: 8px var(--mh-gutter, 16px) 0; }
+@media (min-width: 768px) { .mn-tabs { top: 68px; padding-top: 0; } .mn-tabs-title { display: none !important; } }
 /* Sticky section tabs turn glass once stuck under the top bar (scroll). */
-html:has(.mh-topbar[data-scrolled="true"]) .mn-tabs {
+html:has(.as-topbar[data-scrolled="true"]) .mn-tabs,
+html:has(.as-mtop[data-scrolled="true"]) .mn-tabs {
   background: var(--mh-glass); -webkit-backdrop-filter: blur(var(--mh-glass-blur)); backdrop-filter: blur(var(--mh-glass-blur));
 }
 .mn-tabs-title { display: block; font-family: var(--mh-serif, Lora, serif); font-size: 22px; color: var(--mh-ink, #192C26); margin-bottom: 8px; }
@@ -24,11 +27,3 @@ html:has(.mh-topbar[data-scrolled="true"]) .mn-tabs {
 .mn-empty-title { font-family: var(--mh-serif, Lora, serif); font-weight: 400; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; margin: 0 0 8px; overflow-wrap: anywhere; }
 .mn-empty-text { margin: 0; color: var(--mh-muted, #5F6B65); font-size: 15px; line-height: 1.55; }
 .mn-empty-disclaimer { width: 100%; max-width: 680px; margin: 40px 0 0; font-size: 12px; line-height: 1.5; color: var(--mh-faint, #667069); text-align: left; }
-
-/* "Soon" tag after a sidebar / mobile-menu label (2026-11-23): a muted tag, not a button. */
-.mh-nav .mh-soon {
-  margin-left: auto; flex-shrink: 0; padding: 1px 7px; border-radius: 10px;
-  font-size: 10.5px; line-height: 16px; font-weight: 500; letter-spacing: .02em;
-  color: var(--mh-muted, #5F6B65); background: var(--mh-chip, #F1F2EF);
-  box-shadow: inset 0 0 0 1px var(--mh-line, #E4E5E2);
-}

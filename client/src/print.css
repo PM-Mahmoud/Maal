@@ -29,7 +29,7 @@
   h1, h2, h3, .mh-card-label { font-family: var(--mh-serif); }
 
   /* Chrome that has no place on paper. */
-  .mh-side, .mh-topbar, .mn-tabs, header, nav, .rp-no-print, .rp-filter-btn, .mh-spark-btn,
+  .mh-side, .mh-topbar, .as-side, .as-topbar, .as-mtop, .as-tabbar, .mn-tabs, header, nav, .rp-no-print, .rp-filter-btn, .mh-spark-btn,
   [data-sonner-toaster], .rp-tabs, .rp-top .so-seg, .rp-viewby, .mx-adv, .mx-adv-pop-overlay, .mx-adv-pop, .rp-grid > aside, .mh-ask { display: none !important; }
 
   .mh-shell { display: block !important; min-height: 0 !important; }

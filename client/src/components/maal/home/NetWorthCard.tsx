@@ -81,7 +81,6 @@ export function NetWorthCard({
   const { change, pct } = seriesChange(visible);
   const tone = changeTone(change);
   const hasAccounts = accounts.length > 0;
-  const flag = privacy || filtered || graphHidden;
 
   function addAccount() {
     router.history.push(CONNECT_PATH);
@@ -98,9 +97,11 @@ export function NetWorthCard({
           </Link>
           <Popover.Anchor asChild>
             <div className="mh-card-actions">
+              {/* Privacy status cue (Figma page 35): a jade eye-off icon, never a coloured dot. */}
+              {privacy && <EyeOff className="mh-privacy-cue" aria-label="Amounts hidden" role="img" />}
               <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
                 <DropdownMenu.Trigger asChild>
-                  <button type="button" className="mh-dots" data-flag={flag} aria-label="Net worth options">
+                  <button type="button" className="mh-dots" aria-label="Net worth options">
                     <MoreVertical className="size-5" aria-hidden />
                   </button>
                 </DropdownMenu.Trigger>
