@@ -99,6 +99,14 @@ test('coerces numeric columns; skips empty string / null / undefined', () => {
   assert.deepStrictEqual(cols, { annual_income: 90000 });
 });
 
+test('maps only supported retirement ages to the integer column', () => {
+  assert.deepStrictEqual(profilePatchToColumns({ retirement_age: 18 }).cols, { retirement_age: 18 });
+  assert.deepStrictEqual(profilePatchToColumns({ retirement_age: '100' }).cols, { retirement_age: 100 });
+  for (const retirement_age of [17, 101, '65.5', [67], null, '']) {
+    assert.deepStrictEqual(profilePatchToColumns({ retirement_age }).cols, {});
+  }
+});
+
 test('maps onboarded/completed_onboarding alias to the real column', () => {
   assert.strictEqual(profilePatchToColumns({ onboarded: true }).cols.completed_onboarding, true);
   assert.strictEqual(profilePatchToColumns({ completed_onboarding: false }).cols.completed_onboarding, false);

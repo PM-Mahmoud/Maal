@@ -6,6 +6,7 @@ const router = express.Router();
 const { findUserById } = require('../db/users');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const securityEvents = require('../lib/security-events');
+const { parseRetirementAge, RETIREMENT_AGE_ERROR } = require('../lib/retirement-age');
 const { requestSignup } = require('../services/signup-verification');
 const pool = require('../db/pool');
 const multer = require('multer');
@@ -892,12 +893,16 @@ router.patch('/v1/profile', async (req, res) => {
   try {
     const { patchProfile, normalizeProfile } = require('../db/profiles');
     const { findUserById } = require('../db/users');
-    // Settings → Profile details: reject invalid values with per-field errors.
-    const { errors } = require('../lib/profile-details').validateProfileDetails(req.body || {});
+    // Reject invalid profile values with per-field errors.
+    const patch = req.body || {};
+    const { errors } = require('../lib/profile-details').validateProfileDetails(patch);
+    if (parseRetirementAge(patch.retirement_age) === null) {
+      errors.retirement_age = RETIREMENT_AGE_ERROR;
+    }
     if (Object.keys(errors).length) {
       return res.status(400).json({ error: Object.values(errors)[0], fields: errors });
     }
-    const row = await patchProfile(req.session.userId, req.body || {});
+    const row = await patchProfile(req.session.userId, patch);
     const user = await findUserById(req.session.userId);
     res.json(normalizeProfile(row, user));
   } catch (e) {
