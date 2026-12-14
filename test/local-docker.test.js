@@ -9,13 +9,13 @@ const { allowed, buildTransactions } = require('../scripts/seed-local');
 const { sendEmail } = require('../services/email');
 const { databaseSsl } = require('../db/ssl');
 
-const LOCAL = 'postgres://hellomaal:hellomaal@db:5432/hellomaal';
+const LOCAL = 'postgres://hellomaal@db:5432/hellomaal';
 
 test('seed runs only when asked, outside production, on a local database', () => {
   assert.equal(allowed({ SEED_SAMPLE_MEMBER: 'true', NODE_ENV: 'development', DATABASE_URL: LOCAL }).ok, true);
   assert.equal(allowed({ NODE_ENV: 'development', DATABASE_URL: LOCAL }).ok, false);
   assert.equal(allowed({ SEED_SAMPLE_MEMBER: 'true', NODE_ENV: 'production', DATABASE_URL: LOCAL }).ok, false);
-  assert.equal(allowed({ SEED_SAMPLE_MEMBER: 'true', NODE_ENV: 'development', DATABASE_URL: 'postgres://u:p@ep-x.neon.example/db' }).ok, false);
+  assert.equal(allowed({ SEED_SAMPLE_MEMBER: 'true', NODE_ENV: 'development', DATABASE_URL: 'postgres://u@ep-x.neon.example/db' }).ok, false);
   assert.equal(allowed({ SEED_SAMPLE_MEMBER: 'true', NODE_ENV: 'development', DATABASE_URL: 'not a url' }).ok, false);
 });
 
