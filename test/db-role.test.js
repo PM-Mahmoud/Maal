@@ -1,16 +1,74 @@
 'use strict';
 // Least-privilege database role (HEL-283): lib/db-role.js.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { test } = require('node:test');
+const { Client } = require('pg');
 const dbRole = require('../lib/db-role');
+const { migrationPoolOptions } = require('../db/ssl');
 
 test('migrations use the owner URL when one is set, else the single URL', () => {
   assert.equal(dbRole.migrationUrl({ DATABASE_URL: 'app', MIGRATION_DATABASE_URL: 'owner' }), 'owner');
   assert.equal(dbRole.migrationUrl({ DATABASE_URL: 'app' }), 'app');
   assert.equal(dbRole.migrationUrl({ DATABASE_URL: 'app', MIGRATION_DATABASE_URL: '' }), 'app');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'migrate.js'), 'utf8'), /connectionString: dbRole\.migrationUrl\(\)/);
+});
+
+test('remote migration options require verified TLS on the effective pg target', () => {
+  const env = {
+    DATABASE_SSL: 'disable', DATABASE_SSL_INSECURE: 'true', NODE_ENV: 'development',
+    DATABASE_CA_CERT: 'test CA',
+  };
+  const url = 'postgres://owner@localhost/maal?host=db.example.test&application_name=migrate';
+  const options = migrationPoolOptions(url, env);
+  const client = new Client(options);
+  assert.equal(client.host, 'db.example.test');
+  assert.equal(client.user, 'owner');
+  assert.equal(client.database, 'maal');
+  assert.equal(client.connectionParameters.application_name, 'migrate');
+  assert.deepEqual(client.ssl, { rejectUnauthorized: true, ca: 'test CA' });
+  assert.deepEqual(new Client(migrationPoolOptions(undefined, { PGHOST: 'db.example.test' })).ssl,
+    { rejectUnauthorized: true });
+  assert.deepEqual(new Client(migrationPoolOptions(url + '&sslmode=verify-full', {})).ssl,
+    { rejectUnauthorized: true });
+  for (const params of [
+    'sslmode=disable', 'sslmode=no-verify', 'ssl=0', 'ssl=no-verify',
+    'uselibpqcompat=true&sslmode=require', 'uselibpqcompat=true&sslmode=prefer',
+  ]) {
+    assert.throws(() => migrationPoolOptions(url + '&' + params, env), /require verified TLS/);
+  }
+});
+
+test('loopback and opted-in local Compose migrations still allow plaintext', () => {
+  const env = { NODE_ENV: 'development', DATABASE_SSL: 'disable' };
+  for (const host of ['127.0.0.1', '[::1]', 'db']) {
+    const url = `postgres://owner@${host}/maal?sslmode=disable`;
+    assert.equal(new Client(migrationPoolOptions(url, env)).ssl, false);
+  }
+  assert.throws(() => migrationPoolOptions('postgres://owner@db/maal?sslmode=disable',
+    { ...env, NODE_ENV: 'production' }), /require verified TLS/);
+  assert.throws(() => migrationPoolOptions('postgres://owner@db/maal?sslmode=disable',
+    { NODE_ENV: 'development' }), /require verified TLS/);
+});
+
+test('migration CLI rejects insecure settings on the selected owner or fallback URL', () => {
+  const insecure = new URL('postgres://owner@db.example.test/maal?sslmode=disable');
+  insecure.password = 'local-fixture';
+  const local = 'postgres://app@localhost/maal';
+  for (const urls of [
+    { MIGRATION_DATABASE_URL: insecure.href, DATABASE_URL: local },
+    { MIGRATION_DATABASE_URL: '', DATABASE_URL: insecure.href },
+  ]) {
+    const result = spawnSync(process.execPath, [path.join(__dirname, '..', 'migrate.js')], {
+      env: { PATH: process.env.PATH, ...urls },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /require verified TLS/);
+    assert.doesNotMatch(result.stderr, /local-fixture/);
+  }
 });
 
 test('role names are validated before they reach SQL', () => {
