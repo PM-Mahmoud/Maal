@@ -20,6 +20,12 @@ const https = require('https');
 // attachments: optional [{ filename, content }] where content is base64 (Resend's
 // attachment shape). Used by the AI-generated-files feature (PR 11).
 async function sendEmail({ to, subject, html, text, attachments, replyTo }) {
+  // Local Docker (Stage 0): send to the Mailpit catcher instead of real inboxes.
+  // Ignored in production so a stray variable can never divert live email.
+  const catcherUrl = process.env.EMAIL_CATCHER_URL;
+  if (catcherUrl && process.env.NODE_ENV !== 'production') {
+    return sendToCatcher(catcherUrl, { to, subject, html, text, attachments, replyTo });
+  }
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error('[email] RESEND_API_KEY not set — email NOT sent. Set RESEND_API_KEY (and EMAIL_FROM with a verified domain) in the host env or users will be stuck at /verify-email.');
@@ -66,6 +72,38 @@ async function sendEmail({ to, subject, html, text, attachments, replyTo }) {
     req.write(payload);
     req.end();
   });
+}
+
+// Mailpit's send API (https://mailpit.axllent.org/docs/api-v1/). Local only.
+function parseAddress(raw) {
+  const m = String(raw || '').match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  return m ? { Name: m[1].replace(/^"|"$/g, ''), Email: m[2] } : { Email: String(raw || '').trim() };
+}
+
+async function sendToCatcher(baseUrl, { to, subject, html, text, attachments, replyTo }) {
+  const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean).map(parseAddress);
+  const body = {
+    From: parseAddress(process.env.EMAIL_FROM || 'HelloMaal <hello@hellomaal.localhost>'),
+    To: recipients,
+    Subject: subject || '',
+    HTML: html || '',
+    Text: text || '',
+  };
+  if (replyTo) body.ReplyTo = [parseAddress(replyTo)];
+  if (Array.isArray(attachments) && attachments.length) {
+    body.Attachments = attachments.map(a => ({ Filename: a.filename, Content: a.content }));
+  }
+  const res = await fetch(new URL('/api/v1/send', baseUrl), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = new Error(`Email catcher error ${res.status}`);
+    console.error('[email] Local catcher send failed:', safeError(err));
+    throw err;
+  }
+  return res.json();
 }
 
 // Double opt-in: the address is not on the waitlist until its owner clicks this
