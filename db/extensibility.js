@@ -75,12 +75,42 @@ async function authenticateToken(token) {
   return result.rows[0];
 }
 
+// Match the account fan-out limit for webhooks. Inactive rules also use a slot.
+const MAX_AUTOMATION_RULES = 10;
+
 async function createRule(userId, input) {
+  const client = await pool.connect();
+  let row;
+  try {
+    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    // Take the lock in a separate statement so the insert sees the last creator's commit.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`automation-rules:${userId}`]);
+    row = (await client.query(
+      `INSERT INTO automation_rules(user_id,name,event_type,condition_path,condition,action_type,action,active)
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8
+        WHERE NOT EXISTS (SELECT 1 FROM automation_rules WHERE user_id=$1 LIMIT 1 OFFSET ($9::int - 1))
+       RETURNING *`,
+      [userId, input.name, input.eventType, input.conditionPath, JSON.stringify(input.condition), input.actionType,
+        JSON.stringify(input.action), input.active !== false, MAX_AUTOMATION_RULES],
+    )).rows[0];
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection already unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
+  if (!row) throw new Error(`You can have up to ${MAX_AUTOMATION_RULES} automation rules. Delete one to add another.`);
+  return row;
+}
+
+async function listDispatchRules(userId, eventType) {
+  // Existing accounts may already exceed the quota. Keep their rules editable
+  // and use the same newest-first order as the management list for dispatch.
   return (await pool.query(
-    `INSERT INTO automation_rules(user_id,name,event_type,condition_path,condition,action_type,action,active)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    [userId, input.name, input.eventType, input.conditionPath, JSON.stringify(input.condition), input.actionType, JSON.stringify(input.action), input.active !== false],
-  )).rows[0];
+    `SELECT * FROM automation_rules WHERE user_id=$1 AND event_type=$2 AND active=TRUE
+       ORDER BY created_at DESC, id DESC LIMIT $3`, [userId, eventType, MAX_AUTOMATION_RULES],
+  )).rows;
 }
 
 async function listRules(userId, eventType) {
@@ -182,7 +212,7 @@ async function updateWebhookDelivery(id, userId, result) {
 module.exports = {
   createNotification, listNotifications, markNotificationsRead, recordActivity, listActivity,
   createApiToken, listApiTokens, revokeApiToken, authenticateToken,
-  createRule, listRules, updateRule, deleteRule, createRuleRun,
+  createRule, listRules, listDispatchRules, updateRule, deleteRule, createRuleRun,
   MAX_ACTIVE_WEBHOOKS, createWebhook, listWebhooks, listActiveWebhooks, revokeWebhook,
   createWebhookDelivery, updateWebhookDelivery,
 };
