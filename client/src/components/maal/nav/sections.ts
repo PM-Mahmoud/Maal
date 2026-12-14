@@ -56,14 +56,7 @@ export const TRACK: Area[] = [
     ],
   },
   {
-    key: "forecast", label: "Forecast", to: "/app/forecast", icon: Binoculars,
-    pages: [
-      { to: "/app/forecast", label: "Overview" },
-      { to: "/app/retirement", label: "Retirement" },
-      { to: "/app/planning", label: "Financial plan" },
-      { to: "/app/net-worth-flow", label: "Net worth flow" },
-      { to: "/app/report", label: "Report" },
-    ],
+    key: "forecast", label: "Forecast", to: "/app/forecast", icon: Binoculars, pages: [],
   },
   { key: "credit-score", label: "Credit score", to: "/app/credit-score", icon: Gauge, soon: true, pages: [] },
   { key: "goals", label: "Goals", to: "/app/goals", icon: Target, pages: [] },

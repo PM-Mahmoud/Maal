@@ -23,9 +23,17 @@ export type ForecastSettings = {
   lifeExpectancy: number;
   legacy: boolean;
   legacyAmount: number;
+  nonConcessional: number;
+  portfolioGrowthPct: number | null;
+  inflationPct: number | null;
+  realDollars: boolean;
+  privateHospitalCover: boolean;
+  dependantsDob: string[];
 };
 
-export type EventType = "buy_home" | "sell_home" | "have_kid" | "education_savings" | "windfall" | "additional_income" | "equity" | "custom";
+export type EventType = "buy_home" | "sell_home" | "have_kid" | "education_savings" | "windfall" | "additional_income" | "pay_down_debt" | "equity" | "custom";
+
+export type Grant = { type: "rsu" | "options"; number: number | string; grantDate: string | null; vesting: "yearly3" | "yearly4" | "quarterly4" | "all" };
 
 export type ForecastEvent = {
   id: string;
@@ -33,7 +41,9 @@ export type ForecastEvent = {
   title: string;
   enabled: boolean;
   year: number;
-  [field: string]: string | number | boolean | null | undefined;
+  include?: string[];
+  grants?: Grant[];
+  [field: string]: string | number | boolean | null | undefined | string[] | Grant[];
 };
 
 export type Scenario = {
@@ -49,7 +59,7 @@ export type Scenario = {
 export type LifestyleOptions = { frugal: number; reasonable: number; same: number; lavish: number };
 
 export type AccountGroup = { institution: string; accounts: { label: string; kind: string; balance: number }[] };
-export type Liability = { label: string; kind: string; balance: number; interestRate: number | null };
+export type Liability = { key: string; label: string; kind: string; balance: number; interestRate: number | null; minMonthly: number | null };
 
 export type Setup = {
   asOf: string;
@@ -58,7 +68,10 @@ export type Setup = {
   liabilities: Liability[];
   lifestyle: { single: LifestyleOptions; couple: LifestyleOptions };
   lifeExpectancy: { male: number; female: number; source: string; default: number };
-  rules: { sgRate: number; concessionalCap: number; nonConcessionalCap: number; preservationAge: number; agePensionAge: number; fy: string };
+  rules: { sgRate: number; concessionalCap: number; nonConcessionalCap: number; preservationAge: number; agePensionAge: number; fy: string; hecsIndexation: number | null };
+  assumptions: { inflation: number; nominalReturns: Record<string, number>; monteCarloRuns: number };
+  childCostPerYear: number;
+  stampDutyOffices: Record<string, string>;
   stateRevenueOffices: Record<string, string>;
 };
 
@@ -81,6 +94,23 @@ export type Row = {
 
 export type Milestone = { key: string; age: number; year: number; label: string; detail: string; netWorth: number };
 
+export type PaydownDebt = { key: string; label: string; kind: string; rank: number; paidOffYear: number | null };
+
+/** Engine notes per event id, for the event forms (stamp duty, sale, debt plan, shares). */
+export type EventDetail = {
+  type: EventType;
+  // buy_home
+  deposit?: number; stampDuty?: number; stampDutyEstimated?: boolean; stampDutyRelief?: number | null; firstHomeText?: string | null;
+  office?: string | null; state?: string | null; upfront?: number; loanAmount?: number; monthlyRepayment?: number; lmiLikely?: boolean;
+  // sell_home
+  year?: number; salePrice?: number; sellingCosts?: number; loanRepaid?: number; capitalGain?: number; proceeds?: number;
+  // pay_down_debt
+  strategy?: "avalanche" | "snowball"; debts?: PaydownDebt[]; debtFreeYear?: number | null; minimumsDebtFreeYear?: number | null;
+  interestSaved?: number; sameOrderBothStrategies?: boolean;
+  // equity
+  sold?: number; vested?: number; exerciseCost?: number; gain?: number;
+};
+
 export type Suggestion = { id: string; text: string; patch: Record<string, number>; impact: number };
 
 export type Projection = {
@@ -100,7 +130,8 @@ export type Projection = {
   };
   suggestions: Suggestion[];
   lifestyle: LifestyleOptions;
-  assumptions: { inflation: number; nominalReturns: Record<string, number>; sgRate: number; concessionalCap: number; preservationAge: number; agePensionAge: number };
+  eventDetails: Record<string, EventDetail>;
+  assumptions: { inflation: number; nominalReturns: Record<string, number>; sgRate: number; concessionalCap: number; nonConcessionalCap: number; preservationAge: number; agePensionAge: number; monteCarloRuns: number };
   warnings: string[];
 };
 
@@ -142,7 +173,7 @@ export async function createScenario(body: { name?: string; settings: ForecastSe
   return json(await fetch("/api/v1/forecast/scenarios", opts("POST", body)), "Couldn't save this scenario.");
 }
 
-export async function updateScenario(id: string, body: { name?: string; settings?: ForecastSettings; events?: ForecastEvent[] }): Promise<{ scenario: Scenario; projection: Projection }> {
+export async function updateScenario(id: string, body: { name?: string; settings?: ForecastSettings; events?: ForecastEvent[]; isPrimary?: true }): Promise<{ scenario: Scenario; projection: Projection }> {
   return json(await fetch(`/api/v1/forecast/scenarios/${encodeURIComponent(id)}`, opts("PUT", body)), "Couldn't save this scenario.");
 }
 
