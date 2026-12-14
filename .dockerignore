@@ -31,3 +31,7 @@
 **/*.log
 .env
 .env.*
+# Finder/sync copies such as "name 2.js" and macOS "._" files
+**/* [0-9].*
+**/* copy*
+**/._*
