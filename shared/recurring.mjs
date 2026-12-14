@@ -134,6 +134,46 @@ export function projectItems(items, from, to) {
   return out.sort((a, b) => a.date.localeCompare(b.date) || rank(a.kind) - rank(b.kind) || b.amount - a.amount);
 }
 
+/**
+ * Every occurrence in one calendar month (year, month 0-11), including days
+ * before an item's next date: each schedule is stepped back from its next
+ * date by its cadence to before the month starts, then projected forward.
+ * Same row shape and order as projectItems().
+ */
+export function monthOccurrences(items, year, month) {
+  const from = isoDay(new Date(year, month, 1));
+  const to = isoDay(new Date(year, month + 1, 0));
+  const start = new Date(year, month, 1);
+  const shifted = [];
+  for (const it of items || []) {
+    let d = parseDay(it.nextEstimate);
+    if (!d || !FREQUENCIES.includes(it.cadence)) continue;
+    const anchor = d.getDate();
+    for (let guard = 0; d >= start && guard < 2000; guard++) {
+      if (it.cadence === "weekly") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7);
+      else if (it.cadence === "fortnightly") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 14);
+      else d = addMonthsClamped(d, it.cadence === "yearly" ? -12 : -1, anchor);
+    }
+    shifted.push({ ...it, nextEstimate: isoDay(d) });
+  }
+  return projectItems(shifted, from, to);
+}
+
+/**
+ * Net recurring for a month: expected income and expenses, and how much of
+ * each falls on or before `todayIso` (taken as already happened).
+ * Returns { income: { soFar, expected }, expenses: { soFar, expected }, net }.
+ */
+export function monthNet(occurrences, todayIso) {
+  const r = { income: { soFar: 0, expected: 0 }, expenses: { soFar: 0, expected: 0 } };
+  for (const o of occurrences || []) {
+    const k = o.kind === "income" ? "income" : "expenses";
+    r[k].expected = round2(r[k].expected + o.amount);
+    if (o.date <= todayIso) r[k].soFar = round2(r[k].soFar + o.amount);
+  }
+  return { ...r, net: round2(r.income.expected - r.expenses.expected) };
+}
+
 /** Window summary: counts + totals per kind for projected occurrences. */
 export function summarise(occurrences) {
   const s = { bills: { count: 0, total: 0 }, subscriptions: { count: 0, total: 0 }, income: { count: 0, total: 0 } };

@@ -164,7 +164,8 @@ async function seed(pool) {
       [userId]
     );
     await client.query(
-      `INSERT INTO budgets (user_id, category_group, monthly_amount) VALUES ($1, NULL, 3500)`,
+      `INSERT INTO budgets (user_id, category_group, monthly_amount)
+       VALUES ($1, NULL, 3500), ($1, 'Housing', 2800), ($1, 'Food & Dining', 600), ($1, 'Auto & Transport', 300)`,
       [userId]
     );
 

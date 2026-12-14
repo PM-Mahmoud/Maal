@@ -54,6 +54,8 @@
     "/app/settings/security",
     "/app/spending",
     "/app/spending/breakdown",
+    "/app/spending/budget",
+    "/app/spending/categories",
     "/app/spending/recurring",
     "/app/spending/reports",
     "/app/spending/settings",

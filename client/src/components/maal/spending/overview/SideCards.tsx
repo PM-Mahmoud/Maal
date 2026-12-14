@@ -1,61 +1,14 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { CircleDollarSign, Pencil, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Banknote, CircleDollarSign, Pencil } from "lucide-react";
 import { budgetRows, budgetUsage, categoryBreakdown, isIncome, isoDay, projectRecurring, txnDay } from "../../../../../../shared/spending-overview.mjs";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
-import { createThread } from "@/lib/advisor.functions";
 import type { Budget } from "../settings/api";
 import { iconForGroup } from "./categoryIcons";
 import { catColour, catVars, useCustomColours } from "../categoryColour";
 import type { Recurring, SpendTxn } from "./useSpendingData";
-
-const PROMO_KEY = "maal.spending.budgetPromoDismissed";
-const readDismissed = () => { try { return localStorage.getItem(PROMO_KEY) === "1"; } catch { return false; } };
-
-/** Starts an Ask Maal thread with a prepared question (same handoff as AskSparkButton). */
-function useAskMaal() {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  async function ask(question: string) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const thread = (await createThread()) as { id: string };
-      try { localStorage.setItem(`maal_autosend_${thread.id}`, question); } catch { /* ignore */ }
-      navigate({ to: "/app/advisor/$threadId", params: { threadId: thread.id } });
-    } catch {
-      navigate({ to: "/app/advisor" });
-    } finally { setBusy(false); }
-  }
-  return { ask, busy };
-}
-
-/** Dismissible "Build a budget" card. Hidden once the user has a budget. */
-export function BudgetPromoCard() {
-  const [dismissed, setDismissed] = useState(readDismissed);
-  const { ask, busy } = useAskMaal();
-  if (dismissed) return null;
-  function dismiss() {
-    try { localStorage.setItem(PROMO_KEY, "1"); } catch { /* ignore */ }
-    setDismissed(true);
-  }
-  return (
-    <section className="so-promo" aria-labelledby="so-promo-title">
-      <div className="so-promo-head">
-        <p className="so-promo-eyebrow">New in HelloMaal</p>
-        <button type="button" className="mh-close" onClick={dismiss} aria-label="Dismiss"><X aria-hidden size={18} /></button>
-      </div>
-      <h2 id="so-promo-title" className="so-promo-title">Build a budget with HelloMaal</h2>
-      <p className="so-promo-text">HelloMaal looks at what you’ve actually spent over the last few months and suggests a monthly budget you can fine-tune.</p>
-      <button type="button" className="mh-btn-ink mt-4" disabled={busy}
-        onClick={() => ask("Help me build a realistic monthly budget from my actual spending over the last three months. Suggest an amount for each category.")}>
-        {busy ? "Opening…" : "Build my budget"}
-      </button>
-    </section>
-  );
-}
 
 export function CategoryBreakdownCard({ transactions, excluded, budgets, upcoming, includeUpcoming, loading, error, budgetError, today }: {
   transactions: SpendTxn[];
@@ -83,7 +36,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
   const rows = useMemo(() => budgetRows(breakdown, budgets) as Array<{ group: string; spent: number; budget: number; pct: number; rest?: boolean }>, [breakdown, budgets]);
 
   const tabs = (
-    <div className="so-tabs" role="tablist" aria-label="Category breakdown view">
+    <div className="sp-seg sp-seg--block so-cat-seg" role="tablist" aria-label="Category breakdown view">
       {(["expenses", "budget"] as const).map((t) => (
         <button key={t} type="button" role="tab" id={`so-cb-${t}`} aria-selected={tab === t} aria-controls="so-cb-panel"
           onClick={() => { setTab(t); setMore(false); }}>
@@ -94,7 +47,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
   );
 
   return (
-    <HomeCard label="Category breakdown" labelId="so-cat-label" className="so-cat" bodyClassName="so-cat-body"
+    <HomeCard label="Category breakdown" labelId="so-cat-label" className="so-cat" bodyClassName="mh-card-body so-cat-body"
       actions={<AskSparkButton label="Ask HelloMaal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />}>
       <div id="breakdown" className="so-anchor" />
       {tabs}
@@ -119,7 +72,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
                         <span className="so-cat-name">
                           <i className="so-swatch cat-dot" aria-hidden />{r.group}
                         </span>
-                        <span className="so-cat-sub">{r.pct.toFixed(r.pct < 10 ? 1 : 0)}% of expenses</span>
+                        <span className="so-cat-sub">{r.pct.toFixed(1)}% of spending</span>
                       </span>
                       <span className="so-cat-amt mh-amount">{aud(r.amount)}</span>
                     </li>
@@ -140,7 +93,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
             <p className="so-budget-empty-title">Create your budget</p>
             <p className="mh-muted mh-small m-0">Set a monthly budget to stay on top of your spending and see how each month is tracking.</p>
             <Gauge pct={0} />
-            <Link to="/app/spending/breakdown" search={{ panel: "ai" }} className="mh-btn-ink so-create">
+            <Link to="/app/spending/budget" className="sp-btn sp-btn--primary so-create">
               <Pencil aria-hidden size={15} /> Create budget
             </Link>
           </div>
@@ -158,7 +111,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
               <p className="mh-muted mh-small so-center m-0">Includes <span className="mh-amount">{aud(upcoming)}</span> of upcoming bills</p>
             )}
             <p className="so-center m-0 mt-2">
-              <Link to="/app/spending/breakdown" search={{ panel: "edit" }} className="mh-link-btn so-edit">
+              <Link to="/app/spending/budget" search={{ setup: 1 }} className="sp-link so-edit">
                 Edit budget <Pencil aria-hidden size={13} />
               </Link>
             </p>
@@ -270,10 +223,10 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
         <>
           <p className="so-kicker">Received so far</p>
           <p className="so-income-total mh-amount">{aud(received)}</p>
-          <p className="so-kicker mt-4">Next upcoming income</p>
+          <p className="so-kicker mt-4">Next income</p>
           {next ? (
             <div className="so-income-row">
-              <span className="so-income-avatar" aria-hidden><CircleDollarSign /></span>
+              <span className="sp-tile" aria-hidden><Banknote /></span>
               <span className="min-w-0 flex-1">
                 <span className="so-cat-name">{next.merchant}</span>
                 <span className="so-cat-sub">{shortDate(next.date)}</span>

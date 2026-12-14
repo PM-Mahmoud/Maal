@@ -50,6 +50,8 @@ import { Route as AuthenticatedAppWealthInvestmentsRouteImport } from './routes/
 import { Route as AuthenticatedAppWealthCashRouteImport } from './routes/_authenticated/app.wealth.cash'
 import { Route as AuthenticatedAppSpendingReportsRouteImport } from './routes/_authenticated/app.spending_.reports'
 import { Route as AuthenticatedAppSpendingRecurringRouteImport } from './routes/_authenticated/app.spending_.recurring'
+import { Route as AuthenticatedAppSpendingCategoriesRouteImport } from './routes/_authenticated/app.spending_.categories'
+import { Route as AuthenticatedAppSpendingBudgetRouteImport } from './routes/_authenticated/app.spending_.budget'
 import { Route as AuthenticatedAppSpendingBreakdownRouteImport } from './routes/_authenticated/app.spending_.breakdown'
 import { Route as AuthenticatedAppSpendingSettingsRouteImport } from './routes/_authenticated/app.spending.settings'
 import { Route as AuthenticatedAppSettingsSecurityRouteImport } from './routes/_authenticated/app.settings.security'
@@ -307,6 +309,18 @@ const AuthenticatedAppSpendingRecurringRoute =
     path: '/spending/recurring',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppSpendingCategoriesRoute =
+  AuthenticatedAppSpendingCategoriesRouteImport.update({
+    id: '/spending_/categories',
+    path: '/spending/categories',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSpendingBudgetRoute =
+  AuthenticatedAppSpendingBudgetRouteImport.update({
+    id: '/spending_/budget',
+    path: '/spending/budget',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppSpendingBreakdownRoute =
   AuthenticatedAppSpendingBreakdownRouteImport.update({
     id: '/spending_/breakdown',
@@ -531,6 +545,8 @@ export interface FileRoutesByFullPath {
   '/app/settings/security': typeof AuthenticatedAppSettingsSecurityRoute
   '/app/spending/settings': typeof AuthenticatedAppSpendingSettingsRoute
   '/app/spending/breakdown': typeof AuthenticatedAppSpendingBreakdownRoute
+  '/app/spending/budget': typeof AuthenticatedAppSpendingBudgetRoute
+  '/app/spending/categories': typeof AuthenticatedAppSpendingCategoriesRoute
   '/app/spending/recurring': typeof AuthenticatedAppSpendingRecurringRoute
   '/app/spending/reports': typeof AuthenticatedAppSpendingReportsRoute
   '/app/wealth/cash': typeof AuthenticatedAppWealthCashRoute
@@ -599,6 +615,8 @@ export interface FileRoutesByTo {
   '/app/settings/security': typeof AuthenticatedAppSettingsSecurityRoute
   '/app/spending/settings': typeof AuthenticatedAppSpendingSettingsRoute
   '/app/spending/breakdown': typeof AuthenticatedAppSpendingBreakdownRoute
+  '/app/spending/budget': typeof AuthenticatedAppSpendingBudgetRoute
+  '/app/spending/categories': typeof AuthenticatedAppSpendingCategoriesRoute
   '/app/spending/recurring': typeof AuthenticatedAppSpendingRecurringRoute
   '/app/spending/reports': typeof AuthenticatedAppSpendingReportsRoute
   '/app/wealth/cash': typeof AuthenticatedAppWealthCashRoute
@@ -671,6 +689,8 @@ export interface FileRoutesById {
   '/_authenticated/app/settings/security': typeof AuthenticatedAppSettingsSecurityRoute
   '/_authenticated/app/spending/settings': typeof AuthenticatedAppSpendingSettingsRoute
   '/_authenticated/app/spending_/breakdown': typeof AuthenticatedAppSpendingBreakdownRoute
+  '/_authenticated/app/spending_/budget': typeof AuthenticatedAppSpendingBudgetRoute
+  '/_authenticated/app/spending_/categories': typeof AuthenticatedAppSpendingCategoriesRoute
   '/_authenticated/app/spending_/recurring': typeof AuthenticatedAppSpendingRecurringRoute
   '/_authenticated/app/spending_/reports': typeof AuthenticatedAppSpendingReportsRoute
   '/_authenticated/app/wealth/cash': typeof AuthenticatedAppWealthCashRoute
@@ -743,6 +763,8 @@ export interface FileRouteTypes {
     | '/app/settings/security'
     | '/app/spending/settings'
     | '/app/spending/breakdown'
+    | '/app/spending/budget'
+    | '/app/spending/categories'
     | '/app/spending/recurring'
     | '/app/spending/reports'
     | '/app/wealth/cash'
@@ -811,6 +833,8 @@ export interface FileRouteTypes {
     | '/app/settings/security'
     | '/app/spending/settings'
     | '/app/spending/breakdown'
+    | '/app/spending/budget'
+    | '/app/spending/categories'
     | '/app/spending/recurring'
     | '/app/spending/reports'
     | '/app/wealth/cash'
@@ -882,6 +906,8 @@ export interface FileRouteTypes {
     | '/_authenticated/app/settings/security'
     | '/_authenticated/app/spending/settings'
     | '/_authenticated/app/spending_/breakdown'
+    | '/_authenticated/app/spending_/budget'
+    | '/_authenticated/app/spending_/categories'
     | '/_authenticated/app/spending_/recurring'
     | '/_authenticated/app/spending_/reports'
     | '/_authenticated/app/wealth/cash'
@@ -1195,6 +1221,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSpendingRecurringRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/spending_/categories': {
+      id: '/_authenticated/app/spending_/categories'
+      path: '/spending/categories'
+      fullPath: '/app/spending/categories'
+      preLoaderRoute: typeof AuthenticatedAppSpendingCategoriesRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/spending_/budget': {
+      id: '/_authenticated/app/spending_/budget'
+      path: '/spending/budget'
+      fullPath: '/app/spending/budget'
+      preLoaderRoute: typeof AuthenticatedAppSpendingBudgetRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/app/spending_/breakdown': {
       id: '/_authenticated/app/spending_/breakdown'
       path: '/spending/breakdown'
@@ -1488,6 +1528,8 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppServicesTaxRoute: typeof AuthenticatedAppServicesTaxRoute
   AuthenticatedAppServicesZakatRoute: typeof AuthenticatedAppServicesZakatRoute
   AuthenticatedAppSpendingBreakdownRoute: typeof AuthenticatedAppSpendingBreakdownRoute
+  AuthenticatedAppSpendingBudgetRoute: typeof AuthenticatedAppSpendingBudgetRoute
+  AuthenticatedAppSpendingCategoriesRoute: typeof AuthenticatedAppSpendingCategoriesRoute
   AuthenticatedAppSpendingRecurringRoute: typeof AuthenticatedAppSpendingRecurringRoute
   AuthenticatedAppSpendingReportsRoute: typeof AuthenticatedAppSpendingReportsRoute
   AuthenticatedAppWealthCashRoute: typeof AuthenticatedAppWealthCashRoute
@@ -1550,6 +1592,9 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppServicesZakatRoute: AuthenticatedAppServicesZakatRoute,
   AuthenticatedAppSpendingBreakdownRoute:
     AuthenticatedAppSpendingBreakdownRoute,
+  AuthenticatedAppSpendingBudgetRoute: AuthenticatedAppSpendingBudgetRoute,
+  AuthenticatedAppSpendingCategoriesRoute:
+    AuthenticatedAppSpendingCategoriesRoute,
   AuthenticatedAppSpendingRecurringRoute:
     AuthenticatedAppSpendingRecurringRoute,
   AuthenticatedAppSpendingReportsRoute: AuthenticatedAppSpendingReportsRoute,

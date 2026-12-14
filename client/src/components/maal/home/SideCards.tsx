@@ -203,7 +203,7 @@ function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals:
   if (!extra || state.goals === null) return null;
   const tasks: SetupTask[] = [
     { id: "accounts", label: "Add your accounts", to: "/app/accounts/connect", icon: Landmark, done: state.hasAccounts },
-    { id: "budget", label: "Set a monthly budget", to: "/app/spending/breakdown", search: { tab: "budget" }, icon: Calculator, done: state.hasBudget },
+    { id: "budget", label: "Set a monthly budget", to: "/app/spending/budget", icon: Calculator, done: state.hasBudget },
     { id: "goal", label: "Add your first goal", to: "/app/goals", icon: Target, done: state.goals > 0 },
     { id: "will", label: "Create your will", to: "/app/services/estate-planning", icon: ScrollText, done: extra.will },
     { id: "ask", label: "Ask HelloMaal a question", to: "/app/advisor", icon: Sparkles, done: extra.asked },
@@ -254,7 +254,6 @@ export function SetupCard({ hasAccounts, hasBudget, goals, order }: { hasAccount
 
 /* ───────────────────────── Budget ───────────────────────── */
 
-const budgetSearch = { tab: "budget" as const };
 
 /** Budget in <month> (Figma 109:31): left to spend, progress, days left, Edit budget. */
 export function BudgetCard({ budget, loading, error, order }: {
@@ -271,7 +270,7 @@ export function BudgetCard({ budget, loading, error, order }: {
   const left = budget ? budget.budget - budget.spent : 0;
   const pct = budget && budget.budget > 0 ? Math.min(100, (budget.spent / budget.budget) * 100) : 0;
   return (
-    <HomeCard label={`Budget in ${month}`} to="/app/spending/breakdown" search={budgetSearch} labelId="hp-budget-label" order={order}
+    <HomeCard label={`Budget in ${month}`} to="/app/spending/budget" labelId="hp-budget-label" order={order}
       actions={budget ? <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} /> : undefined}>
       {loading ? (
         <div className="mh-skel" style={{ height: 96 }} aria-label="Loading budget" />
@@ -290,12 +289,12 @@ export function BudgetCard({ budget, loading, error, order }: {
             <span className="hp-spacer" />
             <span>{daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}</span>
           </div>
-          <Link to="/app/spending/breakdown" search={{ ...budgetSearch, panel: "edit" }} className="hp-btn hp-btn--block" style={{ marginTop: 6 }}>Edit budget</Link>
+          <Link to="/app/spending/budget" search={{ setup: 1 }} className="hp-btn hp-btn--block" style={{ marginTop: 6 }}>Edit budget</Link>
         </div>
       ) : (
         <div className="hp-empty">
           <p>Set a monthly budget to see how your spending tracks against it.</p>
-          <Link to="/app/spending/breakdown" search={{ ...budgetSearch, panel: "edit" }} className="hp-btn">Set a budget</Link>
+          <Link to="/app/spending/budget" className="hp-btn">Set a budget</Link>
         </div>
       )}
     </HomeCard>
