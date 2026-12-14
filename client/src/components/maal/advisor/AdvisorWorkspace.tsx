@@ -45,7 +45,7 @@ export function useAdvisorThreads() {
  * Used full-page at /app/advisor and inside <AdvisorPopup/>.
  */
 export function AdvisorWorkspace({
-  activeId, onSelect, variant = "page", onClose, compact = false, onExpand,
+  activeId, onSelect, variant = "page", onClose, compact = false, onExpand, openMemory = false,
 }: {
   activeId: string | null;
   onSelect: (id: string | null) => void;
@@ -54,10 +54,12 @@ export function AdvisorWorkspace({
   /** Popup only: start with the chat list collapsed (the small welcome pop-up). */
   compact?: boolean;
   onExpand?: () => void;
+  /** Open "Personalise your answers" on arrival (from Settings → Financial profile). */
+  openMemory?: boolean;
 }) {
   const store = useAdvisorThreads();
   const [sideOpen, setSideOpen] = useState(false);
-  const [showMemory, setShowMemory] = useState(false);
+  const [showMemory, setShowMemory] = useState(!!openMemory);
   const [showRadar, setShowRadar] = useState(false);
   const [renaming, setRenaming] = useState<Thread | null>(null);
   const [deleting, setDeleting] = useState<Thread | null>(null);

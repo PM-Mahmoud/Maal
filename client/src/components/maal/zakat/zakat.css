@@ -325,10 +325,9 @@
   .zk-chev, .zk-switch, .zk-switch span { transition: none !important; }
 }
 
-/* Desktop page title. The shell's desktop top bar only titles areas with
-   section tabs and PageHeader's title is phone-only, so the page shows its own
-   (Figma: "Zakat" in Lora at the top left). Only one of the two h1s shows at a time. */
+/* Desktop page title: the shell's top bar now shows "Zakat" on every page
+   (sections.ts pageTitleFor), so this h1 stays for screen readers only. */
 .zk-page-title { display: none; }
 @media (min-width: 768px) {
-  .zk-page-title { display: block; margin: -8px 0 0; font-family: var(--mh-serif); font-weight: 400; font-size: 30px; line-height: 36px; letter-spacing: -.012em; color: var(--mh-ink); }
+  .zk-page-title { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
 }

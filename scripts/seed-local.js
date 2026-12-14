@@ -102,7 +102,18 @@ async function seed(pool) {
       `INSERT INTO user_profiles (user_id, profession, annual_income, super_balance, hecs_balance,
          cash_savings, monthly_expenses, retirement_age, completed_onboarding, onboarding_data)
        VALUES ($1, 'Physiotherapist', 118000, 79228, 18200, 43210, 5200, 65, true, $2)`,
-      [userId, JSON.stringify({ first_name: 'Alex', partner_name: 'Sam Morgan', suburb: 'Surry Hills', state: 'NSW', sample: true })]
+      [userId, JSON.stringify({
+        first_name: 'Alex', partner_name: 'Sam Morgan', suburb: 'Surry Hills', state: 'NSW', sample: true,
+        // Settings → Profile / Financial profile sample (Figma page 20).
+        legal_name: 'Alex Morgan', date_of_birth: '1994-03-14', profile_colour: 'jade', mobile: '+61 412 345 678',
+        address: { line1: '12 Crown Street', suburb: 'Surry Hills', state: 'NSW', postcode: '2010' },
+        partner: { name: 'Sam Morgan', date_of_birth: '1995-08-02', colour: 'ochre' },
+        dependants: 2, employment_status: 'full_time', tax_residency: 'resident',
+        financial_profile: {
+          has_dependants: true, dependant_ages: [4, 7], partner_employment_status: 'part_time', partner_annual_income: 52000,
+          completed: { dependants: new Date().toISOString() },
+        },
+      })]
     );
 
     await client.query(

@@ -123,12 +123,12 @@ export function AllocationCard({ data }: { data: Overview }) {
               <p className="mh-small mh-muted">
                 This is how you described your comfort with ups and downs{data.risk.taken_at ? ` on ${auDate(data.risk.taken_at)}` : ""}. It is a description of your answers, not a recommendation.
               </p>
-              <Link to="/app/settings/risk-profile" className="mh-btn-outline">Retake the assessment</Link>
+              <Link to="/app/settings/financial-profile" search={{ section: "risk" }} className="mh-btn-outline">Retake the assessment</Link>
             </>
           ) : (
             <>
               <p className="mh-muted">See how comfortable you are with investment ups and downs, described in plain language.</p>
-              <Link to="/app/settings/risk-profile" className="mh-btn-ink">Take the risk assessment</Link>
+              <Link to="/app/settings/financial-profile" search={{ section: "risk" }} className="mh-btn-ink">Take the risk assessment</Link>
             </>
           )}
         </div>

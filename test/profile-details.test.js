@@ -80,5 +80,38 @@ test('normalizeProfile exposes details, email and DOB-derived age', () => {
   assert.strictEqual(banded.age, 45, 'falls back to the age band without a DOB');
 });
 
+console.log('\nmobile, colour and partner (Settings → Profile, Figma page 20)');
+test('normaliseAuMobile accepts AU mobiles in common forms, rejects landlines', () => {
+  for (const v of ['0412 345 678', '+61 412 345 678', '61412345678', '(04) 1234-5678']) assert.strictEqual(pd.normaliseAuMobile(v), '+61 412 345 678', v);
+  for (const v of ['02 9876 5432', '041234567', 'abc', '', null]) assert.strictEqual(pd.normaliseAuMobile(v), null, String(v));
+});
+test('mobile and colour validate; empty clears', () => {
+  const ok = pd.validateProfileDetails({ mobile: '0412345678', profile_colour: 'jade' }, NOW);
+  assert.deepStrictEqual(ok.details, { mobile: '+61 412 345 678', profile_colour: 'jade' });
+  assert.deepStrictEqual(pd.validateProfileDetails({ mobile: '', profile_colour: '' }, NOW).details, { mobile: null, profile_colour: null });
+  const bad = pd.validateProfileDetails({ mobile: '1234', profile_colour: '#ff0000' }, NOW);
+  assert.ok(bad.errors.mobile && bad.errors.profile_colour);
+});
+test('partner: name required, optional fields validated, null removes', () => {
+  const ok = pd.validateProfileDetails({ partner: { name: ' Sam  Morgan ', date_of_birth: '1995-08-02', colour: 'ochre', email: 'SAM@Example.com', mobile: '' } }, NOW);
+  assert.deepStrictEqual(ok.details.partner, { name: 'Sam Morgan', date_of_birth: '1995-08-02', colour: 'ochre', email: 'sam@example.com' });
+  assert.strictEqual(pd.validateProfileDetails({ partner: null }, NOW).details.partner, null);
+  const bad = pd.validateProfileDetails({ partner: { name: '', email: 'nope', mobile: '02 9999 9999', date_of_birth: '2015-01-01' } }, NOW);
+  assert.ok(bad.errors.partner_name && bad.errors.partner_email && bad.errors.partner_mobile && bad.errors.partner_date_of_birth);
+  assert.ok(!('partner' in bad.details), 'nothing stored when any partner field is invalid');
+});
+test('normalizeProfile exposes mobile, colour and partner from onboarding_data', () => {
+  const p = normalizeProfile({ onboarding_data: { mobile: '+61 412 345 678', profile_colour: 'jade', partner: { name: 'Sam', colour: 'nope' } } }, null);
+  assert.strictEqual(p.mobile, '+61 412 345 678');
+  assert.strictEqual(p.profile_colour, 'jade');
+  assert.deepStrictEqual(p.partner, { name: 'Sam', date_of_birth: null, colour: null, email: null, mobile: null });
+  assert.strictEqual(normalizeProfile({ onboarding_data: {} }, null).partner, null);
+});
+test('profilePatchToColumns never takes financial_profile from a request body', () => {
+  const { onboarding_data } = profilePatchToColumns({ financial_profile: { will: true }, partner: { name: 'Sam' } });
+  assert.ok(!('financial_profile' in onboarding_data));
+  assert.deepStrictEqual(onboarding_data.partner, { name: 'Sam' });
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -36,6 +36,7 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
       return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil };
     },
     resetOtpAttempts: async (id) => { log('resetOtpAttempts', [id]); state.attempts = 0; state.lockedUntil = null; },
+    setPasswordHash: async (id, hash) => { log('setPasswordHash', [id]); state.password_hash = hash; },
   };
 }
 
@@ -54,13 +55,16 @@ async function withServer(router, userId, fn) {
 
 function build(users, extra = {}) {
   const sent = [];
+  const swept = [];
   const router = sec.createAccountSecurityRouter({
     users, limiters,
-    bcrypt: { compare: async (pw, hash) => hash === `hash:${pw}` },
+    bcrypt: { compare: async (pw, hash) => hash === `hash:${pw}`, hash: async (pw) => `hash:${pw}` },
+    sessions: { destroyUserSessions: async (id, keep) => { swept.push([id, keep]); return 1; } },
     sendEmail: async (m) => { sent.push(m); },
     generateCode: () => '123456',
     ...extra,
   });
+  router.swept = swept;
   return { router, sent };
 }
 
@@ -184,6 +188,61 @@ test('start rejects unknown purposes and no-op transitions', async () => {
     assert.strictEqual((await post('/start', { purpose: 'toggle' })).status, 400);
     assert.strictEqual((await post('/start', { purpose: 'enable' })).status, 409);
   });
+});
+
+test('2FA change signs out the other devices of the same user only', async () => {
+  const users = fakeUsers();
+  const { router } = build(users);
+  await withServer(router, 7, async ({ post }) => {
+    await post('/start', { purpose: 'enable' });
+    assert.strictEqual((await post('/confirm', { code: '123456' })).status, 200);
+    assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
+  });
+});
+
+async function postPassword(router, userId, body) {
+  let out;
+  await withServer(router, userId, async ({ base }) => {
+    const r = await fetch(base.replace('/2fa', '/password'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    out = { status: r.status, json: await r.json() };
+  });
+  return out;
+}
+
+test('change password: 401 signed out; rules, match and current password checked', async () => {
+  const users = fakeUsers();
+  const { router } = build(users);
+  assert.strictEqual((await postPassword(router, null, {})).status, 401);
+  const weak = await postPassword(router, 7, { current: 'pw', password: 'short', confirm: 'short' });
+  assert.strictEqual(weak.status, 400);
+  assert.ok(weak.json.fields.password);
+  const mismatch = await postPassword(router, 7, { current: 'pw', password: 'NewPass-123', confirm: 'NewPass-124' });
+  assert.ok(mismatch.json.fields.confirm);
+  const wrong = await postPassword(router, 7, { current: 'nope', password: 'NewPass-123', confirm: 'NewPass-123' });
+  assert.strictEqual(wrong.status, 400);
+  assert.strictEqual(wrong.json.code, 'wrong_password');
+  assert.strictEqual(users.state.attempts, 1, 'wrong current password counts towards the lock');
+  assert.strictEqual(users.state.password_hash, 'hash:pw', 'unchanged');
+  assert.strictEqual(router.swept.length, 0);
+});
+
+test('change password: success re-hashes, resets attempts and signs out other devices', async () => {
+  const users = fakeUsers();
+  const { router } = build(users);
+  const ok = await postPassword(router, 7, { current: 'pw', password: 'NewPass-123', confirm: 'NewPass-123' });
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(users.state.password_hash, 'hash:NewPass-123');
+  assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
+  assert.ok(users.state.calls.filter((c) => c.name === 'setPasswordHash').every((c) => c.args[0] === 7));
+});
+
+test('change password: locked accounts and Google-only accounts are refused', async () => {
+  const locked = fakeUsers();
+  locked.state.lockedUntil = new Date(Date.now() + 60000);
+  assert.strictEqual((await postPassword(build(locked).router, 7, { current: 'pw', password: 'NewPass-123', confirm: 'NewPass-123' })).status, 429);
+  const google = fakeUsers({ passwordHash: null });
+  const r = await postPassword(build(google).router, 7, { current: 'x', password: 'NewPass-123', confirm: 'NewPass-123' });
+  assert.strictEqual(r.json.code, 'no_password');
 });
 
 (async () => {

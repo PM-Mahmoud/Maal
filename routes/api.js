@@ -906,6 +906,51 @@ router.patch('/v1/profile', async (req, res) => {
   }
 });
 
+// ─── Settings → Financial profile (Figma page 20) ─────────────────────────
+// Seven sections that personalise HelloMaal AI's answers. Pure rules in
+// lib/financial-profile.js; storage is existing user_profiles columns plus
+// onboarding_data (no schema change). Scoped to the session user.
+async function financialProfileState(userId) {
+  const fpLib = require('../lib/financial-profile');
+  const { getProfileByUserId } = require('../db/profiles');
+  const [row, risk] = await Promise.all([
+    getProfileByUserId(userId),
+    require('../db/risk-profile').getRiskProfile(userId).catch(() => ({ riskProfile: null })),
+  ]);
+  const result = require('../lib/risk-profile').toClient(risk && risk.riskProfile);
+  return fpLib.readModel(row, { riskDone: !!result, riskLabel: result ? result.label : null });
+}
+
+router.get('/v1/financial-profile', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    res.json(await financialProfileState(req.session.userId));
+  } catch (e) {
+    console.error('/api/v1/financial-profile GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your financial profile.' });
+  }
+});
+
+router.put('/v1/financial-profile/:section', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const fpLib = require('../lib/financial-profile');
+  const section = String(req.params.section || '');
+  if (!fpLib.EDITABLE.includes(section)) return res.status(404).json({ error: 'Unknown section.' });
+  const { cols, top, fp, errors } = fpLib.validateSection(section, req.body || {});
+  if (Object.keys(errors).length) return res.status(400).json({ error: Object.values(errors)[0], fields: errors });
+  try {
+    const { getProfileByUserId, patchProfile } = require('../db/profiles');
+    const current = await getProfileByUserId(req.session.userId);
+    const od = current && current.onboarding_data && typeof current.onboarding_data === 'object' ? current.onboarding_data : {};
+    const merged = fpLib.mergeSection(od.financial_profile, section, fp, new Date().toISOString());
+    await patchProfile(req.session.userId, { ...cols, ...top }, { financialProfile: merged });
+    res.json(await financialProfileState(req.session.userId));
+  } catch (e) {
+    console.error('/api/v1/financial-profile PUT error:', safeError(e));
+    res.status(500).json({ error: 'Could not save your details.' });
+  }
+});
+
 // ─── Net-worth snapshots (real history for the dashboard tiles/charts) ─────
 // GET /api/v1/snapshots?days=N → oldest-first immutable daily series.
 // Capture is performed by the authenticated daily cron sweep, never by reads.

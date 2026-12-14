@@ -60,7 +60,7 @@ async function loadTasks(): Promise<OnboardingTask[]> {
       done: (usage?.features?.advisor_messages?.used ?? 0) > 0,
     },
     {
-      id: "invite", label: "Invite friends", cta: "Share your link", href: "/app/billing",
+      id: "invite", label: "Invite friends", cta: "Share your link", href: "/app/settings/refer",
       blurb: "When 3 friends become members, your next yearly renewal drops to the first-year price.",
       done: (refs?.signedUp ?? 0) > 0,
     },
