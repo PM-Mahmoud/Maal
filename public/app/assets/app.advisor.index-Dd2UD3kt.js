@@ -1,1 +1,0 @@
-import{u as s,az as t,j as r,aA as n}from"./index-M0qOTVLi.js";function i(){const e=s(),{panel:o}=t.useSearch();return r.jsx(n,{variant:"page",openMemory:o==="personalise",activeId:null,onSelect:a=>{a&&e({to:"/app/advisor/$threadId",params:{threadId:a}})}})}export{i as component};
