@@ -168,7 +168,6 @@ const EXTRA_TITLES: { prefix: string; title: string }[] = [
   { prefix: "/app/marketplace", title: "Marketplace" },
   { prefix: "/app/research", title: "Research" },
   { prefix: "/app/radar", title: "Radar" },
-  { prefix: "/app/onboarding", title: "Get started" },
 ];
 
 /**

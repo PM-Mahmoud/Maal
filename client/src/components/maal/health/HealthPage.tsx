@@ -593,7 +593,7 @@ const CHECK_LINK: Record<string, { to: string; search?: Record<string, string>; 
   "wealth:inputs": { to: "/app/settings/financial-profile", search: { section: "income_tax" }, label: "Add details" },
   "protection:cover": { to: "/app/settings/financial-profile", search: { section: "insurance" }, label: "Update insurance" },
   "protection:health": { to: "/app/settings/financial-profile", search: { section: "insurance" }, label: "Update insurance" },
-  "protection:setup": { to: "/app/onboarding", label: "Finish set-up" },
+  "protection:setup": { to: "/app/settings/financial-profile", label: "Finish set-up" },
 };
 
 function CheckRow({ check, part, retirementAge, onSaved }: { check: PartCheck; part: string; retirementAge: number | null; onSaved: () => void }) {

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DashboardOffer } from "@/components/maal/subscribe";
+import { JoinPopup, TrialBanner } from "@/components/maal/checkout/MembershipPrompts";
 import { SavedWidgets } from "@/components/maal/dashboard/SavedWidgets";
 import { filteredTotals } from "../../../../../shared/home-accounts.mjs";
 import { AccountsTab } from "./AccountsTab";
@@ -30,10 +30,11 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
 
   return (
     <div className="mh hp">
-      {/* Membership offer overlay (trial users only; never stacks with the paywall). */}
-      <DashboardOffer />
+      {/* Join pop-up (Figma 505:3790): trial only, never with the paywall. */}
+      <JoinPopup />
       <div className="mh-page">
         <HomeHeader name={data.name} tab={tab} />
+        <TrialBanner />
         {tab === "accounts" ? (
           <AccountsTab accounts={data.accounts} hiddenAccounts={data.hiddenAccounts} snapshots={data.snapshots}
             loading={data.loading} error={data.errors.accounts} onRefresh={() => void data.reload()} />

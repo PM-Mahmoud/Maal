@@ -857,7 +857,8 @@ app.get('/api/v1/usage', (req, res) => res.json({
     const offer = { firstYear: m.formatAud(m.MEMBERSHIP.firstYearCents), renewal: m.formatAud(m.MEMBERSHIP.yearCents), line: m.offerLine() };
     if (state === 'member') return { plan: 'member', basePlan: 'member', paid: true, paywalled: false, trial: null, offer };
     if (state === 'ended') return { plan: 'free', basePlan: 'free', paid: false, paywalled: true, trial: { active: false, endsAt: null, daysLeft: 0 }, offer };
-    return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: null, daysLeft: 9 }, offer };
+    if (state === 'new') return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: new Date(Date.now() + 14 * 86400000).toISOString(), daysLeft: 14 }, offer };
+    return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: new Date(Date.now() + 9 * 86400000).toISOString(), daysLeft: 9 }, offer };
   })(),
   period: '2026-11', resetsOn: '2026-12-01',
   features: {

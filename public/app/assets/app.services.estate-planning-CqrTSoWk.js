@@ -1,0 +1,1 @@
+import{br as e,j as s,bs as a}from"./index-BPSYu-fy.js";function o(){const{tab:t}=e.useSearch();return s.jsx(a,{tab:t??"overview"})}export{o as component};

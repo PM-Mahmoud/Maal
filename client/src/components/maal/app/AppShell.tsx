@@ -13,6 +13,7 @@ import { DesktopTopBar, MobileTabBar, MobileTopBar } from "./TopBar";
 import { AddAccountHost } from "@/components/maal/accounts/AddAccountDialog";
 import { OPEN_FEEDBACK_EVENT, OPEN_SUPPORT_EVENT } from "./SettingsMenu";
 import { ShellPanels } from "./ShellPanels";
+import { MembershipGate } from "@/components/maal/checkout/MembershipPrompts";
 export { BetaBadge } from "./BetaBadge";
 export { OPEN_SUPPORT_EVENT, OPEN_FEEDBACK_EVENT };
 export { SUPPORT_EMAIL } from "./ShellPanels";
@@ -49,7 +50,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="as-shell-body flex-1 min-w-0 flex flex-col">
         {!isHome && <DesktopTopBar showAi />}
         <MobileTopBar />
-        <main className="mh-main flex-1 min-w-0"><SectionTabs /><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></main>
+        <main className="mh-main flex-1 min-w-0">
+          {/* Paywall once the trial ends unpaid (Figma 505:4288); Settings stays open. */}
+          <MembershipGate><SectionTabs /><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></MembershipGate>
+        </main>
         <AiHost />
         <footer className="mh-app-footer mh-gutter-x border-t border-[var(--mh-line)] py-4">
           <Disclaimer variant="inline" />

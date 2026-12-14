@@ -109,5 +109,22 @@ test('unknown plan, expired or missing session → invalid', () => {
   assert.strictEqual(billing.classifySession({}, 42), 'invalid');
 });
 
+
+console.log('\nsubscribe flow: "Paid today" on the success screen');
+
+test('paidTodayLabel prints the AUD amount Stripe charged', () => {
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 499, currency: 'aud' }), '$4.99');
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 4999, currency: 'AUD' }), '$49.99');
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 0, currency: 'aud' }), '$0.00');
+});
+
+test('paidTodayLabel never invents an amount', () => {
+  assert.strictEqual(billing.paidTodayLabel(null), null);
+  assert.strictEqual(billing.paidTodayLabel({ currency: 'aud' }), null);
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 499, currency: 'usd' }), null);
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 4.99, currency: 'aud' }), null);
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: -1, currency: 'aud' }), null);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
