@@ -1,98 +1,66 @@
 <%
-  // Code entry — v2. One generic screen for every 6-digit code step:
-  //   purpose 'verify' — confirming a new account's email (sign-up)
-  //   purpose 'login'  — passwordless sign-in or email two-factor at sign-in
-  // A future authenticator-app (TOTP) step can reuse it by passing its own
-  // heading / subtitle / action / submitLabel and resend:false.
-  // Locals: email, error, purpose, and the optional overrides above.
+  // 6-digit code entry (Figma page 15: Verify email 74:473, Two-step sign-in 74:695,
+  // Two-step wrong code 74:907). One screen for every emailed code:
+  //   purpose 'verify'    confirming a new account's email
+  //   purpose 'signup'    sign-up code (copy never says whether the address has an account)
+  //   purpose 'login'     passwordless sign-in code
+  //   purpose 'twofactor' email two-step sign-in after the password
+  // Locals: email, maskedEmail, error, purpose, plus optional overrides heading, subtitle,
+  // action, submitLabel, resend:false (for a future authenticator-app step).
   const purpose = locals.purpose || 'verify';
-  const isLogin = purpose === 'login';
-  const heading = locals.heading || (isLogin ? 'Enter your sign-in code' : 'Check your email');
-  const submitLabel = locals.submitLabel || (isLogin ? 'Sign in' : 'Verify email');
+  const email = locals.email || '';
+  const masked = locals.maskedEmail || email;
+  const COPY = {
+    verify: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
+    signup: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
+    login: { icon: 'key-round', back: ['Back to log in', '/login'], heading: 'Check your email', submit: 'Log in' },
+    twofactor: { icon: 'shield-check', back: ['Use a different account', '/login'], heading: 'Confirm it’s you', submit: 'Log in' },
+  };
+  const c = COPY[purpose] || COPY.verify;
+  const heading = locals.heading || c.heading;
+  const submitLabel = locals.submitLabel || c.submit;
   const action = locals.action || '/verify-email';
   const allowResend = locals.resend !== false;
-  const email = locals.email || '';
-%><!DOCTYPE html>
-<html lang="en">
-<head>
-<%- include('partials/v2-head', { title: heading }) %>
-</head>
-<body class="v2 v2-focus-page">
-<%- include('partials/v2-focus-header', { back: locals.back || '/login' }) %>
-  <main class="v2-focus">
-    <div class="v2-focus-inner">
-      <%- include('partials/v2-icon', { name: locals.icon || (isLogin ? 'shield' : 'mail') }) %>
-      <h1><%= heading %></h1>
-      <p class="v2-focus-sub">
-        <% if (locals.subtitle) { %><%= subtitle %>
-        <% } else { %>We sent a 6-digit code to <strong><%= email %></strong>. <%= isLogin ? 'Enter it below to sign in.' : 'Enter it below to confirm your email.' %> It expires in 10 minutes.<% } %>
-      </p>
+  const hasError = !!locals.error;
+%><%- include('partials/hm-auth-top', { title: heading, mobileLink: { label: 'Log in', href: '/login' } }) %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <a class="ha-inline-back" href="<%= locals.back || c.back[1] %>"><%- include('partials/hm-icon', { name: 'arrow-left', size: 16 }) %><%= c.back[0] %></a>
+        <span class="ha-tile"><%- include('partials/hm-icon', { name: c.icon }) %></span>
+        <h1 class="ha-h1" id="ha-title"><%= heading %></h1>
+        <p class="ha-sub">
+          <% if (locals.subtitle) { %><%= subtitle %>
+          <% } else if (purpose === 'twofactor') { %>Two-step sign-in is on for your account. We sent a 6-digit code to <strong><%= masked %></strong>.
+          <% } else if (purpose === 'login') { %>If there’s a HelloMaal account for <strong><%= email %></strong>, we’ve sent it a 6-digit sign-in code. It expires in 10 minutes.
+          <% } else if (purpose === 'signup') { %>If there’s an account to set up for <strong><%= email %></strong>, we’ve emailed a 6-digit code. Enter it below, or log in if your account is already verified.
+          <% } else { %>We sent a 6-digit code to <strong><%= email %></strong>. It expires in 10 minutes.<% } %>
+        </p>
+      </div>
 
-      <% if (locals.error) { %><div class="v2-alert" role="alert"><%= error %></div><% } %>
-
-      <form method="POST" action="<%= action %>" id="otp-form" class="v2-focus-form">
+      <form method="POST" action="<%= action %>" id="otp-form" novalidate>
         <input type="hidden" name="email" value="<%= email %>">
         <input type="hidden" name="code" id="code-hidden">
-        <div class="v2-otp" data-otp data-target="code-hidden" role="group" aria-label="6-digit code">
-          <% for (let i = 0; i < 6; i++) { %><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="<%= i === 0 ? 6 : 1 %>" <%- i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"' %> aria-label="Digit <%= i + 1 %>"><% } %>
+        <div class="ha-field">
+          <p class="ha-label" id="otp-label">6-digit code</p>
+          <div class="ha-code<%= hasError ? ' is-error' : '' %>" data-otp data-target="code-hidden" role="group" aria-labelledby="otp-label"<% if (hasError) { %> aria-describedby="otp-error"<% } %>>
+            <% for (let i = 0; i < 6; i++) { %><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="<%= i === 0 ? 6 : 1 %>" <%- i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"' %> aria-label="Digit <%= i + 1 %>"<% if (hasError) { %> aria-invalid="true"<% } %>><% } %>
+          </div>
+          <% if (hasError) { %><p class="ha-hint is-error" id="otp-error" role="alert"><%- include('partials/hm-icon', { name: 'circle-alert', size: 16 }) %><span><%= error %></span></p><% } %>
         </div>
-        <div class="v2-focus-actions"><button type="submit" class="v2-btn v2-btn-ink" id="otp-submit" disabled><%= submitLabel %></button></div>
+        <button type="submit" class="hs-btn hs-btn-primary" id="otp-submit" disabled><%= submitLabel %></button>
       </form>
 
       <% if (allowResend) { %>
-      <p class="v2-switch" id="resend-row" data-email="<%= email %>">
-        <span id="resend-timer">You can resend the code in <span id="countdown">60</span>s</span>
-        <button type="button" class="v2-linkbtn" id="btn-resend" hidden>Resend code</button>
-        <span id="resend-status" class="v2-status" aria-live="polite"></span>
+      <p class="ha-resend" id="resend-row" data-email="<%= email %>" data-wait="<%= hasError ? 0 : 60 %>">
+        <span id="resend-timer"><%- include('partials/hm-icon', { name: 'clock', size: 16 }) %> You can resend the code in <span id="countdown">60</span> s</span>
+        <span id="resend-ready" hidden>Didn’t get it? <button type="button" class="ha-link" id="btn-resend">Resend code</button></span>
+        <span id="resend-status" class="ha-status" aria-live="polite"></span>
       </p>
       <% } %>
-    </div>
-  </main>
-<%- include('partials/v2-focus-footer') %>
-  <script nonce="<%= locals.cspNonce || '' %>" src="/js/v2-auth.js"></script>
-  <script nonce="<%= locals.cspNonce || '' %>">
-  (function () {
-    var submit = document.getElementById('otp-submit');
-    var boxes = window.MaalAuth.otpBoxes(document.querySelector('[data-otp]'), function (code) {
-      submit.disabled = code.length < 6;
-    });
-    document.getElementById('otp-form').addEventListener('submit', function () {
-      submit.disabled = true;
-    });
-
-    var row = document.getElementById('resend-row');
-    var email = row ? row.getAttribute('data-email') : '';
-    function post(url) {
-      return fetch(url, {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email })
-      }).then(function (r) { return r.json().catch(function () { return {}; }); });
-    }
-
-    if (row) {
-      var seconds = 60;
-      var timer = document.getElementById('resend-timer');
-      var countdown = document.getElementById('countdown');
-      var resend = document.getElementById('btn-resend');
-      var status = document.getElementById('resend-status');
-      var tick = setInterval(function () {
-        seconds--;
-        countdown.textContent = seconds;
-        if (seconds <= 0) { clearInterval(tick); timer.hidden = true; resend.hidden = false; }
-      }, 1000);
-      resend.addEventListener('click', function () {
-        resend.disabled = true;
-        status.textContent = 'Sending…';
-        post('/resend-otp').then(function (d) {
-          status.textContent = d.ok ? 'New code sent.' : (d.error || 'Couldn’t send. Try again shortly.');
-          setTimeout(function () { resend.disabled = false; status.textContent = ''; }, d.ok ? 30000 : 3000);
-        }).catch(function () { status.textContent = 'Couldn’t send. Try again shortly.'; resend.disabled = false; });
-      });
-    }
-
-    boxes.focus();
-  })();
-  </script>
-</body>
-</html>
+      <% if (purpose === 'verify' || purpose === 'signup') { %>
+      <p class="ha-fine">Can’t find it? Check your spam or promotions folder. The code comes from HelloMaal.</p>
+      <% } else { %>
+      <p class="ha-fine">HelloMaal will never ask for this code by phone or text.</p>
+      <% } %>
+    </section>
+<%- include('partials/hm-auth-bottom', { scripts: ['/js/hm-auth.js'] }) %>

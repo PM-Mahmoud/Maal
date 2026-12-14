@@ -7,6 +7,7 @@ const waitlist = require('./waitlist-access');
 const { onSignup } = require('./referrals');
 const { sendOtpEmail } = require('./auth-otp-email');
 const { sendEmail } = require('./email');
+const { existingAccountEmail } = require('./auth-emails');
 const { safeError } = require('../lib/safe-log');
 
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -34,11 +35,7 @@ async function requestSignup(req, { email, name, password }) {
   }
 
   if (user.email_verified) {
-    sendEmail({
-      to: user.email,
-      subject: 'Continue to HelloMaal',
-      text: 'This address already has a HelloMaal account. Sign in or request a reset link from the HelloMaal sign-in page. If you did not request this email, you can ignore it.',
-    }).catch(error => console.error('[signup] Existing account email failed:', safeError(error)));
+    sendEmail({ to: user.email, ...existingAccountEmail() }).catch(error => console.error('[signup] Existing account email failed:', safeError(error)));
   } else {
     const code = String(randomInt(100000, 1000000));
     await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS));

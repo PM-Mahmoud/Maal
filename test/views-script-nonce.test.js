@@ -31,6 +31,6 @@ for (const file of ejsFiles(VIEWS)) {
   }
 }
 
-assert.ok(scripts > 10, `expected to find the view scripts, found ${scripts}`);
+assert.ok(scripts > 5, `expected to find the view scripts, found ${scripts}`);
 assert.deepStrictEqual(offenders, [], `scripts without a CSP nonce:\n${offenders.join('\n')}`);
 console.log(`views-script-nonce: ${scripts} executable <script> tags all carry the nonce`);

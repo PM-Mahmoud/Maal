@@ -1,29 +1,23 @@
 <%
-  // Email-link verification result — v2. (Legacy: today's sign-up confirms
-  // with a 6-digit code on auth-verify-otp.ejs.) Locals: success, error.
-%><!DOCTYPE html>
-<html lang="en">
-<head>
-<%- include('partials/v2-head', { title: locals.success ? 'Email confirmed' : 'Verification failed' }) %>
-</head>
-<body class="v2 v2-focus-page">
-<%- include('partials/v2-focus-header', { back: null }) %>
-  <main class="v2-focus">
-    <div class="v2-focus-inner">
-      <% if (locals.success) { %>
-        <%- include('partials/v2-icon', { name: 'check' }) %>
-        <h1>Email confirmed</h1>
-        <p class="v2-focus-sub">Thanks — your email is confirmed. Head to your dashboard to see where you stand.</p>
-        <div class="v2-focus-actions"><a href="/app" class="v2-btn v2-btn-ink">Go to dashboard</a></div>
-      <% } else { %>
-        <%- include('partials/v2-icon', { name: 'cross' }) %>
-        <h1>Verification failed</h1>
-        <p class="v2-focus-sub"><%= locals.error || 'This link is invalid or has expired.' %></p>
-        <div class="v2-focus-actions"><a href="/login" class="v2-btn v2-btn-ink">Back to sign in</a></div>
-        <p class="v2-switch">New to HelloMaal? <a href="/signup">Create an account</a></p>
-      <% } %>
-    </div>
-  </main>
-<%- include('partials/v2-focus-footer') %>
-</body>
-</html>
+  // Email-link verification result (legacy links; today's sign-up confirms with a
+  // 6-digit code on auth-verify-otp.ejs). Locals: success, error.
+%><%- include('partials/hm-auth-top', { title: locals.success ? 'Email confirmed' : 'This link has expired', mobileLink: { label: 'Log in', href: '/login' } }) %>
+    <section class="ha-card" aria-labelledby="ha-title">
+<% if (locals.success) { %>
+      <div class="ha-head">
+        <span class="ha-tile"><%- include('partials/hm-icon', { name: 'circle-check' }) %></span>
+        <h1 class="ha-h1" id="ha-title">Email confirmed</h1>
+        <p class="ha-sub">Thanks, your email is confirmed. Head to HelloMaal to see where you stand.</p>
+      </div>
+      <a href="/app" class="hs-btn hs-btn-primary">Open HelloMaal</a>
+<% } else { %>
+      <div class="ha-head">
+        <span class="ha-tile"><%- include('partials/hm-icon', { name: 'clock' }) %></span>
+        <h1 class="ha-h1" id="ha-title">This link has expired</h1>
+        <p class="ha-sub"><%= locals.error || 'This link is invalid or has expired.' %></p>
+      </div>
+      <a href="/login" class="hs-btn hs-btn-primary">Back to log in</a>
+      <p class="ha-small">New to HelloMaal? <a class="ha-link" href="/signup">Create an account</a></p>
+<% } %>
+    </section>
+<%- include('partials/hm-auth-bottom') %>

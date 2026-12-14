@@ -1,0 +1,47 @@
+<%# Access screens shell, top half (Figma pages 13, 15, 16, 17: Forest panel 600px + form column).
+    Pair with hm-auth-bottom. Locals: title, topLink { prefix, label, href } (desktop top bar, right),
+    mobileLink { label, href } (mobile Forest header, right), noBack (hide "Back to home"). %>
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F8F9F6">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <title><%= title %> | HelloMaal</title>
+  <script src="/js/public-theme.js" nonce="<%= locals.cspNonce || '' %>"></script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin-wght-normal.woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/hm/site.css">
+  <link rel="stylesheet" href="/css/hm/auth.css">
+</head>
+<body class="hm-site">
+<div class="ha">
+  <aside class="ha-panel">
+    <div class="hl-guilloche" aria-hidden="true"></div>
+    <div class="ha-panel-inner">
+      <div class="ha-panel-head">
+        <a href="/" class="ha-brand" aria-label="HelloMaal home"><%- include('v2-logo', { height: 32 }) %></a>
+        <% if (locals.mobileLink) { %><a class="ha-mobile-link" href="<%= mobileLink.href %>"><%= mobileLink.label %></a><% } %>
+      </div>
+      <div class="ha-pitch">
+        <p class="ha-eyebrow">Your interest-free finance ecosystem</p>
+        <p class="ha-pitch-h">See what you own and owe, in one place.</p>
+        <ul class="ha-features">
+          <li class="ha-feature"><span class="ha-feature-tile"><%- include('hm-icon', { name: 'wallet' }) %></span><div><strong>Everything in one view</strong><span>Accounts, super, property and debts, side by side.</span></div></li>
+          <li class="ha-feature"><span class="ha-feature-tile"><%- include('hm-icon', { name: 'gauge' }) %></span><div><strong>Your free HelloMaal Score</strong><span>A clear read on where you stand, out of 100.</span></div></li>
+          <li class="ha-feature"><span class="ha-feature-tile"><%- include('hm-icon', { name: 'shield' }) %></span><div><strong>Read-only by design</strong><span>HelloMaal can see your balances, but it can’t move your money.</span></div></li>
+        </ul>
+      </div>
+      <p class="ha-panel-copy">© <%= new Date().getFullYear() %> HelloMaal Pty Ltd</p>
+    </div>
+  </aside>
+  <main class="ha-main">
+    <div class="ha-top">
+      <% if (!locals.noBack) { %><a class="ha-back" href="/"><%- include('hm-icon', { name: 'arrow-left', size: 16 }) %>Back to home</a><% } else { %><span></span><% } %>
+      <% if (locals.topLink) { %><p class="ha-top-link"><%= topLink.prefix %> <a class="ha-link" href="<%= topLink.href %>"><%= topLink.label %></a></p><% } %>
+    </div>
+    <div class="ha-spacer"></div>

@@ -175,8 +175,15 @@ router.get('/auth/google/link-required', (req, res) => {
   if (!req.session.pendingGoogleLink) return res.redirect('/login');
   res.render('auth-google-link', {
     email: req.session.pendingGoogleLink.email,
+    error: req.query.error ? 'That password isn’t right. Try again, or reset your password.' : null,
     layout: false, // full document; 'layout' here used to render the old landing page instead
   });
+});
+
+// Cancel on the link screen: forget the pending Google profile.
+router.post('/auth/google/link-cancel', (req, res) => {
+  delete req.session.pendingGoogleLink;
+  req.session.save(() => res.redirect(303, '/login'));
 });
 
 module.exports = router;

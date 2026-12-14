@@ -1,0 +1,11 @@
+<%# Access screens shell, bottom half. Pair with hm-auth-top. Locals: scripts (array of /js paths). %>
+    <div class="ha-spacer"></div>
+    <footer class="ha-legal">
+      <p>HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
+      <p class="ha-legal-line">© <%= new Date().getFullYear() %> HelloMaal Pty Ltd<% if (locals.publicTermsUrl) { %> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a><% } %> · <a href="/security">Security</a></p>
+    </footer>
+  </main>
+</div>
+<% (locals.scripts || []).forEach(function (src) { %><script src="<%= src %>" nonce="<%= locals.cspNonce || '' %>"></script>
+<% }) %></body>
+</html>
