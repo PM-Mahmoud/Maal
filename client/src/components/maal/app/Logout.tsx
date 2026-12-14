@@ -60,7 +60,7 @@ export function LogoutIconButton() {
       disabled={pending}
       aria-label={label}
       title={label}
-      className={`grid size-7 place-items-center rounded-full hover:bg-[var(--mh-chip)] ${error ? "text-[var(--mh-bad)]" : "text-[var(--mh-muted)] hover:text-[var(--mh-bad)]"}`}
+      className={`grid size-7 place-items-center rounded-[10px] hover:bg-[var(--mh-chip)] ${error ? "text-[var(--mh-bad)]" : "text-[var(--mh-muted)] hover:text-[var(--mh-bad)]"}`}
     >
       <LogOut className="size-3.5" aria-hidden />
     </button>

@@ -1,12 +1,11 @@
-/* Google Fonts (Bricolage Grotesque, Space Grotesk, Lora, Inter) load from a
-   <link> in client/index.html, not @import here: an @import inside the bundled
+/* Fonts are self-hosted and load from a <link> to /css/fonts.css in
+   client/index.html, not @import here: an @import inside the bundled
    stylesheet is only discovered after this CSS downloads, chaining the font CSS
    behind it on every first paint. */
 @import "tailwindcss" source(none);
 @source "./";
 @import "tw-animate-css";
-@import "@fontsource-variable/geist";
-/* Retro-futurist identity (matches the hellomaal.com landing): Bricolage Grotesque display + Space Grotesk body */
+/* HelloMaal type: Lora headings and big figures, Inter for everything else (self-hosted, public/css/fonts.css). */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -16,8 +15,8 @@
  * The @theme inline block maps CSS custom properties to Tailwind utility
  * classes (e.g. --color-primary -> bg-primary, text-primary).
  *
- * The :root and .dark blocks define the actual color values (retro-futurist
- * palette, hex — matches the hellomaal.com landing).
+ * The :root and .dark blocks define the actual color values (HelloMaal
+ * palette from the signed-off Figma; DESIGN.md section 2).
  *
  * To add a new semantic color:
  * 1. Add the variable to :root (light value) and .dark (dark value)
@@ -32,8 +31,8 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
-  --font-sans: "Space Grotesk", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Space Grotesk", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Lora", Georgia, "Times New Roman", serif;
   --color-mint: var(--mint);
   --color-gold: var(--gold);
   --color-surface: var(--surface);
@@ -73,82 +72,86 @@
 }
 
 :root {
-  --radius: 0.5rem;
-  /* Maal palette - light · v2 neutrals (page #F8F9F6, white cards) — no cream (2026-11-15) */
+  /* HelloMaal design tokens, light (Figma "HelloMaal · Unified design";
+     DESIGN.md section 2). Controls use 10px corners: Tailwind's rounded-lg
+     is --radius, rounded-md 8px for nested parts. */
+  --radius: 10px;
   --background: #F8F9F6;
   --surface: #FFFFFF;
-  --foreground: #221C15;
+  --foreground: #192C26;
   --card: #FFFFFF;
-  --card-foreground: #221C15;
+  --card-foreground: #192C26;
   --popover: #FFFFFF;
-  --popover-foreground: #221C15;
-  --primary: #E4572E;
+  --popover-foreground: #192C26;
+  --primary: #192C26;
   --primary-foreground: #FFFFFF;
   --secondary: #F1F2EF;
-  --secondary-foreground: #221C15;
+  --secondary-foreground: #192C26;
   --muted: #F1F2EF;
-  --muted-foreground: #6B6152;
+  --muted-foreground: #5F6B65;
   --accent: #F1F2EF;
-  --accent-foreground: #221C15;
-  --destructive: #C0341A;
+  --accent-foreground: #192C26;
+  --destructive: #C2412D;
   --destructive-foreground: #FFFFFF;
   --border: #E4E5E2;
-  --input: #E4E5E2;
-  --ring: #E4572E;
-  --mint: #2E8B84;
-  --gold: #E7A937;
-  --chart-1: #E4572E;
-  --chart-2: #2E8B84;
-  --chart-3: #E7A937;
-  --chart-4: #C43F1B;
-  --chart-5: #34281E;
+  --input: #A3ABA6;
+  --ring: #0B6B4C;
+  --mint: #07583F;
+  --gold: #A86A12;
+  --chart-1: #07583F;
+  --chart-2: #5F7A6A;
+  --chart-3: #A86A12;
+  --chart-4: #C2412D;
+  --chart-5: #192C26;
   --sidebar: #F8F9F6;
-  --sidebar-foreground: #221C15;
-  --sidebar-primary: #E4572E;
+  --sidebar-foreground: #192C26;
+  --sidebar-primary: #192C26;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #F1F2EF;
-  --sidebar-accent-foreground: #221C15;
+  --sidebar-accent-foreground: #192C26;
   --sidebar-border: #E4E5E2;
-  --sidebar-ring: #E4572E;
+  --sidebar-ring: #0B6B4C;
 }
 
 .dark {
-  /* Retro-dark (derived from the retro auth pages' dark scheme) */
-  --background: #0B0D12;
-  --surface: #13161B;
-  --foreground: #F4F4F2;
-  --card: #13161B;
-  --card-foreground: #F4F4F2;
-  --popover: #13161B;
-  --popover-foreground: #F4F4F2;
-  --primary: #F0754B;
-  --primary-foreground: #1C1710;
-  --secondary: #1D2127;
-  --secondary-foreground: #F4F4F2;
-  --muted: #1D2127;
-  --muted-foreground: #C3B79E;
-  --accent: #1D2127;
-  --accent-foreground: #F4F4F2;
-  --destructive: #F0754B;
-  --destructive-foreground: #1C1710;
-  --border: #262A31;
-  --input: #262A31;
-  --ring: #F0754B;
-  --mint: #4DB6AC;
-  --gold: #E7A937;
-  --chart-1: #F0754B;
-  --chart-2: #4DB6AC;
-  --chart-3: #E7A937;
-  --chart-4: #E4572E;
-  --chart-5: #C3B79E;
-  --sidebar: #0B0D12;
-  --sidebar-foreground: #F4F4F2;
-  --sidebar-primary: #F0754B;
-  --sidebar-primary-foreground: #1C1710;
-  --sidebar-accent: #1D2127;
-  --sidebar-accent-foreground: #F4F4F2;
-  --sidebar-border: #262A31;
-  --sidebar-ring: #F0754B;
+  /* Dark values: theme-dark.css (:root.dark) holds the full palette and
+     outranks this block. These are the same values for any page that loads
+     globals.css without it. */
+  --background: #0B110F;
+  --surface: #121A17;
+  --foreground: #F2F5F3;
+  --card: #121A17;
+  --card-foreground: #F2F5F3;
+  --popover: #1F2A26;
+  --popover-foreground: #F2F5F3;
+  --primary: #F2F5F3;
+  --primary-foreground: #0F1A16;
+  --secondary: #19231F;
+  --secondary-foreground: #F2F5F3;
+  --muted: #19231F;
+  --muted-foreground: #A9B5AF;
+  --accent: #19231F;
+  --accent-foreground: #F2F5F3;
+  --destructive: #F08C78;
+  --destructive-foreground: #0F1A16;
+  --border: #24302B;
+  --input: #7E8B85;
+  --ring: #DCE4DE;
+  --mint: #DCE4DE;
+  --gold: #E8B45C;
+  --chart-1: #DCE4DE;
+  --chart-2: #79A08A;
+  --chart-3: #E8B45C;
+  --chart-4: #F08C78;
+  --chart-5: #A9B5AF;
+  --sidebar: #0B110F;
+  --sidebar-foreground: #F2F5F3;
+  --sidebar-primary: #F2F5F3;
+  --sidebar-primary-foreground: #0F1A16;
+  --sidebar-accent: #19231F;
+  --sidebar-accent-foreground: #F2F5F3;
+  --sidebar-border: #24302B;
+  --sidebar-ring: #DCE4DE;
 }
 
 /* Match the light app canvas before the shell's route styles finish loading.
@@ -163,7 +166,10 @@ html[data-app-page]:not(.dark) {
   }
 
   html {
-    background-color: #020109;
+    background-color: #F8F9F6;
+  }
+  html.dark {
+    background-color: #0B110F;
   }
 
   html[data-app-page] {
@@ -179,10 +185,11 @@ html[data-app-page]:not(.dark) {
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Lora headings are regular weight, never bold (DESIGN.md section 3). */
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.03em;
-    font-weight: 800;
+    letter-spacing: -0.01em;
+    font-weight: 400;
   }
 }
 
@@ -283,7 +290,9 @@ html[data-app-page]:not(.dark) {
       transparent 100%
     );
     transform: translateX(-120%) skewX(-12deg);
-    animation: maal-shimmer 3.8s ease-in-out 1.2s infinite;
+    /* No looping decorative motion (DESIGN.md section 8): the sheen is off. */
+    animation: none;
+    display: none;
     pointer-events: none;
     z-index: 1;
   }
@@ -299,41 +308,37 @@ html[data-app-page]:not(.dark) {
   }
   .shimmer-overlay > * { position: relative; z-index: 2; }
 
-  .ring-pulse { animation: maal-ring-pulse 3.2s ease-in-out infinite; border-radius: 9999px; }
+  /* Decorative pulse retired: no looping motion. Kept as a no-op class. */
+  .ring-pulse { border-radius: 9999px; }
 
   /* Hover glow — neutral surface lift */
   .hover-lift {
-    transition: transform 400ms cubic-bezier(.2,.7,.2,1), box-shadow 400ms ease, border-color 400ms ease;
+    transition: transform .15s cubic-bezier(.2,0,0,1), box-shadow .15s cubic-bezier(.2,0,0,1), border-color .15s cubic-bezier(.2,0,0,1);
     will-change: transform;
   }
   .hover-lift:hover {
     transform: translateY(-2px);
-    box-shadow: 0 24px 48px -28px rgba(14,14,16,0.18), 0 0 0 1px rgba(18,181,166,0.12);
+    box-shadow: 0 12px 32px -8px rgba(25,44,38,0.08);
   }
   .dark .hover-lift:hover {
-    box-shadow: 0 24px 48px -24px rgba(0,0,0,0.6), 0 0 0 1px rgba(45,212,196,0.18);
+    box-shadow: none;
   }
 
   /* Hover glow — glossy dark surface */
   .hover-glow {
-    transition: transform 500ms cubic-bezier(.2,.7,.2,1), box-shadow 500ms ease, filter 500ms ease;
+    transition: transform .15s cubic-bezier(.2,0,0,1);
     will-change: transform;
   }
   .hover-glow:hover {
-    transform: translateY(-3px);
-    filter: saturate(1.08) brightness(1.04);
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.10),
-      0 40px 70px -30px rgba(0,0,0,0.55),
-      0 0 0 1px rgba(255,255,255,0.06),
-      0 0 60px -10px rgba(18,181,166,0.18);
+    /* Nothing glows (DESIGN.md section 1): a small lift only. */
+    transform: translateY(-2px);
   }
 
   /* Scroll reveal — triggered by .is-visible (IntersectionObserver) */
   .reveal {
     opacity: 0;
-    transform: translateY(14px);
-    transition: opacity 700ms cubic-bezier(.2,.7,.2,1), transform 700ms cubic-bezier(.2,.7,.2,1);
+    transform: translateY(8px);
+    transition: opacity .3s cubic-bezier(.2,0,0,1), transform .3s cubic-bezier(.2,0,0,1);
     will-change: opacity, transform;
   }
   .reveal.is-visible { opacity: 1; transform: translateY(0); }
@@ -360,8 +365,8 @@ html[data-app-page]:not(.dark) {
   .border-mint\/30 { border-color: color-mix(in oklab, var(--mint) 30%, transparent); }
   .text-gold       { color: var(--gold); }
   .text-gradient-mint {
-    background: linear-gradient(90deg, var(--mint), #5FE3D1);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+    /* Gradient text retired: plain accent. */
+    color: var(--mint);
   }
   .eyebrow-bullet  { font-size: .75rem; font-weight: 500; text-transform: uppercase;
                      letter-spacing: .12em; color: var(--mint); }
@@ -371,12 +376,12 @@ html[data-app-page]:not(.dark) {
                      0 8px 30px -12px color-mix(in oklab, var(--mint) 40%, transparent); }
   .dot-pulse       { animation: dot-pulse 1.6s ease-in-out infinite; }
   .pill-group-item {
-    border-radius: 9999px; padding: .25rem .6rem; font-weight: 500;
+    border-radius: 10px; padding: .25rem .6rem; font-weight: 500;
     background-color: var(--secondary); color: var(--muted-foreground);
     transition: background-color .15s ease, color .15s ease;
   }
   .pill-group-item-active {
-    background-color: var(--mint); color: #fff; border-color: transparent;
+    background-color: var(--primary); color: var(--primary-foreground); border-color: transparent;
   }
 }
 @keyframes dot-pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
@@ -386,7 +391,7 @@ html[data-app-page]:not(.dark) {
    1. Keyboard focus ring: 2px var(--mint) + 2px offset on every
       interactive element. NOTE: in this app --accent is a cream
       surface token, so the teal accent-analogue --mint
-      (light #2E8B84 / dark #4DB6AC) is the ring color.
+      (light #07583F / dark #DCE4DE) is the ring color.
       --tw-ring-* are zeroed under :focus-visible so shadcn's
       ring-1 utilities don't double up with this outline; element
       box-shadows (retro hard shadows) are untouched. Rules are
@@ -407,7 +412,7 @@ html[data-app-page]:not(.dark) {
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible,
 [tabindex]:focus-visible, [role="button"]:focus-visible, [role="link"]:focus-visible,
 [role="checkbox"]:focus-visible, [role="switch"]:focus-visible, [role="tab"]:focus-visible {
-  outline: 2px solid var(--mint);
+  outline: 2px solid var(--mh-focus, var(--ring));
   outline-offset: 2px;
   --tw-ring-shadow: 0 0 #0000;
   --tw-ring-offset-shadow: 0 0 #0000;
@@ -419,4 +424,69 @@ select:focus:not(:focus-visible), textarea:focus:not(:focus-visible), [tabindex]
 
 @media (prefers-reduced-motion: reduce) {
   .dot-pulse, .animate-pulse, .animate-spin { animation: none !important; }
+}
+
+/* ============================================================
+   HelloMaal design system: shared rules (launch Stage 1, 14 Dec 2026).
+   Source: Figma Foundations + rules board "Glass and motion" (763:287);
+   DESIGN.md sections 3, 4, 6 and 8.
+   ============================================================ */
+:root {
+  --hm-radius-control: 10px;
+  --hm-dur-fast: .15s;
+  --hm-dur-base: .2s;
+  --hm-dur-max: .3s;
+  --hm-ease-in: cubic-bezier(.2, 0, 0, 1);
+  --hm-ease-out: cubic-bezier(.4, 0, 1, 1);
+}
+
+/* Big money figures: Lora Medium, tabular, −1% tracking (Number/XL, Number/L). */
+.hm-figure {
+  font-family: 'Lora', Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Liquid glass: only on layers that float over scrolling content (Ask bar,
+   tab bar, nav, stuck top bar, menus, sheets, toasts). Never on cards,
+   buttons, inputs or backgrounds. No reduced-transparency fallback: the
+   alpha values are set so text passes AA over anything (Mahmoud, 14 Dec). */
+.hm-glass, .hm-glass-elevated, .hm-glass-inverse {
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, .90);
+  box-shadow: 0 8px 28px rgba(25, 44, 38, .12);
+}
+.hm-glass { background: rgba(255, 255, 255, .90); }
+.hm-glass-elevated { background: rgba(255, 255, 255, .96); }
+.hm-glass-inverse { background: rgba(25, 44, 38, .86); color: #F2F5F3; }
+.dark .hm-glass { background: rgba(18, 26, 23, .84); }
+.dark .hm-glass-elevated { background: rgba(31, 42, 38, .95); }
+.dark .hm-glass-inverse { background: rgba(242, 245, 243, .90); color: #192C26; }
+.dark .hm-glass, .dark .hm-glass-elevated, .dark .hm-glass-inverse {
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .12);
+}
+
+/* The single app-wide Beta badge beside the logo (Figma Badge / Beta 747:287).
+   One badge for the whole app until legal sign-off; no per-feature badges. */
+.hm-beta {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px;
+  border-radius: 10px; border: 1px solid #A3ABA6; background: #DCE4DE; color: #192C26;
+  font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 500; line-height: 1;
+  letter-spacing: 0; white-space: nowrap;
+}
+.dark .hm-beta { border-color: #7E8B85; background: #26332D; color: #F2F5F3; }
+
+/* Reduce motion: everything changes instantly. No slides, scaling, parallax,
+   shimmer or smooth scrolling (DESIGN.md section 8). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }

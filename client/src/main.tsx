@@ -1,4 +1,3 @@
-import "@fontsource-variable/geist";
 import "./globals.css";
 import "./theme-dark.css";
 import "./print.css";

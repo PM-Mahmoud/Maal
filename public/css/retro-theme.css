@@ -17,45 +17,45 @@
   --surface: #FFFFFF;
   --surface-2: #F1F2EF;
   --surface-3: #E4E5E2;
-  --fg: #221C15;
-  --fg-muted: #6B6152;
-  --fg-faint: #9A8E7A;
-  --border: #E0D2B4;
-  --border-strong: #221C15;
-  --accent: #D9531F;
-  --accent-strong: #B8410F;
-  --accent-soft: #F6DCC8;
-  --accent-softer: #F8EEE0;
+  --fg: #192C26;
+  --fg-muted: #5F6B65;
+  --fg-faint: #667069;
+  --border: #E4E5E2;
+  --border-strong: #A3ABA6;
+  --accent: #07583F;
+  --accent-strong: #0B6B4C;
+  --accent-soft: #DCE4DE;
+  --accent-softer: #EEF2EF;
   --accent-bar: var(--bg);
-  --mint: #D9531F;
-  --ink: #221C15;
+  --mint: #07583F;
+  --ink: #192C26;
   --on-ink: #FFFFFF;
-  --gold: #B0740F;
-  --gold-soft: #F1E2C4;
-  --danger: #C0341A;
-  --danger-soft: #F6D9CF;
-  --font-display: 'Bricolage Grotesque', 'Geist', system-ui, sans-serif;
-  --font-body: 'Space Grotesk', 'Geist', system-ui, sans-serif;
+  --gold: #A86A12;
+  --gold-soft: #F6EBDD;
+  --danger: #C2412D;
+  --danger-soft: #FBE7E3;
+  --font-display: 'Lora', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
 }
 html[data-theme="dark"] {
-  --bg: #1C1710;
-  --surface: #26201A;
-  --surface-2: #302A22;
-  --surface-3: #3B3329;
-  --fg: #F3E9D2;
-  --fg-muted: #C3B79E;
-  --fg-faint: #8E836E;
-  --border: #3B3329;
-  --border-strong: #F3E9D2;
-  --accent: #F0754B;
-  --accent-strong: #E4572E;
-  --accent-soft: #3A2A20;
-  --accent-softer: #2C221A;
+  --bg: #0B110F;
+  --surface: #121A17;
+  --surface-2: #19231F;
+  --surface-3: #24302B;
+  --fg: #F2F5F3;
+  --fg-muted: #A9B5AF;
+  --fg-faint: #8A9791;
+  --border: #24302B;
+  --border-strong: #7E8B85;
+  --accent: #DCE4DE;
+  --accent-strong: #7FD49B;
+  --accent-soft: #26332D;
+  --accent-softer: #19231F;
   --accent-bar: var(--bg);
-  --mint: #F0754B;
-  --ink: #F3E9D2;
-  --on-ink: #1C1710;
-  --gold: #E7A937;
+  --mint: #DCE4DE;
+  --ink: #F2F5F3;
+  --on-ink: #0F1A16;
+  --gold: #E0B25C;
 }
 
 body { font-family: var(--font-body); }
@@ -82,17 +82,17 @@ body::after {
 .lv-wordmark-text { font-family: var(--font-display) !important; font-weight: 800 !important; }
 .lv-header-cta {
   background: var(--accent) !important; color: #fff !important;
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   box-shadow: 2px 2px 0 var(--ink); font-weight: 700 !important;
   text-transform: uppercase; letter-spacing: .04em;
 }
 .lv-header-login { font-weight: 700 !important; text-transform: uppercase; letter-spacing: .05em; }
 .lv-header-signup {
   background: var(--bg) !important; color: var(--ink) !important;
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   font-weight: 700 !important; text-transform: uppercase; letter-spacing: .04em;
 }
-.lv-mobile-menu a.lv-mobile-cta { background: var(--accent) !important; color: #fff !important; border: 2px solid var(--ink) !important; border-radius: 9999px !important; text-transform: uppercase; }
+.lv-mobile-menu a.lv-mobile-cta { background: var(--accent) !important; color: #fff !important; border: 2px solid var(--ink) !important; border-radius: 10px !important; text-transform: uppercase; }
 .lv-mobile-menu { border-bottom: 2px solid var(--ink) !important; background: var(--bg) !important; }
 
 /* ---- 4. Cards → chunky ink borders + hard shadows ---- */
@@ -104,13 +104,13 @@ body::after {
 }
 .ab-role { box-shadow: 3px 3px 0 var(--ink) !important; }
 .tier.featured { background: var(--surface) !important; box-shadow: 6px 6px 0 var(--ink) !important; }
-.tier-badge { background: var(--accent) !important; color: #fff !important; padding: .15rem .5rem !important; border-radius: 9999px !important; border: 1.5px solid var(--ink); }
+.tier-badge { background: var(--accent) !important; color: #fff !important; padding: .15rem .5rem !important; border-radius: 10px !important; border: 1.5px solid var(--ink); }
 .tier-check, .c-check, .sc-signal-dot--up, .sc-band-dot { color: var(--accent) !important; }
 
 /* ---- 5. Buttons → orange pills with hard shadow ---- */
 .tier-cta.solid, .ct-submit, .wl-submit, .sc-next, .sc-intro-start, .sc-email-btn {
   background: var(--accent) !important; color: #fff !important;
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   box-shadow: 2px 2px 0 var(--ink) !important;
   font-weight: 700 !important; text-transform: uppercase; letter-spacing: .04em;
   transition: transform .1s ease, box-shadow .1s ease, background .12s;
@@ -122,7 +122,7 @@ body::after {
 }
 .tier-cta.outline {
   background: var(--surface) !important; color: var(--ink) !important;
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   box-shadow: 2px 2px 0 var(--ink) !important; font-weight: 700 !important;
   text-transform: uppercase; letter-spacing: .04em;
 }
@@ -160,19 +160,19 @@ body::after {
   font-family: var(--font-display) !important; font-weight: 800 !important; letter-spacing: -0.03em;
 }
 .fw-pillar, .fw-band, .fw-faq-item, .fw-not {
-  border: 2px solid var(--ink) !important; border-radius: 14px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   box-shadow: 4px 4px 0 var(--ink) !important; background: var(--surface) !important;
 }
 .fw-cta-primary {
   background: var(--accent) !important; color: #fff !important;
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   box-shadow: 2px 2px 0 var(--ink) !important; font-weight: 700 !important;
   text-transform: uppercase; letter-spacing: .04em;
 }
 .fw-cta-primary:hover { background: var(--accent-strong) !important; transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--ink) !important; }
 .fw-cta-secondary {
   background: var(--surface) !important; color: var(--ink) !important;
-  border: 2px solid var(--ink) !important; border-radius: 9999px !important;
+  border: 2px solid var(--ink) !important; border-radius: 10px !important;
   box-shadow: 2px 2px 0 var(--ink) !important; font-weight: 700 !important;
   text-transform: uppercase; letter-spacing: .04em;
 }
@@ -187,7 +187,7 @@ body::after {
       rules — it also overrides theme.css's scale(.98) press on
       .lv-header-cta so retro pages get the retro press.
    2. Keyboard focus ring: 2px var(--accent) + 2px offset — the
-      retro orange accent token (light #D9531F / dark #F0754B),
+      retro orange accent token (light #D9531F / dark #F2F5F3),
       !important so it wins over theme.css's teal ring on these
       pages. Mouse focus shows no outline.
    No keyframed animations in this skin → no motion guard needed.

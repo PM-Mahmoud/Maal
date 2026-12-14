@@ -17,7 +17,7 @@ Keep the mandatory disclaimer on every page. “HelloMaal does not provide finan
 ## Design system and navigation
 
 - Read [DESIGN.md](DESIGN.md) before building or changing a screen. It holds the full visual rules: tokens, type, components, spacing, dark mode and brand.
-- The redesigned surfaces use Lora headings, Inter body text, a light page background of `#F8F9F6`, white cards and black primary buttons. Use the existing component styles and the light and dark tokens in `client/src/globals.css`.
+- The signed-off design uses Lora headings and big figures, Inter body text, a `#F8F9F6` page, white cards, ink-green `#192C26` primary buttons, sage selection and 10px corners on every control. The CSS still carries the previous theme: follow DESIGN.md, which maps each design token to the `--mh-*` variable to re-point, rather than copying older screens.
 - `client/src/components/maal/nav/sections.ts` defines Track, Services, Calculators and Account. Track sub-pages appear as section tabs. Spending sub-pages use the non-nested `app.spending_.<page>.tsx` route convention.
 - Use `shared/category-colours.mjs` for category charts and `shared/transaction-splits.mjs` for effective spending rows. Use `InstitutionLogo` for supported Australian banks.
 - Run `node scripts/preview-static.js` for a database-free preview. Check changed interfaces at 1440px and 375px in light and dark mode.

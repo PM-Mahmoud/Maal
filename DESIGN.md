@@ -1,14 +1,16 @@
 # HelloMaal design rules
 
-The visual rules for the redesigned HelloMaal surfaces, written for coding agents and anyone building a screen. Values here are copied from the code; where the two disagree, the code wins and this file needs fixing.
+The visual rules for every HelloMaal surface, written for coding agents and anyone building a screen. They describe the signed-off Figma file **HelloMaal · Unified design** (https://www.figma.com/design/BnjvVDFRHIi4nplmylslx3). Page 01 Foundations holds the variables, text styles, effect styles and base components.
 
-Sources of truth:
+**Source of truth.** Figma decides the look. The code is still on the previous theme (black buttons, teal badges, 21px cards, round pills), so for new or changed screens follow this file, not the nearest old screen. Section 10 maps each Figma token to the CSS variable that has to be re-pointed. If this file and Figma disagree, Figma wins and this file needs fixing.
 
-| What | File |
+| What | Where |
 |---|---|
-| App shell, cards, buttons, light tokens (`--mh-*`) | `client/src/components/maal/home/home.css` |
+| Variables, text and effect styles, base components | Figma page 01 Foundations (node `1:75`) |
+| App shell components (sidebar, top bar, tabs, Ask bar) | Figma page 18 App shell (node `93:30`) |
+| App light tokens (`--mh-*`), shell, cards, buttons | `client/src/components/maal/home/home.css` |
 | Standalone page frame (`.mp-*`) | `client/src/components/maal/page/page.css` |
-| Dark palette (`--dk-*`) and every dark re-point | `client/src/theme-dark.css` |
+| Dark palette and dark re-points | `client/src/theme-dark.css` |
 | Landing and welcome tokens (`--v2-*`) | `client/src/v2-landing.css` |
 | Category and data colours | `shared/category-colours.mjs`, `client/src/components/maal/spending/categoryColour.ts` |
 | Navigation and its icons | `client/src/components/maal/nav/sections.ts` |
@@ -16,138 +18,291 @@ Sources of truth:
 
 ## 1. Visual theme
 
-Calm, editorial, mostly monochrome. A warm off-white page, white cards with a hairline border, serif headings at regular weight, near-black buttons. Colour is kept for data: category charts, gains and losses, and one teal accent for links and badges. Nothing glows, nothing has a gradient background, and cards do not cast shadows.
+Classy, not glossy. A calm editorial base: warm off-white page, white cards with a hairline, Lora headings and figures, Inter for everything else, and matte ink-green primary buttons. Colour comes from one restrained green family (ink, jade and sage). Category colours are kept for data. Public heroes sit on a dark Forest gradient with a faint engraved banknote pattern. Liquid glass is used sparingly, only on things that float above content. Nothing glows, and nothing is shiny.
+
+Three rules hold the system together:
+
+1. Everything you can tap is 10px square-ish: buttons, inputs, chips, badges, tabs and icon buttons. Only cards, dialogs and floating bars are rounder.
+2. Selection is shown with a sage tint and an ink rule or outline, never with a bright fill or a pill.
+3. Cards, buttons and backgrounds are always solid. Only floating layers are glass.
 
 ## 2. Colour palette
 
-Use the tokens, never the hex values, inside the app. Tokens are set on `.mh` and `.mh-shell`.
+Use tokens, never hex values, inside the app. The token names below are the Figma variable names (collection "Colour", modes Light and Dark).
 
-| Role | Token | Light | Dark |
+### Surfaces
+
+| Token | Light | Dark | Use |
 |---|---|---|---|
-| Page | `--mh-bg` | `#F8F9F6` | `#050505` |
-| Card | `--mh-card` | `#FFFFFF` | `#101010` |
-| Hover surface | `--mh-hover` | `#EEEFEC` | `#161616` |
-| Chip, active nav, pressed | `--mh-chip` | `#F5F5F4` | `#1C1C1C` |
-| Hairline | `--mh-line` | `#E4E5E2` | `#232323` |
-| Strong line | `--mh-line-strong` | `#B9BAB8` | `#383838` |
-| Text | `--mh-ink` | `#121313` | `#F2F2F2` |
-| Secondary text | `--mh-muted` | `#686969` | `#A3A3A3` |
-| Primary button | `--mh-btn` / `--mh-btn-ink` | `#020109` / `#FFFFFF` | `#F2F2F2` / `#050505` |
-| Badge | `--mh-badge` / `--mh-badge-ink` | `#D6F7FF` / `#006B87` | `#0E3542` / `#9BE7F8` |
-| Gain | `--mh-good` | `#007758` | `#2FC197` |
-| Loss | `--mh-bad` | `#D14343` | `#F07171` |
-| Single-series chart line | `--mh-chart` | `#2196E0` | `#3AA5EC` |
-| Ask HelloMaal (AI) accent | `--mh-spark` | `#6B49DC` | `#A894FF` |
+| `bg/page` | `#F8F9F6` | `#0B110F` | Page background |
+| `bg/card` | `#FFFFFF` | `#121A17` | Cards |
+| `bg/muted` | `#F1F2EF` | `#19231F` | Card headers, icon tiles, active sidebar item, secondary buttons |
+| `bg/elevated` | `#FFFFFF` | `#1F2A26` | **Every pop-up**: dialogs, drawers, sheets, menus, popovers |
+| `bg/highlight` | `#EEF2EF` | `#24302B` | Row hover, soft highlight |
+| `bg/brand-tint` | `#DCE4DE` | `#26332D` | Selected tiles, Beta badge, summary tiles |
+| `bg/inverse` | `#192C26` | `#F2F5F3` | Inverse surfaces |
 
-Landing and welcome pages use the matching `--v2-*` set, with one accent: `--v2-accent` `#0F8FA6` (light) for links, focus rings and small highlights.
+### Text and lines
 
-**Category and data colours.** The 18 spending groups each have a tested light and dark colour in `shared/category-colours.mjs`. In React, get them through `catColour()`, `catVars()`, `dataColour()` and `dataVars()` from `spending/categoryColour.ts`. Never hard-code a category hex and never draw category charts in grey. Colour is never the only cue: every category visual also carries a name, an icon or a legend.
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `text/primary` | `#192C26` | `#F2F5F3` | Body and headings. Also any text on `bg/brand-tint` |
+| `text/secondary` | `#5F6B65` | `#A9B5AF` | Supporting text, inactive tabs |
+| `text/tertiary` | `#667069` | `#8A9791` | Hints and empty values. AA on page and card only |
+| `text/accent` | `#07583F` | `#DCE4DE` | Links, icons, chart lines |
+| `text/positive` | `#0B6B4C` | `#7FD49B` | Gains |
+| `text/negative` | `#C2412D` | `#F08C78` | Losses, errors |
+| `text/on-primary` | `#FFFFFF` | `#0F1A16` | Text on primary buttons |
+| `border/default` | `#E4E5E2` | `#24302B` | Hairlines |
+| `border/strong` | `#A3ABA6` | `#7E8B85` | Input borders, Beta badge outline |
+| `border/focus` | `#0B6B4C` | `#DCE4DE` | Focus ring |
 
-**Legacy tokens to avoid.** `client/src/globals.css` still defines the old theme: orange `--primary` (`#E4572E`), Space Grotesk and Bricolage Grotesque fonts, and heavy 800-weight headings. On redesigned surfaces do not use Tailwind's `bg-primary`, `text-primary` or `font-display`.
+### Actions and status
+
+| Token | Light | Dark |
+|---|---|---|
+| `action/primary` | `#192C26` (ink green) | `#F2F5F3` |
+| `action/primary-pressed` | `#0F1A16` | `#A9B5AF` |
+| `action/secondary` | `#F1F2EF` | `#19231F` |
+| `action/disabled` | `#E4E5E2` | `#24302B` |
+| `status/positive` | `#0B6B4C` | `#7FD49B` |
+| `status/negative` | `#C2412D` | `#F08C78` |
+| `status/warning` | `#A86A12` | `#E8B45C` |
+
+Primary is ink green `#192C26`, matte. Never pure black, and never a bright green. Anything drawn in ink must use `text/primary` or `action/primary` so it inverts in dark mode.
+
+### Data, glass and pattern tokens
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `chart/area top` → `chart/area bottom` | ink 12% → 0% | `#F2F5F3` 14% → 0% | Vertical gradient under line charts |
+| `bg/heat 1–4` | `#E6ECE7` `#CFDAD2` `#9FB3A6` `#5F7A6A` | `#26332D` `#33443B` `#4D6657` `#79A08A` | Spending calendar heat levels |
+| `text/on heat strong` | `#FFFFFF` | `#0F1613` | Text on heat level 4 |
+| `bg/glass` | white 90% | `#121A17` 84% | Floating bars |
+| `bg/glass elevated` | white 96% | `#1F2A26` 95% | Glass menus, sheets, ⌘/ palette, chart read-outs |
+| `bg/glass inverse` | `#192C26` 86% | `#F2F5F3` 90% | Toasts |
+| `border/glass` | white 90% | white 12% | 1px hairline on glass |
+
+**Sage primitives:** `sage/50` `#F4F6F4`, `sage/100` `#EEF2EF`, `sage/200` `#E6ECE7`, `sage/300` `#DCE4DE`, `sage/900` `#26332D`. **Jade:** `jade/700` `#07583F`, `jade/600` `#0B6B4C`, `jade/400` `#3FA57A`, `jade/300` `#7FD49B`. **Ink:** `ink/950` `#0F1A16`, `ink/900` `#192C26`. **Forest:** `forest/950` `#0E1B16`, `forest/800` `#12382C`, `forest/600` `#1C5A43`. The old lime tint is gone; do not bring back `#C3E7A6` except inside the logo.
+
+**Category and data colours.** The 18 spending groups keep their tested light and dark colours in `shared/category-colours.mjs`. Use them for category tiles, icons and donuts, account-type squares and the investments treemap, through `catColour()`, `catVars()`, `dataColour()` and `dataVars()` in `spending/categoryColour.ts`. Never hard-code a category hex. Colour is never the only cue: every category visual also has a name, an icon or a legend. Everything that is not categorical (single-series lines, progress bars, gauges, score bars) uses `text/accent`.
+
+**Contrast.** All text passes WCAG AA in both modes: 4.5:1 for body text, 3:1 for large text (24px, or 19px semibold) and for icons and input borders. Check text on glass against the busiest thing that can scroll behind it. Disabled controls are the only exception.
 
 ## 3. Typography
 
-| Use | Font | Size and weight |
-|---|---|---|
-| Headings, page titles | Lora (`--mh-serif`) | weight 400, letter-spacing `-.01em`; greeting 26px, 32px from 768px; card titles 22 to 26px |
-| Body and UI | Inter (`--mh-sans`) | 15px, line-height 1.45 |
-| Big figures | Inter | 32px (`.mh-big`) or 28px (`.mp-big`), weight 400, `tabular-nums` |
-| Section and card labels | Inter | 12px, uppercase, letter-spacing 2px, muted (`.mh-card-label`, `.mp-label`) |
-| Small print | Inter | 13px |
+| Style | Font | Size / line height | Tracking | Use |
+|---|---|---|---|---|
+| Display/XL | Lora Regular | 64/68 | −2.5% | Public hero headline |
+| Display/L | Lora Regular | 44/50 | −2% | Public section headings |
+| Display/M | Lora Regular | 30/36 | −1.2% | Page titles, card titles in the app |
+| Heading/S | Inter Semi Bold | 19/24 | −0.6% | Sub-headings, dialog titles |
+| Heading/XS | Inter Semi Bold | 16/22 | −0.3% | Small headings, list group titles |
+| Body/L | Inter Regular | 17/26 | −0.2% | Lead paragraphs |
+| Body/M | Inter Regular | 15/22 | 0 | Default body and UI text |
+| Body/M Strong | Inter Medium | 15/22 | 0 | Active tab, active nav, emphasis |
+| Body/S | Inter Regular | 13/18 | +0.1% | Secondary details |
+| Label/Eyebrow | Inter Semi Bold, uppercase | 11/14 | +6% | Eyebrows and card labels |
+| Number/XL | **Lora Medium** | 48/52 | −1% | Hero figures (net worth, balance) |
+| Number/L | **Lora Medium** | 32/36 | −1% | Card figures |
+| Number/M | Inter Medium | 17/22 | −0.4% | Figures in rows and tables |
+| Legal/Disclaimer | Inter Regular | 12/18 | +0.1% | Disclaimer and fine print |
 
-- Headings are regular weight, not bold. Set the font and weight explicitly, because the base `h1` to `h4` rule in `globals.css` still applies the legacy font at weight 800.
-- An italic accent word in a Lora heading is for photo heroes only.
-- Every money figure uses `tabular-nums`.
+- Big money figures are Lora Medium with `font-variant-numeric: tabular-nums`. Cents are set smaller than dollars. Every money figure uses tabular numbers.
+- The change next to a hero figure is plain text in `text/positive` or `text/negative`, not a coloured pill. Tables may use a tinted change pill (7% tint, 10px radius).
+- Lora headings are regular weight, never bold. Set the font and weight explicitly, because the base `h1` to `h4` rule in `globals.css` still applies the legacy font at weight 800.
+- On redesigned surfaces do not use Tailwind's `bg-primary`, `text-primary` or `font-display`, Space Grotesk, Bricolage Grotesque or the old orange `--primary`.
 
 ## 4. Components
 
-Reuse these classes before writing new CSS.
+Figma node IDs are given so you can inspect the source.
 
-| Component | Class | Rules |
+| Component | Rules |
+|---|---|
+| **Button** (`2:72`) | 10px radius. Large 52px, Medium 44px high. Primary: `action/primary` fill, `text/on-primary` label, matte. Secondary: `action/secondary` fill. Ghost: text only. One primary per view where possible. Light and Glass variants are for the Forest hero only |
+| **Icon button** | 44px target, 10px radius, `bg/muted`, 20px lucide icon |
+| **Input** (`3:30`) | 52px high, 10px radius, `border/strong` 1px, label **above** the field (never placeholder-only), hint below. Focus: 2px `border/focus` ring. Errors are validated inline as you go, with the message in `text/negative` |
+| **Chip, segmented control** (`3:35`, `3:36`) | 10px radius. Segments inside a segmented control use 8px (nested radius). Selected = `bg/card` segment on a `bg/muted` track |
+| **Section tabs** (`93:237`) | Underline tabs. Container has a 1px `border/default` bottom rule. Active: `text/primary`, Body/M Strong, 2px ink bottom rule. Inactive: `text/secondary`. Solid `bg/page` at rest; glass when stuck on scroll |
+| **Sidebar** (`93:31`) | 256px, four groups separated by dividers, no group labels. Active item: `bg/muted` fill, 3px ink left rule, `text/primary` Body/M Strong. 10px item radius. The app-wide Beta badge sits beside the logo |
+| **Top bar** (`93:207`) | Page title left; privacy eye, gift, avatar, +, sparkles (HelloMaal AI), gear right. Solid `bg/page` at rest; glass when stuck on scroll |
+| **Privacy button** (`763:11196`) | In the desktop and mobile top bars on every page. Off: eye icon on `bg/card`. On: eye-off icon on `bg/muted`. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
+| **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px, 10px radius, glass, placeholder in `text/secondary` |
+| **Bottom tab bar** (`93:238`) | Mobile only. Floating glass bar inset 12px, 20px radius, five tabs ending in More (which opens every other area). Active label and icon in ink |
+| **Card** (`3:43`) | `bg/card`, 1px `border/default`, `Elevation/Card` soft lift in light mode, padding 20px (16px on phones). App cards 16px radius; public marketing cards 20px. Header row on `bg/muted` where a card has one |
+| **Small card in a card** | 12px radius. Small cards inside the same main card share one size (for example the HelloMaal Score tiles are 108px high) |
+| **Selected tile** | `bg/brand-tint` with a 1.5px ink outline. The HelloMaal Score tile always has the 1.5px outline |
+| **Highlight card** (`3:47`) | At most one per screen, for the single most important item |
+| **Dialog, drawer, sheet, menu** | `bg/elevated` (glass elevated where listed in section 6). Dialogs 16px radius, sheets 16px top corners, menus 10px |
+| **Toast** | `bg/glass inverse`, 10px radius, inverse text |
+| **Badge** (`747:287`) | 10px radius, 26px high, `bg/brand-tint` fill, `text/primary`, `border/strong`. See feature labels below |
+| **Disclaimer** (`3:51`) | Mandatory on every page, including flows and dialogs that fill the screen. Never edit the wording |
+| **Amount** | Put `.mh-amount` on every money figure so privacy mode hides it |
+
+**Feature labels.** One app-wide **Beta** badge sits beside the logo in the sidebar and in the mobile top bar until legal sign-off; then both are removed. Do not add per-feature Beta badges, except Zakat, which keeps its own. Unbuilt features show **Soon** ("Coming soon" in page copy) and are not clickable through to empty screens. A feature may carry no label only when it is fully built and legal-approved. The Smart Score keeps its "Trial" tag.
+
+**Icons.** `lucide-react` line icons only, 1.75 stroke. Feature icons sit in a `bg/muted` tile in `text/accent`. Every icon means something: never use dots, blobs or generic shapes as decoration or status. Category icons come from `spending/breakdown/icons.ts` and `spending/overview/categoryIcons`.
+
+**Bank logos.** `InstitutionLogo` for supported Australian institutions; letter tiles otherwise.
+
+**Dialogs, menus and selects.** Build on the Radix-based components in `client/src/components/ui/` and restyle them with the tokens above.
+
+**Wording.** The AI is "HelloMaal AI"; never "advisor" or "advice" in interface copy. The Home tab is "Ask". Use "Personalise your answers" for AI memory and custom instructions.
+
+## 5. Layout, spacing and radius
+
+- **Spacing scale (4px grid):** 4, 8, 12, 16, 24, 32, 48, 64, 96 (`space/*`). 20px is also used for card padding and the gap between cards. New values stay on the 4px grid.
+- **Shell:** desktop has the 256px left sidebar, a 76px top bar and content left-aligned at the gutter (`--mh-gutter`, 16px on phones up to 40px; content capped by `--mh-max`). Mobile has a 64px top bar, content padded 16px, and the floating bottom tab bar. Frames are designed at 1440px and 390px.
+- **Radius scale:**
+
+| Radius | Use |
+|---|---|
+| 10px (`radius/button`) | Buttons, inputs, chips, segmented controls, badges, Soon and Trial pills, tab items, icon buttons, sidebar items, Ask bar, "Try:" example chips, menus, toasts |
+| 8px | Segments and buttons nested inside a 10px control |
+| 12px | Small cards inside a main card |
+| 16px | App cards, dialogs, sheets, the public floating nav |
+| 20px | Public marketing cards, the mobile bottom tab bar |
+| Full round | Avatars and progress bar ends only |
+
+- **Nested radius:** an element inside a rounded container uses the outer radius minus the gap between them, with 8px as the floor. That is why a 16px card holds 12px tiles and 10px controls hold 8px segments.
+- **No pills.** Nothing interactive is fully rounded, including badges, status labels, category labels and filter chips.
+- **Navigation** areas (Track, Services, Calculators, Account) are defined in `nav/sections.ts`. Spending sub-pages use the non-nested `app.spending_.<page>.tsx` route convention. Navigation never links to the page you are on.
+
+## 6. Depth, glass and pattern
+
+**Light mode.** Surfaces separate with the hairline border plus the very soft `Elevation/Card` lift (0 1 2 at 4% and 0 8 24 −4 at 5%, ink). Floating layers use `Elevation/Floating` (0 12 32 −8 at 8%).
+
+**Dark mode.** Elevation is shown by getting lighter, one step per level: page `#0B110F` → card `#121A17` → muted `#19231F` → elevated `#1F2A26`. Every pop-up (dialog, drawer, sheet, menu, popover, modal) uses `bg/elevated`, never `bg/card`, so it is lighter than what is behind it. Never use a shadow to lift a dark surface, and never put a surface darker than the one beneath it.
+
+**Liquid glass** (rules board `763:287` on Foundations). Glass is `bg/glass` (or the elevated or inverse variant), a 20px background blur, a 1px `border/glass` hairline and the `Material/Liquid glass` shadow (0 8 28 at 12%). One recipe everywhere: no extra glows, gradients or sheen. Use it only on things that float above scrolling content:
+
+- the public floating nav
+- the Ask HelloMaal bar
+- the mobile bottom tab bar
+- the desktop top bar and sticky section tabs, **only once stuck on scroll** (solid `bg/page` at rest)
+- menus, sheets, the ⌘/ quick-ask palette and the chart hover read-out (`bg/glass elevated`)
+- toasts (`bg/glass inverse`)
+- floating action bars (transaction selection, Zakat total, Forecast compare) and the sticky Join or Continue bar on mobile checkout and paywall
+- the public mobile menu (dark glass, `#121A17` at 82%, white 12% hairline)
+
+Cards, buttons, inputs, dialog content areas and page or Forest backgrounds are **never** glass. There is no reduced-transparency fallback, so the glass itself must pass:
+
+- Text on glass uses `text/primary`, `text/secondary` or `text/accent` only. Never `text/tertiary` or raw greys: tertiary fails AA on glass.
+- Measure contrast against the glass composited over solid `text/primary` (light) or solid `#F2F5F3` (dark). If it passes there, it passes over anything. Worst cases: light glass 12.2:1 primary and 4.6:1 secondary; dark glass 10.1:1 and 5.3:1.
+- Icons and the active-tab rule on glass need 3:1.
+
+**Forest background** (`15:213`). A dark gradient, `#0E1B16` → `#12382C` → `#1C5A43`, that stays dark in both modes so white text reads. Use it for public heroes, the sign-up side panel and Forest promo cards only.
+
+**Guilloché pattern** (`637:284`). An engraved banknote-style line rosette, laid over Forest at 12% opacity on the right edge, clear of text. It replaced the old lime and jade glows: do not add glows.
+
+## 7. Charts
+
+- **Line charts:** a 2px `text/accent` line with a vertical `chart/area top` → `chart/area bottom` gradient underneath, and an accent dot on the end point. No chart junk, light gridlines in `border/default` at most.
+- **Hover read-out:** a glass tooltip with the date and value, and a thin scrubber line.
+- **Spending calendar:** day cells use heat levels by amount spent: `bg/heat 1` under $50, `2` from $50, `3` from $150, `4` from $500 (with `text/on heat strong`).
+- **Category charts** (donuts, category tiles, treemaps, account-type squares) use the category colours. Everything else is monochrome accent.
+- **Gauges, progress and score bars:** `text/accent` on a `bg/muted` track.
+- Hand-built SVG only (`home/AreaChart.tsx`, `invest/InvestChart.tsx`, `spending/reports/charts.tsx`). Do not add a chart library.
+- Give every chart a text summary in `aria-label` and hide decorative parts with `aria-hidden`.
+
+## 8. Privacy mode and motion
+
+**Privacy mode** (Figma page 35, `761:51249`). Hides the member's own amounts app-wide (`maal-privacy` and `html[data-privacy="on"]`, read with `usePrivacy()` from `home/prefs.ts`).
+
+- **Toggle:** the privacy button in the top bar on every page, desktop and mobile (see section 4). Home's Net worth ⋯ menu has the same item, reading "Hide amounts" or "Show amounts".
+- **What hides:** the member's own money: balances, $ and % changes (the trend arrow blurs with its change), calendar days, transaction amounts, holding values and goal amounts. Every such figure carries `.mh-amount`. Text keeps its colour and is blurred: 9px for figures of 24px and up, 6px for small figures. Screen readers hear "Hidden".
+- **What stays visible:** public figures: share prices and their per-share change, market indices, allocation percentages and scores.
+- **Charts** of the member's own money go flat: a plain line with no area, no end dot, axis values blurred and no hover read-out.
+- **Copy** that quotes an amount drops it while privacy is on (for example "Adds your portfolio to net worth").
+- **Inputs:** prefilled money fields are blurred (5px) until focused.
+- **Status cue:** a jade eye-off icon beside the Net worth ⋯ button. Never a coloured dot (this replaces the red `.mh-dots[data-flag]` dot in `home.css`).
+- Keep amounts out of `aria-label` and `title` text in privacy mode too.
+
+**Motion** (rules board `763:287`).
+
+| Speed | Duration | Use |
 |---|---|---|
-| Card | `.mh-card`, `.mp-card` | card colour, 1px `--mh-line` border, radius 21px, body padding 20px, no shadow |
-| Card header | `.mh-card-head` | min-height 76px, padding 16px 20px, bottom hairline |
-| Primary button | `.mh-btn-ink` | black, height 44px, radius 8px, 15px text. One per view where possible |
-| Secondary button | `.mh-btn-outline` | card colour, 1px `--mh-btn-line` border, height 40px, radius 10px |
-| Wide button | `.mh-btn-wide` | full width, height 50px, 17px text |
-| Icon button | `.mh-iconbtn` | 44px circle on the chip colour, 20px icon |
-| Section tabs | `.mh-tab` | 16px text, radius 8px, active tab on the chip colour |
-| Sidebar item | `.mh-nav` | 15px text, 17px icon, radius 8px |
-| Badge | badge tokens | pale cyan background, dark teal text |
-| Amount | `.mh-amount` | put this on every money figure so privacy mode hides it |
+| Fast | 0.15s | Hover, press, toggles, tooltips, and exits of menus and toasts |
+| Base | 0.2s | Menus and popovers opening, tab underline, toasts in, top bar turning glass on scroll, privacy blur |
+| Max | 0.3s | Sheets, drawers and dialogs. Nothing runs longer |
 
-- **Icons:** `lucide-react` only, as line icons. Category icons come from `spending/breakdown/icons.ts` and `spending/overview/categoryIcons`.
-- **Bank logos:** `InstitutionLogo` for supported Australian institutions.
-- **Dialogs, menus, selects:** the Radix-based components in `client/src/components/ui/`.
-- **Charts:** hand-built SVG (`home/AreaChart.tsx`, `invest/InvestChart.tsx`, `spending/reports/charts.tsx`). Do not add a chart library.
-- **Disclaimer:** the `Disclaimer` component is mandatory on every page.
+- Enter with ease-out `cubic-bezier(0.2, 0, 0, 1)`; leave with ease-in `cubic-bezier(0.4, 0, 1, 1)`, one step faster than the entrance.
+- Menus and toasts travel 8px or less; sheets and drawers slide from their own edge. Prefer fades over movement.
+- No looping or decorative motion. The skeleton shimmer runs only while data loads. Charts appear without drawing in.
+- `prefers-reduced-motion: reduce` makes everything change instantly: no slides, scaling, parallax, shimmer or smooth scrolling, and the privacy blur switches without a fade.
 
-## 5. Layout and spacing
-
-- The shell sets three fluid tokens: `--mh-gutter` (16px on phones up to 40px), `--mh-max` (1600px content cap) and `--mh-side-w` (sidebar, 216 to 256px). Content sits left-aligned at the gutter, never centred mid-screen.
-- Standard gap between cards is 20px. Home becomes two columns from 1200px.
-- **Spacing grid:** new work uses multiples of 4px (4, 8, 12, 16, 20, 24). Tailwind's spacing scale already follows this. Existing off-grid values, such as the 21px card radius and 15px body text, are deliberate matches to the Figma flows; leave them.
-- **Nested radius:** a rounded element inside a rounded container uses the outer radius minus the gap between them, with a floor of 8px. In practice: cards 21px, controls inside cards 8 to 10px, pills and round buttons 999px.
-- Navigation areas (Track, Services, Calculators, Account) are defined in `nav/sections.ts`. Spending sub-pages use the non-nested `app.spending_.<page>.tsx` route convention.
-
-## 6. Depth
-
-- Light mode separates surfaces with the hairline border, not shadows. Only floating layers (chart read-outs, popovers, dialogs) carry a shadow.
-- Dark mode shows elevation by getting lighter, one step per level: page `#050505`, card `#101010`, raised or hover `#161616`, chip or pressed `#1C1C1C`. Never use a shadow to lift a dark surface, and never put a surface darker than the one beneath it.
-
-## 7. Do and don't
+## 9. Do and don't
 
 Do:
 
-- Keep buttons, text and chrome monochrome; spend colour on data.
-- Give every chart a text summary in `aria-label`, and hide decorative parts with `aria-hidden`.
-- In privacy mode, leave amounts out of `aria-label` and `title` text as well (read `usePrivacy()` from `home/prefs.ts`).
-- Keep focus visible: a 2px outline with a 2px offset.
+- Keep chrome in ink, sage and white; spend colour on data.
+- Keep focus visible: a 2px `border/focus` outline with a 2px offset.
+- Make every interactive target at least 44 by 44px, and put labels above form fields.
+- Run a contrast check on every new screen in light and dark, including text on glass and on `bg/brand-tint`.
 - Write Australian English with Australian context: AUD, ATO, super, DD/MM/YYYY.
-- Use "Mahmoud" and "Mahmoud Abumarzouq" as example names, and real Australian institutions in examples.
+- Use the placeholder people **Alex Morgan** (partner Sam Morgan, Surry Hills NSW, `alex.morgan@example.com`) in examples, previews and mocks.
+- Show "Coming soon" for anything not built yet. Claim nothing the app does not do.
 
 Don't:
 
-- Don't name partners or reference apps anywhere. The repository is public.
-- Don't write "Australian-built" or similar slogans.
-- Don't use cream or beige backgrounds around redesigned pages.
-- Don't add gradients, glows, sparkle decoration or drop shadows on cards.
+- Don't name partners, data or AI providers, or reference apps anywhere. The repository is public.
+- Don't use pure black, bright green, teal, orange or the old lime tint for chrome.
+- Don't use pills or fully rounded controls.
+- Don't use glass on cards, buttons, inputs or backgrounds.
+- Don't add glows, glossy gradients or sparkle decoration. The Forest gradient and guilloché are the only decorative surfaces.
+- Don't put a pop-up on `bg/card` in dark mode.
 - Don't recommend new interest-bearing products in copy. Partner products are display and link-out only.
+- Don't write "Australian-built" or similar slogans.
 - Don't commit reference screenshots.
 
-**Motion:** transitions are 0.15s on colour, background or border, and never longer than 0.3s for interface feedback. Every animation needs a `prefers-reduced-motion: reduce` rule that turns it off.
+## 10. Code migration map
 
-**Photo heroes:** close-up natural textures, Unsplash free licence, credited in a code comment.
+The CSS still holds the previous theme. When a screen moves to this design, re-point the existing variables in `home.css` and `theme-dark.css` rather than inventing new names, and add the missing ones.
 
-## 8. Responsive rules
+| Figma token | Current CSS variable | Light → new value |
+|---|---|---|
+| `bg/page` | `--mh-bg` | `#F8F9F6` (unchanged) |
+| `bg/card` | `--mh-card` | `#FFFFFF` (unchanged) |
+| `bg/muted` | `--mh-chip`, `--mh-hover` | `#F1F2EF` |
+| `border/default` | `--mh-line` | `#E4E5E2` (unchanged) |
+| `border/strong` | `--mh-line-strong` | `#A3ABA6` |
+| `text/primary` | `--mh-ink` | `#192C26` |
+| `text/secondary` | `--mh-muted` | `#5F6B65` |
+| `text/tertiary` | `--mh-faint` | `#667069` |
+| `action/primary`, `text/on-primary` | `--mh-btn`, `--mh-btn-ink` | `#192C26`, `#FFFFFF` |
+| `bg/brand-tint`, `text/primary` | `--mh-badge`, `--mh-badge-ink` | `#DCE4DE`, `#192C26` |
+| `text/positive` | `--mh-good` | `#0B6B4C` |
+| `text/negative` | `--mh-bad` | `#C2412D` |
+| `text/accent` | `--mh-chart`, `--mh-spark` | `#07583F` (no separate AI colour) |
+| `chart/area top` | `--mh-chart-fill` | ink at 12% |
+| `radius/button` | `--mh-radius` and hard-coded 8px and 999px | 10px |
+| `bg/elevated`, `bg/glass*`, `border/glass`, `bg/heat 1–4`, `border/focus`, `status/warning` | none yet | add as `--mh-elevated`, `--mh-glass`, `--mh-glass-elevated`, `--mh-glass-inverse`, `--mh-glass-line`, `--mh-heat-1` to `--mh-heat-4`, `--mh-focus`, `--mh-warn` |
 
-- Check every changed screen at 1440px and 375px, in light and dark.
-- Common breakpoints in the code: 480px and 640px (phone layouts), 768px (larger type and padding), 1200px (two-column Home).
-- No sideways scrolling at 375px. Tables become stacked rows or scroll inside their own card.
-- Interactive targets are at least 40px high; primary actions and icon buttons are 44px.
+Dark values come from the Dark column in section 2. Landing pages (`--v2-*`) follow the same mapping, with `--v2-accent` becoming `text/accent`.
 
-## 9. Agent prompt guide
+## 11. Agent prompt guide
 
 When asked to build or change a screen:
 
-1. Read this file, then the nearest existing page in `client/src/components/maal/` and copy its structure.
+1. Read this file, then find the screen in Figma (page list in the file) and the nearest existing page in `client/src/components/maal/`. Copy the code structure, take the look from Figma.
 2. Render inside the app shell so the `--mh-*` tokens apply. For a standalone page use the `.mp` frame in `page/page.css`.
-3. Reuse the classes in section 4. Add new CSS to a feature-scoped file next to the component, with its own prefix. Do not edit `globals.css`.
-4. Use tokens for every colour. Dark mode should then work without extra rules; if a new token is needed, add its dark value in `theme-dark.css`.
-5. Put `.mh-amount` on every money figure and mask amounts in labels in privacy mode.
+3. Use tokens for every colour. If a token from section 10 does not exist yet, add it with its light and dark value; do not hard-code the hex in a component.
+4. Add new CSS to a feature-scoped file next to the component, with its own prefix. Do not edit `globals.css`.
+5. Put `.mh-amount` on every money figure and keep amounts out of labels in privacy mode.
 6. Add the `Disclaimer` component.
-7. Preview with `node scripts/preview-static.js` and check 1440px and 375px in light and dark.
+7. Preview with `node scripts/preview-static.js` and check 1440px and 375px in light and dark, including contrast on glass.
 
-A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white 21px cards on the `#F8F9F6` page, one black primary button, Inter 15px body, category colours from `categoryColour.ts`, amounts marked `.mh-amount`, Disclaimer at the bottom."
+A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white 16px cards with a hairline on the `#F8F9F6` page, one ink-green `#192C26` primary button with 10px corners, underline section tabs, Inter 15px body, Lora Medium tabular figures, accent line charts with a fading area, category colours from `categoryColour.ts`, pop-ups on `bg/elevated`, amounts marked `.mh-amount`, Disclaimer at the bottom."
 
-## Brand
+## 12. Brand
 
-- **Name:** HelloMaal for the company, the product and the domain. Never write "Maal" alone in copy. The logo wordmark still reads "maal", lowercase, until HEL-199 replaces it.
-- **Logo:** the `MaalLogo` component (`client/src/components/maal/MaalLogo.tsx`), a lowercase wordmark with eyes on the tip of the "l". Its ink follows the surrounding text colour, so it is near-black on light and off-white on dark; the eyes stay white with ink pupils. `MaalMark` is the compact mark. Static files: `public/logo.svg`, `public/favicon.png`.
-- **Do not** recolour, stretch, outline or rotate the logo, or place it on a photo without a plain backing.
-- **Brand colours:** page `#F8F9F6`, ink `#020109`, white, and teal `#0F8FA6` as the single accent.
-- **Typefaces:** Lora for headings, Inter for everything else.
-- **Imagery:** close-up natural textures; no stock people, no illustrations of money.
-- **Clear space:** half the logo's height on every side.
-- **Minimum size:** 20px high on screen. The sidebar uses 26px.
+- **Name:** HelloMaal for the company (HelloMaal Pty Ltd), the product and the domain. Never write "Maal" alone in copy.
+- **Logo:** the lockup (Figma `2:20`) is the app icon plus the "HelloMaal" wordmark. The app icon (`2:8`) is an eye watching a rising arrow: a lime tile `#C3E7A6` with a jade mark `#07583F`. These two colours are fixed in light and dark and are **never tokenised**, never bound to theme variables and never recoloured. The wordmark uses `text/primary`, or white on Forest. In code the `MaalLogo` component still draws the old "maal" wordmark until HEL-199 replaces it.
+- **Base unit and clear space:** the base unit is the app icon's height. Keep clear space of half the base unit on every side of the icon and the lockup.
+- **Minimum size:** app icon 24px. Use the full lockup only when it is at least 120px wide; below that, use the app icon alone.
+- **Do not** recolour, stretch, outline, rotate or add effects to the logo, or place it on a photo without a plain backing.
+- **Colours:** ink green `#192C26`, page `#F8F9F6`, white, sage `#DCE4DE`, jade `#07583F`, Forest `#0E1B16` → `#1C5A43`.
+- **Typefaces:** Lora for headings and big figures, Inter for everything else.
+- **Pattern:** the guilloché rosette on Forest, at low opacity.
+- **Imagery:** close-up natural textures, Unsplash free licence, credited in a code comment. No stock people and no illustrations of money.
 - **Voice:** plain, calm, educational. HelloMaal explains; it does not give financial advice.

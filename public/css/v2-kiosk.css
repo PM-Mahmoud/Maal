@@ -36,7 +36,7 @@ body.v2-score .sc-progress-fill { background: var(--ink) !important; }
 
 /* ---------- Inputs ---------- */
 body.v2-score .sc-input, body.v2-score .sc-email-input {
-  border: 1px solid var(--border-strong) !important; border-radius: 8px !important; background: var(--surface) !important;
+  border: 1px solid var(--border-strong) !important; border-radius: 10px !important; background: var(--surface) !important;
   box-shadow: none !important; font-family: var(--font-body); color: var(--fg);
 }
 body.v2-score .sc-input { height: 56px; font-weight: 500; font-size: 20px; letter-spacing: 0; }
@@ -48,7 +48,7 @@ body.v2-score .sc-input:focus, body.v2-score .sc-email-input:focus {
 /* ---------- Buttons (primary = ink, 8px radius) ---------- */
 body.v2-score .sc-next, body.v2-score .sc-intro-start, body.v2-score .sc-email-btn {
   background: var(--ink) !important; color: var(--on-ink); border: 1px solid var(--ink) !important;
-  border-radius: 8px !important; box-shadow: none !important; transform: none !important;
+  border-radius: 10px !important; box-shadow: none !important; transform: none !important;
   font-family: var(--font-body); font-weight: 400 !important; font-size: 16px; text-transform: none !important; letter-spacing: 0 !important;
   height: 48px; padding: 0 1.4rem;
 }
@@ -74,7 +74,7 @@ body.v2-score .sc-result-box, body.v2-score .sc-email-box {
 }
 body.v2-score .sc-email-box { background: var(--bg) !important; }
 body.v2-score .sc-band-pill {
-  border: 0 !important; background: var(--accent-soft) !important; border-radius: 8px; padding: .3rem .7rem;
+  border: 0 !important; background: var(--accent-soft) !important; border-radius: 10px; padding: .3rem .7rem;
 }
 body.v2-score .sc-band-dot { background: var(--accent); }
 body.v2-score .sc-band-text { color: var(--accent); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }

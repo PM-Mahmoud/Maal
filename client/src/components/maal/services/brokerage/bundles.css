@@ -164,7 +164,7 @@
   min-height: 36px;
   padding: 6px 14px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 10px;
   background: var(--card);
   color: var(--foreground);
   font: 550 11px / 1 var(--mh-sans, Inter, system-ui, sans-serif);

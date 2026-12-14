@@ -73,7 +73,7 @@
 .eq-tooltip-none { margin: 0 0 4px; color: var(--mh-muted); }
 .eq-legend { display: flex; gap: 20px; list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; }
 .eq-legend li { display: inline-flex; align-items: center; gap: 8px; }
-.eq-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 99px; flex: none; }
+.eq-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 10px; flex: none; }
 .eq-swatch--vested { background: var(--mh-chart); }
 .eq-swatch--total { border: 1.5px dashed var(--mh-chart); }
 .eq-swatch--dot { width: 10px; height: 10px; background: var(--cat); }
@@ -94,7 +94,7 @@
 .eq-ring-total-value { margin-top: 4px !important; font-size: 17px; color: var(--mh-ink); font-variant-numeric: tabular-nums; }
 
 /* Info tooltip */
-.eq-tip { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 99px; color: var(--mh-muted); cursor: help; vertical-align: middle; }
+.eq-tip { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 10px; color: var(--mh-muted); cursor: help; vertical-align: middle; }
 .eq-tip svg { width: 14px; height: 14px; }
 .eq-tip:focus-visible { outline: 2px solid var(--mh-badge-ink); }
 .eq-tip-bubble {
@@ -122,7 +122,7 @@
 .eq-table tr:last-child td { border-bottom: 0; }
 .eq-table td small { display: block; color: var(--mh-muted); font-size: 12.5px; }
 .eq-grant-ref { display: block; margin-bottom: 4px; }
-.eq-tag { display: inline-block; vertical-align: 1px; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 500; letter-spacing: .02em; background: var(--cat-tint); color: var(--cat-ink); white-space: nowrap; }
+.eq-tag { display: inline-block; vertical-align: 1px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; letter-spacing: .02em; background: var(--cat-tint); color: var(--cat-ink); white-space: nowrap; }
 .eq-row-actions { white-space: nowrap; text-align: right; }
 .eq-add-company { display: flex; justify-content: flex-end; }
 
@@ -186,7 +186,7 @@
 .eq-affix { color: var(--mh-muted); }
 .eq-field input, .eq-field select { width: 100%; min-width: 0; border: 0; outline: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1.5; }
 .eq-field select { appearance: none; cursor: pointer; padding-right: 28px; }
-.eq-field select option { color: #121313; background: #fff; }
+.eq-field select option { color: #192C26; background: #fff; }
 .eq-field--select > svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; pointer-events: none; }
 .eq-field--narrow { max-width: 220px; }
 html.dark .eq-field input[type="date"] { color-scheme: dark; }

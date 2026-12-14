@@ -1,5 +1,5 @@
 /* ============================================================
-   Maal — Retro-Futurist theme (CauseHouse-inspired) · PREVIEW
+   HelloMaal — Retro-Futurist theme (CauseHouse-inspired) · PREVIEW
    Fully self-contained, namespaced `rf-`. Does not touch
    theme.css / app.css or any live landing class.
    ============================================================ */
@@ -12,23 +12,23 @@
   --rf-paper:    #FFFFFF;
 
   /* Warm ink */
-  --rf-ink:      #221C15;
-  --rf-ink-soft: #463E33;
-  --rf-muted:    #6B6152;
+  --rf-ink:      #192C26;
+  --rf-ink-soft: #2E4039;
+  --rf-muted:    #5F6B65;
 
   /* Retro accents */
-  --rf-orange:   #E4572E;
+  --rf-orange:   #192C26;
   --rf-rust:     #C43F1B;
   --rf-gold:     #E7A937;
-  --rf-teal:     #2E8B84;
+  --rf-teal:     #07583F;
   --rf-teal-dk:  #226B66;
   --rf-cocoa:    #34281E;
 
-  --rf-line:     #221C15;
-  --rf-shadow:   #221C15;
+  --rf-line:     #192C26;
+  --rf-shadow:   #192C26;
 
-  --rf-display: 'Bricolage Grotesque', 'Geist', system-ui, sans-serif;
-  --rf-body:    'Space Grotesk', 'Geist', system-ui, sans-serif;
+  --rf-display: 'Lora', Georgia, serif;
+  --rf-body:    'Inter', system-ui, sans-serif;
 
   --rf-radius: 14px;
   --rf-radius-lg: 22px;
@@ -180,7 +180,7 @@ img, svg { display: block; }
   text-transform: uppercase; letter-spacing: 0.05em;
   padding: 0.7rem 1.3rem;
   border: 2px solid var(--rf-ink);
-  border-radius: 9999px;
+  border-radius: 10px;
   background: var(--rf-orange);
   color: var(--rf-cream);
   box-shadow: 3px 3px 0 var(--rf-shadow);
@@ -213,7 +213,7 @@ img, svg { display: block; }
   color: var(--rf-ink);
   background: var(--rf-gold);
   border: 2px solid var(--rf-ink);
-  border-radius: 9999px;
+  border-radius: 10px;
   padding: 0.35rem 0.85rem;
   box-shadow: 2px 2px 0 var(--rf-shadow);
 }
@@ -275,7 +275,7 @@ img, svg { display: block; }
   font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.08em;
   background: var(--rf-teal); color: var(--rf-cream);
-  border: 2px solid var(--rf-ink); border-radius: 9999px;
+  border: 2px solid var(--rf-ink); border-radius: 10px;
   padding: 0.2rem 0.6rem;
 }
 .rf-score-num { display: flex; align-items: baseline; gap: 0.4rem; margin: 1.1rem 0 0.4rem; }
@@ -286,7 +286,7 @@ img, svg { display: block; }
 }
 .rf-score-outof { font-size: 1.1rem; font-weight: 600; color: var(--rf-muted); }
 .rf-score-bar {
-  height: 12px; border-radius: 9999px; background: var(--rf-cream-2);
+  height: 12px; border-radius: 10px; background: var(--rf-cream-2);
   border: 2px solid var(--rf-ink); overflow: hidden; margin: 0.7rem 0 1.2rem;
 }
 .rf-score-fill {
@@ -438,7 +438,7 @@ img, svg { display: block; }
 .rf-price-popular {
   position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
   background: var(--rf-gold); color: var(--rf-ink);
-  border: 2px solid var(--rf-ink); border-radius: 9999px;
+  border: 2px solid var(--rf-ink); border-radius: 10px;
   font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em;
   padding: 0.25rem 0.8rem; box-shadow: 2px 2px 0 var(--rf-shadow); white-space: nowrap;
 }
@@ -575,9 +575,9 @@ select:focus:not(:focus-visible), textarea:focus:not(:focus-visible), [tabindex]
 }
 
 /* ─── Overscroll canvas + no top ribbon (landing polish) ─────
-   <html> gets its own background (v2 ink #020109) so the body background no
+   <html> gets its own background (v2 ink #192C26) so the body background no
    longer propagates to the canvas: rubber-band overscroll on macOS/iOS shows
    black instead of the page colour. The body keeps painting the page and
    fills at least the viewport, so black never appears as a gap. */
-html { background: #020109; }
+html { background: #192C26; }
 body { min-height: 100vh; }

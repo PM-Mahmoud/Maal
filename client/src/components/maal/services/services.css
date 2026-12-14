@@ -113,7 +113,7 @@
   gap: 8px;
   min-height: 44px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 10px;
   padding: 8px 13px;
   background: var(--foreground);
   color: var(--background);

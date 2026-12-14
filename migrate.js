@@ -128,10 +128,24 @@ async function runFolderMigrations(client) {
   const applied = await client.query('SELECT name FROM _migrations');
   const appliedNames = new Set(applied.rows.map(r => r.name));
 
-  // Run pending migrations
-  for (const file of files) {
+  // Two files with the same migration name (often a stray "copy 2.js" left
+  // by Finder or a sync tool) would run the same change twice. Stop before
+  // running anything and name both files.
+  const loaded = files.map(file => {
     const migration = require(path.join(migrationsDir, file));
-    const name = migration.name || file.replace('.js', '');
+    return { file, migration, name: migration.name || file.replace('.js', '') };
+  });
+  const seen = new Map();
+  for (const { file, name } of loaded) {
+    if (seen.has(name)) {
+      const msg = `Two migration files use the name "${name}": ${seen.get(name)} and ${file}. Remove the copy that is not in git.`;
+      throw Object.assign(new Error(msg), { safeMessage: msg });
+    }
+    seen.set(name, file);
+  }
+
+  // Run pending migrations
+  for (const { migration, name } of loaded) {
 
     if (appliedNames.has(name)) {
       continue; // Already applied
@@ -147,12 +161,17 @@ async function runFolderMigrations(client) {
       console.log(`Migration complete: ${name}`);
     } catch (err) {
       await client.query('ROLLBACK');
-      throw new Error(`Migration failed (${name}): ${err.message}`);
+      // Only the migration name and error code are safe to print: database
+      // messages can carry query values.
+      throw Object.assign(new Error(`Migration failed (${name}): ${err.message}`), {
+        code: err.code,
+        safeMessage: `migration ${name} failed`,
+      });
     }
   }
 }
 
 migrate().catch(err => {
-  console.error('Migration failed:', safeError(err));
+  console.error('Migration failed:', (err && err.safeMessage) || '', safeError(err));
   process.exit(1);
 });

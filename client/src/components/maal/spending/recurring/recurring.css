@@ -28,7 +28,7 @@
 .rc-empty-link { display: block; margin: 6px auto 0; font-size: 13px; }
 
 /* Round kind badge: category tint + ink via .cat-chip (../category-colour.css). */
-.rc-badge { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--mh-ink); color: var(--mh-card); flex-shrink: 0; }
+.rc-badge { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--mh-ink); color: var(--mh-card); flex-shrink: 0; }
 .rc-badge[data-size="sm"] { width: 26px; height: 26px; }
 .rc-badge svg { width: 15px; height: 15px; }
 .rc-badge[data-size="sm"] svg { width: 13px; height: 13px; }
@@ -51,7 +51,7 @@ html.dark .rc-badge[data-kind="income"] { color: #06231A; }
 .rc-row-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-row-sub { display: block; font-size: 12.5px; color: var(--mh-muted); margin-top: 1px; }
 .rc-row-amt { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rc-chip { display: inline-block; margin-left: 8px; vertical-align: 1px; line-height: 1.5; padding: 0 7px; border-radius: 99px; font-size: 11px; background: var(--mh-badge); color: var(--mh-badge-ink); }
+.rc-chip { display: inline-block; margin-left: 8px; vertical-align: 1px; line-height: 1.5; padding: 0 7px; border-radius: 10px; font-size: 11px; background: var(--mh-badge); color: var(--mh-badge-ink); }
 .rc-more { width: calc(100% - 40px); margin: 16px 20px 20px; }
 .rc-all .rc-month { margin: 18px 20px 20px; }
 .rc-list-empty { text-align: center; padding: 28px 0 8px; color: var(--mh-muted); }
@@ -71,7 +71,7 @@ html.dark .rc-badge[data-kind="income"] { color: #06231A; }
   width: min(712px, calc(100vw - 32px)); max-height: min(820px, calc(100dvh - 48px));
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--mh-card); color: var(--mh-ink); font-family: var(--mh-sans);
-  border-radius: 21px; box-shadow: 0 24px 60px rgba(0, 0, 0, .2); outline: none; animation: rc-pop .18s ease-out;
+  border-radius: var(--mh-radius, 16px); box-shadow: 0 24px 60px rgba(0, 0, 0, .2); outline: none; animation: rc-pop .18s ease-out;
 }
 .rc-dialog[data-step="pick"] { height: min(820px, calc(100dvh - 48px)); }
 @keyframes rc-pop { from { opacity: 0; transform: translate(-50%, -48%); } }
@@ -112,7 +112,7 @@ html.dark .rc-badge[data-kind="income"] { color: #06231A; }
 .rc-field-label { font-size: 12px; color: var(--mh-muted); }
 .rc-field input, .rc-field select { width: 100%; min-width: 0; border: 0; outline: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-size: 17px; line-height: 1.5; }
 .rc-field select { appearance: none; cursor: pointer; padding-right: 30px; }
-.rc-field select option { color: #121313; background: #fff; }
+.rc-field select option { color: #192C26; background: #fff; }
 .rc-field-row { display: flex; align-items: center; gap: 6px; font-size: 17px; }
 .rc-field--select > svg, .rc-field--date > svg { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; pointer-events: none; color: var(--mh-ink); }
 .rc-field--select:has(.rc-field-kind) select { padding-left: 28px; }

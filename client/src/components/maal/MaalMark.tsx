@@ -1,18 +1,18 @@
-// Maal mark — one eye-a looking up at the arrow tip (Figma: maal/Mark).
-// Ink parts use currentColor; `theme="dark"` forces white for callers that pass it.
+// HelloMaal app icon (Figma Logo / App icon 2:8): an eye watching a rising
+// arrow, jade #07583F on a lime #C3E7A6 tile. Fixed colours in both themes;
+// never recoloured (DESIGN.md section 12). `theme` is accepted for older
+// callers and ignored. viewBox 40×40.
 export function MaalMark({
   size = 20,
-  theme,
   className,
 }: {
   size?: number;
   theme?: "light" | "dark";
   className?: string;
 }) {
-  const ink = theme === "dark" ? "#FFFFFF" : "currentColor";
   return (
-    <svg width={size} height={size} viewBox="0 0 143 142" fill="none" className={className} aria-hidden="true">
-      <circle cx="61.43" cy="79.585" r="61.43" fill={ink}/><circle cx="61.4295" cy="79.585" r="35.785" fill="#fff"/><path d="M142.805 0L139.185 36.27L106.535 3.62L142.805 0Z" fill={ink}/><path d="M97.21 139.225V45.5949L122.86 19.9449V139.225H97.21Z" fill={ink}/><circle cx="71.4987" cy="69.7378" r="18.61" fill="#101010"/><circle cx="77.4586" cy="63.7878" r="5.025" fill="#fff"/>
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
+      <path d="M30.2 0H9.8C4.38761 0 0 4.38761 0 9.8V30.2C0 35.6124 4.38761 40 9.8 40H30.2C35.6124 40 40 35.6124 40 30.2V9.8C40 4.38761 35.6124 0 30.2 0Z" fill="#C3E7A6"/><path d="M23.9008 18.742L28.1792 14.967V34.5971H23.1458V32.0802C21.3842 34.0936 19.1191 35.1002 16.3508 35.1002C10.0592 35.1002 5.52917 30.3185 5.52917 24.027C5.52917 17.7353 10.0592 12.9536 16.3508 12.9536C19.6225 12.9536 22.1391 14.4636 23.9008 16.9803V18.742ZM23.1458 23.7753C23.1458 20.252 20.6291 17.7353 17.1058 17.7353C13.3308 17.7353 10.8142 20.252 10.8142 24.027C10.8142 27.802 13.3308 30.3185 17.1058 30.3185C20.6291 30.3185 23.1458 27.5503 23.1458 23.7753Z" fillRule="evenodd" clipRule="evenodd" fill="#07583F"/><path d="M22.3909 22.7682C22.3909 23.636 22.0462 24.4681 21.4326 25.0817C20.8191 25.6952 19.9869 26.0399 19.1192 26.0399C18.2515 26.0399 17.4193 25.6952 16.8058 25.0817C16.1922 24.4681 15.8475 23.636 15.8475 22.7682C15.8475 21.9006 16.1922 21.0684 16.8058 20.4548C17.4193 19.8413 18.2515 19.4966 19.1192 19.4966C19.9869 19.4966 20.8191 19.8413 21.4326 20.4548C22.0462 21.0684 22.3909 21.9006 22.3909 22.7682ZM20.6292 21.7616C20.6292 21.9685 20.547 22.1669 20.4007 22.3132C20.2544 22.4596 20.0559 22.5418 19.849 22.5418C19.6421 22.5418 19.4437 22.4596 19.2973 22.3132C19.1511 22.1669 19.0689 21.9685 19.0689 21.7616C19.0689 21.5547 19.1511 21.3562 19.2973 21.2099C19.4437 21.0636 19.6421 20.9814 19.849 20.9814C20.0559 20.9814 20.2544 21.0636 20.4007 21.2099C20.547 21.3562 20.6292 21.5547 20.6292 21.7616Z" fillRule="evenodd" clipRule="evenodd" fill="#07583F"/><path d="M25.9067 5.9443L34.4709 4.8999L33.4266 13.2552L31.3377 11.1664L29.2489 13.2552L26.7422 10.7486L28.8311 8.65979L25.9067 5.9443Z" fill="#07583F"/>
     </svg>
   );
 }
