@@ -16,13 +16,17 @@ const twoFactorUser = { id: 21, name: 'Fixture 2FA', email: '2fa@example.invalid
 const plainUser = { id: 22, name: 'Fixture plain', email: 'plain@example.invalid', email_verified: true, two_factor_enabled: false };
 const byEmail = new Map([[twoFactorUser.email, twoFactorUser], [plainUser.email, plainUser]]);
 
-let issuedCodes, sentCodes, notices, cleared;
-beforeEach(() => { issuedCodes = []; sentCodes = []; notices = []; cleared = []; });
+const liveCodes = new Set();
+let issuedCodes, sentCodes, notices;
+beforeEach(() => { issuedCodes = []; sentCodes = []; notices = []; liveCodes.clear(); });
 
 users.findUserByEmail = async (email) => byEmail.get(email) || null;
-users.findUserByOtp = async (email, code) => (code === CODE ? byEmail.get(email) || null : null);
-users.setOtp = async (userId) => { issuedCodes.push(userId); };
-users.clearOtp = async (userId) => { cleared.push(userId); };
+users.consumeOtp = async (email, code, { passwordUserId }) => {
+  const user = byEmail.get(email);
+  if (!user || code !== CODE || !liveCodes.delete(user.id)) return null;
+  return user.two_factor_enabled && user.id !== passwordUserId ? { passwordRequired: true } : { user };
+};
+users.setOtp = async (userId) => { issuedCodes.push(userId); liveCodes.add(userId); };
 users.getOtpLockStatus = async () => null;
 users.incrementOtpAttempts = async () => null;
 require('../db/otp-lockout').reserveOtpAttempt = async () => ({ allowed: true });
@@ -84,12 +88,13 @@ test('a passwordless code request for a 2FA account issues no code', async () =>
 test('a valid emailed code alone does not sign in a 2FA account', async () => {
   const session = newSession();
   await requestCode(session, twoFactorUser.email);
+  liveCodes.add(twoFactorUser.id);
   const result = await enterCode(session, twoFactorUser.email);
   assert.equal(session.userId, undefined);
   assert.equal(result.view, 'auth-verify-otp');
   assert.match(result.locals.error, /password/i);
   // The code is burnt so it can't be replayed.
-  assert.deepEqual(cleared, [twoFactorUser.id]);
+  assert.equal(liveCodes.has(twoFactorUser.id), false);
 });
 
 test('a code from another browser session does not count as the password step', async () => {
@@ -138,4 +143,14 @@ test('passwordless sign-in still works for accounts without 2FA', async () => {
   const result = await enterCode(session, plainUser.email);
   assert.equal(session.userId, plainUser.id);
   assert.equal(result.location, '/app');
+});
+
+test('only the request that consumes the code creates a session', async () => {
+  const first = newSession();
+  const second = newSession();
+  await requestCode(first, plainUser.email);
+  const results = await Promise.all([enterCode(first, plainUser.email), enterCode(second, plainUser.email)]);
+  assert.equal([first, second].filter((session) => session.userId === plainUser.id).length, 1);
+  const rejected = results.find((result) => !result.location);
+  assert.match(rejected.locals.error, /code isn’t right/);
 });

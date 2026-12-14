@@ -11,7 +11,7 @@ const { body, validationResult } = require('express-validator');
 const {
   findUserByEmail, findUserById,
   setResetToken,
-  setOtp, findUserByOtp, clearOtp,
+  setOtp, consumeOtp,
   resetFailedAttempts, recordLogin,
   markEmailVerified,
 } = require('../db/users');
@@ -321,22 +321,19 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     }
   }
 
-  const user = await findUserByOtp(email, code.trim());
-  if (!user) {
+  const result = await consumeOtp(email, code.trim(), { passwordUserId: req.session.twoFactorPasswordUserId });
+  if (!result) {
     if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
     return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
   }
 
-  if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
-    // HEL-230: the code is only the second step for 2FA accounts. Burn it so
-    // it can't be replayed, and send the user back to the password step.
-    await clearOtp(user.id);
+  if (result.passwordRequired) {
     return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Sign in with your password first, then enter the code we email you.' });
   }
 
+  const { user } = result;
   await otpLockoutDb.clearOtpFailures(user.id);
   await markEmailVerified(user.id);
-  await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
   securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
   // A code requested from the sign-in page (not signup/2FA) is an existing user

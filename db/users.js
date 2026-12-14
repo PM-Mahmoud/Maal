@@ -162,25 +162,30 @@ async function setOtp(userId, code, expiresAt) {
   );
 }
 
-async function findUserByOtp(email, code) {
-  const result = await pool.query(
-    `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled
-     FROM users u
-     JOIN user_otp_codes o ON o.user_id = u.id
-     WHERE u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()`,
-    [email, hashOtp(code)]
+// Only the request that deletes the matching live code may use it. Sign-in
+// still burns a matching 2FA code without password proof, but returns no user.
+// Settings confirmation already has an authenticated account to scope to.
+async function consumeOtp(email, code, { accountUserId = null, passwordUserId = null } = {}) {
+  const { rows: [match] } = await pool.query(
+    `DELETE FROM user_otp_codes o
+     USING users u
+     WHERE o.user_id = u.id AND u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()
+       AND ($3::bigint IS NULL OR u.id = $3)
+     RETURNING u.id, u.email, u.name, u.two_factor_enabled,
+       ($3::bigint IS NULL AND u.two_factor_enabled AND u.id IS DISTINCT FROM $4::bigint) AS password_required`,
+    [email, hashOtp(code), accountUserId, passwordUserId]
   );
-  return result.rows[0] || null;
-}
+  if (!match) return null;
 
-async function clearOtp(userId) {
-  await pool.query(`DELETE FROM user_otp_codes WHERE user_id = $1`, [userId]);
   // Legacy plaintext column: make sure nothing usable is left in it.
   await pool.query(
     `UPDATE users SET otp_code = NULL, otp_expires_at = NULL, updated_at = NOW()
      WHERE id = $1 AND (otp_code IS NOT NULL OR otp_expires_at IS NOT NULL)`,
-    [userId]
+    [match.id]
   );
+
+  const { password_required, ...user } = match;
+  return password_required ? { passwordRequired: true } : { user };
 }
 
 // ─── Lockout ────────────────────────────────────────────────────────────────
@@ -216,7 +221,7 @@ async function getAllUsers() {
 
 module.exports = {
   ...module.exports,
-  setOtp, findUserByOtp, clearOtp,
+  setOtp, consumeOtp,
   resetFailedAttempts, recordLogin,
   getAllUsers,
 };

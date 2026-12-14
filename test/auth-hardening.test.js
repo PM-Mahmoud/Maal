@@ -12,10 +12,14 @@ const otpEmail = require('../services/auth-otp-email');
 const { hashOtp } = require('../lib/otp-hash');
 
 const queries = [];
-pool.query = async (sql, params) => { queries.push({ sql, params }); return { rows: [] }; };
+let resultRows = [];
+pool.query = async (sql, params) => {
+  queries.push({ sql, params });
+  return { rows: queries.length === 1 ? resultRows : [] };
+};
 
 // Keep the real OTP functions for the storage tests; the route tests stub them.
-const real = { setOtp: users.setOtp, findUserByOtp: users.findUserByOtp, clearOtp: users.clearOtp };
+const real = { setOtp: users.setOtp, consumeOtp: users.consumeOtp };
 
 test('a code is stored only as its HMAC', async () => {
   queries.length = 0;
@@ -27,20 +31,24 @@ test('a code is stored only as its HMAC', async () => {
   assert.match(params[1], /^[0-9a-f]{64}$/);
 });
 
-test('a code is checked by its HMAC, scoped to the email', async () => {
+test('a missing match grants no identity and does not trigger legacy cleanup', async () => {
   queries.length = 0;
-  await real.findUserByOtp('member@example.invalid', ' 482913 ');
-  const [{ sql, params }] = queries;
-  assert.match(sql, /JOIN user_otp_codes/);
-  assert.deepEqual(params, ['member@example.invalid', hashOtp('482913')]);
+  assert.equal(await real.consumeOtp('member@example.invalid', ' 482913 '), null);
+  assert.equal(queries.length, 1);
+  assert.deepEqual(queries[0].params, ['member@example.invalid', hashOtp('482913'), null, null]);
 });
 
-test('clearing a code removes it and blanks the legacy plain column', async () => {
+test('a consumed code requiring password proof grants no identity', async () => {
   queries.length = 0;
-  await real.clearOtp(7);
-  assert.match(queries[0].sql, /DELETE FROM user_otp_codes WHERE user_id = \$1/);
-  assert.match(queries[1].sql, /otp_code = NULL/);
-  assert.ok(queries.every(({ params }) => params[0] === 7));
+  resultRows = [{ id: 7, password_required: true }];
+  try {
+    assert.deepEqual(await real.consumeOtp('member@example.invalid', '482913'), { passwordRequired: true });
+    assert.equal(queries.length, 2);
+    assert.match(queries[1].sql, /otp_code = NULL/);
+    assert.deepEqual(queries[1].params, [7]);
+  } finally {
+    resultRows = [];
+  }
 });
 
 test('the HMAC depends on the server key', () => {

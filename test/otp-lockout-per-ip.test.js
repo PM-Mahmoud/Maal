@@ -36,9 +36,8 @@ lockoutDb.reserveOtpAttempt = fakeReserve;
 lockoutDb.clearOtpFailures = async (userId) => { cleared.push(userId); events = events.filter((e) => e.userId !== userId); };
 
 users.findUserByEmail = async (email) => (email === owner.email ? owner : null);
-users.findUserByOtp = async (email, code) => (email === owner.email && code === CODE ? owner : null);
+users.consumeOtp = async (email, code) => (email === owner.email && code === CODE ? { user: owner } : null);
 users.setOtp = async () => {};
-users.clearOtp = async () => {};
 users.markEmailVerified = async () => {};
 users.recordLogin = async () => {};
 otpEmail.sendOtpEmail = async (email) => { sentCodes.push(email); };

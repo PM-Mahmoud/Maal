@@ -23,8 +23,11 @@ beforeEach(() => {
 users.findUserByEmail = async (email) => (account && email === account.email ? account : null);
 users.createUser = async ({ email, name }) => (account = { id: 31, email, name, email_verified: false, two_factor_enabled: false });
 users.setOtp = async (userId, code) => { liveCode = code; };
-users.findUserByOtp = async (email, code) => (code === liveCode && account && email === account.email ? account : null);
-users.clearOtp = async () => {};
+users.consumeOtp = async (email, code) => {
+  if (!account || email !== account.email || code !== liveCode) return null;
+  liveCode = null;
+  return { user: account };
+};
 users.getOtpLockStatus = async () => null;
 users.incrementOtpAttempts = async () => null;
 require('../db/otp-lockout').reserveOtpAttempt = async () => ({ allowed: true });
