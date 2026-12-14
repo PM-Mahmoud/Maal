@@ -132,6 +132,17 @@ function offerSummary() {
   };
 }
 
+// What the member was charged on a paid Checkout session, for the success
+// screen's "Paid today" row ("$4.99"), or null when Stripe doesn't say (no
+// amount, not AUD). Never invented: a missing value hides the row.
+function paidTodayLabel(stripeSession) {
+  if (!stripeSession) return null;
+  const cents = Number(stripeSession.amount_total);
+  const currency = String(stripeSession.currency || '').toLowerCase();
+  if (!Number.isInteger(cents) || cents < 0 || currency !== 'aud') return null;
+  return membership.formatAud(cents);
+}
+
 // Classify a retrieved Checkout session for the current user.
 //   'paid'     → payment confirmed and the session is this user's
 //   'pending'  → this user's session, payment not confirmed yet (keep polling)
@@ -522,12 +533,16 @@ router.get('/status', async (req, res) => {
     const stripe = getStripe();
     const sessionId = typeof req.query.session_id === 'string' ? req.query.session_id : '';
 
-    if (active || !stripe || !sessionId) {
+    if (!stripe || !sessionId) {
       return res.json({ state: active ? 'active' : 'pending', plan, demo: !stripe, offer });
     }
 
     const stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
     const verdict = classifySession(stripeSession, req.session.userId);
+    if (active) {
+      // The webhook got there first: just read what this session charged.
+      return res.json({ state: 'active', plan, demo: false, offer, paidToday: verdict === 'paid' ? paidTodayLabel(stripeSession) : null });
+    }
     if (verdict === 'paid' && !(await sessionSubscriptionActive(stripe, stripeSession))) {
       // HEL-185: an old session for a subscription that has since ended.
       return res.json({ state: 'failed', plan, demo: false, offer });
@@ -539,7 +554,7 @@ router.get('/status', async (req, res) => {
         await pool.query('UPDATE users SET stripe_customer_id = $1 WHERE id = $2 AND (stripe_customer_id IS NULL OR stripe_customer_id != $1)', [stripeSession.customer, req.session.userId]);
       }
       await referrals.onPaid(req.session.userId, stripe, stripeSession.subscription || undefined);
-      return res.json({ state: 'active', plan: planKey, demo: false, offer });
+      return res.json({ state: 'active', plan: planKey, demo: false, offer, paidToday: paidTodayLabel(stripeSession) });
     }
     return res.json({ state: verdict === 'pending' ? 'pending' : 'failed', plan, demo: false, offer });
   } catch (err) {
@@ -550,7 +565,20 @@ router.get('/status', async (req, res) => {
 });
 
 // ─── GET /billing/offer — the price the subscribe screens print ─────────────
-router.get('/offer', (req, res) => res.json(offerSummary()));
+// Signed in: firstYearApplies says whether this member gets the first-year
+// price (someone re-joining after cancelling pays the yearly price, matching
+// the coupon rule in POST /checkout).
+router.get('/offer', async (req, res) => {
+  const offer = offerSummary();
+  if (!req.session || !req.session.userId) return res.json(offer);
+  try {
+    const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
+    return res.json({ ...offer, firstYearApplies: !(rows[0] && rows[0].stripe_customer_id) });
+  } catch (err) {
+    console.error('[billing] offer lookup error:', safeError(err));
+    return res.json(offer);
+  }
+});
 
 // ─── POST /billing/downgrade — back to free (demo-friendly) ──────────────────
 
@@ -741,6 +769,7 @@ module.exports.gstIncludedCents = gstIncludedCents;
 module.exports.offerSummary = offerSummary;
 module.exports.CANCEL_REASONS = CANCEL_REASONS;
 module.exports.classifySession = classifySession;
+module.exports.paidTodayLabel = paidTodayLabel;
 module.exports.planForSubscription = planForSubscription;
 module.exports.invoiceSubscriptionId = invoiceSubscriptionId;
 module.exports.checkoutIdempotencyKey = checkoutIdempotencyKey;

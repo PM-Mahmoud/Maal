@@ -179,25 +179,6 @@
   --border: var(--dk-line); --input: var(--dk-line);
 }
 
-/* ---------- Subscribe / complete onboarding (--ms-*) ---------- */
-:root.dark .msub {
-  --ms-bg: var(--dk-page);
-  --ms-surface: var(--dk-card);
-  --ms-ink: var(--dk-ink);
-  --ms-ink-strong: #FFFFFF;
-  --ms-line-strong: var(--dk-line-strong);
-  --ms-muted: var(--dk-muted);
-  --ms-faint: var(--dk-faint);
-  --ms-hair: var(--dk-line);
-  --ms-list: var(--dk-raise);
-  --ms-list-hair: var(--dk-line-strong);
-  --ms-btn: var(--dk-btn);
-  --ms-badge: var(--dk-badge);
-  --ms-badge-ink: var(--dk-badge-ink);
-  --ms-accent: var(--dk-accent);
-  --ms-good: var(--dk-good);
-}
-
 /* ---------- Connect accounts (--cx-*) ---------- */
 :root.dark .cx {
   --cx-bg: var(--dk-page);

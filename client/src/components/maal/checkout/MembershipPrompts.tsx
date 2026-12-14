@@ -1,0 +1,163 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocation } from "@tanstack/react-router";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Check, Clock, Lock, LogOut, X } from "lucide-react";
+import { useLogout } from "@/components/maal/app/Logout";
+import { MaalMark } from "@/components/maal/MaalMark";
+import { aud, isJoinOfferSnoozed, snoozeJoinOffer, useOffer, type Offer } from "./offer";
+import { dayCount, useMembership } from "./useMembership";
+import "./membership.css";
+
+// In-app membership prompts (Figma page 34, 501:370):
+// - TrialBanner (Home trial banner 505:3292): Home only, while the trial runs.
+// - JoinPopup (Join pop-up 505:3790): Home, during the trial, at most every
+//   few days ("Maybe later" snoozes it; so does finishing /welcome).
+// - MembershipGate (Paywall 505:4288, closed 505:4786): every app page once the
+//   trial has ended unpaid. The page blurs and can't be used; a locked bar
+//   keeps Join, Membership and Log out in reach so nobody is ever stuck.
+//   Settings stays open (manage or delete the account, see Membership).
+
+const JOIN_URL = "/subscribe?from=dashboard";
+
+// Focus the dialog itself on open (not the ✕), so the first Tab reaches it.
+const focusSelf = (e: Event) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); };
+
+function priceLine(offer: Offer) {
+  const first = offer.firstYearApplies !== false;
+  return {
+    amount: aud(first ? offer.firstYear : offer.renewal),
+    per: first ? "for your first year" : "a year",
+    then: first ? `Then ${aud(offer.renewal)} a year. Cancel anytime.` : "Cancel anytime.",
+    first,
+  };
+}
+
+/* ── Trial banner ─────────────────────────────────────────────────── */
+export function TrialBanner() {
+  const usage = useMembership();
+  const offer = useOffer();
+  if (!usage || usage.paid || !usage.trial?.active) return null;
+  const p = priceLine(offer);
+  return (
+    <div className="mg mg-banner" role="region" aria-label="Free trial">
+      <Clock className="mg-banner-icon" aria-hidden="true" />
+      <p className="mg-banner-text">
+        <strong>{dayCount(usage.trial.daysLeft)} left in your free trial.</strong>{" "}
+        <span>
+          {p.first
+            ? `Keep everything for ${aud(offer.firstYear)} for your first year, then ${aud(offer.renewal)} a year.`
+            : `Keep everything for ${aud(offer.renewal)} a year.`}
+        </span>
+      </p>
+      <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join for {p.amount}</a>
+    </div>
+  );
+}
+
+/* ── Join pop-up ──────────────────────────────────────────────────── */
+export function JoinPopup() {
+  const usage = useMembership();
+  const offer = useOffer();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (usage && !usage.paid && !usage.paywalled && usage.trial?.active && !isJoinOfferSnoozed()) setOpen(true);
+  }, [usage]);
+
+  const later = () => { snoozeJoinOffer(); setOpen(false); };
+  if (!usage?.trial?.active) return null;
+  const p = priceLine(offer);
+  const days = usage.trial.daysLeft;
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) later(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="as-scrim" />
+        <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-join-body" onOpenAutoFocus={focusSelf}>
+          <DialogPrimitive.Close className="mg-close" aria-label="Close"><X aria-hidden="true" /></DialogPrimitive.Close>
+          <MaalMark size={36} className="mg-appicon" />
+          <p className="mg-eyebrow">HelloMaal membership</p>
+          <DialogPrimitive.Title className="mg-title">Keep everything after your trial</DialogPrimitive.Title>
+          <p id="mg-join-body" className="mg-body">
+            Your trial ends in {dayCount(days)}. Join now and keep your dashboard, goals and HelloMaal AI without a break.
+          </p>
+          <Price p={p} />
+          <ul className="mg-list">
+            <li><Check aria-hidden="true" />Everything in one view, from accounts to goals</li>
+            <li><Check aria-hidden="true" />HelloMaal AI for your money questions</li>
+            <li><Check aria-hidden="true" />Financial health score and action plan</li>
+          </ul>
+          <div className="mg-actions">
+            <a href={JOIN_URL} className="mg-btn mg-btn--block" onClick={() => snoozeJoinOffer()}>Join today</a>
+            <button type="button" className="mg-text-btn" onClick={later}>Maybe later</button>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+/* ── Paywall ──────────────────────────────────────────────────────── */
+export function MembershipGate({ children }: { children: ReactNode }) {
+  const usage = useMembership();
+  const offer = useOffer();
+  const { pathname } = useLocation();
+  const [cardOpen, setCardOpen] = useState(true);
+  const { logout, pending: loggingOut } = useLogout();
+
+  // Settings stays usable after the trial: Membership, delete account, support.
+  const exempt = pathname.startsWith("/app/settings");
+  const locked = !!usage?.paywalled && !exempt;
+  if (!locked) return <>{children}</>;
+
+  const p = priceLine(offer);
+
+  return (
+    <>
+      <div className="mg mg-locked" role="region" aria-label="Membership">
+        <Lock className="mg-locked-icon" aria-hidden="true" />
+        <p className="mg-locked-text"><strong>Your free trial has ended.</strong> <span>Your data is saved and waiting for you.</span></p>
+        <div className="mg-locked-actions">
+          <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>
+          {!cardOpen && <button type="button" className="mg-btn mg-btn--sm mg-btn--secondary" onClick={() => setCardOpen(true)}>Show offer</button>}
+          <a href="/app/settings/membership" className="mg-btn mg-btn--sm mg-btn--secondary">Membership</a>
+          <button type="button" className="mg-btn mg-btn--sm mg-btn--ghost" onClick={() => void logout()} disabled={loggingOut}>
+            <LogOut aria-hidden="true" />Log out
+          </button>
+        </div>
+      </div>
+
+      <div className="mg-blur" aria-hidden="true" inert>
+        {children}
+      </div>
+
+      <DialogPrimitive.Root open={cardOpen} onOpenChange={setCardOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="mg-veil" />
+          <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-pay-body" onOpenAutoFocus={focusSelf}>
+            <DialogPrimitive.Close className="mg-close" aria-label="Close"><X aria-hidden="true" /></DialogPrimitive.Close>
+            <span className="mg-tile" aria-hidden="true"><Lock /></span>
+            <p className="mg-eyebrow">Free trial ended</p>
+            <DialogPrimitive.Title className="mg-title">Join HelloMaal to keep going</DialogPrimitive.Title>
+            <p id="mg-pay-body" className="mg-body">Your accounts, goals and chats are saved. Join to pick up right where you left off.</p>
+            <Price p={p} />
+            <div className="mg-actions">
+              <a href={JOIN_URL} className="mg-btn mg-btn--block">Join for {p.amount}</a>
+              <button type="button" className="mg-text-btn" onClick={() => setCardOpen(false)}>Not now</button>
+            </div>
+            <p className="mg-fine">Your dashboard stays locked until you join. You can still reach Membership and log out from the bar at the top.</p>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    </>
+  );
+}
+
+function Price({ p }: { p: ReturnType<typeof priceLine> }) {
+  return (
+    <div className="mg-price">
+      <p><span className="mg-amount">{p.amount}</span> <span className="mg-per">{p.per}</span></p>
+      <p className="mg-then">{p.then}</p>
+    </div>
+  );
+}

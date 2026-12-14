@@ -40,7 +40,7 @@ export async function getActivation(): Promise<Activation> {
   const profileDone = !!profile && (profile.completed_onboarding || profile.annual_income > 0);
 
   const steps: ActivationStep[] = [
-    { id: "profile", label: "Complete your profile", done: profileDone, to: "/app/onboarding" },
+    { id: "profile", label: "Complete your profile", done: profileDone, to: "/app/settings/financial-profile" },
     { id: "asset", label: "Add your first asset", done: hasAsset, to: "/app/accounts/connect" },
     { id: "liability", label: "Add a liability", done: hasLiability, to: "/app/accounts/connect" },
     { id: "goal", label: "Set a financial goal", done: hasGoal, to: "/app/goals" },
