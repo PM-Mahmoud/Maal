@@ -1,0 +1,162 @@
+import { Link } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import {
+  ALargeSmall, Award, Bell, ChevronDown, ChevronRight, CircleDollarSign, Files, Gift, Headphones, Landmark,
+  Lock, LogOut, MessageSquare, Monitor, Moon, ScanFace, Settings, SlidersHorizontal, Sun, User, type LucideIcon,
+} from "lucide-react";
+import { MaalMark } from "@/components/maal/MaalMark";
+import { useTheme, type ThemePref } from "@/lib/theme";
+import { useLogout } from "./Logout";
+
+/** Shell-wide events so any menu row can open the feedback / support dialogs. */
+export const OPEN_SUPPORT_EVENT = "maal:open-support";
+export const OPEN_FEEDBACK_EVENT = "maal:open-feedback";
+
+type Row = { label: string; icon: LucideIcon; to?: string; hash?: string; search?: Record<string, string>; event?: string };
+
+const ACCOUNT: Row[] = [
+  { label: "Profile", icon: User, to: "/app/settings/profile" },
+  { label: "Notifications", icon: Bell, to: "/app/settings/notifications" },
+  { label: "Membership", icon: Award, to: "/app/billing" },
+  { label: "Privacy & Security", icon: Lock, to: "/app/settings/security" },
+  { label: "Accounts", icon: Landmark, to: "/app/assets" },
+  { label: "Financial profile", icon: ScanFace, to: "/app/settings/risk-profile" },
+];
+const RESOURCES: Row[] = [
+  { label: "Support", icon: Headphones, event: OPEN_SUPPORT_EVENT },
+  { label: "Share feedback", icon: MessageSquare, event: OPEN_FEEDBACK_EVENT },
+  { label: "Documents", icon: Files, to: "/app/vault" },
+];
+
+const THEMES: { pref: ThemePref; label: string; icon: LucideIcon }[] = [
+  { pref: "light", label: "Light", icon: Sun },
+  { pref: "dark", label: "Dark", icon: Moon },
+  { pref: "system", label: "Device", icon: Monitor },
+];
+
+function MenuRow({ row, close }: { row: Row; close: () => void }) {
+  const Icon = row.icon;
+  const inner = (
+    <>
+      <Icon aria-hidden /><span>{row.label}</span><ChevronRight className="as-chev" aria-hidden />
+    </>
+  );
+  if (row.event) {
+    return (
+      <button type="button" className="as-mrow" onClick={() => { close(); window.dispatchEvent(new Event(row.event!)); }}>
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <Link to={row.to!} hash={row.hash} search={row.search as never} className="as-mrow" onClick={close}>
+      {inner}
+    </Link>
+  );
+}
+
+/** The gear menu content (Figma Settings menu 102:1119), shared by the desktop popover and the phone sheet. */
+function SettingsMenuBody({ close }: { close: () => void }) {
+  const { pref, setPref } = useTheme();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const { logout, pending, error } = useLogout();
+  return (
+    <>
+      <section className="as-mgroup" aria-labelledby="as-m-offer">
+        <h3 id="as-m-offer" className="as-mlabel">Special offer</h3>
+        <Link to="/app/billing" hash="invite" className="as-offer" onClick={close}>
+          <Gift aria-hidden /><span>Invite friends to HelloMaal</span><ChevronRight aria-hidden className="size-4" />
+        </Link>
+      </section>
+      <section className="as-mgroup" aria-labelledby="as-m-account">
+        <h3 id="as-m-account" className="as-mlabel">Account</h3>
+        <div className="as-mlist">{ACCOUNT.map((r) => <MenuRow key={r.label} row={r} close={close} />)}</div>
+      </section>
+      <section className="as-mgroup" aria-labelledby="as-m-prefs">
+        <h3 id="as-m-prefs" className="as-mlabel">Preferences</h3>
+        <div className="as-mlist">
+          <MenuRow row={{ label: "Spending settings", icon: CircleDollarSign, to: "/app/spending/settings" }} close={close} />
+          <div>
+            <button type="button" className="as-mrow" aria-expanded={appearanceOpen} aria-controls="as-appearance"
+              onClick={() => setAppearanceOpen((o) => !o)}>
+              <SlidersHorizontal aria-hidden /><span>Appearance</span><ChevronDown className="as-chev" aria-hidden />
+            </button>
+            {appearanceOpen && (
+              <div id="as-appearance" className="as-seg" role="group" aria-label="Appearance">
+                {THEMES.map((t) => (
+                  <button key={t.pref} type="button" aria-pressed={pref === t.pref} onClick={() => setPref(t.pref)}>
+                    <t.icon aria-hidden />{t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="as-mrow" aria-disabled="true">
+            <ALargeSmall aria-hidden /><span>Text size</span><span className="as-tag" style={{ flex: "none" }}>Soon</span>
+          </div>
+        </div>
+      </section>
+      <section className="as-mgroup" aria-labelledby="as-m-res">
+        <h3 id="as-m-res" className="as-mlabel">Resources</h3>
+        <div className="as-mlist">{RESOURCES.map((r) => <MenuRow key={r.label} row={r} close={close} />)}</div>
+      </section>
+      <button type="button" className="as-logout" onClick={() => void logout()} disabled={pending}>
+        <LogOut aria-hidden /><span>{pending ? "Logging out…" : "Log out"}</span><ChevronRight aria-hidden className="size-4" />
+      </button>
+      {error && <p role="alert" className="as-error mt-2">{error}</p>}
+      <div className="as-version"><MaalMark size={28} /><span>App version 1.0</span></div>
+    </>
+  );
+}
+
+function GearButton(props: React.ComponentPropsWithoutRef<"button">) {
+  return (
+    <button type="button" className="as-btn" aria-label="Settings" title="Settings" {...props}>
+      <Settings aria-hidden />
+    </button>
+  );
+}
+
+/** Desktop: a glass-elevated popover under the gear. Phone: a bottom sheet. */
+export function SettingsMenu({ variant }: { variant: "popover" | "sheet" }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  if (variant === "popover") {
+    return (
+      <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+        <PopoverPrimitive.Trigger asChild><GearButton /></PopoverPrimitive.Trigger>
+        <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Content align="end" sideOffset={12} collisionPadding={16} className="mh as-menu" aria-label="Settings menu">
+            <SettingsMenuBody close={close} />
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Portal>
+      </PopoverPrimitive.Root>
+    );
+  }
+  return (
+    <Sheet open={open} onOpenChange={setOpen} title="Settings" trigger={<GearButton />}>
+      <SettingsMenuBody close={close} />
+    </Sheet>
+  );
+}
+
+/** Bottom sheet (16px top corners, glass elevated) used by the phone menus. */
+export function Sheet({ open, onOpenChange, title, trigger, children, hideTitle = false }: {
+  open: boolean; onOpenChange: (o: boolean) => void; title: string; trigger?: ReactNode; children: ReactNode; hideTitle?: boolean;
+}) {
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="as-scrim" />
+        <DialogPrimitive.Content className="mh as-sheet" aria-describedby={undefined}>
+          <span className="as-grabber" aria-hidden />
+          <DialogPrimitive.Title className={hideTitle ? "sr-only" : "as-sheet-title"}>{title}</DialogPrimitive.Title>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

@@ -138,8 +138,7 @@
   --mh-shadow-card: none;
   --mh-shadow-float: none;
 }
-/* Active nav / tab: Figma uses a #191919-ish fill with no ring. */
-:root.dark .mh-nav[data-active="true"] { background: var(--dk-chip); box-shadow: none; }
+/* Home icon buttons in dark mode. */
 :root.dark .mh-iconbtn { background: var(--dk-raise); }
 :root.dark .mh-iconbtn--avatar { border-color: var(--dk-ink); }
 /* Empty-page placeholder hard-codes the light page shade. */

@@ -11,9 +11,9 @@
 // ComingSoonPage (components/maal/coming-soon).
 
 import {
-  House, ArrowLeftRight, ChartPie, ChartColumn, Binoculars, Gauge, Target, ListChecks,
-  TrendingUp, ScrollText, Receipt, NotebookPen, ShieldCheck, HandCoins, Archive,
-  Settings, CreditCard, type LucideIcon,
+  House, ArrowLeftRight, ChartPie, ChartColumn, Binoculars, Gauge, Target, HeartPulse,
+  ScrollText, Receipt, NotebookPen, HandCoins, Archive, Wallet, Calculator, Repeat, Tags,
+  FileChartColumn, Briefcase, ChartLine, Sparkles, type LucideIcon,
 } from "lucide-react";
 
 /** `hash` links to a section of the page at `to` (used until a tab gets its own route). */
@@ -69,22 +69,82 @@ export const TRACK: Area[] = [
   },
   { key: "credit-score", label: "Credit score", to: "/app/credit-score", icon: Gauge, soon: true, pages: [] },
   { key: "goals", label: "Goals", to: "/app/goals", icon: Target, pages: [] },
-  { key: "action-plan", label: "Action plan", to: "/app/action-plan", icon: ListChecks, pages: [] },
+  { key: "action-plan", label: "Financial health", to: "/app/action-plan", icon: HeartPulse, pages: [] },
   { key: "vault", label: "Vault", to: "/app/vault", icon: Archive, pages: [] },
 ];
 
-export const SERVICES: SubPage[] = [
-  { to: "/app/services/brokerage", label: "Brokerage", icon: TrendingUp },
-  { to: "/app/services/estate-planning", label: "Estate planning", icon: ScrollText },
-  { to: "/app/services/tax", label: "Tax", icon: Receipt },
-  { to: "/app/services/financial-planner", label: "Planner sessions", icon: NotebookPen, soon: true },
-  { to: "/app/services/zakat", label: "Zakat", icon: HandCoins, soon: true },
+// Stage 3 app shell (Figma App / Sidebar 93:31, signed off 6 Dec): a flat list
+// in four groups split by dividers, no group labels. Spending and Investments
+// pages sit in the list as well as in the section tabs. Settings and the
+// account items live in the top bar's gear menu, not the sidebar. Brokerage is
+// gone (Mahmoud, 9 Dec). Soon tags follow the signed-off sidebar; a Soon item
+// with no route yet (Income fund) is not a link. Zakat shows Soon, not the
+// Figma Beta, until its calculator ships in the Services batch.
+export type NavItem = {
+  key: string; label: string; icon: LucideIcon; to?: string;
+  /** Search params for the link (e.g. Budget opens the budget tab). */
+  search?: Record<string, string>;
+  /** Paths that mark this item active. `exact` entries match only themselves. */
+  match: { exact?: string[]; prefix?: string[] };
+  tag?: "soon" | "beta";
+};
+
+export const SIDEBAR: NavItem[][] = [
+  [
+    { key: "home", label: "Home", icon: House, to: "/app", match: { exact: ["/app"] } },
+    { key: "spending", label: "Spending", icon: Wallet, to: "/app/spending", match: { exact: ["/app/spending"] } },
+    { key: "transactions", label: "Transactions", icon: ArrowLeftRight, to: "/app/transactions", match: { prefix: ["/app/transactions"] } },
+    { key: "budget", label: "Budget", icon: Calculator, to: "/app/spending/breakdown", search: { tab: "budget" }, match: { prefix: ["/app/spending/breakdown"] } },
+    { key: "recurring", label: "Recurring", icon: Repeat, to: "/app/spending/recurring", match: { prefix: ["/app/spending/recurring"] } },
+    { key: "categories", label: "Categories", icon: Tags, to: "/app/spending/settings", search: { panel: "categories" }, match: { prefix: ["/app/spending/settings"] } },
+    { key: "reports", label: "Reports", icon: FileChartColumn, to: "/app/spending/reports", match: { prefix: ["/app/spending/reports"] } },
+  ],
+  [
+    { key: "investments", label: "Investments", icon: ChartPie, to: "/app/invest",
+      match: { exact: ["/app/invest"], prefix: ["/app/wealth", "/app/assets", "/app/portfolio-plan"] } },
+    { key: "holdings", label: "Holdings", icon: Briefcase, to: "/app/invest/holdings", match: { prefix: ["/app/invest/holdings"] } },
+    { key: "market-watch", label: "Market watch", icon: ChartLine, to: "/app/invest/market-watch", match: { prefix: ["/app/invest/market-watch", "/app/invest/holding"] } },
+  ],
+  [
+    { key: "credit-score", label: "Credit score", icon: Gauge, to: "/app/credit-score", match: { prefix: ["/app/credit-score"] }, tag: "soon" },
+    { key: "equity", label: "Equity", icon: ChartColumn, to: "/app/equity", match: { prefix: ["/app/equity"] } },
+    { key: "forecast", label: "Forecast", icon: Binoculars, to: "/app/forecast",
+      match: { prefix: ["/app/forecast", "/app/retirement", "/app/planning", "/app/net-worth-flow", "/app/report"] } },
+    { key: "goals", label: "Goals", icon: Target, to: "/app/goals", match: { prefix: ["/app/goals"] } },
+    { key: "financial-health", label: "Financial health", icon: HeartPulse, to: "/app/action-plan", match: { prefix: ["/app/action-plan"] } },
+    { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", match: { prefix: ["/app/advisor"] } },
+  ],
+  [
+    { key: "income-fund", label: "Income fund", icon: HandCoins, match: {}, tag: "soon" },
+    { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "soon" },
+    { key: "tax", label: "Tax", icon: Receipt, to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
+    { key: "planner", label: "Planner sessions", icon: NotebookPen, to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
+    { key: "zakat", label: "Zakat", icon: HandCoins, to: "/app/services/zakat", match: { prefix: ["/app/services/zakat"] }, tag: "soon" },
+    { key: "vault", label: "Vault", icon: Archive, to: "/app/vault", match: { prefix: ["/app/vault"] } },
+  ],
 ];
 
-export const ACCOUNT: SubPage[] = [
-  { to: "/app/settings", label: "Settings", icon: Settings },
-  { to: "/app/settings/security", label: "Privacy & Security", icon: ShieldCheck },
-  { to: "/app/billing", label: "Plan & Usage", icon: CreditCard },
+/** True when `path` belongs to this nav item. */
+export function itemActive(item: NavItem, path: string) {
+  const p = path.replace(/\/+$/, "") || "/";
+  if (item.match.exact?.includes(p)) return true;
+  return (item.match.prefix ?? []).some((pre) => p === pre || p.startsWith(pre + "/"));
+}
+
+const byKey = (k: string) => SIDEBAR.flat().find((i) => i.key === k)!;
+
+/** Mobile bottom tab bar (Figma 93:238): four destinations, then More. */
+export const MOBILE_TABS: { key: string; label: string; icon: LucideIcon; to: string; area?: string; prefix?: string }[] = [
+  { key: "home", label: "Home", icon: House, to: "/app", area: "home" },
+  { key: "spending", label: "Spending", icon: ArrowLeftRight, to: "/app/spending", area: "spending" },
+  { key: "invest", label: "Invest", icon: ChartPie, to: "/app/invest", area: "invest" },
+  { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", prefix: "/app/advisor" },
+];
+
+/** The More sheet (Figma 102:920): every area the tab bar does not show. */
+export const MORE_GROUPS: { label: string; items: NavItem[] }[] = [
+  { label: "Track", items: ["credit-score", "equity", "forecast", "goals", "financial-health"].map(byKey) },
+  { label: "Services", items: ["income-fund", "estate", "tax", "planner", "zakat", "vault"].map(byKey) },
 ];
 
 const matches = (path: string, to: string) =>
