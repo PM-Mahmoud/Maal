@@ -1,8 +1,33 @@
-node_modules
-client/node_modules
-.git
+# Allowlist: send Docker only what the app needs, so the build context stays
+# small on a dev machine (local design folders, screenshots and .git are left out).
+*
+!package.json
+!package-lock.json
+!.npmrc
+!server.js
+!migrate.js
+!routes/
+!views/
+!public/
+!lib/
+!db/
+!services/
+!shared/
+!migrations/
+!scripts/
+!content/
+!docker/
+!client/package.json
+!client/package-lock.json
+!client/index.html
+!client/tsconfig.json
+!client/vite.config.ts
+!client/src/
+!client/public/
+
+# Never send these, even inside allowed folders
+**/node_modules
+**/.DS_Store
+**/*.log
 .env
 .env.*
-!.env.example
-*.log
-docs/batch-1-screens
