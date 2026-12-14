@@ -192,6 +192,85 @@ async function test(name, fn) {
     assert.strictEqual(m.changeTone(undefined), 'flat');
   });
 
+
+  // ── Home rebuild (Stage 3): calendar heat, month-to-date, groups, goals ──
+  await test('spendingHeat follows the DESIGN.md thresholds', () => {
+    assert.deepStrictEqual([0, -5, 12, 49.99, 50, 149.99, 150, 499.99, 500, '910'].map(m.spendingHeat),
+      [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+
+  await test('monthToDateComparison compares the same days of last month', () => {
+    const txns = [
+      { post_date: '2026-12-01', amount: '-184' },
+      { post_date: '2026-12-03', amount: -910 },
+      { post_date: '2026-12-04', amount: 3840 },             // income ignored
+      { post_date: '2026-11-02', amount: -500 },
+      { post_date: '2026-11-05', amount: -300 },
+      { post_date: '2026-11-06', amount: -999 },             // after "today" (5th): excluded
+      { post_date: '2026-11-03', amount: -50, category: 'Transfer' },
+    ];
+    const r = m.monthToDateComparison(txns, new Date(2026, 11, 5));
+    assert.strictEqual(r.current, 1094);
+    assert.strictEqual(r.previous, 800);
+    assert.strictEqual(r.difference, 294);
+    assert.strictEqual(r.previousMonth, 10);
+    assert.strictEqual(r.hasPrevious, true);
+  });
+
+  await test('monthToDateComparison wraps January to December and caps short months', () => {
+    const jan = m.monthToDateComparison([{ post_date: '2025-12-31', amount: -40 }], new Date(2026, 0, 31));
+    assert.strictEqual(jan.previous, 40);
+    assert.strictEqual(jan.previousYear, 2025);
+    // 31 March vs February (28 days): all of February counts.
+    const mar = m.monthToDateComparison([{ post_date: '2026-02-28', amount: -10 }], new Date(2026, 2, 31));
+    assert.strictEqual(mar.previous, 10);
+    const none = m.monthToDateComparison([], new Date(2026, 2, 3));
+    assert.strictEqual(none.hasPrevious, false);
+    assert.strictEqual(none.difference, 0);
+  });
+
+  await test('groupAccounts puts banks by institution, the rest by type', () => {
+    const groups = m.groupAccounts(accounts, 'institution');
+    assert.deepStrictEqual(groups.map((g) => g.name), ['ING', 'CommBank', 'Super', 'Investments', 'Property', 'Other assets', 'Debts']);
+    assert.strictEqual(groups.find((g) => g.name === 'Property').total, 150000);
+    assert.strictEqual(groups.find((g) => g.name === 'Debts').total, -20000);
+    const byType = m.groupAccounts(accounts, 'type');
+    assert.strictEqual(byType[0].name, 'Cash');
+    assert.strictEqual(byType[0].total, 10000);
+  });
+
+  await test('buildHomeAccounts { hidden } returns only accounts left out of net worth', () => {
+    const r = { cash: [{ id: 9, label: 'Joint', institution: 'ING', balance: '1250', include_in_net_worth: false }, { id: 10, label: 'Main', balance: '5' }] };
+    assert.deepStrictEqual(m.buildHomeAccounts(r).map((a) => a.id), ['cash:10']);
+    const hidden = m.buildHomeAccounts(r, { hidden: true });
+    assert.deepStrictEqual(hidden.map((a) => a.id), ['cash:9']);
+    assert.strictEqual(hidden[0].balance, 1250);
+  });
+
+  await test('whereItSits splits assets by category and debts by account', () => {
+    const sample = m.buildHomeAccounts({
+      cash: [{ id: 1, balance: '43210' }], investments: [{ id: 2, value: '80082' }],
+      super: [{ id: 3, balance: '79228' }], debts: [{ id: 4, label: 'HECS-HELP', balance: '18200' }],
+    });
+    const w = m.whereItSits(sample);
+    assert.strictEqual(w.assetsTotal, 202520);
+    assert.deepStrictEqual(w.assets.map((a) => [a.key, a.value, a.pct]), [['super', 79228, 39], ['investments', 80082, 40], ['cash', 43210, 21]]);
+    assert.strictEqual(w.debtsTotal, 18200);
+    assert.deepStrictEqual(w.debts.map((d) => [d.label, d.pct]), [['HECS-HELP', 100]]);
+    const prop = m.whereItSits(accounts);
+    assert.ok(prop.debts.some((d) => d.label === 'Home loan' && d.value === 450000));
+  });
+
+  await test('goalPace flags goals that trail their timeline', () => {
+    const today = new Date('2026-12-14T00:00:00Z');
+    const g = (cur, tgt, start, end) => ({ current_amount: String(cur), target_amount: String(tgt), created_at: start, target_date: end });
+    assert.deepStrictEqual(m.goalPace(g(34500, 120000, '2025-11-09', '2028-01-18'), today), { pct: 28.8, reached: false, behind: true });
+    assert.strictEqual(m.goalPace(g(18900, 25200, '2026-02-17', '2027-04-13'), today).behind, false);
+    assert.deepStrictEqual(m.goalPace(g(7000, 6000, '2026-01-01', '2026-06-01'), today), { pct: 100, reached: true, behind: false });
+    assert.strictEqual(m.goalPace(g(10, 100, null, null), today).behind, false);
+    assert.strictEqual(m.goalPace({ target_amount: 0, current_amount: 5 }, today).pct, 0);
+  });
+
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed) process.exit(1);
 })();

@@ -56,6 +56,27 @@ function buildTransactions(today = new Date()) {
   return rows;
 }
 
+// Deterministic daily balances for the past year, ending at the canonical
+// sample figures. Gentle growth with a small wobble; debts stay flat.
+function buildSnapshots(today = new Date()) {
+  const day = 24 * 60 * 60 * 1000;
+  const end = { super: 79228, investments: 80082, cash: 43210, debts: 18200 };
+  const out = [];
+  for (let d = 365; d >= 0; d--) {
+    const t = 1 - d / 365;
+    const wobble = Math.sin(d / 9) * 0.012 + Math.sin(d / 31) * 0.018;
+    const sup = Math.round(end.super * (0.86 + 0.14 * t));
+    const inv = Math.round(end.investments * (0.8 + 0.2 * t + (d ? wobble : 0)));
+    const cash = Math.round(end.cash * (0.82 + 0.18 * t + (d ? wobble / 3 : 0)));
+    const assets = sup + inv + cash;
+    out.push({
+      date: new Date(today.getTime() - d * day).toISOString().slice(0, 10),
+      super: sup, investments: inv, cash, debts: end.debts, assets, netWorth: assets - end.debts,
+    });
+  }
+  return out;
+}
+
 async function seed(pool) {
   const existing = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [EMAIL]);
   if (existing.rows.length) {
@@ -74,10 +95,13 @@ async function seed(pool) {
     );
     const userId = user.id;
 
+    // Canonical sample set (Figma, homepage-cards-design): assets $202,520 =
+    // super $79,228 + investments $80,082 + cash $43,210; HECS-HELP $18,200;
+    // net worth $184,320.
     await client.query(
       `INSERT INTO user_profiles (user_id, profession, annual_income, super_balance, hecs_balance,
          cash_savings, monthly_expenses, retirement_age, completed_onboarding, onboarding_data)
-       VALUES ($1, 'Physiotherapist', 118000, 96400, 14200, 23950, 5200, 65, true, $2)`,
+       VALUES ($1, 'Physiotherapist', 118000, 79228, 18200, 43210, 5200, 65, true, $2)`,
       [userId, JSON.stringify({ first_name: 'Alex', partner_name: 'Sam Morgan', suburb: 'Surry Hills', state: 'NSW', sample: true })]
     );
 
@@ -89,37 +113,67 @@ async function seed(pool) {
 
     const { rows: [everyday] } = await client.query(
       `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source)
-       VALUES ($1, 'Everyday', 'Commonwealth Bank', 'transaction', 4950, 'AUD', 'manual') RETURNING id`,
+       VALUES ($1, 'Everyday account', 'Commonwealth Bank', 'transaction', 4210, 'AUD', 'manual') RETURNING id`,
       [userId]
     );
     await client.query(
       `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source)
-       VALUES ($1, 'Online saver', 'ING', 'savings', 19000, 'AUD', 'manual')`,
+       VALUES ($1, 'Saver', 'Commonwealth Bank', 'savings', 18400, 'AUD', 'manual'),
+              ($1, 'Savings account', 'ING', 'savings', 20600, 'AUD', 'manual')`,
+      [userId]
+    );
+    await client.query(
+      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, include_in_net_worth)
+       VALUES ($1, 'Joint travel account', 'ING', 'savings', 1250, 'AUD', 'manual', false)`,
       [userId]
     );
     await client.query(
       `INSERT INTO super_accounts (user_id, label, fund_name, balance, employer_contrib, source)
-       VALUES ($1, 'Super', 'Industry super fund', 96400, 13570, 'manual')`,
+       VALUES ($1, 'Super fund', 'Super fund', 79228, 13570, 'manual')`,
       [userId]
     );
     await client.query(
       `INSERT INTO investments (user_id, name, kind, ticker, units, value, cost_basis, currency, source)
-       VALUES ($1, 'Australian shares ETF', 'etf', 'VAS', 540, 54082, 47900, 'AUD', 'manual'),
-              ($1, 'Global sustainability ETF', 'etf', 'ETHI', 1700, 26000, 22400, 'AUD', 'manual')`,
+       VALUES ($1, 'Vanguard Australian Shares Index ETF', 'etf', 'VAS', 397, 41500, 36900, 'AUD', 'manual'),
+              ($1, 'Betashares Nasdaq 100 ETF', 'etf', 'NDQ', 473, 24200, 19800, 'AUD', 'manual'),
+              ($1, 'BHP Group', 'share', 'BHP', 360, 14382, 15100, 'AUD', 'manual')`,
       [userId]
     );
     await client.query(
       `INSERT INTO debts (user_id, label, kind, balance, interest_rate, min_payment, source)
-       VALUES ($1, 'HECS-HELP', 'hecs', 14200, 0, 0, 'manual')`,
+       VALUES ($1, 'HECS-HELP', 'hecs', 18200, 0, 0, 'manual')`,
       [userId]
     );
     await client.query(
       `INSERT INTO goals (user_id, name, category, description, source_type, target_kind,
-         target_amount, current_amount, target_date, type, target, current)
-       VALUES ($1, 'Emergency fund', 'Save', 'Three months of expenses', 'manual', 'amount', 15600, 11200, CURRENT_DATE + 180, 'Save', 15600, 11200),
-              ($1, 'Home deposit', 'Save', 'Deposit for a first home', 'manual', 'amount', 120000, 42000, CURRENT_DATE + 1095, 'Save', 120000, 42000)`,
+         target_amount, current_amount, target_date, type, target, current, created_at)
+       VALUES ($1, 'Emergency fund', 'emergency', 'Three months of expenses', 'manual', 'amount', 25200, 18900, CURRENT_DATE + 120, 'Save', 25200, 18900, NOW() - INTERVAL '300 days'),
+              ($1, 'Home deposit', 'home', 'Deposit for a first home', 'manual', 'amount', 120000, 34500, CURRENT_DATE + 400, 'Save', 120000, 34500, NOW() - INTERVAL '400 days'),
+              ($1, 'Japan trip', 'travel', 'Two weeks in spring', 'manual', 'amount', 6000, 2400, CURRENT_DATE + 200, 'Save', 6000, 2400, NOW() - INTERVAL '100 days')`,
       [userId]
     );
+    await client.query(
+      `INSERT INTO budgets (user_id, category_group, monthly_amount) VALUES ($1, NULL, 3500)`,
+      [userId]
+    );
+
+    // A year of daily net worth history ending at today's figures, so the
+    // charts have a shape to show (sample data only).
+    for (const s of buildSnapshots()) {
+      await client.query(
+        `INSERT INTO net_worth_snapshots (user_id, snap_date, net_worth, assets_total, super_balance,
+           invest_balance, debts_total, cash_balance)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, snap_date) DO NOTHING`,
+        [userId, s.date, s.netWorth, s.assets, s.super, s.investments, s.debts, s.cash]
+      );
+    }
+    for (const [weeksAgo, score] of [[4, 64], [3, 66], [2, 68], [1, 69]]) {
+      await client.query(
+        `INSERT INTO maal_score_snapshots (user_id, snap_date, score, band)
+         VALUES ($1, CURRENT_DATE - $2::int, $3, 'Strong') ON CONFLICT (user_id, snap_date) DO NOTHING`,
+        [userId, weeksAgo * 7, score]
+      );
+    }
 
     for (const t of buildTransactions()) {
       const { rows: [row] } = await client.query(
@@ -160,4 +214,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { allowed, buildTransactions, seed, EMAIL };
+module.exports = { allowed, buildTransactions, buildSnapshots, seed, EMAIL };
