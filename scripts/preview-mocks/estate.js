@@ -213,15 +213,27 @@ module.exports = function register(app) {
     s.plan.documents_generated_at = new Date(Date.now() + 1).toISOString();
     res.json(state(s));
   });
-  app.get(`${P}/documents/:key`, async (req, res) => {
-    const s = store(req);
-    let buf;
-    if (req.params.key === 'draft_will') buf = await docs.renderDraftWillPdf(wd.buildDraftWill({ plan: s.plan, people: s.people, assets: assetsOf(s).items }).draft);
-    else if (req.params.key === 'signing_guide') buf = await docs.renderSigningGuidePdf({ name: s.plan.legal_name, state: s.plan.state });
-    else return res.status(404).json({ error: 'Document not found' });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${req.params.key}.pdf"`);
-    res.send(buf);
+  app.get(`${P}/documents/:key`, async (req, res, next) => {
+    const { key } = req.params;
+    if (key !== 'draft_will' && key !== 'signing_guide') return res.status(404).json({ error: 'Document not found' });
+    try {
+      const s = store(req);
+      if (!s.plan || !s.docs[key]) return res.status(404).json({ error: 'Document not found' });
+
+      let buf;
+      if (key === 'draft_will') {
+        const result = wd.buildDraftWill({ plan: s.plan, people: s.people, assets: assetsOf(s).items });
+        if (!result.ok) return res.status(404).json({ error: 'Document not found' });
+        buf = await docs.renderDraftWillPdf(result.draft);
+      } else {
+        buf = await docs.renderSigningGuidePdf({ name: s.plan.legal_name, state: s.plan.state });
+      }
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${key}.pdf"`);
+      res.send(buf);
+    } catch (err) {
+      next(err);
+    }
   });
   app.post(`${P}/documents/signed`, multer({ storage: multer.memoryStorage() }).single('file'), (req, res) => {
     const s = store(req);
