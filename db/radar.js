@@ -113,6 +113,14 @@ async function listRadars(userId) {
   return r.rows;
 }
 
+async function listActiveRadarIds(userId, limit) {
+  const r = await pool.query(
+    'SELECT id FROM radars WHERE user_id = $1 AND active = true ORDER BY created_at DESC, id DESC LIMIT $2',
+    [userId, limit]
+  );
+  return r.rows.map(({ id }) => id);
+}
+
 async function getRadar(id, userId) {
   const r = await pool.query(`SELECT * FROM radars WHERE id = $1 AND user_id = $2`, [id, userId]);
   return r.rows[0] || null;
@@ -206,7 +214,7 @@ function eventToAlertEvent(row) {
 
 module.exports = {
   createRadar, createRadarIfUnderActiveLimit, activateRadarIfUnderLimit,
-  listRadars, getRadar, deleteRadar, recordRun, logEvent, dueRadars,
+  listRadars, listActiveRadarIds, getRadar, deleteRadar, recordRun, logEvent, dueRadars,
   setRadarActive, listEvents, radarToAlert, eventToAlertEvent,
   listTemplates,
 };

@@ -78,3 +78,12 @@ test('associated rows and worker writes bind their owner in SQL', async () => {
     assertOwnerBinding();
   }
 });
+
+test('manual radar batch lookup is scoped to active watches of the owner and bounded in SQL', async () => {
+  result = { rows: [{ id: recordId }], rowCount: 1 };
+  assert.deepEqual(await radar.listActiveRadarIds(owner, 7), [recordId]);
+  assertOwnerBinding();
+  assert.match(calls.at(-1).sql, /\bactive\s*=\s*true\b/i);
+  assert.match(calls.at(-1).sql, /\bLIMIT \$2\b/);
+  assert.deepEqual(calls.at(-1).params, [owner, 7]);
+});

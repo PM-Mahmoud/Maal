@@ -29,7 +29,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, aiLimiter, dataExportLimiter, attachTokenPrincipal, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
+const { authLimiter, aiLimiter, dataExportLimiter, attachTokenPrincipal, marketDataLimiter, importLimiter, radarEvaluateLimiter, RADAR_EVALUATION_LIMIT, reserveRadarEvaluations } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const crypto = require('crypto');
@@ -1291,21 +1291,25 @@ router.post('/v1/alerts/toggle', async (req, res) => {
   }
 });
 
-// Run radars now (manual). One if alertId given, else all the user's radars.
+// Run one owned radar by ID, or all active radars if within the manual budget.
 router.post('/v1/alerts/evaluate', radarEvaluateLimiter, async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const radarDb = require('../db/radar');
     const { runRadar } = require('../services/radar');
     const d = unwrap(req.body);
+    const userId = req.session.userId;
     let fired = 0;
     if (d.alertId) {
-      const r = await runRadar(d.alertId, req.session.userId);
+      if (!reserveRadarEvaluations(userId, 1, res)) return;
+      const r = await runRadar(d.alertId, userId);
       if (r && r.alerted) fired++;
     } else {
-      const radars = await radarDb.listRadars(req.session.userId);
-      for (const radar of radars) {
-        try { const r = await runRadar(radar.id, req.session.userId); if (r && r.alerted) fired++; }
+      // Fetch one extra to detect an oversized batch without loading every watch.
+      const ids = await radarDb.listActiveRadarIds(userId, RADAR_EVALUATION_LIMIT + 1);
+      if (!reserveRadarEvaluations(userId, ids.length, res)) return;
+      for (const id of ids) {
+        try { const r = await runRadar(id, userId, { activeOnly: true }); if (r && r.alerted) fired++; }
         catch (e) { console.error('Radar run failed:', safeError(e)); }
       }
     }

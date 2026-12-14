@@ -90,10 +90,10 @@ async function notify(radar, user, summary) {
   }
 }
 
-// Run a single radar by id (used by "Run now" and the cron sweep)
-async function runRadar(radarId, userId) {
+// Run a radar by ID. A batch skips watches paused since it selected them.
+async function runRadar(radarId, userId, { activeOnly = false } = {}) {
   const radar = await radarDb.getRadar(radarId, userId);
-  if (!radar) return null;
+  if (!radar || (activeOnly && !radar.active)) return null;
   const user = await findUserById(userId);
   const profile = await getProfileByUserId(userId);
   const { alerted, summary } = await evaluateRadar(radar, user, profile);
