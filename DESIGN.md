@@ -185,7 +185,7 @@ Figma node IDs are given so you can inspect the source.
 - floating action bars (transaction selection, Zakat total, Forecast compare) and the sticky Join or Continue bar on mobile checkout and paywall
 - the public mobile menu (dark glass, `#121A17` at 82%, white 12% hairline)
 
-Cards, buttons, inputs and page backgrounds are **never** glass. Text on glass must pass AA. Under `prefers-reduced-transparency: reduce`, replace every glass fill with its solid surface (`bg/page`, `bg/elevated` or `bg/inverse`) and drop the blur.
+Cards, buttons, inputs and page backgrounds are **never** glass. Text on glass must pass AA (4.5:1) against the busiest backdrop that can scroll behind it; raise the glass alpha rather than add a fallback.
 
 **Forest background** (`15:213`). A dark gradient, `#0E1B16` → `#12382C` → `#1C5A43`, that stays dark in both modes so white text reads. Use it for public heroes, the sign-up side panel and Forest promo cards only.
 
@@ -203,13 +203,20 @@ Cards, buttons, inputs and page backgrounds are **never** glass. Text on glass m
 
 ## 8. Privacy mode and motion
 
-**Privacy mode.** A toggle hides balances app-wide (`maal-privacy` and `html[data-privacy="on"]`, read with `usePrivacy()` from `home/prefs.ts`). Every money figure carries `.mh-amount`, which is replaced by a blurred "Hidden" stand-in; small figures get a lighter blur; prefilled money inputs stay blurred until focused. Keep amounts out of `aria-label` and `title` text in privacy mode too.
+**Privacy mode.** Hides the member's own amounts app-wide (`maal-privacy` and `html[data-privacy="on"]`, read with `usePrivacy()` from `home/prefs.ts`).
+
+- **Toggle:** an eye / eye-off icon button in the top bar on every page, desktop and mobile. Tooltip "Hide amounts" when off, "Show amounts" when on. Home's Net worth ⋯ menu has the same item.
+- **What hides:** the member's own money: balances, $ and % changes, calendar days, transaction amounts, holding values and goal amounts. Every such figure carries `.mh-amount`, replaced by a blurred "Hidden" stand-in; small figures get a lighter blur.
+- **What stays visible:** public figures such as share prices and market indices.
+- **Charts** of the member's own money go flat, with no hover read-out.
+- **Inputs:** prefilled money fields stay blurred until tapped into.
+- **Status cue:** show an eye-off icon, never a coloured dot.
+- Keep amounts out of `aria-label` and `title` text in privacy mode too.
 
 **Motion.**
 
-- Interface feedback lasts 0.3s or less. Colour, background and border transitions are 0.15s.
+- Three speeds: 0.15s for colour, background and border changes; 0.2s for small moves (menus, tooltips, the privacy blur); 0.3s as the maximum for anything (sheets, dialogs). Ease out.
 - No bouncy or decorative motion.
-- `prefers-reduced-motion: reduce` stops all non-essential motion (transitions become instant, no parallax, no animated charts).
 
 ## 9. Do and don't
 
@@ -270,7 +277,7 @@ When asked to build or change a screen:
 4. Add new CSS to a feature-scoped file next to the component, with its own prefix. Do not edit `globals.css`.
 5. Put `.mh-amount` on every money figure and keep amounts out of labels in privacy mode.
 6. Add the `Disclaimer` component.
-7. Preview with `node scripts/preview-static.js` and check 1440px and 375px in light and dark, including contrast and reduced transparency.
+7. Preview with `node scripts/preview-static.js` and check 1440px and 375px in light and dark, including contrast on glass.
 
 A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white 16px cards with a hairline on the `#F8F9F6` page, one ink-green `#192C26` primary button with 10px corners, underline section tabs, Inter 15px body, Lora Medium tabular figures, accent line charts with a fading area, category colours from `categoryColour.ts`, pop-ups on `bg/elevated`, amounts marked `.mh-amount`, Disclaimer at the bottom."
 
