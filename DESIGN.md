@@ -78,8 +78,8 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 | `chart/area top` → `chart/area bottom` | ink 12% → 0% | `#F2F5F3` 14% → 0% | Vertical gradient under line charts |
 | `bg/heat 1–4` | `#E6ECE7` `#CFDAD2` `#9FB3A6` `#5F7A6A` | `#26332D` `#33443B` `#4D6657` `#79A08A` | Spending calendar heat levels |
 | `text/on heat strong` | `#FFFFFF` | `#0F1613` | Text on heat level 4 |
-| `bg/glass` | white 72% | `#121A17` 72% | Floating bars |
-| `bg/glass elevated` | white 96% | `#1F2A26` 95% | Glass menus, sheets, ⌘/ palette |
+| `bg/glass` | white 90% | `#121A17` 84% | Floating bars |
+| `bg/glass elevated` | white 96% | `#1F2A26` 95% | Glass menus, sheets, ⌘/ palette, chart read-outs |
 | `bg/glass inverse` | `#192C26` 86% | `#F2F5F3` 90% | Toasts |
 | `border/glass` | white 90% | white 12% | 1px hairline on glass |
 
@@ -125,15 +125,16 @@ Figma node IDs are given so you can inspect the source.
 | **Chip, segmented control** (`3:35`, `3:36`) | 10px radius. Segments inside a segmented control use 8px (nested radius). Selected = `bg/card` segment on a `bg/muted` track |
 | **Section tabs** (`93:237`) | Underline tabs. Container has a 1px `border/default` bottom rule. Active: `text/primary`, Body/M Strong, 2px ink bottom rule. Inactive: `text/secondary`. Solid `bg/page` at rest; glass when stuck on scroll |
 | **Sidebar** (`93:31`) | 256px, four groups separated by dividers, no group labels. Active item: `bg/muted` fill, 3px ink left rule, `text/primary` Body/M Strong. 10px item radius. The app-wide Beta badge sits beside the logo |
-| **Top bar** (`93:207`) | Page title left; gift, avatar, +, sparkles (HelloMaal AI), gear right. Solid `bg/page` at rest; glass when stuck on scroll |
-| **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px, 10px radius, glass |
+| **Top bar** (`93:207`) | Page title left; privacy eye, gift, avatar, +, sparkles (HelloMaal AI), gear right. Solid `bg/page` at rest; glass when stuck on scroll |
+| **Privacy button** (`763:11196`) | In the desktop and mobile top bars on every page. Off: eye icon on `bg/card`. On: eye-off icon on `bg/muted`. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
+| **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px, 10px radius, glass, placeholder in `text/secondary` |
 | **Bottom tab bar** (`93:238`) | Mobile only. Floating glass bar inset 12px, 20px radius, five tabs ending in More (which opens every other area). Active label and icon in ink |
 | **Card** (`3:43`) | `bg/card`, 1px `border/default`, `Elevation/Card` soft lift in light mode, padding 20px (16px on phones). App cards 16px radius; public marketing cards 20px. Header row on `bg/muted` where a card has one |
 | **Small card in a card** | 12px radius. Small cards inside the same main card share one size (for example the HelloMaal Score tiles are 108px high) |
 | **Selected tile** | `bg/brand-tint` with a 1.5px ink outline. The HelloMaal Score tile always has the 1.5px outline |
 | **Highlight card** (`3:47`) | At most one per screen, for the single most important item |
-| **Dialog, drawer, sheet, menu** | `bg/elevated` (glass elevated where listed in section 6). Dialogs 16px radius, sheets 16px top corners, menus 12px |
-| **Toast** | `bg/glass inverse`, 12px radius, inverse text |
+| **Dialog, drawer, sheet, menu** | `bg/elevated` (glass elevated where listed in section 6). Dialogs 16px radius, sheets 16px top corners, menus 10px |
+| **Toast** | `bg/glass inverse`, 10px radius, inverse text |
 | **Badge** (`747:287`) | 10px radius, 26px high, `bg/brand-tint` fill, `text/primary`, `border/strong`. See feature labels below |
 | **Disclaimer** (`3:51`) | Mandatory on every page, including flows and dialogs that fill the screen. Never edit the wording |
 | **Amount** | Put `.mh-amount` on every money figure so privacy mode hides it |
@@ -156,9 +157,9 @@ Figma node IDs are given so you can inspect the source.
 
 | Radius | Use |
 |---|---|
-| 10px (`radius/button`) | Buttons, inputs, chips, segmented controls, badges, Soon and Trial pills, tab items, icon buttons, sidebar items, Ask bar, "Try:" example chips |
+| 10px (`radius/button`) | Buttons, inputs, chips, segmented controls, badges, Soon and Trial pills, tab items, icon buttons, sidebar items, Ask bar, "Try:" example chips, menus, toasts |
 | 8px | Segments and buttons nested inside a 10px control |
-| 12px | Small cards inside a main card, menus, toasts |
+| 12px | Small cards inside a main card |
 | 16px | App cards, dialogs, sheets, the public floating nav |
 | 20px | Public marketing cards, the mobile bottom tab bar |
 | Full round | Avatars and progress bar ends only |
@@ -173,19 +174,22 @@ Figma node IDs are given so you can inspect the source.
 
 **Dark mode.** Elevation is shown by getting lighter, one step per level: page `#0B110F` → card `#121A17` → muted `#19231F` → elevated `#1F2A26`. Every pop-up (dialog, drawer, sheet, menu, popover, modal) uses `bg/elevated`, never `bg/card`, so it is lighter than what is behind it. Never use a shadow to lift a dark surface, and never put a surface darker than the one beneath it.
 
-**Liquid glass.** Glass is `bg/glass` (or the elevated or inverse variant), a 20px background blur, a 1px `border/glass` hairline and the `Material/Liquid glass` shadow (0 8 28 at 12%). Use it only on things that float above scrolling content:
+**Liquid glass** (rules board `763:287` on Foundations). Glass is `bg/glass` (or the elevated or inverse variant), a 20px background blur, a 1px `border/glass` hairline and the `Material/Liquid glass` shadow (0 8 28 at 12%). One recipe everywhere: no extra glows, gradients or sheen. Use it only on things that float above scrolling content:
 
 - the public floating nav
 - the Ask HelloMaal bar
 - the mobile bottom tab bar
 - the desktop top bar and sticky section tabs, **only once stuck on scroll** (solid `bg/page` at rest)
-- menus, sheets and the ⌘/ quick-ask palette (`bg/glass elevated`)
+- menus, sheets, the ⌘/ quick-ask palette and the chart hover read-out (`bg/glass elevated`)
 - toasts (`bg/glass inverse`)
-- the chart hover read-out
 - floating action bars (transaction selection, Zakat total, Forecast compare) and the sticky Join or Continue bar on mobile checkout and paywall
 - the public mobile menu (dark glass, `#121A17` at 82%, white 12% hairline)
 
-Cards, buttons, inputs and page backgrounds are **never** glass. Text on glass must pass AA (4.5:1) against the busiest backdrop that can scroll behind it; raise the glass alpha rather than add a fallback.
+Cards, buttons, inputs, dialog content areas and page or Forest backgrounds are **never** glass. There is no reduced-transparency fallback, so the glass itself must pass:
+
+- Text on glass uses `text/primary`, `text/secondary` or `text/accent` only. Never `text/tertiary` or raw greys: tertiary fails AA on glass.
+- Measure contrast against the glass composited over solid `text/primary` (light) or solid `#F2F5F3` (dark). If it passes there, it passes over anything. Worst cases: light glass 12.2:1 primary and 4.6:1 secondary; dark glass 10.1:1 and 5.3:1.
+- Icons and the active-tab rule on glass need 3:1.
 
 **Forest background** (`15:213`). A dark gradient, `#0E1B16` → `#12382C` → `#1C5A43`, that stays dark in both modes so white text reads. Use it for public heroes, the sign-up side panel and Forest promo cards only.
 
@@ -203,20 +207,29 @@ Cards, buttons, inputs and page backgrounds are **never** glass. Text on glass m
 
 ## 8. Privacy mode and motion
 
-**Privacy mode.** Hides the member's own amounts app-wide (`maal-privacy` and `html[data-privacy="on"]`, read with `usePrivacy()` from `home/prefs.ts`).
+**Privacy mode** (Figma page 35, `761:51249`). Hides the member's own amounts app-wide (`maal-privacy` and `html[data-privacy="on"]`, read with `usePrivacy()` from `home/prefs.ts`).
 
-- **Toggle:** an eye / eye-off icon button in the top bar on every page, desktop and mobile. Tooltip "Hide amounts" when off, "Show amounts" when on. Home's Net worth ⋯ menu has the same item.
-- **What hides:** the member's own money: balances, $ and % changes, calendar days, transaction amounts, holding values and goal amounts. Every such figure carries `.mh-amount`, replaced by a blurred "Hidden" stand-in; small figures get a lighter blur.
-- **What stays visible:** public figures such as share prices and market indices.
-- **Charts** of the member's own money go flat, with no hover read-out.
-- **Inputs:** prefilled money fields stay blurred until tapped into.
-- **Status cue:** show an eye-off icon, never a coloured dot.
+- **Toggle:** the privacy button in the top bar on every page, desktop and mobile (see section 4). Home's Net worth ⋯ menu has the same item, reading "Hide amounts" or "Show amounts".
+- **What hides:** the member's own money: balances, $ and % changes (the trend arrow blurs with its change), calendar days, transaction amounts, holding values and goal amounts. Every such figure carries `.mh-amount`. Text keeps its colour and is blurred: 9px for figures of 24px and up, 6px for small figures. Screen readers hear "Hidden".
+- **What stays visible:** public figures: share prices and their per-share change, market indices, allocation percentages and scores.
+- **Charts** of the member's own money go flat: a plain line with no area, no end dot, axis values blurred and no hover read-out.
+- **Copy** that quotes an amount drops it while privacy is on (for example "Adds your portfolio to net worth").
+- **Inputs:** prefilled money fields are blurred (5px) until focused.
+- **Status cue:** a jade eye-off icon beside the Net worth ⋯ button. Never a coloured dot (this replaces the red `.mh-dots[data-flag]` dot in `home.css`).
 - Keep amounts out of `aria-label` and `title` text in privacy mode too.
 
-**Motion.**
+**Motion** (rules board `763:287`).
 
-- Three speeds: 0.15s for colour, background and border changes; 0.2s for small moves (menus, tooltips, the privacy blur); 0.3s as the maximum for anything (sheets, dialogs). Ease out.
-- No bouncy or decorative motion.
+| Speed | Duration | Use |
+|---|---|---|
+| Fast | 0.15s | Hover, press, toggles, tooltips, and exits of menus and toasts |
+| Base | 0.2s | Menus and popovers opening, tab underline, toasts in, top bar turning glass on scroll, privacy blur |
+| Max | 0.3s | Sheets, drawers and dialogs. Nothing runs longer |
+
+- Enter with ease-out `cubic-bezier(0.2, 0, 0, 1)`; leave with ease-in `cubic-bezier(0.4, 0, 1, 1)`, one step faster than the entrance.
+- Menus and toasts travel 8px or less; sheets and drawers slide from their own edge. Prefer fades over movement.
+- No looping or decorative motion. The skeleton shimmer runs only while data loads. Charts appear without drawing in.
+- `prefers-reduced-motion: reduce` makes everything change instantly: no slides, scaling, parallax, shimmer or smooth scrolling, and the privacy blur switches without a fade.
 
 ## 9. Do and don't
 
