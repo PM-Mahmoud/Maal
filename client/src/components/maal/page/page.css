@@ -148,34 +148,6 @@ html.dark .mp-overlay { background: rgba(0, 0, 0, .6); }
 .mp-goal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 
 
-/* Vault */
-.mp-vault { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-@media (min-width: 1024px) { .mp-vault { grid-template-columns: minmax(0, 1fr) 360px; } }
-.mp-vault-main, .mp-vault-aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.mp-vault-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--mh-ink); font: inherit; min-width: 0; }
-.mp-vault-chev { width: 16px; height: 16px; color: var(--mh-muted); transition: transform .2s; }
-.mp-vault-chev[data-open="false"] { transform: rotate(-90deg); }
-.mp-vault-doc { align-items: center; }
-.mp-vault-doc:first-child { padding-top: 0; }
-.mp-vault-doc:last-child { padding-bottom: 0; }
-.mp-vault-doc-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--mh-chip); color: var(--mh-ink); }
-.mp-vault-doc-icon svg { width: 16px; height: 16px; }
-.mp-vault-doc-text { flex: 1; min-width: 0; }
-.mp-vault-doc-text p { margin: 0; }
-.mp-vault-name { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-vault-doc-actions { flex: none; }
-@media (max-width: 560px) { .mp-vault-doc { flex-wrap: wrap; } .mp-vault-doc-actions { width: 100%; padding-left: 52px; } }
-.mp-vault-figure { align-items: center; padding: 10px 0; }
-.mp-vault-amount { font-size: 15px; font-weight: 500; }
-.mp-vault-new svg { width: 16px; height: 16px; }
-.mp-drop {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 28px 16px; text-align: center; cursor: pointer;
-  border: 1.5px dashed var(--mh-line-strong); border-radius: 14px; background: var(--mh-bg); transition: border-color .15s, background .15s;
-}
-.mp-drop:hover, .mp-drop[data-over="true"] { border-color: var(--mh-ink); background: var(--mh-hover); }
-.mp-drop:focus-within { outline: 2px solid var(--mh-ink); outline-offset: 2px; }
-.mp-vault-note { display: flex; align-items: flex-start; gap: 8px; }
-.mp-vault-note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 
 /* Plan & usage */
 .mp-billing { max-width: min(var(--mh-max, 1600px), 960px); }
