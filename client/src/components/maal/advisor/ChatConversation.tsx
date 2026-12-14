@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, Check, ChevronDown, ChevronUp, Loader2, Mic, Plus, Sparkle, Square, ThumbsDown, ThumbsUp, X, CircleCheck } from "lucide-react";
 import { ADVISOR_STAGES, getThreadMessages, saveMessageFeedback, sendAdvisorMessage, type AdvisorStage, type Citation, type FeedbackRating, type Thread } from "@/lib/advisor.functions";
+import { advisorDraftKey, supabaseAuth } from "@/integrations/api";
 import { addWidget, type WidgetSpec } from "@/lib/widgets.functions";
 import { WidgetRenderer } from "@/components/maal/WidgetRenderer";
 import { AdvisorMarkdown } from "./AdvisorMarkdown";
@@ -44,7 +45,6 @@ const THINKING_STEPS: Record<AdvisorStage, { title: string; desc: string }> = {
 
 type Progress = Partial<Record<AdvisorStage, "active" | "done">>;
 
-const DRAFT_KEY = (id: string) => `maal_draft_${id}`;
 const HINT_KEY = "maal_memory_hint_dismissed";
 
 function AddToDashboard({ widget }: { widget: WidgetSpec }) {
@@ -287,11 +287,12 @@ export function Composer({
 
 /**
  * One chat: messages (text, widgets, citations, follow-ups, feedback), the
- * thinking state, and the composer. Keep keyed by threadId.
+ * thinking state, and the composer. Keep keyed by account and thread.
  */
 export function ChatConversation({
-  threadId, onTurnSaved, onOpenMemory, downloadRef, onHasMessages,
+  accountId, threadId, onTurnSaved, onOpenMemory, downloadRef, onHasMessages,
 }: {
+  accountId: string;
   threadId: string;
   onTurnSaved?: (thread?: Thread) => void;
   onOpenMemory: () => void;
@@ -299,7 +300,9 @@ export function ChatConversation({
   onHasMessages?: (has: boolean) => void;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [loadStatus, setLoadStatus] = useState<"loading" | "owned" | "failed">("loading");
+  const canCompose = useRef(false);
+  const draftKey = advisorDraftKey(accountId, threadId);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -310,8 +313,7 @@ export function ChatConversation({
   const autoSentRef = useRef(false);
   const messagesRef = useRef<Msg[]>([]);
   messagesRef.current = messages;
-  // Generation counter — bumped whenever the thread changes so late responses
-  // from a previous thread's load/send are discarded.
+  // Discard pending loads and sends when the conversation or session ends.
   const genRef = useRef(0);
 
   const scrollToEnd = () => requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));
@@ -320,13 +322,25 @@ export function ChatConversation({
 
   useEffect(() => {
     const gen = ++genRef.current;
-    setMessages([]); setError(null); setLoaded(false);
+    setMessages([]); setInput(""); setError(null); setLoadStatus("loading");
     autoSentRef.current = false;
-    try { setInput(localStorage.getItem(DRAFT_KEY(threadId)) || ""); } catch { /* ignore */ }
+    function invalidate() {
+      genRef.current++;
+      canCompose.current = false;
+      abortRef.current?.abort();
+      abortRef.current = null;
+    }
+    const { data: { subscription } } = supabaseAuth.onAuthStateChange((_event, session) => {
+      if (session && String(session.user.id) === accountId) return;
+      invalidate();
+      setMessages([]); setInput(""); setBusy(false); setLoadStatus("loading");
+    });
     getThreadMessages({ data: { threadId } }).then((rows) => {
       if (genRef.current !== gen) return;
       setMessages(rows as Msg[]);
-      setLoaded(true);
+      try { setInput(localStorage.getItem(draftKey) || ""); } catch { /* storage unavailable */ }
+      canCompose.current = true;
+      setLoadStatus("owned");
       // Handoff from "Ask Maal" entry points: auto-send the pending question once.
       let pending = "";
       try { pending = localStorage.getItem(`maal_autosend_${threadId}`) || ""; } catch { /* ignore */ }
@@ -342,32 +356,31 @@ export function ChatConversation({
       });
     }).catch((e: any) => {
       if (genRef.current !== gen) return;
-      setLoaded(true);
+      setLoadStatus("failed");
       setError(e?.status === 404 ? "This chat no longer exists." : "Couldn't load this chat. Please try again.");
     });
     return () => {
-      genRef.current++;
-      abortRef.current?.abort();
-      abortRef.current = null;
-      setBusy(false);
+      subscription.unsubscribe();
+      invalidate();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadId]);
+  }, [threadId, accountId, draftKey]);
 
   function onInput(v: string) {
+    if (!canCompose.current) return;
     setInput(v);
-    try { if (v) localStorage.setItem(DRAFT_KEY(threadId), v); else localStorage.removeItem(DRAFT_KEY(threadId)); } catch { /* ignore */ }
+    try { if (v) localStorage.setItem(draftKey, v); else localStorage.removeItem(draftKey); } catch { /* ignore */ }
   }
 
   async function submit(text: string) {
     const t = text.trim();
-    if (!t || busy) return;
+    if (!t || busy || !canCompose.current) return;
     const gen = genRef.current;
     const history = messagesRef.current
       .filter((m) => (m.role === "user" || m.role === "assistant") && !m.stopped && !m.limited)
       .map((m) => ({ role: m.role, content: m.content }));
     setError(null); setInput("");
-    try { localStorage.removeItem(DRAFT_KEY(threadId)); } catch { /* ignore */ }
+    try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
     setMessages((m) => [...m, { role: "user", content: t }]);
     setProgress({});
     setBusy(true);
@@ -422,7 +435,7 @@ export function ChatConversation({
   return (
     <div className="mx-adv-main">
       <div ref={scrollRef} className="mx-adv-scroll">
-        {loaded && messages.length === 0 && !busy && !error && (
+        {loadStatus === "owned" && messages.length === 0 && !busy && !error && (
           <WelcomeState onPick={(q) => submit(q)} disabled={busy} />
         )}
         <div className="mx-adv-thread">
@@ -460,13 +473,13 @@ export function ChatConversation({
             )
           ))}
           {busy && <ThinkingCard progress={progress} />}
-          {!loaded && !error && <p className="mx-adv-stopped" style={{ fontStyle: "normal" }}>Loading chat…</p>}
+          {loadStatus === "loading" && !error && <p className="mx-adv-stopped" style={{ fontStyle: "normal" }}>Loading chat…</p>}
           {error && <p className="mx-adv-error" role="alert">{error}</p>}
         </div>
       </div>
       <div style={{ maxWidth: 980, width: "100%", margin: "0 auto" }}>
         {messages.length === 0 && <MemoryHint onOpenMemory={onOpenMemory} />}
-        <Composer value={input} onChange={onInput} onSubmit={() => submit(input)} busy={busy} onStop={() => abortRef.current?.abort()} inputRef={inputRef} />
+        {loadStatus === "owned" && <Composer value={input} onChange={onInput} onSubmit={() => submit(input)} busy={busy} onStop={() => abortRef.current?.abort()} inputRef={inputRef} />}
         <ComposerPrivacyNote />
         <p className="mx-adv-foot-note">
           HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.

@@ -1,7 +1,7 @@
 // Settings (redesign S5): typed calls for the profile form and account
 // deletion. Server side: PATCH /api/v1/profile (lib/profile-details.js),
 // POST /api/account/delete.
-import { handleUnauthenticated } from "@/integrations/api";
+import { clearLocalSession, handleUnauthenticated } from "@/integrations/api";
 
 export type AuAddress = { line1: string; suburb: string; state: string; postcode: string };
 
@@ -90,5 +90,8 @@ async function call<T>(url: string, method: string, body?: unknown): Promise<T> 
 export const getSettingsProfile = () => call<SettingsProfile>("/api/v1/profile", "GET");
 export const patchSettingsProfile = (patch: ProfilePatch) => call<SettingsProfile>("/api/v1/profile", "PATCH", patch);
 export const DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
-export const deleteAccount = (confirmation: string) =>
-  call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
+export async function deleteAccount(confirmation: string) {
+  const result = await call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
+  clearLocalSession();
+  return result;
+}

@@ -2,7 +2,7 @@
 // comes from /api/v1/advisor/stream, with /message as a compatibility fallback,
 // after which the turn is persisted to the chat.
 import type { WidgetSpec } from "@/lib/widgets.functions";
-import { handleUnauthenticated } from "@/integrations/api";
+import { advisorDraftKey, handleUnauthenticated } from "@/integrations/api";
 
 export type Thread = { id: string; title: string; is_favourite: boolean; created_at?: string; updated_at: string };
 export type Citation = { label: string; url?: string };
@@ -80,18 +80,15 @@ export async function setThreadFavourite(id: string, isFavourite: boolean): Prom
   return j.thread;
 }
 
-export async function deleteThread(data?: unknown): Promise<void> {
-  const { id, threadId } = unwrapArg<{ id?: string; threadId?: string }>(data);
-  const tid = id || threadId;
-  if (!tid) return;
-  await api(`/${encodeURIComponent(tid)}`, { method: "DELETE" }, "Couldn't delete that chat.");
-  try { localStorage.removeItem(`maal_draft_${tid}`); } catch { /* ignore */ }
+export async function deleteThread(id: string, accountId: string): Promise<void> {
+  await api(`/${encodeURIComponent(id)}`, { method: "DELETE" }, "Couldn't delete that chat.");
+  try { localStorage.removeItem(advisorDraftKey(accountId, id)); } catch { /* storage unavailable */ }
 }
 
 export async function getThreadMessages(data?: unknown): Promise<Message[]> {
   const { threadId } = unwrapArg<{ threadId?: string }>(data);
   if (!threadId) return [];
-  const j = await api<{ thread: Thread; messages: Message[] }>(`/${encodeURIComponent(threadId)}`, {}, "Couldn't load this chat.");
+  const j = await api<{ thread: Thread; messages: Message[] }>(`/${encodeURIComponent(threadId)}`, { cache: "no-store" }, "Couldn't load this chat.");
   return j.messages ?? [];
 }
 

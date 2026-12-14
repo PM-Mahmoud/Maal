@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouteContext } from "@tanstack/react-router";
 import { Download, PanelLeft, Radar, X, Maximize2 } from "lucide-react";
 import {
   listThreads, createThread, deleteThread, renameThread, setThreadFavourite, type Thread,
@@ -11,7 +12,7 @@ import { RenameChatDialog, DeleteChatDialog, AdvisorToast, type ToastState } fro
 import "./advisor.css";
 
 /** Chat list state + server-persisted favourite / rename / delete. */
-export function useAdvisorThreads() {
+function useAdvisorThreads(accountId: string) {
   const [threads, setThreads] = useState<Thread[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -35,7 +36,7 @@ export function useAdvisorThreads() {
     async create(): Promise<Thread> { const t = await createThread(); upsert(t); return t; },
     async rename(id: string, title: string) { const t = await renameThread(id, title); setThreads((cur) => (cur ?? []).map((x) => (x.id === id ? t : x))); return t; },
     async favourite(id: string, fav: boolean) { const t = await setThreadFavourite(id, fav); setThreads((cur) => (cur ?? []).map((x) => (x.id === id ? t : x))); return t; },
-    async remove(id: string) { await deleteThread({ id }); setThreads((cur) => (cur ?? []).filter((x) => x.id !== id)); },
+    async remove(id: string) { await deleteThread(id, accountId); setThreads((cur) => (cur ?? []).filter((x) => x.id !== id)); },
   };
 }
 
@@ -55,7 +56,9 @@ export function AdvisorWorkspace({
   compact?: boolean;
   onExpand?: () => void;
 }) {
-  const store = useAdvisorThreads();
+  const { user } = useRouteContext({ from: "/_authenticated" });
+  const accountId = String(user.id);
+  const store = useAdvisorThreads(accountId);
   const [sideOpen, setSideOpen] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
   const [showRadar, setShowRadar] = useState(false);
@@ -166,7 +169,8 @@ export function AdvisorWorkspace({
 
           {activeId ? (
             <ChatConversation
-              key={activeId}
+              key={JSON.stringify([accountId, activeId])}
+              accountId={accountId}
               threadId={activeId}
               onTurnSaved={(t) => { if (t) store.upsert(t); else store.refresh(); }}
               onOpenMemory={() => setShowMemory(true)}
