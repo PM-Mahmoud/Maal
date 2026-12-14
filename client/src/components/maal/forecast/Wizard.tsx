@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowLeft, ChartSpline, ChevronRight, CalendarHeart, Gauge, Info, Minus, Plus, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, ChartSpline, ChevronRight, CalendarHeart, CreditCard, Flag, Gauge, Info, Landmark, Minus, Palmtree, Plus, ReceiptText, ShieldCheck, UserRound, X, type LucideIcon } from "lucide-react";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { usePrivacy } from "@/components/maal/home/prefs";
@@ -19,11 +19,17 @@ const STEPS = ["intro", "about", "accounts", "income", "expenses", "liabilities"
 type Step = (typeof STEPS)[number];
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"];
 
-/** Mood of the right-hand panel per step (photo slots, textured gradients until photos are approved). */
-const MOODS: Record<Step, string> = {
-  intro: "dusk", about: "alpine", accounts: "alpine", income: "coast", expenses: "dune", liabilities: "canyon",
-  retirement: "forest", planning: "peak", ready: "peak", creating: "peak",
+/** Forest panel per step: icon tile and a Lora caption (Figma wizard frames). */
+const PANEL: Partial<Record<Step, { icon: LucideIcon; caption: string }>> = {
+  about: { icon: UserRound, caption: "A forecast starts with you: your age and where you live." },
+  accounts: { icon: Landmark, caption: "Your linked and manual accounts are today's starting point." },
+  income: { icon: BriefcaseBusiness, caption: "What you earn now, and how it could grow." },
+  expenses: { icon: ReceiptText, caption: "What you spend each month shapes what's left to save." },
+  liabilities: { icon: CreditCard, caption: "Debts you owe today, paid down over time." },
+  retirement: { icon: Palmtree, caption: "When you'd like to stop working, and how you'd like to live." },
+  planning: { icon: Flag, caption: "How long your plan needs to last." },
 };
+const PANEL_STEPS: Step[] = ["about", "accounts", "income", "expenses", "liabilities", "retirement", "planning"];
 
 function ageOn(dob: string | null, asOf: string) {
   if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
@@ -94,8 +100,18 @@ export function ForecastWizard() {
               {step === "retirement" && <Retirement s={s} setup={setup} patch={patch} onNext={next} />}
               {step === "planning" && <Planning s={s} setup={setup} patch={patch} onNext={next} />}
             </div>
-            <aside className="fw-panel" data-mood={MOODS[step]} aria-hidden>
+            <aside className="fw-panel" aria-hidden>
               {step === "intro" && <IntroPreview />}
+              {PANEL[step] && (() => {
+                const P = PANEL[step]!;
+                return (
+                  <div className="fw-art">
+                    <span className="fw-art-tile"><P.icon /></span>
+                    <span className="fw-art-step">Step {PANEL_STEPS.indexOf(step) + 1} of {PANEL_STEPS.length}</span>
+                    <p className="fw-art-caption">{P.caption}</p>
+                  </div>
+                );
+              })()}
             </aside>
           </div>
         )}

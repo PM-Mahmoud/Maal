@@ -69,14 +69,13 @@
   opacity: .25; mix-blend-mode: overlay;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
 }
-.fw-panel[data-mood="dusk"]::before { background: radial-gradient(60% 50% at 80% 20%, #8CA6D2, transparent 70%), linear-gradient(170deg, #4A6FA5, #22385E 55%, #0F1B30); }
-.fw-panel[data-mood="alpine"]::before { background: radial-gradient(70% 40% at 50% 0%, #E9F0F7, transparent 70%), radial-gradient(80% 50% at 30% 100%, #2F5D3A, transparent 70%), linear-gradient(180deg, #A9C3DD, #6E8FB0 45%, #3F6A4A); }
-.fw-panel[data-mood="coast"]::before { background: radial-gradient(50% 45% at 30% 30%, #2FA7A0, transparent 70%), radial-gradient(60% 50% at 75% 75%, #0E6F8E, transparent 70%), linear-gradient(140deg, #3E7F3A, #1F8F9E 45%, #0B4F72); }
-.fw-panel[data-mood="dune"]::before { background: radial-gradient(90% 40% at 70% 100%, #C2611F, transparent 70%), linear-gradient(180deg, #7FA3C9 0%, #A9C1D9 55%, #D9894A 56%, #B95A1F); }
-.fw-panel[data-mood="canyon"]::before { background: radial-gradient(40% 60% at 50% 40%, #F3E6D8, transparent 70%), radial-gradient(50% 80% at 10% 50%, #9C3E1C, transparent 70%), radial-gradient(50% 80% at 90% 50%, #B5532A, transparent 70%), linear-gradient(90deg, #7A2E14, #E7C9A9 50%, #8E3A18); }
-.fw-panel[data-mood="forest"]::before { background: radial-gradient(40% 40% at 30% 30%, #6E8F2E, transparent 70%), radial-gradient(50% 50% at 70% 70%, #2E4A1A, transparent 70%), linear-gradient(160deg, #5A7A26, #34521C 50%, #1E3311); }
-.fw-panel[data-mood="peak"]::before { background: radial-gradient(60% 40% at 50% 100%, #E8EEF2, transparent 70%), radial-gradient(70% 60% at 30% 10%, #2B7FA6, transparent 70%), linear-gradient(180deg, #1F6E99, #3D93BC 55%, #D9E4EA); }
 
+.fw-panel::before { background: radial-gradient(70% 55% at 75% 15%, rgba(140, 190, 160, .28), transparent 70%), linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); }
+.fw-art { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 380px; padding: 40px; color: #fff; }
+.fw-art-tile { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--mh-radius-control); background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22); }
+.fw-art-tile svg { width: 26px; height: 26px; }
+.fw-art-step { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
+.fw-art-caption { margin: 0; font: 400 clamp(24px, 2vw, 30px)/1.25 var(--mh-serif); letter-spacing: -.01em; text-wrap: balance; }
 .fw-preview { padding: 40px; width: 100%; display: grid; place-items: center; }
 .fw-preview-card { width: min(420px, 100%); background: var(--mh-card); color: var(--mh-ink); border-radius: 14px; padding: 18px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .45); display: grid; gap: 12px; }
 .fw-preview-stats { display: flex; justify-content: space-between; }
@@ -108,3 +107,15 @@
 @keyframes fw-dash { to { stroke-dashoffset: -22; } }
 @media (prefers-reduced-motion: reduce) { .fw-wave-line { animation: none; } }
 .fw-foot { padding: 16px var(--mh-gutter, 16px) 20px; border-top: 1px solid var(--mh-line); margin-top: auto; }
+
+/* Fields shared with the Forecast page's older form markup (wizard only). */
+.fw-root .fc-field { display: flex; flex-direction: column; gap: 4px; }
+.fw-root .fc-field > label { font-size: 13px; color: var(--mh-muted); }
+.fw-root .fc-field > small { font-size: 12px; line-height: 1.45; color: var(--mh-muted); }
+.fw-root .fc-input { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control); background: var(--mh-card); }
+.fw-root .fc-input:focus-within { border-color: var(--mh-ink); box-shadow: 0 0 0 1px var(--mh-ink); }
+.fw-root .fc-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mh-ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
+.fw-root .fc-input span { color: var(--mh-muted); font-size: 15px; }
+.fw-root .fc-field select { height: 48px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control); background: var(--mh-card); color: var(--mh-ink); font: inherit; font-size: 15px; }
+.fw-root .fc-field[data-error] .fc-input, .fw-root .fc-field[data-error] select { border-color: var(--mh-bad); }
+.fw-root .fc-new { font-size: 12px; line-height: 22px; padding: 0 8px; border-radius: var(--mh-radius-control); background: var(--mh-badge); color: var(--mh-badge-ink); white-space: nowrap; font-style: normal; }
