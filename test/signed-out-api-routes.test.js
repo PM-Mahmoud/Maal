@@ -30,6 +30,7 @@ const PUBLIC = new Map([
   ['GET /api/v1/markets/indices', { db: false }], // public market data (rate limited)
   ['GET /api/v1/markets/news', { db: false }],    // public market data (rate limited)
   ['GET /api/v1/markets/earnings', { db: false, emptyBody: '[]' }], // empty list when signed out
+  ['GET /api/v1/zakat/metal-prices', { db: false }], // public gold and silver prices (rate limited)
 ]);
 
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
