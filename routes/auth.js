@@ -139,6 +139,7 @@ router.post('/login', authLimiter,
       req.session.otpPurpose = 'login';
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
       req.session.twoFactorPasswordUserId = user.id;
+      req.session.twoFactorCredentialVersion = user.credential_version;
       req.session.postLoginRedirect = requestedNext(req) || null;
       return req.session.save(() => res.redirect('/verify-email'));
     }
@@ -153,6 +154,7 @@ router.post('/login', authLimiter,
     req.session.regenerate((regenErr) => {
       if (regenErr) { console.error('[login] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
       req.session.userId = user.id;
+      req.session.credentialVersion = user.credential_version;
       req.session.email = user.email;
       req.session.name = user.name;
       req.session.provider = user.provider;
@@ -164,10 +166,10 @@ router.post('/login', authLimiter,
         if (user.email.toLowerCase() === googleEmail.toLowerCase()) {
           const pool = require('../db/pool');
           pool.query(
-            `UPDATE users SET provider_id = $1, provider = 'google', email_verified = true, updated_at = NOW() WHERE id = $2`,
-            [googleId, user.id]
-          ).then(() => {
-            console.log('[oauth] Linked Google account after password consent');
+            `UPDATE users SET provider_id = $1, provider = 'google', email_verified = true, updated_at = NOW() WHERE id = $2 AND password_hash = $3`,
+            [googleId, user.id, user.password_hash]
+          ).then(({ rowCount }) => {
+            if (rowCount) console.log('[oauth] Linked Google account after password consent');
           }).catch((linkErr) => {
             console.error('[oauth] Google link failed after login:', safeError(linkErr));
           });
@@ -286,6 +288,12 @@ function maskEmail(email) {
   return `${local.slice(0, 1)}•••@${domain}`;
 }
 
+function hasCurrentPasswordStep(session, user) {
+  return session.twoFactorPasswordUserId === user.id &&
+    session.twoFactorCredentialVersion !== undefined &&
+    session.twoFactorCredentialVersion === user.credential_version;
+}
+
 function otpPurpose(req) {
   if (req.session.otpPurpose === 'login') return req.session.twoFactorPasswordUserId ? 'twofactor' : 'login';
   return req.session.otpPurpose === 'signup' ? 'signup' : 'verify';
@@ -327,7 +335,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
   }
 
-  if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
+  if (user.two_factor_enabled && !hasCurrentPasswordStep(req.session, user)) {
     // HEL-230: the code is only the second step for 2FA accounts. Burn it so
     // it can't be replayed, and send the user back to the password step.
     await clearOtp(user.id);
@@ -348,6 +356,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   req.session.regenerate((regenErr) => {
     if (regenErr) { console.error('[verify-otp] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
     req.session.userId = user.id;
+    req.session.credentialVersion = user.credential_version;
     req.session.email = user.email;
     req.session.name = user.name;
     req.session.provider = 'credentials';
@@ -377,7 +386,7 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
     // HEL-230: a 2FA account only gets a code after its password step.
-    const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
+    const twoFactorBlocked = user && user.two_factor_enabled && !hasCurrentPasswordStep(req.session, user);
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));

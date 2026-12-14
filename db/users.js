@@ -11,7 +11,7 @@ async function createUser({ email, name, passwordHash, provider, providerId }) {
   const result = await pool.query(
     `INSERT INTO users (email, name, password_hash, provider, provider_id)
      VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, email, name, provider, email_verified, created_at`,
+     RETURNING id, email, name, provider, email_verified, created_at, 0 AS credential_version`,
     [email, name, passwordHash || null, provider || 'credentials', providerId || null]
   );
   return result.rows[0];
@@ -21,8 +21,8 @@ async function findUserByEmail(email) {
   const result = await pool.query(
     `SELECT id, email, name, password_hash, provider, provider_id,
             email_verified, verify_token, verify_token_exp, created_at,
-            locked_until, two_factor_enabled
-     FROM users WHERE email = $1`,
+            locked_until, two_factor_enabled, COALESCE(cv.version, 0) AS credential_version
+     FROM users LEFT JOIN credential_versions cv ON cv.user_id = users.id WHERE email = $1`,
     [email]
   );
   return result.rows[0] || null;
@@ -40,8 +40,9 @@ async function findUserById(id) {
 
 async function findUserByProvider(provider, providerId) {
   const result = await pool.query(
-    `SELECT id, email, name, provider, email_verified, created_at
-     FROM users WHERE provider = $1 AND provider_id = $2`,
+    `SELECT id, email, name, provider, email_verified, created_at,
+            COALESCE(cv.version, 0) AS credential_version
+     FROM users LEFT JOIN credential_versions cv ON cv.user_id = users.id WHERE provider = $1 AND provider_id = $2`,
     [provider, providerId]
   );
   return result.rows[0] || null;
@@ -71,18 +72,24 @@ async function findUserByResetToken(tokenHash) {
   return result.rows[0] || null;
 }
 
-// Single-use reset: sets the new password and burns the token in ONE atomic
-// UPDATE, so two concurrent submits of the same link can't both succeed.
+// Update the password, burn the reset token, and advance the credential
+// version in the same statement. Only the winning token consumer can do so.
 // Also clears any login lockout (the reset just proved email ownership).
-// Returns { id, email } or null when the token is unknown/expired/used.
+// Returns the account and new version, or null if the token is invalid.
 async function consumeResetToken(tokenHash, passwordHash) {
   if (!tokenHash) return null;
   const result = await pool.query(
-    `UPDATE users
+    `WITH changed AS (
+       UPDATE users
         SET password_hash = $2, reset_token = NULL, reset_token_exp = NULL,
             failed_attempts = 0, locked_until = NULL, updated_at = NOW()
       WHERE reset_token = $1 AND reset_token_exp > NOW()
-      RETURNING id, email`,
+      RETURNING id
+     )
+     INSERT INTO credential_versions (user_id)
+     SELECT id FROM changed
+     ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1
+     RETURNING user_id AS id, version AS credential_version`,
     [tokenHash, passwordHash]
   );
   return result.rows[0] || null;
@@ -109,8 +116,13 @@ async function markEmailVerified(userId) {
 
 async function setPasswordHash(userId, hash) {
   await pool.query(
-    `UPDATE users SET password_hash = $2, reset_token = NULL,
-     reset_token_exp = NULL, updated_at = NOW() WHERE id = $1`,
+    `WITH changed AS (
+       UPDATE users SET password_hash = $2, reset_token = NULL,
+        reset_token_exp = NULL, updated_at = NOW() WHERE id = $1 RETURNING id
+     )
+     INSERT INTO credential_versions (user_id)
+     SELECT id FROM changed
+     ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1`,
     [userId, hash]
   );
 }
@@ -164,9 +176,11 @@ async function setOtp(userId, code, expiresAt) {
 
 async function findUserByOtp(email, code) {
   const result = await pool.query(
-    `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled
+    `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled,
+            COALESCE(cv.version, 0) AS credential_version
      FROM users u
      JOIN user_otp_codes o ON o.user_id = u.id
+     LEFT JOIN credential_versions cv ON cv.user_id = u.id
      WHERE u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()`,
     [email, hashOtp(code)]
   );

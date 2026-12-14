@@ -12,8 +12,8 @@ const otpEmail = require('../services/auth-otp-email');
 const mail = require('../services/email');
 
 const CODE = '123456';
-const twoFactorUser = { id: 21, name: 'Fixture 2FA', email: '2fa@example.invalid', email_verified: true, two_factor_enabled: true };
-const plainUser = { id: 22, name: 'Fixture plain', email: 'plain@example.invalid', email_verified: true, two_factor_enabled: false };
+const twoFactorUser = { id: 21, name: 'Fixture 2FA', email: '2fa@example.invalid', email_verified: true, two_factor_enabled: true, credential_version: 3 };
+const plainUser = { id: 22, name: 'Fixture plain', email: 'plain@example.invalid', email_verified: true, two_factor_enabled: false, credential_version: 4 };
 const byEmail = new Map([[twoFactorUser.email, twoFactorUser], [plainUser.email, plainUser]]);
 
 let issuedCodes, sentCodes, notices, cleared;
@@ -138,4 +138,22 @@ test('passwordless sign-in still works for accounts without 2FA', async () => {
   const result = await enterCode(session, plainUser.email);
   assert.equal(session.userId, plainUser.id);
   assert.equal(result.location, '/app');
+});
+
+test('form and JSON password sign-in save the verified credential version', async () => {
+  for (const handler of [post(auth, '/login'), post(api, '/auth/login')]) {
+    const session = newSession();
+    await call(handler, session, { email: plainUser.email, password: 'right-password' });
+    assert.equal(session.userId, plainUser.id);
+    assert.equal(session.credentialVersion, plainUser.credential_version);
+  }
+});
+
+test('two-factor confirmation requires a password step at the current version', async () => {
+  const session = Object.assign(newSession(), {
+    twoFactorPasswordUserId: twoFactorUser.id,
+    twoFactorCredentialVersion: twoFactorUser.credential_version - 1,
+  });
+  await enterCode(session, twoFactorUser.email);
+  assert.equal(session.userId, undefined);
 });

@@ -150,6 +150,7 @@ router.get('/auth/google/callback', async (req, res) => {
     req.session.regenerate((regenErr) => {
       if (regenErr) { console.error('[oauth] Session regenerate error:', safeError(regenErr)); return res.redirect('/login?error=google_failed'); }
       req.session.userId = user.id;
+      req.session.credentialVersion = user.credential_version;
       req.session.email = user.email || profile.email;
       req.session.name = user.name || profile.name;
       req.session.provider = 'google';
