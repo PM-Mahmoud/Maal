@@ -78,6 +78,7 @@
   font-variant-numeric: tabular-nums; min-height: 22px;
 }
 .st-input::placeholder { color: var(--mh-faint); }
+.st-field .st-input:focus, .st-field .st-input:focus-visible { outline: none; box-shadow: none; } /* the field shows the focus ring */
 select.st-input { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 32px; }
 select.st-input option { color: #192C26; background: #fff; }
 .st-field:has(select) { cursor: pointer; }
