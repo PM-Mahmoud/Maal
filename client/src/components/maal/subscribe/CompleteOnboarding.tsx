@@ -44,7 +44,7 @@ async function loadTasks(): Promise<OnboardingTask[]> {
   ]);
   return [
     {
-      id: "accounts", label: "Link your accounts", cta: "Link accounts", href: "/app/assets",
+      id: "accounts", label: "Link your accounts", cta: "Link accounts", href: "/app/accounts/connect",
       blurb: "Connect your Australian bank accounts read-only through open banking, or add balances yourself.",
       done: (Array.isArray(accounts) && accounts.length > 0)
         || Number(wealth?.assetTotal || 0) > 0 || Number(wealth?.liabilityTotal || 0) > 0,

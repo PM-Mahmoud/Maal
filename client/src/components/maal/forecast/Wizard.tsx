@@ -337,7 +337,7 @@ function Liabilities({ setup, onNext }: { setup: Setup; onNext: () => void }) {
         <div className="fw-note"><Info aria-hidden /><span><strong>No liabilities found.</strong> We couldn’t find any debts linked to your account. Continue if you don’t have any, or add them from Invest → Debts.</span></div>
       )}
       <div className="fw-actions">
-        <Link to="/app/wealth/liabilities" className="mh-btn-outline"><Plus aria-hidden /> Manage debts</Link>
+        <Link to="/app" search={{ tab: "accounts" }} className="mh-btn-outline"><Plus aria-hidden /> Manage debts</Link>
         <Continue onClick={onNext} />
       </div>
     </>

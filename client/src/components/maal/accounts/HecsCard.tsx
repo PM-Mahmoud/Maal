@@ -1,7 +1,7 @@
-// HECS-HELP tracker (HEL-209). Shown on the Liabilities page when the profile
-// has a HECS-HELP balance. Education only: the user's own figures against the
-// FY rules in shared/au-constants.json. The maths lives in the pure
-// shared/hecs-tracker.mjs module.
+// HECS-HELP tracker (HEL-209). Shown on a study loan's account page
+// (Accounts › account detail; it lived on the old Debts page). Education only:
+// the member's own balance and income against the FY rules in
+// shared/au-constants.json. The maths lives in shared/hecs-tracker.mjs.
 import { useEffect, useMemo, useState } from "react";
 import { fetchProfile } from "@/lib/profile";
 import { getConstants, computeHecsRepayment } from "@/lib/au-constants";
@@ -37,16 +37,16 @@ function bandText(band: HecsBand, r: { minThreshold: number; band1To: number; ba
   }
 }
 
-export function HecsTrackerCard() {
+export function HecsCard({ balance }: { balance: number }) {
   const [profile, setProfile] = useState<{ hecs: number; income: number } | null>(null);
 
   useEffect(() => {
     let live = true;
     fetchProfile().then((p) => {
-      if (live && p) setProfile({ hecs: Number(p.hecs_balance) || 0, income: Number(p.annual_income) || 0 });
+      if (live) setProfile({ hecs: balance, income: Number(p?.annual_income) || 0 });
     });
     return () => { live = false; };
-  }, []);
+  }, [balance]);
 
   const t = useMemo(() => {
     if (!profile || profile.hecs <= 0) return null;
@@ -85,31 +85,30 @@ export function HecsTrackerCard() {
   ];
 
   return (
-    <section className="mp-card" aria-labelledby="hecs-tracker-title">
-      <p className="mp-label">HECS-HELP</p>
-      <h2 id="hecs-tracker-title" className="mp-h2" style={{ marginTop: 6 }}>Your HECS-HELP balance</h2>
-      <p className="mp-big mh-amount" style={{ marginTop: 8 }}>{formatAUD(t.balance)}</p>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4" style={{ marginTop: 16 }}>
-        {stats.map((s) => (
-          <div key={s.label} style={{ borderTop: "1px solid var(--mh-line)", paddingTop: 12 }}>
-            <p className="mp-small" style={{ margin: 0 }}>{s.label}</p>
-            <p className={s.amount ? "mp-num mh-amount" : "mp-num"} style={{ margin: "4px 0 0", fontSize: 20, lineHeight: 1.3 }}>{s.value}</p>
-            <p className="mp-small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>{s.note}</p>
-          </div>
-        ))}
+    <section className="mh-card ac-card" aria-labelledby="ac-hecs-title">
+      <div className="ac-card-head">
+        <h2 id="ac-hecs-title" className="ac-eyebrow">HECS-HELP estimate</h2>
       </div>
-
-      <p className="mp-small" style={{ marginTop: 16, lineHeight: 1.5 }}>
-        Assumptions: income and the FY{t.fy} thresholds held flat, indexation at {pct(t.payoff.indexationRate)} each 1 June,
-        and repayments credited at the end of each financial year. Your actual balance and repayments are on your ATO account.
-      </p>
-
-      <div className="mp-actions" style={{ marginTop: 12 }}>
-        <span className="mp-small">ATO:</span>
-        {ATO_LINKS.map((l) => (
-          <a key={l.href} className="mp-link mp-small" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
-        ))}
+      <div className="ac-card-body">
+        <div className="ac-hecs-grid">
+          {stats.map((s) => (
+            <div key={s.label} className="ac-hecs-stat">
+              <p className="ac-muted">{s.label}</p>
+              <p className={s.amount ? "ac-hecs-num mh-amount" : "ac-hecs-num"}>{s.value}</p>
+              <p className="ac-muted">{s.note}</p>
+            </div>
+          ))}
+        </div>
+        <p className="ac-muted" style={{ marginTop: 16 }}>
+          Assumptions: income and the FY{t.fy} thresholds held flat, indexation at {pct(t.payoff.indexationRate)} each 1 June,
+          and repayments credited at the end of each financial year. Your actual balance and repayments are on your ATO account.
+        </p>
+        <p className="ac-muted ac-links">
+          <span>ATO:</span>
+          {ATO_LINKS.map((l) => (
+            <a key={l.href} className="ac-link" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
+          ))}
+        </p>
       </div>
     </section>
   );

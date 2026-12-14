@@ -42,6 +42,7 @@ import { Route as AuthenticatedAppAssetsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAppActionPlanRouteImport } from './routes/_authenticated/app.action-plan'
 import { Route as AuthenticatedAppSettingsIndexRouteImport } from './routes/_authenticated/app.settings.index'
 import { Route as AuthenticatedAppAdvisorIndexRouteImport } from './routes/_authenticated/app.advisor.index'
+import { Route as AuthenticatedAppAccountsIndexRouteImport } from './routes/_authenticated/app.accounts.index'
 import { Route as AuthenticatedAppWealthSuperRouteImport } from './routes/_authenticated/app.wealth.super'
 import { Route as AuthenticatedAppWealthPropertyRouteImport } from './routes/_authenticated/app.wealth.property'
 import { Route as AuthenticatedAppWealthOtherRouteImport } from './routes/_authenticated/app.wealth.other'
@@ -76,6 +77,7 @@ import { Route as AuthenticatedAppForecastNewRouteImport } from './routes/_authe
 import { Route as AuthenticatedAppEquityPortfolioRouteImport } from './routes/_authenticated/app.equity_.portfolio'
 import { Route as AuthenticatedAppAdvisorThreadIdRouteImport } from './routes/_authenticated/app.advisor.$threadId'
 import { Route as AuthenticatedAppAccountsConnectRouteImport } from './routes/_authenticated/app.accounts.connect'
+import { Route as AuthenticatedAppAccountsAccountIdRouteImport } from './routes/_authenticated/app.accounts.$accountId'
 import { Route as AuthenticatedAppServicesZakatPastYearsRouteImport } from './routes/_authenticated/app.services.zakat_.past-years'
 import { Route as AuthenticatedAppServicesEstatePlanningPlanRouteImport } from './routes/_authenticated/app.services.estate-planning_.plan'
 import { Route as AuthenticatedAppInvestHoldingSymbolRouteImport } from './routes/_authenticated/app.invest_.holding.$symbol'
@@ -259,6 +261,12 @@ const AuthenticatedAppAdvisorIndexRoute =
   AuthenticatedAppAdvisorIndexRouteImport.update({
     id: '/advisor/',
     path: '/advisor/',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppAccountsIndexRoute =
+  AuthenticatedAppAccountsIndexRouteImport.update({
+    id: '/accounts/',
+    path: '/accounts/',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppWealthSuperRoute =
@@ -465,6 +473,12 @@ const AuthenticatedAppAccountsConnectRoute =
     path: '/accounts/connect',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppAccountsAccountIdRoute =
+  AuthenticatedAppAccountsAccountIdRouteImport.update({
+    id: '/accounts/$accountId',
+    path: '/accounts/$accountId',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppServicesZakatPastYearsRoute =
   AuthenticatedAppServicesZakatPastYearsRouteImport.update({
     id: '/services/zakat_/past-years',
@@ -521,6 +535,7 @@ export interface FileRoutesByFullPath {
   '/app/vault': typeof AuthenticatedAppVaultRoute
   '/app/zakat': typeof AuthenticatedAppZakatRoute
   '/app/': typeof AuthenticatedAppIndexRoute
+  '/app/accounts/$accountId': typeof AuthenticatedAppAccountsAccountIdRoute
   '/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
   '/app/equity/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
@@ -555,6 +570,7 @@ export interface FileRoutesByFullPath {
   '/app/wealth/other': typeof AuthenticatedAppWealthOtherRoute
   '/app/wealth/property': typeof AuthenticatedAppWealthPropertyRoute
   '/app/wealth/super': typeof AuthenticatedAppWealthSuperRoute
+  '/app/accounts/': typeof AuthenticatedAppAccountsIndexRoute
   '/app/advisor/': typeof AuthenticatedAppAdvisorIndexRoute
   '/app/settings/': typeof AuthenticatedAppSettingsIndexRoute
   '/app/invest/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
@@ -591,6 +607,7 @@ export interface FileRoutesByTo {
   '/app/vault': typeof AuthenticatedAppVaultRoute
   '/app/zakat': typeof AuthenticatedAppZakatRoute
   '/app': typeof AuthenticatedAppIndexRoute
+  '/app/accounts/$accountId': typeof AuthenticatedAppAccountsAccountIdRoute
   '/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
   '/app/equity/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
@@ -625,6 +642,7 @@ export interface FileRoutesByTo {
   '/app/wealth/other': typeof AuthenticatedAppWealthOtherRoute
   '/app/wealth/property': typeof AuthenticatedAppWealthPropertyRoute
   '/app/wealth/super': typeof AuthenticatedAppWealthSuperRoute
+  '/app/accounts': typeof AuthenticatedAppAccountsIndexRoute
   '/app/advisor': typeof AuthenticatedAppAdvisorIndexRoute
   '/app/settings': typeof AuthenticatedAppSettingsIndexRoute
   '/app/invest/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
@@ -665,6 +683,7 @@ export interface FileRoutesById {
   '/_authenticated/app/vault': typeof AuthenticatedAppVaultRoute
   '/_authenticated/app/zakat': typeof AuthenticatedAppZakatRoute
   '/_authenticated/app/': typeof AuthenticatedAppIndexRoute
+  '/_authenticated/app/accounts/$accountId': typeof AuthenticatedAppAccountsAccountIdRoute
   '/_authenticated/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/_authenticated/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
   '/_authenticated/app/equity_/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
@@ -699,6 +718,7 @@ export interface FileRoutesById {
   '/_authenticated/app/wealth/other': typeof AuthenticatedAppWealthOtherRoute
   '/_authenticated/app/wealth/property': typeof AuthenticatedAppWealthPropertyRoute
   '/_authenticated/app/wealth/super': typeof AuthenticatedAppWealthSuperRoute
+  '/_authenticated/app/accounts/': typeof AuthenticatedAppAccountsIndexRoute
   '/_authenticated/app/advisor/': typeof AuthenticatedAppAdvisorIndexRoute
   '/_authenticated/app/settings/': typeof AuthenticatedAppSettingsIndexRoute
   '/_authenticated/app/invest_/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
@@ -739,6 +759,7 @@ export interface FileRouteTypes {
     | '/app/vault'
     | '/app/zakat'
     | '/app/'
+    | '/app/accounts/$accountId'
     | '/app/accounts/connect'
     | '/app/advisor/$threadId'
     | '/app/equity/portfolio'
@@ -773,6 +794,7 @@ export interface FileRouteTypes {
     | '/app/wealth/other'
     | '/app/wealth/property'
     | '/app/wealth/super'
+    | '/app/accounts/'
     | '/app/advisor/'
     | '/app/settings/'
     | '/app/invest/holding/$symbol'
@@ -809,6 +831,7 @@ export interface FileRouteTypes {
     | '/app/vault'
     | '/app/zakat'
     | '/app'
+    | '/app/accounts/$accountId'
     | '/app/accounts/connect'
     | '/app/advisor/$threadId'
     | '/app/equity/portfolio'
@@ -843,6 +866,7 @@ export interface FileRouteTypes {
     | '/app/wealth/other'
     | '/app/wealth/property'
     | '/app/wealth/super'
+    | '/app/accounts'
     | '/app/advisor'
     | '/app/settings'
     | '/app/invest/holding/$symbol'
@@ -882,6 +906,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/vault'
     | '/_authenticated/app/zakat'
     | '/_authenticated/app/'
+    | '/_authenticated/app/accounts/$accountId'
     | '/_authenticated/app/accounts/connect'
     | '/_authenticated/app/advisor/$threadId'
     | '/_authenticated/app/equity_/portfolio'
@@ -916,6 +941,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/wealth/other'
     | '/_authenticated/app/wealth/property'
     | '/_authenticated/app/wealth/super'
+    | '/_authenticated/app/accounts/'
     | '/_authenticated/app/advisor/'
     | '/_authenticated/app/settings/'
     | '/_authenticated/app/invest_/holding/$symbol'
@@ -1165,6 +1191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppAdvisorIndexRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/accounts/': {
+      id: '/_authenticated/app/accounts/'
+      path: '/accounts'
+      fullPath: '/app/accounts/'
+      preLoaderRoute: typeof AuthenticatedAppAccountsIndexRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/app/wealth/super': {
       id: '/_authenticated/app/wealth/super'
       path: '/wealth/super'
@@ -1403,6 +1436,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppAccountsConnectRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/accounts/$accountId': {
+      id: '/_authenticated/app/accounts/$accountId'
+      path: '/accounts/$accountId'
+      fullPath: '/app/accounts/$accountId'
+      preLoaderRoute: typeof AuthenticatedAppAccountsAccountIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/app/services/zakat_/past-years': {
       id: '/_authenticated/app/services/zakat_/past-years'
       path: '/services/zakat/past-years'
@@ -1514,6 +1554,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppVaultRoute: typeof AuthenticatedAppVaultRoute
   AuthenticatedAppZakatRoute: typeof AuthenticatedAppZakatRoute
   AuthenticatedAppIndexRoute: typeof AuthenticatedAppIndexRoute
+  AuthenticatedAppAccountsAccountIdRoute: typeof AuthenticatedAppAccountsAccountIdRoute
   AuthenticatedAppAccountsConnectRoute: typeof AuthenticatedAppAccountsConnectRoute
   AuthenticatedAppAdvisorThreadIdRoute: typeof AuthenticatedAppAdvisorThreadIdRoute
   AuthenticatedAppEquityPortfolioRoute: typeof AuthenticatedAppEquityPortfolioRoute
@@ -1538,6 +1579,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppWealthOtherRoute: typeof AuthenticatedAppWealthOtherRoute
   AuthenticatedAppWealthPropertyRoute: typeof AuthenticatedAppWealthPropertyRoute
   AuthenticatedAppWealthSuperRoute: typeof AuthenticatedAppWealthSuperRoute
+  AuthenticatedAppAccountsIndexRoute: typeof AuthenticatedAppAccountsIndexRoute
   AuthenticatedAppAdvisorIndexRoute: typeof AuthenticatedAppAdvisorIndexRoute
   AuthenticatedAppInvestHoldingSymbolRoute: typeof AuthenticatedAppInvestHoldingSymbolRoute
   AuthenticatedAppServicesEstatePlanningPlanRoute: typeof AuthenticatedAppServicesEstatePlanningPlanRoute
@@ -1571,6 +1613,8 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppVaultRoute: AuthenticatedAppVaultRoute,
   AuthenticatedAppZakatRoute: AuthenticatedAppZakatRoute,
   AuthenticatedAppIndexRoute: AuthenticatedAppIndexRoute,
+  AuthenticatedAppAccountsAccountIdRoute:
+    AuthenticatedAppAccountsAccountIdRoute,
   AuthenticatedAppAccountsConnectRoute: AuthenticatedAppAccountsConnectRoute,
   AuthenticatedAppAdvisorThreadIdRoute: AuthenticatedAppAdvisorThreadIdRoute,
   AuthenticatedAppEquityPortfolioRoute: AuthenticatedAppEquityPortfolioRoute,
@@ -1606,6 +1650,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppWealthOtherRoute: AuthenticatedAppWealthOtherRoute,
   AuthenticatedAppWealthPropertyRoute: AuthenticatedAppWealthPropertyRoute,
   AuthenticatedAppWealthSuperRoute: AuthenticatedAppWealthSuperRoute,
+  AuthenticatedAppAccountsIndexRoute: AuthenticatedAppAccountsIndexRoute,
   AuthenticatedAppAdvisorIndexRoute: AuthenticatedAppAdvisorIndexRoute,
   AuthenticatedAppInvestHoldingSymbolRoute:
     AuthenticatedAppInvestHoldingSymbolRoute,

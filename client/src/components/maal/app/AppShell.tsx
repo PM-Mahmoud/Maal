@@ -13,6 +13,7 @@ import { Lightbulb, X } from "lucide-react";
 import { SectionTabs } from "@/components/maal/nav/SectionTabs";
 import { Sidebar } from "./Sidebar";
 import { DesktopTopBar, MobileTabBar, MobileTopBar } from "./TopBar";
+import { AddAccountHost } from "@/components/maal/accounts/AddAccountDialog";
 import { OPEN_FEEDBACK_EVENT, OPEN_SUPPORT_EVENT } from "./SettingsMenu";
 export { BetaBadge } from "./BetaBadge";
 export { OPEN_SUPPORT_EVENT, OPEN_FEEDBACK_EVENT };
@@ -63,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
       <MobileTabBar />
+      <AddAccountHost />
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
       {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
     </div>

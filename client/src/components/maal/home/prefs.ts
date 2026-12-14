@@ -111,3 +111,12 @@ export function dismissCard(key: string) {
 export function useCardDismissed(key: string): boolean {
   return useSyncExternalStore(subscribe, () => read(`maal.home.dismissed.${key}`) === "1", () => false);
 }
+
+/** Accounts tab grouping (Figma page 22): by type is the default. */
+const VIEW_KEY = "maal.home.accountsView";
+export function setAccountsView(view: "institution" | "type") {
+  write(VIEW_KEY, view === "institution" ? "institution" : null);
+}
+export function useAccountsView(): "institution" | "type" {
+  return useSyncExternalStore(subscribe, () => (read(VIEW_KEY) === "institution" ? "institution" : "type"), () => "type");
+}

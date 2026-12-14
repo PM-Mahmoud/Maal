@@ -81,6 +81,7 @@ async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRo
          LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
         WHERE t.user_id = $1
           AND t.post_date >= $2::date AND t.post_date <= $3::date
+          ${require('../lib/account-settings').spendingExclusionSql("COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)")}
           ${keyset}
         ORDER BY t.post_date DESC, t.id DESC
         LIMIT $4`,

@@ -21,7 +21,7 @@ const ACCOUNT: Row[] = [
   { label: "Notifications", icon: Bell, to: "/app/settings/notifications" },
   { label: "Membership", icon: Award, to: "/app/settings/membership" },
   { label: "Privacy & Security", icon: Lock, to: "/app/settings/security" },
-  { label: "Accounts", icon: Landmark, to: "/app/assets" },
+  { label: "Accounts", icon: Landmark, to: "/app/accounts" },
   { label: "Financial profile", icon: ScanFace, to: "/app/settings/financial-profile" },
 ];
 const RESOURCES: Row[] = [
