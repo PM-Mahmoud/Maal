@@ -34,7 +34,7 @@ export function ReferFriendsStep() {
 
   const copyLink = async () => {
     if (!data) return;
-    if (!(await copy(data.link))) toast.error("Couldn’t copy your link. Try again, or copy it from Plan & Usage later.");
+    if (!(await copy(data.link))) toast.error("Couldn’t copy your link. Try again, or copy it from Settings > Refer friends later.");
   };
 
   const share = async () => {
@@ -85,7 +85,7 @@ export function ReferFriendsStep() {
         <p className="wl-ref-progress">{data.towardsNext} of {data.needed} friends have become members so far.</p>
       )}
       {failed && (
-        <p className="wl-ref-progress" role="status">We couldn’t load your link just now. You’ll find it any time under Plan &amp; Usage.</p>
+        <p className="wl-ref-progress" role="status">We couldn’t load your link just now. You’ll find it any time under Settings &gt; Refer friends.</p>
       )}
 
       <button type="button" className="wl-skip-link wl-terms-link" aria-expanded={showTerms} aria-controls="wl-ref-terms" onClick={() => setShowTerms((v) => !v)}>

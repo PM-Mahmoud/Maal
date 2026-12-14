@@ -8,17 +8,19 @@ import {
 } from "lucide-react";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { useTheme, type ThemePref } from "@/lib/theme";
-import { useLogout } from "./Logout";
 
 /** Shell-wide events so any menu row can open the feedback / support dialogs. */
 export const OPEN_SUPPORT_EVENT = "maal:open-support";
 export const OPEN_FEEDBACK_EVENT = "maal:open-feedback";
+/** Notifications drawer (detail: { tab: "inbox" | "settings" }) and the Log out confirm (Figma page 33). */
+export const OPEN_NOTIFICATIONS_EVENT = "maal:open-notifications";
+export const OPEN_LOGOUT_EVENT = "maal:open-logout";
 
 type Row = { label: string; icon: LucideIcon; to?: string; hash?: string; search?: Record<string, string>; event?: string };
 
 const ACCOUNT: Row[] = [
   { label: "Profile", icon: User, to: "/app/settings/profile" },
-  { label: "Notifications", icon: Bell, to: "/app/settings/notifications" },
+  { label: "Notifications", icon: Bell, event: OPEN_NOTIFICATIONS_EVENT },
   { label: "Membership", icon: Award, to: "/app/settings/membership" },
   { label: "Privacy & Security", icon: Lock, to: "/app/settings/security" },
   { label: "Accounts", icon: Landmark, to: "/app/accounts" },
@@ -61,7 +63,6 @@ function MenuRow({ row, close }: { row: Row; close: () => void }) {
 function SettingsMenuBody({ close }: { close: () => void }) {
   const { pref, setPref } = useTheme();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const { logout, pending, error } = useLogout();
   return (
     <>
       <section className="as-mgroup" aria-labelledby="as-m-offer">
@@ -102,10 +103,9 @@ function SettingsMenuBody({ close }: { close: () => void }) {
         <h3 id="as-m-res" className="as-mlabel">Resources</h3>
         <div className="as-mlist">{RESOURCES.map((r) => <MenuRow key={r.label} row={r} close={close} />)}</div>
       </section>
-      <button type="button" className="as-logout" onClick={() => void logout()} disabled={pending}>
-        <LogOut aria-hidden /><span>{pending ? "Logging out…" : "Log out"}</span><ChevronRight aria-hidden className="size-4" />
+      <button type="button" className="as-logout" aria-haspopup="dialog" onClick={() => { close(); window.dispatchEvent(new Event(OPEN_LOGOUT_EVENT)); }}>
+        <LogOut aria-hidden /><span>Log out</span><ChevronRight aria-hidden className="size-4" />
       </button>
-      {error && <p role="alert" className="as-error mt-2">{error}</p>}
       <div className="as-version"><MaalMark size={28} /><span>App version 1.0</span></div>
     </>
   );

@@ -71,7 +71,7 @@ async function ensureFirstYearCoupon(stripe) {
 // /billing/checkout with return_to=subscribe. Stripe then sends the user back
 // to /subscribe?status=processing&session_id=…, which polls GET /billing/status
 // until the plan is active (Payment processing → Payment success). Anything
-// else keeps the original /app/billing redirects, unchanged.
+// else lands on Settings › Membership, unchanged.
 //
 // The return target is a WHITELIST key, never a URL, so it can't be turned
 // into an open redirect.
@@ -92,7 +92,7 @@ function checkoutUrls(baseUrl, planKey, target) {
   }
   return {
     success_url: `${baseUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}&plan=${planKey}`,
-    cancel_url: `${baseUrl}/app/billing?billing=cancel`,
+    cancel_url: `${baseUrl}/app/settings/membership?billing=cancel`,
   };
 }
 
@@ -101,7 +101,7 @@ function noStripeRedirect(target, outcome, planKey) {
   if (resolveReturnTarget(target) === 'subscribe') {
     return outcome === 'demo' ? '/subscribe?status=processing&demo=1' : '/subscribe?status=error&reason=config';
   }
-  return outcome === 'demo' ? `/app/billing?billing=demo&plan=${planKey}` : '/app/billing?billing=error_config';
+  return outcome === 'demo' ? `/app/settings/membership?billing=demo&plan=${planKey}` : '/app/settings/membership?billing=error_config';
 }
 
 // GST: Australian prices are quoted GST-inclusive, so the GST inside a price
@@ -404,7 +404,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
   const planKey = (req.body.plan || 'member').toLowerCase();
   const returnTarget = resolveReturnTarget(req.body.return_to);
   const priced = resolvePrice(planKey);
-  if (!priced) return res.redirect('/app/billing');
+  if (!priced) return res.redirect('/app/settings/membership');
   const { plan, interval, amount, discount } = priced;
 
   const stripe = getStripe();
@@ -471,7 +471,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
     return res.redirect(303, session.url);
   } catch (err) {
     console.error('Stripe checkout error:', safeError(err));
-    return res.redirect(returnTarget === 'subscribe' ? '/subscribe?status=error&reason=stripe' : '/app/billing?billing=error_stripe');
+    return res.redirect(returnTarget === 'subscribe' ? '/subscribe?status=error&reason=stripe' : '/app/settings/membership?billing=error_stripe');
   }
 });
 
@@ -495,13 +495,13 @@ router.get('/success', requireAuth, async (req, res) => {
       ) {
         await setUserPlan(req.session.userId, planKey);
         await referrals.onPaid(req.session.userId, stripe, stripeSession.subscription || undefined);
-        return res.redirect(`/app/billing?billing=success&plan=${planKey}`);
+        return res.redirect(`/app/settings/membership?billing=success&plan=${planKey}`);
       }
     }
-    res.redirect('/app/billing?billing=error');
+    res.redirect('/app/settings/membership?billing=error');
   } catch (err) {
     console.error('Billing success verify error:', safeError(err));
-    res.redirect('/app/billing?billing=error');
+    res.redirect('/app/settings/membership?billing=error');
   }
 });
 
@@ -566,7 +566,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     // No Stripe configured (dev/demo): fall back to the old local-only flip.
     if (!stripe) {
       await setUserPlan(req.session.userId, 'free');
-      return res.redirect('/app/billing?billing=downgraded');
+      return res.redirect('/app/settings/membership?billing=downgraded');
     }
 
     const { rows } = await pool.query(
@@ -578,7 +578,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     // No Stripe customer on record — nothing to cancel, so just free them.
     if (!customerId) {
       await setUserPlan(req.session.userId, 'free');
-      return res.redirect('/app/billing?billing=downgraded');
+      return res.redirect('/app/settings/membership?billing=downgraded');
     }
 
     // Every live subscription (active, trialing, past_due, ...; all pages), so a
@@ -586,7 +586,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     const live = await listLiveSubscriptions(stripe, customerId);
     if (!live.length) {
       await setUserPlan(req.session.userId, 'free');
-      return res.redirect('/app/billing?billing=downgraded');
+      return res.redirect('/app/settings/membership?billing=downgraded');
     }
 
     // allSettled so one failure doesn't hide the others; any failure => error
@@ -600,12 +600,104 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     // Deliberately NOT calling setUserPlan here: they keep the plan they paid
     // for until the period ends. The webhook downgrades them when Stripe says so.
     console.log('[billing] Scheduled cancellation at period end');
-    res.redirect('/app/billing?billing=cancel_scheduled');
+    res.redirect('/app/settings/membership?billing=cancel_scheduled');
   } catch (err) {
     // Never report success on failure — the user would believe they had
     // cancelled while the subscription kept billing.
     console.error('Downgrade error:', safeError(err));
-    res.redirect('/app/billing?billing=error');
+    res.redirect('/app/settings/membership?billing=error');
+  }
+});
+
+// ─── JSON twins for Settings › Membership (Figma page 33) ────────────────
+// The React page calls these with fetch; they answer 401 JSON (not a login
+// redirect) so the client can send the user to log in.
+function requireAuthJson(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
+  next();
+}
+
+async function customerIdFor(userId) {
+  const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE id = $1', [userId]);
+  return (rows[0] && rows[0].stripe_customer_id) || null;
+}
+
+const CANCEL_REASONS = Object.freeze({
+  too_expensive: 'Too expensive',
+  not_using: 'Not using it enough',
+  missing_features: 'Missing features',
+  switching: 'Switching apps',
+  hardship: 'Financial hardship',
+  other: 'Other',
+});
+
+// POST /billing/cancel { reason?, details? } — step 2 of the cancel flow.
+// Same Stripe behaviour as /downgrade (cancel at period end, every live
+// subscription); the optional reason is saved for the team, never required.
+router.post('/cancel', requireAuthJson, async (req, res) => {
+  const stripe = getStripe();
+  const reasonKey = Object.prototype.hasOwnProperty.call(CANCEL_REASONS, req.body && req.body.reason) ? req.body.reason : null;
+  const details = String((req.body && req.body.details) || '').trim().slice(0, 1000);
+  try {
+    let outcome = 'downgraded';
+    const customerId = stripe ? await customerIdFor(req.session.userId) : null;
+    const live = stripe && customerId ? await listLiveSubscriptions(stripe, customerId) : [];
+    if (!live.length) {
+      await setUserPlan(req.session.userId, 'free');
+    } else {
+      const results = await Promise.allSettled(live
+        .filter(sub => !sub.cancel_at_period_end)
+        .map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })));
+      const failed = results.filter(r => r.status === 'rejected');
+      if (failed.length) throw failed[0].reason;
+      outcome = 'cancel_scheduled';
+    }
+    if (reasonKey || details) {
+      const { addFeedback } = require('../db/feedback');
+      const message = `Cancelled membership. Reason: ${reasonKey ? CANCEL_REASONS[reasonKey] : 'not given'}${details ? `\n\n${details}` : ''}`;
+      addFeedback(req.session.userId, message, 'membership:cancel').catch((e) => console.error('[billing] cancel reason not saved:', safeError(e)));
+    }
+    res.json({ ok: true, outcome });
+  } catch (err) {
+    console.error('Cancel membership error:', safeError(err));
+    res.status(502).json({ error: 'We couldn’t cancel your membership just now. Nothing has changed. Please try again.' });
+  }
+});
+
+// POST /billing/reactivate — "Changed your mind?" Undoes a scheduled
+// cancellation on every live subscription that is set to end.
+router.post('/reactivate', requireAuthJson, async (req, res) => {
+  const stripe = getStripe();
+  if (!stripe) return res.status(400).json({ error: 'Payments aren’t set up here, so there’s nothing to reactivate.' });
+  try {
+    const customerId = await customerIdFor(req.session.userId);
+    const live = customerId ? await listLiveSubscriptions(stripe, customerId) : [];
+    const ending = live.filter(sub => sub.cancel_at_period_end);
+    if (!ending.length) return res.status(409).json({ error: 'Your membership isn’t set to end, so there’s nothing to reactivate.' });
+    const results = await Promise.allSettled(ending.map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: false })));
+    const failed = results.filter(r => r.status === 'rejected');
+    if (failed.length) throw failed[0].reason;
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Reactivate membership error:', safeError(err));
+    res.status(502).json({ error: 'We couldn’t reactivate your membership just now. Please try again.' });
+  }
+});
+
+// POST /billing/portal → { url } — "Manage billing" opens Stripe's secure
+// billing portal (card, billing details, invoices) in a new tab.
+router.post('/portal', requireAuthJson, async (req, res) => {
+  const stripe = getStripe();
+  const baseUrl = (process.env.BASE_URL || '').replace(/\/+$/, '');
+  if (!stripe || !baseUrl) return res.status(503).json({ error: 'Billing management isn’t available right now. Please contact support.' });
+  try {
+    const customerId = await customerIdFor(req.session.userId);
+    if (!customerId) return res.status(404).json({ error: 'There’s no billing on file for your account yet.' });
+    const portal = await stripe.billingPortal.sessions.create({ customer: customerId, return_url: `${baseUrl}/app/settings/membership` });
+    res.json({ url: portal.url });
+  } catch (err) {
+    console.error('Billing portal error:', safeError(err));
+    res.status(502).json({ error: 'We couldn’t open billing just now. Please try again.' });
   }
 });
 
@@ -619,7 +711,8 @@ router.get('/membership', requireAuth, async (req, res) => {
     const plan = String((rows[0] && rows[0].plan) || 'free').toLowerCase();
     const customerId = rows[0] && rows[0].stripe_customer_id;
     const stripe = getStripe();
-    if (!membership.isPaidPlan(plan) || !stripe || !customerId) return res.json(membershipSummary({ plan }));
+    const hasCustomer = !!(stripe && customerId);
+    if (!membership.isPaidPlan(plan) || !hasCustomer) return res.json(membershipSummary({ plan, hasCustomer }));
     const live = await listLiveSubscriptions(stripe, customerId);
     let sub = live[0] || null;
     if (sub) sub = await stripe.subscriptions.retrieve(sub.id, { expand: ['default_payment_method'] });
@@ -628,7 +721,7 @@ router.get('/membership', requireAuth, async (req, res) => {
       const customer = await stripe.customers.retrieve(customerId, { expand: ['invoice_settings.default_payment_method'] });
       customerPm = customer && customer.invoice_settings ? customer.invoice_settings.default_payment_method : null;
     }
-    res.json(membershipSummary({ plan, sub, customerPm }));
+    res.json(membershipSummary({ plan, sub, customerPm, hasCustomer }));
   } catch (err) {
     console.error('[billing] membership summary error:', safeError(err));
     res.status(500).json({ error: 'Could not load your membership details.' });
@@ -646,6 +739,7 @@ module.exports.checkoutUrls = checkoutUrls;
 module.exports.noStripeRedirect = noStripeRedirect;
 module.exports.gstIncludedCents = gstIncludedCents;
 module.exports.offerSummary = offerSummary;
+module.exports.CANCEL_REASONS = CANCEL_REASONS;
 module.exports.classifySession = classifySession;
 module.exports.planForSubscription = planForSubscription;
 module.exports.invoiceSubscriptionId = invoiceSubscriptionId;

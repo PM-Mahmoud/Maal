@@ -72,17 +72,17 @@ test('subscribe target returns to /subscribe processing with the session id', ()
   assert.strictEqual(u.cancel_url, 'https://www.hellomaal.com/subscribe?status=cancel');
 });
 
-test('default target keeps the original /billing/success + /app/billing URLs', () => {
+test('default target keeps the original /billing/success + Settings › Membership URLs', () => {
   const u = billing.checkoutUrls('https://www.hellomaal.com', 'member', undefined);
   assert.strictEqual(u.success_url, 'https://www.hellomaal.com/billing/success?session_id={CHECKOUT_SESSION_ID}&plan=member');
-  assert.strictEqual(u.cancel_url, 'https://www.hellomaal.com/app/billing?billing=cancel');
+  assert.strictEqual(u.cancel_url, 'https://www.hellomaal.com/app/settings/membership?billing=cancel');
 });
 
 test('no-Stripe redirects: demo walks the processing screen, errors are explicit', () => {
   assert.strictEqual(billing.noStripeRedirect('subscribe', 'demo', 'member'), '/subscribe?status=processing&demo=1');
   assert.strictEqual(billing.noStripeRedirect('subscribe', 'error', 'member'), '/subscribe?status=error&reason=config');
-  assert.strictEqual(billing.noStripeRedirect('billing', 'demo', 'member'), '/app/billing?billing=demo&plan=member');
-  assert.strictEqual(billing.noStripeRedirect('billing', 'error', 'member'), '/app/billing?billing=error_config');
+  assert.strictEqual(billing.noStripeRedirect('billing', 'demo', 'member'), '/app/settings/membership?billing=demo&plan=member');
+  assert.strictEqual(billing.noStripeRedirect('billing', 'error', 'member'), '/app/settings/membership?billing=error_config');
 });
 
 console.log('\nsubscribe flow: Checkout session classification');

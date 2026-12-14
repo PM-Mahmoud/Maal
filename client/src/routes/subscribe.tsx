@@ -43,7 +43,7 @@ function SubscribePage() {
   // offer overlay too, so Home doesn't ask again straight away.
   const leave = () => {
     snoozeDashboardOffer();
-    if (search.from === "billing") window.location.assign("/app/billing");
+    if (search.from === "billing") window.location.assign("/app/settings/membership");
     else navigate({ to: "/app" });
   };
 

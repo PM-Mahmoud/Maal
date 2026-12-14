@@ -108,6 +108,11 @@ test('promptLines only states what the member answered', () => {
   assert.ok(lines.includes('- Insurance held: TPD'));
   assert.ok(!lines.some((l) => /salary sacrifice|will/i.test(l)), 'zero and No answers are not stated as held');
 });
+test('promptLines adds the questionnaire risk profile band, never a stale or invalid one', () => {
+  assert.ok(fp.promptLines({ risk_profile: { profile: 'growth', answers: {} } }).some((l) => /Risk profile .*: Growth$/.test(l)));
+  assert.deepStrictEqual(fp.promptLines({ risk_profile: { profile: 'yolo' } }), []);
+  assert.deepStrictEqual(fp.promptLines({ risk_profile: 'growth' }), []);
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

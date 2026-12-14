@@ -1,16 +1,18 @@
-// Settings → Security (Figma 124:699 desktop, 554:159051 mobile): change
-// password, two-step verification, delete account. The AI-training consent
-// and recent activity cards stay here (real controls) until Privacy &
-// Security (page 33) gets its own batch.
+// Settings → Security, "Privacy & Security" in the Settings menu (Figma page
+// 20 124:699 + page 33 493:3879): change password, two-step verification,
+// Your data (Help improve HelloMaal consent, off by default; Request a copy of
+// your data opens Support pre-filled, no self-serve download), recent
+// activity, delete account (493:4181 dialog, then /account-deleted 493:4373).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CircleCheck, Circle, Download, KeyRound, Landmark, LogIn, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CircleCheck, Circle, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTrainingConsent } from "@/components/maal/app/TrainingConsentProvider";
 import {
   confirmTwoFactor, disableTwoFactorWithPassword, fetchSecurityEvents, fetchTwoFactor, startTwoFactor,
   type SecurityEvent, type TwoFactorStatus,
 } from "./security/api";
-import { ApiError, DELETE_CONFIRMATION, changePassword, deleteAccount } from "./api";
+import { openSupport } from "@/components/maal/app/ShellPanels";
+import { ApiError, DELETE_CONFIRMATION, changePassword, deleteAccount, getSettingsProfile } from "./api";
 import { Card, ConfirmDialog, LoadError, TextField } from "./ui";
 
 // Same rules as sign-up (lib/password-rules.js), in the Figma order.
@@ -35,7 +37,7 @@ export function SecurityTab() {
     <div className="st-body" style={{ marginTop: 0 }}>
       <PasswordCard status={status} />
       {statusError ? <LoadError message={statusError} onRetry={load} /> : <TwoStepCard status={status} onChanged={(on) => setStatus((s) => (s ? { ...s, enabled: on } : s))} />}
-      <PrivacyCard />
+      <YourDataCard />
       <ActivityCard />
       <DeleteCard />
     </div>
@@ -185,7 +187,7 @@ function TwoStepDialog({ mode, status, onClose, onChanged }: {
   );
 }
 
-function PrivacyCard() {
+function YourDataCard() {
   const { consent, loading, saving, save } = useTrainingConsent();
   const [error, setError] = useState<string | null>(null);
   const granted = !!consent?.general.granted;
@@ -194,18 +196,30 @@ function PrivacyCard() {
     if (!await save(next, "settings")) setError("Couldn’t save that change. Please try again.");
   }
   return (
-    <Card label="Help improve HelloMaal" labelId="st-privacy">
-      <div className="st-switch-row">
+    <Card label="Your data" labelId="st-data">
+      <div className="st-data-row">
+        <span className="st-data-text">
+          <span id="st-improve-label" className="st-data-title">Help improve HelloMaal</span>
+          <span id="st-improve-desc" className="st-note">
+            Let HelloMaal use de-identified chats and usage, like which pages you visit, to make HelloMaal and HelloMaal AI better.
+            Names, emails, account numbers and amounts are removed first, bank data is never used and your data is never sold.
+            It’s off unless you turn it on, and you can turn it off at any time. <a href="/ai-transparency">How HelloMaal uses AI</a>
+          </span>
+        </span>
         <button type="button" role="switch" className="st-switch" aria-checked={granted} disabled={loading || saving || !consent}
-          aria-labelledby="st-privacy-label" onClick={() => void update(!granted)} />
-        <span id="st-privacy-label">Use my de-identified data to improve HelloMaal AI</span>
+          aria-labelledby="st-improve-label" aria-describedby="st-improve-desc" onClick={() => void update(!granted)} />
       </div>
-      <p className="st-lede" style={{ margin: 0 }}>
-        Off unless you turn it on. Names, emails, account numbers and addresses are removed first, bank data is never used,
-        and your data is never sold. HelloMaal works the same either way. <a href="/ai-transparency" style={{ color: "var(--mh-accent)" }}>How HelloMaal uses AI</a>
-      </p>
       {!loading && !consent && <p className="st-err" role="alert">Couldn’t load this setting right now.</p>}
       {error && <p className="st-err" role="alert">{error}</p>}
+      <div className="st-data-row">
+        <span className="st-data-text">
+          <span className="st-data-title">Request a copy of your data</span>
+          <span className="st-note">We’ll send you a copy of the personal information HelloMaal holds about you. This opens a message to our team.</span>
+        </span>
+        <button type="button" className="st-btn st-btn--secondary" aria-haspopup="dialog" onClick={() => openSupport({ topic: "data-request" })}>
+          Request your data
+        </button>
+      </div>
     </Card>
   );
 }
@@ -267,14 +281,20 @@ function DeleteCard() {
   const [error, setError] = useState<string | null>(null);
   const confirmed = phrase.trim().toUpperCase() === DELETE_CONFIRMATION;
 
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    if (open && email === null) getSettingsProfile().then((p) => setEmail(p.email ?? "")).catch(() => setEmail(""));
+  }, [open, email]);
+
   async function confirmDelete() {
     if (!confirmed || busy) return;
     setBusy(true); setError(null);
     try {
       await deleteAccount(phrase);
-      setOpen(false);
-      toast.success("Your account is being deleted. Logging you out…");
-      window.setTimeout(() => window.location.assign("/login"), 3000);
+      // The session is gone now; the confirmation page names the address we emailed.
+      try { if (email) sessionStorage.setItem("hm-deleted-email", email); } catch { /* storage off */ }
+      window.location.assign("/account-deleted");
+      return;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not delete your account. Please try again.");
     } finally {
@@ -291,17 +311,20 @@ function DeleteCard() {
       <ConfirmDialog
         open={open}
         onOpenChange={(o) => { if (!busy) setOpen(o); }}
-        title="Delete your HelloMaal account?"
-        description="Your accounts, transactions, goals, Vault documents and chats are erased, any membership is cancelled, and you’re logged out everywhere. We’ll email you when it’s done."
+        title="Delete your account?"
+        description="This permanently deletes your HelloMaal account and everything in it, including linked accounts, goals, chats and Vault files. You can’t undo this."
         actions={(
           <>
             <button type="button" className="st-btn st-btn--secondary" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
             <button type="submit" form="st-delete-form" className="st-btn st-btn--danger-solid" disabled={!confirmed || busy}>
-              {busy ? "Deleting…" : "Delete account"}
+              <Trash2 aria-hidden />{busy ? "Deleting…" : "Delete account"}
             </button>
           </>
         )}
       >
+        <ul className="st-lose" style={{ marginTop: 0 }}>
+          <li><CreditCard aria-hidden />Any membership is cancelled and you won’t be charged again</li>
+        </ul>
         <form id="st-delete-form" noValidate onSubmit={(e) => { e.preventDefault(); void confirmDelete(); }}>
           <TextField label={`Type ${DELETE_CONFIRMATION} to confirm`} value={phrase} onChange={setPhrase} autoComplete="off" error={error ?? undefined} />
         </form>

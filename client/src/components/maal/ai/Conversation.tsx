@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertCircle, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronUp, CircleCheck, Copy, Hourglass,
-  LayoutDashboard, LoaderCircle, Mic, RefreshCw, Sparkles, Square, ThumbsDown, ThumbsUp,
+  LayoutDashboard, LoaderCircle, Lock, Mic, RefreshCw, Sparkles, Square, ThumbsDown, ThumbsUp,
 } from "lucide-react";
 import {
   ADVISOR_STAGES, getThreadMessages, saveMessageFeedback, sendAdvisorMessage,
@@ -189,13 +189,18 @@ export function LimitCard() {
   const limit = useAiLimit();
   return (
     <div className="ai-limit" role="status">
-      <p className="ai-limit-title"><Hourglass aria-hidden />{limit.trialEnded ? "Your free trial has ended" : "You’ve reached this month’s limit"}</p>
+      <p className="ai-limit-title">
+        {limit.trialEnded ? <Lock aria-hidden /> : <Hourglass aria-hidden />}
+        {limit.trialEnded ? "Join HelloMaal to keep using HelloMaal AI" : "You’ve reached this month’s HelloMaal AI limit"}
+      </p>
       <p>
         {limit.trialEnded
-          ? "Join HelloMaal to keep asking HelloMaal AI. Your chats are saved."
-          : `HelloMaal AI will be ready again on ${limit.resetLabel}. Your chats are saved.`}
+          ? "Your free trial has ended. Your chats are saved and will be here when you join."
+          : `It resets on ${limit.resetLabel}. Everything else in HelloMaal keeps working as usual.`}
       </p>
-      <Link to="/app/billing" className="ai-btn ai-btn--primary ai-btn--sm">View Plan &amp; Usage</Link>
+      {limit.trialEnded
+        ? <a href="/subscribe" className="ai-btn ai-btn--primary ai-btn--sm">Join HelloMaal</a>
+        : <Link to="/app/settings/membership" className="ai-btn ai-btn--sm">See your membership</Link>}
     </div>
   );
 }

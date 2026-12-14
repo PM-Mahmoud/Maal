@@ -156,7 +156,6 @@ export const isActivePath = matches;
 // Pages that are not in the sidebar but still need a top-bar title.
 const EXTRA_TITLES: { prefix: string; title: string }[] = [
   { prefix: "/app/settings", title: "Settings" },
-  { prefix: "/app/billing", title: "Plan & usage" },
   { prefix: "/app/accounts", title: "Accounts" },
   { prefix: "/app/services/zakat/past-years", title: "Zakat" },
   { prefix: "/app/services/estate-planning", title: "Estate planning" },

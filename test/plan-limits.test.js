@@ -172,5 +172,16 @@ test('MONTHLY_FEATURES excludes the concurrent active_radars limit', () => {
   assert.ok(!MONTHLY_FEATURES.includes('active_radars'));
 });
 
+test('usagePercent: whole percent of the allowance, capped, never divides by zero', () => {
+  const { usagePercent } = require('../lib/plan-limits');
+  const cap = limitFor('member', 'advisor_messages');
+  assert.strictEqual(usagePercent('member', 'advisor_messages', 0), 0);
+  assert.strictEqual(usagePercent('member', 'advisor_messages', cap / 2), 50);
+  assert.strictEqual(usagePercent('member', 'advisor_messages', cap * 3), 100);
+  assert.strictEqual(usagePercent('member', 'advisor_messages', -5), 0);
+  assert.strictEqual(usagePercent('member', 'unknown_feature', 0), 0);
+  assert.strictEqual(usagePercent('member', 'unknown_feature', 2), 100);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

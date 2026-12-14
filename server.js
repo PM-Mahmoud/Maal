@@ -226,7 +226,10 @@ app.get('/internal/digest/run', async (req, res) => {
     // Zakat date reminders ride on the same daily sweep (best-effort).
     const zakatReminders = await require('./services/zakat-api').sendDueReminders()
       .catch((e) => { console.error('zakat reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
-    res.json({ ok: true, ...result, zakatReminders });
+    // Membership renewal reminders members asked for (Settings › Membership).
+    const renewalReminders = await require('./services/renewal-reminders').sendDueRenewalReminders()
+      .catch((e) => { console.error('renewal reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
+    res.json({ ok: true, ...result, zakatReminders, renewalReminders });
   } catch (e) {
     console.error('digest sweep error:', safeError(e));
     res.status(500).json({ error: 'digest sweep failed' });

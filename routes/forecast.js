@@ -45,7 +45,7 @@ async function gateAdvisorUsage(req, res) {
   const p = planLimits.normalizePlan(plan);
   const deny = (used) => res.status(402).json({
     error: planLimits.upgradeMessage(plan, feature), code: 'usage_limit', trialEnded: p === 'free', upgrade: true,
-    upgradeUrl: '/app/billing', feature, plan: p, limit: p === 'member' ? null : limit, used: p === 'member' ? null : used,
+    upgradeUrl: '/app/settings/membership', feature, plan: p, limit: p === 'member' ? null : limit, used: p === 'member' ? null : used,
   });
   if (limit <= 0) { deny(0); return false; }
   try {

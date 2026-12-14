@@ -348,7 +348,7 @@ async function test(name, fn) {
     subscriptions.set('sub_40', sub('sub_40', 'cus_40', 'canceled'));
     const r = await request(makeApp({ userId: 40 }), 'GET', '/billing/success?session_id=cs_old');
     assert.strictEqual(r.status, 302);
-    assert.strictEqual(r.location, '/app/billing?billing=error');
+    assert.strictEqual(r.location, '/app/settings/membership?billing=error');
     assert.strictEqual(users.get(40).plan, 'free');
   });
 
@@ -371,7 +371,7 @@ async function test(name, fn) {
     assert.strictEqual(users.get(40).plan, 'member');
     users.get(40).plan = 'free';
     const s = await request(makeApp({ userId: 40 }), 'GET', '/billing/success?session_id=cs_old');
-    assert.strictEqual(s.location, '/app/billing?billing=success&plan=member');
+    assert.strictEqual(s.location, '/app/settings/membership?billing=success&plan=member');
     assert.strictEqual(users.get(40).plan, 'member');
   });
 

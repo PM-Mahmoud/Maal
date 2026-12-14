@@ -2,7 +2,7 @@
 
 // `limit` is null when the number is intentionally not shown (the member
 // Ask Maal cap is never advertised).
-export type UsageFeature = { used: number; limit: number | null };
+export type UsageFeature = { used: number; limit: number | null; reached?: boolean; pct?: number };
 export type Usage = {
   // Effective plan: 'member' during the 14-day trial; 'free' once it ends unpaid.
   plan: "free" | "member" | "pro" | "max";

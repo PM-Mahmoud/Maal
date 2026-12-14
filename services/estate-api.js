@@ -214,7 +214,7 @@ async function gateAiUse(req, res, deps = {}) {
   const plan = (await access.forUser(await findUserById(req.session.userId))).plan;
   const limit = planLimits.limitFor(plan, feature);
   const p = planLimits.normalizePlan(plan);
-  const deny = () => { res.status(402).json({ error: planLimits.upgradeMessage(plan, feature), code: 'usage_limit', trialEnded: p === 'free', upgrade: true, upgradeUrl: '/app/billing', feature, plan: p }); return false; };
+  const deny = () => { res.status(402).json({ error: planLimits.upgradeMessage(plan, feature), code: 'usage_limit', trialEnded: p === 'free', upgrade: true, upgradeUrl: '/app/settings/membership', feature, plan: p }); return false; };
   if (limit <= 0) return deny();
   try {
     if ((await usageDb.incrementIfUnder(req.session.userId, feature, limit)) === null) return deny();

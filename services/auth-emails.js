@@ -188,6 +188,20 @@ function accountDeletedEmail() {
   };
 }
 
+// Same template: the reminder a member asked for in the cancel flow ("Remind
+// me 30 days before my membership renews", Figma page 33). renewsOn is a
+// display date ("14 November 2027"); price the renewal price ("$49.99").
+function renewalReminderEmail({ renewsOn, price } = {}) {
+  const when = renewsOn ? `on ${renewsOn}` : 'in 30 days';
+  const body = `Your HelloMaal membership renews ${when}${price ? ` for ${price} AUD` : ''}. You asked us to remind you. Nothing to do if you’d like to keep it; to stop it renewing, open Settings, then Membership.`;
+  const url = `${baseUrl()}/app/settings/membership`;
+  return {
+    subject: 'Your HelloMaal membership renews soon',
+    html: renderEmail({ preheader: `Your membership renews ${when}.`, icon: 'mail', heading: 'Your membership renews soon', body, button: { label: 'Open Membership', url }, notes: ['You’re getting this because you asked for a renewal reminder.'] }),
+    text: textVersion([body, '', url, '', 'You’re getting this because you asked for a renewal reminder.']),
+  };
+}
+
 // Same template, no Figma frame of its own: sign-up for an address that already has an account.
 function existingAccountEmail() {
   const body = 'This address already has a HelloMaal account. Log in, or reset your password from the log-in page.';
@@ -210,5 +224,5 @@ function twoFactorPasswordNoticeEmail() {
 
 module.exports = {
   renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, resetPasswordEmail,
-  unlockAccountEmail, accountDeletedEmail, existingAccountEmail, twoFactorPasswordNoticeEmail,
+  unlockAccountEmail, accountDeletedEmail, existingAccountEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
 };

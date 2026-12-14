@@ -22,21 +22,34 @@ test('auDate prints Sydney dates', () => {
   assert.strictEqual(auDate(null), null);
 });
 test('free or trial: nothing to show', () => {
-  assert.deepStrictEqual(membershipSummary({ plan: 'free' }), { paid: false, plan: null, memberSince: null, renewsOn: null, endsOn: null, paymentMethod: null });
+  assert.deepStrictEqual(membershipSummary({ plan: 'free' }), { paid: false, plan: null, legacy: false, memberSince: null, renewsOn: null, endsOn: null, paymentMethod: null, pastDue: false, hasBilling: false });
 });
 test('member with a Stripe subscription', () => {
   const s = membershipSummary({ plan: 'member', sub: { start_date: NOV14_2026, items: { data: [{ current_period_end: NOV14_2027 }] }, default_payment_method: { card: { brand: 'visa', last4: '4242' } } } });
-  assert.deepStrictEqual(s, { paid: true, plan: 'HelloMaal Membership · Annual', memberSince: '14 November 2026', renewsOn: '14 November 2027', endsOn: null, paymentMethod: 'Visa ending 4242' });
+  assert.deepStrictEqual(s, { paid: true, plan: 'HelloMaal Membership · Annual', legacy: false, memberSince: '14 November 2026', renewsOn: '14 November 2027', endsOn: null, paymentMethod: 'Visa ending 4242', pastDue: false, hasBilling: false });
 });
 test('cancelling: ends on, no renewal; customer card used as fallback', () => {
   const s = membershipSummary({ plan: 'pro', sub: { start_date: NOV14_2026, current_period_end: NOV14_2027, cancel_at_period_end: true, default_payment_method: null }, customerPm: { card: { brand: 'mastercard', last4: '1111' } } });
-  assert.strictEqual(s.plan, 'Pro (legacy plan)');
+  assert.strictEqual(s.plan, 'HelloMaal Pro');
+  assert.strictEqual(s.legacy, true);
   assert.strictEqual(s.renewsOn, null);
   assert.strictEqual(s.endsOn, '14 November 2027');
   assert.strictEqual(s.paymentMethod, 'Mastercard ending 1111');
 });
 test('paid without Stripe (local demo): plan only, no invented dates', () => {
-  assert.deepStrictEqual(membershipSummary({ plan: 'member' }), { paid: true, plan: 'HelloMaal Membership · Annual', memberSince: null, renewsOn: null, endsOn: null, paymentMethod: null });
+  assert.deepStrictEqual(membershipSummary({ plan: 'member' }), { paid: true, plan: 'HelloMaal Membership · Annual', legacy: false, memberSince: null, renewsOn: null, endsOn: null, paymentMethod: null, pastDue: false, hasBilling: false });
+});
+test('legacy Pro on a yearly Stripe price reads "HelloMaal Pro · Annual"; monthly reads Monthly', () => {
+  const yearly = { start_date: NOV14_2026, current_period_end: NOV14_2027, items: { data: [{ price: { recurring: { interval: 'year' } } }] } };
+  assert.strictEqual(membershipSummary({ plan: 'pro', sub: yearly }).plan, 'HelloMaal Pro · Annual');
+  const monthly = { ...yearly, items: { data: [{ price: { recurring: { interval: 'month' } } }] } };
+  assert.strictEqual(membershipSummary({ plan: 'max', sub: monthly }).plan, 'HelloMaal Max · Monthly');
+});
+test('a failed renewal payment is flagged; a customer on file enables Manage billing', () => {
+  const s = membershipSummary({ plan: 'member', sub: { status: 'past_due', current_period_end: NOV14_2027 }, hasCustomer: true });
+  assert.strictEqual(s.pastDue, true);
+  assert.strictEqual(s.hasBilling, true);
+  assert.strictEqual(membershipSummary({ plan: 'member', sub: { status: 'active' } }).pastDue, false);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
