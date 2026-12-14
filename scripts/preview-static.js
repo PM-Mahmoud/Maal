@@ -736,7 +736,6 @@ app.get('/api/v1/alerts', (req, res) => res.json({
 }));
 app.get('/api/v1/notifications', (_req, res) => res.json([]));
 app.get('/api/v1/notification-prefs', (_req, res) => res.json({}));
-app.get('/api/v1/advisor/memory', (_req, res) => res.json({ memory: null, customInstructions: null }));
 // HEL-117 — a completed mock run for the Transactions bank sync notice.
 app.get('/api/v1/import-runs/:id', (req, res) => {
   if (req.params.id !== '1') return res.status(404).json({ error: 'Import run not found' });
@@ -862,7 +861,8 @@ app.get('/api/v1/usage', (req, res) => res.json({
   })(),
   period: '2026-11', resetsOn: '2026-12-01',
   features: {
-    advisor_messages: { used: 37, limit: null },
+    // HelloMaal AI monthly limit card: open a preview page with ?ai=limit.
+    advisor_messages: { used: 37, limit: null, reached: /[?&]ai=limit/.test(req.headers.referer || '') },
     research_runs: { used: 2, limit: 10 },
     ai_files: { used: 1, limit: 10 },
     active_radars: { used: 1, limit: 10 },
@@ -901,39 +901,10 @@ app.get('/api/v1/:table', (req, res, next) => {
   res.json(req.query.single ? (rows[0] ?? null) : rows);
 });
 
-// HEL-39: one local preview conversation for reviewing advisor reply feedback.
-{
-  const thread = { id: '1', title: 'How does super work?', updated_at: new Date().toISOString(), is_favourite: false };
-  const messages = [
-    { id: '1', role: 'user', content: 'How does super work?' },
-    { id: '2', role: 'assistant', content: 'Super is money set aside for your retirement. Your employer generally contributes to your super fund as you earn.', rating: null },
-  ];
-  app.get('/api/v1/advisor/threads', (_req, res) => res.json({ threads: [thread] }));
-  app.get('/api/v1/advisor/threads/1', (_req, res) => res.json({ thread, messages }));
-  app.post('/api/v1/advisor/threads/1/messages', express.json(), (req, res) => {
-    const inserted = req.body.messages.map((message, index) => ({
-      id: String(messages.length + index + 1), role: message.role, content: message.content,
-      ...message.meta,
-    }));
-    messages.push(...inserted);
-    res.status(201).json({ thread, messageIds: inserted.map((message) => message.id) });
-  });
-  app.post('/api/v1/advisor/threads/1/messages/:messageId/feedback', express.json(), (req, res) => {
-    const message = messages.find((row) => row.id === req.params.messageId && row.role === 'assistant');
-    if (!message) return res.status(404).json({ error: 'Reply not found' });
-    const { rating } = req.body;
-    if (![null, 'up', 'down'].includes(rating)) return res.status(400).json({ error: 'Invalid rating' });
-    message.rating = rating;
-    res.json({ rating });
-  });
-}
-
 // Mutations + advisor: canned successes so preview clicks never error
 app.post('/api/auth/login', (_req, res) => res.json({ user: PREVIEW_USER }));
 app.post('/api/auth/signup', (_req, res) => res.status(202).json({ next: '/verify-email' }));
 app.post('/api/auth/logout', (_req, res) => res.json({ ok: true }));
-// The static preview does not invoke the live advisor.
-app.post('/api/v1/advisor/stream', (_req, res) => res.sendStatus(501));
 app.post('/api/v1/advisor/message', (_req, res) => res.json({
   reply: 'This is the local design preview — once connected to the live backend, I answer questions about your real finances here.',
   widgets: [], followUps: [], citations: [],

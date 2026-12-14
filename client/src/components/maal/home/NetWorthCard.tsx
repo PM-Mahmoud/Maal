@@ -177,8 +177,13 @@ export function NetWorthCard({
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
-              <AskSparkButton label="Ask HelloMaal about your net worth"
-                question="Explain how my net worth has changed recently and what's driving it." />
+              <AskSparkButton label={`Ask HelloMaal about ${modeLabel.toLowerCase()}`}
+                question={`Explain how my ${modeLabel.toLowerCase()} has changed recently and what's driving it.`}
+                context={hasAccounts ? {
+                  label: modeLabel,
+                  value: `${effectiveMode === "debt" && headline > 0 ? "−" : ""}${aud(Math.abs(headline))}`,
+                  note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range)}` : undefined,
+                } : undefined} />
             </div>
           </Popover.Anchor>
           <Popover.Portal>

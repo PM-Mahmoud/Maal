@@ -184,10 +184,14 @@ router.get('/v1/usage', async (req, res) => {
     });
     features.market_briefs = { used: counts.market_briefs || 0, limit: null };
     features.active_radars = { used: activeRadars, limit: planLimits.limitFor(plan, 'active_radars') };
+    // HelloMaal AI greys out its composer once this month's allowance is used,
+    // without ever learning the member cap (reached is a yes/no).
+    features.advisor_messages.reached = !planLimits.evaluate(plan, 'advisor_messages', features.advisor_messages.used).allowed;
     // The member Ask Maal cap is never shown: send usage but no number to show.
     if (plan === 'member') features.advisor_messages.limit = null;
-    const now = new Date();
-    const resetsOn = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString().slice(0, 10);
+    // Usage resets at Sydney midnight on the 1st (planLimits.periodKey).
+    const [py, pm] = period.split('-').map(Number);
+    const resetsOn = pm === 12 ? `${py + 1}-01-01` : `${py}-${String(pm + 1).padStart(2, '0')}-01`;
     const { MEMBERSHIP, formatAud, offerLine } = require('../lib/membership');
     res.json({
       plan,

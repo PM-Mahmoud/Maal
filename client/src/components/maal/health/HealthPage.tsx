@@ -11,7 +11,7 @@ import {
   ArrowLeft, Ban, CalendarCheck2, ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleUserRound, Clock3, Gauge, Hourglass,
   Info, Landmark, ListChecks, RefreshCw, Sparkles, TrendingDown, TrendingUp, UserRound, X,
 } from "lucide-react";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { refreshRecommendationActions, type RecommendationAction } from "@/lib/recommendation-actions.functions";
 import "@/components/maal/home/home.css";

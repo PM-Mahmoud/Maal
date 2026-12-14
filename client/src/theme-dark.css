@@ -171,22 +171,12 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.3l2.2 2.2 4.8-5' fill='none' stroke='%23050505' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
-/* ---------- Advisor (--a-* + re-pointed globals) ---------- */
-:root.dark .mx-adv {
+/* ---------- HelloMaal AI widgets (Tailwind globals inside .ai) ---------- */
+:root.dark .ai {
   --background: var(--dk-page); --surface: var(--dk-card); --card: var(--dk-card); --popover: var(--dk-elevated);
-  --foreground: var(--dk-ink); --card-foreground: var(--dk-ink); --popover-foreground: var(--dk-ink);
-  --secondary: var(--dk-chip); --secondary-foreground: var(--dk-ink);
+  --foreground: var(--dk-ink); --card-foreground: var(--dk-ink);
   --muted: var(--dk-chip); --muted-foreground: var(--dk-muted);
-  --accent: var(--dk-chip); --accent-foreground: var(--dk-ink);
-  --primary-foreground: var(--dk-btn-ink);
   --border: var(--dk-line); --input: var(--dk-line);
-  --a-bg: var(--dk-page); --a-surface: var(--dk-card); --a-surface-2: var(--dk-raise);
-  --a-ink: var(--dk-ink); --a-ink-soft: var(--dk-ink-soft); --a-muted: var(--dk-muted); --a-faint: var(--dk-faint);
-  --a-hair: var(--dk-line); --a-hair-strong: var(--dk-line-strong);
-  --a-btn: var(--dk-btn); --a-btn-ink: var(--dk-btn-ink);
-  --a-badge: var(--dk-badge); --a-badge-ink: var(--dk-badge-ink); --a-hint: var(--dk-chip);
-  --a-good: var(--dk-good);
-  --a-shadow: 0 12px 40px rgba(0, 0, 0, .6);
 }
 
 /* ---------- Subscribe / complete onboarding (--ms-*) ---------- */

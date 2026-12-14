@@ -1,4 +1,4 @@
-import { AdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { AiHost } from "@/components/maal/ai/Host";
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -36,7 +36,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
-  const isAdvisorRoute = location.pathname === "/app/advisor" || location.pathname.startsWith("/app/advisor/");
+  // Full-screen pages without the shell (Personalise your answers, Figma 380:6494).
+  const bare = location.pathname === "/app/advisor/personalise";
   const isHome = location.pathname === "/app" || location.pathname === "/app/";
 
   useEffect(() => {
@@ -51,14 +52,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  if (bare) {
+    return (
+      <div className="mh-shell min-h-screen">
+        <TrainingConsentProvider>{children}</TrainingConsentProvider>
+        <AiHost />
+      </div>
+    );
+  }
+
   return (
     <div className="mh-shell min-h-screen flex">
-      <Sidebar showAsk={!isAdvisorRoute} />
+      <Sidebar showAsk />
       <div className="as-shell-body flex-1 min-w-0 flex flex-col">
-        {!isHome && <DesktopTopBar showAi={!isAdvisorRoute} />}
+        {!isHome && <DesktopTopBar showAi />}
         <MobileTopBar />
         <main className="mh-main flex-1 min-w-0"><SectionTabs /><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></main>
-        {!isAdvisorRoute && <AdvisorPopup />}
+        <AiHost />
         <footer className="mh-app-footer mh-gutter-x border-t border-[var(--mh-line)] py-4">
           <Disclaimer variant="inline" />
         </footer>

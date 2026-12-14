@@ -9,7 +9,7 @@ import {
   ArrowLeft, ArrowUp, BadgeCheck, CircleCheck, CircleSlash, Clock3, EyeOff, Landmark, Lightbulb, MessageSquareText, Play, RotateCcw,
   Sparkles, X,
 } from "lucide-react";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { saveStepContext, updateRecommendationAction, type RecommendationAction, type StepStatus } from "@/lib/recommendation-actions.functions";
 import { FH_TOASTER, StepMenu, categoryOf, maskMoney, money, type StepMenuAction } from "./ui";

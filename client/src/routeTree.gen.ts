@@ -77,6 +77,7 @@ import { Route as AuthenticatedAppInvestHoldingsRouteImport } from './routes/_au
 import { Route as AuthenticatedAppGoalsGoalIdRouteImport } from './routes/_authenticated/app.goals_.$goalId'
 import { Route as AuthenticatedAppForecastNewRouteImport } from './routes/_authenticated/app.forecast_.new'
 import { Route as AuthenticatedAppEquityPortfolioRouteImport } from './routes/_authenticated/app.equity_.portfolio'
+import { Route as AuthenticatedAppAdvisorPersonaliseRouteImport } from './routes/_authenticated/app.advisor.personalise'
 import { Route as AuthenticatedAppAdvisorThreadIdRouteImport } from './routes/_authenticated/app.advisor.$threadId'
 import { Route as AuthenticatedAppAccountsConnectRouteImport } from './routes/_authenticated/app.accounts.connect'
 import { Route as AuthenticatedAppAccountsAccountIdRouteImport } from './routes/_authenticated/app.accounts.$accountId'
@@ -475,6 +476,12 @@ const AuthenticatedAppEquityPortfolioRoute =
     path: '/equity/portfolio',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppAdvisorPersonaliseRoute =
+  AuthenticatedAppAdvisorPersonaliseRouteImport.update({
+    id: '/advisor/personalise',
+    path: '/advisor/personalise',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppAdvisorThreadIdRoute =
   AuthenticatedAppAdvisorThreadIdRouteImport.update({
     id: '/advisor/$threadId',
@@ -553,6 +560,7 @@ export interface FileRoutesByFullPath {
   '/app/accounts/$accountId': typeof AuthenticatedAppAccountsAccountIdRoute
   '/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
+  '/app/advisor/personalise': typeof AuthenticatedAppAdvisorPersonaliseRoute
   '/app/equity/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
   '/app/forecast/new': typeof AuthenticatedAppForecastNewRoute
   '/app/goals/$goalId': typeof AuthenticatedAppGoalsGoalIdRoute
@@ -627,6 +635,7 @@ export interface FileRoutesByTo {
   '/app/accounts/$accountId': typeof AuthenticatedAppAccountsAccountIdRoute
   '/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
+  '/app/advisor/personalise': typeof AuthenticatedAppAdvisorPersonaliseRoute
   '/app/equity/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
   '/app/forecast/new': typeof AuthenticatedAppForecastNewRoute
   '/app/goals/$goalId': typeof AuthenticatedAppGoalsGoalIdRoute
@@ -705,6 +714,7 @@ export interface FileRoutesById {
   '/_authenticated/app/accounts/$accountId': typeof AuthenticatedAppAccountsAccountIdRoute
   '/_authenticated/app/accounts/connect': typeof AuthenticatedAppAccountsConnectRoute
   '/_authenticated/app/advisor/$threadId': typeof AuthenticatedAppAdvisorThreadIdRoute
+  '/_authenticated/app/advisor/personalise': typeof AuthenticatedAppAdvisorPersonaliseRoute
   '/_authenticated/app/equity_/portfolio': typeof AuthenticatedAppEquityPortfolioRoute
   '/_authenticated/app/forecast_/new': typeof AuthenticatedAppForecastNewRoute
   '/_authenticated/app/goals_/$goalId': typeof AuthenticatedAppGoalsGoalIdRoute
@@ -783,6 +793,7 @@ export interface FileRouteTypes {
     | '/app/accounts/$accountId'
     | '/app/accounts/connect'
     | '/app/advisor/$threadId'
+    | '/app/advisor/personalise'
     | '/app/equity/portfolio'
     | '/app/forecast/new'
     | '/app/goals/$goalId'
@@ -857,6 +868,7 @@ export interface FileRouteTypes {
     | '/app/accounts/$accountId'
     | '/app/accounts/connect'
     | '/app/advisor/$threadId'
+    | '/app/advisor/personalise'
     | '/app/equity/portfolio'
     | '/app/forecast/new'
     | '/app/goals/$goalId'
@@ -934,6 +946,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/accounts/$accountId'
     | '/_authenticated/app/accounts/connect'
     | '/_authenticated/app/advisor/$threadId'
+    | '/_authenticated/app/advisor/personalise'
     | '/_authenticated/app/equity_/portfolio'
     | '/_authenticated/app/forecast_/new'
     | '/_authenticated/app/goals_/$goalId'
@@ -1462,6 +1475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppEquityPortfolioRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/advisor/personalise': {
+      id: '/_authenticated/app/advisor/personalise'
+      path: '/advisor/personalise'
+      fullPath: '/app/advisor/personalise'
+      preLoaderRoute: typeof AuthenticatedAppAdvisorPersonaliseRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/app/advisor/$threadId': {
       id: '/_authenticated/app/advisor/$threadId'
       path: '/advisor/$threadId'
@@ -1598,6 +1618,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppAccountsAccountIdRoute: typeof AuthenticatedAppAccountsAccountIdRoute
   AuthenticatedAppAccountsConnectRoute: typeof AuthenticatedAppAccountsConnectRoute
   AuthenticatedAppAdvisorThreadIdRoute: typeof AuthenticatedAppAdvisorThreadIdRoute
+  AuthenticatedAppAdvisorPersonaliseRoute: typeof AuthenticatedAppAdvisorPersonaliseRoute
   AuthenticatedAppEquityPortfolioRoute: typeof AuthenticatedAppEquityPortfolioRoute
   AuthenticatedAppForecastNewRoute: typeof AuthenticatedAppForecastNewRoute
   AuthenticatedAppGoalsGoalIdRoute: typeof AuthenticatedAppGoalsGoalIdRoute
@@ -1660,6 +1681,8 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppAccountsAccountIdRoute,
   AuthenticatedAppAccountsConnectRoute: AuthenticatedAppAccountsConnectRoute,
   AuthenticatedAppAdvisorThreadIdRoute: AuthenticatedAppAdvisorThreadIdRoute,
+  AuthenticatedAppAdvisorPersonaliseRoute:
+    AuthenticatedAppAdvisorPersonaliseRoute,
   AuthenticatedAppEquityPortfolioRoute: AuthenticatedAppEquityPortfolioRoute,
   AuthenticatedAppForecastNewRoute: AuthenticatedAppForecastNewRoute,
   AuthenticatedAppGoalsGoalIdRoute: AuthenticatedAppGoalsGoalIdRoute,

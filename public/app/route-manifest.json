@@ -10,6 +10,7 @@
     "/app/action-plan",
     "/app/advisor/",
     "/app/advisor/$threadId",
+    "/app/advisor/personalise",
     "/app/assets",
     "/app/billing",
     "/app/credit-score",

@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Ellipsis, Gift, Plus, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive, pageTitleFor, pageTitleOverrideFor, subscribePageTitle } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
 import { PrivacyToggle } from "./PrivacyToggle";

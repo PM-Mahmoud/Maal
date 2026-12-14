@@ -6,7 +6,7 @@ import {
   Tags, Target,
 } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "../accounts/api";
 import "@/components/maal/home/home.css";
 import "@/components/maal/home/home-page.css";
