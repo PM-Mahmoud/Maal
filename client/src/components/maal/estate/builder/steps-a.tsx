@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { CircleCheck, Gift, House, Info, Landmark, Pencil, Plus, Trash2, Umbrella, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
+import { CircleCheck, Gift, House, Info, Landmark, Pencil, Plus, Sparkles, Trash2, Umbrella, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 import {
   ageOn, ASSET_KINDS, AU_STATES, bpsText, childrenOf, childNames, equalSplit, fullName, FUNERAL_OPTIONS, hasMinorChildren, MAX_ASSETS, MAX_GIFTS, MAX_PEOPLE,
-  needsPowers, ORGAN_OPTIONS, partnerOf, personById, relLabel, RELATIONSHIP_STATUSES, RELATIONSHIPS, screenErrors, sharesTotal, TEXT_MAX, TOTAL_BPS,
+  needsPowers, ORGAN_OPTIONS, partnerOf, personById, relLabel, RELATIONSHIP_STATUSES, RELATIONSHIPS, screenErrors, sharesTotal, TEXT_MAX, TOTAL_BPS, TRUST_AGES,
   type Asset, type Person, type Will,
 } from "../../../../../../shared/estate-will.mjs";
-import { getAssets, newId } from "../api";
+import { getAssets, newId, tidyWishes } from "../api";
 import { AreaField, Avatar, Chips, EpDialog, Note, PersonDialog, SelectField, TextField, Tip } from "../parts";
 import { AllocBar, PctInput, Sec, StepCard } from "./common";
 import type { StepProps } from "./WillBuilder";
@@ -255,6 +255,11 @@ export function Inherits({ will, update, next, back, today }: StepProps) {
           ))}
         </div>
       </Sec>
+      <Sec title="Young beneficiaries">
+        <p className="ep-small" style={{ marginTop: -4 }}>If someone receives a share or a gift while they’re young, your executor holds it for them until they reach this age, and can use it for their care and education until then.</p>
+        <Chips label="They receive it at" value={String(inh.trustAge)} onChange={(v) => setI({ trustAge: Number(v) })}
+          options={TRUST_AGES.map((a) => ({ value: String(a), label: `${a}` }))} />
+      </Sec>
       <Sec title="Gifts" count={inh.gifts.length ? `${inh.gifts.length} added` : "Optional"} none={!inh.gifts.length}>
         <p className="ep-small" style={{ marginTop: -4 }}>Leave a particular item or amount to someone, like a car, jewellery or $5,000 to a charity.</p>
         <ul className="ep-list">
@@ -294,12 +299,43 @@ export function Instructions({ will, update, next, back }: StepProps) {
   return (
     <StepCard screen="instructions" title="Anything else?" lead="Your executor reads these wishes. They guide your executor, but aren’t always binding." onBack={back} onNext={next} nextLabel="Review my will">
       <Chips label="Funeral" value={ws.funeral} onChange={(v) => set({ funeral: v })} options={Object.entries(funeral).map(([value, label]) => ({ value, label }))} />
-      <AreaField label="Funeral wishes (optional)" value={ws.funeralText} onChange={(v) => set({ funeralText: v })} max={TEXT_MAX}
+      <TidyArea label="Funeral wishes (optional)" value={ws.funeralText} onChange={(v) => set({ funeralText: v })}
         hint={will.willType === "islamic" ? "For example: wash and shroud me according to Islamic practice and bury me as soon as possible." : "For example: where you’d like to be buried, or music you’d like played."} />
       <Chips label="Organ donation" value={ws.organ} onChange={(v) => set({ organ: v })} options={Object.entries(ORGAN_OPTIONS).map(([value, label]) => ({ value: value as Will["wishes"]["organ"], label }))}
         hint="To be a donor, also register with the Australian Organ Donor Register and tell your family." />
-      <AreaField label="Other wishes (optional)" value={ws.other} onChange={(v) => set({ other: v })} max={TEXT_MAX} hint="For example: care of a pet, or where you keep important papers." />
+      <TidyArea label="Other wishes (optional)" value={ws.other} onChange={(v) => set({ other: v })} hint="For example: care of a pet, or where you keep important papers." />
       <Note icon={Users}>Don’t use this to change who inherits. Do that in the Who inherits step, so your will stays clear.</Note>
     </StepCard>
+  );
+}
+
+/** Wishes text box with an optional "Tidy my wording" suggestion (one HelloMaal AI message). */
+function TidyArea({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const tidy = async () => {
+    setBusy(true); setError(""); setSuggestion(null);
+    try { const r = await tidyWishes(value); setSuggestion(r.text === value.trim() ? null : r.text); if (r.text === value.trim()) setError("Your wording already reads well."); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="ep-stack" style={{ gap: 8 }}>
+      <AreaField label={label} value={value} onChange={(v) => { onChange(v); setSuggestion(null); }} max={TEXT_MAX} hint={hint} />
+      {value.trim().length >= 10 && !suggestion && (
+        <button type="button" className="ep-link" style={{ alignSelf: "flex-start" }} onClick={tidy} disabled={busy}><Sparkles aria-hidden />{busy ? "Tidying…" : "Tidy my wording"}</button>
+      )}
+      {error && <p className="ep-small" role="status">{error}</p>}
+      {suggestion && (
+        <Note icon={Sparkles} title="Suggested wording">
+          <span style={{ display: "block", marginTop: 4 }}>{suggestion}</span>
+          <span className="ep-row" style={{ marginTop: 8, gap: 16 }}>
+            <button type="button" className="ep-link" onClick={() => { onChange(suggestion); setSuggestion(null); }}>Use this</button>
+            <button type="button" className="ep-link" onClick={() => setSuggestion(null)}>Keep mine</button>
+          </span>
+          <span className="ep-small" style={{ display: "block", marginTop: 4 }}>Check it says exactly what you mean. It uses one HelloMaal AI message.</span>
+        </Note>
+      )}
+    </div>
   );
 }

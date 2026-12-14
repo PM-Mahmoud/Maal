@@ -134,3 +134,11 @@ test('dates: age and next review', async () => {
   assert.equal(ageOn('1988-03-14', '2026-03-14'), 38);
   assert.equal(nextReviewDate('2026-12-09'), '2027-12-09');
 });
+
+test('young beneficiaries age is one of the offered ages, default 25', async () => {
+  const { sanitiseWill, emptyWill, TRUST_AGES } = await load();
+  assert.equal(emptyWill('basic').inherits.trustAge, 25);
+  assert.equal(sanitiseWill({ willType: 'full', inherits: { trustAge: 21 } }).inherits.trustAge, 21);
+  assert.equal(sanitiseWill({ willType: 'full', inherits: { trustAge: 99 } }).inherits.trustAge, 25);
+  assert.deepEqual([...TRUST_AGES], [18, 21, 25, 30]);
+});
