@@ -312,7 +312,7 @@ app.get('/financial-wellbeing-score', (_req, res) => res.redirect(301, '/score')
 app.get('/ai-transparency', (_req, res) => res.render('ai-transparency', { layout: false }));
 
 app.get('/security', (req, res) => {
-  res.render('security', { layout: false,
+  res.render('security', { layout: false, ...require('./lib/hellomaal-docs').securityLocals(),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });

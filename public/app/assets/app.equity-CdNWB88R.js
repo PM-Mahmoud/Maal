@@ -1,1 +1,0 @@
-import{j as t}from"./index-CuKqBv7w.js";import{E as o}from"./EquityPage-DlxSClTq.js";import"./category-colours-DjY705Pr.js";import"./lock-2AiVjQPR.js";import"./coming-soon-C-rHPF_i.js";import"./chart-column-D03JgT91.js";import"./calculator-DWvakpPD.js";import"./eye-off-gIsH-MIg.js";/* empty css             */function x(){return t.jsx(o,{tab:"overview"})}export{x as component};

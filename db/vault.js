@@ -30,7 +30,7 @@ class VaultQuotaError extends Error {
   }
 }
 
-async function addFile(userId, { kind, filename, mime, size, content, extractedText }) {
+async function addFile(userId, { kind, filename, mime, size, content, extractedText, folderId }) {
   const used = Number((await pool.query(
     'SELECT COALESCE(SUM(size_bytes), 0) AS used FROM vault_files WHERE user_id = $1', [userId]
   )).rows[0].used);
@@ -46,11 +46,19 @@ async function addFile(userId, { kind, filename, mime, size, content, extractedT
     dbContent = null;
   }
 
-  const r = await pool.query(
-    `INSERT INTO vault_files (user_id, kind, filename, mime, size_bytes, content, storage_key, extracted_text)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [userId, kind || 'vault', filename, mime || null, size || 0, dbContent, storageKey, extractedText || null]
-  );
+  // folder_id is only kept when the folder is the member's own (the sub-select
+  // is owner-scoped), so a foreign folder id quietly lands in My Documents.
+  const r = folderId
+    ? await pool.query(
+      `INSERT INTO vault_files (user_id, kind, filename, mime, size_bytes, content, storage_key, extracted_text, folder_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, (SELECT id FROM vault_folders WHERE id = $9 AND user_id = $1)) RETURNING id`,
+      [userId, kind || 'vault', filename, mime || null, size || 0, dbContent, storageKey, extractedText || null, folderId]
+    )
+    : await pool.query(
+      `INSERT INTO vault_files (user_id, kind, filename, mime, size_bytes, content, storage_key, extracted_text)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [userId, kind || 'vault', filename, mime || null, size || 0, dbContent, storageKey, extractedText || null]
+    );
   return r.rows[0].id;
 }
 
@@ -58,7 +66,7 @@ async function addFile(userId, { kind, filename, mime, size, content, extractedT
 // the document (i.e. text was successfully extracted on upload).
 async function listFiles(userId, kind) {
   const r = await pool.query(
-    `SELECT id, filename, mime, size_bytes, created_at,
+    `SELECT id, filename, mime, size_bytes, created_at, folder_id, figures_applied_at,
             (extracted_text IS NOT NULL AND length(extracted_text) > 0) AS has_text
        FROM vault_files WHERE user_id = $1 AND kind = $2
        ORDER BY created_at DESC`,
@@ -123,4 +131,94 @@ async function deleteFile(id, userId) {
   }
 }
 
-module.exports = { addFile, listFiles, getFile, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };
+// ─── Folders (Vault page, migration 1766000000000) ─────────────────────────
+// "My Documents" is not a row: it is every file with folder_id NULL.
+
+async function listFolders(userId) {
+  const r = await pool.query(
+    `SELECT id, name, created_at FROM vault_folders WHERE user_id = $1 ORDER BY created_at, id`,
+    [userId]
+  );
+  return r.rows;
+}
+
+class VaultFolderNameTaken extends Error {
+  constructor() { super('You already have a folder with that name.'); this.code = 'VAULT_FOLDER_TAKEN'; this.status = 409; }
+}
+
+const isUniqueViolation = (e) => e && e.code === '23505';
+
+async function createFolder(userId, name) {
+  try {
+    const r = await pool.query(
+      `INSERT INTO vault_folders (user_id, name) VALUES ($1, $2) RETURNING id, name, created_at`,
+      [userId, name]
+    );
+    return r.rows[0];
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new VaultFolderNameTaken();
+    throw e;
+  }
+}
+
+async function renameFolder(id, userId, name) {
+  try {
+    const r = await pool.query(
+      `UPDATE vault_folders SET name = $3 WHERE id = $1 AND user_id = $2 RETURNING id, name, created_at`,
+      [id, userId, name]
+    );
+    return r.rows[0] || null;
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new VaultFolderNameTaken();
+    throw e;
+  }
+}
+
+// Files move to My Documents first (owner-scoped), then the folder goes. The
+// FK's ON DELETE SET NULL would do the same; doing it explicitly keeps the
+// count for the toast and never depends on the constraint.
+async function deleteFolder(id, userId) {
+  const moved = await pool.query(
+    `UPDATE vault_files SET folder_id = NULL WHERE folder_id = $1 AND user_id = $2`,
+    [id, userId]
+  );
+  const r = await pool.query(
+    `DELETE FROM vault_folders WHERE id = $1 AND user_id = $2 RETURNING id`,
+    [id, userId]
+  );
+  return r.rows[0] ? { moved: moved.rowCount || 0 } : null;
+}
+
+// Rename / move / mark figures applied. Only the fields given change. A
+// folderId of null moves the file to My Documents; any other folder must be
+// the member's own or nothing changes (returns null → 404).
+async function updateFile(id, userId, { filename, folderId, figuresApplied } = {}) {
+  const sets = [];
+  const params = [id, userId];
+  if (filename !== undefined) { params.push(filename); sets.push(`filename = $${params.length}`); }
+  if (folderId !== undefined) {
+    if (folderId === null) sets.push('folder_id = NULL');
+    else {
+      const f = await pool.query(`SELECT id FROM vault_folders WHERE id = $1 AND user_id = $2`, [folderId, userId]);
+      if (!f.rows[0]) return null;
+      params.push(folderId); sets.push(`folder_id = $${params.length}`);
+    }
+  }
+  if (figuresApplied !== undefined) sets.push(figuresApplied ? 'figures_applied_at = NOW()' : 'figures_applied_at = NULL');
+  if (!sets.length) return null;
+  const r = await pool.query(
+    `UPDATE vault_files SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2 AND kind = 'vault'
+     RETURNING id, filename, mime, size_bytes, created_at, folder_id, figures_applied_at,
+               (extracted_text IS NOT NULL AND length(extracted_text) > 0) AS has_text`,
+    params
+  );
+  return r.rows[0] || null;
+}
+
+// Total bytes the member is using against the quota (HEL-234).
+async function usedBytes(userId) {
+  const r = await pool.query('SELECT COALESCE(SUM(size_bytes), 0) AS used FROM vault_files WHERE user_id = $1', [userId]);
+  return Number(r.rows[0].used) || 0;
+}
+
+module.exports = { listFolders, createFolder, renameFolder, deleteFolder, updateFile, usedBytes, VaultFolderNameTaken, addFile, listFiles, getFile, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };

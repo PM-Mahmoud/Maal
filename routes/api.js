@@ -335,7 +335,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     }
 
     let docs = [];
-    try { docs = await vaultDb.getReadableDocs(req.session.userId); }
+    try { docs = require('../lib/vault-names').prioritiseDocs(await vaultDb.getReadableDocs(req.session.userId), message); }
     catch (e) { console.error('vault docs for advisor failed:', safeError(e)); }
 
     signal?.throwIfAborted();
@@ -1036,42 +1036,149 @@ const VAULT_ALLOWED_MIME = new Set([
   'image/jpeg', 'image/png', 'image/gif', 'image/webp',
 ]);
 
-// GET /api/v1/vault → metadata list mapped to the React Doc shape.
+const vaultNames = require('../lib/vault-names');
+
+// One file in the shape the Vault page uses (also returned by PATCH).
+function vaultFileView(f) {
+  return {
+    id: String(f.id),
+    filename: f.filename,
+    mime: f.mime || null,
+    size_bytes: Number(f.size_bytes) || 0,
+    created_at: f.created_at,
+    folder_id: f.folder_id == null ? null : String(f.folder_id),
+    has_text: !!f.has_text,
+    figures_applied_at: f.figures_applied_at || null,
+  };
+}
+
+// GET /api/v1/vault → the member's files, newest first (metadata only).
 router.get('/v1/vault', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const vaultDb = require('../db/vault');
     const files = await vaultDb.listFiles(req.session.userId, 'vault');
-    res.json(files.map((f) => ({
-      id: String(f.id),
-      filename: f.filename,
-      storage_path: '',
-      size_bytes: Number(f.size_bytes) || 0,
-      created_at: f.created_at,
-      collection: 'My Documents', // folders not persisted yet (backlog)
-      extracted: f.has_text ? { document_type: 'Readable' } : null,
-    })));
+    res.json(files.map(vaultFileView));
   } catch (e) {
     console.error('/api/v1/vault GET error:', safeError(e));
     res.status(500).json({ error: 'Could not list documents' });
   }
 });
 
-// POST /api/v1/vault (multipart, field "file") → store bytes + extracted text.
-// Auth is checked BEFORE multer so an unauthenticated request can't make the
-// server buffer a 10MB upload.
+// GET /api/v1/vault/folders → the member's folders + storage used. "My
+// Documents" is implicit (files with no folder), so it is never listed here.
+router.get('/v1/vault/folders', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const vaultDb = require('../db/vault');
+    const [folders, used] = await Promise.all([vaultDb.listFolders(req.session.userId), vaultDb.usedBytes(req.session.userId)]);
+    res.json({
+      folders: folders.map((f) => ({ id: String(f.id), name: f.name, created_at: f.created_at })),
+      usedBytes: used,
+      quotaBytes: vaultDb.vaultQuotaBytes(),
+    });
+  } catch (e) {
+    console.error('/api/v1/vault/folders GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your folders.' });
+  }
+});
+
+// POST /api/v1/vault/folders { name } → new folder.
+router.post('/v1/vault/folders', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { name, error } = vaultNames.cleanFolderName(req.body && req.body.name);
+  if (error) return res.status(400).json({ error });
+  try {
+    const f = await require('../db/vault').createFolder(req.session.userId, name);
+    res.status(201).json({ id: String(f.id), name: f.name, created_at: f.created_at });
+  } catch (e) {
+    if (e && e.code === 'VAULT_FOLDER_TAKEN') return res.status(409).json({ error: e.message });
+    console.error('/api/v1/vault/folders POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not create the folder.' });
+  }
+});
+
+// PATCH /api/v1/vault/folders/:id { name } → rename (owner-scoped).
+router.patch('/v1/vault/folders/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = vaultNames.parseFolderId(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Folder not found.' });
+  const { name, error } = vaultNames.cleanFolderName(req.body && req.body.name);
+  if (error) return res.status(400).json({ error });
+  try {
+    const f = await require('../db/vault').renameFolder(id, req.session.userId, name);
+    if (!f) return res.status(404).json({ error: 'Folder not found.' });
+    res.json({ id: String(f.id), name: f.name, created_at: f.created_at });
+  } catch (e) {
+    if (e && e.code === 'VAULT_FOLDER_TAKEN') return res.status(409).json({ error: e.message });
+    console.error('/api/v1/vault/folders PATCH error:', safeError(e));
+    res.status(500).json({ error: 'Could not rename the folder.' });
+  }
+});
+
+// DELETE /api/v1/vault/folders/:id → folder goes, its files move to My Documents.
+router.delete('/v1/vault/folders/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = vaultNames.parseFolderId(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Folder not found.' });
+  try {
+    const out = await require('../db/vault').deleteFolder(id, req.session.userId);
+    if (!out) return res.status(404).json({ error: 'Folder not found.' });
+    res.json({ ok: true, moved: out.moved });
+  } catch (e) {
+    console.error('/api/v1/vault/folders DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not delete the folder.' });
+  }
+});
+
+// GET /api/v1/vault/hellomaal-docs → the read-only "From HelloMaal" set
+// (lib/hellomaal-docs.js, the same copy as /terms, /privacy and /security).
+router.get('/v1/vault/hellomaal-docs', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { hellomaalDocs, changedSince } = require('../lib/hellomaal-docs');
+    const user = await findUserById(req.session.userId).catch(() => null);
+    const docs = hellomaalDocs(require('../lib/public-terms').termsLocals());
+    res.json(docs.map((d) => ({ ...d, changedSinceJoin: changedSince(d, user && user.created_at) })));
+  } catch (e) {
+    console.error('/api/v1/vault/hellomaal-docs error:', safeError(e));
+    res.status(500).json({ error: 'Could not load HelloMaal’s documents.' });
+  }
+});
+
+// GET /api/v1/vault/hellomaal-docs/:key/pdf → PDF copy, built on request.
+router.get('/v1/vault/hellomaal-docs/:key/pdf', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const doc = require('../lib/hellomaal-docs').findDoc(require('../lib/public-terms').termsLocals(), String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'Document not found.' });
+    const bytes = await require('../lib/hellomaal-docs-pdf').buildDocPdf(doc);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="HelloMaal-${doc.key}.pdf"`);
+    res.send(Buffer.from(bytes));
+  } catch (e) {
+    console.error('/api/v1/vault/hellomaal-docs pdf error:', safeError(e));
+    res.status(500).json({ error: 'Could not build that PDF.' });
+  }
+});
+
+// POST /api/v1/vault (multipart, field "file", optional "folderId") → store
+// bytes + extracted text. Auth is checked BEFORE multer so an unauthenticated
+// request can't make the server buffer a 10MB upload.
 router.post('/v1/vault',
   (req, res, next) => (req.session.userId ? next() : res.status(401).json({ error: 'Not authenticated' })),
   vaultUpload.single('file'),
   async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
+    if (!vaultNames.isAllowedUpload(req.file.originalname)) return res.status(415).json({ error: 'This file type isn’t supported.' });
     const vaultDb = require('../db/vault');
     const { extractText } = require('../services/extract');
     let extractedText = '';
     try { extractedText = await extractText(req.file.buffer, req.file.mimetype, req.file.originalname); }
     catch (e) { console.error('vault extract on upload failed:', safeError(e)); }
     const safeMime = VAULT_ALLOWED_MIME.has(req.file.mimetype) ? req.file.mimetype : 'application/octet-stream';
+    const folderId = vaultNames.parseFolderId(req.body && req.body.folderId);
     const id = await vaultDb.addFile(req.session.userId, {
       kind: 'vault',
       filename: String(req.file.originalname || 'document').slice(0, 255),
@@ -1079,6 +1186,7 @@ router.post('/v1/vault',
       size: req.file.size,
       content: req.file.buffer,
       extractedText,
+      folderId: folderId || null,
     });
     res.json({ ok: true, id: String(id), filename: req.file.originalname, size_bytes: req.file.size, hasText: !!extractedText });
   } catch (err) {
@@ -1102,6 +1210,40 @@ router.get('/v1/vault/:id', async (req, res) => {
   } catch (err) {
     console.error('/api/v1/vault/:id GET error:', safeError(err));
     res.status(500).json({ error: 'Could not load the file.' });
+  }
+});
+
+// PATCH /api/v1/vault/:id { filename?, folderId?, figuresApplied? } →
+// rename, move (null = My Documents) or mark figures applied. Owner-scoped:
+// another member's file (or folder) is a 404.
+router.patch('/v1/vault/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const b = req.body || {};
+  const allowed = new Set(['filename', 'folderId', 'figuresApplied']);
+  if (Object.keys(b).some((k) => !allowed.has(k))) return res.status(400).json({ error: 'Unknown field.' });
+  try {
+    const vaultDb = require('../db/vault');
+    const patch = {};
+    if (b.filename !== undefined) {
+      const current = await vaultDb.getTextById(req.params.id, req.session.userId);
+      if (!current) return res.status(404).json({ error: 'File not found.' });
+      const { name, error } = vaultNames.cleanFileName(b.filename, current.filename);
+      if (error) return res.status(400).json({ error });
+      patch.filename = name;
+    }
+    if (b.folderId !== undefined) {
+      const folderId = vaultNames.parseFolderId(b.folderId);
+      if (folderId === undefined) return res.status(404).json({ error: 'Folder not found.' });
+      patch.folderId = folderId;
+    }
+    if (b.figuresApplied !== undefined) patch.figuresApplied = b.figuresApplied === true;
+    if (!Object.keys(patch).length) return res.status(400).json({ error: 'Nothing to change.' });
+    const f = await vaultDb.updateFile(req.params.id, req.session.userId, patch);
+    if (!f) return res.status(404).json({ error: 'File not found.' });
+    res.json(vaultFileView(f));
+  } catch (err) {
+    console.error('/api/v1/vault/:id PATCH error:', safeError(err));
+    res.status(500).json({ error: 'Could not save that change.' });
   }
 });
 

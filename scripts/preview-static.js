@@ -175,7 +175,7 @@ app.get('/ai-transparency', (_req, res, next) => {
     .then(html => res.send(html)).catch(next);
 });
 app.get('/security', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, user: null })
+  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, ...require('../lib/hellomaal-docs').securityLocals(), user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/contact', (_req, res, next) => {
@@ -714,7 +714,7 @@ app.get('/api/v1/markets/earnings', (_req, res) => res.json([
 ]));
 
 // /api/v1/goals*: scripts/preview-mocks/goals.js (Goals page sample).
-app.get('/api/v1/vault', (_req, res) => res.json([]));
+// /api/v1/vault*: scripts/preview-mocks/vault.js (Vault page sample).
 app.get('/api/v1/widgets', (_req, res) => res.json([]));
 // Local fixture for the account privacy page and first-run notice.
 const privacyConsent = require('../lib/training-consent');
