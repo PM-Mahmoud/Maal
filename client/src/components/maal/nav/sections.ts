@@ -117,7 +117,7 @@ export const SIDEBAR: NavItem[][] = [
   ],
   [
     { key: "income-fund", label: "Income fund", icon: HandCoins, match: {}, tag: "soon" },
-    { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "soon" },
+    { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "beta" },
     { key: "tax", label: "Tax", icon: Receipt, to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
     { key: "planner", label: "Planner sessions", icon: NotebookPen, to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
     { key: "zakat", label: "Zakat", icon: HandCoins, to: "/app/services/zakat", match: { prefix: ["/app/services/zakat"] }, tag: "beta" },
