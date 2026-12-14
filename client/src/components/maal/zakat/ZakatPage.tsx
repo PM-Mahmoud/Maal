@@ -285,7 +285,7 @@ export function ZakatPage() {
                 )}
                 <RadioCards label="How should we count your super?" value={s.super.method} onChange={(v) => set("super", { ...s.super, method: v })}
                   options={[
-                    { value: "estimate", title: `Count ${SUPER_ESTIMATE_PERCENT}% of the balance`, text: "For super invested in shares, like most balanced and growth options.", eyebrow: "Suggested" },
+                    { value: "estimate", title: `Count ${SUPER_ESTIMATE_PERCENT}% of the balance`, text: "For super invested in shares, like most balanced and growth options." },
                     { value: "full", title: "Count the full balance", text: "For super held in cash." },
                     { value: "withdrawable", title: "Count what I can withdraw now", text: "Zakat on what you could take out today, after tax." },
                     { value: "leave_out", title: "Leave it out for now", text: "Until you reach preservation age and can access it." },
