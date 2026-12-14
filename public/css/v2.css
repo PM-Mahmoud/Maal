@@ -97,15 +97,15 @@
 .v2-rules li.bad { color: var(--v2-bad); }
 .v2-rules li.bad::before { content: "✕"; }
 
-/* Right panel: Maal's own night sky (CSS only) */
+/* Right panel: the Forest background with the guilloché pattern (Figma 13 Sign up) */
 .v2-sky {
   display: none; position: relative; overflow: hidden; border-radius: 20px; color: #fff;
   background:
-    radial-gradient(90% 30% at 50% 108%, rgba(120,160,190,.55), rgba(120,160,190,0) 70%),
-    linear-gradient(180deg, #0C1218 0%, #131C25 45%, #22323F 75%, #4E6A7D 100%);
+    url("/images/guilloche.svg") no-repeat right -20% center / 90% auto,
+    linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%);
 }
 @media (min-width: 960px) { .v2-sky { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px; } }
-.v2-sky-stars { position: absolute; inset: 0; opacity: .55; }
+.v2-sky-stars { display: none; }
 .v2-sky h2 { position: relative; font-family: var(--v2-serif); font-size: 34px; line-height: 1.2; text-align: center; max-width: 460px; }
 .v2-sky .v2-kicker { position: relative; color: rgba(255,255,255,.75); margin-top: 1rem; }
 .v2-glass {
@@ -134,8 +134,8 @@
 .v2-field label { transition: top .12s ease, font-size .12s ease; }
 .v2-input:placeholder-shown:not(:focus) + label { top: 17px; font-size: 15px; color: var(--v2-ink); }
 .v2-rules li.ok::before, .v2-rules li.bad::before { font-size: 13px; }
-/* Right panel: shooting star, spending card */
-.v2-sky-streak { position: absolute; top: 18%; left: 50%; width: 84px; height: 1px; transform: rotate(28deg); transform-origin: left;
+/* Right panel: spending card (the old shooting star is hidden on Forest) */
+.v2-sky-streak { display: none; position: absolute; top: 18%; left: 50%; width: 84px; height: 1px; transform: rotate(28deg); transform-origin: left;
   background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.75)); }
 .v2-sky h2 { font-size: clamp(26px, 2.3vw, 32px); max-width: 560px; line-height: 1.15; }
 .v2-spend { max-width: 316px; padding: 0; overflow: hidden; }

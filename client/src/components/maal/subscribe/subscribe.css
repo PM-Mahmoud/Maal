@@ -13,7 +13,7 @@
   --ms-bg: #F8F9F6;
   --ms-surface: #FFFFFF;
   --ms-ink: #202321;
-  --ms-ink-strong: #08090B;
+  --ms-ink-strong: #192C26;
   --ms-muted: #646663;
   --ms-faint: #646663;
   --ms-hair: #E5E5E2;
@@ -38,25 +38,15 @@
 .ms-serif { font-family: var(--ms-serif); letter-spacing: -0.01em; }
 .ms-kicker { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
 
-/* ---------- Night sky (CSS stars, drawn for Maal) ---------- */
+/* ---------- Forest panel with the guilloché pattern (Figma 34 checkout) ---------- */
 .ms-sky {
   position: relative; overflow: hidden; color: #fff;
   background:
-    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,calc(.85 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1px 1px at 28% 62%, rgba(255,255,255,calc(.6 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1.5px 1.5px at 41% 33%, rgba(255,255,255,calc(.7 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1px 1px at 57% 12%, rgba(255,255,255,calc(.75 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1.5px 1.5px at 66% 71%, rgba(255,255,255,calc(.55 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1px 1px at 79% 27%, rgba(255,255,255,calc(.8 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1px 1px at 88% 53%, rgba(255,255,255,calc(.6 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1.5px 1.5px at 93% 84%, rgba(255,255,255,calc(.5 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1px 1px at 7% 79%, rgba(255,255,255,calc(.55 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(1px 1px at 47% 90%, rgba(255,255,255,calc(.45 * var(--ms-sky-stars, 1))), transparent 60%),
-    radial-gradient(120% 70% at 50% 120%, var(--ms-sky-glow, rgba(150,196,220,.75)), transparent 70%),
-    linear-gradient(180deg, #0A1A24 0%, #12303F 38%, #2B5468 72%, var(--ms-sky-end, #5F8EA4) 100%);
+    url("/images/guilloche.svg") no-repeat right -20% center / 90% auto,
+    linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%);
 }
-.ms-sky::after { /* fine grain so the gradient doesn't band */
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .18;
+.ms-sky::after {
+  content: none; position: absolute; inset: 0; pointer-events: none; opacity: .18;
   background-image: radial-gradient(rgba(255,255,255,.35) .5px, transparent .6px);
   background-size: 3px 3px;
 }
@@ -88,7 +78,7 @@
 .ms-benefits li:last-child { border-bottom: 0; }
 .ms-benefits svg { flex-shrink: 0; color: #4A4D4A; }
 
-.ms-link { background: none; border: 0; padding: 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; color: #0A0A0A; }
+.ms-link { background: none; border: 0; padding: 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; color: var(--ms-ink-strong); }
 .ms-link-soft { color: var(--ms-muted); }
 .ms-terms { margin-top: 20px; }
 .ms-actions { width: 100%; max-width: 371px; display: grid; gap: 10px; margin-top: 26px; }
@@ -102,7 +92,7 @@
 .ms-btn-ink { background: var(--ms-btn); color: var(--ms-btn-label, #fff); border-color: #868983; }
 :root.dark .msub { --ms-btn-label: #050505; }
 .ms-btn-ink:hover { opacity: .9; }
-.ms-btn-line { background: #fff; color: var(--ms-ink-strong); border-color: #BDBFBA; font-weight: 400; font-size: 17px; height: 52px; }
+.ms-btn-line { background: var(--ms-surface, #fff); color: var(--ms-ink-strong); border-color: var(--ms-line-strong, #A3ABA6); font-weight: 400; font-size: 17px; height: 52px; }
 .ms-btn-line:hover { border-color: var(--ms-ink-strong); }
 .ms-btn-light { background: #fff; color: #090C0F; height: 56px; width: auto; padding: 0 44px; border-radius: 10px; font-size: 19px; font-weight: 400; }
 .ms-btn-light:hover { background: #F1F1EF; }

@@ -196,6 +196,7 @@
   --ms-surface: var(--dk-card);
   --ms-ink: var(--dk-ink);
   --ms-ink-strong: #FFFFFF;
+  --ms-line-strong: var(--dk-line-strong);
   --ms-muted: var(--dk-muted);
   --ms-faint: var(--dk-faint);
   --ms-hair: var(--dk-line);
@@ -220,6 +221,7 @@
   --cx-tile-line: var(--dk-line);
   --cx-field-line: var(--dk-line-strong);
   --cx-btn: var(--dk-btn);
+  --cx-btn-ink: var(--dk-btn-ink, #0F1A16);
   --cx-badge: var(--dk-badge);
   --cx-badge-ink: var(--dk-badge-ink);
   --cx-good: var(--dk-good);
