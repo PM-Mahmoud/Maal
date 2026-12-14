@@ -35,7 +35,7 @@ function makePublic() {
 async function run() {
   const dir = makePublic();
   const app = express();
-  mountStatic(app, dir, { sharedDir: path.join(__dirname, '..', 'shared') });
+  mountStatic(app, dir);
   app.use('*', (req, res) => res.status(200).send('SPA:' + req.originalUrl));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -83,12 +83,6 @@ async function run() {
         assert.strictEqual(r.status, 404, `${p} → ${r.status}`);
         assert.ok(!r.body.startsWith('SPA:'), `${p} reached the SPA`);
       }
-    }],
-    ['the 404 page animation module is served as JavaScript', async () => {
-      const res = await fetch(base + '/js/collapsing-mark.mjs');
-      assert.strictEqual(res.status, 200);
-      assert.match(res.headers.get('content-type'), /javascript/);
-      assert.match(await res.text(), /export function mountCollapsingMark/);
     }],
     ['self-hosted woff2 fonts are cached for a year; fonts.css and licences are not', async () => {
       assert.strictEqual((await get('/fonts/inter-latin.woff2')).cache, IMMUTABLE);

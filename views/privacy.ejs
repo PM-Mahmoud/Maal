@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<%- include('partials/hm-head', { title: 'Privacy Policy | HelloMaal', path: '/privacy', noindex: draft, description: 'What information HelloMaal collects, why, and the choices you have.' }) %>
+</head>
+<%# Privacy Policy (Figma page 10, 53:379). Bank wording is future tense: connections aren't live yet.
+    Stays DRAFT and noindex until PUBLIC_TERMS_LINKS=1 (HEL-213). %>
+<body class="hm-site">
+  <%- include('partials/hm-nav', { current: 'privacy' }) %>
+  <%- include('partials/hm-legal', {
+    heading: 'Privacy Policy',
+    lead: 'This policy explains what information HelloMaal collects, why, and the choices you have.',
+    updated: '4 December 2026',
+    draft,
+    clauses: [
+      { id: 'who', title: 'Who we are', html: '<p>HelloMaal Pty Ltd provides the HelloMaal website and app. We handle personal information in line with the Australian Privacy Principles.</p>' },
+      { id: 'collect', title: 'What we collect', html: '<p>Details you give us, such as your name, email and the financial information you enter, plus documents you upload and how you use HelloMaal.</p>' },
+      { id: 'use', title: 'How we use it', html: '<p>To show you your finances in one place, calculate your HelloMaal Score, answer your questions, keep your account secure and improve HelloMaal.</p>' },
+      { id: 'cdr', title: 'Bank data and the Consumer Data Right', html: '<p>Bank connections aren’t live yet. When they launch, they’ll be read-only and provided by accredited data recipients under the Consumer Data Right, who will pass your data on with your consent. HelloMaal is working towards becoming a CDR representative.</p>' },
+      { id: 'ai', title: 'AI processing', html: '<p>Some features use large language models from third-party providers, which receive only what they need for each task. Some providers may process data outside Australia. Using your de-identified data to improve HelloMaal’s AI is off unless you turn it on. Read more on our <a class="pp-link pp-underline" href="/ai-transparency">AI transparency page</a>.</p>' },
+      { id: 'sharing', title: 'Sharing', html: '<p>We share information only with service providers who help us run HelloMaal, or when you ask us to. We never sell your data or use it for advertising.</p>' },
+      { id: 'choices', title: 'Your choices', html: '<p>You can access and correct your information, remove accounts you’ve added, and delete your HelloMaal account from Settings.</p>' },
+      { id: 'complaints', title: 'Complaints', html: '<p>If you have a concern, email <a class="pp-link pp-underline" href="mailto:hello@hellomaal.com">hello@hellomaal.com</a>. If you’re not satisfied with our response, you can contact the Office of the Australian Information Commissioner.</p>' },
+      { id: 'contact', title: 'Contact', html: '<p>Email <a class="pp-link pp-underline" href="mailto:hello@hellomaal.com">hello@hellomaal.com</a>.</p>' },
+    ],
+  }) %>
+  <%- include('partials/hm-footer') %>
+</body>
+</html>

@@ -24,8 +24,17 @@ test('terms links are opt-in and the default page is marked draft and noindex', 
   assert.doesNotMatch(approved, /<strong>DRAFT|noindex/);
 });
 
+test('the privacy policy follows the same draft gate and claims no live bank connections', async () => {
+  const draft = await render('privacy', termsLocals(''));
+  assert.match(draft, /<strong>DRAFT<\/strong>/);
+  assert.match(draft, /name="robots" content="noindex, nofollow"/);
+  assert.match(draft, /Bank connections aren’t live yet/);
+  const approved = await render('privacy', termsLocals('1'));
+  assert.doesNotMatch(approved, /<strong>DRAFT|noindex/);
+});
+
 test('the public footer and signup link to terms only after approval', async () => {
-  for (const template of ['partials/footer', 'auth-signup']) {
+  for (const template of ['partials/hm-footer', 'auth-signup']) {
     const locals = { error: null, email: '', name: '', membership };
     const hidden = await render(template, { ...locals, publicTermsUrl: publicTermsUrl('') });
     const linked = await render(template, { ...locals, publicTermsUrl: publicTermsUrl('1') });

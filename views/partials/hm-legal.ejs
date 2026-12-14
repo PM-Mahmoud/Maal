@@ -1,0 +1,27 @@
+<%# Legal page body (Figma page 10: Terms 53:31, Privacy 53:379). Locals: heading, lead, updated,
+    clauses [{ id, title, html }], draft. Clause html is trusted template copy, never user input. %>
+<main class="pp-main">
+  <header class="lg-head">
+    <p class="pp-eyebrow">Legal</p>
+    <h1 class="pp-h1 pp-h1-sm"><%= heading %></h1>
+    <p class="pp-lead"><%= lead %></p>
+    <p class="pp-small">Last updated <%= updated %></p>
+    <% if (draft) { %><p class="lg-draft" role="note"><strong>DRAFT</strong> · Pending legal review</p><% } %>
+  </header>
+  <div class="pp-section lg-body">
+    <nav class="lg-toc" aria-labelledby="lg-toc-h">
+      <h2 id="lg-toc-h" class="pp-eyebrow">On this page</h2>
+      <ol>
+        <% clauses.forEach((c, i) => { %><li><a href="#<%= c.id %>"><%= i + 1 %>. <%= c.title %></a></li><% }) %>
+      </ol>
+    </nav>
+    <article class="lg-article">
+      <% clauses.forEach((c, i) => { %>
+      <section id="<%= c.id %>" class="lg-clause">
+        <h2 class="pp-h4"><%= i + 1 %>. <%= c.title %></h2>
+        <%- c.html %>
+      </section>
+      <% }) %>
+    </article>
+  </div>
+</main>

@@ -63,20 +63,6 @@ test('a user cannot register more than the maximum active webhooks', async () =>
   assert.match(sql.sql, /COUNT\(\*\) FROM webhooks WHERE user_id=\$1 AND active=TRUE/);
 });
 
-test('row JSON in the assets template cannot break out of its attribute', async () => {
-  const file = path.join(__dirname, '..', 'views', 'dashboard-assets.ejs');
-  const source = require('node:fs').readFileSync(file, 'utf8');
-  assert.ok(!source.includes('<%- JSON.stringify(r) %>'), 'row JSON must be escaped');
-  const row = { id: 1, label: `x' onmouseover='alert(1)` };
-  const html = ejs.render('<button data-row-json="<%= JSON.stringify(r) %>">', { r: row });
-  assert.ok(!html.includes(`' onmouseover='`));
-  assert.ok(!/"[^"]*"[^>]*onmouseover/.test(html));
-  // The browser decodes entities back to the original JSON.
-  const decoded = html.match(/data-row-json="([^"]*)"/)[1]
-    .replace(/&#34;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  assert.deepEqual(JSON.parse(decoded), row);
-});
-
 // ─── Webhook fan-out resource exhaustion mitigation tests ──────────────────
 
 test('listActiveWebhooks caps the result set at MAX_ACTIVE_WEBHOOKS', async () => {

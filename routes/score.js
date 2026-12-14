@@ -10,7 +10,6 @@ const express = require('express');
 const router = express.Router();
 const { computeScore } = require('../lib/score-engine');
 const { saveScoreSubmission } = require('../db/score');
-const { buildThemeCSS } = require('../lib/landing-context');
 const { computeQuickScore } = require('../lib/quick-score');
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendScoreReport } = require('../services/email');
@@ -20,12 +19,19 @@ const { authLimiter, publicEmailLimiter } = require('../lib/rate-limiters');
 const { createRecipientThrottle } = require('../lib/recipient-throttle');
 const recipientThrottle = createRecipientThrottle();
 
+// GET /score/quick-score.js — the calculator formula, the same file the
+// server uses for the emailed score (lib/quick-score.js is UMD).
+const path = require('path');
+router.get('/quick-score.js', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', 'quick-score.js'));
+});
+
 // GET /score — render the multi-step calculator
 router.get('/', (req, res) => {
   res.render('score', { layout: false,
     // Event tablet mode: no site nav, touch-sized, resets between people.
     kiosk: req.query.kiosk === '1',
-    themeCSS: buildThemeCSS(),
     result: null,
     formData: null,
     error: null,
@@ -49,8 +55,7 @@ router.post('/calculate', async (req, res) => {
   const ageMissing = (age === undefined || age === null || age === '');
   if (incomeMissing || ageMissing) {
     return res.render('score', { layout: false,
-      themeCSS: buildThemeCSS(),
-      result: null,
+        result: null,
       formData: req.body,
       error: 'Please enter your age and gross annual income to calculate your score.',
     });
@@ -82,7 +87,6 @@ router.post('/calculate', async (req, res) => {
   });
 
   res.render('score', { layout: false,
-    themeCSS: buildThemeCSS(),
     result,
     formData,
     error: null,

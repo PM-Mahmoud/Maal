@@ -1,32 +1,26 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-  <%- include('partials/v2-head', { title: 'Terms and conditions' }) %>
-  <% if (draft) { %><meta name="robots" content="noindex, nofollow"><% } %>
+<%- include('partials/hm-head', { title: 'Terms of Service | HelloMaal', path: '/terms', noindex: draft, description: 'The terms that apply when you use HelloMaal.' }) %>
 </head>
-<body class="v2 v2-focus-page">
-  <%- include('partials/v2-focus-header', { backHref: '/' }) %>
-  <main class="v2-terms">
-    <h1 class="v2-focus-title">Terms and conditions</h1>
-    <% if (draft) { %><p class="v2-alert"><strong>DRAFT</strong> · Pending legal review</p><% } %>
-
-    <section>
-      <h2>Free trial</h2>
-      <p>New accounts get <%= trialDays %> days of membership access. You don’t need a card to start your trial. To keep using membership features after the trial, choose a paid membership.</p>
-    </section>
-
-    <section>
-      <h2>Membership and renewal</h2>
-      <p>New members pay <%= firstYear %> for the first year. Membership renews automatically at <%= renewal %> a year unless you cancel before the renewal date. Prices are in Australian dollars and include GST.</p>
-      <p>You can cancel from Plan &amp; Usage. Cancel before your next renewal to avoid being charged for another year.</p>
-    </section>
-
-    <section>
-      <h2>Referral rewards</h2>
-      <p>For every <%= requiredPaid %> friends who sign up with your referral link and become paying members, you can earn a <%= firstYear %> renewal on your next yearly membership. Refunded memberships don’t count. Rewards are applied one at a time.</p>
-      <p>When there’s a waitlist, a referral link can let up to <%= waitlistInvites %> people skip it. Rewards have no cash value and can’t be transferred. The offer can change or end.</p>
-    </section>
-  </main>
-  <%- include('partials/v2-focus-footer') %>
+<%# Terms of Service (Figma page 10, 53:31). Prices and referral numbers come from lib/public-terms.js.
+    Stays DRAFT and noindex until PUBLIC_TERMS_LINKS=1 (HEL-213). %>
+<body class="hm-site">
+  <%- include('partials/hm-nav', { current: 'terms' }) %>
+  <%- include('partials/hm-legal', {
+    heading: 'Terms of Service',
+    lead: 'These terms explain how HelloMaal works and what you agree to when you use it.',
+    updated: '4 December 2026',
+    draft,
+    clauses: [
+      { id: 'about', title: 'About these terms', html: '<p>These terms apply when you use the HelloMaal website and app, provided by HelloMaal Pty Ltd. By creating an account, you agree to them.</p>' },
+      { id: 'trial', title: 'Free trial', html: `<p>New accounts get ${trialDays} days of membership access. You don’t need a card to start your trial. To keep using membership features after the trial, choose a paid membership.</p>` },
+      { id: 'membership', title: 'Membership and renewal', html: `<p>New members pay ${firstYear} for the first year. Membership renews automatically at ${renewal} a year unless you cancel before the renewal date. Prices are in Australian dollars and include GST.</p><p>You can cancel from Plan &amp; Usage. Cancel before your next renewal to avoid being charged for another year.</p>` },
+      { id: 'referrals', title: 'Referral rewards', html: `<p>For every ${requiredPaid} friends who sign up with your referral link and become paying members, you can earn a ${firstYear} renewal on your next yearly membership. Refunded memberships don’t count, and rewards are applied one at a time.</p><p>When there’s a waitlist, a referral link can let up to ${waitlistInvites} people skip it. Rewards have no cash value and can’t be transferred. The offer can change or end.</p>` },
+      { id: 'general', title: 'General information only', html: '<p>HelloMaal provides general information and education. It is not personal financial advice and does not take into account your objectives, financial situation or needs.</p>' },
+      { id: 'contact', title: 'Contact', html: '<p>Questions about these terms? Email <a class="pp-link pp-underline" href="mailto:hello@hellomaal.com">hello@hellomaal.com</a>.</p>' },
+    ],
+  }) %>
+  <%- include('partials/hm-footer') %>
 </body>
 </html>

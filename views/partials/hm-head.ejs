@@ -1,0 +1,15 @@
+<%# Shared <head> for the server-rendered public pages (Stage 2b).
+    Locals: title, path, description, noindex (skip canonical/OG and add a robots noindex). %>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F8F9F6">
+  <link rel="icon" type="image/png" href="/favicon.png">
+<% if (locals.noindex) { %>  <title><%= title %></title>
+  <meta name="robots" content="noindex, nofollow">
+<% if (locals.description) { %>  <meta name="description" content="<%= description %>">
+<% } %><% } else { %><%- include('seo-meta', { title, path, description: locals.description }) %>
+<% } %>  <script src="/js/public-theme.js" nonce="<%= locals.cspNonce || '' %>"></script>
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/hm/site.css">
+  <link rel="stylesheet" href="/css/hm/landing.css">
+  <link rel="stylesheet" href="/css/hm/pages.css">

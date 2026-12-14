@@ -43,7 +43,10 @@ test('the head partial renders title, description, canonical and Open Graph tags
 test('every server-rendered page in the sitemap uses the head partial with its own path', () => {
   for (const p of seo.PUBLIC_PATHS.filter((x) => x !== '/')) {
     const src = fs.readFileSync(view(p.slice(1)), 'utf8');
-    assert.ok(src.includes(`include('partials/seo-meta', {`) && src.includes(`path: "${p}"`), p);
+    // Old pages call seo-meta directly; Stage 2b pages go through hm-head (which calls seo-meta).
+    const viaSeo = src.includes(`include('partials/seo-meta', {`) && src.includes(`path: "${p}"`);
+    const viaHead = src.includes(`include('partials/hm-head', {`) && src.includes(`path: '${p}'`) && !/noindex: true/.test(src);
+    assert.ok(viaSeo || viaHead, p);
     assert.doesNotMatch(src, /<title>/, `${p} should not set its own <title>`);
   }
 });

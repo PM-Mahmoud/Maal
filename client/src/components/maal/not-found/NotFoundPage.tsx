@@ -1,18 +1,17 @@
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
-import { MaalLogo } from "@/components/maal/MaalLogo";
-import { Disclaimer } from "@/components/maal/Disclaimer";
 import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
-import { CollapsingMark } from "./CollapsingMark";
-// One stylesheet for this page and the server-rendered one (views/not-found.ejs).
-import "../../../../../public/css/not-found.css";
+import { PublicNav } from "@/components/maal/site/PublicNav";
+import { PublicFooter } from "@/components/maal/site/PublicFooter";
+import { EyeMark } from "@/components/maal/site/EyeMark";
+import "@/components/maal/site/site.css";
 
 /**
- * "Page not found" (HEL-110). Two places:
+ * "Page not found" (Figma page 11, 54:31). Two places:
  *  - inside the app shell for unknown /app/* routes (signedIn: home is /app and
- *    the quiet link opens the advisor);
- *  - as a plain v2 page for any other unknown client route (home is /, the
- *    link goes to the contact page).
+ *    the second button opens HelloMaal AI);
+ *  - as a public page with the site nav and footer for any other unknown
+ *    client route (home is /, the second button goes to the contact page).
  * Unknown public URLs loaded straight from the server get the same design
  * from views/not-found.ejs with a real 404 status (lib/app-routes.js).
  */
@@ -23,23 +22,22 @@ export function NotFoundPage({ signedIn }: { signedIn: boolean }) {
     return () => { document.title = prev; };
   }, []);
   const body = (
-    <main className="nf-main">
-      <div className="nf-inner">
-        <CollapsingMark />
-        <h1>Page not found</h1>
-        <p className="nf-lines">
-          <span>This page doesn't exist or has moved.</span> <span>Let's get you back on track.</span>
-        </p>
-        <div className="nf-actions">
+    <main className="hs-er">
+      <div className="hs-er-inner">
+        <EyeMark />
+        <p className="hs-er-code">404</p>
+        <h1>Page not found.</h1>
+        <p className="hs-er-lead">This page doesn’t exist or has moved. Let’s get you back on track.</p>
+        <div className="hs-er-actions">
           {signedIn ? (
             <>
-              <Link to="/app" className="nf-btn">Go back home</Link>
-              <button type="button" className="nf-link" onClick={() => openAdvisorPopup()}>Ask HelloMaal</button>
+              <Link to="/app" className="hs-btn hs-btn-primary">Go back home</Link>
+              <button type="button" className="hs-btn hs-btn-secondary" onClick={() => openAdvisorPopup()}>Ask HelloMaal</button>
             </>
           ) : (
             <>
-              <a href="/" className="nf-btn">Go back home</a>
-              <a href="/contact" className="nf-link">Contact support</a>
+              <a href="/" className="hs-btn hs-btn-primary">Go back home</a>
+              <a href="/contact" className="hs-btn hs-btn-secondary">Contact support</a>
             </>
           )}
         </div>
@@ -47,14 +45,12 @@ export function NotFoundPage({ signedIn }: { signedIn: boolean }) {
     </main>
   );
 
-  if (signedIn) return <div className="nf nf-shell">{body}</div>;
+  if (signedIn) return <div className="hm-site hs-er-shell">{body}</div>;
   return (
-    <div className="nf nf-page">
-      <header className="nf-top">
-        <a href="/" className="nf-logo" aria-label="HelloMaal home"><MaalLogo height={26} /></a>
-      </header>
+    <div className="hm-site" style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <PublicNav current="other" solid />
       {body}
-      <footer className="nf-foot"><Disclaimer variant="inline" /></footer>
+      <PublicFooter />
     </div>
   );
 }

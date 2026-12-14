@@ -27,7 +27,7 @@ test('default answers: worked example', () => {
   // total = 6.39 + 17 + 10.29 + 13.16 + 8.25 = 55.08 → 55
   const r = computeQuickScore(DEFAULTS);
   assert.strictEqual(r.total, 55);
-  assert.strictEqual(r.band, 'Fair');
+  assert.strictEqual(r.band, 'Steady');
   assert.strictEqual(r.netWorth, 170000);
   assert.deepStrictEqual(r.pillars.map((p) => p.score), [26, 68, 51, 88, 55]);
   assert.deepStrictEqual(r.helping, [
@@ -59,31 +59,29 @@ test('garbage input is sanitised, never NaN', () => {
 
 test('score bands', () => {
   assert.strictEqual(scoreBand(80), 'Excellent');
-  assert.strictEqual(scoreBand(65), 'Good');
-  assert.strictEqual(scoreBand(50), 'Fair');
-  assert.strictEqual(scoreBand(35), 'Needs Work');
-  assert.strictEqual(scoreBand(34), 'At Risk');
+  assert.strictEqual(scoreBand(65), 'Strong');
+  assert.strictEqual(scoreBand(50), 'Steady');
+  assert.strictEqual(scoreBand(35), 'Stretched');
+  assert.strictEqual(scoreBand(34), 'At risk');
 });
 
-test('server formula matches the on-screen calculator (views/score.ejs)', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'views', 'score.ejs'), 'utf8');
-  const m = src.match(/function computeScore\(inp\) \{[\s\S]*?\n    \}\n/);
-  assert.ok(m, 'could not find computeScore in views/score.ejs');
-  const ctx = {};
-  vm.runInNewContext(m[0] + '\nthis.computeScore = computeScore;', ctx);
-  const cases = [
-    DEFAULTS,
-    { age: 25, income: 60000, assets: 20000, debts: 35000, superBalance: 30000 },
-    { age: 52, income: 180000, assets: 1400000, debts: 400000, superBalance: 610000 },
-    { age: 61, income: 0, assets: 0, debts: 0, superBalance: 0 },
-    { age: 44, income: 120000, assets: 900000, debts: 650000, superBalance: 220000 },
-  ];
-  for (const c of cases) {
-    const client = ctx.computeScore(Object.assign({}, c));
-    const server = computeQuickScore(c);
-    assert.strictEqual(server.total, client.total, 'total for ' + JSON.stringify(c));
-    assert.deepStrictEqual(server.pillars.map((p) => p.score), Array.from(client.pillars, (p) => p.score), 'pillars for ' + JSON.stringify(c));
-  }
+test('the browser runs the same file (no mirrored formula to drift)', () => {
+  // lib/quick-score.js is served as-is to the /score page (routes/score.js).
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'quick-score.js'), 'utf8');
+  const win = {};
+  vm.runInNewContext(src, { self: win });
+  assert.ok(win.HMQuickScore, 'quick-score.js must set self.HMQuickScore without module/require');
+  const c = { age: 52, income: 180000, assets: 1400000, debts: 400000, superBalance: 610000 };
+  assert.strictEqual(win.HMQuickScore.computeQuickScore(c).total, computeQuickScore(c).total);
+  const page = fs.readFileSync(path.join(__dirname, '..', 'views', 'score.ejs'), 'utf8');
+  assert.ok(page.includes('/score/quick-score.js'), 'views/score.ejs must load /score/quick-score.js');
+  assert.ok(!/function computeScore\(/.test(page), 'views/score.ejs must not carry its own copy of the formula');
+});
+
+test('label and sentence parts rebuild the emailed sentences', () => {
+  const r = computeQuickScore(DEFAULTS);
+  assert.deepStrictEqual(r.helpingParts.map((x) => x.label + x.text), r.helping);
+  assert.deepStrictEqual(r.holdingBackParts.map((x) => x.label + x.text), r.holdingBack);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -5,7 +5,6 @@ const { safeError } = require('./lib/safe-log');
 const express = require('express');
 const expressLayouts = require('express-ejs-layouts');
 const path = require('path');
-const { buildLandingContext } = require('./lib/landing-context');
 const { sessionStore } = require('./db/auth');
 
 // ─── Process-level error handlers ─────────────────────────────────────────
@@ -102,7 +101,7 @@ app.use((req, res, next) => {
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Layout engine — dashboard pages use dashboard-layout.ejs as wrapper
+// Layout engine (every view passes layout: false; kept for express-ejs-layouts compatibility)
 app.use(expressLayouts);
 
 // ─── Health (no DB) ───────────────────────────────────────────────────────
@@ -279,6 +278,14 @@ app.get('/terms', (_req, res) => {
   res.render('terms', { layout: false, ...terms });
 });
 
+app.get('/privacy', (_req, res) => {
+  const terms = termsLocals();
+  if (terms.draft) {
+    res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
+  }
+  res.render('privacy', { layout: false, ...terms });
+});
+
 app.get('/pricing', (req, res) => {
   res.render('pricing', { layout: false,
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
@@ -297,20 +304,13 @@ app.get('/about', (req, res) => {
   });
 });
 
-app.get('/ai-transparency', (req, res) => {
-  res.render('ai-transparency', { layout: false,
-    user: req.session && req.session.userId ? { id: req.session.userId } : null,
-  });
-});
+// Stage 2b: the wellbeing score explainer is now part of the free score page.
+app.get('/financial-wellbeing-score', (_req, res) => res.redirect(301, '/score'));
+
+app.get('/ai-transparency', (_req, res) => res.render('ai-transparency', { layout: false }));
 
 app.get('/security', (req, res) => {
   res.render('security', { layout: false,
-    user: req.session && req.session.userId ? { id: req.session.userId } : null,
-  });
-});
-
-app.get('/financial-wellbeing-score', (req, res) => {
-  res.render('financial-wellbeing-score', { layout: false,
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
@@ -354,7 +354,8 @@ app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res
     res.render('contact', { ...renderArgs, success: true, name: '', email: '', message: '' });
   } catch (err) {
     console.error('[contact] Failed to save message:', safeError(err));
-    res.render('contact', renderArgs);
+    res.status(500).render('contact', { ...renderArgs,
+      error: 'We couldn’t send your message just now. Please try again, or email hello@hellomaal.com.' });
   }
 });
 
@@ -416,11 +417,15 @@ app.use('*', (req, res, next) => {
   if (fs.existsSync(reactBuild)) {
     if (kind === 'spa-404') res.status(404);
     // The homepage is the only indexable page the shell serves.
-    const transform = req.path === '/' && kind !== 'spa-404' ? seo.withHomeMeta : undefined;
+    const transform = req.path === '/' && kind !== 'spa-404'
+      ? (html) => seo.withHomeMeta(html, { termsApproved: !!publicTermsUrl() })
+      : undefined;
     return require('./lib/security-headers').sendShell(res, reactBuild, transform);
   }
-  // Fallback: render EJS landing if no React build
-  res.render('layout', { layout: false, ...buildLandingContext() });
+  // No client build on disk (a broken deploy): say so plainly rather than
+  // serving a stale page. Run `cd client && npm run build`.
+  console.error('[spa] public/app/index.html is missing');
+  res.status(503).render('error', { layout: false, code: 503, message: 'HelloMaal is updating. Please try again in a minute.' });
 });
 
 // ─── Start ─────────────────────────────────────────────────────────────────
@@ -431,7 +436,7 @@ app.use('*', (req, res, next) => {
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
   if (res.headersSent) return next(err);
-  res.status(500).render('error', { layout: false, message: 'Something went wrong. Please try again.' });
+  res.status(500).render('error', { layout: false });
 });
 
 const server = app.listen(port, () => {

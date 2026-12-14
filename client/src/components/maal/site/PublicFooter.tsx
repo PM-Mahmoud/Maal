@@ -7,8 +7,15 @@ import "./site.css";
 // Public site footer (Figma Footer / Site · Desktop 31:343, · Mobile 31:344).
 // The social icon row in Figma waits for the social pages (HEL-217); it is
 // left out until those accounts exist, so no link goes nowhere.
+// Terms and Privacy are linked only once legal approves them: the server adds
+// <meta name="hm-terms" content="approved"> to the shell (lib/seo.js).
+function termsAreApproved() {
+  return typeof document !== "undefined" && !!document.querySelector('meta[name="hm-terms"][content="approved"]');
+}
+
 export function PublicFooter() {
   const trial = trialLink(useWaitlistGated());
+  const termsApproved = termsAreApproved();
   return (
     <footer className="hs-footer">
       <div className="hs-footer-inner">
@@ -52,10 +59,12 @@ export function PublicFooter() {
           </p>
           <div className="hs-legal-bottom">
             <span>© {new Date().getFullYear()} HelloMaal Pty Ltd. All rights reserved.</span>
-            <span className="hs-legal-links">
-              <a href="/terms">Terms of Service</a>
-              <a href="/terms">Privacy Policy</a>
-            </span>
+            {termsApproved && (
+              <span className="hs-legal-links">
+                <a href="/terms">Terms of Service</a>
+                <a href="/privacy">Privacy Policy</a>
+              </span>
+            )}
           </div>
         </div>
       </div>
