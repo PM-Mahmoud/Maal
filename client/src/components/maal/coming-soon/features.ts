@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 export type ComingSoonKey =
-  | "credit-score" | "equity" | "estate-planning" | "financial-planner" | "tax" | "id-protection" | "zakat";
+  | "credit-score" | "equity" | "financial-planner" | "tax" | "id-protection" | "zakat";
 
 export type Benefit = { icon: LucideIcon; title: string; text: string };
 export type Faq = { q: string; a: string };
@@ -133,74 +133,6 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
       { q: "Which plans will it cover?", a: "We're designing it around the employee share schemes, options and rights common in Australia. We'll confirm details before launch." },
       { q: "Will it count in my net worth?", a: "Only if you want it to. Unvested equity can change a lot, so you'll choose what's included." },
       dataFaq("show your equity"),
-      COST,
-    ],
-  },
-  "estate-planning": {
-    key: "estate-planning",
-    title: "Estate planning",
-    headline: { italic: "Plan", rest: "what happens next" },
-    lines: ["Get your will and wishes in order,", "so the people you love know what you want."],
-    reassurance: FREE,
-    mood: { base: "#1E1109", a: "#7A4A2A", b: "#4A2A16", c: "#B98256" },
-    photo: { width: 1600, height: 1065, credit: { name: "Joel & Jasmin Førestbird", url: "https://unsplash.com/photos/xzPMUMDDsfk" } },
-    preview: {
-      kind: "plans",
-      plans: [
-        { name: "Will", blurb: "The essentials for a simple estate.", points: [
-          { label: "Choose who inherits", included: true },
-          { label: "Appoint an executor", included: true },
-          { label: "Name guardians for children", included: false },
-          { label: "Set up a testamentary trust", included: false },
-        ] },
-        { name: "Will plus", blurb: "For families who want more say.", points: [
-          { label: "Choose who inherits", included: true },
-          { label: "Appoint an executor", included: true },
-          { label: "Name guardians for children", included: true },
-          { label: "Set up a testamentary trust", included: false },
-        ] },
-        { name: "Will and trust", blurb: "For growing or blended families.", points: [
-          { label: "Choose who inherits", included: true },
-          { label: "Appoint an executor", included: true },
-          { label: "Name guardians for children", included: true },
-          { label: "Set up a testamentary trust", included: true },
-        ] },
-      ],
-    },
-    table: {
-      columns: ["Will", "Will plus", "Trust"],
-      sections: [
-        { label: "Features", rows: [
-          { label: "Choose who inherits your assets", cells: [true, true, true] },
-          { label: "Appoint an executor to carry out your wishes", cells: [true, true, true] },
-          { label: "Leave specific gifts to people or causes", cells: [false, true, true] },
-          { label: "Name guardians for children under 18", cells: [false, true, true] },
-          { label: "Record funeral and personal wishes", cells: [false, true, true] },
-          { label: "Control when and how beneficiaries receive assets", cells: [false, false, true] },
-        ] },
-        { label: "Legal documents", rows: [
-          { label: "Will", cells: [true, true, true] },
-          { label: "Enduring power of attorney (financial)", cells: [false, true, true] },
-          { label: "Enduring guardianship or medical decision-maker", cells: [false, true, true] },
-          { label: "Advance care directive", cells: [false, true, true] },
-          { label: "Testamentary trust provisions", cells: [false, false, true] },
-        ] },
-        { label: "Extra help", rows: [
-          { label: "A list of your assets and where they are held", cells: [false, true, true] },
-          { label: "Reminder to check your super beneficiary nominations", cells: [true, true, true] },
-        ] },
-      ],
-    },
-    benefits: [
-      { icon: ScrollText, title: "Made for Australia", text: "Built around how wills and powers of attorney work here, state by state." },
-      { icon: Users, title: "Your super, too", text: "A nudge to check your super nominations, which sit outside your will." },
-      { icon: FolderLock, title: "Kept in your Vault", text: "Store your documents and instructions where your family can find them." },
-    ],
-    faqs: [
-      LAUNCH,
-      { q: "Is this legal advice?", a: "No. HelloMaal isn't a law firm and doesn't give legal advice. Where you need it, we'll point you to a qualified professional." },
-      { q: "What's a testamentary trust?", a: "A trust set up by your will that takes effect after you die. It can help control when and how beneficiaries receive assets." },
-      { q: "Does my will cover my super?", a: "Not automatically. Super is usually paid under your fund's beneficiary nomination, so it's worth checking that too." },
       COST,
     ],
   },

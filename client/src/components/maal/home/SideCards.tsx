@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell, Calculator, ChevronDown, ChevronRight, CircleCheck, Clock, Flag, Gauge, Gift, GraduationCap, HandCoins,
-  HeartPulse, HousePlus, Landmark, Moon, Newspaper, PiggyBank, Shield, Sparkles, Sprout, Sun, Target, TrendingDown,
+  HeartPulse, HousePlus, ScrollText, Landmark, Moon, Newspaper, PiggyBank, Shield, Sparkles, Sprout, Sun, Target, TrendingDown,
   TrendingUp, X,
 } from "lucide-react";
 import type { MaalScore } from "@/lib/maalScore";
@@ -11,6 +11,7 @@ import { getMarketIndices } from "@/lib/markets.functions";
 import { getUsage } from "@/lib/usage.functions";
 import { getReferrals } from "@/lib/referrals.functions";
 import { getNotificationPrefs } from "@/lib/notification-prefs.functions";
+import { getWill } from "../estate/api";
 import { briefKeys, getMarketBrief, getWeeklyRecap } from "../briefs/api";
 import { WeeklyRecapStory } from "../briefs/WeeklyRecapStory";
 import { MarketBriefStory } from "../briefs/MarketBriefStory";
@@ -180,19 +181,21 @@ export function ScorePromoCard({ order }: { order?: number }) {
 type SetupTask = { id: string; label: string; to: string; search?: Record<string, string>; hash?: string; icon: typeof Bell; done: boolean };
 
 function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals: number | null }) {
-  const [extra, setExtra] = useState<{ asked: boolean; notifications: boolean; invited: boolean } | null>(null);
+  const [extra, setExtra] = useState<{ asked: boolean; notifications: boolean; invited: boolean; will: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     void Promise.all([
       getUsage().catch(() => null),
       getNotificationPrefs().catch(() => null),
       getReferrals().catch(() => null),
-    ]).then(([usage, prefs, refs]) => {
+      getWill().catch(() => null),
+    ]).then(([usage, prefs, refs, will]) => {
       if (!live) return;
       setExtra({
         asked: (usage?.features?.advisor_messages?.used ?? 0) > 0,
         notifications: !!prefs?.daily_digest,
         invited: (refs?.signedUp ?? 0) > 0,
+        will: !!will?.will && will.will.status !== "draft",
       });
     });
     return () => { live = false; };
@@ -202,6 +205,7 @@ function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals:
     { id: "accounts", label: "Add your accounts", to: "/app/accounts/connect", icon: Landmark, done: state.hasAccounts },
     { id: "budget", label: "Set a monthly budget", to: "/app/spending/breakdown", search: { tab: "budget" }, icon: Calculator, done: state.hasBudget },
     { id: "goal", label: "Add your first goal", to: "/app/goals", icon: Target, done: state.goals > 0 },
+    { id: "will", label: "Create your will", to: "/app/services/estate-planning", icon: ScrollText, done: extra.will },
     { id: "ask", label: "Ask HelloMaal a question", to: "/app/advisor", icon: Sparkles, done: extra.asked },
     { id: "notifications", label: "Turn on notifications", to: "/app/settings/notifications", icon: Bell, done: extra.notifications },
     { id: "invite", label: "Invite a friend", to: "/app/billing", hash: "invite", icon: Gift, done: extra.invited },

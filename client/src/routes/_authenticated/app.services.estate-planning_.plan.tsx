@@ -1,17 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EstateWizard } from "@/components/maal/estate/wizard/EstateWizard";
-import { WIZARD_STEPS, type WizardStep } from "@/components/maal/estate/api";
+import { BUILDER_SCREENS, WillBuilder } from "@/components/maal/estate/builder/WillBuilder";
+import type { Screen, WillType } from "../../../../shared/estate-will.mjs";
 
-// Estate planning wizard (HEL-161 to HEL-165): full screen over the app shell, one step per screen.
-type Search = { step?: WizardStep };
+// Will builder: one screen per step. ?type starts or switches the plan, ?step opens a screen.
+type Search = { step?: Screen; type?: WillType };
+const TYPES = ["basic", "full", "islamic"];
 
 export const Route = createFileRoute("/_authenticated/app/services/estate-planning_/plan")({
-  validateSearch: (search: Record<string, unknown>): Search =>
-    (WIZARD_STEPS as readonly string[]).includes(search.step as string) ? { step: search.step as WizardStep } : {},
-  component: EstatePlanWizard,
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    ...(BUILDER_SCREENS.includes(search.step as Screen) ? { step: search.step as Screen } : {}),
+    ...(TYPES.includes(search.type as string) ? { type: search.type as WillType } : {}),
+  }),
+  component: EstateWillBuilder,
 });
 
-function EstatePlanWizard() {
-  const { step } = Route.useSearch();
-  return <EstateWizard step={step ?? "hub"} />;
+function EstateWillBuilder() {
+  const { step, type } = Route.useSearch();
+  return <WillBuilder step={step} type={type} />;
 }

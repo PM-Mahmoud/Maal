@@ -833,6 +833,8 @@ router.post('/v1/wealth/import-statement', importLimiter, require('../services/w
 // methodology version and evidence lines; partner access is explicit and revocable.
 const wealthServices = require('../services/wealth-services-api');
 // Zakat calculator page (Services → Zakat). Prices are public market data.
+// Services → Estate planning: will builder, dashboard and documents.
+require('../services/estate-api').mount(router);
 const zakatApi = require('../services/zakat-api');
 router.get('/v1/zakat/metal-prices', marketDataLimiter, zakatApi.metalPricesHandler);
 router.get('/v1/zakat/prefill-accounts', zakatApi.prefillHandler);
