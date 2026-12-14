@@ -20,7 +20,7 @@ async function requestSignup(req, { email, name, password }) {
   if (!user) {
     let created = false;
     try {
-      user = await createUser({ email, name, passwordHash, provider: 'credentials' });
+      user = await createUser({ email, name, provider: 'credentials' });
       created = true;
     } catch (error) {
       // A concurrent successful signup follows the ordinary existing-account path.
@@ -34,11 +34,13 @@ async function requestSignup(req, { email, name, password }) {
     }
   }
 
+  delete req.session.signupPassword;
   if (user.email_verified) {
     sendEmail({ to: user.email, ...existingAccountEmail() }).catch(error => console.error('[signup] Existing account email failed:', safeError(error)));
   } else {
     const code = String(randomInt(100000, 1000000));
-    await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS));
+    await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS), passwordHash);
+    if (passwordHash) req.session.signupPassword = { email, hash: passwordHash };
     await sendOtpEmail(email, user.name, code);
   }
 
@@ -48,4 +50,11 @@ async function requestSignup(req, { email, name, password }) {
   return true;
 }
 
-module.exports = { requestSignup };
+function pendingSignupPassword(session, email) {
+  if (session.otpPurpose === 'signup' && session.pendingEmail === email && session.signupPassword?.email === email) {
+    return session.signupPassword.hash;
+  }
+  return null;
+}
+
+module.exports = { requestSignup, pendingSignupPassword };

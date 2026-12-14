@@ -79,7 +79,7 @@ async function consumeResetToken(tokenHash, passwordHash) {
   if (!tokenHash) return null;
   const result = await pool.query(
     `UPDATE users
-        SET password_hash = $2, reset_token = NULL, reset_token_exp = NULL,
+        SET password_hash = $2, email_verified = true, reset_token = NULL, reset_token_exp = NULL,
             failed_attempts = 0, locked_until = NULL, updated_at = NOW()
       WHERE reset_token = $1 AND reset_token_exp > NOW()
       RETURNING id, email`,
@@ -96,14 +96,6 @@ async function setVerifyToken(userId, token, expiresAt) {
     `UPDATE users SET verify_token = $2, verify_token_exp = $3, updated_at = NOW()
      WHERE id = $1`,
     [userId, token, expiresAt]
-  );
-}
-
-async function markEmailVerified(userId) {
-  await pool.query(
-    `UPDATE users SET email_verified = true, verify_token = NULL,
-     verify_token_exp = NULL, updated_at = NOW() WHERE id = $1`,
-    [userId]
   );
 }
 
@@ -144,7 +136,6 @@ module.exports = {
   findUserByResetToken,
   consumeResetToken,
   setVerifyToken,
-  markEmailVerified,
   setPasswordHash,
   setResetToken,
   updateName,
@@ -153,24 +144,45 @@ module.exports = {
 // ─── OTP ────────────────────────────────────────────────────────────────────
 
 // HEL-232: codes are stored as an HMAC in user_otp_codes, never as typed.
-async function setOtp(userId, code, expiresAt) {
+async function setOtp(userId, code, expiresAt, signupPasswordHash) {
   await pool.query(
     `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at)
      VALUES ($1, $2, $3, NOW())
      ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_at = NOW()`,
-    [userId, hashOtp(code), expiresAt]
+    [userId, hashOtp(code, signupPasswordHash), expiresAt]
   );
 }
 
-async function findUserByOtp(email, code) {
+async function findUserByOtp(email, code, signupPasswordHash) {
   const result = await pool.query(
     `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled
      FROM users u
      JOIN user_otp_codes o ON o.user_id = u.id
      WHERE u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()`,
-    [email, hashOtp(code)]
+    [email, hashOtp(code, signupPasswordHash)]
   );
   return result.rows[0] || null;
+}
+
+// Consume the exact challenge and activate the account in one statement.
+// An unscoped code establishes email ownership only: discard any legacy
+// password, including one supplied before this account's owner arrived.
+async function activateEmailSignup(userId, code, signupPasswordHash) {
+  const { rows } = await pool.query(
+    `WITH consumed AS (
+       DELETE FROM user_otp_codes
+       WHERE user_id = $1 AND code_hash = $2 AND expires_at > NOW()
+       RETURNING user_id
+     )
+     UPDATE users SET email_verified = true, password_hash = $3, verify_token = NULL,
+       verify_token_exp = NULL, otp_code = NULL, otp_expires_at = NULL,
+       failed_attempts = 0, locked_until = NULL, updated_at = NOW()
+     FROM consumed
+     WHERE users.id = consumed.user_id AND users.email_verified IS NOT TRUE
+     RETURNING users.id`,
+    [userId, hashOtp(code, signupPasswordHash), signupPasswordHash]
+  );
+  return rows.length === 1;
 }
 
 async function clearOtp(userId) {
@@ -216,7 +228,7 @@ async function getAllUsers() {
 
 module.exports = {
   ...module.exports,
-  setOtp, findUserByOtp, clearOtp,
+  setOtp, findUserByOtp, activateEmailSignup, clearOtp,
   resetFailedAttempts, recordLogin,
   getAllUsers,
 };

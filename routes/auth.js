@@ -13,7 +13,7 @@ const {
   setResetToken,
   setOtp, findUserByOtp, clearOtp,
   resetFailedAttempts, recordLogin,
-  markEmailVerified,
+  activateEmailSignup,
 } = require('../db/users');
 const otpLockoutDb = require('../db/otp-lockout');
 const { hashIp, lockMessage } = require('../lib/otp-lockout');
@@ -23,7 +23,7 @@ const { sendOtpEmail } = require('../services/auth-otp-email');
 const authEmails = require('../services/auth-emails');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const securityEvents = require('../lib/security-events');
-const { requestSignup } = require('../services/signup-verification');
+const { requestSignup, pendingSignupPassword } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
@@ -321,7 +321,14 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     }
   }
 
-  const user = await findUserByOtp(email, code.trim());
+  let signupPasswordHash = pendingSignupPassword(req.session, email);
+  let user = await findUserByOtp(email, code.trim(), signupPasswordHash);
+  if (!user && signupPasswordHash) {
+    // A passwordless challenge can verify the address, but cannot activate
+    // the password from a different challenge.
+    signupPasswordHash = null;
+    user = await findUserByOtp(email, code.trim());
+  }
   if (!user) {
     if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
     return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
@@ -334,9 +341,14 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Sign in with your password first, then enter the code we email you.' });
   }
 
+  if (!user.email_verified) {
+    if (!(await activateEmailSignup(user.id, code.trim(), signupPasswordHash))) {
+      return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
+    }
+  } else {
+    await clearOtp(user.id);
+  }
   await otpLockoutDb.clearOtpFailures(user.id);
-  await markEmailVerified(user.id);
-  await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
   securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
   // A code requested from the sign-in page (not signup/2FA) is an existing user
@@ -380,7 +392,7 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), pendingSignupPassword(req.session, email));
       // HEL-235: resending must not clear failed guesses, or a stranger could
       // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp, resendingLoginCode ? 'login' : 'verify');
