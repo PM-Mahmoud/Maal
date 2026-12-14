@@ -108,7 +108,7 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
                   <ul className="ep-ticks">{p.points.filter((pt) => pt !== "Wills for you and your partner").map((pt) => <li key={pt}><Check aria-hidden />{pt}</li>)}</ul>
                   {current
                     ? <button type="button" className="ep-btn ep-btn--primary" onClick={resume}>Continue</button>
-                    : <button type="button" className="ep-btn ep-btn--secondary" onClick={() => start(k)}>{draft ? `Switch to ${p.name}` : `Start a ${p.name}`}</button>}
+                    : <button type="button" className="ep-btn ep-btn--secondary" onClick={() => start(k)}>{draft ? `Switch to ${p.name}` : `Start ${k === "islamic" ? "an" : "a"} ${p.name}`}</button>}
                 </article>
               );
             })}

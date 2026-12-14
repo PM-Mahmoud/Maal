@@ -17,8 +17,8 @@
 .ep-eyebrow--muted { color: var(--mh-muted); }
 .ep-h1 { margin: 12px 0 0; font-family: var(--mh-serif); font-weight: 400; font-size: 32px; line-height: 38px; letter-spacing: -.012em; color: var(--mh-ink); }
 .ep-h2 { margin: 12px 0 0; font-family: var(--mh-serif); font-weight: 400; font-size: 28px; line-height: 34px; letter-spacing: -.012em; color: var(--mh-ink); }
-.ep-h3 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -.003em; color: var(--mh-ink); }
-.ep-h4 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--mh-ink); }
+.ep-h3 { margin: 0; font-family: var(--mh-sans); font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -.003em; color: var(--mh-ink); }
+.ep-h4 { margin: 0; font-family: var(--mh-sans); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--mh-ink); }
 .ep-lead { margin: 12px 0 0; font-size: 15px; line-height: 23px; color: var(--mh-muted); max-width: 72ch; }
 .ep-text { margin: 0; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
 .ep-small { margin: 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
@@ -299,7 +299,7 @@ button.ep-item:hover { background: var(--mh-hover); }
 .ep-doclist { margin: 12px 0 0; padding: 0; list-style: none; }
 .ep-doclist li { display: flex; align-items: center; gap: 12px; min-height: 46px; border-top: 1px solid var(--mh-line); font-size: 15px; }
 .ep-doclist li > svg { width: 18px; height: 18px; color: var(--mh-muted); flex: none; }
-.ep-doclist li > span { flex: 1; min-width: 0; }
+.ep-doclist li > span:not(.ep-badge):not(.ep-small) { flex: 1; min-width: 0; }
 .ep-kv { margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .ep-kv div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px; }
 .ep-kv dt { color: var(--mh-ink); }
@@ -360,6 +360,7 @@ button.ep-item:hover { background: var(--mh-hover); }
   .ep-tiles, .ep-plans { grid-template-columns: minmax(0, 1fr); }
   .ep-counters { grid-template-columns: minmax(0, 1fr); }
   .ep-people .ep-roles { display: none; }
+  .ep-docrow .ep-date { display: none; }
 }
 
 /* Phones */
