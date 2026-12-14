@@ -9,7 +9,7 @@ const assets = require('../db/assets');
 const records = require('../db/zakat');
 const { getMetalPrices } = require('./metal-prices');
 
-const METHODOLOGY_VERSION = 'hellomaal-zakat-aaoifi35-1.0 (pending scholar review)';
+const METHODOLOGY_VERSION = 'hellomaal-zakat-1.1 (crypto full value, super 25% estimate; approved 14 Dec 2026)';
 const zakatLib = () => import('../shared/zakat.mjs');
 
 function uid(req, res) {
@@ -36,7 +36,7 @@ const sourceNote = (src) => (src && src !== 'manual' ? 'Linked · today' : 'Adde
 
 /** Pure: turn the member's accounts into calculator lines (exported for tests). */
 function buildPrefill({ cash = [], investments = [], superAccounts = [], debts = [] }) {
-  const out = { cash: [], shares: [], super: [], debts: [], left: [] };
+  const out = { cash: [], shares: [], crypto: [], super: [], debts: [], left: [] };
   for (const a of cash) {
     const amount = num(a.balance);
     if (amount <= 0) continue;
@@ -47,7 +47,12 @@ function buildPrefill({ cash = [], investments = [], superAccounts = [], debts =
     const kind = String(i.kind || 'other').toLowerCase();
     const amount = num(i.value);
     if (amount <= 0) continue;
-    if (kind === 'crypto' || kind === 'property') { out.left.push(i.name || 'Investment'); continue; }
+    if (kind === 'property') { out.left.push(i.name || 'Investment'); continue; }
+    if (kind === 'crypto') {
+      // Exchange cryptocurrencies count at their full market value.
+      out.crypto.push({ key: `inv:${i.id}`, label: i.ticker ? `${i.name} (${i.ticker})` : (i.name || 'Crypto'), sub: sourceNote(i.source), amount });
+      continue;
+    }
     out.shares.push({ key: `inv:${i.id}`, label: i.ticker ? `${i.name} (${i.ticker})` : (i.name || 'Investment'), sub: sourceNote(i.source), amount });
   }
   for (const s of superAccounts) {
@@ -153,14 +158,19 @@ async function sendDueReminders({ send } = {}) {
   const due = await records.dueReminders(today());
   let sent = 0, failed = 0;
   for (const r of due) {
+    let claimed = null;
     try {
       if (!r.email) continue;
+      // Claim the reminder first so two sweeps (or two instances) never send it twice.
+      if (!(await records.claimReminder(r.user_id, r.id))) continue;
+      claimed = r;
       const msg = reminderEmail({ name: r.name, nextZakatDate: r.next_zakat_date });
       await sendEmail({ to: r.email, subject: msg.subject, html: msg.html, text: msg.text });
-      await records.markReminderSent(r.user_id, r.id);
+      claimed = null;
       sent++;
     } catch (e) {
       failed++;
+      if (claimed) await records.releaseReminder(claimed.user_id, claimed.id).catch(() => {});
       console.error('[zakat] reminder failed:', safeError(e));
     }
   }

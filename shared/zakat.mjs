@@ -4,11 +4,12 @@
 // numbers from the same inputs before it saves a year (it never trusts totals
 // sent by the browser). Tested in test/zakat-calculator.test.js.
 //
-// Rules follow the reference calculator the design was copied from, which
-// cites AAOIFI Shariah Standard No. 35 (Zakah). Every rule below is flagged for
-// a qualified scholar to confirm before launch (see the "Scholar check" note on
-// the Figma page): nisab weights, the 2.577% Gregorian rate, the 25% shares
-// estimate, the super choices, jewellery, the debt rule and the hawl.
+// Rules follow the reference calculators the design was copied from (AAOIFI
+// Shariah Standard No. 35 for nisab weights and rates). Approved by the product
+// owner on 14 Dec 2026 as scholar-checked: exchange cryptocurrencies count at
+// full market value, long-term shares and super invested in shares count at a
+// 25% estimate, traders count the full value, debts due within the next 12
+// months come off, and zakat is 2.5% a lunar year.
 //
 // Money is handled in whole cents. Metal prices are never stored here: they
 // come from a live source or the member types them in.
@@ -40,6 +41,14 @@ export const SILVER_PURITIES = Object.freeze([
   { value: 900, label: "Coin (900)" },
   { value: 800, label: "800" },
 ]);
+
+/** Share of a super balance that counts when it is invested in shares (the
+ * same 25% estimate as long-term shares; cash in the fund counts in full). */
+export const SUPER_ESTIMATE_PERCENT = 25;
+
+/** How the member counts super. "estimate" (25%) is the default. */
+export const SUPER_METHODS = Object.freeze(["estimate", "full", "withdrawable", "leave_out"]);
+const superMethodOf = (m) => (SUPER_METHODS.includes(m) ? m : "estimate");
 
 /** Super is usually preserved until this age (born on or after 1 July 1964). */
 export const SUPER_PRESERVATION_AGE = 60;
@@ -146,12 +155,18 @@ export function calculateZakat(input = {}) {
     cents: sharesPercent === null ? null : Math.round((sharesTotal * sharesPercent) / 100),
     totalCents: sharesTotal, percent: sharesPercent, holding });
 
+  // Crypto: exchange cryptocurrencies count at their full market value.
+  const cryptoCents = itemsTotal(input.crypto);
+  lines.push({ key: "crypto", label: "Crypto", sign: "+", cents: cryptoCents, entered: hasAny(input.crypto), percent: 100 });
+
   // Super
-  const superMethod = input.super?.method === "withdrawable" ? "withdrawable" : "leave_out";
+  const superMethod = superMethodOf(input.super?.method);
   const superBalance = itemsTotal(input.super);
-  const superEntered = hasAny(input.super) || toNumber(input.super?.withdrawable) !== null;
-  lines.push({ key: "super", label: "Super", sign: "+", entered: superEntered, method: superMethod, balanceCents: superBalance,
-    cents: superMethod === "withdrawable" ? toCents(input.super?.withdrawable) : 0 });
+  const superEntered = hasAny(input.super) || (superMethod === "withdrawable" && toNumber(input.super?.withdrawable) !== null);
+  const superPercent = superMethod === "estimate" ? SUPER_ESTIMATE_PERCENT : superMethod === "full" ? 100 : null;
+  lines.push({ key: "super", label: "Super", sign: "+", entered: superEntered, method: superMethod, balanceCents: superBalance, percent: superPercent,
+    cents: superMethod === "withdrawable" ? toCents(input.super?.withdrawable)
+      : superPercent !== null ? Math.round((superBalance * superPercent) / 100) : 0 });
 
   // Business assets and money owed to you
   lines.push({ key: "business", label: "Business assets", sign: "+", cents: toCents(input.business), entered: toNumber(input.business) !== null });
@@ -247,7 +262,8 @@ export function sanitiseInput(raw = {}) {
     silver: metal(raw.silver, "silver"),
     shares: { ...group(raw.shares), holding: raw.shares?.holding === "trader" ? "trader" : "investor",
       proxy: raw.shares?.proxy === "known" ? "known" : "estimate", knownPercent: num(raw.shares?.knownPercent) },
-    super: { ...group(raw.super), method: raw.super?.method === "withdrawable" ? "withdrawable" : "leave_out", withdrawable: num(raw.super?.withdrawable) },
+    crypto: group(raw.crypto),
+    super: { ...group(raw.super), method: superMethodOf(raw.super?.method), withdrawable: num(raw.super?.withdrawable) },
     business: num(raw.business),
     owed: num(raw.owed),
     debts: group(raw.debts),
