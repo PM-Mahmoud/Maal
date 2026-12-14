@@ -1,0 +1,250 @@
+// shared/goals.mjs — pure maths behind the Goals page (/app/goals, Figma page
+// 25): on track / behind, projected dates, money needed each month, the
+// Monthly plan (goals split the Budget savings target), page totals,
+// milestones, the progress chart and suggestions. No I/O, no DOM:
+// test/goals-plan.test.js covers every function (CLAUDE.md: financial
+// calculations need a deterministic test).
+//
+// A goal is the shape GET /api/v1/goals returns (db/goals.withProgress):
+// { target_amount, current_amount, baseline_amount, monthly_amount|null,
+//   target_date|null, created_at, source_type, source_ref, reached, archived }.
+// Money is AUD; inputs may arrive as strings (Postgres NUMERIC).
+
+const num = (v) => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/[$,\s]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+const cents = (v) => Math.round(num(v) * 100);
+
+/** Local date from "YYYY-MM-DD" or an ISO time; null when missing or invalid. */
+export function toDate(v) {
+  if (!v) return null;
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v;
+  const s = String(v);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s.slice(0, 10)) && s.length <= 10 ? new Date(s + "T00:00:00") : new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** First of the month `n` months after `date`'s month. */
+export function addMonths(date, n) {
+  return new Date(date.getFullYear(), date.getMonth() + n, 1);
+}
+
+/** Whole calendar months from `from` to `to` (can be negative). */
+export function monthsBetween(from, to) {
+  return (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+}
+
+/** Goals that pay down a debt: progress is the amount cleared, it starts at 0. */
+export function isPayoff(goal) {
+  return goal?.source_type === "debts" || (goal?.source_type === "account" && /^debt:/.test(String(goal?.source_ref || "")));
+}
+
+/** Goals filled from the member's savings (Saved so far, Monthly plan). */
+export function isSavingsGoal(goal) {
+  const s = goal?.source_type || "manual";
+  if (s === "account") return !isPayoff(goal);
+  return s === "manual" || s === "category" || s === "cash";
+}
+
+export function isActive(goal) {
+  return !goal?.archived && !goal?.reached;
+}
+
+/** Amount still to go (never below 0). */
+export function leftToGo(goal) {
+  return Math.max(0, cents(goal?.target_amount) - cents(goal?.current_amount)) / 100;
+}
+
+/**
+ * Goals on a total that grows with markets and contributions (super,
+ * investments, net worth). A straight line from past gains would understate
+ * compounding, so without a monthly amount they get no on track / behind
+ * call: their status is "tracking" and the Forecast models them properly.
+ */
+export function isMarketGoal(goal) {
+  const s = goal?.source_type;
+  return s === "super" || s === "investments" || s === "net_worth";
+}
+
+/**
+ * Monthly rate the goal is moving at: the monthly amount the member set, or
+ * (for goals linked to cash, an account, a category or debts) what it has
+ * gained per month since it was created. Manual and market goals without a
+ * monthly amount have no rate (null).
+ */
+export function monthlyRate(goal, today = new Date()) {
+  const set = goal?.monthly_amount;
+  if (set != null && num(set) > 0) return num(set);
+  const s = goal?.source_type || "manual";
+  if (s === "manual" || isMarketGoal(goal)) return null;
+  const start = toDate(goal?.created_at);
+  if (!start) return null;
+  const months = monthsBetween(start, today);
+  if (months < 1) return null;
+  const startValue = isPayoff(goal) ? 0 : num(goal?.baseline_amount);
+  const gained = num(goal?.current_amount) - startValue;
+  if (!(gained > 0)) return null;
+  return Math.round((gained / months) * 100) / 100;
+}
+
+/** Month the goal is expected to be reached at its rate, or null. */
+export function projectedDate(goal, today = new Date()) {
+  const left = leftToGo(goal);
+  if (left <= 0) return null;
+  const rate = monthlyRate(goal, today);
+  if (!rate) return null;
+  return addMonths(today, Math.ceil(left / rate));
+}
+
+/** Monthly amount needed to reach the target by its date (next $10), or null. */
+export function neededMonthly(goal, today = new Date()) {
+  const due = toDate(goal?.target_date);
+  const left = leftToGo(goal);
+  if (!due || left <= 0) return null;
+  const months = monthsBetween(today, due);
+  if (months < 1) return null;
+  return Math.ceil(left / months / 10) * 10;
+}
+
+/**
+ * Status chip on a goal card.
+ * key: "reached" | "on_track" | "behind" | "no_date" | "tracking" (market goals, see isMarketGoal)
+ * projected: Date | null (expected month at its rate)
+ * need: monthly amount to reach it by the target date, or null
+ */
+export function goalStatus(goal, today = new Date()) {
+  const need = neededMonthly(goal, today);
+  if (goal?.reached || (num(goal?.target_amount) > 0 && leftToGo(goal) <= 0)) return { key: "reached", projected: null, need: null };
+  const projected = projectedDate(goal, today);
+  const due = toDate(goal?.target_date);
+  if (!projected && isMarketGoal(goal)) return { key: "tracking", projected: null, need };
+  if (!due) return { key: projected ? "on_track" : "no_date", projected, need: null };
+  if (projected) {
+    const dueMonth = new Date(due.getFullYear(), due.getMonth(), 1);
+    return { key: projected > dueMonth ? "behind" : "on_track", projected, need };
+  }
+  // No rate yet: compare progress with the time used since the goal started.
+  const start = toDate(goal?.created_at);
+  const target = num(goal?.target_amount);
+  if (start && due > start && target > 0) {
+    const used = Math.max(0, Math.min(1, (today - start) / (due - start)));
+    const done = num(goal?.current_amount) / target;
+    return { key: done < used - 0.05 ? "behind" : "on_track", projected: null, need };
+  }
+  return { key: "on_track", projected: null, need };
+}
+
+/**
+ * Monthly plan: how the Budget savings target is split across active goals
+ * by the monthly amounts the member set. `unassigned` is negative when the
+ * goals ask for more than the savings target.
+ * Returns { parts: [{ id, name, amount }], assigned, savings, unassigned }.
+ */
+export function monthlyPlan(goals, savings) {
+  const parts = [];
+  for (const g of Array.isArray(goals) ? goals : []) {
+    if (!isActive(g)) continue;
+    const a = cents(g.monthly_amount);
+    if (a > 0) parts.push({ id: g.id, name: String(g.name || "Goal"), amount: a / 100 });
+  }
+  const assigned = parts.reduce((s, p) => s + cents(p.amount), 0);
+  const pool = cents(savings);
+  return { parts, assigned: assigned / 100, savings: pool / 100, unassigned: (pool - assigned) / 100 };
+}
+
+/** Header stats: active goals, how many are on track or behind, saved so far, planned this month. */
+export function goalsSummary(goals, today = new Date()) {
+  let active = 0, onTrack = 0, behind = 0, saved = 0, planned = 0;
+  for (const g of Array.isArray(goals) ? goals : []) {
+    if (g.archived) continue;
+    if (isSavingsGoal(g)) saved += cents(g.current_amount);
+    if (g.reached) continue;
+    active++;
+    const s = goalStatus(g, today).key;
+    if (s === "behind") behind++; else if (s === "on_track") onTrack++;
+    planned += cents(g.monthly_amount);
+  }
+  return { active, onTrack, behind, saved: saved / 100, planned: planned / 100 };
+}
+
+/** 25 / 50 / 75 / 100% milestones with whether each is reached and its expected month. */
+export function goalMilestones(goal, today = new Date()) {
+  const target = num(goal?.target_amount);
+  const current = num(goal?.current_amount);
+  const rate = monthlyRate(goal, today);
+  return [25, 50, 75, 100].map((pct) => {
+    const amount = Math.round(target * pct) / 100;
+    const reached = target > 0 && current >= amount;
+    const est = !reached && rate ? addMonths(today, Math.ceil((amount - current) / rate)) : null;
+    return { pct, amount, reached, est };
+  });
+}
+
+/**
+ * Points for the progress chart. `history` (optional) is [{ date, value }]
+ * of the goal's own progress (oldest first); without it the line runs from
+ * the goal's start to today. The projection carries on at the goal's rate
+ * until it reaches the target (at most 40 years). Values are progress
+ * amounts, dates ISO "YYYY-MM-DD".
+ */
+export function progressSeries(goal, today = new Date(), history = null) {
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const current = num(goal?.current_amount);
+  const target = num(goal?.target_amount);
+  let past = (Array.isArray(history) ? history : [])
+    .map((p) => ({ date: String(p.date).slice(0, 10), value: Math.max(0, num(p.value)) }))
+    .filter((p) => toDate(p.date) && p.date < iso(today));
+  if (!past.length) {
+    const start = toDate(goal?.created_at);
+    const startValue = isPayoff(goal) || goal?.source_type === "category" || goal?.source_type === "manual" ? 0 : num(goal?.baseline_amount);
+    if (start && start < today) past = [{ date: iso(start), value: Math.min(startValue, current) }];
+  }
+  past = [...past, { date: iso(today), value: current }];
+  const projected = [];
+  const rate = monthlyRate(goal, today);
+  if (rate && target > current) {
+    const months = Math.min(480, Math.ceil((target - current) / rate));
+    projected.push({ date: iso(today), value: current });
+    projected.push({ date: iso(addMonths(today, months)), value: target });
+  }
+  return { past, projected };
+}
+
+/** Six months of expenses, rounded up to the next $100 (Emergency fund hint). */
+export function emergencyTarget(monthlyExpenses, months = 6) {
+  const m = num(monthlyExpenses);
+  if (!(m > 0)) return 0;
+  return Math.ceil((m * months) / 100) * 100;
+}
+
+/**
+ * Up to three general suggestions (Figma "Suggestions"): never personal
+ * advice, only from the member's own figures.
+ * ctx: { unassigned, monthlyExpenses, debts: [{ name, balance }] }
+ * Returns [{ id, title, text, kind, amount? }].
+ */
+export function goalSuggestions(goals, ctx = {}) {
+  const list = (Array.isArray(goals) ? goals : []).filter((g) => !g.archived);
+  const has = (cat) => list.some((g) => g.category === cat);
+  const out = [];
+  const unassigned = num(ctx.unassigned);
+  if (unassigned >= 50 && list.some(isActive)) {
+    out.push({ id: "unassigned", kind: "other", amount: unassigned, title: `Give your unassigned ${fmt(unassigned)} a goal`, text: "From your Budget savings target" });
+  }
+  if (!has("emergency")) {
+    const t = emergencyTarget(ctx.monthlyExpenses);
+    out.push({ id: "emergency", kind: "emergency", amount: t || undefined, title: "Build an emergency fund", text: t ? `Six months of expenses is ${fmt(t)}` : "A cash buffer for surprises" });
+  }
+  const debt = (Array.isArray(ctx.debts) ? ctx.debts : []).filter((d) => num(d.balance) > 0).sort((a, b) => num(b.balance) - num(a.balance))[0];
+  if (debt && !has("debt")) {
+    out.push({ id: "debt", kind: "debt", amount: num(debt.balance), title: `Pay off ${debt.name}`, text: `${fmt(num(debt.balance))} to go` });
+  }
+  if (!has("home")) out.push({ id: "home", kind: "home", title: "Save for a home deposit", text: "Save towards your first or next home" });
+  if (!has("education")) out.push({ id: "education", kind: "education", title: "Save for education", text: "Plan ahead for school or uni costs" });
+  return out.slice(0, 3);
+}
+
+function fmt(n) {
+  return `$${Math.round(num(n)).toLocaleString("en-AU")}`;
+}

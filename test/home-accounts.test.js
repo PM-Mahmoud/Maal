@@ -261,15 +261,6 @@ async function test(name, fn) {
     assert.ok(prop.debts.some((d) => d.label === 'Home loan' && d.value === 450000));
   });
 
-  await test('goalPace flags goals that trail their timeline', () => {
-    const today = new Date('2026-12-14T00:00:00Z');
-    const g = (cur, tgt, start, end) => ({ current_amount: String(cur), target_amount: String(tgt), created_at: start, target_date: end });
-    assert.deepStrictEqual(m.goalPace(g(34500, 120000, '2025-11-09', '2028-01-18'), today), { pct: 28.8, reached: false, behind: true });
-    assert.strictEqual(m.goalPace(g(18900, 25200, '2026-02-17', '2027-04-13'), today).behind, false);
-    assert.deepStrictEqual(m.goalPace(g(7000, 6000, '2026-01-01', '2026-06-01'), today), { pct: 100, reached: true, behind: false });
-    assert.strictEqual(m.goalPace(g(10, 100, null, null), today).behind, false);
-    assert.strictEqual(m.goalPace({ target_amount: 0, current_amount: 5 }, today).pct, 0);
-  });
 
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed) process.exit(1);

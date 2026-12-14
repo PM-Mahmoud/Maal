@@ -16,7 +16,7 @@ import { briefKeys, getMarketBrief, getWeeklyRecap } from "../briefs/api";
 import { WeeklyRecapStory } from "../briefs/WeeklyRecapStory";
 import { MarketBriefStory } from "../briefs/MarketBriefStory";
 import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
-import { goalPace } from "../../../../../shared/home-accounts.mjs";
+import { goalStatus } from "../../../../../shared/goals.mjs";
 import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { dismissCard, useCardDismissed, usePrivacy } from "./prefs";
@@ -335,13 +335,19 @@ export function GoalsCard({ goals, error, order }: { goals: HomeGoal[] | null; e
         ) : shown.length === 0 ? (
           <div className="hp-empty">
             <p>Pick something to work towards, like an emergency fund or a home deposit, and track your progress here.</p>
-            <Link to="/app/goals" className="hp-btn">Add a goal</Link>
+            <Link to="/app/goals" search={{ new: 1 }} className="hp-btn">Add a goal</Link>
           </div>
         ) : shown.map((g) => {
-          const pace = goalPace(g);
+          // Same status as the Goals page (shared/goals.mjs, tested).
+          const status = goalStatus(g);
+          const target = Number(g.target_amount) || 0;
+          const pace = {
+            pct: target > 0 ? Math.max(0, Math.min(100, Math.round(((Number(g.current_amount) || 0) / target) * 100))) : 0,
+            reached: status.key === "reached", behind: status.key === "behind",
+          };
           const Icon = goalIcon(g.category);
           return (
-            <Link key={g.id} to="/app/goals" className="hp-goal">
+            <Link key={g.id} to="/app/goals" search={{ goal: String(g.id) }} className="hp-goal">
               <span className="hp-goal-tile"><Icon aria-hidden strokeWidth={1.75} /></span>
               <span className="hp-goal-main">
                 <span className="hp-goal-name">

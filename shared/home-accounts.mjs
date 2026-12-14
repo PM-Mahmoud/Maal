@@ -306,21 +306,3 @@ export function whereItSits(accounts) {
   };
 }
 
-/**
- * Goal pace for the Home Goals card. A goal with a target date is "behind"
- * when its progress trails the share of time used by more than 5 points.
- */
-export function goalPace(goal, today = new Date()) {
-  const target = num(goal?.target_amount);
-  const current = num(goal?.current_amount);
-  const pct = target > 0 ? Math.max(0, Math.min(100, Math.round((current * 1000) / target) / 10)) : 0;
-  const reached = target > 0 && current >= target;
-  let behind = false;
-  const start = goal?.created_at ? new Date(goal.created_at) : null;
-  const end = goal?.target_date ? new Date(goal.target_date) : null;
-  if (!reached && start && end && end > start && !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
-    const used = Math.max(0, Math.min(1, (today - start) / (end - start)));
-    behind = pct / 100 < used - 0.05;
-  }
-  return { pct, reached, behind };
-}

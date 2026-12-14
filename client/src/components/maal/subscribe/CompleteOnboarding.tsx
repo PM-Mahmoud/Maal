@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, ChevronDown, X } from "lucide-react";
 import { getUsage } from "@/lib/usage.functions";
-import { listGoals } from "@/lib/goals.functions";
+import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { getReferrals } from "@/lib/referrals.functions";
 import "./subscribe.css";
 
