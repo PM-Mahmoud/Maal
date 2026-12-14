@@ -446,6 +446,8 @@ const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
   require('./services/agnost').preload();
   memoryWatchdog.start();
+  // Zakat date reminders: an in-process sweep every 6 hours (production only).
+  require('./services/zakat-reminder-scheduler').start();
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.
   if (process.env.NODE_ENV === 'production') {
