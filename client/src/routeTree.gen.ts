@@ -67,11 +67,11 @@ import { Route as AuthenticatedAppSettingsDeleteAccountRouteImport } from './rou
 import { Route as AuthenticatedAppSettingsAppearanceRouteImport } from './routes/_authenticated/app.settings.appearance'
 import { Route as AuthenticatedAppServicesZakatRouteImport } from './routes/_authenticated/app.services.zakat'
 import { Route as AuthenticatedAppServicesTaxRouteImport } from './routes/_authenticated/app.services.tax'
+import { Route as AuthenticatedAppServicesIncomeFundRouteImport } from './routes/_authenticated/app.services.income-fund'
 import { Route as AuthenticatedAppServicesIdProtectionRouteImport } from './routes/_authenticated/app.services.id-protection'
 import { Route as AuthenticatedAppServicesFinancialPlannerRouteImport } from './routes/_authenticated/app.services.financial-planner'
 import { Route as AuthenticatedAppServicesEstatePlanningRouteImport } from './routes/_authenticated/app.services.estate-planning'
 import { Route as AuthenticatedAppServicesCfpSessionsRouteImport } from './routes/_authenticated/app.services.cfp-sessions'
-import { Route as AuthenticatedAppServicesBrokerageRouteImport } from './routes/_authenticated/app.services.brokerage'
 import { Route as AuthenticatedAppInvestMarketWatchRouteImport } from './routes/_authenticated/app.invest_.market-watch'
 import { Route as AuthenticatedAppInvestHoldingsRouteImport } from './routes/_authenticated/app.invest_.holdings'
 import { Route as AuthenticatedAppGoalsGoalIdRouteImport } from './routes/_authenticated/app.goals_.$goalId'
@@ -84,7 +84,6 @@ import { Route as AuthenticatedAppAccountsAccountIdRouteImport } from './routes/
 import { Route as AuthenticatedAppServicesZakatPastYearsRouteImport } from './routes/_authenticated/app.services.zakat_.past-years'
 import { Route as AuthenticatedAppServicesEstatePlanningPlanRouteImport } from './routes/_authenticated/app.services.estate-planning_.plan'
 import { Route as AuthenticatedAppInvestHoldingSymbolRouteImport } from './routes/_authenticated/app.invest_.holding.$symbol'
-import { Route as AuthenticatedAppServicesBrokerageBundlesSlugRouteImport } from './routes/_authenticated/app.services.brokerage_.bundles.$slug'
 
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
@@ -416,6 +415,12 @@ const AuthenticatedAppServicesTaxRoute =
     path: '/services/tax',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppServicesIncomeFundRoute =
+  AuthenticatedAppServicesIncomeFundRouteImport.update({
+    id: '/services/income-fund',
+    path: '/services/income-fund',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppServicesIdProtectionRoute =
   AuthenticatedAppServicesIdProtectionRouteImport.update({
     id: '/services/id-protection',
@@ -438,12 +443,6 @@ const AuthenticatedAppServicesCfpSessionsRoute =
   AuthenticatedAppServicesCfpSessionsRouteImport.update({
     id: '/services/cfp-sessions',
     path: '/services/cfp-sessions',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppServicesBrokerageRoute =
-  AuthenticatedAppServicesBrokerageRouteImport.update({
-    id: '/services/brokerage',
-    path: '/services/brokerage',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppInvestMarketWatchRoute =
@@ -518,12 +517,6 @@ const AuthenticatedAppInvestHoldingSymbolRoute =
     path: '/invest/holding/$symbol',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppServicesBrokerageBundlesSlugRoute =
-  AuthenticatedAppServicesBrokerageBundlesSlugRouteImport.update({
-    id: '/services/brokerage_/bundles/$slug',
-    path: '/services/brokerage/bundles/$slug',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -566,11 +559,11 @@ export interface FileRoutesByFullPath {
   '/app/goals/$goalId': typeof AuthenticatedAppGoalsGoalIdRoute
   '/app/invest/holdings': typeof AuthenticatedAppInvestHoldingsRoute
   '/app/invest/market-watch': typeof AuthenticatedAppInvestMarketWatchRoute
-  '/app/services/brokerage': typeof AuthenticatedAppServicesBrokerageRoute
   '/app/services/cfp-sessions': typeof AuthenticatedAppServicesCfpSessionsRoute
   '/app/services/estate-planning': typeof AuthenticatedAppServicesEstatePlanningRoute
   '/app/services/financial-planner': typeof AuthenticatedAppServicesFinancialPlannerRoute
   '/app/services/id-protection': typeof AuthenticatedAppServicesIdProtectionRoute
+  '/app/services/income-fund': typeof AuthenticatedAppServicesIncomeFundRoute
   '/app/services/tax': typeof AuthenticatedAppServicesTaxRoute
   '/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
   '/app/settings/appearance': typeof AuthenticatedAppSettingsAppearanceRoute
@@ -600,7 +593,6 @@ export interface FileRoutesByFullPath {
   '/app/invest/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
   '/app/services/estate-planning/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
   '/app/services/zakat/past-years': typeof AuthenticatedAppServicesZakatPastYearsRoute
-  '/app/services/brokerage/bundles/$slug': typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -641,11 +633,11 @@ export interface FileRoutesByTo {
   '/app/goals/$goalId': typeof AuthenticatedAppGoalsGoalIdRoute
   '/app/invest/holdings': typeof AuthenticatedAppInvestHoldingsRoute
   '/app/invest/market-watch': typeof AuthenticatedAppInvestMarketWatchRoute
-  '/app/services/brokerage': typeof AuthenticatedAppServicesBrokerageRoute
   '/app/services/cfp-sessions': typeof AuthenticatedAppServicesCfpSessionsRoute
   '/app/services/estate-planning': typeof AuthenticatedAppServicesEstatePlanningRoute
   '/app/services/financial-planner': typeof AuthenticatedAppServicesFinancialPlannerRoute
   '/app/services/id-protection': typeof AuthenticatedAppServicesIdProtectionRoute
+  '/app/services/income-fund': typeof AuthenticatedAppServicesIncomeFundRoute
   '/app/services/tax': typeof AuthenticatedAppServicesTaxRoute
   '/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
   '/app/settings/appearance': typeof AuthenticatedAppSettingsAppearanceRoute
@@ -675,7 +667,6 @@ export interface FileRoutesByTo {
   '/app/invest/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
   '/app/services/estate-planning/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
   '/app/services/zakat/past-years': typeof AuthenticatedAppServicesZakatPastYearsRoute
-  '/app/services/brokerage/bundles/$slug': typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -720,11 +711,11 @@ export interface FileRoutesById {
   '/_authenticated/app/goals_/$goalId': typeof AuthenticatedAppGoalsGoalIdRoute
   '/_authenticated/app/invest_/holdings': typeof AuthenticatedAppInvestHoldingsRoute
   '/_authenticated/app/invest_/market-watch': typeof AuthenticatedAppInvestMarketWatchRoute
-  '/_authenticated/app/services/brokerage': typeof AuthenticatedAppServicesBrokerageRoute
   '/_authenticated/app/services/cfp-sessions': typeof AuthenticatedAppServicesCfpSessionsRoute
   '/_authenticated/app/services/estate-planning': typeof AuthenticatedAppServicesEstatePlanningRoute
   '/_authenticated/app/services/financial-planner': typeof AuthenticatedAppServicesFinancialPlannerRoute
   '/_authenticated/app/services/id-protection': typeof AuthenticatedAppServicesIdProtectionRoute
+  '/_authenticated/app/services/income-fund': typeof AuthenticatedAppServicesIncomeFundRoute
   '/_authenticated/app/services/tax': typeof AuthenticatedAppServicesTaxRoute
   '/_authenticated/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
   '/_authenticated/app/settings/appearance': typeof AuthenticatedAppSettingsAppearanceRoute
@@ -754,7 +745,6 @@ export interface FileRoutesById {
   '/_authenticated/app/invest_/holding/$symbol': typeof AuthenticatedAppInvestHoldingSymbolRoute
   '/_authenticated/app/services/estate-planning_/plan': typeof AuthenticatedAppServicesEstatePlanningPlanRoute
   '/_authenticated/app/services/zakat_/past-years': typeof AuthenticatedAppServicesZakatPastYearsRoute
-  '/_authenticated/app/services/brokerage_/bundles/$slug': typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -799,11 +789,11 @@ export interface FileRouteTypes {
     | '/app/goals/$goalId'
     | '/app/invest/holdings'
     | '/app/invest/market-watch'
-    | '/app/services/brokerage'
     | '/app/services/cfp-sessions'
     | '/app/services/estate-planning'
     | '/app/services/financial-planner'
     | '/app/services/id-protection'
+    | '/app/services/income-fund'
     | '/app/services/tax'
     | '/app/services/zakat'
     | '/app/settings/appearance'
@@ -833,7 +823,6 @@ export interface FileRouteTypes {
     | '/app/invest/holding/$symbol'
     | '/app/services/estate-planning/plan'
     | '/app/services/zakat/past-years'
-    | '/app/services/brokerage/bundles/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -874,11 +863,11 @@ export interface FileRouteTypes {
     | '/app/goals/$goalId'
     | '/app/invest/holdings'
     | '/app/invest/market-watch'
-    | '/app/services/brokerage'
     | '/app/services/cfp-sessions'
     | '/app/services/estate-planning'
     | '/app/services/financial-planner'
     | '/app/services/id-protection'
+    | '/app/services/income-fund'
     | '/app/services/tax'
     | '/app/services/zakat'
     | '/app/settings/appearance'
@@ -908,7 +897,6 @@ export interface FileRouteTypes {
     | '/app/invest/holding/$symbol'
     | '/app/services/estate-planning/plan'
     | '/app/services/zakat/past-years'
-    | '/app/services/brokerage/bundles/$slug'
   id:
     | '__root__'
     | '/'
@@ -952,11 +940,11 @@ export interface FileRouteTypes {
     | '/_authenticated/app/goals_/$goalId'
     | '/_authenticated/app/invest_/holdings'
     | '/_authenticated/app/invest_/market-watch'
-    | '/_authenticated/app/services/brokerage'
     | '/_authenticated/app/services/cfp-sessions'
     | '/_authenticated/app/services/estate-planning'
     | '/_authenticated/app/services/financial-planner'
     | '/_authenticated/app/services/id-protection'
+    | '/_authenticated/app/services/income-fund'
     | '/_authenticated/app/services/tax'
     | '/_authenticated/app/services/zakat'
     | '/_authenticated/app/settings/appearance'
@@ -986,7 +974,6 @@ export interface FileRouteTypes {
     | '/_authenticated/app/invest_/holding/$symbol'
     | '/_authenticated/app/services/estate-planning_/plan'
     | '/_authenticated/app/services/zakat_/past-years'
-    | '/_authenticated/app/services/brokerage_/bundles/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1405,6 +1392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppServicesTaxRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/services/income-fund': {
+      id: '/_authenticated/app/services/income-fund'
+      path: '/services/income-fund'
+      fullPath: '/app/services/income-fund'
+      preLoaderRoute: typeof AuthenticatedAppServicesIncomeFundRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/app/services/id-protection': {
       id: '/_authenticated/app/services/id-protection'
       path: '/services/id-protection'
@@ -1431,13 +1425,6 @@ declare module '@tanstack/react-router' {
       path: '/services/cfp-sessions'
       fullPath: '/app/services/cfp-sessions'
       preLoaderRoute: typeof AuthenticatedAppServicesCfpSessionsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/services/brokerage': {
-      id: '/_authenticated/app/services/brokerage'
-      path: '/services/brokerage'
-      fullPath: '/app/services/brokerage'
-      preLoaderRoute: typeof AuthenticatedAppServicesBrokerageRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/invest_/market-watch': {
@@ -1522,13 +1509,6 @@ declare module '@tanstack/react-router' {
       path: '/invest/holding/$symbol'
       fullPath: '/app/invest/holding/$symbol'
       preLoaderRoute: typeof AuthenticatedAppInvestHoldingSymbolRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/services/brokerage_/bundles/$slug': {
-      id: '/_authenticated/app/services/brokerage_/bundles/$slug'
-      path: '/services/brokerage/bundles/$slug'
-      fullPath: '/app/services/brokerage/bundles/$slug'
-      preLoaderRoute: typeof AuthenticatedAppServicesBrokerageBundlesSlugRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
   }
@@ -1624,11 +1604,11 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppGoalsGoalIdRoute: typeof AuthenticatedAppGoalsGoalIdRoute
   AuthenticatedAppInvestHoldingsRoute: typeof AuthenticatedAppInvestHoldingsRoute
   AuthenticatedAppInvestMarketWatchRoute: typeof AuthenticatedAppInvestMarketWatchRoute
-  AuthenticatedAppServicesBrokerageRoute: typeof AuthenticatedAppServicesBrokerageRoute
   AuthenticatedAppServicesCfpSessionsRoute: typeof AuthenticatedAppServicesCfpSessionsRoute
   AuthenticatedAppServicesEstatePlanningRoute: typeof AuthenticatedAppServicesEstatePlanningRoute
   AuthenticatedAppServicesFinancialPlannerRoute: typeof AuthenticatedAppServicesFinancialPlannerRoute
   AuthenticatedAppServicesIdProtectionRoute: typeof AuthenticatedAppServicesIdProtectionRoute
+  AuthenticatedAppServicesIncomeFundRoute: typeof AuthenticatedAppServicesIncomeFundRoute
   AuthenticatedAppServicesTaxRoute: typeof AuthenticatedAppServicesTaxRoute
   AuthenticatedAppServicesZakatRoute: typeof AuthenticatedAppServicesZakatRoute
   AuthenticatedAppSpendingBreakdownRoute: typeof AuthenticatedAppSpendingBreakdownRoute
@@ -1647,7 +1627,6 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppInvestHoldingSymbolRoute: typeof AuthenticatedAppInvestHoldingSymbolRoute
   AuthenticatedAppServicesEstatePlanningPlanRoute: typeof AuthenticatedAppServicesEstatePlanningPlanRoute
   AuthenticatedAppServicesZakatPastYearsRoute: typeof AuthenticatedAppServicesZakatPastYearsRoute
-  AuthenticatedAppServicesBrokerageBundlesSlugRoute: typeof AuthenticatedAppServicesBrokerageBundlesSlugRoute
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
@@ -1689,8 +1668,6 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppInvestHoldingsRoute: AuthenticatedAppInvestHoldingsRoute,
   AuthenticatedAppInvestMarketWatchRoute:
     AuthenticatedAppInvestMarketWatchRoute,
-  AuthenticatedAppServicesBrokerageRoute:
-    AuthenticatedAppServicesBrokerageRoute,
   AuthenticatedAppServicesCfpSessionsRoute:
     AuthenticatedAppServicesCfpSessionsRoute,
   AuthenticatedAppServicesEstatePlanningRoute:
@@ -1699,6 +1676,8 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppServicesFinancialPlannerRoute,
   AuthenticatedAppServicesIdProtectionRoute:
     AuthenticatedAppServicesIdProtectionRoute,
+  AuthenticatedAppServicesIncomeFundRoute:
+    AuthenticatedAppServicesIncomeFundRoute,
   AuthenticatedAppServicesTaxRoute: AuthenticatedAppServicesTaxRoute,
   AuthenticatedAppServicesZakatRoute: AuthenticatedAppServicesZakatRoute,
   AuthenticatedAppSpendingBreakdownRoute:
@@ -1725,8 +1704,6 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppServicesEstatePlanningPlanRoute,
   AuthenticatedAppServicesZakatPastYearsRoute:
     AuthenticatedAppServicesZakatPastYearsRoute,
-  AuthenticatedAppServicesBrokerageBundlesSlugRoute:
-    AuthenticatedAppServicesBrokerageBundlesSlugRoute,
 }
 
 const AuthenticatedAppRouteWithChildren =
