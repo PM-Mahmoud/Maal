@@ -149,12 +149,41 @@ test('liveSourceValue clamps debts/sources at >= 0 and maps keys', () => {
   assert.strictEqual(liveSourceValue('manual', FIN), 0);
 });
 
+test('one account: current = that account\'s live balance', () => {
+  const fin = { ...FIN, accounts: { 'cash:7': 18900, 'debt:3': 14350 } };
+  const r = deriveGoalProgress({ source_type: 'account', source_ref: 'cash:7', target_amount: 25200, baseline_amount: 12000 }, fin);
+  assert.strictEqual(r.current_amount, 18900);
+  assert.strictEqual(r.pct, 75);
+  const missing = deriveGoalProgress({ source_type: 'account', source_ref: 'cash:99', target_amount: 1000 }, fin);
+  assert.strictEqual(missing.current_amount, 0);
+});
+
+test('one debt account: progress = baseline − live balance (paid down)', () => {
+  const fin = { accounts: { 'debt:3': 14350 } };
+  const r = deriveGoalProgress({ source_type: 'account', source_ref: 'debt:3', target_amount: 18200, baseline_amount: 18200 }, fin);
+  assert.strictEqual(r.current_amount, 3850);
+  assert.strictEqual(r.target_amount, 18200);
+  assert.strictEqual(r.pct, 21);
+});
+
+test('one category: current = net total moved into it; no ref falls back to manual', () => {
+  const fin = { categories: { 'Home deposit': 34500 } };
+  const r = deriveGoalProgress({ source_type: 'category', source_ref: 'Home deposit', target_amount: 120000 }, fin);
+  assert.strictEqual(r.current_amount, 34500);
+  assert.strictEqual(r.pct, 29);
+  const neg = deriveGoalProgress({ source_type: 'category', source_ref: 'X', target_amount: 100 }, { categories: { X: -50 } });
+  assert.strictEqual(neg.current_amount, 0);
+  const noRef = deriveGoalProgress({ source_type: 'category', target_amount: 100, current_amount: 40 }, fin);
+  assert.strictEqual(noRef.current_amount, 40);
+});
+
 test('defaultSourceForCategory maps categories to aggregate sources', () => {
   assert.strictEqual(defaultSourceForCategory('debt'), 'debts');
   assert.strictEqual(defaultSourceForCategory('retirement'), 'super');
   assert.strictEqual(defaultSourceForCategory('invest'), 'investments');
   assert.strictEqual(defaultSourceForCategory('emergency'), 'cash');
   assert.strictEqual(defaultSourceForCategory('other'), 'manual');
+  assert.strictEqual(defaultSourceForCategory('net_worth'), 'net_worth');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

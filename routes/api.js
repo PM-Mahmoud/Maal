@@ -2259,11 +2259,25 @@ router.post('/v1/transaction-rules/:id/apply', async (req, res) => {
 //      so the client's path-param delete previously hit the no-op catch-all).
 // All scoped to req.session.userId.
 
+// Goals page (Figma page 25): accounts with live balances + totals for the
+// New goal flow ("One account" / "A total from your accounts").
+router.get('/v1/goals/context', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const goalsDb = require('../db/goals');
+    res.json(await goalsDb.getGoalContext(req.session.userId));
+  } catch (e) {
+    console.error('/api/v1/goals/context GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your accounts.' });
+  }
+});
+
+// ?all=1 includes archived goals (Goals page); everyone else gets active ones.
 router.get('/v1/goals', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const goalsDb = require('../db/goals');
-    res.json(await goalsDb.listGoals(req.session.userId));
+    res.json(await goalsDb.listGoals(req.session.userId, { includeArchived: req.query.all === '1' }));
   } catch (e) {
     console.error('/api/v1/goals GET error:', safeError(e));
     res.json([]);
@@ -2273,7 +2287,32 @@ router.get('/v1/goals', async (req, res) => {
 const GOAL_POST_FIELDS = new Set([
   'id', 'name', 'category', 'description', 'source_type', 'target_kind',
   'target_pct', 'target_amount', 'current_amount', 'target_date',
+  'source_ref', 'owner', 'monthly_amount', 'show_in_forecast', 'archived', 'reached',
 ]);
+
+// Field checks shared by POST and PATCH. Returns an error message or null.
+// An account source must be one of the member's own accounts.
+async function goalInputError(userId, body) {
+  const b = body || {};
+  if (b.owner !== undefined && !['me', 'partner', 'shared'].includes(b.owner)) return 'Choose whose goal it is.';
+  for (const k of ['target_amount', 'current_amount', 'monthly_amount']) {
+    if (b[k] === undefined || b[k] === null || b[k] === '') continue;
+    const n = Number(b[k]);
+    if (!Number.isFinite(n) || n < 0 || n > 1e10) return 'Enter an amount of $0 or more.';
+  }
+  if (b.target_date && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.target_date))) return 'Enter a valid date.';
+  if (b.source_type === 'account') {
+    const goalsDb = require('../db/goals');
+    if (!goalsDb.ACCOUNT_REF.test(String(b.source_ref || ''))) return 'Choose an account.';
+    const accounts = await goalsDb.listGoalAccounts(userId);
+    if (!accounts.some((a) => a.key === b.source_ref)) return 'Choose an account.';
+  }
+  if (b.source_type === 'category') {
+    const ref = String(b.source_ref || '').trim();
+    if (!ref || ref.length > 40) return 'Choose a category.';
+  }
+  return null;
+}
 
 router.post('/v1/goals', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -2289,6 +2328,8 @@ router.post('/v1/goals', async (req, res) => {
     }
     const name = String(body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'A goal needs a name.' });
+    const invalid = await goalInputError(req.session.userId, body);
+    if (invalid) return res.status(400).json({ error: invalid });
     // Upsert: the client's upsertGoal sends the id when editing.
     if (body.id) {
       const updated = await goalsDb.updateGoal(body.id, req.session.userId, body);
@@ -2306,7 +2347,12 @@ router.patch('/v1/goals/:id', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const goalsDb = require('../db/goals');
-    const updated = await goalsDb.updateGoal(req.params.id, req.session.userId, req.body || {});
+    const body = req.body || {};
+    const unknownFields = Object.keys(body).filter((field) => !GOAL_POST_FIELDS.has(field) || field === 'id');
+    if (unknownFields.length) return res.status(400).json({ error: 'Unknown fields on goals.', unknown_fields: unknownFields });
+    const invalid = await goalInputError(req.session.userId, body);
+    if (invalid) return res.status(400).json({ error: invalid });
+    const updated = await goalsDb.updateGoal(req.params.id, req.session.userId, body);
     if (!updated) return res.status(404).json({ error: 'Goal not found.' });
     res.json(updated);
   } catch (e) {

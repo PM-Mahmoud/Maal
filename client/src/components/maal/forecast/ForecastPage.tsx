@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, Info, MoreVertical, Pencil, Plus, Users } from "lucide-react";
 import { usePrivacy } from "@/components/maal/home/prefs";
+import { listActiveGoals, type Goal } from "@/components/maal/goals/api";
 import {
   createScenario, deleteScenario, getForecast, getScenario, previewProjection, updateScenario,
   type ForecastEvent, type ForecastSettings, type Projection, type Scenario, type Setup, type Suggestion,
@@ -128,7 +129,23 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
 
   const settings = draft?.settings ?? saved?.scenario.settings;
   const events = draft?.events ?? saved?.scenario.events ?? [];
-  const projection = (draft && draftProjection) || saved?.projection || null;
+  const baseProjection = (draft && draftProjection) || saved?.projection || null;
+  // Goals with "Show in Forecast" on (Goals page, Figma 281:2951) appear as
+  // markers in their target year. They mark the chart only; the projection
+  // maths is unchanged.
+  const [goals, setGoals] = useState<Goal[]>([]);
+  useEffect(() => { listActiveGoals().then(setGoals).catch(() => {}); }, []);
+  const projection = useMemo(() => {
+    if (!baseProjection) return null;
+    const marks = goals.filter((g) => g.show_in_forecast && g.target_date && !g.reached).flatMap((g) => {
+      const year = Number(String(g.target_date).slice(0, 4));
+      const row = baseProjection.rows.find((r) => r.year === year);
+      if (!row) return [];
+      const when = new Date(String(g.target_date).slice(0, 10) + "T00:00:00").toLocaleDateString("en-AU", { month: "short", year: "numeric" });
+      return [{ key: `goal:${g.id}`, age: row.age, year, label: g.name, detail: `Your goal of $${Math.round(Number(g.target_amount)).toLocaleString("en-AU")} by ${when}, from Goals.`, netWorth: row.netWorth }];
+    });
+    return marks.length ? { ...baseProjection, milestones: [...baseProjection.milestones, ...marks].sort((a, b) => a.age - b.age) } : baseProjection;
+  }, [baseProjection, goals]);
   const changes = useMemo(() => (saved && draft ? diffScenario(saved.scenario, draft.settings, draft.events) : []), [saved, draft]);
 
   const edit = useCallback((patch: Partial<Draft>) => {

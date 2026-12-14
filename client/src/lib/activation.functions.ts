@@ -3,7 +3,7 @@
 
 import { fetchPortfolio } from "@/lib/portfolio";
 import { fetchProfile } from "@/lib/profile";
-import { listGoals } from "@/lib/goals.functions";
+import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { listVault } from "@/lib/vault.functions";
 
 export type ActivationStep = {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, Flag, KeyRound, Landmark, Palmtree, Percent, TriangleAlert, type LucideIcon } from "lucide-react";
+import { CalendarDays, Flag, KeyRound, Landmark, Palmtree, Percent, Target, TriangleAlert, type LucideIcon } from "lucide-react";
 import { aud, audTick } from "@/components/maal/home/format";
 import type { ForecastEvent, Milestone, Projection, Row } from "./api";
 import { EVENT_ICONS } from "./EventForms";
@@ -13,6 +13,7 @@ function iconFor(m: Milestone, events: ForecastEvent[]): LucideIcon {
   if (m.key === "min_drawdown") return Percent;
   if (m.key === "depleted") return TriangleAlert;
   if (m.key === "life_expectancy") return Flag;
+  if (m.key.startsWith("goal:")) return Target;
   if (m.key.startsWith("event:")) {
     const ev = events.find((e) => `event:${e.id}` === m.key);
     return (ev && EVENT_ICONS[ev.type]) || CalendarDays;

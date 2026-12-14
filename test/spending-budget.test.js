@@ -46,6 +46,24 @@ const assert = require('assert');
     assert.strictEqual(z.total, 0);
   });
 
+  t('goalSplit uses Monthly plan amounts first and skips archived or reached goals', () => {
+    const goals = [
+      { id: 1, name: 'Emergency fund', target_amount: 25200, current_amount: 18900, monthly_amount: 900, target_date: '2027-06-30' },
+      { id: 2, name: 'Home deposit', target_amount: 120000, current_amount: 34500, monthly_amount: '1600' },
+      { id: 3, name: 'Auto', target_amount: 2000, current_amount: 0, target_date: '2027-04-20' }, // 2000/4 = 500
+      { id: 4, name: 'Archived', target_amount: 9000, current_amount: 0, monthly_amount: 400, archived: true },
+      { id: 5, name: 'Reached', target_amount: 6000, current_amount: 6000, monthly_amount: 400, reached: true },
+      { id: 6, name: 'Zero', target_amount: 900, current_amount: 0, monthly_amount: 0, target_date: '2027-04-20' },
+    ];
+    const s = m.goalSplit(goals, 3800, today);
+    assert.deepStrictEqual(s.parts.map((p) => [p.name, p.amount]), [['Emergency fund', 900], ['Home deposit', 1600], ['Auto', 500]]);
+    assert.strictEqual(s.unassigned, 800);
+    // Fixed amounts are never scaled; auto goals share only what is left.
+    const tight = m.goalSplit(goals, 2700, today);
+    assert.deepStrictEqual(tight.parts.map((p) => p.amount), [900, 1600, 200]);
+    assert.strictEqual(tight.unassigned, 0);
+  });
+
   t('monthElapsedPct', () => {
     assert.strictEqual(m.monthElapsedPct(new Date(2026, 11, 4)), 13);
     assert.strictEqual(m.monthElapsedPct(new Date(2026, 1, 28)), 100);

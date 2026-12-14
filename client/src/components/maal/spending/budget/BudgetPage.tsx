@@ -12,7 +12,7 @@ import { budgetPace, cashOutlook, goalSplit } from "../../../../../../shared/spe
 import { aud } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { supabase } from "@/integrations/api";
-import { listGoals } from "@/lib/goals.functions";
+import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { resetBudgets, updateSpendingSettings } from "../settings/api";
 import { listRecurring, type Recurring, type SpendTxn } from "../overview/useSpendingData";
 import { AiBudgetBuilder } from "../breakdown/AiBudgetBuilder";

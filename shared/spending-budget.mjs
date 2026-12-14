@@ -24,31 +24,41 @@ export function monthsUntil(date, today = new Date()) {
 
 /**
  * Split a monthly savings target across goals (Budget "Split across goals").
- * Each unfinished goal with a future target date needs (target − saved) ÷
- * months left, rounded up to the next $10. When the needs add up to more than
- * the savings target, each goal gets the same share of what there is (whole
- * dollars, rounded down so the split never exceeds the target). Whatever is
- * left is "unassigned". Goals without a date or already reached get nothing.
+ * Goals with a monthly amount set on the Goals page (Monthly plan) get exactly
+ * that amount. Every other unfinished goal with a future target date needs
+ * (target − saved) ÷ months left, rounded up to the next $10; when those
+ * needs add up to more than what's left of the savings target, each gets the
+ * same share of it (whole dollars, rounded down). Whatever is left is
+ * "unassigned" (never below 0). Archived or reached goals get nothing.
  * Returns { parts: [{ id, name, amount, need }], unassigned, total }.
  */
 export function goalSplit(goals, savings, today = new Date()) {
   const pool = Math.max(0, cents(savings));
+  const fixed = [];
   const wants = [];
   for (const g of Array.isArray(goals) ? goals : []) {
+    if (g.archived || g.reached) continue;
     const target = cents(g.target_amount ?? g.target);
     const saved = cents(g.current_amount ?? g.current);
     const left = target - saved;
+    if (g.monthly_amount != null && g.monthly_amount !== "") {
+      const set = cents(g.monthly_amount);
+      if (set > 0 && left > 0) fixed.push({ id: g.id, name: String(g.name || "Goal"), amount: set / 100, need: set / 100 });
+      continue;
+    }
     const months = monthsUntil(g.target_date, today);
     if (!(left > 0) || !months) continue;
     const need = Math.ceil(left / months / 1000) * 1000; // next $10, in cents
     wants.push({ id: g.id, name: String(g.name || "Goal"), need });
   }
+  const fixedTotal = fixed.reduce((a, p) => a + cents(p.amount), 0);
+  const rest = Math.max(0, pool - fixedTotal);
   const totalNeed = wants.reduce((a, w) => a + w.need, 0);
-  const scale = totalNeed > pool && totalNeed > 0 ? pool / totalNeed : 1;
-  const parts = wants.map((w) => {
+  const scale = totalNeed > rest && totalNeed > 0 ? rest / totalNeed : 1;
+  const parts = [...fixed, ...wants.map((w) => {
     const c = scale === 1 ? w.need : Math.floor((w.need * scale) / 100) * 100;
     return { id: w.id, name: w.name, amount: c / 100, need: w.need / 100 };
-  });
+  })];
   const used = parts.reduce((a, p) => a + cents(p.amount), 0);
   return { parts, unassigned: Math.max(0, pool - used) / 100, total: pool / 100 };
 }

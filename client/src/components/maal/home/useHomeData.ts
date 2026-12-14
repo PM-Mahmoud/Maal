@@ -7,7 +7,7 @@ import { fetchMaalScore, type MaalScore } from "@/lib/maalScore";
 import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { getBudgets, getSpendingSettings } from "../spending/settings/api";
 import { buildHomeAccounts, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
-import { listGoals } from "@/lib/goals.functions";
+import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
 
 export type HomeGoal = {

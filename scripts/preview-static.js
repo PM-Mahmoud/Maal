@@ -713,9 +713,7 @@ app.get('/api/v1/markets/earnings', (_req, res) => res.json([
   { symbol: 'CBA', date: iso(16).slice(0, 10), epsEstimate: 3.05 },
 ]));
 
-app.get('/api/v1/goals', (_req, res) => res.json([
-  { id: 'g1', name: 'House deposit', target_amount: 80000, current_amount: 21000, target_date: '2028-12-31' },
-]));
+// /api/v1/goals*: scripts/preview-mocks/goals.js (Goals page sample).
 app.get('/api/v1/vault', (_req, res) => res.json([]));
 app.get('/api/v1/widgets', (_req, res) => res.json([]));
 // Local fixture for the account privacy page and first-run notice.
