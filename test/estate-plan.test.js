@@ -89,6 +89,8 @@ assert.strictEqual(ep.isValidEmail('mahmoud.example'), false);
 assert.strictEqual(ep.isValidEmail('a@b'), false);
 assert.strictEqual(ep.parseDob('07/03/1990'), '1990-03-07');
 assert.strictEqual(ep.parseDob('1990-03-07'), '1990-03-07');
+assert.strictEqual(ep.parseDob(['1990-03-07']), null);
+assert.strictEqual(ep.parseDob(Object.create(null)), null);
 assert.strictEqual(ep.parseDob('31/02/1990'), null);
 assert.strictEqual(ep.parseDob('03-07-1990'), null);
 assert.strictEqual(ep.ageOn('2008-12-01', '2026-11-30'), 17);

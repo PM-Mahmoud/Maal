@@ -9,7 +9,7 @@
 //   review  sent, in review          changes  provider asked for a change
 //   sign    ready to sign            signed   signed copy uploaded
 const express = require('express');
-const multer = require('multer');
+const signedUpload = require('../../lib/estate-signed-upload');
 const ep = require('../../lib/estate-plan');
 const wd = require('../../lib/estate-will-draft');
 const sub = require('../../lib/estate-submission');
@@ -223,10 +223,12 @@ module.exports = function register(app) {
     res.setHeader('Content-Disposition', `attachment; filename="${req.params.key}.pdf"`);
     res.send(buf);
   });
-  app.post(`${P}/documents/signed`, multer({ storage: multer.memoryStorage() }).single('file'), (req, res) => {
-    const s = store(req);
+  app.post(`${P}/documents/signed`, signedUpload, (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Choose the file to upload.' });
-    s.docs.signed_will = now(); s.signedOn = ep.parseDob(req.body.signed_on) || now().slice(0, 10);
+    const signedOn = ep.parseDob(req.body.signed_on);
+    if (!signedOn) return res.status(400).json({ error: 'Enter the date you signed, as DD/MM/YYYY.' });
+    const s = store(req);
+    s.docs.signed_will = now(); s.signedOn = signedOn;
     if (s.submission && sub.canTransition(s.submission.status, 'signed')) s.submission.status = 'signed';
     res.json(state(s));
   });

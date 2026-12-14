@@ -32,7 +32,7 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   const { port } = server.address();
   try {
     const res = await fetch(`http://127.0.0.1:${port}${url}`, {
-      method, headers: { 'Content-Type': 'application/json', ...headers }, body: body == null ? undefined : body,
+      method, headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...headers }, body: body == null ? undefined : body,
     });
     return { status: res.status, json: await res.json().catch(() => null) };
   } finally {
@@ -80,6 +80,41 @@ async function request(app, method, url, { body, headers = {} } = {}) {
   r = await request(authed, 'PATCH', '/api/v1/estate-planning/people/7/contact', { body: JSON.stringify({ email: 'nope' }) });
   assert.strictEqual(r.status, 400);
   assert.strictEqual(r.json.errors.email, 'Enter a valid email address.');
+
+  const signedPath = '/api/v1/estate-planning/documents/signed';
+  const upload = (fields) => {
+    const form = new FormData();
+    form.append('file', new Blob(['test document'], { type: 'application/pdf' }), 'will.pdf');
+    for (const [name, value] of fields) form.append(name, value);
+    return form;
+  };
+  const preview = express();
+  require('../scripts/preview-mocks/estate')(preview);
+  const date = ['signed_on', '07/03/1990'];
+  const witnessed = ['witnessed', 'true'];
+  const submitUpload = (app, fields) => request(app, 'POST', signedPath, { body: upload(fields) });
+
+  assert.strictEqual((await submitUpload(anon, [date, witnessed])).status, 401);
+  // A valid upload reaches the production DB stub, which has no plan.
+  assert.strictEqual((await submitUpload(authed, [date, witnessed])).status, 404);
+  for (const app of [preview, authed]) {
+    for (const fields of [
+      [['signed_on[0]', date[1]], witnessed],
+      [['signed_on', ' '.repeat(64) + date[1]], witnessed],
+      [date, witnessed, ['extra', 'value']],
+    ]) {
+      r = await submitUpload(app, fields);
+      assert.strictEqual(r.status, 400);
+      assert.strictEqual(r.json.error, 'Invalid signed document upload.');
+    }
+    r = await submitUpload(app, [date, date]);
+    assert.strictEqual(r.status, 400);
+  }
+  r = await request(preview, 'GET', '/api/v1/estate-planning');
+  assert.strictEqual(r.json.documents.find((d) => d.key === 'signed_will').available, false);
+  r = await submitUpload(preview, [date, witnessed]);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.documents.find((d) => d.key === 'signed_will').signedOn, '1990-03-07');
 
   console.log('estate-router tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

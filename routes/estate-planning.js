@@ -10,7 +10,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
-const multer = require('multer');
+const signedUpload = require('../lib/estate-signed-upload');
 const { safeError } = require('../lib/safe-log');
 const ep = require('../lib/estate-plan');
 const wd = require('../lib/estate-will-draft');
@@ -29,7 +29,6 @@ const CONSENT_ITEMS = Object.freeze([
 ]);
 const CONSENT_PURPOSE = 'A licensed will provider we partner with reviews your draft, prepares your will and contacts you if they need anything. HelloMaal sends only what your will needs.';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic']]);
 
 // Lazy requires so the pure parts of this module load without a database (tests, preview).
@@ -392,12 +391,12 @@ function createEstatePlanningRouter() {
 
   // HEL-168: the signed and witnessed copy, stored in the Vault (kind 'vault', so it also
   // appears on the Vault page). Moves a ready-to-sign submission to signed.
-  router.post('/v1/estate-planning/documents/signed', upload.single('file'), async (req, res) => {
+  router.post('/v1/estate-planning/documents/signed', signedUpload, async (req, res) => {
     const f = req.file;
     if (!f) return res.status(400).json({ error: 'Choose the file to upload.' });
     const ext = SIGNED_TYPES.get(f.mimetype);
     if (!ext) return res.status(400).json({ error: 'Upload a PDF, JPG, PNG or HEIC file.' });
-    if (String(req.body.witnessed) !== 'true') return res.status(400).json({ error: 'Confirm that two adult witnesses watched you sign.' });
+    if (req.body.witnessed !== 'true') return res.status(400).json({ error: 'Confirm that two adult witnesses watched you sign.' });
     const signedOn = ep.parseDob(req.body.signed_on);
     const today = new Date().toISOString().slice(0, 10);
     if (!signedOn || signedOn > today) return res.status(400).json({ error: 'Enter the date you signed, as DD/MM/YYYY.' });
