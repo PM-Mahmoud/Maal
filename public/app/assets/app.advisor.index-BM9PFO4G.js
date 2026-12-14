@@ -1,1 +1,0 @@
-import{u as o,ar as r,j as t,as as n}from"./index-BMPNf8ZD.js";function i(){const e=o(),{panel:s}=r.useSearch();return t.jsx(n,{variant:"page",openMemory:s==="personalise",activeId:null,onSelect:a=>{a&&e({to:"/app/advisor/$threadId",params:{threadId:a}})}})}export{i as component};
