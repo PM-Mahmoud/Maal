@@ -133,3 +133,26 @@ test('buildAssets turns accounts into will assets; super stays out of the will',
   assert.deepEqual(out.map((a) => [a.kind, a.inWill]), [['bank', true], ['savings', true], ['investments', true], ['property', true], ['vehicle', true], ['super', false]]);
   assert.equal(out[2].label, 'Share portfolio');
 });
+
+test('tidy wording: checks input, meters one AI use, returns a suggestion only', async () => {
+  const seen = [];
+  const deps = {
+    gateway: { hasRole: () => true, completeAs: async (role, msgs) => { seen.push([role, msgs[1].content]); return '"Please bury me quickly, following Islamic practice."'; } },
+    planLimits: { limitFor: () => 5, normalizePlan: (p) => p, upgradeMessage: () => 'Limit reached' },
+    usageDb: { incrementIfUnder: async () => 1 },
+    access: { forUser: async () => ({ plan: 'member' }) },
+    users: { findUserById: async (id) => ({ id }) },
+  };
+  let r = res();
+  await api.tidyHandler(req({ text: '   ' }), r, deps);
+  assert.equal(r.code, 400);
+  r = res();
+  await api.tidyHandler(req({ text: 'pls bury me quick islamic way' }), r, deps);
+  assert.equal(r.code, 200);
+  assert.equal(r.body.text, 'Please bury me quickly, following Islamic practice.');
+  assert.deepEqual(seen, [['cheap', 'pls bury me quick islamic way']]);
+  assert.match(api.TIDY_SYSTEM, /Do not add wishes/);
+  r = res();
+  await api.tidyHandler(req({ text: 'x' }), r, { ...deps, usageDb: { incrementIfUnder: async () => null } });
+  assert.equal(r.code, 402);
+});

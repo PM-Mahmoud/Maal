@@ -194,7 +194,61 @@ const signedUploadHandlers = [
 ];
 
 /** Mount on the /api router (above the generic /v1/:table handlers). */
+// POST /api/v1/estate/wishes/tidy { text } — plain-English tidy of the member's own
+// wishes (funeral or other). Suggests only; the member chooses whether to use it.
+// Counts as one HelloMaal AI message. The text is never logged.
+const TIDY_SYSTEM = [
+  'You tidy the wording of a person\'s own wishes for their will (funeral, burial and other wishes).',
+  'Rewrite the text in clear, plain Australian English. Fix spelling and grammar.',
+  'Keep every fact, name, place, time, religious and cultural detail exactly as given.',
+  'Do not add wishes, people, assets, amounts, conditions or legal clauses. Do not remove any wish.',
+  'Return only the rewritten text, with no preamble or quotation marks.',
+].join('\n');
+
+async function gateAiUse(req, res, deps = {}) {
+  const planLimits = deps.planLimits || require('../lib/plan-limits');
+  const usageDb = deps.usageDb || require('../db/usage');
+  const access = deps.access || require('./access');
+  const { findUserById } = deps.users || require('../db/users');
+  const feature = 'advisor_messages';
+  const plan = (await access.forUser(await findUserById(req.session.userId))).plan;
+  const limit = planLimits.limitFor(plan, feature);
+  const p = planLimits.normalizePlan(plan);
+  const deny = () => { res.status(402).json({ error: planLimits.upgradeMessage(plan, feature), code: 'usage_limit', trialEnded: p === 'free', upgrade: true, upgradeUrl: '/app/billing', feature, plan: p }); return false; };
+  if (limit <= 0) return deny();
+  try {
+    if ((await usageDb.incrementIfUnder(req.session.userId, feature, limit)) === null) return deny();
+  } catch (e) {
+    console.error('[estate] metering failed open:', safeError(e));
+  }
+  return true;
+}
+
+async function tidyHandler(req, res, deps = {}) {
+  const userId = uid(req, res); if (!userId) return;
+  const L = await willLib();
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!text) return res.status(400).json({ error: 'Write your wishes first.' });
+  if (text.length > L.TEXT_MAX) return res.status(400).json({ error: 'That’s too long to tidy.' });
+  const gateway = deps.gateway || require('./gateway');
+  if (!gateway.hasRole('cheap')) return res.status(503).json({ error: 'Tidy wording isn’t available right now.' });
+  try {
+    if (!(await gateAiUse(req, res, deps))) return;
+    const out = await gateway.completeAs('cheap', [
+      { role: 'system', content: TIDY_SYSTEM },
+      { role: 'user', content: text },
+    ], { maxTokens: 900, temperature: 0.2, timeoutMs: 20000 });
+    const tidy = String(typeof out === 'string' ? out : (out && out.text) || '').trim().replace(/^["“]|["”]$/g, '').slice(0, L.TEXT_MAX);
+    if (!tidy) return res.status(502).json({ error: 'Couldn’t tidy that. Your text is unchanged.' });
+    res.json({ text: tidy });
+  } catch (e) {
+    console.error('[estate] tidy failed:', safeError(e));
+    res.status(502).json({ error: 'Couldn’t tidy that. Your text is unchanged.' });
+  }
+}
+
 function mount(router) {
+  router.post('/v1/estate/wishes/tidy', (req, res) => tidyHandler(req, res));
   router.get('/v1/estate/will', getHandler);
   router.put('/v1/estate/will', saveHandler);
   router.delete('/v1/estate/will', deleteHandler);
@@ -205,4 +259,4 @@ function mount(router) {
   router.post('/v1/estate/documents/:key/signed', ...signedUploadHandlers);
 }
 
-module.exports = { mount, buildAssets, present, getHandler, saveHandler, createHandler, signedHandler, deleteHandler, documentHandler };
+module.exports = { mount, tidyHandler, TIDY_SYSTEM, buildAssets, present, getHandler, saveHandler, createHandler, signedHandler, deleteHandler, documentHandler };
