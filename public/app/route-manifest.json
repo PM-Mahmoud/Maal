@@ -2,6 +2,7 @@
   "source": "client/src/routeTree.gen.ts",
   "paths": [
     "/",
+    "/account-deleted",
     "/app",
     "/app/",
     "/app/accounts/",
