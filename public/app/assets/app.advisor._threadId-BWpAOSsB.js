@@ -1,1 +1,0 @@
-import{c8 as s,u as o,j as r,aZ as n}from"./index-CZCBW9xV.js";function d(){const{threadId:t}=s.useParams(),a=o();return r.jsx(n,{variant:"page",activeId:t,onSelect:e=>{a(e?{to:"/app/advisor/$threadId",params:{threadId:e}}:{to:"/app/advisor"})}})}export{d as component};
