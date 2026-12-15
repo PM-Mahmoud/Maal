@@ -35,6 +35,7 @@ before(async () => {
       updated_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now());`);
   await require('../migrations/1765000000000_user_otp_codes').up(pool);
   await require('../migrations/1766100000000_otp_pending_password').up(pool);
+  await require('../migrations/1766200000000_otp_code_purpose').up(pool);
 });
 
 test('20 concurrent redemptions of one code: exactly one succeeds and activates the pending password', async () => {
@@ -87,6 +88,46 @@ test('an expired code is not redeemable', async () => {
   const id = await mk('g@example.invalid');
   await users.setOtp(id, '999999', new Date(Date.now() - 1000));
   assert.equal(await users.consumeOtp('g@example.invalid', '999999'), null);
+});
+
+const guarded = { pendingPasswordHash: 'HASH-ATTACKER', purpose: 'signup', protectNonSignup: true };
+
+test('signup never replaces a live code unless it is a signup code (login, verify, settings and legacy NULL rows)', async () => {
+  for (const [n, purpose] of [['h', 'login'], ['j', 'verify'], ['k', 'settings'], ['l', null]]) {
+    const email = `${n}@example.invalid`;
+    const id = await mk(email);
+    assert.equal(await users.setOtp(id, '121212', exp(), { purpose }), true);
+    assert.equal(await users.setOtp(id, '343434', exp(), guarded), false, `${purpose} protected`);
+    assert.equal(await users.consumeOtp(email, '343434'), null);
+    await users.consumeOtp(email, '121212');
+    assert.equal((await row(id)).password_hash, null);
+  }
+});
+
+test('signup replaces an expired code and a live signup code', async () => {
+  const id = await mk('i@example.invalid');
+  await users.setOtp(id, '565656', new Date(Date.now() - 1000), { purpose: 'login' });
+  assert.equal(await users.setOtp(id, '787878', exp(), guarded), true);
+  assert.equal(await users.setOtp(id, '909090', exp(), { ...guarded, pendingPasswordHash: 'HASH-OWNER' }), true);
+  await users.consumeOtp('i@example.invalid', '909090');
+  assert.equal((await row(id)).password_hash, 'HASH-OWNER');
+});
+
+test('resend keeps the existing purpose, never labels signup, and demotes a signup row it does not keep', async () => {
+  const purposeOf = async (id) => (await pool.query('SELECT purpose, pending_password_hash AS p FROM user_otp_codes WHERE user_id = $1', [id])).rows[0];
+  const id = await mk('m@example.invalid');
+  await users.setOtp(id, '111000', exp(), { purpose: 'login' });
+  await users.setOtp(id, '111001', exp(), { resend: true, keepPending: true, purpose: 'verify' });
+  assert.equal((await purposeOf(id)).purpose, 'login');
+  const id2 = await mk('n@example.invalid');
+  await users.setOtp(id2, '222000', exp(), guarded);
+  await users.setOtp(id2, '222001', exp(), { resend: true, keepPending: true, purpose: 'verify' });
+  assert.deepEqual(await purposeOf(id2), { purpose: 'signup', p: 'HASH-ATTACKER' });
+  await users.setOtp(id2, '222002', exp(), { resend: true, purpose: 'verify' });
+  assert.deepEqual(await purposeOf(id2), { purpose: 'verify', p: null });
+  const id3 = await mk('o@example.invalid');
+  await users.setOtp(id3, '333000', exp(), { resend: true, purpose: 'verify' });
+  assert.equal((await purposeOf(id3)).purpose, 'verify');
 });
 
 test.after(async () => { await pool.end(); });

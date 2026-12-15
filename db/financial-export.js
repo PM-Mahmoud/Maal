@@ -37,7 +37,9 @@ async function loadFinancialExport(userId) {
       ORDER BY hm.household_id,hm.user_id`, [userId]
   )).rows;
   data.access_grants = (await pool.query(
-    `SELECT id,owner_user_id,grantee_email,grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at
+    `SELECT id,owner_user_id,grantee_email,
+            CASE WHEN status = 'active' THEN grantee_user_id END AS grantee_user_id,
+            role,scopes,status,expires_at,created_at,revoked_at
        FROM access_grants WHERE owner_user_id=$1 ORDER BY id`, [userId]
   )).rows;
   return data;

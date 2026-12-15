@@ -408,22 +408,26 @@ async function createGrant(ownerUserId, input) {
   const owner = (await pool.query('SELECT email FROM users WHERE id = $1', [ownerUserId])).rows[0];
   if (owner && normalizeEmail(owner.email) === grant.email) return null;
 
+  // Keep the pending recipient binding private until acceptance.
   return (await pool.query(
     `INSERT INTO access_grants
        (owner_user_id,grantee_email,grantee_user_id,role,scopes,expires_at)
      VALUES ($1,$2,(SELECT id FROM users WHERE LOWER(email) = $2),$3,$4,$5)
-     RETURNING id,owner_user_id,grantee_email,grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at`,
+     RETURNING id,owner_user_id,grantee_email,NULL::bigint AS grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at`,
     [ownerUserId, grant.email, grant.role, grant.scopes, grant.expiresAt]
   )).rows[0];
 }
 
 async function listGrants(ownerUserId) {
+  // A revoked row does not tell us whether the recipient accepted.
   return (await pool.query(
-    `SELECT g.id,g.owner_user_id,g.grantee_email,g.grantee_user_id,g.role,g.scopes,
+    `SELECT g.id,g.owner_user_id,g.grantee_email,
+            CASE WHEN g.status = 'active' THEN g.grantee_user_id END AS grantee_user_id,
+            g.role,g.scopes,
             g.status,g.expires_at,g.created_at,g.revoked_at,
             u.name AS grantee_name
        FROM access_grants g
-       LEFT JOIN users u ON u.id = g.grantee_user_id
+       LEFT JOIN users u ON u.id = g.grantee_user_id AND g.status = 'active'
       WHERE g.owner_user_id = $1
       ORDER BY g.created_at DESC`,
     [ownerUserId]
@@ -464,7 +468,7 @@ async function revokeGrant(ownerUserId, grantId) {
     `UPDATE access_grants
         SET status = 'revoked', revoked_at = NOW()
       WHERE id = $1 AND owner_user_id = $2 AND status <> 'revoked'
-      RETURNING id,owner_user_id,grantee_email,grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at`,
+      RETURNING id,owner_user_id,grantee_email,NULL::bigint AS grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at`,
     [grantId, ownerUserId]
   )).rows[0] || null;
 }
