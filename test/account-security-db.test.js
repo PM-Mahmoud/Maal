@@ -24,9 +24,13 @@ async function main() {
       password_hash TEXT, otp_code TEXT, otp_expires_at TIMESTAMPTZ, updated_at TIMESTAMPTZ
     )`);
     await require('../migrations/1750830000000_otp_brute_force').up(pool);
+    // Apply the OTP migrations in this schema; CI migrates public separately.
     await require('../migrations/1765000000000_user_otp_codes').up(pool);
+    await require('../migrations/1766100000000_otp_pending_password').up(pool);
+    await require('../migrations/1766200000000_otp_code_purpose').up(pool);
+    await require('../migrations/1766300000000_otp_pending_binding').up(pool);
     await pool.query("INSERT INTO users (id, password_hash, otp_attempts) VALUES (1, 'fixture', 4), (2, 'fixture', 4)");
-    await users.setOtp(1, '123456', new Date(Date.now() + 60000));
+    await users.setOtp(1, '123456', new Date(Date.now() + 60000), { purpose: 'settings' });
 
     // Pause the admitted fifth check while another credential check is queued
     // on the same account, and verify a separate account can still proceed.
