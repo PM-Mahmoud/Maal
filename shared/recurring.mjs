@@ -69,12 +69,24 @@ export function occurrencesBetween(startDay, cadence, from, to, max = 400) {
 
 /** First occurrence on or after `today` (rolls a stale next date forward). */
 export function rollForward(startDay, cadence, today = new Date()) {
-  let d = parseDay(startDay);
+  const d = parseDay(startDay);
   if (!d || !FREQUENCIES.includes(cadence)) return null;
   const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const anchor = d.getDate();
-  for (let guard = 0; d < t && guard < 5000; guard++) d = stepDate(d, cadence, anchor);
-  return isoDay(d);
+  if (!(d < t)) return isoDay(d);
+
+  if (cadence === "weekly" || cadence === "fortnightly") {
+    const interval = cadence === "weekly" ? 7 : 14;
+    // Compare calendar days, since local midnights can be 23 or 25 hours apart.
+    const calendarDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+    const periods = Math.ceil((calendarDay(t) - calendarDay(d)) / interval);
+    return isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + periods * interval));
+  }
+
+  const interval = cadence === "monthly" ? 1 : 12;
+  const elapsedMonths = (t.getFullYear() - d.getFullYear()) * 12 + t.getMonth() - d.getMonth();
+  const months = Math.floor(elapsedMonths / interval) * interval;
+  const candidate = addMonthsClamped(d, months);
+  return isoDay(candidate < t ? addMonthsClamped(d, months + interval) : candidate);
 }
 
 /** Average monthly cost of a schedule (weekly × 52 / 12, etc.). */
@@ -286,8 +298,10 @@ export function mergeRecurring(detected, rows, today = new Date()) {
     if (key && (dismissed.has(key) || replaced.has(key))) continue;
     auto.push({ ...d, id: `detected:${key || d.merchant}`, source: "detected", confirmed: Boolean(key && confirmed.has(key)) });
   }
-  const sortKey = (it) => rollForward(it.nextEstimate, it.cadence, today) || "9999-12-31";
-  return [...manual, ...auto].sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || String(a.merchant).localeCompare(String(b.merchant)));
+  return [...manual, ...auto]
+    .map((item) => ({ item, date: rollForward(item.nextEstimate, item.cadence, today) || "9999-12-31" }))
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.item.merchant).localeCompare(String(b.item.merchant)))
+    .map(({ item }) => item);
 }
 
 /** Suggest a kind for a picked transaction: credit → income, else subscription if it looks like one, else bill. */
