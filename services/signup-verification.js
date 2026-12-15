@@ -40,8 +40,14 @@ async function requestSignup(req, { email, name, password }) {
     const code = String(randomInt(100000, 1000000));
     // A repeat signup for a still-unverified address replaces both the code and
     // the pending password (null for a passwordless signup).
-    await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS), { pendingPasswordHash: passwordHash });
-    await sendOtpEmail(email, user.name, code);
+    // HEL-291: a signed-out signup must never displace any live code that is not a
+    // password-carrying signup code (a sign-in code the owner just asked for,
+    // a verification code, a legacy row) with one carrying a pending password. In that case
+    // nothing is written or emailed; the response below is unchanged.
+    const written = await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS), {
+      pendingPasswordHash: passwordHash, purpose: passwordHash ? 'signup' : 'verify', protectNonSignup: true,
+    });
+    if (written) await sendOtpEmail(email, user.name, code);
   }
 
   req.session.pendingEmail = email;
