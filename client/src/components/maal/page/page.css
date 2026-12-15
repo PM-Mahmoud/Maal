@@ -9,6 +9,9 @@
 .mp ::selection { background: var(--mh-badge); color: var(--mh-ink); }
 
 .mp-head { padding-bottom: 14px; }
+/* Pages that use the shared tab header keep its own padding (nav.css). */
+.mn-tabs.mp-head { padding-bottom: 0; }
+.mn-tabs-title.mp-title { margin-bottom: 8px; }
 .mp-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .mp-title { margin: 0; font-weight: 400; line-height: 1.2; }
 .mp-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
