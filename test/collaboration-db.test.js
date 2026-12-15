@@ -97,8 +97,32 @@ async function main() {
     const grant = await collaboration.createGrant(firstUser, {
       email: 'adviser@example.com', role: 'adviser', scopes: ['overview', 'documents'], expiresAt: '2099-01-01T00:00:00Z',
     });
+    const unregistered = await collaboration.createGrant(firstUser, {
+      email: 'unregistered@example.com', role: 'adviser',
+    });
+    const withdrawn = await collaboration.createGrant(firstUser, {
+      email: 'other@example.com', role: 'adviser',
+    });
+    for (const pending of [grant, unregistered, withdrawn]) {
+      assert.strictEqual(pending.status, 'pending');
+      assert.strictEqual(pending.grantee_user_id, null);
+    }
+    assert.strictEqual(grant.grantee_email, 'adviser@example.com');
+    assert.ok((await collaboration.listIncomingGrants(secondUser)).some(row => row.id === grant.id));
+    const revoked = await collaboration.revokeGrant(firstUser, withdrawn.id);
+    assert.strictEqual(revoked.status, 'revoked');
+    assert.strictEqual(revoked.grantee_user_id, null);
+    const outgoing = await collaboration.listGrants(firstUser);
+    assert.strictEqual(outgoing.length, 3);
+    for (const row of outgoing) {
+      assert.strictEqual(row.grantee_user_id, null);
+      assert.strictEqual(row.grantee_name, null);
+    }
     assert.equal(await collaboration.getReadAccess(secondUser, firstUser, 'overview'), null, 'pending grants do not grant access');
-    assert.ok(await collaboration.acceptGrant(grant.id, secondUser));
+    assert.strictEqual((await collaboration.acceptGrant(grant.id, secondUser)).grantee_user_id, secondUser);
+    const accepted = (await collaboration.listGrants(firstUser)).find(row => row.id === grant.id);
+    assert.strictEqual(accepted.grantee_user_id, secondUser);
+    assert.strictEqual(accepted.grantee_name, 'Adviser');
     assert.ok(await collaboration.getReadAccess(secondUser, firstUser, 'overview'));
     assert.equal(await collaboration.getReadAccess(secondUser, firstUser, 'transactions'), null, 'ungranted scopes stay blocked');
     assert.equal((await collaboration.getReadAccess(firstUser, firstUser, 'tax_export')).owner, true);
