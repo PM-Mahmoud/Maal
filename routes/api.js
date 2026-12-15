@@ -1,6 +1,7 @@
 // routes/api.js — JSON API for the React SPA
 const { safeError } = require('../lib/safe-log');
 const { clearSessionCookie } = require('../lib/session-cookie');
+const { isOwnOriginRequest } = require('../lib/security-headers');
 const express = require('express');
 const router = express.Router();
 const { findUserById } = require('../db/users');
@@ -1708,7 +1709,7 @@ async function s2CategorisedTransactions(userId) {
 // tested). The model (gateway 'cheap' role) only writes an explanation, which
 // lib/budget-wording.js strips of any number it didn't receive. Works with no
 // AI key and on the Free plan: the suggestion is returned without wording.
-// When the wording is generated it uses one Ask Maal message from the plan.
+// Generating wording requires same-origin intent and uses one Ask Maal message.
 // ?wording=0 skips the model (e.g. when the user only re-opens the builder).
 // → { suggestion, wording: { summary, why[] } | null, wording_status }
 router.get('/v1/budgets/suggestion', async (req, res) => {
@@ -1726,7 +1727,11 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
 
   let wording = null;
   let wordingStatus = 'skipped';
-  if (suggestion.enoughData && req.query.wording !== '0') {
+  // Only the dashboard request may spend a credit. Express also sends HEAD
+  // through GET handlers, and Fetch Metadata 'none' allows direct navigation.
+  if (suggestion.enoughData && req.query.wording !== '0'
+      && req.method === 'GET' && req.get('Sec-Fetch-Site') !== 'none'
+      && isOwnOriginRequest(req)) {
     const gateway = require('../services/gateway');
     if (!gateway.hasRole('cheap')) wordingStatus = 'unavailable';
     else {
@@ -1756,7 +1761,7 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
       }
     }
   }
-  res.json({ suggestion, wording, wording_status: wordingStatus });
+  res.set('Cache-Control', 'no-store').json({ suggestion, wording, wording_status: wordingStatus });
 });
 
 // ─── Transactions depth: categories, rules, subscriptions (PR 6) ───────────
