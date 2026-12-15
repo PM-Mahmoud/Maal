@@ -7,6 +7,9 @@
 const { safeError } = require('../lib/safe-log');
 const gate = require('../lib/waitlist-gate');
 const waitlistDb = require('../db/waitlist');
+const users = require('../db/users');
+const referrals = require('./referrals');
+const referralDb = require('../db/referrals');
 
 const NOT_INVITED_MESSAGE =
   'HelloMaal is invite-only for now, and this email hasn’t been invited yet. Join the waitlist and we’ll email you when your spot opens.';
@@ -22,16 +25,27 @@ async function findEntry(email) {
 // `referralCode` (from the session after a friend's /r/<code> link) acts as an
 // invite: a valid, not-used-up code that isn't the person's own lets them in
 // even while the waitlist gate is on (services/referrals.js validInvite).
-async function canSignUp(email, referralCode) {
-  if (!gate.isGateOn()) return true;
-  if (gate.canCreateAccount(await findEntry(email))) return true;
-  if (!referralCode) return false;
+async function signupAccess(email, referralCode) {
+  if (!gate.isGateOn() || gate.canCreateAccount(await findEntry(email))) return { referral: null };
+  if (!referralCode) return null;
   try {
-    return !!(await require('./referrals').validInvite(referralCode, email));
+    const referral = await referrals.validInvite(referralCode, email);
+    return referral ? { referral } : null;
   } catch (e) {
     console.error('[waitlist] referral invite check failed:', safeError(e));
-    return false;
+    return null;
   }
+}
+
+async function createSignupUser(req, account, access) {
+  if (access.referral) {
+    const user = await referralDb.createReferredUser(access.referral, account);
+    if (user) delete req.session.referralCode;
+    return user;
+  }
+  const user = await users.createUser(account);
+  await referrals.onSignup(req, user);
+  return user;
 }
 
 // Best-effort: flip the waitlist row to 'joined' once the account exists.
@@ -44,4 +58,4 @@ async function recordJoined(email) {
   }
 }
 
-module.exports = { canSignUp, recordJoined, NOT_INVITED_MESSAGE };
+module.exports = { signupAccess, createSignupUser, recordJoined, NOT_INVITED_MESSAGE };

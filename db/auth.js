@@ -11,10 +11,9 @@ const pool = require('./pool');
 
 // ─── Session store (Postgres-backed) ─────────────────────────────────────
 
-const session = require('express-session');
-const PgSessionStore = require('connect-pg-simple')(session);
+const { RevocableSessionStore } = require('./sessions');
 
-const sessionStore = new PgSessionStore({
+const sessionStore = new RevocableSessionStore({
   pool,
   tableName: 'session',
   createTableIfMissing: true,

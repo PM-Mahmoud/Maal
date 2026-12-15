@@ -10,7 +10,7 @@ export type Usage = {
   paid: boolean;
   paywalled: boolean;
   trial: { active: boolean; endsAt: string | null; daysLeft: number } | null;
-  offer: { firstYear: string; renewal: string; line: string };
+  offer: { month: string; year: string; line: string };
   period: string; // 'YYYY-MM'
   resetsOn: string; // 'YYYY-MM-DD'
   features: Record<string, UsageFeature>;

@@ -67,7 +67,7 @@
   background: var(--hs-card); border: 1px solid var(--hs-line); border-radius: 10px;
   font-size: 17px; line-height: 26px; color: var(--hs-ink);
 }
-.pp-control:focus-within { border: 2px solid var(--hs-focus); padding: 0 15px; }
+.pp-control:focus-within { border-color: var(--hs-ink); }
 .pp-control.is-error { border: 2px solid var(--hs-negative); padding: 0 15px; }
 .pp-control input, .pp-control textarea {
   flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; padding: 0;
@@ -78,7 +78,6 @@
 .pp-affix { color: var(--hs-ink-2); font-size: 15px; }
 .pp-control-sm { font-size: 15px; line-height: 22px; }
 .pp-control-area { height: auto; align-items: stretch; padding: 14px 16px; }
-.pp-control-area:focus-within { padding: 13px 15px; }
 .pp-control-area textarea { min-height: 112px; resize: vertical; }
 .pp-hint { font-size: 13px; line-height: 18px; color: var(--hs-ink-2); }
 .pp-error { font-size: 13px; line-height: 18px; color: var(--hs-negative); }

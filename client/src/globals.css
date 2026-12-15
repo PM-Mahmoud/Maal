@@ -276,6 +276,14 @@ a:focus:not(:focus-visible), button:focus:not(:focus-visible), input:focus:not(:
 select:focus:not(:focus-visible), textarea:focus:not(:focus-visible), [tabindex]:focus:not(:focus-visible) {
   outline: none;
 }
+/* Text fields (15 Dec 2026, Mahmoud): no focus ring or glow box around
+   typing fields. A text field matches :focus-visible on every click, so the
+   ring above showed for mouse users too. The cue is the field's own 1px
+   border turning ink (each component sets border-color on focus). */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
 
 /* ============================================================
    HelloMaal design system: shared rules (launch Stage 1, 14 Dec 2026).
