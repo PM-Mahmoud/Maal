@@ -16,7 +16,7 @@ const {
   markEmailVerified,
 } = require('../db/users');
 const otpLockoutDb = require('../db/otp-lockout');
-const { hashIp, lockMessage } = require('../lib/otp-lockout');
+const { hashIp } = require('../lib/otp-lockout');
 
 const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
@@ -304,6 +304,9 @@ router.get('/verify-email', (req, res) => {
   renderOtp(req, res, { email, error: null });
 });
 
+// A public failure must not reveal whether an account or its attempt limits exist.
+const OTP_VERIFICATION_ERROR = 'We couldn’t verify that code. Check your latest email or try again later.';
+
 router.post('/verify-email', otpLimiter, async (req, res) => {
   const { email, code } = req.body;
   if (!email || !code) {
@@ -317,14 +320,14 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   if (userForLock) {
     const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(getIp(req)));
     if (!reserved.allowed) {
-      return renderOtp(req, res, { email, error: lockMessage(reserved.retryAt) });
+      return renderOtp(req, res, { email, error: OTP_VERIFICATION_ERROR });
     }
   }
 
   const user = await findUserByOtp(email, code.trim());
   if (!user) {
     if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
-    return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
+    return renderOtp(req, res, { email, error: OTP_VERIFICATION_ERROR });
   }
 
   if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
