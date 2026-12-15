@@ -105,7 +105,12 @@ async function onRenewalPaid(userId) {
 async function removeRenewalDiscount(stripe, subscriptionId) {
   const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['discounts'] });
   const keep = (sub.discounts || [])
-    .filter((d) => d && typeof d === 'object' && !(d.coupon && d.coupon.id === RENEWAL_COUPON_ID))
+    .filter((d) => {
+      if (!d || typeof d !== 'object') return false;
+      const coupon = d.source?.coupon;
+      const couponId = typeof coupon === 'string' ? coupon : coupon?.id;
+      return couponId !== RENEWAL_COUPON_ID;
+    })
     .map((d) => ({ discount: d.id }));
   await stripe.subscriptions.update(subscriptionId, { discounts: keep.length ? keep : '' });
 }
