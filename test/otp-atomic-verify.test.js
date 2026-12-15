@@ -57,7 +57,7 @@ users.recordLogin = async () => {};
 users.resetFailedAttempts = async () => {};
 require('../db/otp-lockout').reserveOtpAttempt = async () => ({ allowed: true });
 require('../db/otp-lockout').clearOtpFailures = async () => {};
-waitlist.canSignUp = async () => true;
+waitlist.signupAccess = async () => ({ referral: null });
 waitlist.recordJoined = async () => {};
 referrals.onSignup = async () => {};
 otpEmail.sendOtpEmail = async (email, name, code) => { sentCodes.push(code); };
