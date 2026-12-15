@@ -235,6 +235,26 @@ test('watch tool intent requires an explicit request to monitor a financial cond
   assert.equal(radarTool.watchPrompt('Watch this for me'), '');
 });
 
+test('watch parsing preserves command boundaries and the cleaned prompt limit', () => {
+  assert.equal(radarTool.watchPrompt(' Please /WATCH –  RBA rates?! '), 'RBA rates');
+  assert.equal(radarTool.watchPrompt('Watch\tRBA\nrates\tfor me!?'), 'RBA\nrates');
+  assert.equal(radarTool.watchPrompt('Watch RBA rates for me tomorrow'), null);
+  assert.equal(radarTool.watchPrompt('Watch for RBA rates for me?'), 'RBA rates for me');
+  assert.equal(radarTool.watchPrompt('Watch for me.'), 'me');
+  assert.equal(radarTool.watchPrompt('/watchlist RBA rates'), null);
+  assert.equal(radarTool.watchPrompt('Watch'), null);
+  const prompt = 'a'.repeat(600);
+  assert.equal(radarTool.watchPrompt(`/watch: ${prompt}!`), prompt);
+  assert.equal(radarTool.watchPrompt(`/watch: ${prompt}a!`), '');
+  assert.equal(radarTool.watchPrompt(`/watch: ${'a'.repeat(49000)}`), '');
+});
+
+test('watch parsing stays fast on a long whitespace run that is not a valid command', () => {
+  const started = Date.now();
+  assert.equal(radarTool.watchPrompt(`watch ${' '.repeat(1500)}x`), null);
+  assert.ok(Date.now() - started < 300, 'watch command parsing must stay linear');
+});
+
 test('a native watch tool uses the request account and never implicitly enables external notifications', async () => {
   const original = { list: radarDb.listRadars, create: radarDb.createRadarIfUnderActiveLimit };
   const recorded = [];
