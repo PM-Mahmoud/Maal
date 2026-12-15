@@ -1,0 +1,1 @@
+class i extends Error{constructor(r){super(r),this.name="UsageLimitError"}}function s(e,r){if(e!==402||(r==null?void 0:r.code)!=="usage_limit")return null;const t=typeof r.error=="string"?r.error.trim():"";return new i(t||"You’ve reached your plan’s usage limit.")}export{i as U,s as u};

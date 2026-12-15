@@ -7,6 +7,18 @@ import { fetchMaalScore, type MaalScore } from "@/lib/maalScore";
 import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { getBudgets, getSpendingSettings } from "../spending/settings/api";
 import { buildHomeAccounts, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
+import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
+import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
+
+export type HomeGoal = {
+  id: string;
+  name: string;
+  category?: string | null;
+  target_amount: number | string;
+  current_amount: number | string;
+  target_date?: string | null;
+  created_at?: string | null;
+};
 
 export type Txn = {
   id?: string | number;
@@ -27,6 +39,9 @@ export type HomeEstimates = {
 export type HomeData = {
   name: string;
   accounts: HomeAccount[];
+  /** Accounts the member left out of net worth (Accounts tab). */
+  hiddenAccounts: HomeAccount[];
+  goals: HomeGoal[] | null;
   hasAssetOrLiabilityRows: boolean;
   investmentRows: Array<Record<string, any>>;
   snapshots: Snapshot[];
@@ -35,7 +50,7 @@ export type HomeData = {
   estimates: HomeEstimates | null;
   budget: HomeBudgetSummary | null;
   /** Sections that failed to load (never silently shown as $0). */
-  errors: { accounts?: boolean; history?: boolean; transactions?: boolean; score?: boolean; estimates?: boolean; budget?: boolean };
+  errors: { goals?: boolean; accounts?: boolean; history?: boolean; transactions?: boolean; score?: boolean; estimates?: boolean; budget?: boolean };
   loading: boolean;
   refreshedAt: Date | null;
 };
@@ -63,7 +78,7 @@ async function fetchVisibleEquity(): Promise<Array<Record<string, any>>> {
   }
 }
 
-async function loadAccounts() {
+export async function loadAccounts() {
   const [results, equity] = await Promise.all([
     Promise.all(TABLES.map(([, table]) => supabase.from(table).select("*"))) as Promise<TableResult[]>,
     fetchVisibleEquity(),
@@ -78,6 +93,7 @@ async function loadAccounts() {
   rows.other = [...rows.other, ...equity];
   return {
     accounts: buildHomeAccounts(rows),
+    hiddenAccounts: buildHomeAccounts(rows, { hidden: true }),
     hasAssetOrLiabilityRows: Object.values(rows).some((table) => table.length > 0),
     investmentRows: rows.investments,
     failed,
@@ -96,13 +112,13 @@ async function fetchHomeEstimates(): Promise<HomeEstimates> {
 /** Everything the Home page reads, from the existing endpoints. */
 export function useHomeData() {
   const [data, setData] = useState<HomeData>({
-    name: "", accounts: [], hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], score: null, estimates: null, budget: null,
+    name: "", accounts: [], hiddenAccounts: [], goals: null, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], score: null, estimates: null, budget: null,
     errors: {}, loading: true, refreshedAt: null,
   });
 
   const load = useCallback(async () => {
     setData((d) => ({ ...d, loading: true }));
-    const [userRes, profRes, accRes, snapRes, txnRes, scoreRes, estimateRes, budgetRes, settingsRes] = await Promise.allSettled([
+    const [userRes, profRes, accRes, snapRes, txnRes, scoreRes, estimateRes, budgetRes, settingsRes, goalsRes] = await Promise.allSettled([
       supabase.auth.getUser(),
       fetchProfile(),
       loadAccounts(),
@@ -112,6 +128,7 @@ export function useHomeData() {
       fetchHomeEstimates(),
       getBudgets(),
       getSpendingSettings(),
+      listGoals(),
     ]);
     const prof = profRes.status === "fulfilled" ? profRes.value : null;
     const email = userRes.status === "fulfilled" ? userRes.value.data?.user?.email : "";
@@ -128,6 +145,8 @@ export function useHomeData() {
     setData({
       name: prof?.display_name || (email ? email.split("@")[0] : ""),
       accounts: acc?.accounts ?? [],
+      hiddenAccounts: acc?.hiddenAccounts ?? [],
+      goals: goalsRes.status === "fulfilled" ? (goalsRes.value as HomeGoal[]) : [],
       hasAssetOrLiabilityRows: acc?.hasAssetOrLiabilityRows ?? false,
       investmentRows: acc?.investmentRows ?? [],
       snapshots: snapRes.status === "fulfilled" ? snapRes.value : [],
@@ -136,6 +155,7 @@ export function useHomeData() {
       score: scoreRes.status === "fulfilled" ? scoreRes.value : null,
       estimates: estimateRes.status === "fulfilled" ? estimateRes.value : null,
       errors: {
+        goals: goalsRes.status === "rejected",
         accounts: !acc || acc.failed,
         history: snapRes.status === "rejected",
         transactions: txnRes.status === "rejected",
@@ -149,6 +169,12 @@ export function useHomeData() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  // Add account / account settings changed something: reload balances.
+  useEffect(() => {
+    const onChange = () => { void load(); };
+    window.addEventListener(ACCOUNTS_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(ACCOUNTS_CHANGED_EVENT, onChange);
+  }, [load]);
 
   return { ...data, reload: load };
 }

@@ -5,7 +5,7 @@ const { EventEmitter } = require('node:events');
 const { postWebhook } = require('../lib/webhook-http');
 const {
   normaliseScopes, validateRuleInput, validateWebhookUrl, signWebhook,
-  verifyWebhook, evaluateRule, encryptWebhookSecret, decryptWebhookSecret,
+  verifyWebhook, evaluateRule, encryptWebhookSecret, decryptWebhookSecret, MAX_RULE_ACTION_BYTES,
 } = require('../lib/extensibility');
 const { createExtensibilityService, resolvePrincipal, principalHasScope } = require('../services/extensibility');
 
@@ -34,6 +34,14 @@ const rule = validateRuleInput({
 assert.equal(evaluateRule(rule, { data: { amount: 100 } }), true);
 assert.equal(evaluateRule(rule, { data: { amount: 99 } }), false);
 assert.throws(() => validateRuleInput({ ...rule, action: {} }), /title is required/);
+const boundaryAction = { title: 'Review', data: { note: '' } };
+const availableBytes = MAX_RULE_ACTION_BYTES - Buffer.byteLength(JSON.stringify(boundaryAction));
+boundaryAction.data.note = 'é'.repeat(Math.floor(availableBytes / 2)) + 'x'.repeat(availableBytes % 2);
+assert.doesNotThrow(() => validateRuleInput({ ...rule, action: boundaryAction }));
+assert.throws(() => validateRuleInput({
+  ...rule, action: { ...boundaryAction, data: { note: boundaryAction.data.note + 'é' } },
+}), /at most 4096 bytes/);
+
 
 const signed = signWebhook('{"ok":true}', 'secret', '1700000000');
 assert.equal(verifyWebhook('{"ok":true}', signed, 'secret', '1700000000'), true);
@@ -84,7 +92,7 @@ assert.equal(verifyWebhook('{"ok":true}', signed, 'wrong', '1700000000'), false)
   const deliveries = [];
   const claimedRuns = new Set();
   const store = {
-    listRules: async () => [
+    listDispatchRules: async () => [
       { id: 7, active: true, event_type: 'data.updated', condition_path: 'data.amount', condition: { operator: 'gte', value: 100 }, action_type: 'notification', action: { title: 'Large update', body: 'Review the update.' } },
     ],
     createNotification: async (...args) => { notifications.push(args); return { id: 11 }; },
@@ -125,6 +133,23 @@ assert.equal(verifyWebhook('{"ok":true}', signed, 'wrong', '1700000000'), false)
   assert.equal(duplicate.webhooksSkipped, 1);
   assert.equal(notifications.length, 1);
   assert.equal(requests.length, 1);
+
+  // The run payload also consumes the event's byte budget, independently of
+  // the individual action limit. Stop before writing an over-budget run.
+  const claimedIds = [];
+  const budgetService = createExtensibilityService({ store: {
+    ...store,
+    listDispatchRules: async () => [
+      { ...rule, id: 1, action: { title: 'Legacy', body: 'é'.repeat(2048) } },
+      ...[2, 3, 4].map(id => ({ ...rule, id })),
+    ],
+    listActiveWebhooks: async () => [],
+    createRuleRun: async (_userId, id) => { claimedIds.push(id); return { id }; },
+  } });
+  const bounded = await budgetService.publishEvent(42, 'data.updated', { amount: 125, summary: 'x'.repeat(18 * 1024) });
+  assert.deepEqual(claimedIds, [2, 3]);
+  assert.equal(bounded.rulesTriggered, 2);
+  assert.equal(bounded.rulesSkipped, 2);
 
   console.log('✓ extensibility validates scopes, rules and signatures and dispatches idempotent events');
 })().catch((error) => { console.error(error); process.exit(1); });

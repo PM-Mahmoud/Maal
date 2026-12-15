@@ -59,3 +59,41 @@
   .hm-site .wc-h1 { font-size: 32px; line-height: 36px; }
   .hm-site .wc-h1-sm { font-size: 30px; line-height: 36px; }
 }
+
+/* ── Page 34: Refer friends (501:371) + You're all set (501:555) ───── */
+.wc-label { font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); margin-bottom: -12px; }
+.wc-card { margin: 0; padding: 16px 20px; border-radius: 16px; background: var(--hs-card); border: 1px solid var(--hs-line); box-shadow: var(--hs-shadow-card); }
+.wc-rows { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.wc-rows li, .wc-row-link { display: flex; gap: 12px; align-items: center; }
+.wc-row-link { margin: -6px -8px; padding: 6px 8px; border-radius: 10px; }
+.wc-row-link:hover { background: var(--hs-muted); }
+.wc-row-icon { flex: none; display: inline-flex; padding: 9px; border-radius: 10px; background: var(--hs-muted); color: var(--hs-accent); }
+.wc-rows strong { display: block; font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
+.wc-rows span:not(.wc-row-icon) { display: block; font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
+.wc-invite { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.wc-invite-h { font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
+.wc-link-row { display: flex; gap: 8px; }
+.wc-link {
+  flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px;
+  background: var(--hs-muted); color: var(--hs-ink); font: 400 15px/22px var(--hs-sans);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all;
+}
+.wc-copy {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  background: var(--hs-card); border: 1px solid var(--hs-line-strong); color: var(--hs-ink); font: 500 15px/22px var(--hs-sans);
+}
+.wc-copy:hover { background: var(--hs-muted); }
+.wc-copy:disabled { cursor: default; color: var(--hs-ink-3); }
+.wc-segs { display: flex; gap: 6px; }
+.wc-segs span { flex: 1; height: 4px; border-radius: 2px; background: var(--hs-line); }
+.wc-segs span.on { background: var(--hs-accent); }
+.wc-invite-note { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
+.hm-site .wc-text-btn {
+  align-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px;
+  background: none; cursor: pointer; font: 500 15px/22px var(--hs-sans); color: var(--hs-accent);
+}
+.wc-text-btn:hover { background: var(--hs-muted); }
+.wc-fine { margin-top: -8px; text-align: center; font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
+.wc-fine a { color: var(--hs-accent); text-decoration: underline; text-underline-offset: 3px; }
+.wc-done-tile { align-self: flex-start; display: inline-flex; padding: 12px; border-radius: 10px; background: var(--hs-tint); color: var(--hs-accent); }
+.wc-done-tile + .wc-eyebrow { margin-top: -4px; }

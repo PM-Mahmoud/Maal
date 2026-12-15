@@ -9,6 +9,8 @@ import { RANGES, ago, day, getHistory, getHolding, mwKeys, pct, price, tone, typ
 import { Skel, StarButton, SymbolLogo } from "./parts";
 import { useWatchlist } from "./useWatchlist";
 import "@/components/maal/home/home.css";
+import "@/components/maal/home/home-page.css";
+import "@/components/maal/invest/investments.css";
 import "./market-watch.css";
 
 const COUNTRY: Record<string, string> = { AU: "Australia", US: "United States", GB: "United Kingdom", NZ: "New Zealand", CA: "Canada", JP: "Japan", CN: "China", DE: "Germany", NL: "Netherlands" };
@@ -40,7 +42,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
   const points = hist.data?.points ?? [];
 
   return (
-    <div className="mh mw">
+    <div className="mh hp iv mw">
       <div className="mh-page">
         <Link to="/app/invest/market-watch" className="mw-back"><ArrowLeft aria-hidden />Market watch</Link>
         <div className="mw-hd-head">
@@ -56,8 +58,8 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
         {h.isError ? (
           <p className="mw-err" style={{ marginTop: 18 }}>This holding couldn’t be loaded. Try again a little later.</p>
         ) : (
-          <div className="mh-grid">
-            <div className="mh-col">
+          <div className="iv-grid iv-grid--side iv-top">
+            <div className="iv-col">
               <HomeCard label="Price" labelId="mw-price-label"
                 actions={<AskSparkButton label={`Ask HelloMaal about ${sym}`} question={`Explain what ${d?.profile?.name || sym} (${sym}) does and what usually moves its share price. General information only, from an Australian investor's point of view.`} />}>
                 {h.isLoading ? <Skel h={40} w="40%" /> : d?.quote ? (
@@ -80,9 +82,9 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                     <span data-tone={tone(hist.data.changePercent)}>{pct(hist.data.changePercent)}</span> over the {RANGE_LABEL[range]} (daily closes)
                   </p>
                 )}
-                <div className="mh-ranges" role="group" aria-label="Chart range">
+                <div className="iv-ranges" role="group" aria-label="Chart range">
                   {RANGES.map((r) => (
-                    <button key={r} type="button" className="mh-range" data-active={r === range} aria-pressed={r === range} onClick={() => setRange(r)}>{r}</button>
+                    <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)}>{r}</button>
                   ))}
                 </div>
               </HomeCard>
@@ -116,7 +118,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
               </HomeCard>
             </div>
 
-            <aside className="mh-col" aria-label={`Your position and about ${sym}`}>
+            <aside className="iv-col" aria-label={`Your position and about ${sym}`}>
               <HomeCard label="Your position" labelId="mw-pos-label">
                 {h.isLoading ? <Skel h={60} /> : d?.position ? (
                   <>

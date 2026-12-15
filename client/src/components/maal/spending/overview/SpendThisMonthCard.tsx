@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronDown, LineChart } from "lucide-react";
 import { monthCumulative, shiftMonth } from "../../../../../../shared/spending-overview.mjs";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
@@ -46,24 +45,23 @@ export function SpendThisMonthCard({
   return (
     <HomeCard label="Spend this month" labelId="so-spend-label" className="so-spend"
       actions={<>
-        <div className="so-seg" role="group" aria-label="Chart or calendar">
-          <button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Show chart" title="Chart"><LineChart aria-hidden /></button>
-          <button type="button" aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="Show calendar" title="Calendar"><CalendarDays aria-hidden /></button>
-        </div>
+        <button type="button" className="sp-iconbtn" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Show chart" title="Chart"><LineChart aria-hidden /></button>
+        <button type="button" className="sp-iconbtn" aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="Show calendar" title="Calendar"><CalendarDays aria-hidden /></button>
         <AskSparkButton label="Ask HelloMaal about this month's spending"
           question={`How is my spending tracking in ${name} compared with ${cmpName}? Anything I should watch?`} />
       </>}>
       <div className="so-spend-top">
         <div>
           {loading ? <div className="mh-skel" style={{ width: 120, height: 38 }} /> : (
-            <p className={error ? "mh-big" : "mh-big mh-amount"}>{error ? "—" : aud(current.total)}</p>
+            <p className={error ? "sp-num-xl" : "sp-num-xl mh-amount"}>{error ? "—" : aud(current.total)}</p>
           )}
-          {view === "chart" && !empty && <p className="so-legend"><i className="so-dot" aria-hidden />{name}</p>}
+          {view === "chart" && !empty && (
+            <p className="so-legend"><span><i className="so-dot" aria-hidden />{name}</span><span><i className="so-dash-key" aria-hidden />{cmpName}</span></p>
+          )}
         </div>
         {view === "chart" && !empty && !error && (
           <label className="so-select">
             <span className="sr-only">Compare with</span>
-            <i className="so-dash" aria-hidden />
             <select value={compareBack} onChange={(e) => setCompareBack(Number(e.target.value))}>
               {[1, 2, 3].map((k) => {
                 const ym = shiftMonth(year, month, k);
@@ -78,11 +76,7 @@ export function SpendThisMonthCard({
       {error ? (
         <p className="mh-muted mh-small mt-4 mb-0">Your transactions couldn’t load right now. Try again shortly.</p>
       ) : empty ? (
-        <div className="mh-empty">
-          <p className="mh-serif-title" style={{ fontSize: 22 }}>See how your month is tracking</p>
-          <p className="mt-2">Connect your everyday bank account and HelloMaal will chart your spending day by day.</p>
-          <Link to="/app/accounts/connect" className="mh-btn-ink mt-4">Connect a bank</Link>
-        </div>
+        <p className="sp-muted sp-small mt-4 mb-0">No spending yet this month. Your chart fills in as transactions come in.</p>
       ) : view === "chart" ? (
         <SpendChart current={current.cumulative} compare={compare.cumulative} budget={budget}
           loading={loading} privacy={privacy} label={`Cumulative spending in ${name} compared with ${cmpName}`} />
@@ -149,18 +143,18 @@ function SpendChart({ current, compare, budget, loading, privacy, label }: {
             <line x1="0" x2={W} y1={geo.budgetY} y2={geo.budgetY} className="so-budget-line" vectorEffect="non-scaling-stroke" />
           )}
           {geo.cmp && <path d={geo.cmp} className="so-cmp-line" vectorEffect="non-scaling-stroke" />}
-          {geo.area && <path d={geo.area} fill={`url(#so-fill-${gid})`} />}
+          {geo.area && <path d={geo.area} className="so-area" fill={`url(#so-fill-${gid})`} />}
           {geo.line && <path d={geo.line} className="so-cur-line" vectorEffect="non-scaling-stroke" />}
         </svg>
         {geo.budgetY !== null && (
-          <span className="so-budget-tag mh-amount" style={{ top: `${(geo.budgetY / H) * 100}%` }}>{audCompact(budget)} Budget</span>
+          <span className="so-budget-tag mh-amount" style={{ top: `${(geo.budgetY / H) * 100}%` }}>{audCompact(budget)} budget</span>
         )}
         {geo.cmpDot && <i className="so-end so-end--cmp" style={{ left: `${geo.cmpDot.left}%`, top: `${geo.cmpDot.top}%` }} aria-hidden />}
         {geo.dot && <i className="so-end" style={{ left: `${geo.dot.left}%`, top: `${geo.dot.top}%` }} aria-hidden />}
       </div>
       <div className="so-xaxis" aria-hidden>
         {ticks.map((d) => (
-          <span key={d} style={{ left: `${((d - 1) / Math.max(1, days - 1)) * 100}%` }}>{String(d).padStart(2, "0")}</span>
+          <span key={d} style={{ left: `${((d - 1) / Math.max(1, days - 1)) * 100}%` }}>{d}</span>
         ))}
       </div>
     </figure>

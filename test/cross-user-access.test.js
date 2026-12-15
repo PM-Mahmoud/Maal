@@ -26,7 +26,7 @@ const VICTIM_ROW = {
   name: 'VICTIM-SECRET house deposit', target_amount: '50000', current_amount: '1000', source_type: 'manual',
 };
 
-const PER_USER_TABLES = /\b(vault_files|transactions|transaction_\w+|goals)\b/;
+const PER_USER_TABLES = /\b(vault_files|vault_folders|transactions|transaction_\w+|goals)\b/;
 let statements = [];   // every data statement the handlers ran
 let unscoped = [];     // statements on per-user tables with no owner predicate
 let victimRowsTouched = 0;
@@ -91,6 +91,10 @@ function assertNothingLeaked(out, label) {
 const NOT_FOUND_ROUTES = [
   ['get', '/v1/vault/:id'],
   ['post', '/v1/vault/:id/extract'],
+  ['patch', '/v1/vault/:id', { filename: 'Mine now' }],
+  ['patch', '/v1/vault/:id', { folderId: null }],
+  ['patch', '/v1/vault/folders/:id', { name: 'Mine now' }],
+  ['delete', '/v1/vault/folders/:id'],
   ['get', '/v1/transactions/:id/detail'],
   ['patch', '/v1/transactions/:id/category', { category_group: 'Other', category: null }],
   ['patch', '/v1/transactions/:id/meta', { hidden: true }],

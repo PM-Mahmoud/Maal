@@ -39,7 +39,8 @@ async function extractText(buffer, mime, filename) {
 function clean(s) {
   return String(s || '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
-    .replace(/[ \t]+\n/g, '\n')
+    // Consume the whole run even without a newline, so matching never retries its suffixes.
+    .replace(/[ \t]+\n?/g, (run) => (run.endsWith('\n') ? '\n' : run))
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .slice(0, 100000); // hard cap so one giant doc can't bloat the row

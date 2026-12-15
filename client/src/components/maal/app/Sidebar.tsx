@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ArrowUp, PanelLeft, Sparkles } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { MaalMark } from "@/components/maal/MaalMark";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { SIDEBAR, itemActive, type NavItem } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
 

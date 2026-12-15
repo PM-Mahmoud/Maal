@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  Bell, BriefcaseBusiness, Calculator, CalendarDays, ChartLine, CircleCheck, CircleDollarSign, Copy, CreditCard, Gem,
+  Bell, Bitcoin, BriefcaseBusiness, Calculator, CalendarDays, ChartLine, CircleCheck, CircleDollarSign, Copy, CreditCard, Gem,
   HandCoins, Info, Landmark, Link2, Lock, PiggyBank, RefreshCw, Scale, Sparkles, Wallet,
 } from "lucide-react";
 import {
-  calculateZakat, GOLD_KARATS, nextZakatDate, NISAB_GRAMS, nisabRatioLabel, SILVER_PURITIES, SUPER_PRESERVATION_AGE, toNumber,
+  calculateZakat, GOLD_KARATS, nextZakatDate, NISAB_GRAMS, nisabRatioLabel, SILVER_PURITIES, SUPER_ESTIMATE_PERCENT, SUPER_PRESERVATION_AGE, toNumber,
   type ZakatInput, type ZakatItem, type ZakatResult,
 } from "../../../../../shared/zakat.mjs";
 import { PageHeader } from "@/components/maal/page/PageHeader";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { getMetalPrices, getPrefill, saveRecord, type MetalPrices, type Prefill } from "./api";
 import { aud, audWhole, grams, niceDate, pct, priceDate, todayIso } from "./format";
 import { Choice, Field, ItemRow, Note, RadioCards, Section, ZkDialog } from "./parts";
@@ -24,7 +24,8 @@ type State = {
   gold: { by: "weight" | "value"; grams: Str; karat: number; value: Str };
   silver: { by: "weight" | "value"; grams: Str; purity: number; value: Str };
   shares: Group & { holding: "investor" | "trader"; proxy: "estimate" | "known"; knownPercent: Str };
-  super: Group & { method: "withdrawable" | "leave_out"; withdrawable: Str };
+  crypto: Group;
+  super: Group & { method: "estimate" | "full" | "withdrawable" | "leave_out"; withdrawable: Str };
   business: Str; owed: Str;
   debts: Group;
   nisabMetal: "silver" | "gold"; yearBasis: "lunar" | "gregorian";
@@ -39,7 +40,8 @@ const initial = (): State => ({
   gold: { by: "weight", grams: "", karat: 22, value: "" },
   silver: { by: "weight", grams: "", purity: 925, value: "" },
   shares: { ...emptyGroup(), holding: "investor", proxy: "estimate", knownPercent: "" },
-  super: { ...emptyGroup(), method: "leave_out", withdrawable: "" },
+  crypto: emptyGroup(),
+  super: { ...emptyGroup(), method: "estimate", withdrawable: "" },
   business: "", owed: "",
   debts: emptyGroup(),
   nisabMetal: "silver", yearBasis: "lunar",
@@ -55,7 +57,7 @@ function loadDraft(): State | null {
 /** The calculator's inputs in the shape shared/zakat.mjs reads. */
 export function toInput(s: State, live: boolean): ZakatInput {
   return {
-    zakatDate: s.zakatDate, cash: s.cash, gold: s.gold, silver: s.silver, shares: s.shares, super: s.super,
+    zakatDate: s.zakatDate, cash: s.cash, gold: s.gold, silver: s.silver, shares: s.shares, crypto: s.crypto, super: s.super,
     business: s.business, owed: s.owed, debts: s.debts, nisabMetal: s.nisabMetal, yearBasis: s.yearBasis,
     goldPrice: s.goldPrice, silverPrice: s.silverPrice, priceSource: live ? "live" : "entered",
   };
@@ -99,18 +101,19 @@ export function ZakatPage() {
       ...cur,
       cash: pick.cash ? { ...cur.cash, items: items(p.cash) } : cur.cash,
       shares: pick.shares ? { ...cur.shares, items: items(p.shares) } : cur.shares,
+      crypto: pick.crypto && p.crypto?.length ? { ...cur.crypto, items: items(p.crypto) } : cur.crypto,
       super: pick.super ? { ...cur.super, items: items(p.super) } : cur.super,
       debts: pick.debts ? { ...cur.debts, items: items(p.debts) } : cur.debts,
       filledAt: todayIso(),
     }));
-    setOpen((o) => ({ ...o, cash: true, shares: !!(pick.shares && p.shares.length), super: !!(pick.super && p.super.length) }));
+    setOpen((o) => ({ ...o, cash: true, shares: !!(pick.shares && p.shares.length), crypto: !!(pick.crypto && p.crypto?.length), super: !!(pick.super && p.super.length) }));
     setDialog(null);
   };
 
-  const toggleItem = (g: "cash" | "shares" | "super" | "debts", key: string) =>
+  const toggleItem = (g: "cash" | "shares" | "crypto" | "super" | "debts", key: string) =>
     setS((cur) => ({ ...cur, [g]: { ...cur[g], items: cur[g].items.map((i) => (i.key === key ? { ...i, included: i.included === false } : i)) } }));
 
-  const goldLine = line("gold"), silverLine = line("silver"), sharesLine = line("shares"), superLine = line("super");
+  const goldLine = line("gold"), silverLine = line("silver"), sharesLine = line("shares"), cryptoLine = line("crypto"), superLine = line("super");
   const sectionRight = (cents: number | null | undefined, entered: boolean) =>
     !entered ? "Add" : cents === null ? "Needs a price" : audWhole(cents ?? 0);
   const tone = (entered: boolean) => (entered ? "value" : "add") as "value" | "add";
@@ -197,7 +200,7 @@ export function ZakatPage() {
                   <Field label="Resale value" prefix="A$" value={s.gold.value} onChange={(v) => set("gold", { ...s.gold, value: v })}
                     hint="Ask a jeweller what they would pay for it today." />
                 )}
-                <Note icon={Scale}>Hanafi scholars count all gold, including jewellery you wear. The other three schools leave out jewellery you wear regularly. Follow your scholar’s view.</Note>
+                <Note icon={Scale}>Most scholars leave out jewellery you wear regularly, so you can leave it out. Hanafi scholars count it. Count jewellery you only wear on special occasions to be safe.</Note>
               </Section>
 
               <Section id="zk-silver" icon={CircleDollarSign} title="Silver" sub="Jewellery, coins and bars"
@@ -256,6 +259,19 @@ export function ZakatPage() {
                 <p className="zk-hint">You pay zakat on your share of each company’s cash, money owed to it and stock for sale. Holdings are assumed to be halal.</p>
               </Section>
 
+              <Section id="zk-crypto" icon={Bitcoin} title="Crypto" sub="Bitcoin, Ethereum and other coins"
+                right={sectionRight(cryptoLine.cents, cryptoLine.entered)} rightTone={tone(cryptoLine.entered)}
+                open={!!open.crypto} onToggle={() => toggle("crypto")}>
+                {s.crypto.items.map((i) => (
+                  <ItemRow key={i.key} icon={Bitcoin} label={i.label} sub={i.sub || ""} amount={aud(Math.round(Number(i.amount) * 100))}
+                    included={i.included !== false} onToggle={() => toggleItem("crypto", i.key)} />
+                ))}
+                <Field label={s.crypto.items.length ? "Other crypto" : "Market value of your crypto"} prefix="A$"
+                  value={s.crypto.extra} onChange={(v) => set("crypto", { ...s.crypto, extra: v })}
+                  hint="Use the price on your zakat date, across every exchange and wallet." />
+                <Note icon={Info}>Coins you can buy and sell on an exchange count at their full market value, however long you plan to hold them. Tokens you hold only to use a service, like utility or governance tokens, don’t count.</Note>
+              </Section>
+
               <Section id="zk-super" icon={PiggyBank} title="Super" sub="Your super fund balance"
                 right={superLine.method === "leave_out" ? (superLine.entered ? "Left out" : "Add") : sectionRight(superLine.cents, superLine.entered)}
                 rightTone={superLine.entered ? "value" : "add"}
@@ -269,6 +285,8 @@ export function ZakatPage() {
                 )}
                 <RadioCards label="How should we count your super?" value={s.super.method} onChange={(v) => set("super", { ...s.super, method: v })}
                   options={[
+                    { value: "estimate", title: `Count ${SUPER_ESTIMATE_PERCENT}% of the balance`, text: "For super invested in shares, like most balanced and growth options." },
+                    { value: "full", title: "Count the full balance", text: "For super held in cash." },
                     { value: "withdrawable", title: "Count what I can withdraw now", text: "Zakat on what you could take out today, after tax." },
                     { value: "leave_out", title: "Leave it out for now", text: "Until you reach preservation age and can access it." },
                   ]} />
@@ -277,7 +295,7 @@ export function ZakatPage() {
                     onChange={(v) => set("super", { ...s.super, withdrawable: v })}
                     hint="Before preservation age most people can’t withdraw super, so this is usually A$0. Your fund can tell you the figure." />
                 )}
-                <Note icon={Lock}>Super is usually locked until your preservation age ({SUPER_PRESERVATION_AGE}). Scholars differ on zakat for money you can’t reach yet, so choose the view your scholar follows.</Note>
+                <Note icon={Lock}>Super counts like a long-term share holding, even though it’s usually locked until your preservation age ({SUPER_PRESERVATION_AGE}). Property funds and defined benefit super don’t count until you receive them.</Note>
               </Section>
 
               <Section id="zk-business" icon={BriefcaseBusiness} title="Business assets" sub="Business cash, stock for sale, money customers owe"
@@ -388,7 +406,10 @@ function SelectField({ label, value, onChange, options }: { label: string; value
 function lineNote(l: ZakatResult["lines"][number], r: ZakatResult): string | null {
   if (l.key === "gold" || l.key === "silver") return l.by === "value" ? "Resale value" : l.pureGrams != null ? `${grams(l.pureGrams)} pure` : null;
   if (l.key === "shares") return l.percent === null ? "Needs a %" : `${audWhole(l.totalCents ?? 0)} × ${l.percent}%`;
-  if (l.key === "super") return l.method === "leave_out" ? "Left out until preservation age" : "What you can withdraw now";
+  if (l.key === "crypto") return "Full market value";
+  if (l.key === "super") return l.method === "leave_out" ? "Left out until preservation age"
+    : l.method === "withdrawable" ? "What you can withdraw now"
+    : `${audWhole(l.balanceCents ?? 0)} × ${l.percent}%`;
   void r;
   return null;
 }
@@ -410,7 +431,7 @@ function Summary({ r, s, onSave, onReset, onHow, inSheet }: { r: ZakatResult; s:
       `× Zakat rate: ${pct(r.ratePercent)} (${r.yearBasis === "lunar" ? "lunar year" : "Gregorian year"})`,
       `= Zakat due: ${r.status === "above" ? aud(r.dueCents) : r.status === "below" ? "A$0.00 (below nisab)" : "—"}`,
       "",
-      "Method: AAOIFI Shariah Standard No. 35. An estimate, not a fatwa. Ask a qualified scholar about your situation.",
+      "Nisab and rates: AAOIFI Shariah Standard No. 35. An estimate, not a fatwa. Ask a qualified scholar about your situation.",
     ];
     try { await navigator.clipboard.writeText(rows.join("\n")); toast.success("Copied your calculation."); }
     catch { toast.error("Couldn’t copy. Select the breakdown and copy it instead."); }
@@ -495,7 +516,7 @@ function AskCard() {
     <div className="mp-card zk-ask">
       <p className="zk-ask-title"><Sparkles aria-hidden />Not sure what counts?</p>
       <p className="zk-sum-text">Ask HelloMaal AI about zakat on your super, shares or gold.</p>
-      <button type="button" className="mh-btn-outline zk-btn zk-btn--outline" onClick={() => openAdvisorPopup({ question: "How does zakat work on super, shares and gold in Australia?" })}>
+      <button type="button" className="mh-btn-outline zk-btn zk-btn--outline" onClick={() => openAdvisorPopup({ question: "How does zakat work on super, shares, crypto and gold in Australia?" })}>
         <Sparkles aria-hidden />Ask about zakat
       </button>
     </div>
@@ -507,7 +528,7 @@ function AskCard() {
 function PrefillDialog({ open, onClose, onApply }: { open: boolean; onClose: () => void; onApply: (p: Prefill, pick: Record<string, boolean>) => void }) {
   const [p, setP] = useState<Prefill | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [pick, setPick] = useState<Record<string, boolean>>({ cash: true, shares: true, super: true, debts: true });
+  const [pick, setPick] = useState<Record<string, boolean>>({ cash: true, shares: true, crypto: true, super: true, debts: true });
   useEffect(() => {
     if (!open) return;
     setP(null); setErr(null);
@@ -517,6 +538,7 @@ function PrefillDialog({ open, onClose, onApply }: { open: boolean; onClose: () 
   const groups = p ? ([
     { k: "cash", icon: Wallet, title: "Cash and bank", sub: `${p.cash.length} account${p.cash.length === 1 ? "" : "s"}`, list: p.cash },
     { k: "shares", icon: ChartLine, title: "Shares and ETFs", sub: `${p.shares.length} holding${p.shares.length === 1 ? "" : "s"}`, list: p.shares },
+    { k: "crypto", icon: Bitcoin, title: "Crypto", sub: `${(p.crypto ?? []).length} holding${(p.crypto ?? []).length === 1 ? "" : "s"} · full market value`, list: p.crypto ?? [] },
     { k: "super", icon: PiggyBank, title: "Super", sub: `${p.super.length} fund${p.super.length === 1 ? "" : "s"} · you choose how it counts`, list: p.super },
     { k: "debts", icon: CreditCard, title: "Debts due now", sub: p.debts.map((d) => d.label).join(", ") || "None", list: p.debts },
   ] as const).filter((g) => g.list.length) : [];
@@ -545,7 +567,7 @@ function PrefillDialog({ open, onClose, onApply }: { open: boolean; onClose: () 
           ))}
         </div>
       )}
-      <p className="zk-hint">Gold, silver, business assets and money owed to you aren’t in your accounts, so you add those yourself.{p?.left.length ? ` Crypto isn’t in the calculator yet, so it isn’t included.` : ""}</p>
+      <p className="zk-hint">Gold, silver, business assets and money owed to you aren’t in your accounts, so you add those yourself.{p?.left.length ? ` Property doesn’t count unless you bought it to sell, so it isn’t included.` : ""}</p>
     </ZkDialog>
   );
 }
@@ -575,7 +597,7 @@ function SilverDialog({ open, onClose, goldPrice, silverPrice }: { open: boolean
 function HowDialog({ open, onClose, r }: { open: boolean; onClose: () => void; r: ZakatResult }) {
   const steps = [
     ["Pick your zakat date", "Add up what you own on that day, once every lunar year (the hawl)."],
-    ["Add what counts", "Cash, gold, silver, shares, business assets, money owed to you, and super if you choose to count it. Your home, car and personal things don’t count."],
+    ["Add what counts", "Cash, gold, silver, shares, crypto, super, business assets and money owed to you. Your home, car and personal things don’t count."],
     ["Take off debts due now", "Bills and debts due now, and up to 12 months of repayments on longer loans."],
     ["Check against the nisab", "If what’s left is at or above the nisab (silver 595 g or gold 85 g), zakat is due."],
     ["Work out the zakat", "2.5% on a lunar year, or 2.577% on a Gregorian year, which is about 11 days longer."],
@@ -595,7 +617,7 @@ function HowDialog({ open, onClose, r }: { open: boolean; onClose: () => void; r
           <p className="zk-box-strong mh-amount">({aud(r.ownCents)} − {aud(r.debtsCents)}) × {pct(r.ratePercent)} = {aud(r.rawDueCents)}{r.status === "below" ? ", but you’re below the nisab, so none is due" : ""}</p>
         ) : <p className="zk-box-strong">Add what you own to see your numbers.</p>}
       </div>
-      <p className="zk-hint">Based on AAOIFI Shariah Standard No. 35 (Zakah). The people who can receive zakat are named in the Qur’an (9:60). Scholars differ on super, shares and jewellery, so ask a qualified scholar about your situation.</p>
+      <p className="zk-hint">Based on AAOIFI Shariah Standard No. 35 (Zakah). The people who can receive zakat are named in the Qur’an (9:60). Crypto counts at full market value. Long-term shares and super invested in shares count at 25%. Ask a qualified scholar about your situation.</p>
     </ZkDialog>
   );
 }

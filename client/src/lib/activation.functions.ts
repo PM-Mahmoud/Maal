@@ -3,8 +3,8 @@
 
 import { fetchPortfolio } from "@/lib/portfolio";
 import { fetchProfile } from "@/lib/profile";
-import { listGoals } from "@/lib/goals.functions";
-import { listVault } from "@/lib/vault.functions";
+import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
+import { listFiles as listVault } from "@/components/maal/vault/api";
 
 export type ActivationStep = {
   id: string;
@@ -40,9 +40,9 @@ export async function getActivation(): Promise<Activation> {
   const profileDone = !!profile && (profile.completed_onboarding || profile.annual_income > 0);
 
   const steps: ActivationStep[] = [
-    { id: "profile", label: "Complete your profile", done: profileDone, to: "/app/onboarding" },
-    { id: "asset", label: "Add your first asset", done: hasAsset, to: "/app/assets" },
-    { id: "liability", label: "Add a liability", done: hasLiability, to: "/app/assets" },
+    { id: "profile", label: "Complete your profile", done: profileDone, to: "/app/settings/financial-profile" },
+    { id: "asset", label: "Add your first asset", done: hasAsset, to: "/app/accounts/connect" },
+    { id: "liability", label: "Add a liability", done: hasLiability, to: "/app/accounts/connect" },
     { id: "goal", label: "Set a financial goal", done: hasGoal, to: "/app/goals" },
     { id: "doc", label: "Upload a document to your Vault", done: hasDoc, to: "/app/vault" },
   ];

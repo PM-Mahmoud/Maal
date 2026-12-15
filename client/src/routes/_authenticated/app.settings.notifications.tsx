@@ -1,26 +1,19 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { NotificationsInbox } from "@/components/maal/notifications/NotificationsInbox";
-import { NotificationPrefs } from "@/components/maal/notifications/NotificationPrefs";
-import { SettingsPanel, useSettingsBack } from "@/components/maal/notifications/SettingsPanel";
+import { useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { OPEN_NOTIFICATIONS_EVENT } from "@/components/maal/app/SettingsMenu";
 
+// Notifications is a drawer now (gear → Notifications, Figma page 33
+// 491:1840). Old links open the drawer over Settings.
 export const Route = createFileRoute("/_authenticated/app/settings/notifications")({
-  component: NotificationsPage,
+  component: OpenNotifications,
 });
 
-/** Account menu → Notifications: the inbox, plus which emails Maal sends you. */
-function NotificationsPage() {
-  const back = useSettingsBack();
-  return (
-    <div className="mh mh-page mt-page">
-      <h1 className="sr-only">Notifications</h1>
-      <div className="mt-stack">
-        <SettingsPanel label="Notifications" labelId="mt-inbox" onBack={back}>
-          <NotificationsInbox />
-        </SettingsPanel>
-        <SettingsPanel label="Email and alerts" labelId="mt-prefs">
-          <NotificationPrefs />
-        </SettingsPanel>
-      </div>
-    </div>
-  );
+function OpenNotifications() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    void navigate({ to: "/app/settings/profile", replace: true }).then(() => {
+      window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_EVENT, { detail: { tab: "inbox" } }));
+    });
+  }, [navigate]);
+  return null;
 }
