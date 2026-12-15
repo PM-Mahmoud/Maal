@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Link } from "@tanstack/react-router";
+import { advisorDraftKey, supabaseAuth } from "@/integrations/api";
 import {
   AlertCircle, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronUp, CircleCheck, Copy, Hourglass,
   LayoutDashboard, LoaderCircle, Lock, Mic, RefreshCw, Sparkles, Square, ThumbsDown, ThumbsUp,
@@ -37,7 +38,6 @@ export const TRY_ASKING = [
   "How does First Home Super Saver work?",
 ];
 
-const DRAFT_KEY = (id: string) => `maal_draft_${id}`;
 type Progress = Partial<Record<AdvisorStage, "active" | "done">>;
 
 function stepCopy(stage: AdvisorStage, done: boolean) {
@@ -331,6 +331,12 @@ export function Conversation({
   const limit = useAiLimit();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [loaded, setLoaded] = useState(threadId === null);
+  // Drafts are keyed by account, and the composer opens only once the server has
+  // confirmed this account can read the chat, so a stale or foreign draft is
+  // never shown or sent.
+  const canCompose = useRef(threadId === null);
+  const draftKeyRef = useRef<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(threadId === null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress>({});
@@ -357,13 +363,27 @@ export function Conversation({
   useEffect(() => {
     const gen = ++genRef.current;
     setMessages([]); setFailure(null); setLoadError(null); setProgress({});
-    if (!threadId) { setLoaded(true); setInput(""); return; }
-    setLoaded(false);
-    try { setInput(localStorage.getItem(DRAFT_KEY(threadId)) || ""); } catch { /* storage unavailable */ }
-    getThreadMessages({ threadId }).then((rows) => {
+    draftKeyRef.current = null;
+    if (!threadId) { canCompose.current = true; setComposerOpen(true); setLoaded(true); setInput(""); return; }
+    canCompose.current = false; setComposerOpen(false);
+    setLoaded(false); setInput("");
+    const { data: { subscription } } = supabaseAuth.onAuthStateChange((_event, session) => {
       if (genRef.current !== gen) return;
+      if (session && draftKeyRef.current === advisorDraftKey(String(session.user.id), threadId)) return;
+      // Signed out, or a different account signed in: drop everything in flight.
+      genRef.current++; canCompose.current = false; draftKeyRef.current = null;
+      abortRef.current?.abort(); abortRef.current = null;
+      setMessages([]); setInput(""); setBusy(false); setComposerOpen(false); setLoaded(false);
+    });
+    Promise.all([supabaseAuth.getSession(), getThreadMessages({ threadId })]).then(([{ data: { session } }, rows]) => {
+      if (genRef.current !== gen) return;
+      if (!session) throw Object.assign(new Error("Not signed in"), { status: 401 });
+      const key = advisorDraftKey(String(session.user.id), threadId);
+      draftKeyRef.current = key;
       setMessages(rows as Msg[]);
       setInsight(!!(rows[0] as Msg | undefined)?.context);
+      try { setInput(localStorage.getItem(key) || ""); } catch { /* storage unavailable */ }
+      canCompose.current = true; setComposerOpen(true);
       setLoaded(true);
       const pending = rows.length === 0 ? takeAutosend(threadId) : null;
       if (pending) { submit(pending.question, pending.context); return; }
@@ -373,14 +393,16 @@ export function Conversation({
       setLoaded(true);
       setLoadError(e?.status === 404 ? "This chat no longer exists." : "Couldn’t load this chat. Check your connection and try again.");
     });
-    return () => { genRef.current++; abortRef.current?.abort(); abortRef.current = null; setBusy(false); };
+    return () => { subscription.unsubscribe(); genRef.current++; canCompose.current = false; abortRef.current?.abort(); abortRef.current = null; setBusy(false); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId]);
 
   function onInput(v: string) {
+    if (!canCompose.current) return;
     setInput(v);
-    if (!threadId) return;
-    try { if (v) localStorage.setItem(DRAFT_KEY(threadId), v); else localStorage.removeItem(DRAFT_KEY(threadId)); } catch { /* ignore */ }
+    const key = draftKeyRef.current;
+    if (!threadId || !key) return;
+    try { if (v) localStorage.setItem(key, v); else localStorage.removeItem(key); } catch { /* ignore */ }
   }
 
   // New chat: create it, then the chat view sends the question.
@@ -410,12 +432,12 @@ export function Conversation({
 
   async function submit(text: string, context?: AiContext | null) {
     const q = text.trim();
-    if (!q || busy || !threadId) return;
+    if (!q || busy || !threadId || !canCompose.current) return;
     if (limit.reached) return;
     const gen = genRef.current;
     const history = msgsRef.current.filter((m) => !m.stopped).map((m) => ({ role: m.role, content: m.content }));
     setFailure(null); setInput("");
-    try { localStorage.removeItem(DRAFT_KEY(threadId)); } catch { /* ignore */ }
+    try { if (draftKeyRef.current) localStorage.removeItem(draftKeyRef.current); } catch { /* ignore */ }
     if (context) setInsight(true);
     setMessages((m) => [...m, { role: "user", content: q, context: context ?? undefined }]);
     setProgress({});
@@ -474,7 +496,7 @@ export function Conversation({
       </div>
       <div className="ai-composer-dock">
         {!empty && <div aria-hidden className="ai-fade" />}
-        <Composer
+        {composerOpen && <Composer
           value={input}
           onChange={onInput}
           onSubmit={() => (threadId ? submit(input) : begin(input))}
@@ -483,7 +505,7 @@ export function Conversation({
           placeholder={messages.length ? "Ask a follow-up…" : "Ask HelloMaal anything…"}
           inputRef={inputRef}
           autoFocus={autoFocus}
-        />
+        />}
       </div>
     </div>
   );
