@@ -163,7 +163,7 @@ button.cr-row:hover { background: var(--cr-hover); }
   border: 1px solid var(--cr-line-strong); border-radius: 10px; padding: 7px 11px 6px;
   background: var(--cr-surface);
 }
-.cr-field:focus-within { border-color: var(--cr-ink); box-shadow: 0 0 0 1px var(--cr-ink); }
+.cr-field:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .cr-field input:focus-visible, .cr-field select:focus-visible { outline: none; }
 .cr-field-label { font-size: 11.5px; color: var(--cr-muted); }
 .cr-field input, .cr-field select {
