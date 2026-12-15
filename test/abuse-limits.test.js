@@ -75,6 +75,23 @@ test('exports and statement imports are rate limited', () => {
   assert.ok(handlersFor(api, 'get', '/v1/data-export').includes(limiters.dataExportLimiter));
 });
 
+test('data portability is limited, audited and same-origin gated like the other exports', () => {
+  const api = require('../routes/api');
+  const { requireSameOriginIntent } = require('../lib/security-headers');
+  for (const method of ['get', 'post']) {
+    const handlers = handlersFor(api, method, '/v1/data-portability');
+    assert.ok(handlers.includes(limiters.dataExportLimiter), `${method} lacks dataExportLimiter`);
+    assert.ok(handlers.includes(limiters.attachTokenPrincipal), `${method} lacks attachTokenPrincipal`);
+    assert.equal(handlers.length, 5 - (method === 'post' ? 1 : 0), `${method} middleware chain`);
+  }
+  assert.ok(handlersFor(api, 'get', '/v1/data-portability').includes(requireSameOriginIntent));
+  // The gate refuses a cross-site navigation before any export work starts.
+  let status;
+  const res = { status(code) { status = code; return this; }, type() { return this; }, send() {} };
+  requireSameOriginIntent({ get: (h) => (h === 'Sec-Fetch-Site' ? 'cross-site' : undefined) }, res, () => assert.fail('passed'));
+  assert.equal(status, 403);
+});
+
 test('the waitlist form is rate limited', () => {
   const waitlist = require('../routes/waitlist');
   assert.ok(handlersFor(waitlist, 'post', '/').includes(limiters.formLimiter));
