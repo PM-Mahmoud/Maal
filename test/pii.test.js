@@ -90,6 +90,14 @@ test('a card or tax file number that looks like a run of years is still removed'
   assert.strictEqual(redactIdentifiers('card 2012 2013 2014 2017'), 'card [number]'); // four groups of four is a card layout
 });
 
+test('a dollar sign or cents do not shield a card or tax file number', () => {
+  assert.strictEqual(redactIdentifiers('$4111111111111111'), '$[number]');
+  assert.strictEqual(redactIdentifiers('4111111111111111.00'), '[number].00');
+  assert.strictEqual(redactIdentifiers('$123456782'), '$[number]');
+  assert.strictEqual(redactIdentifiers('$ 987654321'), '$ [number]');
+  assert.strictEqual(redactIdentifiers('$1250000000 and 1250000000.50'), '$1250000000 and 1250000000.50');
+});
+
 test('the FY constants prompt is unchanged by redaction', () => {
   const { buildConstantsPrompt } = require('../lib/au-constants');
   const constants = buildConstantsPrompt();
