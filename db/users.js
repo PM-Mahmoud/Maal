@@ -162,16 +162,26 @@ module.exports = {
 // pending password goes with the code it was issued with.
 //   opts.pendingPasswordHash: bcrypt hash to hold until this code is redeemed.
 //   opts.keepPending: resend of the same signup code, keep the existing hash.
-async function setOtp(userId, code, expiresAt, { pendingPasswordHash = null, keepPending = false } = {}) {
-  await pool.query(
-    `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at, pending_password_hash)
-     VALUES ($1, $2, $3, NOW(), $4)
+//   opts.purpose: what the code is for ('signup' | 'login' | 'settings').
+//   opts.protectLivePurposes: purposes whose live (unexpired) code must not be
+//     replaced by this write, decided in the same statement as the write.
+// Returns true when the code was written, false when a protected live code was
+// left untouched.
+async function setOtp(userId, code, expiresAt, {
+  pendingPasswordHash = null, keepPending = false, purpose = null, protectLivePurposes = [],
+} = {}) {
+  const result = await pool.query(
+    `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at, pending_password_hash, purpose)
+     VALUES ($1, $2, $3, NOW(), $4, $6)
      ON CONFLICT (user_id) DO UPDATE SET
        code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_at = NOW(),
        pending_password_hash = CASE WHEN $5::boolean THEN user_otp_codes.pending_password_hash
-                                    ELSE EXCLUDED.pending_password_hash END`,
-    [userId, hashOtp(code), expiresAt, keepPending ? null : pendingPasswordHash, !!keepPending]
+                                    ELSE EXCLUDED.pending_password_hash END,
+       purpose = EXCLUDED.purpose
+     WHERE NOT (user_otp_codes.expires_at > NOW() AND user_otp_codes.purpose = ANY($7::text[]))`,
+    [userId, hashOtp(code), expiresAt, keepPending ? null : pendingPasswordHash, !!keepPending, purpose, protectLivePurposes]
   );
+  return result.rowCount === 1;
 }
 
 // Atomic single-use redemption: ONE statement deletes the live code and applies

@@ -35,6 +35,7 @@ before(async () => {
       updated_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now());`);
   await require('../migrations/1765000000000_user_otp_codes').up(pool);
   await require('../migrations/1766100000000_otp_pending_password').up(pool);
+  await require('../migrations/1766200000000_otp_code_purpose').up(pool);
 });
 
 test('20 concurrent redemptions of one code: exactly one succeeds and activates the pending password', async () => {
@@ -87,6 +88,22 @@ test('an expired code is not redeemable', async () => {
   const id = await mk('g@example.invalid');
   await users.setOtp(id, '999999', new Date(Date.now() - 1000));
   assert.equal(await users.consumeOtp('g@example.invalid', '999999'), null);
+});
+
+test('a live sign-in code is not replaced by a protected-purpose signup write; an expired one is', async () => {
+  const id = await mk('h@example.invalid');
+  assert.equal(await users.setOtp(id, '121212', exp(), { purpose: 'login' }), true);
+  const guarded = { pendingPasswordHash: 'HASH-ATTACKER', purpose: 'signup', protectLivePurposes: ['login', 'settings'] };
+  assert.equal(await users.setOtp(id, '343434', exp(), guarded), false);
+  assert.equal(await users.consumeOtp('h@example.invalid', '343434'), null);
+  assert.deepEqual(await row(id), { password_hash: null, email_verified: false });
+  await users.consumeOtp('h@example.invalid', '121212');
+  assert.equal((await row(id)).password_hash, null, 'the sign-in code carried no password');
+  const id2 = await mk('i@example.invalid');
+  await users.setOtp(id2, '565656', new Date(Date.now() - 1000), { purpose: 'login' });
+  assert.equal(await users.setOtp(id2, '787878', exp(), guarded), true);
+  await users.consumeOtp('i@example.invalid', '787878');
+  assert.equal((await row(id2)).password_hash, 'HASH-ATTACKER');
 });
 
 test.after(async () => { await pool.end(); });
