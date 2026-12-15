@@ -79,7 +79,8 @@ async function getExtras(userId, ids) {
   }
   for (const s of splits.rows) {
     const k = String(s.transaction_id);
-    empty.splits.set(k, [...(empty.splits.get(k) || []), mapSplit(s)]);
+    if (!empty.splits.has(k)) empty.splits.set(k, []);
+    empty.splits.get(k).push(mapSplit(s));
   }
   return empty;
 }
