@@ -41,7 +41,7 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
       return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil };
     },
     resetOtpAttempts: async (id) => { log('resetOtpAttempts', [id]); state.attempts = 0; state.lockedUntil = null; },
-    setPasswordHash: async (id, hash) => { log('setPasswordHash', [id]); state.password_hash = hash; },
+    setPasswordHash: async (id, hash) => { log('setPasswordHash', [id]); state.password_hash = hash; return 9; },
   };
 }
 
@@ -207,9 +207,9 @@ test('2FA change signs out the other devices of the same user only', async () =>
 
 async function postPassword(router, userId, body) {
   let out;
-  await withServer(router, userId, async ({ base }) => {
+  await withServer(router, userId, async ({ base, session }) => {
     const r = await fetch(base.replace('/2fa', '/password'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    out = { status: r.status, json: await r.json() };
+    out = { status: r.status, json: await r.json(), session };
   });
   return out;
 }
@@ -238,6 +238,7 @@ test('change password: success re-hashes, resets attempts and signs out other de
   assert.strictEqual(ok.status, 200);
   assert.strictEqual(users.state.password_hash, 'hash:NewPass-123');
   assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
+  assert.strictEqual(ok.session.credentialVersion, 9, 'this browser keeps its session at the new credential version');
   assert.ok(users.state.calls.filter((c) => c.name === 'setPasswordHash').every((c) => c.args[0] === 7));
 });
 

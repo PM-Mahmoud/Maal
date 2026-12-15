@@ -20,11 +20,12 @@ let issuedCodes, sentCodes, notices, cleared;
 beforeEach(() => { issuedCodes = []; sentCodes = []; notices = []; cleared = []; });
 
 users.findUserByEmail = async (email) => byEmail.get(email) || null;
-users.consumeOtp = async (email, code, { passwordUserId = null } = {}) => {
+users.consumeOtp = async (email, code, { passwordUserId = null, passwordCredentialVersion = null } = {}) => {
   const user = code === CODE ? byEmail.get(email) || null : null;
   if (!user) return null;
   cleared.push(user.id);
-  if (user.two_factor_enabled && passwordUserId !== user.id) return { twoFactorBlocked: true };
+  // Mirrors the SQL: the password step must name this user at the current version.
+  if (user.two_factor_enabled && (passwordUserId !== user.id || passwordCredentialVersion !== user.credential_version)) return { twoFactorBlocked: true };
   return { user };
 };
 users.setOtp = async (userId) => { issuedCodes.push(userId); };
