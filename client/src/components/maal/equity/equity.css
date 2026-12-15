@@ -38,7 +38,7 @@
 .eq-company-name { margin: 14px 0 8px; font-size: 22px; font-weight: 400; color: var(--mh-ink); }
 .eq-facts { display: flex; flex-wrap: wrap; gap: 6px 32px; margin: 0; font-size: 14px; color: var(--mh-muted); }
 .eq-facts > div { display: inline-flex; align-items: center; gap: 6px; }
-.eq-facts dd { margin: 0; color: var(--mh-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.eq-facts dd { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--mh-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .eq-values { display: grid; grid-template-columns: 1fr auto auto; gap: 16px 48px; padding: 18px 20px 20px; }
 .eq-value-label { margin: 0; font-size: 14px; color: var(--mh-muted); display: inline-flex; align-items: center; gap: 6px; }
 .eq-value { margin: 4px 0 2px; font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
