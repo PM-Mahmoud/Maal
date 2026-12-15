@@ -25,9 +25,14 @@ async function run() {
   fs.writeFileSync(shell, '<script>theme()</script><script type="module" crossorigin src="/assets/a.js"></script><noscript></noscript>');
 
   const app = express();
+  app.set('trust proxy', 1); // Match server.js for HTTPS behind the proxy.
   sec.applySecurityHeaders(app);
   app.get('/page', (req, res) => res.send(res.locals.cspNonce));
   app.post('/write', express.urlencoded({ extended: false }), (req, res) => res.send('ok'));
+  app.post(['/login', '/verify-email'], (req, res) => res.sendStatus(204));
+  const api = express.Router();
+  api.post('/auth/login', (req, res) => res.sendStatus(204));
+  app.use('/api', api);
   app.get('/shell', (req, res) => sec.sendShell(res, shell));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -106,6 +111,28 @@ async function run() {
       for (const [extra, status] of cases) {
         const res = await fetch(base + '/write', { method: 'POST', headers: { Cookie: cookie, ...extra } });
         assert.strictEqual(res.status, status, JSON.stringify(extra));
+      }
+    }],
+    ['session creation requires same-origin evidence even without a session cookie', async () => {
+      const httpsOrigin = base.replace('http:', 'https:');
+      const cases = [
+        [{ 'Sec-Fetch-Site': 'same-origin', Origin: 'null' }, 204],
+        [{ Origin: base }, 204],
+        [{ Referer: base + '/login' }, 204],
+        [{ 'X-Forwarded-Proto': 'https', Origin: httpsOrigin }, 204],
+        [{ 'Sec-Fetch-Site': 'same-site', Origin: 'http://sibling.example.test' }, 403],
+        [{ Origin: 'http://foreign.example.test' }, 403],
+        [{ Origin: httpsOrigin }, 403],
+        [{ Origin: new URL('/login', base).origin.replace(/:\d+$/, '') }, 403],
+        [{ Origin: 'null', Referer: base + '/login' }, 403],
+        [{ 'Sec-Fetch-Site': 'none' }, 403],
+        [{}, 403],
+      ];
+      for (const path of ['/login', '/LOGIN/?next=/app', '/api/auth/login', '/verify-email']) {
+        for (const [headers, status] of cases) {
+          const res = await fetch(base + path, { method: 'POST', headers });
+          assert.strictEqual(res.status, status, `${path} ${JSON.stringify(headers)}`);
+        }
       }
     }],
     ['requireSameOriginIntent guards action GETs', async () => {
