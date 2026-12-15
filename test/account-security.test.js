@@ -256,6 +256,27 @@ test('change password: locked accounts and Google-only accounts are refused', as
   assert.strictEqual(r.json.code, 'no_password');
 });
 
+test('withSecurityAttempt serialises per account with an advisory lock, not a users row lock', async () => {
+  const pool = require('../db/pool');
+  const real = pool.connect;
+  const statements = [];
+  pool.connect = async () => ({
+    query: async (sql, params) => { statements.push({ sql: String(sql), params }); return { rows: [{ two_factor_enabled: false, password_hash: null, otp_locked_until: null }], rowCount: 1 }; },
+    release() {},
+  });
+  try {
+    const outcome = await require('../db/users').withSecurityAttempt(7, async () => 'success');
+    assert.strictEqual(outcome, 'success');
+  } finally { pool.connect = real; }
+  const sqls = statements.map((s) => s.sql);
+  assert.ok(sqls.some((q) => /pg_advisory_xact_lock/.test(q)), 'takes an advisory transaction lock');
+  assert.ok(!sqls.some((q) => /FOR (NO KEY )?UPDATE/i.test(q)), 'never row-locks users');
+  const lockAt = sqls.findIndex((q) => /pg_advisory_xact_lock/.test(q));
+  const readAt = sqls.findIndex((q) => /FROM users WHERE id/.test(q));
+  assert.ok(lockAt >= 0 && lockAt < readAt, 'lock is taken before the account is read');
+  assert.deepStrictEqual(statements[lockAt].params, [7]);
+});
+
 (async () => {
   console.log('\naccount security (2FA)');
   for (const { name, fn } of queue) {
