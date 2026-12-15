@@ -140,9 +140,7 @@
 }
 /* Home icon buttons in dark mode. */
 :root.dark .mh-iconbtn { background: var(--dk-raise); }
-:root.dark .mh-iconbtn--avatar { border-color: var(--dk-ink); }
 /* Empty-page placeholder hard-codes the light page shade. */
-:root.dark .mn-empty { background: var(--dk-page); }
 
 /* ---------- Landing / welcome / sign-up v2 (--v2-*) ---------- */
 :root.dark .v2 {
@@ -163,13 +161,7 @@
   --v2-good: var(--dk-good);
   --v2-shadow: 0 1px 2px rgba(0, 0, 0, .5);
 }
-:root.dark .v2 .v2-btn-ink { color: var(--dk-btn-ink); }
-:root.dark .v2 .v2-btn-line { border-color: var(--dk-btn-line); }
 /* Elements that pair --v2-btn with a hard-coded white glyph. */
-:root.dark .v2 .v2-step-num { color: var(--dk-btn-ink); }
-:root.dark .v2 .v2-list li::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.3l2.2 2.2 4.8-5' fill='none' stroke='%23050505' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
 
 /* ---------- HelloMaal AI widgets (Tailwind globals inside .ai) ---------- */
 :root.dark .ai {
@@ -219,33 +211,10 @@
   --mb-down: var(--dk-bad);
 }
 /* Home brief cards (briefs.css hard-codes navy for these). */
-:root.dark .mb-entry { background: var(--dk-card); border-color: var(--dk-line); color: var(--dk-ink); }
-:root.dark .mb-entry-head { border-bottom-color: var(--dk-line); color: var(--dk-muted); }
-:root.dark .mb-entry-title, :root.dark .mb-entry-close { color: var(--dk-ink); }
-:root.dark .mb-entry-sub { color: var(--dk-muted); }
 
 /* ---------- /welcome onboarding (.wl) ----------
    v2-landing.css hard-codes the light steps' white/black values, so map
    them onto the night palette here. Steps that are already dark by design
    (.wl.is-dark: the connect step) keep their own black hero. */
-:root.dark .wl, :root.dark .wl-top, :root.dark .wl-foot { background-color: var(--dk-page); }
-:root.dark .wl:not(.is-dark) .wl-main { background: var(--dk-page); }
+:root.dark .wl { background-color: var(--dk-page); }
 :root.dark .wl { color: var(--dk-ink); }
-:root.dark .wl-top { border-bottom-color: var(--dk-line); }
-:root.dark .wl-foot { border-top-color: var(--dk-line); }
-:root.dark .wl-chip { color: var(--dk-ink); border-color: var(--dk-btn-line); }
-:root.dark .wl-chip:hover { border-color: var(--dk-ink); }
-:root.dark .wl-h1, :root.dark .wl-option, :root.dark .wl-option-icon, :root.dark .wl-tick,
-:root.dark .wl-howto, :root.dark .wl-timeline li, :root.dark .wl-terms-link,
-:root.dark .wl-linked-row, :root.dark .wl-skip-link, :root.dark .wl-foot a { color: var(--dk-ink); }
-:root.dark .wl-sub, :root.dark .wl-timeline li span:not(.wl-step-dot), :root.dark .wl-ref-progress,
-:root.dark .wl-terms, :root.dark .wl-muted, :root.dark .wl-fine, :root.dark .wl-disclaimer { color: var(--dk-muted); }
-:root.dark .wl-option { background: var(--dk-card); border-color: var(--dk-line-strong); }
-:root.dark .wl-option:hover { border-color: var(--dk-btn-line); }
-:root.dark .wl-option.on { background: var(--dk-chip); border-color: var(--dk-muted); }
-:root.dark .wl-timeline::before { background: var(--dk-ink); }
-:root.dark .wl-step-dot { background: var(--dk-ink); color: var(--dk-btn-ink); }
-:root.dark .wl-col .wl-copy { border-color: var(--dk-btn-line); color: var(--dk-ink); }
-:root.dark .wl-col .wl-copy.is-copied { border-color: var(--dk-ink); }
-:root.dark .wl-linked { background: var(--dk-card); border-color: var(--dk-line); }
-:root.dark .wl-linked-row { border-bottom-color: var(--dk-line); }

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 export type ComingSoonKey =
-  | "credit-score" | "equity" | "id-protection";
+  | "credit-score";
 
 export type Benefit = { icon: LucideIcon; title: string; text: string };
 export type Faq = { q: string; a: string };
@@ -28,17 +28,8 @@ export type Photo = {
   credit: { name: string; url: string };
 };
 
-export type Session = { length: string; blurb: string; points: string[] };
-export type Plan = { name: string; blurb: string; points: { label: string; included: boolean }[] };
-export type TableSection = { label: string; rows: { label: string; cells: boolean[] }[] };
-
 export type Preview =
-  | { kind: "credit"; score: number; band: string; marker: number; change: string }
-  | { kind: "equity"; company: string; price: string; valuation: string; grants: { name: string; type: string; total: string; vested: string }[] }
-  | { kind: "sessions"; sessions: Session[] }
-  | { kind: "plans"; plans: Plan[] }
-  | { kind: "tax"; label?: string; year: string; rows: { label: string; value: string; strong?: boolean }[]; note: string }
-  | { kind: "id"; rows: { item: string; status: string; alert?: boolean }[] };
+  | { kind: "credit"; score: number; band: string; marker: number; change: string };
 
 export type ComingSoonFeature = {
   key: ComingSoonKey;
@@ -56,8 +47,6 @@ export type ComingSoonFeature = {
   photo?: Photo;
   preview: Preview;
   benefits: [Benefit, Benefit, Benefit];
-  /** Estate planning only: tier comparison. */
-  table?: { columns: string[]; sections: TableSection[] };
   faqs: Faq[];
 };
 
@@ -96,63 +85,6 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
       { q: "Will checking lower my score?", a: "We'll explain exactly how checks work before launch, and nothing will be checked without your permission." },
       COST,
       dataFaq("show your score"),
-    ],
-  },
-  equity: {
-    key: "equity",
-    title: "Equity",
-    headline: { italic: "Understand", rest: "your shares and options" },
-    lines: ["Follow your vesting, see what your grants are worth", "and plan around what's still to come."],
-    reassurance: FREE,
-    mood: { base: "#0C1520", a: "#4E6A86", b: "#22344A", c: "#B9C7D4" },
-    photo: { width: 1600, height: 899, credit: { name: "Wilhelm Gunkel", url: "https://unsplash.com/photos/NX08eFxkKJQ" } },
-    preview: {
-      kind: "equity", company: "Kestrel Robotics", price: "$4.20", valuation: "$3.85",
-      grants: [
-        { name: "Grant A", type: "Options", total: "20,000 options", vested: "5,000 vested" },
-        { name: "Grant B", type: "Rights", total: "8,000 rights", vested: "2,000 vested" },
-      ],
-    },
-    benefits: [
-      { icon: CalendarClock, title: "Vesting at a glance", text: "See what has vested, what's next and when it lands." },
-      { icon: ChartColumn, title: "What it's worth", text: "Your grants alongside your net worth, only if you choose to count them." },
-      { icon: Receipt, title: "The tax side", text: "Learn how employee share schemes are generally taxed in Australia." },
-    ],
-    faqs: [
-      LAUNCH,
-      { q: "Which plans will it cover?", a: "We're designing it around the employee share schemes, options and rights common in Australia. We'll confirm details before launch." },
-      { q: "Will it count in my net worth?", a: "Only if you want it to. Unvested equity can change a lot, so you'll choose what's included." },
-      dataFaq("show your equity"),
-      COST,
-    ],
-  },
-  "id-protection": {
-    key: "id-protection",
-    title: "ID protection",
-    headline: { italic: "Protect", rest: "your identity" },
-    lines: ["Watch for your details in known data breaches", "and get clear steps on what to do next."],
-    reassurance: FREE,
-    mood: { base: "#0D0F1E", a: "#4A4F9A", b: "#23264F", c: "#9AA3D6" },
-    photo: { width: 1600, height: 1200, credit: { name: "Armand Khoury", url: "https://unsplash.com/photos/BFlD8qNL2UI" } },
-    preview: {
-      kind: "id",
-      rows: [
-        { item: "m•••••@email.com", status: "Monitored" },
-        { item: "Online store breach", status: "Action needed", alert: true },
-        { item: "Mobile number", status: "No new finds" },
-      ],
-    },
-    benefits: [
-      { icon: ScanSearch, title: "Breach monitoring", text: "Checks for the details you choose in known data breaches." },
-      { icon: BellRing, title: "Alerts that matter", text: "A heads-up when something turns up, not a stream of noise." },
-      { icon: KeyRound, title: "Clear next steps", text: "What to change, who to contact and in what order." },
-    ],
-    faqs: [
-      LAUNCH,
-      { q: "What will it watch for?", a: "Details you choose, such as your email address or mobile number, checked against known data breaches." },
-      { q: "Can it stop a breach?", a: "No service can stop a breach at another company. This is about finding out sooner and knowing what to do." },
-      dataFaq("run those checks"),
-      COST,
     ],
   },
 };
