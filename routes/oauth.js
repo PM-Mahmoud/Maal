@@ -5,7 +5,8 @@ const { safeError } = require('../lib/safe-log');
 const express = require('express');
 const router = express.Router();
 const https = require('https');
-const { createUser, findUserByEmail, findUserByProvider, recordLogin } = require('../db/users');
+const { findUserByEmail, findUserByProvider, recordLogin } = require('../db/users');
+const waitlist = require('../services/waitlist-access');
 
 function getIp(req) {
   return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -95,11 +96,21 @@ router.get('/auth/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
 
   if (error || !code) return res.redirect('/login?error=google_denied');
-  if (state !== req.session.oauthState) return res.redirect('/login?error=invalid_state');
+  const { oauthState, oauthBase } = req.session;
+  if (typeof state !== 'string' || !state ||
+      typeof oauthState !== 'string' || !oauthState || state !== oauthState) {
+    return res.redirect('/login?error=invalid_state');
+  }
 
   try {
+    // Persist consumption even if token exchange or sign-in fails.
+    delete req.session.oauthState;
+    delete req.session.oauthBase;
+    delete req.session.oauthFromSignup;
+    await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
+
     // Token exchange must present the same redirect_uri used at kick-off.
-    const tokens = await exchangeCode(code, req.session.oauthBase || requestBase(req));
+    const tokens = await exchangeCode(code, oauthBase || requestBase(req));
     if (!tokens.access_token) return res.redirect('/login?error=google_token_failed');
 
     const profile = await getGoogleProfile(tokens.access_token);
@@ -124,18 +135,17 @@ router.get('/auth/google/callback', async (req, res) => {
         return res.redirect('/auth/google/link-required');
       } else {
         // Brand new user via Google — invite-only while the waitlist gate is on.
-        if (!(await require('../services/waitlist-access').canSignUp(profile.email, req.session.referralCode))) {
-          return res.redirect('/signup?invite=required');
-        }
-        isNewUser = true;
-        user = await createUser({
+        const access = await waitlist.signupAccess(profile.email, req.session.referralCode);
+        if (!access) return res.redirect('/signup?invite=required');
+        user = await waitlist.createSignupUser(req, {
           email: profile.email,
           name: profile.name || profile.email,
           provider: 'google',
           providerId: profile.sub,
-        });
-        require('../services/waitlist-access').recordJoined(profile.email);
-        await require('../services/referrals').onSignup(req, user);
+        }, access);
+        if (!user) return res.redirect('/signup?invite=required');
+        isNewUser = true;
+        waitlist.recordJoined(profile.email);
         // Mark email verified immediately for OAuth users
         await require('../db/pool').query(
           `UPDATE users SET email_verified = true WHERE id = $1`, [user.id]

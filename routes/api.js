@@ -51,7 +51,7 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     if (!user.email_verified || user.two_factor_enabled) {
       const verifying = !user.email_verified;
       const otp = crypto.randomInt(100000, 1000000).toString();
-      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000));
+      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000), { purpose: verifying ? 'verify' : 'login' });
       try { await sendOtpEmail(user.email, user.name, otp); }
       catch (e) { console.error('/api/auth/login code email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
