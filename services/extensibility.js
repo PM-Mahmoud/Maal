@@ -4,11 +4,14 @@ const crypto = require('crypto');
 const storeDefault = require('../db/extensibility');
 const { postWebhook } = require('../lib/webhook-http');
 const {
-  EVENTS, evaluateRule, signWebhook, validateEventType,
+  EVENTS, MAX_RULE_ACTION_BYTES, evaluateRule, signWebhook, validateEventType,
   decryptWebhookSecret, normaliseEvents, validateRuleInput, validateWebhookUrl,
 } = require('../lib/extensibility');
 
 const WEBHOOK_TIMEOUT_MS = 5000;
+// Per account and event, including the envelope copied into each claimed run.
+// Allow room beyond 10 × 4 KiB for dispatch metadata and the export envelope.
+const MAX_RULE_PAYLOAD_BYTES_PER_EVENT = 48 * 1024;
 
 // Outbound delivery budget. Independent of how many webhooks exist or how many
 // publishEvent() calls overlap, at most MAX_GLOBAL_DELIVERIES native requests
@@ -140,25 +143,36 @@ function createExtensibilityService(dependencies = {}) {
   async function publishEvent(userId, eventType, data = {}, options = {}) {
     const envelope = eventEnvelope(eventType, data, now, options.eventId || nextEventId());
     const [rules, webhooks] = await Promise.all([
-      store.listRules(userId, envelope.type),
+      store.listDispatchRules(userId, envelope.type),
       store.listActiveWebhooks(userId, envelope.type),
     ]);
     let rulesTriggered = 0;
     let rulesSkipped = 0;
+    let bytesRemaining = MAX_RULE_PAYLOAD_BYTES_PER_EVENT;
+    const runBytes = Buffer.byteLength(JSON.stringify(envelope));
     for (const rule of rules) {
       if (!evaluateRule(rule, envelope)) continue;
+      const action = rule.action || {};
+      // Saved rules may predate the action limit. Check before writing a run.
+      if (Buffer.byteLength(JSON.stringify(action)) > MAX_RULE_ACTION_BYTES) { rulesSkipped++; continue; }
+      let notification;
+      let payloadBytes = runBytes;
+      if (rule.action_type === 'notification') {
+        const type = actionValue(action, 'type', 'automation');
+        const title = actionValue(action, 'title', rule.name);
+        const body = actionValue(action, 'body', '');
+        const data = { ...(action.data && typeof action.data === 'object' ? action.data : {}),
+          event_id: envelope.id, event_type: envelope.type };
+        payloadBytes += Buffer.byteLength(type) + Buffer.byteLength(title) + Buffer.byteLength(body)
+          + Buffer.byteLength(JSON.stringify(data));
+        notification = [type, title, body, data];
+      }
+      if (payloadBytes > bytesRemaining) { rulesSkipped++; continue; }
+      // A duplicate still makes a database round trip with the run payload.
+      bytesRemaining -= payloadBytes;
       const claimed = await store.createRuleRun(userId, rule.id, envelope.id, envelope);
       if (!claimed) { rulesSkipped++; continue; }
-      const action = rule.action || {};
-      if (rule.action_type === 'notification') {
-        await store.createNotification(
-          userId,
-          actionValue(action, 'type', 'automation'),
-          actionValue(action, 'title', rule.name),
-          actionValue(action, 'body', ''),
-          { ...(action.data && typeof action.data === 'object' ? action.data : {}), event_id: envelope.id, event_type: envelope.type },
-        );
-      }
+      if (notification) await store.createNotification(userId, ...notification);
       await store.recordActivity({
         actorUserId: userId, subjectUserId: userId, action: 'automation.rule_triggered',
         resourceType: 'automation_rule', resourceId: rule.id,
