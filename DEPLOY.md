@@ -16,10 +16,6 @@ The build runs pending database migrations and builds the React client and its r
 
 ## Web service environment
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:9ab71e63c933a2b78f9f7867163ad05d2639d82ab7234325c1828a09fb06b817 -->
-
 | Variable | Purpose |
 | --- | --- |
 | `NODE_ENV` | Set to `production` by the blueprint |
@@ -46,8 +42,6 @@ The build runs pending database migrations and builds the React client and its r
 | `MEMORY_WATCHDOG_MB` | Optional. Heap size that triggers the `[memory]` log of in-flight request paths; default 600 |
 | `VAULT_QUOTA_MB` | Optional. Total Vault storage per user in MB; default 500 |
 | `AGNOST_ENDPOINT` | Optional. Agnost API base, defaults to `https://api.agnost.ai` |
-
-<!-- /coderabbit-ai-generated:v1 -->
 
 Set environment values in Render. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
 
