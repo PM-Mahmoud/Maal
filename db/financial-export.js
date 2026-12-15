@@ -30,8 +30,10 @@ const FINANCIAL_EXPORT_QUERIES = {
       WHERE hm.status='active'
         AND hm.household_id IN (SELECT household_id FROM household_members WHERE user_id=$1 AND status='active')
       ORDER BY hm.household_id,hm.user_id`,
-  access_grants: `SELECT id,owner_user_id,grantee_email,grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at
-       FROM access_grants WHERE owner_user_id=$1 ORDER BY id`,
+  access_grants: `SELECT id,owner_user_id,grantee_email,
+             CASE WHEN status = 'active' THEN grantee_user_id END AS grantee_user_id,
+             role,scopes,status,expires_at,created_at,revoked_at
+        FROM access_grants WHERE owner_user_id=$1 ORDER BY id`,
 };
 const EXPORT_BATCH_SIZE = 32;
 
