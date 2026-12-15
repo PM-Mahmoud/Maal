@@ -252,6 +252,10 @@ for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
 cookie unless the request is provably same-origin (Sec-Fetch-Site, else Origin,
 else Referer must match the app host or `BASE_URL`). Requests without a session
 cookie (Stripe, Basiq, Twilio and estate provider webhooks, which verify their
-own signatures) are unaffected. The few GETs that act (`/basiq/connect`,
+own signatures) are unaffected. Password sign-in (`/login`, `/api/auth/login`)
+and email code verification (`/verify-email`) require same-origin evidence even
+without a session cookie. They accept `Sec-Fetch-Site: same-origin` or an exact
+scheme, host and port match from Origin (or Referer if Origin is absent).
+The few GETs that act (`/basiq/connect`,
 `/basiq/reauthorise`, `/basiq/sync`, `/api/v1/data-export`) also refuse
 cross-site navigations.
