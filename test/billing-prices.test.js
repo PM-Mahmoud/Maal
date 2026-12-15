@@ -27,19 +27,18 @@ function test(name, fn) {
 console.log('\nprice matrix (cents, AUD)');
 
 const membership = require('../lib/membership');
-const { FIRST_YEAR_COUPON_ID } = require('../routes/billing');
 
-test('Membership is $49.99/year with a $45 first-year discount ($4.99 first year)', () => {
-  assert.strictEqual(PLANS.member.year, 4999);
-  assert.strictEqual(PLANS.member.firstYearDiscount, 4500);
-  assert.strictEqual(PLANS.member.year - PLANS.member.firstYearDiscount, 499);
+test('Membership is $14.99/month or $149.90/year, no first-year discount', () => {
+  assert.strictEqual(PLANS.member.month, 1499);
+  assert.strictEqual(PLANS.member.year, 14990);
+  assert.strictEqual(PLANS.member.firstYearDiscount, undefined);
   assert.strictEqual(PLANS.member.forSale, true);
 });
 
 test('billing reads its numbers from lib/membership.js (single source)', () => {
+  assert.strictEqual(PLANS.member.month, membership.MEMBERSHIP.monthCents);
   assert.strictEqual(PLANS.member.year, membership.MEMBERSHIP.yearCents);
-  assert.strictEqual(PLANS.member.firstYearDiscount, membership.FIRST_YEAR_DISCOUNT_CENTS);
-  assert.strictEqual(FIRST_YEAR_COUPON_ID, 'maal-first-year-4500');
+  assert.deepStrictEqual(PLANS.member.legacyYear, membership.LEGACY_MEMBER_YEAR_CENTS);
 });
 
 test('legacy Pro/Max keep their prices on record but are not for sale', () => {
@@ -51,17 +50,22 @@ test('legacy Pro/Max keep their prices on record but are not for sale', () => {
 
 console.log('\nresolvePrice');
 
-test('membership resolves to the yearly price with its first-year discount', () => {
-  const r = resolvePrice('member');
-  assert.strictEqual(r.amount, 4999);
-  assert.strictEqual(r.interval, 'year');
-  assert.strictEqual(r.discount, 4500);
-  assert.strictEqual(r.plan.name, 'HelloMaal Membership');
+test('membership resolves to the price of the chosen interval', () => {
+  const y = resolvePrice('member', 'year');
+  assert.strictEqual(y.amount, 14990);
+  assert.strictEqual(y.interval, 'year');
+  assert.strictEqual(y.plan.name, 'HelloMaal Membership');
+  const m = resolvePrice('member', 'month');
+  assert.strictEqual(m.amount, 1499);
+  assert.strictEqual(m.interval, 'month');
+  assert.strictEqual(m.discount, undefined, 'no coupon');
 });
 
-test('membership is always yearly, whatever interval is passed', () => {
-  for (const iv of ['month', 'year', 'weekly', '', null, undefined]) {
-    assert.strictEqual(resolvePrice('member', iv).interval, 'year');
+test('a missing or unknown interval falls back to yearly', () => {
+  for (const iv of ['weekly', '', null, undefined, 'lifetime']) {
+    const r = resolvePrice('member', iv);
+    assert.strictEqual(r.interval, 'year');
+    assert.strictEqual(r.amount, 14990);
   }
 });
 
@@ -71,10 +75,11 @@ test('legacy and unknown plans resolve to null so checkout refuses them', () => 
   }
 });
 
-test('the charged amount and discount are positive integer cents, discount < price', () => {
-  const { amount, discount } = resolvePrice('member');
-  assert.ok(Number.isInteger(amount) && amount > 0);
-  assert.ok(Number.isInteger(discount) && discount > 0 && discount < amount);
+test('the charged amount is positive integer cents', () => {
+  for (const iv of ['month', 'year']) {
+    const { amount } = resolvePrice('member', iv);
+    assert.ok(Number.isInteger(amount) && amount > 0);
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
