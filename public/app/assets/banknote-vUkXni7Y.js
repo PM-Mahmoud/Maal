@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/banknote-vUkXni7Y.js
 import{c}from"./index-BFQY0EEh.js";/**
+========
+import{c}from"./index-D6Ix-lPA.js";/**
+>>>>>>>> origin/main:public/app/assets/banknote-BwYiW1PP.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

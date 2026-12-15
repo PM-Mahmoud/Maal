@@ -24,7 +24,6 @@ export function ComingSoonPage({ feature }: { feature: ComingSoonKey }) {
       <div className="cs-body">
         <Hero f={f} interest={interest} />
         <Benefits f={f} />
-        {f.table && <ComparisonTable table={f.table} />}
         <FaqRow id={`cs-${f.key}-faq`} faqs={f.faqs} />
         <p className="cs-fine">
           Coming soon features aren't available yet. Details, providers and pricing may change before launch.
@@ -82,8 +81,6 @@ function Hero({ f, interest }: { f: ComingSoonFeature; interest: Interest }) {
   // The CSS texture sits underneath and shows on its own if the photo fails.
   const [photoFailed, setPhotoFailed] = useState(!f.photo);
   useEffect(() => setPhotoFailed(!f.photo), [f.key, f.photo]);
-  // Session and plan cards carry their own "Coming soon" buttons.
-  const cardsHaveButtons = f.preview.kind === "sessions" || f.preview.kind === "plans";
   const style = { "--m-base": f.mood.base, "--m-a": f.mood.a, "--m-b": f.mood.b, "--m-c": f.mood.c } as CSSProperties;
   return (
     <section className="cs-hero" data-photo={photoFailed ? undefined : "true"} style={style} aria-labelledby={`cs-${f.key}-headline`}>
@@ -111,18 +108,9 @@ function Hero({ f, interest }: { f: ComingSoonFeature; interest: Interest }) {
           <em>{f.headline.italic}</em> {f.headline.rest}
         </h2>
         <p className="cs-lines"><span>{f.lines[0]}</span> <span>{f.lines[1]}</span></p>
-        {cardsHaveButtons ? (
-          <>
-            <PreviewCards preview={f.preview} interest={interest} />
-            <p className="cs-reassure">{f.reassurance}</p>
-          </>
-        ) : (
-          <>
-            <SoonButton interest={interest} />
-            <p className="cs-reassure">{f.reassurance}</p>
-            <PreviewCards preview={f.preview} interest={interest} />
-          </>
-        )}
+        <SoonButton interest={interest} />
+        <p className="cs-reassure">{f.reassurance}</p>
+        <PreviewCards preview={f.preview} />
       </div>
     </section>
   );
@@ -137,7 +125,7 @@ function GlassHead({ label }: { label: string }) {
   );
 }
 
-function PreviewCards({ preview: p, interest }: { preview: Preview; interest: Interest }) {
+function PreviewCards({ preview: p }: { preview: Preview }) {
   switch (p.kind) {
     case "credit":
       return (
@@ -154,96 +142,6 @@ function PreviewCards({ preview: p, interest }: { preview: Preview; interest: In
             </div>
             <p className="cs-change"><strong>{p.change.split(" ")[0]}</strong> {p.change.split(" ").slice(1).join(" ")}</p>
           </div>
-        </div>
-      );
-    case "equity":
-      return (
-        <div className="cs-glass cs-glass-sm">
-          <GlassHead label="Portfolio" />
-          <div className="cs-glass-body">
-            <div className="cs-company"><span className="cs-logo" aria-hidden>{p.company[0]}</span>{p.company}</div>
-            <dl className="cs-kv">
-              <div><dt>Latest share price</dt><dd>{p.price}</dd></div>
-              <div><dt>Last valuation</dt><dd>{p.valuation}</dd></div>
-            </dl>
-            {p.grants.map((g) => (
-              <div key={g.name} className="cs-grant">
-                <span className="cs-grant-name">{g.name} <span className="cs-tag">{g.type}</span></span>
-                <span className="cs-grant-nums">{g.total}<small>{g.vested}</small></span>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    case "sessions":
-      return (
-        <div className="cs-glass-row">
-          {p.sessions.map((s) => (
-            <div key={s.length} className="cs-glass cs-plan">
-              <GlassHead label="Session" />
-              <div className="cs-glass-body cs-session">
-                <span className="cs-session-len">{s.length}</span>
-                <span className="cs-price-note">Pricing shared before launch</span>
-                <p className="cs-session-blurb">{s.blurb}</p>
-                <ul className="cs-ticks">
-                  {s.points.map((pt) => <li key={pt}><CircleCheck aria-hidden strokeWidth={1.6} />{pt}</li>)}
-                </ul>
-                <SoonButton interest={interest} className="cs-btn-block" />
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    case "plans":
-      return (
-        <div className="cs-glass-row cs-glass-row-3">
-          {p.plans.map((pl) => (
-            <div key={pl.name} className="cs-glass cs-plan">
-              <GlassHead label="Plan" />
-              <div className="cs-glass-body">
-                <div className="cs-plan-name">{pl.name}</div>
-                <p className="cs-plan-blurb">{pl.blurb}</p>
-                <ul className="cs-ticks">
-                  {pl.points.map((pt) => (
-                    <li key={pt.label} data-off={pt.included ? undefined : "true"}>
-                      {pt.included ? <Check aria-hidden strokeWidth={1.6} /> : <X aria-hidden strokeWidth={1.6} />}
-                      <span>{pt.label}<span className="sr-only">{pt.included ? " (included)" : " (not included)"}</span></span>
-                    </li>
-                  ))}
-                </ul>
-                <span className="cs-price-note">Pricing shared before launch</span>
-                <SoonButton interest={interest} className="cs-btn-block" />
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    case "tax":
-      return (
-        <div className="cs-glass cs-glass-sm">
-          <GlassHead label={p.label ?? "Tax time"} />
-          <div className="cs-glass-body">
-            <p className="cs-muted-w cs-small">{p.year}</p>
-            <dl className="cs-kv cs-kv-rows">
-              {p.rows.map((r) => <div key={r.label} data-strong={r.strong ? "true" : undefined}><dt>{r.label}</dt><dd className="mh-amount">{r.value}</dd></div>)}
-            </dl>
-            <p className="cs-muted-w cs-small">{p.note}</p>
-          </div>
-        </div>
-      );
-    case "id":
-      return (
-        <div className="cs-glass cs-glass-sm">
-          <GlassHead label="Monitoring" />
-          <ul className="cs-glass-body cs-idlist">
-            {p.rows.map((r) => (
-              <li key={r.item} data-alert={r.alert ? "true" : undefined}>
-                {r.alert ? <CircleAlert aria-hidden strokeWidth={1.6} /> : <CircleCheck aria-hidden strokeWidth={1.6} />}
-                <span className="cs-id-item">{r.item}</span>
-                <span className="cs-id-status">{r.status}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       );
   }
@@ -268,36 +166,6 @@ function Benefits({ f }: { f: ComingSoonFeature }) {
   );
 }
 
-function ComparisonTable({ table }: { table: NonNullable<ComingSoonFeature["table"]> }) {
-  return (
-    <section className="cs-panel cs-table-panel" aria-label="Plan comparison">
-      <div className="cs-table-scroll">
-        <table className="cs-table">
-          {table.sections.map((s) => (
-            <tbody key={s.label}>
-              <tr className="cs-table-head">
-                <th scope="col" className="cs-label">{s.label}</th>
-                {table.columns.map((c) => <th key={c} scope="col" className="cs-label cs-col">{c}</th>)}
-              </tr>
-              {s.rows.map((r) => (
-                <tr key={r.label}>
-                  <th scope="row">{r.label}</th>
-                  {r.cells.map((on, i) => (
-                    <td key={i} className="cs-col" data-on={on ? "true" : undefined}>
-                      {on ? <Check aria-label="Included" strokeWidth={1.8} /> : <X aria-label="Not included" strokeWidth={1.6} />}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          ))}
-        </table>
-      </div>
-    </section>
-  );
-}
-
-/** FAQ cards in a row; scrolls inside its own container, with prev/next arrows. */
 function FaqRow({ id, faqs }: { id: string; faqs: Faq[] }) {
   const rowRef = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState<number | null>(null);

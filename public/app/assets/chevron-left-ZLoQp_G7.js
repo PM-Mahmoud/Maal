@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/chevron-left-ZLoQp_G7.js
 import{c as e}from"./index-BFQY0EEh.js";/**
+========
+import{c as e}from"./index-D6Ix-lPA.js";/**
+>>>>>>>> origin/main:public/app/assets/chevron-left-Bjp3B1gi.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

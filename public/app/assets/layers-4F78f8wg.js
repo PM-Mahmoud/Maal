@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/layers-4F78f8wg.js
 import{c as a}from"./index-BFQY0EEh.js";/**
+========
+import{c as a}from"./index-D6Ix-lPA.js";/**
+>>>>>>>> origin/main:public/app/assets/layers-wiq6EKZE.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

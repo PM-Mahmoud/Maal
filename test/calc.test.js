@@ -132,6 +132,14 @@ test('throws if retirementAge <= age', () => {
   assert.throws(() => superProjection({ currentBalance: 0, salary: 0, age: 50, retirementAge: 50 }), /retirementAge/);
 });
 
+test('bounds the projection while allowing the maximum supported retirement age', () => {
+  const inputs = { currentBalance: 50000, salary: 80000, age: 15 };
+  const projection = superProjection({ ...inputs, retirementAge: 100 });
+  assert.strictEqual(projection.yearByYear.length, 85);
+  assert.strictEqual(projection.yearByYear.at(-1).age, 100);
+  assert.throws(() => superProjection({ ...inputs, retirementAge: 101 }), /retirementAge/);
+});
+
 // ─── monteCarlo ───────────────────────────────────────────────────────────────
 console.log('\nmonteCarlo');
 

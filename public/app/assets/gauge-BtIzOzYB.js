@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/gauge-BtIzOzYB.js
 import{c as a}from"./index-BFQY0EEh.js";/**
+========
+import{c as a}from"./index-D6Ix-lPA.js";/**
+>>>>>>>> origin/main:public/app/assets/gauge-D_ZtRRD8.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

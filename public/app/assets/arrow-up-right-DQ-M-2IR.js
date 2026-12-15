@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/arrow-up-right-DQ-M-2IR.js
 import{c as o}from"./index-BFQY0EEh.js";/**
+========
+import{c as o}from"./index-D6Ix-lPA.js";/**
+>>>>>>>> origin/main:public/app/assets/arrow-up-right-Do7-Yhgi.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

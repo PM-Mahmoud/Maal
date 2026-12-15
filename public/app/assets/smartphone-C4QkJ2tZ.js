@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/smartphone-C4QkJ2tZ.js
 import{c as t}from"./index-BFQY0EEh.js";/**
+========
+import{c as t}from"./index-D6Ix-lPA.js";/**
+>>>>>>>> origin/main:public/app/assets/smartphone-BaEuaJOx.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

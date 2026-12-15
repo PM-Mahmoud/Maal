@@ -82,6 +82,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
 
   const s = data?.suggestion;
   const wording = data?.wording;
+  const generatedWhy = wording?.why;
   const canBack = !["intro", "loading", "done"].includes(step);
 
   return (
@@ -165,7 +166,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
               {wording?.summary && (
                 <div className="bd-ai-box">
                   <p className="bd-ai-eyebrow">What this means</p>
-                  <p className={hasMoney(wording.summary) ? "mh-amount" : undefined}>{wording.summary}</p>
+                  <p className="mh-amount">{wording.summary}</p>
                 </div>
               )}
               <button type="button" className="bd-ai-primary" onClick={() => go("suggested")}>Continue</button>
@@ -180,7 +181,9 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
               <div className="bd-ai-box">
                 <p className="bd-ai-eyebrow">Why <span className="mh-amount">{aud(s.suggested)}</span>?</p>
                 <ul className="bd-ai-why">
-                  {(wording?.why?.length ? wording.why : ruleWhy(s)).map((w, i) => <li key={i} className={typeof w === "string" && hasMoney(w) ? "mh-amount" : undefined}>{w}</li>)}
+                  {generatedWhy?.length
+                    ? generatedWhy.map((w, i) => <li key={i} className="mh-amount">{w}</li>)
+                    : ruleWhy(s).map((w, i) => <li key={i}>{w}</li>)}
                 </ul>
               </div>
               {data?.wording_status === "plan" && <UsageLimitPrompt message="Join HelloMaal to get a written explanation alongside your suggested budget." />}
@@ -264,8 +267,6 @@ function factTitle(f: SuggestFact) {
     case "uncategorised": return "A lot sits in Other";
   }
 }
-/** Model wording is free text, so a line that quotes a dollar figure is blurred whole in privacy mode. */
-const hasMoney = (s: string) => /\$\s?\d/.test(s);
 const A = (n: number) => <span className="mh-amount">{aud(n)}</span>;
 function factText(f: SuggestFact): ReactNode {
   switch (f.id) {

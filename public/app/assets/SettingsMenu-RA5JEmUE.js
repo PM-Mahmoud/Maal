@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/SettingsMenu-RA5JEmUE.js
 import{c as o,r as p,j as e,k as x,aR as u,l as j,m as f,n as g,o as y,aS as b,v as m,G as N,y as c,az as v,L as k,C as S,aT as M}from"./index-BFQY0EEh.js";import{R as E,T as C,P as _,C as O}from"./index-3G_-TNkL.js";import{M as T}from"./MaalMark-vmHAq4EW.js";import{S as w}from"./settings-BiGN9S0n.js";import{A as P}from"./award-tF6elSQq.js";import{L as A}from"./lock-oNkDTfj0.js";import{C as D}from"./circle-dollar-sign-DZhJkoge.js";import{S as L}from"./sliders-horizontal-CPfBkYvF.js";import{S as z}from"./sun-BXnqpB5X.js";import{M as R}from"./message-square-BVF2ND50.js";/**
+========
+import{c as o,r as p,j as e,k as x,aP as u,l as j,m as f,n as g,o as y,aQ as b,v as m,G as N,y as c,ay as v,L as k,C as S,aR as M}from"./index-D6Ix-lPA.js";import{R as E,T as C,P as _,C as O}from"./index-ClCkWt42.js";import{M as T}from"./MaalMark-BPuZmFxR.js";import{S as w}from"./settings-CEkDLIFY.js";import{A as P}from"./award-B7HSK4Ak.js";import{L as A}from"./lock-B9BAl_ry.js";import{C as D}from"./circle-dollar-sign-BcFFSZNb.js";import{S as L}from"./sliders-horizontal-DnPud5QW.js";import{S as z}from"./sun-vEcjW-Jx.js";import{M as R}from"./message-square-DYg4fSLN.js";/**
+>>>>>>>> origin/main:public/app/assets/SettingsMenu-B2FBLP2d.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

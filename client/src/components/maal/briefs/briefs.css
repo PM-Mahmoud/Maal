@@ -238,35 +238,8 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 /* ── Home entry cards ──────────────────────────────────────── */
 /* minmax(0, 1fr): the one-line subtitle must ellipsis, not widen the column
    past the Home insights column (caused a sideways scroll at 1280 and 375). */
-.mb-entries { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
-.mb-entry {
-  position: relative; display: block; width: 100%; min-width: 0; text-align: left;
-  background: #FFFFFF; border: 1px solid #E4E5E2; border-radius: var(--mh-radius, 16px);
-  padding: 0; color: #192C26; font-family: var(--mb-sans);
-  transition: box-shadow .15s, transform .15s;
-}
-.mb-entry:hover { box-shadow: 0 6px 22px rgba(0, 107, 135, .10); }
-.mb-entry-open { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; border-radius: 20px; }
-.mb-entry-open:focus-visible { outline: 2px solid var(--mb-badge-ink); outline-offset: 2px; }
-.mb-entry-head {
-  height: 82px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 31px 0 19px; border-bottom: 1px solid #E6E7E2;
-  font-size: 11px; letter-spacing: 2.4px; text-transform: uppercase; color: #5E655B;
-}
-.mb-entry-close { position: absolute; top: 26px; right: 22px; border: 0; background: transparent; color: #131A0F; padding: 6px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
-.mb-entry-close:focus-visible { outline: 2px solid var(--mb-badge-ink); outline-offset: 1px; }
-.mb-entry-body { padding: 24px 19px 25px; }
-.mb-entry-title { font-family: var(--mb-serif); font-weight: 400; font-size: 31px; line-height: 1.3; letter-spacing: -0.4px; color: #131A0F; }
-.mb-entry-sub { margin-top: 2px !important; font-size: 15px; line-height: 1.35; color: #62705A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mb-badge { display: inline-block; margin-left: 10px; padding: 2px 8px; border-radius: 10px; background: var(--mb-badge); color: var(--mb-badge-ink); font-size: 10px; letter-spacing: 1.2px; vertical-align: middle; }
 
 /* Dark mode (html.dark) — matches the Home card tokens in home.css. */
-html.dark .mb-entry { background: #121A17; border-color: #24302B; color: #F2F5F3; }
-html.dark .mb-entry:hover { box-shadow: 0 6px 22px rgba(0, 0, 0, .35); }
-html.dark .mb-entry-head { border-bottom-color: #24302B; color: #A9B5AF; }
-html.dark .mb-entry-title, html.dark .mb-entry-close { color: #F2F5F3; }
-html.dark .mb-entry-sub { color: #A9B5AF; }
-html.dark .mb-entry-open:focus-visible, html.dark .mb-entry-close:focus-visible { outline-color: #DCE4DE; }
 
 /* ── Full-page route wrapper ───────────────────────────────── */
 .mb-page { min-height: 100dvh; background: var(--mb-page); }
@@ -289,7 +262,6 @@ html.dark .mb-entry-open:focus-visible, html.dark .mb-entry-close:focus-visible 
   .mb-event h3 { font-size: 17.5px; }
   .mb-event p { font-size: 16px; }
   .mb-flow-row { grid-template-columns: 80px 1fr auto; }
-  .mb-entry-title { font-size: 27px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mb-overlay, .mb-card { animation: none; }
