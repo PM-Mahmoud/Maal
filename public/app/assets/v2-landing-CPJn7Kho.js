@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/v2-landing-CPJn7Kho.js
 import{c as e}from"./index-B9-ciiWi.js";/**
+========
+import{c as e}from"./index-EpHLrD4I.js";/**
+>>>>>>>> origin/main:public/app/assets/v2-landing-BCEhs7R6.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

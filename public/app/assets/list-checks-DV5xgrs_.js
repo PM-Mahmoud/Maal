@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/list-checks-DV5xgrs_.js
 import{c as e}from"./index-B9-ciiWi.js";/**
+========
+import{c as e}from"./index-EpHLrD4I.js";/**
+>>>>>>>> origin/main:public/app/assets/list-checks-Co6sMWMp.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

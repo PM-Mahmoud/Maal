@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/star-vE07Ga6p.js
 import{c as a}from"./index-B9-ciiWi.js";/**
+========
+import{c as a}from"./index-EpHLrD4I.js";/**
+>>>>>>>> origin/main:public/app/assets/star-tdLvkvQj.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/app.settings.refer-D-E9CtiD.js
 import{c as k,r as n,j as e,G as S,aA as C,a as I,B as j}from"./index-B9-ciiWi.js";import{g as R}from"./referrals.functions-DGwT6clA.js";import{L as $,C as d}from"./ui-B3S-_nIW.js";import{S as M}from"./smartphone-R4ZY8YmJ.js";import{M as H}from"./mail-C3hG_ijC.js";import{C as T}from"./copy-DZY66pkE.js";/**
+========
+import{c as k,r as n,j as e,G as S,az as C,a as I,B as j}from"./index-EpHLrD4I.js";import{g as R}from"./referrals.functions-DGwT6clA.js";import{L as $,C as d}from"./ui-CVLgKZ9q.js";import{S as M}from"./smartphone-BsILKW31.js";import{M as H}from"./mail-D09bB6G9.js";import{C as T}from"./copy-rpLyvv57.js";/**
+>>>>>>>> origin/main:public/app/assets/app.settings.refer-B_OMoA96.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

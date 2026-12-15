@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/folder-input-DkrXeMof.js
 import{c as a}from"./index-B9-ciiWi.js";/**
+========
+import{c as a}from"./index-EpHLrD4I.js";/**
+>>>>>>>> origin/main:public/app/assets/folder-input-u7IgkLEx.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

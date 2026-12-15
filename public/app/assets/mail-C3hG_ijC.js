@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/mail-C3hG_ijC.js
 import{c}from"./index-B9-ciiWi.js";/**
+========
+import{c}from"./index-EpHLrD4I.js";/**
+>>>>>>>> origin/main:public/app/assets/mail-D09bB6G9.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

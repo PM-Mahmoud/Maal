@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/categoryColour-BiRF487P.js
 import{c as e,i as c,G as f,ac as d,H as h,L as C,r as i}from"./index-B9-ciiWi.js";import{B as y}from"./ui-CdHrv_K-.js";import{R as g}from"./repeat-4PMudHn1.js";import{G as k}from"./graduation-cap-DA8IGbQE.js";import{C as L}from"./car-DTLjPkjf.js";import{H as S}from"./heart-pulse-DmhQjhdh.js";import{P as v}from"./piggy-bank-Djs6myv8.js";import{A as P}from"./tags-C_zlbhfh.js";import{C as _}from"./credit-card-nBISyxIB.js";import{C as b}from"./circle-dollar-sign-B2-Od5fJ.js";import{c as A,l as r,D as l,a as B,p as u,i as p}from"./category-colours-DjY705Pr.js";/**
+========
+import{c as e,i as c,G as f,ac as d,H as h,L as C,r as i}from"./index-EpHLrD4I.js";import{B as y}from"./ui-CduF15P2.js";import{R as g}from"./repeat-fm0SFXrJ.js";import{G as k}from"./graduation-cap-CIXebriJ.js";import{C as L}from"./car-BFWmKzx3.js";import{H as S}from"./heart-pulse-D9f-On05.js";import{P as v}from"./piggy-bank-BTW53TId.js";import{A as P}from"./tags-B3zrSbZ6.js";import{C as _}from"./credit-card-Dhm20A75.js";import{C as b}from"./circle-dollar-sign-DPhTcJcG.js";import{c as A,l as r,D as l,a as B,p as u,i as p}from"./category-colours-DjY705Pr.js";/**
+>>>>>>>> origin/main:public/app/assets/categoryColour-CqRJNWy9.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

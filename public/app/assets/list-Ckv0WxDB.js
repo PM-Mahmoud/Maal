@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/list-Ckv0WxDB.js
 import{c as t}from"./index-B9-ciiWi.js";/**
+========
+import{c as t}from"./index-EpHLrD4I.js";/**
+>>>>>>>> origin/main:public/app/assets/list-C0XExV4L.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/circle-dollar-sign-B2-Od5fJ.js
 import{c}from"./index-B9-ciiWi.js";/**
+========
+import{c}from"./index-EpHLrD4I.js";/**
+>>>>>>>> origin/main:public/app/assets/circle-dollar-sign-DPhTcJcG.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.
