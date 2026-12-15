@@ -28,7 +28,7 @@ users.findUserByEmail = async (email) => email === verifiedMember.email ? member
 users.createUser = async ({ email }) => ({ id: 8, name: 'Fixture member', email, email_verified: false });
 users.setResetToken = async (userId, hash, expiresAt) => checkpoints.push({ userId, hash, expiresAt });
 users.setOtp = async () => {};
-waitlist.canSignUp = async () => true;
+waitlist.signupAccess = async () => ({ referral: null });
 waitlist.recordJoined = async () => {};
 referrals.onSignup = async () => {};
 bcrypt.compare = async () => false;
