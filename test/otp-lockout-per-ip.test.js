@@ -80,14 +80,25 @@ async function call(path, ip, body, session = newSession(), cloudIP) {
 const verify = (ip, code) => call('/verify-email', ip, { email: owner.email, code });
 const ATTACKER = '203.0.113.9';
 const OWNER_IP = '198.51.100.7';
+const unknown = (ip) => call('/verify-email', ip, { email: 'nobody@example.invalid', code: '000000' });
+
+// Ignore only the input-derived email fields and compare the public response.
+function publicFailure({ status, view, locals, body, location }) {
+  const { email, maskedEmail, ...publicLocals } = locals;
+  return { status, view, locals: publicLocals, body, location };
+}
 
 test('attacker network is locked after 5 wrong codes; owner network still signs in', async () => {
+  const unknownFailure = await unknown(ATTACKER);
+  assert.equal(unknownFailure.view, 'auth-verify-otp');
+  assert.equal(unknownFailure.status, 200);
+  assert.ok(unknownFailure.locals.error);
   for (let i = 0; i < 5; i++) {
     const r = await verify(ATTACKER, '000000');
-    assert.match(r.locals.error, /code isn’t right/);
+    assert.deepEqual(publicFailure(r), publicFailure(unknownFailure));
   }
   const locked = await verify(ATTACKER, CODE);
-  assert.match(locked.locals.error, /Too many failed attempts\. Try again in 15 minute\(s\)\./);
+  assert.deepEqual(publicFailure(locked), publicFailure(unknownFailure));
   assert.equal(locked.session.userId, undefined);
 
   const ok = await verify(OWNER_IP, CODE);
@@ -97,18 +108,18 @@ test('attacker network is locked after 5 wrong codes; owner network still signs 
 
 test('the lock lifts for that network once 15 minutes have passed', async () => {
   for (let i = 0; i < 5; i++) await verify(ATTACKER, '000000');
-  assert.match((await verify(ATTACKER, CODE)).locals.error, /Too many/);
+  assert.equal((await verify(ATTACKER, CODE)).session.userId, undefined);
   now += 15 * 60000 + 1000;
   assert.ok((await verify(ATTACKER, CODE)).location);
 });
 
-test('account-wide ceiling locks every network, with the same message', async () => {
+test('account-wide ceiling blocks sign-in without disclosing the lock', async () => {
   for (let i = 0; i < lib.ACCOUNT_MAX; i++) {
     // a different network each time so no per-network lock applies
     events.push({ userId: owner.id, ipHash: lib.hashIp(`192.0.2.${i}`), at: now - i * 1000 });
   }
   const r = await verify(OWNER_IP, CODE);
-  assert.match(r.locals.error, /^Too many failed attempts\. Try again in \d+ minute\(s\)\.$/);
+  assert.deepEqual(publicFailure(r), publicFailure(await unknown(OWNER_IP)));
   assert.equal(r.session.userId, undefined);
   // Lifts once the 50th most recent failure is 24h old.
   now += 24 * 3600000 + 60000;
@@ -155,19 +166,12 @@ test('resending a code cannot reset the failure counts', async () => {
   assert.equal(sentCodes.length, 1, 'a fresh code is still emailed');
   assert.equal(events.length, lib.ACCOUNT_MAX, 'failures untouched');
   assert.deepEqual(cleared, []);
-  assert.match((await verify(OWNER_IP, CODE)).locals.error, /Too many/);
+  assert.equal((await verify(OWNER_IP, CODE)).session.userId, undefined);
 });
 
-test('unknown emails are not tracked and reveal nothing extra', async () => {
-  const r = await call('/verify-email', ATTACKER, { email: 'nobody@example.invalid', code: '000000' });
-  assert.match(r.locals.error, /code isn’t right/);
+test('unknown emails do not reserve any account attempts', async () => {
+  await unknown(ATTACKER);
   assert.equal(stored.length, 0);
-});
-
-test('lockMessage rounds up and never shows zero minutes', () => {
-  assert.equal(lib.lockMessage(new Date(1000), 0), 'Too many failed attempts. Try again in 1 minute(s).');
-  assert.equal(lib.lockMessage(new Date(61000), 0), 'Too many failed attempts. Try again in 2 minute(s).');
-  assert.equal(lib.lockMessage(new Date(0), 5000), 'Too many failed attempts. Try again in 1 minute(s).');
 });
 
 test('reserveOtpAttempt serialises per user inside one transaction', async () => {
