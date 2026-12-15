@@ -37,11 +37,19 @@ function requireAdmin(req, res, next) {
   // Check basic auth header (for API/programmatic access)
   const auth = req.headers.authorization;
   if (auth && auth.startsWith('Basic ')) {
-    const [, pass] = Buffer.from(auth.slice(6), 'base64').toString().split(':');
-    if (safeEqual(pass, adminPass)) { req.session.isAdmin = true; return next(); }
+    // Share the form login's budget before checking any Basic credentials.
+    return authLimiter(req, res, (err) => {
+      if (err) return next(err);
+      const [, pass] = Buffer.from(auth.slice(6), 'base64').toString().split(':');
+      if (safeEqual(pass, adminPass)) { req.session.isAdmin = true; return next(); }
+      return showAdminLogin(req, res);
+    });
   }
 
-  // Show password form
+  return showAdminLogin(req, res);
+}
+
+function showAdminLogin(req, res) {
   res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — HelloMaal</title>
 <link rel="stylesheet" href="/css/v2-admin.css"></head>
 <body class="adm adm-login"><div class="box"><h2><svg class="maal-mark" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/></g></svg>HelloMaal Admin</h2>
