@@ -32,7 +32,7 @@ function makeReferralPool() {
       const client = {
         async query(sql, params = []) {
           sql = sql.replace(/\s+/g, ' ').trim();
-          if (sql === 'BEGIN') return {};
+          if (sql === 'BEGIN ISOLATION LEVEL READ COMMITTED') return {};
           if (sql === 'COMMIT' || sql === 'ROLLBACK') { held.splice(0).forEach((r) => r()); return {}; }
           if (/pg_advisory_xact_lock/.test(sql)) {
             const key = params.join(':');

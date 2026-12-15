@@ -233,7 +233,7 @@ html.dark .sp-dialog { box-shadow: none; border: 1px solid var(--mh-line); }
 .sp-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .sp-field { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control); background: var(--mh-card); }
 html.dark .sp-field { background: var(--mh-chip); }
-.sp-field:focus-within { outline: 2px solid var(--mh-focus); outline-offset: 1px; }
+.sp-field:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .sp-field-label { font-size: 12px; line-height: 16px; color: var(--mh-muted); }
 .sp-field-input { width: 100%; min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--mh-ink); font: 400 15px/22px var(--mh-sans); outline: none; appearance: none; }
 .sp-field-input::placeholder { color: var(--mh-muted); }

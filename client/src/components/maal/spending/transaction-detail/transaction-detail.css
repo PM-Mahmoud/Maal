@@ -106,7 +106,7 @@ html.dark .td-dot { background: var(--td-dot-dark); }
 .td-field { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .td-field-label { font-size: 13px; color: var(--mh-muted, #5F6B65); }
 .td-input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--mh-line-strong, #A3ABA6); border-radius: 10px; background: var(--mh-card, #fff); color: inherit; font: inherit; font-size: 16px; }
-.td-input:focus { outline: none; border-color: var(--mh-ink, #192C26); box-shadow: 0 0 0 1px var(--mh-ink, #192C26); }
+.td-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .td-textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
 .td-select { appearance: auto; }
 .td-field-hint { font-size: 13px; color: var(--mh-muted, #5F6B65); }
