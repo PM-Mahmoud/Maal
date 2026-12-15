@@ -443,12 +443,14 @@ function StepsView({ data, tab, onTab, onOpen, onStart, actions }: {
           <span className="fh-updated fh-updated--row"><Clock3 aria-hidden />{updatedLabel(data.updated_at)}</span>
         </div>
         {list.length ? (
-          <ol className="fh-steps" role="tabpanel">
-            {list.map((s, i) => (
-              <StepCard key={s.id} step={s} index={tab === "todo" || tab === "progress" ? i : undefined} top={tab === "todo" && i === 0}
-                onOpen={() => onOpen(s.id)} onStart={() => onStart(s)} onMenu={(a) => actions.menu(s, a)} />
-            ))}
-          </ol>
+          <div role="tabpanel">
+            <ol className="fh-steps">
+              {list.map((s, i) => (
+                <StepCard key={s.id} step={s} index={tab === "todo" || tab === "progress" ? i : undefined} top={tab === "todo" && i === 0}
+                  onOpen={() => onOpen(s.id)} onStart={() => onStart(s)} onMenu={(a) => actions.menu(s, a)} />
+              ))}
+            </ol>
+          </div>
         ) : tab === "todo" && !by.progress.length ? <AllDone data={data} /> : (
           <div className="mh-card fh-pad fh-empty" role="tabpanel"><CircleDashed aria-hidden /><p className="fh-muted">{empty[tab]}</p></div>
         )}
