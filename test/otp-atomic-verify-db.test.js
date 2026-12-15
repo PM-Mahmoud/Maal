@@ -36,12 +36,13 @@ before(async () => {
   await require('../migrations/1765000000000_user_otp_codes').up(pool);
   await require('../migrations/1766100000000_otp_pending_password').up(pool);
   await require('../migrations/1766200000000_otp_code_purpose').up(pool);
+  await require('../migrations/1766300000000_otp_pending_binding').up(pool);
 });
 
 test('20 concurrent redemptions of one code: exactly one succeeds and activates the pending password', async () => {
   const id = await mk('a@example.invalid');
-  await users.setOtp(id, '111111', exp(), { pendingPasswordHash: 'HASH-OWNER' });
-  const results = await Promise.all(Array.from({ length: 20 }, () => users.consumeOtp('a@example.invalid', '111111')));
+  await users.setOtp(id, '111111', exp(), { pendingPasswordHash: 'HASH-OWNER', pendingBindingHash: 'BIND-OWNER' });
+  const results = await Promise.all(Array.from({ length: 20 }, () => users.consumeOtp('a@example.invalid', '111111', { bindingHash: 'BIND-OWNER' })));
   assert.equal(results.filter(Boolean).length, 1);
   assert.deepEqual(await row(id), { password_hash: 'HASH-OWNER', email_verified: true });
 });
@@ -58,10 +59,10 @@ test('a sign-in code replaces the signup code and discards the unactivated passw
 
 test('resending the signup code keeps its pending password', async () => {
   const id = await mk('c@example.invalid');
-  await users.setOtp(id, '444444', exp(), { pendingPasswordHash: 'HASH-OWNER' });
+  await users.setOtp(id, '444444', exp(), { pendingPasswordHash: 'HASH-OWNER', pendingBindingHash: 'BIND-OWNER' });
   await users.setOtp(id, '555555', exp(), { keepPending: true });
   assert.equal(await users.consumeOtp('c@example.invalid', '444444'), null);
-  await users.consumeOtp('c@example.invalid', '555555');
+  await users.consumeOtp('c@example.invalid', '555555', { bindingHash: 'BIND-OWNER' });
   assert.equal((await row(id)).password_hash, 'HASH-OWNER');
 });
 
@@ -108,8 +109,8 @@ test('signup replaces an expired code and a live signup code', async () => {
   const id = await mk('i@example.invalid');
   await users.setOtp(id, '565656', new Date(Date.now() - 1000), { purpose: 'login' });
   assert.equal(await users.setOtp(id, '787878', exp(), guarded), true);
-  assert.equal(await users.setOtp(id, '909090', exp(), { ...guarded, pendingPasswordHash: 'HASH-OWNER' }), true);
-  await users.consumeOtp('i@example.invalid', '909090');
+  assert.equal(await users.setOtp(id, '909090', exp(), { ...guarded, pendingPasswordHash: 'HASH-OWNER', pendingBindingHash: 'BIND-OWNER' }), true);
+  await users.consumeOtp('i@example.invalid', '909090', { bindingHash: 'BIND-OWNER' });
   assert.equal((await row(id)).password_hash, 'HASH-OWNER');
 });
 
@@ -131,3 +132,43 @@ test('resend keeps the existing purpose, never labels signup, and demotes a sign
 });
 
 test.after(async () => { await pool.end(); });
+
+test('a pending password activates only for the matching browser binding', async () => {
+  const signup = { pendingPasswordHash: 'HASH-OWNER', pendingBindingHash: 'BIND-OWNER', purpose: 'signup' };
+  const cases = [
+    ['match', { bindingHash: 'BIND-OWNER' }, 'HASH-OWNER'],
+    ['other browser', { bindingHash: 'BIND-OTHER' }, null],
+    ['no binding presented', {}, null],
+  ];
+  for (const [label, opts, expected] of cases) {
+    const email = `bind-${label.replace(/\W/g, '')}@example.invalid`;
+    const id = await mk(email);
+    await users.setOtp(id, '414141', exp(), signup);
+    assert.ok((await users.consumeOtp(email, '414141', opts)).user, label);
+    assert.deepEqual(await row(id), { password_hash: expected, email_verified: true }, label);
+  }
+});
+
+test('a row with a pending password but no binding (written before the binding existed) activates nothing', async () => {
+  const id = await mk('legacy-bind@example.invalid');
+  await users.setOtp(id, '424242', exp(), { pendingPasswordHash: 'HASH-LEGACY', purpose: 'signup' });
+  await users.consumeOtp('legacy-bind@example.invalid', '424242', { bindingHash: null });
+  assert.deepEqual(await row(id), { password_hash: null, email_verified: true });
+});
+
+test('a later signup replaces the binding with its own; a keepPending resend keeps both password and binding', async () => {
+  const id = await mk('rebind@example.invalid');
+  const guardedSignup = (pw, bind) => ({ pendingPasswordHash: pw, pendingBindingHash: bind, purpose: 'signup', protectNonSignup: true });
+  await users.setOtp(id, '434343', exp(), guardedSignup('HASH-OWNER', 'BIND-OWNER'));
+  await users.setOtp(id, '444444', exp(), guardedSignup('HASH-STRANGER', 'BIND-STRANGER'));
+  await users.setOtp(id, '454545', exp(), { resend: true, keepPending: true, purpose: 'verify' });
+  // The owner's browser redeems the latest code: verified, stranger password not activated.
+  await users.consumeOtp('rebind@example.invalid', '454545', { bindingHash: 'BIND-OWNER' });
+  assert.deepEqual(await row(id), { password_hash: null, email_verified: true });
+
+  const id2 = await mk('rebind2@example.invalid');
+  await users.setOtp(id2, '464646', exp(), guardedSignup('HASH-OWNER', 'BIND-OWNER'));
+  await users.setOtp(id2, '474747', exp(), { resend: true, keepPending: true, purpose: 'verify' });
+  await users.consumeOtp('rebind2@example.invalid', '474747', { bindingHash: 'BIND-OWNER' });
+  assert.deepEqual(await row(id2), { password_hash: 'HASH-OWNER', email_verified: true });
+});

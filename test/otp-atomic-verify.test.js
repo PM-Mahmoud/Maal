@@ -1,7 +1,8 @@
 'use strict';
 
 // HEL-291: every one-time-code redemption is atomic, and a password chosen at
-// signup is only activated by the code issued for that signup.
+// signup is only activated by the code issued for that signup, redeemed in the
+// browser that chose the password.
 //
 // The db functions are replaced by an in-memory model of their documented
 // contract (db/users.js setOtp / consumeOtp), so these tests exercise the real
@@ -31,7 +32,7 @@ users.createUser = async ({ email, name, passwordHash }) => {
   return account;
 };
 users.setOtp = async (userId, code, expiresAt, {
-  pendingPasswordHash = null, keepPending = false, purpose = null, protectNonSignup = false, resend = false,
+  pendingPasswordHash = null, pendingBindingHash = null, keepPending = false, purpose = null, protectNonSignup = false, resend = false,
 } = {}) => {
   const previous = codes.get(userId);
   if (protectNonSignup && previous && previous.expiresAt > Date.now() && previous.purpose !== 'signup') return false;
@@ -40,6 +41,7 @@ users.setOtp = async (userId, code, expiresAt, {
   codes.set(userId, {
     hash: hashOtp(code),
     pending: keepPending ? (previous ? previous.pending : null) : pendingPasswordHash,
+    binding: keepPending ? (previous ? previous.binding : null) : (pendingPasswordHash ? pendingBindingHash : null),
     purpose: nextPurpose === undefined ? null : nextPurpose,
     expiresAt: expiresAt.getTime(),
   });
@@ -47,14 +49,14 @@ users.setOtp = async (userId, code, expiresAt, {
 };
 // Model of the single-statement redemption: look up, delete and apply in one
 // synchronous step, exactly as the database does under a row lock.
-users.consumeOtp = async (email, code, { scopeUserId = null, passwordUserId = null } = {}) => {
+users.consumeOtp = async (email, code, { scopeUserId = null, passwordUserId = null, bindingHash = null } = {}) => {
   const account = byEmail(email);
   const row = account && codes.get(account.id);
   if (!row || row.hash !== hashOtp(code) || (scopeUserId != null && scopeUserId !== account.id)) return null;
   codes.delete(account.id);
   if (account.two_factor_enabled && scopeUserId == null && passwordUserId !== account.id) return { twoFactorBlocked: true };
   if (scopeUserId == null) {
-    if (!account.email_verified) account.password_hash = row.pending;
+    if (!account.email_verified) account.password_hash = row.binding && row.binding === bindingHash ? row.pending : null;
     account.email_verified = true;
   }
   const { id, email: e, name, email_verified, two_factor_enabled } = account;
@@ -138,21 +140,32 @@ test('attacker pre-registers, owner verifies by sign-in code: attacker password 
   assert.equal(byEmail(EMAIL).password_hash, null);
 });
 
-test('genuine signup verified from a different browser keeps its password', async () => {
+test('a signup verified in the browser that chose the password keeps it', async () => {
+  const signupBrowser = newSession();
+  await requestSignup({ session: signupBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+  const result = await verify(signupBrowser, lastCode());
+  assert.equal(result.location, '/welcome');
+  assert.equal(signupBrowser.userId, byEmail(EMAIL).id);
+  assert.equal(passwordWorks('OwnerPassword123?'), true);
+  assert.equal(signupBrowser.signupBinding, undefined, 'the binding does not outlive the signup');
+});
+
+test('a signup verified in a different browser confirms the email but activates no password', async () => {
   const signupBrowser = newSession();
   await requestSignup({ session: signupBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
   const otherBrowser = newSession();
   const result = await verify(otherBrowser, lastCode());
   assert.equal(result.location, '/welcome');
   assert.equal(otherBrowser.userId, byEmail(EMAIL).id);
-  assert.equal(passwordWorks('OwnerPassword123?'), true);
+  assert.equal(byEmail(EMAIL).email_verified, true);
+  assert.equal(byEmail(EMAIL).password_hash, null);
 });
 
 test('a resend from the signup browser keeps the pending password; from any other browser it does not', async () => {
   const signupBrowser = newSession();
   await requestSignup({ session: signupBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
   await call(post('/resend-otp'), signupBrowser, { email: EMAIL });
-  await verify(newSession(), lastCode());
+  await verify(signupBrowser, lastCode());
   assert.equal(passwordWorks('OwnerPassword123?'), true);
 
   accounts.clear(); codes.clear();
@@ -166,11 +179,12 @@ test('a resend from the signup browser keeps the pending password; from any othe
 test('a repeat signup for an unverified email replaces the pending password and the earlier code', async () => {
   await requestSignup({ session: newSession() }, { email: EMAIL, name: 'First', password: 'FirstPassword123?' });
   const firstCode = lastCode();
-  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Second', password: 'SecondPassword456?' });
+  const secondBrowser = newSession();
+  await requestSignup({ session: secondBrowser }, { email: EMAIL, name: 'Second', password: 'SecondPassword456?' });
   const secondCode = lastCode();
   assert.equal((await verify(newSession(), firstCode)).view, 'auth-verify-otp', 'the earlier code is invalid');
   assert.equal(byEmail(EMAIL).email_verified, false);
-  await verify(newSession(), secondCode);
+  await verify(secondBrowser, secondCode);
   assert.equal(passwordWorks('SecondPassword456?'), true);
   assert.equal(passwordWorks('FirstPassword123?'), false);
 });
@@ -183,8 +197,9 @@ test('a passwordless repeat signup discards an earlier pending password', async 
 });
 
 test('a verified account is untouched by a later sign-in code', async () => {
-  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
-  await verify(newSession(), lastCode());
+  const signupBrowser = newSession();
+  await requestSignup({ session: signupBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+  await verify(signupBrowser, lastCode());
   await call(post('/login/email-code'), newSession(), { email: EMAIL });
   await verify(newSession(), lastCode());
   assert.equal(passwordWorks('OwnerPassword123?'), true);
@@ -218,10 +233,11 @@ test('once the sign-in code has expired, a signup can issue its own code again',
   assert.equal(codes.get(victim.id).purpose, 'signup');
 });
 
-test('a genuine signup verified from another browser still keeps its password, and purposes are recorded', async () => {
-  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+test('a genuine signup keeps its password in its own browser, and purposes are recorded', async () => {
+  const signupBrowser = newSession();
+  await requestSignup({ session: signupBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
   assert.equal(codes.get(byEmail(EMAIL).id).purpose, 'signup');
-  await verify(newSession(), lastCode());
+  await verify(signupBrowser, lastCode());
   assert.equal(passwordWorks('OwnerPassword123?'), true);
   await call(post('/login/email-code'), newSession(), { email: EMAIL });
   assert.equal(codes.get(byEmail(EMAIL).id).purpose, 'login');
@@ -308,4 +324,64 @@ test('only a password-carrying signup is labelled signup; a passwordless signup 
   assert.equal(sentCodes.length, before, 'a live passwordless signup code is not replaced by a password-carrying one');
   await verify(newSession(), lastCode());
   assert.equal(byEmail(EMAIL).password_hash, null);
+});
+
+// ── HEL-291: the pending password is bound to the browser that chose it ─────
+
+test('takeover attempt: a stranger signs up after the owner; the owner enters the latest code and the stranger password never activates', async () => {
+  const ownerBrowser = newSession();
+  await requestSignup({ session: ownerBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+  const ownerCode = lastCode();
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Stranger', password: ATTACKER_PASSWORD });
+  assert.equal((await verify(ownerBrowser, ownerCode)).view, 'auth-verify-otp', 'the first code was replaced');
+  const result = await verify(ownerBrowser, lastCode());
+  assert.equal(result.location, '/welcome');
+  assert.equal(ownerBrowser.userId, byEmail(EMAIL).id);
+  assert.equal(byEmail(EMAIL).email_verified, true);
+  assert.equal(passwordWorks(ATTACKER_PASSWORD), false);
+  assert.equal(byEmail(EMAIL).password_hash, null, 'no password is active; the owner sets one later');
+});
+
+test('takeover attempt: the owner resending from their own browser does not activate the stranger password', async () => {
+  const ownerBrowser = newSession();
+  await requestSignup({ session: ownerBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Stranger', password: ATTACKER_PASSWORD });
+  await call(post('/resend-otp'), ownerBrowser, { email: EMAIL });
+  assert.ok((await verify(ownerBrowser, lastCode())).location);
+  assert.equal(passwordWorks(ATTACKER_PASSWORD), false);
+  assert.equal(byEmail(EMAIL).password_hash, null);
+});
+
+test('a stranger who signed up first cannot have their password activated by the owner signing up afterwards', async () => {
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Stranger', password: ATTACKER_PASSWORD });
+  const strangerCode = lastCode();
+  // The owner enters the code already in their inbox, in their own browser.
+  const ownerBrowser = newSession();
+  assert.ok((await verify(ownerBrowser, strangerCode)).location);
+  assert.equal(passwordWorks(ATTACKER_PASSWORD), false);
+  assert.equal(byEmail(EMAIL).password_hash, null);
+
+  accounts.clear(); codes.clear();
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Stranger', password: ATTACKER_PASSWORD });
+  await requestSignup({ session: ownerBrowser }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+  assert.ok((await verify(ownerBrowser, lastCode())).location);
+  assert.equal(passwordWorks('OwnerPassword123?'), true);
+  assert.equal(passwordWorks(ATTACKER_PASSWORD), false);
+});
+
+test('a browser binding only counts for the address it signed up with', async () => {
+  const { signupBindingHash } = require('../services/signup-verification');
+  const session = newSession();
+  await requestSignup({ session }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+  assert.equal(typeof signupBindingHash(session, EMAIL), 'string');
+  assert.equal(signupBindingHash(session, EMAIL.toUpperCase()), signupBindingHash(session, EMAIL));
+  assert.equal(signupBindingHash(session, 'someone-else@example.invalid'), null);
+  assert.equal(signupBindingHash(newSession(), EMAIL), null);
+  assert.equal(codes.get(byEmail(EMAIL).id).binding, signupBindingHash(session, EMAIL));
+  assert.notEqual(codes.get(byEmail(EMAIL).id).binding, session.signupBinding.value, 'only an HMAC is stored');
+
+  // A passwordless signup carries no binding and clears one left in the session.
+  await requestSignup({ session }, { email: EMAIL, name: 'Owner' });
+  assert.equal(session.signupBinding, undefined);
+  assert.equal(codes.get(byEmail(EMAIL).id).binding, null);
 });
