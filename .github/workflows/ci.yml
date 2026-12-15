@@ -103,6 +103,7 @@ jobs:
       - run: npm run test:stripe-events-db
       - run: npm run test:security-events-db
       - run: npm run test:db-role-db
+      - run: npm run test:session-store-db
 
   secret-scan:
     name: Secret scan
