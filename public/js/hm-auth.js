@@ -29,7 +29,7 @@
   function check(v) {
     return {
       upper: /[A-Z]/.test(v), lower: /[a-z]/.test(v), num: /[0-9]/.test(v),
-      len: v.length >= 8 && v.length <= 64, special: /[^A-Za-z0-9]/.test(v)
+      len: v.length >= 8 && v.length <= 64, bytes: new TextEncoder().encode(v).length <= 72, special: /[^A-Za-z0-9]/.test(v)
     };
   }
   var RULE_TIPS = { special: 'a special character', num: 'a number', upper: 'an uppercase letter', lower: 'a lowercase letter' };
@@ -43,14 +43,16 @@
       var missing = Object.keys(c).filter(function (k) { return !c[k]; });
       var ok = missing.length === 0;
       rules.forEach(function (li) { li.classList.toggle('ok', !!v && c[li.getAttribute('data-rule')]); });
-      // Four bars: met rules map onto the bar, length 12+ fills the last one.
-      var met = 5 - missing.length;
+      // Count the two length limits together so the byte cap adds no strength.
+      var met = ['upper', 'lower', 'num', 'special'].filter(function (k) { return c[k]; }).length
+        + (c.len && c.bytes ? 1 : 0);
       var level = !v ? 0 : ok ? (v.length >= 12 ? 4 : 3) : Math.max(1, Math.min(3, met - 1));
       if (bars) bars.setAttribute('data-level', String(level));
       if (label) {
         if (!v) label.textContent = 'Use at least 8 characters.';
         else if (ok) label.textContent = v.length >= 12 ? 'Strong password.' : 'Good. A longer password is even stronger.';
         else if (!c.len) label.textContent = v.length > 64 ? 'Too long. Use 64 characters or fewer.' : 'Too short. Use at least 8 characters.';
+        else if (!c.bytes) label.textContent = 'Use 72 UTF-8 bytes or fewer. Some characters use more than one byte.';
         else label.textContent = (level >= 3 ? 'Good. ' : 'Weak. ') + 'Add ' + RULE_TIPS[missing[0]] + ' to make it strong.';
       }
       if (onChange) onChange(ok);
@@ -58,7 +60,7 @@
     }
     input.addEventListener('input', update);
     update();
-    return { isValid: function () { var c = check(input.value); return c.len && c.upper && c.lower && c.num && c.special; } };
+    return { isValid: function () { var c = check(input.value); return Object.keys(c).every(function (k) { return c[k]; }); } };
   }
 
   // ── Log in ──────────────────────────────────────────────────────────────
