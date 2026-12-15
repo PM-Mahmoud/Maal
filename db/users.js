@@ -7,8 +7,8 @@ const { hashOtp } = require('../lib/otp-hash');
 
 // ─── Create ─────────────────────────────────────────────────────────────────
 
-async function createUser({ email, name, passwordHash, provider, providerId }) {
-  const result = await pool.query(
+async function createUser({ email, name, passwordHash, provider, providerId }, client = pool) {
+  const result = await client.query(
     `INSERT INTO users (email, name, password_hash, provider, provider_id)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING id, email, name, provider, email_verified, created_at`,

@@ -1,8 +1,8 @@
 'use strict';
 // services/referrals.js — referral flow glue: invites, sign-ups, payments and
 // the Stripe renewal reward. Rules live in lib/referrals.js; queries in
-// db/referrals.js. Nothing here ever blocks a sign-up or a payment: failures
-// are logged and the main flow continues.
+// db/referrals.js. Reward tracking is best effort; when a referral is the
+// invitation itself, account creation requires recording the referral.
 
 const { safeError } = require('../lib/safe-log');
 const rules = require('../lib/referrals');
@@ -18,6 +18,13 @@ async function validInvite(rawCode, newEmail) {
   if (!rules.inviteAllowed(row, row && row.signups)) return null;
   if (newEmail && rules.isSelfReferral(row.referrer_email, newEmail)) return null;
   return row;
+}
+
+/** A signup that depends on a referral must claim it before committing the user. */
+async function createInvitedUser(rawCode, account) {
+  const invite = await validInvite(rawCode, account.email);
+  if (!invite) return null;
+  return db.createReferredUser(invite, (client) => require('../db/users').createUser(account, client));
 }
 
 /** After an account is created: link it to whoever referred it. */
@@ -144,4 +151,4 @@ async function summaryFor(userId, baseUrl) {
   };
 }
 
-module.exports = { validInvite, onSignup, onPaid, onRenewalPaid, onRefund, applyPendingReward, summaryFor, RENEWAL_COUPON_ID };
+module.exports = { validInvite, createInvitedUser, onSignup, onPaid, onRenewalPaid, onRefund, applyPendingReward, summaryFor, RENEWAL_COUPON_ID };

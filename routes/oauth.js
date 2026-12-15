@@ -124,18 +124,23 @@ router.get('/auth/google/callback', async (req, res) => {
         return res.redirect('/auth/google/link-required');
       } else {
         // Brand new user via Google — invite-only while the waitlist gate is on.
-        if (!(await require('../services/waitlist-access').canSignUp(profile.email, req.session.referralCode))) {
-          return res.redirect('/signup?invite=required');
-        }
-        isNewUser = true;
-        user = await createUser({
+        const waitlist = require('../services/waitlist-access');
+        const referrals = require('../services/referrals');
+        const account = {
           email: profile.email,
           name: profile.name || profile.email,
           provider: 'google',
           providerId: profile.sub,
-        });
-        require('../services/waitlist-access').recordJoined(profile.email);
-        await require('../services/referrals').onSignup(req, user);
+        };
+        if (await waitlist.canSignUp(profile.email)) {
+          user = await createUser(account);
+          await referrals.onSignup(req, user);
+        } else {
+          user = await referrals.createInvitedUser(req.session.referralCode, account);
+          if (!user) return res.redirect('/signup?invite=required');
+        }
+        isNewUser = true;
+        waitlist.recordJoined(profile.email);
         // Mark email verified immediately for OAuth users
         await require('../db/pool').query(
           `UPDATE users SET email_verified = true WHERE id = $1`, [user.id]

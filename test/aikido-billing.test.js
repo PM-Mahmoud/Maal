@@ -32,7 +32,7 @@ function makeReferralPool() {
       const client = {
         async query(sql, params = []) {
           sql = sql.replace(/\s+/g, ' ').trim();
-          if (sql === 'BEGIN') return {};
+          if (sql === 'BEGIN' || sql === 'BEGIN ISOLATION LEVEL READ COMMITTED') return {};
           if (sql === 'COMMIT' || sql === 'ROLLBACK') { held.splice(0).forEach((r) => r()); return {}; }
           if (/pg_advisory_xact_lock/.test(sql)) {
             const key = params.join(':');
@@ -141,6 +141,23 @@ function stubModule(rel, exports) {
     const attempts = rules.MAX_INVITE_SIGNUPS + 15;
     const out = await Promise.all(Array.from({ length: attempts }, (_, i) => db.recordSignup(5, 1000 + i, 'BBBBBBBB')));
     assert.strictEqual(out.filter(Boolean).length, rules.MAX_INVITE_SIGNUPS);
+    assert.strictEqual(refPool.state.referrals.length, rules.MAX_INVITE_SIGNUPS);
+  });
+  await test('referral-only account creation shares the cap with ordinary attribution', async () => {
+    const invite = { user_id: 5, code: 'BBBBBBBB' };
+    refPool.state.referrals = Array.from({ length: rules.MAX_INVITE_SIGNUPS - 1 }, (_, i) => ({
+      referrer: 5, referred: 1000 + i, code: invite.code, status: 'signed_up',
+    }));
+    const created = [];
+    const results = await Promise.all([
+      db.recordSignup(5, 2000, invite.code),
+      ...[2001, 2002].map((id) => db.createReferredUser(invite, async () => {
+        created.push(id);
+        return { id };
+      })),
+    ]);
+    assert.strictEqual(results.filter(Boolean).length, 1);
+    assert.deepStrictEqual(created, results.slice(1).filter(Boolean).map((user) => user.id));
     assert.strictEqual(refPool.state.referrals.length, rules.MAX_INVITE_SIGNUPS);
   });
   await test('the same account is not linked twice', async () => {

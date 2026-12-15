@@ -7,13 +7,17 @@ const pool = require('./pool');
 const rules = require('../lib/referrals');
 const { generateCode } = rules;
 
+const LOCK_CODE_SIGNUPS = 7201; // keyed by the code owner's user id
+const LOCK_REFERRER_REWARDS = 7202; // keyed by the referrer's user id
+
 // Run fn(client) in a transaction holding a Postgres advisory lock on
 // (namespace, id). Concurrent callers for the same id queue up, so the
 // count-then-insert checks below are atomic. Released on COMMIT/ROLLBACK.
 async function withLock(namespace, id, fn) {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    // The capacity count must see signups committed by the previous lock holder.
+    await client.query(namespace === LOCK_CODE_SIGNUPS ? 'BEGIN ISOLATION LEVEL READ COMMITTED' : 'BEGIN');
     await client.query('SELECT pg_advisory_xact_lock($1, $2)', [namespace, Number(id)]);
     const out = await fn(client);
     await client.query('COMMIT');
@@ -25,8 +29,6 @@ async function withLock(namespace, id, fn) {
     client.release();
   }
 }
-const LOCK_CODE_SIGNUPS = 7201; // keyed by the code owner's user id
-const LOCK_REFERRER_REWARDS = 7202; // keyed by the referrer's user id
 
 /** The member's code, creating one on first use (retries on the rare clash). */
 async function getOrCreateCode(userId) {
@@ -58,23 +60,40 @@ async function findCode(code) {
   return rows[0] || null;
 }
 
-/**
- * Link a new account to its referrer. No-op if already referred. Enforces the
- * per-code invite cap atomically (lock on the code owner, then count + insert),
- * so concurrent sign-ups can't all slip under the cap. Returns true if linked.
- */
-async function recordSignup(referrerUserId, referredUserId, code) {
+// Both account admission and best-effort attribution spend capacity under this lock.
+async function withSignupCapacity(referrerUserId, code, fn) {
   return withLock(LOCK_CODE_SIGNUPS, referrerUserId, async (client) => {
     const { rows } = await client.query(
       'SELECT COUNT(*)::int AS n FROM referrals WHERE code = $1', [code]
     );
-    if (!rules.inviteAllowed({ code }, rows[0].n)) return false;
-    const r = await client.query(
-      `INSERT INTO referrals (referrer_user_id, referred_user_id, code)
-       VALUES ($1, $2, $3) ON CONFLICT (referred_user_id) DO NOTHING`,
-      [referrerUserId, referredUserId, code]
-    );
-    return r.rowCount === 1;
+    if (!rules.inviteAllowed({ code }, rows[0].n)) return null;
+    return fn(client);
+  });
+}
+
+async function insertSignup(client, referrerUserId, referredUserId, code) {
+  const r = await client.query(
+    `INSERT INTO referrals (referrer_user_id, referred_user_id, code)
+     VALUES ($1, $2, $3) ON CONFLICT (referred_user_id) DO NOTHING`,
+    [referrerUserId, referredUserId, code]
+  );
+  return r.rowCount === 1;
+}
+
+/** Link an existing account to its referrer if there is still capacity. */
+async function recordSignup(referrerUserId, referredUserId, code) {
+  return !!(await withSignupCapacity(referrerUserId, code, (client) =>
+    insertSignup(client, referrerUserId, referredUserId, code)));
+}
+
+/** Create an account only if its referral can be recorded in the same transaction. */
+async function createReferredUser({ user_id: referrerUserId, code }, createAccount) {
+  return withSignupCapacity(referrerUserId, code, async (client) => {
+    const user = await createAccount(client);
+    if (!(await insertSignup(client, referrerUserId, user.id, code))) {
+      throw new Error('Could not record referral for new account');
+    }
+    return user;
   });
 }
 
@@ -195,6 +214,6 @@ async function markAppliedRewardUsed(userId) {
 }
 
 module.exports = {
-  getOrCreateCode, findCode, recordSignup, markPaid, markRefunded, stats,
+  getOrCreateCode, findCode, recordSignup, createReferredUser, markPaid, markRefunded, stats,
   grantRewardIfDue, revokeExcessReward, pendingReward, markRewardApplied, markAppliedRewardUsed,
 };
