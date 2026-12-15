@@ -249,6 +249,12 @@ test('watch parsing preserves command boundaries and the cleaned prompt limit', 
   assert.equal(radarTool.watchPrompt(`/watch: ${'a'.repeat(49000)}`), '');
 });
 
+test('watch parsing stays fast on a long whitespace run that is not a valid command', () => {
+  const started = Date.now();
+  assert.equal(radarTool.watchPrompt(`watch ${' '.repeat(1500)}x`), null);
+  assert.ok(Date.now() - started < 300, 'watch command parsing must stay linear');
+});
+
 test('a native watch tool uses the request account and never implicitly enables external notifications', async () => {
   const original = { list: radarDb.listRadars, create: radarDb.createRadarIfUnderActiveLimit };
   const recorded = [];
