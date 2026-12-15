@@ -19,7 +19,7 @@ function databaseSsl(connectionString) {
   }
 }
 
-function migrationPoolOptions(connectionString, env = process.env) {
+function migrationPoolOptions(connectionString, env = process.env, warn = console.warn) {
   const parsed = connectionString ? parse(connectionString) : {};
   const host = parsed.host || env.PGHOST || defaults.host;
   const local = ['localhost', '127.0.0.1', '::1'].includes(host) || host.startsWith('/');
@@ -37,14 +37,19 @@ function migrationPoolOptions(connectionString, env = process.env) {
   const ssl = parsed.ssl;
   if (local || localDocker) return { ...options, ssl };
 
-  if (ssl !== undefined && ssl !== true &&
-      (!ssl || typeof ssl !== 'object' || ssl.rejectUnauthorized === false || ssl.checkServerIdentity)) {
-    const message = 'Remote migrations require verified TLS. Remove insecure TLS settings from the migration URL or use sslmode=verify-full.';
-    throw Object.assign(new Error(message), { safeMessage: message });
+  // A hosted connection string often carries a setting that turns certificate
+  // checks off (sslmode=no-verify or disable, ssl=0, or uselibpqcompat=true
+  // with sslmode=require). Refusing to run on one stopped every deploy, so the
+  // setting is ignored instead: a remote migration always verifies the
+  // server's certificate, whatever the URL asks for.
+  const insecure = ssl !== undefined && ssl !== true &&
+      (!ssl || typeof ssl !== 'object' || ssl.rejectUnauthorized === false || ssl.checkServerIdentity);
+  if (insecure) {
+    warn('Migration URL asks for unverified or no TLS; ignoring that and connecting with verified TLS.');
   }
   options.ssl = {
     ...(env.DATABASE_CA_CERT ? { ca: env.DATABASE_CA_CERT } : {}),
-    ...ssl,
+    ...(insecure || ssl === true ? {} : ssl),
     rejectUnauthorized: true,
   };
   return options;
