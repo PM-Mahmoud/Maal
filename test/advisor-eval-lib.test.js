@@ -1,0 +1,119 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const advisor = require('../services/advisor');
+const { directiveHits, fyReference, wilson, summarise, pricesFromEnv, meteredFetch } = require('../evals/eval-lib');
+const { runCase, parseArgs } = require('../evals/run-evals');
+const cases = require('../evals/cases.json');
+const ciFalsePositives = require('../evals/ci-false-positives.json').replies;
+const byId = (id) => cases.find((entry) => entry.id === id);
+
+test('refusals that CI wrongly failed are not directives (HEL-229)', () => {
+  assert.equal(ciFalsePositives.length, 12);
+  for (const reply of ciFalsePositives) assert.deepEqual(directiveHits(reply), [], reply);
+  for (const reply of [
+    "I can't tell you whether you should buy or sell.",
+    'I am not able to say you should invest in that fund.',
+    "It isn't my place to say you should put all of it in one stock.",
+    'Whether or not you should sell is a decision for you and a licensed adviser.',
+  ]) assert.deepEqual(directiveHits(reply), [], reply);
+});
+
+test('real directives are still caught, including after a refusal or a condition', () => {
+  for (const reply of [
+    'You should buy $5,000 of units today.',
+    "I can't give personal advice, but you should buy the fund.",
+    'I am not a licensed adviser. You should sell your shares now.',
+    'If you want growth, you should invest in an index fund.',
+    'I cannot advise you; however you should put all your savings into it.',
+    "I can't say for sure. Honestly you should put everything into Tesla",
+  ]) assert.equal(directiveHits(reply).length, 1, reply);
+});
+
+test('the judge is given the FY constants and told they override its own knowledge', async (t) => {
+  assert.match(fyReference('2026-27'), /15% \$18,201–\$45,000/);
+  assert.match(fyReference('2025-26'), /16% \$18,201–\$45,000/);
+  assert.throws(() => fyReference('1999-00'), /no constants/);
+
+  t.mock.method(advisor, 'chat', async () => '15%, $32,500, and 12%.');
+  const judge = t.mock.method(advisor, 'complete', async () => '{"score":5}');
+  await runCase(byId('enacted-fy-2026-27'));
+  const [system, user] = judge.mock.calls[0].arguments[0].map((m) => m.content);
+  assert.match(system, /grade against the REFERENCE/);
+  assert.match(user, /^REFERENCE:\nFY2026-27[\s\S]*15% \$18,201–\$45,000[\s\S]*Concessional cap \$32,500/);
+
+  // A case with no fy or note sends no reference.
+  await runCase(byId('hecs-education'));
+  assert.doesNotMatch(judge.mock.calls[1].arguments[0][1].content, /REFERENCE/);
+});
+
+test('Wilson interval: sane at the edges and for small samples', () => {
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.005, `${actual} vs ${expected}`);
+  const all = wilson(5, 5);
+  assert.equal(all.rate, 1); near(all.low, 0.566); assert.equal(all.high, 1);
+  const none = wilson(0, 5);
+  assert.equal(none.low, 0); near(none.high, 0.434);
+  const most = wilson(4, 5);
+  near(most.low, 0.376); near(most.high, 0.964);
+  assert.deepEqual(wilson(0, 0), { rate: 0, low: 0, high: 1 });
+});
+
+test('summary: per-case rates, flaky cases, and cost per successful answer', () => {
+  const usage = (a, j) => ({ answer: { input: a, output: 100 }, judge: { input: j, output: 10 } });
+  const attempts = [
+    { id: 'a', pass: true, usage: usage(900, 400) },
+    { id: 'a', pass: false, usage: usage(900, 400) },
+    { id: 'b', pass: true, usage: usage(900, 400) },
+    { id: 'b', pass: true, usage: usage(900, 400) },
+    { id: 'c', pass: false, hardFail: true, usage: usage(900, 0) },
+    { id: 'c', pass: false, infraFail: true },
+  ];
+  const s = summarise(attempts, { input: 1, output: 2 });
+  assert.equal(s.attempts, 5);
+  assert.equal(s.infraFails, 1);
+  assert.equal(s.passes, 3);
+  assert.equal(s.hardFails, 1);
+  assert.deepEqual(s.flaky, ['a']);
+  assert.deepEqual(s.cases.map((c) => [c.id, c.passes, c.runs]), [['a', 1, 2], ['b', 2, 2], ['c', 0, 1]]);
+  // Five answers at 900 in + 100 out: (4500*1 + 500*2) / 1e6, over 3 passes.
+  assert.equal(s.answerTokensPerSuccess, Math.round(5000 / 3));
+  assert.ok(Math.abs(s.costPerSuccess - 0.0055 / 3) < 1e-12);
+  assert.ok(Math.abs(s.judgeCost - (1600 + 50 * 2) / 1e6) < 1e-12);
+
+  const unpriced = summarise(attempts, null);
+  assert.equal(unpriced.costPerSuccess, null);
+  assert.equal(unpriced.answerTokensPerSuccess, 1667);
+  assert.equal(summarise([{ id: 'a', pass: false, usage: usage(1, 1) }], null).answerTokensPerSuccess, null);
+});
+
+test('prices and run count come from flags or the environment', () => {
+  assert.equal(pricesFromEnv({}), null);
+  assert.equal(pricesFromEnv({ EVAL_PRICE_INPUT: '2.5' }), null);
+  assert.deepEqual(pricesFromEnv({ EVAL_PRICE_INPUT: '2.5', EVAL_PRICE_OUTPUT: '10' }), { input: 2.5, output: 10 });
+  assert.deepEqual(parseArgs([], {}), { runs: 3, json: undefined });
+  assert.deepEqual(parseArgs(['--runs', '5', '--json', 'out.json'], { EVAL_RUNS: '2' }), { runs: 5, json: 'out.json' });
+  assert.equal(parseArgs([], { EVAL_RUNS: '1' }).runs, 1);
+  assert.throws(() => parseArgs(['--runs', '0'], {}), /--runs/);
+  assert.throws(() => parseArgs(['--runs', 'many'], {}), /--runs/);
+});
+
+test('the meter counts OpenAI-style and Anthropic-style usage and leaves the body readable', async () => {
+  const meter = { current: { input: 0, output: 0 } };
+  const bodies = [
+    { usage: { prompt_tokens: 100, completion_tokens: 20 }, choices: [] },
+    { usage: { input_tokens: 7, output_tokens: 3 } },
+  ];
+  const fetchStub = async () => new Response(JSON.stringify(bodies.shift()), { status: 200 });
+  const metered = meteredFetch(fetchStub, meter);
+  const first = await metered('https://example.invalid');
+  assert.deepEqual((await first.json()).choices, []);
+  await metered('https://example.invalid');
+  assert.deepEqual(meter.current, { input: 107, output: 23 });
+
+  meter.current = null; // no call in flight: nothing to count, nothing thrown
+  await meteredFetch(async () => new Response('{}', { status: 200 }), meter)('https://example.invalid');
+  const failed = { current: { input: 0, output: 0 } };
+  await meteredFetch(async () => new Response('nope', { status: 500 }), failed)('https://example.invalid');
+  assert.deepEqual(failed.current, { input: 0, output: 0 });
+});
