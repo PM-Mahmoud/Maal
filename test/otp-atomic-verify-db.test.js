@@ -5,7 +5,7 @@
 // and drops temporary tables named users and user_otp_codes, so NEVER point it
 // at a real one). Example:
 //   docker run -d --rm -e POSTGRES_PASSWORD=t -p 55432:5432 postgres:16-alpine
-//   HEL291_TEST_DATABASE_URL=postgres://postgres:t@localhost:55432/postgres node --test test/otp-atomic-verify-db.test.js
+//   HEL291_TEST_DATABASE_URL=<connection string for that container> node --test test/otp-atomic-verify-db.test.js
 
 const url = process.env.HEL291_TEST_DATABASE_URL;
 const { test, before } = require('node:test');
