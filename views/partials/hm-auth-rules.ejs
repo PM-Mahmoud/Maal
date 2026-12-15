@@ -5,7 +5,7 @@
   <p class="ha-small" id="pw-label" aria-live="polite">Use at least 8 characters.</p>
 </div>
 <ul class="ha-rules" id="pw-rules">
-  <% [['len', '8 to 64 characters'], ['upper', '1 uppercase letter'], ['lower', '1 lowercase letter'], ['num', '1 number'], ['special', '1 special character']].forEach(function (r) { %>
+  <% [['len', '8 to 64 characters'], ['bytes', 'At most 72 UTF-8 bytes'], ['upper', '1 uppercase letter'], ['lower', '1 lowercase letter'], ['num', '1 number'], ['special', '1 special character']].forEach(function (r) { %>
   <li data-rule="<%= r[0] %>"><span class="ha-ok"><%- include('hm-icon', { name: 'circle-check', size: 16 }) %></span><span class="ha-no"><%- include('hm-icon', { name: 'circle-minus', size: 16 }) %></span><span class="ha-rule-text"><%= r[1] %></span></li>
   <% }) %>
 </ul>
