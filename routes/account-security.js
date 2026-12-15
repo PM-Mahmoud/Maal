@@ -122,7 +122,7 @@ function createAccountSecurityRouter({
       if (lock) return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
 
       const code = generateCode();
-      await users.setOtp(u.user.id, code, new Date(now() + CODE_TTL_MS));
+      await users.setOtp(u.user.id, code, new Date(now() + CODE_TTL_MS), { purpose: 'settings' });
       req.session.twoFactorSetup = { purpose, issuedAt: now() };
       await new Promise((ok, err) => req.session.save ? req.session.save((e) => (e ? err(e) : ok())) : ok());
       const mail = codeEmail(code, purpose);
