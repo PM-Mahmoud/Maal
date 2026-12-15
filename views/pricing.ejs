@@ -2,16 +2,18 @@
 <html lang="en-AU">
 <%
   // res.locals.membership is set in server.js (one source: lib/membership.js).
-  // HEL-212 may change the price; until then the page shows today's plan.
+  // Pricing set 15 Dec 2026: monthly or yearly (2 months free). A fuller
+  // pricing study is planned in Linear; prices stay in lib/membership.js.
   const m = locals.membership;
-  const first = m.formatAud(m.MEMBERSHIP.firstYearCents);
-  const renew = m.formatAud(m.MEMBERSHIP.yearCents);
+  const month = m.formatAud(m.MEMBERSHIP.monthCents);
+  const year = m.formatAud(m.MEMBERSHIP.yearCents);
+  const free = m.YEARLY_FREE_MONTHS;
   const days = m.TRIAL_DAYS;
   const gated = locals.waitlistGated !== false;
   const cta = gated ? { href: '/waitlist', label: 'Join the waitlist' } : { href: '/signup', label: 'Start your free trial' };
 %>
 <head>
-<%- include('partials/hm-head', { title: 'Pricing | HelloMaal', path: '/pricing', description: `One HelloMaal membership: a ${days}-day free trial, then ${first} for your first year and ${renew}/year after. Prices in AUD.` }) %>
+<%- include('partials/hm-head', { title: 'Pricing | HelloMaal', path: '/pricing', description: `One HelloMaal membership: a ${days}-day free trial, then ${month}/month or ${year}/year billed annually. Prices in AUD.` }) %>
 </head>
 <%# Pricing (Figma page 04: desktop 36:31, mobile 36:204, dark 36:371 / 36:443). %>
 <body class="hm-site">
@@ -21,17 +23,17 @@
     <header class="pp-head">
       <p class="pp-eyebrow">Pricing</p>
       <h1 class="pp-h1">One HelloMaal membership.</h1>
-      <p class="pp-lead">Try every part of HelloMaal free for <%= days %> days, no card needed. Then <%= first %> for your first year and <%= renew %>/year after that. Cancel anytime. All amounts in AUD.</p>
+      <p class="pp-lead">Try every part of HelloMaal free for <%= days %> days, no card needed. Then <%= month %> a month, or <%= year %> a year billed annually (<%= free %> months free). Cancel anytime. All amounts in AUD.</p>
     </header>
 
     <section class="pr-plan-wrap" aria-label="HelloMaal Membership">
       <div class="hl-plan">
         <div class="hl-plan-title">
           <h2 class="pp-h3"><%= m.MEMBERSHIP.name %></h2>
-          <span class="hl-tag">Limited time</span>
+          <span class="hl-tag"><%= free %> months free yearly</span>
         </div>
-        <p class="hl-price"><span class="hl-price-num"><%= first %></span><span>for your first year</span></p>
-        <p class="hl-muted">Then <%= renew %>/year. Starts with a <%= days %>-day free trial, no card needed. Cancel anytime.</p>
+        <p class="hl-price"><span class="hl-price-num"><%= month %></span><span>a month</span></p>
+        <p class="hl-muted">Or <%= year %>/year billed annually. Starts with a <%= days %>-day free trial, no card needed. Cancel anytime.</p>
         <ul class="hl-includes">
           <% [
             'Access to AI chat with Ask HelloMaal',
@@ -52,8 +54,8 @@
         <h2 id="pr-how" class="pp-h2">How the membership works</h2>
         <div class="pp-grid3 pr-steps">
           <div class="pp-card pp-card-flat"><p class="pp-eyebrow">01</p><h3 class="pp-h4">Days 1–<%= days %></h3><p>Full access, free. No card.</p></div>
-          <div class="pp-card pp-card-flat"><p class="pp-eyebrow">02</p><h3 class="pp-h4">After your trial</h3><p>Join for <%= first %> for your first year to keep using HelloMaal.</p></div>
-          <div class="pp-card pp-card-flat"><p class="pp-eyebrow">03</p><h3 class="pp-h4">Every year after</h3><p><%= renew %>/year. Cancel anytime in Plan &amp; Usage before it renews.</p></div>
+          <div class="pp-card pp-card-flat"><p class="pp-eyebrow">02</p><h3 class="pp-h4">After your trial</h3><p>Join for <%= month %> a month, or <%= year %> a year, to keep using HelloMaal.</p></div>
+          <div class="pp-card pp-card-flat"><p class="pp-eyebrow">03</p><h3 class="pp-h4">Monthly or yearly</h3><p>Paying yearly gets you <%= free %> months free. Cancel anytime in Settings › Membership before it renews.</p></div>
         </div>
       </div>
     </section>
@@ -63,8 +65,8 @@
         <h2 id="pr-faq" class="pp-h2">Questions</h2>
         <div class="pp-faq">
           <div class="pp-faq-item"><h3>Do I need a card to start?</h3><p>No. The <%= days %>-day trial gives you full member access without a card.</p></div>
-          <div class="pp-faq-item"><h3>What happens after my first year?</h3><p>Your membership renews at <%= renew %> a year until you cancel.</p></div>
-          <div class="pp-faq-item"><h3>How do I cancel?</h3><p>Cancel anytime in Plan &amp; Usage before your membership renews.</p></div>
+          <div class="pp-faq-item"><h3>How does billing work?</h3><p>Your membership renews automatically, at <%= month %> each month or <%= year %> each year, until you cancel.</p></div>
+          <div class="pp-faq-item"><h3>How do I cancel?</h3><p>Cancel anytime in Settings › Membership before your membership renews.</p></div>
           <div class="pp-faq-item"><h3>I’m already a Pro or Max member.</h3><p>You keep your current plan. Nothing changes for you.</p></div>
         </div>
       </div>
