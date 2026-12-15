@@ -73,4 +73,14 @@ assert.deepEqual(accounts.map((a) => [a.key, a.value, a.return_pct]), [
   ['manual:commsec', 1267.13, 3.02],
 ]);
 
+// Purchase dates: node-postgres gives DATE columns as local-midnight Dates
+assert.equal(h.isoDate(new Date(2025, 2, 1)), '2025-03-01');
+assert.equal(h.isoDate('2025-03-01'), '2025-03-01');
+assert.equal(h.isoDate('2025-03-01T00:00:00.000Z'), '2025-03-01');
+assert.equal(h.isoDate(null), null);
+assert.equal(h.isoDate('Sat Mar 01 2025'), null);
+assert.equal(h.isoDate(new Date('nope')), null);
+const dated = h.buildHoldings([{ ...rows[0], manual_purchase_date: new Date(2024, 11, 31) }], {});
+assert.equal(dated[0].purchase_date, '2024-12-31');
+
 console.log('invest-holdings tests passed');

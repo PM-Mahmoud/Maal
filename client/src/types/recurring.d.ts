@@ -31,6 +31,8 @@ declare module "*recurring.mjs" {
   export function offsetForDay(day: string, today?: Date): number;
   export function projectItems(items: Array<Record<string, any>>, from: string, to: string): Occurrence[];
   export function summarise(occurrences: Occurrence[]): WindowSummary;
+  export function monthOccurrences(items: Array<Record<string, any>>, year: number, month: number): Occurrence[];
+  export function monthNet(occurrences: Occurrence[], todayIso: string): { income: { soFar: number; expected: number }; expenses: { soFar: number; expected: number }; net: number };
   export function nextOccurrence(items: Array<Record<string, any>>, today?: Date): { date: string; merchant: string; kind: RecurringKind } | null;
   export function validateRecurringInput(body: unknown, opts?: { partial?: boolean }): { item: Partial<RecurringInput>; error?: undefined } | { error: string; item?: undefined };
   export function manualToRecurring(row: Record<string, any>, today?: Date): Record<string, any>;

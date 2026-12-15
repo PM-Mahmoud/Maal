@@ -1,12 +1,12 @@
 import { shareInFlight } from '@/lib/in-flight';
 
-// NotificationBell mounts in both the sidebar and the mobile top bar — share one fetch.
+// Shared in-flight fetch so two callers opening at once make one request.
 export const listNotifications = shareInFlight(async (): Promise<unknown[]> => {
   const r = await fetch('/api/v1/notifications', { credentials: 'include' });
   const j = r.ok ? await r.json() : null;
   return Array.isArray(j) ? j : [];
 });
-/** Fired after the inbox marks notifications read, so the bell badge can refresh. */
+/** Fired after the inbox marks notifications read, so any unread badge can refresh. */
 export const NOTIFICATIONS_READ_EVENT = 'maal:notifications-read';
 
 /** Marks the given notification ids read (the server ignores calls with no ids). */

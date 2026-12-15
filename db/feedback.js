@@ -26,4 +26,16 @@ async function getRecentFeedback(limit = 100) {
   return result.rows;
 }
 
-module.exports = { addFeedback, getRecentFeedback };
+// Services the user asked to hear about (Coming soon waitlists), newest tag
+// rows only for this user. Keys come from `[service-interest] <key>` rows.
+async function listServiceInterest(userId) {
+  const result = await pool.query(
+    `SELECT DISTINCT substring(message from 20) AS key
+     FROM feedback
+     WHERE user_id = $1 AND message LIKE '[service-interest] %'`,
+    [userId]
+  );
+  return result.rows.map((r) => r.key).filter(Boolean).sort();
+}
+
+module.exports = { addFeedback, getRecentFeedback, listServiceInterest };

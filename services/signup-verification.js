@@ -20,7 +20,9 @@ async function requestSignup(req, { email, name, password }) {
   if (!user) {
     let created = false;
     try {
-      user = await createUser({ email, name, passwordHash, provider: 'credentials' });
+      // HEL-291: the password is not stored on the account yet; it travels with
+      // the emailed code and is activated only when that code is redeemed.
+      user = await createUser({ email, name, provider: 'credentials' });
       created = true;
     } catch (error) {
       // A concurrent successful signup follows the ordinary existing-account path.
@@ -38,7 +40,9 @@ async function requestSignup(req, { email, name, password }) {
     sendEmail({ to: user.email, ...existingAccountEmail() }).catch(error => console.error('[signup] Existing account email failed:', safeError(error)));
   } else {
     const code = String(randomInt(100000, 1000000));
-    await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS));
+    // A repeat signup for a still-unverified address replaces both the code and
+    // the pending password (null for a passwordless signup).
+    await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS), { pendingPasswordHash: passwordHash });
     await sendOtpEmail(email, user.name, code);
   }
 

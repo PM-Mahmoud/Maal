@@ -102,7 +102,18 @@ async function seed(pool) {
       `INSERT INTO user_profiles (user_id, profession, annual_income, super_balance, hecs_balance,
          cash_savings, monthly_expenses, retirement_age, completed_onboarding, onboarding_data)
        VALUES ($1, 'Physiotherapist', 118000, 79228, 18200, 43210, 5200, 65, true, $2)`,
-      [userId, JSON.stringify({ first_name: 'Alex', partner_name: 'Sam Morgan', suburb: 'Surry Hills', state: 'NSW', sample: true })]
+      [userId, JSON.stringify({
+        first_name: 'Alex', partner_name: 'Sam Morgan', suburb: 'Surry Hills', state: 'NSW', sample: true,
+        // Settings → Profile / Financial profile sample (Figma page 20).
+        legal_name: 'Alex Morgan', date_of_birth: '1994-03-14', profile_colour: 'jade', mobile: '+61 412 345 678',
+        address: { line1: '12 Crown Street', suburb: 'Surry Hills', state: 'NSW', postcode: '2010' },
+        partner: { name: 'Sam Morgan', date_of_birth: '1995-08-02', colour: 'ochre' },
+        dependants: 2, employment_status: 'full_time', tax_residency: 'resident',
+        financial_profile: {
+          has_dependants: true, dependant_ages: [4, 7], partner_employment_status: 'part_time', partner_annual_income: 52000,
+          completed: { dependants: new Date().toISOString() },
+        },
+      })]
     );
 
     await client.query(
@@ -112,19 +123,19 @@ async function seed(pool) {
     );
 
     const { rows: [everyday] } = await client.query(
-      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source)
-       VALUES ($1, 'Everyday account', 'Commonwealth Bank', 'transaction', 4210, 'AUD', 'manual') RETURNING id`,
+      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, owner)
+       VALUES ($1, 'Everyday account', 'Commonwealth Bank', 'transaction', 4210, 'AUD', 'manual', 'me') RETURNING id`,
       [userId]
     );
     await client.query(
-      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source)
-       VALUES ($1, 'Saver', 'Commonwealth Bank', 'savings', 18400, 'AUD', 'manual'),
-              ($1, 'Savings account', 'ING', 'savings', 20600, 'AUD', 'manual')`,
+      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, owner, account_detail)
+       VALUES ($1, 'Saver', 'Commonwealth Bank', 'savings', 18400, 'AUD', 'manual', 'me', 'bonus_saver'),
+              ($1, 'Savings account', 'ING', 'savings', 20600, 'AUD', 'manual', 'me', 'online_saver')`,
       [userId]
     );
     await client.query(
-      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, include_in_net_worth)
-       VALUES ($1, 'Joint travel account', 'ING', 'savings', 1250, 'AUD', 'manual', false)`,
+      `INSERT INTO cash_accounts (user_id, label, institution, account_type, balance, currency, source, include_in_net_worth, owner)
+       VALUES ($1, 'Joint travel account', 'ING', 'savings', 1250, 'AUD', 'manual', false, 'shared')`,
       [userId]
     );
     await client.query(
@@ -132,13 +143,30 @@ async function seed(pool) {
        VALUES ($1, 'Super fund', 'Super fund', 79228, 13570, 'manual')`,
       [userId]
     );
-    await client.query(
-      `INSERT INTO investments (user_id, name, kind, ticker, units, value, cost_basis, currency, source)
-       VALUES ($1, 'Vanguard Australian Shares Index ETF', 'etf', 'VAS', 397, 41500, 36900, 'AUD', 'manual'),
-              ($1, 'Betashares Nasdaq 100 ETF', 'etf', 'NDQ', 473, 24200, 19800, 'AUD', 'manual'),
-              ($1, 'BHP Group', 'share', 'BHP', 360, 14382, 15100, 'AUD', 'manual')`,
-      [userId]
-    );
+    // Investments (Figma page 23 sample, $80,082): manual holdings with their
+    // side-table detail so Holdings › Edit holdings works locally.
+    const holdings = [
+      ['Vanguard MSCI Index International Shares ETF', 'etf', 'VGS.AX', 140, 112.4, 138.92, 'CommSec', '2023-08-14'],
+      ['Vanguard Australian Shares Index ETF', 'etf', 'VAS.AX', 182, 98.12, 104.55, 'CommSec', '2023-08-14'],
+      ['Bitcoin', 'crypto', 'BTC', 0.0815, 61250, 139820, 'Crypto wallet', '2024-11-21'],
+      ['Betashares Nasdaq 100 ETF', 'etf', 'NDQ.AX', 210, 38.9, 51.06, 'NAB Trade', '2024-05-07'],
+      ['Ethereum', 'crypto', 'ETH', 1.6, 3910, 5228, 'Crypto wallet', '2025-02-10'],
+      ['Commonwealth Bank of Australia', 'stock', 'CBA.AX', 40, 101.2, 158.31, 'CommSec', '2022-03-02'],
+      ['BHP Group', 'stock', 'BHP.AX', 120, 44.8, 39.92, 'NAB Trade', '2024-01-18'],
+    ];
+    for (const [name, kind, symbol, units, unitCost, price, account, date] of holdings) {
+      const { rows: inv } = await client.query(
+        `INSERT INTO investments (user_id, name, kind, ticker, units, value, cost_basis, currency, source)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'AUD', 'manual') RETURNING id`,
+        [userId, name, kind, symbol, units, Math.round(units * price), Math.round(units * unitCost)]
+      );
+      await client.query(
+        `INSERT INTO invest_manual_holdings
+           (investment_id, user_id, symbol, exchange, account_name, unit_cost, purchase_date, last_price, last_price_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+        [inv[0].id, userId, symbol, symbol.endsWith('.AX') ? 'ASX' : 'Crypto', account, unitCost, date, price]
+      );
+    }
     await client.query(
       `INSERT INTO debts (user_id, label, kind, balance, interest_rate, min_payment, source)
        VALUES ($1, 'HECS-HELP', 'hecs', 18200, 0, 0, 'manual')`,
@@ -153,7 +181,8 @@ async function seed(pool) {
       [userId]
     );
     await client.query(
-      `INSERT INTO budgets (user_id, category_group, monthly_amount) VALUES ($1, NULL, 3500)`,
+      `INSERT INTO budgets (user_id, category_group, monthly_amount)
+       VALUES ($1, NULL, 3500), ($1, 'Housing', 2800), ($1, 'Food & Dining', 600), ($1, 'Auto & Transport', 300)`,
       [userId]
     );
 
@@ -165,6 +194,17 @@ async function seed(pool) {
            invest_balance, debts_total, cash_balance)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, snap_date) DO NOTHING`,
         [userId, s.date, s.netWorth, s.assets, s.super, s.investments, s.debts, s.cash]
+      );
+    }
+    // Accounts page (Figma 152:888): 120 days of Everyday account balances
+    // ending at today's $4,210 (pay day lifts, rent and spending drain it).
+    for (let d = 120; d >= 1; d--) {
+      const cycle = d % 14;
+      const value = Math.round(4210 + 1900 * Math.sin(d / 9) + (cycle < 3 ? 1200 : 0) + d * 6);
+      await client.query(
+        `INSERT INTO account_net_worth_snapshots (user_id, snap_date, account_key, net_worth)
+         VALUES ($1, CURRENT_DATE - $2::int, $3, $4) ON CONFLICT (user_id, account_key, snap_date) DO NOTHING`,
+        [userId, d, `cash:${everyday.id}`, value]
       );
     }
     for (const [weeksAgo, score] of [[4, 64], [3, 66], [2, 68], [1, 69]]) {

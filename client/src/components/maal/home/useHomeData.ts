@@ -7,7 +7,8 @@ import { fetchMaalScore, type MaalScore } from "@/lib/maalScore";
 import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { getBudgets, getSpendingSettings } from "../spending/settings/api";
 import { buildHomeAccounts, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
-import { listGoals } from "@/lib/goals.functions";
+import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
+import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
 
 export type HomeGoal = {
   id: string;
@@ -77,7 +78,7 @@ async function fetchVisibleEquity(): Promise<Array<Record<string, any>>> {
   }
 }
 
-async function loadAccounts() {
+export async function loadAccounts() {
   const [results, equity] = await Promise.all([
     Promise.all(TABLES.map(([, table]) => supabase.from(table).select("*"))) as Promise<TableResult[]>,
     fetchVisibleEquity(),
@@ -168,6 +169,12 @@ export function useHomeData() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  // Add account / account settings changed something: reload balances.
+  useEffect(() => {
+    const onChange = () => { void load(); };
+    window.addEventListener(ACCOUNTS_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(ACCOUNTS_CHANGED_EVENT, onChange);
+  }, [load]);
 
   return { ...data, reload: load };
 }

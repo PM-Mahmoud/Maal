@@ -14,10 +14,13 @@ declare module "*home-accounts.mjs" {
     subtype?: string | null;
     source?: string | null;
     updatedAt?: string | null;
+    owner?: string | null;
+    accountReference?: string | null;
+    returnPct?: number | null;
   };
   export type HomeTotals = Record<HomeCategory, number> & { netWorth: number };
   export type SeriesPoint = { date: string; value: number };
-  export type HomeRange = "1W" | "1M" | "3M" | "YTD" | "1Y" | "ALL";
+  export type HomeRange = "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
   export type ChangeTone = "good" | "bad" | "flat";
   type Row = Record<string, unknown>;
 
@@ -53,8 +56,4 @@ declare module "*home-accounts.mjs" {
   export function groupAccounts(accounts: HomeAccount[], mode?: "institution" | "type"): AccountGroup[];
   export type SitsRow = { key: string; label: string; value: number; pct: number };
   export function whereItSits(accounts: HomeAccount[]): { assetsTotal: number; assets: SitsRow[]; debtsTotal: number; debts: SitsRow[] };
-  export function goalPace(
-    goal: { target_amount?: unknown; current_amount?: unknown; created_at?: string | null; target_date?: string | null },
-    today?: Date,
-  ): { pct: number; reached: boolean; behind: boolean };
 }

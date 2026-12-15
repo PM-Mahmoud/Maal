@@ -7,14 +7,15 @@ const { normalizeStatementImport } = require('../lib/wealth-statement-import');
 
 function createStatementImportService(db = database) {
   return async function importStatement(userId, input) {
-    const statementId = input.statement_id || crypto.createHash('sha256').update(String(input.csv || '')).digest('hex');
+    const csv = input.csv;
     const normalized = normalizeStatementImport({
-      kind: input.kind, csv: input.csv, accountName: input.account_name,
+      kind: input.kind, csv, accountName: input.account_name,
       institution: input.institution, asOf: input.as_of,
       fxSource: input.fx_source, fxRate: input.fx_rate,
     });
-    const sourceHash = crypto.createHash('sha256').update(String(input.csv || '')).digest('hex');
-    return db.persistStatementImport(userId, statementId, normalized, { sourceHash, rawCsv: String(input.csv || '') });
+    const sourceHash = crypto.createHash('sha256').update(csv).digest('hex');
+    const statementId = input.statement_id || sourceHash;
+    return db.persistStatementImport(userId, statementId, normalized, { sourceHash, rawCsv: csv });
   };
 }
 

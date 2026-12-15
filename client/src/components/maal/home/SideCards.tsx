@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell, Calculator, ChevronDown, ChevronRight, CircleCheck, Clock, Flag, Gauge, Gift, GraduationCap, HandCoins,
-  HeartPulse, HousePlus, Landmark, Moon, Newspaper, PiggyBank, Shield, Sparkles, Sprout, Sun, Target, TrendingDown,
+  HeartPulse, HousePlus, ScrollText, Landmark, Moon, Newspaper, PiggyBank, Shield, Sparkles, Sprout, Sun, Target, TrendingDown,
   TrendingUp, X,
 } from "lucide-react";
 import type { MaalScore } from "@/lib/maalScore";
@@ -11,11 +11,12 @@ import { getMarketIndices } from "@/lib/markets.functions";
 import { getUsage } from "@/lib/usage.functions";
 import { getReferrals } from "@/lib/referrals.functions";
 import { getNotificationPrefs } from "@/lib/notification-prefs.functions";
+import { getWill } from "../estate/api";
 import { briefKeys, getMarketBrief, getWeeklyRecap } from "../briefs/api";
 import { WeeklyRecapStory } from "../briefs/WeeklyRecapStory";
 import { MarketBriefStory } from "../briefs/MarketBriefStory";
 import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
-import { goalPace } from "../../../../../shared/home-accounts.mjs";
+import { goalStatus } from "../../../../../shared/goals.mjs";
 import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { dismissCard, useCardDismissed, usePrivacy } from "./prefs";
@@ -45,7 +46,7 @@ export function FinancialHealthCard({ score, error, order }: { score: MaalScore 
   return (
     <section className="mh-card" aria-labelledby="hp-fh-label" style={orderStyle(order)}>
       <div className="mh-card-body hp-stack hp-gap14" style={{ paddingTop: 18 }}>
-        <Link to="/app/action-plan" className="hp-fh-head" id="hp-fh-label">
+        <Link to="/app/financial-health" className="hp-fh-head" id="hp-fh-label">
           <HeartPulse aria-hidden strokeWidth={1.75} />Financial health<ChevronRight aria-hidden />
         </Link>
         <div className="hp-tiles">
@@ -71,7 +72,7 @@ export function FinancialHealthCard({ score, error, order }: { score: MaalScore 
             <span className="hp-tile-sub">out of 1,000</span>
           </div>
         </div>
-        <Link to="/app/action-plan" className="hp-link">See your financial health <ChevronRight aria-hidden /></Link>
+        <Link to="/app/financial-health" className="hp-link">See your financial health <ChevronRight aria-hidden /></Link>
       </div>
     </section>
   );
@@ -96,7 +97,8 @@ const shortDay = (iso?: string) => {
  * the briefs that are ready; Next moves to the other one. × hides that brief
  * for its day or week. The stories open over the page.
  */
-export function BriefCard({ order }: { order?: number }) {
+/** `only` shows one brief on its own card (Investments stacks both, Figma 172:12501). */
+export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
   const [open, setOpen] = useState<BriefId | null>(null);
   const [index, setIndex] = useState(0);
   const [, bump] = useState(0);
@@ -106,7 +108,7 @@ export function BriefCard({ order }: { order?: number }) {
   const items = useMemo(() => {
     const out: Array<{ id: BriefId; period: string; label: string; title: string; text: string; cta: string }> = [];
     const m = market.data;
-    if (m?.available && !briefDismissed("market", m.date)) {
+    if (only !== "recap" && m?.available && !briefDismissed("market", m.date)) {
       out.push({
         id: "market", period: m.date, label: `Daily market brief · ${shortDay(m.date)}`,
         title: "Your daily market brief is ready.",
@@ -115,7 +117,7 @@ export function BriefCard({ order }: { order?: number }) {
       });
     }
     const r = recap.data;
-    if (r?.period?.start && !briefDismissed("recap", r.period.start)) {
+    if (only !== "market" && r?.period?.start && !briefDismissed("recap", r.period.start)) {
       out.push({
         id: "recap", period: r.period.start, label: `Weekly recap · ${r.period.label}`,
         title: "Your weekly recap is ready.",
@@ -125,7 +127,7 @@ export function BriefCard({ order }: { order?: number }) {
     }
     return out;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [market.data, recap.data, index]);
+  }, [market.data, recap.data, index, only]);
 
   const item = items.length ? items[index % items.length] : null;
   const story = open === "market" ? <MarketBriefStory onClose={() => setOpen(null)} />
@@ -140,7 +142,7 @@ export function BriefCard({ order }: { order?: number }) {
 
   return (
     <>
-      <HomeCard label={item.label} icon={Newspaper} labelId="hp-brief-label" order={order}
+      <HomeCard label={item.label} icon={Newspaper} labelId={`hp-brief-label${only ? `-${only}` : ""}`} order={order}
         actions={<button type="button" className="hp-iconbtn hp-close" onClick={dismiss} aria-label={`Hide ${item.id === "market" ? "today’s market brief" : "this week’s recap"}`}><X aria-hidden /></button>}>
         <p className="hp-brief-title">{item.title}</p>
         <p className="hp-brief-text">{item.text}</p>
@@ -180,19 +182,21 @@ export function ScorePromoCard({ order }: { order?: number }) {
 type SetupTask = { id: string; label: string; to: string; search?: Record<string, string>; hash?: string; icon: typeof Bell; done: boolean };
 
 function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals: number | null }) {
-  const [extra, setExtra] = useState<{ asked: boolean; notifications: boolean; invited: boolean } | null>(null);
+  const [extra, setExtra] = useState<{ asked: boolean; notifications: boolean; invited: boolean; will: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     void Promise.all([
       getUsage().catch(() => null),
       getNotificationPrefs().catch(() => null),
       getReferrals().catch(() => null),
-    ]).then(([usage, prefs, refs]) => {
+      getWill().catch(() => null),
+    ]).then(([usage, prefs, refs, will]) => {
       if (!live) return;
       setExtra({
         asked: (usage?.features?.advisor_messages?.used ?? 0) > 0,
         notifications: !!prefs?.daily_digest,
         invited: (refs?.signedUp ?? 0) > 0,
+        will: !!will?.will && will.will.status !== "draft",
       });
     });
     return () => { live = false; };
@@ -200,11 +204,12 @@ function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals:
   if (!extra || state.goals === null) return null;
   const tasks: SetupTask[] = [
     { id: "accounts", label: "Add your accounts", to: "/app/accounts/connect", icon: Landmark, done: state.hasAccounts },
-    { id: "budget", label: "Set a monthly budget", to: "/app/spending/breakdown", search: { tab: "budget" }, icon: Calculator, done: state.hasBudget },
+    { id: "budget", label: "Set a monthly budget", to: "/app/spending/budget", icon: Calculator, done: state.hasBudget },
     { id: "goal", label: "Add your first goal", to: "/app/goals", icon: Target, done: state.goals > 0 },
+    { id: "will", label: "Create your will", to: "/app/services/estate-planning", icon: ScrollText, done: extra.will },
     { id: "ask", label: "Ask HelloMaal a question", to: "/app/advisor", icon: Sparkles, done: extra.asked },
     { id: "notifications", label: "Turn on notifications", to: "/app/settings/notifications", icon: Bell, done: extra.notifications },
-    { id: "invite", label: "Invite a friend", to: "/app/billing", hash: "invite", icon: Gift, done: extra.invited },
+    { id: "invite", label: "Invite a friend", to: "/app/settings/refer", icon: Gift, done: extra.invited },
   ];
   return tasks;
 }
@@ -250,7 +255,6 @@ export function SetupCard({ hasAccounts, hasBudget, goals, order }: { hasAccount
 
 /* ───────────────────────── Budget ───────────────────────── */
 
-const budgetSearch = { tab: "budget" as const };
 
 /** Budget in <month> (Figma 109:31): left to spend, progress, days left, Edit budget. */
 export function BudgetCard({ budget, loading, error, order }: {
@@ -267,7 +271,7 @@ export function BudgetCard({ budget, loading, error, order }: {
   const left = budget ? budget.budget - budget.spent : 0;
   const pct = budget && budget.budget > 0 ? Math.min(100, (budget.spent / budget.budget) * 100) : 0;
   return (
-    <HomeCard label={`Budget in ${month}`} to="/app/spending/breakdown" search={budgetSearch} labelId="hp-budget-label" order={order}
+    <HomeCard label={`Budget in ${month}`} to="/app/spending/budget" labelId="hp-budget-label" order={order}
       actions={budget ? <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} /> : undefined}>
       {loading ? (
         <div className="mh-skel" style={{ height: 96 }} aria-label="Loading budget" />
@@ -286,12 +290,12 @@ export function BudgetCard({ budget, loading, error, order }: {
             <span className="hp-spacer" />
             <span>{daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}</span>
           </div>
-          <Link to="/app/spending/breakdown" search={{ ...budgetSearch, panel: "edit" }} className="hp-btn hp-btn--block" style={{ marginTop: 6 }}>Edit budget</Link>
+          <Link to="/app/spending/budget" search={{ setup: 1 }} className="hp-btn hp-btn--block" style={{ marginTop: 6 }}>Edit budget</Link>
         </div>
       ) : (
         <div className="hp-empty">
           <p>Set a monthly budget to see how your spending tracks against it.</p>
-          <Link to="/app/spending/breakdown" search={{ ...budgetSearch, panel: "edit" }} className="hp-btn">Set a budget</Link>
+          <Link to="/app/spending/budget" className="hp-btn">Set a budget</Link>
         </div>
       )}
     </HomeCard>
@@ -331,13 +335,19 @@ export function GoalsCard({ goals, error, order }: { goals: HomeGoal[] | null; e
         ) : shown.length === 0 ? (
           <div className="hp-empty">
             <p>Pick something to work towards, like an emergency fund or a home deposit, and track your progress here.</p>
-            <Link to="/app/goals" className="hp-btn">Add a goal</Link>
+            <Link to="/app/goals" search={{ new: 1 }} className="hp-btn">Add a goal</Link>
           </div>
         ) : shown.map((g) => {
-          const pace = goalPace(g);
+          // Same status as the Goals page (shared/goals.mjs, tested).
+          const status = goalStatus(g);
+          const target = Number(g.target_amount) || 0;
+          const pace = {
+            pct: target > 0 ? Math.max(0, Math.min(100, Math.round(((Number(g.current_amount) || 0) / target) * 100))) : 0,
+            reached: status.key === "reached", behind: status.key === "behind",
+          };
           const Icon = goalIcon(g.category);
           return (
-            <Link key={g.id} to="/app/goals" className="hp-goal">
+            <Link key={g.id} to="/app/goals" search={{ goal: String(g.id) }} className="hp-goal">
               <span className="hp-goal-tile"><Icon aria-hidden strokeWidth={1.75} /></span>
               <span className="hp-goal-main">
                 <span className="hp-goal-name">

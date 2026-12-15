@@ -27,7 +27,10 @@ router.post('/feedback', async (req, res) => {
 
     // The support modal tags its page as `support:<path>`, so use that to label
     // the notification and make urgent reports obvious in the inbox.
-    const kind = page.startsWith('support:') ? 'support report' : 'feedback';
+    // "Request a copy of your data" (Settings › Privacy & Security) arrives as
+    // a support message tagged support:data-request:<path>.
+    const kind = page.startsWith('support:data-request') ? 'data request'
+      : page.startsWith('support:') ? 'support report' : 'feedback';
     (async () => {
       let from = `user #${userId}`;
       let replyTo;

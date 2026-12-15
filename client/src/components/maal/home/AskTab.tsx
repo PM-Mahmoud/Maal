@@ -30,7 +30,7 @@ export function scoreSummary(score: MaalScore): string {
 function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean }) {
   const value = score?.hasData ? Math.max(0, Math.min(100, Math.round(score.score))) : 0;
   return (
-    <HomeCard label="HelloMaal Score" to="/app/action-plan" labelId="hp-score-label" className="hp-score"
+    <HomeCard label="HelloMaal Score" to="/app/financial-health" labelId="hp-score-label" className="hp-score"
       actions={
         <Popover.Root>
           <Popover.Trigger asChild>
@@ -52,7 +52,7 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
         <div className="hp-empty">
           <p className="hp-title">Get your HelloMaal Score</p>
           <p>Add your income, super and balances for a score out of 100 and steps to lift it.</p>
-          <Link to="/app/action-plan" className="hp-btn hp-btn--ink">Add my details</Link>
+          <Link to="/app/financial-health" className="hp-btn hp-btn--ink">Add my details</Link>
         </div>
       ) : (
         <div className="hp-stack hp-gap16">
@@ -85,7 +85,7 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
               <p>{scoreSummary(score)}</p>
             </div>
           )}
-          <Link to="/app/action-plan" className="hp-btn hp-btn--block">See score factors</Link>
+          <Link to="/app/financial-health" className="hp-btn hp-btn--block">See score factors</Link>
         </div>
       )}
     </HomeCard>
@@ -100,7 +100,7 @@ function OverviewCard({ accountCount, name, profileComplete }: { accountCount: n
           <span className="hp-stack"><span>Accounts</span><span className="hp-small hp-muted">{accountCount} added</span></span>
           <ChevronRight aria-hidden />
         </Link>
-        <Link to="/app/settings">
+        <Link to="/app/settings/financial-profile">
           <span className="hp-stack"><span>Financial profile</span><span className="hp-small hp-muted">{profileComplete === null ? "—" : profileComplete ? "Complete" : "In progress"}</span></span>
           <ChevronRight aria-hidden />
         </Link>
@@ -128,7 +128,7 @@ function HistoryCard({ score }: { score: MaalScore | null }) {
   const points = useMemo(() => weeklyHistory(score?.history ?? []), [score]);
   return (
     <HomeCard label="Score history" labelId="hp-hist-label"
-      actions={<Link to="/app/action-plan" className="hp-iconbtn" aria-label="See your full score history" title="See your full score history"><CalendarDays aria-hidden /></Link>}>
+      actions={<Link to="/app/financial-health" className="hp-iconbtn" aria-label="See your full score history" title="See your full score history"><CalendarDays aria-hidden /></Link>}>
       {!score ? <div className="mh-skel" style={{ height: 180 }} /> : points.length < 2 ? (
         <p className="hp-small hp-muted m-0">Your score history builds up week by week as HelloMaal records your score.</p>
       ) : (
@@ -192,7 +192,7 @@ function NextStepsCard() {
       ) : open.length === 0 ? (
         <div className="hp-empty">
           <p>No steps right now. HelloMaal adds steps as it learns more about your money.</p>
-          <Link to="/app/action-plan" className="hp-link">Go to Financial health <ChevronRight aria-hidden /></Link>
+          <Link to="/app/financial-health" className="hp-link">Go to Financial health <ChevronRight aria-hidden /></Link>
         </div>
       ) : (
         <>
@@ -226,7 +226,7 @@ function NextStepsCard() {
               );
             })}
           </ol>
-          <Link to="/app/action-plan" className="hp-link" style={{ marginTop: 14, marginLeft: 30 }}>
+          <Link to="/app/financial-health" search={{ view: "steps" }} className="hp-link" style={{ marginTop: 14, marginLeft: 30 }}>
             See all {open.length} {open.length === 1 ? "step" : "steps"} in Financial health <ChevronRight aria-hidden />
           </Link>
         </>

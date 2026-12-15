@@ -95,6 +95,15 @@ module.exports = function register(app) {
           });
           return String(id);
         },
+        updateManualHolding: async (_u, id, h, f) => {
+          const r = rows.find((x) => String(x.id) === String(id));
+          if (!r) return false;
+          Object.assign(r, {
+            units: String(h.units), value: String(f.value_whole), cost_basis: String(f.cost_whole), manual_account: h.account_name,
+            manual_unit_cost: h.unit_cost === null ? null : String(h.unit_cost), manual_purchase_date: h.purchase_date,
+          });
+          return true;
+        },
         deleteManualHolding: async (_u, id) => {
           const i = rows.findIndex((r) => String(r.id) === String(id));
           if (i < 0) return false;
@@ -124,6 +133,12 @@ module.exports = function register(app) {
     const result = await serviceFor(req).addManualHolding(1, req.body || {});
     if (result.errors) return res.status(400).json({ error: Object.values(result.errors)[0], fields: result.errors });
     res.status(201).json(result);
+  });
+  app.put('/api/v1/invest/holdings/:id', express.json(), async (req, res) => {
+    const result = await serviceFor(req).updateManualHolding(1, req.params.id, req.body || {});
+    if (!result) return res.status(404).json({ error: 'Holding not found.' });
+    if (result.errors) return res.status(400).json({ error: Object.values(result.errors)[0], fields: result.errors });
+    res.json(result);
   });
   app.delete('/api/v1/invest/holdings/:id', async (req, res) => {
     const ok = await serviceFor(req).deleteManualHolding(1, req.params.id);

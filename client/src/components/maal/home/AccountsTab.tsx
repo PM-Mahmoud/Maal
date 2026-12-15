@@ -1,65 +1,86 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChartLine, ChevronDown, ChevronRight, EyeOff, HandCoins, House, Landmark, Package, Sprout, Wallet } from "lucide-react";
+import {
+  ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet,
+} from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
+import { BenefitItem } from "@/components/maal/spending/ui";
 import { groupAccounts, whereItSits, type AccountGroup, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
+import { accountParam, accountTypeLabel, isManual, ownerLabel } from "../../../../../shared/account-detail.mjs";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
 import { aud, updatedLabel } from "./format";
+import { setAccountsView, useAccountsView } from "./prefs";
+import "@/components/maal/spending/spending.css";
+import "@/components/maal/accounts/accounts.css";
 
 const KIND_ICON = { cash: Wallet, super: Sprout, investment: ChartLine, property: House, other: Package, debt: HandCoins, institution: Landmark } as const;
-const KIND_PATH: Record<string, string> = {
-  cash: "/app/wealth/cash", super: "/app/wealth/super", investment: "/app/wealth/investments",
-  property: "/app/wealth/property", other: "/app/wealth/other", debt: "/app/wealth/liabilities",
-};
-const SUBTYPE: Record<string, string> = {
-  transaction: "Transaction", savings: "Savings", offset: "Offset", term_deposit: "Term deposit",
-  etf: "ETF", share: "Shares", shares: "Shares", crypto: "Crypto", managed_fund: "Managed fund",
-  hecs: "Study loan", help: "Study loan", credit_card: "Credit card", personal_loan: "Personal loan", car_loan: "Car loan",
-};
-const KIND_SUB: Record<string, string> = {
-  cash: "Bank account", super: "Super fund", investment: "Investment", property: "Property", other: "Other asset", debt: "Debt",
-};
-const subLabel = (a: HomeAccount) => (a.subtype && SUBTYPE[a.subtype]) || KIND_SUB[a.kind] || "Account";
 const signed = (v: number) => `${v < 0 ? "−" : ""}${aud(Math.abs(v))}`;
-const manual = (a: HomeAccount) => !a.source || a.source === "manual";
 
-function GroupCard({ group, hidden = false }: { group: AccountGroup | { key: string; kind: string; name: string; accounts: HomeAccount[]; total: number }; hidden?: boolean }) {
-  const [open, setOpen] = useState(true);
-  const Icon = hidden ? EyeOff : KIND_ICON[group.kind as keyof typeof KIND_ICON] ?? Landmark;
-  const n = group.accounts.length;
-  const added = group.accounts.every(manual) ? "Added manually" : "Imported";
-  const bodyId = `hp-grp-${group.key.replace(/[^a-z0-9]/gi, "")}`;
+/** Where an account row goes: its own page (Figma 152:888); equity grants open Equity. */
+function rowLink(a: HomeAccount): { to: string; params?: Record<string, string> } {
+  if (a.id.startsWith("equity:")) return { to: "/app/equity" };
+  return { to: "/app/accounts/$accountId", params: { accountId: accountParam(a.id) } };
+}
+
+/** Logo for banks, a line icon for everything else. */
+function RowLead({ a }: { a: HomeAccount }) {
+  if (a.institution && (a.kind === "cash" || (a.kind === "debt" && a.subtype === "credit_card"))) {
+    return <InstitutionLogo name={a.institution} size={32} />;
+  }
+  const Icon = KIND_ICON[a.kind as keyof typeof KIND_ICON] ?? Landmark;
+  return <span className="ac-tile" aria-hidden><Icon /></span>;
+}
+
+function AccountRow({ a, hidden }: { a: HomeAccount; hidden: boolean }) {
+  const owner = a.owner === "shared" ? ownerLabel(a.owner) : null;
+  const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter(Boolean).join(" · ");
+  const status = isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
   return (
-    <section className="mh-card" aria-label={group.name}>
-      <button type="button" className="hp-group-head" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)}>
-        {!hidden && group.kind === "institution"
-          ? <InstitutionLogo name={group.name} size={36} />
-          : <span className="hp-group-icon"><Icon aria-hidden strokeWidth={1.75} /></span>}
-        <span className="hp-stack" style={{ minWidth: 0 }}>
-          <span className="hp-acc-name">{group.name}</span>
-          <span className="hp-acc-sub">{n} {n === 1 ? "account" : "accounts"}{hidden ? "" : ` · ${added}`}</span>
+    <Link {...rowLink(a)} className="hp-acc-row ac-row">
+      <RowLead a={a} />
+      <span className="hp-stack" style={{ minWidth: 0 }}>
+        <span className="hp-acc-name ac-row-name">
+          <span className={`ac-status${hidden ? " ac-status--off" : ""}`} aria-hidden />
+          <span>{a.name}</span>
+          <span className="sr-only">{hidden ? " (hidden from net worth)" : ""}</span>
         </span>
-        <span className="hp-acc-val"><span className="hp-acc-amt mh-amount">{signed(group.total)}</span></span>
+        <span className="hp-acc-sub">{sub}</span>
+      </span>
+      {a.kind === "investment" && a.returnPct != null && (
+        <span className="ac-pill" data-tone={a.returnPct < 0 ? "bad" : "good"}>
+          {a.returnPct > 0 ? "+" : a.returnPct < 0 ? "−" : ""}{Math.abs(a.returnPct).toFixed(1)}%
+          <span className="sr-only"> return since purchase</span>
+        </span>
+      )}
+      <span className="hp-acc-val" data-neg={a.balance < 0 || undefined}>
+        <span className="hp-acc-amt mh-amount" style={{ display: "block" }}>{signed(a.balance)}</span>
+        <span className="hp-acc-sub" style={{ display: "block" }}>{status}</span>
+      </span>
+      <ChevronRight aria-hidden />
+    </Link>
+  );
+}
+
+type GroupLike = AccountGroup | { key: string; kind: string; name: string; accounts: HomeAccount[]; total: number };
+
+function GroupCard({ group, hidden = false }: { group: GroupLike; hidden?: boolean }) {
+  const [open, setOpen] = useState(true);
+  const bodyId = `ac-grp-${group.key.replace(/[^a-z0-9]/gi, "")}`;
+  return (
+    <section className="mh-card ac-group" aria-label={group.name}>
+      <button type="button" className="ac-group-head" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)}>
+        {group.kind === "institution"
+          ? <InstitutionLogo name={group.name} size={24} />
+          : !hidden && <span className={`ac-sq ac-sq--${group.kind}`} aria-hidden />}
+        <span className="ac-group-name">{group.name}</span>
+        <span className="ac-group-total mh-amount" data-neg={group.total < 0 || undefined}>{signed(group.total)}</span>
         <ChevronDown aria-hidden />
       </button>
       {open && (
         <div id={bodyId}>
-          {group.accounts.map((a) => (
-            <Link key={a.id} to={KIND_PATH[a.kind] ?? "/app/assets"} className="hp-acc-row">
-              {!hidden && <span className="hp-acc-indent" aria-hidden />}
-              <span className="hp-stack" style={{ minWidth: 0 }}>
-                <span className="hp-acc-name">{a.name}</span>
-                <span className="hp-acc-sub">{subLabel(a)}</span>
-              </span>
-              <span className="hp-acc-val" data-neg={a.balance < 0 || undefined}>
-                <span className="hp-acc-amt mh-amount" style={{ display: "block" }}>{signed(a.balance)}</span>
-                <span className="hp-acc-sub" style={{ display: "block" }}>{updatedLabel(a.updatedAt)}</span>
-              </span>
-              <ChevronRight aria-hidden />
-            </Link>
-          ))}
+          {group.accounts.map((a) => <AccountRow key={a.id} a={a} hidden={hidden} />)}
         </div>
       )}
     </section>
@@ -109,7 +130,36 @@ export function WhereItSitsCard({ accounts }: { accounts: HomeAccount[] }) {
   );
 }
 
-/** Home › Accounts (Figma 112:392): net worth card, accounts grouped, Where it sits. */
+/** Locked (no accounts yet), Figma 152:1286 / mobile 554:151151. */
+function AccountsLocked() {
+  return (
+    <div className="sp sp-locked ac-locked">
+      <section className="sp-hero" aria-labelledby="ac-hero-title">
+        <h2 id="ac-hero-title" className="sp-hero-title"><em>See</em> what you own and owe</h2>
+        <p className="sp-hero-text">Bring your bank accounts, super, investments and debts together for your net worth in one place.</p>
+        <div className="sp-hero-actions">
+          <Link to="/app/accounts/connect" className="sp-btn sp-btn--light">Add your accounts</Link>
+        </div>
+        <div className="sp-hero-preview" aria-hidden>
+          {[88, 64, 50].map((w) => (
+            <span key={w} className="ac-hp-row"><i className="ac-hp-dot" /><i className="ac-hp-line"><b style={{ width: `${w}%` }} /></i><i className="ac-hp-amt" /></span>
+          ))}
+        </div>
+        <p className="sp-hero-note">Bank connections are coming soon. For now, add your accounts by hand.</p>
+      </section>
+      <section className="mh-card sp-benefits" aria-labelledby="ac-benefits-h">
+        <h2 id="ac-benefits-h" className="sp-eyebrow">Benefits</h2>
+        <div className="sp-benefits-grid">
+          <BenefitItem icon={ChartLine} title="Your net worth, live" text="Assets minus debts, updated as your balances change." />
+          <BenefitItem icon={Landmark} title="Grouped by bank" text="See every account by institution or by type." />
+          <BenefitItem icon={ShieldCheck} title="Private and secure" text="HelloMaal never moves your money. Bank connections, when they arrive, are read-only." />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Home › Accounts (Figma page 22, 155:1847 by type; by institution 112:392). */
 export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, error, onRefresh }: {
   accounts: HomeAccount[];
   hiddenAccounts: HomeAccount[];
@@ -118,25 +168,21 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
   error?: boolean;
   onRefresh: () => void;
 }) {
-  const [view, setView] = useState<AccountsView>("institution");
+  const view = useAccountsView();
   const groups = useMemo(() => groupAccounts(accounts, view), [accounts, view]);
   const hiddenTotal = hiddenAccounts.reduce((s, a) => s + a.balance, 0);
+  const empty = !loading && !error && !accounts.length && !hiddenAccounts.length;
+  if (empty) return <AccountsLocked />;
   return (
     <>
       <div className="hp-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-        <NetWorthCard variant="accounts" view={view} onViewChange={setView}
+        <NetWorthCard variant="accounts" view={view} onViewChange={(v: AccountsView) => setAccountsView(v)}
           accounts={accounts} snapshots={snapshots} loading={loading} error={error} onRefresh={onRefresh} />
       </div>
       <div className="hp-acc-grid">
         <div className="hp-acc-list">
           {loading && !accounts.length ? (
             [0, 1, 2].map((k) => <div key={k} className="mh-skel" style={{ height: 120, borderRadius: 16 }} />)
-          ) : !accounts.length && !hiddenAccounts.length ? (
-            <section className="mh-card"><div className="mh-card-body hp-empty">
-              <p className="hp-title">No accounts yet</p>
-              <p>Add your bank accounts, super, investments and debts by hand. Read-only bank connections are coming soon.</p>
-              <Link to="/app/accounts/connect" className="hp-btn">Add account</Link>
-            </div></section>
           ) : (
             <>
               {groups.map((g) => <GroupCard key={g.key} group={g} />)}

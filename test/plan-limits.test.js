@@ -127,15 +127,15 @@ test('FREE_ADVISOR_MESSAGES is capped and touches only advisor_messages', () => 
   });
 });
 
-test('Free (trial ended) copy offers membership with the renewal price', () => {
+test('Free (trial ended) copy offers membership with both prices', () => {
   withFreeEnv('10', () => {
     const m = upgradeMessage('free', 'advisor_messages');
-    assert.ok(m.includes('free Ask HelloMaal messages') && m.includes('$4.99') && m.includes('$49.99/year'), m);
+    assert.ok(m.includes('free Ask HelloMaal messages') && m.includes('$14.99/month') && m.includes('$149.90/year'), m);
     assert.ok(upgradeMessage('free', 'research_runs').includes('free trial has ended'));
   });
   withFreeEnv(undefined, () => {
     const m = upgradeMessage('free', 'advisor_messages');
-    assert.ok(m.includes('free trial has ended') && m.includes('$4.99') && m.includes('$49.99/year'), m);
+    assert.ok(m.includes('free trial has ended') && m.includes('$14.99/month') && m.includes('$149.90/year'), m);
   });
 });
 
@@ -170,6 +170,17 @@ test('active_radars (concurrent) message talks about pausing, not a monthly rese
 test('MONTHLY_FEATURES excludes the concurrent active_radars limit', () => {
   assert.ok(MONTHLY_FEATURES.includes('advisor_messages'));
   assert.ok(!MONTHLY_FEATURES.includes('active_radars'));
+});
+
+test('usagePercent: whole percent of the allowance, capped, never divides by zero', () => {
+  const { usagePercent } = require('../lib/plan-limits');
+  const cap = limitFor('member', 'advisor_messages');
+  assert.strictEqual(usagePercent('member', 'advisor_messages', 0), 0);
+  assert.strictEqual(usagePercent('member', 'advisor_messages', cap / 2), 50);
+  assert.strictEqual(usagePercent('member', 'advisor_messages', cap * 3), 100);
+  assert.strictEqual(usagePercent('member', 'advisor_messages', -5), 0);
+  assert.strictEqual(usagePercent('member', 'unknown_feature', 0), 0);
+  assert.strictEqual(usagePercent('member', 'unknown_feature', 2), 100);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

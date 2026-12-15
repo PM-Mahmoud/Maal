@@ -40,7 +40,12 @@ export function SpendingCard({ transactions, loading, error, order }: {
 
   return (
     <HomeCard label={`Spent in ${monthName}`} to="/app/spending" labelId="hp-spend-label" order={order}
-      actions={<AskSparkButton label="Ask HelloMaal about your spending" question={`Where did my money go in ${monthName}? Anything unusual?`} />}>
+      actions={<AskSparkButton label="Ask HelloMaal about your spending" question={`Where did my money go in ${monthName}? Anything unusual?`}
+        context={!loading && !error && transactions.length ? {
+          label: `Spent in ${monthName}`,
+          value: aud(total),
+          note: cmp.difference !== 0 ? `${aud(Math.abs(cmp.difference))} ${less ? "less" : "more"} than this time in ${prevName}` : undefined,
+        } : undefined} />}>
       {empty ? (
         <div className="hp-empty">
           <p className="hp-title">See where your money goes</p>
