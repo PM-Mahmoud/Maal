@@ -60,6 +60,7 @@ router.post('/auth/login', authLimiter, async (req, res) => {
       if (!verifying) {
         req.session.twoFactorPasswordUserId = user.id;
         req.session.twoFactorCredentialVersion = user.credential_version;
+        req.session.twoFactorApprovedAt = Date.now();
       }
       await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
       return res.status(202).json(verifying

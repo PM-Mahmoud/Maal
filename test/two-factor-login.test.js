@@ -164,3 +164,25 @@ test('two-factor confirmation requires a password step at the current version', 
   await enterCode(session, twoFactorUser.email);
   assert.equal(session.userId, undefined);
 });
+
+test('the password step expires with the code it unlocks', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  now += 10 * 60 * 1000 + 1;
+  await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
+  assert.deepEqual(issuedCodes, [twoFactorUser.id], 'only the original code; no resend after expiry');
+  await enterCode(session, twoFactorUser.email);
+  assert.equal(session.userId, undefined);
+});
+
+test('signing out everywhere also removes browsers part-way through two-factor sign-in', async (t) => {
+  const pool = require('../db/pool');
+  const calls = [];
+  t.mock.method(pool, 'query', async (sql, params) => { calls.push({ sql, params }); return { rowCount: 2 }; });
+  assert.equal(await require('../db/sessions').destroyUserSessions(21, 'keep'), 2);
+  assert.match(calls[0].sql, /DELETE FROM session/);
+  assert.match(calls[0].sql, /sess->>'twoFactorPasswordUserId' = \$1::text/);
+  assert.deepEqual(calls[0].params, ['21', 'keep']);
+});

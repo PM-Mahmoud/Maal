@@ -139,6 +139,7 @@ router.post('/login', authLimiter,
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
       req.session.twoFactorPasswordUserId = user.id;
       req.session.twoFactorCredentialVersion = user.credential_version;
+      req.session.twoFactorApprovedAt = Date.now();
       req.session.postLoginRedirect = requestedNext(req) || null;
       return req.session.save(() => res.redirect('/verify-email'));
     }
@@ -287,8 +288,13 @@ function maskEmail(email) {
   return `${local.slice(0, 1)}•••@${domain}`;
 }
 
+// The password step only counts for as long as the emailed code it unlocks.
+function twoFactorStepFresh(session) {
+  return Number.isFinite(session.twoFactorApprovedAt) && Date.now() - session.twoFactorApprovedAt < OTP_TTL;
+}
+
 function hasCurrentPasswordStep(session, user) {
-  return session.twoFactorPasswordUserId === user.id &&
+  return session.twoFactorPasswordUserId === user.id && twoFactorStepFresh(session) &&
     session.twoFactorCredentialVersion !== undefined &&
     session.twoFactorCredentialVersion === user.credential_version;
 }
@@ -332,7 +338,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   // verified and activates the password issued with this exact signup code (a
   // sign-in code discards any unactivated password instead).
   const redeemed = await consumeOtp(email, code.trim(), {
-    passwordUserId: req.session.twoFactorPasswordUserId || null,
+    passwordUserId: twoFactorStepFresh(req.session) ? req.session.twoFactorPasswordUserId || null : null,
     passwordCredentialVersion: req.session.twoFactorCredentialVersion ?? null,
   });
   if (!redeemed) {
