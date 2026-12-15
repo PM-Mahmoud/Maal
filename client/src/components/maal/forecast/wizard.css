@@ -113,7 +113,7 @@
 .fw-root .fc-field > label { font-size: 13px; color: var(--mh-muted); }
 .fw-root .fc-field > small { font-size: 12px; line-height: 1.45; color: var(--mh-muted); }
 .fw-root .fc-input { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control); background: var(--mh-card); }
-.fw-root .fc-input:focus-within { border-color: var(--mh-ink); box-shadow: 0 0 0 1px var(--mh-ink); }
+.fw-root .fc-input:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .fw-root .fc-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mh-ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
 .fw-root .fc-input span { color: var(--mh-muted); font-size: 15px; }
 .fw-root .fc-field select { height: 48px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control); background: var(--mh-card); color: var(--mh-ink); font: inherit; font-size: 15px; }
