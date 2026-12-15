@@ -11,9 +11,50 @@ const pool = require('../db/pool');
 const multer = require('multer');
 const { body, validationResult } = require('express-validator');
 
-// Vault uploads — in-memory buffer, 10MB cap (matches the EJS vault). Files are
-// stored as Postgres bytea via db/vault.js, not on disk or in object storage.
-const vaultUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const VAULT_FILE_BYTES = 10 * 1024 * 1024;
+// Allow room for multipart headers and boundaries without reducing the file limit.
+const VAULT_BODY_BYTES = VAULT_FILE_BYTES + 64 * 1024;
+const parseVaultUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: VAULT_FILE_BYTES,
+    files: 1,
+    fields: 1, // optional folderId
+    parts: 2,
+    fieldSize: 18, // see vaultNames.parseFolderId
+    fieldNameSize: 'folderId'.length,
+    fieldNestingDepth: 0,
+  },
+  streamHandler(req, parser) {
+    let bytes = 0;
+    function countBytes(chunk) {
+      bytes += chunk.length;
+      if (bytes <= VAULT_BODY_BYTES) return;
+      req.removeListener('data', countBytes);
+      // Stop the parser before it can consume the chunk that crosses the limit.
+      req.unpipe(parser);
+      parser.destroy(new Error('Vault request exceeds the multipart size limit'));
+      // Multer normally drains the request before reporting a parser error.
+      // Reply now and close the connection after flushing the response.
+      req.res.set('Connection', 'close').status(413).json({ error: 'Upload is too large.' });
+    }
+    req.prependListener('data', countBytes);
+    req.pipe(parser);
+  },
+}).single('file');
+
+function vaultUpload(req, res, next) {
+  parseVaultUpload(req, res, (err) => {
+    if (res.headersSent || res.destroyed) return;
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ error: 'File exceeds the 10 MiB upload limit.' });
+      }
+      return res.status(400).json({ error: 'Expected one file and an optional folderId.' });
+    }
+    next(err);
+  });
+}
 
 // ─── Auth ─────────────────────────────────────────────────────────────────
 
@@ -1143,10 +1184,13 @@ router.get('/v1/vault/hellomaal-docs/:key/pdf', async (req, res) => {
 // request can't make the server buffer a 10MB upload.
 router.post('/v1/vault',
   (req, res, next) => (req.session.userId ? next() : res.status(401).json({ error: 'Not authenticated' })),
-  vaultUpload.single('file'),
+  vaultUpload,
   async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
+    if (Object.keys(req.body).some((key) => key !== 'folderId')) {
+      return res.status(400).json({ error: 'Expected one file and an optional folderId.' });
+    }
     if (!vaultNames.isAllowedUpload(req.file.originalname)) return res.status(415).json({ error: 'This file type isn’t supported.' });
     const vaultDb = require('../db/vault');
     const { extractText } = require('../services/extract');
