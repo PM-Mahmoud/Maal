@@ -117,7 +117,7 @@ test('From HelloMaal: six documents, the same words as the public pages', () => 
   assert.deepEqual(list[0].clauses, locals.termsClauses, '/terms and the Vault share one source');
   assert.deepEqual(list[1].clauses, locals.privacyClauses);
   const membership = list.find((d) => d.key === 'membership');
-  assert.ok(membership.clauses.some((c) => c.html.includes(locals.firstYear)), 'prices come from lib/membership.js');
+  assert.ok(membership.clauses.some((c) => c.html.includes(locals.month) && c.html.includes(locals.year)), 'prices come from lib/membership.js');
   const disclaimer = list.find((d) => d.key === 'disclaimer');
   assert.ok(disclaimer.clauses.some((c) => c.html.includes('HelloMaal does not provide financial advice.')));
   assert.equal(docs.findDoc(locals, 'nope'), null);
@@ -126,7 +126,7 @@ test('From HelloMaal: six documents, the same words as the public pages', () => 
 test('Updated pill: only for documents changed after the member joined', () => {
   const [terms] = docs.hellomaalDocs(termsLocals(''));
   assert.equal(docs.changedSince(terms, '2026-11-01T00:00:00Z'), true);
-  assert.equal(docs.changedSince(terms, '2026-12-10T00:00:00Z'), false);
+  assert.equal(docs.changedSince(terms, '2026-12-20T00:00:00Z'), false);
   assert.equal(docs.changedSince(terms, null), false);
 });
 

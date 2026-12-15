@@ -18,7 +18,7 @@ const { setUserPlan } = require('../db/users');
 const pool = require('../db/pool');
 
 // Plans. Amounts are in CENTS (AUD). Only `member` is for sale
-// (lib/membership.js: $4.99 first year, then $49.99/yr). `pro`/`max` stay in
+// (lib/membership.js: $14.99 a month or $149.90 a year). `pro`/`max` stay in
 // this table, marked not for sale, so existing subscribers' Stripe sessions
 // and webhooks still resolve — they can't be bought any more.
 const membership = require('../lib/membership');
@@ -30,41 +30,24 @@ const PLANS = {
   member: {
     name: membership.MEMBERSHIP.name,
     blurb: 'Access to AI chat, your HelloMaal Score and every money tool',
-    year: membership.MEMBERSHIP.yearCents,                 // $49.99/yr
-    firstYearDiscount: membership.FIRST_YEAR_DISCOUNT_CENTS, // → $4.99 first year
+    month: membership.MEMBERSHIP.monthCents,   // $14.99/mo
+    year: membership.MEMBERSHIP.yearCents,     // $149.90/yr
+    // Members who joined on the old $49.99/yr price (before 15 Dec 2026).
+    legacyYear: membership.LEGACY_MEMBER_YEAR_CENTS,
     forSale: true,
   },
   pro: { name: 'HelloMaal Pro', blurb: 'Legacy plan', month: 2000, year: 20000, forSale: false },
   max: { name: 'HelloMaal Max', blurb: 'Legacy plan', month: 20000, year: 200000, forSale: false },
 };
 
-// Resolve a plan to its Stripe line item, or null if it isn't for sale.
-// Membership is yearly only; the interval argument is ignored for it.
-function resolvePrice(planKey) {
+// Resolve a plan + billing interval to its Stripe line item, or null if the
+// plan isn't for sale. An unknown interval falls back to yearly.
+function resolvePrice(planKey, interval) {
   const plan = PLANS[planKey];
   if (!plan || !plan.forSale) return null;
-  return { plan, interval: 'year', amount: plan.year, discount: plan.firstYearDiscount || 0 };
+  const iv = membership.normaliseInterval(interval);
+  return { plan, interval: iv, amount: plan[iv] };
 }
-
-// The first-year offer is a Stripe coupon (a one-time amount off the first
-// yearly invoice). Created on first use and reused after; the id is fixed so
-// it's idempotent across deploys and instances.
-const FIRST_YEAR_COUPON_ID = 'maal-first-year-' + membership.FIRST_YEAR_DISCOUNT_CENTS;
-async function ensureFirstYearCoupon(stripe) {
-  try {
-    return await stripe.coupons.retrieve(FIRST_YEAR_COUPON_ID);
-  } catch (err) {
-    if (err && err.statusCode !== 404 && err.code !== 'resource_missing') throw err;
-    return stripe.coupons.create({
-      id: FIRST_YEAR_COUPON_ID,
-      name: 'First year: ' + membership.formatAud(membership.MEMBERSHIP.firstYearCents),
-      amount_off: membership.FIRST_YEAR_DISCOUNT_CENTS,
-      currency: membership.MEMBERSHIP.currency,
-      duration: 'once',
-    });
-  }
-}
-
 
 // ─── Subscribe flow (onboarding v2 redesign) ────────────────────────────────
 // The full-screen /subscribe page (client/src/routes/subscribe.tsx) posts to
@@ -114,26 +97,27 @@ function gstIncludedCents(cents) {
 // copy can never drift from what Stripe charges. Integer cents throughout.
 function offerSummary() {
   const termsUrl = require('../lib/public-terms').publicTermsUrl();
-  const first = membership.MEMBERSHIP.firstYearCents;
-  const renewal = membership.MEMBERSHIP.yearCents;
+  const month = membership.MEMBERSHIP.monthCents;
+  const year = membership.MEMBERSHIP.yearCents;
   return {
     ...(termsUrl ? { termsUrl } : {}),
     currency: 'AUD',
     gstInclusive: true,
-    firstYearCents: first,
-    renewalCents: renewal,
-    firstYear: membership.formatAud(first),
-    renewal: membership.formatAud(renewal),
-    firstYearGstCents: gstIncludedCents(first),
-    renewalGstCents: gstIncludedCents(renewal),
-    // Rounded DOWN so the badge never overstates the saving.
-    discountPercent: Math.floor((membership.FIRST_YEAR_DISCOUNT_CENTS / renewal) * 100),
+    monthCents: month,
+    yearCents: year,
+    month: membership.formatAud(month),
+    year: membership.formatAud(year),
+    monthGstCents: gstIncludedCents(month),
+    yearGstCents: gstIncludedCents(year),
+    yearlySavingCents: membership.YEARLY_SAVING_CENTS,
+    yearlyFreeMonths: membership.YEARLY_FREE_MONTHS,
+    defaultInterval: membership.MEMBERSHIP.defaultInterval,
     trialDays: membership.TRIAL_DAYS,
   };
 }
 
 // What the member was charged on a paid Checkout session, for the success
-// screen's "Paid today" row ("$4.99"), or null when Stripe doesn't say (no
+// screen's "Paid today" row ("$149.90"), or null when Stripe doesn't say (no
 // amount, not AUD). Never invented: a missing value hides the row.
 function paidTodayLabel(stripeSession) {
   if (!stripeSession) return null;
@@ -174,6 +158,7 @@ function planForSubscription(subscription) {
   if (!amount || !interval) return null;
   for (const [key, plan] of Object.entries(PLANS)) {
     if (plan[interval] === amount) return key;
+    if (interval === 'year' && Array.isArray(plan.legacyYear) && plan.legacyYear.includes(amount)) return key;
   }
   return null;
 }
@@ -414,9 +399,9 @@ function checkoutIdempotencyKey(params, now = Date.now()) {
 router.post('/checkout', requireAuth, async (req, res) => {
   const planKey = (req.body.plan || 'member').toLowerCase();
   const returnTarget = resolveReturnTarget(req.body.return_to);
-  const priced = resolvePrice(planKey);
+  const priced = resolvePrice(planKey, req.body.interval);
   if (!priced) return res.redirect('/app/settings/membership');
-  const { plan, interval, amount, discount } = priced;
+  const { plan, interval, amount } = priced;
 
   const stripe = getStripe();
 
@@ -439,17 +424,11 @@ router.post('/checkout', requireAuth, async (req, res) => {
   }
 
   try {
-    // Only new members get the first-year price; someone re-joining after
-    // cancelling pays the normal yearly price.
+    // Everyone pays the same price (new and re-joining members alike).
     const { rows: priorRows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
     const existingCustomer = (priorRows[0] && priorRows[0].stripe_customer_id) || null;
-    const returning = !!existingCustomer;
-    const discounts = discount > 0 && !returning
-      ? [{ coupon: (await ensureFirstYearCoupon(stripe)).id }]
-      : undefined;
     const params = {
       mode: 'subscription',
-      discounts,
       payment_method_types: ['card'],
       // Reuse the member's Stripe customer so webhook lookups by
       // stripe_customer_id keep matching (Stripe rejects customer + email).
@@ -565,19 +544,9 @@ router.get('/status', async (req, res) => {
 });
 
 // ─── GET /billing/offer — the price the subscribe screens print ─────────────
-// Signed in: firstYearApplies says whether this member gets the first-year
-// price (someone re-joining after cancelling pays the yearly price, matching
-// the coupon rule in POST /checkout).
-router.get('/offer', async (req, res) => {
-  const offer = offerSummary();
-  if (!req.session || !req.session.userId) return res.json(offer);
-  try {
-    const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
-    return res.json({ ...offer, firstYearApplies: !(rows[0] && rows[0].stripe_customer_id) });
-  } catch (err) {
-    console.error('[billing] offer lookup error:', safeError(err));
-    return res.json(offer);
-  }
+// Same for everyone (no first-year price since 15 Dec 2026).
+router.get('/offer', (req, res) => {
+  res.json(offerSummary());
 });
 
 // ─── POST /billing/downgrade — back to free (demo-friendly) ──────────────────
@@ -761,7 +730,6 @@ module.exports = router;
 // export so `app.use('/billing', require('./routes/billing'))` is unchanged.
 module.exports.PLANS = PLANS;
 module.exports.resolvePrice = resolvePrice;
-module.exports.FIRST_YEAR_COUPON_ID = FIRST_YEAR_COUPON_ID;
 module.exports.resolveReturnTarget = resolveReturnTarget;
 module.exports.checkoutUrls = checkoutUrls;
 module.exports.noStripeRedirect = noStripeRedirect;

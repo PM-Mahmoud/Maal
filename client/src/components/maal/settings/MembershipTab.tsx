@@ -170,7 +170,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
         ...(m.memberSince ? [{ label: "Member since", value: m.memberSince }] : []),
         ...(state === "cancelled"
           ? [{ label: "Access until", value: m.endsOn! }]
-          : renewsOn ? [{ label: "Renews on", value: renewsOn }] : []),
+          : renewsOn ? [{ label: "Renews on", value: m.price ? `${renewsOn} at A${m.price}` : renewsOn }] : []),
         ...(m.paymentMethod ? [{ label: "Payment method", value: m.paymentMethod }] : []),
       ];
 
@@ -205,11 +205,11 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
 
       {state === "trial" && (
         <JoinCard title="Keep everything when your trial ends"
-          text={`${usage.offer.firstYear} for your first year, then ${usage.offer.renewal} a year. Renews automatically, cancel any time.`} />
+          text={`A${usage.offer.month} a month, or A${usage.offer.year} a year billed annually (2 months free). Renews automatically, cancel any time.`} />
       )}
       {state === "ended" && (
         <JoinCard title="Your free trial has ended"
-          text={`Your accounts, goals and documents are still here. Join to pick up where you left off: ${usage.offer.firstYear} for your first year, then ${usage.offer.renewal} a year.`} />
+          text={`Your accounts, goals and documents are still here. Join to pick up where you left off: A${usage.offer.month} a month, or A${usage.offer.year} a year billed annually.`} />
       )}
       {state === "cancelled" && (
         <section className="st-promo" aria-labelledby="st-reactivate">
@@ -252,7 +252,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
       )}
 
       {step === 1 && (
-        <BeforeYouCancel renewsOn={renewsOn} onClose={() => setStep(0)} onContinue={() => setStep(2)} />
+        <BeforeYouCancel renewsOn={renewsOn} monthly={m.interval === "month"} onClose={() => setStep(0)} onContinue={() => setStep(2)} />
       )}
       {step === 2 && (
         <ConfirmCancel renewsOn={renewsOn} onClose={() => setStep(0)} onDone={async (outcome) => {
@@ -327,7 +327,7 @@ function FlowDialog({ title, onClose, children, busy }: { title: string; onClose
   );
 }
 
-function BeforeYouCancel({ renewsOn, onClose, onContinue }: { renewsOn: string | null; onClose: () => void; onContinue: () => void }) {
+function BeforeYouCancel({ renewsOn, monthly, onClose, onContinue }: { renewsOn: string | null; monthly: boolean; onClose: () => void; onContinue: () => void }) {
   const [remind, setRemind] = useState<boolean | null>(null);
   const initial = useRef<boolean | null>(null);
   const [saving, setSaving] = useState(false);
@@ -360,10 +360,13 @@ function BeforeYouCancel({ renewsOn, onClose, onContinue }: { renewsOn: string |
         <li><Target aria-hidden />Budget and goal tracking</li>
         <li><Archive aria-hidden />Adding new files to your Vault</li>
       </ul>
-      <label className="st-check">
-        <input type="checkbox" checked={!!remind} disabled={remind === null} onChange={(e) => setRemind(e.target.checked)} />
-        <span>Remind me 30 days before my membership renews</span>
-      </label>
+      {/* Monthly members renew every month, so the 30-day reminder is for yearly ones (lib/renewal-reminder.js). */}
+      {!monthly && (
+        <label className="st-check">
+          <input type="checkbox" checked={!!remind} disabled={remind === null} onChange={(e) => setRemind(e.target.checked)} />
+          <span>Remind me 30 days before my membership renews</span>
+        </label>
+      )}
       <div className="st-dialog-stack">
         <button type="button" className="st-btn st-btn--lg st-btn--block" onClick={() => void keep()} disabled={saving}>
           {saving ? "Saving…" : "Keep my membership"}

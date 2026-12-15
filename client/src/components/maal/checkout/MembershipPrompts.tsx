@@ -22,13 +22,12 @@ const JOIN_URL = "/subscribe?from=dashboard";
 // Focus the dialog itself on open (not the ✕), so the first Tab reaches it.
 const focusSelf = (e: Event) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); };
 
+// Monthly leads (the smaller number); the yearly price sits right under it.
 function priceLine(offer: Offer) {
-  const first = offer.firstYearApplies !== false;
   return {
-    amount: aud(first ? offer.firstYear : offer.renewal),
-    per: first ? "for your first year" : "a year",
-    then: first ? `Then ${aud(offer.renewal)} a year. Cancel anytime.` : "Cancel anytime.",
-    first,
+    amount: aud(offer.month),
+    per: "a month",
+    then: `Or ${aud(offer.year)} a year, billed annually (${offer.yearlyFreeMonths} months free). Cancel anytime.`,
   };
 }
 
@@ -44,12 +43,10 @@ export function TrialBanner() {
       <p className="mg-banner-text">
         <strong>{dayCount(usage.trial.daysLeft)} left in your free trial.</strong>{" "}
         <span>
-          {p.first
-            ? `Keep everything for ${aud(offer.firstYear)} for your first year, then ${aud(offer.renewal)} a year.`
-            : `Keep everything for ${aud(offer.renewal)} a year.`}
+          {`Keep everything for ${aud(offer.month)} a month, or ${aud(offer.year)} a year (${offer.yearlyFreeMonths} months free).`}
         </span>
       </p>
-      <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join for {p.amount}</a>
+      <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>
     </div>
   );
 }
@@ -142,7 +139,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
             <p id="mg-pay-body" className="mg-body">Your accounts, goals and chats are saved. Join to pick up right where you left off.</p>
             <Price p={p} />
             <div className="mg-actions">
-              <a href={JOIN_URL} className="mg-btn mg-btn--block">Join for {p.amount}</a>
+              <a href={JOIN_URL} className="mg-btn mg-btn--block">Join today</a>
               <button type="button" className="mg-text-btn" onClick={() => setCardOpen(false)}>Not now</button>
             </div>
             <p className="mg-fine">Your dashboard stays locked until you join. You can still reach Membership and log out from the bar at the top.</p>
