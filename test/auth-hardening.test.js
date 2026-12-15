@@ -15,7 +15,7 @@ const queries = [];
 pool.query = async (sql, params) => { queries.push({ sql, params }); return { rows: [] }; };
 
 // Keep the real OTP functions for the storage tests; the route tests stub them.
-const real = { setOtp: users.setOtp, findUserByOtp: users.findUserByOtp, clearOtp: users.clearOtp };
+const real = { setOtp: users.setOtp, consumeOtp: users.consumeOtp, clearOtp: users.clearOtp };
 
 test('a code is stored only as its HMAC', async () => {
   queries.length = 0;
@@ -27,12 +27,14 @@ test('a code is stored only as its HMAC', async () => {
   assert.match(params[1], /^[0-9a-f]{64}$/);
 });
 
-test('a code is checked by its HMAC, scoped to the email', async () => {
+test('a code is redeemed in one statement by its HMAC, scoped to the email', async () => {
   queries.length = 0;
-  await real.findUserByOtp('member@example.invalid', ' 482913 ');
+  await real.consumeOtp('member@example.invalid', ' 482913 ');
+  assert.equal(queries.length, 1, 'check and burn must be a single statement');
   const [{ sql, params }] = queries;
-  assert.match(sql, /JOIN user_otp_codes/);
-  assert.deepEqual(params, ['member@example.invalid', hashOtp('482913')]);
+  assert.match(sql, /DELETE FROM user_otp_codes/);
+  assert.match(sql, /RETURNING/);
+  assert.deepEqual(params, ['member@example.invalid', hashOtp('482913'), null, null]);
 });
 
 test('clearing a code removes it and blanks the legacy plain column', async () => {

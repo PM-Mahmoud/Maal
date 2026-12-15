@@ -2,7 +2,7 @@
 
 HelloMaal helps everyday Australians understand and track their finances, from spending and goals to net worth, tax, super and retirement. The default approach is profit-based. The advisor can explain existing interest-bearing debts and their costs, while recommendations avoid taking on new interest-bearing products. Partner products are display and link-out only.
 
-HelloMaal Membership is the single plan for sale at AUD $4.99 for the first year, then $49.99 per year. A 14-day trial provides member access without a card. Existing Pro and Max members retain their plans. Pricing and trial logic live in `lib/membership.js`.
+HelloMaal Membership is the single plan for sale at AUD $14.99 a month or $149.90 a year billed annually (2 months free); there is no first-year price. Members who joined on the old $49.99 a year keep their subscription. A 14-day trial provides member access without a card. Existing Pro and Max members retain their plans. Pricing and trial logic live in `lib/membership.js`.
 
 Keep the mandatory disclaimer on every page. “HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.”
 

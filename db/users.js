@@ -153,24 +153,69 @@ module.exports = {
 // ─── OTP ────────────────────────────────────────────────────────────────────
 
 // HEL-232: codes are stored as an HMAC in user_otp_codes, never as typed.
-async function setOtp(userId, code, expiresAt) {
+//
+// HEL-291: a code row can also carry the password chosen at signup
+// (`pending_password_hash`). That password is NOT written to users.password_hash
+// until the very code issued for that signup is redeemed, from any browser.
+// Any other code issued for the account (sign-in code, a later signup that
+// replaces it, a resend from an unrelated session) overwrites the row, so the
+// pending password goes with the code it was issued with.
+//   opts.pendingPasswordHash: bcrypt hash to hold until this code is redeemed.
+//   opts.keepPending: resend of the same signup code, keep the existing hash.
+async function setOtp(userId, code, expiresAt, { pendingPasswordHash = null, keepPending = false } = {}) {
   await pool.query(
-    `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at)
-     VALUES ($1, $2, $3, NOW())
-     ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_at = NOW()`,
-    [userId, hashOtp(code), expiresAt]
+    `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at, pending_password_hash)
+     VALUES ($1, $2, $3, NOW(), $4)
+     ON CONFLICT (user_id) DO UPDATE SET
+       code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_at = NOW(),
+       pending_password_hash = CASE WHEN $5::boolean THEN user_otp_codes.pending_password_hash
+                                    ELSE EXCLUDED.pending_password_hash END`,
+    [userId, hashOtp(code), expiresAt, keepPending ? null : pendingPasswordHash, !!keepPending]
   );
 }
 
-async function findUserByOtp(email, code) {
-  const result = await pool.query(
-    `SELECT u.id, u.email, u.name, u.email_verified, u.two_factor_enabled
-     FROM users u
-     JOIN user_otp_codes o ON o.user_id = u.id
-     WHERE u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()`,
-    [email, hashOtp(code)]
+// Atomic single-use redemption: ONE statement deletes the live code and applies
+// its effects, so two concurrent requests with the same code cannot both win.
+//   opts.scopeUserId: the signed-in account confirming a code (settings). The
+//     code must belong to that account, 2FA is not re-checked, and no email
+//     verification or password activation happens.
+//   opts.passwordUserId: the user id that has just passed the password step
+//     (2FA sign-in). A 2FA account's code is burned but not honoured otherwise.
+// Returns null (no live matching code), { twoFactorBlocked: true } (code burned,
+// 2FA account without a password step) or
+// { user: { id, email, name, email_verified, two_factor_enabled } }.
+// An unverified account's email is marked verified and its password becomes
+// the pending one carried by this code (NULL for any other kind of code, which
+// discards a password nobody has proved they own).
+async function consumeOtp(email, code, { scopeUserId = null, passwordUserId = null } = {}) {
+  const { rows } = await pool.query(
+    `WITH consumed AS (
+       DELETE FROM user_otp_codes o
+       USING users u
+       WHERE o.user_id = u.id AND u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()
+         AND ($3::bigint IS NULL OR u.id = $3::bigint)
+       RETURNING o.user_id, o.pending_password_hash
+     ), upd AS (
+       UPDATE users SET
+         password_hash = CASE WHEN users.email_verified OR $3::bigint IS NOT NULL
+                              THEN users.password_hash ELSE consumed.pending_password_hash END,
+         email_verified = users.email_verified OR $3::bigint IS NULL,
+         verify_token = NULL, verify_token_exp = NULL, otp_code = NULL, otp_expires_at = NULL,
+         updated_at = NOW()
+       FROM consumed
+       WHERE users.id = consumed.user_id
+         AND (NOT users.two_factor_enabled OR $3::bigint IS NOT NULL OR users.id = $4::bigint)
+       RETURNING users.id, users.email, users.name, users.email_verified, users.two_factor_enabled
+     )
+     SELECT c.user_id AS consumed_user_id, upd.id, upd.email, upd.name, upd.email_verified, upd.two_factor_enabled
+     FROM consumed c LEFT JOIN upd ON upd.id = c.user_id`,
+    [email, hashOtp(code), scopeUserId, passwordUserId]
   );
-  return result.rows[0] || null;
+  const row = rows[0];
+  if (!row) return null;
+  if (row.id == null) return { twoFactorBlocked: true };
+  const { consumed_user_id, ...user } = row;
+  return { user };
 }
 
 async function clearOtp(userId) {
@@ -220,7 +265,7 @@ async function getAllUsers() {
 
 module.exports = {
   ...module.exports,
-  setOtp, findUserByOtp, clearOtp,
+  setOtp, consumeOtp, clearOtp,
   resetFailedAttempts, recordLogin,
   getAllUsers,
 };
@@ -288,15 +333,17 @@ async function getOtpLockStatus(userId) {
   return rows[0] || null;
 }
 
-// Hold the account row from admission through verification and its outcome.
+// Hold a per-account advisory lock from admission through verification and its outcome.
 // Waiting requests see the committed credential, setting and failure count.
 async function withSecurityAttempt(userId, verify) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    // Serialise per account with an advisory lock rather than a row lock on
+    // users; the plain read below then sees whatever the previous holder committed.
+    await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('account-security:' || $1::text, 0))`, [userId]);
     const { rows: [user] } = await client.query(
-      `SELECT two_factor_enabled, password_hash, otp_locked_until
-       FROM users WHERE id = $1 FOR NO KEY UPDATE`,
+      `SELECT two_factor_enabled, password_hash, otp_locked_until FROM users WHERE id = $1`,
       [userId]
     );
     let outcome = 'missing';

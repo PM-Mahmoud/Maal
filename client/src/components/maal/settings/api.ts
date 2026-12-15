@@ -142,6 +142,8 @@ export const deleteAccount = (confirmation: string) => call<{ ok: true }>("/api/
 export type MembershipSummary = {
   paid: boolean; plan: string | null; legacy: boolean; memberSince: string | null; renewsOn: string | null;
   endsOn: string | null; paymentMethod: string | null; pastDue: boolean; hasBilling: boolean;
+  /** What the subscription costs, e.g. "$14.99", and how often ("month" | "year"). */
+  price?: string | null; interval?: string | null;
 };
 export const getMembership = () => call<MembershipSummary>("/billing/membership");
 export const CANCEL_REASONS: { value: string; label: string }[] = [

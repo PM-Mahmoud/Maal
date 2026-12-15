@@ -327,7 +327,7 @@ async function test(name, fn) {
     assert.deepStrictEqual(p.subscription_data.metadata, { userId: '30', plan: 'member' });
   });
 
-  await test('a new member checks out by email with the first-year coupon', async () => {
+  await test('a new member checks out by email at the yearly price, no coupon', async () => {
     users.set(31, { plan: 'free', stripe_customer_id: null });
     await request(makeApp({ userId: 31, email: 'new@example.test' }), 'POST', '/billing/checkout', {
       body: 'plan=member', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -335,7 +335,22 @@ async function test(name, fn) {
     const p = checkoutCreates[0];
     assert.strictEqual(p.customer, undefined);
     assert.strictEqual(p.customer_email, 'new@example.test');
-    assert.ok(Array.isArray(p.discounts) && p.discounts.length === 1);
+    assert.strictEqual(p.discounts, undefined, 'no first-year price any more');
+    assert.strictEqual(p.line_items[0].price_data.unit_amount, 14990);
+    assert.deepStrictEqual(p.line_items[0].price_data.recurring, { interval: 'year' });
+    assert.strictEqual(p.metadata.interval, 'year');
+  });
+
+  await test('choosing monthly checks out at $14.99 a month', async () => {
+    users.set(32, { plan: 'free', stripe_customer_id: null });
+    await request(makeApp({ userId: 32, email: 'monthly@example.test' }), 'POST', '/billing/checkout', {
+      body: 'plan=member&interval=month', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    const p = checkoutCreates[0];
+    assert.strictEqual(p.line_items[0].price_data.unit_amount, 1499);
+    assert.deepStrictEqual(p.line_items[0].price_data.recurring, { interval: 'month' });
+    assert.strictEqual(p.metadata.interval, 'month');
+    assert.strictEqual(p.discounts, undefined);
   });
 
   console.log('\nbilling success/status: no replay of an old session (HEL-185)');
@@ -380,6 +395,10 @@ async function test(name, fn) {
   await test('maps subscription prices to plans, legacy plans included', async () => {
     const f = billing.planForSubscription;
     assert.strictEqual(f(sub('s', 'c', 'active')), 'member');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 1499, interval: 'month' })), 'member');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 14990, interval: 'year' })), 'member');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 4999, interval: 'year' })), 'member', 'old $49.99/yr members');
+    assert.strictEqual(f(sub('s', 'c', 'active', { amount: 4999, interval: 'month' })), null);
     assert.strictEqual(f(sub('s', 'c', 'active', { amount: 2000, interval: 'month' })), 'pro');
     assert.strictEqual(f(sub('s', 'c', 'active', { amount: 20000, interval: 'year' })), 'pro');
     assert.strictEqual(f(sub('s', 'c', 'active', { amount: 20000, interval: 'month' })), 'max');

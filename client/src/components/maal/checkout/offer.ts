@@ -7,34 +7,50 @@
 
 import { useEffect, useState } from "react";
 
+export type Interval = "month" | "year";
+
 export type Offer = {
   currency: "AUD";
   gstInclusive: boolean;
-  firstYearCents: number;
-  renewalCents: number;
-  firstYear: string; // "$4.99"
-  renewal: string; // "$49.99"
-  firstYearGstCents: number;
-  renewalGstCents: number;
-  discountPercent: number; // 90
+  monthCents: number;
+  yearCents: number;
+  month: string; // "$14.99"
+  year: string; // "$149.90"
+  monthGstCents: number;
+  yearGstCents: number;
+  yearlySavingCents: number; // 2998: 12 monthly payments minus the yearly price
+  yearlyFreeMonths: number; // 2
+  defaultInterval: Interval;
   trialDays: number; // 14
   termsUrl?: "/terms";
-  /** False for someone re-joining after cancelling: they pay the yearly price. */
-  firstYearApplies?: boolean;
 };
 
 export const FALLBACK_OFFER: Offer = {
   currency: "AUD",
   gstInclusive: true,
-  firstYearCents: 499,
-  renewalCents: 4999,
-  firstYear: "$4.99",
-  renewal: "$49.99",
-  firstYearGstCents: 45,
-  renewalGstCents: 454,
-  discountPercent: 90,
+  monthCents: 1499,
+  yearCents: 14990,
+  month: "$14.99",
+  year: "$149.90",
+  monthGstCents: 136,
+  yearGstCents: 1363,
+  yearlySavingCents: 2998,
+  yearlyFreeMonths: 2,
+  defaultInterval: "year",
   trialDays: 14,
 };
+
+/** The price and its period for a billing interval, e.g. { amount: "A$14.99", per: "a month" }. */
+export function priceFor(offer: Offer, interval: Interval) {
+  return interval === "month"
+    ? { amount: aud(offer.month), per: "a month", gstCents: offer.monthGstCents }
+    : { amount: aud(offer.year), per: "a year", gstCents: offer.yearGstCents };
+}
+
+/** "A$14.99 a month, or A$149.90 a year (2 months free)." */
+export function bothPrices(offer: Offer) {
+  return `${aud(offer.month)} a month, or ${aud(offer.year)} a year (${offer.yearlyFreeMonths} months free)`;
+}
 
 /** Figma prints prices as "A$X.XX": Australian dollars, said once in the figure. */
 export const aud = (price: string) => (price.startsWith("$") ? `A${price}` : price);
