@@ -95,11 +95,21 @@ router.get('/auth/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
 
   if (error || !code) return res.redirect('/login?error=google_denied');
-  if (state !== req.session.oauthState) return res.redirect('/login?error=invalid_state');
+  const { oauthState, oauthBase } = req.session;
+  if (typeof state !== 'string' || !state ||
+      typeof oauthState !== 'string' || !oauthState || state !== oauthState) {
+    return res.redirect('/login?error=invalid_state');
+  }
 
   try {
+    // Persist consumption even if token exchange or sign-in fails.
+    delete req.session.oauthState;
+    delete req.session.oauthBase;
+    delete req.session.oauthFromSignup;
+    await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
+
     // Token exchange must present the same redirect_uri used at kick-off.
-    const tokens = await exchangeCode(code, req.session.oauthBase || requestBase(req));
+    const tokens = await exchangeCode(code, oauthBase || requestBase(req));
     if (!tokens.access_token) return res.redirect('/login?error=google_token_failed');
 
     const profile = await getGoogleProfile(tokens.access_token);
