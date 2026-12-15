@@ -25,8 +25,13 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
     findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled } : null; },
     findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash } : null; },
     setOtp: async (id, code, exp) => { log('setOtp', [id]); state.otp = code; state.otpExp = exp.getTime(); },
-    findUserByOtp: async (e, code) => (e === state.email && code === state.otp && state.otpExp > Date.now() ? { id: state.id } : null),
-    clearOtp: async (id) => { log('clearOtp', [id]); state.otp = null; },
+    consumeOtp: async (e, code, opts) => {
+      log('consumeOtp', [opts && opts.scopeUserId]);
+      if (e !== state.email || code !== state.otp || state.otpExp <= Date.now()) return null;
+      if (opts && opts.scopeUserId != null && opts.scopeUserId !== state.id) return null;
+      state.otp = null;
+      return { user: { id: state.id } };
+    },
     setTwoFactor: async (id, on) => { log('setTwoFactor', [id, on]); state.two_factor_enabled = !!on; },
     getOtpLockStatus: async (id) => { log('getOtpLockStatus', [id]); return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil }; },
     incrementOtpAttempts: async (id) => {

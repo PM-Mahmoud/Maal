@@ -18,8 +18,9 @@ test('terms links are opt-in and the default page is marked draft and noindex', 
   const draft = await render('terms', termsLocals(''));
   assert.match(draft, /<strong>DRAFT<\/strong>/);
   assert.match(draft, /name="robots" content="noindex, nofollow"/);
-  assert.match(draft, /\$4\.99/);
-  assert.match(draft, /\$49\.99/);
+  assert.match(draft, /\$14\.99/);
+  assert.match(draft, /\$149\.90/);
+  assert.doesNotMatch(draft, /\$4\.99|\$49\.99/);
   const approved = await render('terms', termsLocals('1'));
   assert.doesNotMatch(approved, /<strong>DRAFT|noindex/);
 });
