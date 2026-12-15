@@ -5,6 +5,51 @@ const assert = require('assert');
 const { Pool } = require('pg');
 const migration = require('../migrations/1756200000000_build8_collaboration');
 
+async function verifyAutomationLimits(admin, ownerId, otherId) {
+  const db = require('../db/extensibility');
+  const { createExtensibilityService } = require('../services/extensibility');
+  const { validateRuleInput } = require('../lib/extensibility');
+  const input = validateRuleInput({
+    name: 'Export notice', eventType: 'export.created', conditionPath: 'data.format',
+    condition: { operator: 'eq', value: 'json' }, action: { title: 'Export finished' },
+  });
+
+  for (let i = 0; i < 9; i++) {
+    await db.createRule(ownerId, { ...input, active: false });
+  }
+  const results = await Promise.allSettled(Array.from({ length: 4 }, () => db.createRule(ownerId, input)));
+  const created = results.filter(result => result.status === 'fulfilled');
+  assert.equal(created.length, 1, 'only one concurrent creation can claim the last slot');
+  results.filter(result => result.status === 'rejected').forEach(result => {
+    assert.match(result.reason.message, /up to 10 automation rules/);
+  });
+  assert.equal((await db.listRules(ownerId)).length, 10, 'inactive rules also count toward quota');
+  await db.createRule(otherId, input);
+  await db.deleteRule(ownerId, created[0].value.id);
+  await db.createRule(ownerId, input);
+
+  // Import fixtures as if they were saved before the limit existed.
+  const legacy = (await admin.query(`
+    INSERT INTO automation_rules (user_id, name, event_type, condition_path, condition, action_type, action)
+    SELECT $1, $2, 'export.created', 'data.format', '{"operator":"eq","value":"json"}',
+           'notification', jsonb_build_object('title', $2::text, 'body', $3::text)
+      FROM generate_series(1, 11)
+    RETURNING id`, [ownerId, 'Legacy notification', ''])).rows;
+  await admin.query('UPDATE automation_rules SET action=$2 WHERE id=$1', [
+    legacy.at(-1).id, JSON.stringify({ title: 'Legacy notice', body: 'é'.repeat(2048) }),
+  ]);
+
+  const dispatch = await db.listDispatchRules(ownerId, 'export.created');
+  assert.deepEqual(dispatch.map(row => row.id), legacy.slice(-10).reverse().map(row => row.id));
+  assert.equal((await db.listRules(ownerId)).length, 21, 'legacy rules remain visible for management');
+  const service = createExtensibilityService();
+  const publish = () => service.publishEvent(ownerId, 'export.created', { format: 'json' }, { eventId: 'fixture-export' });
+  assert.equal((await publish()).rulesTriggered, 9);
+  assert.equal((await publish()).rulesTriggered, 0, 'replay must not duplicate notifications');
+  assert.equal((await db.listNotifications(ownerId)).length, 9);
+  assert.equal((await db.listNotifications(otherId)).length, 0);
+}
+
 async function main() {
   if (!process.env.DATABASE_URL) {
     console.log('↷ Build 8 PostgreSQL contract skipped: set DATABASE_URL to a local *_test database');
@@ -43,6 +88,8 @@ async function main() {
     const firstUser = (await admin.query("INSERT INTO users(email,name) VALUES('owner@example.com','Owner') RETURNING id")).rows[0].id;
     const secondUser = (await admin.query("INSERT INTO users(email,name) VALUES('adviser@example.com','Adviser') RETURNING id")).rows[0].id;
     const thirdUser = (await admin.query("INSERT INTO users(email,name) VALUES('other@example.com','Other') RETURNING id")).rows[0].id;
+    await require('../migrations/1756200000000_build9_extensibility').up(admin);
+    await verifyAutomationLimits(admin, firstUser, secondUser);
     const firstFile = (await admin.query(
       `INSERT INTO vault_files(user_id,filename,content) VALUES($1,'owner-tax.pdf','owner bytes') RETURNING id`, [firstUser]
     )).rows[0].id;
@@ -97,8 +144,32 @@ async function main() {
     const grant = await collaboration.createGrant(firstUser, {
       email: 'adviser@example.com', role: 'adviser', scopes: ['overview', 'documents'], expiresAt: '2099-01-01T00:00:00Z',
     });
+    const unregistered = await collaboration.createGrant(firstUser, {
+      email: 'unregistered@example.com', role: 'adviser',
+    });
+    const withdrawn = await collaboration.createGrant(firstUser, {
+      email: 'other@example.com', role: 'adviser',
+    });
+    for (const pending of [grant, unregistered, withdrawn]) {
+      assert.strictEqual(pending.status, 'pending');
+      assert.strictEqual(pending.grantee_user_id, null);
+    }
+    assert.strictEqual(grant.grantee_email, 'adviser@example.com');
+    assert.ok((await collaboration.listIncomingGrants(secondUser)).some(row => row.id === grant.id));
+    const revoked = await collaboration.revokeGrant(firstUser, withdrawn.id);
+    assert.strictEqual(revoked.status, 'revoked');
+    assert.strictEqual(revoked.grantee_user_id, null);
+    const outgoing = await collaboration.listGrants(firstUser);
+    assert.strictEqual(outgoing.length, 3);
+    for (const row of outgoing) {
+      assert.strictEqual(row.grantee_user_id, null);
+      assert.strictEqual(row.grantee_name, null);
+    }
     assert.equal(await collaboration.getReadAccess(secondUser, firstUser, 'overview'), null, 'pending grants do not grant access');
-    assert.ok(await collaboration.acceptGrant(grant.id, secondUser));
+    assert.strictEqual((await collaboration.acceptGrant(grant.id, secondUser)).grantee_user_id, secondUser);
+    const accepted = (await collaboration.listGrants(firstUser)).find(row => row.id === grant.id);
+    assert.strictEqual(accepted.grantee_user_id, secondUser);
+    assert.strictEqual(accepted.grantee_name, 'Adviser');
     assert.ok(await collaboration.getReadAccess(secondUser, firstUser, 'overview'));
     assert.equal(await collaboration.getReadAccess(secondUser, firstUser, 'transactions'), null, 'ungranted scopes stay blocked');
     assert.equal((await collaboration.getReadAccess(firstUser, firstUser, 'tax_export')).owner, true);
@@ -114,7 +185,7 @@ async function main() {
     assert.ok(await collaboration.revokeGrant(firstUser, grant.id));
     assert.equal(await collaboration.getReadAccess(secondUser, firstUser, 'overview'), null, 'revocation is effective immediately');
 
-    console.log('✓ Build 8 PostgreSQL contract: household, grants, document links and tenant boundaries');
+    console.log('✓ Build 8 PostgreSQL contract: household, grants, document links, automation limits and tenant boundaries');
   } finally {
     if (global.__maalPool) await global.__maalPool.end();
     await admin.end();

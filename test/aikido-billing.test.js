@@ -32,7 +32,7 @@ function makeReferralPool() {
       const client = {
         async query(sql, params = []) {
           sql = sql.replace(/\s+/g, ' ').trim();
-          if (sql === 'BEGIN') return {};
+          if (sql === 'BEGIN ISOLATION LEVEL READ COMMITTED') return {};
           if (sql === 'COMMIT' || sql === 'ROLLBACK') { held.splice(0).forEach((r) => r()); return {}; }
           if (/pg_advisory_xact_lock/.test(sql)) {
             const key = params.join(':');
@@ -352,7 +352,7 @@ function stubModule(rel, exports) {
     subs.push({ id: 'a', status: 'active' }, { id: 'b', status: 'trialing' }, { id: 'c', status: 'past_due' },
       { id: 'd', status: 'canceled' }, { id: 'e', status: 'active', cancel_at_period_end: true });
     const loc = await downgrade();
-    assert.strictEqual(loc, '/app/billing?billing=cancel_scheduled');
+    assert.strictEqual(loc, '/app/settings/membership?billing=cancel_scheduled');
     assert.deepStrictEqual(updates.map((u) => u[0]).sort(), ['a', 'b', 'c']);
     assert.ok(updates.every((u) => u[1].cancel_at_period_end === true));
     assert.deepStrictEqual(planCalls, [], 'plan stays until the period ends');
@@ -360,13 +360,13 @@ function stubModule(rel, exports) {
   await test('a trialing-only customer is not flipped to free while still subscribed', async () => {
     reset();
     subs.push({ id: 't', status: 'trialing' });
-    assert.strictEqual(await downgrade(), '/app/billing?billing=cancel_scheduled');
+    assert.strictEqual(await downgrade(), '/app/settings/membership?billing=cancel_scheduled');
     assert.deepStrictEqual(planCalls, []);
   });
   await test('no live subscription: set to free', async () => {
     reset();
     subs.push({ id: 'x', status: 'canceled' });
-    assert.strictEqual(await downgrade(), '/app/billing?billing=downgraded');
+    assert.strictEqual(await downgrade(), '/app/settings/membership?billing=downgraded');
     assert.deepStrictEqual(planCalls, [[5, 'free']]);
   });
   await test('a Stripe update failure reports an error, not success', async () => {
@@ -379,8 +379,64 @@ function stubModule(rel, exports) {
     console.error = () => {};
     const loc = await downgrade();
     console.error = origErr;
-    assert.strictEqual(loc, '/app/billing?billing=error');
+    assert.strictEqual(loc, '/app/settings/membership?billing=error');
     require.cache[require.resolve('stripe')].exports = orig;
+  });
+
+  // ─── Settings › Membership JSON endpoints (Figma page 33) ──────────────────
+  const feedbackRows = [];
+  stubModule('../db/feedback.js', { addFeedback: async (id, message, page) => { feedbackRows.push({ id, message, page }); } });
+  async function postJson(url, body, session = { userId: 5 }) {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = session; next(); });
+    app.use('/billing', billing);
+    const server = app.listen(0);
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+      });
+      return { status: res.status, body: await res.json() };
+    } finally { server.close(); }
+  }
+
+  await test('POST /billing/cancel schedules every live subscription and saves the optional reason', async () => {
+    reset(); feedbackRows.length = 0;
+    subs.push({ id: 'a', status: 'active' }, { id: 'b', status: 'canceled' });
+    const r = await postJson('/billing/cancel', { reason: 'too_expensive', details: 'Too pricey for me' });
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(r.body, { ok: true, outcome: 'cancel_scheduled' });
+    assert.deepStrictEqual(updates, [['a', { cancel_at_period_end: true }]]);
+    await new Promise((res) => setImmediate(res));
+    assert.strictEqual(feedbackRows.length, 1);
+    assert.match(feedbackRows[0].message, /Reason: Too expensive/);
+    assert.strictEqual(feedbackRows[0].page, 'membership:cancel');
+  });
+  await test('POST /billing/cancel ignores an unknown reason and saves nothing when no reason is given', async () => {
+    reset(); feedbackRows.length = 0;
+    subs.push({ id: 'a', status: 'active' });
+    const r = await postJson('/billing/cancel', { reason: 'DROP TABLE' });
+    assert.strictEqual(r.body.outcome, 'cancel_scheduled');
+    await new Promise((res) => setImmediate(res));
+    assert.strictEqual(feedbackRows.length, 0);
+  });
+  await test('POST /billing/cancel without a session is 401 JSON', async () => {
+    const r = await postJson('/billing/cancel', {}, {});
+    assert.strictEqual(r.status, 401);
+  });
+  await test('POST /billing/reactivate clears only the subscriptions set to end', async () => {
+    reset();
+    subs.push({ id: 'a', status: 'active', cancel_at_period_end: true }, { id: 'b', status: 'active' });
+    const r = await postJson('/billing/reactivate');
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(updates, [['a', { cancel_at_period_end: false }]]);
+  });
+  await test('POST /billing/reactivate with nothing ending is a 409, not a fake success', async () => {
+    reset();
+    subs.push({ id: 'b', status: 'active' });
+    const r = await postJson('/billing/reactivate');
+    assert.strictEqual(r.status, 409);
+    assert.deepStrictEqual(updates, []);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

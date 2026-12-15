@@ -67,7 +67,8 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     assert.deepStrictEqual(out.cash, [{ key: 'cash:1', label: 'Commonwealth Bank Everyday', sub: 'Added by you', amount: 4950 }]);
     assert.strictEqual(out.shares.length, 1);
     assert.strictEqual(out.shares[0].amount, 54082);
-    assert.deepStrictEqual(out.left, ['Bitcoin']);
+    assert.deepStrictEqual(out.left, []);
+    assert.deepStrictEqual(out.crypto, [{ key: 'inv:4', label: 'Bitcoin', sub: 'Added by you', amount: 900 }]);
     assert.strictEqual(out.super[0].amount, 96400);
     assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Visa', 1200], ['Car loan', 1800], ['Home loan', 36000]]);
   });
@@ -77,6 +78,44 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     assert.strictEqual(m.subject, 'Your zakat date is 29 Nov 2027');
     assert.ok(m.text.includes('Hi Alex'));
     assert.ok(m.text.includes('HelloMaal does not provide financial advice.'));
+  });
+
+  await t('reminder sweep claims each reminder once and releases it when sending fails', async () => {
+    const records = require('../db/zakat');
+    const orig = { ...records };
+    const claimed = new Set(); const released = [];
+    records.dueReminders = async () => [
+      { id: 1, user_id: 10, email: 'a@example.com', name: 'A', next_zakat_date: '2027-11-29' },
+      { id: 1, user_id: 10, email: 'a@example.com', name: 'A', next_zakat_date: '2027-11-29' }, // duplicate row
+      { id: 2, user_id: 11, email: 'b@example.com', name: 'B', next_zakat_date: '2027-11-29' },
+      { id: 3, user_id: 12, email: null, name: 'C', next_zakat_date: '2027-11-29' },
+    ];
+    records.claimReminder = async (u, id) => { const k = `${u}:${id}`; if (claimed.has(k)) return false; claimed.add(k); return true; };
+    records.releaseReminder = async (u, id) => { released.push(`${u}:${id}`); };
+    const sentTo = [];
+    const send = async ({ to }) => { if (to === 'b@example.com') throw new Error('mail down'); sentTo.push(to); };
+    const { sendDueReminders } = require('../services/zakat-api');
+    const origErr = console.error; console.error = () => {};
+    try {
+      const r = await sendDueReminders({ send });
+      assert.deepStrictEqual(r, { sent: 1, failed: 1 });
+      assert.deepStrictEqual(sentTo, ['a@example.com']);
+      assert.deepStrictEqual(released, ['11:2']);
+    } finally { console.error = origErr; Object.assign(records, orig); }
+  });
+
+  await t('reminder schedule runs in production only and can be turned off', async () => {
+    const sched = require('../services/zakat-reminder-scheduler');
+    assert.strictEqual(sched.start({ env: { NODE_ENV: 'development' } }), false);
+    assert.strictEqual(sched.start({ env: { NODE_ENV: 'production', ZAKAT_REMINDERS: 'off' } }), false);
+    assert.strictEqual(sched.start({ env: { NODE_ENV: 'production' } }), true);
+    sched.stop();
+    let calls = 0;
+    const slow = () => new Promise((res) => { calls++; setTimeout(() => res({ sent: 0, failed: 0 }), 10); });
+    const [a, b] = await Promise.all([sched.sweep({ sendDueReminders: slow }), sched.sweep({ sendDueReminders: slow })]);
+    assert.strictEqual(calls, 1); // overlapping sweeps don't run twice
+    assert.deepStrictEqual(a, { sent: 0, failed: 0 });
+    assert.strictEqual(b, null);
   });
 
   console.log(`zakat-api: ${passed} tests passed`);

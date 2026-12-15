@@ -167,8 +167,11 @@ function profilePatchToColumns(patch) {
 
 // Partial update: merges the patch over the current row (preserving unspecified
 // columns) and merges onboarding_data, then reuses the tested upsertProfile.
-async function patchProfile(userId, patch) {
+async function patchProfile(userId, patch, { financialProfile } = {}) {
   const { cols, onboarding_data } = profilePatchToColumns(patch);
+  // Settings → Financial profile: an already-validated, already-merged object
+  // (lib/financial-profile.js). Never taken from a request body directly.
+  if (financialProfile !== undefined) onboarding_data.financial_profile = financialProfile;
   const current = (await getProfileByUserId(userId)) || {};
   const currentOd = (current.onboarding_data && typeof current.onboarding_data === 'object') ? current.onboarding_data : {};
   const merged = {

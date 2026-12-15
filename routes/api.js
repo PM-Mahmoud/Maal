@@ -133,7 +133,7 @@ function send402(res, plan, feature, limit, used) {
     // Free here means the trial ended with no paid plan → client shows the paywall.
     trialEnded: p === 'free',
     upgrade: true,
-    upgradeUrl: '/app/billing',
+    upgradeUrl: '/app/settings/membership',
     feature,
     plan: p,
     // The member Ask Maal cap is never shown to users, so don't send it.
@@ -185,10 +185,17 @@ router.get('/v1/usage', async (req, res) => {
     });
     features.market_briefs = { used: counts.market_briefs || 0, limit: null };
     features.active_radars = { used: activeRadars, limit: planLimits.limitFor(plan, 'active_radars') };
+    // HelloMaal AI greys out its composer once this month's allowance is used,
+    // without ever learning the member cap (reached is a yes/no).
+    features.advisor_messages.reached = !planLimits.evaluate(plan, 'advisor_messages', features.advisor_messages.used).allowed;
+    // Settings › Membership draws a bar (Figma page 33): how full this month's
+    // allowance is, 0–100. The number behind it stays private.
+    features.advisor_messages.pct = planLimits.usagePercent(plan, 'advisor_messages', features.advisor_messages.used);
     // The member Ask Maal cap is never shown: send usage but no number to show.
     if (plan === 'member') features.advisor_messages.limit = null;
-    const now = new Date();
-    const resetsOn = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString().slice(0, 10);
+    // Usage resets at Sydney midnight on the 1st (planLimits.periodKey).
+    const [py, pm] = period.split('-').map(Number);
+    const resetsOn = pm === 12 ? `${py + 1}-01-01` : `${py}-${String(pm + 1).padStart(2, '0')}-01`;
     const { MEMBERSHIP, formatAud, offerLine } = require('../lib/membership');
     res.json({
       plan,
@@ -201,8 +208,8 @@ router.get('/v1/usage', async (req, res) => {
         daysLeft: acc.trial.daysLeft,
       },
       offer: {
-        firstYear: formatAud(MEMBERSHIP.firstYearCents),
-        renewal: formatAud(MEMBERSHIP.yearCents),
+        month: formatAud(MEMBERSHIP.monthCents),
+        year: formatAud(MEMBERSHIP.yearCents),
         line: offerLine(),
       },
       period, resetsOn, features,
@@ -332,7 +339,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     }
 
     let docs = [];
-    try { docs = await vaultDb.getReadableDocs(req.session.userId); }
+    try { docs = require('../lib/vault-names').prioritiseDocs(await vaultDb.getReadableDocs(req.session.userId), message); }
     catch (e) { console.error('vault docs for advisor failed:', safeError(e)); }
 
     signal?.throwIfAborted();
@@ -634,36 +641,7 @@ router.get('/v1/notifications', async (req, res) => {
 });
 router.post('/v1/notifications/read', async (req, res) => { if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' }); try { await require('../db/extensibility').markNotificationsRead(req.session.userId, Array.isArray(req.body?.ids) ? req.body.ids : []); res.json({ ok: true }); } catch (e) { res.status(500).json({ error: 'Could not update notifications' }); } });
 
-// Notification preferences (PR 10) — currently the daily portfolio digest opt-in.
-// Whitelisted keys only, stored in users.notification_prefs JSONB.
-const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email']);
-
-router.get('/v1/notification-prefs', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const user = await findUserById(req.session.userId);
-    const prefs = (user && user.notification_prefs) || {};
-    res.json({ daily_digest: prefs.daily_digest === true, ...prefs });
-  } catch (e) {
-    console.error('/api/v1/notification-prefs GET error:', safeError(e));
-    res.json({ daily_digest: false });
-  }
-});
-
-router.post('/v1/notification-prefs', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
-    const key = String(d.key || '');
-    if (!NOTIFICATION_PREF_KEYS.has(key)) return res.status(400).json({ error: 'Unknown preference.' });
-    const { setNotificationPref } = require('../db/users');
-    await setNotificationPref(req.session.userId, key, !!d.value);
-    res.json({ ok: true, key, value: !!d.value });
-  } catch (e) {
-    console.error('/api/v1/notification-prefs POST error:', safeError(e));
-    res.status(500).json({ error: 'Could not update preference.' });
-  }
-});
+// Notification preferences live in routes/extensibility.js (mounted first).
 
 // Model-training consent (Tier 3 PR 1, spec D4). Append-only log; the current
 // state is derived by lib/training-consent.js. Only the 'general' scope can be
@@ -711,17 +689,12 @@ router.post('/v1/privacy/training-consent', async (req, res) => {
 router.get('/v1/score', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const { getProfileByUserId } = require('../db/profiles');
-    const assetsDb = require('../db/assets');
     const { computeMaalScore } = require('../lib/maal-score');
     const { recordScoreSnapshot, getScoreSnapshots, shapeScoreSnapshotHistory } = require('../db/score-snapshots');
 
-    // Independent reads/writes run in parallel — every DB round-trip is costly.
-    const [profileRow, assetSummary] = await Promise.all([
-      getProfileByUserId(req.session.userId),
-      assetsDb.getAssetSummary(req.session.userId),
-    ]);
-    const effectiveProfile = assetsDb.mergeAssetSummaryIntoProfile(profileRow || {}, assetSummary);
+    // Same effective profile as the Financial health page (age from a saved
+    // date of birth included), so Home and that page never disagree.
+    const { effective: effectiveProfile } = await require('../services/financial-health').effectiveProfile(req.session.userId);
     const score = computeMaalScore(effectiveProfile);
     const lineage = require('../services/calculation-lineage')
       .recordScoreMetric(req.session.userId, score, effectiveProfile)
@@ -834,6 +807,10 @@ router.post('/v1/wealth/import-statement', importLimiter, require('../services/w
 // methodology version and evidence lines; partner access is explicit and revocable.
 const wealthServices = require('../services/wealth-services-api');
 // Zakat calculator page (Services → Zakat). Prices are public market data.
+// Services → Estate planning: will builder, dashboard and documents.
+require('../services/estate-api').mount(router);
+// Services → Income fund + Tax / Financial planning sessions waitlists.
+require('../services/services-api').mount(router);
 const zakatApi = require('../services/zakat-api');
 router.get('/v1/zakat/metal-prices', marketDataLimiter, zakatApi.metalPricesHandler);
 router.get('/v1/zakat/prefill-accounts', zakatApi.prefillHandler);
@@ -911,6 +888,51 @@ router.patch('/v1/profile', async (req, res) => {
   }
 });
 
+// ─── Settings → Financial profile (Figma page 20) ─────────────────────────
+// Seven sections that personalise HelloMaal AI's answers. Pure rules in
+// lib/financial-profile.js; storage is existing user_profiles columns plus
+// onboarding_data (no schema change). Scoped to the session user.
+async function financialProfileState(userId) {
+  const fpLib = require('../lib/financial-profile');
+  const { getProfileByUserId } = require('../db/profiles');
+  const [row, risk] = await Promise.all([
+    getProfileByUserId(userId),
+    require('../db/risk-profile').getRiskProfile(userId).catch(() => ({ riskProfile: null })),
+  ]);
+  const result = require('../lib/risk-profile').toClient(risk && risk.riskProfile);
+  return fpLib.readModel(row, { riskDone: !!result, riskLabel: result ? result.label : null });
+}
+
+router.get('/v1/financial-profile', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    res.json(await financialProfileState(req.session.userId));
+  } catch (e) {
+    console.error('/api/v1/financial-profile GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your financial profile.' });
+  }
+});
+
+router.put('/v1/financial-profile/:section', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const fpLib = require('../lib/financial-profile');
+  const section = String(req.params.section || '');
+  if (!fpLib.EDITABLE.includes(section)) return res.status(404).json({ error: 'Unknown section.' });
+  const { cols, top, fp, errors } = fpLib.validateSection(section, req.body || {});
+  if (Object.keys(errors).length) return res.status(400).json({ error: Object.values(errors)[0], fields: errors });
+  try {
+    const { getProfileByUserId, patchProfile } = require('../db/profiles');
+    const current = await getProfileByUserId(req.session.userId);
+    const od = current && current.onboarding_data && typeof current.onboarding_data === 'object' ? current.onboarding_data : {};
+    const merged = fpLib.mergeSection(od.financial_profile, section, fp, new Date().toISOString());
+    await patchProfile(req.session.userId, { ...cols, ...top }, { financialProfile: merged });
+    res.json(await financialProfileState(req.session.userId));
+  } catch (e) {
+    console.error('/api/v1/financial-profile PUT error:', safeError(e));
+    res.status(500).json({ error: 'Could not save your details.' });
+  }
+});
+
 // ─── Net-worth snapshots (real history for the dashboard tiles/charts) ─────
 // GET /api/v1/snapshots?days=N → oldest-first immutable daily series.
 // Capture is performed by the authenticated daily cron sweep, never by reads.
@@ -975,10 +997,13 @@ router.post('/v1/account/deletion', require('../services/collaboration').deleteA
 router.get('/v1/planning', require('../services/planning').previewHandler);
 router.post('/v1/planning', require('../services/planning').saveHandler);
 router.get('/v1/planning/history', require('../services/planning').historyHandler);
-router.get('/v1/recommendation-actions', require('../services/recommendation-actions').listHandler);
-router.post('/v1/recommendation-actions/refresh', require('../services/recommendation-actions').refreshHandler);
-router.post('/v1/recommendation-actions/:id/status', require('../services/recommendation-actions').statusHandler);
-router.post('/v1/recommendation-actions/:id/outcomes', require('../services/recommendation-actions').outcomeHandler);
+// Financial health (Figma page 26): score parts, steps to consider and the
+// profile summary in one read; steps are kept in step with the member's data.
+router.get('/v1/financial-health', require('../services/financial-health').overviewHandler);
+router.get('/v1/recommendation-actions', require('../services/financial-health').listHandler);
+router.post('/v1/recommendation-actions/refresh', require('../services/financial-health').refreshHandler);
+router.post('/v1/recommendation-actions/:id/status', require('../services/financial-health').statusHandler);
+router.put('/v1/recommendation-actions/:id/context', require('../services/financial-health').contextHandler);
 
 // ─── Vault (real document storage — Postgres bytea via db/vault.js) ────────
 // The React vault page used a Supabase Storage bucket that doesn't exist (the
@@ -992,42 +1017,149 @@ const VAULT_ALLOWED_MIME = new Set([
   'image/jpeg', 'image/png', 'image/gif', 'image/webp',
 ]);
 
-// GET /api/v1/vault → metadata list mapped to the React Doc shape.
+const vaultNames = require('../lib/vault-names');
+
+// One file in the shape the Vault page uses (also returned by PATCH).
+function vaultFileView(f) {
+  return {
+    id: String(f.id),
+    filename: f.filename,
+    mime: f.mime || null,
+    size_bytes: Number(f.size_bytes) || 0,
+    created_at: f.created_at,
+    folder_id: f.folder_id == null ? null : String(f.folder_id),
+    has_text: !!f.has_text,
+    figures_applied_at: f.figures_applied_at || null,
+  };
+}
+
+// GET /api/v1/vault → the member's files, newest first (metadata only).
 router.get('/v1/vault', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const vaultDb = require('../db/vault');
     const files = await vaultDb.listFiles(req.session.userId, 'vault');
-    res.json(files.map((f) => ({
-      id: String(f.id),
-      filename: f.filename,
-      storage_path: '',
-      size_bytes: Number(f.size_bytes) || 0,
-      created_at: f.created_at,
-      collection: 'My Documents', // folders not persisted yet (backlog)
-      extracted: f.has_text ? { document_type: 'Readable' } : null,
-    })));
+    res.json(files.map(vaultFileView));
   } catch (e) {
     console.error('/api/v1/vault GET error:', safeError(e));
     res.status(500).json({ error: 'Could not list documents' });
   }
 });
 
-// POST /api/v1/vault (multipart, field "file") → store bytes + extracted text.
-// Auth is checked BEFORE multer so an unauthenticated request can't make the
-// server buffer a 10MB upload.
+// GET /api/v1/vault/folders → the member's folders + storage used. "My
+// Documents" is implicit (files with no folder), so it is never listed here.
+router.get('/v1/vault/folders', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const vaultDb = require('../db/vault');
+    const [folders, used] = await Promise.all([vaultDb.listFolders(req.session.userId), vaultDb.usedBytes(req.session.userId)]);
+    res.json({
+      folders: folders.map((f) => ({ id: String(f.id), name: f.name, created_at: f.created_at })),
+      usedBytes: used,
+      quotaBytes: vaultDb.vaultQuotaBytes(),
+    });
+  } catch (e) {
+    console.error('/api/v1/vault/folders GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your folders.' });
+  }
+});
+
+// POST /api/v1/vault/folders { name } → new folder.
+router.post('/v1/vault/folders', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { name, error } = vaultNames.cleanFolderName(req.body && req.body.name);
+  if (error) return res.status(400).json({ error });
+  try {
+    const f = await require('../db/vault').createFolder(req.session.userId, name);
+    res.status(201).json({ id: String(f.id), name: f.name, created_at: f.created_at });
+  } catch (e) {
+    if (e && e.code === 'VAULT_FOLDER_TAKEN') return res.status(409).json({ error: e.message });
+    console.error('/api/v1/vault/folders POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not create the folder.' });
+  }
+});
+
+// PATCH /api/v1/vault/folders/:id { name } → rename (owner-scoped).
+router.patch('/v1/vault/folders/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = vaultNames.parseFolderId(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Folder not found.' });
+  const { name, error } = vaultNames.cleanFolderName(req.body && req.body.name);
+  if (error) return res.status(400).json({ error });
+  try {
+    const f = await require('../db/vault').renameFolder(id, req.session.userId, name);
+    if (!f) return res.status(404).json({ error: 'Folder not found.' });
+    res.json({ id: String(f.id), name: f.name, created_at: f.created_at });
+  } catch (e) {
+    if (e && e.code === 'VAULT_FOLDER_TAKEN') return res.status(409).json({ error: e.message });
+    console.error('/api/v1/vault/folders PATCH error:', safeError(e));
+    res.status(500).json({ error: 'Could not rename the folder.' });
+  }
+});
+
+// DELETE /api/v1/vault/folders/:id → folder goes, its files move to My Documents.
+router.delete('/v1/vault/folders/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = vaultNames.parseFolderId(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Folder not found.' });
+  try {
+    const out = await require('../db/vault').deleteFolder(id, req.session.userId);
+    if (!out) return res.status(404).json({ error: 'Folder not found.' });
+    res.json({ ok: true, moved: out.moved });
+  } catch (e) {
+    console.error('/api/v1/vault/folders DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not delete the folder.' });
+  }
+});
+
+// GET /api/v1/vault/hellomaal-docs → the read-only "From HelloMaal" set
+// (lib/hellomaal-docs.js, the same copy as /terms, /privacy and /security).
+router.get('/v1/vault/hellomaal-docs', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { hellomaalDocs, changedSince } = require('../lib/hellomaal-docs');
+    const user = await findUserById(req.session.userId).catch(() => null);
+    const docs = hellomaalDocs(require('../lib/public-terms').termsLocals());
+    res.json(docs.map((d) => ({ ...d, changedSinceJoin: changedSince(d, user && user.created_at) })));
+  } catch (e) {
+    console.error('/api/v1/vault/hellomaal-docs error:', safeError(e));
+    res.status(500).json({ error: 'Could not load HelloMaal’s documents.' });
+  }
+});
+
+// GET /api/v1/vault/hellomaal-docs/:key/pdf → PDF copy, built on request.
+router.get('/v1/vault/hellomaal-docs/:key/pdf', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const doc = require('../lib/hellomaal-docs').findDoc(require('../lib/public-terms').termsLocals(), String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'Document not found.' });
+    const bytes = await require('../lib/hellomaal-docs-pdf').buildDocPdf(doc);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="HelloMaal-${doc.key}.pdf"`);
+    res.send(Buffer.from(bytes));
+  } catch (e) {
+    console.error('/api/v1/vault/hellomaal-docs pdf error:', safeError(e));
+    res.status(500).json({ error: 'Could not build that PDF.' });
+  }
+});
+
+// POST /api/v1/vault (multipart, field "file", optional "folderId") → store
+// bytes + extracted text. Auth is checked BEFORE multer so an unauthenticated
+// request can't make the server buffer a 10MB upload.
 router.post('/v1/vault',
   (req, res, next) => (req.session.userId ? next() : res.status(401).json({ error: 'Not authenticated' })),
   vaultUpload.single('file'),
   async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
+    if (!vaultNames.isAllowedUpload(req.file.originalname)) return res.status(415).json({ error: 'This file type isn’t supported.' });
     const vaultDb = require('../db/vault');
     const { extractText } = require('../services/extract');
     let extractedText = '';
     try { extractedText = await extractText(req.file.buffer, req.file.mimetype, req.file.originalname); }
     catch (e) { console.error('vault extract on upload failed:', safeError(e)); }
     const safeMime = VAULT_ALLOWED_MIME.has(req.file.mimetype) ? req.file.mimetype : 'application/octet-stream';
+    const folderId = vaultNames.parseFolderId(req.body && req.body.folderId);
     const id = await vaultDb.addFile(req.session.userId, {
       kind: 'vault',
       filename: String(req.file.originalname || 'document').slice(0, 255),
@@ -1035,6 +1167,7 @@ router.post('/v1/vault',
       size: req.file.size,
       content: req.file.buffer,
       extractedText,
+      folderId: folderId || null,
     });
     res.json({ ok: true, id: String(id), filename: req.file.originalname, size_bytes: req.file.size, hasText: !!extractedText });
   } catch (err) {
@@ -1058,6 +1191,40 @@ router.get('/v1/vault/:id', async (req, res) => {
   } catch (err) {
     console.error('/api/v1/vault/:id GET error:', safeError(err));
     res.status(500).json({ error: 'Could not load the file.' });
+  }
+});
+
+// PATCH /api/v1/vault/:id { filename?, folderId?, figuresApplied? } →
+// rename, move (null = My Documents) or mark figures applied. Owner-scoped:
+// another member's file (or folder) is a 404.
+router.patch('/v1/vault/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const b = req.body || {};
+  const allowed = new Set(['filename', 'folderId', 'figuresApplied']);
+  if (Object.keys(b).some((k) => !allowed.has(k))) return res.status(400).json({ error: 'Unknown field.' });
+  try {
+    const vaultDb = require('../db/vault');
+    const patch = {};
+    if (b.filename !== undefined) {
+      const current = await vaultDb.getTextById(req.params.id, req.session.userId);
+      if (!current) return res.status(404).json({ error: 'File not found.' });
+      const { name, error } = vaultNames.cleanFileName(b.filename, current.filename);
+      if (error) return res.status(400).json({ error });
+      patch.filename = name;
+    }
+    if (b.folderId !== undefined) {
+      const folderId = vaultNames.parseFolderId(b.folderId);
+      if (folderId === undefined) return res.status(404).json({ error: 'Folder not found.' });
+      patch.folderId = folderId;
+    }
+    if (b.figuresApplied !== undefined) patch.figuresApplied = b.figuresApplied === true;
+    if (!Object.keys(patch).length) return res.status(400).json({ error: 'Nothing to change.' });
+    const f = await vaultDb.updateFile(req.params.id, req.session.userId, patch);
+    if (!f) return res.status(404).json({ error: 'File not found.' });
+    res.json(vaultFileView(f));
+  } catch (err) {
+    console.error('/api/v1/vault/:id PATCH error:', safeError(err));
+    res.status(500).json({ error: 'Could not save that change.' });
   }
 });
 
@@ -1522,7 +1689,7 @@ async function s2CategorisedTransactions(userId) {
   const { autoCategorize } = require('../lib/transaction-categories');
   const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
   const { getEffectiveTransactions } = require('../db/transaction-detail');
-  const rows = await txnDb.getTransactionsWithCategory(userId, 2000);
+  const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
   const relationships = indexRelationships(detectTransactionRelationships(rows));
   const annotated = rows.map((row) => ({
     ...row,
@@ -1688,13 +1855,20 @@ router.post('/v1/transactions', async (req, res) => {
 
 router.get('/v1/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  // ?account=<key>: one account's transactions (Accounts page, Recent
+  // transactions), whether or not it counts in Spending. Without it, accounts
+  // the member left out of Spending are dropped.
+  const account = req.query.account;
+  if (account !== undefined && !require('../lib/account-settings').isSpendingKey(account)) {
+    return res.status(400).json({ error: 'Choose an account.' });
+  }
   try {
     const txnDb = require('../db/transactions');
     const { autoCategorize } = require('../lib/transaction-categories');
     const { computeLearnedSuggestions } = require('../services/transaction-rules');
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
     const [rows, preferences] = await Promise.all([
-      txnDb.getTransactionsWithCategory(req.session.userId, 500),
+      txnDb.getTransactionsWithCategory(req.session.userId, 500, account ? { account } : { spendingOnly: true }),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
     ]);
     const learned = new Map(computeLearnedSuggestions(
@@ -1767,7 +1941,7 @@ router.get('/v1/transactions/recurring', async (req, res) => {
         return { rows: [], failed: true };
       }
     );
-    const rows = await txnDb.getTransactionsWithCategory(userId, 2000);
+    const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
     const relationships = indexRelationships(detectTransactionRelationships(rows));
     const ordinaryRows = rows.map((row) => relationships.has(String(row.id))
       ? { ...row, relationship_type: relationships.get(String(row.id)).type }
@@ -2210,11 +2384,25 @@ router.post('/v1/transaction-rules/:id/apply', async (req, res) => {
 //      so the client's path-param delete previously hit the no-op catch-all).
 // All scoped to req.session.userId.
 
+// Goals page (Figma page 25): accounts with live balances + totals for the
+// New goal flow ("One account" / "A total from your accounts").
+router.get('/v1/goals/context', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const goalsDb = require('../db/goals');
+    res.json(await goalsDb.getGoalContext(req.session.userId));
+  } catch (e) {
+    console.error('/api/v1/goals/context GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your accounts.' });
+  }
+});
+
+// ?all=1 includes archived goals (Goals page); everyone else gets active ones.
 router.get('/v1/goals', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const goalsDb = require('../db/goals');
-    res.json(await goalsDb.listGoals(req.session.userId));
+    res.json(await goalsDb.listGoals(req.session.userId, { includeArchived: req.query.all === '1' }));
   } catch (e) {
     console.error('/api/v1/goals GET error:', safeError(e));
     res.json([]);
@@ -2224,7 +2412,32 @@ router.get('/v1/goals', async (req, res) => {
 const GOAL_POST_FIELDS = new Set([
   'id', 'name', 'category', 'description', 'source_type', 'target_kind',
   'target_pct', 'target_amount', 'current_amount', 'target_date',
+  'source_ref', 'owner', 'monthly_amount', 'show_in_forecast', 'archived', 'reached',
 ]);
+
+// Field checks shared by POST and PATCH. Returns an error message or null.
+// An account source must be one of the member's own accounts.
+async function goalInputError(userId, body) {
+  const b = body || {};
+  if (b.owner !== undefined && !['me', 'partner', 'shared'].includes(b.owner)) return 'Choose whose goal it is.';
+  for (const k of ['target_amount', 'current_amount', 'monthly_amount']) {
+    if (b[k] === undefined || b[k] === null || b[k] === '') continue;
+    const n = Number(b[k]);
+    if (!Number.isFinite(n) || n < 0 || n > 1e10) return 'Enter an amount of $0 or more.';
+  }
+  if (b.target_date && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.target_date))) return 'Enter a valid date.';
+  if (b.source_type === 'account') {
+    const goalsDb = require('../db/goals');
+    if (!goalsDb.ACCOUNT_REF.test(String(b.source_ref || ''))) return 'Choose an account.';
+    const accounts = await goalsDb.listGoalAccounts(userId);
+    if (!accounts.some((a) => a.key === b.source_ref)) return 'Choose an account.';
+  }
+  if (b.source_type === 'category') {
+    const ref = String(b.source_ref || '').trim();
+    if (!ref || ref.length > 40) return 'Choose a category.';
+  }
+  return null;
+}
 
 router.post('/v1/goals', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -2240,6 +2453,8 @@ router.post('/v1/goals', async (req, res) => {
     }
     const name = String(body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'A goal needs a name.' });
+    const invalid = await goalInputError(req.session.userId, body);
+    if (invalid) return res.status(400).json({ error: invalid });
     // Upsert: the client's upsertGoal sends the id when editing.
     if (body.id) {
       const updated = await goalsDb.updateGoal(body.id, req.session.userId, body);
@@ -2257,7 +2472,12 @@ router.patch('/v1/goals/:id', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const goalsDb = require('../db/goals');
-    const updated = await goalsDb.updateGoal(req.params.id, req.session.userId, req.body || {});
+    const body = req.body || {};
+    const unknownFields = Object.keys(body).filter((field) => !GOAL_POST_FIELDS.has(field) || field === 'id');
+    if (unknownFields.length) return res.status(400).json({ error: 'Unknown fields on goals.', unknown_fields: unknownFields });
+    const invalid = await goalInputError(req.session.userId, body);
+    if (invalid) return res.status(400).json({ error: invalid });
+    const updated = await goalsDb.updateGoal(req.params.id, req.session.userId, body);
     if (!updated) return res.status(404).json({ error: 'Goal not found.' });
     res.json(updated);
   } catch (e) {
@@ -2485,6 +2705,33 @@ router.patch('/v1/account-preferences/:table/:id', async (req, res) => {
 });
 // ─── end HEL-42 ───────────────────────────────────────────────────────────
 
+// ─── Accounts page: Include in spending (Figma page 22) ──────────────────────
+// GET  /api/v1/account-spending → { excluded: [account_key] }
+// PUT  /api/v1/account-spending { account_key, include } → { excluded }
+router.get('/v1/account-spending', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    res.json({ excluded: await require('../db/account-settings').listSpendingExclusions(req.session.userId) });
+  } catch (e) {
+    console.error('/api/v1/account-spending GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your spending accounts.' });
+  }
+});
+
+router.put('/v1/account-spending', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const check = require('../lib/account-settings').validateSpendingInput(req.body);
+  if (!check.ok) return res.status(400).json({ error: check.error });
+  try {
+    const excluded = await require('../db/account-settings').setSpendingInclusion(req.session.userId, check.key, check.include);
+    res.json({ excluded });
+  } catch (e) {
+    console.error('/api/v1/account-spending PUT error:', safeError(e));
+    res.status(500).json({ error: 'Could not update this account.' });
+  }
+});
+// ─── end Accounts page ─────────────────────────────────────────────────────
+
 // ─── Manual account net-worth fields ────────────────────────────────────────
 const MANUAL_NET_WORTH_TABLES = new Set([
   'cash_accounts', 'investments', 'properties', 'debts', 'super_accounts', 'other_assets',
@@ -2532,6 +2779,11 @@ router.all('/v1/:table', async (req, res) => {
     if (included != null && typeof included !== 'boolean') {
       return res.status(400).json({ error: 'Show in net worth must be true or false.' });
     }
+    const settings = require('../lib/account-settings');
+    const owner = settings.validateOwner((req.body || {}).owner);
+    if (!owner.ok) return res.status(400).json({ error: owner.error });
+    const detail = settings.validateAccountDetail((req.body || {}).account_detail);
+    if (!detail.ok) return res.status(400).json({ error: detail.error });
   }
 
   try {

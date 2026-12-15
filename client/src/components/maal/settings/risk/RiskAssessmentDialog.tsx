@@ -1,13 +1,16 @@
-// Risk assessment dialog — Figma frames 03 (introduction), 04–06 (questions,
-// "Tell us about you") and 07 (complete). Questions come from the server
-// (lib/risk-profile.js); the band is scored server-side on submit.
-import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { Artwork, DISCLAIMER, Dialog, InfoLine } from "./ui";
-import { submitRiskProfile, type RiskQuestionnaire, type RiskResult } from "./api";
-import { RiskMeter } from "./RiskMeter";
+// Risk assessment dialog (Figma page 33: intro 493:4627, question 493:4727,
+// "Tell us about you" 493:4850, question 493:4986, complete 493:5109).
+// Questions come from the server (lib/risk-profile.js); the band is scored
+// server-side on submit. Education only: every screen says the result
+// describes how you answered, not what to invest in.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { CircleCheck, Gauge, X } from "lucide-react";
+import { submitRiskProfile, type RiskQuestion, type RiskQuestionnaire, type RiskResult } from "./api";
 
 type Phase = { kind: "intro" } | { kind: "step"; index: number } | { kind: "complete"; result: RiskResult };
+
+export const RISK_EDUCATION = "Your risk profile describes how you answered. It isn’t a recommendation to buy or sell anything.";
 
 export function RiskAssessmentDialog({ questionnaire, initialAnswers, onClose, onSaved }: {
   questionnaire: RiskQuestionnaire;
@@ -48,100 +51,119 @@ export function RiskAssessmentDialog({ questionnaire, initialAnswers, onClose, o
 
   if (phase.kind === "intro") {
     return (
-      <Dialog kicker="Risk assessment" labelledBy="mst-risk-title" onClose={onClose}
-        footer={<>
-          <button type="button" className="mst-btn mst-btn-line" onClick={onClose}>Close</button>
-          <button type="button" className="mst-btn mst-btn-ink" data-autofocus onClick={() => setPhase({ kind: "step", index: 0 })}>Next</button>
-        </>}>
-        <div className="mst-dialog-center">
-          <Artwork />
-          <h2 id="mst-risk-title" style={{ marginTop: 18 }}>Let’s work out your risk profile</h2>
-          <p className="mst-lede">
-            {total} quick questions about your goals, timeframe and how you feel about ups and downs. It takes about two minutes,
-            and HelloMaal uses the result to tailor the examples and explanations you see.
+      <Shell onClose={onClose} label="Risk assessment" footer={<>
+        <button type="button" className="st-btn st-btn--secondary" onClick={onClose}>Close</button>
+        <button type="button" className="st-btn" autoFocus onClick={() => setPhase({ kind: "step", index: 0 })}>Start</button>
+      </>}>
+        <div className="rk-center">
+          <span className="rk-art"><Gauge aria-hidden /></span>
+          <DialogPrimitive.Title asChild><h2 className="rk-title">Let’s work out your risk profile</h2></DialogPrimitive.Title>
+          <p>
+            {questionnaire.questions.length} quick questions about your goals, timeframe and how you feel about ups and downs.
+            It takes about two minutes, and you can retake it any time.
           </p>
+          <p className="st-note">This is for education only. It describes how you answered, not what you should invest in.</p>
         </div>
-      </Dialog>
+      </Shell>
     );
   }
 
   if (phase.kind === "complete") {
     const r = phase.result;
     return (
-      <Dialog kicker="Risk assessment" labelledBy="mst-risk-title" onClose={onClose}
-        footer={<button type="button" className="mst-btn mst-btn-ink" onClick={onClose}>Done</button>}>
-        <div className="mst-dialog-center">
-          <Artwork small />
-          <h2 id="mst-risk-title" ref={headingRef} tabIndex={-1} style={{ marginTop: 14, outline: "none" }}>Complete</h2>
-          <p className="mst-lede">You’ve finished the questionnaire. Your risk profile is now set to <strong>{r.label}</strong>.</p>
+      <Shell onClose={onClose} label="Risk assessment" eyebrow="Risk assessment"
+        footer={<button type="button" className="st-btn st-btn--block st-btn--lg" onClick={onClose}>Done</button>}>
+        <div className="rk-center">
+          <span className="rk-art rk-art--done"><CircleCheck aria-hidden /></span>
+          <DialogPrimitive.Title asChild>
+            <h2 className="rk-title" ref={headingRef} tabIndex={-1}>Your risk profile is {r.label}</h2>
+          </DialogPrimitive.Title>
         </div>
-        <div className="mst-result" style={{ marginTop: 20 }}>
-          <p><strong>{r.label}:</strong> {r.summary}</p>
-          <RiskMeter band={r.profile} />
-          <p className="mst-muted" style={{ marginTop: 6 }}>{r.detail}</p>
-        </div>
-        <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
-          <InfoLine>
-            This describes how you answered — it isn’t a recommendation to buy, sell or switch anything, including your super
-            investment option. You can see an example mix for this profile on the <Link to="/app/portfolio-plan" onClick={onClose}>Portfolio plan</Link> page.
-          </InfoLine>
-          <p className="mst-disclaimer">{DISCLAIMER}</p>
-        </div>
-      </Dialog>
+        <div className="rk-result"><p>{r.summary} {r.detail}</p></div>
+        <p className="st-note" style={{ marginTop: 12 }}>{RISK_EDUCATION}</p>
+      </Shell>
     );
   }
 
   const index = phase.index;
   const step = steps[index];
-  const stepQuestions = step.questions.map((id) => qById[id]).filter(Boolean);
+  const stepQuestions = step.questions.map((id) => qById[id]).filter(Boolean) as RiskQuestion[];
   const complete = stepQuestions.every((q) => !!answers[q.id]);
   const isLast = index === total - 1;
   const back = () => setPhase(index === 0 ? { kind: "intro" } : { kind: "step", index: index - 1 });
   const next = () => { if (!complete) return; if (isLast) void finish(); else setPhase({ kind: "step", index: index + 1 }); };
+  const multi = stepQuestions.length > 1;
 
   return (
-    <Dialog kicker={`Risk assessment — Question ${index + 1} of ${total}`} labelledBy="mst-risk-title" onClose={onClose}
-      progress={(index + 1) / total}
+    <Shell onClose={onClose} label="Risk assessment" eyebrow={`Risk assessment · Question ${index + 1} of ${total}`}
+      progress={{ at: index + 1, total }}
       footer={<>
-        <button type="button" className="mst-btn mst-btn-line" onClick={back} disabled={saving}>Back</button>
-        <button type="button" className="mst-btn mst-btn-ink" onClick={next} disabled={!complete || saving}>
+        <button type="button" className="st-btn st-btn--secondary" onClick={back} disabled={saving}>Back</button>
+        <button type="button" className="st-btn" onClick={next} disabled={!complete || saving}>
           {saving ? "Saving…" : isLast ? "See my profile" : "Next"}
         </button>
       </>}>
       <form onSubmit={(e) => { e.preventDefault(); next(); }}>
-        <h2 id="mst-risk-title" ref={headingRef} tabIndex={-1} style={{ outline: "none" }}>{step.title}</h2>
-        {step.id === "about" ? (
-          <div style={{ marginTop: 22 }}>
-            {stepQuestions.map((q) => (
-              <label key={q.id} className="mst-input has-chevron">
-                <span>{q.title}</span>
-                <select value={answers[q.id] ?? ""} onChange={(e) => set(q.id, e.target.value)} required>
-                  <option value="" disabled>Choose one</option>
-                  {q.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </label>
-            ))}
-            <p className="mst-info" style={{ marginTop: 14 }}>Your age matters because it shapes how long your money has to recover from a fall — for most people, super can’t be accessed until preservation age.</p>
-          </div>
-        ) : (
-          stepQuestions.map((q) => (
-            <fieldset key={q.id} className="mst-options">
-              <legend className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{q.title}</legend>
-              {q.options.map((o) => {
-                const on = answers[q.id] === o.value;
-                return (
-                  <label key={o.value} className={`mst-option${on ? " is-on" : ""}`}>
-                    <input type="radio" name={q.id} value={o.value} checked={on} onChange={() => set(q.id, o.value)} />
-                    <span className="mst-radio" aria-hidden="true" />
-                    <span>{o.label}</span>
-                  </label>
-                );
-              })}
-            </fieldset>
-          ))
-        )}
-        {error && <p className="mst-alert" role="alert" style={{ marginTop: 16 }}>{error}</p>}
+        <DialogPrimitive.Title asChild>
+          <h2 className="rk-title rk-title--q" ref={headingRef} tabIndex={-1}>{multi ? step.title : stepQuestions[0]?.title ?? step.title}</h2>
+        </DialogPrimitive.Title>
+        {stepQuestions.map((q) => <Question key={q.id} q={q} showTitle={multi} value={answers[q.id]} onChange={(v) => set(q.id, v)} />)}
+        {error && <p className="st-err" role="alert" style={{ marginTop: 12 }}>{error}</p>}
       </form>
-    </Dialog>
+    </Shell>
+  );
+}
+
+/** Short answers (age bands) as chips, longer ones as radio cards. */
+function Question({ q, showTitle, value, onChange }: { q: RiskQuestion; showTitle: boolean; value?: string; onChange: (v: string) => void }) {
+  const chips = q.options.length <= 6 && q.options.every((o) => o.label.length <= 14);
+  return (
+    <fieldset className="rk-q">
+      <legend className={showTitle ? "rk-q-title" : "sr-only"}>{q.title}</legend>
+      {chips ? (
+        <div className="st-chips">
+          {q.options.map((o) => (
+            <label key={o.value} className="st-chip rk-chip" data-on={value === o.value}>
+              <input type="radio" className="sr-only" name={q.id} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      ) : (
+        <div className="rk-options">
+          {q.options.map((o) => (
+            <label key={o.value} className="rk-option" data-on={value === o.value}>
+              <input type="radio" name={q.id} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function Shell({ onClose, label, eyebrow, progress, footer, children }: {
+  onClose: () => void; label: string; eyebrow?: string; progress?: { at: number; total: number }; footer: ReactNode; children: ReactNode;
+}) {
+  return (
+    <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="st-scrim" />
+        <DialogPrimitive.Content className="mh st-dialog rk-dialog" aria-describedby={undefined} aria-label={label}>
+          <div className="st-dialog-head">
+            {eyebrow ? <p className="st-eyebrow">{eyebrow}</p> : <span />}
+            <DialogPrimitive.Close className="st-iconbtn" aria-label="Close"><X aria-hidden /></DialogPrimitive.Close>
+          </div>
+          {progress && (
+            <div className="rk-progress" role="progressbar" aria-label="Progress" aria-valuemin={1} aria-valuemax={progress.total} aria-valuenow={progress.at}>
+              {Array.from({ length: progress.total }, (_, i) => <span key={i} data-on={i < progress.at} />)}
+            </div>
+          )}
+          {children}
+          <div className="st-dialog-foot">{footer}</div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

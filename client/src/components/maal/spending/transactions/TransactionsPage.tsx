@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
-  ArrowLeft, Check, Download, ListFilter, MoreVertical, Plus, Repeat, RotateCcw, Scale, Search,
+  ArrowLeft, Check, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, RotateCcw, Scale, Search,
   SlidersHorizontal, Upload, X,
 } from "lucide-react";
-import { setTransactionCategory } from "@/lib/transactions-depth.functions";
+import { getSubscriptions, setTransactionCategory } from "@/lib/transactions-depth.functions";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { signedCents } from "@/components/maal/home/format";
 import { RulesModal } from "@/components/maal/transactions/RulesModal";
@@ -26,7 +26,9 @@ import { RecurringView, ReconcileView } from "./SecondaryViews";
 import { longDate, TransactionsTable } from "./TransactionsTable";
 import { StatementImportDialog } from "./StatementImportDialog";
 import { describeAccount, useTransactionsData, type Txn } from "./useTransactionsData";
+import { LockedState } from "../ui";
 import "@/components/maal/home/home.css";
+import "../spending.css";
 import "./transactions.css";
 
 type View = "list" | "recurring" | "reconcile";
@@ -73,6 +75,16 @@ export function TransactionsPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkView, setBulkView] = useState<EditView | null>(null);
   const [excluding, setExcluding] = useState(false);
+  // Figma 140:651: All | Subscriptions. Subscriptions = rows from merchants the
+  // subscription detector found (GET /v1/transactions/subscriptions).
+  const [scope, setScope] = useState<"all" | "subs">("all");
+  const [subMerchants, setSubMerchants] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (scope !== "subs" || subMerchants) return;
+    getSubscriptions().then((list) => setSubMerchants(new Set(list.map((x) => x.merchant.toLowerCase()))));
+  }, [scope, subMerchants, version]);
+  // Checkboxes only show in select mode (More › Select transactions).
+  const [selecting, setSelecting] = useState(false);
   useEffect(() => {
     if (statementRequested) setImportOpen(true);
   }, [statementRequested]);
@@ -91,7 +103,12 @@ export function TransactionsPage() {
   const say = (tone: "ok" | "error", text: string) => setToast({ tone, text });
 
   const flags = useMemo(() => detailFlags(data.rows), [data.rows]);
-  const filtered = useMemo(() => filterTransactions(data.rows, filters), [data.rows, filters]);
+  const filtered = useMemo(() => {
+    const rows = filterTransactions(data.rows, filters);
+    if (scope !== "subs") return rows;
+    const subs = subMerchants ?? new Set<string>();
+    return rows.filter((t) => subs.has(merchantOf(t).toLowerCase()));
+  }, [data.rows, filters, scope, subMerchants]);
   const sorted = useMemo(() => sortTransactions(filtered, sort.key, sort.dir), [filtered, sort]);
   const summary = useMemo(() => summarise(filtered), [filtered]);
   const selectedRows = useMemo(() => sorted.filter((t) => selected.has(String(t.id))), [sorted, selected]);
@@ -152,6 +169,7 @@ export function TransactionsPage() {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector("[role=dialog], [role=menu]")) return;
       clearSelection();
+      setSelecting(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -229,7 +247,7 @@ export function TransactionsPage() {
   const empty = !data.loading && !data.error && data.rows.length === 0 && !filters.from && !filters.to;
 
   return (
-    <div className="mh tx">
+    <div className="mh sp tx">
       <div className="mh-page tx-page">
         <h1 className="sr-only">Transactions</h1>
 
@@ -245,10 +263,23 @@ export function TransactionsPage() {
           </div>
         )}
 
+        {empty && view === "list" ? (
+          <LockedState tab="transactions" extra={
+            <button type="button" className="sp-btn sp-btn--glass" onClick={() => setImportOpen(true)}><Upload aria-hidden /> Import CSV</button>
+          } />
+        ) : (
         <section className="mh-card tx-card" aria-labelledby="tx-card-label">
           <div className="mh-card-head tx-head">
             {view === "list" ? (
-              <h2 className="mh-card-label m-0 font-normal" id="tx-card-label">Transactions</h2>
+              <>
+                <h2 className="sr-only" id="tx-card-label">Transactions</h2>
+                {!empty && (
+                  <div className="sp-seg tx-scope" role="group" aria-label="Show">
+                    <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All</button>
+                    <button type="button" aria-pressed={scope === "subs"} onClick={() => setScope("subs")}>Subscriptions</button>
+                  </div>
+                )}
+              </>
             ) : (
               <button type="button" className="mh-card-label tx-back" onClick={() => setView("list")} id="tx-card-label">
                 <ArrowLeft aria-hidden /> {view === "recurring" ? "Recurring payments" : "Reconcile accounts"}
@@ -260,7 +291,7 @@ export function TransactionsPage() {
                   <label className="tx-search">
                     <Search aria-hidden />
                     <span className="sr-only">Search transactions</span>
-                    <input type="search" value={filters.query} placeholder="Search"
+                    <input type="search" value={filters.query} placeholder="Search transactions"
                       onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))} />
                     {filters.query && (
                       <button type="button" className="tx-search-clear" aria-label="Clear search"
@@ -269,7 +300,7 @@ export function TransactionsPage() {
                   </label>
                   <button type="button" className="tx-toolbtn" onClick={() => setFiltersOpen(true)}
                     aria-label={nFilters ? `Filters, ${nFilters} on` : "Filters"} data-on={nFilters > 0}>
-                    <ListFilter aria-hidden />
+                    <Filter aria-hidden />
                     {nFilters > 0 && <span className="tx-badge" aria-hidden>{nFilters}</span>}
                   </button>
                 </>
@@ -283,6 +314,10 @@ export function TransactionsPage() {
                     <Menu.Item className="tx-menu-item" disabled={!data.rows.length} onSelect={() => setExportOpen(true)}><Download aria-hidden /> Export as CSV</Menu.Item>
                     <Menu.Item className="tx-menu-item" onSelect={() => setImportOpen(true)}>
                       <Upload aria-hidden /> Import CSV statement
+                    </Menu.Item>
+                    <Menu.Item className="tx-menu-item" disabled={!data.rows.length || view !== "list"}
+                      onSelect={() => { if (selecting) { clearSelection(); setSelecting(false); } else setSelecting(true); }}>
+                      <ListChecks aria-hidden /> {selecting ? "Stop selecting" : "Select transactions"}
                     </Menu.Item>
                     <Menu.Separator className="tx-menu-sep" />
                     <Menu.Item className="tx-menu-item" onSelect={() => setView("recurring")}><Repeat aria-hidden /> Recurring payments</Menu.Item>
@@ -305,7 +340,7 @@ export function TransactionsPage() {
               <button type="button" className="mh-btn-outline mt-4" onClick={() => void refresh()}>Try again</button>
             </div>
           ) : empty ? (
-            <div className="tx-empty">
+            <div className="tx-empty" hidden>
               <p className="tx-empty-title">No transactions yet</p>
               <p className="tx-muted">Connect a bank and your transactions sync automatically. You can also import a CSV statement or add one by hand.</p>
               <div className="tx-empty-actions">
@@ -340,17 +375,18 @@ export function TransactionsPage() {
               )}
               {sorted.length === 0 ? (
                 <div className="mh-empty tx-pad">
-                  <p className="m-0">No transactions match{filters.query ? ` “${filters.query}”` : ""}{nFilters ? " with these filters" : ""}.</p>
+                  <p className="m-0">{scope === "subs" && !narrowing ? (subMerchants ? "No subscriptions found in your transactions yet." : "Looking for subscriptions…") : <>No transactions match{filters.query ? ` “${filters.query}”` : ""}{nFilters ? " with these filters" : ""}.</>}</p>
                   <button type="button" className="mh-btn-outline mt-4" onClick={() => setFilters(emptyFilters())}>Clear search and filters</button>
                 </div>
               ) : (
                 <TransactionsTable key={JSON.stringify(filters) + sort.key + sort.dir} rows={sorted} accounts={data.accounts}
                   groups={data.groups} sort={sort} onSort={onSort} onCategory={onCategory} query={filters.query}
-                  selected={selected} onToggle={toggle} onToggleMany={toggleMany} />
+                  selected={selected} onToggle={toggle} onToggleMany={toggleMany} selectable={selecting} />
               )}
             </>
           )}
         </section>
+        )}
       </div>
 
       <FiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} value={filters} onApply={setFilters}
@@ -366,8 +402,8 @@ export function TransactionsPage() {
       }} />}
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} onApplied={() => void refresh()} />}
       <TransactionDetailMount onChanged={() => void refresh()} />
-      {view === "list" && !bulkView && (
-        <BulkBar count={selectedRows.length} busy={excluding} onClear={clearSelection}
+      {view === "list" && selecting && !bulkView && (
+        <BulkBar count={selectedRows.length} busy={excluding} onClear={() => { clearSelection(); setSelecting(false); }}
           onCategorise={() => setBulkView("category")} onTag={() => setBulkView("tags")} onExclude={() => void excludeSelected()} />
       )}
       {bulkView && selectedRows.length > 0 && (

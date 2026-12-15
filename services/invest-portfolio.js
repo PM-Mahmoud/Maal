@@ -109,13 +109,40 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     return { id, symbol: h.symbol, value: figures.value };
   }
 
-  return { overview, holdingsList, benchmarks, addManualHolding, deleteManualHolding: (userId, id) => db.deleteManualHolding(userId, id) };
+  /**
+   * Edit a manual holding (Holdings › Edit holdings): units, price paid,
+   * purchase date and account. The listing itself (symbol, name, type) stays.
+   * Value uses the stored last price, else the new unit cost.
+   */
+  async function updateManualHolding(userId, id, body) {
+    const rows = await db.listHoldingRows(userId);
+    const row = rows.find((r) => String(r.id) === String(id) && r.manual_symbol);
+    if (!row) return null;
+    const b = body || {};
+    const checked = H.validateManualHolding({
+      symbol: row.manual_symbol, name: row.name, kind: row.kind,
+      units: b.units, unit_cost: b.unit_cost, purchase_date: b.purchase_date,
+      account_name: b.account_name || row.manual_account,
+    }, todayIso(now()));
+    if (checked.errors) return { errors: checked.errors };
+    const h = checked.value;
+    const figures = H.manualHoldingFigures(h, row.manual_last_price);
+    if (!(figures.value > 0)) return { errors: { unit_cost: 'Enter the price you paid per unit so HelloMaal can value this holding.' } };
+    const ok = await db.updateManualHolding(userId, id, h, figures);
+    return ok ? { id: String(id), symbol: h.symbol, value: figures.value } : null;
+  }
+
+  return {
+    overview, holdingsList, benchmarks, addManualHolding, updateManualHolding,
+    deleteManualHolding: (userId, id) => db.deleteManualHolding(userId, id),
+  };
 }
 
 function slim(h) {
   return {
-    id: h.id, symbol: h.symbol, name: h.name, kind: h.kind, value: h.value, units: h.units,
-    day_change_pct: h.day_change_pct, return_pct: h.return_pct, account_name: h.account_name, institution: h.institution,
+    id: h.id, symbol: h.symbol, name: h.name, kind: h.kind, value: h.value, units: h.units, price: h.price,
+    day_change_pct: h.day_change_pct, day_change: h.day_change, day_price_change: h.day_price_change,
+    return_pct: h.return_pct, account_name: h.account_name, institution: h.institution,
   };
 }
 
