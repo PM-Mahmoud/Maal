@@ -70,6 +70,26 @@ test('an 8-digit labelled TFN and unlabelled 9+ digit runs are removed', () => {
   assert.strictEqual(redactIdentifiers('Medicare 2123 45670 1'), 'Medicare [number]');
 });
 
+test('phone numbers with brackets, dots and +61 are removed', () => {
+  for (const phone of ['(02) 9123 4567', '0412.345.678', '+61 412 345 678', '+61 (0)2 9123 4567', '+61-412-345-678']) {
+    assert.strictEqual(redactIdentifiers(`Call ${phone} today`), 'Call [phone] today', phone);
+  }
+});
+
+test('long numbers after a comma or full stop, and dotted cards, are removed', () => {
+  assert.strictEqual(redactIdentifiers('Citizen,123456782,Sydney'), 'Citizen,[number],Sydney');
+  assert.strictEqual(redactIdentifiers('500,123456782'), '500,[number]');
+  assert.strictEqual(redactIdentifiers('Ref.123456782'), 'Ref.[number]');
+  assert.strictEqual(redactIdentifiers('Card 4111.1111.1111.1111 on file'), 'Card [number] on file');
+  assert.strictEqual(redactIdentifiers('$ 4111 1111 1111 1111'), '$ [number]');
+});
+
+test('a card or tax file number that looks like a run of years is still removed', () => {
+  assert.strictEqual(redactIdentifiers('years 2012 2013 2014'), 'years 2012 2013 2014');
+  assert.strictEqual(redactIdentifiers('2024-07-01 2025-06-30'), '2024-07-01 2025-06-30');
+  assert.strictEqual(redactIdentifiers('card 2012 2013 2014 2017'), 'card [number]'); // four groups of four is a card layout
+});
+
 test('the FY constants prompt is unchanged by redaction', () => {
   const { buildConstantsPrompt } = require('../lib/au-constants');
   const constants = buildConstantsPrompt();
