@@ -419,3 +419,39 @@ html.dark .tx-field input, html.dark .tx-field textarea, html.dark .tx-select se
 }
 .tx-toast-undo svg { width: 14px; height: 14px; }
 .tx-toast-undo:hover { border-color: var(--mh-ink); }
+
+/* ============================================================
+   Stage 3 (Figma 140:651): flat list in one card, All |
+   Subscriptions on the left, tools on the right, stacked summary
+   strip, compact rows, "Showing X of Y · Load more".
+   ============================================================ */
+.sp.tx .tx-head { min-height: 0; padding: 20px clamp(16px, 2vw, 20px) 0; border-bottom: 0; }
+.tx-scope { flex: none; }
+.tx-scope button { padding: 0 12px; min-height: 32px; }
+.sp.tx .tx-toolbtn, .sp.tx .mh-spark-btn { width: 36px; height: 36px; }
+.sp.tx .tx-search { height: 36px; }
+.sp.tx .tx-search input { font-size: 14px; }
+.sp.tx .tx-add-btn { height: 40px; font-weight: 500; }
+.sp.tx .tx-summary { margin: 18px clamp(16px, 2vw, 20px) 8px; border-radius: var(--mh-radius-sm); }
+.sp.tx .tx-summary > div { flex-direction: column; align-items: center; gap: 2px; padding: 10px 12px; }
+.sp.tx .tx-summary dt { font-size: 13px; }
+.sp.tx .tx-summary dd { font-size: 15px; font-weight: 500; }
+.sp.tx .tx-table { margin-top: 4px; }
+.sp.tx .tx-table th { height: 36px; padding: 0 10px; font-size: 13px; }
+.sp.tx .tx-table td { height: 46px; padding: 4px 10px; font-size: 14.5px; }
+.sp.tx .tx-table th:first-child, .sp.tx .tx-table td:first-child { padding-left: clamp(16px, 2vw, 20px); }
+.sp.tx .tx-table th:last-child, .sp.tx .tx-table td:last-child { padding-right: clamp(16px, 2vw, 20px); }
+.sp.tx .tx-table[data-selectable="false"] .tx-col-name { width: 34%; }
+.sp.tx .tx-more { display: block; margin: 0; padding: 14px 16px 18px; text-align: center; border-top: 1px solid var(--mh-line); }
+.sp.tx .tx-more .tx-link { font-size: inherit; }
+.sp.tx .sp-locked { margin-top: 4px; }
+@media (max-width: 767.98px) {
+  .sp.tx .tx-head { padding: 16px 16px 0; }
+  .tx-scope { order: 0; }
+  .sp.tx .tx-tools { order: 1; }
+}
+@media (max-width: 899.98px) {
+  .tx-table[data-selectable="false"] tr.tx-tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amt" "cat cat"; }
+  .sp.tx .tx-table td:first-child { padding-left: 0; }
+}
+.sp.tx .tx-src { display: none; }

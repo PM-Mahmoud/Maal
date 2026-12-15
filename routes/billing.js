@@ -18,7 +18,7 @@ const { setUserPlan } = require('../db/users');
 const pool = require('../db/pool');
 
 // Plans. Amounts are in CENTS (AUD). Only `member` is for sale
-// (lib/membership.js: $4.99 first year, then $49.99/yr). `pro`/`max` stay in
+// (lib/membership.js: $14.99 a month or $149.90 a year). `pro`/`max` stay in
 // this table, marked not for sale, so existing subscribers' Stripe sessions
 // and webhooks still resolve — they can't be bought any more.
 const membership = require('../lib/membership');
@@ -30,48 +30,31 @@ const PLANS = {
   member: {
     name: membership.MEMBERSHIP.name,
     blurb: 'Access to AI chat, your HelloMaal Score and every money tool',
-    year: membership.MEMBERSHIP.yearCents,                 // $49.99/yr
-    firstYearDiscount: membership.FIRST_YEAR_DISCOUNT_CENTS, // → $4.99 first year
+    month: membership.MEMBERSHIP.monthCents,   // $14.99/mo
+    year: membership.MEMBERSHIP.yearCents,     // $149.90/yr
+    // Members who joined on the old $49.99/yr price (before 15 Dec 2026).
+    legacyYear: membership.LEGACY_MEMBER_YEAR_CENTS,
     forSale: true,
   },
   pro: { name: 'HelloMaal Pro', blurb: 'Legacy plan', month: 2000, year: 20000, forSale: false },
   max: { name: 'HelloMaal Max', blurb: 'Legacy plan', month: 20000, year: 200000, forSale: false },
 };
 
-// Resolve a plan to its Stripe line item, or null if it isn't for sale.
-// Membership is yearly only; the interval argument is ignored for it.
-function resolvePrice(planKey) {
+// Resolve a plan + billing interval to its Stripe line item, or null if the
+// plan isn't for sale. An unknown interval falls back to yearly.
+function resolvePrice(planKey, interval) {
   const plan = PLANS[planKey];
   if (!plan || !plan.forSale) return null;
-  return { plan, interval: 'year', amount: plan.year, discount: plan.firstYearDiscount || 0 };
+  const iv = membership.normaliseInterval(interval);
+  return { plan, interval: iv, amount: plan[iv] };
 }
-
-// The first-year offer is a Stripe coupon (a one-time amount off the first
-// yearly invoice). Created on first use and reused after; the id is fixed so
-// it's idempotent across deploys and instances.
-const FIRST_YEAR_COUPON_ID = 'maal-first-year-' + membership.FIRST_YEAR_DISCOUNT_CENTS;
-async function ensureFirstYearCoupon(stripe) {
-  try {
-    return await stripe.coupons.retrieve(FIRST_YEAR_COUPON_ID);
-  } catch (err) {
-    if (err && err.statusCode !== 404 && err.code !== 'resource_missing') throw err;
-    return stripe.coupons.create({
-      id: FIRST_YEAR_COUPON_ID,
-      name: 'First year: ' + membership.formatAud(membership.MEMBERSHIP.firstYearCents),
-      amount_off: membership.FIRST_YEAR_DISCOUNT_CENTS,
-      currency: membership.MEMBERSHIP.currency,
-      duration: 'once',
-    });
-  }
-}
-
 
 // ─── Subscribe flow (onboarding v2 redesign) ────────────────────────────────
 // The full-screen /subscribe page (client/src/routes/subscribe.tsx) posts to
 // /billing/checkout with return_to=subscribe. Stripe then sends the user back
 // to /subscribe?status=processing&session_id=…, which polls GET /billing/status
 // until the plan is active (Payment processing → Payment success). Anything
-// else keeps the original /app/billing redirects, unchanged.
+// else lands on Settings › Membership, unchanged.
 //
 // The return target is a WHITELIST key, never a URL, so it can't be turned
 // into an open redirect.
@@ -92,7 +75,7 @@ function checkoutUrls(baseUrl, planKey, target) {
   }
   return {
     success_url: `${baseUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}&plan=${planKey}`,
-    cancel_url: `${baseUrl}/app/billing?billing=cancel`,
+    cancel_url: `${baseUrl}/app/settings/membership?billing=cancel`,
   };
 }
 
@@ -101,7 +84,7 @@ function noStripeRedirect(target, outcome, planKey) {
   if (resolveReturnTarget(target) === 'subscribe') {
     return outcome === 'demo' ? '/subscribe?status=processing&demo=1' : '/subscribe?status=error&reason=config';
   }
-  return outcome === 'demo' ? `/app/billing?billing=demo&plan=${planKey}` : '/app/billing?billing=error_config';
+  return outcome === 'demo' ? `/app/settings/membership?billing=demo&plan=${planKey}` : '/app/settings/membership?billing=error_config';
 }
 
 // GST: Australian prices are quoted GST-inclusive, so the GST inside a price
@@ -114,22 +97,34 @@ function gstIncludedCents(cents) {
 // copy can never drift from what Stripe charges. Integer cents throughout.
 function offerSummary() {
   const termsUrl = require('../lib/public-terms').publicTermsUrl();
-  const first = membership.MEMBERSHIP.firstYearCents;
-  const renewal = membership.MEMBERSHIP.yearCents;
+  const month = membership.MEMBERSHIP.monthCents;
+  const year = membership.MEMBERSHIP.yearCents;
   return {
     ...(termsUrl ? { termsUrl } : {}),
     currency: 'AUD',
     gstInclusive: true,
-    firstYearCents: first,
-    renewalCents: renewal,
-    firstYear: membership.formatAud(first),
-    renewal: membership.formatAud(renewal),
-    firstYearGstCents: gstIncludedCents(first),
-    renewalGstCents: gstIncludedCents(renewal),
-    // Rounded DOWN so the badge never overstates the saving.
-    discountPercent: Math.floor((membership.FIRST_YEAR_DISCOUNT_CENTS / renewal) * 100),
+    monthCents: month,
+    yearCents: year,
+    month: membership.formatAud(month),
+    year: membership.formatAud(year),
+    monthGstCents: gstIncludedCents(month),
+    yearGstCents: gstIncludedCents(year),
+    yearlySavingCents: membership.YEARLY_SAVING_CENTS,
+    yearlyFreeMonths: membership.YEARLY_FREE_MONTHS,
+    defaultInterval: membership.MEMBERSHIP.defaultInterval,
     trialDays: membership.TRIAL_DAYS,
   };
+}
+
+// What the member was charged on a paid Checkout session, for the success
+// screen's "Paid today" row ("$149.90"), or null when Stripe doesn't say (no
+// amount, not AUD). Never invented: a missing value hides the row.
+function paidTodayLabel(stripeSession) {
+  if (!stripeSession) return null;
+  const cents = Number(stripeSession.amount_total);
+  const currency = String(stripeSession.currency || '').toLowerCase();
+  if (!Number.isInteger(cents) || cents < 0 || currency !== 'aud') return null;
+  return membership.formatAud(cents);
 }
 
 // Classify a retrieved Checkout session for the current user.
@@ -163,6 +158,7 @@ function planForSubscription(subscription) {
   if (!amount || !interval) return null;
   for (const [key, plan] of Object.entries(PLANS)) {
     if (plan[interval] === amount) return key;
+    if (interval === 'year' && Array.isArray(plan.legacyYear) && plan.legacyYear.includes(amount)) return key;
   }
   return null;
 }
@@ -403,9 +399,9 @@ function checkoutIdempotencyKey(params, now = Date.now()) {
 router.post('/checkout', requireAuth, async (req, res) => {
   const planKey = (req.body.plan || 'member').toLowerCase();
   const returnTarget = resolveReturnTarget(req.body.return_to);
-  const priced = resolvePrice(planKey);
-  if (!priced) return res.redirect('/app/billing');
-  const { plan, interval, amount, discount } = priced;
+  const priced = resolvePrice(planKey, req.body.interval);
+  if (!priced) return res.redirect('/app/settings/membership');
+  const { plan, interval, amount } = priced;
 
   const stripe = getStripe();
 
@@ -428,17 +424,11 @@ router.post('/checkout', requireAuth, async (req, res) => {
   }
 
   try {
-    // Only new members get the first-year price; someone re-joining after
-    // cancelling pays the normal yearly price.
+    // Everyone pays the same price (new and re-joining members alike).
     const { rows: priorRows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
     const existingCustomer = (priorRows[0] && priorRows[0].stripe_customer_id) || null;
-    const returning = !!existingCustomer;
-    const discounts = discount > 0 && !returning
-      ? [{ coupon: (await ensureFirstYearCoupon(stripe)).id }]
-      : undefined;
     const params = {
       mode: 'subscription',
-      discounts,
       payment_method_types: ['card'],
       // Reuse the member's Stripe customer so webhook lookups by
       // stripe_customer_id keep matching (Stripe rejects customer + email).
@@ -471,7 +461,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
     return res.redirect(303, session.url);
   } catch (err) {
     console.error('Stripe checkout error:', safeError(err));
-    return res.redirect(returnTarget === 'subscribe' ? '/subscribe?status=error&reason=stripe' : '/app/billing?billing=error_stripe');
+    return res.redirect(returnTarget === 'subscribe' ? '/subscribe?status=error&reason=stripe' : '/app/settings/membership?billing=error_stripe');
   }
 });
 
@@ -495,13 +485,13 @@ router.get('/success', requireAuth, async (req, res) => {
       ) {
         await setUserPlan(req.session.userId, planKey);
         await referrals.onPaid(req.session.userId, stripe, stripeSession.subscription || undefined);
-        return res.redirect(`/app/billing?billing=success&plan=${planKey}`);
+        return res.redirect(`/app/settings/membership?billing=success&plan=${planKey}`);
       }
     }
-    res.redirect('/app/billing?billing=error');
+    res.redirect('/app/settings/membership?billing=error');
   } catch (err) {
     console.error('Billing success verify error:', safeError(err));
-    res.redirect('/app/billing?billing=error');
+    res.redirect('/app/settings/membership?billing=error');
   }
 });
 
@@ -522,12 +512,16 @@ router.get('/status', async (req, res) => {
     const stripe = getStripe();
     const sessionId = typeof req.query.session_id === 'string' ? req.query.session_id : '';
 
-    if (active || !stripe || !sessionId) {
+    if (!stripe || !sessionId) {
       return res.json({ state: active ? 'active' : 'pending', plan, demo: !stripe, offer });
     }
 
     const stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
     const verdict = classifySession(stripeSession, req.session.userId);
+    if (active) {
+      // The webhook got there first: just read what this session charged.
+      return res.json({ state: 'active', plan, demo: false, offer, paidToday: verdict === 'paid' ? paidTodayLabel(stripeSession) : null });
+    }
     if (verdict === 'paid' && !(await sessionSubscriptionActive(stripe, stripeSession))) {
       // HEL-185: an old session for a subscription that has since ended.
       return res.json({ state: 'failed', plan, demo: false, offer });
@@ -539,7 +533,7 @@ router.get('/status', async (req, res) => {
         await pool.query('UPDATE users SET stripe_customer_id = $1 WHERE id = $2 AND (stripe_customer_id IS NULL OR stripe_customer_id != $1)', [stripeSession.customer, req.session.userId]);
       }
       await referrals.onPaid(req.session.userId, stripe, stripeSession.subscription || undefined);
-      return res.json({ state: 'active', plan: planKey, demo: false, offer });
+      return res.json({ state: 'active', plan: planKey, demo: false, offer, paidToday: paidTodayLabel(stripeSession) });
     }
     return res.json({ state: verdict === 'pending' ? 'pending' : 'failed', plan, demo: false, offer });
   } catch (err) {
@@ -550,7 +544,10 @@ router.get('/status', async (req, res) => {
 });
 
 // ─── GET /billing/offer — the price the subscribe screens print ─────────────
-router.get('/offer', (req, res) => res.json(offerSummary()));
+// Same for everyone (no first-year price since 15 Dec 2026).
+router.get('/offer', (req, res) => {
+  res.json(offerSummary());
+});
 
 // ─── POST /billing/downgrade — back to free (demo-friendly) ──────────────────
 
@@ -566,7 +563,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     // No Stripe configured (dev/demo): fall back to the old local-only flip.
     if (!stripe) {
       await setUserPlan(req.session.userId, 'free');
-      return res.redirect('/app/billing?billing=downgraded');
+      return res.redirect('/app/settings/membership?billing=downgraded');
     }
 
     const { rows } = await pool.query(
@@ -578,7 +575,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     // No Stripe customer on record — nothing to cancel, so just free them.
     if (!customerId) {
       await setUserPlan(req.session.userId, 'free');
-      return res.redirect('/app/billing?billing=downgraded');
+      return res.redirect('/app/settings/membership?billing=downgraded');
     }
 
     // Every live subscription (active, trialing, past_due, ...; all pages), so a
@@ -586,7 +583,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     const live = await listLiveSubscriptions(stripe, customerId);
     if (!live.length) {
       await setUserPlan(req.session.userId, 'free');
-      return res.redirect('/app/billing?billing=downgraded');
+      return res.redirect('/app/settings/membership?billing=downgraded');
     }
 
     // allSettled so one failure doesn't hide the others; any failure => error
@@ -600,12 +597,131 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     // Deliberately NOT calling setUserPlan here: they keep the plan they paid
     // for until the period ends. The webhook downgrades them when Stripe says so.
     console.log('[billing] Scheduled cancellation at period end');
-    res.redirect('/app/billing?billing=cancel_scheduled');
+    res.redirect('/app/settings/membership?billing=cancel_scheduled');
   } catch (err) {
     // Never report success on failure — the user would believe they had
     // cancelled while the subscription kept billing.
     console.error('Downgrade error:', safeError(err));
-    res.redirect('/app/billing?billing=error');
+    res.redirect('/app/settings/membership?billing=error');
+  }
+});
+
+// ─── JSON twins for Settings › Membership (Figma page 33) ────────────────
+// The React page calls these with fetch; they answer 401 JSON (not a login
+// redirect) so the client can send the user to log in.
+function requireAuthJson(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
+  next();
+}
+
+async function customerIdFor(userId) {
+  const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE id = $1', [userId]);
+  return (rows[0] && rows[0].stripe_customer_id) || null;
+}
+
+const CANCEL_REASONS = Object.freeze({
+  too_expensive: 'Too expensive',
+  not_using: 'Not using it enough',
+  missing_features: 'Missing features',
+  switching: 'Switching apps',
+  hardship: 'Financial hardship',
+  other: 'Other',
+});
+
+// POST /billing/cancel { reason?, details? } — step 2 of the cancel flow.
+// Same Stripe behaviour as /downgrade (cancel at period end, every live
+// subscription); the optional reason is saved for the team, never required.
+router.post('/cancel', requireAuthJson, async (req, res) => {
+  const stripe = getStripe();
+  const reasonKey = Object.prototype.hasOwnProperty.call(CANCEL_REASONS, req.body && req.body.reason) ? req.body.reason : null;
+  const details = String((req.body && req.body.details) || '').trim().slice(0, 1000);
+  try {
+    let outcome = 'downgraded';
+    const customerId = stripe ? await customerIdFor(req.session.userId) : null;
+    const live = stripe && customerId ? await listLiveSubscriptions(stripe, customerId) : [];
+    if (!live.length) {
+      await setUserPlan(req.session.userId, 'free');
+    } else {
+      const results = await Promise.allSettled(live
+        .filter(sub => !sub.cancel_at_period_end)
+        .map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })));
+      const failed = results.filter(r => r.status === 'rejected');
+      if (failed.length) throw failed[0].reason;
+      outcome = 'cancel_scheduled';
+    }
+    if (reasonKey || details) {
+      const { addFeedback } = require('../db/feedback');
+      const message = `Cancelled membership. Reason: ${reasonKey ? CANCEL_REASONS[reasonKey] : 'not given'}${details ? `\n\n${details}` : ''}`;
+      addFeedback(req.session.userId, message, 'membership:cancel').catch((e) => console.error('[billing] cancel reason not saved:', safeError(e)));
+    }
+    res.json({ ok: true, outcome });
+  } catch (err) {
+    console.error('Cancel membership error:', safeError(err));
+    res.status(502).json({ error: 'We couldn’t cancel your membership just now. Nothing has changed. Please try again.' });
+  }
+});
+
+// POST /billing/reactivate — "Changed your mind?" Undoes a scheduled
+// cancellation on every live subscription that is set to end.
+router.post('/reactivate', requireAuthJson, async (req, res) => {
+  const stripe = getStripe();
+  if (!stripe) return res.status(400).json({ error: 'Payments aren’t set up here, so there’s nothing to reactivate.' });
+  try {
+    const customerId = await customerIdFor(req.session.userId);
+    const live = customerId ? await listLiveSubscriptions(stripe, customerId) : [];
+    const ending = live.filter(sub => sub.cancel_at_period_end);
+    if (!ending.length) return res.status(409).json({ error: 'Your membership isn’t set to end, so there’s nothing to reactivate.' });
+    const results = await Promise.allSettled(ending.map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: false })));
+    const failed = results.filter(r => r.status === 'rejected');
+    if (failed.length) throw failed[0].reason;
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Reactivate membership error:', safeError(err));
+    res.status(502).json({ error: 'We couldn’t reactivate your membership just now. Please try again.' });
+  }
+});
+
+// POST /billing/portal → { url } — "Manage billing" opens Stripe's secure
+// billing portal (card, billing details, invoices) in a new tab.
+router.post('/portal', requireAuthJson, async (req, res) => {
+  const stripe = getStripe();
+  const baseUrl = (process.env.BASE_URL || '').replace(/\/+$/, '');
+  if (!stripe || !baseUrl) return res.status(503).json({ error: 'Billing management isn’t available right now. Please contact support.' });
+  try {
+    const customerId = await customerIdFor(req.session.userId);
+    if (!customerId) return res.status(404).json({ error: 'There’s no billing on file for your account yet.' });
+    const portal = await stripe.billingPortal.sessions.create({ customer: customerId, return_url: `${baseUrl}/app/settings/membership` });
+    res.json({ url: portal.url });
+  } catch (err) {
+    console.error('Billing portal error:', safeError(err));
+    res.status(502).json({ error: 'We couldn’t open billing just now. Please try again.' });
+  }
+});
+
+// ─── GET /billing/membership — Settings → Membership card (Figma page 20) ──
+// Read-only: plan, start date, renewal date and card from Stripe for the
+// session user's own customer. Without Stripe (local/demo) the dates are null.
+router.get('/membership', requireAuth, async (req, res) => {
+  const { membershipSummary } = require('../lib/membership-summary');
+  try {
+    const { rows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
+    const plan = String((rows[0] && rows[0].plan) || 'free').toLowerCase();
+    const customerId = rows[0] && rows[0].stripe_customer_id;
+    const stripe = getStripe();
+    const hasCustomer = !!(stripe && customerId);
+    if (!membership.isPaidPlan(plan) || !hasCustomer) return res.json(membershipSummary({ plan, hasCustomer }));
+    const live = await listLiveSubscriptions(stripe, customerId);
+    let sub = live[0] || null;
+    if (sub) sub = await stripe.subscriptions.retrieve(sub.id, { expand: ['default_payment_method'] });
+    let customerPm = null;
+    if (!sub || !sub.default_payment_method) {
+      const customer = await stripe.customers.retrieve(customerId, { expand: ['invoice_settings.default_payment_method'] });
+      customerPm = customer && customer.invoice_settings ? customer.invoice_settings.default_payment_method : null;
+    }
+    res.json(membershipSummary({ plan, sub, customerPm, hasCustomer }));
+  } catch (err) {
+    console.error('[billing] membership summary error:', safeError(err));
+    res.status(500).json({ error: 'Could not load your membership details.' });
   }
 });
 
@@ -614,13 +730,14 @@ module.exports = router;
 // export so `app.use('/billing', require('./routes/billing'))` is unchanged.
 module.exports.PLANS = PLANS;
 module.exports.resolvePrice = resolvePrice;
-module.exports.FIRST_YEAR_COUPON_ID = FIRST_YEAR_COUPON_ID;
 module.exports.resolveReturnTarget = resolveReturnTarget;
 module.exports.checkoutUrls = checkoutUrls;
 module.exports.noStripeRedirect = noStripeRedirect;
 module.exports.gstIncludedCents = gstIncludedCents;
 module.exports.offerSummary = offerSummary;
+module.exports.CANCEL_REASONS = CANCEL_REASONS;
 module.exports.classifySession = classifySession;
+module.exports.paidTodayLabel = paidTodayLabel;
 module.exports.planForSubscription = planForSubscription;
 module.exports.invoiceSubscriptionId = invoiceSubscriptionId;
 module.exports.checkoutIdempotencyKey = checkoutIdempotencyKey;

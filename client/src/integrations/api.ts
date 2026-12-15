@@ -4,6 +4,8 @@
  * with calls to our Express/Neon backend.
  */
 
+import { advisorDraftKey, clearStoredKeys as clearKeys, AUTOSEND_PREFIX, DRAFT_PREFIX, LEGACY_DRAFT_PREFIX } from "@/lib/advisor-drafts.mjs";
+
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface ApiUser {
@@ -43,22 +45,12 @@ export function handleUnauthenticated() {
 
 // ── Auth ───────────────────────────────────────────────────────────────────
 
-// Old drafts have no account identity. Discard them without restoring or migrating them.
-const LEGACY_DRAFT_PREFIX = "maal_draft_";
-const DRAFT_PREFIX = "maal_advisor_draft:";
-export const advisorDraftKey = (accountId: string, threadId: string) =>
-  `${DRAFT_PREFIX}${encodeURIComponent(accountId)}:${encodeURIComponent(threadId)}`;
-
-function clearStoredKeys(...prefixes: string[]) {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (prefixes.some((prefix) => key.startsWith(prefix))) localStorage.removeItem(key);
-    }
-  } catch { /* storage unavailable */ }
-}
+// Old drafts have no account identity: they are discarded, never restored or migrated.
+export { advisorDraftKey };
+const clearStoredKeys = (...prefixes: string[]) => clearKeys(localStorage, ...prefixes);
 
 export function clearLocalSession() {
-  clearStoredKeys(LEGACY_DRAFT_PREFIX, DRAFT_PREFIX, "maal_autosend_");
+  clearStoredKeys(LEGACY_DRAFT_PREFIX, DRAFT_PREFIX, AUTOSEND_PREFIX);
   _session = null;
   notifyListeners("SIGNED_OUT");
 }
@@ -237,7 +229,7 @@ class QueryBuilder<T = Record<string, unknown>> {
 // ── Supabase-compatible client export ─────────────────────────────────────
 
 // Realtime is not supported by this Express/Neon adapter. Provide graceful no-op
-// stubs so components written against Supabase realtime (e.g. NotificationBell's
+// stubs so components written against Supabase realtime (e.g. a live
 // supabase.channel(...).on(...).subscribe()) don't throw "channel is not a
 // function" on every app page — they simply get no live updates.
 function channelStub() {

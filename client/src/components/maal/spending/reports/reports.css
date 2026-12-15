@@ -206,7 +206,7 @@ html:not(.dark) .rp-cat-icon { background: #EEF2EF; }
   background: var(--mh-card); color: var(--mh-ink); font: inherit; font-size: 15px; color-scheme: light;
 }
 html.dark .rp-dates input, html.dark .rp-input input, html.dark .rp-float input { color-scheme: dark; }
-.rp-dates input:focus-visible, .rp-input input:focus-visible, .rp-float:focus-within { outline: 2px solid var(--mh-badge-ink); outline-offset: 1px; }
+.rp-dates input:focus-visible, .rp-input input:focus-visible, .rp-float:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .rp-seg-text { display: inline-flex; border: 1px solid var(--mh-line-strong); border-radius: 10px; overflow: hidden; }
 .rp-seg-text button { height: 38px; padding: 0 16px; border: 0; background: var(--mh-card); color: var(--mh-muted); font: inherit; font-size: 14px; cursor: pointer; }
 .rp-seg-text button + button { border-left: 1px solid var(--mh-line-strong); }
@@ -251,3 +251,29 @@ html:not(.dark) .rp-group-icon { background: #EEF2EF; }
 html[data-privacy="on"] .rp-yaxis .mh-amount,
 html[data-privacy="on"] .rp-sk-label .mh-amount,
 html[data-privacy="on"] .rp-table .mh-amount { filter: blur(6px); }
+
+/* ============================================================
+   Stage 3 (Figma 140:1689): range + tools in the page head,
+   the open report as the main card, the other report types as
+   compact cards under it, saved reports on the right.
+   ============================================================ */
+.rp-head { margin-bottom: 0; }
+.rp-head-tools { display: flex; gap: 8px; }
+.rp-head-tools .sp-iconbtn { position: relative; }
+.rp-head-tools .sp-iconbtn[data-on="true"] { border-color: var(--mh-ink); }
+.rp-head-tools .rp-badge { position: absolute; top: -6px; right: -6px; }
+.sp .rp-grid { margin-top: 16px; }
+.rp-sum .rp-bars { margin-top: 0; }
+.rp-sum-note { margin: 0 0 12px; }
+.rp-sum .sp-stats { margin-top: 12px; }
+.rp-sources { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.rp-sources li { display: flex; align-items: center; gap: 12px; }
+.rp-src-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rp-src-name { font-size: 14.5px; font-weight: 500; color: var(--mh-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-src-sub { font-size: 12.5px; color: var(--mh-muted); }
+.rp-src-amt { font-size: 14.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.rp-strip { margin: 16px 0; }
+.rp-table-wrap { overflow-x: auto; }
+.rp-table tbody th { height: 46px; padding: 6px 14px; border-top: 1px solid var(--mh-line); background: none; color: var(--mh-ink); font-size: 15px; text-align: left; }
+.rp-table td { text-align: right; height: 46px; }
+.rp-table thead th:not(:first-child) .rp-sort { margin-left: auto; justify-content: flex-end; }

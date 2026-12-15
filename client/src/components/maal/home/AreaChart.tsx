@@ -6,7 +6,7 @@ import { ChartTip } from "./ChartTip";
 type Point = { date: string; value: number };
 
 const W = 1000;          // viewBox width; the SVG stretches horizontally
-const GUTTER_PX = 60;    // fixed pixel column for the right-hand axis labels
+const AXIS_PX = 60;      // fixed pixel column for the right-hand axis labels
 
 /**
  * Responsive area chart in the Home style: soft blue fill, 2px line, dashed
@@ -19,17 +19,24 @@ export function AreaChart({
   height = 170,
   emptyMessage,
   label,
+  axis = true,
+  grid = true,
 }: {
   points: Point[];
   height?: number;
   emptyMessage?: string;
   label: string;
+  /** Right-hand value labels (off on the redesigned Home cards). */
+  axis?: boolean;
+  /** Dashed gridlines (off on the redesigned Home cards). */
+  grid?: boolean;
 }) {
   const gid = useId().replace(/:/g, "");
   const privacy = usePrivacy();
   const wrap = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null); // point index
   const H = height;
+  const GUTTER_PX = axis ? AXIS_PX : 0;
   const pad = 8;
 
   const geo = useMemo(() => {
@@ -96,11 +103,12 @@ export function AreaChart({
         style={{ position: "absolute", left: 0, top: 0, width: `calc(100% - ${GUTTER_PX}px)`, height: H }}>
         <defs>
           <linearGradient id={`mh-fill-${gid}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--mh-chart)" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="var(--mh-chart)" stopOpacity="0.02" />
+            {/* chart/area top → bottom (DESIGN.md section 7) */}
+            <stop offset="0%" stopColor="var(--mh-chart-fill)" />
+            <stop offset="100%" stopColor="var(--mh-chart-fill-end)" />
           </linearGradient>
         </defs>
-        {[0.02, 0.25, 0.5, 0.75, 0.98].map((f) => (
+        {grid && [0.02, 0.25, 0.5, 0.75, 0.98].map((f) => (
           <line key={f} x1="0" x2={W} y1={f * H} y2={f * H} stroke="var(--mh-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
         ))}
         {geo && privacy ? (
@@ -123,10 +131,10 @@ export function AreaChart({
         <>
           {hp ? (
             <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(hf), top: geo.y(hp.value) }} />
-          ) : (
-            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: privacy ? H / 2 : geo.lastY }} />
+          ) : privacy ? null : (
+            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: geo.lastY }} />
           )}
-          {geo.ticks.map((t) => (
+          {axis && geo.ticks.map((t) => (
             <span key={t.y} aria-hidden className="mh-amount" style={{
               position: "absolute", right: 0, width: GUTTER_PX - 10, top: t.y, transform: "translateY(-50%)",
               fontSize: 12, color: "var(--mh-faint)", fontVariantNumeric: "tabular-nums", textAlign: "left",

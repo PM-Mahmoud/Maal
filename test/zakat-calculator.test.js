@@ -39,6 +39,25 @@ const assert = require('assert');
     assert.strictEqual(z.nisabRatioLabel(r.nisabRatio), '30 times the nisab');
   });
 
+  t('crypto counts at full market value', () => {
+    const r = z.calculateZakat({ ...filled, crypto: { items: [{ key: 'btc', label: 'Bitcoin', amount: 5000 }], extra: 250.5 } });
+    const c = r.lines.find((l) => l.key === 'crypto');
+    assert.strictEqual(c.cents, 525050);
+    assert.strictEqual(c.percent, 100);
+    assert.strictEqual(r.zakatableCents, 4088146 + 525050);
+  });
+
+  t('super: 25% estimate is the default, full counts all, leave out counts none', () => {
+    const sup = (method) => z.calculateZakat({ ...filled, super: { items: [{ key: 'p', label: 'Super', amount: 60000 }], method } }).lines.find((l) => l.key === 'super');
+    assert.strictEqual(sup(undefined).method, 'estimate');
+    assert.strictEqual(sup(undefined).cents, 1500000);
+    assert.strictEqual(sup('estimate').percent, 25);
+    assert.strictEqual(sup('full').cents, 6000000);
+    assert.strictEqual(sup('leave_out').cents, 0);
+    assert.strictEqual(z.sanitiseInput({ super: { method: 'nonsense' } }).super.method, 'estimate');
+    assert.strictEqual(z.sanitiseInput({ crypto: { items: [{ key: 'x', amount: '1,000' }] } }).crypto.items[0].amount, 1000);
+  });
+
   t('other choices frame: gold by value, trader, super counted, gold nisab, Gregorian', () => {
     const r = z.calculateZakat({
       ...filled,

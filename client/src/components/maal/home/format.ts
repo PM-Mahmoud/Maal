@@ -43,3 +43,23 @@ export function shortDate(s?: string) {
   const d = new Date(s);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 }
+/** "+$2,140" / "-$312" (whole dollars, for headline changes). */
+export function signedWhole(n: number) {
+  const v = Number.isFinite(n) ? Math.round(n) : 0;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${whole.format(Math.abs(v))}`;
+}
+/** Words after a chart change: "this month", "this year" … */
+export function rangePhrase(range: string) {
+  return ({ "1W": "this week", "1M": "this month", "3M": "in 3 months", YTD: "this year", "1Y": "in the past year", ALL: "all time" } as Record<string, string>)[range] ?? "";
+}
+/** "Updated today" / "Updated yesterday" / "Updated 2 Dec". */
+export function updatedLabel(iso?: string | null, now = new Date()) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff <= 0) return "Updated today";
+  if (diff === 1) return "Updated yesterday";
+  return `Updated ${d.toLocaleDateString("en-AU", { day: "numeric", month: "short" })}`;
+}

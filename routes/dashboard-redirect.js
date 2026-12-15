@@ -9,8 +9,8 @@ const DASHBOARD_REDIRECTS = {
   '/ask': '/app/advisor',
   '/research': '/app/research',
   '/radar': '/app/radar',
-  '/profile': '/app/onboarding',
-  '/portfolio': '/app/portfolio-plan',
+  '/profile': '/app/settings/financial-profile',
+  '/portfolio': '/app/invest',
 };
 module.exports = function redirectDashboard(req, res) {
   const sub = (req.path.replace(/\/+$/, '') || '/');

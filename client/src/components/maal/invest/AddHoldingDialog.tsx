@@ -1,9 +1,11 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronLeft, Search, X } from "lucide-react";
-import { addHolding, searchSymbols, type Holding, type SymbolResult } from "./api";
-import { HoldingLogo } from "./HoldingLogo";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { SelectField, TextField } from "@/components/maal/settings/ui";
+import { addHolding, searchSymbols, updateHolding, type Holding, type SymbolResult } from "./api";
 import { displaySymbol } from "./format";
+import { HoldingLogo } from "./ui";
+import "@/components/maal/accounts/accounts.css";
 
 const KIND_LABELS: Record<Holding["kind"], string> = {
   stock: "Shares", etf: "ETF", managed_fund: "Managed fund", crypto: "Crypto", other: "Other",
@@ -16,17 +18,19 @@ function todayIso() {
 }
 
 /**
- * Add a holding manually (HEL-145). Step 1: search a ticker (ASX first).
- * Step 2: units, price paid per unit (AUD), purchase date, account and type.
- * Saved to the member's own records only; it counts in net worth.
+ * Add a holding by hand, or edit one (Holdings › Edit holdings). Step 1:
+ * search a ticker (ASX first). Step 2: units, price paid per unit (AUD),
+ * purchase date and account. Uses the shared Add account dialog shell
+ * (centred dialog on desktop, bottom sheet on phones) and Settings fields.
  */
-export function AddHoldingDialog({ open, onClose, onSaved, accounts }: {
+export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = null }: {
   open: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
   accounts: string[];
+  /** A manual holding to edit: skips search and saves with PUT. */
+  editing?: Holding | null;
 }) {
-  const ids = useId();
   const [step, setStep] = useState<"search" | "form">("search");
   const [q, setQ] = useState("");
   const [results, setResults] = useState<SymbolResult[]>([]);
@@ -44,10 +48,21 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts }: {
 
   useEffect(() => {
     if (!open) return;
-    setStep("search"); setQ(""); setResults([]); setPicked(null); setUnits(""); setCost(""); setDate("");
-    setAccount(accounts[0] || NEW_ACCOUNT); setNewAccount(accounts.length ? "" : "Manual holdings");
-    setErrors({}); setFormError(""); setSaving(false);
-  }, [open, accounts]);
+    setQ(""); setResults([]); setErrors({}); setFormError(""); setSaving(false);
+    if (editing) {
+      setStep("form");
+      setPicked({ symbol: editing.symbol || "", name: editing.name, kind: editing.kind, exchange: "" });
+      setKind(editing.kind);
+      setUnits(String(editing.units));
+      setCost(editing.avg_cost === null ? "" : String(editing.avg_cost));
+      setDate(editing.purchase_date || "");
+      setAccount(accounts.includes(editing.account_name) ? editing.account_name : NEW_ACCOUNT);
+      setNewAccount(accounts.includes(editing.account_name) ? "" : editing.account_name);
+    } else {
+      setStep("search"); setPicked(null); setUnits(""); setCost(""); setDate("");
+      setAccount(accounts[0] || NEW_ACCOUNT); setNewAccount(accounts.length ? "" : "Manual holdings");
+    }
+  }, [open, accounts, editing]);
 
   useEffect(() => {
     const term = q.trim();
@@ -84,11 +99,16 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts }: {
     setSaving(true);
     setFormError("");
     try {
-      await addHolding({
-        symbol: picked.symbol, name: picked.name, kind, exchange: picked.exchange || undefined,
-        units: u, unit_cost: c, purchase_date: date || null, account_name: acct,
-      });
-      onSaved(`${displaySymbol(picked.symbol)} was added to ${acct}.`);
+      if (editing) {
+        await updateHolding(editing.id, { units: u, unit_cost: c, purchase_date: date || null, account_name: acct });
+        onSaved(`${displaySymbol(picked.symbol) || picked.name} was updated.`);
+      } else {
+        await addHolding({
+          symbol: picked.symbol, name: picked.name, kind, exchange: picked.exchange || undefined,
+          units: u, unit_cost: c, purchase_date: date || null, account_name: acct,
+        });
+        onSaved(`${displaySymbol(picked.symbol)} was added to ${acct}.`);
+      }
     } catch (err) {
       const e2 = err as Error & { fields?: Record<string, string> };
       if (e2.fields) setErrors(e2.fields);
@@ -97,95 +117,75 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts }: {
     }
   }
 
+  const title = editing ? "Edit holding" : "Add holding";
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="iv-scrim" />
-        <DialogPrimitive.Content className="mh-shell iv-dialog" aria-describedby={`${ids}-desc`}>
-          <header className="iv-dialog-head">
-            {step === "form" && (
-              <button type="button" className="iv-icon-btn" onClick={() => setStep("search")} aria-label="Back to search"><ChevronLeft aria-hidden /></button>
+        <DialogPrimitive.Overlay className="ac-scrim" />
+        <DialogPrimitive.Content className="mh ac-dialog iv-hdialog" aria-describedby={undefined}>
+          <span className="ac-grabber" aria-hidden />
+          <div className="ac-dhead">
+            {step === "form" && !editing && (
+              <button type="button" className="ac-iconbtn" onClick={() => setStep("search")} aria-label="Back to search"><ChevronLeft aria-hidden /></button>
             )}
-            <DialogPrimitive.Title className="iv-dialog-title">Add holding</DialogPrimitive.Title>
-            <DialogPrimitive.Close className="iv-icon-btn iv-dialog-x" aria-label="Close"><X aria-hidden /></DialogPrimitive.Close>
-          </header>
-          <p id={`${ids}-desc`} className="sr-only">Search for a listing, then enter how many units you hold.</p>
+            <DialogPrimitive.Title className="ac-dtitle">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Close className="ac-iconbtn" aria-label="Close"><X aria-hidden /></DialogPrimitive.Close>
+          </div>
 
           {step === "search" ? (
-            <div className="iv-dialog-body">
-              <label className="iv-search iv-search--lg">
+            <div className="ac-dbody">
+              <label className="ac-search">
                 <Search aria-hidden />
                 <span className="sr-only">Search by ticker or name</span>
-                <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ASX, US shares or crypto, e.g. VAS" />
+                <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ASX shares, ETFs or crypto, e.g. VAS" />
               </label>
-              <ul className="iv-results" aria-live="polite" aria-busy={searching}>
+              <ul className="ac-results" aria-live="polite" aria-busy={searching}>
                 {results.map((r) => (
                   <li key={r.symbol}>
-                    <button type="button" onClick={() => pick(r)}>
-                      <HoldingLogo symbol={r.symbol} kind={r.kind} size={30} />
-                      <span className="iv-res-main"><b>{displaySymbol(r.symbol)}</b><span className="mh-muted">{r.name}</span></span>
-                      <span className="iv-res-ex">{r.exchange}</span>
+                    <button type="button" className="ac-option" onClick={() => pick(r)}>
+                      <HoldingLogo symbol={r.symbol} kind={r.kind} size={32} />
+                      <span className="ac-option-text"><span className="ac-option-title">{displaySymbol(r.symbol)}</span><span className="ac-option-sub">{r.name}</span></span>
+                      <span className="iv-exch">{r.exchange}</span>
+                      <ChevronRight aria-hidden />
                     </button>
                   </li>
                 ))}
               </ul>
-              {q.trim() && !searching && !results.length && <p className="mh-empty">No listings match “{q.trim()}”.</p>}
-              {!q.trim() && <p className="iv-hint">Search by ticker or company name, for example VAS or Commonwealth Bank.</p>}
+              {q.trim() && !searching && !results.length && <p className="ac-foot">No listings match “{q.trim()}”.</p>}
+              {!q.trim() && <p className="ac-foot">Search by ticker or company name, for example VAS or Commonwealth Bank.</p>}
             </div>
           ) : picked && (
-            <form className="iv-dialog-body" onSubmit={submit} noValidate>
-              <div className="iv-picked">
-                <HoldingLogo symbol={picked.symbol} kind={kind} size={36} />
-                <span className="iv-res-main"><b>{displaySymbol(picked.symbol)}</b><span className="mh-muted">{picked.name}</span></span>
-                <span className="iv-res-ex">{picked.exchange}</span>
+            <form className="ac-form" onSubmit={submit} noValidate>
+              <div className="ac-option iv-picked">
+                <HoldingLogo symbol={picked.symbol} kind={kind} name={picked.name} size={36} />
+                <span className="ac-option-text"><span className="ac-option-title">{displaySymbol(picked.symbol) || picked.name}</span><span className="ac-option-sub">{picked.name}</span></span>
+                {picked.exchange && <span className="iv-exch">{picked.exchange}</span>}
               </div>
-              <Field id={`${ids}-units`} label="Units" error={errors.units}>
-                <input id={`${ids}-units`} inputMode="decimal" value={unitsVal} onChange={(e) => setUnits(e.target.value)} placeholder="e.g. 25" autoFocus />
-              </Field>
+              <TextField label="Units" value={unitsVal} onChange={setUnits} inputMode="decimal" placeholder="e.g. 25" error={errors.units} />
               <div className="iv-field-pair">
-                <Field id={`${ids}-cost`} label="Price paid per unit (AUD)" error={errors.unit_cost}>
-                  <input id={`${ids}-cost`} inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="e.g. 98.40" />
-                </Field>
-                <Field id={`${ids}-date`} label="Purchase date" error={errors.purchase_date}>
-                  <input id={`${ids}-date`} type="date" lang="en-AU" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
-                </Field>
+                <TextField label="Price paid per unit (AUD)" value={cost} onChange={setCost} inputMode="decimal" placeholder="e.g. 98.40" error={errors.unit_cost} />
+                <TextField label="Purchase date" type="date" value={date} onChange={setDate} error={errors.purchase_date} />
               </div>
-              <Field id={`${ids}-acct`} label="Account" error={errors.account_name}>
-                <select id={`${ids}-acct`} value={account} onChange={(e) => setAccount(e.target.value)}>
-                  {accounts.map((a) => <option key={a} value={a}>{a}</option>)}
-                  <option value={NEW_ACCOUNT}>New account…</option>
-                </select>
-              </Field>
+              <SelectField label="Account" value={account} onChange={setAccount} error={account === NEW_ACCOUNT ? undefined : errors.account_name}
+                placeholder="Choose an account"
+                options={[...accounts.map((a) => ({ value: a, label: a })), { value: NEW_ACCOUNT, label: "New account…" }]} />
               {account === NEW_ACCOUNT && (
-                <Field id={`${ids}-new`} label="Account name">
-                  <input id={`${ids}-new`} value={newAccount} onChange={(e) => setNewAccount(e.target.value)} placeholder="e.g. My brokerage account" maxLength={80} />
-                </Field>
+                <TextField label="Account name" value={newAccount} onChange={setNewAccount} placeholder="e.g. My share trading account" maxLength={80} error={errors.account_name} />
               )}
-              <Field id={`${ids}-kind`} label="Type">
-                <select id={`${ids}-kind`} value={kind} onChange={(e) => setKind(e.target.value as Holding["kind"])}>
-                  {(Object.keys(KIND_LABELS) as Holding["kind"][]).map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
-                </select>
-              </Field>
-              <p className="iv-hint">Where no live AUD price is available, HelloMaal values the holding at the price you paid.</p>
-              {formError && <p className="iv-error" role="alert">{formError}</p>}
-              <div className="iv-dialog-foot">
-                <button type="button" className="mh-btn-outline" onClick={onClose}>Cancel</button>
-                <button type="submit" className="mh-btn-ink" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+              {!editing && (
+                <SelectField label="Type" value={kind} onChange={(v) => setKind((v || "other") as Holding["kind"])}
+                  options={(Object.keys(KIND_LABELS) as Holding["kind"][]).map((k) => ({ value: k, label: KIND_LABELS[k] }))} />
+              )}
+              <p className="ac-foot">Where no live AUD price is available, HelloMaal values the holding at the price you paid.</p>
+              {formError && <p className="st-err" role="alert">{formError}</p>}
+              <div className="iv-dfoot">
+                <button type="button" className="ac-btn ac-btn--secondary" onClick={onClose}>Cancel</button>
+                <button type="submit" className="ac-btn" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
               </div>
             </form>
           )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
-  );
-}
-
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <div className="iv-field" data-error={error ? "true" : undefined}>
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {error && <p className="iv-field-err" role="alert">{error}</p>}
-    </div>
   );
 }

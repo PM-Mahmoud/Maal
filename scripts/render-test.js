@@ -39,7 +39,7 @@ const cases = {
   'auth-signup': { error: null, email: '', name: '', membership: require('../lib/membership') },
   'pricing': { user: null, membership: require('../lib/membership') },
   'about': { user: null },
-  'security': { user: null },
+  'security': { user: null, ...require('../lib/hellomaal-docs').securityLocals() },
   'ai-transparency': {},
   'contact': { user: null, success: false, name: '', email: '', message: '' },
   'terms': require('../lib/public-terms').termsLocals(''),

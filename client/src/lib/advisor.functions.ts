@@ -16,6 +16,8 @@ export type Message = {
   followUps?: string[];
   citations?: Citation[];
   rating?: FeedbackRating;
+  /** Insight card a sparkle chat started with (on the question). */
+  context?: { label: string; value?: string; note?: string };
 };
 
 export const DEFAULT_THREAD_TITLE = "New chat";
@@ -105,8 +107,12 @@ export type AdvisorReply = {
   followUps?: string[];
   citations?: Citation[];
   aborted?: boolean;
-  /** true when the reply is a usage-limit upgrade prompt (402), not an answer */
+  /** This month's allowance is used up (402 usage_limit): nothing was saved. */
   limited?: boolean;
+  /** The 14-day trial ended without a plan (402 with trialEnded). */
+  trialEnded?: boolean;
+  /** The answer could not be produced; nothing was saved, the member can try again. */
+  failed?: boolean;
   thread?: Thread;
   messageId?: string;
 };
@@ -148,12 +154,22 @@ async function readAdvisorStream(response: Response, onProgress?: (progress: Adv
   }
 }
 
+/**
+ * Ask HelloMaal AI and save the turn to the chat. `context` is the insight
+ * card a sparkle chat starts with; it is saved on the question so the chat
+ * shows it again later.
+ */
 export async function sendAdvisorMessage(
   data?: unknown,
-  opts?: { signal?: AbortSignal; history?: { role: string; content: string }[]; onProgress?: (progress: AdvisorProgress) => void },
+  opts?: {
+    signal?: AbortSignal;
+    history?: { role: string; content: string }[];
+    context?: { label: string; value?: string; note?: string } | null;
+    onProgress?: (progress: AdvisorProgress) => void;
+  },
 ): Promise<AdvisorReply> {
   const { threadId, content } = unwrapArg<{ threadId?: string; content?: string }>(data);
-  if (!threadId || !content) return { reply: "" };
+  if (!threadId || !content) return { reply: "", failed: true };
 
   let history = opts?.history;
   if (!history) {
@@ -178,30 +194,29 @@ export async function sendAdvisorMessage(
     if (response.status === 401) handleUnauthenticated();
 
     let answer: AdvisorAnswer;
-    let limited = false;
     if (response.ok && response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
       answer = await readAdvisorStream(response, opts?.onProgress);
     } else {
       const json = await response.json().catch(() => null);
-      limited = response.status === 402 && json?.code === "usage_limit";
-      if (limited) {
-        answer = { reply: `${json.error || "You’ve reached your advisor message limit."} You can upgrade at Plan & Usage in the sidebar.` };
-      } else if (response.ok && (legacy || json?.live === false) && typeof json?.reply === "string") {
-        answer = json;
-      } else {
-        throw new Error("Advisor reply unavailable");
+      if (response.status === 402 && json?.code === "usage_limit") {
+        return { reply: String(json.error || ""), limited: true, trialEnded: !!json.trialEnded };
       }
+      if (response.ok && (legacy || json?.live === false) && typeof json?.reply === "string") answer = json;
+      else return { reply: "", failed: true };
     }
 
     opts?.signal?.throwIfAborted();
     const { reply, widgets, followUps, citations } = answer;
-    const toStore: { role: "user" | "assistant"; content: string; meta?: unknown }[] = [{ role: "user", content }];
-    if (!limited) toStore.push({ role: "assistant", content: reply, meta: { widgets, followUps, citations } });
-    const saved = await persistTurn(threadId, toStore).catch(() => undefined);
-    return { reply, widgets, followUps, citations, limited, thread: saved?.thread, messageId: saved?.messageIds?.[1] };
+    const question: { role: "user"; content: string; meta?: unknown } = { role: "user", content };
+    if (opts?.context?.label) question.meta = { context: opts.context };
+    const saved = await persistTurn(threadId, [
+      question,
+      { role: "assistant", content: reply, meta: { widgets, followUps, citations } },
+    ]).catch(() => undefined);
+    return { reply, widgets, followUps, citations, thread: saved?.thread, messageId: saved?.messageIds?.[1] };
   } catch (error) {
     if (opts?.signal?.aborted || (error instanceof Error && error.name === "AbortError")) return { reply: "", aborted: true };
-    return { reply: "The advisor couldn’t finish your answer. Please try again." };
+    return { reply: "", failed: true };
   }
 }
 

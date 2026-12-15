@@ -101,7 +101,10 @@
     },
     "ess": {
       "maxDeferralYears": 15,
-      "upfrontReduction": { "amount": 1000, "maxAdjustedTaxableIncome": 180000 },
+      "upfrontReduction": {
+        "amount": 1000,
+        "maxAdjustedTaxableIncome": 180000
+      },
       "salarySacrificeDeferredCapPerYear": 5000,
       "maxEmployeeOwnershipRate": 0.1,
       "startup": {
@@ -244,7 +247,10 @@
     },
     "ess": {
       "maxDeferralYears": 15,
-      "upfrontReduction": { "amount": 1000, "maxAdjustedTaxableIncome": 180000 },
+      "upfrontReduction": {
+        "amount": 1000,
+        "maxAdjustedTaxableIncome": 180000
+      },
       "salarySacrificeDeferredCapPerYear": 5000,
       "maxEmployeeOwnershipRate": 0.1,
       "startup": {
@@ -280,7 +286,9 @@
         "asfaRetirementStandard: annual spending for homeowners aged 65-84 (ASFA Retirement Standard, June quarter 2025). Used as the Frugal (modest) and Reasonable (comfortable) lifestyle anchors.",
         "lifeExpectancy: ABS Life tables 2021-2023, life expectancy at birth. defaultPlanningAge is a HelloMaal planning horizon, not an ABS figure.",
         "assumptions: HelloMaal modelling assumptions, not legislated values. Inflation sits inside the RBA 2-3% target band; nominal returns are long-run illustrative rates. The engine converts them to real (today's dollars) rates.",
-        "stateRevenueOffices: transfer (stamp) duty calculators. HelloMaal does not estimate duty or LMI; the Buy a home event links to the state calculator instead."
+        "stateRevenueOffices: transfer (stamp) duty calculators, linked from the Buy a home event beside HelloMaal's own estimate (stampDuty). LMI is not estimated.",
+        "stampDuty (added 14 Dec 2026, Forecast code batch): general transfer duty on a home bought to live in, plus first home buyer relief for an established home. Rates read from each revenue office's site on 14 Dec 2026 (NSW 2026-27 table; VIC PPR + general; QLD home concession + first home concession; WA general + Perth metro first home owner rate from 7 May 2026; SA general; TAS general; ACT owner-occupier + Home Buyer Concession Scheme 2026-27; NT formula). NT formula and VIC general/first-home thresholds were not readable on the official pages and come from the published schedules as remembered: CONFIRM BEFORE LAUNCH. Rounding to each $100 and surcharges (foreign, premium over NSW threshold) are ignored. Estimates only.",
+        "superMinDrawdown: ATO standard minimum annual payment rates for account-based pensions (from 2023-24). educationCostGrowth and childCostPerYear are HelloMaal assumptions, not official figures: confirm a source before launch."
       ],
       "sources": [
         "https://www.servicesaustralia.gov.au/how-much-age-pension-you-can-get",
@@ -291,13 +299,23 @@
         "https://www.abs.gov.au/statistics/people/population/life-expectancy/latest-release",
         "https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/when-you-can-access-your-super",
         "https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/contributions-caps",
-        "https://www.rba.gov.au/inflation/inflation-target.html"
+        "https://www.rba.gov.au/inflation/inflation-target.html",
+        "https://www.revenue.nsw.gov.au/taxes-duties-levies-royalties/transfer-duty/understanding-transfer-duty/calculate-transfer-duty",
+        "https://www.revenue.nsw.gov.au/grants-schemes/assistance-scheme",
+        "https://www.sro.vic.gov.au/about-us/rates-and-statistics/current-rates/land-transfer-duty-principal-place-residence-current-rates",
+        "https://qro.qld.gov.au/duties/transfer-duty/calculate/concession-rates/",
+        "https://www.wa.gov.au/organisation/department-of-finance/transfer-duty-assessment",
+        "https://www.revenuesa.sa.gov.au/stamp-duty-land/rate-of-stamp-duty",
+        "https://www.sro.tas.gov.au/property-transfer-duties/rates-of-duty",
+        "https://www.revenue.act.gov.au/rates-and-property-charges/conveyance-duty-stamp-duty/conveyance-duty-for-non-commercial-property",
+        "https://www.revenue.act.gov.au/home-buyer-assistance/home-buyer-concession-scheme/about-the-home-buyer-concession-scheme",
+        "https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/retirement-income-streams/minimum-annual-payments-for-super-income-streams"
       ],
       "agePension": {
         "qualifyingAge": 67,
         "asAt": "2025-09-20",
         "maxFortnightlySingle": 1178.7,
-        "maxFortnightlyCoupleCombined": 1777.0,
+        "maxFortnightlyCoupleCombined": 1777,
         "assetsTest": {
           "singleHomeowner": 321500,
           "singleNonHomeowner": 579500,
@@ -359,7 +377,8 @@
         "otherDebtYears": 5,
         "homeOngoingCostPct": 0.01,
         "homeSellingCostPct": 0.02,
-        "lmiDepositThresholdPct": 0.2
+        "lmiDepositThresholdPct": 0.2,
+        "sellingCostPctDefault": 0.025
       },
       "stateRevenueOffices": {
         "NSW": "https://www.revenue.nsw.gov.au/taxes-duties-levies-royalties/transfer-duty",
@@ -370,7 +389,437 @@
         "TAS": "https://www.sro.tas.gov.au/property-transfer-duties",
         "ACT": "https://www.revenue.act.gov.au/duties/conveyance-duty",
         "NT": "https://treasury.nt.gov.au/dtf/territory-revenue-office/stamp-duty"
-      }
+      },
+      "stampDuty": {
+        "asAt": "2026-12-14",
+        "needsHumanReview": true,
+        "states": {
+          "NSW": {
+            "label": "Revenue NSW",
+            "brackets": [
+              {
+                "from": 0,
+                "base": 0,
+                "rate": 0.0125
+              },
+              {
+                "from": 18000,
+                "base": 225,
+                "rate": 0.015
+              },
+              {
+                "from": 38000,
+                "base": 525,
+                "rate": 0.0175
+              },
+              {
+                "from": 103000,
+                "base": 1662,
+                "rate": 0.035
+              },
+              {
+                "from": 387000,
+                "base": 11602,
+                "rate": 0.045
+              },
+              {
+                "from": 1290000,
+                "base": 52237,
+                "rate": 0.055
+              },
+              {
+                "from": 3870000,
+                "base": 194137,
+                "rate": 0.07
+              }
+            ],
+            "firstHome": {
+              "exemptUpTo": 800000,
+              "concessionUpTo": 1000000,
+              "method": "linear",
+              "text": "In NSW, first home buyers pay no transfer duty up to $800,000 and a reduced amount up to $1,000,000."
+            }
+          },
+          "VIC": {
+            "label": "State Revenue Office Victoria",
+            "brackets": [
+              {
+                "from": 0,
+                "base": 0,
+                "rate": 0.014
+              },
+              {
+                "from": 25000,
+                "base": 350,
+                "rate": 0.024
+              },
+              {
+                "from": 130000,
+                "base": 2870,
+                "rate": 0.06
+              },
+              {
+                "from": 960000,
+                "base": 0,
+                "rate": 0.055,
+                "flatOnTotal": true
+              },
+              {
+                "from": 2000000,
+                "base": 110000,
+                "rate": 0.065
+              }
+            ],
+            "homeBrackets": {
+              "upTo": 550000,
+              "brackets": [
+                {
+                  "from": 0,
+                  "base": 0,
+                  "rate": 0.014
+                },
+                {
+                  "from": 25000,
+                  "base": 350,
+                  "rate": 0.024
+                },
+                {
+                  "from": 130000,
+                  "base": 2870,
+                  "rate": 0.05
+                },
+                {
+                  "from": 440000,
+                  "base": 18370,
+                  "rate": 0.06
+                }
+              ]
+            },
+            "firstHome": {
+              "exemptUpTo": 600000,
+              "concessionUpTo": 750000,
+              "method": "linear",
+              "text": "In Victoria, first home buyers pay no duty up to $600,000 and a reduced amount up to $750,000."
+            }
+          },
+          "QLD": {
+            "label": "Queensland Revenue Office",
+            "brackets": [
+              {
+                "from": 0,
+                "base": 0,
+                "rate": 0.01
+              },
+              {
+                "from": 350000,
+                "base": 3500,
+                "rate": 0.035
+              },
+              {
+                "from": 540000,
+                "base": 10150,
+                "rate": 0.045
+              },
+              {
+                "from": 1000000,
+                "base": 30850,
+                "rate": 0.0575
+              }
+            ],
+            "firstHome": {
+              "method": "deduction",
+              "deductions": [
+                [
+                  710000,
+                  17350
+                ],
+                [
+                  720000,
+                  15615
+                ],
+                [
+                  730000,
+                  13880
+                ],
+                [
+                  740000,
+                  12145
+                ],
+                [
+                  750000,
+                  10410
+                ],
+                [
+                  760000,
+                  8675
+                ],
+                [
+                  770000,
+                  6940
+                ],
+                [
+                  780000,
+                  5205
+                ],
+                [
+                  790000,
+                  3470
+                ],
+                [
+                  800000,
+                  1735
+                ]
+              ],
+              "text": "In Queensland, the first home concession reduces duty on homes under $800,000 (a brand new home can be duty-free)."
+            }
+          },
+          "WA": {
+            "label": "RevenueWA",
+            "brackets": [
+              {
+                "from": 0,
+                "base": 0,
+                "rate": 0.019
+              },
+              {
+                "from": 120000,
+                "base": 2280,
+                "rate": 0.0285
+              },
+              {
+                "from": 150000,
+                "base": 3135,
+                "rate": 0.038
+              },
+              {
+                "from": 360000,
+                "base": 11115,
+                "rate": 0.0475
+              },
+              {
+                "from": 725000,
+                "base": 28453,
+                "rate": 0.0515
+              }
+            ],
+            "firstHome": {
+              "exemptUpTo": 600000,
+              "concessionUpTo": 800000,
+              "method": "rate",
+              "rate": 0.1615,
+              "text": "In WA (Perth and Peel), first home buyers pay no duty up to $600,000 and a reduced amount up to $800,000."
+            }
+          },
+          "SA": {
+            "label": "RevenueSA",
+            "brackets": [
+              {
+                "from": 0,
+                "base": 0,
+                "rate": 0.01
+              },
+              {
+                "from": 12000,
+                "base": 120,
+                "rate": 0.02
+              },
+              {
+                "from": 30000,
+                "base": 480,
+                "rate": 0.03
+              },
+              {
+                "from": 50000,
+                "base": 1080,
+                "rate": 0.035
+              },
+              {
+                "from": 100000,
+                "base": 2830,
+                "rate": 0.04
+              },
+              {
+                "from": 200000,
+                "base": 6830,
+                "rate": 0.0425
+              },
+              {
+                "from": 250000,
+                "base": 8955,
+                "rate": 0.0475
+              },
+              {
+                "from": 300000,
+                "base": 11330,
+                "rate": 0.05
+              },
+              {
+                "from": 500000,
+                "base": 21330,
+                "rate": 0.055
+              }
+            ],
+            "firstHome": {
+              "method": "none",
+              "text": "In SA, first home buyer stamp duty relief applies to new homes and vacant land, not established homes."
+            }
+          },
+          "TAS": {
+            "label": "State Revenue Office Tasmania",
+            "brackets": [
+              {
+                "from": 0,
+                "base": 50,
+                "rate": 0
+              },
+              {
+                "from": 3000,
+                "base": 50,
+                "rate": 0.0175
+              },
+              {
+                "from": 25000,
+                "base": 435,
+                "rate": 0.0225
+              },
+              {
+                "from": 75000,
+                "base": 1560,
+                "rate": 0.035
+              },
+              {
+                "from": 200000,
+                "base": 5935,
+                "rate": 0.04
+              },
+              {
+                "from": 375000,
+                "base": 12935,
+                "rate": 0.0425
+              },
+              {
+                "from": 725000,
+                "base": 27810,
+                "rate": 0.045
+              }
+            ],
+            "firstHome": {
+              "method": "none",
+              "text": "Tasmania's first home buyer duty relief for established homes applied to settlements up to 30 June 2026."
+            }
+          },
+          "ACT": {
+            "label": "ACT Revenue Office",
+            "brackets": [
+              {
+                "from": 0,
+                "base": 0,
+                "rate": 0.0028,
+                "flatOnTotal": true
+              },
+              {
+                "from": 260000,
+                "base": 728,
+                "rate": 0.022
+              },
+              {
+                "from": 300000,
+                "base": 1608,
+                "rate": 0.034
+              },
+              {
+                "from": 500000,
+                "base": 8408,
+                "rate": 0.0432
+              },
+              {
+                "from": 750000,
+                "base": 19208,
+                "rate": 0.059
+              },
+              {
+                "from": 1000000,
+                "base": 33958,
+                "rate": 0.064
+              },
+              {
+                "from": 1455000,
+                "base": 0,
+                "rate": 0.0454,
+                "flatOnTotal": true
+              }
+            ],
+            "firstHome": {
+              "method": "exempt",
+              "text": "In the ACT, eligible home buyers pay no conveyance duty under the Home Buyer Concession Scheme from 1 July 2026."
+            }
+          },
+          "NT": {
+            "label": "Territory Revenue Office",
+            "formula": {
+              "upTo": 525000,
+              "a": 0.06571441,
+              "b": 15
+            },
+            "brackets": [
+              {
+                "from": 525000,
+                "base": 0,
+                "rate": 0.0495,
+                "flatOnTotal": true
+              },
+              {
+                "from": 3000000,
+                "base": 0,
+                "rate": 0.0575,
+                "flatOnTotal": true
+              },
+              {
+                "from": 5000000,
+                "base": 0,
+                "rate": 0.0595,
+                "flatOnTotal": true
+              }
+            ],
+            "firstHome": {
+              "method": "none",
+              "text": "In the NT, duty relief for first home buyers is limited to new house and land packages."
+            }
+          }
+        }
+      },
+      "superMinDrawdown": [
+        [
+          0,
+          0.04
+        ],
+        [
+          65,
+          0.05
+        ],
+        [
+          75,
+          0.06
+        ],
+        [
+          80,
+          0.07
+        ],
+        [
+          85,
+          0.09
+        ],
+        [
+          90,
+          0.11
+        ],
+        [
+          95,
+          0.14
+        ]
+      ],
+      "educationCostGrowth": 0.045,
+      "childCostPerYear": 18000
     }
   }
 }

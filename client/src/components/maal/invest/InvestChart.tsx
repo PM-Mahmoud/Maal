@@ -104,8 +104,8 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
         style={{ position: "absolute", left: 0, top: 0, width: `calc(100% - ${AXIS_PX}px)`, height: H }}>
         <defs>
           <linearGradient id={`iv-fill-${gid}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--iv-line)" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="var(--iv-line)" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--mh-chart-fill)" />
+            <stop offset="100%" stopColor="var(--mh-chart-fill-end)" />
           </linearGradient>
         </defs>
         {(geo?.ticks || [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => ({ top: f * H, v: 0 }))).map((t, i) => (
@@ -135,10 +135,10 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
           ))}
         </div>
       )}
-      {geo && last && !tip && (
+      {geo && last && !tip && mode === "compare" && (
         <span className="iv-dot" aria-hidden style={{
-          left: `calc((100% - ${AXIS_PX}px) * ${geo.x(ts(last.date)) / W})`, top: flat ? H / 2 : geo.y(last.v),
-          background: mode === "value" ? "var(--iv-line)" : drawn[0].colour,
+          left: `calc((100% - ${AXIS_PX}px) * ${geo.x(ts(last.date)) / W})`, top: geo.y(last.v),
+          background: drawn[0].colour,
         }} />
       )}
       {tip && (

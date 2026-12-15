@@ -9,7 +9,7 @@
 //   POST   /v1/forecast/project            { settings, events } → projection (nothing saved)
 //   GET    /v1/forecast/scenarios/:id      → { scenario, projection }
 //   POST   /v1/forecast/scenarios          { name?, settings, events } → { scenario, projection }
-//   PUT    /v1/forecast/scenarios/:id      { name?, settings?, events? } → { scenario, projection }
+//   PUT    /v1/forecast/scenarios/:id      { name?, settings?, events?, isPrimary? } → { scenario, projection }
 //   DELETE /v1/forecast/scenarios/:id      → { ok }
 //   POST   /v1/forecast/summary            { settings, events } → { text, source } (metered AI; 402)
 
@@ -45,7 +45,7 @@ async function gateAdvisorUsage(req, res) {
   const p = planLimits.normalizePlan(plan);
   const deny = (used) => res.status(402).json({
     error: planLimits.upgradeMessage(plan, feature), code: 'usage_limit', trialEnded: p === 'free', upgrade: true,
-    upgradeUrl: '/app/billing', feature, plan: p, limit: p === 'member' ? null : limit, used: p === 'member' ? null : used,
+    upgradeUrl: '/app/settings/membership', feature, plan: p, limit: p === 'member' ? null : limit, used: p === 'member' ? null : used,
   });
   if (limit <= 0) { deny(0); return false; }
   try {
@@ -162,8 +162,10 @@ function createForecastRouter(overrides = {}) {
     if (Object.keys(p.errors).length) return badRequest(res, p.errors);
     try {
       const userId = req.session.userId;
-      const updated = await deps.db.updateScenario(userId, req.params.id, { name: p.name, settings: p.settings, events: p.events });
+      let updated = await deps.db.updateScenario(userId, req.params.id, { name: p.name, settings: p.settings, events: p.events });
       if (!updated) return res.status(404).json({ error: 'Scenario not found.' });
+      // "Set as default": only turning it on is meaningful (one default always exists).
+      if (req.body && req.body.isPrimary === true && !updated.isPrimary) updated = (await deps.db.setPrimary(userId, req.params.id)) || updated;
       const records = await deps.db.loadRecords(userId);
       res.json({ scenario: updated, projection: runStored(records, updated, asOf) });
     } catch (e) {

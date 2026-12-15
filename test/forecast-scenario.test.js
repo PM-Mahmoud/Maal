@@ -47,7 +47,7 @@ test('validateEvents normalises fields per type and rejects bad input', () => {
   const bad = s.validateEvents([{ type: 'rocket', year: 2030 }, { type: 'have_kid', year: 1990 }, { type: 'custom', year: 2030 }], { asOf: AS_OF });
   assert.ok(bad.errors[0].type);
   assert.ok(bad.errors[1].year);
-  assert.ok(bad.errors[1].monthlyCost);
+  assert.ok(bad.errors[1].costPerYear);
   assert.ok(bad.errors[2].amount);
   assert.ok(s.validateEvents(new Array(31).fill({ type: 'windfall', year: 2030, amount: 1 }), { asOf: AS_OF }).errors.list);
 });

@@ -89,6 +89,12 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   if (od.tax_residency || od.state) lines.push('- Tax: ' + [od.tax_residency, od.state].filter(Boolean).join(', '));
   if (od.risk_tolerance) lines.push('- Risk tolerance: ' + od.risk_tolerance + (od.experience ? ', ' + od.experience + ' investor' : ''));
   if (od.super_option) lines.push('- Super invested in: ' + od.super_option);
+  // Settings → Financial profile answers (lib/financial-profile.js).
+  const fpLines = require('../lib/financial-profile').promptLines(od);
+  if (fpLines.length) {
+    lines.push('From their financial profile (what they chose to share):');
+    lines.push(...fpLines);
+  }
   if (od.preferences) {
     lines.push('');
     lines.push('<user_preferences>');

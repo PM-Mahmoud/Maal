@@ -85,19 +85,29 @@ async function linkManualCashAccount(client, userId, transactionId, cashAccountI
 }
 
 // Transactions joined with their assigned category, newest first.
-async function getTransactionsWithCategory(userId, limit = 500) {
+// Options (Accounts page, Figma page 22):
+//   spendingOnly: leave out accounts the member turned "Include in spending" off for.
+//   account:      only this account's transactions (its key), excluded or not.
+const ACCOUNT_REF_SQL = "COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)";
+async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly = false, account = null } = {}) {
+  const { spendingExclusionSql } = require('../lib/account-settings');
+  const params = [userId, limit];
+  let filter = '';
+  if (account) { params.push(account); filter = `AND ${ACCOUNT_REF_SQL} = $3`; }
+  else if (spendingOnly) filter = spendingExclusionSql(ACCOUNT_REF_SQL);
   const r = await pool.query(
     `SELECT t.id, t.description, t.amount, t.status, t.post_date,
-            COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text) AS account_reference,
+            ${ACCOUNT_REF_SQL} AS account_reference,
             c.category_group, c.category, c.source AS category_source
        FROM transactions t
        LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
        LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
        LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
       WHERE t.user_id = $1
+        ${filter}
       ORDER BY t.post_date DESC NULLS LAST, t.id DESC
       LIMIT $2`,
-    [userId, limit]
+    params
   );
   return r.rows;
 }

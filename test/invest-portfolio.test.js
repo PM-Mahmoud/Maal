@@ -27,7 +27,9 @@ const db = {
   listManualAccountNames: async (userId) => { seen.push(['accounts', userId]); return ['CommSec']; },
   createManualHolding: async (userId, h, figures) => { created.push({ userId, h, figures }); return '99'; },
   deleteManualHolding: async (userId, id) => userId === 42 && id === '7',
+  updateManualHolding: async (userId, id, h, figures) => { updated.push({ userId, id, h, figures }); return true; },
 };
+const updated = [];
 const quoteCalls = [];
 const market = {
   BENCHMARKS: [{ key: 'sp500', label: 'S&P 500', symbol: 'SPY', tracks: 'S&P 500 (ETF proxy)' }, { key: 'au', label: 'Australian shares', symbol: 'EWA', tracks: 'x' }],
@@ -81,6 +83,7 @@ const svc = createInvestService({
   const hl = await svc.holdingsList(42);
   assert.equal(hl.holdings.find((h) => h.symbol === 'VAS.AX').metrics.pe, 18.2);
   assert.deepEqual(hl.manual_accounts, ['CommSec']);
+  assert.deepEqual(hl.holdings.map((h) => [h.id, h.editable]).sort(), [['7', true], ['8', false]]);
 
   // Benchmarks: portfolio rebased from snapshots, SPY rebased, missing EWA → null
   const b = await svc.benchmarks(42, { range: '1M' });
@@ -100,6 +103,28 @@ const svc = createInvestService({
   // No price and no cost → cannot value
   const unpriced = await svc.addManualHolding(42, { symbol: 'AAPL', units: 2, kind: 'stock' });
   assert.ok(unpriced.errors.unit_cost);
+
+  // Overview rows carry per-unit price and today's per-unit move (AUD):
+  // live VAS at $110 after +10% today moved $10 a unit, $100 across 10 units.
+  const lm = l.top_movers.find((m) => m.symbol === 'VAS.AX');
+  assert.equal(lm.price, 110);
+  assert.equal(lm.day_price_change, 10);
+  assert.equal(lm.day_change, 100);
+
+  // Edit a manual holding: listing kept, figures from the stored last price
+  const up = await svc.updateManualHolding(42, '7', { units: 12, unit_cost: 95, purchase_date: '2025-08-01', account_name: 'CommSec' });
+  assert.deepEqual(up, { id: '7', symbol: 'VAS.AX', value: 1200 });
+  assert.equal(updated[0].userId, 42);
+  assert.equal(updated[0].h.symbol, 'VAS.AX');
+  assert.equal(updated[0].h.kind, 'etf');
+  assert.equal(updated[0].figures.cost_whole, 1140);
+  const upBad = await svc.updateManualHolding(42, '7', { units: 0 });
+  assert.ok(upBad.errors.units);
+  const upFuture = await svc.updateManualHolding(42, '7', { units: 1, purchase_date: '2027-01-01' });
+  assert.ok(upFuture.errors.purchase_date);
+  // Provider (non-manual) rows and unknown ids cannot be edited
+  assert.equal(await svc.updateManualHolding(42, '8', { units: 1 }), null);
+  assert.equal(await svc.updateManualHolding(42, '404', { units: 1 }), null);
 
   // Delete is scoped by user
   assert.equal(await svc.deleteManualHolding(42, '7'), true);
@@ -122,6 +147,13 @@ const svc = createInvestService({
     assert.equal(r2.status, 400);
     assert.ok((await r2.json()).fields.symbol);
     assert.equal((await fetch(`${base}/holdings/abc`, { method: 'DELETE', headers: { 'x-user': '42' } })).status, 400);
+    const put = (id, body) => fetch(`${base}/holdings/${id}`, { method: 'PUT', headers: { 'x-user': '42', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal((await put('abc', { units: 1 })).status, 400);
+    assert.equal((await put('8', { units: 1 })).status, 404);
+    const p1 = await put('7', { units: -2 });
+    assert.equal(p1.status, 400);
+    assert.ok((await p1.json()).fields.units);
+    assert.equal((await put('7', { units: 3, unit_cost: 90 })).status, 200);
     assert.equal((await fetch(`${base}/holdings/7`, { method: 'DELETE', headers: { 'x-user': '43' } })).status, 404);
     assert.equal((await fetch(`${base}/holdings/7`, { method: 'DELETE', headers: { 'x-user': '42' } })).status, 200);
   } finally {

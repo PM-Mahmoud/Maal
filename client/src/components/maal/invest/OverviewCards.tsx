@@ -1,151 +1,160 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus } from "lucide-react";
+import { Bitcoin, Building2, ChartPie, ChevronRight, Gauge, Landmark, Layers, Shapes, type LucideIcon } from "lucide-react";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
-import { HoldingLogo } from "./HoldingLogo";
-import { aud, audCents, displaySymbol, pct, tone, auDate } from "./format";
-import type { Overview, SlimHolding } from "./api";
+import { HoldingLogo, PctPill } from "./ui";
+import { aud, audCents, auDate, displaySymbol, signedCents, tone, unitPrice } from "./format";
+import type { Holding, Overview, SlimHolding } from "./api";
 
-function PctPill({ value }: { value: number | null }) {
-  const t = tone(value);
-  return (
-    <span className="iv-pill" data-tone={t}>
-      {pct(value === null ? null : Math.abs(value))}
-      {t === "up" && <ArrowUpRight aria-hidden />}{t === "down" && <ArrowDownRight aria-hidden />}
-      <span className="sr-only">{t === "down" ? " down" : t === "up" ? " up" : ""} today</span>
-    </span>
-  );
-}
-
-function HoldingName({ h }: { h: SlimHolding }) {
+function NameCell({ h }: { h: SlimHolding }) {
+  const sym = displaySymbol(h.symbol);
   return (
     <span className="iv-hname">
-      <HoldingLogo symbol={h.symbol} kind={h.kind} institution={h.institution} size={26} />
-      <span className="iv-hname-text">
-        <b>{displaySymbol(h.symbol) || h.name}</b>
-        {h.symbol && <span className="mh-muted"> · {h.name}</span>}
-      </span>
+      <HoldingLogo symbol={h.symbol} kind={h.kind} name={h.name} size={26} />
+      {h.symbol ? (
+        <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-sym">{sym}</Link>
+      ) : <span className="iv-sym">{h.name}</span>}
     </span>
   );
 }
 
-/** Mini sparkline from a day move only: flat then a step (no fabricated history). */
-function MoveMark({ value }: { value: number | null }) {
-  if (value === null) return null;
-  const up = value >= 0;
-  const d = up ? "M0,14 L44,14 L52,13 L56,4" : "M0,4 L44,4 L52,5 L56,14";
+/**
+ * Holdings card (Figma 172:12501): today's top movers with share price,
+ * per-share move, balance and balance change. Share prices and moves are
+ * public data and stay visible in privacy mode; balances blur.
+ */
+export function TopMoversCard({ data }: { data: Overview }) {
+  const movers = data.top_movers.length > 0;
+  const rows = movers ? data.top_movers : data.largest;
   return (
-    <svg width="56" height="18" viewBox="0 0 56 18" aria-hidden className="iv-move">
-      <path d={d} fill="none" stroke={up ? "var(--mh-good)" : "var(--mh-bad)"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-/** Holdings card (HEL-142): top movers today and largest holdings by value. */
-export function HoldingsSummaryCard({ data, onAdd }: { data: Overview; onAdd: () => void }) {
-  return (
-    <HomeCard label="Holdings" to="/app/invest/holdings" labelId="iv-holdings-label"
-      actions={<>
-        <button type="button" className="iv-icon-btn iv-icon-btn--line" onClick={onAdd} aria-label="Add a holding" title="Add a holding"><Plus aria-hidden /></button>
-        <AskSparkButton label="Ask HelloMaal about your holdings" question="Which of my holdings moved the most today, and what might explain it?" />
-      </>}>
-      <div className="iv-pair">
-        <div className="iv-sub">
-          <p className="iv-sub-head">Top movers today</p>
-          {data.top_movers.length ? (
-            <ul className="iv-list">
-              {data.top_movers.map((h) => (
-                <li key={h.id}>
-                  <HoldingName h={h} />
-                  <MoveMark value={h.day_change_pct} />
-                  <PctPill value={h.day_change_pct} />
-                </li>
-              ))}
-            </ul>
-          ) : <p className="mh-empty">Daily moves appear for listed holdings with a live price.</p>}
-        </div>
-        <div className="iv-sub">
-          <p className="iv-sub-head">Total value</p>
-          <ul className="iv-list">
-            {data.largest.map((h) => (
-              <li key={h.id}>
-                <HoldingName h={h} />
-                <span className="iv-list-amt mh-amount">{audCents(h.value)}</span>
-              </li>
+    <HomeCard label="Holdings" to="/app/invest/holdings" labelId="iv-holdings-label" className="iv-movers"
+      actions={<AskSparkButton label="Ask HelloMaal about your holdings" question="Which of my holdings moved the most today, and what might explain it?" />}>
+      <div className="iv-scroll">
+        <table className="iv-table iv-table--movers">
+          <thead>
+            <tr>
+              <th scope="col">{movers ? "Top movers" : "Largest"}</th>
+              <th scope="col" className="iv-c-name">Name</th>
+              <th scope="col" className="iv-r">Share price</th>
+              <th scope="col" className="iv-r">Price change</th>
+              <th scope="col" className="iv-r iv-c-wide">Total balance</th>
+              <th scope="col" className="iv-r iv-c-wide">Balance change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((h) => (
+              <tr key={h.id}>
+                <th scope="row"><NameCell h={h} /></th>
+                <td className="iv-c-name iv-muted-cell"><span className="iv-clip">{h.name}</span></td>
+                <td className="iv-r">{unitPrice(h.price)}</td>
+                <td className="iv-r">
+                  <span className="iv-move">
+                    {h.day_price_change !== null && <span data-tone={tone(h.day_price_change)}>{signedCents(h.day_price_change)}</span>}
+                    <PctPill value={h.day_change_pct} suffix="today" />
+                  </span>
+                </td>
+                <td className="iv-r iv-c-wide"><span className="mh-amount">{audCents(h.value)}</span></td>
+                <td className="iv-r iv-c-wide">
+                  {h.day_change === null ? "–" : <span className="mh-amount" data-tone={tone(h.day_change)}>{signedCents(h.day_change)}</span>}
+                </td>
+              </tr>
             ))}
-          </ul>
-        </div>
+          </tbody>
+        </table>
       </div>
-      <Link to="/app/invest/holdings" className="iv-more">See all holdings <ChevronRight aria-hidden /></Link>
+      {!movers && <p className="iv-note">Daily moves show for listed holdings with a price today. Turn on the live balance estimate to fetch them.</p>}
     </HomeCard>
   );
 }
 
-/** Allocation & risk card (HEL-142): asset class bar + tiles, and the saved risk profile. */
-export function AllocationCard({ data }: { data: Overview }) {
-  const [tab, setTab] = useState<"allocation" | "risk">("allocation");
+const CLASS_ICON: Record<Holding["kind"], LucideIcon> = {
+  etf: Layers, crypto: Bitcoin, stock: Building2, managed_fund: Landmark, other: Shapes,
+};
+
+/** Slice-and-dice tiles: the largest class takes a column, the rest stack beside it. Decorative. */
+function Treemap({ items }: { items: Overview["allocation"] }) {
+  if (!items.length) return null;
+  const [first, ...rest] = items;
+  const restTotal = rest.reduce((a, b) => a + b.pct, 0) || 1;
+  const width = rest.length ? Math.min(72, Math.max(34, first.pct)) : 100;
   return (
-    <HomeCard label="Allocation & risk" labelId="iv-alloc-label"
-      actions={<AskSparkButton label="Ask HelloMaal about your allocation" question="How is my investment portfolio split across asset classes, and how does that compare with my risk profile?" />}>
-      <div className="iv-tabs" role="tablist" aria-label="Allocation and risk">
-        <button type="button" role="tab" id="iv-tab-alloc" aria-controls="iv-panel-alloc" aria-selected={tab === "allocation"} onClick={() => setTab("allocation")}>Asset allocation</button>
-        <button type="button" role="tab" id="iv-tab-risk" aria-controls="iv-panel-risk" aria-selected={tab === "risk"} onClick={() => setTab("risk")}>Risk assessment</button>
+    <div className="iv-treemap" aria-hidden>
+      <div className="iv-tm" data-kind={first.key} style={{ flexBasis: `${width}%` }}>
+        <b>{first.pct.toFixed(1)}%</b><span>{first.label}</span>
       </div>
-      {tab === "allocation" ? (
-        <div role="tabpanel" id="iv-panel-alloc" aria-labelledby="iv-tab-alloc">
-          <div className="iv-stack" aria-hidden>
-            {data.allocation.map((a) => (
-              <i key={a.key} style={{ width: `${a.pct}%`, background: `var(--iv-c-${a.key})` }} />
-            ))}
-          </div>
-          <ul className="iv-tiles">
-            {data.allocation.map((a) => (
-              <li key={a.key} className="iv-tile">
-                <span className="iv-tile-row">
-                  <span><i className="iv-key" style={{ background: `var(--iv-c-${a.key})` }} aria-hidden />{a.label}</span>
-                  <b className="mh-amount">{aud(a.value)}</b>
-                </span>
-                <span className="iv-tile-row mh-small">
-                  <span className="mh-muted">{a.pct.toFixed(1)}%</span>
-                  {a.return_pct !== null && <span data-tone={tone(a.return_pct)} className="iv-ret">{pct(a.return_pct, true)}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <div role="tabpanel" id="iv-panel-risk" aria-labelledby="iv-tab-risk" className="iv-risk">
-          {data.risk ? (
-            <>
-              <p className="iv-risk-band">{data.risk.label || data.risk.profile}</p>
-              {data.risk.summary && <p className="mh-muted">{data.risk.summary}</p>}
-              <RiskScale profile={data.risk.profile} />
-              <p className="mh-small mh-muted">
-                This is how you described your comfort with ups and downs{data.risk.taken_at ? ` on ${auDate(data.risk.taken_at)}` : ""}. It is a description of your answers, not a recommendation.
-              </p>
-              <Link to="/app/settings/risk-profile" className="mh-btn-outline">Retake the assessment</Link>
-            </>
-          ) : (
-            <>
-              <p className="mh-muted">See how comfortable you are with investment ups and downs, described in plain language.</p>
-              <Link to="/app/settings/risk-profile" className="mh-btn-ink">Take the risk assessment</Link>
-            </>
-          )}
+      {rest.length > 0 && (
+        <div className="iv-tm-stack">
+          {rest.map((a) => (
+            <div key={a.key} className="iv-tm" data-kind={a.key} style={{ "--grow": Math.max(0.22, a.pct / restTotal) } as CSSProperties}>
+              <b>{a.pct.toFixed(1)}%</b><span>{a.label}</span>
+            </div>
+          ))}
         </div>
       )}
-    </HomeCard>
+    </div>
   );
 }
 
 const BANDS = ["conservative", "balanced", "growth", "high-growth"];
 const BAND_LABELS = ["Conservative", "Balanced", "Growth", "High growth"];
-function RiskScale({ profile }: { profile: string }) {
-  const at = BANDS.indexOf(profile);
+
+/** Allocation & risk card (Figma 172:12501): treemap + class list, or the saved risk profile. */
+export function AllocationCard({ data }: { data: Overview }) {
+  const [tab, setTab] = useState<"allocation" | "risk">("allocation");
   return (
-    <ol className="iv-scale" aria-label="Risk bands">
-      {BAND_LABELS.map((l, i) => (
-        <li key={l} data-on={i === at ? "true" : undefined} aria-current={i === at ? "true" : undefined}>{l}</li>
-      ))}
-    </ol>
+    <HomeCard label="Allocation & risk" labelId="iv-alloc-label" className="iv-alloc"
+      actions={<>
+        <div className="iv-seg" role="group" aria-label="Allocation or risk">
+          <button type="button" aria-pressed={tab === "allocation"} onClick={() => setTab("allocation")} aria-label="Asset allocation" title="Asset allocation"><ChartPie aria-hidden /></button>
+          <button type="button" aria-pressed={tab === "risk"} onClick={() => setTab("risk")} aria-label="Risk profile" title="Risk profile"><Gauge aria-hidden /></button>
+        </div>
+        <AskSparkButton label="Ask HelloMaal about your allocation" question="How is my investment portfolio split across asset classes, and how does that compare with my risk profile?" />
+      </>}>
+      {tab === "allocation" ? (
+        <>
+          <Treemap items={data.allocation} />
+          <ul className="iv-classes">
+            <li className="iv-classes-total"><span>Total assets</span><b className="mh-amount">{aud(data.total)}</b></li>
+            {data.allocation.map((a) => {
+              const Icon = CLASS_ICON[a.key as Holding["kind"]] || Shapes;
+              return (
+                <li key={a.key}>
+                  <Link to="/app/invest/holdings" search={{ type: a.key as Holding["kind"] }} className="iv-class-row">
+                    <span className="iv-tile iv-tile--sm" aria-hidden><Icon aria-hidden /></span>
+                    <span className="iv-class-name">{a.label}</span>
+                    <span className="mh-amount iv-class-amt">{aud(a.value)}</span>
+                    <span className="iv-class-pct">{a.pct.toFixed(1)}%</span>
+                    <ChevronRight className="iv-chev" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <div className="iv-risk">
+          {data.risk ? (
+            <>
+              <p className="iv-risk-band">{data.risk.label || data.risk.profile}</p>
+              {data.risk.summary && <p className="iv-muted">{data.risk.summary}</p>}
+              <ol className="iv-scale" aria-label="Risk bands">
+                {BAND_LABELS.map((l, i) => (
+                  <li key={l} data-on={BANDS[i] === data.risk!.profile ? "true" : undefined} aria-current={BANDS[i] === data.risk!.profile ? "true" : undefined}>{l}</li>
+                ))}
+              </ol>
+              <p className="iv-note">
+                This describes your answers to the risk questions{data.risk.taken_at ? ` on ${auDate(data.risk.taken_at)}` : ""}. It is not a recommendation.
+              </p>
+              <Link to="/app/settings/financial-profile" search={{ section: "risk" }} className="hp-btn">Retake the questions</Link>
+            </>
+          ) : (
+            <>
+              <p className="iv-muted">See how comfortable you are with investment ups and downs, described in plain language.</p>
+              <Link to="/app/settings/financial-profile" search={{ section: "risk" }} className="hp-btn hp-btn--ink">Answer the risk questions</Link>
+            </>
+          )}
+        </div>
+      )}
+    </HomeCard>
   );
 }

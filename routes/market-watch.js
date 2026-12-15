@@ -42,6 +42,7 @@ const SECTORS = [
 const COINS = [
   { symbol: 'BTC', name: 'Bitcoin', pair: 'BINANCE:BTCUSDT' },
   { symbol: 'ETH', name: 'Ethereum', pair: 'BINANCE:ETHUSDT' },
+  { symbol: 'XRP', name: 'XRP', pair: 'BINANCE:XRPUSDT' },
   { symbol: 'SOL', name: 'Solana', pair: 'BINANCE:SOLUSDT' },
 ];
 

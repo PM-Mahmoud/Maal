@@ -4,13 +4,13 @@ import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { signedCents } from "@/components/maal/home/format";
 import type { CategoryGroup } from "@/lib/transactions-depth.functions";
 import { countsAsSpend, isIncome } from "../../../../../../shared/spending-overview.mjs";
-import { accountKey, amountOf, dayLabel, dayOf, groupByDay, groupOf, isHidden, isReviewed, type SortKey } from "../../../../../../shared/transactions-list.mjs";
+import { accountKey, amountOf, dayOf, groupOf, isHidden, isReviewed, type SortKey } from "../../../../../../shared/transactions-list.mjs";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
 import { iconForGroup } from "../overview/categoryIcons";
 import { catVars } from "../categoryColour";
 import { describeAccount, type AccountInfo, type Txn } from "./useTransactionsData";
 
-const PAGE = 100;
+const PAGE = 25;
 
 function shortDay(iso: string | null) {
   if (!iso) return "";
@@ -30,12 +30,12 @@ export function longDate(iso: string | null) {
  * Clicking a row opens the Transaction detail drawer (built by the detail part).
  * The category chip is the existing quick re-categorise control.
  *
- * HEL-206: sorted by date, rows sit under day headers with the day's net
- * (shared/transactions-list.mjs groupByDay). Each row has a checkbox, the
- * header a select-all for the rows shown; Space on a row's name toggles it.
+ * Stage 3 (Figma 140:651): one flat list. HEL-206 multi-select: in select
+ * mode (More › Select transactions) each row has a checkbox, the header a
+ * select-all for the rows shown; Space on a row's name toggles it.
  */
 export function TransactionsTable({
-  rows, accounts, groups, sort, onSort, onCategory, query, selected, onToggle, onToggleMany,
+  rows, accounts, groups, sort, onSort, onCategory, query, selected, onToggle, onToggleMany, selectable = false,
 }: {
   rows: Txn[];
   accounts: Map<string, AccountInfo>;
@@ -47,12 +47,13 @@ export function TransactionsTable({
   selected: Set<string>;
   onToggle: (id: string) => void;
   onToggleMany: (ids: string[], on: boolean) => void;
+  selectable?: boolean;
 }) {
   const [limit, setLimit] = useState(PAGE);
   const shown = rows.slice(0, limit);
-  const byDay = sort.key === "date";
-  const sections = byDay ? groupByDay(shown, rows) : [{ day: null, net: 0, rows: shown }];
-  const thisYear = new Date().getFullYear();
+  // Figma 140:651 is a flat list (no day headers).
+  const byDay = false;
+  const sections = [{ day: null as string | null, net: 0, rows: shown }];
   const shownIds = shown.map((t) => String(t.id));
   const nSel = shownIds.filter((id) => selected.has(id)).length;
   const all = nSel > 0 && nSel === shownIds.length;
@@ -79,16 +80,15 @@ export function TransactionsTable({
 
   return (
     <>
-      <label className="tx-selectall-m">{selectAll}<span>{nSel ? `${nSel.toLocaleString("en-AU")} selected` : "Select all"}</span></label>
-      <table className="tx-table" data-grouped={byDay}>
+      {selectable && <label className="tx-selectall-m">{selectAll}<span>{nSel ? `${nSel.toLocaleString("en-AU")} selected` : "Select all"}</span></label>}
+      <table className="tx-table" data-grouped={byDay} data-selectable={selectable}>
         <caption className="sr-only">
-          Transactions{query ? ` matching “${query}”` : ""}{byDay ? ", grouped by day" : ""}. Select a transaction to see its details;
-          press Space on its name to select it for bulk editing.
+          Transactions{query ? ` matching “${query}”` : ""}. Select a transaction to see its details{selectable ? "; press Space on its name to select it for bulk editing" : ""}.
         </caption>
         <thead>
           <tr>
-            <th scope="col" className="tx-col-sel">{selectAll}</th>
-            {head("merchant", "Merchant / description", "tx-col-name")}
+            {selectable && <th scope="col" className="tx-col-sel">{selectAll}</th>}
+            {head("merchant", "Merchant or description", "tx-col-name")}
             {head("category", "Category", "tx-col-cat")}
             {head(null, "Account", "tx-col-acct")}
             {head("date", "Date", "tx-col-date")}
@@ -97,14 +97,6 @@ export function TransactionsTable({
         </thead>
         {sections.map((sec) => (
         <tbody key={sec.day ?? "all"}>
-          {byDay && (
-            <tr className="tx-day">
-              <th scope="rowgroup" colSpan={6}>
-                <span>{dayLabel(sec.day, thisYear)}</span>
-                <span className="tx-day-net mh-amount">{signedCents(sec.net).replace(/^-/, "−")}</span>
-              </th>
-            </tr>
-          )}
           {sec.rows.map((t) => {
             const amt = amountOf(t);
             const group = groupOf(t);
@@ -117,14 +109,16 @@ export function TransactionsTable({
             const id = String(t.id);
             const isSel = selected.has(id);
             const onKey = (e: KeyboardEvent) => {
-              if (e.key === " ") { e.preventDefault(); onToggle(id); }
+              if (selectable && e.key === " ") { e.preventDefault(); onToggle(id); }
             };
             return (
               <tr key={t.id} className="tx-tr" data-muted={!counted} data-selected={isSel} onClick={open}>
+                {selectable && (
                 <td className="tx-col-sel" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" className="tx-rowcheck" checked={isSel} onChange={() => onToggle(id)}
                     aria-label={`Select ${name}, ${signedCents(amt)}, ${longDate(dayOf(t))}`} />
                 </td>
+                )}
                 <td className="tx-col-name">
                   <span className="tx-mobile-icon cat-chip" style={catVars(group, groups)} aria-hidden><Icon /></span>
                   <button type="button" className="tx-name-btn" onClick={(e) => { e.stopPropagation(); open(); }} onKeyDown={onKey}
@@ -186,12 +180,10 @@ export function TransactionsTable({
         </tbody>
         ))}
       </table>
-      {rows.length > limit && (
-        <div className="tx-more">
-          <span className="tx-muted tx-small">Showing {limit.toLocaleString("en-AU")} of {rows.length.toLocaleString("en-AU")}</span>
-          <button type="button" className="mh-btn-outline" onClick={() => setLimit((l) => l + PAGE)}>Show more</button>
-        </div>
-      )}
+      <p className="tx-more tx-muted tx-small">
+        Showing {shown.length.toLocaleString("en-AU")} of {rows.length.toLocaleString("en-AU")}
+        {rows.length > limit && <> · <button type="button" className="tx-link" onClick={() => setLimit((l) => l + PAGE)}>Load more</button></>}
+      </p>
     </>
   );
 }

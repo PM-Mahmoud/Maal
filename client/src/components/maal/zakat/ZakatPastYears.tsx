@@ -4,7 +4,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import { Bell, BellOff, CalendarDays, ChevronLeft, EllipsisVertical, Lock, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/maal/page/PageHeader";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { deleteRecord, listRecords, updateRecord, type ZakatRecord } from "./api";
 import { aud, niceDate } from "./format";
 import "./zakat.css";
