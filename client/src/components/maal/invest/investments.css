@@ -283,7 +283,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 .iv-select select:hover { background: var(--mh-hover); }
 .iv-select > svg { position: absolute; right: 10px; width: 16px; height: 16px; color: var(--mh-ink); pointer-events: none; }
 .iv-search { display: inline-flex; align-items: center; gap: 8px; height: 36px; width: clamp(160px, 18cqi, 220px); padding: 0 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card); }
-.iv-search:focus-within { border-color: var(--mh-focus); box-shadow: 0 0 0 1px var(--mh-focus); }
+.iv-search:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .iv-search svg { width: 16px; height: 16px; color: var(--mh-muted); flex: none; }
 .iv-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; line-height: 20px; color: var(--mh-ink); }
 .iv-search input::placeholder { color: var(--mh-muted); }
