@@ -158,6 +158,25 @@ test('the per-recipient throttle still caps confirm emails, without rotating the
   assert.equal(rows[0].confirm_token_hash, hashToken(lastSent));
 });
 
+test('both public email flows count Gmail aliases together and send to the submitted addresses', async () => {
+  const join = handler(waitlistRouter, 'post', '/');
+  const save = handler(scoreRouter, 'post', '/save');
+  const addresses = ['alias.check+first@gmail.com', 'aliascheck+second@googlemail.com', 'aliascheck@gmail.com'];
+
+  for (const email of addresses) {
+    assert.equal((await call(join, { body: { email, consent: true } })).json.ok, true);
+  }
+  await flush();
+  assert.deepEqual(sent.confirm.map(({ to }) => to), addresses.slice(0, 2));
+  assert.equal(rows.find((row) => row.email === addresses[2]).confirm_token_hash, null);
+
+  for (const [i, email] of addresses.entries()) {
+    const result = await call(save, { body: scoreBody({ email }) });
+    assert.equal(result.json.emailed, i < 2);
+  }
+  assert.deepEqual(sent.score.map(({ to }) => to), addresses.slice(0, 2));
+});
+
 test('an already confirmed address gets the identical response and no email', async () => {
   const post = handler(waitlistRouter, 'post', '/');
   const first = await call(post, { body: { email: 'new7@example.com', consent: true } });
