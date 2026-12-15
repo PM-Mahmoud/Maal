@@ -1,8 +1,7 @@
 'use strict';
 // services/referrals.js — referral flow glue: invites, sign-ups, payments and
 // the Stripe renewal reward. Rules live in lib/referrals.js; queries in
-// db/referrals.js. Nothing here ever blocks a sign-up or a payment: failures
-// are logged and the main flow continues.
+// db/referrals.js. Optional attribution and payment rewards are best effort.
 
 const { safeError } = require('../lib/safe-log');
 const rules = require('../lib/referrals');
@@ -20,14 +19,14 @@ async function validInvite(rawCode, newEmail) {
   return row;
 }
 
-/** After an account is created: link it to whoever referred it. */
+/** Best-effort attribution for a signup that did not require a referral. */
 async function onSignup(req, newUser) {
   const raw = req.session && req.session.referralCode;
   if (!raw || !newUser) return;
   try {
     const row = await validInvite(raw, newUser.email);
     if (row && Number(row.user_id) !== Number(newUser.id)) {
-      // False when the code filled up between the gate check and now: the
+      // False when the code filled up before attribution: the
       // account exists but is not credited to (or counted against) this code.
       await db.recordSignup(row.user_id, newUser.id, row.code);
     }
