@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/ellipsis-vertical-CsZiB_hy.js
 import{c}from"./index-DiY0XwDD.js";/**
+========
+import{c}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/ellipsis-vertical-xNL8MgSI.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

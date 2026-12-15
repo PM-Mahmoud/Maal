@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/briefcase-business-C3UsieLP.js
 import{c as e}from"./index-DiY0XwDD.js";/**
+========
+import{c as e}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/briefcase-business-CEJLSkql.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

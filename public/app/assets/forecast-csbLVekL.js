@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/forecast-csbLVekL.js
 var s=Object.defineProperty;var i=(e,t,a)=>t in e?s(e,t,{enumerable:!0,configurable:!0,writable:!0,value:a}):e[t]=a;var c=(e,t,a)=>i(e,typeof t!="symbol"?t+"":t,a);import{c as d}from"./index-DiY0XwDD.js";import{u}from"./usage-limit-GcW5Jx-N.js";/**
+========
+var s=Object.defineProperty;var i=(e,t,a)=>t in e?s(e,t,{enumerable:!0,configurable:!0,writable:!0,value:a}):e[t]=a;var c=(e,t,a)=>i(e,typeof t!="symbol"?t+"":t,a);import{c as d}from"./index-BT-WqNGW.js";import{u}from"./usage-limit-GcW5Jx-N.js";/**
+>>>>>>>> origin/main:public/app/assets/forecast-B7qZAAdB.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

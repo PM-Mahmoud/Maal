@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/user-round-DJ4ViE7P.js
 import{c}from"./index-DiY0XwDD.js";/**
+========
+import{c}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/user-round-B8JWx61c.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

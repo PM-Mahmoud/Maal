@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/thumbs-up-Dx84lCkI.js
 import{c as a}from"./index-DiY0XwDD.js";/**
+========
+import{c as a}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/thumbs-up-CTsL-9Oj.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

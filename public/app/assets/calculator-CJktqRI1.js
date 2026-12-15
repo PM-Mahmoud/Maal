@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/calculator-CJktqRI1.js
 import{c as e}from"./index-DiY0XwDD.js";/**
+========
+import{c as e}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/calculator-Bv8pAsYJ.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

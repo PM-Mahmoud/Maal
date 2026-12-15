@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/settings-CCvMWs_N.js
 import{c as a}from"./index-DiY0XwDD.js";/**
+========
+import{c as a}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/settings-1I3s7VQc.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

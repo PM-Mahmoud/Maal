@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/account-detail-BNGQ2uzD.js
 import{c as o}from"./index-DiY0XwDD.js";import{s as u,b as l}from"./home-accounts-DhaD2DdA.js";/**
+========
+import{c as o}from"./index-BT-WqNGW.js";import{s as u,b as l}from"./home-accounts-DhaD2DdA.js";/**
+>>>>>>>> origin/main:public/app/assets/account-detail-DNl7hfZ4.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

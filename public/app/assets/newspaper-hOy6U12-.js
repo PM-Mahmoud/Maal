@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/newspaper-hOy6U12-.js
 import{c as e}from"./index-DiY0XwDD.js";/**
+========
+import{c as e}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/newspaper-Bnc8l-89.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

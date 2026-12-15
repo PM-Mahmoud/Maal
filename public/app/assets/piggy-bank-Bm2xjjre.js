@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/piggy-bank-Bm2xjjre.js
 import{c as a}from"./index-DiY0XwDD.js";/**
+========
+import{c as a}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/piggy-bank-CsSBtHxs.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

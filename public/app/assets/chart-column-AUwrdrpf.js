@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/chart-column-AUwrdrpf.js
 import{c as t}from"./index-DiY0XwDD.js";/**
+========
+import{c as t}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/chart-column-CPqaR33O.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

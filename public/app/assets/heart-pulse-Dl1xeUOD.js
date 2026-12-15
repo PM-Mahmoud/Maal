@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/heart-pulse-Dl1xeUOD.js
 import{c}from"./index-DiY0XwDD.js";/**
+========
+import{c}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/heart-pulse-C_jn1-9D.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

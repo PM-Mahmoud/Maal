@@ -35,7 +35,13 @@ test('remote migration options require verified TLS on the effective pg target',
     'sslmode=disable', 'sslmode=no-verify', 'ssl=0', 'ssl=no-verify',
     'uselibpqcompat=true&sslmode=require', 'uselibpqcompat=true&sslmode=prefer',
   ]) {
-    assert.throws(() => migrationPoolOptions(url + '&' + params, env), /require verified TLS/);
+    // Insecure URL settings are ignored, never honoured and never fatal.
+    const warnings = [];
+    const forced = new Client(migrationPoolOptions(url + '&' + params, env, (m) => warnings.push(m)));
+    assert.deepEqual(forced.ssl, { rejectUnauthorized: true, ca: 'test CA' }, params);
+    assert.equal(forced.host, 'db.example.test');
+    assert.equal(warnings.length, 1, params);
+    assert.match(warnings[0], /verified TLS/);
   }
 });
 
@@ -45,13 +51,14 @@ test('loopback and opted-in local Compose migrations still allow plaintext', () 
     const url = `postgres://owner@${host}/maal?sslmode=disable`;
     assert.equal(new Client(migrationPoolOptions(url, env)).ssl, false);
   }
-  assert.throws(() => migrationPoolOptions('postgres://owner@db/maal?sslmode=disable',
-    { ...env, NODE_ENV: 'production' }), /require verified TLS/);
-  assert.throws(() => migrationPoolOptions('postgres://owner@db/maal?sslmode=disable',
-    { NODE_ENV: 'development' }), /require verified TLS/);
+  // Outside the opted-in local setup the same URL gets verified TLS.
+  for (const other of [{ ...env, NODE_ENV: 'production' }, { NODE_ENV: 'development' }]) {
+    assert.deepEqual(new Client(migrationPoolOptions('postgres://owner@db/maal?sslmode=disable', other, () => {})).ssl,
+      { rejectUnauthorized: true });
+  }
 });
 
-test('migration CLI rejects insecure settings on the selected owner or fallback URL', () => {
+test('migration CLI ignores insecure settings on the selected owner or fallback URL', () => {
   const insecure = new URL('postgres://owner@db.example.test/maal?sslmode=disable');
   insecure.password = 'local-fixture';
   const local = 'postgres://app@localhost/maal';
@@ -65,8 +72,11 @@ test('migration CLI rejects insecure settings on the selected owner or fallback 
       timeout: 5000,
     });
     assert.ifError(result.error);
+    // The host does not exist, so the run still fails, but at the connection
+    // and not because of the URL's TLS setting.
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /require verified TLS/);
+    assert.match(result.stderr, /connecting with verified TLS/);
+    assert.doesNotMatch(result.stderr, /Remote migrations require/);
     assert.doesNotMatch(result.stderr, /local-fixture/);
   }
 });

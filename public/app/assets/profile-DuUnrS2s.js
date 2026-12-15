@@ -1,1 +1,5 @@
+<<<<<<<< HEAD:public/app/assets/profile-DuUnrS2s.js
 import{al as a}from"./index-DiY0XwDD.js";import{s as e}from"./in-flight-DQ5jnTJk.js";const s=e(async()=>{try{const t=await fetch("/api/v1/profile",{credentials:"include"});return t.status===401&&a(),t.ok?await t.json():null}catch{return null}});async function o(t){try{const n=await fetch("/api/v1/profile",{method:"PATCH",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(t)});return n.status===401&&a(),n.ok?await n.json():null}catch{return null}}export{s as f,o as s};
+========
+import{aj as a}from"./index-BT-WqNGW.js";import{s as e}from"./in-flight-DQ5jnTJk.js";const s=e(async()=>{try{const t=await fetch("/api/v1/profile",{credentials:"include"});return t.status===401&&a(),t.ok?await t.json():null}catch{return null}});async function o(t){try{const n=await fetch("/api/v1/profile",{method:"PATCH",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(t)});return n.status===401&&a(),n.ok?await n.json():null}catch{return null}}export{s as f,o as s};
+>>>>>>>> origin/main:public/app/assets/profile-5FDT0ygF.js

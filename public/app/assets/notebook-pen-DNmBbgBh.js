@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/notebook-pen-DNmBbgBh.js
 import{c as a}from"./index-DiY0XwDD.js";/**
+========
+import{c as a}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/notebook-pen-Cp1tm6my.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

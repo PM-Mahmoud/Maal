@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/message-circle-DecLUT2G.js
 import{c as e}from"./index-DiY0XwDD.js";/**
+========
+import{c as e}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/message-circle-xXdET_KT.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

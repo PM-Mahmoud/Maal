@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/sliders-horizontal-CN0TlycA.js
 import{c as e}from"./index-DiY0XwDD.js";/**
+========
+import{c as e}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/sliders-horizontal-ehpo3C2G.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

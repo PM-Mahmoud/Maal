@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/sprout-D6Pq2NwS.js
 import{c as t}from"./index-DiY0XwDD.js";/**
+========
+import{c as t}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/sprout-D97TD6Xl.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

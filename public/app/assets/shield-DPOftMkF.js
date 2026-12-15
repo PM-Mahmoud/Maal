@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/shield-DPOftMkF.js
 import{c as a}from"./index-DiY0XwDD.js";/**
+========
+import{c as a}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/shield-CeJ3_qem.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

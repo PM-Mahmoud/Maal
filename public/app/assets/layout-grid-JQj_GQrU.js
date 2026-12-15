@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/layout-grid-JQj_GQrU.js
 import{c as t}from"./index-DiY0XwDD.js";/**
+========
+import{c as t}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/layout-grid-BB7Ef8Yw.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

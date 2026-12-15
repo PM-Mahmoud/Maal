@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/minus-D7gIYYWY.js
 import{c as o}from"./index-DiY0XwDD.js";/**
+========
+import{c as o}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/minus-BckQ-K96.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

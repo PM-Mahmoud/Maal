@@ -74,7 +74,6 @@
 .cs-btn:hover { background: #F2F5F3; }
 .cs-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .cs-btn[disabled] { cursor: default; background: rgba(255, 255, 255, .16); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .32); }
-.cs-btn-block { width: 100%; margin-top: 16px; }
 .cs-reassure { margin: 12px 0 0; font-size: 12px; color: rgba(255, 255, 255, .72); }
 
 /* ---------- Frosted example cards ---------- */
@@ -91,7 +90,6 @@
 .cs-example { font-size: 10px; line-height: 16px; padding: 0 7px; border-radius: 10px; color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
 .cs-glass-body { padding: 14px; margin: 0; list-style: none; }
 .cs-muted-w { color: rgba(255, 255, 255, .72); }
-.cs-small { font-size: 12px; margin: 0; }
 
 .cs-score-row { display: flex; align-items: baseline; justify-content: space-between; }
 .cs-score { font-size: 34px; font-weight: 400; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -101,9 +99,6 @@
 .cs-seg small { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, .8); }
 .cs-change { margin: 0; font-size: 13px; color: rgba(255, 255, 255, .72); }
 .cs-change strong { color: #fff; font-weight: 500; }
-
-.cs-company { display: flex; align-items: center; gap: 10px; font-size: 17px; }
-.cs-logo { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: rgba(255, 255, 255, .9); color: #111; font-size: 12px; font-weight: 600; }
 .cs-kv { margin: 12px 0 0; display: grid; gap: 4px; font-size: 13px; }
 .cs-kv div { display: flex; justify-content: space-between; gap: 12px; }
 .cs-kv dt { color: rgba(255, 255, 255, .75); }
@@ -112,37 +107,7 @@
 .cs-kv-rows div { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .12); }
 .cs-kv-rows div[data-strong] { border-bottom: 0; font-weight: 600; font-size: 15px; }
 .cs-kv-rows div[data-strong] dt { color: #fff; }
-.cs-grant { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); }
-.cs-grant-name { font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
-.cs-tag { font-size: 10px; padding: 1px 7px; border-radius: 10px; background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .85); }
-.cs-grant-nums { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; }
-.cs-grant-nums small { font-size: 11px; color: rgba(255, 255, 255, .65); }
-
-.cs-glass-row { margin-top: 32px; width: 100%; max-width: 640px; display: grid; gap: 12px; grid-template-columns: 1fr; }
-@media (min-width: 720px) { .cs-glass-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.cs-glass-row-3 { max-width: 920px; }
-@media (min-width: 980px) { .cs-glass-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .cs-plan .cs-glass-body { display: flex; flex-direction: column; height: calc(100% - 41px); box-sizing: border-box; }
-.cs-session { align-items: center; text-align: center; }
-.cs-session-len { font-family: var(--mh-serif, Lora, serif); font-size: 34px; line-height: 1.1; }
-.cs-price-note { display: block; margin-top: 6px; font-size: 12px; color: rgba(255, 255, 255, .7); }
-.cs-plan .cs-price-note { margin-top: auto; padding-top: 12px; text-align: center; }
-.cs-session-blurb, .cs-plan-blurb { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .82); }
-.cs-plan-name { font-family: var(--mh-serif, Lora, serif); font-size: 22px; line-height: 1.2; }
-.cs-plan-blurb { margin-top: 4px; }
-.cs-ticks { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; text-align: left; font-size: 13px; width: 100%; }
-.cs-ticks li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; }
-.cs-ticks svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 1px; }
-.cs-ticks li[data-off] { color: rgba(255, 255, 255, .45); }
-.cs-session .cs-ticks { margin-bottom: auto; }
-
-.cs-idlist { display: grid; gap: 2px; }
-.cs-idlist li { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 10px; padding: 9px 0; font-size: 13px; border-bottom: 1px solid rgba(255, 255, 255, .12); }
-.cs-idlist li:last-child { border-bottom: 0; }
-.cs-idlist svg { width: 16px; height: 16px; color: rgba(255, 255, 255, .8); }
-.cs-idlist li[data-alert] svg, .cs-idlist li[data-alert] .cs-id-status { color: #FFC07A; }
-.cs-id-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-id-status { font-size: 12px; color: rgba(255, 255, 255, .7); white-space: nowrap; }
 
 /* ---------- Panels below the hero ---------- */
 .cs-panel { position: relative; background: var(--mh-card, #fff); border: 1px solid var(--mh-line, #E4E5E2); border-radius: 16px; overflow: hidden; }
@@ -156,15 +121,6 @@
 .cs-benefit-text { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--mh-muted, #5F6B65); }
 
 /* Comparison table: scrolls inside its container on phones. */
-.cs-table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
-.cs-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13.5px; }
-.cs-table th, .cs-table td { padding: 11px 18px; text-align: left; font-weight: 400; border-bottom: 1px solid var(--mh-line, #E4E5E2); }
-.cs-table tbody:last-child tr:last-child > * { border-bottom: 0; }
-.cs-table-head th { padding-top: 22px; padding-bottom: 12px; }
-.cs-table tbody:first-child .cs-table-head th { padding-top: 16px; }
-.cs-table .cs-col { width: 104px; text-align: center; white-space: nowrap; }
-.cs-table td svg { width: 15px; height: 15px; vertical-align: middle; color: var(--mh-faint, #999A97); }
-.cs-table td[data-on] svg { color: var(--mh-good, #0B6B4C); }
 
 /* FAQ row: scrolls inside itself, never the page. */
 .cs-faqs {

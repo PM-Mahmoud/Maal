@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/trending-up-BXhnJ0u5.js
 import{c as n}from"./index-DiY0XwDD.js";/**
+========
+import{c as n}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/trending-up-BqcnekM-.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.

@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:public/app/assets/hand-coins-DAI0BggI.js
 import{c}from"./index-DiY0XwDD.js";/**
+========
+import{c}from"./index-BT-WqNGW.js";/**
+>>>>>>>> origin/main:public/app/assets/hand-coins-b94n2hw1.js
  * @license lucide-react v0.503.0 - ISC
  *
  * This source code is licensed under the ISC license.
