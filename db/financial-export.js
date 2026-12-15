@@ -9,38 +9,59 @@ const DIRECT_TABLES = [
   'financial_accounts','instruments','holdings','valuations','ownership_interests','canonical_account_links',
   'provider_connection_events',
 ];
-async function loadFinancialExport(userId) {
-  const data = {};
-  for (const table of DIRECT_TABLES) {
-    data[table] = (await pool.query(`SELECT * FROM ${table} WHERE user_id = $1`, [userId])).rows;
-  }
-  data.users = (await pool.query(`SELECT id,email,name,plan,created_at FROM users WHERE id=$1`, [userId])).rows;
-  data.radar_events = (await pool.query(`SELECT e.* FROM radar_events e JOIN radars r ON r.id=e.radar_id WHERE r.user_id=$1 ORDER BY e.id`, [userId])).rows;
-  data.transaction_categories = (await pool.query(`SELECT c.* FROM transaction_categories c JOIN transactions t ON t.id=c.transaction_id WHERE t.user_id=$1 ORDER BY c.transaction_id`, [userId])).rows;
-  data.transaction_provider_details = (await pool.query(`SELECT * FROM transaction_provider_details WHERE user_id=$1 ORDER BY transaction_id`, [userId])).rows;
-  data.transaction_rules = (await pool.query(`SELECT * FROM transaction_rules WHERE user_id=$1 ORDER BY id`, [userId])).rows;
-  data.supporting_documents = (await pool.query(`SELECT id,user_id,vault_file_id,tax_year,document_type,entity_type,entity_id,created_at FROM supporting_documents WHERE user_id=$1 ORDER BY id`, [userId])).rows;
-  data.notifications = (await pool.query(`SELECT id,type,title,body,data,read_at,created_at FROM notifications WHERE user_id=$1 ORDER BY id`, [userId])).rows;
-  data.activity_ledger = (await pool.query(`SELECT * FROM activity_ledger WHERE subject_user_id=$1 ORDER BY id`, [userId])).rows;
-  data.vault_files = (await pool.query(`SELECT id,kind,filename,mime,size_bytes,created_at FROM vault_files WHERE user_id=$1 ORDER BY id`, [userId])).rows;
-  data.households = (await pool.query(
-    `SELECT h.id,h.name,h.created_by,h.created_at,hm.role,hm.ownership
+// Keep the portability allow-list and field projections explicit.
+const FINANCIAL_EXPORT_QUERIES = {
+  ...Object.fromEntries(DIRECT_TABLES.map(table => [table, `SELECT * FROM ${table} WHERE user_id = $1`])),
+  users: `SELECT id,email,name,plan,created_at FROM users WHERE id=$1`,
+  radar_events: `SELECT e.* FROM radar_events e JOIN radars r ON r.id=e.radar_id WHERE r.user_id=$1 ORDER BY e.id`,
+  transaction_categories: `SELECT c.* FROM transaction_categories c JOIN transactions t ON t.id=c.transaction_id WHERE t.user_id=$1 ORDER BY c.transaction_id`,
+  transaction_provider_details: `SELECT * FROM transaction_provider_details WHERE user_id=$1 ORDER BY transaction_id`,
+  transaction_rules: `SELECT * FROM transaction_rules WHERE user_id=$1 ORDER BY id`,
+  supporting_documents: `SELECT id,user_id,vault_file_id,tax_year,document_type,entity_type,entity_id,created_at FROM supporting_documents WHERE user_id=$1 ORDER BY id`,
+  notifications: `SELECT id,type,title,body,data,read_at,created_at FROM notifications WHERE user_id=$1 ORDER BY id`,
+  activity_ledger: `SELECT * FROM activity_ledger WHERE subject_user_id=$1 ORDER BY id`,
+  vault_files: `SELECT id,kind,filename,mime,size_bytes,created_at FROM vault_files WHERE user_id=$1 ORDER BY id`,
+  households: `SELECT h.id,h.name,h.created_by,h.created_at,hm.role,hm.ownership
        FROM households h
        JOIN household_members hm ON hm.household_id=h.id
-      WHERE hm.user_id=$1 AND hm.status='active' ORDER BY h.id`, [userId]
-  )).rows;
-  data.household_members = (await pool.query(
-    `SELECT hm.household_id,hm.user_id,hm.role,hm.ownership,hm.joined_at
+      WHERE hm.user_id=$1 AND hm.status='active' ORDER BY h.id`,
+  household_members: `SELECT hm.household_id,hm.user_id,hm.role,hm.ownership,hm.joined_at
        FROM household_members hm
       WHERE hm.status='active'
         AND hm.household_id IN (SELECT household_id FROM household_members WHERE user_id=$1 AND status='active')
-      ORDER BY hm.household_id,hm.user_id`, [userId]
-  )).rows;
-  data.access_grants = (await pool.query(
-    `SELECT id,owner_user_id,grantee_email,grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at
-       FROM access_grants WHERE owner_user_id=$1 ORDER BY id`, [userId]
-  )).rows;
-  return data;
+      ORDER BY hm.household_id,hm.user_id`,
+  access_grants: `SELECT id,owner_user_id,grantee_email,grantee_user_id,role,scopes,status,expires_at,created_at,revoked_at
+       FROM access_grants WHERE owner_user_id=$1 ORDER BY id`,
+};
+const EXPORT_BATCH_SIZE = 32;
+
+async function* streamFinancialExport(userId, signal) {
+  const client = await pool.connect();
+  let cleanupError;
+  try {
+    signal?.throwIfAborted();
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await client.query("SET LOCAL statement_timeout = '30s'");
+    for (const [table, sql] of Object.entries(FINANCIAL_EXPORT_QUERIES)) {
+      signal?.throwIfAborted();
+      await client.query(`DECLARE financial_export NO SCROLL CURSOR FOR ${sql}`, [userId]);
+      async function* records() {
+        for (;;) {
+          signal?.throwIfAborted();
+          const { rows } = await client.query(`FETCH FORWARD ${EXPORT_BATCH_SIZE} FROM financial_export`);
+          yield* rows;
+          if (rows.length < EXPORT_BATCH_SIZE) return;
+        }
+      }
+      yield [table, records()];
+      await client.query('CLOSE financial_export');
+    }
+  } finally {
+    // Also closes the cursor on disconnect or serialization failure. Discard
+    // the connection if we can't reliably restore it for the shared pool.
+    try { await client.query('ROLLBACK'); } catch (error) { cleanupError = error; }
+    client.release(cleanupError);
+  }
 }
 
 // HEL-231: tax-scoped grantees (for example an accountant) get an allow-list
@@ -88,4 +109,4 @@ async function loadTaxReadyExport(userId, taxYear, { includeDocuments = false } 
   )).rows.filter((row) => documentFileIds.has(String(row.id)));
   return { tax_year: year, tax_year_start: start, tax_year_end: end, ...data };
 }
-module.exports = { loadFinancialExport, loadTaxReadyExport };
+module.exports = { streamFinancialExport, loadTaxReadyExport };
