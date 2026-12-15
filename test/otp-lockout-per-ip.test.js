@@ -10,6 +10,7 @@ const users = require('../db/users');
 const otpEmail = require('../services/auth-otp-email');
 const lockoutDb = require('../db/otp-lockout');
 const lib = require('../lib/otp-lockout');
+const { ORIGIN_HEADER, createOriginLock } = require('../lib/origin-lock');
 
 const CODE = '123456';
 const owner = { id: 31, name: 'Fixture owner', email: 'owner@example.invalid', email_verified: true, two_factor_enabled: false };
@@ -55,9 +56,16 @@ function post(path) {
 function newSession(extra = {}) {
   return { save(cb) { if (cb) cb(); }, regenerate(cb) { cb(); }, ...extra };
 }
-async function call(path, ip, body, session = newSession()) {
+async function call(path, ip, body, session = newSession(), cloudIP) {
   const result = { status: 200, session };
-  const req = { query: {}, body, session, headers: { 'x-forwarded-for': ip }, socket: { remoteAddress: ip }, ip };
+  const req = { query: {}, body, session, headers: {}, socket: { remoteAddress: '192.0.2.1' }, ip };
+  if (cloudIP) {
+    const fixtureSecret = 'dummy-value-used-only-in-tests';
+    req.headers[ORIGIN_HEADER.toLowerCase()] = fixtureSecret;
+    req.headers['cf-connecting-ip'] = cloudIP;
+    req.get = (header) => req.headers[header.toLowerCase()];
+    createOriginLock(fixtureSecret)(req, {}, () => {});
+  }
   await new Promise((resolve) => {
     const res = {
       status(c) { result.status = c; return this; },
@@ -124,6 +132,17 @@ test('only a hash of the network address reaches the database', async () => {
   assert.match(stored[0], /^[0-9a-f]{64}$/);
   assert.equal(stored[0], lib.hashIp(ATTACKER));
   assert.notEqual(lib.hashIp(ATTACKER), lib.hashIp(OWNER_IP));
+});
+
+test('OTP attempts use the client address verified by the origin lock', async () => {
+  await call('/verify-email', '192.0.2.10', { email: owner.email, code: CODE }, newSession(), OWNER_IP);
+  assert.deepEqual(stored, [lib.hashIp(OWNER_IP)]);
+});
+
+test('equivalent IP addresses share a lockout key without grouping distinct IPv6 addresses', () => {
+  assert.equal(lib.hashIp('::ffff:198.51.100.7'), lib.hashIp(OWNER_IP));
+  assert.equal(lib.hashIp('2001:0DB8:0:0::7'), lib.hashIp('2001:db8::7'));
+  assert.notEqual(lib.hashIp('2001:db8::7'), lib.hashIp('2001:db8::8'));
 });
 
 test('resending a code cannot reset the failure counts', async () => {

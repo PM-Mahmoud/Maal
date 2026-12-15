@@ -5,6 +5,7 @@ const { clearSessionCookie } = require('../lib/session-cookie');
 const express = require('express');
 const router = express.Router();
 const { authLimiter, otpLimiter } = require('../lib/rate-limiters');
+const { clientIP } = require('../lib/origin-lock');
 const crypto = require('crypto');
 const { body, validationResult } = require('express-validator');
 
@@ -314,7 +315,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   // stranger cannot lock the real owner out from another network.
   const userForLock = await findUserByEmail(email).catch(() => null);
   if (userForLock) {
-    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(getIp(req)));
+    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(clientIP(req)));
     if (!reserved.allowed) {
       return renderOtp(req, res, { email, error: lockMessage(reserved.retryAt) });
     }
