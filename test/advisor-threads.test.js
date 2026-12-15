@@ -82,6 +82,23 @@ test('validateMessages enforces roles, content and batch size; meta only on assi
   assert.deepStrictEqual(ok.messages[1].meta, { followUps: ['Tell me about HECS'] });
 });
 
+test('user messages keep only a short sparkle context card', () => {
+  const v = t.validateMessages([
+    { role: 'user', content: 'Explain my net worth', meta: { context: { label: 'Net worth', value: '$184,320', note: '+$2,140 (1.2%) this month', evil: '<x>' }, widgets: [{ type: 'line', source: 'x' }] } },
+  ]);
+  assert.deepStrictEqual(v.messages[0].meta, { context: { label: 'Net worth', value: '$184,320', note: '+$2,140 (1.2%) this month' } });
+  assert.strictEqual(t.sanitizeUserMeta({ context: { value: '$1' } }), null, 'a context needs a label');
+  assert.strictEqual(t.sanitizeUserMeta({ context: ['x'] }), null);
+  assert.strictEqual(t.sanitizeUserMeta(null), null);
+  assert.strictEqual(t.sanitizeUserMeta({ context: { label: 'x'.repeat(100) } }).context.label.length, 40);
+  assert.strictEqual(t.sanitizeUserMeta({ context: { label: 'Net\u0000worth' } }).context.label, 'Net worth');
+});
+
+test('insightTitle names sparkle chats after their card', () => {
+  assert.strictEqual(t.insightTitle('net worth'), 'Net worth insights');
+  assert.strictEqual(t.insightTitle('   '), null);
+});
+
 test('feedback validates only explicit votes or removal and bounds optional notes', () => {
   assert.deepStrictEqual(t.validateFeedback({ rating: 'up', note: '  Clear  ' }), { rating: 'up', note: 'Clear' });
   assert.deepStrictEqual(t.validateFeedback({ rating: null }), { rating: null, note: null });

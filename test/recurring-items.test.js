@@ -50,6 +50,22 @@ async function test(name, fn) {
     assert.equal(m.rollForward('bad', 'monthly', today), null);
   });
 
+  await test('rollForward keeps the original cadence when the schedule is many years old', () => {
+    assert.equal(m.rollForward('1920-01-01', 'weekly', today), '2026-11-26');
+    assert.equal(m.rollForward('1820-01-01', 'fortnightly', today), '2026-11-28');
+    assert.equal(m.rollForward('1500-01-31', 'monthly', today), '2026-11-30');
+    assert.equal(m.rollForward('1500-01-31', 'monthly', new Date(2026, 11, 1)), '2026-12-31');
+    assert.equal(m.rollForward('1600-02-29', 'yearly', new Date(2027, 2, 1)), '2028-02-29');
+  });
+
+  await test('rollForward counts local calendar days and includes today', () => {
+    // Run in Australia/Sydney and America/New_York to cover clock changes.
+    assert.equal(m.rollForward('2026-09-28', 'weekly', new Date(2026, 9, 5, 18)), '2026-10-05');
+    assert.equal(m.rollForward('2026-10-26', 'fortnightly', new Date(2026, 10, 9, 18)), '2026-11-09');
+    assert.equal(m.rollForward('2024-01-31', 'monthly', new Date(2024, 1, 29, 18)), '2024-02-29');
+    assert.equal(m.rollForward('2024-02-29', 'yearly', new Date(2027, 1, 28, 18)), '2027-02-28');
+  });
+
   await test('monthlyEquivalent and monthlyTotals', () => {
     assert.equal(m.monthlyEquivalent(100, 'weekly'), 433.33);
     assert.equal(m.monthlyEquivalent(-100, 'fortnightly'), 216.67);
@@ -125,6 +141,21 @@ async function test(name, fn) {
     assert.equal(out[0].confidence, 0.95, 'detected fields preserved (backward compatible)');
     assert.equal(out[2].nextEstimate, '2026-12-07');
     assert.deepStrictEqual(m.mergeRecurring(detected, [], today).map((o) => o.source), ['detected', 'detected', 'detected']);
+  });
+
+  await test('mergeRecurring sorts by projected date and then name without changing detected estimates', () => {
+    const detected = [
+      { merchant: 'Zebra', cadence: 'weekly', nextEstimate: '1920-01-01' },
+      { merchant: 'Unknown', cadence: 'weekly', nextEstimate: null },
+      { merchant: 'Monday', cadence: 'monthly', nextEstimate: '2026-11-23' },
+    ];
+    const rows = [
+      { id: 1, status: 'active', name: 'Alpha', amount: '20', kind: 'bill', frequency: 'weekly', next_date: '1920-01-01' },
+    ];
+    const out = m.mergeRecurring(detected, rows, today);
+    assert.deepStrictEqual(out.map((item) => [item.merchant, item.nextEstimate]), [
+      ['Monday', '2026-11-23'], ['Alpha', '2026-11-26'], ['Zebra', '1920-01-01'], ['Unknown', null],
+    ]);
   });
 
   await test('suggestKind / suggestNextDate for a picked transaction', () => {

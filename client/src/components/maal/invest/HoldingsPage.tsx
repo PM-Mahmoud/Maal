@@ -1,50 +1,38 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import * as Alert from "@radix-ui/react-alert-dialog";
-import {
-  ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Download, EllipsisVertical, Plus, Search, Trash2,
-} from "lucide-react";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Download, EllipsisVertical, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ConfirmDialog } from "@/components/maal/settings/ui";
 import { AddHoldingDialog } from "./AddHoldingDialog";
-import { HoldingLogo } from "./HoldingLogo";
-import { Toast } from "./Toast";
-import { Toggle } from "./Toggle";
 import {
   fetchHoldings, PREF_LIVE, PREF_PRO, readPref, removeHolding, writePref, type Holding, type HoldingsList,
 } from "./api";
-import { audCents, compactAud, compactNumber, displaySymbol, pct, signedCents, tone, unitPrice, units } from "./format";
-import "@/components/maal/home/home.css";
-import "./invest.css";
+import { audCents, compactAud, compactNumber, displaySymbol, signedCents, tone, unitPrice, units } from "./format";
+import { HoldingLogo, InvestPage, LockedState, MarketNote, PctPill, Switch } from "./ui";
 
 type Period = "all" | "day";
-type SortKey = string;
 type Col = {
-  key: SortKey;
+  key: string;
   label: string;
-  align?: "right";
   sort?: (h: Holding) => number | string | null;
   render: (h: Holding) => ReactNode;
 };
+export type HoldingsSearch = { type?: Holding["kind"] };
 
 const PER_PAGE = [10, 25, 50];
-
-function Pill({ value }: { value: number | null }) {
-  const t = tone(value);
-  return (
-    <span className="iv-pill" data-tone={t}>
-      {pct(value)}{t === "up" && <ArrowUpRight aria-hidden />}{t === "down" && <ArrowDownRight aria-hidden />}
-    </span>
-  );
-}
+const TYPE_LABELS: Record<Holding["kind"], string> = { etf: "ETFs", stock: "Shares", crypto: "Crypto", managed_fund: "Managed funds", other: "Other" };
 const money = (n: number | null, signed = false) => (n === null ? "–" : signed ? signedCents(n) : audCents(n));
 const ToneAmt = ({ n }: { n: number | null }) => <span className="mh-amount" data-tone={tone(n)}>{money(n, true)}</span>;
 
 /**
- * Holdings tab (/app/invest/holdings, HEL-143) with Pro view (HEL-144) and
- * Add holding (HEL-145). Sorting, search, filters and pagination are
- * client-side over the user's holdings; figures come from the API.
+ * Investments › Holdings (/app/invest/holdings, Figma 173:19777, ⋯ menu
+ * 173:20261, mobile 554:152272, sheet 554:154061). Account, period, Pro view
+ * and search filter the member's holdings client-side; Edit holdings lets
+ * them change or remove holdings they added by hand.
  */
-export function HoldingsPage() {
+export function HoldingsPage({ search }: { search: HoldingsSearch }) {
+  const navigate = useNavigate();
   const [data, setData] = useState<HoldingsList | null>(null);
   const [error, setError] = useState(false);
   const [tick, setTick] = useState(0);
@@ -53,12 +41,14 @@ export function HoldingsPage() {
   const [pro, setProState] = useState(() => readPref(PREF_PRO, false));
   const live = useMemo(() => readPref(PREF_LIVE, false), []);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "value", dir: "desc" });
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" }>({ key: "value", dir: "desc" });
   const [perPage, setPerPage] = useState(25);
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [editing, setEditing] = useState<Holding | null>(null);
   const [toRemove, setToRemove] = useState<Holding | null>(null);
+  const type = search.type;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -67,43 +57,42 @@ export function HoldingsPage() {
     return () => ctrl.abort();
   }, [live, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  const closeToast = useCallback(() => setToast(null), []);
   const setPro = (v: boolean) => { setProState(v); writePref(PREF_PRO, v); };
 
-  const standardCols: Col[] = useMemo(() => [
-    { key: "units", label: "Units", align: "right", sort: (h) => h.units, render: (h) => <span className="mh-amount">{units(h.units)}</span> },
-    { key: "value", label: "Total value", align: "right", sort: (h) => h.value, render: (h) => <span className="mh-amount">{audCents(h.value)}</span> },
-    { key: "price", label: "Unit price", align: "right", sort: (h) => h.price, render: (h) => unitPrice(h.price) },
-    period === "all"
-      ? { key: "return_pct", label: "Return in %", align: "right", sort: (h) => h.return_pct, render: (h) => <Pill value={h.return_pct} /> }
-      : { key: "day_change_pct", label: "Today in %", align: "right", sort: (h) => h.day_change_pct, render: (h) => <Pill value={h.day_change_pct} /> },
-    period === "all"
-      ? { key: "return_amount", label: "Return in $", align: "right", sort: (h) => h.return_amount, render: (h) => <ToneAmt n={h.return_amount} /> }
-      : { key: "day_change", label: "Today in $", align: "right", sort: (h) => h.day_change, render: (h) => <ToneAmt n={h.day_change} /> },
-  ], [period]);
-
-  const proCols: Col[] = useMemo(() => [
-    { key: "price", label: "Unit price", align: "right", sort: (h) => h.price, render: (h) => unitPrice(h.price) },
-    { key: "day_change", label: "Daily performance", align: "right", sort: (h) => h.day_change_pct,
-      render: (h) => h.day_change_pct === null ? "–" : <span className="iv-daily"><ToneAmt n={h.day_change} /><Pill value={h.day_change_pct} /></span> },
-    { key: "avg_cost", label: "Avg cost", align: "right", sort: (h) => h.avg_cost, render: (h) => <span className="mh-amount">{unitPrice(h.avg_cost)}</span> },
-    { key: "cost_basis", label: "Cost basis", align: "right", sort: (h) => h.cost_basis, render: (h) => <span className="mh-amount">{money(h.cost_basis)}</span> },
-    { key: "allocation_pct", label: "Allocation", align: "right", sort: (h) => h.allocation_pct, render: (h) => `${h.allocation_pct.toFixed(1)}%` },
-    { key: "avg_volume", label: "Avg volume", align: "right", sort: (h) => h.metrics?.avg_volume ?? null, render: (h) => compactNumber(h.metrics?.avg_volume ?? null) },
-    { key: "market_cap", label: "Market cap", align: "right", sort: (h) => h.metrics?.market_cap ?? null, render: (h) => compactAud(h.metrics?.market_cap ?? null) },
-    { key: "pe", label: "P/E ratio", align: "right", sort: (h) => h.metrics?.pe ?? null, render: (h) => (h.metrics?.pe ?? null) === null ? "N/A" : h.metrics!.pe!.toFixed(1) },
-    { key: "week52", label: "52W change %", align: "right", sort: (h) => h.metrics?.week52_change_pct ?? null,
-      render: (h) => (h.metrics?.week52_change_pct ?? null) === null ? "N/A" : <Pill value={h.metrics!.week52_change_pct} /> },
-  ], []);
-
-  const cols = pro ? proCols : standardCols;
   const nameCol: Col = { key: "name", label: "Holding name", sort: (h) => (displaySymbol(h.symbol) || h.name).toLowerCase(), render: () => null };
+  const standardCols: Col[] = useMemo(() => [
+    { key: "units", label: "Units", sort: (h) => h.units, render: (h) => <span className="mh-amount">{units(h.units)}</span> },
+    { key: "value", label: "Total value", sort: (h) => h.value, render: (h) => <span className="mh-amount">{audCents(h.value)}</span> },
+    { key: "allocation_pct", label: "Portfolio %", sort: (h) => h.allocation_pct, render: (h) => `${h.allocation_pct.toFixed(1)}%` },
+    { key: "price", label: "Unit price", sort: (h) => h.price, render: (h) => unitPrice(h.price) },
+    period === "all"
+      ? { key: "return_pct", label: "Return in %", sort: (h) => h.return_pct, render: (h) => <PctPill value={h.return_pct} signed /> }
+      : { key: "day_change_pct", label: "Today in %", sort: (h) => h.day_change_pct, render: (h) => <PctPill value={h.day_change_pct} signed /> },
+    period === "all"
+      ? { key: "return_amount", label: "Return in $", sort: (h) => h.return_amount, render: (h) => <ToneAmt n={h.return_amount} /> }
+      : { key: "day_change", label: "Today in $", sort: (h) => h.day_change, render: (h) => <ToneAmt n={h.day_change} /> },
+  ], [period]);
+  const proCols: Col[] = useMemo(() => [
+    { key: "price", label: "Unit price", sort: (h) => h.price, render: (h) => unitPrice(h.price) },
+    { key: "day_change", label: "Today", sort: (h) => h.day_change_pct,
+      render: (h) => h.day_change_pct === null ? "–" : <span className="iv-move"><ToneAmt n={h.day_change} /><PctPill value={h.day_change_pct} /></span> },
+    { key: "avg_cost", label: "Avg cost", sort: (h) => h.avg_cost, render: (h) => <span className="mh-amount">{unitPrice(h.avg_cost)}</span> },
+    { key: "cost_basis", label: "Cost basis", sort: (h) => h.cost_basis, render: (h) => <span className="mh-amount">{money(h.cost_basis)}</span> },
+    { key: "allocation_pct", label: "Portfolio %", sort: (h) => h.allocation_pct, render: (h) => `${h.allocation_pct.toFixed(1)}%` },
+    { key: "avg_volume", label: "Avg volume", sort: (h) => h.metrics?.avg_volume ?? null, render: (h) => compactNumber(h.metrics?.avg_volume ?? null) },
+    { key: "market_cap", label: "Market cap", sort: (h) => h.metrics?.market_cap ?? null, render: (h) => compactAud(h.metrics?.market_cap ?? null) },
+    { key: "pe", label: "P/E ratio", sort: (h) => h.metrics?.pe ?? null, render: (h) => (h.metrics?.pe ?? null) === null ? "N/A" : h.metrics!.pe!.toFixed(1) },
+    { key: "week52", label: "52-week change", sort: (h) => h.metrics?.week52_change_pct ?? null,
+      render: (h) => (h.metrics?.week52_change_pct ?? null) === null ? "N/A" : <PctPill value={h.metrics!.week52_change_pct} signed /> },
+  ], []);
+  const cols = pro ? proCols : standardCols;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (data?.holdings || []).filter((h) => (account === "all" || h.account_key === account)
+      && (!type || h.kind === type)
       && (!q || (h.symbol || "").toLowerCase().includes(q) || h.name.toLowerCase().includes(q)));
-  }, [data, account, query]);
+  }, [data, account, query, type]);
 
   const sorted = useMemo(() => {
     // A sort column hidden by the current view falls back to total value.
@@ -122,9 +111,9 @@ export function HoldingsPage() {
   const pages = Math.max(1, Math.ceil(sorted.length / perPage));
   const current = Math.min(page, pages);
   const rows = sorted.slice((current - 1) * perPage, current * perPage);
-  useEffect(() => setPage(1), [account, query, perPage, pro]);
+  useEffect(() => setPage(1), [account, query, perPage, pro, type]);
 
-  function toggleSort(key: SortKey) {
+  function toggleSort(key: string) {
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" ? "asc" : "desc" }));
   }
 
@@ -135,7 +124,7 @@ export function HoldingsPage() {
     const blob = new Blob([[head.map(esc).join(","), ...lines].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `maal-holdings-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    a.href = url; a.download = `hellomaal-holdings-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -145,91 +134,105 @@ export function HoldingsPage() {
     setToRemove(null);
     try {
       await removeHolding(h.id);
-      setToast(`${displaySymbol(h.symbol) || h.name} was removed.`);
+      toast.success(`${displaySymbol(h.symbol) || h.name} was removed.`);
       reload();
     } catch {
-      setToast("That holding could not be removed. Please try again.");
+      toast.error("That holding could not be removed. Please try again.");
     }
   }
 
-  const SortHead = ({ c }: { c: Col }) => {
+  const SortHead = ({ c, first }: { c: Col; first?: boolean }) => {
     const active = sort.key === c.key;
+    const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
     return (
-      <th scope="col" className={c.align === "right" ? "iv-r" : undefined} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-        <button type="button" className="iv-th-btn" onClick={() => toggleSort(c.key)}>
-          {active && (sort.dir === "asc" ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />)}
-          {c.label}
+      <th scope="col" className={first ? undefined : "iv-r"} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+        <button type="button" className="iv-th-btn" data-active={active ? "true" : undefined} onClick={() => toggleSort(c.key)}>
+          {c.label}<Icon aria-hidden />
         </button>
       </th>
     );
   };
 
   const manualNames = data?.manual_accounts || [];
+  const hasManual = !!data?.holdings.some((h) => h.editable);
+  const empty = !!data && !data.holdings.length;
 
   return (
-    <div className="mh iv">
-      <div className="mh-page iv-page">
-        <h1 className="sr-only">Holdings</h1>
-        <div className="mh-card iv-toolbar">
-          <label className="iv-select">
-            <span className="sr-only">Account</span>
-            <select value={account} onChange={(e) => setAccount(e.target.value)}>
-              <option value="all">All accounts</option>
-              {(data?.accounts || []).map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
-            </select>
-            <ChevronDown aria-hidden />
-          </label>
-          {!pro && (
-            <label className="iv-select">
-              <span className="sr-only">Return period</span>
-              <select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
-                <option value="all">Since purchase</option>
-                <option value="day">Today</option>
-              </select>
-              <ChevronDown aria-hidden />
-            </label>
-          )}
-          <span className="iv-divider" aria-hidden />
-          <Toggle id="iv-pro" label="Pro view" checked={pro} onChange={setPro} />
-          <label className="iv-search">
-            <Search aria-hidden />
-            <span className="sr-only">Search holdings</span>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" />
-          </label>
-          <Menu.Root>
-            <Menu.Trigger className="iv-kebab" aria-label="More actions"><EllipsisVertical aria-hidden /></Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Content align="end" sideOffset={6} className="mh-shell mh-menu iv-menu">
-                <Menu.Item className="mh-menu-item" onSelect={() => setAdding(true)}><Plus aria-hidden />Add holding</Menu.Item>
-                <Menu.Item className="mh-menu-item" onSelect={downloadCsv} disabled={!sorted.length}><Download aria-hidden />Download CSV</Menu.Item>
-              </Menu.Content>
-            </Menu.Portal>
-          </Menu.Root>
-        </div>
-
-        <div className="mh-card iv-table-card">
-          {error ? (
-            <p className="mh-empty">Your holdings could not be loaded. <button type="button" className="mh-link-btn" onClick={reload}>Try again</button></p>
-          ) : !data ? (
-            <div className="iv-table-skel">{[0, 1, 2, 3].map((i) => <div key={i} className="mh-skel" style={{ height: 44 }} />)}</div>
-          ) : !data.holdings.length ? (
-            <div className="iv-none">
-              <p className="iv-none-title">No holdings yet</p>
-              <p className="mh-muted">Connect a brokerage account or add a holding to see what you own and how it is tracking.</p>
-              <div className="iv-none-actions">
-                <button type="button" className="mh-btn-ink" onClick={() => setAdding(true)}>Add holding</button>
-                <Link to="/app/accounts/connect" className="mh-btn-outline">Connect accounts</Link>
-              </div>
+    <InvestPage title="Holdings">
+      {empty ? (
+        <div className="iv-top"><LockedState onAdd={() => setAdding(true)} /></div>
+      ) : (
+        <section className="mh-card iv-holdings iv-top" aria-labelledby="iv-hold-label">
+          <div className="iv-hold-head">
+            <h2 className="mh-card-label" id="iv-hold-label">Holdings</h2>
+            <div className="iv-toolbar">
+              <label className="iv-select">
+                <span className="sr-only">Account</span>
+                <select value={account} onChange={(e) => setAccount(e.target.value)}>
+                  <option value="all">All accounts</option>
+                  {(data?.accounts || []).map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
+                </select>
+                <ChevronDown aria-hidden />
+              </label>
+              {!pro && (
+                <label className="iv-select">
+                  <span className="sr-only">Return period</span>
+                  <select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
+                    <option value="all">Since purchase</option>
+                    <option value="day">Today</option>
+                  </select>
+                  <ChevronDown aria-hidden />
+                </label>
+              )}
+              <Switch id="iv-pro" label="Pro view" checked={pro} onChange={setPro} />
+              <label className="iv-search">
+                <Search aria-hidden />
+                <span className="sr-only">Search holdings</span>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search holdings" />
+              </label>
+              <Menu.Root>
+                <Menu.Trigger className="hp-iconbtn iv-kebab" aria-label="More actions"><EllipsisVertical aria-hidden /></Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Content align="end" sideOffset={6} className="mh iv-menu">
+                    <Menu.Item className="iv-menu-item" onSelect={() => setAdding(true)}><Plus aria-hidden />Add holding</Menu.Item>
+                    <Menu.Item className="iv-menu-item" disabled={!hasManual} onSelect={() => setEditMode(true)}><Pencil aria-hidden />Edit holdings</Menu.Item>
+                    <Menu.Item className="iv-menu-item" disabled={!sorted.length} onSelect={downloadCsv}><Download aria-hidden />Download CSV</Menu.Item>
+                  </Menu.Content>
+                </Menu.Portal>
+              </Menu.Root>
             </div>
+          </div>
+
+          {(type || editMode) && (
+            <div className="iv-filter-row">
+              {type && (
+                <button type="button" className="iv-filter-chip" onClick={() => navigate({ to: "/app/invest/holdings", search: {} })}
+                  aria-label={`Showing ${TYPE_LABELS[type]} only. Show all holdings`}>
+                  {TYPE_LABELS[type]}<X aria-hidden />
+                </button>
+              )}
+              {editMode && (
+                <p className="iv-edit-bar" role="status">
+                  Editing holdings you added by hand. Connected holdings update on their own.
+                  <button type="button" className="hp-btn hp-btn--ink" onClick={() => setEditMode(false)}>Done</button>
+                </p>
+              )}
+            </div>
+          )}
+
+          {error ? (
+            <p className="iv-muted iv-pad">Your holdings could not be loaded. <button type="button" className="hp-link" onClick={reload}>Try again</button></p>
+          ) : !data ? (
+            <div className="iv-pad" style={{ display: "grid", gap: 10 }}>{[0, 1, 2, 3].map((i) => <div key={i} className="mh-skel" style={{ height: 44 }} />)}</div>
           ) : (
             <>
               <div className="iv-scroll" role="region" aria-label="Holdings table" tabIndex={0}>
-                <table className="iv-table" data-pro={pro ? "true" : undefined}>
+                <table className="iv-table iv-table--holdings" data-pro={pro ? "true" : undefined}>
                   <thead>
                     <tr>
-                      <SortHead c={nameCol} />
+                      <SortHead c={nameCol} first />
                       {cols.map((c) => <SortHead key={c.key} c={c} />)}
-                      <th scope="col"><span className="sr-only">Actions</span></th>
+                      {editMode && <th scope="col" className="iv-r"><span className="sr-only">Edit</span></th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -237,32 +240,30 @@ export function HoldingsPage() {
                       <tr key={h.id}>
                         <th scope="row">
                           <span className="iv-hcell">
-                            <HoldingLogo symbol={h.symbol} kind={h.kind} institution={h.institution} size={pro ? 24 : 28} />
+                            <HoldingLogo symbol={h.symbol} kind={h.kind} name={h.name} size={pro ? 26 : 30} />
                             <span className="iv-hcell-text">
                               {h.symbol ? (
-                                <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-hlink">{displaySymbol(h.symbol)}</Link>
-                              ) : <span className="iv-hlink">{h.name}</span>}
-                              <span className="mh-muted">{h.symbol ? h.name : h.account_name}</span>
+                                <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-sym">{displaySymbol(h.symbol)}</Link>
+                              ) : <span className="iv-sym">{h.name}</span>}
+                              <span className="iv-sub">{h.symbol ? h.name : h.account_name}</span>
                             </span>
                           </span>
                         </th>
-                        {cols.map((c) => <td key={c.key} className={c.align === "right" ? "iv-r" : undefined}>{c.render(h)}</td>)}
-                        <td className="iv-act">
-                          {h.manual && (
-                            <Menu.Root>
-                              <Menu.Trigger className="iv-icon-btn" aria-label={`Actions for ${displaySymbol(h.symbol) || h.name}`}><EllipsisVertical aria-hidden /></Menu.Trigger>
-                              <Menu.Portal>
-                                <Menu.Content align="end" sideOffset={4} className="mh-shell mh-menu iv-menu">
-                                  <Menu.Item className="mh-menu-item" onSelect={() => setToRemove(h)}><Trash2 aria-hidden />Remove holding</Menu.Item>
-                                </Menu.Content>
-                              </Menu.Portal>
-                            </Menu.Root>
-                          )}
-                        </td>
+                        {cols.map((c) => <td key={c.key} className="iv-r">{c.render(h)}</td>)}
+                        {editMode && (
+                          <td className="iv-r iv-row-actions">
+                            {h.editable ? (
+                              <>
+                                <button type="button" className="hp-iconbtn" onClick={() => setEditing(h)} aria-label={`Edit ${displaySymbol(h.symbol) || h.name}`}><Pencil aria-hidden /></button>
+                                <button type="button" className="hp-iconbtn iv-danger" onClick={() => setToRemove(h)} aria-label={`Remove ${displaySymbol(h.symbol) || h.name}`}><Trash2 aria-hidden /></button>
+                              </>
+                            ) : <span className="iv-sub">{h.manual ? "Edit in Accounts" : "Connected"}</span>}
+                          </td>
+                        )}
                       </tr>
                     ))}
                     {!rows.length && (
-                      <tr><td colSpan={cols.length + 2} className="mh-empty">No holdings match your filters.</td></tr>
+                      <tr><td colSpan={cols.length + (editMode ? 2 : 1)} className="mh-empty">No holdings match your filters.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -270,40 +271,43 @@ export function HoldingsPage() {
               <div className="iv-pager">
                 <label className="iv-pager-size">
                   <span>Items per page</span>
-                  <select value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
-                    {PER_PAGE.map((n) => <option key={n} value={n}>{n} items</option>)}
-                  </select>
+                  <span className="iv-select">
+                    <select value={perPage} onChange={(e) => setPerPage(Number(e.target.value))} aria-label="Items per page">
+                      {PER_PAGE.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    <ChevronDown aria-hidden />
+                  </span>
                 </label>
                 <span className="iv-pager-count" aria-live="polite">
                   {sorted.length ? `${(current - 1) * perPage + 1}–${Math.min(current * perPage, sorted.length)} of ${sorted.length}` : "0 of 0"}
                 </span>
-                <button type="button" className="iv-icon-btn" onClick={() => setPage(current - 1)} disabled={current <= 1} aria-label="Previous page"><ChevronLeft aria-hidden /></button>
-                <button type="button" className="iv-icon-btn" onClick={() => setPage(current + 1)} disabled={current >= pages} aria-label="Next page"><ChevronRight aria-hidden /></button>
+                <span className="iv-pager-nav">
+                <button type="button" className="hp-iconbtn" onClick={() => setPage(current - 1)} disabled={current <= 1} aria-label="Previous page"><ChevronLeft aria-hidden /></button>
+                <button type="button" className="hp-iconbtn" onClick={() => setPage(current + 1)} disabled={current >= pages} aria-label="Next page"><ChevronRight aria-hidden /></button>
+                </span>
               </div>
             </>
           )}
-        </div>
-        {pro && <p className="iv-footnote">Market data for listed securities is delayed and supplied for information only. N/A means the figure is not available for that holding.</p>}
-      </div>
+        </section>
+      )}
+      {pro && <p className="iv-footnote">N/A means the figure is not available for that holding.</p>}
+      <MarketNote />
 
-      <AddHoldingDialog open={adding} accounts={manualNames} onClose={() => setAdding(false)}
-        onSaved={(msg) => { setAdding(false); setToast(msg); reload(); }} />
-      <Alert.Root open={!!toRemove} onOpenChange={(o) => { if (!o) setToRemove(null); }}>
-        <Alert.Portal>
-          <Alert.Overlay className="iv-scrim" />
-          <Alert.Content className="mh-shell iv-dialog iv-dialog--sm">
-            <div className="iv-dialog-body">
-              <Alert.Title className="iv-dialog-title">Remove {displaySymbol(toRemove?.symbol ?? null) || toRemove?.name}?</Alert.Title>
-              <Alert.Description className="mh-muted">This removes the holding from your investments and net worth. You can add it again later.</Alert.Description>
-              <div className="iv-dialog-foot">
-                <Alert.Cancel className="mh-btn-outline">Cancel</Alert.Cancel>
-                <Alert.Action className="mh-btn-ink" onClick={confirmRemove}>Remove</Alert.Action>
-              </div>
-            </div>
-          </Alert.Content>
-        </Alert.Portal>
-      </Alert.Root>
-      <Toast message={toast} onClose={closeToast} />
-    </div>
+      <AddHoldingDialog open={adding || !!editing} accounts={manualNames} editing={editing}
+        onClose={() => { setAdding(false); setEditing(null); }}
+        onSaved={(msg) => {
+          const wasAdding = !editing;
+          setAdding(false); setEditing(null);
+          toast.success(msg, wasAdding ? { action: { label: "Add another", onClick: () => setAdding(true) } } : undefined);
+          reload();
+        }} />
+      <ConfirmDialog open={!!toRemove} onOpenChange={(o) => { if (!o) setToRemove(null); }}
+        title={`Remove ${displaySymbol(toRemove?.symbol ?? null) || toRemove?.name || "holding"}?`}
+        description="This removes the holding from your investments and net worth. You can add it again later."
+        actions={<>
+          <button type="button" className="ac-btn ac-btn--secondary" onClick={() => setToRemove(null)}>Cancel</button>
+          <button type="button" className="ac-btn ac-btn--danger" onClick={confirmRemove}>Remove</button>
+        </>} />
+    </InvestPage>
   );
 }

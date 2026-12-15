@@ -35,10 +35,16 @@ function emptyCategories() {
  *
  * @param {{cash?:object[], investments?:object[], super?:object[], properties?:object[], debts?:object[], other?:object[]}} rows
  */
-export function buildHomeAccounts(rows = {}) {
+export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   const out = [];
   const push = (row, id, kind, name, institution, categories, extra = {}) => {
-    if (row.include_in_net_worth === false) return;
+    // Default: accounts counted in net worth. { hidden: true }: only the ones
+    // the member left out of it (Home Accounts tab, "Hidden from net worth").
+    if ((row.include_in_net_worth === false) !== hidden) return;
+    extra = {
+      subtype: row.account_type || row.kind || null, source: row.source || null, updatedAt: row.updated_at || row.created_at || null,
+      owner: row.owner || null, accountReference: row.account_reference ? String(row.account_reference) : null, ...extra,
+    };
     const c = { ...emptyCategories(), ...categories };
     const balance = c.cash + c.investments + c.super + c.other - c.debts;
     // Linked providers can replace row IDs on every sync. Use their stable
@@ -53,7 +59,9 @@ export function buildHomeAccounts(rows = {}) {
     });
   }
   for (const r of rows.investments || []) {
-    push(r, `investment:${r.id}`, "investment", r.name || r.ticker || "Investment", r.platform || r.institution || r.name, { investments: num(r.value) });
+    push(r, `investment:${r.id}`, "investment", r.name || r.ticker || "Investment", r.platform || r.institution || r.name, { investments: num(r.value) }, {
+      returnPct: holdingReturn(r.value, r.cost_basis).pct,
+    });
   }
   for (const r of rows.super || []) {
     push(r, `super:${r.id}`, "super", r.fund_name || r.label || "Super account", r.fund_name || r.label, { super: num(r.balance) });
@@ -131,6 +139,7 @@ export function rangeStart(range, now = new Date()) {
     case "1W": d.setUTCDate(d.getUTCDate() - 7); break;
     case "1M": d.setUTCMonth(d.getUTCMonth() - 1); break;
     case "3M": d.setUTCMonth(d.getUTCMonth() - 3); break;
+    case "6M": d.setUTCMonth(d.getUTCMonth() - 6); break;
     case "YTD": return `${now.getFullYear()}-01-01`;
     case "1Y": d.setUTCFullYear(d.getUTCFullYear() - 1); break;
     default: return null;
@@ -199,3 +208,101 @@ export function monthSpending(transactions, year, month /* 0-11 */, today = new 
   const result = byDay.map((v, i) => (isCurrent && i + 1 > today.getDate() ? null : Math.round(v * 100) / 100));
   return { total: Math.round(total * 100) / 100, byDay: result };
 }
+
+/**
+ * Spending calendar heat level for one day (DESIGN.md section 7): 0 = nothing
+ * spent, 1 under $50, 2 from $50, 3 from $150, 4 from $500.
+ */
+export function spendingHeat(amount) {
+  const v = num(amount);
+  if (v <= 0) return 0;
+  if (v >= 500) return 4;
+  if (v >= 150) return 3;
+  if (v >= 50) return 2;
+  return 1;
+}
+
+/**
+ * Month-to-date spending against the same days of last month ("$312 less than
+ * this time in November"). Last month is cut at today's day of the month, or
+ * at its own last day when it is shorter.
+ */
+export function monthToDateComparison(transactions, today = new Date()) {
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const current = monthSpending(transactions, year, month, today).total;
+  const prevYear = month === 0 ? year - 1 : year;
+  const prevMonth = month === 0 ? 11 : month - 1;
+  // A "today" after last month ends, so every one of its days counts.
+  const prev = monthSpending(transactions, prevYear, prevMonth, new Date(year, month, 1));
+  const upTo = Math.min(today.getDate(), prev.byDay.length);
+  let previous = 0;
+  for (let i = 0; i < upTo; i++) previous += prev.byDay[i] || 0;
+  previous = Math.round(previous * 100) / 100;
+  return {
+    current,
+    previous,
+    difference: Math.round((current - previous) * 100) / 100,
+    previousMonth: prevMonth,
+    previousYear: prevYear,
+    hasPrevious: prev.total > 0,
+  };
+}
+
+const TYPE_GROUPS = {
+  cash: "Cash", super: "Super", investment: "Investments", property: "Property", other: "Other assets", debt: "Debts",
+};
+// Figma 155:1847: Cash, Investments, Super, then Property, Other assets, Debts.
+const TYPE_ORDER = ["cash", "investment", "super", "property", "other", "debt"];
+
+/**
+ * Groups Home accounts for the Accounts tab. "institution": bank accounts by
+ * institution (biggest first), everything else by type. "type": every account
+ * by type. Each group carries its accounts and its net total.
+ */
+export function groupAccounts(accounts, mode = "institution") {
+  const groups = new Map();
+  for (const a of accounts || []) {
+    const byInstitution = mode === "institution" && a.kind === "cash" && a.institution;
+    const key = byInstitution ? `inst:${a.institution}` : `type:${a.kind}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key, kind: byInstitution ? "institution" : a.kind,
+        name: byInstitution ? a.institution : TYPE_GROUPS[a.kind] || "Other assets",
+        accounts: [], total: 0,
+      });
+    }
+    const g = groups.get(key);
+    g.accounts.push(a);
+    g.total = Math.round((g.total + num(a.balance)) * 100) / 100;
+  }
+  const rank = (g) => (g.kind === "institution" ? -1 : TYPE_ORDER.indexOf(g.kind));
+  return [...groups.values()].sort((x, y) => rank(x) - rank(y) || (x.kind === "institution" ? y.total - x.total : 0));
+}
+
+/**
+ * "Where it sits": assets split by category and debts by account, each with a
+ * whole-number share. Shares are of total assets and of total debts.
+ */
+export function whereItSits(accounts) {
+  const t = filteredTotals(accounts || [], null);
+  const assetsTotal = Math.round((t.cash + t.investments + t.super + t.other) * 100) / 100;
+  const share = (v, total) => (total > 0 ? Math.round((v / total) * 100) : 0);
+  const assets = [
+    { key: "super", label: "Super", value: t.super },
+    { key: "investments", label: "Investments", value: t.investments },
+    { key: "cash", label: "Cash", value: t.cash },
+    { key: "other", label: "Property and other", value: t.other },
+  ].filter((a) => a.value > 0).map((a) => ({ ...a, pct: share(a.value, assetsTotal) }));
+  const debtRows = (accounts || []).filter((a) => num(a.categories?.debts) > 0)
+    .map((a) => ({ key: a.id, label: a.kind === "property" ? `${a.name} loan` : a.name, value: num(a.categories.debts) }))
+    .sort((x, y) => y.value - x.value);
+  const debtsTotal = Math.round(debtRows.reduce((s, d) => s + d.value, 0) * 100) / 100;
+  return {
+    assetsTotal,
+    assets,
+    debtsTotal,
+    debts: debtRows.map((d) => ({ ...d, pct: share(d.value, debtsTotal) })),
+  };
+}
+

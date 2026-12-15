@@ -27,27 +27,25 @@ export const TRACK: Area[] = [
     key: "spending", label: "Spending", to: "/app/spending", icon: ArrowLeftRight,
     pages: [
       // Session 2 (Spending) tab set. Cash and Debts moved to Invest.
+      // Stage 3 Spending (Figma 167:14312): six tabs in this order.
       { to: "/app/spending", label: "Overview" },
-      { to: "/app/spending/breakdown", label: "Breakdown & budget" },
       { to: "/app/transactions", label: "Transactions" },
+      { to: "/app/spending/budget", label: "Budget" },
       { to: "/app/spending/recurring", label: "Recurring" },
+      { to: "/app/spending/categories", label: "Categories" },
       { to: "/app/spending/reports", label: "Reports" },
     ],
   },
   {
-    key: "invest", label: "Invest", to: "/app/invest", icon: ChartPie,
+    key: "invest", label: "Investments", to: "/app/invest", icon: ChartPie,
     pages: [
       // Session 3 (Invest) tab set: Overview, Holdings, Market watch first.
       { to: "/app/invest", label: "Overview" },
       { to: "/app/invest/holdings", label: "Holdings" },
       { to: "/app/invest/market-watch", label: "Market watch", activeFor: ["/app/invest/holding"] },
-      { to: "/app/wealth/super", label: "Super" },
-      { to: "/app/wealth/property", label: "Property" },
-      { to: "/app/wealth/cash", label: "Cash" },
-      { to: "/app/wealth/liabilities", label: "Debts" },
-      { to: "/app/wealth/other", label: "Other assets" },
-      { to: "/app/assets", label: "Net worth" },
-      { to: "/app/portfolio-plan", label: "Portfolio plan" },
+      // Super, Property, Cash, Debts, Other assets and Net worth moved to
+      // Home › Accounts (Stage 3 Accounts, Figma page 22). Portfolio plan is
+      // retired (Stage 3 Investments: three tabs, Figma 180:9565).
     ],
   },
   {
@@ -58,18 +56,11 @@ export const TRACK: Area[] = [
     ],
   },
   {
-    key: "forecast", label: "Forecast", to: "/app/forecast", icon: Binoculars,
-    pages: [
-      { to: "/app/forecast", label: "Overview" },
-      { to: "/app/retirement", label: "Retirement" },
-      { to: "/app/planning", label: "Financial plan" },
-      { to: "/app/net-worth-flow", label: "Net worth flow" },
-      { to: "/app/report", label: "Report" },
-    ],
+    key: "forecast", label: "Forecast", to: "/app/forecast", icon: Binoculars, pages: [],
   },
   { key: "credit-score", label: "Credit score", to: "/app/credit-score", icon: Gauge, soon: true, pages: [] },
   { key: "goals", label: "Goals", to: "/app/goals", icon: Target, pages: [] },
-  { key: "action-plan", label: "Financial health", to: "/app/action-plan", icon: HeartPulse, pages: [] },
+  { key: "financial-health", label: "Financial health", to: "/app/financial-health", icon: HeartPulse, pages: [] },
   { key: "vault", label: "Vault", to: "/app/vault", icon: Archive, pages: [] },
 ];
 
@@ -77,8 +68,8 @@ export const TRACK: Area[] = [
 // in four groups split by dividers, no group labels. Spending and Investments
 // pages sit in the list as well as in the section tabs. Settings and the
 // account items live in the top bar's gear menu, not the sidebar. Brokerage is
-// gone (Mahmoud, 9 Dec). Soon tags follow the signed-off sidebar; a Soon item
-// with no route yet (Income fund) is not a link. Zakat carries its own Beta
+// gone (Mahmoud, 9 Dec). Soon tags follow the signed-off sidebar. Income fund
+// is live with no tag (the app-wide Beta badge covers it, Mahmoud 14 Dec). Zakat carries its own Beta
 // (Figma, DESIGN.md feature labels): the calculator is live, its rules await a
 // scholar's review.
 export type NavItem = {
@@ -95,14 +86,14 @@ export const SIDEBAR: NavItem[][] = [
     { key: "home", label: "Home", icon: House, to: "/app", match: { exact: ["/app"] } },
     { key: "spending", label: "Spending", icon: Wallet, to: "/app/spending", match: { exact: ["/app/spending"] } },
     { key: "transactions", label: "Transactions", icon: ArrowLeftRight, to: "/app/transactions", match: { prefix: ["/app/transactions"] } },
-    { key: "budget", label: "Budget", icon: Calculator, to: "/app/spending/breakdown", search: { tab: "budget" }, match: { prefix: ["/app/spending/breakdown"] } },
+    { key: "budget", label: "Budget", icon: Calculator, to: "/app/spending/budget", match: { prefix: ["/app/spending/budget"] } },
     { key: "recurring", label: "Recurring", icon: Repeat, to: "/app/spending/recurring", match: { prefix: ["/app/spending/recurring"] } },
-    { key: "categories", label: "Categories", icon: Tags, to: "/app/spending/settings", search: { panel: "categories" }, match: { prefix: ["/app/spending/settings"] } },
+    { key: "categories", label: "Categories", icon: Tags, to: "/app/spending/categories", match: { prefix: ["/app/spending/categories"] } },
     { key: "reports", label: "Reports", icon: FileChartColumn, to: "/app/spending/reports", match: { prefix: ["/app/spending/reports"] } },
   ],
   [
     { key: "investments", label: "Investments", icon: ChartPie, to: "/app/invest",
-      match: { exact: ["/app/invest"], prefix: ["/app/wealth", "/app/assets", "/app/portfolio-plan"] } },
+      match: { exact: ["/app/invest"] } },
     { key: "holdings", label: "Holdings", icon: Briefcase, to: "/app/invest/holdings", match: { prefix: ["/app/invest/holdings"] } },
     { key: "market-watch", label: "Market watch", icon: ChartLine, to: "/app/invest/market-watch", match: { prefix: ["/app/invest/market-watch", "/app/invest/holding"] } },
   ],
@@ -112,12 +103,12 @@ export const SIDEBAR: NavItem[][] = [
     { key: "forecast", label: "Forecast", icon: Binoculars, to: "/app/forecast",
       match: { prefix: ["/app/forecast", "/app/retirement", "/app/planning", "/app/net-worth-flow", "/app/report"] } },
     { key: "goals", label: "Goals", icon: Target, to: "/app/goals", match: { prefix: ["/app/goals"] } },
-    { key: "financial-health", label: "Financial health", icon: HeartPulse, to: "/app/action-plan", match: { prefix: ["/app/action-plan"] } },
+    { key: "financial-health", label: "Financial health", icon: HeartPulse, to: "/app/financial-health", match: { prefix: ["/app/financial-health", "/app/action-plan"] } },
     { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", match: { prefix: ["/app/advisor"] } },
   ],
   [
-    { key: "income-fund", label: "Income fund", icon: HandCoins, match: {}, tag: "soon" },
-    { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "soon" },
+    { key: "income-fund", label: "Income fund", icon: HandCoins, to: "/app/services/income-fund", match: { prefix: ["/app/services/income-fund"] } },
+    { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "beta" },
     { key: "tax", label: "Tax", icon: Receipt, to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
     { key: "planner", label: "Planner sessions", icon: NotebookPen, to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
     { key: "zakat", label: "Zakat", icon: HandCoins, to: "/app/services/zakat", match: { prefix: ["/app/services/zakat"] }, tag: "beta" },
@@ -161,3 +152,52 @@ export function areaFor(path: string): Area | null {
 }
 
 export const isActivePath = matches;
+
+// Pages that are not in the sidebar but still need a top-bar title.
+const EXTRA_TITLES: { prefix: string; title: string }[] = [
+  { prefix: "/app/settings", title: "Settings" },
+  { prefix: "/app/accounts", title: "Accounts" },
+  { prefix: "/app/services/zakat/past-years", title: "Zakat" },
+  { prefix: "/app/services/estate-planning", title: "Estate planning" },
+  { prefix: "/app/services/cfp-sessions", title: "Financial planning sessions" },
+  { prefix: "/app/services/financial-planner", title: "Financial planning sessions" },
+  { prefix: "/app/services/id-protection", title: "ID protection" },
+  { prefix: "/app/zakat", title: "Zakat" },
+  { prefix: "/app/market-brief", title: "Market brief" },
+  { prefix: "/app/recap", title: "Weekly recap" },
+  { prefix: "/app/marketplace", title: "Marketplace" },
+  { prefix: "/app/research", title: "Research" },
+  { prefix: "/app/radar", title: "Radar" },
+];
+
+/**
+ * The desktop top bar's page title (Figma App / Top bar 93:207): every app
+ * page shows one, top left in Lora. Areas with section tabs use the area name;
+ * other pages use their sidebar label. Home draws its own greeting instead.
+ */
+export function pageTitleFor(path: string): string | null {
+  const p = path.replace(/\/+$/, "") || "/";
+  if (p === "/app") return null;
+  const area = areaFor(p);
+  if (area && area.pages.length > 1) return area.label;
+  for (const x of EXTRA_TITLES) if (p === x.prefix || p.startsWith(x.prefix + "/")) return x.title;
+  for (const item of SIDEBAR.flat()) if (itemActive(item, p)) return item.label;
+  if (area) return area.label;
+  return null;
+}
+
+// A page can name itself in the desktop top bar (Accounts › account detail
+// shows the account's name, Figma 152:888). Cleared when the page unmounts.
+let titleOverride: { path: string; title: string } | null = null;
+const titleListeners = new Set<() => void>();
+export function setPageTitleOverride(path: string, title: string | null) {
+  titleOverride = title ? { path, title } : (titleOverride?.path === path ? null : titleOverride);
+  titleListeners.forEach((l) => l());
+}
+export function subscribePageTitle(l: () => void) {
+  titleListeners.add(l);
+  return () => { titleListeners.delete(l); };
+}
+export function pageTitleOverrideFor(path: string): string | null {
+  return titleOverride && titleOverride.path === path ? titleOverride.title : null;
+}

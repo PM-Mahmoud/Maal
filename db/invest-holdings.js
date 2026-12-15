@@ -81,6 +81,34 @@ function createInvestDb(pool = require('./pool')) {
     return rows.length > 0;
   }
 
+  /** Update a manual holding owned by the user (both rows, atomically). */
+  async function updateManualHolding(userId, id, h, figures) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `UPDATE investments i SET units = $3, value = $4, cost_basis = $5, updated_at = NOW()
+          FROM invest_manual_holdings m
+         WHERE i.id = $2 AND i.user_id = $1 AND m.investment_id = i.id AND m.user_id = $1
+         RETURNING i.id`,
+        [userId, id, h.units, figures.value_whole, figures.cost_whole]
+      );
+      if (!rows.length) { await client.query('ROLLBACK'); return false; }
+      await client.query(
+        `UPDATE invest_manual_holdings SET account_name = $3, unit_cost = $4, purchase_date = $5
+          WHERE investment_id = $2 AND user_id = $1`,
+        [userId, id, h.account_name, h.unit_cost, h.purchase_date]
+      );
+      await client.query('COMMIT');
+      return true;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   /** Distinct manual account names the user has used. */
   async function listManualAccountNames(userId) {
     const { rows } = await pool.query(
@@ -90,7 +118,7 @@ function createInvestDb(pool = require('./pool')) {
     return rows.map((r) => r.account_name);
   }
 
-  return { listHoldingRows, listInvestSeries, createManualHolding, deleteManualHolding, listManualAccountNames };
+  return { listHoldingRows, listInvestSeries, createManualHolding, updateManualHolding, deleteManualHolding, listManualAccountNames };
 }
 
 module.exports = createInvestDb();

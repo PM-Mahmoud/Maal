@@ -230,7 +230,7 @@ class QueryBuilder<T = Record<string, unknown>> {
 // ── Supabase-compatible client export ─────────────────────────────────────
 
 // Realtime is not supported by this Express/Neon adapter. Provide graceful no-op
-// stubs so components written against Supabase realtime (e.g. NotificationBell's
+// stubs so components written against Supabase realtime (e.g. a live
 // supabase.channel(...).on(...).subscribe()) don't throw "channel is not a
 // function" on every app page — they simply get no live updates.
 function channelStub() {

@@ -1,14 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WealthPortfolioPage } from "@/components/maal/wealth/WealthPortfolioPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// The old "Net worth" portfolio page is retired: Home › Accounts (Figma page
+// 22) lists every account, and Add account opens the new flow.
 export const Route = createFileRoute("/_authenticated/app/assets")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    add: search.add === "asset" || search.add === "liability" ? search.add : undefined,
-  }),
-  component: PortfolioPage,
+  beforeLoad: ({ search }) => {
+    const add = (search as Record<string, unknown>).add;
+    if (add === "asset" || add === "liability") {
+      throw redirect({ to: "/app/accounts/connect", search: { start: "manual" }, replace: true });
+    }
+    throw redirect({ to: "/app", search: { tab: "accounts" }, replace: true });
+  },
 });
-
-function PortfolioPage() {
-  const { add } = Route.useSearch();
-  return <WealthPortfolioPage initialAdd={add === "asset" || add === "liability" ? add : undefined} />;
-}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
-import { createThread } from "@/lib/advisor.functions";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { supabase } from "@/integrations/api";
 import { MANDATORY_DISCLAIMER, sendBriefFeedback, type BriefKind } from "./api";
 
@@ -127,32 +127,12 @@ export function TrendChart({
   );
 }
 
-/** Closing slide action: opens a new Ask Maal thread pre-filled with a
- *  follow-up question (same hand-off as the dashboard AskMaalTile). */
+/** Closing slide action: asks HelloMaal AI a follow-up question in the drawer. */
 export function DiveDeeperButton({ question }: { question: string }) {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
-  async function go() {
-    if (busy) return;
-    setBusy(true);
-    setErr(false);
-    try {
-      const thread = (await createThread()) as { id: string };
-      try { localStorage.setItem(`maal_autosend_${thread.id}`, question); } catch { /* ignore */ }
-      navigate({ to: "/app/advisor/$threadId", params: { threadId: thread.id } });
-    } catch {
-      setErr(true);
-      setBusy(false);
-    }
-  }
   return (
-    <>
-      <button type="button" className="mb-cta" onClick={go} disabled={busy}>
-        <Sparkles size={15} strokeWidth={1.8} color="#7B61FF" /> {busy ? "Opening…" : "Dive deeper"}
-      </button>
-      {err ? <p style={{ marginTop: 12, fontSize: 14 }}>Couldn’t open a chat. Try again.</p> : null}
-    </>
+    <button type="button" className="mb-cta" onClick={() => openAdvisorPopup({ question })}>
+      <Sparkles size={15} strokeWidth={1.8} aria-hidden /> Dive deeper
+    </button>
   );
 }
 

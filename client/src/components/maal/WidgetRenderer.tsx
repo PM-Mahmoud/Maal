@@ -4,7 +4,7 @@ import type { WidgetSpec } from "@/lib/widgets.functions";
 // Monochrome donut segment shades (design system: charts are ink, not colour).
 const DONUT_SHADES = ["var(--foreground)", "#6B6F76", "#9CA0A6", "#C7CACE", "#E2E4E6"];
 
-function Donut({ data }: { data: any }) {
+export function Donut({ data }: { data: any }) {
   const segments: { label: string; value: number; valueLabel: string; pct: number }[] = data?.segments ?? [];
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   const R = 52, C = 2 * Math.PI * R, cx = 70, cy = 70;
@@ -42,7 +42,7 @@ function Donut({ data }: { data: any }) {
   );
 }
 
-function Table({ data }: { data: any }) {
+export function Table({ data }: { data: any }) {
   const columns: string[] = data?.columns ?? [];
   const rows: Record<string, any>[] = data?.rows ?? [];
   return (
@@ -68,7 +68,7 @@ function Table({ data }: { data: any }) {
   );
 }
 
-function StatCards({ data }: { data: any }) {
+export function StatCards({ data }: { data: any }) {
   const cards: { label: string; value: string }[] = data?.cards ?? [];
   return (
     <div className="grid grid-cols-3 gap-3">

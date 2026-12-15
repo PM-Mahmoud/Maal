@@ -24,7 +24,7 @@ export type Recurring = {
   lastDate?: string;
 };
 
-async function listRecurring(): Promise<Recurring[]> {
+export async function listRecurring(): Promise<Recurring[]> {
   const r = await fetch("/api/v1/transactions/recurring", { credentials: "include" });
   if (!r.ok) throw new Error("Couldn't load recurring payments");
   const j = await r.json().catch(() => null);

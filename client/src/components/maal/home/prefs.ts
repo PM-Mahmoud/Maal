@@ -85,3 +85,38 @@ function readFilter(): string[] | null {
 export function useAccountFilter(): string[] | null {
   return useSyncExternalStore(subscribe, readFilter, () => null);
 }
+
+// Net worth card: "Include investments" (default on) and a custom chart
+// start date (YYYY-MM-DD, absent = all history).
+const INVEST_KEY = "maal.home.excludeInvestments";
+const START_KEY = "maal.home.startDate";
+
+export function setIncludeInvestments(on: boolean) {
+  write(INVEST_KEY, on ? null : "1");
+}
+export function useIncludeInvestments(): boolean {
+  return useSyncExternalStore(subscribe, () => read(INVEST_KEY) !== "1", () => true);
+}
+export function setStartDate(date: string | null) {
+  write(START_KEY, date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null);
+}
+export function useStartDate(): string | null {
+  return useSyncExternalStore(subscribe, () => read(START_KEY), () => null);
+}
+
+/** Dismissed Home cards (Forest score promo …), per browser. */
+export function dismissCard(key: string) {
+  write(`maal.home.dismissed.${key}`, "1");
+}
+export function useCardDismissed(key: string): boolean {
+  return useSyncExternalStore(subscribe, () => read(`maal.home.dismissed.${key}`) === "1", () => false);
+}
+
+/** Accounts tab grouping (Figma page 22): by type is the default. */
+const VIEW_KEY = "maal.home.accountsView";
+export function setAccountsView(view: "institution" | "type") {
+  write(VIEW_KEY, view === "institution" ? "institution" : null);
+}
+export function useAccountsView(): "institution" | "type" {
+  return useSyncExternalStore(subscribe, () => (read(VIEW_KEY) === "institution" ? "institution" : "type"), () => "type");
+}

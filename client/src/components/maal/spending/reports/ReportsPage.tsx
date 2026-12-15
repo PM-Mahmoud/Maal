@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, GitFork, ListFilter, PieChart, Printer, SquareSplitVertical } from "lucide-react";
+import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, Filter, GitFork, PieChart, Printer, SquareSplitVertical } from "lucide-react";
 import {
   activeFilterCount, applyFilters, breakdown, cashFlowByPeriod, cashFlowTotals, emptyFilters, periodChanges,
   presetLabel, resolveRange, sameConfig, stackedByPeriod, suggestViewName, totalsOf, transfersByPeriod,
@@ -22,7 +22,8 @@ import { FiltersDialog, type FilterDraft } from "./FiltersDialog";
 import { PER, PERIOD_NOUN, longLabel, rangeText, shortLabel } from "./labels";
 import { ConfirmDeleteDialog, NameDialog, SavedReportsCard } from "./SavedReports";
 import { useExcludedGroups, useReportTransactions, useSavedViews } from "./useReportData";
-import "@/components/maal/home/home.css";
+import { LockedState, SpendingPage } from "../ui";
+import { SummaryCard } from "./SummaryCards";
 import "../overview/overview.css";
 import "./reports.css";
 
@@ -295,6 +296,11 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
     setSort(sortBy.col === col ? { col, dir: sortBy.dir === "desc" ? "asc" : "desc" } : { col, dir: "desc" });
   }
 
+  const basePeriods = useMemo(() => cashFlowByPeriod(filtered, range.from, range.to, config.interval, excluded),
+    [filtered, range.from, range.to, config.interval, excluded]);
+  const baseCross = basePeriods.length > 0 && basePeriods[0].key.slice(0, 4) !== basePeriods[basePeriods.length - 1].key.slice(0, 4);
+  const baseLabels = basePeriods.map((p, i) => shortLabel(p, config.interval, i, baseCross));
+  const shortLabelsFor = (_t: ReportTab) => baseLabels;
   const tabLabel = TABS.find((t) => t.tab === config.tab)?.label ?? "Report";
   const hasTable = !data.loading && !data.error && hasAny && hasKind && rows.length > 0;
   function exportCsv() {
@@ -308,46 +314,37 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   const charts = CHARTS[isCash ? "cashflow" : "other"];
   const showViewBy = !isCash || config.chart === "flow";
 
-  return (
-    <div className="mh so rp">
-      <div className="mh-page rp-page">
-        <h1 className="sr-only">Spending reports</h1>
-        <div className="mh-grid rp-grid">
-          <div className="mh-col">
-            <HomeCard label="Reports" labelId="rp-label" className="rp-card" bodyClassName="rp-card-body"
-              actions={(
-                <>
-                  <button type="button" className="rp-filter-btn" onClick={() => setFiltersOpen(true)}
-                    aria-label={filterCount ? `Filters, ${filterCount} active` : "Filters and date range"} title="Filters and date range">
-                    <ListFilter aria-hidden />
-                    {filterCount > 0 && <span className="rp-badge" aria-hidden>{filterCount}</span>}
-                  </button>
-                  <button type="button" className="rp-filter-btn rp-no-print" onClick={exportCsv} disabled={!hasTable}
-                    aria-label="Export CSV" title="Export CSV">
-                    <Download aria-hidden />
-                  </button>
-                  <button type="button" className="rp-filter-btn rp-no-print" onClick={() => window.print()}
-                    aria-label="Print report" title="Print report">
-                    <Printer aria-hidden />
-                  </button>
-                  <AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />
-                </>
-              )}>
-              <div className="so-tabs rp-tabs" role="tablist" aria-label="Report type">
-                {TABS.map(({ tab, label }) => (
-                  <button key={tab} type="button" role="tab" id={`rp-tab-${tab}`} aria-selected={config.tab === tab}
-                    aria-controls="rp-panel" onClick={() => setTab(tab)}>{label}</button>
-                ))}
-              </div>
+  const locked = !data.loading && !data.error && !hasAny && range.preset === "6m" && filterCount === 0;
+  const others = TABS.map((t) => t.tab).filter((t) => t !== config.tab);
+  const sumCommon = { txns: filtered, from: range.from, to: range.to, interval: config.interval, excluded, rangeText: rText, onOpen: (t: ReportTab) => { setTab(t); window.scrollTo({ top: 0, behavior: "smooth" }); } };
 
-              <div className="rp-panel" id="rp-panel" role="tabpanel" aria-labelledby={`rp-tab-${config.tab}`}>
+  return (
+    <SpendingPage title="Spending reports" className="so rp">
+        {locked ? <LockedState tab="reports" /> : (<>
+        <div className="sp-head rp-head">
+          <p className="sp-month">{presetLabel(range.preset)} · <span className="sp-muted">{rText}</span></p>
+          <div className="rp-head-tools rp-no-print">
+            <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={() => setFiltersOpen(true)} data-on={filterCount > 0}
+              aria-label={filterCount ? `Filters and date range, ${filterCount} active` : "Filters and date range"} title="Filters and date range">
+              <Filter aria-hidden />
+              {filterCount > 0 && <span className="rp-badge" aria-hidden>{filterCount}</span>}
+            </button>
+            <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={exportCsv} disabled={!hasTable} aria-label="Export CSV" title="Export CSV"><Download aria-hidden /></button>
+            <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={() => window.print()} aria-label="Print report" title="Print report"><Printer aria-hidden /></button>
+          </div>
+        </div>
+        <div className="sp-grid rp-grid">
+          <div className="sp-col">
+            <HomeCard label={tabLabel} labelId="rp-label" className="rp-card" bodyClassName="mh-card-body rp-card-body"
+              actions={<AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />}>
+              <div className="rp-panel" id="rp-panel">
                 <p className="rp-print-title">{tabLabel} report · {rText}</p>
                 <div className="rp-top">
                   <button type="button" className="rp-range" onClick={() => setFiltersOpen(true)} aria-label={`Date range: ${presetLabel(range.preset)}, ${rText}. Change`}>
                     <span className="rp-range-title">{presetLabel(range.preset)} <CalendarRange aria-hidden /></span>
                     <span className="rp-range-dates">{rText}{config.interval !== "month" ? ` · by ${PERIOD_NOUN[config.interval].toLowerCase()}` : ""}</span>
                   </button>
-                  <div className="so-seg" role="group" aria-label="Chart type">
+                  <div className="sp-seg sp-seg--icons" role="group" aria-label="Chart type">
                     {charts.map(({ v, label, Icon }) => (
                       <button key={v} type="button" aria-pressed={config.chart === v} onClick={() => { update({ chart: v }); setSort(null); }} aria-label={label} title={label}>
                         <Icon aria-hidden />
@@ -404,11 +401,11 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
                     {data.truncated && (
                       <p className="rp-note">This range has more transactions than one report can hold, so the oldest part is missing. Try a shorter range.</p>
                     )}
-                    <dl className="so-strip rp-strip" data-cols={strip.length}>
+                    <dl className="sp-stats rp-strip" data-cols={strip.length} style={{ ["--n" as string]: strip.length }}>
                       {strip.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="mh-amount">{v}</dd></div>)}
                     </dl>
-                    <div className="so-table-wrap">
-                      <table className="so-table rp-table">
+                    <div className="sp-table-wrap rp-table-wrap">
+                      <table className="sp-table rp-table">
                         <caption className="sr-only">{cap(noun)} table, {rText}</caption>
                         <thead>
                           <tr>
@@ -436,8 +433,11 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
                 )}
               </div>
             </HomeCard>
+            {!data.loading && !data.error && hasAny && others.map((t) => (
+              <SummaryCard key={t} tab={t} {...sumCommon} labels={shortLabelsFor(t)} />
+            ))}
           </div>
-          <aside className="mh-col" aria-label="Saved reports">
+          <aside className="sp-col" aria-label="Saved reports">
             <SavedReportsCard views={saved.views} loading={saved.loading} error={saved.error} activeId={activeId} dirty={dirty}
               onOpen={openView} onRetry={() => void saved.reload()}
               onSave={() => {
@@ -450,7 +450,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
               onDelete={(v) => setToDelete(v)} />
           </aside>
         </div>
-      </div>
+        </>)}
 
       <FiltersDialog open={filtersOpen} initial={draft} today={today} onClose={() => setFiltersOpen(false)}
         onApply={(d) => { update({ range: d.range, interval: d.interval, filters: d.filters }); setFiltersOpen(false); }} />
@@ -461,7 +461,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
         confirmLabel="Save" busy={nameBusy} error={nameError}
         onSubmit={(n) => void submitName(n)} onClose={() => setNameDialog(null)} />
       <ConfirmDeleteDialog view={toDelete} busy={delBusy} onConfirm={() => void confirmDelete()} onClose={() => setToDelete(null)} />
-    </div>
+    </SpendingPage>
   );
 }
 

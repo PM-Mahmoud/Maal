@@ -141,7 +141,7 @@ function deliveryHarness({ webhookCount, delayMs }) {
   const inFlight = { count: 0, peak: 0, perUser: new Map(), perUserPeak: 0 };
   let seq = 0;
   const store = {
-    listRules: async () => [],
+    listDispatchRules: async () => [],
     listActiveWebhooks: async () => Array.from({ length: webhookCount }, (_, i) => (
       { id: i + 1, url: `https://example.test/hook${i + 1}`, secret_encrypted: 'plain:s', events: ['export.created'], active: true })),
     createWebhookDelivery: async (userId, webhookId, eventId) => {

@@ -54,6 +54,7 @@ async function dueReminders(today, limit = 200) {
     `SELECT z.id, z.user_id, z.next_zakat_date::text AS next_zakat_date, u.email, u.name
        FROM zakat_records z JOIN users u ON u.id = z.user_id
       WHERE z.reminder_on AND z.reminder_sent_at IS NULL AND z.remind_on <= $1
+        AND z.next_zakat_date >= $1
       ORDER BY z.remind_on LIMIT $2`, [today, limit]);
   return rows;
 }
@@ -62,4 +63,16 @@ async function markReminderSent(userId, id) {
   await pool.query('UPDATE zakat_records SET reminder_sent_at = NOW() WHERE id = $1 AND user_id = $2', [id, userId]);
 }
 
-module.exports = { saveRecord, listRecords, updateRecord, deleteRecord, dueReminders, markReminderSent };
+/** Atomically claim an unsent reminder. True only for the one sweep that wins. */
+async function claimReminder(userId, id) {
+  const { rowCount } = await pool.query(
+    'UPDATE zakat_records SET reminder_sent_at = NOW() WHERE id = $1 AND user_id = $2 AND reminder_sent_at IS NULL', [id, userId]);
+  return rowCount === 1;
+}
+
+/** Undo a claim when the email failed, so the next sweep tries again. */
+async function releaseReminder(userId, id) {
+  await pool.query('UPDATE zakat_records SET reminder_sent_at = NULL WHERE id = $1 AND user_id = $2', [id, userId]);
+}
+
+module.exports = { saveRecord, listRecords, updateRecord, deleteRecord, dueReminders, markReminderSent, claimReminder, releaseReminder };

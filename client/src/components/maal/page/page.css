@@ -1,5 +1,5 @@
 /* Shared page frame for standalone app pages (HEL-196, 2026-12-03).
-   Goals, Action plan, Vault and Plan & usage use it so they read like the
+   Goals, Vault and Plan & usage use it so they read like the
    redesigned surfaces: a sticky Lora title bar (same as the section tabs and
    Coming soon pages), white 16px cards on the #F8F9F6 page, ink-green
    primary buttons with 10px corners. Colours come from the --mh-* tokens set by .mh-shell (home.css),
@@ -105,7 +105,7 @@
 textarea.mp-input { height: auto; padding: 10px 12px; resize: vertical; min-height: 72px; line-height: 1.5; }
 select.mp-input { cursor: pointer; }
 .mp-input::placeholder { color: var(--mh-faint); }
-.mp-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: 0 0 0 1px var(--mh-ink); }
+.mp-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .mp-affix { position: relative; }
 .mp-affix > span { position: absolute; top: 50%; transform: translateY(-50%); font-size: 15px; color: var(--mh-muted); pointer-events: none; }
 .mp-affix > span:first-child { left: 12px; }
@@ -147,55 +147,7 @@ html.dark .mp-overlay { background: rgba(0, 0, 0, .6); }
 .mp-goal-of { font-size: 15px; color: var(--mh-muted); }
 .mp-goal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 
-/* Action plan */
-.mp-ap-list { display: flex; flex-direction: column; gap: 14px; }
-.mp-ap { display: flex; flex-direction: column; gap: 16px; }
-.mp-ap-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.mp-ap-title { display: flex; gap: 12px; min-width: 0; flex: 1 1 320px; }
-.mp-ap-rank { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--mh-chip); box-shadow: inset 0 0 0 1px var(--mh-line); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.mp-ap-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.mp-ap-desc { margin-top: 6px; max-width: 72ch; }
-.mp-ap-score { margin: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-.mp-ap-scores { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.mp-ap-scores > div { padding: 10px 12px; border-radius: 12px; background: var(--mh-chip); }
-.mp-ap-scores dt { font-size: 12.5px; color: var(--mh-muted); }
-.mp-ap-scores dd { margin: 2px 0 0; font-size: 16px; font-weight: 500; }
-@media (max-width: 560px) { .mp-ap-scores { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.mp-ap-formula { margin: 0 0 4px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
-.mp-ap-outcomes { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--mh-line); }
-.mp-ap-outcomes p { margin: 0; }
-.mp-ap-strong { color: var(--mh-ink); font-weight: 500; }
-.mp-ap-outcomes [data-tone="good"] { color: var(--mh-good); }
-.mp-ap-outcomes [data-tone="bad"] { color: var(--mh-bad); }
 
-/* Vault */
-.mp-vault { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-@media (min-width: 1024px) { .mp-vault { grid-template-columns: minmax(0, 1fr) 360px; } }
-.mp-vault-main, .mp-vault-aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.mp-vault-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--mh-ink); font: inherit; min-width: 0; }
-.mp-vault-chev { width: 16px; height: 16px; color: var(--mh-muted); transition: transform .2s; }
-.mp-vault-chev[data-open="false"] { transform: rotate(-90deg); }
-.mp-vault-doc { align-items: center; }
-.mp-vault-doc:first-child { padding-top: 0; }
-.mp-vault-doc:last-child { padding-bottom: 0; }
-.mp-vault-doc-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--mh-chip); color: var(--mh-ink); }
-.mp-vault-doc-icon svg { width: 16px; height: 16px; }
-.mp-vault-doc-text { flex: 1; min-width: 0; }
-.mp-vault-doc-text p { margin: 0; }
-.mp-vault-name { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-vault-doc-actions { flex: none; }
-@media (max-width: 560px) { .mp-vault-doc { flex-wrap: wrap; } .mp-vault-doc-actions { width: 100%; padding-left: 52px; } }
-.mp-vault-figure { align-items: center; padding: 10px 0; }
-.mp-vault-amount { font-size: 15px; font-weight: 500; }
-.mp-vault-new svg { width: 16px; height: 16px; }
-.mp-drop {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 28px 16px; text-align: center; cursor: pointer;
-  border: 1.5px dashed var(--mh-line-strong); border-radius: 14px; background: var(--mh-bg); transition: border-color .15s, background .15s;
-}
-.mp-drop:hover, .mp-drop[data-over="true"] { border-color: var(--mh-ink); background: var(--mh-hover); }
-.mp-drop:focus-within { outline: 2px solid var(--mh-ink); outline-offset: 2px; }
-.mp-vault-note { display: flex; align-items: flex-start; gap: 8px; }
-.mp-vault-note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 
 /* Plan & usage */
 .mp-billing { max-width: min(var(--mh-max, 1600px), 960px); }

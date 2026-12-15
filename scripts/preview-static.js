@@ -175,7 +175,7 @@ app.get('/ai-transparency', (_req, res, next) => {
     .then(html => res.send(html)).catch(next);
 });
 app.get('/security', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, user: null })
+  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, ...require('../lib/hellomaal-docs').securityLocals(), user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/contact', (_req, res, next) => {
@@ -713,10 +713,8 @@ app.get('/api/v1/markets/earnings', (_req, res) => res.json([
   { symbol: 'CBA', date: iso(16).slice(0, 10), epsEstimate: 3.05 },
 ]));
 
-app.get('/api/v1/goals', (_req, res) => res.json([
-  { id: 'g1', name: 'House deposit', target_amount: 80000, current_amount: 21000, target_date: '2028-12-31' },
-]));
-app.get('/api/v1/vault', (_req, res) => res.json([]));
+// /api/v1/goals*: scripts/preview-mocks/goals.js (Goals page sample).
+// /api/v1/vault*: scripts/preview-mocks/vault.js (Vault page sample).
 app.get('/api/v1/widgets', (_req, res) => res.json([]));
 // Local fixture for the account privacy page and first-run notice.
 const privacyConsent = require('../lib/training-consent');
@@ -737,8 +735,7 @@ app.get('/api/v1/alerts', (req, res) => res.json({
   events: [],
 }));
 app.get('/api/v1/notifications', (_req, res) => res.json([]));
-app.get('/api/v1/notification-prefs', (_req, res) => res.json({}));
-app.get('/api/v1/advisor/memory', (_req, res) => res.json({ memory: null, customInstructions: null }));
+// GET/PUT /api/v1/notification-prefs: scripts/preview-mocks/settings.js.
 // HEL-117 — a completed mock run for the Transactions bank sync notice.
 app.get('/api/v1/import-runs/:id', (req, res) => {
   if (req.params.id !== '1') return res.status(404).json({ error: 'Import run not found' });
@@ -857,14 +854,16 @@ app.get('/api/v1/usage', (req, res) => res.json({
   ...(() => {
     const m = require('../lib/membership');
     const state = String(req.query.state || (req.headers.referer || '').split('state=')[1] || 'trial').split('&')[0];
-    const offer = { firstYear: m.formatAud(m.MEMBERSHIP.firstYearCents), renewal: m.formatAud(m.MEMBERSHIP.yearCents), line: m.offerLine() };
+    const offer = { month: m.formatAud(m.MEMBERSHIP.monthCents), year: m.formatAud(m.MEMBERSHIP.yearCents), line: m.offerLine() };
     if (state === 'member') return { plan: 'member', basePlan: 'member', paid: true, paywalled: false, trial: null, offer };
     if (state === 'ended') return { plan: 'free', basePlan: 'free', paid: false, paywalled: true, trial: { active: false, endsAt: null, daysLeft: 0 }, offer };
-    return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: null, daysLeft: 9 }, offer };
+    if (state === 'new') return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: new Date(Date.now() + 14 * 86400000).toISOString(), daysLeft: 14 }, offer };
+    return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: new Date(Date.now() + 9 * 86400000).toISOString(), daysLeft: 9 }, offer };
   })(),
   period: '2026-11', resetsOn: '2026-12-01',
   features: {
-    advisor_messages: { used: 37, limit: null },
+    // HelloMaal AI monthly limit card: open a preview page with ?ai=limit.
+    advisor_messages: { used: 37, limit: null, reached: /[?&]ai=limit/.test(req.headers.referer || ''), pct: /[?&]ai=limit/.test(req.headers.referer || '') ? 100 : 37 },
     research_runs: { used: 2, limit: 10 },
     ai_files: { used: 1, limit: 10 },
     active_radars: { used: 1, limit: 10 },
@@ -903,39 +902,10 @@ app.get('/api/v1/:table', (req, res, next) => {
   res.json(req.query.single ? (rows[0] ?? null) : rows);
 });
 
-// HEL-39: one local preview conversation for reviewing advisor reply feedback.
-{
-  const thread = { id: '1', title: 'How does super work?', updated_at: new Date().toISOString(), is_favourite: false };
-  const messages = [
-    { id: '1', role: 'user', content: 'How does super work?' },
-    { id: '2', role: 'assistant', content: 'Super is money set aside for your retirement. Your employer generally contributes to your super fund as you earn.', rating: null },
-  ];
-  app.get('/api/v1/advisor/threads', (_req, res) => res.json({ threads: [thread] }));
-  app.get('/api/v1/advisor/threads/1', (_req, res) => res.json({ thread, messages }));
-  app.post('/api/v1/advisor/threads/1/messages', express.json(), (req, res) => {
-    const inserted = req.body.messages.map((message, index) => ({
-      id: String(messages.length + index + 1), role: message.role, content: message.content,
-      ...message.meta,
-    }));
-    messages.push(...inserted);
-    res.status(201).json({ thread, messageIds: inserted.map((message) => message.id) });
-  });
-  app.post('/api/v1/advisor/threads/1/messages/:messageId/feedback', express.json(), (req, res) => {
-    const message = messages.find((row) => row.id === req.params.messageId && row.role === 'assistant');
-    if (!message) return res.status(404).json({ error: 'Reply not found' });
-    const { rating } = req.body;
-    if (![null, 'up', 'down'].includes(rating)) return res.status(400).json({ error: 'Invalid rating' });
-    message.rating = rating;
-    res.json({ rating });
-  });
-}
-
 // Mutations + advisor: canned successes so preview clicks never error
 app.post('/api/auth/login', (_req, res) => res.json({ user: PREVIEW_USER }));
 app.post('/api/auth/signup', (_req, res) => res.status(202).json({ next: '/verify-email' }));
 app.post('/api/auth/logout', (_req, res) => res.json({ ok: true }));
-// The static preview does not invoke the live advisor.
-app.post('/api/v1/advisor/stream', (_req, res) => res.sendStatus(501));
 app.post('/api/v1/advisor/message', (_req, res) => res.json({
   reply: 'This is the local design preview — once connected to the live backend, I answer questions about your real finances here.',
   widgets: [], followUps: [], citations: [],

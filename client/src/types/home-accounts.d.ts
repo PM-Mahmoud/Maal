@@ -11,17 +11,23 @@ declare module "*home-accounts.mjs" {
     categories: Record<HomeCategory, number>;
     balance: number;
     reference?: string | null;
+    subtype?: string | null;
+    source?: string | null;
+    updatedAt?: string | null;
+    owner?: string | null;
+    accountReference?: string | null;
+    returnPct?: number | null;
   };
   export type HomeTotals = Record<HomeCategory, number> & { netWorth: number };
   export type SeriesPoint = { date: string; value: number };
-  export type HomeRange = "1W" | "1M" | "3M" | "YTD" | "1Y" | "ALL";
+  export type HomeRange = "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
   export type ChangeTone = "good" | "bad" | "flat";
   type Row = Record<string, unknown>;
 
   export const RANGES: HomeRange[];
   export function buildHomeAccounts(rows: {
     cash?: Row[]; investments?: Row[]; super?: Row[]; properties?: Row[]; debts?: Row[]; other?: Row[];
-  }): HomeAccount[];
+  }, opts?: { hidden?: boolean }): HomeAccount[];
   export function filteredTotals(accounts: HomeAccount[], selectedIds?: string[] | null): HomeTotals;
   export function isPartialSelection(accounts: HomeAccount[], selectedIds: string[] | null): boolean;
   export function filteredSeries(
@@ -41,4 +47,13 @@ declare module "*home-accounts.mjs" {
     month: number,
     today?: Date,
   ): { total: number; byDay: Array<number | null> };
+  export function spendingHeat(amount: unknown): 0 | 1 | 2 | 3 | 4;
+  export function monthToDateComparison(
+    transactions: Array<Record<string, unknown>>,
+    today?: Date,
+  ): { current: number; previous: number; difference: number; previousMonth: number; previousYear: number; hasPrevious: boolean };
+  export type AccountGroup = { key: string; kind: "institution" | HomeAccountKind; name: string; accounts: HomeAccount[]; total: number };
+  export function groupAccounts(accounts: HomeAccount[], mode?: "institution" | "type"): AccountGroup[];
+  export type SitsRow = { key: string; label: string; value: number; pct: number };
+  export function whereItSits(accounts: HomeAccount[]): { assetsTotal: number; assets: SitsRow[]; debtsTotal: number; debts: SitsRow[] };
 }

@@ -19,14 +19,7 @@
     <section class="pp-section">
       <div class="pp-inner">
         <div class="pp-grid3">
-          <% [
-            ['landmark', 'Bank connections under the CDR', 'Bank connections aren’t live yet. When they launch, they’ll be provided by accredited data recipients under Australia’s Consumer Data Right. With your consent, they’ll collect your data from your bank and pass it on so HelloMaal can show you your finances. HelloMaal is working towards becoming a CDR representative, but isn’t one yet.'],
-            ['eye', 'Read-only access', 'Connections will be read-only and can’t move money. Your bank login stays with your bank. HelloMaal never sees or stores it.'],
-            ['lock', 'Encrypted everywhere', 'Your data is encrypted in transit and at rest, including statements and documents you upload to Vault.'],
-            ['shield-check', 'Two-factor sign-in', 'Turn on two-factor authentication in Settings to add a second check every time you log in.'],
-            ['key-round', 'Restricted access', 'Your data is linked to your account only. Access is limited to authorised systems and the operational needs of running HelloMaal.'],
-            ['sliders-horizontal', 'You stay in control', 'Choose what you add and what you share, and remove any account at any time. You can delete your HelloMaal account from Settings.'],
-          ].forEach(([icon, title, body]) => { %>
+          <% cards.forEach(([icon, title, body]) => { %>
           <div class="pp-card sec-card">
             <span class="pp-tile"><%- include('partials/hm-icon', { name: icon, size: 24 }) %></span>
             <h2 class="pp-h4"><%= title %></h2>
