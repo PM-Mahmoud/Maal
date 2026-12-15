@@ -322,10 +322,11 @@ async function taxExportHandler(req, res) {
 async function dataPortabilityHandler(req, res) {
   const userId = currentUserId(req, res); if (!userId) return;
   try {
-    const { financialExport } = require('./financial-export');
     const format = String(req.query.format || bodyData(req).format || 'json').toLowerCase();
     if (!['json', 'csv'].includes(format)) return res.status(400).json({ error: 'Format must be json or csv.' });
-    res.json(await financialExport(userId, format));
+    // Same streamed, concurrency-capped export as /v1/financial-export.
+    req.body = { format };
+    await require('./financial-export').financialExportHandler(req, res);
   } catch (error) { sendError(res, error, 'Could not export portable data.'); }
 }
 

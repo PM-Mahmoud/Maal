@@ -120,3 +120,18 @@ test('slow clients pause export reads, and disconnects release their slots', asy
   await finished;
   assert.equal(closed, 3);
 });
+
+test('data portability downloads go through the streamed export handler', async (t) => {
+  const exportService = require('../services/financial-export');
+  const { dataPortabilityHandler } = require('../services/collaboration');
+  const seen = [];
+  t.mock.method(exportService, 'financialExportHandler', async (req) => { seen.push({ userId: req.session.userId, body: req.body }); });
+  const res = { status() { assert.fail('unexpected error response'); return this; }, json() { assert.fail('unexpected error response'); } };
+  await dataPortabilityHandler({ session: { userId: 44 }, query: { format: 'CSV' }, body: {} }, res);
+  await dataPortabilityHandler({ session: { userId: 44 }, query: {}, body: {} }, res);
+  assert.deepEqual(seen, [{ userId: 44, body: { format: 'csv' } }, { userId: 44, body: { format: 'json' } }]);
+  let status;
+  await dataPortabilityHandler({ session: { userId: 44 }, query: { format: 'pdf' }, body: {} }, { status(code) { status = code; return this; }, json() {} });
+  assert.equal(status, 400);
+  assert.equal(seen.length, 2);
+});
