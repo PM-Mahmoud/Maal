@@ -149,14 +149,14 @@ function createAccountSecurityRouter({
       if (lockedUntil(await users.getOtpLockStatus(u.user.id))) {
         return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
       }
-      const match = await users.findUserByOtp(u.user.email, code);
-      if (!match || match.id !== u.user.id) {
+      // HEL-291: atomic, single-use and scoped to this signed-in account.
+      const match = await users.consumeOtp(u.user.email, code, { scopeUserId: u.user.id });
+      if (!match || !match.user || match.user.id !== u.user.id) {
         const st = await users.incrementOtpAttempts(u.user.id);
         securityEvents.record(req, 'two_factor_change_failed', { userId: u.user.id });
         if (lockedUntil(st)) return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
         return res.status(400).json({ error: 'That code isn’t right. Check your email and try again.', code: 'wrong_code' });
       }
-      await users.clearOtp(u.user.id);
       await users.resetOtpAttempts(u.user.id);
       const enable = setup.purpose === 'enable';
       await users.setTwoFactor(u.user.id, enable);

@@ -208,8 +208,8 @@ router.get('/v1/usage', async (req, res) => {
         daysLeft: acc.trial.daysLeft,
       },
       offer: {
-        firstYear: formatAud(MEMBERSHIP.firstYearCents),
-        renewal: formatAud(MEMBERSHIP.yearCents),
+        month: formatAud(MEMBERSHIP.monthCents),
+        year: formatAud(MEMBERSHIP.yearCents),
         line: offerLine(),
       },
       period, resetsOn, features,
