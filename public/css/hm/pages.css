@@ -33,7 +33,6 @@
 .pp-head .pp-lead { max-width: 560px; }
 .pp-section { padding: 40px 96px; }
 .pp-inner { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
-.pp-narrow { max-width: 720px; }
 .pp-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .pp-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 

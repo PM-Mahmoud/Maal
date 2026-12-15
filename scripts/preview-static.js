@@ -27,10 +27,6 @@ require('../lib/static-assets').mountStatic(app, path.join(__dirname, '..', 'pub
 const previewLimits = {
   'POST /api/v1/advisor/message': 'advisor_messages',
   'POST /api/v1/advisor/stream': 'advisor_messages',
-  'POST /api/v1/research/generate': 'research_runs',
-  'POST /api/v1/alerts': 'active_radars',
-  'POST /api/v1/alerts/toggle': 'active_radars',
-  'POST /api/v1/files/generate': 'ai_files',
   'GET /api/v1/budgets/suggestion': 'advisor_messages',
 };
 const { upgradeMessage } = require('../lib/plan-limits');
@@ -41,13 +37,6 @@ function previewUsageLimit(req) {
 app.use((req, res, next) => {
   const feature = previewLimits[`${req.method} ${req.path}`];
   if (!feature || !previewUsageLimit(req)) return next();
-  if (req.path === '/api/v1/alerts/toggle') {
-    return express.json()(req, res, err => {
-      if (err) return next(err);
-      if (!(req.body?.data ?? req.body)?.active) return next();
-      sendPreviewUsageLimit(res, feature);
-    });
-  }
   sendPreviewUsageLimit(res, feature);
 });
 function sendPreviewUsageLimit(res, feature) {
@@ -727,13 +716,6 @@ app.post('/api/v1/privacy/training-consent', express.json(), (req, res) => {
   });
   res.json(privacyConsent.summarize(previewConsents));
 });
-app.get('/api/v1/alerts', (req, res) => res.json({
-  alerts: [
-    { id: 'a1', name: 'BHP price watch', prompt: 'Alert me if BHP drops more than 5% in a week', active: true, last_status: 'OK' },
-    ...(previewUsageLimit(req) ? [{ id: 'a2', name: 'Paused radar', prompt: 'Watch for an RBA rate decision', active: false, last_status: 'OK' }] : []),
-  ],
-  events: [],
-}));
 app.get('/api/v1/notifications', (_req, res) => res.json([]));
 // GET/PUT /api/v1/notification-prefs: scripts/preview-mocks/settings.js.
 // HEL-117 — a completed mock run for the Transactions bank sync notice.
@@ -842,8 +824,6 @@ app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) =
 // ── end Session 2 – Reports preview ────────────────────────────────────────
 app.get('/api/v1/transaction-categories', (_req, res) => res.json([]));
 app.get('/api/v1/transaction-rules', (_req, res) => res.json([]));
-app.get('/api/v1/radar-templates', (_req, res) => res.json([]));
-app.get('/api/v1/research', (_req, res) => res.json([]));
 app.get('/api/v1/referrals', (_req, res) => res.json({
   code: 'K7MQ2XRP', link: 'http://localhost:4173/r/K7MQ2XRP',
   signedUp: 4, paid: 2, towardsNext: 2, needed: 3, rewardStatus: null,

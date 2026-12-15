@@ -9,23 +9,12 @@
    ============================================================ */
 
 /* Main card gets the wide column; card repayments sit on the right. */
-.rc-grid { align-items: start; }
-.rc-add-btn { color: var(--mh-ink); cursor: pointer; }
-
-.rc-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.rc-range { display: flex; align-items: center; gap: 2px; min-width: 0; flex-wrap: wrap; }
-.rc-range-label { margin: 0 0 0 6px; font-size: 16px; color: var(--mh-ink); }
-.rc-range-dates { color: var(--mh-muted); }
-.rc-today { font-size: 13px; margin-left: 10px; }
 .rc-warn { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--mh-chip); font-size: 13px; color: var(--mh-muted); }
 
 /* Calendar: taller cells than the overview, badge + amount centred. */
-.rc-week .rc-cell { min-height: 108px; gap: 6px; }
 .rc-due { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 100%; }
 .rc-due-amt { font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mh-ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.rc-due-amt[data-in="true"], .rc-in, .rc-row-amt[data-in="true"] { color: var(--mh-good); }
-.rc-empty { width: min(320px, 86%); line-height: 1.5; }
-.rc-empty-link { display: block; margin: 6px auto 0; font-size: 13px; }
+.rc-due-amt[data-in="true"] { color: var(--mh-good); }
 
 /* Round kind badge: category tint + ink via .cat-chip (../category-colour.css). */
 .rc-badge { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--mh-ink); color: var(--mh-card); flex-shrink: 0; }
@@ -36,24 +25,10 @@
 html.dark .rc-badge[data-kind="income"] { color: #06231A; }
 
 /* Window summary strip. */
-.rc-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 16px 0 0; border: 1px solid var(--mh-line); border-radius: 10px; overflow: hidden; }
-.rc-summary > div { padding: 14px 12px; text-align: center; border-left: 1px solid var(--mh-line); margin-left: -1px; border-top: 1px solid var(--mh-line); margin-top: -1px; }
-.rc-summary dt { font-size: 13px; color: var(--mh-muted); }
-.rc-summary dd { margin: 4px 0 0; font-size: 17px; font-variant-numeric: tabular-nums; }
 
 /* Rows. The list bleeds to the card edges like the design. */
 .rc-list { margin: 22px -20px -20px; }
-.rc-list-title { margin: 0; padding: 0 20px 12px; font-size: 16px; font-weight: 400; color: var(--mh-ink); }
-.rc-all section + section .rc-list-title { padding-top: 18px; }
-.rc-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--mh-line); }
-.rc-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--mh-line); }
-.rc-row-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
-.rc-row-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rc-row-sub { display: block; font-size: 12.5px; color: var(--mh-muted); margin-top: 1px; }
-.rc-row-amt { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-chip { display: inline-block; margin-left: 8px; vertical-align: 1px; line-height: 1.5; padding: 0 7px; border-radius: 10px; font-size: 11px; background: var(--mh-badge); color: var(--mh-badge-ink); }
-.rc-more { width: calc(100% - 40px); margin: 16px 20px 20px; }
-.rc-all .rc-month { margin: 18px 20px 20px; }
 .rc-list-empty { text-align: center; padding: 28px 0 8px; color: var(--mh-muted); }
 .rc-menu-danger, .rc-menu-danger svg { color: var(--mh-bad) !important; }
 .rc-menu { min-width: 220px; }
@@ -61,9 +36,6 @@ html.dark .rc-badge[data-kind="income"] { color: #06231A; }
 .rc-menu .mh-menu-item svg { width: 18px; height: 18px; }
 
 /* Credit card repayments. */
-.rc-cards-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; font-size: 14px; color: var(--mh-muted); padding: 8px 0 2px; }
-.rc-cards-empty > svg { width: 20px; height: 20px; color: var(--mh-ink); }
-.rc-cards-empty .mh-btn-wide { margin-top: 8px; height: 44px; font-size: 15px; }
 
 /* ---------- Add / edit dialog (centred modal) ---------- */
 .rc-dialog {
@@ -139,17 +111,12 @@ html.dark .rc-field--date input { color-scheme: dark; }
 
 /* ---------- Phone ---------- */
 @media (max-width: 480px) {
-  .rc-week .rc-cell { min-height: 84px; padding: 4px 1px; gap: 4px; }
   .rc-due-amt { font-size: 9.5px; letter-spacing: -.02em; }
   .rc-badge[data-size="sm"] { width: 22px; height: 22px; }
   .rc-badge[data-size="sm"] svg { width: 11px; height: 11px; }
-  .rc-range-label { font-size: 15px; }
-  .rc-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rc-summary dd { font-size: 15px; }
-  .rc-row { padding-left: 16px; padding-right: 8px; gap: 10px; }
   .rc-list { margin-left: -20px; margin-right: -20px; }
 }
-html[data-privacy="on"] .rc-due-amt.mh-amount, html[data-privacy="on"] .rc-row-amt.mh-amount { filter: blur(6px); }
+html[data-privacy="on"] .rc-due-amt.mh-amount { filter: blur(6px); }
 
 /* ============================================================
    Stage 3 (Figma 172:10797 calendar, 172:11539 list): one card,
