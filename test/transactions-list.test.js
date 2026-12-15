@@ -250,6 +250,15 @@ const ROWS = [
     assert.throws(() => m.parseCsv('Date,Description,Amount\n24/11/2026,"Shop,100', { rejectUnclosedQuotes: true }), /unclosed/);
   });
 
+  await test('mapped import rejects a long run of whitespace in an amount without catastrophic backtracking', () => {
+    const columns = m.statementColumns(undefined, false);
+    const csv = `1/11/2026,Shop,"(${' '.repeat(20000)}x"`;
+    const started = Date.now();
+    const result = m.parseMappedStatement(m.parseCsv(csv), { hasHeader: false, columns, split: false });
+    assert.match(result.error, /Row 1: enter a valid amount/);
+    assert.ok(Date.now() - started < 500, 'amount parsing must stay linear');
+  });
+
   await test('mapped preview skips prior and repeated rows by normalized fingerprint', () => {
     const prior = { occurred_on: '2026-11-25', description: 'Shop', amount: -3 };
     const fresh = { occurred_on: '2026-11-25', description: 'Coffee', amount: -5 };
