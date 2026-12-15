@@ -69,7 +69,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     buildConstantsPrompt(),
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
     '',
-    `The user's name is ${user && user.name ? user.name.split(' ')[0] : 'there'}.`,
+    // The member's name is deliberately not sent to the model provider (HEL-300).
   ];
   if (p.annual_income || p.super_balance || p.investment_portfolio || p.hecs_balance || p.total_debt) {
     lines.push('Their current financial snapshot (from their profile — use it to ground your answers):');

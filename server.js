@@ -130,7 +130,7 @@ app.get('/health', async (_req, res) => {
     integrations: {
       bankfeedA: require('./services/bankfeed-a').isConfigured(),
       bankfeedB: require('./services/bankfeed-b').isConfigured(),
-      advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY || '').trim()),
+      advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.AI_API_KEY || '').trim()),
       azure: !!((process.env.AZURE_OPENAI_API_KEY || '').trim() && (process.env.AZURE_OPENAI_ENDPOINT || '').trim() && (process.env.AZURE_OPENAI_DEPLOYMENT || '').trim()),
       stripe: !!(process.env.STRIPE_SECRET_KEY || '').trim(),
       // Stripe Checkout ALSO needs these two. Without BASE_URL the checkout
