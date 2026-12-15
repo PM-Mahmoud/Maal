@@ -1030,8 +1030,8 @@ router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthl
 router.post('/v1/financial-export', attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'financial' }), require('../services/financial-export').financialExportHandler);
 // Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
 router.get('/v1/data-export', require('../lib/security-headers').requireSameOriginIntent, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'full' }), require('../services/data-export').defaultHandler());
-router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
-router.post('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
+router.get('/v1/data-portability', require('../lib/security-headers').requireSameOriginIntent, attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'portability' }), (req, res) => require('../services/collaboration').dataPortabilityHandler(req, res));
+router.post('/v1/data-portability', attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'portability' }), (req, res) => require('../services/collaboration').dataPortabilityHandler(req, res));
 router.post('/v1/account/deletion', require('../services/collaboration').deleteAccountHandler);
 router.get('/v1/planning', require('../services/planning').previewHandler);
 router.post('/v1/planning', require('../services/planning').saveHandler);
