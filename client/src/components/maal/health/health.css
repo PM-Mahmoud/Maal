@@ -286,7 +286,7 @@
   width: 88px; min-height: 40px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control);
   background: var(--mh-elevated); color: var(--mh-ink); font: 400 15px/1 var(--mh-sans); font-variant-numeric: tabular-nums;
 }
-.fh-input:focus { outline: 2px solid var(--mh-focus); outline-offset: -1px; }
+.fh-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 
 /* ---------- Pop-ups: scrim, dialog, drawer, full-screen ---------- */
 .fh-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(13, 26, 20, .4); animation: fh-fade var(--mh-dur-base) var(--mh-ease-in); }
@@ -378,7 +378,7 @@
   width: 100%; padding: 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control); background: var(--mh-card);
   color: var(--mh-ink); font: 400 15px/22px var(--mh-sans); resize: vertical;
 }
-.fh-textarea:focus { outline: 2px solid var(--mh-focus); outline-offset: -1px; }
+.fh-textarea:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .fh-full-actions { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
 .fh-full-actions .hp-btn { min-height: 44px; padding-inline: 18px; }
 .fh-full-foot { margin: 0; padding: 16px clamp(16px, 8vw, 110px) 20px; color: var(--mh-muted); font-size: 12px; line-height: 17px; }
