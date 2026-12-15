@@ -199,60 +199,6 @@ html[data-app-page]:not(.dark) {
 
 @layer utilities {
   /* Glossy gradient surfaces — hellomaal-style premium cards */
-  .surface-forest {
-    background:
-      radial-gradient(120% 80% at 85% 10%, rgba(120, 180, 150, 0.35), transparent 55%),
-      radial-gradient(140% 100% at 10% 100%, rgba(20, 30, 25, 0.9), transparent 60%),
-      linear-gradient(155deg, #1f3a2f 0%, #15231d 55%, #0c1310 100%);
-  }
-  .surface-taupe {
-    background:
-      radial-gradient(120% 80% at 85% 10%, rgba(220, 200, 220, 0.5), transparent 55%),
-      radial-gradient(140% 100% at 10% 100%, rgba(60, 50, 70, 0.75), transparent 60%),
-      linear-gradient(155deg, #6b5d6e 0%, #3d3543 55%, #221f2a 100%);
-  }
-  .surface-olive {
-    background:
-      radial-gradient(120% 80% at 85% 10%, rgba(200, 200, 170, 0.18), transparent 55%),
-      radial-gradient(140% 100% at 10% 100%, rgba(15, 18, 14, 0.9), transparent 60%),
-      linear-gradient(155deg, #2a2d22 0%, #1a1c16 55%, #0d0e0b 100%);
-  }
-  .surface-amber {
-    background:
-      radial-gradient(120% 80% at 85% 10%, rgba(255, 220, 160, 0.55), transparent 55%),
-      radial-gradient(140% 100% at 10% 100%, rgba(120, 60, 20, 0.65), transparent 60%),
-      linear-gradient(155deg, #d68a3a 0%, #a85e22 55%, #5d3010 100%);
-  }
-  .surface-cocoa {
-    background:
-      radial-gradient(120% 80% at 85% 10%, rgba(180, 130, 90, 0.35), transparent 55%),
-      radial-gradient(140% 100% at 10% 100%, rgba(20, 12, 8, 0.9), transparent 60%),
-      linear-gradient(155deg, #3a2418 0%, #25160e 55%, #120a06 100%);
-  }
-  .gloss-card {
-    position: relative;
-    isolation: isolate;
-    border-radius: 18px;
-    overflow: hidden;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-      0 30px 60px -30px rgba(0, 0, 0, 0.45);
-  }
-  .gloss-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(120% 60% at 50% -10%, rgba(255, 255, 255, 0.12), transparent 60%);
-    mix-blend-mode: screen;
-  }
-  .inner-pill {
-    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-    backdrop-filter: blur(6px);
-  }
 }
 
 @layer utilities {
@@ -270,69 +216,11 @@ html[data-app-page]:not(.dark) {
     50% { box-shadow: 0 0 0 8px rgba(18,181,166,0.08); }
   }
 
-  .shimmer-overlay {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-  }
-  .shimmer-overlay::before {
-    content: "";
-    position: absolute;
-    top: 0; bottom: 0;
-    left: 0;
-    width: 40%;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255,255,255,0.0) 20%,
-      rgba(18,181,166,0.18) 50%,
-      rgba(255,255,255,0.0) 80%,
-      transparent 100%
-    );
-    transform: translateX(-120%) skewX(-12deg);
-    /* No looping decorative motion (DESIGN.md section 8): the sheen is off. */
-    animation: none;
-    display: none;
-    pointer-events: none;
-    z-index: 1;
-  }
-  .dark .shimmer-overlay::before {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255,255,255,0.0) 20%,
-      rgba(45,212,196,0.22) 50%,
-      rgba(255,255,255,0.0) 80%,
-      transparent 100%
-    );
-  }
-  .shimmer-overlay > * { position: relative; z-index: 2; }
-
   /* Decorative pulse retired: no looping motion. Kept as a no-op class. */
-  .ring-pulse { border-radius: 9999px; }
 
   /* Hover glow — neutral surface lift */
-  .hover-lift {
-    transition: transform .15s cubic-bezier(.2,0,0,1), box-shadow .15s cubic-bezier(.2,0,0,1), border-color .15s cubic-bezier(.2,0,0,1);
-    will-change: transform;
-  }
-  .hover-lift:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 32px -8px rgba(25,44,38,0.08);
-  }
-  .dark .hover-lift:hover {
-    box-shadow: none;
-  }
 
   /* Hover glow — glossy dark surface */
-  .hover-glow {
-    transition: transform .15s cubic-bezier(.2,0,0,1);
-    will-change: transform;
-  }
-  .hover-glow:hover {
-    /* Nothing glows (DESIGN.md section 1): a small lift only. */
-    transform: translateY(-2px);
-  }
 
   /* Scroll reveal — triggered by .is-visible (IntersectionObserver) */
   .reveal {
@@ -341,48 +229,15 @@ html[data-app-page]:not(.dark) {
     transition: opacity .3s cubic-bezier(.2,0,0,1), transform .3s cubic-bezier(.2,0,0,1);
     will-change: opacity, transform;
   }
-  .reveal.is-visible { opacity: 1; transform: translateY(0); }
 
   @media (prefers-reduced-motion: reduce) {
-    .shimmer-overlay::before,
-    .ring-pulse { animation: none !important; }
     .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
-    .hover-lift:hover, .hover-glow:hover { transform: none !important; }
   }
 }
 
 /* G6 — Calculator port utilities (source Tailwind-ish classes mapped to our tokens) */
 @layer utilities {
-  .border-hairline { border-color: var(--border); }
-  .bg-surface-2    { background-color: var(--secondary); }
-  .bg-surface-2\/40 { background-color: color-mix(in oklab, var(--secondary) 40%, transparent); }
-  .bg-surface-2\/60 { background-color: color-mix(in oklab, var(--secondary) 60%, transparent); }
-  .bg-mint-soft    { background-color: color-mix(in oklab, var(--mint) 12%, transparent); }
-  .bg-mint-soft\/50 { background-color: color-mix(in oklab, var(--mint) 8%, transparent); }
-  .bg-mint-soft\/30 { background-color: color-mix(in oklab, var(--mint) 6%, transparent); }
   .text-mint       { color: var(--mint); }
-  .bg-mint         { background-color: var(--mint); }
-  .border-mint\/30 { border-color: color-mix(in oklab, var(--mint) 30%, transparent); }
-  .text-gold       { color: var(--gold); }
-  .text-gradient-mint {
-    /* Gradient text retired: plain accent. */
-    color: var(--mint);
-  }
-  .eyebrow-bullet  { font-size: .75rem; font-weight: 500; text-transform: uppercase;
-                     letter-spacing: .12em; color: var(--mint); }
-  .section-number  { font-size: 1.25rem; }
-  .kpi-tile        { transition: border-color .2s ease; }
-  .soft-glow       { box-shadow: 0 0 0 1px color-mix(in oklab, var(--mint) 30%, transparent),
-                     0 8px 30px -12px color-mix(in oklab, var(--mint) 40%, transparent); }
-  .dot-pulse       { animation: dot-pulse 1.6s ease-in-out infinite; }
-  .pill-group-item {
-    border-radius: 10px; padding: .25rem .6rem; font-weight: 500;
-    background-color: var(--secondary); color: var(--muted-foreground);
-    transition: background-color .15s ease, color .15s ease;
-  }
-  .pill-group-item-active {
-    background-color: var(--primary); color: var(--primary-foreground); border-color: transparent;
-  }
 }
 @keyframes dot-pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
 
@@ -430,10 +285,6 @@ textarea:focus-visible {
   outline: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dot-pulse, .animate-pulse, .animate-spin { animation: none !important; }
-}
-
 /* ============================================================
    HelloMaal design system: shared rules (launch Stage 1, 14 Dec 2026).
    Source: Figma Foundations + rules board "Glass and motion" (763:287);
@@ -449,43 +300,14 @@ textarea:focus-visible {
 }
 
 /* Big money figures: Lora Medium, tabular, −1% tracking (Number/XL, Number/L). */
-.hm-figure {
-  font-family: 'Lora', Georgia, 'Times New Roman', serif;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
 
 /* Liquid glass: only on layers that float over scrolling content (Ask bar,
    tab bar, nav, stuck top bar, menus, sheets, toasts). Never on cards,
    buttons, inputs or backgrounds. No reduced-transparency fallback: the
    alpha values are set so text passes AA over anything (Mahmoud, 14 Dec). */
-.hm-glass, .hm-glass-elevated, .hm-glass-inverse {
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, .90);
-  box-shadow: 0 8px 28px rgba(25, 44, 38, .12);
-}
-.hm-glass { background: rgba(255, 255, 255, .90); }
-.hm-glass-elevated { background: rgba(255, 255, 255, .96); }
-.hm-glass-inverse { background: rgba(25, 44, 38, .86); color: #F2F5F3; }
-.dark .hm-glass { background: rgba(18, 26, 23, .84); }
-.dark .hm-glass-elevated { background: rgba(31, 42, 38, .95); }
-.dark .hm-glass-inverse { background: rgba(242, 245, 243, .90); color: #192C26; }
-.dark .hm-glass, .dark .hm-glass-elevated, .dark .hm-glass-inverse {
-  border-color: rgba(255, 255, 255, .12);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .12);
-}
 
 /* The single app-wide Beta badge beside the logo (Figma Badge / Beta 747:287).
    One badge for the whole app until legal sign-off; no per-feature badges. */
-.hm-beta {
-  display: inline-flex; align-items: center; height: 22px; padding: 0 8px;
-  border-radius: 10px; border: 1px solid #A3ABA6; background: #DCE4DE; color: #192C26;
-  font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 500; line-height: 1;
-  letter-spacing: 0; white-space: nowrap;
-}
-.dark .hm-beta { border-color: #7E8B85; background: #26332D; color: #F2F5F3; }
 
 /* Reduce motion: everything changes instantly. No slides, scaling, parallax,
    shimmer or smooth scrolling (DESIGN.md section 8). */
