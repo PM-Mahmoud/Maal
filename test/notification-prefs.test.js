@@ -46,11 +46,18 @@ test('daysUntil counts Sydney calendar days', () => {
 });
 
 test('renewal reminder: sends 30 days out (and up to 2 days late), once', () => {
-  assert.deepStrictEqual(rr.shouldRemind({ savedPrefs: asked, sub: sub(), nowMs: at(30) }), { send: true, periodEnd: RENEWS, days: 30 });
+  assert.deepStrictEqual(rr.shouldRemind({ savedPrefs: asked, sub: sub(), nowMs: at(30) }), { send: true, periodEnd: RENEWS, days: 30, amountCents: null });
   assert.strictEqual(rr.shouldRemind({ savedPrefs: asked, sub: sub(), nowMs: at(28) }).send, true, 'missed runs still catch up');
   assert.strictEqual(rr.shouldRemind({ savedPrefs: asked, sub: sub(), nowMs: at(31) }).send, false, 'too early');
   assert.strictEqual(rr.shouldRemind({ savedPrefs: asked, sub: sub(), nowMs: at(27) }).send, false, 'window closed');
   assert.strictEqual(rr.shouldRemind({ savedPrefs: { ...asked, renewal_reminder_sent_for: RENEWS }, sub: sub(), nowMs: at(29) }).reason, 'already_sent');
+});
+
+test('renewal reminder: yearly only, with the member\'s own price', () => {
+  const priced = (amount, interval) => sub({ items: { data: [{ current_period_end: RENEWS, price: { unit_amount: amount, currency: 'aud', recurring: { interval } } }] } });
+  assert.strictEqual(rr.shouldRemind({ savedPrefs: asked, sub: priced(1499, 'month'), nowMs: at(30) }).reason, 'monthly');
+  assert.strictEqual(rr.shouldRemind({ savedPrefs: asked, sub: priced(14990, 'year'), nowMs: at(30) }).amountCents, 14990);
+  assert.strictEqual(rr.shouldRemind({ savedPrefs: asked, sub: priced(4999, 'year'), nowMs: at(30) }).amountCents, 4999, 'old members keep their price');
 });
 
 test('renewal reminder: never when not asked, email off, cancelling or not active', () => {

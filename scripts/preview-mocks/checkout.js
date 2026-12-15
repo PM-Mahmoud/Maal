@@ -10,6 +10,6 @@ module.exports = function registerCheckoutMocks(app) {
     if (pay === 'pending') return res.json({ state: 'pending', plan: 'free', demo: false });
     if (pay === 'failed') return res.json({ state: 'failed', plan: 'free', demo: false });
     // A short delay so the Confirming dialog is visible in the preview.
-    setTimeout(() => res.json({ state: 'active', plan: 'member', demo: false, paidToday: '$4.99' }), 1500);
+    setTimeout(() => res.json({ state: 'active', plan: 'member', demo: false, paidToday: '$149.90' }), 1500);
   });
 };
