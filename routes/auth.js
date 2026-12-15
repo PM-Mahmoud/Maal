@@ -117,7 +117,7 @@ router.post('/login', authLimiter,
     if (!user.email_verified) {
       // Resend OTP and send to verify page
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'verify' });
       try { await sendOtpEmail(user.email, user.name, otp); }
       catch (e) { console.error('[login] OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
@@ -130,7 +130,7 @@ router.post('/login', authLimiter,
     // Reuses the OTP machinery: /verify-email completes the sign-in.
     if (user.two_factor_enabled) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'login' });
       try { await sendOtpEmail(user.email, user.name, otp, 'login'); }
       catch (e) { console.error('[login] 2FA OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
@@ -241,7 +241,7 @@ router.post('/login/email-code', authLimiter,
       catch (e) { console.error('[login/email-code] 2FA notice email failed:', safeError(e)); }
     } else if (user) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'login' });
       await sendOtpEmail(email, user.name, otp, 'login');
     }
 
@@ -385,7 +385,7 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { keepPending: resendingSignupCode });
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });
       // HEL-235: resending must not clear failed guesses, or a stranger could
       // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp, resendingLoginCode ? 'login' : 'verify');
