@@ -109,7 +109,8 @@ async function removeRenewalDiscount(stripe, subscriptionId) {
   const keep = (sub.discounts || [])
     .filter((d) => {
       if (!d || typeof d !== 'object') return false;
-      // Current Stripe API versions nest the coupon under `source`; older ones put it on the discount.
+      // Newer Stripe API versions nest the coupon under `source`; older ones
+      // put it on the discount itself. It may be an id or an expanded object.
       const coupon = d.source?.coupon ?? d.coupon;
       const couponId = typeof coupon === 'string' ? coupon : coupon?.id;
       return !OUR_COUPON_IDS.includes(couponId);
