@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { getUsage, type Usage } from "@/lib/usage.functions";
-import { aud, useOffer, usePaymentPolling, type Offer } from "./offer";
+import { aud, priceFor, useOffer, usePaymentPolling, type Interval, type Offer } from "./offer";
 import "@/components/maal/site/site.css";
 import "./checkout.css";
 
@@ -12,7 +12,8 @@ import "./checkout.css";
 // (mobile 503:538), Cancelled 504:138, Error 504:256, Confirming 504:820,
 // Success 504:374, Still confirming 504:607. Full screen, no app sidebar.
 //
-// "Continue to secure checkout" posts to /billing/checkout (plan=member,
+// The member picks Yearly (default, 2 months free) or Monthly; "Continue to
+// secure checkout" posts to /billing/checkout (plan=member, interval,
 // return_to=subscribe), so card details are only ever typed on Stripe's own
 // page. Stripe returns to /subscribe?status=processing&session_id=…, where
 // this page polls GET /billing/status until the plan is active.
@@ -61,7 +62,7 @@ export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }
 
   let card: ReactNode;
   if (phase === "success") {
-    card = <SuccessCard offer={offer} paidToday={polling.paidToday} firstName={firstName} onDone={onDone} />;
+    card = <SuccessCard paidToday={polling.paidToday} firstName={firstName} onDone={onDone} />;
   } else if (phase === "timeout" || (phase === "confirming" && checkAgain)) {
     card = (
       <StillConfirmingCard
@@ -157,6 +158,8 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
   const [submitting, setSubmitting] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const termsId = useId();
+  const planName = useId();
+  const [interval, setInterval] = useState<Interval>(offer.defaultInterval);
 
   // Back-forward cache: Stripe's back button returns here with the old state.
   useEffect(() => {
@@ -184,9 +187,8 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
   const pill = ended
     ? "Free trial ended"
     : trial?.active ? `Free trial · ${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left` : null;
-  // Someone re-joining after cancelling pays the normal yearly price (routes/billing.js).
-  const firstYear = offer.firstYearApplies !== false;
   const n = note ? NOTES[note] : null;
+  const chosen = priceFor(offer, interval);
 
   return (
     <section className="co-card" aria-labelledby="co-h">
@@ -207,13 +209,14 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
         </p>
       )}
 
-      <div className="co-price">
-        <div className="co-price-row">
-          <span className="co-amount">{aud(firstYear ? offer.firstYear : offer.renewal)}</span>
-          <span className="co-per">{firstYear ? "for your first year" : "a year"}</span>
-        </div>
-        <p className="co-then">{firstYear ? `Then ${aud(offer.renewal)} a year. Cancel anytime.` : "Cancel anytime."}</p>
-      </div>
+      <fieldset className="co-price co-plans">
+        <legend className="co-list-h">Choose how you pay</legend>
+        <PlanOption name={planName} value="year" checked={interval === "year"} onChange={setInterval}
+          title="Yearly" badge={`${offer.yearlyFreeMonths} months free`} amount={aud(offer.year)} per="a year" note="Billed yearly" />
+        <PlanOption name={planName} value="month" checked={interval === "month"} onChange={setInterval}
+          title="Monthly" amount={aud(offer.month)} per="a month" note="Billed monthly" />
+        <p className="co-then">Cancel anytime.</p>
+      </fieldset>
 
       <div>
         <p className="co-list-h">Everything in your membership</p>
@@ -224,6 +227,7 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
 
       <form method="post" action="/billing/checkout" onSubmit={() => setSubmitting(true)}>
         <input type="hidden" name="plan" value="member" />
+        <input type="hidden" name="interval" value={interval} />
         <input type="hidden" name="return_to" value="subscribe" />
         <button type="submit" className="hs-btn hs-btn-primary hs-btn-block" disabled={submitting}>
           {submitting ? "Opening secure checkout…" : "Continue to secure checkout"}
@@ -233,12 +237,12 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
       <p className="co-secure"><Lock size={14} strokeWidth={1.75} aria-hidden="true" />Secure checkout by Stripe. HelloMaal never sees your card details.</p>
       <div className="co-fine">
         <p>
-          Your membership renews each year at {aud(offer.renewal)} until you cancel. Cancel any time in Settings › Membership.{" "}
+          Your membership renews {interval === "month" ? "each month" : "each year"} at {chosen.amount} until you cancel. Cancel any time in Settings › Membership.{" "}
           <button type="button" className="co-linkbtn" aria-expanded={termsOpen} aria-controls={termsId} onClick={() => setTermsOpen((o) => !o)}>
             Membership terms apply.
           </button>
         </p>
-        {termsOpen && <TermsNote id={termsId} offer={offer} firstYear={firstYear} />}
+        {termsOpen && <TermsNote id={termsId} interval={interval} amount={chosen.amount} gstCents={chosen.gstCents} offer={offer} />}
       </div>
 
       <button type="button" className="co-text-btn" onClick={onLeave}>Not now</button>
@@ -246,24 +250,41 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
   );
 }
 
+function PlanOption({ name, value, checked, onChange, title, badge, amount, per, note }: {
+  name: string; value: Interval; checked: boolean; onChange: (v: Interval) => void;
+  title: string; badge?: string; amount: string; per: string; note: string;
+}) {
+  return (
+    <label className={`co-plan${checked ? " is-on" : ""}`}>
+      <input type="radio" name={name} value={value} checked={checked} onChange={() => onChange(value)} className="co-plan-input" />
+      <span className="co-plan-dot" aria-hidden="true" />
+      <span className="co-plan-body">
+        <span className="co-plan-top">
+          <span className="co-plan-title">{title}</span>
+          {badge && <span className="co-plan-badge">{badge}</span>}
+        </span>
+        <span className="co-plan-note">{note}</span>
+      </span>
+      <span className="co-plan-price"><span className="co-plan-amount">{amount}</span> <span className="co-per">{per}</span></span>
+    </label>
+  );
+}
+
 /** The auto-renewal terms next to the price (ACL): GST, renewal, how to cancel. */
-function TermsNote({ id, offer, firstYear }: { id: string; offer: Offer; firstYear: boolean }) {
+function TermsNote({ id, interval, amount, gstCents, offer }: { id: string; interval: Interval; amount: string; gstCents: number; offer: Offer }) {
   const gst = (c: number) => "A$" + (c / 100).toFixed(2);
   return (
     <p id={id} className="co-terms">
-      {firstYear
-        ? <>The {aud(offer.firstYear)} first-year price (incl. {gst(offer.firstYearGstCents)} GST) is for new members. </>
-        : null}
-      Your membership renews automatically each year at {aud(offer.renewal)} (incl. {gst(offer.renewalGstCents)} GST) unless you cancel in
+      Your membership renews automatically {interval === "month" ? "each month" : "each year"} at {amount} (incl. {gst(gstCents)} GST) unless you cancel in
       Settings › Membership before the renewal date. All prices are in Australian dollars.
       {offer.termsUrl && <> <a href={offer.termsUrl}>Read the full terms</a>.</>}
     </p>
   );
 }
 
-type Summary = { plan: string | null; renewsOn: string | null };
+type Summary = { plan: string | null; renewsOn: string | null; price?: string | null };
 
-function SuccessCard({ offer, paidToday, firstName, onDone }: { offer: Offer; paidToday: string | null; firstName: string; onDone: () => void }) {
+function SuccessCard({ paidToday, firstName, onDone }: { paidToday: string | null; firstName: string; onDone: () => void }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   useEffect(() => {
     fetch("/billing/membership", { credentials: "include" })
@@ -283,7 +304,7 @@ function SuccessCard({ offer, paidToday, firstName, onDone }: { offer: Offer; pa
       <dl className="co-summary">
         <div><dt>Plan</dt><dd>{plan}</dd></div>
         {paidToday && <div><dt>Paid today</dt><dd>{aud(paidToday)}</dd></div>}
-        {summary?.renewsOn && <div><dt>Renews</dt><dd>{summary.renewsOn} at {aud(offer.renewal)}</dd></div>}
+        {summary?.renewsOn && <div><dt>Renews</dt><dd>{summary.price ? `${summary.renewsOn} at ${aud(summary.price)}` : summary.renewsOn}</dd></div>}
         <div><dt>Invoices</dt><dd><a href="/app/settings/membership">Settings › Membership</a></dd></div>
       </dl>
       <button type="button" className="hs-btn hs-btn-primary hs-btn-block" onClick={onDone}>Go to my dashboard</button>
