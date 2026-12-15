@@ -26,16 +26,13 @@ const fs = require('fs');
 const path = require('path');
 
 const dbRole = require('./lib/db-role');
-
-// Migrations need the owner role. When the app runs on a narrower role
-// (HEL-283), the owner's connection string is MIGRATION_DATABASE_URL.
-const pool = new Pool({
-  connectionString: dbRole.migrationUrl()
-});
+const { migrationPoolOptions } = require('./db/ssl');
 
 async function migrate() {
   console.log('Running migrations...');
 
+  // Use the owner URL when the app runs on a narrower role (HEL-283).
+  const pool = new Pool(migrationPoolOptions(dbRole.migrationUrl()));
   const client = await pool.connect();
   // Acquire advisory lock — only one deploy slot runs migrations at a time.
   // Lock ID 5432 is arbitrary; must be consistent across all instances.
