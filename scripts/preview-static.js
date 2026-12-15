@@ -854,7 +854,7 @@ app.get('/api/v1/usage', (req, res) => res.json({
   ...(() => {
     const m = require('../lib/membership');
     const state = String(req.query.state || (req.headers.referer || '').split('state=')[1] || 'trial').split('&')[0];
-    const offer = { firstYear: m.formatAud(m.MEMBERSHIP.firstYearCents), renewal: m.formatAud(m.MEMBERSHIP.yearCents), line: m.offerLine() };
+    const offer = { month: m.formatAud(m.MEMBERSHIP.monthCents), year: m.formatAud(m.MEMBERSHIP.yearCents), line: m.offerLine() };
     if (state === 'member') return { plan: 'member', basePlan: 'member', paid: true, paywalled: false, trial: null, offer };
     if (state === 'ended') return { plan: 'free', basePlan: 'free', paid: false, paywalled: true, trial: { active: false, endsAt: null, daysLeft: 0 }, offer };
     if (state === 'new') return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: new Date(Date.now() + 14 * 86400000).toISOString(), daysLeft: 14 }, offer };

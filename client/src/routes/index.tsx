@@ -245,10 +245,10 @@ function Index() {
             <div className="hl-plan">
               <div className="hl-plan-title">
                 <h3 className="hl-h3s">HelloMaal Membership</h3>
-                <span className="hl-tag">Limited time</span>
+                <span className="hl-tag">2 months free yearly</span>
               </div>
-              <p className="hl-price"><span className="hl-price-num">$4.99</span><span>for your first year</span></p>
-              <p className="hl-muted">Then $49.99/year. Starts with a 14-day free trial, no card needed. Cancel anytime.</p>
+              <p className="hl-price"><span className="hl-price-num">$14.99</span><span>a month</span></p>
+              <p className="hl-muted">Or $149.90/year billed annually. Starts with a 14-day free trial, no card needed. Cancel anytime.</p>
               <ul className="hl-includes">
                 {[
                   "Access to AI chat with Ask HelloMaal",

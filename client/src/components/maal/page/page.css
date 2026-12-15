@@ -105,7 +105,7 @@
 textarea.mp-input { height: auto; padding: 10px 12px; resize: vertical; min-height: 72px; line-height: 1.5; }
 select.mp-input { cursor: pointer; }
 .mp-input::placeholder { color: var(--mh-faint); }
-.mp-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: 0 0 0 1px var(--mh-ink); }
+.mp-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .mp-affix { position: relative; }
 .mp-affix > span { position: absolute; top: 50%; transform: translateY(-50%); font-size: 15px; color: var(--mh-muted); pointer-events: none; }
 .mp-affix > span:first-child { left: 12px; }
