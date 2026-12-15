@@ -128,9 +128,7 @@
 }
 .mh-iconbtn:hover { background: var(--mh-hover); }
 .mh-iconbtn svg { width: 20px; height: 20px; }
-.mh-iconbtn--gift { color: var(--mh-accent); }
 /* Avatars stay round (DESIGN.md: full round for avatars only). */
-.mh-iconbtn--avatar { background: var(--mh-card) !important; border: 1px solid var(--mh-ink); border-radius: 999px; font-size: 14px; font-weight: 500; }
 
 .mh-grid { display: grid; gap: 20px; margin-top: 18px; grid-template-columns: minmax(0, 1fr); }
 /* Two columns from 1200px: the insights column flexes between 320 and 440px
@@ -164,13 +162,6 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-close:hover { background: var(--mh-chip); }
 
 /* Number/L: Lora Medium, tabular, −1% tracking. */
-.mh-big { font-family: var(--mh-serif); font-size: 32px; line-height: 1.15; font-weight: 500; letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin: 0; }
-.mh-delta { font-size: 15px; font-variant-numeric: tabular-nums; margin-top: 6px; }
-.mh-delta[data-tone="up"] { color: var(--mh-good); }
-.mh-delta[data-tone="down"] { color: var(--mh-bad); }
-.mh-delta[data-tone="flat"] { color: var(--mh-muted); }
-.mh-delta[data-tone="good"] { color: var(--mh-good); }
-.mh-delta[data-tone="bad"] { color: var(--mh-bad); }
 .mh-muted { color: var(--mh-muted); }
 .mh-faint { color: var(--mh-faint); }
 .mh-small { font-size: 13px; }
@@ -190,7 +181,6 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 }
 .mh-btn-ink:active:not(:disabled) { background: var(--mh-btn-pressed); }
 .mh-btn-ink:disabled { opacity: .45; cursor: default; }
-.mh-btn-ink--block { width: 100%; }
 .mh-link-btn { background: none; border: 0; padding: 0; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 15px; }
 
 /* ---------- Chart + ranges ---------- */
@@ -210,16 +200,11 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 .mh-tip-row i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .mh-tip-row b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
-.mh-axis { font-size: 12px; fill: var(--mh-faint); font-family: var(--mh-sans); }
 .mh-chart-empty {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 300px; text-align: center;
   background: var(--mh-card); border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); padding: 12px 16px;
   font-size: 13px; color: var(--mh-muted); box-shadow: 0 2px 8px rgba(0,0,0,.04);
 }
-.mh-ranges { display: flex; justify-content: center; gap: 4px; margin: 18px 0 20px; flex-wrap: wrap; }
-.mh-range { min-width: 58px; height: 36px; padding: 0 14px; border-radius: var(--mh-radius-control); border: 0; background: none; color: var(--mh-muted); font-size: 16px; cursor: pointer; }
-.mh-range[aria-pressed="true"] { background: var(--mh-chip); color: var(--mh-ink); }
-@media (max-width: 480px) { .mh-range { min-width: 0; padding: 0 12px; font-size: 15px; } }
 
 /* ---------- Menus / popovers ---------- */
 .mh-menu {
@@ -253,9 +238,7 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-check:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 
 /* ---------- Spending ---------- */
-.mh-spend { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 /* Calendar and list side by side only when the card itself is wide enough. */
-@container (min-width: 700px) { .mh-spend { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .mh-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 18px; }
 .mh-day {
   min-height: 56px; border-radius: 6px; border: 1px solid var(--mh-line); background: var(--mh-chip);
@@ -274,46 +257,13 @@ a.mh-card-label:hover { color: var(--mh-ink); }
   .mh-day { min-height: 44px; padding: 3px; font-size: 10px; }
   .mh-day b { font-size: 10.5px; letter-spacing: -.02em; text-overflow: clip; }
 }
-.mh-section-label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--mh-muted); margin: 0 0 10px; }
-.mh-txn { display: flex; align-items: center; gap: 14px; padding: 14px 4px; border-top: 1px solid var(--mh-line); }
-.mh-txn:first-of-type { border-top: 0; }
-.mh-txn-icon { width: 28px; display: grid; place-items: center; color: var(--mh-muted); }
-.mh-txn-icon svg { width: 18px; height: 18px; }
-.mh-txn-name { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mh-txn-date { font-size: 13px; color: var(--mh-muted); }
-.mh-txn-amt { margin-left: auto; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mh-txn-amt[data-in="true"] { color: var(--mh-good); }
 
 /* ---------- Right-column cards ---------- */
-.mh-serif-title { font-family: var(--mh-serif); font-weight: 400; font-size: 26px; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
 /* Forest promo card (Background / Forest 15:213): dark in both modes. */
-.mh-guide { background: linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); color: #fff; border: 0; }
-.mh-guide .mh-card-head { border-bottom: 0; }
-.mh-guide .mh-card-label { color: rgba(255,255,255,.85); }
-.mh-guide .mh-close { color: #fff; }
-.mh-guide .mh-close:hover { background: rgba(255,255,255,.12); }
-.mh-segs { display: flex; gap: 6px; margin: 16px 0 10px; }
-.mh-seg { flex: 1; height: 8px; border-radius: 10px; background: rgba(255,255,255,.28); }
-.mh-seg[data-done="true"] { background: #fff; }
-.mh-guide-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
-.mh-guide-steps a, .mh-guide-steps span { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: #fff; text-decoration: none; }
-.mh-guide-steps a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.mh-guide-steps span { color: rgba(255,255,255,.6); text-decoration: line-through; }
-.mh-guide-steps svg { width: 16px; height: 16px; flex-shrink: 0; }
 .mh-bar { height: 10px; border-radius: 10px; background: var(--mh-chip); overflow: hidden; }
 .mh-bar > i { display: block; height: 100%; border-radius: 10px; background: var(--mh-accent); }
-.mh-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--mh-radius-control); font-size: 12px; background: var(--mh-badge); color: var(--mh-badge-ink); }
-.mh-mkt { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--mh-line); }
-.mh-mkt:first-child { border-top: 0; padding-top: 0; }
-.mh-mkt-row { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
-.mh-mkt-sub { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--mh-muted); }
 
 /* Ask Maal band */
-.mh-ask-form { display: flex; gap: 8px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-bg); padding: 6px; }
-.mh-ask-form input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; padding: 8px 10px; font-size: 15px; color: var(--mh-ink); }
-.mh-ask-form input::placeholder { color: var(--mh-muted); }
-.mh-chip-btn { font-size: 13px; padding: 6px 12px; border-radius: var(--mh-radius-control); border: 1px solid var(--mh-line); background: var(--mh-card); color: var(--mh-muted); cursor: pointer; }
-.mh-chip-btn:hover { color: var(--mh-ink); border-color: var(--mh-line-strong); }
 
 /* Empty / skeleton */
 .mh-empty { text-align: center; padding: 18px 8px; color: var(--mh-muted); font-size: 14px; }
@@ -337,9 +287,7 @@ html[data-privacy="on"] .mh-amount:not(input)::after {
 @layer base { :where(html[data-privacy="on"] .mh-amount:not(input)) { position: relative; } }
 /* Small figures (calendar days, transaction rows, deltas) get a lighter blur so
    it doesn't bleed into neighbouring cells. */
-html[data-privacy="on"] .mh-day .mh-amount,
-html[data-privacy="on"] .mh-txn-amt.mh-amount,
-html[data-privacy="on"] .mh-delta.mh-amount { filter: blur(6px); }
+html[data-privacy="on"] .mh-day .mh-amount { filter: blur(6px); }
 /* Prefilled money inputs stay blurred until you click in to edit them. */
 html[data-privacy="on"] input.mh-amount { filter: blur(5px); }
 html[data-privacy="on"] input.mh-amount:focus { filter: none; user-select: auto; }
@@ -347,7 +295,3 @@ html[data-privacy="on"] input.mh-amount:focus { filter: none; user-select: auto;
 /* ---------- Pop-ups (DESIGN.md sections 4 and 6) ----------
    Sheets and drawers sit on bg/elevated glass: lighter than the page in dark
    mode, and slide in within 0.3s. */
-.mh-sheet {
-  background: var(--mh-glass-elevated);
-  -webkit-backdrop-filter: blur(var(--mh-glass-blur)); backdrop-filter: blur(var(--mh-glass-blur));
-}
