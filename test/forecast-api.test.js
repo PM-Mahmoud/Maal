@@ -151,6 +151,30 @@ test('project validates input and returns an engine projection', async () => {
   });
 });
 
+test('forecast writes reject structured values in scalar fields before using records or AI', async () => {
+  const db = memoryDb();
+  let aiCalls = 0;
+  const cases = [
+    ['POST', '/v1/forecast/project', { settings: { annualIncome: [95000], state: ['NSW'] } },
+      (fields) => fields.settings, ['annualIncome', 'state']],
+    ['POST', '/v1/forecast/scenarios', { name: ['My scenario'] }, (fields) => fields, ['name']],
+    ['PUT', '/v1/forecast/scenarios/1', { name: {} }, (fields) => fields, ['name']],
+    ['POST', '/v1/forecast/summary', { events: [{ type: 'equity', year: [2030], title: {}, company: [],
+      grants: [{ number: [100], grantDate: '2026-01-01' }], saleDate: '2030-01-01', sharesToSell: 10, salePrice: 20 }] },
+      (fields) => fields.events?.[0], ['year', 'title', 'company', 'grants.0.number']],
+  ];
+  await withServer({ db, hasAdvisor: () => { aiCalls++; return false; } }, 7, async (call) => {
+    for (const [method, path, body, selectFields, expected] of cases) {
+      const result = await call(method, path, body);
+      assert.equal(result.status, 400, `${method} ${path}`);
+      const fields = selectFields(result.data.fields);
+      for (const key of expected) assert.ok(fields?.[key], `${path}: ${key}`);
+    }
+  });
+  assert.deepEqual(db.seen, []);
+  assert.equal(aiCalls, 0);
+});
+
 test('scenario CRUD is scoped to the signed-in user', async () => {
   const db = memoryDb();
   await withServer({ db }, 7, async (call) => {

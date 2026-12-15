@@ -92,20 +92,28 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     h.close();
   });
 
-  await test('callback rejects state mismatch, missing state, wrong provider and expired state', async () => {
+  await test('callback rejects malformed, missing, mismatched, wrong-provider and expired state', async () => {
     for (const [pending, query] of [
       [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'state=bad&code=c'],
+      [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'state%5B%5D=good&code=c'],
+      [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'state%5Bvalue%5D=good&code=c'],
       [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'code=c'],
       [undefined, 'state=good&code=c'],
       [{ provider: 'bankfeed-b', state: 'good', at: Date.now() }, 'state=good&code=c'],
       [{ provider: 'bankfeed-a', state: 'good', at: Date.now() - 3_600_000 }, 'state=good&code=c'],
     ]) {
-      const h = await harness({ session: { userId: 7, bankfeed: pending } });
-      const res = await h.get(`/bank-feeds/bankfeed-a/callback?${query}`);
-      assert.match(res.headers.get('location'), /bankfeed=invalid_state/);
-      assert.ok(!h.queries.some((q) => q[0] === 'upsert' || q[0] === 'enqueue'));
-      assert.equal(h.session.bankfeed, undefined, 'state is single use');
-      h.close();
+      let exchanged = false;
+      const adapter = fakeAdapter({ exchangeAuthorizationCode: async () => { exchanged = true; } });
+      const h = await harness({ session: { userId: 7, bankfeed: pending }, adapter });
+      try {
+        const res = await h.get(`/bank-feeds/bankfeed-a/callback?${query}`);
+        assert.match(res.headers.get('location'), /bankfeed=invalid_state/);
+        assert.equal(exchanged, false, 'invalid state must not reach the adapter');
+        assert.ok(!h.queries.some((q) => q[0] === 'upsert' || q[0] === 'enqueue'));
+        assert.equal(h.session.bankfeed, undefined, 'state is single use');
+      } finally {
+        h.close();
+      }
     }
   });
 

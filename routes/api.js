@@ -1,11 +1,13 @@
 // routes/api.js — JSON API for the React SPA
 const { safeError } = require('../lib/safe-log');
 const { clearSessionCookie } = require('../lib/session-cookie');
+const { isOwnOriginRequest } = require('../lib/security-headers');
 const express = require('express');
 const router = express.Router();
 const { findUserById } = require('../db/users');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const securityEvents = require('../lib/security-events');
+const { parseRetirementAge, RETIREMENT_AGE_ERROR } = require('../lib/retirement-age');
 const { requestSignup } = require('../services/signup-verification');
 const pool = require('../db/pool');
 const multer = require('multer');
@@ -51,7 +53,7 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     if (!user.email_verified || user.two_factor_enabled) {
       const verifying = !user.email_verified;
       const otp = crypto.randomInt(100000, 1000000).toString();
-      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000));
+      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000), { purpose: verifying ? 'verify' : 'login' });
       try { await sendOtpEmail(user.email, user.name, otp); }
       catch (e) { console.error('/api/auth/login code email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
@@ -284,9 +286,6 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       threadId,
       route: stream ? 'stream' : 'message',
       kind: question === null ? 'chat' : 'research',
-      captureContent: await agnost.canCaptureContent(req.session.userId),
-      input: message,
-      userName: gate.user && gate.user.name,
     });
     signal?.throwIfAborted();
     if (stream) {
@@ -328,7 +327,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     if (question !== null) {
       const research = await researchTool.runResearchTool({ user, profile, maal, question, signal, onStep, requireVerification: stream });
       const { reply, widgets, followUps, citations, live } = research;
-      turn.end(true, { live: live !== false, output: reply });
+      turn.end(true, { live: live !== false });
       if (stream) {
         event('final', { reply, widgets, followUps, citations });
         event('done', {});
@@ -387,7 +386,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     signal?.throwIfAborted();
     const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream });
     const { reply, widgets, followUps, citations, live } = rich;
-    turn.end(true, { live: live !== false, output: reply });
+    turn.end(true, { live: live !== false });
     if (stream) {
       event('final', { reply, widgets, followUps, citations });
       event('done', {});
@@ -869,12 +868,16 @@ router.patch('/v1/profile', async (req, res) => {
   try {
     const { patchProfile, normalizeProfile } = require('../db/profiles');
     const { findUserById } = require('../db/users');
-    // Settings → Profile details: reject invalid values with per-field errors.
-    const { errors } = require('../lib/profile-details').validateProfileDetails(req.body || {});
+    // Reject invalid profile values with per-field errors.
+    const patch = req.body || {};
+    const { errors } = require('../lib/profile-details').validateProfileDetails(patch);
+    if (parseRetirementAge(patch.retirement_age) === null) {
+      errors.retirement_age = RETIREMENT_AGE_ERROR;
+    }
     if (Object.keys(errors).length) {
       return res.status(400).json({ error: Object.values(errors)[0], fields: errors });
     }
-    const row = await patchProfile(req.session.userId, req.body || {});
+    const row = await patchProfile(req.session.userId, patch);
     const user = await findUserById(req.session.userId);
     res.json(normalizeProfile(row, user));
   } catch (e) {
@@ -1703,7 +1706,7 @@ async function s2CategorisedTransactions(userId) {
 // tested). The model (gateway 'cheap' role) only writes an explanation, which
 // lib/budget-wording.js strips of any number it didn't receive. Works with no
 // AI key and on the Free plan: the suggestion is returned without wording.
-// When the wording is generated it uses one Ask Maal message from the plan.
+// Generating wording requires same-origin intent and uses one Ask Maal message.
 // ?wording=0 skips the model (e.g. when the user only re-opens the builder).
 // → { suggestion, wording: { summary, why[] } | null, wording_status }
 router.get('/v1/budgets/suggestion', async (req, res) => {
@@ -1721,7 +1724,11 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
 
   let wording = null;
   let wordingStatus = 'skipped';
-  if (suggestion.enoughData && req.query.wording !== '0') {
+  // Only the dashboard request may spend a credit. Express also sends HEAD
+  // through GET handlers, and Fetch Metadata 'none' allows direct navigation.
+  if (suggestion.enoughData && req.query.wording !== '0'
+      && req.method === 'GET' && req.get('Sec-Fetch-Site') !== 'none'
+      && isOwnOriginRequest(req)) {
     const gateway = require('../services/gateway');
     if (!gateway.hasRole('cheap')) wordingStatus = 'unavailable';
     else {
@@ -1751,7 +1758,7 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
       }
     }
   }
-  res.json({ suggestion, wording, wording_status: wordingStatus });
+  res.set('Cache-Control', 'no-store').json({ suggestion, wording, wording_status: wordingStatus });
 });
 
 // ─── Transactions depth: categories, rules, subscriptions (PR 6) ───────────
