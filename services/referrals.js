@@ -9,6 +9,9 @@ const rules = require('../lib/referrals');
 const db = require('../db/referrals');
 
 const RENEWAL_COUPON_ID = 'maal-referral-renewal-' + rules.RENEWAL_DISCOUNT_CENTS;
+// Rewards granted before the 15 Dec 2026 pricing used the "$45 off" coupon;
+// a refund must still be able to take that one off a subscription.
+const OUR_COUPON_IDS = Object.freeze([RENEWAL_COUPON_ID, 'maal-referral-renewal-4500']);
 
 /** A code from the session/URL that may let someone past the waitlist, or null. */
 async function validInvite(rawCode, newEmail) {
@@ -45,7 +48,7 @@ async function ensureRenewalCoupon(stripe) {
     if (err && err.statusCode !== 404 && err.code !== 'resource_missing') throw err;
     return stripe.coupons.create({
       id: RENEWAL_COUPON_ID,
-      name: 'Referral reward: renew for $4.99',
+      name: 'Referral reward: one month free',
       amount_off: rules.RENEWAL_DISCOUNT_CENTS,
       currency: 'aud',
       duration: 'once',
@@ -95,7 +98,7 @@ async function onPaid(userId, stripe, subscriptionId) {
   }
 }
 
-/** A yearly renewal was paid: an applied reward has now been used. */
+/** A renewal (monthly or yearly) was paid: an applied reward has now been used. */
 async function onRenewalPaid(userId) {
   try { await db.markAppliedRewardUsed(userId); }
   catch (e) { console.error('[referrals] onRenewalPaid failed:', safeError(e)); }
@@ -105,7 +108,7 @@ async function onRenewalPaid(userId) {
 async function removeRenewalDiscount(stripe, subscriptionId) {
   const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['discounts'] });
   const keep = (sub.discounts || [])
-    .filter((d) => d && typeof d === 'object' && !(d.coupon && d.coupon.id === RENEWAL_COUPON_ID))
+    .filter((d) => d && typeof d === 'object' && !(d.coupon && OUR_COUPON_IDS.includes(d.coupon.id)))
     .map((d) => ({ discount: d.id }));
   await stripe.subscriptions.update(subscriptionId, { discounts: keep.length ? keep : '' });
 }

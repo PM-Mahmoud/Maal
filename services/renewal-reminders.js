@@ -15,7 +15,7 @@ async function sendDueRenewalReminders({ nowMs = Date.now() } = {}) {
   const { usersWithRenewalReminder, markRenewalReminderSent } = require('../db/users');
   const { renewalReminderEmail } = require('./auth-emails');
   const { auDate } = require('../lib/membership-summary');
-  const { MEMBERSHIP, formatAud } = require('../lib/membership');
+  const { formatAud } = require('../lib/membership');
   const { sendEmail } = require('./email');
 
   const users = await usersWithRenewalReminder();
@@ -27,7 +27,9 @@ async function sendDueRenewalReminders({ nowMs = Date.now() } = {}) {
       const sub = live.find((s) => s.status === 'active') || null;
       const decision = shouldRemind({ savedPrefs: u.notification_prefs, sub, nowMs });
       if (!decision.send) continue;
-      await sendEmail({ to: u.email, ...renewalReminderEmail({ renewsOn: auDate(decision.periodEnd), price: formatAud(MEMBERSHIP.yearCents) }) });
+      // The member's own price (old $49.99/yr members keep theirs).
+      const price = decision.amountCents != null ? formatAud(decision.amountCents) : null;
+      await sendEmail({ to: u.email, ...renewalReminderEmail({ renewsOn: auDate(decision.periodEnd), price }) });
       await markRenewalReminderSent(u.id, decision.periodEnd);
       sent++;
     } catch (e) {
