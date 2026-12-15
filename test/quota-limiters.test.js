@@ -17,17 +17,6 @@ async function hit(limiter, userId, statuses) {
   return { call: async () => (await fetch(url, { method: 'POST' })).status, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
-test('radarEvaluateLimiter caps manual evaluations per user (6), not across users', async () => {
-  const a = await hit(limiters.radarEvaluateLimiter, 101);
-  const b = await hit(limiters.radarEvaluateLimiter, 102);
-  try {
-    for (let i = 0; i < 6; i++) assert.equal(await a.call(), 200);
-    assert.equal(await a.call(), 429);
-    // same limiter store, different user: unaffected
-    assert.equal(await b.call(), 200);
-  } finally { a.close(); b.close(); }
-});
-
 test('aiLimiter is a token bucket per user: a burst of 20, then refused, not across users', async () => {
   const a = await hit(limiters.aiLimiter, 201);
   const b = await hit(limiters.aiLimiter, 202);
@@ -41,7 +30,6 @@ test('aiLimiter is a token bucket per user: a burst of 20, then refused, not acr
 
 test('routes carry the limiters', () => {
   const find = (router, path) => router.stack.find(({ route }) => route?.path === path && route.methods.post).route.stack.map((l) => l.handle);
-  assert.ok(find(require('../routes/api'), '/v1/alerts/evaluate').includes(limiters.radarEvaluateLimiter));
   for (const path of ['/v1/advisor/message', '/v1/advisor/stream']) {
     assert.equal(find(require('../routes/api'), path)[0], limiters.aiLimiter, `${path} must be rate limited before the handler runs`);
   }

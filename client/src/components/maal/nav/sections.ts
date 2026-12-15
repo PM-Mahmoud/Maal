@@ -2,8 +2,8 @@
 // 2026-12-03 (HEL-196): Zakat moved to Services as Soon; the Calculators group,
 // Purification and Roadmap are gone. HEL-192: ID protection left the nav and
 // CFP sessions + Financial planning merged into "Planner sessions".
-// Research and Radar are deliberately not in nav (they will fold into the
-// Maal AI advisor); their routes still exist.
+// Research and Radar pages are retired (launch cleanup, 15 Dec 2026): their
+// routes redirect to HelloMaal AI, which covers both.
 // Each Track area groups the existing pages that belong to it; the shell shows
 // those pages as tabs at the top of the content (SectionTabs).
 // Every sidebar item carries a lucide line icon that says what it is about
@@ -101,7 +101,7 @@ export const SIDEBAR: NavItem[][] = [
     { key: "credit-score", label: "Credit score", icon: Gauge, to: "/app/credit-score", match: { prefix: ["/app/credit-score"] }, tag: "soon" },
     { key: "equity", label: "Equity", icon: ChartColumn, to: "/app/equity", match: { prefix: ["/app/equity"] } },
     { key: "forecast", label: "Forecast", icon: Binoculars, to: "/app/forecast",
-      match: { prefix: ["/app/forecast", "/app/retirement", "/app/planning", "/app/net-worth-flow", "/app/report"] } },
+      match: { prefix: ["/app/forecast", "/app/retirement", "/app/planning", "/app/net-worth-flow"] } },
     { key: "goals", label: "Goals", icon: Target, to: "/app/goals", match: { prefix: ["/app/goals"] } },
     { key: "financial-health", label: "Financial health", icon: HeartPulse, to: "/app/financial-health", match: { prefix: ["/app/financial-health", "/app/action-plan"] } },
     { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", match: { prefix: ["/app/advisor"] } },
@@ -161,13 +161,10 @@ const EXTRA_TITLES: { prefix: string; title: string }[] = [
   { prefix: "/app/services/estate-planning", title: "Estate planning" },
   { prefix: "/app/services/cfp-sessions", title: "Financial planning sessions" },
   { prefix: "/app/services/financial-planner", title: "Financial planning sessions" },
-  { prefix: "/app/services/id-protection", title: "ID protection" },
   { prefix: "/app/zakat", title: "Zakat" },
   { prefix: "/app/market-brief", title: "Market brief" },
   { prefix: "/app/recap", title: "Weekly recap" },
   { prefix: "/app/marketplace", title: "Marketplace" },
-  { prefix: "/app/research", title: "Research" },
-  { prefix: "/app/radar", title: "Radar" },
 ];
 
 /**

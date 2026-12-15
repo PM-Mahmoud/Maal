@@ -76,7 +76,7 @@ function parseScenario(body, asOf, { partial = false } = {}) {
     if (Object.keys(v.errors).length) errors.events = v.errors;
   }
   if (b.name !== undefined) {
-    const name = String(b.name || '').trim().slice(0, 60);
+    const name = typeof b.name === 'object' ? '' : String(b.name || '').trim().slice(0, 60);
     if (!name) errors.name = 'Give the scenario a name.';
     out.name = name;
   }
@@ -113,10 +113,10 @@ function createForecastRouter(overrides = {}) {
   });
 
   router.post('/v1/forecast/project', async (req, res) => {
-    const asOf = deps.now();
-    const p = parseScenario(req.body, asOf);
-    if (Object.keys(p.errors).length) return badRequest(res, p.errors);
     try {
+      const asOf = deps.now();
+      const p = parseScenario(req.body, asOf);
+      if (Object.keys(p.errors).length) return badRequest(res, p.errors);
       const records = await deps.db.loadRecords(req.session.userId);
       res.json(run(records, p.settings, p.events, asOf));
     } catch (e) {
@@ -139,10 +139,10 @@ function createForecastRouter(overrides = {}) {
   });
 
   router.post('/v1/forecast/scenarios', async (req, res) => {
-    const asOf = deps.now();
-    const p = parseScenario(req.body, asOf);
-    if (Object.keys(p.errors).length) return badRequest(res, p.errors);
     try {
+      const asOf = deps.now();
+      const p = parseScenario(req.body, asOf);
+      if (Object.keys(p.errors).length) return badRequest(res, p.errors);
       const userId = req.session.userId;
       // Atomic count-and-insert: concurrent creates cannot both pass the cap.
       const created = await deps.db.createScenarioIfUnder(userId, { name: p.name, settings: p.settings, events: p.events }, scenario.MAX_SCENARIOS);
@@ -157,10 +157,10 @@ function createForecastRouter(overrides = {}) {
 
   router.put('/v1/forecast/scenarios/:id', async (req, res) => {
     if (!validId(req.params.id)) return res.status(404).json({ error: 'Scenario not found.' });
-    const asOf = deps.now();
-    const p = parseScenario(req.body, asOf, { partial: true });
-    if (Object.keys(p.errors).length) return badRequest(res, p.errors);
     try {
+      const asOf = deps.now();
+      const p = parseScenario(req.body, asOf, { partial: true });
+      if (Object.keys(p.errors).length) return badRequest(res, p.errors);
       const userId = req.session.userId;
       let updated = await deps.db.updateScenario(userId, req.params.id, { name: p.name, settings: p.settings, events: p.events });
       if (!updated) return res.status(404).json({ error: 'Scenario not found.' });
@@ -189,10 +189,10 @@ function createForecastRouter(overrides = {}) {
   // AI wording of the engine summary. Falls back to the engine text whenever
   // the model is missing, fails, or uses a number the engine did not produce.
   router.post('/v1/forecast/summary', async (req, res) => {
-    const asOf = deps.now();
-    const p = parseScenario(req.body, asOf);
-    if (Object.keys(p.errors).length) return badRequest(res, p.errors);
     try {
+      const asOf = deps.now();
+      const p = parseScenario(req.body, asOf);
+      if (Object.keys(p.errors).length) return badRequest(res, p.errors);
       const records = await deps.db.loadRecords(req.session.userId);
       const projection = project_(records, p.settings, p.events, asOf);
       const fallback = engineSummary(projection);

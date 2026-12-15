@@ -22,7 +22,7 @@ const { sendOtpEmail } = require('../services/auth-otp-email');
 const authEmails = require('../services/auth-emails');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const securityEvents = require('../lib/security-events');
-const { requestSignup } = require('../services/signup-verification');
+const { requestSignup, signupBindingHash } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
@@ -323,7 +323,11 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   // HEL-291: redeem atomically. One statement burns the code, marks the email
   // verified and activates the password issued with this exact signup code (a
   // sign-in code discards any unactivated password instead).
-  const redeemed = await consumeOtp(email, code.trim(), { passwordUserId: req.session.twoFactorPasswordUserId || null });
+  // The pending signup password is activated only in the browser that chose it.
+  const redeemed = await consumeOtp(email, code.trim(), {
+    passwordUserId: req.session.twoFactorPasswordUserId || null,
+    bindingHash: signupBindingHash(req.session, email),
+  });
   if (!redeemed) {
     if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
     return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
