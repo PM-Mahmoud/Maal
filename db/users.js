@@ -162,13 +162,19 @@ module.exports = {
 // pending password goes with the code it was issued with.
 //   opts.pendingPasswordHash: bcrypt hash to hold until this code is redeemed.
 //   opts.keepPending: resend of the same signup code, keep the existing hash.
-//   opts.purpose: what the code is for ('signup' | 'login' | 'settings').
-//   opts.protectLivePurposes: purposes whose live (unexpired) code must not be
-//     replaced by this write, decided in the same statement as the write.
+//   opts.purpose: how the code was issued. 'signup' is ONLY for a code written
+//     by requestSignup that carries that signup's pending password; every other
+//     code is 'login', 'settings' or 'verify' (verification, no pending password).
+//   opts.protectNonSignup: leave a live (unexpired) code alone unless its purpose
+//     is exactly 'signup'. NULL (legacy) rows are protected too. Used by signup.
+//   opts.resend: a resend of the existing code. The existing purpose is kept
+//     (never relabelled as 'signup'); a 'signup' row whose pending password this
+//     resend does not keep becomes 'verify'. With no existing row, `purpose` is used.
 // Returns true when the code was written, false when a protected live code was
-// left untouched.
+// left untouched. All decided in one statement.
 async function setOtp(userId, code, expiresAt, {
-  pendingPasswordHash = null, keepPending = false, purpose = null, protectLivePurposes = [],
+  pendingPasswordHash = null, keepPending = false, purpose = null,
+  protectNonSignup = false, resend = false,
 } = {}) {
   const result = await pool.query(
     `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at, pending_password_hash, purpose)
@@ -177,9 +183,12 @@ async function setOtp(userId, code, expiresAt, {
        code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_at = NOW(),
        pending_password_hash = CASE WHEN $5::boolean THEN user_otp_codes.pending_password_hash
                                     ELSE EXCLUDED.pending_password_hash END,
-       purpose = EXCLUDED.purpose
-     WHERE NOT (user_otp_codes.expires_at > NOW() AND user_otp_codes.purpose = ANY($7::text[]))`,
-    [userId, hashOtp(code), expiresAt, keepPending ? null : pendingPasswordHash, !!keepPending, purpose, protectLivePurposes]
+       purpose = CASE WHEN NOT $8::boolean THEN EXCLUDED.purpose
+                      WHEN user_otp_codes.purpose = 'signup' AND NOT $5::boolean THEN 'verify'
+                      ELSE user_otp_codes.purpose END
+     WHERE NOT ($7::boolean AND user_otp_codes.expires_at > NOW()
+                AND user_otp_codes.purpose IS DISTINCT FROM 'signup')`,
+    [userId, hashOtp(code), expiresAt, keepPending ? null : pendingPasswordHash, !!keepPending, purpose, !!protectNonSignup, !!resend]
   );
   return result.rowCount === 1;
 }

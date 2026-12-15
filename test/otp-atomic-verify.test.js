@@ -31,14 +31,16 @@ users.createUser = async ({ email, name, passwordHash }) => {
   return account;
 };
 users.setOtp = async (userId, code, expiresAt, {
-  pendingPasswordHash = null, keepPending = false, purpose = null, protectLivePurposes = [],
+  pendingPasswordHash = null, keepPending = false, purpose = null, protectNonSignup = false, resend = false,
 } = {}) => {
   const previous = codes.get(userId);
-  if (previous && previous.expiresAt > Date.now() && protectLivePurposes.includes(previous.purpose)) return false;
+  if (protectNonSignup && previous && previous.expiresAt > Date.now() && previous.purpose !== 'signup') return false;
+  let nextPurpose = purpose;
+  if (resend && previous) nextPurpose = previous.purpose === 'signup' && !keepPending ? 'verify' : previous.purpose;
   codes.set(userId, {
     hash: hashOtp(code),
     pending: keepPending ? (previous ? previous.pending : null) : pendingPasswordHash,
-    purpose,
+    purpose: nextPurpose === undefined ? null : nextPurpose,
     expiresAt: expiresAt.getTime(),
   });
   return true;
@@ -246,4 +248,64 @@ test('signup gives the same result and session state for unverified, verified, l
       { result: unknown.result, pendingEmail: unknown.pendingEmail, otpPurpose: unknown.otpPurpose, keys: Object.keys(unknown.session).sort() },
     );
   }
+});
+
+// ── HEL-291 follow-up 2: codes are labelled by how they were issued ─────────
+
+test('bypass (a): a live verification code from password-login of an unverified account is not replaceable by a signup', async () => {
+  const victim = await users.createUser({ email: EMAIL, name: 'Owner' });
+  victim.password_hash = bcrypt.hashSync('LegacyPassword1!', 4);
+  // /login (unverified) and /api/auth/login both write purpose 'verify' with no pending password.
+  await users.setOtp(victim.id, '246810', new Date(Date.now() + 60000), { purpose: 'verify' });
+  const before = sentCodes.length;
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Attacker', password: ATTACKER_PASSWORD });
+  assert.equal(sentCodes.length, before);
+  assert.equal(codes.get(victim.id).pending, null);
+  assert.equal(codes.get(victim.id).purpose, 'verify');
+  await verify(newSession(), '246810');
+  assert.equal(passwordWorks(ATTACKER_PASSWORD), false);
+});
+
+test('bypass (b): a signed-out resend cannot relabel a live sign-in code so a signup can replace it', async () => {
+  const victim = await users.createUser({ email: EMAIL, name: 'Owner' });
+  const victimSession = newSession();
+  await call(post('/login/email-code'), victimSession, { email: EMAIL });
+  await call(post('/resend-otp'), newSession(), { email: EMAIL }); // anyone, signed out
+  assert.equal(codes.get(victim.id).purpose, 'login', 'resend keeps the existing purpose');
+  const before = sentCodes.length;
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Attacker', password: ATTACKER_PASSWORD });
+  assert.equal(sentCodes.length, before, 'signup is skipped');
+  await verify(newSession(), lastCode());
+  assert.equal(passwordWorks(ATTACKER_PASSWORD), false);
+  assert.equal(byEmail(EMAIL).password_hash, null);
+});
+
+test('an attacker who has a signup session cannot use its resend to relabel a live sign-in code either', async () => {
+  const attackerSession = newSession();
+  await requestSignup({ session: attackerSession }, { email: EMAIL, name: 'Attacker', password: ATTACKER_PASSWORD });
+  const victim = byEmail(EMAIL);
+  await call(post('/login/email-code'), newSession(), { email: EMAIL }); // victim's code replaces the attacker's
+  await call(post('/resend-otp'), attackerSession, { email: EMAIL });    // keepPending resend from the signup session
+  assert.equal(codes.get(victim.id).purpose, 'login');
+  assert.equal(codes.get(victim.id).pending, null);
+  await requestSignup({ session: attackerSession }, { email: EMAIL, name: 'Attacker', password: ATTACKER_PASSWORD });
+  await verify(newSession(), lastCode());
+  assert.equal(passwordWorks(ATTACKER_PASSWORD), false);
+});
+
+test('a resend from an unrelated browser turns a signup row into a plain verification code', async () => {
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Owner', password: 'OwnerPassword123?' });
+  await call(post('/resend-otp'), newSession(), { email: EMAIL });
+  assert.equal(codes.get(byEmail(EMAIL).id).purpose, 'verify');
+  assert.equal(codes.get(byEmail(EMAIL).id).pending, null);
+});
+
+test('only a password-carrying signup is labelled signup; a passwordless signup is a verification code', async () => {
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Owner' });
+  assert.equal(codes.get(byEmail(EMAIL).id).purpose, 'verify');
+  const before = sentCodes.length;
+  await requestSignup({ session: newSession() }, { email: EMAIL, name: 'Attacker', password: ATTACKER_PASSWORD });
+  assert.equal(sentCodes.length, before, 'a live passwordless signup code is not replaced by a password-carrying one');
+  await verify(newSession(), lastCode());
+  assert.equal(byEmail(EMAIL).password_hash, null);
 });
