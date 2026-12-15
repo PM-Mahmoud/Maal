@@ -7,8 +7,8 @@ const DASHBOARD_REDIRECTS = {
   '/transactions': '/app/transactions',
   '/goals': '/app/goals',
   '/ask': '/app/advisor',
-  '/research': '/app/research',
-  '/radar': '/app/radar',
+  '/research': '/app/advisor',
+  '/radar': '/app/advisor',
   '/profile': '/app/settings/financial-profile',
   '/portfolio': '/app/invest',
 };

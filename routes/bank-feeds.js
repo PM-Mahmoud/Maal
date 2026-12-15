@@ -93,14 +93,14 @@ function createRouter(dependencies = {}) {
 
   router.get('/bank-feeds/:provider/callback', flagOn, requireSession('page'), requireAllowlisted, async (req, res) => {
     const id = req.providerId;
-    const pending = req.session.bankfeed;
-    delete req.session.bankfeed;
-    const valid = pending && pending.provider === id && Date.now() - Number(pending.at) < STATE_TTL_MS
-      && stateMatches(pending.state, req.query.state);
-    if (!valid) return res.redirect(result(id, 'invalid_state'));
-    const needsCode = req.adapter.callbackRequiresCode !== false;
-    if (needsCode && !req.query.code) return res.redirect(result(id, 'missing_code'));
     try {
+      const pending = req.session.bankfeed;
+      delete req.session.bankfeed;
+      const valid = pending && pending.provider === id && Date.now() - Number(pending.at) < STATE_TTL_MS
+        && stateMatches(pending.state, req.query.state);
+      if (!valid) return res.redirect(result(id, 'invalid_state'));
+      const needsCode = req.adapter.callbackRequiresCode !== false;
+      if (needsCode && !req.query.code) return res.redirect(result(id, 'missing_code'));
       const userId = req.session.userId;
       const tokens = await req.adapter.exchangeAuthorizationCode({
         code: req.query.code ? String(req.query.code) : undefined,
