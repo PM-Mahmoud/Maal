@@ -11,9 +11,8 @@ const { body, validationResult } = require('express-validator');
 const {
   findUserByEmail, findUserById,
   setResetToken,
-  setOtp, findUserByOtp, clearOtp,
+  setOtp, consumeOtp,
   resetFailedAttempts, recordLogin,
-  markEmailVerified,
 } = require('../db/users');
 const otpLockoutDb = require('../db/otp-lockout');
 const { hashIp, lockMessage } = require('../lib/otp-lockout');
@@ -118,7 +117,7 @@ router.post('/login', authLimiter,
     if (!user.email_verified) {
       // Resend OTP and send to verify page
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'verify' });
       try { await sendOtpEmail(user.email, user.name, otp); }
       catch (e) { console.error('[login] OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
@@ -131,7 +130,7 @@ router.post('/login', authLimiter,
     // Reuses the OTP machinery: /verify-email completes the sign-in.
     if (user.two_factor_enabled) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'login' });
       try { await sendOtpEmail(user.email, user.name, otp, 'login'); }
       catch (e) { console.error('[login] 2FA OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
@@ -242,7 +241,7 @@ router.post('/login/email-code', authLimiter,
       catch (e) { console.error('[login/email-code] 2FA notice email failed:', safeError(e)); }
     } else if (user) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'login' });
       await sendOtpEmail(email, user.name, otp, 'login');
     }
 
@@ -321,22 +320,22 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
     }
   }
 
-  const user = await findUserByOtp(email, code.trim());
-  if (!user) {
+  // HEL-291: redeem atomically. One statement burns the code, marks the email
+  // verified and activates the password issued with this exact signup code (a
+  // sign-in code discards any unactivated password instead).
+  const redeemed = await consumeOtp(email, code.trim(), { passwordUserId: req.session.twoFactorPasswordUserId || null });
+  if (!redeemed) {
     if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
     return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
   }
-
-  if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
-    // HEL-230: the code is only the second step for 2FA accounts. Burn it so
-    // it can't be replayed, and send the user back to the password step.
-    await clearOtp(user.id);
+  if (redeemed.twoFactorBlocked) {
+    // HEL-230: the code is only the second step for 2FA accounts. It has been
+    // burned so it can't be replayed; send the user back to the password step.
     return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Sign in with your password first, then enter the code we email you.' });
   }
+  const { user } = redeemed;
 
   await otpLockoutDb.clearOtpFailures(user.id);
-  await markEmailVerified(user.id);
-  await clearOtp(user.id);
   await recordLogin(user.id, getIp(req));
   securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
   // A code requested from the sign-in page (not signup/2FA) is an existing user
@@ -376,11 +375,17 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     const resendingLoginCode = req.session.otpPurpose === 'login' &&
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
+    // HEL-291: only the browser that started this signup may resend its code with
+    // the pending password attached; any other resend issues a plain code, which
+    // discards the unactivated password.
+    const resendingSignupCode = req.session.otpPurpose === 'signup' &&
+      typeof req.session.pendingEmail === 'string' &&
+      req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
     // HEL-230: a 2FA account only gets a code after its password step.
     const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });
       // HEL-235: resending must not clear failed guesses, or a stranger could
       // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp, resendingLoginCode ? 'login' : 'verify');

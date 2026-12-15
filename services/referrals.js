@@ -1,14 +1,16 @@
 'use strict';
 // services/referrals.js — referral flow glue: invites, sign-ups, payments and
 // the Stripe renewal reward. Rules live in lib/referrals.js; queries in
-// db/referrals.js. Nothing here ever blocks a sign-up or a payment: failures
-// are logged and the main flow continues.
+// db/referrals.js. Optional attribution and payment rewards are best effort.
 
 const { safeError } = require('../lib/safe-log');
 const rules = require('../lib/referrals');
 const db = require('../db/referrals');
 
 const RENEWAL_COUPON_ID = 'maal-referral-renewal-' + rules.RENEWAL_DISCOUNT_CENTS;
+// Rewards granted before the 15 Dec 2026 pricing used the "$45 off" coupon;
+// a refund must still be able to take that one off a subscription.
+const OUR_COUPON_IDS = Object.freeze([RENEWAL_COUPON_ID, 'maal-referral-renewal-4500']);
 
 /** A code from the session/URL that may let someone past the waitlist, or null. */
 async function validInvite(rawCode, newEmail) {
@@ -20,14 +22,14 @@ async function validInvite(rawCode, newEmail) {
   return row;
 }
 
-/** After an account is created: link it to whoever referred it. */
+/** Best-effort attribution for a signup that did not require a referral. */
 async function onSignup(req, newUser) {
   const raw = req.session && req.session.referralCode;
   if (!raw || !newUser) return;
   try {
     const row = await validInvite(raw, newUser.email);
     if (row && Number(row.user_id) !== Number(newUser.id)) {
-      // False when the code filled up between the gate check and now: the
+      // False when the code filled up before attribution: the
       // account exists but is not credited to (or counted against) this code.
       await db.recordSignup(row.user_id, newUser.id, row.code);
     }
@@ -45,7 +47,7 @@ async function ensureRenewalCoupon(stripe) {
     if (err && err.statusCode !== 404 && err.code !== 'resource_missing') throw err;
     return stripe.coupons.create({
       id: RENEWAL_COUPON_ID,
-      name: 'Referral reward: renew for $4.99',
+      name: 'Referral reward: one month free',
       amount_off: rules.RENEWAL_DISCOUNT_CENTS,
       currency: 'aud',
       duration: 'once',
@@ -95,7 +97,7 @@ async function onPaid(userId, stripe, subscriptionId) {
   }
 }
 
-/** A yearly renewal was paid: an applied reward has now been used. */
+/** A renewal (monthly or yearly) was paid: an applied reward has now been used. */
 async function onRenewalPaid(userId) {
   try { await db.markAppliedRewardUsed(userId); }
   catch (e) { console.error('[referrals] onRenewalPaid failed:', safeError(e)); }
@@ -105,7 +107,14 @@ async function onRenewalPaid(userId) {
 async function removeRenewalDiscount(stripe, subscriptionId) {
   const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['discounts'] });
   const keep = (sub.discounts || [])
-    .filter((d) => d && typeof d === 'object' && !(d.coupon && d.coupon.id === RENEWAL_COUPON_ID))
+    .filter((d) => {
+      if (!d || typeof d !== 'object') return false;
+      // Newer Stripe API versions nest the coupon under `source`; older ones
+      // put it on the discount itself. It may be an id or an expanded object.
+      const coupon = d.source?.coupon ?? d.coupon;
+      const couponId = typeof coupon === 'string' ? coupon : coupon?.id;
+      return !OUR_COUPON_IDS.includes(couponId);
+    })
     .map((d) => ({ discount: d.id }));
   await stripe.subscriptions.update(subscriptionId, { discounts: keep.length ? keep : '' });
 }

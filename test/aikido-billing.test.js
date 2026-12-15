@@ -32,7 +32,7 @@ function makeReferralPool() {
       const client = {
         async query(sql, params = []) {
           sql = sql.replace(/\s+/g, ' ').trim();
-          if (sql === 'BEGIN') return {};
+          if (sql === 'BEGIN ISOLATION LEVEL READ COMMITTED') return {};
           if (sql === 'COMMIT' || sql === 'ROLLBACK') { held.splice(0).forEach((r) => r()); return {}; }
           if (/pg_advisory_xact_lock/.test(sql)) {
             const key = params.join(':');
@@ -173,13 +173,39 @@ function stubModule(rel, exports) {
     refPool.state.rewards = [{ id: 1, referrer: 7, status: 'applied', sub: 'sub_1' }];
     refPool.state.referrals = [1, 2, 3].map((n) => ({ referrer: 7, referred: n, code: 'CCCCCCCC', status: 'paid' }));
     const stripe = stripeWithDiscounts([
-      { id: 'di_ours', coupon: { id: svc.RENEWAL_COUPON_ID } },
-      { id: 'di_other', coupon: { id: 'something-else' } },
+      { id: 'di_ours', source: { type: 'coupon', coupon: svc.RENEWAL_COUPON_ID } },
+      { id: 'di_other', source: { type: 'coupon', coupon: 'something-else' } },
     ]);
     console.log = () => {};
     await svc.onRefund(3, stripe);
     console.log = origLog;
     assert.strictEqual(refPool.state.rewards.length, 0);
+    assert.deepStrictEqual(stripe.calls[0], ['retrieve', 'sub_1', { expand: ['discounts'] }]);
+    assert.deepStrictEqual(stripe.calls[1], ['update', 'sub_1', { discounts: [{ discount: 'di_other' }] }]);
+  });
+  await test('applied reward: clears discounts when the only coupon is the expanded referral coupon', async () => {
+    refPool.state.rewards = [{ id: 1, referrer: 7, status: 'applied', sub: 'sub_1' }];
+    refPool.state.referrals = [1, 2, 3].map((n) => ({ referrer: 7, referred: n, code: 'CCCCCCCC', status: 'paid' }));
+    const stripe = stripeWithDiscounts([
+      { id: 'di_ours', source: { type: 'coupon', coupon: { id: svc.RENEWAL_COUPON_ID } } },
+    ]);
+    console.log = () => {};
+    await svc.onRefund(3, stripe);
+    console.log = origLog;
+    assert.strictEqual(refPool.state.rewards.length, 0);
+    assert.deepStrictEqual(stripe.calls[1], ['update', 'sub_1', { discounts: '' }]);
+  });
+  await test('applied reward: the legacy $45 coupon (new discount shape) and the older discount shape are both removed', async () => {
+    refPool.state.rewards = [{ id: 1, referrer: 7, status: 'applied', sub: 'sub_1' }];
+    refPool.state.referrals = [1, 2, 3].map((n) => ({ referrer: 7, referred: n, code: 'CCCCCCCC', status: 'paid' }));
+    const stripe = stripeWithDiscounts([
+      { id: 'di_legacy', source: { type: 'coupon', coupon: 'maal-referral-renewal-4500' } },
+      { id: 'di_old_shape', coupon: { id: svc.RENEWAL_COUPON_ID } },
+      { id: 'di_other', source: { type: 'coupon', coupon: 'something-else' } },
+    ]);
+    console.log = () => {};
+    await svc.onRefund(3, stripe);
+    console.log = origLog;
     assert.deepStrictEqual(stripe.calls[1], ['update', 'sub_1', { discounts: [{ discount: 'di_other' }] }]);
   });
   await test('Stripe failure keeps the reward (nothing half-revoked)', async () => {
