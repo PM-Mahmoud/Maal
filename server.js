@@ -36,15 +36,14 @@ if (!process.env.DATABASE_URL) {
 
 // ─── Middleware ────────────────────────────────────────────────────────────
 
-// Skip JSON body parsing for /billing/webhook and the will provider webhook —
-// both verify signatures over the raw body
-// for signature verification. The route itself uses express.raw() instead.
+// Skip JSON body parsing for /billing/webhook, which verifies its signature
+// over the raw body. The route itself uses express.raw() instead.
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook' || req.path === '/api/v1/estate-planning/provider-webhook') return next();
+  if (req.path === '/billing/webhook') return next();
   express.json({ limit: '50kb' })(req, res, next);
 });
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook' || req.path === '/api/v1/estate-planning/provider-webhook') return next();
+  if (req.path === '/billing/webhook') return next();
   express.urlencoded({ extended: true })(req, res, next);
 });
 
@@ -228,7 +227,10 @@ app.get('/internal/digest/run', async (req, res) => {
     // Zakat date reminders ride on the same daily sweep (best-effort).
     const zakatReminders = await require('./services/zakat-api').sendDueReminders()
       .catch((e) => { console.error('zakat reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
-    res.json({ ok: true, ...result, zakatReminders });
+    // Membership renewal reminders members asked for (Settings › Membership).
+    const renewalReminders = await require('./services/renewal-reminders').sendDueRenewalReminders()
+      .catch((e) => { console.error('renewal reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
+    res.json({ ok: true, ...result, zakatReminders, renewalReminders });
   } catch (e) {
     console.error('digest sweep error:', safeError(e));
     res.status(500).json({ error: 'digest sweep failed' });
@@ -314,7 +316,7 @@ app.get('/financial-wellbeing-score', (_req, res) => res.redirect(301, '/score')
 app.get('/ai-transparency', (_req, res) => res.render('ai-transparency', { layout: false }));
 
 app.get('/security', (req, res) => {
-  res.render('security', { layout: false,
+  res.render('security', { layout: false, ...require('./lib/hellomaal-docs').securityLocals(),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
@@ -375,8 +377,6 @@ app.use('/api', require('./routes/invest'));
 app.use('/api', require('./routes/market-watch'));
 app.use('/api', require('./routes/forecast'));
 app.use('/api', require('./routes/equity'));
-// Redesign session 4 part router (scaffold).
-app.use('/api', require('./routes/estate-planning'));
 app.use('/api', require('./routes/api'));
 
 // ─── Server-side gate for the React app shell ─────────────────────────────
@@ -447,6 +447,8 @@ const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
   require('./services/agnost').preload();
   memoryWatchdog.start();
+  // Zakat date reminders: an in-process sweep every 6 hours (production only).
+  require('./services/zakat-reminder-scheduler').start();
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.
   if (process.env.NODE_ENV === 'production') {

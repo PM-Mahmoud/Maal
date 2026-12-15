@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoonPage } from "@/components/maal/coming-soon/ComingSoonPage";
+import { SoonServicePage } from "@/components/maal/services/SoonServicePage";
 
-// Coming soon (2026-11-23): shared page, copy in components/maal/coming-soon/features.ts.
-export const Route = createFileRoute("/_authenticated/app/services/financial-planner")({ component: FinancialPlanner });
+// Services → Financial planning sessions, Coming soon (Figma 419:326, signed
+// off 9 Dec 2026). Sidebar label "Planner sessions"; page says "Financial planning sessions".
+export const Route = createFileRoute("/_authenticated/app/services/financial-planner")({ component: Planner });
 
-function FinancialPlanner() {
-  return <ComingSoonPage feature="financial-planner" />;
+function Planner() {
+  return <SoonServicePage service="financial-planner" />;
 }

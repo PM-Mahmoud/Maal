@@ -1,20 +1,12 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { SpendingSettingsDrawer } from "@/components/maal/spending/settings/SpendingSettingsDrawer";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-type SettingsSearch = { panel?: "budget" | "categories" };
-
-// Spending settings (Figma 2026-11): a drawer over the Spending page. Child of
-// /app/spending, so the Spending page stays rendered underneath (its <Outlet/>).
-// ?panel=budget|categories opens straight on that panel (the overview's
-// "Create budget" / "Edit budget" links); anything else is ignored.
+// Old Spending settings drawer (retired in the Stage 3 Spending rebuild): its
+// category toggles and rules now live on Categories › Settings & rules
+// (Figma 146:5848) and the budget options on the Budget tab's ⋯ menu.
 export const Route = createFileRoute("/_authenticated/app/spending/settings")({
-  validateSearch: (search: Record<string, unknown>): SettingsSearch =>
-    search.panel === "budget" || search.panel === "categories" ? { panel: search.panel } : {},
-  component: SpendingSettingsRoute,
+  beforeLoad: ({ search }) => {
+    const panel = (search as Record<string, unknown>).panel;
+    if (panel === "budget") throw redirect({ to: "/app/spending/budget", replace: true });
+    throw redirect({ to: "/app/spending/categories", search: { view: "settings" }, replace: true });
+  },
 });
-
-function SpendingSettingsRoute() {
-  const navigate = useNavigate();
-  const { panel } = Route.useSearch();
-  return <SpendingSettingsDrawer initialPanel={panel} onClose={() => navigate({ to: "/app/spending" })} />;
-}

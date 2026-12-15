@@ -1,13 +1,15 @@
 export type ZakatItem = { key: string; label: string; sub?: string; amount: number | string | null; included?: boolean };
 export type ZakatGroup = { items?: ZakatItem[]; extra?: number | string | null };
 export type ZakatMetal = { by: "weight" | "value"; grams?: number | string | null; value?: number | string | null; karat?: number; purity?: number };
+export type ZakatSuperMethod = "estimate" | "full" | "withdrawable" | "leave_out";
 export type ZakatInput = {
   zakatDate?: string | null;
   cash?: ZakatGroup;
   gold?: ZakatMetal;
   silver?: ZakatMetal;
   shares?: ZakatGroup & { holding?: "investor" | "trader"; proxy?: "estimate" | "known"; knownPercent?: number | string | null };
-  super?: ZakatGroup & { method?: "withdrawable" | "leave_out"; withdrawable?: number | string | null };
+  crypto?: ZakatGroup;
+  super?: ZakatGroup & { method?: ZakatSuperMethod; withdrawable?: number | string | null };
   business?: number | string | null;
   owed?: number | string | null;
   debts?: ZakatGroup;
@@ -18,11 +20,11 @@ export type ZakatInput = {
   priceSource?: "live" | "entered";
 };
 export type ZakatLine = {
-  key: "cash" | "gold" | "silver" | "shares" | "super" | "business" | "owed";
+  key: "cash" | "gold" | "silver" | "shares" | "crypto" | "super" | "business" | "owed";
   label: string; sign: "+"; cents: number | null; entered: boolean;
   pureGrams?: number | null; by?: "weight" | "value";
   totalCents?: number; percent?: number | null; holding?: "investor" | "trader";
-  method?: "withdrawable" | "leave_out"; balanceCents?: number;
+  method?: ZakatSuperMethod; balanceCents?: number;
 };
 export type ZakatResult = {
   status: "empty" | "needs_price" | "above" | "below";
@@ -41,6 +43,8 @@ export const SHARES_ESTIMATE_PERCENT: number;
 export const GOLD_KARATS: readonly number[];
 export const SILVER_PURITIES: readonly { value: number; label: string }[];
 export const SUPER_PRESERVATION_AGE: number;
+export const SUPER_ESTIMATE_PERCENT: number;
+export const SUPER_METHODS: readonly ZakatSuperMethod[];
 export function toNumber(value: unknown): number | null;
 export function toCents(value: unknown): number;
 export function pureGrams(grams: unknown, fraction: number): number | null;

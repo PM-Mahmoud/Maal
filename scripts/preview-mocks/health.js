@@ -1,0 +1,74 @@
+'use strict';
+// Static-preview mocks for Financial health (Stage 3, Figma page 26), kept in
+// memory. Steps and parts run through the REAL pure builders
+// (lib/health-steps.js, lib/maal-score.js) on the canonical sample member
+// Alex Morgan. Referer ?fh=locked shows the no-data state.
+const express = require('express');
+const { computeMaalScore } = require('../../lib/maal-score');
+const { getConstants, computeHecsRepayment } = require('../../lib/au-constants');
+const { buildSteps, buildParts, scoreDelta } = require('../../lib/health-steps');
+
+const PROFILE = {
+  annual_income: 95000, super_balance: 79228, investment_portfolio: 80082, property_value: 0, hecs_balance: 18200,
+  total_debt: 0, cash_savings: 43210, monthly_expenses: 3500, retirement_age: 67, completed_onboarding: true, age: 34,
+  onboarding_data: {
+    employment_status: 'full_time', partner: { name: 'Sam Morgan' }, address: { suburb: 'Surry Hills', state: 'NSW' },
+    financial_profile: { sg_rate: 12, life_cover: true, income_protection: false, tpd: false, private_hospital: true, will: false, epoa: false,
+      completed: { income_tax: '2026-12-01', super_savings: '2026-12-01', insurance: '2026-12-01', dependants: '2026-12-01' } },
+  },
+};
+const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
+
+let rows = null;
+function ctx() {
+  const today = new Date();
+  const score = computeMaalScore(PROFILE);
+  return { profile: PROFILE, row: PROFILE, score, today, constants: getConstants(today), hecsRepayment: computeHecsRepayment,
+    risk: { profile: 'balanced', label: 'Balanced' }, investments: [{ kind: 'stock', value: 73700 }, { kind: 'etf', value: 6382 }], will: null };
+}
+function steps() {
+  if (rows) return rows;
+  const built = buildSteps(ctx()).steps;
+  rows = built.map((s, i) => ({
+    id: String(i + 1), source_key: s.source_key, title: s.title, description: s.description, category: s.category,
+    status: 'pending', rank_score: s.rank_score, impact_score: s.impact, urgency_score: s.urgency, confidence_score: s.confidence, effort_score: s.effort,
+    part: s.part, lift: s.lift, due: s.due, about: s.about || null, rows: s.rows, note: s.note, considerations: s.considerations, link: s.link,
+    source: s.source, user_context: null, dismiss_reason: null, created_at: ago(30), updated_at: ago(0), implemented_at: null, events: [], outcomes: [],
+  }));
+  rows.push(
+    { ...rows[0], id: '90', source_key: 'step:budget', title: 'Set a monthly budget', description: '', category: 'savings', part: 'savings', status: 'completed', implemented_at: ago(12), outcomes: [{ target_met: true }], rank_score: 0 },
+    { ...rows[0], id: '91', source_key: 'step:super-link', title: 'Link your super account', description: '', category: 'super', part: 'super', status: 'completed', implemented_at: ago(26), outcomes: [{ target_met: true }], rank_score: 0 },
+  );
+  return rows;
+}
+const locked = (req) => /[?&]fh=locked/.test(req.headers.referer || '');
+
+module.exports = function registerHealthMocks(app) {
+  app.get('/api/v1/financial-health', (req, res) => {
+    const c = ctx();
+    const history = [64, 66, 68, 69, c.score.score].map((v, i) => ({ value: v, at: ago((4 - i) * 7) }));
+    res.json({
+      updated_at: new Date().toISOString(),
+      score: { ...c.score, hasData: !locked(req), history, change: scoreDelta(history, c.score.score, c.today) },
+      parts: buildParts(c), steps: steps(),
+      profile: { completed: 4, total: 7, missing: ['risk', 'debt_credit', 'estate'], partner: 'Sam Morgan', suburb: 'Surry Hills NSW', retirement_age: 67 },
+      smart_score: { status: 'coming_soon' },
+    });
+  });
+  app.get('/api/v1/recommendation-actions', (_req, res) => res.json(steps()));
+  app.post('/api/v1/recommendation-actions/refresh', (_req, res) => res.json(steps()));
+  app.post('/api/v1/recommendation-actions/:id/status', express.json(), (req, res) => {
+    const s = steps().find((x) => x.id === req.params.id);
+    if (!s) return res.status(404).json({ error: 'Step not found.' });
+    s.status = req.body.status;
+    s.dismiss_reason = s.status === 'dismissed' ? (req.body.reason || 'dismissed') : null;
+    s.implemented_at = s.status === 'completed' ? new Date().toISOString() : null;
+    res.json(s);
+  });
+  app.put('/api/v1/recommendation-actions/:id/context', express.json(), (req, res) => {
+    const s = steps().find((x) => x.id === req.params.id);
+    if (!s) return res.status(404).json({ error: 'Step not found.' });
+    s.user_context = String(req.body.context || '').slice(0, 500) || null;
+    res.json(s);
+  });
+};

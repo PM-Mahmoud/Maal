@@ -1,15 +1,24 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, CircleHelp, Eye, Gauge, Landmark, MessageCircle, ShieldCheck, Sprout, Unlink, Wallet } from "lucide-react";
+import {
+  ArrowLeft, Check, CircleCheck, CircleHelp, Copy, CreditCard, Eye, Gauge, Gift, Landmark, MessageCircle, Share, ShieldCheck, Sprout, Unlink, Wallet,
+} from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ConnectAccountsFlow } from "@/components/maal/connect/ConnectAccountsFlow";
+import { useCopyLink } from "@/components/maal/onboarding/useCopyLink";
+import { FALLBACK_OFFER, snoozeJoinOffer } from "@/components/maal/checkout/offer";
+import { getReferrals, type ReferralSummary } from "@/lib/referrals.functions";
+import { getUsage, type Usage } from "@/lib/usage.functions";
 import "@/components/maal/site/site.css";
 import "@/components/maal/welcome/welcome.css";
 
 // /welcome — first-run steps after sign-up (Figma page 17: Goals 78:310,
-// Connect accounts 78:628, How you heard 78:1106). Full screen, no app sidebar.
-// Every step can be skipped. The referral step waits for HEL-212.
+// Connect accounts 78:628, How you heard 78:1106; page 34: Refer friends
+// 501:371 / m 501:463 and You're all set 501:555 / m 501:647). Full screen,
+// no app sidebar. Every step can be skipped. Refer friends is an unnumbered
+// "One more thing" step; its reward copy stays generic until HEL-212.
+// "You're all set" ends on Home with the trial running (not on /subscribe).
 // Goal / heard-from ids must match lib/welcome.js (server sanitises).
 // Bank connections aren't live yet, so the Connect step says so and offers
 // the manual account dialogs instead of claiming a bank link.
@@ -23,8 +32,9 @@ export const Route = createFileRoute("/welcome")({
   component: Welcome,
 });
 
-type Step = "goals" | "connect" | "heard";
-const ORDER: Step[] = ["goals", "connect", "heard"];
+type Step = "goals" | "connect" | "heard" | "refer" | "done";
+const ORDER: Step[] = ["goals", "connect", "heard", "refer", "done"];
+const NUMBERED = 3; // goals, connect, heard
 
 const GOALS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "understand", label: "Understand my money", icon: <Gauge size={18} strokeWidth={1.75} /> },
@@ -82,9 +92,11 @@ function Welcome() {
   const back = () => { const p = ORDER[index - 1]; if (p) go(p); };
   const finish = async () => {
     await saveProfile({ heard_from: heard, welcome_completed: true });
-    // Subscribe screen; its "Maybe later" and close both continue to the dashboard.
-    window.location.assign("/subscribe?from=onboarding");
+    go("refer");
   };
+  // Leaving for Home: don't greet a brand-new member with the Join pop-up.
+  const allSet = () => { snoozeJoinOffer(); go("done"); };
+  const showSkip = step === "goals" || step === "connect" || step === "refer";
 
   return (
     <div className="hm-site wc">
@@ -93,17 +105,21 @@ function Welcome() {
           ? <button type="button" className="wc-chip" onClick={back}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />Back</button>
           : <span className="wc-chip-space" aria-hidden="true" />}
         <a href="/" className="wc-logo" aria-label="HelloMaal home"><MaalLogo height={32} /></a>
-        {step !== "heard"
-          ? <button type="button" className="wc-chip" onClick={next}>Skip</button>
+        {showSkip
+          ? <button type="button" className="wc-chip" onClick={step === "refer" ? allSet : next}>Skip</button>
           : <span className="wc-chip-space" aria-hidden="true" />}
       </header>
 
       <main className="wc-main">
         <div className="wc-col">
-          <div className="wc-progress" aria-hidden="true">
-            {ORDER.map((s, i) => <span key={s} className={i <= index ? "on" : ""} />)}
-          </div>
-          <p className="wc-eyebrow">Step {index + 1} of {ORDER.length}</p>
+          {step !== "done" && (
+            <>
+              <div className="wc-progress" aria-hidden="true">
+                {ORDER.slice(0, NUMBERED).map((s, i) => <span key={s} className={i <= index ? "on" : ""} />)}
+              </div>
+              <p className="wc-eyebrow">{index < NUMBERED ? `Step ${index + 1} of ${NUMBERED}` : "One more thing"}</p>
+            </>
+          )}
 
           {step === "goals" && (
             <>
@@ -160,9 +176,12 @@ function Welcome() {
                 ))}
               </div>
               <button type="button" className="hs-btn hs-btn-primary hs-btn-block" disabled={!heard} onClick={finish}>Next</button>
-              <button type="button" className="wc-skip" onClick={finish}>Skip and go to my dashboard</button>
+              <button type="button" className="wc-skip" onClick={finish}>Skip this question</button>
             </>
           )}
+
+          {step === "refer" && <ReferStep onDone={allSet} />}
+          {step === "done" && <AllSetStep firstName={firstName} />}
         </div>
       </main>
 
@@ -171,5 +190,147 @@ function Welcome() {
         <p>HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
       </footer>
     </div>
+  );
+}
+
+/* ── One more thing: invite friends (501:371, mobile 501:463) ──────── */
+
+const SHARE_TEXT = "I’m using HelloMaal to see what I own and owe in one place. Here’s my invite:";
+
+const REFER_STEPS = [
+  { icon: <Share size={18} strokeWidth={1.75} />, title: "Share your link", body: "Send it to friends and family. They can sign up straight away." },
+  { icon: <CreditCard size={18} strokeWidth={1.75} />, title: "They become members", body: "A friend counts once they pay for a HelloMaal membership." },
+  { icon: <Gift size={18} strokeWidth={1.75} />, title: "You get your reward", body: "After 3 friends join, your reward is added to your next renewal." },
+];
+
+function ReferStep({ onDone }: { onDone: () => void }) {
+  const [data, setData] = useState<ReferralSummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { copied, copy } = useCopyLink();
+
+  useEffect(() => {
+    let live = true;
+    getReferrals().then((d) => { if (live) { setData(d); setFailed(!d); } }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, []);
+
+  const shown = data ? data.link.replace(/^https?:\/\/(www\.)?/, "") : "";
+  const needed = data?.needed ?? 3;
+  const joined = Math.min(data?.towardsNext ?? 0, needed);
+
+  const share = async () => {
+    if (!data) return;
+    if (typeof navigator.share === "function") {
+      try { await navigator.share({ title: "Join me on HelloMaal", text: SHARE_TEXT, url: data.link }); return; }
+      catch (e) { if ((e as DOMException)?.name === "AbortError") return; }
+    }
+    await copy(data.link);
+  };
+
+  return (
+    <>
+      <h1 className="wc-h1">Invite friends to HelloMaal</h1>
+      <p className="wc-sub">Your link lets friends skip the waitlist. When {needed} of them become members, you get a reward on your next renewal.</p>
+      <p className="wc-label">How it works</p>
+      <ul className="wc-card wc-rows">
+        {REFER_STEPS.map((r) => (
+          <li key={r.title}>
+            <span className="wc-row-icon" aria-hidden="true">{r.icon}</span>
+            <div><strong>{r.title}</strong><span>{r.body}</span></div>
+          </li>
+        ))}
+      </ul>
+      <section className="wc-card wc-invite" aria-labelledby="wc-invite-h">
+        <p id="wc-invite-h" className="wc-invite-h">Your invite link</p>
+        {failed ? (
+          <p className="wc-invite-note" role="status">We couldn’t load your link just now. You’ll find it any time in Settings › Refer friends.</p>
+        ) : (
+          <>
+            <div className="wc-link-row">
+              <span className="wc-link" aria-label="Your invite link">{shown || "Loading your link…"}</span>
+              <button type="button" className="wc-copy" onClick={() => data && void copy(data.link)} disabled={!data}>
+                {copied ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.75} aria-hidden="true" />}
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <span className="hs-sr-only" role="status" aria-live="polite">{copied ? "Your invite link is copied." : ""}</span>
+            <div className="wc-segs" aria-hidden="true">
+              {Array.from({ length: needed }, (_, i) => <span key={i} className={i < joined ? "on" : ""} />)}
+            </div>
+            <p className="wc-invite-note">{joined} of {needed} friends joined</p>
+          </>
+        )}
+      </section>
+      <button type="button" className="hs-btn hs-btn-primary hs-btn-block" onClick={share} disabled={!data}>Share my link</button>
+      <button type="button" className="wc-text-btn" onClick={onDone}>Skip for now</button>
+      <p className="wc-fine">
+        Rewards have no cash value and can’t be transferred.{" "}
+        {data?.termsUrl ? <a href={data.termsUrl} target="_blank" rel="noreferrer">Referral terms apply.</a> : "Referral terms apply."}
+      </p>
+    </>
+  );
+}
+
+/* ── You're all set (501:555, mobile 501:647) ──────────────────────── */
+
+const START_POINTS = [
+  { href: "/app/financial-health", icon: <Gauge size={18} strokeWidth={1.75} />, title: "Check your financial health", body: "See your HelloMaal Score and the next steps that matter most." },
+  { href: "/app/accounts/connect", icon: <Wallet size={18} strokeWidth={1.75} />, title: "Add an account", body: "Add your accounts to track your net worth in one place." },
+  { href: "/app/advisor", icon: <MessageCircle size={18} strokeWidth={1.75} />, title: "Ask HelloMaal AI", body: "Ask a question about your money in plain English." },
+];
+
+/** "28 December" in Sydney time, or null. */
+function endDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("en-AU", { day: "numeric", month: "long", timeZone: "Australia/Sydney" });
+}
+
+function AllSetStep({ firstName }: { firstName: string }) {
+  const [usage, setUsage] = useState<Usage | null | undefined>(undefined);
+  useEffect(() => { getUsage().then(setUsage).catch(() => setUsage(null)); }, []);
+  const name = firstName ? `, ${firstName}` : "";
+  const trial = usage?.trial;
+  const paid = !!usage?.paid;
+  const ends = endDate(trial?.endsAt);
+
+  let heading = `You’re all set${name}.`;
+  let body = "Everything in HelloMaal is ready for you.";
+  if (paid) {
+    body = "Your membership is active, so everything in HelloMaal is open to you.";
+  } else if (trial?.active) {
+    const total = trial.daysLeft >= FALLBACK_OFFER.trialDays - 1 ? `${FALLBACK_OFFER.trialDays}-day ` : "";
+    heading = `Your ${total}free trial has started${name}.`;
+    body = `Everything in HelloMaal is open to you${ends ? ` until ${ends}` : ` for ${trial.daysLeft} more day${trial.daysLeft === 1 ? "" : "s"}`}. No card needed. You’ll see how many days are left on your Home page.`;
+  } else if (usage?.paywalled) {
+    body = "Your free trial has ended. Your answers are saved. Join HelloMaal to keep using your dashboard.";
+  }
+
+  return (
+    <>
+      <span className="wc-done-tile" aria-hidden="true"><CircleCheck size={22} strokeWidth={1.75} /></span>
+      <p className="wc-eyebrow">You’re all set</p>
+      <h1 className="wc-h1">{usage === undefined ? `You’re all set${name}.` : heading}</h1>
+      <p className="wc-sub">{usage === undefined ? "\u00a0" : body}</p>
+      <p className="wc-label">Good places to start</p>
+      <ul className="wc-card wc-rows">
+        {START_POINTS.map((r) => (
+          <li key={r.href}>
+            <a href={r.href} className="wc-row-link">
+              <span className="wc-row-icon" aria-hidden="true">{r.icon}</span>
+              <div><strong>{r.title}</strong><span>{r.body}</span></div>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a href="/app" className="hs-btn hs-btn-primary hs-btn-block">Go to my dashboard</a>
+      {!paid && (
+        <>
+          <a href="/subscribe?from=onboarding" className="wc-text-btn">See membership options</a>
+          <p className="wc-fine">After your trial, keep everything with a HelloMaal membership. Nothing is charged unless you choose to join.</p>
+        </>
+      )}
+    </>
   );
 }

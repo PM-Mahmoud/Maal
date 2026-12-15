@@ -1,0 +1,158 @@
+'use strict';
+// Estate planning API (services/estate-api.js) and will PDFs (lib/estate-will-pdf.js).
+// The database is stubbed through the require cache, so no Postgres is needed.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const calls = [];
+let stored = null;
+const dbPath = path.join(__dirname, '..', 'db', 'estate-will.js');
+require.cache[dbPath] = {
+  id: dbPath, filename: dbPath, loaded: true,
+  exports: {
+    getWill: async (userId) => { calls.push(['getWill', userId]); return stored; },
+    saveDraft: async (userId, willType, data) => { calls.push(['saveDraft', userId, willType]); stored = { ...(stored || { status: 'draft', signed_copies: {} }), will_type: willType, data }; return stored; },
+    markCreated: async (userId, next) => { calls.push(['markCreated', userId, next]); stored = { ...stored, status: 'created', created_doc_at: '2026-12-15T00:00:00Z', next_review: next }; return stored; },
+    markSigned: async (userId, on, next) => { calls.push(['markSigned', userId, on]); stored = stored && { ...stored, status: 'signed', signed_on: on, next_review: next }; return stored; },
+    deleteWill: async (userId) => { calls.push(['deleteWill', userId]); stored = null; },
+  },
+};
+
+const api = require('../services/estate-api');
+const { renderDocument, enc } = require('../lib/estate-will-pdf');
+
+function res() {
+  const r = { code: 200, body: null, headers: {} };
+  r.status = (c) => { r.code = c; return r; };
+  r.json = (b) => { r.body = b; return r; };
+  r.setHeader = (k, v) => { r.headers[k] = v; };
+  r.send = (b) => { r.body = b; return r; };
+  return r;
+}
+const req = (body = {}, extra = {}) => ({ session: { userId: 42 }, body, params: {}, query: {}, ...extra });
+
+function sample() {
+  return {
+    willType: 'islamic',
+    basics: { legalName: 'Alex Morgan', dob: '1988-03-14', state: 'NSW', relationship: 'married', sex: 'm' },
+    people: [
+      { id: 'p1', firstName: 'Sam', lastName: 'Morgan', relationship: 'wife', muslim: 'yes', dob: '1990-05-01' },
+      { id: 'p2', firstName: 'Noah', lastName: 'Morgan', relationship: 'son', muslim: 'yes', dob: '2017-02-01' },
+      { id: 'p4', firstName: 'Rania', lastName: 'Morgan', relationship: 'sister', muslim: 'yes' },
+      { id: 'p7', firstName: 'Local mosque building fund', relationship: 'charity' },
+    ],
+    executors: { executor: 'p1', backup: 'p4', guardian: 'p4', attorney: 'p1', enduringGuardian: 'p4' },
+    assets: [{ id: 'a1', kind: 'property', label: 'Family home', joint: true }, { id: 'a2', kind: 'bank', label: 'Everyday account' }],
+    islamic: { counts: { wife: 1, son: 1, fullSister: 1 }, recordedAt: '2026-12-09', bequests: [{ personId: 'p7', bps: 1000 }] },
+    wishes: { funeral: 'islamic_burial', funeralText: 'Bury me as soon as possible. Café ö Ł 你好', organ: 'unstated', other: '' },
+    acknowledged: true,
+  };
+}
+
+test('no session gets 401 and never touches the database', async () => {
+  const r = res();
+  calls.length = 0;
+  await api.getHandler({ session: {} }, r);
+  assert.equal(r.code, 401);
+  assert.equal(calls.length, 0);
+});
+
+test('saving cleans the will, and create refuses an incomplete one', async () => {
+  stored = null;
+  let r = res();
+  await api.saveHandler(req({ data: { willType: 'basic', basics: { legalName: 'Alex' } } }), r);
+  assert.equal(r.code, 200);
+  assert.equal(r.body.will.status, 'draft');
+  assert.deepEqual(r.body.will.documents, []);
+  r = res();
+  await api.createHandler(req(), r);
+  assert.equal(r.code, 400);
+  assert.ok(r.body.problems.basics && r.body.problems.executors);
+});
+
+test('a complete Islamic will is created with its documents', async () => {
+  stored = null;
+  await api.saveHandler(req({ data: sample() }), res());
+  const r = res();
+  await api.createHandler(req(), r);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal(r.body.will.status, 'created');
+  assert.deepEqual(r.body.will.documents.map((d) => [d.key, d.status]),
+    [['will', 'to_sign'], ['attorney', 'to_sign'], ['guardian', 'to_sign'], ['shares', 'ready'], ['scholar', 'ready']]);
+  assert.ok(calls.every((c) => c[1] === 42), 'every query is for the signed-in member');
+});
+
+test('mark as signed rejects future dates', async () => {
+  let r = res();
+  await api.signedHandler(req({ signedOn: '2999-01-01' }), r);
+  assert.equal(r.code, 400);
+  r = res();
+  await api.signedHandler(req({ signedOn: '2026-12-10' }), r);
+  assert.equal(r.body.will.status, 'signed');
+  assert.equal(r.body.will.documents[0].status, 'signed');
+  assert.equal(r.body.will.nextReview, '2027-12-10');
+});
+
+test('documents: unknown keys 404, known keys stream a PDF', async () => {
+  let r = res();
+  await api.documentHandler(req({}, { params: { key: 'secret' } }), r);
+  assert.equal(r.code, 404);
+  r = res();
+  await api.documentHandler(req({}, { params: { key: 'will.pdf' }, query: { download: '1' } }), r);
+  assert.equal(r.headers['Content-Type'], 'application/pdf');
+  assert.match(r.headers['Content-Disposition'], /^attachment; filename="Will - Alex Morgan\.pdf"$/);
+  assert.equal(Buffer.from(r.body).subarray(0, 5).toString(), '%PDF-');
+});
+
+test('every document renders for each will type', async () => {
+  const L = await import('../shared/estate-will.mjs');
+  for (const type of ['basic', 'full', 'islamic']) {
+    const w = L.sanitiseWill({ ...sample(), willType: type, inherits: { mode: 'partner', shares: [], gifts: [{ id: 'g1', item: 'My watch', personId: 'p2' }] } });
+    for (const d of L.documentsFor(w)) {
+      const bytes = await renderDocument(d.key, w, {});
+      assert.ok(bytes.length > 1000, `${type}/${d.key} rendered`);
+    }
+  }
+});
+
+test('PDF text encoding keeps Latin text and drops what the font cannot draw', () => {
+  assert.equal(enc('Café ‘quoted’'), 'Café ‘quoted’');
+  assert.equal(enc('Łukasz 你好'), 'Lukasz ');
+  assert.equal(enc('Zoë Nguyễn'), 'Zoë Nguyen');
+});
+
+test('buildAssets turns accounts into will assets; super stays out of the will', () => {
+  const out = api.buildAssets({
+    cash: [{ id: 1, label: 'Everyday', institution: 'CommBank', account_type: 'transaction' }, { id: 2, label: 'Saver', account_type: 'savings' }],
+    investments: [{ name: 'VAS' }, { name: 'VGS' }],
+    properties: [{ id: 3, label: 'Home', address: '1 Example St' }],
+    superAccounts: [{ id: 4, fund_name: 'My super' }],
+    other: [{ id: 5, kind: 'car', label: 'Car' }],
+  });
+  assert.deepEqual(out.map((a) => [a.kind, a.inWill]), [['bank', true], ['savings', true], ['investments', true], ['property', true], ['vehicle', true], ['super', false]]);
+  assert.equal(out[2].label, 'Share portfolio');
+});
+
+test('tidy wording: checks input, meters one AI use, returns a suggestion only', async () => {
+  const seen = [];
+  const deps = {
+    gateway: { hasRole: () => true, completeAs: async (role, msgs) => { seen.push([role, msgs[1].content]); return '"Please bury me quickly, following Islamic practice."'; } },
+    planLimits: { limitFor: () => 5, normalizePlan: (p) => p, upgradeMessage: () => 'Limit reached' },
+    usageDb: { incrementIfUnder: async () => 1 },
+    access: { forUser: async () => ({ plan: 'member' }) },
+    users: { findUserById: async (id) => ({ id }) },
+  };
+  let r = res();
+  await api.tidyHandler(req({ text: '   ' }), r, deps);
+  assert.equal(r.code, 400);
+  r = res();
+  await api.tidyHandler(req({ text: 'pls bury me quick islamic way' }), r, deps);
+  assert.equal(r.code, 200);
+  assert.equal(r.body.text, 'Please bury me quickly, following Islamic practice.');
+  assert.deepEqual(seen, [['cheap', 'pls bury me quick islamic way']]);
+  assert.match(api.TIDY_SYSTEM, /Do not add wishes/);
+  r = res();
+  await api.tidyHandler(req({ text: 'x' }), r, { ...deps, usageDb: { incrementIfUnder: async () => null } });
+  assert.equal(r.code, 402);
+});

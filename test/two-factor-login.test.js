@@ -20,7 +20,13 @@ let issuedCodes, sentCodes, notices, cleared;
 beforeEach(() => { issuedCodes = []; sentCodes = []; notices = []; cleared = []; });
 
 users.findUserByEmail = async (email) => byEmail.get(email) || null;
-users.findUserByOtp = async (email, code) => (code === CODE ? byEmail.get(email) || null : null);
+users.consumeOtp = async (email, code, { passwordUserId = null } = {}) => {
+  const user = code === CODE ? byEmail.get(email) || null : null;
+  if (!user) return null;
+  cleared.push(user.id);
+  if (user.two_factor_enabled && passwordUserId !== user.id) return { twoFactorBlocked: true };
+  return { user };
+};
 users.setOtp = async (userId) => { issuedCodes.push(userId); };
 users.clearOtp = async (userId) => { cleared.push(userId); };
 users.getOtpLockStatus = async () => null;

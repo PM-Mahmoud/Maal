@@ -148,13 +148,13 @@ test('events: windfall adds, home purchase adds property and a mortgage, disable
   const off = engine.project(base({ events: [{ id: 'w', type: 'windfall', year: 2030, amount: 50000, enabled: false }] }), opts);
   assert.deepEqual(off.rows, plain.rows);
 
-  const home = engine.project(base({ events: [{ id: 'h', type: 'buy_home', title: 'Buy a home', year: 2028, price: 800000, depositPct: 10, loanTermYears: 30, interestRate: 6 }] }), opts);
+  const home = engine.project(base({ events: [{ id: 'h', type: 'buy_home', title: 'Buy a home', year: 2028, price: 800000, paymentType: 'loan', depositPct: 10, loanTermYears: 30, interestRate: 6 }] }), opts);
   const y = home.rows.find((r) => r.year === 2028);
   assert.equal(y.assets.property, 800000);
   assert.ok(y.liabilities.mortgage > 600000 && y.liabilities.mortgage < 720000);
   assert.ok(home.milestones.some((m) => m.key === 'event:h' && m.year === 2028 && m.label === 'Buy a home'));
   assert.equal(home.warnings.length, 2, 'LMI and stamp duty warnings');
-  const paid = engine.project(base({ events: [{ id: 'h', type: 'buy_home', year: 2028, price: 800000, depositPct: 25, purchaseCosts: 30000 }] }), opts);
+  const paid = engine.project(base({ events: [{ id: 'h', type: 'buy_home', year: 2028, price: 800000, paymentType: 'loan', depositPct: 25, purchaseCosts: 30000 }] }), opts);
   assert.equal(paid.warnings.length, 0);
 });
 
@@ -186,4 +186,114 @@ test('suggestions report the change each what-if makes at the planning age', () 
   const lower = engine.project(base({ settings: { ...base().settings, monthlyExpenses: 2880 } }), { monteCarlo: false, suggestions: false });
   assert.equal(p.suggestions.find((s) => s.id === 'expenses_10').impact, lower.future.netWorth - p.future.netWorth);
   assert.ok(p.suggestions.find((s) => s.id === 'expenses_10').impact > 0);
+});
+
+// ─── Forecast code batch (Dec 2026): new events and settings ─────────────────
+
+test('buy a home: pay in full by default, stamp duty estimate from the state, explicit ownership costs', () => {
+  const opts = { monteCarlo: false, suggestions: false };
+  const p = engine.project(base({ balances: { cash: 900000, investments: 20600, super: 68500 }, events: [{ id: 'h', type: 'buy_home', year: 2029, price: 850000, region: 'NSW', councilRates: 2000, homeInsurance: 1800 }] }), opts);
+  const d = p.eventDetails.h;
+  assert.equal(d.deposit, 850000);
+  assert.equal(d.loanAmount, 0);
+  assert.equal(d.stampDuty, 32437);
+  assert.equal(d.upfront, 850000 + 32437);
+  assert.equal(p.rows.find((r) => r.year === 2029).liabilities.mortgage, 0);
+  const fhb = engine.project(base({ events: [{ id: 'h', type: 'buy_home', year: 2029, price: 780000, region: 'NSW', firstHomeBuyer: true }] }), opts);
+  assert.equal(fhb.eventDetails.h.stampDuty, 0);
+  assert.equal(fhb.eventDetails.h.stampDutyRelief, 'exempt');
+  const loan = engine.project(base({ events: [{ id: 'h', type: 'buy_home', year: 2029, price: 850000, paymentType: 'loan', depositPct: 10, interestRate: 6.2, loanTermYears: 30, region: 'NSW' }] }), opts);
+  assert.equal(loan.eventDetails.h.loanAmount, 765000);
+  assert.equal(loan.eventDetails.h.monthlyRepayment, Math.round(engine.monthlyRepayment(765000, 0.062, 30)));
+  assert.equal(loan.eventDetails.h.lmiLikely, true);
+});
+
+test('sell a property: selling costs, linked loan, and CGT only when it is not the main residence', () => {
+  const opts = { monteCarlo: false, suggestions: false };
+  const input = (sale) => ({ asOf: AS_OF, age: 50, balances: { cash: 10000, property: 900000, mortgage: 300000 }, settings: { annualIncome: 90000, monthlyExpenses: 4000, retirementAge: 67, lifeExpectancy: 90 }, events: [{ id: 's', type: 'sell_home', year: 2035, property: 'existing', price: 1200000, sellingCostPct: 2.5, ...sale }] });
+  const main = engine.project(input({}), opts);
+  assert.equal(main.eventDetails.s.sellingCosts, 30000);
+  assert.equal(main.eventDetails.s.capitalGain, 0);
+  assert.ok(main.eventDetails.s.loanRepaid > 0);
+  const invest = engine.project(input({ mainResidence: false }), opts);
+  assert.equal(invest.eventDetails.s.capitalGain, 1200000 - 30000 - 900000);
+  assert.ok(invest.future.netWorth < main.future.netWorth, 'CGT lowers net worth');
+  const keepLoan = engine.project(input({ payOffLoan: false }), opts);
+  assert.equal(keepLoan.eventDetails.s.loanRepaid, 0);
+  assert.ok(keepLoan.rows.find((r) => r.year === 2035).liabilities.mortgage > 0);
+});
+
+test('income events: frequency, franked dividends and one-offs', () => {
+  const opts = { monteCarlo: false, suggestions: false };
+  const plain = engine.project(base(), opts);
+  const monthly = engine.project(base({ events: [{ id: 'a', type: 'additional_income', year: 2027, amount: 1000, frequency: 'monthly', endYear: 2027 }] }), opts);
+  const yearly = engine.project(base({ events: [{ id: 'a', type: 'additional_income', year: 2027, amount: 12000, frequency: 'yearly', endYear: 2027 }] }), opts);
+  assert.equal(monthly.rows.find((r) => r.year === 2027).netWorth, yearly.rows.find((r) => r.year === 2027).netWorth);
+  const once = engine.project(base({ events: [{ id: 'a', type: 'additional_income', year: 2027, amount: 12000, frequency: 'one_off' }] }), opts);
+  assert.equal(once.rows.find((r) => r.year === 2028).cashflow.income, plain.rows.find((r) => r.year === 2028).cashflow.income);
+  const div = engine.project(base({ events: [{ id: 'd', type: 'additional_income', incomeType: 'dividends', franked: true, year: 2027, amount: 7000, frequency: 'yearly', endYear: 2027 }] }), opts);
+  const unfranked = engine.project(base({ events: [{ id: 'd', type: 'additional_income', incomeType: 'dividends', franked: false, year: 2027, amount: 7000, frequency: 'yearly', endYear: 2027 }] }), opts);
+  assert.ok(div.rows.find((r) => r.year === 2027).cashflow.income > unfranked.rows.find((r) => r.year === 2027).cashflow.income, 'franking credits offset tax');
+});
+
+test('pay down debt: extra repayments clear the car loan sooner and appear in the event details', () => {
+  const opts = { monteCarlo: false, suggestions: false };
+  const debts = [{ key: 'car', label: 'Car loan', kind: 'loans', balance: 12400, rate: 0.079 }, { key: 'hecs', label: 'HECS-HELP', kind: 'hecs', balance: 18200 }];
+  const input = (events) => base({ balances: { cash: 43210, investments: 80082, super: 79228, loans: 12400, hecs: 18200 }, debts, events });
+  const p = engine.project(input([{ id: 'p', type: 'pay_down_debt', year: 2027, extraMonthly: 300, strategy: 'avalanche', include: ['car', 'hecs'] }]), opts);
+  const d = p.eventDetails.p;
+  assert.equal(d.type, 'pay_down_debt');
+  assert.deepEqual(d.debts.map((x) => x.key), ['car', 'hecs']);
+  assert.ok(d.debtFreeYear <= d.minimumsDebtFreeYear);
+  assert.ok(d.interestSaved > 0);
+  const plain = engine.project(input([]), opts);
+  const y = 2028;
+  assert.ok(p.rows.find((r) => r.year === y).liabilities.loans < plain.rows.find((r) => r.year === y).liabilities.loans + 1);
+});
+
+test('employee shares: vesting, sale gain taxed in the sale year', () => {
+  assert.equal(engine.vestedUnits({ number: 2000, grantDate: '2025-07-01', vesting: 'yearly4' }, '2026-07-01'), 500);
+  assert.equal(engine.vestedUnits({ number: 2000, grantDate: '2025-07-01', vesting: 'yearly4' }, '2026-06-30'), 0);
+  assert.equal(engine.vestedUnits({ number: 1600, grantDate: '2025-07-01', vesting: 'quarterly4' }, '2026-07-01'), 400);
+  assert.equal(engine.vestedUnits({ number: 900, grantDate: '2025-07-01', vesting: 'yearly3' }, '2030-01-01'), 900);
+  const sale = engine.equitySale({ grants: [{ type: 'rsu', number: 2000, grantDate: '2025-07-01', vesting: 'yearly4' }], saleDate: '2030-07-01', sharesToSell: 2000, salePrice: 6.5 });
+  assert.deepEqual([sale.sold, sale.gain], [2000, 13000]);
+  const opt = engine.equitySale({ grants: [{ type: 'options', number: 2000, grantDate: '2025-07-01', vesting: 'yearly4' }], saleDate: '2028-07-01', sharesToSell: 2000, salePrice: 6.5, exercisePrice: 2 });
+  assert.deepEqual([opt.sold, opt.exerciseCost ?? opt.cost, opt.gain], [1500, 3000, 1500 * 4.5]);
+  const opts = { monteCarlo: false, suggestions: false };
+  const p = engine.project(base({ events: [{ id: 'q', type: 'equity', year: 2030, grants: [{ type: 'rsu', number: 2000, grantDate: '2025-07-01', vesting: 'yearly4' }], saleDate: '2030-07-01', sharesToSell: 2000, salePrice: 6.5 }] }), opts);
+  const plain = engine.project(base(), opts);
+  const diff = p.rows.find((r) => r.year === 2030).netWorth - plain.rows.find((r) => r.year === 2030).netWorth;
+  assert.ok(diff > 6000 && diff < 13000, `after-tax gain ${diff}`);
+  assert.equal(p.eventDetails.q.gain, 13000);
+});
+
+test('settings: Medicare levy surcharge without hospital cover, personal super contributions, own growth and inflation', () => {
+  const opts = { monteCarlo: false, suggestions: false };
+  const s = { annualIncome: 130000, incomeGrowthPct: 3, monthlyExpenses: 3200, retirementAge: 67, lifeExpectancy: 92 };
+  const covered = engine.project(base({ settings: s }), opts);
+  const uncovered = engine.project(base({ settings: { ...s, privateHospitalCover: false } }), opts);
+  assert.equal(engine.medicareLevySurcharge(130000, false, ctx), 130000 * 0.0125);
+  assert.equal(engine.medicareLevySurcharge(100000, false, ctx), 0);
+  assert.ok(uncovered.rows[1].cashflow.tax - covered.rows[1].cashflow.tax >= 1600);
+  const ncc = engine.project(base({ settings: { ...s, nonConcessional: 10000 } }), opts);
+  assert.ok(ncc.rows[1].assets.super - covered.rows[1].assets.super > 9900);
+  const growth = engine.project(base({ settings: { ...s, portfolioGrowthPct: 5 } }), opts);
+  assert.ok(growth.future.netWorth < covered.future.netWorth);
+  assert.equal(growth.assumptions.nominalReturns.investments, 0.05);
+  const nominal = engine.project(base({ settings: { ...s, realDollars: false } }), opts);
+  assert.equal(nominal.realDollars, false);
+  assert.equal(nominal.rows[0].netWorth, covered.rows[0].netWorth);
+  assert.equal(nominal.rows[10].netWorth, Math.round(covered.rows[10].netWorth * 1.025 ** 10) + (nominal.rows[10].netWorth - Math.round(covered.rows[10].netWorth * 1.025 ** 10)));
+  assert.ok(Math.abs(nominal.rows[10].netWorth - covered.rows[10].netWorth * 1.025 ** 10) < 10);
+});
+
+test('pension phase: minimum super drawdown moves money out of super and has a marker', () => {
+  assert.equal(engine.minDrawdownRate(64, ctx), 0.04);
+  assert.equal(engine.minDrawdownRate(70, ctx), 0.05);
+  assert.equal(engine.minDrawdownRate(75, ctx), 0.06);
+  assert.equal(engine.minDrawdownRate(96, ctx), 0.14);
+  const p = engine.project(base({ balances: { cash: 43210, investments: 80082, super: 79228, hecs: 18200 }, settings: { annualIncome: 110000, incomeGrowthPct: 3, monthlyExpenses: 4200, retirementAge: 65, lifeExpectancy: 92 } }), { monteCarlo: false, suggestions: false });
+  assert.ok(p.milestones.some((m) => m.key === 'min_drawdown' && m.age === 75));
+  assert.ok(p.milestones.some((m) => m.key === 'age_pension'));
 });

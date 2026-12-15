@@ -96,8 +96,37 @@ async function updateScenario(userId, id, { name, settings, events }) {
   return toScenario(rows[0]);
 }
 
+/** Makes one scenario the default (primary) and clears the flag on the user's others, in one transaction. */
+async function setPrimary(userId, id) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rowCount } = await client.query('SELECT 1 FROM forecast_scenarios WHERE id = $1 AND user_id = $2', [id, userId]);
+    if (!rowCount) { await client.query('ROLLBACK'); return null; }
+    await client.query('UPDATE forecast_scenarios SET is_primary = (id = $1) WHERE user_id = $2', [id, userId]);
+    const { rows } = await client.query(`SELECT ${COLUMNS} FROM forecast_scenarios WHERE id = $1 AND user_id = $2`, [id, userId]);
+    await client.query('COMMIT');
+    return toScenario(rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 async function deleteScenario(userId, id) {
   const { rowCount } = await pool.query('DELETE FROM forecast_scenarios WHERE id = $1 AND user_id = $2', [id, userId]);
+  if (rowCount > 0) {
+    // Deleting the default hands the flag to the oldest remaining scenario.
+    await pool.query(
+      `UPDATE forecast_scenarios SET is_primary = TRUE
+        WHERE user_id = $1
+          AND id = (SELECT id FROM forecast_scenarios WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1)
+          AND NOT EXISTS (SELECT 1 FROM forecast_scenarios WHERE user_id = $1 AND is_primary)`,
+      [userId],
+    );
+  }
   return rowCount > 0;
 }
 
@@ -123,4 +152,4 @@ async function loadRecords(userId) {
   };
 }
 
-module.exports = { listScenarios, getScenario, countScenarios, createScenario, createScenarioIfUnder, updateScenario, deleteScenario, loadRecords, toScenario };
+module.exports = { listScenarios, getScenario, countScenarios, createScenario, createScenarioIfUnder, updateScenario, setPrimary, deleteScenario, loadRecords, toScenario };

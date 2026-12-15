@@ -55,6 +55,8 @@ function createAccountSecurityRouter({
   now = () => Date.now(),
   securityEvents = require('../lib/security-events'),
   securityEventsDb = require('../db/security-events'),
+  sessions = { destroyUserSessions: (...a) => require('../db/sessions').destroyUserSessions(...a) },
+  passwordRules = require('../lib/password-rules'),
 } = {}) {
   const router = express.Router();
 
@@ -75,6 +77,14 @@ function createAccountSecurityRouter({
     const full = await users.findUserByEmail(user.email);
     const hasPassword = !!(full && full.id === user.id && full.password_hash);
     return { user, hasPassword, passwordHash: hasPassword ? full.password_hash : null };
+  }
+
+  // Figma page 20: changing the password or two-step setting signs the member
+  // out on their other devices. Best effort after the change is saved: a
+  // failed sweep is logged, never reported as a failed change.
+  async function signOutOthers(req, userId) {
+    try { await sessions.destroyUserSessions(userId, req.sessionID || null); }
+    catch (e) { console.error('[account-security] session sweep failed:', safeError(e)); }
   }
 
   function lockedUntil(status) {
@@ -139,19 +149,20 @@ function createAccountSecurityRouter({
       if (lockedUntil(await users.getOtpLockStatus(u.user.id))) {
         return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
       }
-      const match = await users.findUserByOtp(u.user.email, code);
-      if (!match || match.id !== u.user.id) {
+      // HEL-291: atomic, single-use and scoped to this signed-in account.
+      const match = await users.consumeOtp(u.user.email, code, { scopeUserId: u.user.id });
+      if (!match || !match.user || match.user.id !== u.user.id) {
         const st = await users.incrementOtpAttempts(u.user.id);
         securityEvents.record(req, 'two_factor_change_failed', { userId: u.user.id });
         if (lockedUntil(st)) return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
         return res.status(400).json({ error: 'That code isn’t right. Check your email and try again.', code: 'wrong_code' });
       }
-      await users.clearOtp(u.user.id);
       await users.resetOtpAttempts(u.user.id);
       const enable = setup.purpose === 'enable';
       await users.setTwoFactor(u.user.id, enable);
       securityEvents.record(req, enable ? 'two_factor_enabled' : 'two_factor_disabled', { userId: u.user.id });
       delete req.session.twoFactorSetup;
+      await signOutOthers(req, u.user.id);
       res.json({ ok: true, enabled: enable });
     } catch (e) { fail(res, 'confirm', e); }
   });
@@ -178,8 +189,54 @@ function createAccountSecurityRouter({
       await users.setTwoFactor(u.user.id, false);
       securityEvents.record(req, 'two_factor_disabled', { userId: u.user.id });
       delete req.session.twoFactorSetup;
+      await signOutOthers(req, u.user.id);
       res.json({ ok: true, enabled: false });
     } catch (e) { fail(res, 'disable', e); }
+  });
+
+  // Settings → Security → Change password (Figma page 20). Re-auth with the
+  // current password; the new one follows the sign-up rules. Wrong current
+  // passwords count towards the same 5-try lock as code checks.
+  router.post('/v1/security/password', limiters.authLimiter, requireAuth, async (req, res) => {
+    const b = req.body || {};
+    const current = typeof b.current === 'string' ? b.current : '';
+    const next = typeof b.password === 'string' ? b.password : '';
+    const confirm = typeof b.confirm === 'string' ? b.confirm : '';
+    if (!current) return res.status(400).json({ error: 'Enter your current password.', fields: { current: 'Enter your current password.' } });
+    const weak = passwordRules.passwordStrengthError(next);
+    if (weak) return res.status(400).json({ error: weak, fields: { password: weak } });
+    if (next !== confirm) {
+      const msg = 'Those passwords don’t match.';
+      return res.status(400).json({ error: msg, fields: { confirm: msg } });
+    }
+    try {
+      const u = await loadUser(req);
+      if (!u) return res.status(401).json({ error: 'Not authenticated' });
+      if (!u.hasPassword) return res.status(400).json({ error: 'You sign in with Google, so there’s no HelloMaal password to change.', code: 'no_password' });
+      if (lockedUntil(await users.getOtpLockStatus(u.user.id))) {
+        return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.', code: 'locked' });
+      }
+      const ok = await bcrypt.compare(current, u.passwordHash);
+      if (!ok) {
+        const st = await users.incrementOtpAttempts(u.user.id);
+        securityEvents.record(req, 'password_change_failed', { userId: u.user.id });
+        if (lockedUntil(st)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.', code: 'locked' });
+        const msg = 'That password isn’t right.';
+        return res.status(400).json({ error: msg, fields: { current: msg }, code: 'wrong_password' });
+      }
+      if (await bcrypt.compare(next, u.passwordHash)) {
+        const msg = 'Choose a password you haven’t used here before.';
+        return res.status(400).json({ error: msg, fields: { password: msg } });
+      }
+      await users.resetOtpAttempts(u.user.id);
+      const hash = await bcrypt.hash(next, 12);
+      const version = await users.setPasswordHash(u.user.id, hash);
+      // Keep this browser signed in; every older session is now stale.
+      if (version != null) req.session.credentialVersion = version;
+      securityEvents.record(req, 'password_changed', { userId: u.user.id });
+      await signOutOthers(req, u.user.id);
+      res.json({ ok: true });
+    } catch (e) { fail(res, 'password', e); }
   });
 
   // The member's own recent security events (HEL-284).

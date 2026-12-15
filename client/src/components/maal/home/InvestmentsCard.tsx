@@ -1,88 +1,110 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { TrendingDown, TrendingUp } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import { holdingReturn, seriesChange, sliceSeries, type HomeRange } from "../../../../../shared/home-accounts.mjs";
 import { AreaChart } from "./AreaChart";
 import { AskSparkButton, HomeCard } from "./HomeCard";
-import { aud, audCents, pctText, signedCents } from "./format";
+import { aud, audCents, rangePhrase } from "./format";
 
-const INV_RANGES: HomeRange[] = ["1M", "3M", "YTD", "ALL"];
+const INV_RANGES: HomeRange[] = ["1W", "1M", "3M", "YTD", "1Y"];
 
-/** Investments (excluding super): live total, history and largest holdings. */
+/**
+ * Investments (Figma 109:31): live total, its change over the chosen range,
+ * the history chart and the largest holdings. HelloMaal has no daily price
+ * moves per holding yet, so the table shows each holding's return since
+ * purchase (value against cost), not a day's move.
+ */
 export function InvestmentsCard({
-  total, snapshots, rows, loading,
+  total, snapshots, rows, loading, order,
 }: {
   total: number;
   snapshots: Snapshot[];
   rows: Array<Record<string, any>>;
   loading: boolean;
+  order?: number;
 }) {
-  const [range, setRange] = useState<HomeRange>("3M");
+  const [range, setRange] = useState<HomeRange>("1M");
   const points = useMemo(() => {
     const s = sliceSeries(snapshots.map((x) => ({ date: x.date, value: Number(x.investments) || 0 })), range);
     if (s.length) s[s.length - 1] = { ...s[s.length - 1], value: total };
     return s;
   }, [snapshots, range, total]);
   const { change, pct } = seriesChange(points);
-  const tone = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const Trend = change < 0 ? TrendingDown : TrendingUp;
   const holdings = useMemo(
-    () => [...rows].sort((a, b) => Number(b.value) - Number(a.value)).slice(0, 4),
+    () => [...rows].sort((a, b) => Number(b.value) - Number(a.value)).slice(0, 3),
     [rows],
   );
   const empty = !loading && rows.length === 0;
 
   return (
-    <HomeCard label="Investments" to="/app/wealth/investments" labelId="mh-inv-label"
+    <HomeCard label="Investments" to="/app/invest" labelId="hp-inv-label" order={order}
       actions={<AskSparkButton label="Ask HelloMaal about your investments" question="How are my investments tracking, and is my mix sensible for my age?" />}>
       {empty ? (
-        <div className="mh-empty">
+        <div className="hp-empty">
+          <p className="hp-title">Track your investments</p>
           <p>Add your ETFs, shares or crypto to see how they’re tracking.</p>
-          <Link to="/app/wealth/investments" className="mh-btn-outline mt-3">Add investments</Link>
+          <Link to="/app/invest" className="hp-btn">Add investments</Link>
         </div>
       ) : (
         <>
-          <div className="flex items-baseline gap-3 flex-wrap">
-            {loading ? <div className="mh-skel" style={{ width: 110, height: 38 }} /> : (
-              <p className="mh-big mh-amount">{aud(total)}</p>
+          <div className="hp-spend-top">
+            {loading ? <div className="mh-skel" style={{ width: 120, height: 36 }} /> : (
+              <p className="hp-num-l mh-amount">{aud(total)}</p>
             )}
-            {points.length > 1 && (
-              <span className="mh-delta mh-amount" data-tone={tone} style={{ marginTop: 0 }}>
-                {signedCents(change)}{pctText(pct)}
-              </span>
+            {points.length > 1 && pct !== null && (
+              <p className="hp-change m-0" data-tone={change < 0 ? "down" : change > 0 ? "up" : "flat"}>
+                <Trend aria-hidden />
+                <span className="mh-amount">{change >= 0 ? "+" : "−"}{Math.abs(pct).toFixed(1)}%</span>
+                <span>{rangePhrase(range)}</span>
+              </p>
             )}
           </div>
-          <AreaChart label="Investments value" points={points} height={130}
+          <AreaChart axis={false} grid={false} height={170} label="Investments value" points={points}
             emptyMessage="Your investment history fills in as HelloMaal records daily balances." />
-          <div className="mh-ranges" role="group" aria-label="Investments chart range">
+          <div className="hp-ranges" role="group" aria-label="Investments chart range">
             {INV_RANGES.map((r) => (
-              <button key={r} type="button" className="mh-range" aria-pressed={range === r} onClick={() => setRange(r)}>{r}</button>
+              <button key={r} type="button" className="hp-range" aria-pressed={range === r} onClick={() => setRange(r)}>{r}</button>
             ))}
           </div>
           {holdings.length > 0 && (
-            <>
-              <p className="mh-section-label">Largest holdings</p>
-              <ul className="list-none m-0 p-0">
+            <table className="hp-table">
+              <caption className="sr-only">Largest holdings</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Largest</th>
+                  <th scope="col">Name</th>
+                  <th scope="col" className="num wide">Price</th>
+                  <th scope="col" className="num">Return</th>
+                  <th scope="col" className="num wide">Your balance</th>
+                </tr>
+              </thead>
+              <tbody>
                 {holdings.map((h) => {
                   const r = holdingReturn(h.value, h.cost_basis);
+                  const units = Number(h.units) || 0;
+                  const price = units > 0 ? (Number(h.value) || 0) / units : null;
+                  const up = (r.pct ?? 0) >= 0;
                   return (
-                    <li key={h.id} className="mh-txn">
-                      <span className="min-w-0">
-                        <span className="mh-txn-name block">{h.ticker ? `${String(h.ticker).toUpperCase()} · ` : ""}{h.name}</span>
-                        <span className="mh-txn-date block">{h.kind && h.kind !== "other" ? String(h.kind).toUpperCase() : "Holding"}</span>
-                      </span>
-                      <span className="mh-txn-amt text-right">
-                        <span className="mh-amount block">{audCents(Number(h.value) || 0)}</span>
-                        {r.pct !== null && (
-                          <span className="mh-small block" style={{ color: r.pct >= 0 ? "var(--mh-good)" : "var(--mh-bad)" }}>
-                            {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(2)}%
+                    <tr key={h.id}>
+                      <td>{h.ticker ? String(h.ticker).toUpperCase() : "—"}</td>
+                      <td>{h.name}</td>
+                      {/* Price per unit is public; what you hold and your return are yours, so they blur. */}
+                      <td className="num wide">{price === null ? "—" : audCents(price)}</td>
+                      <td className="num">
+                        {r.pct === null ? "—" : (
+                          <span className="hp-change mh-amount" data-tone={up ? "up" : "down"}>
+                            {up ? <TrendingUp aria-hidden /> : <TrendingDown aria-hidden />}{up ? "+" : "−"}{Math.abs(r.pct).toFixed(2)}%
                           </span>
                         )}
-                      </span>
-                    </li>
+                      </td>
+                      <td className="num wide"><span className="mh-amount">{audCents(Number(h.value) || 0)}</span></td>
+                    </tr>
                   );
                 })}
-              </ul>
-            </>
+              </tbody>
+            </table>
           )}
         </>
       )}

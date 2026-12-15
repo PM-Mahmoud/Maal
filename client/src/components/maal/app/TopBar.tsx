@@ -1,13 +1,14 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Ellipsis, Gift, Plus, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
-import { openAdvisorPopup } from "@/components/maal/advisor/AdvisorPopup";
-import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive } from "@/components/maal/nav/sections";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive, pageTitleFor, pageTitleOverrideFor, subscribePageTitle } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
 import { PrivacyToggle } from "./PrivacyToggle";
 import { SettingsMenu, Sheet } from "./SettingsMenu";
+import { PROFILE_UPDATED_EVENT } from "@/components/maal/settings/api";
 
 /** Bank connections land on the Accounts "connect" page (manual flow while no provider is live). */
 export const CONNECT_PATH = "/app/accounts/connect";
@@ -41,10 +42,28 @@ function useInitials() {
   return initials || "Me";
 }
 
+/** "Your colour" from Settings → Profile, shown as a ring on the avatar. */
+function useProfileColour() {
+  const [colour, setColour] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => fetch("/api/v1/profile", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => { if (live) setColour(p?.profile_colour ?? null); })
+      .catch(() => {});
+    void load();
+    window.addEventListener(PROFILE_UPDATED_EVENT, load);
+    return () => { live = false; window.removeEventListener(PROFILE_UPDATED_EVENT, load); };
+  }, []);
+  return colour;
+}
+
 function Avatar() {
   const initials = useInitials();
+  const colour = useProfileColour();
   return (
-    <Link to="/app/settings/profile" className="as-btn as-avatar" aria-label={`Your profile (${initials})`} title="Your profile">
+    <Link to="/app/settings/profile" className="as-btn as-avatar" data-colour={colour ?? undefined}
+      aria-label={`Your profile (${initials})`} title="Your profile">
       {initials}
     </Link>
   );
@@ -59,7 +78,7 @@ export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
   return (
     <div className="as-actions">
       <PrivacyToggle />
-      <Link to="/app/billing" hash="invite" className="as-btn as-btn--accent" aria-label="Refer friends" title="Refer friends">
+      <Link to="/app/settings/refer" className="as-btn as-btn--accent" aria-label="Refer friends" title="Refer friends">
         <Gift aria-hidden />
       </Link>
       <Avatar />
@@ -76,13 +95,12 @@ export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
   );
 }
 
-/** Desktop top bar: the Track area's title on the left, actions on the right. */
+/** Desktop top bar: the page title on the left (every page), actions on the right. */
 export function DesktopTopBar({ showAi }: { showAi: boolean }) {
   const { pathname } = useLocation();
   const scrolled = useScrolled();
-  const area = areaFor(pathname);
-  // Areas with section tabs carry their title here; other pages title themselves.
-  const title = area && area.pages.length > 1 ? area.label : null;
+  const override = useSyncExternalStore(subscribePageTitle, () => pageTitleOverrideFor(pathname), () => null);
+  const title = override ?? pageTitleFor(pathname);
   return (
     <header className="as-topbar" data-scrolled={scrolled}>
       {title && <p className="as-title">{title}</p>}
