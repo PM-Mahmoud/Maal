@@ -107,8 +107,8 @@ async function markEmailVerified(userId) {
   );
 }
 
-async function setPasswordHash(userId, hash) {
-  await pool.query(
+async function setPasswordHash(userId, hash, db = pool) {
+  await db.query(
     `UPDATE users SET password_hash = $2, reset_token = NULL,
      reset_token_exp = NULL, updated_at = NOW() WHERE id = $1`,
     [userId, hash]
@@ -175,8 +175,12 @@ async function findUserByOtp(email, code) {
 
 async function clearOtp(userId) {
   await pool.query(`DELETE FROM user_otp_codes WHERE user_id = $1`, [userId]);
+  await clearLegacyOtp(userId, pool);
+}
+
+async function clearLegacyOtp(userId, db) {
   // Legacy plaintext column: make sure nothing usable is left in it.
-  await pool.query(
+  await db.query(
     `UPDATE users SET otp_code = NULL, otp_expires_at = NULL, updated_at = NOW()
      WHERE id = $1 AND (otp_code IS NOT NULL OR otp_expires_at IS NOT NULL)`,
     [userId]
@@ -241,8 +245,8 @@ async function setUserPlan(userId, plan) {
   await pool.query(`UPDATE users SET plan = $2 WHERE id = $1`, [userId, plan]);
 }
 
-async function setTwoFactor(userId, enabled) {
-  await pool.query(`UPDATE users SET two_factor_enabled = $2 WHERE id = $1`, [userId, !!enabled]);
+async function setTwoFactor(userId, enabled, db = pool) {
+  await db.query(`UPDATE users SET two_factor_enabled = $2 WHERE id = $1`, [userId, !!enabled]);
 }
 
 // Merge a single key into the user's notification_prefs JSONB.
@@ -258,19 +262,19 @@ async function setNotificationPref(userId, key, value) {
 
 // ─── OTP Brute-Force Protection ───────────────────────────────────────────────
 
-async function incrementOtpAttempts(userId) {
-  const { rows } = await pool.query(
+async function incrementOtpAttempts(userId, db = pool) {
+  const { rows } = await db.query(
     `UPDATE users SET otp_attempts = otp_attempts + 1,
        otp_locked_until = CASE WHEN otp_attempts + 1 >= 5
-         THEN NOW() + INTERVAL '15 minutes' ELSE otp_locked_until END
+         THEN clock_timestamp() + INTERVAL '15 minutes' ELSE otp_locked_until END
      WHERE id = $1 RETURNING otp_attempts, otp_locked_until`,
     [userId]
   );
   return rows[0];
 }
 
-async function resetOtpAttempts(userId) {
-  await pool.query(
+async function resetOtpAttempts(userId, db = pool) {
+  await db.query(
     `UPDATE users SET otp_attempts = 0, otp_locked_until = NULL WHERE id = $1`,
     [userId]
   );
@@ -282,6 +286,50 @@ async function getOtpLockStatus(userId) {
     [userId]
   );
   return rows[0] || null;
+}
+
+// Hold the account row from admission through verification and its outcome.
+// Waiting requests see the committed credential, setting and failure count.
+async function withSecurityAttempt(userId, verify) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    const { rows: [user] } = await client.query(
+      `SELECT two_factor_enabled, password_hash, otp_locked_until
+       FROM users WHERE id = $1 FOR NO KEY UPDATE`,
+      [userId]
+    );
+    let outcome = 'missing';
+    if (user) {
+      const locked = user.otp_locked_until > new Date();
+      outcome = await verify(user, locked, {
+        consumeOtp: async (code) => {
+          const { rowCount } = await client.query(
+            `DELETE FROM user_otp_codes
+             WHERE user_id = $1 AND code_hash = $2 AND expires_at > clock_timestamp()`,
+            [userId, hashOtp(code)]
+          );
+          if (rowCount) await clearLegacyOtp(userId, client);
+          return rowCount > 0;
+        },
+        setTwoFactor: (enabled) => setTwoFactor(userId, enabled, client),
+        setPasswordHash: (hash) => setPasswordHash(userId, hash, client),
+      });
+      if (outcome === 'wrong') {
+        const status = await incrementOtpAttempts(userId, client);
+        if (status.otp_locked_until > new Date()) outcome = 'newly_locked';
+      } else if (outcome === 'success') {
+        await resetOtpAttempts(userId, client);
+      }
+    }
+    await client.query('COMMIT');
+    return outcome;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // ─── Channels (PR 10) ─────────────────────────────────────────────────────────
@@ -356,8 +404,7 @@ module.exports = {
   setUserPlan,
   setTwoFactor,
   setNotificationPref,
-  incrementOtpAttempts,
-  resetOtpAttempts,
+  withSecurityAttempt,
   getOtpLockStatus,
   findUserByPhone,
   usersWithDigestOptIn,

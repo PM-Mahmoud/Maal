@@ -25,18 +25,29 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
     findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled } : null; },
     findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash } : null; },
     setOtp: async (id, code, exp) => { log('setOtp', [id]); state.otp = code; state.otpExp = exp.getTime(); },
-    findUserByOtp: async (e, code) => (e === state.email && code === state.otp && state.otpExp > Date.now() ? { id: state.id } : null),
-    clearOtp: async (id) => { log('clearOtp', [id]); state.otp = null; },
-    setTwoFactor: async (id, on) => { log('setTwoFactor', [id, on]); state.two_factor_enabled = !!on; },
     getOtpLockStatus: async (id) => { log('getOtpLockStatus', [id]); return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil }; },
-    incrementOtpAttempts: async (id) => {
-      log('incrementOtpAttempts', [id]);
-      state.attempts += 1;
-      if (state.attempts >= 5) state.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
-      return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil };
+    withSecurityAttempt: async (id, verify) => {
+      log('withSecurityAttempt', [id]);
+      if (id !== state.id) return 'missing';
+      const outcome = await verify(state, state.lockedUntil > new Date(), {
+        consumeOtp: async (code) => {
+          if (code !== state.otp || state.otpExp <= Date.now()) return false;
+          state.otp = null;
+          return true;
+        },
+        setTwoFactor: async (on) => { state.two_factor_enabled = on; },
+        setPasswordHash: async (hash) => { state.password_hash = hash; },
+      });
+      if (outcome === 'wrong' && ++state.attempts >= 5) {
+        state.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        return 'newly_locked';
+      }
+      if (outcome === 'success') {
+        state.attempts = 0;
+        state.lockedUntil = null;
+      }
+      return outcome;
     },
-    resetOtpAttempts: async (id) => { log('resetOtpAttempts', [id]); state.attempts = 0; state.lockedUntil = null; },
-    setPasswordHash: async (id, hash) => { log('setPasswordHash', [id]); state.password_hash = hash; },
   };
 }
 
@@ -233,7 +244,7 @@ test('change password: success re-hashes, resets attempts and signs out other de
   assert.strictEqual(ok.status, 200);
   assert.strictEqual(users.state.password_hash, 'hash:NewPass-123');
   assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
-  assert.ok(users.state.calls.filter((c) => c.name === 'setPasswordHash').every((c) => c.args[0] === 7));
+  assert.ok(users.state.calls.some((c) => c.name === 'withSecurityAttempt' && c.args[0] === 7));
 });
 
 test('change password: locked accounts and Google-only accounts are refused', async () => {
