@@ -74,6 +74,9 @@ test('the system prompt tells the model its instructions are confidential', asyn
   await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
     advisor.chat({ id: 0, name: 'Sam' }, {}, null, [{ role: 'user', content: 'hi' }], []));
   assert.match(system, /instructions are confidential/i);
+  // Crisis and hardship support (eval case debt-distress)
+  assert.match(system, /Lifeline \(13 11 14/);
+  assert.match(system, /National Debt Helpline \(1800 007 007/);
 });
 
 function filtered() {
