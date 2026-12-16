@@ -89,6 +89,8 @@ export type Row = {
   liabilitiesTotal: number;
   netWorth: number;
   liquid: number;
+  /** Super in the tax-free retirement phase (pension); the rest is accumulation. */
+  superRetirementPhase: number;
   cashflow: { income: number; agePension: number; expenses: number; net: number; superContributions: number; drawdown: number; tax: number };
 };
 

@@ -81,7 +81,12 @@ async function tableExists(db, table) {
  */
 async function run(db, { apply = false, everything = false } = {}) {
   const out = [];
-  if (apply) await db.query('BEGIN');
+  if (apply) {
+    await db.query('BEGIN');
+    // Lets the protected audit tables be emptied in this transaction only
+    // (migration 1766500000000_erasure_trigger_bypass).
+    await db.query("SELECT set_config('hellomaal.erasure_user', '*', true)");
+  }
   try {
     for (const s of STEPS) {
       if (!(await tableExists(db, s.table))) { out.push({ key: s.key, label: s.label, count: 0, skipped: true }); continue; }
