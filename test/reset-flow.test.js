@@ -23,7 +23,7 @@ const usersStub = {
     const u = db.users.find((x) => x.reset_token === hash && x.reset_token_exp > now());
     if (!u) return null;
     Object.assign(u, { password_hash: passwordHash, reset_token: null, reset_token_exp: null, failed_attempts: 0, locked_until: null });
-    return { id: u.id, email: u.email };
+    return { id: u.id, credential_version: ++u.credential_version };
   },
 };
 const sessionsStub = {
@@ -52,7 +52,7 @@ function fakeRes() {
 }
 const TOKEN = 'b'.repeat(64);
 function seed({ expiresIn = 3600e3 } = {}) {
-  db.users = [{ id: 7, email: 'mahmoud@example.com', password_hash: 'old', reset_token: sha(TOKEN), reset_token_exp: now() + expiresIn, failed_attempts: 4, locked_until: now() + 1e6 }];
+  db.users = [{ id: 7, email: 'mahmoud@example.com', password_hash: 'old', credential_version: 0, reset_token: sha(TOKEN), reset_token_exp: now() + expiresIn, failed_attempts: 4, locked_until: now() + 1e6 }];
   db.sessions = [
     { sid: 'phone', userId: 7 }, { sid: 'laptop', userId: 7 }, { sid: 'someone-else', userId: 8 },
   ];
@@ -160,6 +160,7 @@ async function test(name, fn) {
     const u = db.users[0];
     assert.match(u.password_hash, /^\$2[aby]\$12\$/);
     assert.strictEqual(u.reset_token, null);
+    assert.strictEqual(u.credential_version, 1);
     assert.strictEqual(u.failed_attempts, 0);
     assert.strictEqual(u.locked_until, null);
     assert.deepStrictEqual(db.sessions.map((s) => s.sid), ['someone-else']);
@@ -177,7 +178,9 @@ async function test(name, fn) {
 
   await test('the browser doing the reset keeps its own session if it is the same user', async () => {
     seed();
-    await submitReset({ body: { token: TOKEN, password: GOOD, confirm: GOOD }, session: { userId: 7 }, sessionID: 'laptop' }, fakeRes());
+    const session = { userId: 7 };
+    await submitReset({ body: { token: TOKEN, password: GOOD, confirm: GOOD }, session, sessionID: 'laptop' }, fakeRes());
+    assert.strictEqual(session.credentialVersion, db.users[0].credential_version);
     assert.deepStrictEqual(db.sessions.map((s) => s.sid).sort(), ['laptop', 'someone-else']);
   });
 

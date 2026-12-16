@@ -84,8 +84,12 @@ async function submitReset(req, res) {
   const user = await users.consumeResetToken(tokenHash, hash);
   if (!user) return render(res, { token: '', error: INVALID_LINK });
   require('../lib/security-events').record(req, 'password_reset', { userId: user.id });
+  // Keep this browser signed in only if it held the version this reset replaced.
+  if (keepSid && (req.session.credentialVersion ?? 0) === user.credential_version - 1) {
+    req.session.credentialVersion = user.credential_version;
+  }
   // Second sweep for any session started with the old password while the new
-  // one was hashing. Best effort: the sweep above already succeeded.
+  // one was hashing. The version check also covers sessions saved any later.
   sessions.destroyUserSessions(user.id, keepSid)
     .catch((e) => console.error('[reset] second session sweep failed:', safeError(e)));
 

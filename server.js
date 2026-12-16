@@ -84,6 +84,7 @@ const sessionMiddleware = require('express-session')({
 require('./lib/static-assets').mountStatic(app, path.join(__dirname, 'public'));
 
 app.use(sessionMiddleware);
+app.use(require('./lib/session-credentials'));
 
 // Make session available in all templates
 app.use((req, res, next) => {
