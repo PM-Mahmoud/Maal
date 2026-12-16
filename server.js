@@ -445,7 +445,7 @@ app.use((err, req, res, next) => {
 
 const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
-  require('./services/agnost').preload();
+  require('./services/advisor-analytics').preload();
   memoryWatchdog.start();
   // Zakat date reminders: an in-process sweep every 6 hours (production only).
   require('./services/zakat-reminder-scheduler').start();
@@ -472,7 +472,7 @@ process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
   const pool = require('./db/pool');
   server.close(() => {
-    require('./services/agnost').shutdown().finally(() => pool.end(() => process.exit(0)));
+    require('./services/advisor-analytics').shutdown().finally(() => pool.end(() => process.exit(0)));
   });
   setTimeout(() => process.exit(1), 10000);
 });

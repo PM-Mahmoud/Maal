@@ -35,7 +35,11 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
           state.otp = null;
           return true;
         },
-        setTwoFactor: async (on) => { state.two_factor_enabled = on; },
+        setTwoFactor: async (on) => {
+          if (state.resetDuringChange) return false;
+          state.two_factor_enabled = on;
+          return true;
+        },
         // A reset finishing mid-change wins: the conditional write returns null.
         setPasswordHash: async (hash) => {
           if (state.resetDuringChange) return null;
@@ -325,3 +329,18 @@ test('withSecurityAttempt refuses a second attempt on the same account instead o
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);
 })();
+
+test('2FA disable: a reset that lands after the password check wins and 2FA stays on', async () => {
+  const users = fakeUsers({ twoFactor: true });
+  users.state.resetDuringChange = true;
+  const { router } = build(users);
+  let r;
+  await withServer(router, 7, async ({ post }) => {
+    const res = await post('/disable', { password: 'pw' });
+    r = { status: res.status, json: await res.json() };
+  });
+  assert.strictEqual(r.status, 409);
+  assert.strictEqual(r.json.code, 'credentials_changed');
+  assert.strictEqual(users.state.two_factor_enabled, true, 'two-factor stays on');
+  assert.deepStrictEqual(router.swept, [], 'nothing else is signed out');
+});
