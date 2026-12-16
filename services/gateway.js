@@ -147,14 +147,15 @@ function openAIResult(json, tools) {
 // max_tokens. They take max_completion_tokens, which also counts hidden
 // reasoning tokens, and a reasoning_effort. AZURE_OPENAI_REASONING_EFFORT
 // forces reasoning mode for a deployment whose name doesn't show its model;
-// otherwise the deployment name decides (gpt-5-chat is not a reasoning model).
+// otherwise the deployment name decides: gpt-5*, gpt-6* and o-series are
+// reasoning models; gpt-5-chat is not.
 const REASONING_HEADROOM_TOKENS = 2048;
 function azureReasoningEffort(deployment) {
   const configured = (process.env.AZURE_OPENAI_REASONING_EFFORT || '').trim().toLowerCase();
   if (configured === 'off') return null;
   if (configured) return configured;
   const name = String(deployment || '').toLowerCase();
-  if (/^(gpt-5|o\d)/.test(name) && !name.includes('chat')) return 'low';
+  if (/^(gpt-[56]|o\d)/.test(name) && !name.includes('chat')) return 'low';
   return null;
 }
 

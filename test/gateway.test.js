@@ -346,6 +346,9 @@ async function main() {
     assert.strictEqual(body.max_tokens, undefined);
     assert.strictEqual(body.max_completion_tokens, 700 + 2048);
     assert.strictEqual(body.reasoning_effort, 'low');
+    for (const model of ['gpt-6-luna', 'gpt-6.1-sol']) {
+      assert.strictEqual(gateway._azureBodyForTests({ model }, [], { maxTokens: 10 }).reasoning_effort, 'low');
+    }
   });
 
   await test('gpt-4o-mini and gpt-5-chat keep temperature and max_tokens', () => {
