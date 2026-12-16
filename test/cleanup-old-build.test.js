@@ -43,6 +43,38 @@ function stub({ missing = [], failOn = null } = {}) {
   assert.equal(bad.sql[bad.sql.length - 1], 'ROLLBACK');
   assert.ok(!bad.sql.includes('COMMIT'));
 
+  // --everything: every user_id table except KEEP is emptied; a foreign-key
+  // wait is retried in a later pass under a savepoint.
+  const all = stub();
+  let goalsTries = 0;
+  const base = all.query;
+  all.query = async (text, params) => {
+    if (text.includes('information_schema.columns')) { all.sql.push(text); return { rows: ['users', 'session', 'user_profiles', 'goals', 'budgets', 'vault_files'].map((table_name) => ({ table_name })) }; }
+    if (text === 'DELETE FROM "goals"' && goalsTries++ === 0) { all.sql.push(text); const e = new Error('fk'); e.code = '23503'; throw e; }
+    return base(text, params);
+  };
+  const wiped = await run(all, { apply: true, everything: true });
+  const emptied = wiped.filter((w) => w.key.startsWith('all_')).map((w) => w.key);
+  assert.deepEqual(emptied.sort(), ['all_budgets', 'all_goals', 'all_vault_files']);
+  assert.ok(!all.sql.some((q) => /DELETE FROM "(users|session|user_profiles)"/.test(q)), 'kept tables untouched');
+  assert.ok(all.sql.includes('ROLLBACK TO SAVEPOINT cleanup_table'));
+  assert.equal(all.sql[all.sql.length - 1], 'COMMIT');
+  // Dry run of --everything counts and writes nothing.
+  const allDry = stub();
+  const bq = allDry.query;
+  allDry.query = async (text, params) => (text.includes('information_schema.columns')
+    ? (allDry.sql.push(text), { rows: [{ table_name: 'goals' }, { table_name: 'users' }] }) : bq(text, params));
+  const dryAll = await run(allDry, { everything: true });
+  assert.deepEqual(dryAll.filter((w) => w.key.startsWith('all_')).map((w) => [w.key, w.count]), [['all_goals', 2]]);
+  assert.ok(allDry.sql.every((q) => !/^(DELETE|UPDATE|BEGIN|COMMIT|SAVEPOINT)/.test(q)));
+  // Non-FK errors are not swallowed.
+  const hard = stub({ failOn: 'DELETE FROM "budgets"' });
+  const hq = hard.query;
+  hard.query = async (text, params) => (text.includes('information_schema.columns')
+    ? { rows: [{ table_name: 'budgets' }] } : hq(text, params));
+  await assert.rejects(run(hard, { apply: true, everything: true }), /boom/);
+  assert.equal(hard.sql[hard.sql.length - 1], 'ROLLBACK');
+
   // --apply without the confirm phrase changes nothing and never opens the pool.
   const err = console.error; console.error = () => {};
   try { await main(['--apply']); } finally { console.error = err; }
