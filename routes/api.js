@@ -276,7 +276,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   const disconnect = () => controller.abort();
   let heartbeat;
   let streaming = false;
-  let turn = null; // Advisor analytics for this turn (metadata only)
+  let turn = null; // Advisor analytics for this turn (text only for eligible members)
   const event = (name, data) => {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -332,6 +332,9 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       threadId,
       route: stream ? 'stream' : 'message',
       kind: question === null ? 'chat' : 'research',
+      captureContent: await analytics.canCaptureContent(req.session.userId),
+      input: message,
+      userName: gate.user && gate.user.name,
     });
     signal?.throwIfAborted();
     if (stream) {
@@ -373,7 +376,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     if (question !== null) {
       const research = await researchTool.runResearchTool({ user, profile, maal, question, signal, onStep, requireVerification: stream });
       const { reply, widgets, followUps, citations, live } = research;
-      turn.end(true, { live: live !== false });
+      turn.end(true, { live: live !== false, output: reply });
       if (stream) {
         event('final', { reply, widgets, followUps, citations });
         event('done', {});
@@ -432,7 +435,8 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     signal?.throwIfAborted();
     const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream });
     const { reply, widgets, followUps, citations, live } = rich;
-    turn.end(true, { live: live !== false });
+    // Replies that drew on Vault documents may quote them, so send no reply text.
+    turn.end(true, { live: live !== false, output: docs.length ? '' : reply });
     if (stream) {
       event('final', { reply, widgets, followUps, citations });
       event('done', {});
