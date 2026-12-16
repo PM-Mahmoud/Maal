@@ -276,7 +276,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   const disconnect = () => controller.abort();
   let heartbeat;
   let streaming = false;
-  let turn = null; // Agnost analytics for this turn (metadata only)
+  let turn = null; // Advisor analytics for this turn (text only for eligible members)
   const event = (name, data) => {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -326,12 +326,15 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // Apply the appropriate quota before sending stream headers.
     const gate = await gateMonthlyAiUsage(req, res, question === null ? 'advisor_messages' : 'research_runs');
     if (!gate) return;
-    const agnost = require('../services/agnost');
-    turn = agnost.startTurn({
+    const analytics = require('../services/advisor-analytics');
+    turn = analytics.startTurn({
       userId: req.session.userId,
       threadId,
       route: stream ? 'stream' : 'message',
       kind: question === null ? 'chat' : 'research',
+      captureContent: await analytics.canCaptureContent(req.session.userId),
+      input: message,
+      userName: gate.user && gate.user.name,
     });
     signal?.throwIfAborted();
     if (stream) {
@@ -363,17 +366,65 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     const isaacus = require('../services/isaacus');
 
     const { user } = gate;
-    const rawProfile = (await getProfileByUserId(req.session.userId)) || {};
+    const userId = req.session.userId;
+    const memoryDb = require('../db/advisor-memory');
+
+    // Chat turns: start every lookup that doesn't need the profile now, so the
+    // database reads, the knowledge search and the Vault legal lookup overlap
+    // instead of running one after another before the model is called.
+    let clean = null;
+    let chatPrep = null;
+    let knowledge = null;
+    if (question === null) {
+      clean = [
+        ...history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user', content: message },
+      ];
+      const docsPromise = Promise.resolve().then(() => vaultDb.getReadableDocs(userId))
+        .then((rows) => require('../lib/vault-names').prioritiseDocs(rows, message))
+        .catch((e) => { console.error('vault docs for advisor failed:', safeError(e)); return []; });
+      // Legal/tax grounding from the user's own Vault docs (only when they have any).
+      const isaacusPromise = docsPromise.then(async (docs) => {
+        if (!isaacus.hasIsaacus() || !docs.length) return null;
+        try {
+          if ((await isaacus.classifyLegalIntent(message, { signal })) < 0.35) return null;
+          signal?.throwIfAborted();
+          const answer = await isaacus.extractAnswer(message, docs.map((d) => d.extracted_text), { signal });
+          return answer ? { text: answer.text, score: answer.score, filename: docs[answer.sourceIndex] ? docs[answer.sourceIndex].filename : null } : null;
+        } catch (e) { signal?.throwIfAborted(); console.error('[isaacus] grounding lookup failed:', safeError(e)); return null; }
+      });
+      chatPrep = Promise.all([
+        docsPromise,
+        getCashFlowTransactions(userId, 30).catch(() => []),
+        getSnapshots(userId, 90).catch(() => []),
+        goalsDb.listGoals(userId).catch(() => []),
+        // Cross-session memory + the user's custom instructions, injected into the prompt.
+        Promise.resolve().then(() => Promise.all([memoryDb.getMemory(userId), memoryDb.getCustomInstructions(userId)]))
+          .catch((e) => {
+            console.error('[advisor] memory/instructions load failed:', safeError(e));
+            return [{ content: '', last_merged_at: null, updated_at: null }, ''];
+          }),
+        isaacusPromise,
+      ]);
+      knowledge = advisor.fetchKnowledge(clean, signal);
+      // Mark as handled so an early exit (abort, profile error) can't raise an
+      // unhandled rejection; the awaits below still see any error.
+      chatPrep.catch(() => {});
+      knowledge.catch(() => {});
+    }
+
+    const [rawProfileRow, assetSummary] = await Promise.all([
+      getProfileByUserId(userId),
+      assetsDb.getAssetSummary(userId),
+    ]);
     signal?.throwIfAborted();
-    const assetSummary = await assetsDb.getAssetSummary(req.session.userId);
-    signal?.throwIfAborted();
-    const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
+    const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfileRow || {}, assetSummary);
     const maal = computeMaalScore(profile);
 
     if (question !== null) {
       const research = await researchTool.runResearchTool({ user, profile, maal, question, signal, onStep, requireVerification: stream });
       const { reply, widgets, followUps, citations, live } = research;
-      turn.end(true, { live: live !== false });
+      turn.end(true, { live: live !== false, output: reply });
       if (stream) {
         event('final', { reply, widgets, followUps, citations });
         event('done', {});
@@ -382,57 +433,20 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       return res.json({ ok: true, reply, widgets, followUps, citations, live });
     }
 
-    let docs = [];
-    try { docs = require('../lib/vault-names').prioritiseDocs(await vaultDb.getReadableDocs(req.session.userId), message); }
-    catch (e) { console.error('vault docs for advisor failed:', safeError(e)); }
-
-    signal?.throwIfAborted();
-    const [txns, snaps, goals] = await Promise.all([
-      getCashFlowTransactions(req.session.userId, 30).catch(() => []),
-      getSnapshots(req.session.userId, 90).catch(() => []),
-      goalsDb.listGoals(req.session.userId).catch(() => []),
-    ]);
+    const [docs, txns, snaps, goals, [memoryRow, customInstructions], isaacusGrounding] = await chatPrep;
     signal?.throwIfAborted();
     const { calculateCashRunway } = require('../lib/spending-cashflow');
     const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
     const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
-    // Legal/tax grounding from the user's own Vault docs (only when they have any).
-    let isaacusGrounding = null;
-    if (isaacus.hasIsaacus() && docs.length) {
-      try {
-        if ((await isaacus.classifyLegalIntent(message, { signal })) >= 0.35) {
-          signal?.throwIfAborted();
-          const answer = await isaacus.extractAnswer(message, docs.map((d) => d.extracted_text), { signal });
-          if (answer) isaacusGrounding = { text: answer.text, score: answer.score, filename: docs[answer.sourceIndex] ? docs[answer.sourceIndex].filename : null };
-        }
-      } catch (e) { signal?.throwIfAborted(); console.error('[isaacus] grounding lookup failed:', safeError(e)); }
-    }
-
-    signal?.throwIfAborted();
-    const clean = [
-      ...history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-      { role: 'user', content: message },
-    ];
-
-    // Cross-session memory + the user's custom instructions, injected into the prompt.
-    const memoryDb = require('../db/advisor-memory');
-    let memoryRow = { content: '', last_merged_at: null, updated_at: null };
-    let customInstructions = '';
-    try {
-      [memoryRow, customInstructions] = await Promise.all([
-        memoryDb.getMemory(req.session.userId),
-        memoryDb.getCustomInstructions(req.session.userId),
-      ]);
-    } catch (e) { console.error('[advisor] memory/instructions load failed:', safeError(e)); }
-
     const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.content, customInstructions };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
-    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream });
+    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream, knowledge });
     const { reply, widgets, followUps, citations, live } = rich;
-    turn.end(true, { live: live !== false });
+    // Replies that drew on Vault documents may quote them, so send no reply text.
+    turn.end(true, { live: live !== false, output: docs.length ? '' : reply });
     if (stream) {
       event('final', { reply, widgets, followUps, citations });
       event('done', {});

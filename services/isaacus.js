@@ -8,6 +8,8 @@
 // Auth: Authorization: Bearer <ISAACUS_API_KEY>
 // Base: https://api.isaacus.com/v1
 
+const { redactIdentifiers } = require('../lib/pii');
+
 const ISAACUS_BASE = 'https://api.isaacus.com/v1';
 
 function apiKey() {
@@ -44,8 +46,8 @@ async function isaacusFetch(path, body, signal) {
 async function classify(query, text, { signal } = {}) {
   const json = await isaacusFetch('/classifications/universal', {
     model: 'kanon-universal-classifier',
-    query,
-    texts: [String(text || '').slice(0, 8000)],
+    query: redactIdentifiers(String(query || '')),
+    texts: [redactIdentifiers(String(text || '').slice(0, 8000))],
   }, signal);
   const cls = json.classifications && json.classifications[0];
   return cls ? Number(cls.score) || 0 : 0;
@@ -79,12 +81,12 @@ async function classifyLegalIntent(message, options) {
 //     inextractability_score instead; use answers[].score only to rank
 //     candidates against each other once we know an answer exists.
 async function extractAnswer(query, texts, { maxInextractability = 0.5, signal } = {}) {
-  const inputs = (texts || []).filter(Boolean).map((t) => String(t).slice(0, 20000));
+  const inputs = (texts || []).filter(Boolean).map((t) => redactIdentifiers(String(t).slice(0, 20000)));
   if (!inputs.length) return null;
 
   const json = await isaacusFetch('/extractions/qa', {
     model: 'kanon-answer-extractor',
-    query,
+    query: redactIdentifiers(String(query || '')),
     texts: inputs,
   }, signal);
 

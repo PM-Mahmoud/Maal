@@ -7,6 +7,8 @@
 // Env: AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_EMBEDDING_DEPLOYMENT
 // Dimensions: 1536 (text-embedding-3-small default)
 
+const { redactIdentifiers } = require('../lib/pii');
+
 function embeddingConfig() {
   const endpoint = (process.env.AZURE_OPENAI_ENDPOINT || '').replace(/\/+$/, '');
   const apiKey   = (process.env.AZURE_OPENAI_API_KEY || '').trim();
@@ -27,12 +29,13 @@ function hasEmbeddings() {
   return !!embeddingConfig();
 }
 
-// Embed a single string. Returns Float32Array of 1536 dimensions.
+// Embed a single string (a member's question, so identifiers are stripped
+// first). Returns Float32Array of 1536 dimensions.
 async function embedText(text, { signal } = {}) {
   const cfg = embeddingConfig();
   if (!cfg) throw new Error('Embedding not configured: set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_EMBEDDING_DEPLOYMENT');
 
-  const body = { input: String(text).slice(0, 8191) }; // API limit
+  const body = { input: redactIdentifiers(String(text).slice(0, 8191)) }; // API limit
   if (cfg.useV1) body.model = cfg.deployment;
 
   const res = await fetch(cfg.url, {

@@ -52,6 +52,11 @@ export function HomeInsights({ estimates, loading, error, order }: {
             <>
               <p className="hp-num-m m-0"><span className="mh-amount">{aud(tax.total)}</span> estimated tax</p>
               <p className="hp-small hp-muted" style={{ margin: "6px 0 0" }}>For {fy} from what HelloMaal can see, including the Medicare levy and any HELP repayment.</p>
+              {tax.standardDeduction ? (
+                <p className="hp-small hp-muted" style={{ margin: "6px 0 0" }}>
+                  Includes the {aud(tax.standardDeduction)} standard deduction, assuming all income is from work and no other work-related expenses are claimed.
+                </p>
+              ) : null}
             </>
           )}
         </HomeCard>

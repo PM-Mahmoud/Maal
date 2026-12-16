@@ -25,7 +25,6 @@ delete process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT;
 delete process.env.GROQ_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.AI_API_KEY;
-delete process.env.DEEPSEEK_API_KEY;
 
 const gateway = require('../services/gateway');
 const advisor = require('../services/advisor');

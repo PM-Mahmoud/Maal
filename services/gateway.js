@@ -6,7 +6,7 @@
 //
 //   reasoner — synthesis/drafting. Azure OpenAI (strong deployment when
 //              LLM_MODEL_STRONG is set, else the base deployment), falling
-//              back to any OpenAI-compatible provider (AI_* / Groq / DeepSeek).
+//              back to a configured OpenAI-compatible endpoint (AI_*), then Groq.
 //   cheap    — classification, extraction, titling, merging. Groq first,
 //              then Azure's cheap deployment, then the compat chain.
 //   verifier — verify-and-revise critique pass. Anthropic Claude only
@@ -17,8 +17,15 @@
 // self-hosted LiteLLM proxy), every role routes there instead, with
 // per-role models via GATEWAY_MODEL_REASONER / _CHEAP / _VERIFIER
 // (fallback GATEWAY_MODEL).
+//
+// Privacy: the advisor's own model calls carry the member's data as is, so it
+// can greet them by name and answer about account numbers in their documents.
+// Pass opts.redact = true to strip identifiers (lib/pii.js) from a call that
+// doesn't need them. Third-party tools that never need identifiers (Exa web
+// search, Isaacus, embeddings) always strip them.
 
 const { safeError } = require('../lib/safe-log');
+const { redactMessages } = require('../lib/pii');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const ANTHROPIC_VERSION = '2023-06-01';
 
@@ -60,9 +67,6 @@ function customConfig() {
   if (process.env.AI_API_KEY && process.env.AI_BASE_URL) {
     const model = (process.env.AI_MODEL || 'llama-3.3-70b-versatile').trim();
     return { kind: 'openai', baseURL: process.env.AI_BASE_URL.replace(/\/+$/, ''), apiKey: process.env.AI_API_KEY, model, label: 'custom/' + model };
-  }
-  if (process.env.DEEPSEEK_API_KEY) {
-    return { kind: 'openai', baseURL: 'https://api.deepseek.com', apiKey: process.env.DEEPSEEK_API_KEY, model: 'deepseek-chat', label: 'deepseek/deepseek-chat' };
   }
   return null;
 }
@@ -266,6 +270,7 @@ async function completeAs(role, messages, opts) {
   opts?.signal?.throwIfAborted();
   const candidates = resolveRoleCandidates(role);
   if (!candidates.length) throw new Error('gateway: no provider configured for role "' + role + '"');
+  if (opts && opts.redact) messages = redactMessages(messages);
   const totalBudget = (opts && opts.timeoutMs) || DEFAULT_TIMEOUT_MS;
   const deadline = Date.now() + totalBudget;
   const base = {
