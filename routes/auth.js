@@ -403,6 +403,17 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
     // HEL-230: a 2FA account only gets a code after its password step.
     const twoFactorBlocked = user && user.two_factor_enabled && !hasCurrentPasswordStep(req.session, user);
+    // This browser passed the password step for this account, but that step has
+    // expired (or the password changed since): say so instead of claiming a
+    // code was sent. Only this browser's own session can reach this, so it
+    // reveals nothing about whether an address is registered.
+    if (twoFactorBlocked && req.session.twoFactorPasswordUserId === user.id) {
+      return res.status(409).json({
+        ok: false,
+        code: 'password_step_expired',
+        error: 'Your sign-in timed out. Go back to sign in and enter your password again.',
+      });
+    }
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
       await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });

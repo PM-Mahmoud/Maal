@@ -180,8 +180,11 @@ test('the password step expires with the code it unlocks', async (t) => {
   const session = newSession();
   await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
   now += 10 * 60 * 1000 + 1;
-  await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
+  const resent = await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
   assert.deepEqual(issuedCodes, [twoFactorUser.id], 'only the original code; no resend after expiry');
+  assert.equal(resent.status, 409, 'the expired password step is reported, not a sent code');
+  assert.equal(resent.body.code, 'password_step_expired');
+  assert.equal(resent.body.ok, false);
   await enterCode(session, twoFactorUser.email);
   assert.equal(session.userId, undefined);
 });
