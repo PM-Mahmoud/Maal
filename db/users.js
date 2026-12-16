@@ -165,6 +165,18 @@ async function setPasswordHash(userId, hash, { expectedVersion, db } = {}) {
   }
 }
 
+// The account's current credential version (0 before its first change under
+// credential versioning), or null if the user no longer exists.
+async function getCredentialVersion(userId) {
+  const { rows: [row] } = await pool.query(
+    `SELECT COALESCE(cv.version, 0) AS credential_version
+       FROM users LEFT JOIN credential_versions cv ON cv.user_id = users.id
+      WHERE users.id = $1`,
+    [userId]
+  );
+  return row ? Number(row.credential_version) : null;
+}
+
 // Advances the credential version only from `expected` (0 = no row yet).
 function bumpCredentialVersion(db, userId, expected) {
   if (Number(expected) === 0) {
@@ -214,6 +226,7 @@ module.exports = {
   setVerifyToken,
   markEmailVerified,
   setPasswordHash,
+  getCredentialVersion,
   setResetToken,
   updateName,
   deleteUser,
