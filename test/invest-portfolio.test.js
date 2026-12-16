@@ -83,7 +83,8 @@ const svc = createInvestService({
   const hl = await svc.holdingsList(42);
   assert.equal(hl.holdings.find((h) => h.symbol === 'VAS.AX').metrics.pe, 18.2);
   assert.deepEqual(hl.manual_accounts, ['CommSec']);
-  assert.deepEqual(hl.holdings.map((h) => [h.id, h.editable]).sort(), [['7', true], ['8', false]]);
+  // Both are hand-entered: 8 was saved by the earlier manual asset form (no side row).
+  assert.deepEqual(hl.holdings.map((h) => [h.id, h.editable]).sort(), [['7', true], ['8', true]]);
 
   // Benchmarks: portfolio rebased from snapshots, SPY rebased, missing EWA → null
   const b = await svc.benchmarks(42, { range: '1M' });
@@ -122,9 +123,19 @@ const svc = createInvestService({
   assert.ok(upBad.errors.units);
   const upFuture = await svc.updateManualHolding(42, '7', { units: 1, purchase_date: '2027-01-01' });
   assert.ok(upFuture.errors.purchase_date);
-  // Provider (non-manual) rows and unknown ids cannot be edited
-  assert.equal(await svc.updateManualHolding(42, '8', { units: 1 }), null);
+  // A holding from the earlier manual form (no side row) can be edited: its
+  // ticker is kept and it is valued at the price paid.
+  const legacy = await svc.updateManualHolding(42, '8', { units: 0.02, unit_cost: 90000, account_name: 'Wallet' });
+  assert.deepEqual(legacy, { id: '8', symbol: 'BTC', value: 1800 });
+  assert.equal(updated[1].h.account_name, 'Wallet');
+  assert.equal(updated[1].figures.price, 90000);
+  // No price paid and no stored price: cannot value it
+  assert.ok((await svc.updateManualHolding(42, '8', { units: 1 })).errors.unit_cost);
+  // Bank-feed rows and unknown ids cannot be edited
+  rows.push({ id: 9, name: 'Old feed portfolio', kind: 'other', ticker: null, units: '0', value: '500', cost_basis: '0', currency: 'AUD', source: 'basiq', account_reference: 'basiq:1' });
+  assert.equal(await svc.updateManualHolding(42, '9', { units: 1, unit_cost: 1 }), null);
   assert.equal(await svc.updateManualHolding(42, '404', { units: 1 }), null);
+  rows.pop();
 
   // Delete is scoped by user
   assert.equal(await svc.deleteManualHolding(42, '7'), true);
@@ -149,7 +160,7 @@ const svc = createInvestService({
     assert.equal((await fetch(`${base}/holdings/abc`, { method: 'DELETE', headers: { 'x-user': '42' } })).status, 400);
     const put = (id, body) => fetch(`${base}/holdings/${id}`, { method: 'PUT', headers: { 'x-user': '42', 'content-type': 'application/json' }, body: JSON.stringify(body) });
     assert.equal((await put('abc', { units: 1 })).status, 400);
-    assert.equal((await put('8', { units: 1 })).status, 404);
+    assert.equal((await put('404', { units: 1 })).status, 404);
     const p1 = await put('7', { units: -2 });
     assert.equal(p1.status, 400);
     assert.ok((await p1.json()).fields.units);

@@ -129,8 +129,13 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
                   )}
                 </div>
               </div>
-              <InvestChart mode="value" lines={valueLines} label="Investments balance" height={210}
-                emptyMessage="Your balance history fills in as HelloMaal records daily values." />
+              {data && data.series.length < 2 ? (
+                // One day of values cannot draw a line: a short note instead of an empty chart box.
+                <p className="iv-note iv-history-note">HelloMaal records your investments balance once a day. The chart appears after your second day of values.</p>
+              ) : (
+                <InvestChart mode="value" lines={valueLines} label="Investments balance" height={210}
+                  emptyMessage="Loading your balance history…" />
+              )}
             </>
           ) : (
             <>
