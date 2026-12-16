@@ -156,3 +156,33 @@ test('tidy wording: checks input, meters one AI use, returns a suggestion only',
   await api.tidyHandler(req({ text: 'x' }), r, { ...deps, usageDb: { incrementIfUnder: async () => null } });
   assert.equal(r.code, 402);
 });
+
+test('signed upload refuses extra form fields and parts before the handler runs', async () => {
+  const express = require('express');
+  const app = express();
+  app.use((req, _res, next) => { req.session = { userId: 42 }; next(); });
+  app.post('/signed/:key', ...api.signedUploadHandlers);
+  const server = await new Promise((ok) => { const s = app.listen(0, () => ok(s)); });
+  const url = `http://127.0.0.1:${server.address().port}/signed/nope`;
+  const post = (fd) => fetch(url, { method: 'POST', body: fd });
+  const file = () => new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+  try {
+    const extraField = new FormData();
+    extraField.append('note', 'x');
+    extraField.append('file', file(), 'a.pdf');
+    assert.equal((await post(extraField)).status, 400, 'a text field is refused');
+
+    const twoFiles = new FormData();
+    twoFiles.append('file', file(), 'a.pdf');
+    twoFiles.append('file', file(), 'b.pdf');
+    assert.equal((await post(twoFiles)).status, 400, 'a second part is refused');
+
+    const ok = new FormData();
+    ok.append('file', file(), 'a.pdf');
+    const r = await post(ok);
+    assert.equal(r.status, 404, 'one file reaches the handler, which rejects the unknown document key');
+    assert.equal((await r.json()).error, 'Document not found');
+  } finally {
+    server.close();
+  }
+});
