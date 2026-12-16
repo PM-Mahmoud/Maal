@@ -80,7 +80,7 @@ test('the system prompt tells the model its instructions are confidential', asyn
 });
 
 function filtered() {
-  const err = new Error('Azure OpenAI content filter (test)');
+  const err = new Error('Provider safety filter (test)');
   err.code = 'content_filter';
   return err;
 }
