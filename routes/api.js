@@ -13,9 +13,50 @@ const pool = require('../db/pool');
 const multer = require('multer');
 const { body, validationResult } = require('express-validator');
 
-// Vault uploads — in-memory buffer, 10MB cap (matches the EJS vault). Files are
-// stored as Postgres bytea via db/vault.js, not on disk or in object storage.
-const vaultUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const VAULT_FILE_BYTES = 10 * 1024 * 1024;
+// Allow room for multipart headers and boundaries without reducing the file limit.
+const VAULT_BODY_BYTES = VAULT_FILE_BYTES + 64 * 1024;
+const parseVaultUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: VAULT_FILE_BYTES,
+    files: 1,
+    fields: 1, // optional folderId
+    parts: 2,
+    fieldSize: 18, // see vaultNames.parseFolderId
+    fieldNameSize: 'folderId'.length,
+    fieldNestingDepth: 0,
+  },
+  streamHandler(req, parser) {
+    let bytes = 0;
+    function countBytes(chunk) {
+      bytes += chunk.length;
+      if (bytes <= VAULT_BODY_BYTES) return;
+      req.removeListener('data', countBytes);
+      // Stop the parser before it can consume the chunk that crosses the limit.
+      req.unpipe(parser);
+      parser.destroy(new Error('Vault request exceeds the multipart size limit'));
+      // Multer normally drains the request before reporting a parser error.
+      // Reply now and close the connection after flushing the response.
+      req.res.set('Connection', 'close').status(413).json({ error: 'Upload is too large.' });
+    }
+    req.prependListener('data', countBytes);
+    req.pipe(parser);
+  },
+}).single('file');
+
+function vaultUpload(req, res, next) {
+  parseVaultUpload(req, res, (err) => {
+    if (res.headersSent || res.destroyed) return;
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ error: 'File exceeds the 10 MiB upload limit.' });
+      }
+      return res.status(400).json({ error: 'Expected one file and an optional folderId.' });
+    }
+    next(err);
+  });
+}
 
 // ─── Auth ─────────────────────────────────────────────────────────────────
 
@@ -989,8 +1030,8 @@ router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthl
 router.post('/v1/financial-export', attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'financial' }), require('../services/financial-export').financialExportHandler);
 // Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
 router.get('/v1/data-export', require('../lib/security-headers').requireSameOriginIntent, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'full' }), require('../services/data-export').defaultHandler());
-router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
-router.post('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
+router.get('/v1/data-portability', require('../lib/security-headers').requireSameOriginIntent, attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'portability' }), (req, res) => require('../services/collaboration').dataPortabilityHandler(req, res));
+router.post('/v1/data-portability', attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'portability' }), (req, res) => require('../services/collaboration').dataPortabilityHandler(req, res));
 router.post('/v1/account/deletion', require('../services/collaboration').deleteAccountHandler);
 router.get('/v1/planning', require('../services/planning').previewHandler);
 router.post('/v1/planning', require('../services/planning').saveHandler);
@@ -1146,10 +1187,13 @@ router.get('/v1/vault/hellomaal-docs/:key/pdf', async (req, res) => {
 // request can't make the server buffer a 10MB upload.
 router.post('/v1/vault',
   (req, res, next) => (req.session.userId ? next() : res.status(401).json({ error: 'Not authenticated' })),
-  vaultUpload.single('file'),
+  vaultUpload,
   async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
+    if (Object.keys(req.body).some((key) => key !== 'folderId')) {
+      return res.status(400).json({ error: 'Expected one file and an optional folderId.' });
+    }
     if (!vaultNames.isAllowedUpload(req.file.originalname)) return res.status(415).json({ error: 'This file type isn’t supported.' });
     const vaultDb = require('../db/vault');
     const { extractText } = require('../services/extract');

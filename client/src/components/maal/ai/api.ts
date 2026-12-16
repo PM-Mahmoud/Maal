@@ -8,6 +8,7 @@ import {
   createThread, deleteThread, listThreads, renameThread, setThreadFavourite, type Thread,
 } from "@/lib/advisor.functions";
 import { getUsage } from "@/lib/usage.functions";
+import { supabaseAuth } from "@/integrations/api";
 import { nextReset } from "../../../../../shared/ai-chats.mjs";
 
 // ─── Opening HelloMaal AI from anywhere ─────────────────────────────────────
@@ -88,7 +89,8 @@ export const threads = {
     return t;
   },
   async remove(id: string) {
-    await deleteThread({ id });
+    const { data: { session } } = await supabaseAuth.getSession();
+    await deleteThread(id, String(session?.user.id ?? ""));
     tEmit({ ...tState, threads: (tState.threads ?? []).filter((x) => x.id !== id) });
   },
   find(id: string | null | undefined) { return id ? (tState.threads ?? []).find((x) => x.id === id) ?? null : null; },

@@ -90,7 +90,7 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
     return (
       <div className="mp ep">
         <PageHeader title="Estate planning" />
-        <div className="mp-body ep-body"><div className="mp-card ep-skel" aria-busy="true" aria-label="Loading your will" /></div>
+        <div className="mp-body ep-body"><div className="mp-card ep-skel" role="status" aria-busy="true" aria-label="Loading your will" /></div>
       </div>
     );
   }

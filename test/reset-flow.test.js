@@ -117,6 +117,22 @@ async function test(name, fn) {
     assert.strictEqual(db.users[0].password_hash, 'old');
   });
 
+  await test('reset rejects multibyte passwords with suffixes beyond 72 bytes without consuming the link', async () => {
+    seed();
+    const prefix = 'Aa1!' + 'é'.repeat(34);
+    const before = db.sessions.slice();
+    for (const suffix of ['x', 'y']) {
+      const password = prefix + suffix;
+      const res = fakeRes();
+      await submitReset({ body: { token: TOKEN, password, confirm: password }, session: {} }, res);
+      assert.match(res.locals.error, /72 UTF-8 bytes/);
+      assert.strictEqual(res.locals.step, 'create');
+      assert.strictEqual(db.users[0].password_hash, 'old');
+      assert.strictEqual(db.users[0].reset_token, sha(TOKEN));
+      assert.deepStrictEqual(db.sessions, before);
+    }
+  });
+
   await test('weak passwords are refused with the server rule message, link kept', async () => {
     seed();
     const res = fakeRes();

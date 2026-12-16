@@ -74,11 +74,13 @@ async function getExtras(userId, ids) {
   for (const m of meta.rows) empty.meta.set(String(m.transaction_id), mapMeta(m));
   for (const t of tags.rows) {
     const k = String(t.transaction_id);
-    empty.tags.set(k, [...(empty.tags.get(k) || []), { id: String(t.id), name: t.name, color: t.color }]);
+    if (!empty.tags.has(k)) empty.tags.set(k, []);
+    empty.tags.get(k).push({ id: String(t.id), name: t.name, color: t.color });
   }
   for (const s of splits.rows) {
     const k = String(s.transaction_id);
-    empty.splits.set(k, [...(empty.splits.get(k) || []), mapSplit(s)]);
+    if (!empty.splits.has(k)) empty.splits.set(k, []);
+    empty.splits.get(k).push(mapSplit(s));
   }
   return empty;
 }
