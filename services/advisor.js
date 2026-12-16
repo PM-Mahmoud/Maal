@@ -215,33 +215,37 @@ async function runCalculatorCalls(toolCalls, calculators) {
   return { calls, replies, grounding, widgets };
 }
 
-async function runChat(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, requireVerification, calculators } = {}) {
+// Retrieve background knowledge for the latest user message and format it as a
+// prompt section. Never throws: a failed lookup returns '' and the answer goes
+// ahead without it (an abort still propagates).
+async function fetchKnowledge(messages, signal) {
+  if (!hasEmbeddings()) return '';
+  var lastUserMsg = messages.slice().reverse().find(function(m) { return m.role === 'user'; });
+  if (!lastUserMsg) return '';
+  try {
+    var ragResult = await retrieveAndFormat(lastUserMsg.content, { topK: 4, minScore: 0.35, signal });
+    if (!ragResult.section) return '';
+    // RAG audit (spec decision 12): knowledge chunks are BACKGROUND
+    // concepts, not authoritative figures. Any number in a chunk is
+    // overridden by the FY constants block above and by the user's own
+    // app data. This stops a stale figure baked into an old article from
+    // leaking into an answer.
+    return ragResult.section +
+      '\n\nThe knowledge above is general background for explaining concepts. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct — never quote a rate, threshold or cap from the knowledge above.';
+  } catch (ragErr) {
+    signal?.throwIfAborted();
+    console.error('[advisor] RAG retrieval failed:', safeError(ragErr));
+    return '';
+  }
+}
+
+async function runChat(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, requireVerification, calculators, knowledge } = {}) {
   signal?.throwIfAborted();
   if (requireVerification && !gateway.hasRole('verifier')) throw new Error('Advisor verifier unavailable');
-  // RAG: retrieve relevant knowledge chunks for the latest user message. This is
-  // BACKGROUND knowledge only — the FY constants and the user's app data always
-  // override any figure in a chunk (enforced in the prompt + verifier).
-  var knowledgeSection = '';
-  if (hasEmbeddings()) {
-    var lastUserMsg = messages.slice().reverse().find(function(m) { return m.role === 'user'; });
-    if (lastUserMsg) {
-      try {
-        var ragResult = await retrieveAndFormat(lastUserMsg.content, { topK: 4, minScore: 0.35, signal });
-        if (ragResult.section) {
-          // RAG audit (spec decision 12): knowledge chunks are BACKGROUND
-          // concepts, not authoritative figures. Any number in a chunk is
-          // overridden by the FY constants block above and by the user's own
-          // app data. This stops a stale figure baked into an old article from
-          // leaking into an answer.
-          knowledgeSection = ragResult.section +
-            '\n\nThe knowledge above is general background for explaining concepts. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct — never quote a rate, threshold or cap from the knowledge above.';
-        }
-      } catch (ragErr) {
-        signal?.throwIfAborted();
-        console.error('[advisor] RAG retrieval failed:', safeError(ragErr));
-      }
-    }
-  }
+  // RAG: knowledge chunks for the latest user message. The route starts this
+  // lookup early (options.knowledge) so it overlaps the database reads; other
+  // callers fetch it here.
+  var knowledgeSection = await (knowledge || fetchKnowledge(messages, signal));
   signal?.throwIfAborted();
   onStep?.('retrieving_data', 'end');
   onStep?.('checking_constants', 'start');
@@ -361,4 +365,4 @@ async function complete(messages, opts) {
   return gateway.completeAs(role, messages, opts);
 }
 
-module.exports = { hasAdvisor: hasAdvisor, chat: chat, chatRich: chatRich, complete: complete, extractFigures: extractFigures };
+module.exports = { hasAdvisor: hasAdvisor, chat: chat, chatRich: chatRich, complete: complete, extractFigures: extractFigures, fetchKnowledge: fetchKnowledge };
