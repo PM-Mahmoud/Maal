@@ -125,7 +125,10 @@ export function ForecastTable({ projection, onInfo }: { projection: Projection; 
   const rows = projection.rows;
   const head = (r: Row) => (r.t === 0 ? "Today" : `Age ${r.age}`);
   const cell = (v: number, i: number) => <td key={i} className="fc-num mh-amount" data-neg={v < 0 || undefined} data-extra={i > 1 || undefined}>{aud(v)}</td>;
-  const hasSuperPension = rows.some((r) => r.phase === "retired" && r.assets.super > 0);
+  // Only super up to the transfer balance cap moves into the retirement phase;
+  // the engine reports that part, and the rest stays in accumulation.
+  const pensionOf = (r: Row) => (r.phase === "retired" ? Math.min(r.assets.super, Math.max(0, r.superRetirementPhase ?? 0)) : 0);
+  const hasSuperPension = rows.some((r) => pensionOf(r) > 0);
   return (
     <section className="mh-card fc-card" aria-labelledby="fc-table">
       <div className="fc-card-head">
@@ -160,8 +163,8 @@ export function ForecastTable({ projection, onInfo }: { projection: Projection; 
                 </tr>
                 {open.super && (
                   <>
-                    <tr className="fc-sub2"><th scope="row">Accumulation</th>{rows.map((r, i) => cell(r.phase === "retired" ? 0 : r.assets.super, i))}</tr>
-                    {hasSuperPension && <tr className="fc-sub2"><th scope="row">Pension</th>{rows.map((r, i) => cell(r.phase === "retired" ? r.assets.super : 0, i))}</tr>}
+                    <tr className="fc-sub2"><th scope="row">Accumulation</th>{rows.map((r, i) => cell(r.assets.super - pensionOf(r), i))}</tr>
+                    {hasSuperPension && <tr className="fc-sub2"><th scope="row">Pension</th>{rows.map((r, i) => cell(pensionOf(r), i))}</tr>}
                   </>
                 )}
                 <tr className="fc-sub"><th scope="row">Property</th>{rows.map((r, i) => cell(r.assets.property, i))}</tr>

@@ -339,3 +339,36 @@ test('transfer balance cap: only up to the cap moves into the retirement phase',
   assert.ok(Math.abs((big.assets.super - capped.assets.super) - 900_000 * (1 + rTaxed)) <= 2,
     `difference ${big.assets.super - capped.assets.super}`);
 });
+
+test('standard deduction comes off work income only, never rent', () => {
+  const { computeIncomeTax } = require('../lib/au-constants');
+  const rent = [{ id: 'r', type: 'custom', direction: 'income', frequency: 'yearly', amount: 100000, year: 2027 }];
+  // A retiree with $100,000 of rent: no work income, so no deduction.
+  const retiree = engine.project({ asOf: AS_OF, age: 70, balances: { cash: 0 }, settings: { ...retiredSettings(0), retirementAge: 66 }, events: rent }, QUIET).rows[1];
+  assert.equal(retiree.cashflow.tax, computeIncomeTax(100000, AS_OF, { standardDeduction: false }).totalTax);
+  // A worker on $500 of pay and $100,000 of rent gets $500 off, not $1,000.
+  const worker = engine.project(base({ balances: { cash: 0, hecs: 0 }, settings: { annualIncome: 500, incomeGrowthPct: 0, inflationPct: 0, monthlyExpenses: 100, retirementAge: 67, lifeExpectancy: 92 }, events: rent }), QUIET).rows[1];
+  assert.equal(worker.liabilities.hecs, 0);
+  assert.equal(worker.cashflow.tax, computeIncomeTax(100500 - 500, AS_OF, { standardDeduction: false }).totalTax);
+});
+
+test('a Pay down debt plan never credits a HELP repayment the projection did not charge', () => {
+  const debts = [{ key: 'hecs', label: 'HECS-HELP', kind: 'hecs', balance: 1000 }];
+  const settings = { annualIncome: 70000, incomeGrowthPct: 0, inflationPct: 0, monthlyExpenses: 3000, retirementAge: 67, lifeExpectancy: 92 };
+  const run = (events) => engine.project(base({ balances: { cash: 20000, hecs: 1000 }, debts, settings, events }), QUIET).rows[1];
+  const without = run([]);
+  const withPlan = run([{ id: 'p', type: 'pay_down_debt', year: 2027, extraMonthly: 1, include: ['hecs'] }]);
+  // The extra $12 a year is the only extra cash paid, so HELP falls by at most $12 more.
+  assert.ok(without.liabilities.hecs - withPlan.liabilities.hecs <= 12 + 1,
+    `HELP ${without.liabilities.hecs} → ${withPlan.liabilities.hecs}`);
+});
+
+test('the forecast table splits retired super into pension and accumulation, in future dollars too', () => {
+  const run = (realDollars) => engine.project({ asOf: AS_OF, age: 66, balances: { cash: 0, super: 3_000_000 }, settings: { ...retiredSettings(0), retirementAge: 66, realDollars } }, QUIET).rows[1];
+  const real = run(true);
+  const future = run(false);
+  assert.ok(real.superRetirementPhase > 0 && real.superRetirementPhase < real.assets.super);
+  const f = 1 + ctx.forecast.assumptions.inflation;
+  assert.ok(Math.abs(future.superRetirementPhase - real.superRetirementPhase * f) <= 1,
+    `future ${future.superRetirementPhase} vs real ${real.superRetirementPhase}`);
+});
