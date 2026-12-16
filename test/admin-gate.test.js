@@ -34,6 +34,14 @@ test('ADMIN_ALLOWED_IPS lets only listed IPs reach /admin', () => {
   assert.equal(run(gate, { path: '/', ip: '192.0.2.1' }), 'next');
 });
 
+test('upper- or mixed-case admin paths are gated too', () => {
+  const gate = createAdminGate({ ADMIN_HOST: 'admin.hellomaal.com', ADMIN_ALLOWED_IPS: '203.0.113.5' });
+  for (const p of ['/ADMIN', '/Admin/login', '/aDmIn/operations']) {
+    assert.equal(run(gate, { path: p, hostname: 'hellomaal.com' }), 404, p);
+    assert.equal(run(gate, { path: p, hostname: 'admin.hellomaal.com', ip: '192.0.2.1' }), 404, p);
+  }
+});
+
 test('the gate is mounted before the admin routes', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const gateAt = server.indexOf("require('./lib/admin-gate').createAdminGate()");
