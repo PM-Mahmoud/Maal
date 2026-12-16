@@ -262,7 +262,7 @@ test('withSecurityAttempt serialises per account with an advisory lock, not a us
   const real = pool.connect;
   const statements = [];
   pool.connect = async () => ({
-    query: async (sql, params) => { statements.push({ sql: String(sql), params }); return { rows: [{ two_factor_enabled: false, password_hash: null, otp_locked_until: null }], rowCount: 1 }; },
+    query: async (sql, params) => { statements.push({ sql: String(sql), params }); return { rows: [{ acquired: true, two_factor_enabled: false, password_hash: null, otp_locked_until: null }], rowCount: 1 }; },
     release() {},
   });
   try {
@@ -270,12 +270,32 @@ test('withSecurityAttempt serialises per account with an advisory lock, not a us
     assert.strictEqual(outcome, 'success');
   } finally { pool.connect = real; }
   const sqls = statements.map((s) => s.sql);
-  assert.ok(sqls.some((q) => /pg_advisory_xact_lock/.test(q)), 'takes an advisory transaction lock');
+  assert.ok(sqls.some((q) => /pg_try_advisory_xact_lock/.test(q)), 'takes an advisory transaction lock without waiting');
   assert.ok(!sqls.some((q) => /FOR (NO KEY )?UPDATE/i.test(q)), 'never row-locks users');
-  const lockAt = sqls.findIndex((q) => /pg_advisory_xact_lock/.test(q));
+  const lockAt = sqls.findIndex((q) => /pg_try_advisory_xact_lock/.test(q));
   const readAt = sqls.findIndex((q) => /FROM users WHERE id/.test(q));
   assert.ok(lockAt >= 0 && lockAt < readAt, 'lock is taken before the account is read');
   assert.deepStrictEqual(statements[lockAt].params, [7]);
+});
+
+test('withSecurityAttempt refuses a second attempt on the same account instead of queueing it', async () => {
+  const pool = require('../db/pool');
+  const real = pool.connect;
+  const statements = [];
+  let released = false;
+  pool.connect = async () => ({
+    query: async (sql) => { statements.push(String(sql)); return { rows: [{ acquired: false }], rowCount: 1 }; },
+    release() { released = true; },
+  });
+  let verified = false;
+  try {
+    const outcome = await require('../db/users').withSecurityAttempt(7, async () => { verified = true; return 'success'; });
+    assert.strictEqual(outcome, 'busy');
+  } finally { pool.connect = real; }
+  assert.strictEqual(verified, false, 'the credential is never checked');
+  assert.ok(!statements.some((q) => /FROM users WHERE id/.test(q)), 'the account is not read');
+  assert.ok(!statements.some((q) => /otp_attempts/.test(q)), 'the attempt is not counted');
+  assert.ok(statements.includes('ROLLBACK') && released, 'the connection is returned at once');
 });
 
 (async () => {

@@ -48,35 +48,26 @@ async function main() {
       return 'wrong';
     });
     await Promise.race([entered, fifth]);
+    // A second attempt on the same account is refused at once rather than
+    // queued, so it never holds a pool connection while it waits.
     let passwordCompared = false;
-    const queued = users.withSecurityAttempt(1, async (_user, locked, tx) => {
-      if (locked) return 'locked';
-      passwordCompared = true;
-      await tx.setTwoFactor(false);
-      return 'success';
-    });
-    let blocked = false;
     try {
-      for (let i = 0; i < 100 && !blocked; i++) {
-        const { rows: [status] } = await admin.query(
-          `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-                          WHERE application_name = $1 AND wait_event_type = 'Lock') AS blocked`,
-          [schema]
-        );
-        blocked = status.blocked;
-        if (!blocked) await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      assert.equal(await users.withSecurityAttempt(1, async () => {
+        passwordCompared = true;
+        return 'success';
+      }), 'busy');
       assert.equal(await users.withSecurityAttempt(2, async (_user, locked, tx) => {
         assert.equal(locked, false);
         await tx.setTwoFactor(false);
         return 'success';
-      }), 'success', 'the fifth attempt can still succeed on another account');
+      }), 'success', 'another account can still proceed');
     } finally {
       release();
     }
-    assert.deepEqual(await Promise.all([fifth, queued]), ['newly_locked', 'locked']);
-    assert.equal(blocked, true, 'a separate backend waited on the account lock');
+    assert.equal(await fifth, 'newly_locked');
     assert.equal(passwordCompared, false);
+    assert.equal(await users.withSecurityAttempt(1, async (_user, locked) => (locked ? 'locked' : 'success')), 'locked',
+      'the next attempt sees the lockout the fifth committed');
     const { rows } = await pool.query('SELECT * FROM users ORDER BY id');
     assert.equal(rows[0].two_factor_enabled, true);
     assert.equal(rows[0].otp_attempts, 5);

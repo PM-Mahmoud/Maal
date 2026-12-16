@@ -153,6 +153,7 @@ function createAccountSecurityRouter({
         return 'success';
       });
       if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
+      if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
       if (outcome === 'wrong' || outcome === 'newly_locked') {
         securityEvents.record(req, 'two_factor_change_failed', { userId });
       }
@@ -183,6 +184,7 @@ function createAccountSecurityRouter({
         return 'success';
       });
       if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
+      if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
       if (outcome === 'already_off') return res.status(409).json({ error: 'Two-factor authentication is already off.' });
       if (outcome === 'no_password') return res.status(400).json({ error: 'Your account signs in without a password — we’ll email you a code instead.', code: 'code_required' });
       if (outcome === 'wrong' || outcome === 'newly_locked') {
@@ -228,6 +230,7 @@ function createAccountSecurityRouter({
         return 'success';
       });
       if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
+      if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
       if (outcome === 'no_password') return res.status(400).json({ error: 'You sign in with Google, so there’s no HelloMaal password to change.', code: 'no_password' });
       if (outcome === 'wrong' || outcome === 'newly_locked') {
         securityEvents.record(req, 'password_change_failed', { userId });

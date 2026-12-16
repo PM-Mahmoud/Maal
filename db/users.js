@@ -391,14 +391,23 @@ async function getOtpLockStatus(userId) {
 }
 
 // Hold a per-account advisory lock from admission through verification and its outcome.
-// Waiting requests see the committed credential, setting and failure count.
+// A second attempt on the same account while one is running is refused ('busy')
+// rather than queued: a queued request would hold a pool connection while it
+// waits, and a handful of parallel requests could then starve the whole app.
 async function withSecurityAttempt(userId, verify) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     // Serialise per account with an advisory lock rather than a row lock on
     // users; the plain read below then sees whatever the previous holder committed.
-    await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('account-security:' || $1::text, 0))`, [userId]);
+    const { rows: [lock] } = await client.query(
+      `SELECT pg_try_advisory_xact_lock(hashtextextended('account-security:' || $1::text, 0)) AS acquired`,
+      [userId]
+    );
+    if (!lock || !lock.acquired) {
+      await client.query('ROLLBACK');
+      return 'busy';
+    }
     const { rows: [user] } = await client.query(
       `SELECT two_factor_enabled, password_hash, otp_locked_until FROM users WHERE id = $1`,
       [userId]
