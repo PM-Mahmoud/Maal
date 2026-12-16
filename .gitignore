@@ -12,6 +12,7 @@ npm-debug.log*
 !package.json
 !package-lock.json
 !evals/*.json
+!evals/code-review/cases.json
 !shared/au-constants.json
 !shared/institutions.json
 !client/tsconfig.json
