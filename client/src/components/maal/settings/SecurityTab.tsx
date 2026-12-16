@@ -18,6 +18,7 @@ import { Card, ConfirmDialog, LoadError, TextField } from "./ui";
 // Same rules as sign-up (lib/password-rules.js), in the Figma order.
 const RULES = [
   { label: "8 to 64 characters", test: (v: string) => v.length >= 8 && v.length <= 64 },
+  { label: "At most 72 UTF-8 bytes", test: (v: string) => new TextEncoder().encode(v).length <= 72 },
   { label: "One uppercase and one lowercase letter", test: (v: string) => /[A-Z]/.test(v) && /[a-z]/.test(v) },
   { label: "One number", test: (v: string) => /\d/.test(v) },
   { label: "One special character", test: (v: string) => /[^A-Za-z0-9]/.test(v) },

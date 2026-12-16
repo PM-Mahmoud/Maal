@@ -12,12 +12,29 @@ const tools = [{
   parameters: { type: 'object', properties: {}, additionalProperties: false },
 }];
 
+// Scan backwards instead of retrying a regex match at each punctuation mark.
+function stripTrailingPunctuation(text) {
+  let end = text.length;
+  while (end > 0 && '.!?'.includes(text[end - 1])) end--;
+  return text.slice(0, end);
+}
+
 function watchPrompt(message) {
   if (typeof message !== 'string') return null;
   const text = message.trim().replace(/^(?:(?:can|could|would) you\s+|please\s+)/i, '');
-  const match = /^(?:\/watch\b\s*[:–-]?\s*([\s\S]*)|watch\s+for\s+([\s\S]+)|watch\s+([\s\S]+?)\s+for me)[.!?]*$/i.exec(text);
-  if (!match) return null;
-  const prompt = (match[1] ?? match[2] ?? match[3] ?? '').trim().replace(/[.!?]+$/, '').trim();
+  const prefix = /^(?:\/watch\b\s*[:–-]?|watch\s+for\s)/i.exec(text);
+  let rawPrompt;
+  if (prefix) {
+    rawPrompt = text.slice(prefix[0].length);
+  } else {
+    const start = /^watch\s/i.exec(text)?.[0].length;
+    if (!start) return null;
+    const command = stripTrailingPunctuation(text);
+    const end = command.length - ' for me'.length;
+    if (end <= start || !/^\sfor me$/i.test(command.slice(end))) return null;
+    rawPrompt = command.slice(start, end);
+  }
+  const prompt = stripTrailingPunctuation(rawPrompt.trim()).trimEnd();
   if (/^(?:this|that|it)$/i.test(prompt) || prompt.length > 600) return '';
   return prompt;
 }

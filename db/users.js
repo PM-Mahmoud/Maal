@@ -156,22 +156,52 @@ module.exports = {
 //
 // HEL-291: a code row can also carry the password chosen at signup
 // (`pending_password_hash`). That password is NOT written to users.password_hash
-// until the very code issued for that signup is redeemed, from any browser.
+// until the very code issued for that signup is redeemed BY THE BROWSER THAT
+// CHOSE IT: the row also holds `pending_binding_hash`, the HMAC of a random
+// value kept in that browser's session. Redeeming the code anywhere else still
+// verifies the email, but activates no password, so a stranger who submits a
+// signup for someone else's address can never have their password activated by
+// the owner entering the emailed code.
 // Any other code issued for the account (sign-in code, a later signup that
 // replaces it, a resend from an unrelated session) overwrites the row, so the
 // pending password goes with the code it was issued with.
 //   opts.pendingPasswordHash: bcrypt hash to hold until this code is redeemed.
-//   opts.keepPending: resend of the same signup code, keep the existing hash.
-async function setOtp(userId, code, expiresAt, { pendingPasswordHash = null, keepPending = false } = {}) {
-  await pool.query(
-    `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at, pending_password_hash)
-     VALUES ($1, $2, $3, NOW(), $4)
+//   opts.pendingBindingHash: lib/otp-hash hashSignupBinding() of the signup
+//     browser's session value. Without it the pending password cannot activate.
+//   opts.keepPending: resend of the same signup code, keep the existing hash
+//     and its browser binding.
+//   opts.purpose: how the code was issued. 'signup' is ONLY for a code written
+//     by requestSignup that carries that signup's pending password; every other
+//     code is 'login', 'settings' or 'verify' (verification, no pending password).
+//   opts.protectNonSignup: leave a live (unexpired) code alone unless its purpose
+//     is exactly 'signup'. NULL (legacy) rows are protected too. Used by signup.
+//   opts.resend: a resend of the existing code. The existing purpose is kept
+//     (never relabelled as 'signup'); a 'signup' row whose pending password this
+//     resend does not keep becomes 'verify'. With no existing row, `purpose` is used.
+// Returns true when the code was written, false when a protected live code was
+// left untouched. All decided in one statement.
+async function setOtp(userId, code, expiresAt, {
+  pendingPasswordHash = null, pendingBindingHash = null, keepPending = false, purpose = null,
+  protectNonSignup = false, resend = false,
+} = {}) {
+  const result = await pool.query(
+    `INSERT INTO user_otp_codes (user_id, code_hash, expires_at, created_at, pending_password_hash, purpose, pending_binding_hash)
+     VALUES ($1, $2, $3, NOW(), $4, $6, $9)
      ON CONFLICT (user_id) DO UPDATE SET
        code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, created_at = NOW(),
        pending_password_hash = CASE WHEN $5::boolean THEN user_otp_codes.pending_password_hash
-                                    ELSE EXCLUDED.pending_password_hash END`,
-    [userId, hashOtp(code), expiresAt, keepPending ? null : pendingPasswordHash, !!keepPending]
+                                    ELSE EXCLUDED.pending_password_hash END,
+       pending_binding_hash = CASE WHEN $5::boolean THEN user_otp_codes.pending_binding_hash
+                                   ELSE EXCLUDED.pending_binding_hash END,
+       purpose = CASE WHEN NOT $8::boolean THEN EXCLUDED.purpose
+                      WHEN user_otp_codes.purpose = 'signup' AND NOT $5::boolean THEN 'verify'
+                      ELSE user_otp_codes.purpose END
+     WHERE NOT ($7::boolean AND user_otp_codes.expires_at > NOW()
+                AND user_otp_codes.purpose IS DISTINCT FROM 'signup')`,
+    [userId, hashOtp(code), expiresAt, keepPending ? null : pendingPasswordHash, !!keepPending, purpose, !!protectNonSignup, !!resend,
+      keepPending || !pendingPasswordHash ? null : pendingBindingHash]
   );
+  return result.rowCount === 1;
 }
 
 // Atomic single-use redemption: ONE statement deletes the live code and applies
@@ -181,24 +211,30 @@ async function setOtp(userId, code, expiresAt, { pendingPasswordHash = null, kee
 //     verification or password activation happens.
 //   opts.passwordUserId: the user id that has just passed the password step
 //     (2FA sign-in). A 2FA account's code is burned but not honoured otherwise.
+//   opts.bindingHash: hashSignupBinding() of the value in the redeeming
+//     browser's session, when it has one for this address.
 // Returns null (no live matching code), { twoFactorBlocked: true } (code burned,
 // 2FA account without a password step) or
 // { user: { id, email, name, email_verified, two_factor_enabled } }.
-// An unverified account's email is marked verified and its password becomes
-// the pending one carried by this code (NULL for any other kind of code, which
-// discards a password nobody has proved they own).
-async function consumeOtp(email, code, { scopeUserId = null, passwordUserId = null } = {}) {
+// An unverified account's email is marked verified. Its password becomes the
+// pending one carried by this code only when opts.bindingHash matches the
+// code's pending_binding_hash; otherwise it is NULL (another browser, another
+// kind of code, or a row written before the binding existed), which discards a
+// password the redeemer has not shown they chose.
+async function consumeOtp(email, code, { scopeUserId = null, passwordUserId = null, bindingHash = null } = {}) {
   const { rows } = await pool.query(
     `WITH consumed AS (
        DELETE FROM user_otp_codes o
        USING users u
        WHERE o.user_id = u.id AND u.email = $1 AND o.code_hash = $2 AND o.expires_at > NOW()
          AND ($3::bigint IS NULL OR u.id = $3::bigint)
-       RETURNING o.user_id, o.pending_password_hash
+       RETURNING o.user_id, o.pending_password_hash, o.pending_binding_hash
      ), upd AS (
        UPDATE users SET
-         password_hash = CASE WHEN users.email_verified OR $3::bigint IS NOT NULL
-                              THEN users.password_hash ELSE consumed.pending_password_hash END,
+         password_hash = CASE WHEN users.email_verified OR $3::bigint IS NOT NULL THEN users.password_hash
+                              WHEN consumed.pending_binding_hash IS NOT NULL
+                                   AND consumed.pending_binding_hash = $5::text THEN consumed.pending_password_hash
+                              ELSE NULL END,
          email_verified = users.email_verified OR $3::bigint IS NULL,
          verify_token = NULL, verify_token_exp = NULL, otp_code = NULL, otp_expires_at = NULL,
          updated_at = NOW()
@@ -209,7 +245,7 @@ async function consumeOtp(email, code, { scopeUserId = null, passwordUserId = nu
      )
      SELECT c.user_id AS consumed_user_id, upd.id, upd.email, upd.name, upd.email_verified, upd.two_factor_enabled
      FROM consumed c LEFT JOIN upd ON upd.id = c.user_id`,
-    [email, hashOtp(code), scopeUserId, passwordUserId]
+    [email, hashOtp(code), scopeUserId, passwordUserId, bindingHash]
   );
   const row = rows[0];
   if (!row) return null;

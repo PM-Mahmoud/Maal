@@ -301,10 +301,11 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
               <div className="bg-fact"><dt>Savings target</dt><dd>{target.pctOfIncome !== null && <span className="bg-pct">{Math.round(target.pctOfIncome)}%</span>}<span className="mh-amount" data-tone={target.savings < 0 ? "bad" : undefined}>{aud(target.savings)}</span></dd></div>
               {target.savings > 0 && (
                 <div className="bg-goals">
-                  <div className="bg-goals-head">
+                  <dt className="bg-goals-head">
                     <span>Split across goals</span>
                     <Link to="/app/goals" className="sp-link">Plan in Goals<ChevronRight aria-hidden /></Link>
-                  </div>
+                  </dt>
+                  <dd className="bg-goals-body">
                   <div className="bg-goalbar" aria-hidden>
                     {split.parts.filter((p) => p.amount > 0).map((p, i) => (
                       <i key={String(p.id)} style={{ flexGrow: p.amount, background: goalColours[i % goalColours.length] }} />
@@ -319,6 +320,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
                           <span className="mh-amount">{aud(split.unassigned)}</span> unassigned
                         </>}
                   </p>
+                  </dd>
                 </div>
               )}
               <div className="bg-fact"><dt>Set monthly budget</dt><dd>{budgetPct !== null && <span className="bg-pct">{budgetPct}%</span>}<span className="mh-amount">{aud(budget)}</span></dd></div>

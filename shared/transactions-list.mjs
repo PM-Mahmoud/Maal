@@ -503,7 +503,8 @@ export function statementColumns(cells, hasHeader) {
 /** Signed AUD values including thousands separators, parentheses and statement DR/CR suffixes. */
 function statementAmount(raw) {
   const cell = String(raw ?? "").trim();
-  const match = /^(\()?\s*([+-])?\s*(?:AUD\s*|\$\s*)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*(?:(DR|CR)|(\)))?$/i.exec(cell);
+  // Only consume a second whitespace run when an explicit sign separates it.
+  const match = /^(\()?\s*(?:([+-])\s*)?(?:AUD\s*|\$\s*)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*(?:(DR|CR)|(\)))?$/i.exec(cell);
   if (!match) return null;
   const [, open, sign, whole, fraction = "", direction, close] = match;
   if (Boolean(open) !== Boolean(close) || (open && sign) || (sign && direction)) return null;

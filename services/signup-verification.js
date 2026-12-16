@@ -1,6 +1,6 @@
 'use strict';
 
-const { randomInt } = require('node:crypto');
+const { randomInt, randomBytes } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { findUserByEmail, setOtp } = require('../db/users');
 const waitlist = require('./waitlist-access');
@@ -8,6 +8,7 @@ const { sendOtpEmail } = require('./auth-otp-email');
 const { sendEmail } = require('./email');
 const { existingAccountEmail } = require('./auth-emails');
 const { safeError } = require('../lib/safe-log');
+const { hashSignupBinding } = require('../lib/otp-hash');
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 
@@ -16,6 +17,9 @@ async function requestSignup(req, { email, name, password }) {
   if (!access) return false;
 
   const passwordHash = password == null ? null : await bcrypt.hash(password, 12);
+  // HEL-291: the pending password can only be activated from this browser. The
+  // random value lives in this session; the code row stores only its HMAC.
+  const binding = passwordHash ? randomBytes(32).toString('hex') : null;
   let user = await findUserByEmail(email);
   if (!user) {
     let created = false;
@@ -40,14 +44,34 @@ async function requestSignup(req, { email, name, password }) {
     const code = String(randomInt(100000, 1000000));
     // A repeat signup for a still-unverified address replaces both the code and
     // the pending password (null for a passwordless signup).
-    await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS), { pendingPasswordHash: passwordHash });
-    await sendOtpEmail(email, user.name, code);
+    // HEL-291: a signed-out signup must never displace any live code that is not a
+    // password-carrying signup code (a sign-in code the owner just asked for,
+    // a verification code, a legacy row) with one carrying a pending password. In that case
+    // nothing is written or emailed; the response below is unchanged.
+    const written = await setOtp(user.id, code, new Date(Date.now() + OTP_TTL_MS), {
+      pendingPasswordHash: passwordHash, pendingBindingHash: binding ? hashSignupBinding(binding) : null,
+      purpose: passwordHash ? 'signup' : 'verify', protectNonSignup: true,
+    });
+    if (written) await sendOtpEmail(email, user.name, code);
   }
 
   req.session.pendingEmail = email;
   req.session.otpPurpose = 'signup';
+  // Set (or cleared) on every path, so the session looks the same whether or
+  // not a code was written.
+  if (binding) req.session.signupBinding = { email, value: binding };
+  else delete req.session.signupBinding;
   delete req.session.postLoginRedirect;
   return true;
 }
 
-module.exports = { requestSignup };
+// The HMAC to present at redemption: only for the address this browser signed
+// up with. Null for every other browser.
+function signupBindingHash(session, email) {
+  const held = session && session.signupBinding;
+  if (!held || typeof held.value !== 'string' || typeof held.email !== 'string') return null;
+  if (held.email.toLowerCase() !== String(email || '').toLowerCase()) return null;
+  return hashSignupBinding(held.value);
+}
+
+module.exports = { requestSignup, signupBindingHash };
