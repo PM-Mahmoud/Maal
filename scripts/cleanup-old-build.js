@@ -63,33 +63,9 @@ const STEPS = [
   { key: 'account_snapshots', label: 'Daily per-account snapshots', table: 'account_net_worth_snapshots', where: 'TRUE' },
 ];
 
+const { KEEP, resetTables: everythingTables, emptyTables, ident } = require('../lib/data-reset');
+
 const CONFIRM = 'delete-old-build-data';
-
-// Kept by --everything: identity, sign-in, security, plan and usage, consents,
-// feedback and audit trails. Everything else with a user_id is financial or
-// app content and is removed.
-const KEEP = new Set([
-  'users', 'session', 'user_otp_codes', 'otp_failure_events', 'security_events',
-  'api_tokens', 'training_consents', 'usage_counters', 'feedback', 'partner_audit_events',
-  'partner_consents', 'partner_usage_events', 'roadmap_items', 'roadmap_votes', 'household_members',
-  'webhooks', 'webhook_deliveries', 'background_jobs', 'account_settings', 'notification_preferences',
-  'referrals', 'referral_codes', 'referral_rewards', 'user_trials', 'trials', 'waitlist', 'waitlist_emails',
-  'stripe_events', 'stripe_webhook_events', 'account_unlock_tokens', 'access_grants', 'households',
-  'household_invites', 'activity_ledger', 'operational_alerts', '_migrations',
-]);
-
-const ident = (t) => `"${String(t).replace(/"/g, '""')}"`;
-
-/** Tables --everything empties: every public table with a user_id column, minus KEEP. */
-async function everythingTables(db) {
-  const { rows } = await db.query(
-    `SELECT DISTINCT c.table_name FROM information_schema.columns c
-       JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-      WHERE c.table_schema = 'public' AND c.column_name = 'user_id' AND t.table_type = 'BASE TABLE'
-      ORDER BY c.table_name`
-  );
-  return rows.map((r) => r.table_name).filter((t) => !KEEP.has(t));
-}
 
 async function tableExists(db, table) {
   const { rows } = await db.query('SELECT to_regclass($1) AS t', [`public.${table}`]);
@@ -107,9 +83,9 @@ async function run(db, { apply = false, everything = false } = {}) {
   const out = [];
   if (apply) {
     await db.query('BEGIN');
-    // Lets the protected audit tables be emptied in this transaction only
-    // (migration 1766500000000_erasure_trigger_bypass).
-    await db.query("SELECT set_config('hellomaal.erasure_user', '*', true)");
+    // Lets the protected audit tables be emptied in this transaction only,
+    // and logs it (migration 1766600000000_erasure_dedicated_function).
+    await db.query('SELECT hellomaal_begin_erasure(NULL)');
   }
   try {
     for (const s of STEPS) {
@@ -132,23 +108,7 @@ async function run(db, { apply = false, everything = false } = {}) {
           out.push({ key: `all_${t}`, label: `All rows in ${t}`, count: n });
         }
       } else {
-        while (pending.length) {
-          const failed = [];
-          for (const t of pending) {
-            await db.query('SAVEPOINT cleanup_table');
-            try {
-              const n = (await db.query(`DELETE FROM ${ident(t)}`)).rowCount;
-              await db.query('RELEASE SAVEPOINT cleanup_table');
-              out.push({ key: `all_${t}`, label: `All rows in ${t}`, count: n });
-            } catch (error) {
-              await db.query('ROLLBACK TO SAVEPOINT cleanup_table');
-              if (error.code !== '23503') throw error; // only a foreign key wait is retried
-              failed.push(t);
-            }
-          }
-          if (failed.length === pending.length) throw new Error(`Could not empty: ${failed.join(', ')}`);
-          pending = failed;
-        }
+        for (const r of await emptyTables(db, pending)) out.push({ key: `all_${r.table}`, label: `All rows in ${r.table}`, count: r.count });
       }
     }
     if (apply) await db.query('COMMIT');

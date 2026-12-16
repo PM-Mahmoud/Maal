@@ -36,12 +36,12 @@ The build runs pending database migrations and builds the React client and its r
 | `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use either bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
 | `EXA_API_KEY` | Web grounding for research and radar when enabled |
-| `AGNOST_PROJECT_ID` | Advisor analytics in Agnost. Unset = off. Sends metadata only, including keyed hashes for member and conversation IDs. No message or reply text is sent |
-| `AGNOST_ID_KEY` | Optional. Key for the hashed Agnost ids; defaults to one derived from `SESSION_SECRET` (rotating either changes the ids) |
+| `ADVISOR_ANALYTICS_PROJECT_ID` | Advisor analytics project ID (vendor named in the private Operating Manual). Unset = off. Member and conversation IDs are keyed hashes. Message and reply text are sent de-identified, and only for members who opted in to AI improvement and have no bank data (reply text is also withheld when Vault documents were used); everyone else is metadata only |
+| `ADVISOR_ANALYTICS_ID_KEY` | Optional. Key for the hashed analytics ids; defaults to one derived from `SESSION_SECRET` (rotating either changes the ids) |
 | `NODE_OPTIONS` | `--max-old-space-size=1536` on a 2 GB instance (about 75% of RAM). Without it Node caps its heap near 1 GB whatever the plan size. `npm start` passes the same flag |
 | `MEMORY_WATCHDOG_MB` | Optional. Heap size that triggers the `[memory]` log of in-flight request paths; default 600 |
 | `VAULT_QUOTA_MB` | Optional. Total Vault storage per user in MB; default 500 |
-| `AGNOST_ENDPOINT` | Optional. Agnost API base, defaults to `https://api.agnost.ai` |
+| `ADVISOR_ANALYTICS_ENDPOINT` | Optional. Analytics API base; unset uses the SDK default. The three older vendor-named variables are still read as a fallback until Render is renamed |
 
 Set environment values in Render. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
 
