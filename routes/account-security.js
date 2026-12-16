@@ -149,11 +149,12 @@ function createAccountSecurityRouter({
       const outcome = await users.withSecurityAttempt(userId, async (_user, locked, tx) => {
         if (locked) return 'locked';
         if (!(await tx.consumeOtp(code))) return 'wrong';
-        await tx.setTwoFactor(enable);
+        if (!(await tx.setTwoFactor(enable))) return 'credentials_changed';
         return 'success';
       });
       if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
       if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
+      if (outcome === 'credentials_changed') return res.status(409).json({ error: 'Your password was changed somewhere else. Sign in again with your new password.', code: 'credentials_changed' });
       if (outcome === 'wrong' || outcome === 'newly_locked') {
         securityEvents.record(req, 'two_factor_change_failed', { userId });
       }
@@ -180,11 +181,12 @@ function createAccountSecurityRouter({
         if (!user.password_hash) return 'no_password';
         if (locked) return 'locked';
         if (!(await bcrypt.compare(password, user.password_hash))) return 'wrong';
-        await tx.setTwoFactor(false);
+        if (!(await tx.setTwoFactor(false))) return 'credentials_changed';
         return 'success';
       });
       if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
       if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
+      if (outcome === 'credentials_changed') return res.status(409).json({ error: 'Your password was changed somewhere else. Sign in again with your new password.', code: 'credentials_changed' });
       if (outcome === 'already_off') return res.status(409).json({ error: 'Two-factor authentication is already off.' });
       if (outcome === 'no_password') return res.status(400).json({ error: 'Your account signs in without a password — we’ll email you a code instead.', code: 'code_required' });
       if (outcome === 'wrong' || outcome === 'newly_locked') {

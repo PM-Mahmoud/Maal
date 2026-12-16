@@ -420,7 +420,13 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     }
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });
+      // A 2FA sign-in code can't outlive the password step it belongs to,
+      // so a resent code expires with that step rather than 10 minutes on.
+      let expiresAt = Date.now() + OTP_TTL;
+      if (user.two_factor_enabled && Number.isFinite(req.session.twoFactorApprovedAt)) {
+        expiresAt = Math.min(expiresAt, req.session.twoFactorApprovedAt + OTP_TTL);
+      }
+      await setOtp(user.id, otp, new Date(expiresAt), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });
       // HEL-235: resending must not clear failed guesses, or a stranger could
       // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp, resendingLoginCode ? 'login' : 'verify');
