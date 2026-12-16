@@ -276,6 +276,13 @@ test('settings: Medicare levy surcharge without hospital cover, personal super c
   const uncovered = engine.project(base({ settings: { ...s, privateHospitalCover: false } }), opts);
   assert.equal(engine.medicareLevySurcharge(130000, false, ctx), 130000 * 0.0125);
   assert.equal(engine.medicareLevySurcharge(100000, false, ctx), 0);
+  // Couples: the tier follows combined income against the family thresholds,
+  // and the member pays only on their own income.
+  const familyBase = ctx.privateHealth.mlsFamilyTiers[0].upTo;
+  assert.equal(engine.medicareLevySurcharge(familyBase - 20000, true, ctx, 10000), 0);
+  assert.ok(engine.medicareLevySurcharge(familyBase - 20000, true, ctx, 30000) > 0);
+  assert.equal(engine.medicareLevySurcharge(familyBase - 20000, true, ctx, 30000),
+    Math.round((familyBase - 20000) * ctx.privateHealth.mlsFamilyTiers[1].rate * 100) / 100);
   assert.ok(uncovered.rows[1].cashflow.tax - covered.rows[1].cashflow.tax >= 1600);
   const ncc = engine.project(base({ settings: { ...s, nonConcessional: 10000 } }), opts);
   assert.ok(ncc.rows[1].assets.super - covered.rows[1].assets.super > 9900);
@@ -287,6 +294,27 @@ test('settings: Medicare levy surcharge without hospital cover, personal super c
   assert.equal(nominal.rows[0].netWorth, covered.rows[0].netWorth);
   assert.equal(nominal.rows[10].netWorth, Math.round(covered.rows[10].netWorth * 1.025 ** 10) + (nominal.rows[10].netWorth - Math.round(covered.rows[10].netWorth * 1.025 ** 10)));
   assert.ok(Math.abs(nominal.rows[10].netWorth - covered.rows[10].netWorth * 1.025 ** 10) < 10);
+});
+
+test('Medicare levy surcharge: couples on one income footing, partner surcharge, single parents use family thresholds', () => {
+  const opts = { monteCarlo: false, suggestions: false };
+  // incomeGrowthPct equal to inflation keeps year 1 at today's salaries.
+  const row1 = (s) => {
+    const settings = { incomeGrowthPct: 2.5, monthlyExpenses: 3200, retirementAge: 67, lifeExpectancy: 92, ...s };
+    const covered = engine.project(base({ balances: { cash: 21000 }, settings }), opts).rows[1].cashflow;
+    const uncovered = engine.project(base({ balances: { cash: 21000 }, settings: { ...settings, privateHospitalCover: false } }), opts).rows[1].cashflow;
+    return { tax: uncovered.tax - covered.tax, income: covered.income - uncovered.income };
+  };
+  // Both taxable incomes (after the standard deduction) sum below the $210,000 family threshold.
+  assert.deepEqual(row1({ annualIncome: 106000, partner: true, partnerIncome: 105500 }), { tax: 0, income: 0 });
+  // Combined income above the top family tier: each person pays 1.5% of their own income,
+  // and the household take-home loses both surcharges.
+  const rich = row1({ annualIncome: 351000, partner: true, partnerIncome: 100000 });
+  const partnerTaxable = require('../lib/au-constants').computeIncomeTax(100000, ctx.date).taxableIncome;
+  const partnerMls = Math.round(partnerTaxable * 0.015 * 100) / 100;
+  assert.ok(Math.abs(rich.income - rich.tax - partnerMls) <= 1, `partner surcharge ${rich.income - rich.tax}`);
+  // A single parent with two dependent children: family threshold + $1,500 for the second child.
+  assert.deepEqual(row1({ annualIncome: 120000, dependants: 2 }), { tax: 0, income: 0 });
 });
 
 test('pension phase: minimum super drawdown moves money out of super and has a marker', () => {

@@ -336,6 +336,73 @@ async function main() {
     }), null);
   });
 
+  // ─── Azure reasoning deployments ────────────────────────────────────────────
+  console.log('\nazure reasoning deployments');
+
+  await test('gpt-5 family deployment: no temperature or max_tokens, low effort, headroom for reasoning', () => {
+    delete process.env.AZURE_OPENAI_REASONING_EFFORT;
+    const body = gateway._azureBodyForTests({ model: 'gpt-5.4-mini' }, [{ role: 'user', content: 'hi' }], { maxTokens: 700, temperature: 0.6 });
+    assert.strictEqual(body.temperature, undefined);
+    assert.strictEqual(body.max_tokens, undefined);
+    assert.strictEqual(body.max_completion_tokens, 700 + 2048);
+    assert.strictEqual(body.reasoning_effort, 'low');
+    for (const model of ['gpt-6-luna', 'gpt-6.1-sol']) {
+      assert.strictEqual(gateway._azureBodyForTests({ model }, [], { maxTokens: 10 }).reasoning_effort, 'low');
+    }
+  });
+
+  await test('gpt-4o-mini and gpt-5-chat keep temperature and max_tokens', () => {
+    delete process.env.AZURE_OPENAI_REASONING_EFFORT;
+    for (const model of ['gpt-4o-mini', 'gpt-5-chat']) {
+      const body = gateway._azureBodyForTests({ model }, [], { maxTokens: 300, temperature: 0 });
+      assert.strictEqual(body.max_tokens, 300);
+      assert.strictEqual(body.temperature, 0);
+      assert.strictEqual(body.reasoning_effort, undefined);
+    }
+  });
+
+  await test('AZURE_OPENAI_REASONING_EFFORT forces or turns off reasoning mode', () => {
+    try {
+      process.env.AZURE_OPENAI_REASONING_EFFORT = 'minimal';
+      assert.strictEqual(gateway._azureBodyForTests({ model: 'advisor-main' }, [], { maxTokens: 100 }).reasoning_effort, 'minimal');
+      process.env.AZURE_OPENAI_REASONING_EFFORT = 'off';
+      assert.strictEqual(gateway._azureBodyForTests({ model: 'gpt-5.4-mini' }, [], { maxTokens: 100 }).max_tokens, 100);
+    } finally { delete process.env.AZURE_OPENAI_REASONING_EFFORT; }
+  });
+
+  await test('Azure request for a reasoning deployment sends the reasoning body', async () => {
+    const saved = process.env.AZURE_OPENAI_DEPLOYMENT;
+    process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-5.4-mini';
+    let sent;
+    gateway._setFetchForTests(async (_url, init) => { sent = JSON.parse(init.body); return openaiReply('ok'); });
+    try {
+      assert.strictEqual(await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { maxTokens: 50 }), 'ok');
+      assert.strictEqual(sent.reasoning_effort, 'low');
+      assert.strictEqual(sent.temperature, undefined);
+    } finally {
+      process.env.AZURE_OPENAI_DEPLOYMENT = saved;
+      gateway._setFetchForTests(null);
+    }
+  });
+
+  await test('reasoning deployment that runs out of tokens with no answer falls through to the next provider', async () => {
+    const saved = process.env.AZURE_OPENAI_DEPLOYMENT;
+    process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-6-luna';
+    const urls = [];
+    gateway._setFetchForTests(async (url) => {
+      urls.push(url);
+      if (url.includes('azure.com')) return okJson({ choices: [{ finish_reason: 'length', message: { content: '' } }] });
+      return openaiReply('fallback answer');
+    });
+    try {
+      assert.strictEqual(await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { maxTokens: 50 }), 'fallback answer');
+      assert.ok(urls[0].includes('azure.com') && urls[1].includes('groq.com'));
+    } finally {
+      process.env.AZURE_OPENAI_DEPLOYMENT = saved;
+      gateway._setFetchForTests(null);
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

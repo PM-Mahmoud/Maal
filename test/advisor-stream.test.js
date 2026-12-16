@@ -322,3 +322,40 @@ test('an invalid watch tool result cannot write a watch', async () => {
     radarDb.createRadarIfUnderActiveLimit = original.create;
   }
 });
+
+test('a chat turn starts its data, memory and knowledge lookups together, not one after another', async () => {
+  const advisor = require('../services/advisor');
+  const patched = [
+    [require('../db/profiles'), 'getProfileByUserId', {}],
+    [require('../db/assets'), 'getAssetSummary', {}],
+    [require('../db/vault'), 'getReadableDocs', []],
+    [require('../db/transactions'), 'getCashFlowTransactions', []],
+    [require('../db/snapshots'), 'getSnapshots', []],
+    [require('../db/goals'), 'listGoals', []],
+    [memoryDb, 'getMemory', { content: '', last_merged_at: null }],
+    [memoryDb, 'getCustomInstructions', ''],
+    [advisor, 'fetchKnowledge', ''],
+  ];
+  const originals = patched.map(([mod, name]) => mod[name]);
+  const started = [];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  for (const [mod, name, value] of patched) {
+    mod[name] = async () => { started.push(name); await gate; return value; };
+  }
+  gateway._setFetchForTests(async (_url, opts) =>
+    completion(JSON.parse(opts.body).model === 'reasoner' ? 'Overlapped.' : '{"pass":true}'));
+  try {
+    const pending = ask();
+    const deadline = Date.now() + 2000;
+    while (started.length < patched.length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+    // Every lookup is in flight before any of them has returned.
+    assert.deepEqual([...started].sort(), patched.map(([, name]) => name).sort());
+    release();
+    const events = packets(await (await pending).text());
+    assert.deepEqual(events.at(-2), ['final', { reply: 'Overlapped.', widgets: [], followUps: [], citations: [] }]);
+  } finally {
+    release();
+    patched.forEach(([mod, name], i) => { mod[name] = originals[i]; });
+  }
+});

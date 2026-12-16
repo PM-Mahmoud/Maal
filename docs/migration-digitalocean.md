@@ -92,8 +92,10 @@ DO gives the app a URL like `maal-xxxxx.ondigitalocean.app`. Deploy, then check:
 
 - [ ] Deploy log: the `migrate` pre-deploy job succeeds (it should report no new
       migrations — Render already applied them).
-- [ ] `https://<temp-url>/health` → `"status":"healthy"`, `db: true`, and every
-      integration `true` that is `true` on Render today. A `false` = a missing env var.
+- [ ] `https://<temp-url>/health` → `"status":"healthy"`. Then
+      `curl -H "Authorization: Bearer $HEALTH_CHECK_SECRET" https://<temp-url>/internal/health`
+      → `db: true` and every integration `true` that is `true` on Render today.
+      A `false` = a missing env var.
 - [ ] **Latency check** — the whole point. In a browser console on the temp URL:
       ```js
       async function t(p){const a=[];for(let i=0;i<6;i++){const s=performance.now();await fetch(p,{cache:'no-store'});a.push(performance.now()-s)}return a.sort((x,y)=>x-y)[3]}
