@@ -41,8 +41,12 @@ export function SecurityTab() {
       {statusError ? <LoadError message={statusError} onRetry={load} /> : <TwoStepCard status={status} onChanged={(on) => setStatus((s) => (s ? { ...s, enabled: on } : s))} />}
       <YourDataCard />
       <ActivityCard />
-      <ResetCard />
-      <DeleteCard />
+      <section className="st-danger-zone" aria-labelledby="st-danger-zone">
+        <h2 id="st-danger-zone" className="st-danger-title">Danger zone</h2>
+        <p className="st-hint st-danger-hint">These actions permanently remove data and can’t be undone.</p>
+        <ResetCard />
+        <DeleteCard />
+      </section>
     </div>
   );
 }
@@ -301,7 +305,7 @@ function ResetCard() {
   }
 
   return (
-    <Card label="Reset all your data" labelId="st-reset">
+    <Card label="Reset all your data" labelId="st-reset" className="st-card--danger">
       <p className="st-lede">Start again from scratch. This removes your financial data but keeps your login and membership. You can’t undo this.</p>
       <button type="button" className="st-btn st-btn--danger" onClick={() => { setPhrase(""); setError(null); setOpen(true); }}>
         <RotateCcw aria-hidden />Reset all data
@@ -360,7 +364,7 @@ function DeleteCard() {
   }
 
   return (
-    <Card label="Delete your account" labelId="st-delete">
+    <Card label="Delete your account" labelId="st-delete" className="st-card--danger">
       <p className="st-lede">Deleting your account permanently removes your financial data from HelloMaal. You can’t undo this.</p>
       <button type="button" className="st-btn st-btn--danger" onClick={() => { setPhrase(""); setError(null); setOpen(true); }}>
         <Trash2 aria-hidden />Delete account
