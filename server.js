@@ -449,6 +449,9 @@ const server = app.listen(port, () => {
   memoryWatchdog.start();
   // Zakat date reminders: an in-process sweep every 6 hours (production only).
   require('./services/zakat-reminder-scheduler').start();
+  // Daily net-worth snapshots: an in-process sweep every 3 hours (production
+  // only), so balance history does not depend on an external cron.
+  require('./services/snapshot-scheduler').start();
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.
   if (process.env.NODE_ENV === 'production') {
