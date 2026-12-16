@@ -32,8 +32,11 @@ function fakePool({ tables = ['goals', 'budgets', 'users', 'session', 'security_
 }
 
 (async () => {
-  assert.ok(isResetConfirmed(' reset my data '));
-  assert.ok(!isResetConfirmed('DELETE MY ACCOUNT'));
+  assert.ok(isResetConfirmed(' delete my account '), 'typed in lower case, as the member is told');
+  assert.ok(isResetConfirmed('DELETE MY ACCOUNT'));
+  assert.ok(!isResetConfirmed('reset my data'));
+  assert.ok(!isResetConfirmed('delete my'));
+  assert.ok(!isResetConfirmed(''));
   for (const t of ['users', 'session', 'security_events', 'user_trials', 'training_consents']) assert.ok(KEEP.has(t), t);
   for (const t of ['goals', 'budgets', 'transactions', 'user_profiles', 'vault_files', 'cash_accounts']) assert.ok(!KEEP.has(t), t);
 
@@ -47,8 +50,8 @@ function fakePool({ tables = ['goals', 'budgets', 'users', 'session', 'security_
   assert.ok(deletes.every((q) => /WHERE user_id = \$1$/.test(q.text) && q.params[0] === 7), 'scoped to the user');
   assert.ok(!deletes.some((q) => /"(users|session|security_events)"/.test(q.text)), 'kept tables untouched');
   assert.ok(texts.includes('ROLLBACK TO SAVEPOINT reset_table'), 'FK wait retried');
-  const erasure = pool.sql.find((q) => q.text.includes('hellomaal.erasure_user'));
-  assert.deepEqual(erasure.params, ['7'], 'erasure bypass names only this user');
+  const erasure = pool.sql.find((q) => q.text.includes('hellomaal_begin_erasure'));
+  assert.deepEqual(erasure.params, [7], 'erasure is logged for this user only');
   assert.ok(texts.indexOf(erasure.text) > texts.indexOf('BEGIN'), 'set inside the transaction');
 
   // Vault objects go first; a storage failure resets nothing.

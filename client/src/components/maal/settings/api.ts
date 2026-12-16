@@ -142,7 +142,8 @@ export async function deleteAccount(confirmation: string) {
   return result;
 }
 
-export const RESET_CONFIRMATION = "RESET MY DATA";
+// Same phrase as Delete account (lib/data-reset.js); case does not matter.
+export const RESET_CONFIRMATION = DELETE_CONFIRMATION;
 /** Settings › Reset all my data (POST /api/account/reset): login and membership stay. */
 export const resetAllData = (confirmation: string) => call<{ ok: true }>("/api/account/reset", "POST", { confirmation });
 

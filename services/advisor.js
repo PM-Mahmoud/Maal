@@ -15,6 +15,7 @@
 const { safeError } = require('../lib/safe-log');
 const gateway = require('./gateway');
 const { buildConstantsPrompt } = require('../lib/au-constants');
+const { guardProviderPrivacy } = require('../lib/advisor-provider-privacy');
 
 function hasAdvisor() {
   return gateway.hasAnyProvider();
@@ -288,7 +289,11 @@ async function runChat(user, profile, maal, messages, docs, extra, systemExtra, 
   if (verdict.revised) {
     console.log('[advisor] verifier revised answer (' + verdict.issues.length + ' issue(s))');
   }
-  return { text: verdict.text, calculatedWidgets };
+  // Code check behind the "keep integration providers private" prompt rule:
+  // a reply that guesses a company is replaced with the standard refusal.
+  const guarded = guardProviderPrivacy(messages, verdict.text);
+  if (guarded.replaced) console.warn('[advisor] replaced a reply that guessed an integration provider');
+  return { text: guarded.text, calculatedWidgets: guarded.replaced ? [] : calculatedWidgets };
 }
 
 // Text-only chat (SMS, email, any non-web surface): no generative-UI directives.
