@@ -24,5 +24,10 @@ COPY . .
 # Same client build Render runs (writes public/app/ and route-manifest.json).
 RUN cd client && npm run build
 
+# Run as the image's unprivileged "node" user, not root (Aikido). It owns /app
+# because start.sh seeds and writes local files at run time.
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 3000
 CMD ["sh", "docker/start.sh"]
