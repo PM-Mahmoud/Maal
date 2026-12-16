@@ -305,3 +305,11 @@ test('rows keep smaller amounts beside larger ones', () => {
   assert.strictEqual(redactIdentifiers('2026-27 90000 9500'), '2026-27 90000 9500');
   assert.strictEqual(redactIdentifiers('2026 150000 9500 120'), '2026 150000 9500 120');
 });
+
+test('a long token with no @ is scanned quickly', () => {
+  const started = Date.now();
+  redactIdentifiers('a'.repeat(50000));
+  redactIdentifiers('a.'.repeat(25000));
+  assert.ok(Date.now() - started < 200, 'email matching must not rescan from every position');
+  assert.strictEqual(redactIdentifiers('mail jane.doe+x@example.com.au'), 'mail [email]');
+});
