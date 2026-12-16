@@ -773,26 +773,51 @@ async function main() {
     );
 
     // Erasure bypass (Reset all data / one-off cleanup): only a transaction
-    // that names this user (or '*') may delete protected rows; others still fail.
+    // that called hellomaal_begin_erasure for this user (or NULL = all) may
+    // delete protected rows. Setting the old GUC by hand no longer works.
     await require('../migrations/1766500000000_erasure_trigger_bypass').up(pool);
+    await require('../migrations/1766600000000_erasure_dedicated_function').up(pool);
     const eraseUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;
     const eraseClose = (await pool.query(`INSERT INTO monthly_financial_closes(user_id,close_month,payload,payload_hash) VALUES($1,'2026-09-01','{}',$2) RETURNING id`, [eraseUser, 'b'.repeat(64)])).rows[0].id;
     await expectPgError(() => pool.query('DELETE FROM monthly_financial_closes WHERE id=$1', [eraseClose]), 'P0001');
     const tx = await pool.connect();
     try {
+      // The old hand-set switch is ignored.
       await tx.query('BEGIN');
-      await tx.query(`SELECT set_config('hellomaal.erasure_user', $1, true)`, [String(secondUser)]);
+      await tx.query(`SELECT set_config('hellomaal.erasure_user', '*', true)`);
       await expectPgError(() => tx.query('DELETE FROM monthly_financial_closes WHERE id=$1', [eraseClose]), 'P0001');
       await tx.query('ROLLBACK');
+      // Naming another user does not unlock this one.
       await tx.query('BEGIN');
-      await tx.query(`SELECT set_config('hellomaal.erasure_user', $1, true)`, [String(eraseUser)]);
+      await tx.query('SELECT hellomaal_begin_erasure($1)', [secondUser]);
+      await expectPgError(() => tx.query('DELETE FROM monthly_financial_closes WHERE id=$1', [eraseClose]), 'P0001');
+      await tx.query('ROLLBACK');
+      // Rolled-back requests leave no log row behind.
+      assert.equal(Number((await pool.query('SELECT COUNT(*) AS n FROM erasure_log')).rows[0].n), 0);
+      await tx.query('BEGIN');
+      await tx.query('SELECT hellomaal_begin_erasure($1)', [eraseUser]);
       assert.equal((await tx.query('DELETE FROM monthly_financial_closes WHERE id=$1', [eraseClose])).rowCount, 1);
       await tx.query('COMMIT');
     } finally {
       tx.release();
     }
-    // The setting was transaction-local: protection is back.
+    // The committed request is logged and cannot be edited or removed.
+    const logged = (await pool.query('SELECT target_user FROM erasure_log')).rows;
+    assert.deepEqual(logged.map((r) => Number(r.target_user)), [Number(eraseUser)]);
+    await expectPgError(() => pool.query('DELETE FROM erasure_log'), 'P0001');
+    // The request was bound to that transaction: protection is back.
     const keptClose = (await pool.query(`INSERT INTO monthly_financial_closes(user_id,close_month,payload,payload_hash) VALUES($1,'2026-10-01','{}',$2) RETURNING id`, [eraseUser, 'c'.repeat(64)])).rows[0].id;
+    await expectPgError(() => pool.query('DELETE FROM monthly_financial_closes WHERE id=$1', [keptClose]), 'P0001');
+    // NULL unlocks every user, for that transaction only.
+    const all = await pool.connect();
+    try {
+      await all.query('BEGIN');
+      await all.query('SELECT hellomaal_begin_erasure(NULL)');
+      assert.equal((await all.query('DELETE FROM monthly_financial_closes WHERE id=$1', [keptClose])).rowCount, 1);
+      await all.query('ROLLBACK');
+    } finally {
+      all.release();
+    }
     await expectPgError(() => pool.query('DELETE FROM monthly_financial_closes WHERE id=$1', [keptClose]), 'P0001');
 
     await require('../migrations/1752300000000_usage_counters').up(pool);
