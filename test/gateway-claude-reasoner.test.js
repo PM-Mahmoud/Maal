@@ -66,7 +66,7 @@ test('thinking that uses the whole allowance with no answer fails over', quiet(a
   assert.strictEqual(await gateway.completeAs('reasoner', [{ role: 'user', content: 'Q' }]), 'from sol');
 }));
 
-test('calculator tools round-trip, sending the tool turn back unchanged', async () => {
+test('calculator tools round-trip; the tool turn goes back without thinking blocks', async () => {
   process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5';
   const bodies = [];
   const toolTurn = [
@@ -88,7 +88,7 @@ test('calculator tools round-trip, sending the tool turn back unchanged', async 
     { role: 'tool', tool_call_id: 'toolu_1', content: '{"rows":[]}' },
   ]);
   assert.strictEqual(second, 'Repayments are $50.');
-  assert.deepStrictEqual(bodies[1].messages[1], { role: 'assistant', content: toolTurn });
+  assert.deepStrictEqual(bodies[1].messages[1], { role: 'assistant', content: [toolTurn[1]] });
   assert.deepStrictEqual(bodies[1].messages[2], { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: '{"rows":[]}' }] });
 });
 
@@ -99,4 +99,21 @@ test('the verifier is unchanged: no tools, no headroom', async () => {
   await gateway.completeAs('verifier', [{ role: 'user', content: 'Q' }], { maxTokens: 4000, effort: 'low', tools: [TOOL] });
   assert.strictEqual(body.max_tokens, 4000);
   assert.strictEqual(body.tools, undefined);
+});
+
+test('tool calls the advisor did not run still get a tool_result', async () => {
+  process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5';
+  const bodies = [];
+  const toolTurn = ['toolu_a', 'toolu_b', 'toolu_c'].map(id => ({ type: 'tool_use', id, name: 'loan_repayment', input: { principal: 1 } }));
+  gateway._setFetchForTests(async (url, init) => { bodies.push(JSON.parse(init.body)); return bodies.length === 1 ? claude(toolTurn, 'tool_use') : claude([{ type: 'text', text: 'Done.' }]); });
+  const first = await gateway.completeAs('reasoner', [{ role: 'user', content: 'Q' }], { tools: [TOOL] });
+  await gateway.completeAs('reasoner', [
+    { role: 'user', content: 'Q' },
+    { role: 'assistant', content: null, tool_calls: first.toolCalls },
+    { role: 'tool', tool_call_id: 'toolu_a', content: '{}' },
+    { role: 'tool', tool_call_id: 'toolu_b', content: '{}' },
+  ]);
+  const results = bodies[1].messages[2].content;
+  assert.deepStrictEqual(results.map(r => r.tool_use_id), ['toolu_a', 'toolu_b', 'toolu_c']);
+  assert.strictEqual(results[2].is_error, true);
 });

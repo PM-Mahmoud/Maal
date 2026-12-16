@@ -242,17 +242,6 @@ async function openaiCompatComplete(cfg, messages, opts) {
   return openAIResult(json, opts.tools);
 }
 
-// Claude's own content blocks for a turn that called tools, keyed by the first
-// tool_use id. With thinking on, the follow-up request must send that turn back
-// unchanged (thinking blocks included), but callers only keep the OpenAI-style
-// tool_calls. Entries are dropped once used, and the map is capped.
-const anthropicToolTurns = new Map();
-const MAX_TOOL_TURNS = 500;
-function rememberToolTurn(id, content) {
-  if (anthropicToolTurns.size >= MAX_TOOL_TURNS) anthropicToolTurns.delete(anthropicToolTurns.keys().next().value);
-  anthropicToolTurns.set(id, content);
-}
-
 function anthropicTools(definitions) {
   if (!definitions?.length) return {};
   return {
@@ -262,6 +251,9 @@ function anthropicTools(definitions) {
 }
 
 // OpenAI-style turns (assistant tool_calls, role 'tool' results) → Messages API.
+// The tool turn goes back without its thinking blocks: the advisor adds the
+// calculator results to the system prompt before the follow-up request, and a
+// thinking block is rejected once the conversation before it has changed.
 function anthropicTurns(messages) {
   const turns = [];
   for (const m of messages) {
@@ -274,8 +266,6 @@ function anthropicTurns(messages) {
       continue;
     }
     if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
-      const saved = anthropicToolTurns.get(m.tool_calls[0].id);
-      if (saved) { anthropicToolTurns.delete(m.tool_calls[0].id); turns.push({ role: 'assistant', content: saved }); continue; }
       const content = [];
       if (m.content) content.push({ type: 'text', text: String(m.content) });
       for (const c of m.tool_calls) {
@@ -287,6 +277,23 @@ function anthropicTurns(messages) {
       continue;
     }
     turns.push({ role: m.role, content: String(m.content ?? '') });
+  }
+  // Every tool_use needs a tool_result in the next turn. The advisor runs at
+  // most two calls and skips invalid ones, so answer any it left out.
+  for (let i = 0; i < turns.length; i++) {
+    const t = turns[i];
+    if (t.role !== 'assistant' || !Array.isArray(t.content)) continue;
+    const ids = t.content.filter(b => b && b.type === 'tool_use').map(b => b.id);
+    if (!ids.length) continue;
+    let next = turns[i + 1];
+    if (!next || next.role !== 'user' || !Array.isArray(next.content)) {
+      next = { role: 'user', content: [] };
+      turns.splice(i + 1, 0, next);
+    }
+    const answered = new Set(next.content.filter(b => b.type === 'tool_result').map(b => b.tool_use_id));
+    for (const id of ids) {
+      if (!answered.has(id)) next.content.push({ type: 'tool_result', tool_use_id: id, content: 'Not run: only two calculations run per answer.', is_error: true });
+    }
   }
   if (!turns.length) turns.push({ role: 'user', content: '(no input)' });
   return turns;
@@ -338,7 +345,6 @@ async function anthropicComplete(cfg, messages, opts) {
   const toolCalls = blocks.filter(b => b && b.type === 'tool_use').map(b => ({
     id: b.id, type: 'function', function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) },
   }));
-  if (toolCalls.length) rememberToolTurn(toolCalls[0].id, blocks);
   return { text, toolCalls };
 }
 
