@@ -76,7 +76,7 @@ function createAccountSecurityRouter({
     // findUserById omits password_hash; read it by the session user's own email.
     const full = await users.findUserByEmail(user.email);
     const hasPassword = !!(full && full.id === user.id && full.password_hash);
-    return { user, hasPassword, passwordHash: hasPassword ? full.password_hash : null };
+    return { user, hasPassword };
   }
 
   // Figma page 20: changing the password or two-step setting signs the member
@@ -144,25 +144,28 @@ function createAccountSecurityRouter({
     const code = normaliseCode(req.body && req.body.code);
     if (!code) return res.status(400).json({ error: 'Enter the 6-digit code from your email.', code: 'invalid_format' });
     try {
-      const u = await loadUser(req);
-      if (!u) return res.status(401).json({ error: 'Not authenticated' });
-      if (lockedUntil(await users.getOtpLockStatus(u.user.id))) {
+      const userId = req.session.userId;
+      const enable = setup.purpose === 'enable';
+      const outcome = await users.withSecurityAttempt(userId, async (_user, locked, tx) => {
+        if (locked) return 'locked';
+        if (!(await tx.consumeOtp(code))) return 'wrong';
+        await tx.setTwoFactor(enable);
+        return 'success';
+      });
+      if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
+      if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
+      if (outcome === 'wrong' || outcome === 'newly_locked') {
+        securityEvents.record(req, 'two_factor_change_failed', { userId });
+      }
+      if (outcome === 'locked' || outcome === 'newly_locked') {
         return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
       }
-      // HEL-291: atomic, single-use and scoped to this signed-in account.
-      const match = await users.consumeOtp(u.user.email, code, { scopeUserId: u.user.id });
-      if (!match || !match.user || match.user.id !== u.user.id) {
-        const st = await users.incrementOtpAttempts(u.user.id);
-        securityEvents.record(req, 'two_factor_change_failed', { userId: u.user.id });
-        if (lockedUntil(st)) return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
+      if (outcome === 'wrong') {
         return res.status(400).json({ error: 'That code isn’t right. Check your email and try again.', code: 'wrong_code' });
       }
-      await users.resetOtpAttempts(u.user.id);
-      const enable = setup.purpose === 'enable';
-      await users.setTwoFactor(u.user.id, enable);
-      securityEvents.record(req, enable ? 'two_factor_enabled' : 'two_factor_disabled', { userId: u.user.id });
+      securityEvents.record(req, enable ? 'two_factor_enabled' : 'two_factor_disabled', { userId });
       delete req.session.twoFactorSetup;
-      await signOutOthers(req, u.user.id);
+      await signOutOthers(req, userId);
       res.json({ ok: true, enabled: enable });
     } catch (e) { fail(res, 'confirm', e); }
   });
@@ -171,25 +174,31 @@ function createAccountSecurityRouter({
     const password = req.body && req.body.password;
     if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'Enter your password.' });
     try {
-      const u = await loadUser(req);
-      if (!u) return res.status(401).json({ error: 'Not authenticated' });
-      if (!u.user.two_factor_enabled) return res.status(409).json({ error: 'Two-factor authentication is already off.' });
-      if (!u.hasPassword) return res.status(400).json({ error: 'Your account signs in without a password — we’ll email you a code instead.', code: 'code_required' });
-      if (lockedUntil(await users.getOtpLockStatus(u.user.id))) {
+      const userId = req.session.userId;
+      const outcome = await users.withSecurityAttempt(userId, async (user, locked, tx) => {
+        if (!user.two_factor_enabled) return 'already_off';
+        if (!user.password_hash) return 'no_password';
+        if (locked) return 'locked';
+        if (!(await bcrypt.compare(password, user.password_hash))) return 'wrong';
+        await tx.setTwoFactor(false);
+        return 'success';
+      });
+      if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
+      if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
+      if (outcome === 'already_off') return res.status(409).json({ error: 'Two-factor authentication is already off.' });
+      if (outcome === 'no_password') return res.status(400).json({ error: 'Your account signs in without a password — we’ll email you a code instead.', code: 'code_required' });
+      if (outcome === 'wrong' || outcome === 'newly_locked') {
+        securityEvents.record(req, 'two_factor_change_failed', { userId });
+      }
+      if (outcome === 'locked' || outcome === 'newly_locked') {
         return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.', code: 'locked' });
       }
-      const ok = await bcrypt.compare(password, u.passwordHash);
-      if (!ok) {
-        const st = await users.incrementOtpAttempts(u.user.id);
-        securityEvents.record(req, 'two_factor_change_failed', { userId: u.user.id });
-        if (lockedUntil(st)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.', code: 'locked' });
+      if (outcome === 'wrong') {
         return res.status(400).json({ error: 'That password isn’t right.', code: 'wrong_password' });
       }
-      await users.resetOtpAttempts(u.user.id);
-      await users.setTwoFactor(u.user.id, false);
-      securityEvents.record(req, 'two_factor_disabled', { userId: u.user.id });
+      securityEvents.record(req, 'two_factor_disabled', { userId });
       delete req.session.twoFactorSetup;
-      await signOutOthers(req, u.user.id);
+      await signOutOthers(req, userId);
       res.json({ ok: true, enabled: false });
     } catch (e) { fail(res, 'disable', e); }
   });
@@ -210,29 +219,42 @@ function createAccountSecurityRouter({
       return res.status(400).json({ error: msg, fields: { confirm: msg } });
     }
     try {
-      const u = await loadUser(req);
-      if (!u) return res.status(401).json({ error: 'Not authenticated' });
-      if (!u.hasPassword) return res.status(400).json({ error: 'You sign in with Google, so there’s no HelloMaal password to change.', code: 'no_password' });
-      if (lockedUntil(await users.getOtpLockStatus(u.user.id))) {
+      const userId = req.session.userId;
+      let newVersion = null;
+      const outcome = await users.withSecurityAttempt(userId, async (user, locked, tx) => {
+        if (!user.password_hash) return 'no_password';
+        if (locked) return 'locked';
+        if (!(await bcrypt.compare(current, user.password_hash))) return 'wrong';
+        if (await bcrypt.compare(next, user.password_hash)) return 'same_password';
+        newVersion = await tx.setPasswordHash(await bcrypt.hash(next, 12));
+        // A reset finished since the check above: it wins, nothing was written.
+        if (newVersion == null) return 'credentials_changed';
+        return 'success';
+      });
+      if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
+      if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
+      if (outcome === 'no_password') return res.status(400).json({ error: 'You sign in with Google, so there’s no HelloMaal password to change.', code: 'no_password' });
+      if (outcome === 'wrong' || outcome === 'newly_locked') {
+        securityEvents.record(req, 'password_change_failed', { userId });
+      }
+      if (outcome === 'locked' || outcome === 'newly_locked') {
         return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.', code: 'locked' });
       }
-      const ok = await bcrypt.compare(current, u.passwordHash);
-      if (!ok) {
-        const st = await users.incrementOtpAttempts(u.user.id);
-        securityEvents.record(req, 'password_change_failed', { userId: u.user.id });
-        if (lockedUntil(st)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.', code: 'locked' });
+      if (outcome === 'wrong') {
         const msg = 'That password isn’t right.';
         return res.status(400).json({ error: msg, fields: { current: msg }, code: 'wrong_password' });
       }
-      if (await bcrypt.compare(next, u.passwordHash)) {
+      if (outcome === 'same_password') {
         const msg = 'Choose a password you haven’t used here before.';
         return res.status(400).json({ error: msg, fields: { password: msg } });
       }
-      await users.resetOtpAttempts(u.user.id);
-      const hash = await bcrypt.hash(next, 12);
-      await users.setPasswordHash(u.user.id, hash);
-      securityEvents.record(req, 'password_changed', { userId: u.user.id });
-      await signOutOthers(req, u.user.id);
+      if (outcome === 'credentials_changed') {
+        return res.status(409).json({ error: 'Your password was changed somewhere else. Sign in again with your new password.', code: 'credentials_changed' });
+      }
+      // Keep this browser signed in; every older session is now stale.
+      req.session.credentialVersion = newVersion;
+      securityEvents.record(req, 'password_changed', { userId });
+      await signOutOthers(req, userId);
       res.json({ ok: true });
     } catch (e) { fail(res, 'password', e); }
   });

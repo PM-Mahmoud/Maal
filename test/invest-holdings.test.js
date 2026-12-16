@@ -58,6 +58,22 @@ assert.equal(holdings[0].manual, true);
 assert.equal(holdings[1].return_pct, null);
 assert.equal(holdings[1].account_key, 'bank:acc-9');
 assert.equal(holdings[1].manual, false);
+assert.equal(holdings[1].editable, false);
+
+// Hand-entered rows are editable whether or not they have side-table detail:
+// the earlier manual asset forms saved source 'manual' (or no source) only.
+assert.equal(h.isHandEntered({ source: 'manual' }), true);
+assert.equal(h.isHandEntered({ source: null }), true);
+assert.equal(h.isHandEntered({ source: 'basiq', manual_id: null }), false);
+assert.equal(h.isHandEntered({ source: 'lunchflow' }), false);
+assert.equal(h.isHandEntered({ source: 'basiq', manual_id: 3 }), true);
+const legacy = h.buildHoldings([{ id: 5, name: 'Share portfolio', kind: 'shares', ticker: null, units: '0', value: '20000', cost_basis: '0', source: 'manual' }]);
+assert.equal(legacy[0].editable, true);
+assert.equal(legacy[0].account_name, 'Manual holdings');
+assert.equal(legacy[0].value, 20000);
+// Editing a holding with no ticker does not need one
+assert.ok(h.validateManualHolding({ units: 1 }, '2026-12-16').errors.symbol);
+assert.equal(h.validateManualHolding({ units: 1, name: 'Share portfolio' }, '2026-12-16', { requireSymbol: false }).value.symbol, null);
 assert.equal(holdings[0].allocation_pct + holdings[1].allocation_pct, 100);
 
 // Live estimate uses units × quote for the AUD listing

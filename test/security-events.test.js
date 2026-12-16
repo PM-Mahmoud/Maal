@@ -159,8 +159,7 @@ test('two-factor changes are recorded through the router', async () => {
   const user = { id: 7, email: 'member@example.com', two_factor_enabled: true, password_hash: 'hash' };
   const router = createAccountSecurityRouter({
     users: {
-      findUserById: async () => user, findUserByEmail: async () => user, getOtpLockStatus: async () => ({}), incrementOtpAttempts: async () => ({}),
-      resetOtpAttempts: async () => {}, setTwoFactor: async () => {},
+      withSecurityAttempt: async (_id, verify) => verify(user, false, { setTwoFactor: async () => {} }),
     },
     bcrypt: { compare: async (password) => password === 'right' },
     limiters: { otpLimiter: passthrough, authLimiter: passthrough },
