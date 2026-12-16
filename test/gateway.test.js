@@ -385,6 +385,24 @@ async function main() {
     }
   });
 
+  await test('reasoning deployment that runs out of tokens with no answer falls through to the next provider', async () => {
+    const saved = process.env.AZURE_OPENAI_DEPLOYMENT;
+    process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-6-luna';
+    const urls = [];
+    gateway._setFetchForTests(async (url) => {
+      urls.push(url);
+      if (url.includes('azure.com')) return okJson({ choices: [{ finish_reason: 'length', message: { content: '' } }] });
+      return openaiReply('fallback answer');
+    });
+    try {
+      assert.strictEqual(await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { maxTokens: 50 }), 'fallback answer');
+      assert.ok(urls[0].includes('azure.com') && urls[1].includes('groq.com'));
+    } finally {
+      process.env.AZURE_OPENAI_DEPLOYMENT = saved;
+      gateway._setFetchForTests(null);
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

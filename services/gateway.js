@@ -172,6 +172,7 @@ function azureBody(cfg, messages, opts) {
 
 async function azureComplete(cfg, messages, opts) {
   const body = azureBody(cfg, messages, opts);
+  const reasoningEnabled = !!body.reasoning_effort;
   if (cfg.useV1) body.model = cfg.model; // v1 routes by model name
   const res = await fetchWithTimeout(cfg.url, {
     method: 'POST',
@@ -183,6 +184,14 @@ async function azureComplete(cfg, messages, opts) {
     throw new Error('Azure OpenAI ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
   }
   const json = await res.json();
+  // A reasoning deployment can spend its whole allowance thinking and stop
+  // with no text and no tool call. Treat that as a failure so completeAs tries
+  // the next provider instead of handing back an empty answer.
+  const choice = json.choices?.[0];
+  if (reasoningEnabled && choice?.finish_reason === 'length'
+      && !String(choice.message?.content || '').trim() && !choice.message?.tool_calls?.length) {
+    throw new Error('Azure OpenAI (' + cfg.label + '): reasoning used the whole token allowance with no answer');
+  }
   return openAIResult(json, opts.tools);
 }
 
