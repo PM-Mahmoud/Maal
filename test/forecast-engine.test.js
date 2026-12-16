@@ -296,6 +296,27 @@ test('settings: Medicare levy surcharge without hospital cover, personal super c
   assert.ok(Math.abs(nominal.rows[10].netWorth - covered.rows[10].netWorth * 1.025 ** 10) < 10);
 });
 
+test('Medicare levy surcharge: couples on one income footing, partner surcharge, single parents use family thresholds', () => {
+  const opts = { monteCarlo: false, suggestions: false };
+  // incomeGrowthPct equal to inflation keeps year 1 at today's salaries.
+  const row1 = (s) => {
+    const settings = { incomeGrowthPct: 2.5, monthlyExpenses: 3200, retirementAge: 67, lifeExpectancy: 92, ...s };
+    const covered = engine.project(base({ balances: { cash: 21000 }, settings }), opts).rows[1].cashflow;
+    const uncovered = engine.project(base({ balances: { cash: 21000 }, settings: { ...settings, privateHospitalCover: false } }), opts).rows[1].cashflow;
+    return { tax: uncovered.tax - covered.tax, income: covered.income - uncovered.income };
+  };
+  // Both taxable incomes (after the standard deduction) sum below the $210,000 family threshold.
+  assert.deepEqual(row1({ annualIncome: 106000, partner: true, partnerIncome: 105500 }), { tax: 0, income: 0 });
+  // Combined income above the top family tier: each person pays 1.5% of their own income,
+  // and the household take-home loses both surcharges.
+  const rich = row1({ annualIncome: 351000, partner: true, partnerIncome: 100000 });
+  const partnerTaxable = require('../lib/au-constants').computeIncomeTax(100000, ctx.date).taxableIncome;
+  const partnerMls = Math.round(partnerTaxable * 0.015 * 100) / 100;
+  assert.ok(Math.abs(rich.income - rich.tax - partnerMls) <= 1, `partner surcharge ${rich.income - rich.tax}`);
+  // A single parent with two dependent children: family threshold + $1,500 for the second child.
+  assert.deepEqual(row1({ annualIncome: 120000, dependants: 2 }), { tax: 0, income: 0 });
+});
+
 test('pension phase: minimum super drawdown moves money out of super and has a marker', () => {
   assert.equal(engine.minDrawdownRate(64, ctx), 0.04);
   assert.equal(engine.minDrawdownRate(70, ctx), 0.05);
