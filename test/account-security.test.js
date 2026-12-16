@@ -25,23 +25,29 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
     findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled } : null; },
     findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash } : null; },
     setOtp: async (id, code, exp) => { log('setOtp', [id]); state.otp = code; state.otpExp = exp.getTime(); },
-    consumeOtp: async (e, code, opts) => {
-      log('consumeOtp', [opts && opts.scopeUserId]);
-      if (e !== state.email || code !== state.otp || state.otpExp <= Date.now()) return null;
-      if (opts && opts.scopeUserId != null && opts.scopeUserId !== state.id) return null;
-      state.otp = null;
-      return { user: { id: state.id } };
-    },
-    setTwoFactor: async (id, on) => { log('setTwoFactor', [id, on]); state.two_factor_enabled = !!on; },
     getOtpLockStatus: async (id) => { log('getOtpLockStatus', [id]); return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil }; },
-    incrementOtpAttempts: async (id) => {
-      log('incrementOtpAttempts', [id]);
-      state.attempts += 1;
-      if (state.attempts >= 5) state.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
-      return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil };
+    withSecurityAttempt: async (id, verify) => {
+      log('withSecurityAttempt', [id]);
+      if (id !== state.id) return 'missing';
+      const outcome = await verify(state, state.lockedUntil > new Date(), {
+        consumeOtp: async (code) => {
+          if (code !== state.otp || state.otpExp <= Date.now()) return false;
+          state.otp = null;
+          return true;
+        },
+        setTwoFactor: async (on) => { state.two_factor_enabled = on; },
+        setPasswordHash: async (hash) => { state.password_hash = hash; return 9; },
+      });
+      if (outcome === 'wrong' && ++state.attempts >= 5) {
+        state.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        return 'newly_locked';
+      }
+      if (outcome === 'success') {
+        state.attempts = 0;
+        state.lockedUntil = null;
+      }
+      return outcome;
     },
-    resetOtpAttempts: async (id) => { log('resetOtpAttempts', [id]); state.attempts = 0; state.lockedUntil = null; },
-    setPasswordHash: async (id, hash) => { log('setPasswordHash', [id]); state.password_hash = hash; return 9; },
   };
 }
 
@@ -239,7 +245,7 @@ test('change password: success re-hashes, resets attempts and signs out other de
   assert.strictEqual(users.state.password_hash, 'hash:NewPass-123');
   assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
   assert.strictEqual(ok.session.credentialVersion, 9, 'this browser keeps its session at the new credential version');
-  assert.ok(users.state.calls.filter((c) => c.name === 'setPasswordHash').every((c) => c.args[0] === 7));
+  assert.ok(users.state.calls.some((c) => c.name === 'withSecurityAttempt' && c.args[0] === 7));
 });
 
 test('change password: locked accounts and Google-only accounts are refused', async () => {
@@ -249,6 +255,27 @@ test('change password: locked accounts and Google-only accounts are refused', as
   const google = fakeUsers({ passwordHash: null });
   const r = await postPassword(build(google).router, 7, { current: 'x', password: 'NewPass-123', confirm: 'NewPass-123' });
   assert.strictEqual(r.json.code, 'no_password');
+});
+
+test('withSecurityAttempt serialises per account with an advisory lock, not a users row lock', async () => {
+  const pool = require('../db/pool');
+  const real = pool.connect;
+  const statements = [];
+  pool.connect = async () => ({
+    query: async (sql, params) => { statements.push({ sql: String(sql), params }); return { rows: [{ two_factor_enabled: false, password_hash: null, otp_locked_until: null }], rowCount: 1 }; },
+    release() {},
+  });
+  try {
+    const outcome = await require('../db/users').withSecurityAttempt(7, async () => 'success');
+    assert.strictEqual(outcome, 'success');
+  } finally { pool.connect = real; }
+  const sqls = statements.map((s) => s.sql);
+  assert.ok(sqls.some((q) => /pg_advisory_xact_lock/.test(q)), 'takes an advisory transaction lock');
+  assert.ok(!sqls.some((q) => /FOR (NO KEY )?UPDATE/i.test(q)), 'never row-locks users');
+  const lockAt = sqls.findIndex((q) => /pg_advisory_xact_lock/.test(q));
+  const readAt = sqls.findIndex((q) => /FROM users WHERE id/.test(q));
+  assert.ok(lockAt >= 0 && lockAt < readAt, 'lock is taken before the account is read');
+  assert.deepStrictEqual(statements[lockAt].params, [7]);
 });
 
 (async () => {

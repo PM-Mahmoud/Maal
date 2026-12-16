@@ -21,6 +21,7 @@
     "test:stripe-events-db": "node test/stripe-events-db.test.js",
     "test:db-role-db": "node test/db-role-db.test.js",
     "test:security-events-db": "node test/security-events-db.test.js",
+    "test:account-security-db": "node test/account-security-db.test.js",
     "test:session-store-db": "node --test test/session-store-db.test.js",
     "eval": "node evals/run-evals.js",
     "build:client": "cd client && npm install && npm run build",
