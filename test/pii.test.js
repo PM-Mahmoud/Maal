@@ -285,3 +285,18 @@ test('numbers grouped with nonbreaking spaces or tabs are removed', () => {
   assert.strictEqual(redactIdentifiers('card 4111 1111 1111 1111'), 'card [number]');
   assert.strictEqual(redactIdentifiers('Account number: 1234\t5678'), 'Account number: [account]');
 });
+
+test('a labelled account number goes but the dates and amounts after it stay', () => {
+  assert.strictEqual(
+    redactIdentifiers('Account number: 1234 5678 2026-27 90000'),
+    'Account number: [account] 2026-27 90000',
+  );
+  assert.strictEqual(redactIdentifiers('A/C 123456 2025-26'), 'A/C [account] 2025-26');
+});
+
+test('a tax file number beside a year goes and the year stays', () => {
+  assert.strictEqual(redactIdentifiers('2026 123456782'), '2026 [number]');
+  assert.strictEqual(redactIdentifiers('2025-26 123456782 90000'), '2025-26 [number] 90000');
+  // Ordinary rows are untouched.
+  assert.strictEqual(redactIdentifiers('2026 150000 160000'), '2026 150000 160000');
+});
