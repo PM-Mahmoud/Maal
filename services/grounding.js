@@ -16,6 +16,7 @@
 // the PR 8 research Gather phase.
 
 const { safeError } = require('../lib/safe-log');
+const { redactIdentifiers } = require('../lib/pii');
 const EXA_URL = 'https://api.exa.ai/search';
 const EXA_TIMEOUT_MS = Number(process.env.EXA_TIMEOUT_MS) || 20000;
 
@@ -38,7 +39,9 @@ async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAg
   if (maxChars) contents.text = { maxCharacters: maxChars };
   if (maxAgeHours != null) contents.maxAgeHours = maxAgeHours;
 
-  const body = { query, type, numResults, contents };
+  // The query is often the member's own question and goes to a public web
+  // search engine, so personal identifiers are stripped first (HEL-300).
+  const body = { query: redactIdentifiers(String(query)), type, numResults, contents };
   if (category) body.category = category;
 
   const controller = new AbortController();
