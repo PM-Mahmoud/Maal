@@ -29,7 +29,8 @@ const ToneAmt = ({ n }: { n: number | null }) => <span className="mh-amount" dat
  * Investments › Holdings (/app/invest/holdings, Figma 173:19777, ⋯ menu
  * 173:20261, mobile 554:152272, sheet 554:154061). Account, period, Pro view
  * and search filter the member's holdings client-side; Edit holdings lets
- * them change or remove holdings they added by hand.
+ * them change or remove holdings they entered themselves, including ones
+ * saved by the earlier manual asset forms.
  */
 export function HoldingsPage({ search }: { search: HoldingsSearch }) {
   const navigate = useNavigate();
@@ -213,7 +214,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
               )}
               {editMode && (
                 <p className="iv-edit-bar" role="status">
-                  Editing holdings you added by hand. Connected holdings update on their own.
+                  Editing holdings you entered yourself. Holdings from a bank feed cannot be changed here.
                   <button type="button" className="hp-btn hp-btn--ink" onClick={() => setEditMode(false)}>Done</button>
                 </p>
               )}
@@ -257,7 +258,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
                                 <button type="button" className="hp-iconbtn" onClick={() => setEditing(h)} aria-label={`Edit ${displaySymbol(h.symbol) || h.name}`}><Pencil aria-hidden /></button>
                                 <button type="button" className="hp-iconbtn iv-danger" onClick={() => setToRemove(h)} aria-label={`Remove ${displaySymbol(h.symbol) || h.name}`}><Trash2 aria-hidden /></button>
                               </>
-                            ) : <span className="iv-sub">{h.manual ? "Edit in Accounts" : "Connected"}</span>}
+                            ) : <span className="iv-sub">Bank feed</span>}
                           </td>
                         )}
                       </tr>
