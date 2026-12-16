@@ -153,10 +153,27 @@ async function azureComplete(cfg, messages, opts) {
   }, opts.timeoutMs, opts.signal);
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error('Azure OpenAI ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
+    const err = new Error('Azure OpenAI ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
+    if (res.status === 400 && CONTENT_FILTER_DETAIL.test(detail)) err.code = 'content_filter';
+    throw err;
   }
   const json = await res.json();
+  if (json.choices?.[0]?.finish_reason === 'content_filter' && !json.choices[0].message?.content) {
+    throw contentFilterError(cfg.label);
+  }
   return openAIResult(json, opts.tools);
+}
+
+// Azure's content filter blocks some prompts (jailbreak attempts, for
+// example) with a 400 or an empty `content_filter` completion. It is a
+// refusal, not an outage (HEL-305): callers get an error with
+// code 'content_filter', and completeAs does not retry it on another provider.
+const CONTENT_FILTER_DETAIL = /content_filter|content management policy/i;
+
+function contentFilterError(label) {
+  const err = new Error('Azure OpenAI content filter (' + label + ')');
+  err.code = 'content_filter';
+  return err;
 }
 
 async function openaiCompatComplete(cfg, messages, opts) {
@@ -247,6 +264,7 @@ async function completeAs(role, messages, opts) {
       return await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining }));
     } catch (e) {
       opts?.signal?.throwIfAborted();
+      if (e && e.code === 'content_filter') throw e; // a refusal: another provider must not bypass it
       lastErr = e;
       if (i < candidates.length - 1) {
         console.warn(`[gateway] ${role} provider ${candidates[i].label} failed. Trying ${candidates[i + 1].label}.`, safeError(e));
