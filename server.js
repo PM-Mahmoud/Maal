@@ -119,8 +119,22 @@ async function healthDbOk() {
   return healthDbCheck.pending;
 }
 
+// Public liveness check for the host's health probe and uptime monitors: up or
+// down, nothing else. Which integrations are configured is useful to an
+// attacker, so that lives behind a secret at /internal/health.
 app.get('/health', async (_req, res) => {
-  // Integration flags are booleans only — never expose key values.
+  const dbOk = await healthDbOk();
+  res.set('Cache-Control', 'no-store');
+  if (!dbOk) return res.status(503).json({ status: 'unhealthy' });
+  res.json({ status: 'healthy' });
+});
+
+// Detailed health: Authorization: Bearer <HEALTH_CHECK_SECRET>. 404 without it,
+// so the route is not discoverable. Integration flags are booleans only —
+// never expose key values.
+app.get('/internal/health', async (req, res) => {
+  if (!require('./lib/cron-auth').checkCronSecret(req, 'HEALTH_CHECK_SECRET')) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
   const dbOk = await healthDbOk();
   if (!dbOk) {
     return res.status(503).json({ status: 'unhealthy', db: false });
@@ -243,6 +257,7 @@ app.get('/internal/digest/run', async (req, res) => {
 
 app.use(require('./routes/auth'));
 app.use(require('./routes/oauth'));
+app.use(require('./lib/admin-gate').createAdminGate());
 app.use(require('./routes/admin'));
 app.use(require('./routes/reset'));
 app.use(require('./routes/feedback'));
