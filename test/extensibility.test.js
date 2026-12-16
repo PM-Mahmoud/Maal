@@ -44,8 +44,17 @@ assert.throws(() => validateRuleInput({
 
 
 const signed = signWebhook('{"ok":true}', 'secret', '1700000000');
-assert.equal(verifyWebhook('{"ok":true}', signed, 'secret', '1700000000'), true);
-assert.equal(verifyWebhook('{"ok":true}', signed, 'wrong', '1700000000'), false);
+const at = (s) => ({ now: s * 1000 });
+assert.equal(verifyWebhook('{"ok":true}', signed, 'secret', '1700000000', at(1700000000)), true);
+assert.equal(verifyWebhook('{"ok":true}', signed, 'wrong', '1700000000', at(1700000000)), false);
+// A timestamp is always required, so no signature is ambiguous.
+assert.throws(() => signWebhook('{"ok":true}', 'secret'), /timestamp/);
+assert.throws(() => signWebhook('{"ok":true}', 'secret', '17e8'), /timestamp/);
+assert.equal(verifyWebhook('1700000000.{"ok":true}', signed, 'secret', undefined, at(1700000000)), false,
+  'a timestamped signature cannot be replayed as an untimestamped one');
+assert.equal(verifyWebhook('{"ok":true}', signed, 'secret', '1700000000', at(1700000000 + 300)), true, 'inside the window');
+assert.equal(verifyWebhook('{"ok":true}', signed, 'secret', '1700000000', at(1700000000 + 301)), false, 'too old');
+assert.equal(verifyWebhook('{"ok":true}', signed, 'secret', '1700000000', at(1700000000 - 301)), false, 'too far ahead');
 
 (async () => {
   const endpoint = 'https://hooks.example.test/maal';
@@ -126,7 +135,7 @@ assert.equal(verifyWebhook('{"ok":true}', signed, 'wrong', '1700000000'), false)
   assert.equal(notifications[0][0], 42);
   assert.equal(requests[0].options.headers['X-Maal-Event'], 'data.updated');
   assert.equal(requests[0].options.redirect, 'manual'); // SSRF: never follow a webhook redirect
-  assert.equal(verifyWebhook(requests[0].options.body, requests[0].options.headers['X-Maal-Signature'], 'hook-secret', requests[0].options.headers['X-Maal-Timestamp']), true);
+  assert.equal(verifyWebhook(requests[0].options.body, requests[0].options.headers['X-Maal-Signature'], 'hook-secret', requests[0].options.headers['X-Maal-Timestamp'], { now: Date.parse('2026-08-27T00:00:00.000Z') }), true);
 
   const duplicate = await service.publishEvent(42, 'data.updated', { amount: 125 });
   assert.equal(duplicate.rulesTriggered, 0);
