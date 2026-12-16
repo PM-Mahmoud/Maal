@@ -18,8 +18,11 @@
 // per-role models via GATEWAY_MODEL_REASONER / _CHEAP / _VERIFIER
 // (fallback GATEWAY_MODEL).
 //
-// Privacy: completeAs() strips personal identifiers (lib/pii.js) from every
-// message before any provider sees it. Callers cannot opt out.
+// Privacy: the advisor's own model calls carry the member's data as is, so it
+// can greet them by name and answer about account numbers in their documents.
+// Pass opts.redact = true to strip identifiers (lib/pii.js) from a call that
+// doesn't need them. Third-party tools that never need identifiers (Exa web
+// search, Isaacus, embeddings) always strip them.
 
 const { safeError } = require('../lib/safe-log');
 const { redactMessages } = require('../lib/pii');
@@ -231,7 +234,7 @@ async function completeAs(role, messages, opts) {
   opts?.signal?.throwIfAborted();
   const candidates = resolveRoleCandidates(role);
   if (!candidates.length) throw new Error('gateway: no provider configured for role "' + role + '"');
-  messages = redactMessages(messages);
+  if (opts && opts.redact) messages = redactMessages(messages);
   const totalBudget = (opts && opts.timeoutMs) || DEFAULT_TIMEOUT_MS;
   const deadline = Date.now() + totalBudget;
   const base = {

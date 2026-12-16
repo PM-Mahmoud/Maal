@@ -117,7 +117,7 @@ test('the FY constants prompt is unchanged by redaction', () => {
   assert.strictEqual(redactIdentifiers(constants), constants);
 });
 
-test('the advisor prompt does not carry the member\'s name', async () => {
+test('the advisor greets the member by first name only', async () => {
   const advisor = require('../services/advisor');
   const bodies = [];
   const original = global.fetch;
@@ -136,8 +136,9 @@ test('the advisor prompt does not carry the member\'s name', async () => {
     console.error = originalError;
   }
   assert.ok(bodies.length >= 2, 'draft and verifier calls');
+  assert.ok(/Zephyrine/.test(bodies[0]), 'the draft call knows the first name');
   for (const body of bodies) {
-    assert.ok(!/Zephyrine|Quillfeather/.test(body));
+    assert.ok(!/Quillfeather/.test(body), 'no surname');
     assert.ok(body.includes('$90,000'));
   }
 });
@@ -164,11 +165,24 @@ for (const [role, host, reply] of [
   ['cheap', 'api.groq.com', { choices: [{ message: { content: 'hi' } }] }],
   ['verifier', 'api.anthropic.com', { content: [{ type: 'text', text: 'hi' }] }],
 ]) {
-  test(`gateway.completeAs(${role}) sends no identifiers to ${host}`, async () => {
+  test(`gateway.completeAs(${role}) sends the member's data as is to ${host}`, async () => {
     let captured;
     gateway._setFetchForTests(async (url, init) => { captured = { url, body: init.body }; return ok(reply); });
     try {
       await gateway.completeAs(role, MESSAGES, { maxTokens: 50 });
+    } finally {
+      gateway._setFetchForTests(null);
+    }
+    assert.ok(captured.url.includes(host));
+    // The advisor answers about the member's own documents (Mahmoud, 16 Dec 2026).
+    assert.ok(captured.body.includes('123 456 782') && captured.body.includes('12345678'));
+  });
+
+  test(`gateway.completeAs(${role}, { redact: true }) sends no identifiers to ${host}`, async () => {
+    let captured;
+    gateway._setFetchForTests(async (url, init) => { captured = { url, body: init.body }; return ok(reply); });
+    try {
+      await gateway.completeAs(role, MESSAGES, { maxTokens: 50, redact: true });
     } finally {
       gateway._setFetchForTests(null);
     }
@@ -180,7 +194,7 @@ for (const [role, host, reply] of [
   });
 }
 
-test('verifyAndRevise sends no identifiers to the verifier', async () => {
+test('verifyAndRevise checks the answer against the member\'s real data', async () => {
   const bodies = [];
   gateway._setFetchForTests(async (url, init) => { bodies.push(init.body); return ok({ content: [{ type: 'text', text: '{"pass": true}' }] }); });
   try {
@@ -190,7 +204,23 @@ test('verifyAndRevise sends no identifiers to the verifier', async () => {
     gateway._setFetchForTests(null);
   }
   assert.strictEqual(bodies.length, 1);
-  assertClean(bodies[0]);
+  assert.ok(bodies[0].includes('0412 345 678'), 'the verifier sees what the member will see');
+});
+
+test('Exa web search queries carry no identifiers', async () => {
+  const saved = process.env.EXA_API_KEY;
+  process.env.EXA_API_KEY = 'exa-test-key';
+  const original = global.fetch;
+  let body;
+  global.fetch = async (_url, init) => { body = init.body; return ok({ results: [] }); };
+  try {
+    await require('../services/grounding').searchWeb('Should I salary sacrifice? My TFN is 123 456 782, email jane.citizen@example.com, I earn $90,000');
+  } finally {
+    global.fetch = original;
+    if (saved == null) delete process.env.EXA_API_KEY; else process.env.EXA_API_KEY = saved;
+  }
+  assertClean(body);
+  assert.ok(body.includes('$90,000'));
 });
 
 test('the DeepSeek fallback is gone', () => {
