@@ -226,7 +226,7 @@ test('captureContent sends redacted, length-capped text', () => {
 function grant(granted = true) {
   return [{ scope: 'general', granted, policy_version: POLICY_VERSION, created_at: new Date(Date.now() - 60000) }];
 }
-const noBank = { listAccounts: async () => [], hasTransactions: async () => false };
+const noBank = { listAccounts: async () => [], hasTransactions: async () => false, listProviderAssets: async () => [] };
 
 test('canCaptureContent: opted in with no bank data = yes', async () => {
   analytics._reset(stubSdk());
@@ -243,11 +243,11 @@ test('canCaptureContent: no consent row or opted out = no', async () => {
 test('canCaptureContent: bank data in play needs cdr consent = no', async () => {
   analytics._reset(stubSdk());
   assert.equal(await analytics.canCaptureContent(1, {
-    listConsents: async () => grant(true), listAccounts: async () => [{ id: 9 }], hasTransactions: async () => false,
+    ...noBank, listConsents: async () => grant(true), listAccounts: async () => [{ id: 9 }],
   }), false);
   analytics._reset(stubSdk());
   assert.equal(await analytics.canCaptureContent(1, {
-    listConsents: async () => grant(true), listAccounts: async () => [], hasTransactions: async () => true,
+    ...noBank, listConsents: async () => grant(true), hasTransactions: async () => true,
   }), false);
 });
 
@@ -308,4 +308,11 @@ test('real SDK sends redacted text with captureContent', async (t) => {
   const [{ body }] = requests.filter(({ url }) => url === 'https://analytics.example.test/api/v1/capture-event');
   assert.deepEqual(JSON.parse(body.args), { input: 'I have [amount] saved, email me at [email]' });
   assert.deepEqual(JSON.parse(body.result), { output: 'Thanks [name], [amount] is a good start.' });
+});
+
+test('canCaptureContent: provider-imported assets count as bank data = no', async () => {
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, {
+    ...noBank, listConsents: async () => grant(true), listProviderAssets: async () => [{ id: 'super:4' }],
+  }), false);
 });
