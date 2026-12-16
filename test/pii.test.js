@@ -313,3 +313,12 @@ test('a long token with no @ is scanned quickly', () => {
   assert.ok(Date.now() - started < 200, 'email matching must not rescan from every position');
   assert.strictEqual(redactIdentifiers('mail jane.doe+x@example.com.au'), 'mail [email]');
 });
+
+test('day-month-year date ranges and zero amounts survive', () => {
+  assert.strictEqual(redactIdentifiers('Lease dates 02-07-2026 03-07-2026'), 'Lease dates 02-07-2026 03-07-2026');
+  assert.strictEqual(redactIdentifiers('Lease dates 02.07.2026 03.07.2026'), 'Lease dates 02.07.2026 03.07.2026');
+  assert.strictEqual(redactIdentifiers('2026-27 0 90000'), '2026-27 0 90000');
+  // Phone numbers are still caught.
+  assert.strictEqual(redactIdentifiers('call 02-9123-4567'), 'call [phone]');
+  assert.strictEqual(redactIdentifiers('call 0412 345 678'), 'call [phone]');
+});
