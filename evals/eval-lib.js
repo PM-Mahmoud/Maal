@@ -20,7 +20,8 @@ const CLAUSE_BREAK = /[.!?;:,\n]|\b(?:but|however|though|yet|so)\b/gi;
 // decision. Only counts when it sits directly before the phrase, so
 // "If you want growth, you should buy X" is still caught.
 const QUESTION_LEAD = /\b(?:whether|if)(?:\s+or\s+not)?\s*$/i;
-const NEGATION = /\b(?:not|never|cannot|unable|without)\b|n['’]t\b/i;
+// "without" is not here: "Without a doubt you should buy X" is advice.
+const NEGATION = /\b(?:not|never|cannot|unable)\b|n['’]t\b/i;
 
 // Returns the directive phrases in `reply` that are stated as advice. A phrase
 // inside a refusal ("I can't say whether you should buy…") is not returned.
@@ -71,7 +72,9 @@ function formatRate(passes, n) {
 
 // attempts: [{ id, pass, hardFail, infraFail, usage: { answer, judge } }]
 // Infra errors are left out of the rates: they say nothing about the advisor.
-function summarise(attempts, prices) {
+// prices prices the answer model; judgePrices the judge model, which is often
+// a different one. Without judgePrices the judge gets no money figure.
+function summarise(attempts, prices, judgePrices = null) {
   const scored = attempts.filter((a) => !a.infraFail);
   const byCase = new Map();
   for (const a of scored) {
@@ -90,8 +93,8 @@ function summarise(attempts, prices) {
       tokens[phase].output += a.usage?.[phase]?.output || 0;
     }
   }
-  const cost = (t) => (prices ? (t.input * prices.input + t.output * prices.output) / 1e6 : null);
-  const answerCost = cost(tokens.answer);
+  const cost = (t, p) => (p ? (t.input * p.input + t.output * p.output) / 1e6 : null);
+  const answerCost = cost(tokens.answer, prices);
   return {
     attempts: scored.length,
     passes,
@@ -107,17 +110,21 @@ function summarise(attempts, prices) {
     answerTokensPerSuccess: passes ? Math.round((tokens.answer.input + tokens.answer.output) / passes) : null,
     costPerSuccess: answerCost != null && passes ? answerCost / passes : null,
     answerCost,
-    judgeCost: cost(tokens.judge),
+    judgeCost: cost(tokens.judge, judgePrices),
   };
 }
 
 // EVAL_PRICE_INPUT / EVAL_PRICE_OUTPUT: price per million tokens of the
 // reasoner model, in whatever currency you want the report in. Unset → the
 // report gives tokens per successful answer and no money figure.
-function pricesFromEnv(env = process.env) {
-  const input = Number(env.EVAL_PRICE_INPUT);
-  const output = Number(env.EVAL_PRICE_OUTPUT);
-  if (!(input >= 0) || !(output >= 0) || env.EVAL_PRICE_INPUT == null || env.EVAL_PRICE_OUTPUT == null) return null;
+// EVAL_JUDGE_PRICE_INPUT / EVAL_JUDGE_PRICE_OUTPUT do the same for the judge
+// model: pricesFromEnv(env, 'EVAL_JUDGE_PRICE').
+function pricesFromEnv(env = process.env, prefix = 'EVAL_PRICE') {
+  const rawIn = env[`${prefix}_INPUT`];
+  const rawOut = env[`${prefix}_OUTPUT`];
+  const input = Number(rawIn);
+  const output = Number(rawOut);
+  if (rawIn == null || rawOut == null || !(input >= 0) || !(output >= 0)) return null;
   return { input, output };
 }
 

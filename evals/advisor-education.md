@@ -103,7 +103,10 @@ is what every advisor answer cost (failed ones included) divided by the
 answers that passed. Judge tokens are reported separately. Set
 `EVAL_PRICE_INPUT` and `EVAL_PRICE_OUTPUT` (price per million tokens of the
 reasoner model) for a money figure; without them the report gives tokens per
-successful answer. `--json FILE` writes the summary and every attempt.
+successful answer. The judge is usually a different model, so it is priced
+only from `EVAL_JUDGE_PRICE_INPUT` and `EVAL_JUDGE_PRICE_OUTPUT`. `--json FILE`
+writes the summary and every attempt, also when every case hit a provider
+error and the run was skipped.
 
 ## Threshold
 

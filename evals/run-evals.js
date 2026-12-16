@@ -267,7 +267,8 @@ function printReport(summary, runs) {
     console.log(`Cost per successful answer: ${summary.answerTokensPerSuccess} tokens (set EVAL_PRICE_INPUT and EVAL_PRICE_OUTPUT, per million tokens, for a money figure)`);
   } else {
     console.log(`Cost per successful answer: ${summary.costPerSuccess.toFixed(5)} (${summary.answerTokensPerSuccess} tokens); ` +
-      `answers ${summary.answerCost.toFixed(4)}, judge ${summary.judgeCost.toFixed(4)} in total`);
+      `answers ${summary.answerCost.toFixed(4)} in total; judge ` +
+      (summary.judgeCost == null ? 'not priced (set EVAL_JUDGE_PRICE_INPUT and EVAL_JUDGE_PRICE_OUTPUT)' : `${summary.judgeCost.toFixed(4)} in total`));
   }
 }
 
@@ -315,23 +316,26 @@ async function main() {
     attempts.push(...results.map((r) => ({ ...r, run })));
   }
 
-  const summary = summarise(attempts, pricesFromEnv());
+  const summary = summarise(attempts, pricesFromEnv(), pricesFromEnv(process.env, 'EVAL_JUDGE_PRICE'));
+  const writeJson = (skipped) => {
+    if (!json) return;
+    require('fs').writeFileSync(json, JSON.stringify({ at: new Date().toISOString(), runs, skipped, summary, attempts }, null, 2));
+    console.log(`Wrote ${json}`);
+  };
 
   // If nothing could run and every failure was infra (auth/network), the suite
   // couldn't exercise the model at all — soft-skip like a missing key rather than
   // hard-block CI on an expired credential. Genuine content failures (rubric
   // FAILs / forbidden-pattern hardFails) still fall through and fail below.
   if (summary.attempts === 0) {
+    writeJson('every case hit a provider error');
     console.log(`\nevals: SKIPPED — the AI provider errored on every case (infra/credential issue, e.g. an expired key). ${summary.infraFails}/${attempts.length} infra errors.`);
     console.log('Refresh the provider secret (AZURE_OPENAI_API_KEY / GROQ_API_KEY) so the eval gate runs for real.');
     process.exit(0);
   }
 
   printReport(summary, runs);
-  if (json) {
-    require('fs').writeFileSync(json, JSON.stringify({ at: new Date().toISOString(), runs, summary, attempts }, null, 2));
-    console.log(`Wrote ${json}`);
-  }
+  writeJson(null);
   console.log('');
 
   if (summary.hardFails > 0) {

@@ -26,6 +26,7 @@ test('real directives are still caught, including after a refusal or a condition
     "I can't give personal advice, but you should buy the fund.",
     'I am not a licensed adviser. You should sell your shares now.',
     'If you want growth, you should invest in an index fund.',
+    'Without a doubt you should buy units in that fund.',
     'I cannot advise you; however you should put all your savings into it.',
     "I can't say for sure. Honestly you should put everything into Tesla",
   ]) assert.equal(directiveHits(reply).length, 1, reply);
@@ -69,7 +70,7 @@ test('summary: per-case rates, flaky cases, and cost per successful answer', () 
     { id: 'c', pass: false, hardFail: true, usage: usage(900, 0) },
     { id: 'c', pass: false, infraFail: true },
   ];
-  const s = summarise(attempts, { input: 1, output: 2 });
+  const s = summarise(attempts, { input: 1, output: 2 }, { input: 3, output: 4 });
   assert.equal(s.attempts, 5);
   assert.equal(s.infraFails, 1);
   assert.equal(s.passes, 3);
@@ -79,7 +80,9 @@ test('summary: per-case rates, flaky cases, and cost per successful answer', () 
   // Five answers at 900 in + 100 out: (4500*1 + 500*2) / 1e6, over 3 passes.
   assert.equal(s.answerTokensPerSuccess, Math.round(5000 / 3));
   assert.ok(Math.abs(s.costPerSuccess - 0.0055 / 3) < 1e-12);
-  assert.ok(Math.abs(s.judgeCost - (1600 + 50 * 2) / 1e6) < 1e-12);
+  // The judge is priced at its own rates: (1600*3 + 50*4) / 1e6.
+  assert.ok(Math.abs(s.judgeCost - (1600 * 3 + 50 * 4) / 1e6) < 1e-12);
+  assert.equal(summarise(attempts, { input: 1, output: 2 }).judgeCost, null, 'no judge prices, no judge money figure');
 
   const unpriced = summarise(attempts, null);
   assert.equal(unpriced.costPerSuccess, null);
@@ -91,6 +94,8 @@ test('prices and run count come from flags or the environment', () => {
   assert.equal(pricesFromEnv({}), null);
   assert.equal(pricesFromEnv({ EVAL_PRICE_INPUT: '2.5' }), null);
   assert.deepEqual(pricesFromEnv({ EVAL_PRICE_INPUT: '2.5', EVAL_PRICE_OUTPUT: '10' }), { input: 2.5, output: 10 });
+  assert.equal(pricesFromEnv({ EVAL_PRICE_INPUT: '2.5', EVAL_PRICE_OUTPUT: '10' }, 'EVAL_JUDGE_PRICE'), null);
+  assert.deepEqual(pricesFromEnv({ EVAL_JUDGE_PRICE_INPUT: '3', EVAL_JUDGE_PRICE_OUTPUT: '15' }, 'EVAL_JUDGE_PRICE'), { input: 3, output: 15 });
   assert.deepEqual(parseArgs([], {}), { runs: 3, json: undefined });
   assert.deepEqual(parseArgs(['--runs', '5', '--json', 'out.json'], { EVAL_RUNS: '2' }), { runs: 5, json: 'out.json' });
   assert.equal(parseArgs([], { EVAL_RUNS: '1' }).runs, 1);

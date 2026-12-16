@@ -9,7 +9,7 @@ This test set checks whether `/code-review` would have caught bugs that later ne
 3. A fresh agent gets `reviewer-prompt.md` and runs the `/code-review` skill on `HEAD~1`, with the commit message as the spec.
 4. A person reads the report and marks the case caught only if the report names the known bug.
 
-`cases.json` lists each bug, its source, and the introducing commit. `results/` holds the reports from each run.
+`cases.json` lists each bug, its source, the introducing commit and the graded outcome of each arm. `results/<date>/<arm>-<commit>.md` holds the reports from each run. Some introducing commits are not on `main`: fetch one with `git fetch origin <sha>` first. The script refuses a destination that is not empty or sits inside the checkout, and deletes nothing outside the new directory.
 
 ## Results, 16 December 2026
 
