@@ -45,6 +45,11 @@
 .st-eyebrow {
   margin: 0; font-family: var(--mh-sans); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mh-muted);
 }
+.st-danger-zone { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.st-danger-title { margin: 0 2px; font-family: var(--mh-serif); font-size: 20px; line-height: 26px; font-weight: 600; color: var(--mh-bad); }
+.st-danger-hint { margin-top: -10px; }
+.st-card--danger { border-color: var(--mh-bad); }
+.st-card--danger .st-card-head .st-eyebrow { color: var(--mh-bad); }
 .st-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 20px; margin-bottom: 16px; }
 .st-card-head .st-eyebrow { display: inline-flex; align-items: center; gap: 8px; }
 .st-card-head .st-eyebrow svg { width: 18px; height: 18px; color: var(--mh-accent); stroke-width: 1.75; }
