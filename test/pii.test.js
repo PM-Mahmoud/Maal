@@ -259,3 +259,29 @@ test('Isaacus and embeddings requests carry no identifiers', async () => {
   assert.strictEqual(bodies.length, 3);
   bodies.forEach(assertClean);
 });
+
+test('dates and table cells survive even when their joined digits pass a card or TFN check', () => {
+  // "2026010120260109" passes Luhn; the lease dates must still reach the extractor.
+  const lease = 'Term: 2026-01-01 2026-01-09.';
+  assert.strictEqual(redactIdentifiers(lease), lease);
+  for (const row of ['2026-27 90000', '2025-26 2026-27', '2026 150000 160000', 'Income 90000 2026']) {
+    assert.strictEqual(redactIdentifiers(row), row);
+  }
+  // A card still goes when it sits next to a year or is grouped in fours.
+  assert.strictEqual(redactIdentifiers('2026 4111111111111111'), '[number]');
+  assert.strictEqual(redactIdentifiers('2012 3456 7890 1234'), '[number]');
+});
+
+test('street addresses in capitals or lower case are removed', () => {
+  assert.strictEqual(redactIdentifiers('12 SMITH STREET'), '[address]');
+  assert.strictEqual(redactIdentifiers('rent at 40 george st sydney'), 'rent at [address] sydney');
+  // Everyday words that are also street types stay in lower case.
+  assert.strictEqual(redactIdentifiers('3 years along the way'), '3 years along the way');
+});
+
+test('numbers grouped with nonbreaking spaces or tabs are removed', () => {
+  assert.strictEqual(redactIdentifiers('TFN 123 456 782'), 'TFN [tfn]');
+  assert.strictEqual(redactIdentifiers('id 123 456 782'), 'id [number]');
+  assert.strictEqual(redactIdentifiers('card 4111 1111 1111 1111'), 'card [number]');
+  assert.strictEqual(redactIdentifiers('Account number: 1234\t5678'), 'Account number: [account]');
+});
