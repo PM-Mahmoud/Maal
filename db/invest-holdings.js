@@ -8,7 +8,7 @@ function createInvestDb(pool = require('./pool')) {
     const { rows } = await pool.query(
       `SELECT i.id, i.name, i.kind, i.ticker, i.units, i.value, i.cost_basis, i.currency,
               i.source, i.account_reference, i.created_at, i.updated_at,
-              m.symbol AS manual_symbol, m.account_name AS manual_account,
+              m.investment_id AS manual_id, m.symbol AS manual_symbol, m.account_name AS manual_account,
               m.unit_cost AS manual_unit_cost, m.last_price AS manual_last_price,
               m.purchase_date AS manual_purchase_date,
               la.institution_name AS institution
@@ -69,35 +69,46 @@ function createInvestDb(pool = require('./pool')) {
     }
   }
 
-  /** Delete a manual holding owned by the user (the side row cascades). */
+  /**
+   * Delete a holding the user entered by hand: one added on the Invest pages,
+   * or one saved by the earlier manual asset forms (no side row). Rows a bank
+   * feed wrote are not touched here. The side row cascades.
+   */
   async function deleteManualHolding(userId, id) {
     const { rows } = await pool.query(
-      `DELETE FROM investments i
-        USING invest_manual_holdings m
-        WHERE i.id = $2 AND i.user_id = $1 AND m.investment_id = i.id AND m.user_id = $1
-        RETURNING i.id`,
+      `DELETE FROM investments
+        WHERE id = $2 AND user_id = $1 AND COALESCE(source, 'manual') = 'manual'
+        RETURNING id`,
       [userId, id]
     );
     return rows.length > 0;
   }
 
-  /** Update a manual holding owned by the user (both rows, atomically). */
+  /**
+   * Update a hand-entered holding owned by the user (both rows, atomically).
+   * A holding saved by the earlier manual asset forms has no side row yet:
+   * the first edit adds one, so its account and purchase date are kept.
+   */
   async function updateManualHolding(userId, id, h, figures) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const { rows } = await client.query(
-        `UPDATE investments i SET units = $3, value = $4, cost_basis = $5, updated_at = NOW()
-          FROM invest_manual_holdings m
-         WHERE i.id = $2 AND i.user_id = $1 AND m.investment_id = i.id AND m.user_id = $1
-         RETURNING i.id`,
+        `UPDATE investments SET units = $3, value = $4, cost_basis = $5, updated_at = NOW()
+          WHERE id = $2 AND user_id = $1 AND COALESCE(source, 'manual') = 'manual'
+         RETURNING id`,
         [userId, id, h.units, figures.value_whole, figures.cost_whole]
       );
       if (!rows.length) { await client.query('ROLLBACK'); return false; }
       await client.query(
-        `UPDATE invest_manual_holdings SET account_name = $3, unit_cost = $4, purchase_date = $5
-          WHERE investment_id = $2 AND user_id = $1`,
-        [userId, id, h.account_name, h.unit_cost, h.purchase_date]
+        `INSERT INTO invest_manual_holdings
+           (investment_id, user_id, symbol, account_name, unit_cost, purchase_date, last_price)
+         VALUES ($2, $1, $3, $4, $5, $6, $7)
+         ON CONFLICT (investment_id) DO UPDATE
+           SET account_name = EXCLUDED.account_name, unit_cost = EXCLUDED.unit_cost,
+               purchase_date = EXCLUDED.purchase_date, updated_at = NOW()
+         WHERE invest_manual_holdings.user_id = $1`,
+        [userId, id, h.symbol, h.account_name, h.unit_cost, h.purchase_date, figures.price || null]
       );
       await client.query('COMMIT');
       return true;
