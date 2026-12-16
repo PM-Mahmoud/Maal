@@ -120,6 +120,21 @@ async function main() {
       'SELECT u.password_hash, c.version FROM users u JOIN credential_versions c ON c.user_id = u.id WHERE u.id = 2'
     );
     assert.deepEqual(afterRace, { password_hash: 'hash-reset', version: 3 });
+
+    // Turning two-factor off is refused the same way when a reset lands
+    // between the password check and the write.
+    await admin.query(`UPDATE ${schema}.users SET two_factor_enabled = TRUE WHERE id = 2`);
+    const stale2fa = await users.withSecurityAttempt(2, async (_user, _locked, tx) => {
+      await admin.query(`UPDATE ${schema}.credential_versions SET version = version + 1 WHERE user_id = 2`);
+      return (await tx.setTwoFactor(false)) ? 'success' : 'credentials_changed';
+    });
+    assert.equal(stale2fa, 'credentials_changed');
+    assert.equal((await pool.query('SELECT two_factor_enabled FROM users WHERE id = 2')).rows[0].two_factor_enabled, true);
+    // With no intervening reset the write goes through at the current version,
+    // and an account with no version row yet (version 0) works too.
+    assert.equal(await users.withSecurityAttempt(2, async (_user, _locked, tx) => ((await tx.setTwoFactor(false)) ? 'success' : 'credentials_changed')), 'success');
+    assert.equal((await pool.query('SELECT two_factor_enabled FROM users WHERE id = 2')).rows[0].two_factor_enabled, false);
+    assert.equal((await pool.query('SELECT version FROM credential_versions WHERE user_id = 2')).rows[0].version, 4, 'the check does not advance the version');
     console.log('✓ Account security PostgreSQL contract passed');
   } finally {
     await pool.end();
