@@ -5,6 +5,7 @@ const { clearSessionCookie } = require('../lib/session-cookie');
 const express = require('express');
 const router = express.Router();
 const { authLimiter, otpLimiter } = require('../lib/rate-limiters');
+const { clientIP } = require('../lib/origin-lock');
 const crypto = require('crypto');
 const { body, validationResult } = require('express-validator');
 
@@ -15,14 +16,14 @@ const {
   resetFailedAttempts, recordLogin,
 } = require('../db/users');
 const otpLockoutDb = require('../db/otp-lockout');
-const { hashIp, lockMessage } = require('../lib/otp-lockout');
+const { hashIp } = require('../lib/otp-lockout');
 
 const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const authEmails = require('../services/auth-emails');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const securityEvents = require('../lib/security-events');
-const { requestSignup } = require('../services/signup-verification');
+const { requestSignup, signupBindingHash } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
 
@@ -303,6 +304,9 @@ router.get('/verify-email', (req, res) => {
   renderOtp(req, res, { email, error: null });
 });
 
+// A public failure must not reveal whether an account or its attempt limits exist.
+const OTP_VERIFICATION_ERROR = 'We couldn’t verify that code. Check your latest email or try again later.';
+
 router.post('/verify-email', otpLimiter, async (req, res) => {
   const { email, code } = req.body;
   if (!email || !code) {
@@ -314,19 +318,23 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   // stranger cannot lock the real owner out from another network.
   const userForLock = await findUserByEmail(email).catch(() => null);
   if (userForLock) {
-    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(getIp(req)));
+    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(clientIP(req)));
     if (!reserved.allowed) {
-      return renderOtp(req, res, { email, error: lockMessage(reserved.retryAt) });
+      return renderOtp(req, res, { email, error: OTP_VERIFICATION_ERROR });
     }
   }
 
   // HEL-291: redeem atomically. One statement burns the code, marks the email
   // verified and activates the password issued with this exact signup code (a
   // sign-in code discards any unactivated password instead).
-  const redeemed = await consumeOtp(email, code.trim(), { passwordUserId: req.session.twoFactorPasswordUserId || null });
+  // The pending signup password is activated only in the browser that chose it.
+  const redeemed = await consumeOtp(email, code.trim(), {
+    passwordUserId: req.session.twoFactorPasswordUserId || null,
+    bindingHash: signupBindingHash(req.session, email),
+  });
   if (!redeemed) {
     if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
-    return renderOtp(req, res, { email, error: 'That code isn’t right. Check your latest email and try again.' });
+    return renderOtp(req, res, { email, error: OTP_VERIFICATION_ERROR });
   }
   if (redeemed.twoFactorBlocked) {
     // HEL-230: the code is only the second step for 2FA accounts. It has been

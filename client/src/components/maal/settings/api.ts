@@ -3,7 +3,7 @@
 // GET /api/v1/financial-profile + PUT /:section (lib/financial-profile.js),
 // POST /api/v1/security/password (routes/account-security.js),
 // GET /billing/membership (lib/membership-summary.js), POST /api/account/delete.
-import { handleUnauthenticated } from "@/integrations/api";
+import { clearLocalSession, handleUnauthenticated } from "@/integrations/api";
 
 /** Fired after Profile saves, so the top-bar avatar picks up a new colour. */
 export const PROFILE_UPDATED_EVENT = "maal:profile-updated";
@@ -136,7 +136,11 @@ export const saveFinancialSection = (section: SectionKey, body: Record<string, u
 export const changePassword = (current: string, password: string, confirm: string) =>
   call<{ ok: true }>("/api/v1/security/password", "POST", { current, password, confirm });
 export const DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
-export const deleteAccount = (confirmation: string) => call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
+export async function deleteAccount(confirmation: string) {
+  const result = await call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
+  clearLocalSession();
+  return result;
+}
 
 // Membership (Figma pages 20 + 33). Server: routes/billing.js.
 export type MembershipSummary = {

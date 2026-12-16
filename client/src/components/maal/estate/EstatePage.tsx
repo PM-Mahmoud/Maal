@@ -39,7 +39,7 @@ export function EstatePage({ tab }: { tab: DashTab }) {
         <p className="mp-lede">{made ? "Your will, your documents and the people in them, in one place." : "Write your will, choose who looks after your family, and keep your documents in one place."}</p>
         {error && <div className="ep-note ep-note--warn" role="alert">{error}</div>}
         {will === undefined ? (
-          <div className="mp-card ep-skel" aria-busy="true" aria-label="Loading your will" />
+          <div className="mp-card ep-skel" role="status" aria-busy="true" aria-label="Loading your will" />
         ) : made ? (
           <EstateDashboard will={will} tab={tab} onChange={setWill} />
         ) : (

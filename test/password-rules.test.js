@@ -18,7 +18,13 @@ console.log('password-rules');
 
 test('a strong password passes every rule', () => {
   assert.strictEqual(pr.passwordStrengthError('Kangaroo#2026'), null);
-  assert.deepStrictEqual(pr.checkPassword('Kangaroo#2026'), { upper: true, lower: true, num: true, len: true, special: true });
+  assert.deepStrictEqual(pr.checkPassword('Kangaroo#2026'), { upper: true, lower: true, num: true, len: true, bytes: true, special: true });
+});
+
+test('the UTF-8 byte limit accepts 72 bytes and rejects 73 within the character limit', () => {
+  const boundary = 'Aa1!' + '🐨'.repeat(17);
+  assert.strictEqual(pr.passwordStrengthError(boundary), null);
+  assert.match(pr.passwordStrengthError(boundary + 'x'), /72 UTF-8 bytes/);
 });
 
 test('length is reported first', () => {

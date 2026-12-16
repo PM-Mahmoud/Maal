@@ -183,3 +183,5 @@
 .co-plan-price { flex: none; text-align: right; }
 .hm-site .co-plan-amount { font: 400 24px/28px var(--hs-serif); letter-spacing: -0.01em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
 .co-plan-price .co-per { display: block; font-size: 13px; line-height: 18px; }
+/* Small grey text on the selected (tinted) card: nudge towards ink so it stays above AA 4.5:1 (5.5:1 light). */
+.co-plan.is-on .co-plan-note, .co-plan.is-on .co-per { color: color-mix(in srgb, var(--hs-ink-2) 75%, var(--hs-ink)); }

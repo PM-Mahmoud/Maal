@@ -3,6 +3,7 @@
 // type check and the "From HelloMaal" documents. db/vault is stubbed; the
 // owner filters themselves are covered by test/cross-user-access.test.js.
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const { after, before, test } = require('node:test');
 const express = require('express');
 const users = require('../db/users');
@@ -98,6 +99,62 @@ test('upload: folder id passes through, unsupported types are refused', async ()
   bad.append('file', new Blob(['MZ'], { type: 'application/octet-stream' }), 'tool.exe');
   const refused = await fetch(base, { method: 'POST', body: bad });
   assert.equal(refused.status, 415);
+});
+
+test('upload: limits multipart fields and files before storage', async () => {
+  calls.length = 0;
+  const file = new Blob(['hello'], { type: 'text/plain' });
+  for (const fields of [
+    [['folderId', '5'], ['folderId', '6']],
+    [['note', 'unused']],
+    [['folderId', '1'.repeat(19)]],
+    [['file', file, 'second.txt']],
+  ]) {
+    const form = new FormData();
+    form.append('file', file, 'notes.txt');
+    for (const args of fields) form.append(...args);
+    const response = await fetch(base, { method: 'POST', body: form });
+    assert.equal(response.status, 400);
+    await response.json();
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('upload: preserves the 10 MiB file limit with multipart overhead', async () => {
+  calls.length = 0;
+  for (const extra of [0, 1]) {
+    const form = new FormData();
+    form.append('folderId', '123456789012345678');
+    form.append('file', new Blob([Buffer.alloc(10 * 1024 * 1024 + extra)], { type: 'image/png' }), 'scan.png');
+    const response = await fetch(base, { method: 'POST', body: form });
+    assert.equal(response.status, extra ? 413 : 200);
+    await response.json();
+  }
+  assert.deepEqual(calls, [['addFile', 7, '123456789012345678', 'scan.png']]);
+});
+
+test('upload: rejects an oversized chunked body before the request ends', async () => {
+  calls.length = 0;
+  const response = await new Promise((resolve, reject) => {
+    const request = http.request(base, {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data; boundary=vault-test', 'Transfer-Encoding': 'chunked' },
+    }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res));
+      res.on('error', reject);
+    });
+    request.on('error', reject);
+    request.setTimeout(5000, () => request.destroy(new Error('No response before the request ended')));
+    request.write('--vault-test\r\nContent-Disposition: form-data; name="file"; filename="scan.png"\r\nContent-Type: image/png\r\n\r\n');
+    request.write(Buffer.alloc(10 * 1024 * 1024));
+    request.write('\r\n--vault-test--\r\n');
+    // Multipart epilogue counts towards the body limit, but not the file limit.
+    request.write(Buffer.alloc(64 * 1024));
+  });
+  assert.equal(response.statusCode, 413);
+  assert.equal(response.headers.connection, 'close');
+  assert.equal(calls.length, 0);
 });
 
 test('From HelloMaal: list with the Updated flag, PDF download, unknown key', async () => {

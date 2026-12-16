@@ -4,6 +4,8 @@
  * with calls to our Express/Neon backend.
  */
 
+import { advisorDraftKey, clearStoredKeys as clearKeys, AUTOSEND_PREFIX, DRAFT_PREFIX, LEGACY_DRAFT_PREFIX } from "@/lib/advisor-drafts.mjs";
+
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface ApiUser {
@@ -34,8 +36,7 @@ function notifyListeners(event: string) {
 // the user to /login for a clean re-login instead.
 let _redirecting = false;
 export function handleUnauthenticated() {
-  _session = null;
-  notifyListeners("SIGNED_OUT");
+  clearLocalSession();
   if (!_redirecting && window.location.pathname.startsWith("/app")) {
     _redirecting = true;
     window.location.assign("/login");
@@ -44,23 +45,23 @@ export function handleUnauthenticated() {
 
 // ── Auth ───────────────────────────────────────────────────────────────────
 
-// Advisor composer drafts (maal_draft_<thread>) and queued first messages
-// (maal_autosend_<thread>) live in localStorage; on a shared browser the next
-// person could read them, so sign-out wipes them. Every sign-out button goes
-// through supabase.auth.signOut(), so this is the one place that needs it.
-export function clearAdvisorLocalState() {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith("maal_draft_") || key.startsWith("maal_autosend_")) localStorage.removeItem(key);
-    }
-  } catch { /* storage unavailable */ }
+// Old drafts have no account identity: they are discarded, never restored or migrated.
+export { advisorDraftKey };
+const clearStoredKeys = (...prefixes: string[]) => clearKeys(localStorage, ...prefixes);
+
+export function clearLocalSession() {
+  clearStoredKeys(LEGACY_DRAFT_PREFIX, DRAFT_PREFIX, AUTOSEND_PREFIX);
+  _session = null;
+  notifyListeners("SIGNED_OUT");
 }
 
 export const supabaseAuth = {
   async getSession(): Promise<{ data: { session: Session | null } }> {
     if (_session) return { data: { session: _session } };
+    clearStoredKeys(LEGACY_DRAFT_PREFIX);
     try {
       const r = await fetch("/api/me", { credentials: "include" });
+      if (r.status === 401) clearLocalSession();
       if (!r.ok) { _session = null; return { data: { session: null } }; }
       const u: ApiUser = await r.json();
       _session = { user: u };
@@ -119,9 +120,7 @@ export const supabaseAuth = {
     } catch (e) {
       return { error: { message: e instanceof Error ? e.message : "Network error" } };
     }
-    clearAdvisorLocalState();
-    _session = null;
-    notifyListeners("SIGNED_OUT");
+    clearLocalSession();
     return { error: null };
   },
 

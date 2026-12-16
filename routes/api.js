@@ -13,9 +13,50 @@ const pool = require('../db/pool');
 const multer = require('multer');
 const { body, validationResult } = require('express-validator');
 
-// Vault uploads — in-memory buffer, 10MB cap (matches the EJS vault). Files are
-// stored as Postgres bytea via db/vault.js, not on disk or in object storage.
-const vaultUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const VAULT_FILE_BYTES = 10 * 1024 * 1024;
+// Allow room for multipart headers and boundaries without reducing the file limit.
+const VAULT_BODY_BYTES = VAULT_FILE_BYTES + 64 * 1024;
+const parseVaultUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: VAULT_FILE_BYTES,
+    files: 1,
+    fields: 1, // optional folderId
+    parts: 2,
+    fieldSize: 18, // see vaultNames.parseFolderId
+    fieldNameSize: 'folderId'.length,
+    fieldNestingDepth: 0,
+  },
+  streamHandler(req, parser) {
+    let bytes = 0;
+    function countBytes(chunk) {
+      bytes += chunk.length;
+      if (bytes <= VAULT_BODY_BYTES) return;
+      req.removeListener('data', countBytes);
+      // Stop the parser before it can consume the chunk that crosses the limit.
+      req.unpipe(parser);
+      parser.destroy(new Error('Vault request exceeds the multipart size limit'));
+      // Multer normally drains the request before reporting a parser error.
+      // Reply now and close the connection after flushing the response.
+      req.res.set('Connection', 'close').status(413).json({ error: 'Upload is too large.' });
+    }
+    req.prependListener('data', countBytes);
+    req.pipe(parser);
+  },
+}).single('file');
+
+function vaultUpload(req, res, next) {
+  parseVaultUpload(req, res, (err) => {
+    if (res.headersSent || res.destroyed) return;
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ error: 'File exceeds the 10 MiB upload limit.' });
+      }
+      return res.status(400).json({ error: 'Expected one file and an optional folderId.' });
+    }
+    next(err);
+  });
+}
 
 // ─── Auth ─────────────────────────────────────────────────────────────────
 
@@ -31,7 +72,7 @@ router.get('/me', async (req, res) => {
   }
 });
 
-const { authLimiter, aiLimiter, dataExportLimiter, attachTokenPrincipal, marketDataLimiter, importLimiter, radarEvaluateLimiter } = require('../lib/rate-limiters');
+const { authLimiter, aiLimiter, dataExportLimiter, attachTokenPrincipal, marketDataLimiter, importLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
 const { sendOtpEmail } = require('../services/auth-otp-email');
 const crypto = require('crypto');
@@ -989,8 +1030,8 @@ router.get('/v1/monthly-closes', require('../services/monthly-close').listMonthl
 router.post('/v1/financial-export', attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'financial' }), require('../services/financial-export').financialExportHandler);
 // Settings → Download my data (HEL-207): session-only, user-scoped CSV zip.
 router.get('/v1/data-export', require('../lib/security-headers').requireSameOriginIntent, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'full' }), require('../services/data-export').defaultHandler());
-router.get('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
-router.post('/v1/data-portability', require('../services/collaboration').dataPortabilityHandler);
+router.get('/v1/data-portability', require('../lib/security-headers').requireSameOriginIntent, attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'portability' }), (req, res) => require('../services/collaboration').dataPortabilityHandler(req, res));
+router.post('/v1/data-portability', attachTokenPrincipal, dataExportLimiter, securityEvents.recordOnSuccess('data_export', { method: 'portability' }), (req, res) => require('../services/collaboration').dataPortabilityHandler(req, res));
 router.post('/v1/account/deletion', require('../services/collaboration').deleteAccountHandler);
 router.get('/v1/planning', require('../services/planning').previewHandler);
 router.post('/v1/planning', require('../services/planning').saveHandler);
@@ -1146,10 +1187,13 @@ router.get('/v1/vault/hellomaal-docs/:key/pdf', async (req, res) => {
 // request can't make the server buffer a 10MB upload.
 router.post('/v1/vault',
   (req, res, next) => (req.session.userId ? next() : res.status(401).json({ error: 'Not authenticated' })),
-  vaultUpload.single('file'),
+  vaultUpload,
   async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
+    if (Object.keys(req.body).some((key) => key !== 'folderId')) {
+      return res.status(400).json({ error: 'Expected one file and an optional folderId.' });
+    }
     if (!vaultNames.isAllowedUpload(req.file.originalname)) return res.status(415).json({ error: 'This file type isn’t supported.' });
     const vaultDb = require('../db/vault');
     const { extractText } = require('../services/extract');
@@ -1260,308 +1304,6 @@ router.post('/v1/vault/:id/extract', async (req, res) => {
   } catch (err) {
     console.error('/api/v1/vault/:id/extract error:', safeError(err));
     res.status(500).json({ error: 'Could not read that document.' });
-  }
-});
-
-// ─── Research (real — services/research.js + db/research.js) ───────────────
-// Grounded, synchronous research reports (Finnhub + Bing → Azure synthesis).
-// The DB stores a Markdown report; db/research.js maps it to the structured body
-// the React view renders. All scoped to req.session.userId; before /v1/:table.
-router.get('/v1/research', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const researchDb = require('../db/research');
-    const rows = await researchDb.listReportsWithBody(req.session.userId, 20);
-    res.json(rows.map(researchDb.rowToResearchReport));
-  } catch (e) {
-    console.error('/api/v1/research GET error:', safeError(e));
-    res.status(500).json({ error: 'Could not load research' });
-  }
-});
-
-// Start an async deep-research job (PR 8). Returns { jobId, status, phase }
-// immediately; the pipeline (Plan→Gather→Compute→Write→Verify→Render) runs as a
-// background promise in-process and the client polls GET /v1/research/:id.
-router.post('/v1/research/generate', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  const userId = req.session.userId;
-  const question = String((req.body && (req.body.topic || (req.body.data && req.body.data.topic))) || '').trim().slice(0, 600);
-  if (!question) return res.status(400).json({ error: 'Ask a research question first.' });
-  try {
-    // Metering: consume one research run (402 + upgrade prompt when over).
-    const gate = await gateMonthlyAiUsage(req, res, 'research_runs');
-    if (!gate) return;
-
-    const researchDb = require('../db/research');
-    const { getProfileByUserId } = require('../db/profiles');
-    const assetsDb = require('../db/assets');
-    const { computeMaalScore } = require('../lib/maal-score');
-    const { runDeepResearch } = require('../services/research');
-
-    const rawProfile = (await getProfileByUserId(userId)) || {};
-    const assetSummary = await assetsDb.getAssetSummary(userId);
-    const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
-    const maal = computeMaalScore(profile);
-
-    const jobId = await researchDb.createJob(userId, question);
-    // Fire-and-forget: the pipeline records its own success/failure on the job.
-    setImmediate(() => {
-      runDeepResearch({ jobId, userId, profile, maal, question }).catch((e) => {
-        console.error('runDeepResearch crashed:', safeError(e));
-      });
-    });
-    res.json({ jobId: String(jobId), status: 'running', phase: 'plan' });
-  } catch (err) {
-    console.error('/api/v1/research/generate error:', safeError(err));
-    res.status(500).json({ error: 'Could not start research.' });
-  }
-});
-
-// Poll a research job's phase/status. When complete, returns the rendered report
-// inline so the client can stop polling and show it.
-router.get('/v1/research/:id', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const researchDb = require('../db/research');
-    const job = await researchDb.getJob(req.params.id, req.session.userId);
-    if (!job) return res.status(404).json({ error: 'Research job not found.' });
-    const elapsedMs = Date.now() - new Date(job.started_at).getTime();
-    const out = { jobId: String(job.id), status: job.status, phase: job.phase, elapsedMs, error: job.error || null };
-    if (job.status === 'complete' && job.report_id) {
-      const row = await researchDb.getReport(job.report_id, req.session.userId);
-      if (row) out.report = researchDb.rowToResearchReport(row);
-    }
-    res.json(out);
-  } catch (err) {
-    console.error('/api/v1/research/:id GET error:', safeError(err));
-    res.status(500).json({ error: 'Could not load research status.' });
-  }
-});
-
-// Branded PDF download for a finished report the user owns.
-router.get('/v1/research/:id/pdf', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const { generateResearchPdf } = require('../services/report');
-    const out = await generateResearchPdf(req.session.userId, req.params.id);
-    if (!out) return res.status(404).json({ error: 'Report not found.' });
-    res.json(out); // { filename, base64 } — client turns it into a download
-  } catch (err) {
-    console.error('/api/v1/research/:id/pdf error:', safeError(err));
-    res.status(500).json({ error: 'Could not generate the PDF.' });
-  }
-});
-
-router.delete('/v1/research/:id', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const researchDb = require('../db/research');
-    await researchDb.deleteReport(req.params.id, req.session.userId);
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('/api/v1/research/:id DELETE error:', safeError(err));
-    res.status(500).json({ error: 'Could not delete report.' });
-  }
-});
-
-// ─── Radar (real — db/radar.js + services/radar.js) ───────────────────────
-// React calls these "alerts"; the backend model is "radars". All scoped to
-// req.session.userId; registered before /v1/:table. Accept either the Lovable
-// { data: {...} } envelope or a flat body.
-function unwrap(body) { return (body && body.data && typeof body.data === 'object') ? body.data : (body || {}); }
-
-router.get('/v1/alerts', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const radarDb = require('../db/radar');
-    const [radars, events] = await Promise.all([
-      radarDb.listRadars(req.session.userId),
-      radarDb.listEvents(req.session.userId, 30),
-    ]);
-    res.json({ alerts: radars.map(radarDb.radarToAlert), events: events.map(radarDb.eventToAlertEvent) });
-  } catch (e) {
-    console.error('/api/v1/alerts GET error:', safeError(e));
-    res.status(500).json({ error: 'Could not load radars' });
-  }
-});
-
-router.post('/v1/alerts', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const radarDb = require('../db/radar');
-    const { extractSymbols } = require('../services/radar');
-    const d = unwrap(req.body);
-    const prompt = String(d.prompt || '').trim().slice(0, 600);
-    if (!prompt) return res.status(400).json({ error: 'Describe what HelloMaal should watch.' });
-
-    // Metering: active radars is a CONCURRENT limit (not monthly). The count +
-    // insert happen atomically inside createRadarIfUnderActiveLimit (per-user
-    // advisory lock) so two concurrent creates can't both exceed the cap.
-    const user = await findUserById(req.session.userId);
-    const plan = await effectivePlanFor(user);
-    const limit = planLimits.limitFor(plan, 'active_radars');
-    const freq = ['daily', 'weekly', 'monthly'].includes(d.frequency) ? d.frequency : 'daily';
-    const id = await radarDb.createRadarIfUnderActiveLimit(req.session.userId, {
-      prompt,
-      symbols: extractSymbols(prompt),
-      frequency: freq,
-      notifyEmail: d.notify_email !== false,
-      timeAest: d.time_aest,
-      scheduleDay: d.schedule_day,
-      templateSlug: d.template,
-    }, limit);
-    if (id === null) {
-      return send402(res, plan, 'active_radars', limit, limit);
-    }
-    const row = await radarDb.getRadar(id, req.session.userId);
-    res.json(radarDb.radarToAlert(row));
-  } catch (e) {
-    console.error('/api/v1/alerts POST error:', safeError(e));
-    res.status(500).json({ error: 'Could not create radar.' });
-  }
-});
-
-router.delete('/v1/alerts/:id', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const radarDb = require('../db/radar');
-    await radarDb.deleteRadar(req.params.id, req.session.userId);
-    res.json({ ok: true });
-  } catch (e) {
-    console.error('/api/v1/alerts DELETE error:', safeError(e));
-    res.status(500).json({ error: 'Could not delete radar.' });
-  }
-});
-
-router.post('/v1/alerts/toggle', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const radarDb = require('../db/radar');
-    const d = unwrap(req.body);
-    if (!d.id) return res.status(400).json({ error: 'id required' });
-    const activating = d.active !== false;
-    if (activating) {
-      // Re-activating counts toward the concurrent active-radar limit — enforce
-      // it atomically (count + update under a per-user lock). Deactivating is
-      // always allowed.
-      const user = await findUserById(req.session.userId);
-      const plan = await effectivePlanFor(user);
-      const limit = planLimits.limitFor(plan, 'active_radars');
-      const ok = await radarDb.activateRadarIfUnderLimit(d.id, req.session.userId, limit);
-      if (!ok) {
-        return send402(res, plan, 'active_radars', limit, limit);
-      }
-    } else {
-      await radarDb.setRadarActive(d.id, req.session.userId, false);
-    }
-    res.json({ ok: true });
-  } catch (e) {
-    console.error('/api/v1/alerts/toggle error:', safeError(e));
-    res.status(500).json({ error: 'Could not update radar.' });
-  }
-});
-
-// Run radars now (manual). One if alertId given, else all the user's radars.
-router.post('/v1/alerts/evaluate', radarEvaluateLimiter, async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const radarDb = require('../db/radar');
-    const { runRadar } = require('../services/radar');
-    const d = unwrap(req.body);
-    let fired = 0;
-    if (d.alertId) {
-      const r = await runRadar(d.alertId, req.session.userId);
-      if (r && r.alerted) fired++;
-    } else {
-      const radars = await radarDb.listRadars(req.session.userId);
-      for (const radar of radars) {
-        try { const r = await runRadar(radar.id, req.session.userId); if (r && r.alerted) fired++; }
-        catch (e) { console.error('Radar run failed:', safeError(e)); }
-      }
-    }
-    res.json({ fired });
-  } catch (e) {
-    console.error('/api/v1/alerts/evaluate error:', safeError(e));
-    res.status(500).json({ error: 'Could not evaluate radars.' });
-  }
-});
-
-// ─── Radar templates + readiness (PR 9) ────────────────────────────────────
-// Curated AU template marketplace (browsable by everyone — creating a radar from
-// one still goes through POST /v1/alerts, which enforces the Pro/Max limit) and
-// a readiness score for the user's data. Registered before /v1/:table.
-
-router.get('/v1/radar-templates', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const radarDb = require('../db/radar');
-    res.json({ templates: await radarDb.listTemplates() });
-  } catch (e) {
-    console.error('/api/v1/radar-templates error:', safeError(e));
-    res.json({ templates: [] });
-  }
-});
-
-router.get('/v1/radar/readiness', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const { getProfileByUserId } = require('../db/profiles');
-    const assetsDb = require('../db/assets');
-    const { computeRadarReadiness } = require('../lib/radar-logic');
-    const rawProfile = (await getProfileByUserId(req.session.userId)) || {};
-    const assetSummary = await assetsDb.getAssetSummary(req.session.userId);
-    const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
-    res.json(computeRadarReadiness(profile));
-  } catch (e) {
-    console.error('/api/v1/radar/readiness error:', safeError(e));
-    res.json({ score: 0, missing: [], ready: false });
-  }
-});
-
-// ─── Report (real — server-side PDF via services/report.js) ────────────────
-// POST /api/v1/report → { filename, base64 } of a one-page financial snapshot
-// PDF (Maal Score, net worth, retirement, action plan). Scoped to the session
-// user; before /v1/:table.
-router.post('/v1/report', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const { generateFinancialReport } = require('../services/report');
-    const out = await generateFinancialReport(req.session.userId);
-    res.json(out);
-  } catch (e) {
-    console.error('/api/v1/report error:', safeError(e));
-    res.status(500).json({ error: 'Could not generate report.' });
-  }
-});
-
-// ─── AI-generated files emailed on request (PR 11) ─────────────────────────
-// POST /api/v1/files/generate { type: csv|excel|pdf, dataset: net_worth|
-// transactions|goals|balances } → builds the file from the user's REAL data and
-// emails it as an attachment. Metered against ai_files (Free = 0 → 402 upgrade
-// prompt; Pro 10 / Max 100 per month). Scoped to the session user.
-router.post('/v1/files/generate', async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
-  try {
-    const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
-    const filegen = require('../services/filegen');
-    const type = String(d.type || '').toLowerCase();
-    const dataset = String(d.dataset || 'net_worth');
-
-    // Metering: consume one ai_files credit (402 + upgrade prompt when over/free).
-    const gate = await gateMonthlyAiUsage(req, res, 'ai_files');
-    if (!gate) return;
-
-    let out;
-    try {
-      out = await filegen.generateAndEmailFile(req.session.userId, { type, dataset });
-    } catch (e) {
-      console.error('file generate/email failed:', safeError(e));
-      return res.status(400).json({ error: 'Could not generate that file. Check the type and try again.' });
-    }
-    res.json({ ok: true, ...out });
-  } catch (err) {
-    console.error('/api/v1/files/generate error:', safeError(err));
-    res.status(500).json({ error: 'Could not generate the file.' });
   }
 });
 

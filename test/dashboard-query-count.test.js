@@ -90,3 +90,25 @@ test('query metrics track the request count and overlap without SQL, values, or 
   assert.ok(metrics.queryMs >= 0 && metrics.requestMs >= 0);
   assert.doesNotMatch(body, /SELECT|private value|123/);
 });
+
+test('getExtras groups many tags and splits per transaction in linear time', async (t) => {
+  const { pool } = require('../db/auth');
+  const { getExtras } = require('../db/transaction-detail');
+  const count = 40000;
+  const tagRows = Array.from({ length: count }, (_, i) => ({ transaction_id: '7', id: String(i), name: `t${i}`, color: null }));
+  const splitRows = Array.from({ length: count }, (_, i) => ({ id: String(i), transaction_id: '7', position: i, amount: '1', category_group: 'g', category: 'c', hidden: false }));
+  t.mock.method(pool, 'query', async (sql) => {
+    if (/FROM transaction_meta/.test(sql)) return { rows: [] };
+    if (/FROM transaction_tags/.test(sql)) return { rows: tagRows };
+    if (/FROM transaction_splits/.test(sql)) return { rows: splitRows };
+    assert.fail(`unexpected query ${sql}`);
+  });
+  const started = Date.now();
+  const extras = await getExtras(42, ['7']);
+  const elapsed = Date.now() - started;
+  assert.equal(extras.tags.get('7').length, count);
+  assert.equal(extras.tags.get('7')[0].name, 't0');
+  assert.equal(extras.tags.get('7')[count - 1].name, `t${count - 1}`);
+  assert.equal(extras.splits.get('7').length, count);
+  assert.ok(elapsed < 1000, `grouping took ${elapsed}ms`);
+});

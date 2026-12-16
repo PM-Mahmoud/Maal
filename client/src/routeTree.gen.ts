@@ -24,7 +24,6 @@ import { Route as AuthenticatedAppSpendingRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAppSettingsRouteImport } from './routes/_authenticated/app.settings'
 import { Route as AuthenticatedAppRetirementRouteImport } from './routes/_authenticated/app.retirement'
 import { Route as AuthenticatedAppResearchRouteImport } from './routes/_authenticated/app.research'
-import { Route as AuthenticatedAppReportRouteImport } from './routes/_authenticated/app.report'
 import { Route as AuthenticatedAppRecapRouteImport } from './routes/_authenticated/app.recap'
 import { Route as AuthenticatedAppRadarRouteImport } from './routes/_authenticated/app.radar'
 import { Route as AuthenticatedAppPortfolioPlanRouteImport } from './routes/_authenticated/app.portfolio-plan'
@@ -69,7 +68,6 @@ import { Route as AuthenticatedAppSettingsAppearanceRouteImport } from './routes
 import { Route as AuthenticatedAppServicesZakatRouteImport } from './routes/_authenticated/app.services.zakat'
 import { Route as AuthenticatedAppServicesTaxRouteImport } from './routes/_authenticated/app.services.tax'
 import { Route as AuthenticatedAppServicesIncomeFundRouteImport } from './routes/_authenticated/app.services.income-fund'
-import { Route as AuthenticatedAppServicesIdProtectionRouteImport } from './routes/_authenticated/app.services.id-protection'
 import { Route as AuthenticatedAppServicesFinancialPlannerRouteImport } from './routes/_authenticated/app.services.financial-planner'
 import { Route as AuthenticatedAppServicesEstatePlanningRouteImport } from './routes/_authenticated/app.services.estate-planning'
 import { Route as AuthenticatedAppServicesCfpSessionsRouteImport } from './routes/_authenticated/app.services.cfp-sessions'
@@ -165,11 +163,6 @@ const AuthenticatedAppResearchRoute =
     path: '/research',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppReportRoute = AuthenticatedAppReportRouteImport.update({
-  id: '/report',
-  path: '/report',
-  getParentRoute: () => AuthenticatedAppRoute,
-} as any)
 const AuthenticatedAppRecapRoute = AuthenticatedAppRecapRouteImport.update({
   id: '/recap',
   path: '/recap',
@@ -427,12 +420,6 @@ const AuthenticatedAppServicesIncomeFundRoute =
     path: '/services/income-fund',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppServicesIdProtectionRoute =
-  AuthenticatedAppServicesIdProtectionRouteImport.update({
-    id: '/services/id-protection',
-    path: '/services/id-protection',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
 const AuthenticatedAppServicesFinancialPlannerRoute =
   AuthenticatedAppServicesFinancialPlannerRouteImport.update({
     id: '/services/financial-planner',
@@ -548,7 +535,6 @@ export interface FileRoutesByFullPath {
   '/app/portfolio-plan': typeof AuthenticatedAppPortfolioPlanRoute
   '/app/radar': typeof AuthenticatedAppRadarRoute
   '/app/recap': typeof AuthenticatedAppRecapRoute
-  '/app/report': typeof AuthenticatedAppReportRoute
   '/app/research': typeof AuthenticatedAppResearchRoute
   '/app/retirement': typeof AuthenticatedAppRetirementRoute
   '/app/settings': typeof AuthenticatedAppSettingsRouteWithChildren
@@ -569,7 +555,6 @@ export interface FileRoutesByFullPath {
   '/app/services/cfp-sessions': typeof AuthenticatedAppServicesCfpSessionsRoute
   '/app/services/estate-planning': typeof AuthenticatedAppServicesEstatePlanningRoute
   '/app/services/financial-planner': typeof AuthenticatedAppServicesFinancialPlannerRoute
-  '/app/services/id-protection': typeof AuthenticatedAppServicesIdProtectionRoute
   '/app/services/income-fund': typeof AuthenticatedAppServicesIncomeFundRoute
   '/app/services/tax': typeof AuthenticatedAppServicesTaxRoute
   '/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
@@ -624,7 +609,6 @@ export interface FileRoutesByTo {
   '/app/portfolio-plan': typeof AuthenticatedAppPortfolioPlanRoute
   '/app/radar': typeof AuthenticatedAppRadarRoute
   '/app/recap': typeof AuthenticatedAppRecapRoute
-  '/app/report': typeof AuthenticatedAppReportRoute
   '/app/research': typeof AuthenticatedAppResearchRoute
   '/app/retirement': typeof AuthenticatedAppRetirementRoute
   '/app/spending': typeof AuthenticatedAppSpendingRouteWithChildren
@@ -644,7 +628,6 @@ export interface FileRoutesByTo {
   '/app/services/cfp-sessions': typeof AuthenticatedAppServicesCfpSessionsRoute
   '/app/services/estate-planning': typeof AuthenticatedAppServicesEstatePlanningRoute
   '/app/services/financial-planner': typeof AuthenticatedAppServicesFinancialPlannerRoute
-  '/app/services/id-protection': typeof AuthenticatedAppServicesIdProtectionRoute
   '/app/services/income-fund': typeof AuthenticatedAppServicesIncomeFundRoute
   '/app/services/tax': typeof AuthenticatedAppServicesTaxRoute
   '/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
@@ -702,7 +685,6 @@ export interface FileRoutesById {
   '/_authenticated/app/portfolio-plan': typeof AuthenticatedAppPortfolioPlanRoute
   '/_authenticated/app/radar': typeof AuthenticatedAppRadarRoute
   '/_authenticated/app/recap': typeof AuthenticatedAppRecapRoute
-  '/_authenticated/app/report': typeof AuthenticatedAppReportRoute
   '/_authenticated/app/research': typeof AuthenticatedAppResearchRoute
   '/_authenticated/app/retirement': typeof AuthenticatedAppRetirementRoute
   '/_authenticated/app/settings': typeof AuthenticatedAppSettingsRouteWithChildren
@@ -723,7 +705,6 @@ export interface FileRoutesById {
   '/_authenticated/app/services/cfp-sessions': typeof AuthenticatedAppServicesCfpSessionsRoute
   '/_authenticated/app/services/estate-planning': typeof AuthenticatedAppServicesEstatePlanningRoute
   '/_authenticated/app/services/financial-planner': typeof AuthenticatedAppServicesFinancialPlannerRoute
-  '/_authenticated/app/services/id-protection': typeof AuthenticatedAppServicesIdProtectionRoute
   '/_authenticated/app/services/income-fund': typeof AuthenticatedAppServicesIncomeFundRoute
   '/_authenticated/app/services/tax': typeof AuthenticatedAppServicesTaxRoute
   '/_authenticated/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
@@ -781,7 +762,6 @@ export interface FileRouteTypes {
     | '/app/portfolio-plan'
     | '/app/radar'
     | '/app/recap'
-    | '/app/report'
     | '/app/research'
     | '/app/retirement'
     | '/app/settings'
@@ -802,7 +782,6 @@ export interface FileRouteTypes {
     | '/app/services/cfp-sessions'
     | '/app/services/estate-planning'
     | '/app/services/financial-planner'
-    | '/app/services/id-protection'
     | '/app/services/income-fund'
     | '/app/services/tax'
     | '/app/services/zakat'
@@ -857,7 +836,6 @@ export interface FileRouteTypes {
     | '/app/portfolio-plan'
     | '/app/radar'
     | '/app/recap'
-    | '/app/report'
     | '/app/research'
     | '/app/retirement'
     | '/app/spending'
@@ -877,7 +855,6 @@ export interface FileRouteTypes {
     | '/app/services/cfp-sessions'
     | '/app/services/estate-planning'
     | '/app/services/financial-planner'
-    | '/app/services/id-protection'
     | '/app/services/income-fund'
     | '/app/services/tax'
     | '/app/services/zakat'
@@ -934,7 +911,6 @@ export interface FileRouteTypes {
     | '/_authenticated/app/portfolio-plan'
     | '/_authenticated/app/radar'
     | '/_authenticated/app/recap'
-    | '/_authenticated/app/report'
     | '/_authenticated/app/research'
     | '/_authenticated/app/retirement'
     | '/_authenticated/app/settings'
@@ -955,7 +931,6 @@ export interface FileRouteTypes {
     | '/_authenticated/app/services/cfp-sessions'
     | '/_authenticated/app/services/estate-planning'
     | '/_authenticated/app/services/financial-planner'
-    | '/_authenticated/app/services/id-protection'
     | '/_authenticated/app/services/income-fund'
     | '/_authenticated/app/services/tax'
     | '/_authenticated/app/services/zakat'
@@ -1102,13 +1077,6 @@ declare module '@tanstack/react-router' {
       path: '/research'
       fullPath: '/app/research'
       preLoaderRoute: typeof AuthenticatedAppResearchRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/report': {
-      id: '/_authenticated/app/report'
-      path: '/report'
-      fullPath: '/app/report'
-      preLoaderRoute: typeof AuthenticatedAppReportRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/recap': {
@@ -1419,13 +1387,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppServicesIncomeFundRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/services/id-protection': {
-      id: '/_authenticated/app/services/id-protection'
-      path: '/services/id-protection'
-      fullPath: '/app/services/id-protection'
-      preLoaderRoute: typeof AuthenticatedAppServicesIdProtectionRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
     '/_authenticated/app/services/financial-planner': {
       id: '/_authenticated/app/services/financial-planner'
       path: '/services/financial-planner'
@@ -1606,7 +1567,6 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppPortfolioPlanRoute: typeof AuthenticatedAppPortfolioPlanRoute
   AuthenticatedAppRadarRoute: typeof AuthenticatedAppRadarRoute
   AuthenticatedAppRecapRoute: typeof AuthenticatedAppRecapRoute
-  AuthenticatedAppReportRoute: typeof AuthenticatedAppReportRoute
   AuthenticatedAppResearchRoute: typeof AuthenticatedAppResearchRoute
   AuthenticatedAppRetirementRoute: typeof AuthenticatedAppRetirementRoute
   AuthenticatedAppSettingsRoute: typeof AuthenticatedAppSettingsRouteWithChildren
@@ -1627,7 +1587,6 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppServicesCfpSessionsRoute: typeof AuthenticatedAppServicesCfpSessionsRoute
   AuthenticatedAppServicesEstatePlanningRoute: typeof AuthenticatedAppServicesEstatePlanningRoute
   AuthenticatedAppServicesFinancialPlannerRoute: typeof AuthenticatedAppServicesFinancialPlannerRoute
-  AuthenticatedAppServicesIdProtectionRoute: typeof AuthenticatedAppServicesIdProtectionRoute
   AuthenticatedAppServicesIncomeFundRoute: typeof AuthenticatedAppServicesIncomeFundRoute
   AuthenticatedAppServicesTaxRoute: typeof AuthenticatedAppServicesTaxRoute
   AuthenticatedAppServicesZakatRoute: typeof AuthenticatedAppServicesZakatRoute
@@ -1667,7 +1626,6 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppPortfolioPlanRoute: AuthenticatedAppPortfolioPlanRoute,
   AuthenticatedAppRadarRoute: AuthenticatedAppRadarRoute,
   AuthenticatedAppRecapRoute: AuthenticatedAppRecapRoute,
-  AuthenticatedAppReportRoute: AuthenticatedAppReportRoute,
   AuthenticatedAppResearchRoute: AuthenticatedAppResearchRoute,
   AuthenticatedAppRetirementRoute: AuthenticatedAppRetirementRoute,
   AuthenticatedAppSettingsRoute: AuthenticatedAppSettingsRouteWithChildren,
@@ -1694,8 +1652,6 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppServicesEstatePlanningRoute,
   AuthenticatedAppServicesFinancialPlannerRoute:
     AuthenticatedAppServicesFinancialPlannerRoute,
-  AuthenticatedAppServicesIdProtectionRoute:
-    AuthenticatedAppServicesIdProtectionRoute,
   AuthenticatedAppServicesIncomeFundRoute:
     AuthenticatedAppServicesIncomeFundRoute,
   AuthenticatedAppServicesTaxRoute: AuthenticatedAppServicesTaxRoute,
