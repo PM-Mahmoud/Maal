@@ -103,8 +103,13 @@ is what every advisor answer cost (failed ones included) divided by the
 answers that passed. Judge tokens are reported separately. Set
 `EVAL_PRICE_INPUT` and `EVAL_PRICE_OUTPUT` (price per million tokens of the
 reasoner model) for a money figure; without them the report gives tokens per
-successful answer. The judge is usually a different model, so it is priced
-only from `EVAL_JUDGE_PRICE_INPUT` and `EVAL_JUDGE_PRICE_OUTPUT`. `--json FILE`
+successful answer. Each answer also runs a verify pass on the verifier
+model (Anthropic). Its tokens are counted separately and priced from
+`EVAL_VERIFIER_PRICE_INPUT` and `EVAL_VERIFIER_PRICE_OUTPUT`; if the verifier
+ran and those are unset, no money figure is given. Behind a `GATEWAY_BASE_URL`
+proxy the two can't be told apart, so no money figure is given either. The
+judge is usually a different model, so it is priced only from
+`EVAL_JUDGE_PRICE_INPUT` and `EVAL_JUDGE_PRICE_OUTPUT`. `--json FILE`
 writes the summary and every attempt, also when every case hit a provider
 error and the run was skipped.
 

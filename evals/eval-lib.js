@@ -72,9 +72,12 @@ function formatRate(passes, n) {
 
 // attempts: [{ id, pass, hardFail, infraFail, usage: { answer, judge } }]
 // Infra errors are left out of the rates: they say nothing about the advisor.
-// prices prices the answer model; judgePrices the judge model, which is often
-// a different one. Without judgePrices the judge gets no money figure.
-function summarise(attempts, prices, judgePrices = null) {
+// prices prices the answer (reasoner) model; judgePrices the judge model;
+// verifierPrices the verifier that checks each answer before it ships (a
+// different provider). Each model is priced at its own rates. A phase that used
+// tokens but has no prices gets no money figure, and neither does the answer
+// total it belongs to.
+function summarise(attempts, prices, judgePrices = null, verifierPrices = null) {
   const scored = attempts.filter((a) => !a.infraFail);
   const byCase = new Map();
   for (const a of scored) {
@@ -86,15 +89,18 @@ function summarise(attempts, prices, judgePrices = null) {
   }
   const cases = [...byCase.values()].map((row) => ({ ...row, ...wilson(row.passes, row.runs) }));
   const passes = scored.filter((a) => a.pass).length;
-  const tokens = { answer: { input: 0, output: 0 }, judge: { input: 0, output: 0 } };
+  const tokens = { answer: { input: 0, output: 0 }, verifier: { input: 0, output: 0 }, judge: { input: 0, output: 0 } };
   for (const a of attempts) {
-    for (const phase of ['answer', 'judge']) {
+    for (const phase of ['answer', 'verifier', 'judge']) {
       tokens[phase].input += a.usage?.[phase]?.input || 0;
       tokens[phase].output += a.usage?.[phase]?.output || 0;
     }
   }
   const cost = (t, p) => (p ? (t.input * p.input + t.output * p.output) / 1e6 : null);
-  const answerCost = cost(tokens.answer, prices);
+  const used = (t) => t.input + t.output > 0;
+  const reasonerCost = cost(tokens.answer, prices);
+  const verifierCost = used(tokens.verifier) ? cost(tokens.verifier, verifierPrices) : 0;
+  const answerCost = reasonerCost != null && verifierCost != null ? reasonerCost + verifierCost : null;
   return {
     attempts: scored.length,
     passes,
@@ -105,11 +111,15 @@ function summarise(attempts, prices, judgePrices = null) {
     // Flaky = neither always passing nor always failing across the repeats.
     flaky: cases.filter((c) => c.passes > 0 && c.passes < c.runs).map((c) => c.id),
     tokens,
-    // What every answer cost (failed ones included), spread over the answers
-    // that passed. Judge spend is eval overhead and reported separately.
-    answerTokensPerSuccess: passes ? Math.round((tokens.answer.input + tokens.answer.output) / passes) : null,
+    // What every answer cost (failed ones included, its verify pass included),
+    // spread over the answers that passed. Judge spend is eval overhead and
+    // reported separately.
+    answerTokensPerSuccess: passes
+      ? Math.round((tokens.answer.input + tokens.answer.output + tokens.verifier.input + tokens.verifier.output) / passes)
+      : null,
     costPerSuccess: answerCost != null && passes ? answerCost / passes : null,
     answerCost,
+    verifierCost: used(tokens.verifier) ? verifierCost : null,
     judgeCost: cost(tokens.judge, judgePrices),
   };
 }
@@ -131,13 +141,14 @@ function pricesFromEnv(env = process.env, prefix = 'EVAL_PRICE') {
 // ─── Token metering ──────────────────────────────────────────────────────────
 
 // Wraps fetch so every provider response's token usage is added to
-// meter.current (the bucket for the call in flight). Reads a clone, so the
-// gateway still gets an unread body. Handles OpenAI-style and Anthropic-style
-// usage fields.
+// meter.current (the bucket for the call in flight), or to the bucket
+// meter.route(url) names, so a verifier call made inside an answer is counted
+// apart from it. Reads a clone, so the gateway still gets an unread body.
+// Handles OpenAI-style and Anthropic-style usage fields.
 function meteredFetch(baseFetch, meter) {
   return async (...args) => {
     const res = await baseFetch(...args);
-    const bucket = meter.current;
+    const bucket = (meter.route && meter.route(args[0])) || meter.current;
     if (bucket && res && res.ok && typeof res.clone === 'function') {
       try {
         const usage = (await res.clone().json()).usage || {};

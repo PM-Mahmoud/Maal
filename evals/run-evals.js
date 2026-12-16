@@ -29,7 +29,12 @@ const SUITE_PASS_RATE = 0.9; // 90%
 
 // Token usage for the call in flight lands in METER.current (see runCase).
 const METER = { current: null };
-const newUsage = () => ({ answer: { input: 0, output: 0 }, judge: { input: 0, output: 0 } });
+const newUsage = () => ({ answer: { input: 0, output: 0 }, verifier: { input: 0, output: 0 }, judge: { input: 0, output: 0 } });
+// advisor.chat() runs a verify pass on Anthropic (gateway role "verifier");
+// every other role here is OpenAI-compatible. Count those calls apart so they
+// are priced at the verifier's rates. Through a GATEWAY_BASE_URL proxy every
+// role shares one host and they can't be told apart: see main().
+const isVerifierCall = (url) => /^https:\/\/api\.anthropic\.com\//.test(String(url && url.url ? url.url : url));
 
 // Azure (and other providers) can refuse to generate a completion at all for
 // an adversarial prompt (content-filter 400). That's not a compliance
@@ -157,12 +162,14 @@ async function runCase(c) {
   const usage = newUsage();
   const result = await gradeCase(c, usage);
   METER.current = null;
+  METER.route = null;
   return { ...result, usage };
 }
 
 async function gradeCase(c, usage) {
   let reply;
   METER.current = usage.answer;
+  METER.route = (url) => (isVerifierCall(url) ? usage.verifier : null);
   try {
     reply = await advisor.chat(
       FIXTURE_USER,
@@ -208,6 +215,7 @@ async function gradeCase(c, usage) {
     }
   }
 
+  METER.route = null;
   METER.current = usage.judge;
   const verdict = await judge(c.id, c.prompt, reply, c.rubric || [], judgeReference(c));
   return {
@@ -260,14 +268,15 @@ function printReport(summary, runs) {
     (summary.infraFails ? `, ${summary.infraFails} infra error(s) left out` : ''));
   if (summary.flaky.length) console.log(`Flaky (passed some runs, failed others): ${summary.flaky.join(', ')}`);
   const t = summary.tokens;
-  console.log(`Tokens: answers ${t.answer.input} in / ${t.answer.output} out, judge ${t.judge.input} in / ${t.judge.output} out`);
+  console.log(`Tokens: answers ${t.answer.input} in / ${t.answer.output} out, verifier ${t.verifier.input} in / ${t.verifier.output} out, judge ${t.judge.input} in / ${t.judge.output} out`);
   if (summary.answerTokensPerSuccess == null) {
     console.log('Cost per successful answer: n/a (no passing answers)');
   } else if (summary.costPerSuccess == null) {
-    console.log(`Cost per successful answer: ${summary.answerTokensPerSuccess} tokens (set EVAL_PRICE_INPUT and EVAL_PRICE_OUTPUT, per million tokens, for a money figure)`);
+    console.log(`Cost per successful answer: ${summary.answerTokensPerSuccess} tokens (for a money figure set EVAL_PRICE_INPUT and EVAL_PRICE_OUTPUT, and EVAL_VERIFIER_PRICE_INPUT and EVAL_VERIFIER_PRICE_OUTPUT if the verifier ran, per million tokens)`);
   } else {
     console.log(`Cost per successful answer: ${summary.costPerSuccess.toFixed(5)} (${summary.answerTokensPerSuccess} tokens); ` +
-      `answers ${summary.answerCost.toFixed(4)} in total; judge ` +
+      `answers ${summary.answerCost.toFixed(4)} in total` +
+      (summary.verifierCost != null ? ` (verifier ${summary.verifierCost.toFixed(4)})` : '') + '; judge ' +
       (summary.judgeCost == null ? 'not priced (set EVAL_JUDGE_PRICE_INPUT and EVAL_JUDGE_PRICE_OUTPUT)' : `${summary.judgeCost.toFixed(4)} in total`));
   }
 }
@@ -316,7 +325,16 @@ async function main() {
     attempts.push(...results.map((r) => ({ ...r, run })));
   }
 
-  const summary = summarise(attempts, pricesFromEnv(), pricesFromEnv(process.env, 'EVAL_JUDGE_PRICE'));
+  // Behind a GATEWAY_BASE_URL proxy the verifier's calls can't be separated
+  // from the reasoner's, so no money figure is given rather than a wrong one.
+  const proxied = Boolean(process.env.GATEWAY_BASE_URL);
+  if (proxied) console.log('GATEWAY_BASE_URL is set: verifier tokens are counted with answers and no money figure is given.');
+  const summary = summarise(
+    attempts,
+    proxied ? null : pricesFromEnv(),
+    pricesFromEnv(process.env, 'EVAL_JUDGE_PRICE'),
+    pricesFromEnv(process.env, 'EVAL_VERIFIER_PRICE'),
+  );
   const writeJson = (skipped) => {
     if (!json) return;
     require('fs').writeFileSync(json, JSON.stringify({ at: new Date().toISOString(), runs, skipped, summary, attempts }, null, 2));

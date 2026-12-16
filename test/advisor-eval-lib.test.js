@@ -84,6 +84,18 @@ test('summary: per-case rates, flaky cases, and cost per successful answer', () 
   assert.ok(Math.abs(s.judgeCost - (1600 * 3 + 50 * 4) / 1e6) < 1e-12);
   assert.equal(summarise(attempts, { input: 1, output: 2 }).judgeCost, null, 'no judge prices, no judge money figure');
 
+  // A verify pass inside each answer is priced at the verifier's own rates.
+  const verified = attempts.map((a) => (a.usage ? { ...a, usage: { ...a.usage, verifier: { input: 200, output: 20 } } } : a));
+  const v = summarise(verified, { input: 1, output: 2 }, null, { input: 10, output: 20 });
+  // Reasoner (4500 + 1000) plus verifier 5 x (200*10 + 20*20), over 3 passes.
+  assert.ok(Math.abs(v.answerCost - (5500 + 5 * 2400) / 1e6) < 1e-12);
+  assert.ok(Math.abs(v.verifierCost - (5 * 2400) / 1e6) < 1e-12);
+  assert.equal(v.answerTokensPerSuccess, Math.round((5000 + 5 * 220) / 3));
+  // Verifier tokens but no verifier prices: no money figure at all, not a wrong one.
+  const unpricedVerifier = summarise(verified, { input: 1, output: 2 });
+  assert.equal(unpricedVerifier.answerCost, null);
+  assert.equal(unpricedVerifier.costPerSuccess, null);
+
   const unpriced = summarise(attempts, null);
   assert.equal(unpriced.costPerSuccess, null);
   assert.equal(unpriced.answerTokensPerSuccess, 1667);
@@ -118,6 +130,14 @@ test('the meter counts OpenAI-style and Anthropic-style usage and leaves the bod
 
   meter.current = null; // no call in flight: nothing to count, nothing thrown
   await meteredFetch(async () => new Response('{}', { status: 200 }), meter)('https://example.invalid');
+  // meter.route sends a call to its own bucket (the verifier inside an answer).
+  const routed = { current: { input: 0, output: 0 }, verifier: { input: 0, output: 0 } };
+  routed.route = (url) => (String(url).includes('anthropic') ? routed.verifier : null);
+  const usageBody = () => new Response(JSON.stringify({ usage: { input_tokens: 5, output_tokens: 1 } }), { status: 200 });
+  await meteredFetch(async () => usageBody(), routed)('https://api.anthropic.com/v1/messages');
+  await meteredFetch(async () => usageBody(), routed)('https://unit.openai.azure.com/x');
+  assert.deepEqual(routed.verifier, { input: 5, output: 1 });
+  assert.deepEqual(routed.current, { input: 5, output: 1 });
   const failed = { current: { input: 0, output: 0 } };
   await meteredFetch(async () => new Response('nope', { status: 500 }), failed)('https://example.invalid');
   assert.deepEqual(failed.current, { input: 0, output: 0 });
