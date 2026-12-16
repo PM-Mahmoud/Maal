@@ -48,7 +48,18 @@ module.exports = function registerVaultMocks(app) {
   let state = seed();
   let nextId = 100;
   const empty = (req) => /vault=empty/.test(req.headers.referer || '');
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+  // HEL-293: same part limits as the real vault route (routes/api.js), so a
+  // crafted multipart body cannot make the preview buffer extra fields, build
+  // sparse arrays from field names like a[99999999], or hold several files.
+  const parseUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1, parts: 2, fieldSize: 18, fieldNameSize: 'folderId'.length, fieldNestingDepth: 0, headerPairs: 20 },
+  }).single('file');
+  const upload = (req, res, next) => parseUpload(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File exceeds the 10 MiB upload limit.' });
+    return res.status(400).json({ error: 'Expected one file and an optional folderId.' });
+  });
 
   app.get('/api/v1/vault', (req, res) => res.json(empty(req) ? [] : state.files));
   app.get('/api/v1/vault/folders', (req, res) => res.json({
@@ -82,11 +93,17 @@ module.exports = function registerVaultMocks(app) {
     res.json(hellomaalDocs(termsLocals()).map((d) => ({ ...d, changedSinceJoin: d.key === 'privacy' })));
   });
   app.get('/api/v1/vault/hellomaal-docs/:key/pdf', async (req, res) => {
-    const doc = findDoc(termsLocals(), req.params.key);
-    if (!doc) return res.status(404).end();
-    res.type('application/pdf').set('Content-Disposition', `attachment; filename="HelloMaal-${doc.key}.pdf"`).send(Buffer.from(await buildDocPdf(doc)));
+    // HEL-293: a rejected PDF build must answer 500, not crash the preview.
+    try {
+      const doc = findDoc(termsLocals(), req.params.key);
+      if (!doc) return res.status(404).end();
+      const pdf = Buffer.from(await buildDocPdf(doc));
+      res.type('application/pdf').set('Content-Disposition', `attachment; filename="HelloMaal-${doc.key}.pdf"`).send(pdf);
+    } catch {
+      if (!res.headersSent) res.status(500).json({ error: 'Could not build that document.' });
+    }
   });
-  app.post('/api/v1/vault', upload.single('file'), (req, res) => {
+  app.post('/api/v1/vault', upload, (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
     const row = {
       id: String(nextId++), filename: req.file.originalname, folder_id: names.parseFolderId(req.body.folderId) || null,

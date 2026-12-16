@@ -45,5 +45,14 @@ const { createStatementImportService, createStatementImportHandler } = require('
   assert.equal(response.statusCode, 400);
   assert.match(response.body.error, /valid date/);
 
+  // HEL-293: oversized statements are a 400 the member can act on, not a 500.
+  persisted = undefined;
+  await handler({ session: { userId: 42 }, body: {
+    kind: 'brokerage', as_of: '2026-08-07', csv: ','.repeat(25000) + '\n' + 'a\n'.repeat(12000),
+  } }, response);
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.error, 'Statement has more than 64 columns');
+  assert.equal(persisted, undefined);
+
   console.log('✓ statement import service validates then persists tenant-scoped canonical rows');
 })().catch((error) => { console.error(error); process.exit(1); });
