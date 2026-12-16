@@ -18,14 +18,16 @@
 //      invest_manual_holdings detail row).
 //   3. Old onboarding totals on user_profiles that net worth falls back to
 //      when an asset table is empty (cash, super, investments, property,
-//      debt). HECS is left alone: it is still entered on the profile.
+//      debt, HECS, income and monthly expenses).
 //   4. Daily net-worth and per-account snapshot history, so charts restart
 //      from the cleaned data.
 // With --everything, every other table that has a user_id column is emptied
 // too (accounts, holdings, transactions, goals, budgets, advisor chats,
 // Vault, estate, reports and so on), except the tables in KEEP: sign-in,
-// sessions, security, membership and usage, consents and feedback. Members
-// keep their login and plan and start with an empty app.
+// sessions, security, membership and usage, consents and feedback. The
+// financial profile (user_profiles: onboarding answers, preferences, custom
+// instructions) is deleted too, so members redo onboarding. Members keep
+// their login and plan and start with an empty app.
 // Prints counts only: no ids, names, emails or amounts. The users table is
 // not touched. There is no backup step: Mahmoud chose not to keep this data.
 
@@ -53,8 +55,10 @@ const STEPS = [
             AND NOT EXISTS (SELECT 1 FROM invest_manual_holdings m WHERE m.investment_id = investments.id)` },
   { key: 'profile_totals', label: 'Profiles with old onboarding totals', table: 'user_profiles', update: true,
     where: `COALESCE(cash_savings, 0) <> 0 OR COALESCE(super_balance, 0) <> 0 OR COALESCE(investment_portfolio, 0) <> 0
-            OR COALESCE(property_value, 0) <> 0 OR COALESCE(total_debt, 0) <> 0`,
-    set: 'cash_savings = 0, super_balance = 0, investment_portfolio = 0, property_value = 0, total_debt = 0' },
+            OR COALESCE(property_value, 0) <> 0 OR COALESCE(total_debt, 0) <> 0 OR COALESCE(hecs_balance, 0) <> 0
+            OR COALESCE(annual_income, 0) <> 0 OR COALESCE(monthly_expenses, 0) <> 0`,
+    set: `cash_savings = 0, super_balance = 0, investment_portfolio = 0, property_value = 0, total_debt = 0,
+          hecs_balance = 0, annual_income = 0, monthly_expenses = 0` },
   { key: 'net_worth_snapshots', label: 'Daily net-worth snapshots', table: 'net_worth_snapshots', where: 'TRUE' },
   { key: 'account_snapshots', label: 'Daily per-account snapshots', table: 'account_net_worth_snapshots', where: 'TRUE' },
 ];
@@ -65,7 +69,7 @@ const CONFIRM = 'delete-old-build-data';
 // feedback and audit trails. Everything else with a user_id is financial or
 // app content and is removed.
 const KEEP = new Set([
-  'users', 'session', 'user_profiles', 'user_otp_codes', 'otp_failure_events', 'security_events',
+  'users', 'session', 'user_otp_codes', 'otp_failure_events', 'security_events',
   'api_tokens', 'training_consents', 'usage_counters', 'feedback', 'partner_audit_events',
   'partner_consents', 'partner_usage_events', 'roadmap_items', 'roadmap_votes', 'household_members',
   'webhooks', 'webhook_deliveries', 'background_jobs', 'account_settings', 'notification_preferences',
