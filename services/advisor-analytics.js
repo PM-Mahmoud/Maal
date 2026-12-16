@@ -7,13 +7,21 @@
 // them to an account), the agent name, success/failure, latency and a few
 // fixed labels (route, kind, live, outcome, content).
 //
-// Advisor messages and everything that can inform replies (including Vault
-// documents, history and memory) lack verified provenance. General consent
-// does not cover unknown or CDR-derived text. Keep both SDK text fields empty.
+// Message and reply text are sent ONLY when the caller passes
+// captureContent: true, which routes/api.js sets only for members whose chat
+// is eligible under lib/training-consent.js (opted in to AI improvement, and
+// no bank-derived data in play). Even then the text is de-identified first:
+// redactSensitive() (account/card numbers, BSBs, dollar amounts) plus emails,
+// phone numbers, street addresses and the member's own name, then capped in
+// length. Chat turns that drew on Vault documents send no reply text, since
+// the documents' contents can't be vouched for. Everyone else gets empty
+// strings: the SDK has no switch to turn content capture off, so this module
+// enforces it.
 //
 // No ADVISOR_ANALYTICS_PROJECT_ID means every call here is a no-op.
 
 const crypto = require('crypto');
+const { redactSensitive } = require('./advisor-memory');
 
 // Settings: ADVISOR_ANALYTICS_<NAME>. Production still has the older
 // vendor-named variables, so read those as a fallback until the host env is
@@ -29,6 +37,40 @@ const ID_SALT = 'maal-agnost-id';
 
 const AGENT_NAME = 'advisor';
 const THREAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_CONTENT_CHARS = 4000;
+
+const STREET = '(?:Street|St|Road|Rd|Avenue|Ave|Drive|Dr|Court|Ct|Place|Pl|Lane|Ln|Crescent|Cres|Boulevard|Blvd|Parade|Pde|Way|Terrace|Tce|Highway|Hwy|Close|Cl|Circuit|Cct|Grove|Gr)';
+const ADDRESS = new RegExp(`\\b\\d{1,5}[A-Za-z]?\\s+(?:[A-Z][a-z']+\\s+){1,3}${STREET}\\b\\.?`, 'g');
+const STATE_POSTCODE = /\b(?:NSW|VIC|QLD|SA|WA|TAS|NT|ACT)\s+\d{4}\b/g;
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+// Self-introductions ("I'm Jane Citizen", "my name is Jane"): keep the lead-in.
+const INTRO_NAME = /\b((?:I'm|I am|[Mm]y name is|[Mm]y name's|[Tt]his is|[Cc]all me|[Ii]t's|[Nn]ame's)\s+)[A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?/g;
+const PHONE = /(?:\+61\s?|\b0)[2-478](?:[\s-]?\d){8}\b/g;
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Best-effort de-identification. names: the member's own name parts.
+function cleanContent(text, names = []) {
+  if (typeof text !== 'string' || !text) return '';
+  let out = text
+    .replace(EMAIL, '[email]')
+    .replace(PHONE, '[phone]')
+    .replace(INTRO_NAME, '$1[name]')
+    .replace(ADDRESS, '[address]')
+    .replace(STATE_POSTCODE, '[address]');
+  for (const n of names) {
+    if (typeof n === 'string' && n.trim().length >= 2) {
+      out = out.replace(new RegExp(`\\b${escapeRegExp(n.trim())}\\b`, 'gi'), '[name]');
+    }
+  }
+  return redactSensitive(out).slice(0, MAX_CONTENT_CHARS);
+}
+
+function nameParts(name) {
+  return typeof name === 'string' ? name.split(/\s+/).filter(p => p.length >= 2) : [];
+}
 
 // Keyed one-way id: stable per member, meaningless without the server key.
 let idKey = null;
@@ -105,30 +147,34 @@ const NOOP_TURN = Object.freeze({ end() {} });
 /**
  * Start tracking one advisor turn. Always returns an object with end(),
  * which is safe to call more than once (only the first call is sent).
- * @param {{userId: string|number, threadId?: string, route: string, kind: string}} opts
+ * Text is captured only with captureContent: true (see header).
+ * @param {{userId: string|number, threadId?: string, route: string, kind: string,
+ *          captureContent?: boolean, input?: string, userName?: string}} opts
  */
-function startTurn({ userId, threadId, route, kind }) {
+function startTurn({ userId, threadId, route, kind, captureContent = false, input = '', userName }) {
   try {
     const sdk = ensureClient();
     if (!sdk || userId == null) return NOOP_TURN;
+    const capture = captureContent === true;
+    const names = capture ? nameParts(userName) : [];
     const interaction = sdk.begin({
       userId: pseudonym('m_', userId),
       agentName: AGENT_NAME,
-      input: '',
+      input: capture ? cleanContent(input, names) : '',
       conversationId: conversationIdFor(userId, threadId),
-      properties: { route: String(route), kind: String(kind), content: 'none' },
+      properties: { route: String(route), kind: String(kind), content: capture ? 'redacted' : 'none' },
     });
     if (!interaction) return NOOP_TURN;
     let done = false;
     return {
-      end(success, { live, outcome } = {}) {
+      end(success, { live, outcome, output } = {}) {
         if (done) return;
         done = true;
         try {
           const extra = {};
           if (typeof live === 'boolean') extra.live = live;
           if (typeof outcome === 'string') extra.outcome = outcome;
-          interaction.end('', success === true, undefined, extra);
+          interaction.end(capture ? cleanContent(output, names) : '', success === true, undefined, extra);
         } catch { /* analytics must never break a reply */ }
       },
     };
@@ -139,6 +185,32 @@ function startTurn({ userId, threadId, route, kind }) {
 
 function isEnabled() {
   return !!ensureClient();
+}
+
+/**
+ * May this member's advisor text be sent? Uses the same rules as model
+ * training (lib/training-consent.js): a chat is 'general' data unless bank
+ * data could be in it, in which case it needs the 'cdr' grant, which nothing
+ * can give yet. Bank data in play = any linked account or any transaction
+ * (conservative: manual-only members are treated the same way).
+ * Any error means no. Deps are injectable for tests.
+ */
+async function canCaptureContent(userId, deps = {}) {
+  try {
+    if (!isEnabled() || userId == null) return false;
+    const listConsents = deps.listConsents || require('../db/training-consents').listForUser;
+    const listAccounts = deps.listAccounts || require('../db/linked_accounts').getAccountsByUserId;
+    const hasTransactions = deps.hasTransactions || require('../db/transactions').hasAnyTransactions;
+    const { isEligibleForSource } = require('../lib/training-consent');
+    const [rows, accounts, txns] = await Promise.all([
+      listConsents(userId), listAccounts(userId), hasTransactions(userId),
+    ]);
+    const provenance = (accounts && accounts.length) || txns ? 'cdr' : 'general';
+    const now = new Date();
+    return isEligibleForSource(rows, 'chat', now, now, provenance) === true;
+  } catch {
+    return false;
+  }
 }
 
 async function shutdown() {
@@ -156,4 +228,4 @@ function _reset(stub = null) {
   sdkLoad = null;
 }
 
-module.exports = { preload, startTurn, isEnabled, shutdown, conversationIdFor, pseudonym, AGENT_NAME, _reset };
+module.exports = { preload, startTurn, canCaptureContent, isEnabled, shutdown, conversationIdFor, cleanContent, pseudonym, AGENT_NAME, _reset };
