@@ -193,7 +193,7 @@ The KPI sparklines on the dashboard (`KpiSparkline` in `Dashboard.tsx`) mark the
 - Recommended Tools catalogue (30 tools, tier/profile filtering)
 
 ### Phase 3 — Intelligence (June 2026)
-- Provider-agnostic AI advisor (Azure → Groq → DeepSeek fallback)
+- Provider-agnostic AI advisor (Azure → OpenAI-compatible endpoint → Groq fallback)
 - Maal Score engine (`lib/maal-score.js`) — 5 pillars (savings 25%, debt 25%, super 20%, trajectory 15%, protection 15%)
 - RAG knowledge base (pgvector, 39 AU financial articles)
 - Bank-feed integration (since removed; see the bank-feed note above)
@@ -281,7 +281,7 @@ When working on this codebase as an agent:
 1. **Always build after React changes:** `cd client && npm run build` — the built assets in `public/app/` must be committed.
 2. **For new DB tables:** create a migration in `migrations/` with timestamp > 1750800000000, then add the table name to `ASSET_TABLES` in `routes/api.js`.
 3. **For new React pages:** add a route file in `client/src/routes/_authenticated/`, create a `*.functions.ts` in `client/src/lib/` that uses `fetch()` to the API, and add to the sidebar in `app.tsx`.
-4. **Advisor messages** go to `POST /api/v1/advisor/message`. The advisor service supports Azure OpenAI, Groq, DeepSeek, or any OpenAI-compatible provider.
+4. **Advisor messages** go to `POST /api/v1/advisor/message`. The advisor service supports Azure OpenAI, Groq, or a configured OpenAI-compatible provider.
 5. **Session auth** — all `/api/v1/*` routes check `req.session.userId`. The React SPA sends cookies via `credentials: "include"`.
 6. **Filter syntax** — the QueryBuilder uses `?filter=col=op.val` (e.g. `kind=eq.etf`, `kind=in.(etf,stock)`). Multiple filters use `params.append`, not `params.set`.
 7. **BIGINT columns** from Postgres return as strings in Node — always `Number()` before arithmetic.
