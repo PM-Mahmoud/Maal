@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const { test, beforeEach } = require('node:test');
 const analytics = require('../services/advisor-analytics');
+const { POLICY_VERSION } = require('../lib/training-consent');
 
 function stubSdk({ initOk = true, beginReturnsNull = false, endThrows = false, addSignalHandlers = false } = {}) {
   const calls = { init: [], begin: [], end: [] };
@@ -140,7 +141,7 @@ test('with ADVISOR_ANALYTICS_ENDPOINT, init gets that endpoint', () => {
   assert.deepEqual(sdk.calls.init[0], ['test-project', { endpoint: 'https://analytics.example.test' }]);
 });
 
-test('real SDK sends metadata only even when given the former content options', async (t) => {
+test('real SDK sends no text without captureContent', async (t) => {
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     requests.push({ url, body: JSON.parse(opts.body) });
@@ -154,7 +155,7 @@ test('real SDK sends metadata only even when given the former content options', 
     assert.equal(analytics.isEnabled(), true);
     analytics.startTurn({
       userId: 3, threadId: 'thread-1', route: 'stream', kind: 'chat',
-      captureContent: true, input: 'Pasted statement details', userName: 'Test Member',
+      input: 'Pasted statement details', userName: 'Test Member',
     }).end(true, { live: true, output: 'Text from a Vault document' });
   } finally {
     await analytics.shutdown();
@@ -193,4 +194,125 @@ test('the new setting wins over the older vendor-named one', () => {
   } finally {
     delete process.env.AGNOST_PROJECT_ID;
   }
+});
+
+test('without captureContent, text passed in is still dropped', () => {
+  const sdk = stubSdk();
+  analytics._reset(sdk);
+  analytics.startTurn({ userId: 3, route: 'stream', kind: 'chat', input: 'my question' })
+    .end(true, { output: 'the reply' });
+  assert.equal(sdk.calls.begin[0].input, '');
+  assert.equal(sdk.calls.end[0].output, '');
+});
+
+test('captureContent sends redacted, length-capped text', () => {
+  const sdk = stubSdk();
+  analytics._reset(sdk);
+  analytics.startTurn({
+    userId: 3, route: 'stream', kind: 'chat', captureContent: true,
+    input: 'Card 4111 1111 1111 1111, BSB 062-000, balance $12,345.67. Should I invest?',
+  }).end(true, { output: 'With $5,000 spare you could ' + 'x'.repeat(5000) });
+  const input = sdk.calls.begin[0].input;
+  assert.ok(input.includes('Should I invest?'));
+  assert.ok(!input.includes('4111'));
+  assert.ok(!input.includes('062-000'));
+  assert.ok(!input.includes('12,345'));
+  assert.equal(sdk.calls.begin[0].properties.content, 'redacted');
+  const output = sdk.calls.end[0].output;
+  assert.ok(output.startsWith('With [amount] spare'));
+  assert.equal(output.length, 4000);
+});
+
+function grant(granted = true) {
+  return [{ scope: 'general', granted, policy_version: POLICY_VERSION, created_at: new Date(Date.now() - 60000) }];
+}
+const noBank = { listAccounts: async () => [], hasTransactions: async () => false, listProviderAssets: async () => [] };
+
+test('canCaptureContent: opted in with no bank data = yes', async () => {
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, { ...noBank, listConsents: async () => grant(true) }), true);
+});
+
+test('canCaptureContent: no consent row or opted out = no', async () => {
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, { ...noBank, listConsents: async () => [] }), false);
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, { ...noBank, listConsents: async () => grant(false) }), false);
+});
+
+test('canCaptureContent: bank data in play needs cdr consent = no', async () => {
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, {
+    ...noBank, listConsents: async () => grant(true), listAccounts: async () => [{ id: 9 }],
+  }), false);
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, {
+    ...noBank, listConsents: async () => grant(true), hasTransactions: async () => true,
+  }), false);
+});
+
+test('canCaptureContent: analytics off or a lookup error = no', async () => {
+  delete process.env.ADVISOR_ANALYTICS_PROJECT_ID;
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, { ...noBank, listConsents: async () => grant(true) }), false);
+  process.env.ADVISOR_ANALYTICS_PROJECT_ID = 'test-project';
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, { ...noBank, listConsents: async () => { throw new Error('db down'); } }), false);
+});
+
+test('cleanContent removes emails, phones, addresses and the member name', () => {
+  const out = analytics.cleanContent(
+    'Hi Jane Citizen, email jane@example.com or call 0412 345 678. I live at 12 Smith Street, Parramatta NSW 2150 and earn $90,000.',
+    ['Jane', 'Citizen'],
+  );
+  for (const leak of ['Jane', 'Citizen', 'jane@example.com', '0412', 'Smith Street', '2150', '90,000']) {
+    assert.ok(!out.includes(leak), `leaked ${leak}: ${out}`);
+  }
+  assert.ok(out.includes('[email]') && out.includes('[phone]') && out.includes('[address]') && out.includes('[name]'));
+});
+
+test('captureContent uses the member name for redaction', () => {
+  const sdk = stubSdk();
+  analytics._reset(sdk);
+  analytics.startTurn({ userId: 3, route: 'stream', kind: 'chat', captureContent: true, input: 'I am Priya', userName: 'Priya Shah' })
+    .end(true, { output: 'Thanks Priya Shah.' });
+  assert.equal(sdk.calls.begin[0].input, 'I am [name]');
+  assert.equal(sdk.calls.end[0].output, 'Thanks [name] [name].');
+});
+
+test('cleanContent catches self-introduced names', () => {
+  assert.equal(analytics.cleanContent("I'm Jane Citizen, help"), "I'm [name], help");
+  assert.equal(analytics.cleanContent('Hello, my name is Omar.'), 'Hello, my name is [name].');
+  assert.equal(analytics.cleanContent('I am retiring soon'), 'I am retiring soon');
+  assert.equal(analytics.cleanContent('My name is Omar Haddad, email omar@example.com.'), 'My name is [name], email [email].');
+});
+
+test('real SDK sends redacted text with captureContent', async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    requests.push({ url, body: JSON.parse(opts.body) });
+    return new Response(null, { status: 200 });
+  });
+  process.env.ADVISOR_ANALYTICS_ENDPOINT = 'https://analytics.example.test';
+  analytics._reset();
+  try {
+    await analytics.preload();
+    analytics.startTurn({
+      userId: 3, threadId: 'thread-1', route: 'stream', kind: 'chat',
+      captureContent: true, input: 'I have $12,000 saved, email me at a@b.com', userName: 'Test Member',
+    }).end(true, { output: 'Thanks Test, $12,000 is a good start.' });
+  } finally {
+    await analytics.shutdown();
+    analytics._reset();
+  }
+  const [{ body }] = requests.filter(({ url }) => url === 'https://analytics.example.test/api/v1/capture-event');
+  assert.deepEqual(JSON.parse(body.args), { input: 'I have [amount] saved, email me at [email]' });
+  assert.deepEqual(JSON.parse(body.result), { output: 'Thanks [name], [amount] is a good start.' });
+});
+
+test('canCaptureContent: provider-imported assets count as bank data = no', async () => {
+  analytics._reset(stubSdk());
+  assert.equal(await analytics.canCaptureContent(1, {
+    ...noBank, listConsents: async () => grant(true), listProviderAssets: async () => [{ id: 'super:4' }],
+  }), false);
 });
