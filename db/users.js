@@ -413,8 +413,43 @@ async function setUserPlan(userId, plan) {
   await pool.query(`UPDATE users SET plan = $2 WHERE id = $1`, [userId, plan]);
 }
 
-async function setTwoFactor(userId, enabled, db = pool) {
-  await db.query(`UPDATE users SET two_factor_enabled = $2 WHERE id = $1`, [userId, !!enabled]);
+// With { expectedVersion } (inside an open transaction on `db`): writes only
+// if the credential version still equals the one the caller verified against,
+// so a password reset that finished meanwhile wins. Returns false and writes
+// nothing otherwise. The users row is written first, in the same order as
+// consumeResetToken and setPasswordHash, and the version row is then locked
+// with a no-op update, so a reset in flight is waited for and re-checked.
+async function setTwoFactor(userId, enabled, db = pool, { expectedVersion } = {}) {
+  if (expectedVersion == null) {
+    await db.query(`UPDATE users SET two_factor_enabled = $2 WHERE id = $1`, [userId, !!enabled]);
+    return true;
+  }
+  await db.query('SAVEPOINT set_two_factor');
+  try {
+    await db.query(`UPDATE users SET two_factor_enabled = $2 WHERE id = $1`, [userId, !!enabled]);
+    const expected = Number(expectedVersion) || 0;
+    const { rows } = expected === 0
+      ? await db.query(
+        `INSERT INTO credential_versions (user_id, version) VALUES ($1, 0)
+         ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version
+         WHERE credential_versions.version = 0
+         RETURNING version`,
+        [userId])
+      : await db.query(
+        `UPDATE credential_versions SET version = version
+          WHERE user_id = $1 AND version = $2 RETURNING version`,
+        [userId, expected]);
+    if (!rows[0]) {
+      await db.query('ROLLBACK TO SAVEPOINT set_two_factor');
+      await db.query('RELEASE SAVEPOINT set_two_factor');
+      return false;
+    }
+    await db.query('RELEASE SAVEPOINT set_two_factor');
+    return true;
+  } catch (err) {
+    await db.query('ROLLBACK TO SAVEPOINT set_two_factor').catch(() => {});
+    throw err;
+  }
 }
 
 // Merge a single key into the user's notification_prefs JSONB.
@@ -493,7 +528,8 @@ async function withSecurityAttempt(userId, verify) {
           if (rowCount) await clearLegacyOtp(userId, client);
           return rowCount > 0;
         },
-        setTwoFactor: (enabled) => setTwoFactor(userId, enabled, client),
+        // Conditional like setPasswordHash: false if a reset landed meanwhile.
+        setTwoFactor: (enabled) => setTwoFactor(userId, enabled, client, { expectedVersion: Number(user.credential_version) || 0 }),
         // Conditional on the version read with the hash checked above, so a
         // reset that finished meanwhile wins (null; nothing written).
         setPasswordHash: (hash) => setPasswordHash(userId, hash, { expectedVersion: Number(user.credential_version) || 0, db: client }),
