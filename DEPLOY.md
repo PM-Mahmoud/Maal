@@ -246,6 +246,19 @@ query form is refused. `CRON_ALLOW_QUERY_TOKEN=true` re-enables it temporarily
 for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
 (path only, never the value). Remove that variable once the scheduler is fixed.
 
+## Health and admin off the public site
+
+- `GET /health` is public and only says `{"status":"healthy"}` (200) or
+  `{"status":"unhealthy"}` (503). Render's health check and uptime monitors use it.
+- `GET /internal/health` gives the database and integration flags. Send
+  `Authorization: Bearer <HEALTH_CHECK_SECRET>`; without it the route answers 404.
+  Unset `HEALTH_CHECK_SECRET` turns it off.
+- `/admin` can be limited to its own host and to known IPs. Set `ADMIN_HOST`
+  (e.g. `admin.hellomaal.com`, a CNAME to the same service) and
+  `ADMIN_ALLOWED_IPS` (comma-separated). Anything else gets 404. Both are off
+  until set, so add the DNS record and the custom domain first. Put the admin
+  host behind Cloudflare Access for a sign-in in front of the password.
+
 ## Cross-site request protection
 
 `lib/security-headers.js` refuses POST/PUT/PATCH/DELETE that carry the session
