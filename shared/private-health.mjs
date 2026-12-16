@@ -2,9 +2,9 @@
  * Medicare levy surcharge (MLS) and Lifetime Health Cover (LHC) loading —
  * shared pure maths.
  *
- * SINGLE SOURCE OF TRUTH for the MLS: the server (lib/score-engine.js) and the
- * client (client/src/lib/au-constants.ts, the Tax page MLS check) both call
- * these functions, so they can never disagree again. Every figure comes from a
+ * SINGLE SOURCE OF TRUTH for the MLS: the score (lib/score-engine.js), the
+ * forecast (lib/forecast-engine.js) and the client (client/src/lib/au-constants.ts)
+ * all call these functions, so they can never disagree again. Every figure comes from a
  * FY constant set (shared/au-constants.json → getConstants()); nothing is
  * hard-coded here. Covered by test/private-health.test.js.
  *
@@ -96,7 +96,7 @@ export function lhcLoadingRate(ageOnJuly1, set) {
 }
 
 /**
- * Side-by-side figures for the Tax page check: this FY's MLS without hospital
+ * Side-by-side figures for an MLS-versus-cover check: this FY's MLS without hospital
  * cover, and a user-entered annual hospital premium with any LHC loading
  * applied. It reports both numbers and deliberately picks no winner.
  *

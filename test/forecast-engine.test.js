@@ -275,6 +275,13 @@ test('settings: Medicare levy surcharge without hospital cover, personal super c
   const uncovered = engine.project(base({ settings: { ...s, privateHospitalCover: false } }), opts);
   assert.equal(engine.medicareLevySurcharge(130000, false, ctx), 130000 * 0.0125);
   assert.equal(engine.medicareLevySurcharge(100000, false, ctx), 0);
+  // Couples: the tier follows combined income against the family thresholds,
+  // and the member pays only on their own income.
+  const familyBase = ctx.privateHealth.mlsFamilyTiers[0].upTo;
+  assert.equal(engine.medicareLevySurcharge(familyBase - 20000, true, ctx, 10000), 0);
+  assert.ok(engine.medicareLevySurcharge(familyBase - 20000, true, ctx, 30000) > 0);
+  assert.equal(engine.medicareLevySurcharge(familyBase - 20000, true, ctx, 30000),
+    Math.round((familyBase - 20000) * ctx.privateHealth.mlsFamilyTiers[1].rate * 100) / 100);
   assert.ok(uncovered.rows[1].cashflow.tax - covered.rows[1].cashflow.tax >= 1600);
   const ncc = engine.project(base({ settings: { ...s, nonConcessional: 10000 } }), opts);
   assert.ok(ncc.rows[1].assets.super - covered.rows[1].assets.super > 9900);
