@@ -58,7 +58,7 @@ function stub({ missing = [], failOn = null } = {}) {
   const emptied = wiped.filter((w) => w.key.startsWith('all_')).map((w) => w.key);
   assert.deepEqual(emptied.sort(), ['all_budgets', 'all_goals', 'all_user_profiles', 'all_vault_files']);
   assert.ok(!all.sql.some((q) => /DELETE FROM "(users|session)"/.test(q)), 'kept tables untouched');
-  assert.ok(all.sql.includes('ROLLBACK TO SAVEPOINT cleanup_table'));
+  assert.ok(all.sql.includes('ROLLBACK TO SAVEPOINT reset_table'));
   assert.equal(all.sql[all.sql.length - 1], 'COMMIT');
   // Dry run of --everything counts and writes nothing.
   const allDry = stub();

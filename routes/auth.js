@@ -472,6 +472,30 @@ router.post('/forgot-password', authLimiter,
   }
 );
 
+// ─── API: reset all my data (called from Settings) ────────────────────────────
+// Removes the member's financial and app content (services/data-reset.js) and
+// keeps their login, membership and security history. They stay signed in
+// and start again from onboarding.
+router.post('/api/account/reset', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
+  const { isResetConfirmed, RESET_CONFIRMATION } = require('../lib/data-reset');
+  const confirmation = req.body && (req.body.confirmation || req.body.confirm);
+  if (!isResetConfirmed(confirmation)) {
+    return res.status(400).json({ error: `Type ${RESET_CONFIRMATION} to confirm.` });
+  }
+  try {
+    await require('../services/data-reset').resetUserData(req.session.userId);
+    securityEvents.record(req, 'data_reset', { userId: req.session.userId });
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === 'storage_delete_failed') {
+      return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been reset. Please try again, or contact support." });
+    }
+    console.error('Reset data error:', safeError(err));
+    res.status(500).json({ error: 'Your data could not be reset, and nothing was changed. Please try again.' });
+  }
+});
+
 // ─── API: delete account (called from Settings) ───────────────────────────────
 
 router.post('/api/account/delete', async (req, res) => {

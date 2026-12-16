@@ -2,9 +2,10 @@
 // 20 124:699 + page 33 493:3879): change password, two-step verification,
 // Your data (Help improve HelloMaal consent, off by default; Request a copy of
 // your data opens Support pre-filled, no self-serve download), recent
-// activity, delete account (493:4181 dialog, then /account-deleted 493:4373).
+// activity, reset all data (keeps the login and membership; same dialog
+// pattern as delete), delete account (493:4181 dialog, then /account-deleted 493:4373).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CircleCheck, Circle, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CircleCheck, Circle, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTrainingConsent } from "@/components/maal/app/TrainingConsentProvider";
 import {
@@ -12,7 +13,7 @@ import {
   type SecurityEvent, type TwoFactorStatus,
 } from "./security/api";
 import { openSupport } from "@/components/maal/app/ShellPanels";
-import { ApiError, DELETE_CONFIRMATION, changePassword, deleteAccount, getSettingsProfile } from "./api";
+import { ApiError, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, getSettingsProfile, resetAllData } from "./api";
 import { Card, ConfirmDialog, LoadError, TextField } from "./ui";
 
 // Same rules as sign-up (lib/password-rules.js), in the Figma order.
@@ -40,7 +41,12 @@ export function SecurityTab() {
       {statusError ? <LoadError message={statusError} onRetry={load} /> : <TwoStepCard status={status} onChanged={(on) => setStatus((s) => (s ? { ...s, enabled: on } : s))} />}
       <YourDataCard />
       <ActivityCard />
-      <DeleteCard />
+      <section className="st-danger-zone" aria-labelledby="st-danger-zone">
+        <h2 id="st-danger-zone" className="st-danger-title">Danger zone</h2>
+        <p className="st-hint st-danger-hint">These actions permanently remove data and can’t be undone.</p>
+        <ResetCard />
+        <DeleteCard />
+      </section>
     </div>
   );
 }
@@ -275,6 +281,60 @@ function ActivityCard() {
   );
 }
 
+function ResetCard() {
+  const [open, setOpen] = useState(false);
+  const [phrase, setPhrase] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirmed = phrase.trim().toUpperCase() === RESET_CONFIRMATION;
+
+  async function confirmReset() {
+    if (!confirmed || busy) return;
+    setBusy(true); setError(null);
+    try {
+      await resetAllData(phrase);
+      // Everything the pages had loaded is gone: reload into onboarding.
+      try { sessionStorage.setItem("hm-data-reset", "1"); } catch { /* storage off */ }
+      window.location.assign("/app");
+      return;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Your data could not be reset. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card label="Reset all your data" labelId="st-reset" className="st-card--danger">
+      <p className="st-lede">Start again from scratch. This removes your financial data but keeps your login and membership. You can’t undo this.</p>
+      <button type="button" className="st-btn st-btn--danger" onClick={() => { setPhrase(""); setError(null); setOpen(true); }}>
+        <RotateCcw aria-hidden />Reset all data
+      </button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={(o) => { if (!busy) setOpen(o); }}
+        title="Reset all your data?"
+        description="This permanently removes your accounts, holdings, transactions, goals, budgets, chats, Vault files and financial profile. Your login, membership and security history stay, and you’ll set up HelloMaal again from the start. You can’t undo this."
+        actions={(
+          <>
+            <button type="button" className="st-btn st-btn--secondary" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
+            <button type="submit" form="st-reset-form" className="st-btn st-btn--danger-solid" disabled={!confirmed || busy}>
+              <RotateCcw aria-hidden />{busy ? "Resetting…" : "Reset all data"}
+            </button>
+          </>
+        )}
+      >
+        <ul className="st-lose" style={{ marginTop: 0 }}>
+          <li><CreditCard aria-hidden />Your membership continues as normal</li>
+        </ul>
+        <form id="st-reset-form" noValidate onSubmit={(e) => { e.preventDefault(); void confirmReset(); }}>
+          <TextField label={`Type ${RESET_CONFIRMATION} to confirm`} value={phrase} onChange={setPhrase} autoComplete="off" error={error ?? undefined} />
+        </form>
+      </ConfirmDialog>
+    </Card>
+  );
+}
+
 function DeleteCard() {
   const [open, setOpen] = useState(false);
   const [phrase, setPhrase] = useState("");
@@ -304,7 +364,7 @@ function DeleteCard() {
   }
 
   return (
-    <Card label="Delete your account" labelId="st-delete">
+    <Card label="Delete your account" labelId="st-delete" className="st-card--danger">
       <p className="st-lede">Deleting your account permanently removes your financial data from HelloMaal. You can’t undo this.</p>
       <button type="button" className="st-btn st-btn--danger" onClick={() => { setPhrase(""); setError(null); setOpen(true); }}>
         <Trash2 aria-hidden />Delete account
