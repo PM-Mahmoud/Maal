@@ -35,6 +35,7 @@ const DOCUMENT = [
   'TFN: 123 456 782. Paid by card 4111 1111 1111 1111.',
   'BSB 062-000 Account number: 12345678.',
   'Gross pay $7,500.00, super at 12% is $900, year to date $90,000 for 2026-27.',
+  'Income by year: 2026-27 90000; 2026 150000 160000.',
 ].join('\n');
 
 function assertClean(text) {
@@ -88,6 +89,18 @@ test('a card or tax file number that looks like a run of years is still removed'
   assert.strictEqual(redactIdentifiers('years 2012 2013 2014'), 'years 2012 2013 2014');
   assert.strictEqual(redactIdentifiers('2024-07-01 2025-06-30'), '2024-07-01 2025-06-30');
   assert.strictEqual(redactIdentifiers('card 2012 2013 2014 2017'), 'card [number]'); // four groups of four is a card layout
+});
+
+test('document rows of a year and amounts keep both', () => {
+  for (const row of ['2026-27 90000', '2026 150000 160000', '2025-26 2026-27 85000 90000', '2026-27 9500']) {
+    assert.strictEqual(redactIdentifiers(row), row, row);
+  }
+  // Grouped identifiers with a year-like first group still go.
+  assert.strictEqual(redactIdentifiers('card 2012 3456 7890 1235'), 'card [number]');
+  assert.strictEqual(redactIdentifiers('Medicare 2012 34567 1'), 'Medicare [number]');
+  assert.strictEqual(redactIdentifiers('ref 2026 0123456'), 'ref [number]');
+  assert.strictEqual(redactIdentifiers('id 2026-123-456'), 'id [number]');
+  assert.strictEqual(redactIdentifiers('no. 2026 123 456 782'), 'no. [number]');
 });
 
 test('a dollar sign or cents do not shield a card or tax file number', () => {
@@ -162,6 +175,7 @@ for (const [role, host, reply] of [
     assert.ok(captured.url.includes(host));
     assertClean(captured.body);
     assert.ok(captured.body.includes('$90,000'), 'amounts must still reach the model');
+    assert.ok(captured.body.includes('2026-27 90000') && captured.body.includes('2026 150000 160000'), 'document rows must reach the model');
     assert.ok(MESSAGES[1].content.includes('123 456 782'), 'caller messages are not mutated');
   });
 }
