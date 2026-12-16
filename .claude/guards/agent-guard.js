@@ -16,6 +16,7 @@
 // Anything unexpected allows the call, so a bug here cannot lock a session.
 
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const PROTECTED_BRANCHES = ['main', 'master'];
@@ -235,6 +236,66 @@ function checkMisc(stripped) {
   return ALLOW;
 }
 
+// ── Loop mode (HEL-302) ──────────────────────────────────────────────────────
+// The scheduled agent loop (docs/agent-loop.md) runs with no human watching.
+// It turns loop mode on with MAAL_AGENT_LOOP=1 or by creating .claude/loop-mode
+// (git-ignored). In loop mode the human gates are hard blocks: merging,
+// deploying, hosting and DNS changes, Stripe writes, and pushes to any branch
+// that is not an issue branch. Interactive sessions are unaffected.
+
+const LOOP_MARKER = path.join(__dirname, '..', 'loop-mode');
+const LOOP_GATE = 'is a human gate. The agent loop leaves it for Mahmoud: mark the PR ready, move the Linear issue to In Review and say what he needs to check.';
+const GATED_HOSTS = /\b(api\.render\.com|api\.digitalocean\.com|api\.cloudflare\.com|api\.stripe\.com|dashboard\.render\.com)\b/i;
+const ISSUE_BRANCH = /^hel-\d+(-[a-z0-9.-]+)?$/;
+
+function loopModeOn() {
+  if (process.env.MAAL_AGENT_LOOP === '1') return true;
+  try { return fs.existsSync(LOOP_MARKER); } catch { return false; }
+}
+
+function checkLoopCommand(raw, ctx) {
+  const plain = unquote(raw);
+  if (GATED_HOSTS.test(plain)) return block(`Calling a hosting, DNS or Stripe API ${LOOP_GATE}`);
+  for (const segment of segments(stripHeredocs(plain))) {
+    if (/^gh\s+pr\s+merge\b/.test(segment)) return block(`Merging a PR ${LOOP_GATE}`);
+    if (/^gh\s+api\b.*\/pulls\/\d+\/(merge|ccr\/auto_merge)\b/.test(segment)) return block(`Merging a PR ${LOOP_GATE}`);
+    if (/^gh\s+api\b.*\/merges\b/.test(segment)) return block(`Merging into a branch ${LOOP_GATE}`);
+    if (/^gh\s+(workflow\s+run|release\s+create|run\s+rerun)\b/.test(segment) && /deploy|release|prod/i.test(segment)) {
+      return block(`Starting a deploy ${LOOP_GATE}`);
+    }
+    if (/^doctl\b/.test(segment) && !/\b(list|get|logs|spec\s+validate|--help|version)\b/.test(segment)) {
+      return block(`Changing DigitalOcean (apps, domains, DNS) ${LOOP_GATE}`);
+    }
+    if (/^(render|wrangler|flarectl|vercel)\b/.test(segment)) return block(`Using a hosting or DNS CLI ${LOOP_GATE}`);
+    if (/^stripe\b/.test(segment)) return block(`Using the Stripe CLI ${LOOP_GATE}`);
+  }
+  for (const segment of segments(stripQuoted(raw))) {
+    const push = gitArgs(segment, 'push');
+    if (!push) continue;
+    if (push.includes('--delete') || push.includes('-d') || push.some((a) => a.startsWith(':'))) {
+      return block(`Deleting a remote branch ${LOOP_GATE}`);
+    }
+    const refs = push.filter((a) => !a.startsWith('-')).slice(1);
+    const targets = refs.length ? refs.map((ref) => ref.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, ''))
+      : [ctx.branch()];
+    const resolved = targets.map((t) => (t === 'HEAD' || t === '@' ? ctx.branch() : t));
+    const stray = resolved.find((t) => !ISSUE_BRANCH.test(t));
+    if (stray !== undefined) return block(`The agent loop pushes only \`hel-<number>-<slug>\` issue branches, not \`${stray || 'this branch'}\`.`);
+  }
+  return ALLOW;
+}
+
+// MCP tools (connectors) in loop mode: no merges, no Stripe writes, no hosting or DNS writes.
+function checkLoopTool(toolName) {
+  const name = String(toolName || '');
+  if (!name.startsWith('mcp__')) return ALLOW;
+  const readOnly = /(read|search|list|get|fetch|documentation|details|analytics|describe|whoami)/i.test(name.split('__').pop());
+  if (/merge/i.test(name)) return block(`Merging (${name}) ${LOOP_GATE}`);
+  if (/stripe/i.test(name) && !readOnly) return block(`A Stripe write (${name}) ${LOOP_GATE}`);
+  if (/(cloudflare|digitalocean|render|vercel|dns)/i.test(name) && !readOnly) return block(`A hosting or DNS change (${name}) ${LOOP_GATE}`);
+  return ALLOW;
+}
+
 function checkCommand(command, ctx) {
   const raw = String(command || '');
   if (!raw.trim()) return ALLOW;
@@ -246,6 +307,7 @@ function checkCommand(command, ctx) {
   for (const segment of segments(stripped)) {
     for (const result of [checkGit(segment, ctx), checkRm(segment)]) if (result.block) return result;
   }
+  if (ctx.loop()) return checkLoopCommand(raw, ctx);
   return ALLOW;
 }
 
@@ -253,8 +315,12 @@ function checkCommand(command, ctx) {
 
 function evaluate(toolName, toolInput = {}, options = {}) {
   let branchName = options.branch;
-  const ctx = { branch: () => (branchName === undefined ? (branchName = currentBranch(options.cwd)) : branchName) };
+  const ctx = {
+    branch: () => (branchName === undefined ? (branchName = currentBranch(options.cwd)) : branchName),
+    loop: () => (options.loop === undefined ? loopModeOn() : options.loop),
+  };
   if (toolName === 'Bash') return checkCommand(toolInput.command, ctx);
+  if (ctx.loop() && String(toolName || '').startsWith('mcp__')) return checkLoopTool(toolName);
   if (['Read', 'Edit', 'Write', 'NotebookEdit'].includes(toolName)) {
     return checkFile(toolName, toolInput.file_path || toolInput.notebook_path);
   }
@@ -289,4 +355,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { evaluate, isSecretEnvFile, stripQuoted };
+module.exports = { evaluate, isSecretEnvFile, stripQuoted, LOOP_MARKER };

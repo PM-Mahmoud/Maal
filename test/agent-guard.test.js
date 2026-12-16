@@ -15,7 +15,7 @@ const PGQL = ['postgresql', '://'].join('');
 const LIVE = ['sk', 'live', 'abc123'].join('_');
 const TESTKEY = ['sk', 'test', 'abc123'].join('_');
 
-const bash = (command, branch = 'hel-1-example') => evaluate('Bash', { command }, { branch });
+const bash = (command, branch = 'hel-1-example') => evaluate('Bash', { command }, { branch, loop: false });
 const blocked = (command, branch) => assert.equal(bash(command, branch).block, true, `should block: ${command}`);
 const allowed = (command, branch) => {
   const result = bash(command, branch);
@@ -186,4 +186,83 @@ test('settings.json wires the guard for shell and file tools', () => {
   for (const tool of ['Bash', 'Read', 'Edit', 'Write', 'Grep']) assert.ok(entry.matcher.split('|').includes(tool), tool);
   assert.match(entry.hooks[0].command, /\$CLAUDE_PROJECT_DIR\/\.claude\/guards\/agent-guard\.js/);
   assert.ok(settings.permissions.deny.includes('Read(./.env)'));
+});
+
+// Loop mode (HEL-302): the scheduled agent loop runs with the human gates as hard blocks.
+const loopBash = (command, branch = 'hel-302-agent-loop') => evaluate('Bash', { command }, { branch, loop: true });
+const loopBlocked = (command, branch) => assert.equal(loopBash(command, branch).block, true, `loop should block: ${command}`);
+const loopAllowed = (command, branch) => {
+  const result = loopBash(command, branch);
+  assert.equal(result.block, false, `loop should allow: ${command} (${result.reason || ''})`);
+};
+
+test('loop mode: merges, deploys, hosting, DNS and Stripe are human gates', () => {
+  loopBlocked('gh pr merge 12 --squash');
+  loopBlocked('gh api -X PUT repos/PM-Mahmoud/Maal/pulls/12/merge');
+  loopBlocked('gh api -X PUT repos/PM-Mahmoud/Maal/pulls/12/ccr/auto_merge -f merge_method=squash');
+  loopBlocked('gh api -X POST repos/PM-Mahmoud/Maal/merges -f base=main -f head=hel-1-x');
+  loopBlocked('doctl apps create --spec .do/app.yaml');
+  loopBlocked('doctl apps update abc --spec .do/app.yaml');
+  loopBlocked('doctl apps create-deployment abc');
+  loopBlocked('doctl compute domain records create hellomaal.com --record-type A');
+  loopBlocked('curl -X POST https://api.render.com/v1/services/x/deploys');
+  loopBlocked('curl -s "https://api.cloudflare.com/client/v4/zones/x/dns_records"');
+  loopBlocked('curl https://api.stripe.com/v1/subscriptions/sub_1/cancel -X POST');
+  loopBlocked('stripe subscriptions cancel sub_1');
+  loopBlocked('wrangler deploy');
+  loopBlocked('gh workflow run deploy.yml');
+});
+
+test('loop mode: pushes only issue branches and never deletes them', () => {
+  loopBlocked('git push -u origin redesign/batch-9');
+  loopBlocked('git push', 'feature-x');
+  loopBlocked('git push origin --delete hel-1-old');
+  loopBlocked('git push origin :hel-1-old');
+  loopAllowed('git push -u origin hel-302-agent-loop');
+  loopAllowed('git push -u origin HEAD');
+  loopAllowed('git push --force-with-lease origin hel-302-agent-loop');
+  loopAllowed('git push');
+});
+
+test('loop mode: normal build work is allowed', () => {
+  loopAllowed('npm test');
+  loopAllowed('node scripts/render-test.js');
+  loopAllowed('gh pr create --draft --title x --body y');
+  loopAllowed('gh api repos/PM-Mahmoud/Maal/pulls/12/ccr/ready_for_review -X POST');
+  loopAllowed('gh api repos/PM-Mahmoud/Maal/pulls/12');
+  loopAllowed('doctl apps spec validate .do/app.yaml');
+  loopAllowed('curl -s https://www.hellomaal.com/health');
+  loopAllowed('git commit -m "Leave gh pr merge to Mahmoud"');
+});
+
+test('loop mode: connector tools that merge or write to Stripe or hosting are blocked', () => {
+  const tool = (name) => evaluate(name, {}, { loop: true });
+  assert.equal(tool('mcp__Stripe__stripe_api_write').block, true);
+  assert.equal(tool('mcp__Stripe__manage_stripe_accounts').block, true);
+  assert.equal(tool('mcp__Linear__merge_diff').block, true);
+  assert.equal(tool('mcp__github__merge_pull_request').block, true);
+  assert.equal(tool('mcp__cloudflare__dns_record_create').block, true);
+  assert.equal(tool('mcp__Stripe__stripe_api_read').block, false);
+  assert.equal(tool('mcp__Stripe__search_stripe_documentation').block, false);
+  assert.equal(tool('mcp__Linear__save_issue').block, false);
+  assert.equal(tool('mcp__Notion__notion-create-pages').block, false);
+  assert.equal(evaluate('mcp__Stripe__stripe_api_write', {}, { loop: false }).block, false, 'interactive sessions keep their own approval flow');
+});
+
+test('loop mode: off unless MAAL_AGENT_LOOP=1 or the marker file exists', () => {
+  const run = (env) => spawnSync(process.execPath, [guardPath], {
+    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'gh pr merge 12' } }),
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+  if (!fs.existsSync(require(guardPath).LOOP_MARKER)) {
+    assert.equal(run({ MAAL_AGENT_LOOP: '' }).status, 0);
+  }
+  assert.equal(run({ MAAL_AGENT_LOOP: '1' }).status, 2);
+});
+
+test('settings.json also routes connector tools through the guard', () => {
+  const settings = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.claude', 'settings.json'), 'utf8'));
+  assert.ok(settings.hooks.PreToolUse.some((e) => e.matcher === 'mcp__.*'
+    && /agent-guard\.js/.test(e.hooks[0].command)));
 });
