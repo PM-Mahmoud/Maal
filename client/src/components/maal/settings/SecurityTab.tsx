@@ -41,7 +41,8 @@ export function SecurityTab() {
       {statusError ? <LoadError message={statusError} onRetry={load} /> : <TwoStepCard status={status} onChanged={(on) => setStatus((s) => (s ? { ...s, enabled: on } : s))} />}
       <YourDataCard />
       <ActivityCard />
-      <DangerZone />
+      <ResetCard />
+      <DeleteCard />
     </div>
   );
 }
@@ -273,19 +274,6 @@ function ActivityCard() {
       )}
       {days !== null && <p className="st-note" style={{ marginTop: 12 }}>Activity is kept for {days} days. HelloMaal keeps a shortened network label, not your full IP address.</p>}
     </Card>
-  );
-}
-
-// Danger zone: the two switches that remove a member's data, set apart at
-// the end of the page. Both need "delete my account" typed to confirm.
-function DangerZone() {
-  return (
-    <section className="st-danger-zone" aria-labelledby="st-danger-zone">
-      <h2 id="st-danger-zone" className="st-danger-zone-title"><AlertTriangle aria-hidden />Danger zone</h2>
-      <p className="st-danger-zone-lede">These actions permanently remove your data. They can’t be undone.</p>
-      <ResetCard />
-      <DeleteCard />
-    </section>
   );
 }
 

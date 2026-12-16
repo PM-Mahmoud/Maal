@@ -525,9 +525,3 @@ select.st-input option { color: #192C26; background: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .st-drawer, .st-dialog, .st-menu, .st-skel, .st-bar > span, .st-switch, .st-switch::before, .st-usage-bar > span, .st-chip, .rk-option { animation: none !important; transition: none !important; }
 }
-
-/* Danger zone (Settings › Privacy & Security): Reset all data and Delete account. */
-.st-danger-zone { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--mh-bad); border-radius: 16px; }
-.st-danger-zone-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; color: var(--mh-bad); }
-.st-danger-zone-title svg { width: 18px; height: 18px; stroke-width: 1.75; }
-.st-danger-zone-lede { margin: -8px 0 0; color: var(--mh-muted); }
