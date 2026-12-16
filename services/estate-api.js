@@ -14,7 +14,12 @@ const vaultDb = () => require('../db/vault');
 const pdf = () => require('../lib/estate-will-pdf');
 
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic']]);
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+// The page sends one part, "file", and nothing else. Refuse any other field
+// or part so a crafted request cannot make the parser buffer extra data.
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0, parts: 1, headerPairs: 20 },
+});
 const MAX_BODY_BYTES = 200 * 1024;
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -259,4 +264,4 @@ function mount(router) {
   router.post('/v1/estate/documents/:key/signed', ...signedUploadHandlers);
 }
 
-module.exports = { mount, tidyHandler, TIDY_SYSTEM, buildAssets, present, getHandler, saveHandler, createHandler, signedHandler, deleteHandler, documentHandler };
+module.exports = { mount, signedUploadHandlers, tidyHandler, TIDY_SYSTEM, buildAssets, present, getHandler, saveHandler, createHandler, signedHandler, deleteHandler, documentHandler };

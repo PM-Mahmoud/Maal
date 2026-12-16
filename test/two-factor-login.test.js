@@ -17,7 +17,8 @@ const plainUser = { id: 22, name: 'Fixture plain', email: 'plain@example.invalid
 const byEmail = new Map([[twoFactorUser.email, twoFactorUser], [plainUser.email, plainUser]]);
 
 let issuedCodes, sentCodes, notices, cleared;
-beforeEach(() => { issuedCodes = []; sentCodes = []; notices = []; cleared = []; });
+let issuedExpiries = [];
+beforeEach(() => { issuedCodes = []; issuedExpiries = []; sentCodes = []; notices = []; cleared = []; });
 
 users.findUserByEmail = async (email) => byEmail.get(email) || null;
 users.consumeOtp = async (email, code, { passwordUserId = null, passwordCredentialVersion = null } = {}) => {
@@ -28,7 +29,7 @@ users.consumeOtp = async (email, code, { passwordUserId = null, passwordCredenti
   if (user.two_factor_enabled && (passwordUserId !== user.id || passwordCredentialVersion !== user.credential_version)) return { twoFactorBlocked: true };
   return { user };
 };
-users.setOtp = async (userId) => { issuedCodes.push(userId); };
+users.setOtp = async (userId, _code, expiresAt) => { issuedCodes.push(userId); issuedExpiries.push(expiresAt.getTime()); };
 users.clearOtp = async (userId) => { cleared.push(userId); };
 users.getOtpLockStatus = async () => null;
 users.incrementOtpAttempts = async () => null;
@@ -167,11 +168,16 @@ test('two-factor confirmation requires a password step at the current version', 
   assert.equal(session.userId, undefined, 'a password step from an older credential version does not finish sign-in');
 });
 
-test('the same fresh password step at the current version does finish sign-in', async () => {
+test('a resent 2FA code expires with the password step, not ten minutes later', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   const session = newSession();
   await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
-  await enterCode(session, twoFactorUser.email);
-  assert.equal(session.userId, twoFactorUser.id);
+  const approvedAt = now;
+  now += 9 * 60 * 1000;
+  await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
+  assert.deepEqual(issuedCodes, [twoFactorUser.id, twoFactorUser.id]);
+  assert.equal(issuedExpiries[1], approvedAt + 10 * 60 * 1000, 'the resent code ends when the password step does');
 });
 
 test('the password step expires with the code it unlocks', async (t) => {

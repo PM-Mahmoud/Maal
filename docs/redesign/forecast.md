@@ -67,8 +67,13 @@ Pure, deterministic, today's dollars. Annual steps from today to the planning ag
 SG and concessional contributions (capped) to super less 15% contributions tax, income tax +
 Medicare + HELP from `lib/au-constants.js`; surpluses to a 6-month cash buffer then investments;
 shortfalls from cash → investments → super once accessible (preservation age 60 and retired, or
-65); Age Pension from 67 under the assets test and income test with deeming (lower applies, home
-exempt); events applied per year; seeded Monte Carlo (500 correlated log-normal paths) for
+65); income tax applies the $1,000 standard deduction from 2026-27 (salary treated as labour
+income; HELP repayment income does not add it back); once retired, up to the transfer balance cap
+moves into the tax-free retirement phase (the rest stays in accumulation, taxed) and at least the
+age-based minimum is drawn from it each year (any excess beyond spending goes to cash, then
+investments); Age Pension from 67 under the assets test and income test with deeming (lower applies, home
+exempt; the Work Bonus of $300 a fortnight is applied to employment income at its steady-state
+yearly amount); events applied per year; seeded Monte Carlo (500 correlated log-normal paths) for
 success % and a p10/p50/p90 band. Tests: `test/forecast-engine.test.js`,
 `test/forecast-scenario.test.js`, `test/forecast-api.test.js`.
 
@@ -85,7 +90,7 @@ sources and `needsHumanReview: true`.
 
 - Partner: couple Age Pension rates and ASFA couple standards plus partner take-home pay; the
   partner's own super and assets are not modelled.
-- Investment earnings outside super are treated as after tax; super minimum drawdowns, Work Bonus,
-  transfer balance cap and the CGT reform are not modelled.
+- Investment earnings outside super are treated as after tax; the Work Bonus banked balance, transfer
+  balance cap indexation and the CGT reform are not modelled.
 - Existing loan repayments are assumed to already sit inside monthly expenses.
 - Stamp duty and LMI are not estimated (state calculators linked instead).

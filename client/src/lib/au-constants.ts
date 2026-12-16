@@ -98,6 +98,14 @@ export interface ConstantSet {
   lito: LitoConstants;
   asfa: AsfaConstants;
   keyDates: Record<string, string>;
+  standardDeduction?: {
+    amount: number;
+    effectiveFrom: string;
+    appliesTo: string;
+    reducedBy: string;
+    notIn: string;
+    sources: string[];
+  };
   stale?: boolean;
   wantedFy?: string;
 }
@@ -217,23 +225,47 @@ export function computeLito(taxableIncome: number, date?: string | Date): number
 }
 
 /**
- * Income tax + LITO + Medicare for a resident individual (educational
- * estimate). Mirrors lib/au-constants.js computeIncomeTax.
+ * Standard deduction for work-related expenses (from 2026-27): up to the FY's
+ * amount, limited to labour income. 0 where the FY has none.
+ * Mirrors lib/au-constants.js standardDeduction.
  */
-export function computeIncomeTax(taxableIncome: number, date?: string | Date) {
+export function standardDeduction(
+  labourIncome: number,
+  date?: string | Date,
+): number {
+  const sd = getConstants(date).standardDeduction;
+  if (!sd) return 0;
+  return Math.min(sd.amount, Math.max(0, Number(labourIncome) || 0));
+}
+
+/**
+ * Income tax + LITO + Medicare for a resident individual (educational
+ * estimate). The input is income BEFORE the standard deduction (treated as
+ * labour income, no other covered claims); pass { standardDeduction: false }
+ * for pure bracket maths. Mirrors lib/au-constants.js computeIncomeTax.
+ */
+export function computeIncomeTax(
+  income: number,
+  date?: string | Date,
+  opts: { standardDeduction?: boolean } = {},
+) {
   const c = getConstants(date);
-  const ti = Math.max(0, Number(taxableIncome) || 0);
+  const gross = Math.max(0, Number(income) || 0);
+  const sd = opts.standardDeduction === false ? 0 : standardDeduction(gross, date);
+  const ti = gross - sd;
   const tax = computeBracketTax(ti, date);
   const lito = computeLito(ti, date);
   const medicare = medicareLevy(ti, date);
   const totalTax = Math.max(0, tax - lito) + medicare;
   return {
-    grossIncome: ti,
+    grossIncome: gross,
+    standardDeduction: Math.round(sd),
+    taxableIncome: Math.round(ti),
     incomeTax: Math.round(Math.max(0, tax - lito)),
     medicare: Math.round(medicare),
     totalTax: Math.round(totalTax),
-    netIncome: Math.round(ti - totalTax),
-    effectiveRate: ti > 0 ? Math.round((totalTax / ti) * 1000) / 10 : 0,
+    netIncome: Math.round(gross - totalTax),
+    effectiveRate: gross > 0 ? Math.round((totalTax / gross) * 1000) / 10 : 0,
     fy: c.fy,
   };
 }

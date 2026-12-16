@@ -264,3 +264,24 @@ test('opening the link (GET) only shows the confirm button and never confirms', 
   assert.equal(bad.status, 400);
   assert.equal(bad.locals.success, false);
 });
+
+// Aikido "Insufficient Verification of Data Authenticity" (db/waitlist.js):
+// a public request can name any address, so it must not set or overwrite the
+// score of someone else's entry.
+test('the waitlist form ignores a client-supplied score', async () => {
+  await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'score1@example.com', consent: true, score: 3 } });
+  await flush();
+  const insert = queries.find((q) => /INSERT INTO waitlist_emails/.test(q.sql));
+  assert.ok(insert);
+  assert.equal(insert.params[4], null);
+  assert.equal(rows[0].score, null);
+});
+
+test('a confirmed entry keeps its score when the address is submitted again', async () => {
+  await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'score2@example.com', consent: true } });
+  const insert = queries.find((q) => /INSERT INTO waitlist_emails/.test(q.sql));
+  const scoreSet = insert.sql.match(/score\s*=\s*([\s\S]*?),\s*\n\s*confirm_token_hash/);
+  assert.ok(scoreSet, 'score is set in the ON CONFLICT clause');
+  assert.match(scoreSet[1], /CASE WHEN waitlist_emails\.confirmed_at IS NULL/);
+  assert.match(scoreSet[1], /ELSE waitlist_emails\.score END/);
+});

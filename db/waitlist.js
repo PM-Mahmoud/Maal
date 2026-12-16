@@ -15,7 +15,8 @@ const pool = require('./pool');
  * Double opt-in: pass confirmTokenHash (sha256 of the emailed token, never the
  * token itself) and confirmExpiresAt. They are stored only while the row is
  * unconfirmed; a confirmed row is never re-opened. Passing no hash leaves any
- * existing token untouched.
+ * existing token untouched. A confirmed row's score is likewise never
+ * changed by a later public request.
  */
 async function saveWaitlistEmail(email, opts = {}) {
   const {
@@ -29,7 +30,12 @@ async function saveWaitlistEmail(email, opts = {}) {
        name            = COALESCE(waitlist_emails.name, EXCLUDED.name),
        consent_contact = waitlist_emails.consent_contact OR EXCLUDED.consent_contact,
        consent_at      = COALESCE(waitlist_emails.consent_at, EXCLUDED.consent_at),
-       score           = COALESCE(EXCLUDED.score, waitlist_emails.score),
+       -- An unauthenticated request can name any address, so it may only
+       -- change the score while that address is unconfirmed (Aikido: data
+       -- authenticity). Once the owner confirms, their score is theirs.
+       score           = CASE WHEN waitlist_emails.confirmed_at IS NULL
+                              THEN COALESCE(EXCLUDED.score, waitlist_emails.score)
+                              ELSE waitlist_emails.score END,
        confirm_token_hash = CASE WHEN waitlist_emails.confirmed_at IS NULL
                                  THEN COALESCE(EXCLUDED.confirm_token_hash, waitlist_emails.confirm_token_hash)
                                  ELSE waitlist_emails.confirm_token_hash END,

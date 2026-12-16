@@ -30,6 +30,7 @@ function stub({ missing = [], failOn = null } = {}) {
   const live = stub();
   const done = await run(live, { apply: true });
   assert.equal(live.sql[0], 'BEGIN');
+  assert.ok(live.sql[1].includes("set_config('hellomaal.erasure_user', '*', true)"), 'erasure bypass is transaction-local');
   assert.equal(live.sql[live.sql.length - 1], 'COMMIT');
   assert.ok(live.sql.some((q) => q.startsWith('DELETE FROM transactions WHERE basiq_id IS NOT NULL')));
   assert.ok(live.sql.some((q) => q.startsWith('UPDATE user_profiles SET')));
