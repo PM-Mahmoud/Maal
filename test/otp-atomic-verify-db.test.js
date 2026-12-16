@@ -28,15 +28,17 @@ const row = async (id) => (await pool.query('SELECT password_hash, email_verifie
 
 before(async () => {
   await pool.query(`
-    DROP TABLE IF EXISTS user_otp_codes; DROP TABLE IF EXISTS users;
+    DROP TABLE IF EXISTS user_otp_codes; DROP TABLE IF EXISTS credential_versions; DROP TABLE IF EXISTS users;
     CREATE TABLE users (id BIGSERIAL PRIMARY KEY, email TEXT UNIQUE, name TEXT, password_hash TEXT, provider TEXT,
       provider_id TEXT, email_verified BOOLEAN DEFAULT false, verify_token TEXT, verify_token_exp TIMESTAMPTZ,
+      reset_token TEXT, reset_token_exp TIMESTAMPTZ,
       otp_code VARCHAR(6), otp_expires_at TIMESTAMPTZ, two_factor_enabled BOOLEAN NOT NULL DEFAULT false,
       updated_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now());`);
   await require('../migrations/1765000000000_user_otp_codes').up(pool);
   await require('../migrations/1766100000000_otp_pending_password').up(pool);
   await require('../migrations/1766200000000_otp_code_purpose').up(pool);
   await require('../migrations/1766300000000_otp_pending_binding').up(pool);
+  await require('../migrations/1765600000000_credential_versions').up(pool);
 });
 
 test('20 concurrent redemptions of one code: exactly one succeeds and activates the pending password', async () => {
@@ -72,7 +74,22 @@ test('a 2FA account code is burned without a password step and honoured with one
   assert.deepEqual(await users.consumeOtp('d@example.invalid', '666666'), { twoFactorBlocked: true });
   assert.equal(await users.consumeOtp('d@example.invalid', '666666'), null);
   await users.setOtp(id, '777777', exp());
-  const ok = await users.consumeOtp('d@example.invalid', '777777', { passwordUserId: id });
+  // The password step records the credential version it saw (0 before any change).
+  const ok = await users.consumeOtp('d@example.invalid', '777777', { passwordUserId: id, passwordCredentialVersion: 0 });
+  assert.equal(String(ok.user.id), String(id));
+});
+
+test('a 2FA code is refused when the password changed after the password step', async () => {
+  const id = await mk('d2@example.invalid', { tf: true, v: true, pw: 'P' });
+  await users.setPasswordHash(id, 'P2');
+  await users.setOtp(id, '676767', exp());
+  assert.deepEqual(
+    await users.consumeOtp('d2@example.invalid', '676767', { passwordUserId: id, passwordCredentialVersion: 0 }),
+    { twoFactorBlocked: true },
+    'a password step from before the change does not finish sign-in'
+  );
+  await users.setOtp(id, '686868', exp());
+  const ok = await users.consumeOtp('d2@example.invalid', '686868', { passwordUserId: id, passwordCredentialVersion: 1 });
   assert.equal(String(ok.user.id), String(id));
 });
 
