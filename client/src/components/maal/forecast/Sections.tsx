@@ -125,7 +125,10 @@ export function ForecastTable({ projection, onInfo }: { projection: Projection; 
   const rows = projection.rows;
   const head = (r: Row) => (r.t === 0 ? "Today" : `Age ${r.age}`);
   const cell = (v: number, i: number) => <td key={i} className="fc-num mh-amount" data-neg={v < 0 || undefined} data-extra={i > 1 || undefined}>{aud(v)}</td>;
-  const hasSuperPension = rows.some((r) => r.phase === "retired" && r.assets.super > 0);
+  // Only super up to the transfer balance cap moves into the retirement phase;
+  // the engine reports that part, and the rest stays in accumulation.
+  const pensionOf = (r: Row) => (r.phase === "retired" ? Math.min(r.assets.super, Math.max(0, r.superRetirementPhase ?? 0)) : 0);
+  const hasSuperPension = rows.some((r) => pensionOf(r) > 0);
   return (
     <section className="mh-card fc-card" aria-labelledby="fc-table">
       <div className="fc-card-head">
@@ -160,8 +163,8 @@ export function ForecastTable({ projection, onInfo }: { projection: Projection; 
                 </tr>
                 {open.super && (
                   <>
-                    <tr className="fc-sub2"><th scope="row">Accumulation</th>{rows.map((r, i) => cell(r.phase === "retired" ? 0 : r.assets.super, i))}</tr>
-                    {hasSuperPension && <tr className="fc-sub2"><th scope="row">Pension</th>{rows.map((r, i) => cell(r.phase === "retired" ? r.assets.super : 0, i))}</tr>}
+                    <tr className="fc-sub2"><th scope="row">Accumulation</th>{rows.map((r, i) => cell(r.assets.super - pensionOf(r), i))}</tr>
+                    {hasSuperPension && <tr className="fc-sub2"><th scope="row">Pension</th>{rows.map((r, i) => cell(pensionOf(r), i))}</tr>}
                   </>
                 )}
                 <tr className="fc-sub"><th scope="row">Property</th>{rows.map((r, i) => cell(r.assets.property, i))}</tr>
@@ -199,7 +202,7 @@ const FAQS = [
   { q: "A guide to the forecast", a: "The forecast starts from your linked and manual accounts, then steps forward one year at a time: income after tax, your spending, super contributions, investment growth, your events and, from age 67, any Age Pension you'd qualify for. Change anything with Add events or customise." },
   { q: "How market scenarios work", a: "Markets don't return the same amount every year. The success % runs your plan through 500 market scenarios with different yearly returns and counts how often your savings last to your planning age and meet any net worth target." },
   { q: "Is the forecast AI-generated?", a: "No. Every number comes from HelloMaal's forecast calculator using published Australian rules. HelloMaal built it; speaking with a financial planner is coming soon. HelloMaal AI can explain your forecast using the calculator's numbers." },
-  { q: "What assumptions does it use?", a: "Long-run returns of 3% for cash, 7% for investments and super and 4.5% for property, 2.5% inflation, current income tax, Medicare, HECS-HELP, super and Age Pension rules, and stamp duty from current state rates. Open the (i) above the chart for the full methodology." },
+  { q: "What assumptions does it use?", a: "Long-run returns of 3% for cash, 7% for investments and super and 4.5% for property, 2.5% inflation, current income tax (including the $1,000 standard deduction from 2026-27), Medicare, HECS-HELP, super and Age Pension rules (including the Work Bonus), and stamp duty from current state rates. Once you retire, at least the age-based minimum is drawn from super each year, and only up to the transfer balance cap moves into the tax-free retirement phase. Open the (i) above the chart for the full methodology." },
 ];
 
 export function FaqRow() {
