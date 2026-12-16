@@ -271,7 +271,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   const disconnect = () => controller.abort();
   let heartbeat;
   let streaming = false;
-  let turn = null; // Agnost analytics for this turn (metadata only)
+  let turn = null; // Advisor analytics for this turn (metadata only)
   const event = (name, data) => {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -321,8 +321,8 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // Apply the appropriate quota before sending stream headers.
     const gate = await gateMonthlyAiUsage(req, res, question === null ? 'advisor_messages' : 'research_runs');
     if (!gate) return;
-    const agnost = require('../services/agnost');
-    turn = agnost.startTurn({
+    const analytics = require('../services/advisor-analytics');
+    turn = analytics.startTurn({
       userId: req.session.userId,
       threadId,
       route: stream ? 'stream' : 'message',

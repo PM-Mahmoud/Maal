@@ -1,8 +1,9 @@
 'use strict';
-// Agnost conversation analytics for advisor turns (HEL-225).
+// Conversation analytics for advisor turns (HEL-225), sent through the
+// analytics vendor's SDK.
 //
 // Always sent: a pseudonymous member id and conversation id (keyed one-way
-// hashes; the key never leaves Maal, so Agnost can group turns but can't link
+// hashes; the key never leaves Maal, so the vendor can group turns but can't link
 // them to an account), the agent name, success/failure, latency and a few
 // fixed labels (route, kind, live, outcome, content).
 //
@@ -10,9 +11,21 @@
 // documents, history and memory) lack verified provenance. General consent
 // does not cover unknown or CDR-derived text. Keep both SDK text fields empty.
 //
-// No AGNOST_PROJECT_ID means every call here is a no-op.
+// No ADVISOR_ANALYTICS_PROJECT_ID means every call here is a no-op.
 
 const crypto = require('crypto');
+
+// Settings: ADVISOR_ANALYTICS_<NAME>. Production still has the older
+// vendor-named variables, so read those as a fallback until the host env is
+// renamed; then drop LEGACY_PREFIX.
+const LEGACY_PREFIX = 'AGNOST_';
+function setting(name) {
+  return (process.env[`ADVISOR_ANALYTICS_${name}`] || process.env[LEGACY_PREFIX + name] || '').trim();
+}
+
+// HMAC salt for the id key. Unchanged on purpose: changing it would change
+// every hashed member and conversation id the vendor already holds.
+const ID_SALT = 'maal-agnost-id';
 
 const AGENT_NAME = 'advisor';
 const THREAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -21,27 +34,27 @@ const THREAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 let idKey = null;
 function pseudonym(prefix, value) {
   if (!idKey) {
-    const secret = process.env.AGNOST_ID_KEY || process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-    idKey = crypto.createHmac('sha256', 'maal-agnost-id').update(secret).digest();
+    const secret = setting('ID_KEY') || process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+    idKey = crypto.createHmac('sha256', ID_SALT).update(secret).digest();
   }
   return prefix + crypto.createHmac('sha256', idKey).update(String(value)).digest('hex').slice(0, 24);
 }
 
-let client = null;      // the agnostai module (or a test stub)
+let client = null;      // the vendor SDK module (or a test stub)
 let initialised = false;
 let attempted = false;
 let sdkModule = null;
 let sdkLoad = null;
 
-// agnostai depends on an ESM-only package, so require() fails on Node 20
+// The SDK depends on an ESM-only package, so require() fails on Node 20
 // (ERR_REQUIRE_ESM). Load it with import() instead; preload() starts this at
 // boot, and turns before it finishes are simply not tracked.
 function preload() {
-  if (!(process.env.AGNOST_PROJECT_ID || '').trim() || client) return Promise.resolve();
+  if (!setting('PROJECT_ID') || client) return Promise.resolve();
   if (!sdkLoad) {
     sdkLoad = import('agnostai').then((m) => { sdkModule = m; }).catch((e) => {
       attempted = true;
-      console.warn('[agnost] SDK unavailable; advisor analytics disabled:', e && e.code ? e.code : 'error');
+      console.warn('[advisor-analytics] SDK unavailable; advisor analytics disabled:', e && e.code ? e.code : 'error');
     });
   }
   return sdkLoad;
@@ -49,7 +62,7 @@ function preload() {
 
 function ensureClient() {
   if (attempted) return initialised ? client : null;
-  const projectId = (process.env.AGNOST_PROJECT_ID || '').trim();
+  const projectId = setting('PROJECT_ID');
   if (!projectId) return null;
   if (!client) {
     if (!sdkModule) { preload(); return null; }
@@ -57,7 +70,7 @@ function ensureClient() {
   }
   attempted = true;
   try {
-    // agnostai registers SIGINT/SIGTERM handlers that call process.exit(0),
+    // The SDK registers SIGINT/SIGTERM handlers that call process.exit(0),
     // which would cut short server.js's graceful shutdown. Drop the ones it
     // adds; server.js calls shutdown() below from its own SIGTERM handler.
     const before = {
@@ -65,17 +78,17 @@ function ensureClient() {
       SIGTERM: process.listeners('SIGTERM'),
     };
     // Pass endpoint only when set: an explicit undefined breaks the SDK's default.
-    const endpoint = (process.env.AGNOST_ENDPOINT || '').trim();
+    const endpoint = setting('ENDPOINT');
     initialised = client.init(projectId, endpoint ? { endpoint } : {}) === true;
     for (const sig of Object.keys(before)) {
       for (const fn of process.listeners(sig)) {
         if (!before[sig].includes(fn)) process.off(sig, fn);
       }
     }
-    if (!initialised) console.warn('[agnost] init failed; advisor analytics disabled');
+    if (!initialised) console.warn('[advisor-analytics] init failed; advisor analytics disabled');
   } catch (e) {
     initialised = false;
-    console.warn('[agnost] init failed; advisor analytics disabled:', e && e.code ? e.code : 'error');
+    console.warn('[advisor-analytics] init failed; advisor analytics disabled:', e && e.code ? e.code : 'error');
   }
   return initialised ? client : null;
 }
