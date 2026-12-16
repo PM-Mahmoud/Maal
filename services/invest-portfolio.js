@@ -110,20 +110,22 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
   }
 
   /**
-   * Edit a manual holding (Holdings › Edit holdings): units, price paid,
+   * Edit a hand-entered holding (Holdings › Edit holdings): units, price paid,
    * purchase date and account. The listing itself (symbol, name, type) stays.
-   * Value uses the stored last price, else the new unit cost.
+   * Holdings saved by the earlier manual asset forms are included; one without
+   * a ticker keeps none. Value uses the stored last price, else the unit cost.
    */
   async function updateManualHolding(userId, id, body) {
     const rows = await db.listHoldingRows(userId);
-    const row = rows.find((r) => String(r.id) === String(id) && r.manual_symbol);
+    const row = rows.find((r) => String(r.id) === String(id) && H.isHandEntered(r));
     if (!row) return null;
     const b = body || {};
+    const symbol = row.manual_symbol || H.normaliseSymbol(row.ticker);
     const checked = H.validateManualHolding({
-      symbol: row.manual_symbol, name: row.name, kind: row.kind,
+      symbol, name: row.name, kind: row.kind,
       units: b.units, unit_cost: b.unit_cost, purchase_date: b.purchase_date,
       account_name: b.account_name || row.manual_account,
-    }, todayIso(now()));
+    }, todayIso(now()), { requireSymbol: false });
     if (checked.errors) return { errors: checked.errors };
     const h = checked.value;
     const figures = H.manualHoldingFigures(h, row.manual_last_price);

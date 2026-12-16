@@ -12,19 +12,20 @@ const otpEmail = require('../services/auth-otp-email');
 const mail = require('../services/email');
 
 const CODE = '123456';
-const twoFactorUser = { id: 21, name: 'Fixture 2FA', email: '2fa@example.invalid', email_verified: true, two_factor_enabled: true };
-const plainUser = { id: 22, name: 'Fixture plain', email: 'plain@example.invalid', email_verified: true, two_factor_enabled: false };
+const twoFactorUser = { id: 21, name: 'Fixture 2FA', email: '2fa@example.invalid', email_verified: true, two_factor_enabled: true, credential_version: 3 };
+const plainUser = { id: 22, name: 'Fixture plain', email: 'plain@example.invalid', email_verified: true, two_factor_enabled: false, credential_version: 4 };
 const byEmail = new Map([[twoFactorUser.email, twoFactorUser], [plainUser.email, plainUser]]);
 
 let issuedCodes, sentCodes, notices, cleared;
 beforeEach(() => { issuedCodes = []; sentCodes = []; notices = []; cleared = []; });
 
 users.findUserByEmail = async (email) => byEmail.get(email) || null;
-users.consumeOtp = async (email, code, { passwordUserId = null } = {}) => {
+users.consumeOtp = async (email, code, { passwordUserId = null, passwordCredentialVersion = null } = {}) => {
   const user = code === CODE ? byEmail.get(email) || null : null;
   if (!user) return null;
   cleared.push(user.id);
-  if (user.two_factor_enabled && passwordUserId !== user.id) return { twoFactorBlocked: true };
+  // Mirrors the SQL: the password step must name this user at the current version.
+  if (user.two_factor_enabled && (passwordUserId !== user.id || passwordCredentialVersion !== user.credential_version)) return { twoFactorBlocked: true };
   return { user };
 };
 users.setOtp = async (userId) => { issuedCodes.push(userId); };
@@ -144,4 +145,56 @@ test('passwordless sign-in still works for accounts without 2FA', async () => {
   const result = await enterCode(session, plainUser.email);
   assert.equal(session.userId, plainUser.id);
   assert.equal(result.location, '/app');
+});
+
+test('form and JSON password sign-in save the verified credential version', async () => {
+  for (const handler of [post(auth, '/login'), post(api, '/auth/login')]) {
+    const session = newSession();
+    await call(handler, session, { email: plainUser.email, password: 'right-password' });
+    assert.equal(session.userId, plainUser.id);
+    assert.equal(session.credentialVersion, plainUser.credential_version);
+  }
+});
+
+test('two-factor confirmation requires a password step at the current version', async () => {
+  // A real, fresh password step; only the recorded credential version is stale.
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  assert.equal(session.twoFactorPasswordUserId, twoFactorUser.id);
+  assert.equal(session.twoFactorCredentialVersion, twoFactorUser.credential_version);
+  session.twoFactorCredentialVersion = twoFactorUser.credential_version - 1;
+  await enterCode(session, twoFactorUser.email);
+  assert.equal(session.userId, undefined, 'a password step from an older credential version does not finish sign-in');
+});
+
+test('the same fresh password step at the current version does finish sign-in', async () => {
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  await enterCode(session, twoFactorUser.email);
+  assert.equal(session.userId, twoFactorUser.id);
+});
+
+test('the password step expires with the code it unlocks', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  now += 10 * 60 * 1000 + 1;
+  const resent = await call(post(auth, '/resend-otp'), session, { email: twoFactorUser.email });
+  assert.deepEqual(issuedCodes, [twoFactorUser.id], 'only the original code; no resend after expiry');
+  assert.equal(resent.status, 409, 'the expired password step is reported, not a sent code');
+  assert.equal(resent.body.code, 'password_step_expired');
+  assert.equal(resent.body.ok, false);
+  await enterCode(session, twoFactorUser.email);
+  assert.equal(session.userId, undefined);
+});
+
+test('signing out everywhere also removes browsers part-way through two-factor sign-in', async (t) => {
+  const pool = require('../db/pool');
+  const calls = [];
+  t.mock.method(pool, 'query', async (sql, params) => { calls.push({ sql, params }); return { rowCount: 2 }; });
+  assert.equal(await require('../db/sessions').destroyUserSessions(21, 'keep'), 2);
+  assert.match(calls[0].sql, /DELETE FROM session/);
+  assert.match(calls[0].sql, /sess->>'twoFactorPasswordUserId' = \$1::text/);
+  assert.deepEqual(calls[0].params, ['21', 'keep']);
 });

@@ -100,7 +100,11 @@ router.post('/auth/login', authLimiter, async (req, res) => {
       req.session.pendingEmail = user.email;
       req.session.otpPurpose = verifying ? 'verify' : 'login';
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
-      if (!verifying) req.session.twoFactorPasswordUserId = user.id;
+      if (!verifying) {
+        req.session.twoFactorPasswordUserId = user.id;
+        req.session.twoFactorCredentialVersion = user.credential_version;
+        req.session.twoFactorApprovedAt = Date.now();
+      }
       await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
       return res.status(202).json(verifying
         ? { ok: true, requiresVerification: true, next: '/verify-email' }
@@ -112,6 +116,7 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     // SECURITY: regenerate session ID to prevent fixation
     await new Promise((resolve, reject) => req.session.regenerate(e => e ? reject(e) : resolve()));
     req.session.userId = user.id;
+    req.session.credentialVersion = user.credential_version;
     req.session.userEmail = user.email;
     await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
     res.json({ user: { id: user.id, email: user.email, plan: user.plan || 'free' } });
