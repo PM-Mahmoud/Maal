@@ -115,19 +115,67 @@ async function markEmailVerified(userId) {
 }
 
 // Returns the new credential version so the caller can keep its own session.
-async function setPasswordHash(userId, hash) {
-  const result = await pool.query(
-    `WITH changed AS (
-       UPDATE users SET password_hash = $2, reset_token = NULL,
-        reset_token_exp = NULL, updated_at = NOW() WHERE id = $1 RETURNING id
-     )
-     INSERT INTO credential_versions (user_id)
-     SELECT id FROM changed
-     ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1
-     RETURNING version`,
+// With `expectedVersion`, the change only lands if the account is still at the
+// credential version the caller verified: a reset that finished in the
+// meantime wins, nothing is written and the result is null. The users row is
+// written first, in the same order as consumeResetToken, so the two cannot
+// deadlock; a concurrent reset either commits first (this change rolls back)
+// or waits and then advances past this change (this session is revoked).
+async function setPasswordHash(userId, hash, { expectedVersion } = {}) {
+  const writeHash = (db) => db.query(
+    `UPDATE users SET password_hash = $2, reset_token = NULL,
+      reset_token_exp = NULL, updated_at = NOW() WHERE id = $1`,
     [userId, hash]
   );
-  return result.rows[0] ? result.rows[0].version : null;
+  if (expectedVersion == null) {
+    const result = await pool.query(
+      `WITH changed AS (
+         UPDATE users SET password_hash = $2, reset_token = NULL,
+          reset_token_exp = NULL, updated_at = NOW() WHERE id = $1 RETURNING id
+       )
+       INSERT INTO credential_versions (user_id)
+       SELECT id FROM changed
+       ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1
+       RETURNING version`,
+      [userId, hash]
+    );
+    return result.rows[0] ? result.rows[0].version : null;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rowCount } = await writeHash(client);
+    const bumped = rowCount === 0 ? { rows: [] } : await bumpCredentialVersion(client, userId, expectedVersion);
+    if (!bumped.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    await client.query('COMMIT');
+    return bumped.rows[0].version;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Advances the credential version only from `expected` (0 = no row yet).
+function bumpCredentialVersion(db, userId, expected) {
+  if (Number(expected) === 0) {
+    return db.query(
+      `INSERT INTO credential_versions (user_id, version) VALUES ($1, 1)
+       ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1
+       WHERE credential_versions.version = 0
+       RETURNING version`,
+      [userId]
+    );
+  }
+  return db.query(
+    `UPDATE credential_versions SET version = version + 1
+      WHERE user_id = $1 AND version = $2 RETURNING version`,
+    [userId, Number(expected)]
+  );
 }
 
 // Stores the token HASH (see findUserByResetToken).

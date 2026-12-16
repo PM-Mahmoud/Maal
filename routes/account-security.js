@@ -76,7 +76,10 @@ function createAccountSecurityRouter({
     // findUserById omits password_hash; read it by the session user's own email.
     const full = await users.findUserByEmail(user.email);
     const hasPassword = !!(full && full.id === user.id && full.password_hash);
-    return { user, hasPassword, passwordHash: hasPassword ? full.password_hash : null };
+    return {
+      user, hasPassword, passwordHash: hasPassword ? full.password_hash : null,
+      credentialVersion: full && full.id === user.id ? Number(full.credential_version) || 0 : 0,
+    };
   }
 
   // Figma page 20: changing the password or two-step setting signs the member
@@ -230,9 +233,14 @@ function createAccountSecurityRouter({
       }
       await users.resetOtpAttempts(u.user.id);
       const hash = await bcrypt.hash(next, 12);
-      const version = await users.setPasswordHash(u.user.id, hash);
+      // Only lands if no reset or other change happened since the password
+      // check above (the version read with the hash).
+      const version = await users.setPasswordHash(u.user.id, hash, { expectedVersion: u.credentialVersion });
+      if (version == null) {
+        return res.status(409).json({ error: 'Your password was changed somewhere else. Sign in again with your new password.', code: 'credentials_changed' });
+      }
       // Keep this browser signed in; every older session is now stale.
-      if (version != null) req.session.credentialVersion = version;
+      req.session.credentialVersion = version;
       securityEvents.record(req, 'password_changed', { userId: u.user.id });
       await signOutOthers(req, u.user.id);
       res.json({ ok: true });

@@ -18,12 +18,12 @@ const noLimit = (_req, _res, next) => next();
 const limiters = { otpLimiter: noLimit, authLimiter: noLimit };
 
 function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmoud@example.com' } = {}) {
-  const state = { id: 7, email, two_factor_enabled: twoFactor, password_hash: passwordHash, otp: null, otpExp: 0, attempts: 0, lockedUntil: null, calls: [] };
+  const state = { id: 7, email, two_factor_enabled: twoFactor, password_hash: passwordHash, credential_version: 8, otp: null, otpExp: 0, attempts: 0, lockedUntil: null, calls: [] };
   const log = (name, args) => state.calls.push({ name, args });
   return {
     state,
     findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled } : null; },
-    findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash } : null; },
+    findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash, credential_version: state.credential_version } : null; },
     setOtp: async (id, code, exp) => { log('setOtp', [id]); state.otp = code; state.otpExp = exp.getTime(); },
     consumeOtp: async (e, code, opts) => {
       log('consumeOtp', [opts && opts.scopeUserId]);
@@ -41,7 +41,13 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
       return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil };
     },
     resetOtpAttempts: async (id) => { log('resetOtpAttempts', [id]); state.attempts = 0; state.lockedUntil = null; },
-    setPasswordHash: async (id, hash) => { log('setPasswordHash', [id]); state.password_hash = hash; return 9; },
+    setPasswordHash: async (id, hash, opts = {}) => {
+      log('setPasswordHash', [id, opts.expectedVersion]);
+      if (opts.expectedVersion !== state.credential_version) return null;
+      state.password_hash = hash;
+      state.credential_version += 1;
+      return state.credential_version;
+    },
   };
 }
 
@@ -239,7 +245,22 @@ test('change password: success re-hashes, resets attempts and signs out other de
   assert.strictEqual(users.state.password_hash, 'hash:NewPass-123');
   assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
   assert.strictEqual(ok.session.credentialVersion, 9, 'this browser keeps its session at the new credential version');
-  assert.ok(users.state.calls.filter((c) => c.name === 'setPasswordHash').every((c) => c.args[0] === 7));
+  assert.ok(users.state.calls.filter((c) => c.name === 'setPasswordHash').every((c) => c.args[0] === 7 && c.args[1] === 8),
+    'the write is conditional on the credential version read with the password hash');
+});
+
+test('change password: a reset that lands during the change wins, and this session is not refreshed', async () => {
+  const users = fakeUsers();
+  const realCompare = users.findUserByEmail;
+  // The password check reads version 8; a reset then moves the account to 9.
+  users.findUserByEmail = async (e) => { const u = await realCompare(e); users.state.credential_version = 9; return u; };
+  const { router } = build(users);
+  const r = await postPassword(router, 7, { current: 'pw', password: 'NewPass-123', confirm: 'NewPass-123' });
+  assert.strictEqual(r.status, 409);
+  assert.strictEqual(r.json.code, 'credentials_changed');
+  assert.strictEqual(users.state.password_hash, 'hash:pw', 'the stale change is not written');
+  assert.strictEqual(r.session.credentialVersion, undefined, 'the stale session is not moved to the new version');
+  assert.deepStrictEqual(router.swept, [], 'no other devices are signed out by a change that did not happen');
 });
 
 test('change password: locked accounts and Google-only accounts are refused', async () => {

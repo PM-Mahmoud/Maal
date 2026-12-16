@@ -157,12 +157,21 @@ test('form and JSON password sign-in save the verified credential version', asyn
 });
 
 test('two-factor confirmation requires a password step at the current version', async () => {
-  const session = Object.assign(newSession(), {
-    twoFactorPasswordUserId: twoFactorUser.id,
-    twoFactorCredentialVersion: twoFactorUser.credential_version - 1,
-  });
+  // A real, fresh password step; only the recorded credential version is stale.
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  assert.equal(session.twoFactorPasswordUserId, twoFactorUser.id);
+  assert.equal(session.twoFactorCredentialVersion, twoFactorUser.credential_version);
+  session.twoFactorCredentialVersion = twoFactorUser.credential_version - 1;
   await enterCode(session, twoFactorUser.email);
-  assert.equal(session.userId, undefined);
+  assert.equal(session.userId, undefined, 'a password step from an older credential version does not finish sign-in');
+});
+
+test('the same fresh password step at the current version does finish sign-in', async () => {
+  const session = newSession();
+  await call(post(auth, '/login'), session, { email: twoFactorUser.email, password: 'right-password' });
+  await enterCode(session, twoFactorUser.email);
+  assert.equal(session.userId, twoFactorUser.id);
 });
 
 test('the password step expires with the code it unlocks', async (t) => {
