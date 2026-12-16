@@ -772,6 +772,29 @@ async function main() {
       'account erasure must cascade to quality-run history'
     );
 
+    // Erasure bypass (Reset all data / one-off cleanup): only a transaction
+    // that names this user (or '*') may delete protected rows; others still fail.
+    await require('../migrations/1766500000000_erasure_trigger_bypass').up(pool);
+    const eraseUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;
+    const eraseClose = (await pool.query(`INSERT INTO monthly_financial_closes(user_id,close_month,payload,payload_hash) VALUES($1,'2026-09-01','{}',$2) RETURNING id`, [eraseUser, 'b'.repeat(64)])).rows[0].id;
+    await expectPgError(() => pool.query('DELETE FROM monthly_financial_closes WHERE id=$1', [eraseClose]), 'P0001');
+    const tx = await pool.connect();
+    try {
+      await tx.query('BEGIN');
+      await tx.query(`SELECT set_config('hellomaal.erasure_user', $1, true)`, [String(secondUser)]);
+      await expectPgError(() => tx.query('DELETE FROM monthly_financial_closes WHERE id=$1', [eraseClose]), 'P0001');
+      await tx.query('ROLLBACK');
+      await tx.query('BEGIN');
+      await tx.query(`SELECT set_config('hellomaal.erasure_user', $1, true)`, [String(eraseUser)]);
+      assert.equal((await tx.query('DELETE FROM monthly_financial_closes WHERE id=$1', [eraseClose])).rowCount, 1);
+      await tx.query('COMMIT');
+    } finally {
+      tx.release();
+    }
+    // The setting was transaction-local: protection is back.
+    const keptClose = (await pool.query(`INSERT INTO monthly_financial_closes(user_id,close_month,payload,payload_hash) VALUES($1,'2026-10-01','{}',$2) RETURNING id`, [eraseUser, 'c'.repeat(64)])).rows[0].id;
+    await expectPgError(() => pool.query('DELETE FROM monthly_financial_closes WHERE id=$1', [keptClose]), 'P0001');
+
     await require('../migrations/1752300000000_usage_counters').up(pool);
     const usage = require('../db/usage');
     await Promise.all([
