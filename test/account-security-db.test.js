@@ -107,6 +107,19 @@ async function main() {
       'SELECT u.password_hash, c.version FROM users u JOIN credential_versions c ON c.user_id = u.id WHERE u.id = 2'
     );
     assert.deepEqual(after, { password_hash: 'hash-b', version: 2 });
+
+    // A reset that commits after the password check but before the write wins:
+    // the conditional write returns null and leaves the reset's hash in place.
+    const raced = await users.withSecurityAttempt(2, async (_user, _locked, tx) => {
+      await admin.query(`UPDATE ${schema}.users SET password_hash = 'hash-reset' WHERE id = 2`);
+      await admin.query(`UPDATE ${schema}.credential_versions SET version = version + 1 WHERE user_id = 2`);
+      return (await tx.setPasswordHash('hash-stale')) == null ? 'credentials_changed' : 'success';
+    });
+    assert.equal(raced, 'credentials_changed');
+    const { rows: [afterRace] } = await pool.query(
+      'SELECT u.password_hash, c.version FROM users u JOIN credential_versions c ON c.user_id = u.id WHERE u.id = 2'
+    );
+    assert.deepEqual(afterRace, { password_hash: 'hash-reset', version: 3 });
     console.log('✓ Account security PostgreSQL contract passed');
   } finally {
     await pool.end();

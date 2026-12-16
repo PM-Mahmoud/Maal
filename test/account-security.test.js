@@ -18,12 +18,12 @@ const noLimit = (_req, _res, next) => next();
 const limiters = { otpLimiter: noLimit, authLimiter: noLimit };
 
 function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmoud@example.com' } = {}) {
-  const state = { id: 7, email, two_factor_enabled: twoFactor, password_hash: passwordHash, otp: null, otpExp: 0, attempts: 0, lockedUntil: null, calls: [] };
+  const state = { id: 7, email, two_factor_enabled: twoFactor, password_hash: passwordHash, credential_version: 8, otp: null, otpExp: 0, attempts: 0, lockedUntil: null, calls: [] };
   const log = (name, args) => state.calls.push({ name, args });
   return {
     state,
     findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled } : null; },
-    findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash } : null; },
+    findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash, credential_version: state.credential_version } : null; },
     setOtp: async (id, code, exp) => { log('setOtp', [id]); state.otp = code; state.otpExp = exp.getTime(); },
     getOtpLockStatus: async (id) => { log('getOtpLockStatus', [id]); return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil }; },
     withSecurityAttempt: async (id, verify) => {
@@ -36,7 +36,12 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
           return true;
         },
         setTwoFactor: async (on) => { state.two_factor_enabled = on; },
-        setPasswordHash: async (hash) => { state.password_hash = hash; return 9; },
+        // A reset finishing mid-change wins: the conditional write returns null.
+        setPasswordHash: async (hash) => {
+          if (state.resetDuringChange) return null;
+          state.password_hash = hash;
+          return 9;
+        },
       });
       if (outcome === 'wrong' && ++state.attempts >= 5) {
         state.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
@@ -248,6 +253,19 @@ test('change password: success re-hashes, resets attempts and signs out other de
   assert.ok(users.state.calls.some((c) => c.name === 'withSecurityAttempt' && c.args[0] === 7));
 });
 
+test('change password: a reset that lands during the change wins, and this session is not refreshed', async () => {
+  const users = fakeUsers();
+  users.state.resetDuringChange = true;
+  const { router } = build(users);
+  const r = await postPassword(router, 7, { current: 'pw', password: 'NewPass-123', confirm: 'NewPass-123' });
+  assert.strictEqual(r.status, 409);
+  assert.strictEqual(r.json.code, 'credentials_changed');
+  assert.strictEqual(users.state.password_hash, 'hash:pw', 'the stale change is not written');
+  assert.strictEqual(r.session.credentialVersion, undefined, 'the stale session is not moved to the new version');
+  assert.deepStrictEqual(router.swept, [], 'no other devices are signed out by a change that did not happen');
+  assert.strictEqual(users.state.attempts, 0, 'not counted as a wrong attempt');
+});
+
 test('change password: locked accounts and Google-only accounts are refused', async () => {
   const locked = fakeUsers();
   locked.state.lockedUntil = new Date(Date.now() + 60000);
@@ -273,7 +291,7 @@ test('withSecurityAttempt serialises per account with an advisory lock, not a us
   assert.ok(sqls.some((q) => /pg_try_advisory_xact_lock/.test(q)), 'takes an advisory transaction lock without waiting');
   assert.ok(!sqls.some((q) => /FOR (NO KEY )?UPDATE/i.test(q)), 'never row-locks users');
   const lockAt = sqls.findIndex((q) => /pg_try_advisory_xact_lock/.test(q));
-  const readAt = sqls.findIndex((q) => /FROM users WHERE id/.test(q));
+  const readAt = sqls.findIndex((q) => /FROM users[\s\S]*WHERE (users\.)?id = \$1/.test(q));
   assert.ok(lockAt >= 0 && lockAt < readAt, 'lock is taken before the account is read');
   assert.deepStrictEqual(statements[lockAt].params, [7]);
 });

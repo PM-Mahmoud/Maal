@@ -115,19 +115,72 @@ async function markEmailVerified(userId) {
 }
 
 // Returns the new credential version so the caller can keep its own session.
-async function setPasswordHash(userId, hash, db = pool) {
-  const result = await db.query(
-    `WITH changed AS (
-       UPDATE users SET password_hash = $2, reset_token = NULL,
-        reset_token_exp = NULL, updated_at = NOW() WHERE id = $1 RETURNING id
-     )
-     INSERT INTO credential_versions (user_id)
-     SELECT id FROM changed
-     ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1
-     RETURNING version`,
+// With `expectedVersion`, the change only lands if the account is still at the
+// credential version the caller verified: a reset that finished in the
+// meantime wins, nothing is written and the result is null. The users row is
+// written first, in the same order as consumeResetToken, so the two cannot
+// deadlock; a concurrent reset either commits first (this change rolls back)
+// or waits and then advances past this change (this session is revoked).
+// Pass `db` (a client inside an open transaction) to run under a savepoint.
+async function setPasswordHash(userId, hash, { expectedVersion, db } = {}) {
+  const writeHash = (c) => c.query(
+    `UPDATE users SET password_hash = $2, reset_token = NULL,
+      reset_token_exp = NULL, updated_at = NOW() WHERE id = $1`,
     [userId, hash]
   );
-  return result.rows[0] ? result.rows[0].version : null;
+  if (expectedVersion == null) {
+    const result = await (db || pool).query(
+      `WITH changed AS (
+         UPDATE users SET password_hash = $2, reset_token = NULL,
+          reset_token_exp = NULL, updated_at = NOW() WHERE id = $1 RETURNING id
+       )
+       INSERT INTO credential_versions (user_id)
+       SELECT id FROM changed
+       ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1
+       RETURNING version`,
+      [userId, hash]
+    );
+    return result.rows[0] ? result.rows[0].version : null;
+  }
+  const client = db || await pool.connect();
+  const [begin, undo, done] = db
+    ? ['SAVEPOINT set_password', 'ROLLBACK TO SAVEPOINT set_password', 'RELEASE SAVEPOINT set_password']
+    : ['BEGIN', 'ROLLBACK', 'COMMIT'];
+  try {
+    await client.query(begin);
+    const { rowCount } = await writeHash(client);
+    const bumped = rowCount === 0 ? { rows: [] } : await bumpCredentialVersion(client, userId, expectedVersion);
+    if (!bumped.rows[0]) {
+      await client.query(undo);
+      if (db) await client.query(done);
+      return null;
+    }
+    await client.query(done);
+    return bumped.rows[0].version;
+  } catch (err) {
+    await client.query(undo).catch(() => {});
+    throw err;
+  } finally {
+    if (!db) client.release();
+  }
+}
+
+// Advances the credential version only from `expected` (0 = no row yet).
+function bumpCredentialVersion(db, userId, expected) {
+  if (Number(expected) === 0) {
+    return db.query(
+      `INSERT INTO credential_versions (user_id, version) VALUES ($1, 1)
+       ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1
+       WHERE credential_versions.version = 0
+       RETURNING version`,
+      [userId]
+    );
+  }
+  return db.query(
+    `UPDATE credential_versions SET version = version + 1
+      WHERE user_id = $1 AND version = $2 RETURNING version`,
+    [userId, Number(expected)]
+  );
 }
 
 // Stores the token HASH (see findUserByResetToken).
@@ -409,7 +462,9 @@ async function withSecurityAttempt(userId, verify) {
       return 'busy';
     }
     const { rows: [user] } = await client.query(
-      `SELECT two_factor_enabled, password_hash, otp_locked_until FROM users WHERE id = $1`,
+      `SELECT users.two_factor_enabled, users.password_hash, users.otp_locked_until,
+              COALESCE(cv.version, 0) AS credential_version
+         FROM users LEFT JOIN credential_versions cv ON cv.user_id = users.id WHERE users.id = $1`,
       [userId]
     );
     let outcome = 'missing';
@@ -426,7 +481,9 @@ async function withSecurityAttempt(userId, verify) {
           return rowCount > 0;
         },
         setTwoFactor: (enabled) => setTwoFactor(userId, enabled, client),
-        setPasswordHash: (hash) => setPasswordHash(userId, hash, client),
+        // Conditional on the version read with the hash checked above, so a
+        // reset that finished meanwhile wins (null; nothing written).
+        setPasswordHash: (hash) => setPasswordHash(userId, hash, { expectedVersion: Number(user.credential_version) || 0, db: client }),
       });
       if (outcome === 'wrong') {
         const status = await incrementOtpAttempts(userId, client);

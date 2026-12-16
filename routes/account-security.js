@@ -227,6 +227,8 @@ function createAccountSecurityRouter({
         if (!(await bcrypt.compare(current, user.password_hash))) return 'wrong';
         if (await bcrypt.compare(next, user.password_hash)) return 'same_password';
         newVersion = await tx.setPasswordHash(await bcrypt.hash(next, 12));
+        // A reset finished since the check above: it wins, nothing was written.
+        if (newVersion == null) return 'credentials_changed';
         return 'success';
       });
       if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
@@ -246,8 +248,11 @@ function createAccountSecurityRouter({
         const msg = 'Choose a password you haven’t used here before.';
         return res.status(400).json({ error: msg, fields: { password: msg } });
       }
+      if (outcome === 'credentials_changed') {
+        return res.status(409).json({ error: 'Your password was changed somewhere else. Sign in again with your new password.', code: 'credentials_changed' });
+      }
       // Keep this browser signed in; every older session is now stale.
-      if (newVersion != null) req.session.credentialVersion = newVersion;
+      req.session.credentialVersion = newVersion;
       securityEvents.record(req, 'password_changed', { userId });
       await signOutOthers(req, userId);
       res.json({ ok: true });

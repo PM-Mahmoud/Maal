@@ -31,7 +31,7 @@ before(async () => {
     DROP TABLE IF EXISTS user_otp_codes; DROP TABLE IF EXISTS credential_versions; DROP TABLE IF EXISTS users;
     CREATE TABLE users (id BIGSERIAL PRIMARY KEY, email TEXT UNIQUE, name TEXT, password_hash TEXT, provider TEXT,
       provider_id TEXT, email_verified BOOLEAN DEFAULT false, verify_token TEXT, verify_token_exp TIMESTAMPTZ,
-      reset_token TEXT, reset_token_exp TIMESTAMPTZ,
+      reset_token TEXT, reset_token_exp TIMESTAMPTZ, failed_attempts INT DEFAULT 0, locked_until TIMESTAMPTZ,
       otp_code VARCHAR(6), otp_expires_at TIMESTAMPTZ, two_factor_enabled BOOLEAN NOT NULL DEFAULT false,
       updated_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now());`);
   await require('../migrations/1765000000000_user_otp_codes').up(pool);
@@ -188,4 +188,36 @@ test('a later signup replaces the binding with its own; a keepPending resend kee
   await users.setOtp(id2, '474747', exp(), { resend: true, keepPending: true, purpose: 'verify' });
   await users.consumeOtp('rebind2@example.invalid', '474747', { bindingHash: 'BIND-OWNER' });
   assert.deepEqual(await row(id2), { password_hash: 'HASH-OWNER', email_verified: true });
+});
+
+test('a settings password change only lands at the credential version it verified', async () => {
+  const id = await mk('pw1@example.invalid', { v: true, pw: 'OLD' });
+  assert.equal(await users.setPasswordHash(id, 'A', { expectedVersion: 0 }), 1);
+  assert.equal(await users.setPasswordHash(id, 'B', { expectedVersion: 0 }), null, 'stale version: nothing written');
+  assert.equal((await row(id)).password_hash, 'A');
+  assert.equal(await users.setPasswordHash(id, 'C', { expectedVersion: 1 }), 2);
+  assert.equal((await row(id)).password_hash, 'C');
+});
+
+test('a reset that is mid-flight when a settings change starts wins, without a deadlock', async () => {
+  const id = await mk('pw2@example.invalid', { v: true, pw: 'OLD' });
+  await pool.query("UPDATE users SET reset_token = 'tok', reset_token_exp = NOW() + interval '1 hour' WHERE id = $1", [id]);
+  // Hold the reset open in its own transaction, in consumeResetToken's lock order.
+  const resetClient = await pool.connect();
+  try {
+    await resetClient.query('BEGIN');
+    await resetClient.query(
+      `WITH changed AS (UPDATE users SET password_hash = 'RESET', reset_token = NULL WHERE reset_token = 'tok' RETURNING id)
+       INSERT INTO credential_versions (user_id) SELECT id FROM changed
+       ON CONFLICT (user_id) DO UPDATE SET version = credential_versions.version + 1`);
+    const change = users.setPasswordHash(id, 'SETTINGS', { expectedVersion: 0 });
+    await new Promise((r) => setTimeout(r, 200));
+    await resetClient.query('COMMIT');
+    assert.equal(await change, null, 'the settings change saw the reset and wrote nothing');
+  } finally {
+    resetClient.release();
+  }
+  assert.equal((await row(id)).password_hash, 'RESET');
+  const { rows: [cv] } = await pool.query('SELECT version FROM credential_versions WHERE user_id = $1', [id]);
+  assert.equal(cv.version, 1);
 });
