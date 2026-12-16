@@ -147,8 +147,36 @@ function openAIResult(json, tools) {
   return { text, toolCalls: Array.isArray(message?.tool_calls) ? message.tool_calls : [] };
 }
 
+// Reasoning deployments (gpt-5 family, o-series) reject temperature and
+// max_tokens. They take max_completion_tokens, which also counts hidden
+// reasoning tokens, and a reasoning_effort. AZURE_OPENAI_REASONING_EFFORT
+// forces reasoning mode for a deployment whose name doesn't show its model;
+// otherwise the deployment name decides: gpt-5*, gpt-6* and o-series are
+// reasoning models; gpt-5-chat is not.
+const REASONING_HEADROOM_TOKENS = 2048;
+function azureReasoningEffort(deployment) {
+  const configured = (process.env.AZURE_OPENAI_REASONING_EFFORT || '').trim().toLowerCase();
+  if (configured === 'off') return null;
+  if (configured) return configured;
+  const name = String(deployment || '').toLowerCase();
+  if (/^(gpt-[56]|o\d)/.test(name) && !name.includes('chat')) return 'low';
+  return null;
+}
+
+function azureBody(cfg, messages, opts) {
+  const effort = azureReasoningEffort(cfg.model);
+  if (!effort) return { messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools) };
+  return {
+    messages,
+    max_completion_tokens: opts.maxTokens + REASONING_HEADROOM_TOKENS,
+    reasoning_effort: effort,
+    ...openAITools(opts.tools),
+  };
+}
+
 async function azureComplete(cfg, messages, opts) {
-  const body = { messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools) };
+  const body = azureBody(cfg, messages, opts);
+  const reasoningEnabled = !!body.reasoning_effort;
   if (cfg.useV1) body.model = cfg.model; // v1 routes by model name
   const res = await fetchWithTimeout(cfg.url, {
     method: 'POST',
@@ -160,6 +188,14 @@ async function azureComplete(cfg, messages, opts) {
     throw new Error('Azure OpenAI ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
   }
   const json = await res.json();
+  // A reasoning deployment can spend its whole allowance thinking and stop
+  // with no text and no tool call. Treat that as a failure so completeAs tries
+  // the next provider instead of handing back an empty answer.
+  const choice = json.choices?.[0];
+  if (reasoningEnabled && choice?.finish_reason === 'length'
+      && !String(choice.message?.content || '').trim() && !choice.message?.tool_calls?.length) {
+    throw new Error('Azure OpenAI (' + cfg.label + '): reasoning used the whole token allowance with no answer');
+  }
   return openAIResult(json, opts.tools);
 }
 
@@ -350,4 +386,5 @@ module.exports = {
   resolveRole,
   resolveRoleCandidates,
   _setFetchForTests,
+  _azureBodyForTests: azureBody,
 };
