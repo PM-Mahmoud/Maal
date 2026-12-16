@@ -19,6 +19,8 @@ npm-debug.log*
 !public/app/route-manifest.json
 # Shared agent guard settings (HEL-264). settings.local.json stays ignored.
 !.claude/settings.json
+# Agent loop marker (HEL-302): turns on loop-mode guard rules in this checkout.
+.claude/loop-mode
 
 # macOS / iCloud "conflicted copy" duplicates, e.g. "server 2.js", "api 3.js",
 # "1756200000000_build9_extensibility 3.js". These have bitten deploys before:
