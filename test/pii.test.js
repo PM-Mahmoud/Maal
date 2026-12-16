@@ -300,3 +300,8 @@ test('a tax file number beside a year goes and the year stays', () => {
   // Ordinary rows are untouched.
   assert.strictEqual(redactIdentifiers('2026 150000 160000'), '2026 150000 160000');
 });
+
+test('rows keep smaller amounts beside larger ones', () => {
+  assert.strictEqual(redactIdentifiers('2026-27 90000 9500'), '2026-27 90000 9500');
+  assert.strictEqual(redactIdentifiers('2026 150000 9500 120'), '2026 150000 9500 120');
+});
