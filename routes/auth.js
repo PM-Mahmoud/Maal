@@ -139,6 +139,8 @@ router.post('/login', authLimiter,
       req.session.otpPurpose = 'login';
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
       req.session.twoFactorPasswordUserId = user.id;
+      req.session.twoFactorCredentialVersion = user.credential_version;
+      req.session.twoFactorApprovedAt = Date.now();
       req.session.postLoginRedirect = requestedNext(req) || null;
       return req.session.save(() => res.redirect('/verify-email'));
     }
@@ -153,6 +155,7 @@ router.post('/login', authLimiter,
     req.session.regenerate((regenErr) => {
       if (regenErr) { console.error('[login] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
       req.session.userId = user.id;
+      req.session.credentialVersion = user.credential_version;
       req.session.email = user.email;
       req.session.name = user.name;
       req.session.provider = user.provider;
@@ -164,10 +167,10 @@ router.post('/login', authLimiter,
         if (user.email.toLowerCase() === googleEmail.toLowerCase()) {
           const pool = require('../db/pool');
           pool.query(
-            `UPDATE users SET provider_id = $1, provider = 'google', email_verified = true, updated_at = NOW() WHERE id = $2`,
-            [googleId, user.id]
-          ).then(() => {
-            console.log('[oauth] Linked Google account after password consent');
+            `UPDATE users SET provider_id = $1, provider = 'google', email_verified = true, updated_at = NOW() WHERE id = $2 AND password_hash = $3`,
+            [googleId, user.id, user.password_hash]
+          ).then(({ rowCount }) => {
+            if (rowCount) console.log('[oauth] Linked Google account after password consent');
           }).catch((linkErr) => {
             console.error('[oauth] Google link failed after login:', safeError(linkErr));
           });
@@ -286,6 +289,17 @@ function maskEmail(email) {
   return `${local.slice(0, 1)}•••@${domain}`;
 }
 
+// The password step only counts for as long as the emailed code it unlocks.
+function twoFactorStepFresh(session) {
+  return Number.isFinite(session.twoFactorApprovedAt) && Date.now() - session.twoFactorApprovedAt < OTP_TTL;
+}
+
+function hasCurrentPasswordStep(session, user) {
+  return session.twoFactorPasswordUserId === user.id && twoFactorStepFresh(session) &&
+    session.twoFactorCredentialVersion !== undefined &&
+    session.twoFactorCredentialVersion === user.credential_version;
+}
+
 function otpPurpose(req) {
   if (req.session.otpPurpose === 'login') return req.session.twoFactorPasswordUserId ? 'twofactor' : 'login';
   return req.session.otpPurpose === 'signup' ? 'signup' : 'verify';
@@ -329,7 +343,8 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   // sign-in code discards any unactivated password instead).
   // The pending signup password is activated only in the browser that chose it.
   const redeemed = await consumeOtp(email, code.trim(), {
-    passwordUserId: req.session.twoFactorPasswordUserId || null,
+    passwordUserId: twoFactorStepFresh(req.session) ? req.session.twoFactorPasswordUserId || null : null,
+    passwordCredentialVersion: req.session.twoFactorCredentialVersion ?? null,
     bindingHash: signupBindingHash(req.session, email),
   });
   if (!redeemed) {
@@ -355,6 +370,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   req.session.regenerate((regenErr) => {
     if (regenErr) { console.error('[verify-otp] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
     req.session.userId = user.id;
+    req.session.credentialVersion = user.credential_version;
     req.session.email = user.email;
     req.session.name = user.name;
     req.session.provider = 'credentials';
@@ -390,10 +406,27 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
     // HEL-230: a 2FA account only gets a code after its password step.
-    const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
+    const twoFactorBlocked = user && user.two_factor_enabled && !hasCurrentPasswordStep(req.session, user);
+    // This browser passed the password step for this account, but that step has
+    // expired (or the password changed since): say so instead of claiming a
+    // code was sent. Only this browser's own session can reach this, so it
+    // reveals nothing about whether an address is registered.
+    if (twoFactorBlocked && req.session.twoFactorPasswordUserId === user.id) {
+      return res.status(409).json({
+        ok: false,
+        code: 'password_step_expired',
+        error: 'Your sign-in timed out. Go back to sign in and enter your password again.',
+      });
+    }
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });
+      // A 2FA sign-in code can't outlive the password step it belongs to,
+      // so a resent code expires with that step rather than 10 minutes on.
+      let expiresAt = Date.now() + OTP_TTL;
+      if (user.two_factor_enabled && Number.isFinite(req.session.twoFactorApprovedAt)) {
+        expiresAt = Math.min(expiresAt, req.session.twoFactorApprovedAt + OTP_TTL);
+      }
+      await setOtp(user.id, otp, new Date(expiresAt), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });
       // HEL-235: resending must not clear failed guesses, or a stranger could
       // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp, resendingLoginCode ? 'login' : 'verify');

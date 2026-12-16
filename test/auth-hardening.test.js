@@ -36,7 +36,7 @@ test('a code is redeemed in one statement by its HMAC, scoped to the email', asy
   const [{ sql, params }] = queries;
   assert.match(sql, /DELETE FROM user_otp_codes/);
   assert.match(sql, /RETURNING/);
-  assert.deepEqual(params, ['member@example.invalid', hashOtp('482913'), null, null, null]);
+  assert.deepEqual(params, ['member@example.invalid', hashOtp('482913'), null, null, null, null]);
 });
 
 test('clearing a code removes it and blanks the legacy plain column', async () => {

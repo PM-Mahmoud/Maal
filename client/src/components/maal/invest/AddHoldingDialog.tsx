@@ -53,7 +53,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
       setStep("form");
       setPicked({ symbol: editing.symbol || "", name: editing.name, kind: editing.kind, exchange: "" });
       setKind(editing.kind);
-      setUnits(String(editing.units));
+      setUnits(editing.units > 0 ? String(editing.units) : "");
       setCost(editing.avg_cost === null ? "" : String(editing.avg_cost));
       setDate(editing.purchase_date || "");
       setAccount(accounts.includes(editing.account_name) ? editing.account_name : NEW_ACCOUNT);
@@ -176,7 +176,11 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
                 <SelectField label="Type" value={kind} onChange={(v) => setKind((v || "other") as Holding["kind"])}
                   options={(Object.keys(KIND_LABELS) as Holding["kind"][]).map((k) => ({ value: k, label: KIND_LABELS[k] }))} />
               )}
-              <p className="ac-foot">Where no live AUD price is available, HelloMaal values the holding at the price you paid.</p>
+              <p className="ac-foot">
+                {editing && !editing.symbol
+                  ? "This holding has no ticker, so HelloMaal values it at units × the price you paid. For a single total, enter 1 unit at that amount."
+                  : "Where no live AUD price is available, HelloMaal values the holding at the price you paid."}
+              </p>
               {formError && <p className="st-err" role="alert">{formError}</p>}
               <div className="iv-dfoot">
                 <button type="button" className="ac-btn ac-btn--secondary" onClick={onClose}>Cancel</button>

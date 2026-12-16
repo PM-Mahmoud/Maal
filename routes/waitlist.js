@@ -30,8 +30,6 @@ router.post('/', formLimiter, publicEmailLimiter, async (req, res) => {
   }
 
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 100) || null : null;
-  const rawScore = Number(body.score);
-  const score = Number.isInteger(rawScore) && rawScore >= 0 && rawScore <= 100 ? rawScore : null;
 
   try {
     // Each address is capped per day. Decide before saving: a capped request
@@ -44,7 +42,9 @@ router.post('/', formLimiter, publicEmailLimiter, async (req, res) => {
       name,
       consent: true,
       source: gate.normaliseSource(body.source),
-      score,
+      // No score from this form: the browser never sends one, and a
+      // client-supplied number is not trusted. /score/save stores the
+      // server-computed score instead.
       confirmTokenHash: confirm && confirm.tokenHash,
       confirmExpiresAt: confirm && confirm.expiresAt,
     });

@@ -21,6 +21,10 @@ When the guard blocks a call, the agent sees the reason and the safe route.
 
 Merging a reviewed PR with `gh pr merge` is not blocked: that is the normal way to ship.
 
+## Loop mode
+
+The scheduled agent loop ([docs/agent-loop.md](../agent-loop.md)) runs with nobody watching, so it turns on loop mode (`MAAL_AGENT_LOOP=1` or a git-ignored `.claude/loop-mode` file). Loop mode adds hard blocks for the human gates: merging PRs, deploy workflows, `doctl` writes, hosting and DNS CLIs and APIs, the Stripe CLI and API, pushes to anything but a `hel-<number>-<slug>` branch, and deleting remote branches. A second hook entry routes connector (MCP) tools through the guard, and in loop mode it blocks merge tools and Stripe, hosting and DNS writes. Outside loop mode nothing changes.
+
 ## Limits
 
 - It guards against mistakes. It is not a sandbox: a command inside `bash -c "…"`,
