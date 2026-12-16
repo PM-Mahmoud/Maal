@@ -107,9 +107,9 @@ async function run(db, { apply = false, everything = false } = {}) {
   const out = [];
   if (apply) {
     await db.query('BEGIN');
-    // Lets the protected audit tables be emptied in this transaction only
-    // (migration 1766500000000_erasure_trigger_bypass).
-    await db.query("SELECT set_config('hellomaal.erasure_user', '*', true)");
+    // Lets the protected audit tables be emptied in this transaction only,
+    // and logs it (migration 1766600000000_erasure_dedicated_function).
+    await db.query('SELECT hellomaal_begin_erasure(NULL)');
   }
   try {
     for (const s of STEPS) {

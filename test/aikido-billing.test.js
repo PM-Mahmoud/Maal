@@ -22,7 +22,7 @@ const origErr = console.error; const origLog = console.log;
 
 // ─── In-memory pool with advisory locks, for db/referrals.js ────────────────
 function makeReferralPool() {
-  const state = { referrals: [], rewards: [], nextId: 1 };
+  const state = { referrals: [], rewards: [], users: [], nextId: 1 };
   const locks = new Map(); // key -> promise chain tail
   const pool = {
     state,
@@ -47,6 +47,15 @@ function makeReferralPool() {
           await new Promise((r) => setImmediate(r));
           if (/SELECT COUNT\(\*\)::int AS n FROM referrals WHERE code/.test(sql)) {
             return { rows: [{ n: state.referrals.filter((r) => r.code === params[0]).length }] };
+          }
+          if (/FROM referral_codes c JOIN users u/.test(sql)) {
+            return { rows: [{ user_id: 5, code: params[0], referrer_email: 'referrer@example.invalid',
+              signups: state.referrals.filter((r) => r.code === params[0]).length }] };
+          }
+          if (/^INSERT INTO users/.test(sql)) {
+            const row = { id: 5000 + state.users.length, email: params[0], name: params[1], provider: params[3] };
+            state.users.push(row);
+            return { rows: [row] };
           }
           if (/^INSERT INTO referrals/.test(sql)) {
             if (state.referrals.some((r) => r.referred === params[1])) return { rowCount: 0 };
@@ -142,6 +151,28 @@ function stubModule(rel, exports) {
     const out = await Promise.all(Array.from({ length: attempts }, (_, i) => db.recordSignup(5, 1000 + i, 'BBBBBBBB')));
     assert.strictEqual(out.filter(Boolean).length, rules.MAX_INVITE_SIGNUPS);
     assert.strictEqual(refPool.state.referrals.length, rules.MAX_INVITE_SIGNUPS);
+  });
+  await test('referral-gated signups cannot create more accounts than the cap, even when every one passed the pre-check', async () => {
+    const waitlist = require('../services/waitlist-access');
+    refPool.state.users = [];
+    refPool.state.referrals = Array.from({ length: rules.MAX_INVITE_SIGNUPS - 2 }, (_, i) => ({
+      referrer: 5, referred: 100 + i, code: 'CCCCCCCC', status: 'signed_up',
+    }));
+    // Every request validated the invite while two places were free (the gate check
+    // happens before the account exists), then all create their account at once.
+    const access = { referral: { user_id: 5, code: 'CCCCCCCC' } };
+    const out = await Promise.all(Array.from({ length: 8 }, (_, i) => waitlist.createSignupUser(
+      { session: { referralCode: 'CCCCCCCC' } },
+      { email: `new${i}@example.invalid`, name: 'Fixture', provider: 'credentials' },
+      access,
+    )));
+    assert.strictEqual(out.filter(Boolean).length, 2);
+    assert.strictEqual(refPool.state.users.length, 2, 'no account may exist without a recorded referral');
+    assert.strictEqual(refPool.state.referrals.filter((r) => r.code === 'CCCCCCCC').length, rules.MAX_INVITE_SIGNUPS);
+    // Each created account is the one credited to the code.
+    for (const u of refPool.state.users) {
+      assert.ok(refPool.state.referrals.some((r) => r.referred === u.id));
+    }
   });
   await test('the same account is not linked twice', async () => {
     refPool.state.referrals = [];
