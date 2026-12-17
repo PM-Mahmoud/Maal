@@ -78,6 +78,17 @@ function anthropicConfig() {
   return { kind: 'anthropic', apiKey, model, label: 'anthropic/' + model };
 }
 
+// Claude as the reasoner (HEL-306). Set ANTHROPIC_REASONER_MODEL (for example
+// claude-haiku-5-5) to put Claude first for the reasoner role; Azure, then the
+// other providers, stay behind it as failover. Unset, routing is unchanged.
+function anthropicReasonerConfig() {
+  const apiKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+  const model = (process.env.ANTHROPIC_REASONER_MODEL || '').trim();
+  if (!apiKey || !model) return null;
+  const effort = (process.env.ANTHROPIC_REASONER_EFFORT || 'low').trim().toLowerCase();
+  return { kind: 'anthropic', apiKey, model, effort, reasoner: true, label: 'anthropic/' + model };
+}
+
 // Proxy mode. If GATEWAY_BASE_URL + GATEWAY_API_KEY are set, the proxy is the
 // intended route for every role — we must NOT silently fall back to a direct
 // provider (that would bypass the operator's routing/budgets). If the role has
@@ -100,7 +111,7 @@ function gatewayOverride(role) {
 function resolveRoleCandidates(role) {
   if (gatewayProxyEnabled()) return [gatewayOverride(role)]; // proxy owns routing; no direct fallback
   if (role === 'verifier') return [anthropicConfig()].filter(Boolean);
-  if (role === 'reasoner') return [azureConfig('strong'), customConfig(), groqConfig()].filter(Boolean);
+  if (role === 'reasoner') return [anthropicReasonerConfig(), azureConfig('strong'), customConfig(), groqConfig()].filter(Boolean);
   if (role === 'cheap') return [groqConfig(), azureConfig('cheap'), customConfig()].filter(Boolean);
   throw new Error('gateway: unknown role "' + role + '"');
 }
@@ -211,7 +222,7 @@ async function azureComplete(cfg, messages, opts) {
 const CONTENT_FILTER_DETAIL = /content_filter|content management policy/i;
 
 function contentFilterError(label) {
-  const err = new Error('Azure OpenAI content filter (' + label + ')');
+  const err = new Error('Provider safety filter (' + label + ')');
   err.code = 'content_filter';
   return err;
 }
@@ -231,11 +242,67 @@ async function openaiCompatComplete(cfg, messages, opts) {
   return openAIResult(json, opts.tools);
 }
 
+function anthropicTools(definitions) {
+  if (!definitions?.length) return {};
+  return {
+    tools: definitions.map(d => ({ name: d.name, description: d.description, input_schema: d.parameters })),
+    tool_choice: { type: 'auto' },
+  };
+}
+
+// OpenAI-style turns (assistant tool_calls, role 'tool' results) → Messages API.
+// The tool turn goes back without its thinking blocks: the advisor adds the
+// calculator results to the system prompt before the follow-up request, and a
+// thinking block is rejected once the conversation before it has changed.
+function anthropicTurns(messages) {
+  const turns = [];
+  for (const m of messages) {
+    if (m.role === 'system') continue;
+    if (m.role === 'tool') {
+      const block = { type: 'tool_result', tool_use_id: m.tool_call_id, content: String(m.content ?? '') };
+      const last = turns[turns.length - 1];
+      if (last && last.role === 'user' && Array.isArray(last.content) && last.content.every(b => b.type === 'tool_result')) last.content.push(block);
+      else turns.push({ role: 'user', content: [block] });
+      continue;
+    }
+    if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+      const content = [];
+      if (m.content) content.push({ type: 'text', text: String(m.content) });
+      for (const c of m.tool_calls) {
+        let input = {};
+        try { input = JSON.parse(c.function.arguments || '{}'); } catch { /* keep empty */ }
+        content.push({ type: 'tool_use', id: c.id, name: c.function.name, input });
+      }
+      turns.push({ role: 'assistant', content });
+      continue;
+    }
+    turns.push({ role: m.role, content: String(m.content ?? '') });
+  }
+  // Every tool_use needs a tool_result in the next turn. The advisor runs at
+  // most two calls and skips invalid ones, so answer any it left out.
+  for (let i = 0; i < turns.length; i++) {
+    const t = turns[i];
+    if (t.role !== 'assistant' || !Array.isArray(t.content)) continue;
+    const ids = t.content.filter(b => b && b.type === 'tool_use').map(b => b.id);
+    if (!ids.length) continue;
+    let next = turns[i + 1];
+    if (!next || next.role !== 'user' || !Array.isArray(next.content)) {
+      next = { role: 'user', content: [] };
+      turns.splice(i + 1, 0, next);
+    }
+    const answered = new Set(next.content.filter(b => b.type === 'tool_result').map(b => b.tool_use_id));
+    for (const id of ids) {
+      if (!answered.has(id)) next.content.push({ type: 'tool_result', tool_use_id: id, content: 'Not run: only two calculations run per answer.', is_error: true });
+    }
+  }
+  if (!turns.length) turns.push({ role: 'user', content: '(no input)' });
+  return turns;
+}
+
 async function anthropicComplete(cfg, messages, opts) {
   // Anthropic Messages API: system prompt is a top-level field.
   const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
-  const turns = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: String(m.content) }));
-  if (!turns.length) turns.push({ role: 'user', content: '(no input)' });
+  const effort = cfg.reasoner ? cfg.effort : opts.effort;
   const res = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -245,12 +312,15 @@ async function anthropicComplete(cfg, messages, opts) {
     },
     body: JSON.stringify({
       model: cfg.model,
-      max_tokens: opts.maxTokens,
+      // Thinking is on by default and counts against max_tokens, so the
+      // reasoner gets the same headroom as Azure reasoning deployments.
+      max_tokens: opts.maxTokens + (cfg.reasoner ? REASONING_HEADROOM_TOKENS : 0),
       // No temperature: Claude Sonnet 5 and later reject sampling parameters
       // with a 400. Thinking is on by default; effort keeps it short.
-      ...(opts.effort ? { output_config: { effort: opts.effort } } : {}),
+      ...(effort ? { output_config: { effort } } : {}),
       ...(system ? { system } : {}),
-      messages: turns,
+      ...(cfg.reasoner ? anthropicTools(opts.tools) : {}),
+      messages: anthropicTurns(messages),
     }),
   }, opts.timeoutMs, opts.signal);
   if (!res.ok) {
@@ -262,11 +332,20 @@ async function anthropicComplete(cfg, messages, opts) {
     throw err;
   }
   const json = await res.json();
-  // Pick the first `text` block — with extended thinking the first block can be
-  // a `thinking` block, so content[0].text would be undefined.
+  // A safety decline is a refusal, not an outage: same handling as Azure's filter.
+  if (json.stop_reason === 'refusal') throw contentFilterError(cfg.label);
+  // Join the `text` blocks — with thinking on, the first block can be a
+  // `thinking` block, so content[0].text would be undefined.
   const blocks = Array.isArray(json.content) ? json.content : [];
-  const textBlock = blocks.find(b => b && b.type === 'text' && typeof b.text === 'string');
-  return (textBlock && textBlock.text) || '';
+  const text = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text).join('');
+  if (cfg.reasoner && json.stop_reason === 'max_tokens' && !text.trim() && !blocks.some(b => b?.type === 'tool_use')) {
+    throw new Error('Anthropic (' + cfg.label + '): thinking used the whole token allowance with no answer');
+  }
+  if (!cfg.reasoner || !opts.tools?.length) return text;
+  const toolCalls = blocks.filter(b => b && b.type === 'tool_use').map(b => ({
+    id: b.id, type: 'function', function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) },
+  }));
+  return { text, toolCalls };
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
