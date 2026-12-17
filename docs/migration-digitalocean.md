@@ -142,6 +142,9 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
 - Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY`,
   `WEBHOOK_SECRET_ENCRYPTION_KEY` and `VAULT_ENCRYPTION_KEY` — a new value logs everyone out or makes
   stored provider tokens / webhook secrets / Vault files unreadable.
+  Copy `VAULT_ENCRYPTION_KEY` **exactly**: a lost or changed key makes every
+  encrypted Vault file unreadable. Copy `VAULT_REQUIRE_ENCRYPTED` too once it
+  is set on Render (after the Vault backfill).
 - Keep `BASE_URL=https://hellomaal.com` (not the temporary DO URL).
 - Never paste keys into chat, commits, or this repo (CLAUDE.md hard rule).
 
