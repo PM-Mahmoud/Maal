@@ -58,7 +58,12 @@ Set environment values in Render. Keep credentials out of the repository. See th
 1. Generate and store an origin secret privately. In Cloudflare, add a Modify
    Request Header rule for the proxied app hostnames and set
    `X-Maal-Origin-Secret` to that value. Use a **set** operation so it replaces
-   any value a client submitted. All browser, webhook, callback and cron
+   any value a client submitted. In the same rule, set `X-Maal-Host` to the
+   dynamic value `http.host`. Behind Cloudflare, DigitalOcean receives its own
+   `*.ondigitalocean.app` hostname, so this header is how the app tells
+   `app.hellomaal.com` from `hellomaal.com` (`APP_HOST`). The app trusts it only
+   when the origin secret matches. Don't add an Origin Rule that overrides the
+   Host header, and don't add the proxied domains in App Platform. All browser, webhook, callback and cron
    traffic should use the proxied public hostname.
 2. Set `ORIGIN_SECRET` to the same value on Render's web service after the
    Cloudflare rule is active. Keep it unset while the rule is being prepared.
@@ -80,7 +85,10 @@ pages, the waitlist) and which belong to the app (everything else).
 `/health`, `/internal/*` and `/billing/webhook` answer on every host, so uptime
 checks, cron-job.org and Stripe keep working during the move.
 
-1. Point `app.hellomaal.com` at the service and wait until it serves over HTTPS.
+1. In Cloudflare, add `app.hellomaal.com` as a proxied CNAME to the app's
+   `*.ondigitalocean.app` address (SSL Full (strict)), with the origin secret
+   and `X-Maal-Host` rule covering it. Check it serves over HTTPS. `APP_HOST`
+   needs `ORIGIN_SECRET` on, or the app only sees DigitalOcean's hostname.
 2. In Google Cloud Console, add `https://app.hellomaal.com/auth/google/callback`
    as a redirect URI. Keep the old one until step 5.
 3. Set `BASE_URL=https://app.hellomaal.com` (auth, billing and email links), and
