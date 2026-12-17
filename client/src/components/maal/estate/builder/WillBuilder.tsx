@@ -10,7 +10,9 @@ import { EstateFoot } from "../EstatePage";
 import { SCREENS } from "./steps";
 import "../estate.css";
 
-export const BUILDER_SCREENS: Screen[] = ["basics", "executors", "assets", "inherits", "relatives", "shares", "bequest", "instructions", "review"];
+import { BUILDER_SCREENS } from "../search";
+
+export { BUILDER_SCREENS };
 
 const LEDES: Record<Screen, string> = {
   basics: "Tell us about you and your family.",

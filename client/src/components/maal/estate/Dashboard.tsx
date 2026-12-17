@@ -13,10 +13,9 @@ import { deleteWill, docUrl, markSigned, niceDate, todayIso, uploadSigned, type 
 import { SuperDialog } from "./dialogs";
 import { Avatar, EpDialog, Note, SelectField, TextField } from "./parts";
 
-export const DASH_TABS = [
-  { key: "overview", label: "Overview" }, { key: "summary", label: "Summary" }, { key: "people", label: "People" }, { key: "documents", label: "Documents" },
-] as const;
-export type DashTab = (typeof DASH_TABS)[number]["key"];
+import { DASH_TABS, type DashTab } from "./search";
+
+export { DASH_TABS, type DashTab };
 
 const BADGE: Record<WillDoc["status"], { label: string; quiet: boolean }> = {
   to_sign: { label: "To sign", quiet: true }, ready: { label: "Ready", quiet: false }, signed: { label: "Signed", quiet: false },
