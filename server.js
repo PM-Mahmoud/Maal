@@ -164,6 +164,8 @@ app.get('/internal/health', async (req, res) => {
       // to move bytes to object storage.
       objectStorage: require('./services/storage').isConfigured(),
       verifier: require('./services/gateway').hasRole('verifier'),
+      // True while Claude is skipped because its spend limit or credit balance ran out.
+      anthropicPaused: require('./services/gateway').anthropicPaused(),
       exa: !!(process.env.EXA_API_KEY || '').trim(),
       financialdatasets: !!(process.env.FINANCIAL_DATASETS_API_KEY || '').trim(),
     },
