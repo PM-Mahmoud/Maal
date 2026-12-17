@@ -26,6 +26,8 @@ The build runs pending database migrations and builds the React client and its r
 | `OTP_HMAC_KEY` | Optional. Key for hashing one-time sign-in codes; defaults to one derived from `SESSION_SECRET` (rotating either invalidates codes already sent) |
 | `BASE_URL` | Canonical public HTTPS origin used by checkout and auth links |
 | `PUBLIC_TERMS_LINKS` | Set to `1` only after counsel approves the Terms text and the reviewed copy is deployed. The default keeps links hidden and the draft excluded from indexing. |
+| `APP_HOST` | Optional. Host that serves the signed-in app, e.g. `app.hellomaal.com`. Set it only after that hostname reaches this service; then app paths on the marketing host redirect there and public pages on it redirect back. Unset = one host for everything |
+| `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
 | `PORT` | Assigned by Render |
 | `RESEND_API_KEY` | Sends transactional email through Resend |
@@ -70,6 +72,29 @@ Set environment values in Render. Keep credentials out of the repository. See th
 ## Deploy and verify
 
 For an authorised release, commit the verified source and any generated client bundle, then merge the reviewed pull request to `main`. Render deploys automatically. Check the build logs for successful migrations and client build, then confirm `/health` returns HTTP 200 and `status: healthy`. Check the landing page and any affected routes. A failed build leaves the previous version serving, so confirm the deployed commit in Render or verify a release-specific change on the live site before reporting the build complete.
+
+### Moving the app to app.hellomaal.com
+
+`lib/host-split.js` lists which paths are public (the homepage, pricing, legal
+pages, the waitlist) and which belong to the app (everything else).
+`/health`, `/internal/*` and `/billing/webhook` answer on every host, so uptime
+checks, cron-job.org and Stripe keep working during the move.
+
+1. Point `app.hellomaal.com` at the service and wait until it serves over HTTPS.
+2. In Google Cloud Console, add `https://app.hellomaal.com/auth/google/callback`
+   as a redirect URI. Keep the old one until step 5.
+3. Set `BASE_URL=https://app.hellomaal.com` (auth, billing and email links), and
+   `BANKFEED_REDIRECT_BASE_URL` if a bank feed callback is registered elsewhere.
+4. Set `APP_HOST=app.hellomaal.com` and `MARKETING_HOST` to the public host
+   that serves the site (`hellomaal.com`, or `www.hellomaal.com` while the apex
+   still redirects to www). Deploy in a quiet window. The session cookie is
+   host-only, so members sign in once more.
+5. Check: `hellomaal.com/login` lands on `app.hellomaal.com/login`, Google and
+   email-code sign-in work, `app.hellomaal.com/pricing` goes back to the public
+   site, and a Stripe test event still returns 200. Then remove the old Google
+   redirect URI.
+
+Rollback: unset `APP_HOST` and set `BASE_URL` back. Members sign in once more.
 
 ### Production session cookie
 

@@ -93,6 +93,10 @@ const sessionMiddleware = require('express-session')({
 // folder under public/) fall through to the SPA instead of 301-ing to a slash.
 require('./lib/static-assets').mountStatic(app, path.join(__dirname, 'public'));
 
+// app.hellomaal.com serves the app, hellomaal.com the public site (APP_HOST,
+// lib/host-split.js). Before the session so a redirect costs no query.
+app.use(require('./lib/host-split').createHostSplit());
+
 app.use(sessionMiddleware);
 app.use(require('./lib/session-credentials'));
 
