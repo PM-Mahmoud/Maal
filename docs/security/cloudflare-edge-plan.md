@@ -76,13 +76,13 @@ Order matters: skips first.
 5. **Custom rule "Admin from outside"**: `starts_with(http.request.uri.path, "/admin")`
    and source IP not in the admin list → Block. Doubles `ADMIN_ALLOWED_IPS`.
 6. **Custom rule "Challenge risky sign-ups"**: `POST` to `/signup`,
-   `/signup/email-code`, `/api/v1/auth/signup` from outside Australia
+   `/signup/email-code`, `/api/auth/signup` from outside Australia
    (`ip.src.country ne "AU"`) → Managed Challenge. Members are Australian;
    travellers get a challenge, not a block. Needs Mahmoud's call (below).
 7. **Rate limiting rule (the one Free allows)**: path in sign-in and sign-up
    paths (`/login`, `/signup`, `/login/email-code`, `/signup/email-code`,
-   `/verify-email`, `/forgot-password`, `/reset-password`, `/api/v1/auth/login`,
-   `/api/v1/auth/signup`), more than 10 requests in 10 s per IP → Block 10 s.
+   `/verify-email`, `/forgot-password`, `/reset-password`, `/api/auth/login`,
+   `/api/auth/signup`), more than 10 requests in 10 s per IP → Block 10 s.
    A burst guard only; the app's own limiters do the real work.
 8. **Bot Fight Mode**: **off** on Free, because it can't be skipped for the
    Stripe webhook. Use Turnstile on sign-up instead (follow-up PR below).
