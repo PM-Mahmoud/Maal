@@ -7,3 +7,4 @@ Format: `YYYY-MM-DD — decision — why — who decided`
 
 - 2026-12-16 — The advisor's own model calls send the member's data as is; third-party tools that never need identifiers strip them with `lib/pii.js` — see CLAUDE.md "Model gateway" — Mahmoud
 - 2026-12-17 — Adopt gstack (prefixed skills: `/gstack-review`, `/gstack-qa`, `/gstack-ship`, …) and the team-harness rules in CLAUDE.md, trialled on HelloMaal first. Codex outside reviews stay on — Mahmoud
+- 2026-12-17 — Static media (bundle, fonts, images, about 5 MB) stays on the app with immutable cache headers behind the Cloudflare proxy, not in R2: a second deploy target buys nothing at this size. Vault files are encrypted in the app before they reach object storage (HEL-311) — Claude, pending Mahmoud's review

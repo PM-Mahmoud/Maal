@@ -60,6 +60,7 @@ envs:
   - { key: STORAGE_ACCESS_KEY_ID, type: SECRET, scope: RUN_TIME }
   - { key: STORAGE_SECRET_ACCESS_KEY, type: SECRET, scope: RUN_TIME }
   - { key: STORAGE_REGION, type: SECRET, scope: RUN_TIME }
+  - { key: VAULT_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
   # Cron + ops
   - { key: RADAR_CRON_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: OPERATIONAL_ALERT_WEBHOOK_URL, type: SECRET, scope: RUN_TIME }

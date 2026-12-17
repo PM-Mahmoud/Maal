@@ -6,6 +6,7 @@ this file is the short view agents read before they start.
 
 ## In progress
 
+- HEL-311: encrypt Vault files before they reach R2; storage location (R2 Oceania hint or DigitalOcean Spaces Sydney) awaits Mahmoud
 - Team-harness rules and these files (this PR)
 - HEL-309: stream advisor answers while the fact-check runs (draft PR, awaiting Mahmoud)
 
