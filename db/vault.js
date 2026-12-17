@@ -15,6 +15,7 @@
 const { safeError } = require('../lib/safe-log');
 const { pool } = require('./auth');
 const storage = require('../services/storage');
+const vaultCrypto = require('../services/vault-crypto');
 
 // HEL-234: total Vault storage per user (VAULT_QUOTA_MB, default 500 MB).
 function vaultQuotaBytes() {
@@ -42,7 +43,7 @@ async function addFile(userId, { kind, filename, mime, size, content, extractedT
   if (storage.isConfigured()) {
     // Bytes go to object storage; Postgres holds only the key + metadata.
     storageKey = storage.keyFor(userId, filename);
-    await storage.putObject(storageKey, content, mime);
+    await storage.putObject(storageKey, sealForStorage(content, storageKey), mime);
     dbContent = null;
   }
 
@@ -55,6 +56,20 @@ async function addFile(userId, { kind, filename, mime, size, content, extractedT
     catch (e) { console.error('[vault] object cleanup after a refused upload failed:', safeError(e)); }
   }
   throw new VaultQuotaError();
+}
+
+// HEL-311: the bucket only ever holds ciphertext. Production refuses the upload
+// rather than write a member's document in the clear; development without a key
+// keeps working with plain objects (and says so).
+function sealForStorage(content, storageKey) {
+  if (vaultCrypto.isConfigured()) return vaultCrypto.encrypt(content, storageKey);
+  if (vaultCrypto.isRequired()) {
+    const err = new Error('VAULT_ENCRYPTION_KEY is not set: refusing to store a Vault file unencrypted');
+    err.code = 'VAULT_ENCRYPTION_KEY_MISSING';
+    throw err;
+  }
+  console.warn('[vault] VAULT_ENCRYPTION_KEY not set: storing the object unencrypted (development only)');
+  return content;
 }
 
 // Quota check and insert as one step. A per-user transaction-scoped advisory
@@ -115,11 +130,14 @@ async function getFile(id, userId) {
   );
   const row = r.rows[0];
   if (!row) return null;
-  if (row.storage_key) {
-    const content = await storage.getObject(row.storage_key);
-    return { filename: row.filename, mime: row.mime, content };
-  }
-  return { filename: row.filename, mime: row.mime, content: row.content };
+  return { filename: row.filename, mime: row.mime, content: await readContent(row) };
+}
+
+// Bytes of a vault_files row ({ content, storage_key }), from bytea or object
+// storage, decrypted. Shared with the collaboration download (HEL-311).
+async function readContent(row) {
+  if (!row.storage_key) return row.content;
+  return vaultCrypto.decrypt(await storage.getObject(row.storage_key), row.storage_key);
 }
 
 // Extracted text for one document (used by the "Extract figures" flow).
@@ -250,4 +268,4 @@ async function usedBytes(userId) {
   return Number(r.rows[0].used) || 0;
 }
 
-module.exports = { listFolders, createFolder, renameFolder, deleteFolder, updateFile, usedBytes, VaultFolderNameTaken, addFile, listFiles, getFile, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };
+module.exports = { listFolders, createFolder, renameFolder, deleteFolder, updateFile, usedBytes, VaultFolderNameTaken, addFile, listFiles, getFile, readContent, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };

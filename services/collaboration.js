@@ -288,9 +288,12 @@ async function sharedDocumentHandler(req, res) {
     const document = await collaborationDb.getSharedDocument(context.ownerId, positiveId(req.params.documentId, 'document id'));
     if (!document) return res.status(404).json({ error: 'Supporting document not found.' });
     const filename = (document.filename || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
+    // HEL-311: files in object storage have no bytea content; read and decrypt them.
+    const content = await require('../db/vault').readContent(document);
     res.setHeader('Content-Type', document.mime || 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.send(document.content);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(content);
   } catch (error) { sendError(res, error, 'Could not load supporting document.'); }
 }
 
