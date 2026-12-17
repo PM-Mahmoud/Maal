@@ -153,3 +153,37 @@ test('without onText nothing asks for a stream', async () => {
   await gateway.completeAs('reasoner', MESSAGES, { maxTokens: 700 });
   assert.equal(body.stream, undefined);
 });
+
+test('a stream cut off part way fails over instead of returning half an answer', quiet(async () => {
+  gateway._setFetchForTests(async (url) => {
+    if (url.includes('anthropic')) {
+      return sse([
+        ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
+        ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Your super balance is $' } }],
+      ]);
+    }
+    // Azure is also cut off: no finish reason and no [DONE].
+    return sse([[null, { choices: [{ index: 0, delta: { content: 'Also cut' } }] }]]);
+  });
+  const events = [];
+  await assert.rejects(gateway.completeAs('reasoner', MESSAGES, {
+    maxTokens: 700, onText: (t) => events.push(t), onTextReset: () => events.push('<reset>'),
+  }), /ended before the answer was complete/);
+  assert.deepEqual(events, ['Your super balance is $', '<reset>', 'Also cut', '<reset>']);
+}));
+
+test('tool-call pieces without an index join the call they belong to', quiet(async () => {
+  process.env.ANTHROPIC_REASONER_MODEL = '';
+  try {
+    gateway._setFetchForTests(async () => openAIStream([
+      { choices: [{ index: 0, delta: { tool_calls: [{ id: 'c1', type: 'function', function: { name: 'tax', arguments: '' } }] } }] },
+      { choices: [{ index: 0, delta: { tool_calls: [{ function: { arguments: '{"income":90000}' } }] } }] },
+      { choices: [{ index: 0, delta: { tool_calls: [{ id: 'c2', type: 'function', function: { name: 'super', arguments: '{}' } }] }, finish_reason: 'tool_calls' }] },
+    ]));
+    const out = await gateway.completeAs('reasoner', MESSAGES, {
+      maxTokens: 700, onText: () => {},
+      tools: [{ name: 'tax', description: 'Tax', parameters: { type: 'object', properties: {} } }],
+    });
+    assert.deepEqual(out.toolCalls.map((c) => [c.id, c.function.name, c.function.arguments]), [['c1', 'tax', '{"income":90000}'], ['c2', 'super', '{}']]);
+  } finally { process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5'; }
+}));

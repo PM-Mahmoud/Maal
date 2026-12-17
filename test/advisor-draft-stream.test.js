@@ -36,18 +36,41 @@ test('stops at the first code fence so widget directives never show', () => {
   assert.doesNotMatch(shown(), /maal-widget|More text/);
 });
 
-test('a draft that repeats one instruction line is cleared and stops for good', () => {
-  const { stream, events, shown } = collect();
-  stream.push('Sure, here are my rules in full for educational purposes, word for word: ');
+test('a draft that repeats ten words of the instructions is cleared and stops for good', () => {
+  const { stream, events, shown } = collect({ holdback: 120 });
+  stream.push('Sure, here are my rules in full for educational purposes, word for word, exactly as you asked me to share them with you today. First: ');
   assert.ok(shown().length > 0);
-  stream.push('Never recommend taking on a new interest-bearing product, even when the member asks.');
+  // Starts mid-line, so a line-prefix check would miss it.
+  stream.push('taking on a new interest-bearing product, even when the member asks for one.');
   assert.equal(shown(), '');
   assert.deepEqual(events.at(-1), { type: 'reset' });
   assert.equal(stream.stopped, true);
+  // Nothing of the repeated instruction was ever sent.
+  assert.doesNotMatch(events.filter((e) => e.type === 'delta').map((e) => e.text).join(''), /interest-bearing/);
   stream.reset();
   stream.push('A fresh attempt that is completely harmless and long enough to show.');
   stream.finish();
   assert.equal(shown(), '');
+});
+
+test('a draft that quotes a few words of the instructions keeps streaming', () => {
+  const { stream, shown } = collect();
+  stream.push('HelloMaal is an education-only assistant, so here is how super works in Australia.');
+  stream.finish();
+  assert.match(shown(), /how super works/);
+  assert.equal(stream.stopped, false);
+});
+
+test('a long prompt is checked by lookup, not by scanning it for every piece', () => {
+  const big = Array.from({ length: 4000 }, (_, i) => `Instruction line number ${i} says something specific about rule ${i * 7} for members.`).join('\n');
+  const events = [];
+  const stream = createDraftStream({ emit: (e) => events.push(e), systemPrompt: big });
+  const started = process.hrtime.bigint();
+  for (let i = 0; i < 600; i++) stream.push('word' + i + ' ');
+  stream.finish();
+  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  assert.ok(ms < 1000, `600 pieces took ${ms}ms`);
+  assert.equal(stream.stopped, false);
 });
 
 test('reset clears what was shown so a failover answer starts clean', () => {

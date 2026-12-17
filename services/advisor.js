@@ -301,7 +301,9 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // reply before anything is shown.
   const lastUserText = messages.filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '')).join('\n');
   const draftStream = onDraft && !asksAboutProvider(lastUserText)
-    ? createDraftStream({ emit: onDraft, systemPrompt: promptMessages[0].content })
+    // The leak check covers the instructions, not the member's documents
+    // and data, which an answer may quote.
+    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') })
     : null;
   const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
   onStep?.('drafting', 'start');

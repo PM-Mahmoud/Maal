@@ -186,9 +186,10 @@ async function readServerEvents(res, onEvent) {
 async function readOpenAIStream(res, onText) {
   let content = '';
   let finishReason = null;
+  let done = false;
   const calls = [];
   await readServerEvents(res, (_name, data) => {
-    if (data.trim() === '[DONE]') return;
+    if (data.trim() === '[DONE]') { done = true; return; }
     const chunk = JSON.parse(data);
     if (chunk.error) throw new Error('LLM provider stream error: ' + String(chunk.error.message || chunk.error.type || '').slice(0, 200));
     const choice = chunk.choices?.[0];
@@ -200,13 +201,22 @@ async function readOpenAIStream(res, onText) {
       onText(delta.content);
     }
     for (const part of delta.tool_calls || []) {
-      const i = Number.isInteger(part.index) ? part.index : calls.length;
+      // Pieces normally carry their call's index. Without one, a piece with a
+      // new id starts a call and any other piece continues the last one.
+      let i = part.index;
+      if (!Number.isInteger(i)) {
+        const last = calls.length - 1;
+        i = last < 0 || (part.id && calls[last].id && part.id !== calls[last].id) ? calls.length : last;
+      }
       const call = calls[i] || (calls[i] = { id: '', type: 'function', function: { name: '', arguments: '' } });
       if (part.id) call.id = part.id;
       if (part.function?.name) call.function.name += part.function.name;
       if (part.function?.arguments) call.function.arguments += part.function.arguments;
     }
   });
+  // A stream that just stops, with no finish reason and no [DONE], was cut
+  // off: fail so the next provider answers, rather than ship half an answer.
+  if (!done && !finishReason) throw new Error('LLM provider stream ended before the answer was complete');
   const message = { content };
   const toolCalls = calls.filter(Boolean);
   if (toolCalls.length) message.tool_calls = toolCalls;
@@ -217,6 +227,7 @@ async function readOpenAIStream(res, onText) {
 async function readAnthropicStream(res, onText) {
   const blocks = [];
   let stopReason = null;
+  let stopped = false;
   await readServerEvents(res, (_name, data) => {
     const event = JSON.parse(data);
     if (event.type === 'error') {
@@ -242,8 +253,12 @@ async function readAnthropicStream(res, onText) {
       }
     } else if (event.type === 'message_delta') {
       if (event.delta?.stop_reason) stopReason = event.delta.stop_reason;
+    } else if (event.type === 'message_stop') {
+      stopped = true;
     }
   });
+  // Cut off before message_stop: fail over rather than ship half an answer.
+  if (!stopped) throw new Error('Anthropic stream ended before the answer was complete');
   return { content: blocks.filter(Boolean).map(({ partialJson, ...block }) => block), stop_reason: stopReason };
 }
 
