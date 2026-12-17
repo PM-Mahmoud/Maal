@@ -75,7 +75,7 @@ async function main() {
       CREATE TABLE vault_files (
         id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         kind TEXT NOT NULL DEFAULT 'vault', filename TEXT NOT NULL, mime TEXT,
-        size_bytes INTEGER NOT NULL DEFAULT 0, content BYTEA NOT NULL, created_at TIMESTAMPTZ DEFAULT NOW()
+        size_bytes INTEGER NOT NULL DEFAULT 0, content BYTEA, storage_key TEXT, created_at TIMESTAMPTZ DEFAULT NOW()
       );
     `);
     await require('../migrations/1756000000000_collaboration_extensibility').up(admin);

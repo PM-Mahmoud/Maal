@@ -163,6 +163,8 @@ app.get('/internal/health', async (req, res) => {
       // against Neon's transfer allowance. Set the STORAGE_* vars (Cloudflare R2)
       // to move bytes to object storage.
       objectStorage: require('./services/storage').isConfigured(),
+      // HEL-311: false with objectStorage true means production Vault uploads are refused.
+      vaultEncryption: require('./services/vault-crypto').isConfigured(),
       verifier: require('./services/gateway').hasRole('verifier'),
       // True while Claude is skipped because its spend limit or credit balance ran out.
       anthropicPaused: require('./services/gateway').anthropicPaused(),
