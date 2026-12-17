@@ -9,9 +9,16 @@
 //              back to a configured OpenAI-compatible endpoint (AI_*), then Groq.
 //   cheap    — classification, extraction, titling, merging. Groq first,
 //              then Azure's cheap deployment, then the compat chain.
-//   verifier — verify-and-revise critique pass. Anthropic Claude only
-//              (ANTHROPIC_API_KEY; model ANTHROPIC_MODEL || claude-sonnet-5).
-//              No key → the verify pass is skipped, never an error.
+//   verifier — verify-and-revise critique pass. Anthropic Claude first
+//              (ANTHROPIC_API_KEY; model ANTHROPIC_MODEL || claude-sonnet-5),
+//              then Azure's strong deployment, so answers are still checked
+//              when Claude is down or out of credit. No provider → the verify
+//              pass is skipped, never an error.
+//
+// Spend limits: when Anthropic answers that the account's spend limit or
+// credit balance is used up, every Claude candidate is skipped for
+// ANTHROPIC_PAUSE_MS (default 10 minutes) so each request goes straight to
+// the failover instead of paying a wasted round trip first.
 //
 // Graduation path: when GATEWAY_BASE_URL + GATEWAY_API_KEY are set (e.g. a
 // self-hosted LiteLLM proxy), every role routes there instead, with
@@ -32,6 +39,28 @@ const ANTHROPIC_VERSION = '2023-06-01';
 // Injectable fetch so deterministic tests can stub the network.
 let doFetch = (...args) => fetch(...args);
 function _setFetchForTests(fn) { doFetch = fn || ((...args) => fetch(...args)); }
+
+// ─── Anthropic spend-limit pause ─────────────────────────────────────────────
+
+// A spend limit we set returns 400 "You have reached your specified ... API
+// usage limits"; the tier cap returns 429 with error_code
+// enforced_spend_limit_reached; an empty prepaid balance returns 400 "credit
+// balance is too low". None of these clear by retrying.
+const ANTHROPIC_BILLING_STOP = /reached your specified (workspace )?API usage limits|credit balance is too low|enforced_spend_limit_reached/i;
+let anthropicPausedUntil = 0;
+function anthropicPauseMs() {
+  const n = Number(process.env.ANTHROPIC_PAUSE_MS);
+  return Number.isFinite(n) && n >= 0 ? n : 10 * 60 * 1000;
+}
+function anthropicPaused(now = Date.now()) { return now < anthropicPausedUntil; }
+function pauseAnthropic(reason) {
+  const wasPaused = anthropicPaused();
+  anthropicPausedUntil = Date.now() + anthropicPauseMs();
+  if (!wasPaused) {
+    console.error('[gateway] Anthropic spend limit or credit balance reached (' + reason + '). Using failover providers for ' + Math.round(anthropicPauseMs() / 60000) + ' min.');
+  }
+}
+function _resetAnthropicPauseForTests() { anthropicPausedUntil = 0; }
 
 // ─── Provider configs ─────────────────────────────────────────────────────────
 
@@ -110,8 +139,9 @@ function gatewayOverride(role) {
 // each in turn on retryable failures (see specs decision 2/3: fallback chains).
 function resolveRoleCandidates(role) {
   if (gatewayProxyEnabled()) return [gatewayOverride(role)]; // proxy owns routing; no direct fallback
-  if (role === 'verifier') return [anthropicConfig()].filter(Boolean);
-  if (role === 'reasoner') return [anthropicReasonerConfig(), azureConfig('strong'), customConfig(), groqConfig()].filter(Boolean);
+  const claude = (cfg) => (cfg && !anthropicPaused() ? cfg : null);
+  if (role === 'verifier') return [claude(anthropicConfig()), azureConfig('strong')].filter(Boolean);
+  if (role === 'reasoner') return [claude(anthropicReasonerConfig()), azureConfig('strong'), customConfig(), groqConfig()].filter(Boolean);
   if (role === 'cheap') return [groqConfig(), azureConfig('cheap'), customConfig()].filter(Boolean);
   throw new Error('gateway: unknown role "' + role + '"');
 }
@@ -457,7 +487,15 @@ async function anthropicComplete(cfg, messages, opts) {
     const err = new Error('Anthropic ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
     err.status = res.status;
     // Anthropic's error type (e.g. not_found_error) names the cause without request data.
-    try { err.providerErrorType = String(JSON.parse(detail).error.type).slice(0, 60); } catch { /* not JSON */ }
+    try {
+      const e = JSON.parse(detail).error;
+      err.providerErrorType = String(e.type).slice(0, 60);
+      if (e.details && e.details.error_code) err.providerErrorCode = String(e.details.error_code).slice(0, 60);
+    } catch { /* not JSON */ }
+    if ((res.status === 400 || res.status === 429) && ANTHROPIC_BILLING_STOP.test(detail)) {
+      err.billingStop = true;
+      pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(res.status));
+    }
     throw err;
   }
   // A safety decline is a refusal, not an outage: same handling as Azure's filter.
@@ -557,7 +595,7 @@ const VERIFIER_SYSTEM = [
 async function verifyAndRevise({ messages, draft, opts, onStep, verification }) {
   const result = { text: draft, verified: false, revised: false, issues: [], accepted: false };
   if (!hasRole('verifier')) {
-    console.log('[gateway] verifier not configured (ANTHROPIC_API_KEY unset) — skipping verify pass');
+    console.log('[gateway] verifier not configured (no Anthropic or Azure key) — skipping verify pass');
     return result;
   }
   try {
@@ -627,6 +665,8 @@ module.exports = {
   hasAnyProvider,
   resolveRole,
   resolveRoleCandidates,
+  anthropicPaused,
   _setFetchForTests,
+  _resetAnthropicPauseForTests,
   _azureBodyForTests: azureBody,
 };

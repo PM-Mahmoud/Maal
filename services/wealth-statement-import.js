@@ -4,6 +4,7 @@ const { safeError } = require('../lib/safe-log');
 const crypto = require('crypto');
 const database = require('../db/wealth-statement-import');
 const { normalizeStatementImport } = require('../lib/wealth-statement-import');
+const { inFlightGate } = require('../lib/in-flight-gate');
 
 function createStatementImportService(db = database) {
   return async function importStatement(userId, input) {
@@ -34,4 +35,8 @@ function createStatementImportHandler(importStatement) {
 }
 
 const importStatement = createStatementImportService();
-module.exports = { createStatementImportService, createStatementImportHandler, importStatement, statementImportHandler: createStatementImportHandler(importStatement) };
+// Each import holds one shared pool connection for its whole transaction.
+const statementImportHandler = inFlightGate(createStatementImportHandler(importStatement), {
+  message: 'A statement import is already running. Please try again in a moment.',
+});
+module.exports = { createStatementImportService, createStatementImportHandler, importStatement, statementImportHandler };

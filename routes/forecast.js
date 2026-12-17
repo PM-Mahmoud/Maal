@@ -40,11 +40,12 @@ async function gateAdvisorUsage(req, res) {
   const { findUserById } = require('../db/users');
   const feature = 'advisor_messages';
   const user = await findUserById(req.session.userId);
-  const plan = (await access.forUser(user)).plan;
-  const limit = planLimits.limitFor(plan, feature);
+  const acc = await access.forUser(user);
+  const plan = acc.plan;
+  const limit = planLimits.limitForAccess(acc, feature);
   const p = planLimits.normalizePlan(plan);
   const deny = (used) => res.status(402).json({
-    error: planLimits.upgradeMessage(plan, feature), code: 'usage_limit', trialEnded: p === 'free', upgrade: true,
+    error: planLimits.upgradeMessage(plan, feature, { trial: planLimits.isTrialAccess(acc) }), code: 'usage_limit', trialEnded: p === 'free', upgrade: true,
     upgradeUrl: '/app/settings/membership', feature, plan: p, limit: p === 'member' ? null : limit, used: p === 'member' ? null : used,
   });
   if (limit <= 0) { deny(0); return false; }

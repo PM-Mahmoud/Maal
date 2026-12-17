@@ -120,3 +120,73 @@ test('a hanging webhook DNS lookup gives up when delivery is aborted', async () 
   );
   assert.ok(Date.now() - started < 1000, 'should not wait for DNS');
 });
+
+// Rate limits allow several requests in a window; these two must also not run
+// in parallel, or one account can hold the whole ten-connection pool.
+function gateHarness(options) {
+  const { inFlightGate } = require('../lib/in-flight-gate');
+  const finish = [];
+  const gated = inFlightGate(() => new Promise((resolve, reject) => finish.push({ resolve, reject })), { message: 'busy', ...options });
+  const call = (userId) => {
+    const out = { status: 200 };
+    const res = { status(c) { out.status = c; return this; }, json(b) { out.body = b; return this; } };
+    out.done = gated({ session: { userId } }, res);
+    return out;
+  };
+  return { call, finish };
+}
+
+test('the in-flight gate allows one job per user and frees the slot even after a failure', async () => {
+  const { call, finish } = gateHarness({ total: 5 });
+  const first = call(1);
+  assert.equal(call(1).status, 429);
+  assert.equal(call('1').status, 429, 'same user, whatever the id type');
+  const other = call(2);
+  assert.equal(other.status, 200);
+  finish[0].reject(new Error('boom'));
+  await assert.rejects(first.done, /boom/);
+  const again = call(1);
+  assert.equal(again.status, 200);
+  finish[1].resolve(); finish[2].resolve();
+  await Promise.all([other.done, again.done]);
+});
+
+test('the in-flight gate caps all users together and lets signed-out requests reach the 401', async () => {
+  const { call, finish } = gateHarness({ total: 2 });
+  const jobs = [call(1), call(2)];
+  const refused = call(3);
+  assert.equal(refused.status, 503);
+  assert.deepEqual(refused.body, { error: 'busy' });
+  finish.forEach((f) => f.resolve());
+  await Promise.all(jobs.map((j) => j.done));
+  assert.equal(call(3).status, 200);
+  call(undefined);
+  assert.equal(finish.length, 4, 'the handler itself answers signed-out requests');
+});
+
+test('statement imports and data exports both refuse a second parallel request', async (t) => {
+  const pool = require('../db/pool');
+  const api = require('../routes/api');
+  let release;
+  const blocked = new Promise((resolve) => { release = resolve; });
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(pool, 'connect', () => blocked.then(() => { throw new Error('no database in tests'); }));
+  t.mock.method(pool, 'query', () => blocked.then(() => { throw new Error('no database in tests'); }));
+  const csv = 'Name,Units,Market Value\nETF,1,2';
+  for (const [method, route, body] of [
+    ['post', '/v1/wealth/import-statement', { kind: 'brokerage', as_of: '2026-08-07', csv }],
+    ['get', '/v1/data-export', {}],
+  ]) {
+    const handle = handlersFor(api, method, route).at(-1);
+    const run = () => {
+      const out = { status: 200 };
+      const res = { status(c) { out.status = c; return this; }, json() { return this; }, set() { return this; }, send() { return this; } };
+      out.done = handle({ session: { userId: 77 }, body }, res);
+      return out;
+    };
+    const first = run();
+    assert.equal(run().status, 429, route);
+    t.after(() => first.done);
+  }
+  release();
+});

@@ -39,12 +39,17 @@ function watchPrompt(message) {
   return prompt;
 }
 
-async function runWatchTool({ userId, prompt, limit, signal }) {
+// `meter` is called once, just before the paid model call, and must resolve
+// false when the member's monthly allowance is used up. Requests that end
+// before the model call (an active duplicate, or the watch limit) stay free.
+async function runWatchTool({ userId, prompt, limit, signal, meter }) {
   if (limit <= 0) return { limited: true };
   const active = (await radarDb.listRadars(userId)).filter(watch => watch.active);
   signal?.throwIfAborted();
   if (active.some(watch => watch.prompt.toLowerCase() === prompt.toLowerCase())) return { reply: WATCH_ACTIVE };
   if (active.length >= limit) return { limited: true };
+  if (typeof meter !== 'function' || !(await meter())) return { quotaReached: true };
+  signal?.throwIfAborted();
   const response = await gateway.completeAs('reasoner', [
     { role: 'system', content: 'Call create_radar_watch only for a clear request to monitor a financial condition. If the condition is unclear or outside finance, do not call a tool.' },
     { role: 'user', content: prompt },

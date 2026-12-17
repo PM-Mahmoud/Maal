@@ -5,6 +5,7 @@
 const { safeError } = require('../lib/safe-log');
 const { buildDataExportFiles } = require('../lib/data-export');
 const { createZip } = require('../lib/zip');
+const { inFlightGate } = require('../lib/in-flight-gate');
 
 function createDataExportService(database) {
   return async function dataExport(userId, options = {}) {
@@ -48,7 +49,10 @@ function createDataExportHandler(dataExport, recordActivity) {
 function defaultHandler() {
   const db = require('../db/data-export');
   const { recordActivity } = require('../db/extensibility');
-  return createDataExportHandler(createDataExportService(db), recordActivity);
+  // Each export holds the member's full dataset, its CSVs and the zip in memory.
+  return inFlightGate(createDataExportHandler(createDataExportService(db), recordActivity), {
+    message: 'An export is already being prepared. Please try again in a moment.',
+  });
 }
 
 module.exports = { createDataExportService, createDataExportHandler, defaultHandler };

@@ -127,7 +127,7 @@ router.post('/save', authLimiter, publicEmailLimiter, async (req, res) => {
     try {
       const confirm = mailAllowed ? newConfirmToken() : null;
       const saved = await saveWaitlistEmail(email, {
-        name, consent: true, source: gate.normaliseSource(body.source), score: report.total,
+        name, source: gate.normaliseSource(body.source), score: report.total,
         confirmTokenHash: confirm && confirm.tokenHash,
         confirmExpiresAt: confirm && confirm.expiresAt,
       });

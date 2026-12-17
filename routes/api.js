@@ -172,10 +172,10 @@ async function effectivePlanFor(user) {
   return (await access.forUser(user)).plan;
 }
 
-function send402(res, plan, feature, limit, used) {
+function send402(res, plan, feature, limit, used, opts) {
   const p = planLimits.normalizePlan(plan);
   res.status(402).json({
-    error: planLimits.upgradeMessage(plan, feature),
+    error: planLimits.upgradeMessage(plan, feature, opts),
     code: 'usage_limit',
     // Free here means the trial ended with no paid plan → client shows the paywall.
     trialEnded: p === 'free',
@@ -196,16 +196,18 @@ function send402(res, plan, feature, limit, used) {
 // errors — availability wins, and the failure is logged.
 async function gateMonthlyAiUsage(req, res, feature) {
   const user = await findUserById(req.session.userId);
-  const plan = await effectivePlanFor(user);
-  const limit = planLimits.limitFor(plan, feature);
+  const acc = await access.forUser(user);
+  const plan = acc.plan;
+  const limit = planLimits.limitForAccess(acc, feature);
+  const trial = { trial: planLimits.isTrialAccess(acc) };
   if (limit <= 0) { // Free tier (0) — deny without touching the DB.
-    send402(res, plan, feature, limit, 0);
+    send402(res, plan, feature, limit, 0, trial);
     return null;
   }
   try {
     const newCount = await usageDb.incrementIfUnder(req.session.userId, feature, limit);
     if (newCount === null) {
-      send402(res, plan, feature, limit, limit);
+      send402(res, plan, feature, limit, limit, trial);
       return null;
     }
   } catch (e) {
@@ -228,16 +230,17 @@ router.get('/v1/usage', async (req, res) => {
     ]);
     const features = {};
     planLimits.MONTHLY_FEATURES.forEach((f) => {
-      features[f] = { used: counts[f] || 0, limit: planLimits.limitFor(plan, f) };
+      features[f] = { used: counts[f] || 0, limit: planLimits.limitForAccess(acc, f) };
     });
     features.market_briefs = { used: counts.market_briefs || 0, limit: null };
     features.active_radars = { used: activeRadars, limit: planLimits.limitFor(plan, 'active_radars') };
     // HelloMaal AI greys out its composer once this month's allowance is used,
     // without ever learning the member cap (reached is a yes/no).
-    features.advisor_messages.reached = !planLimits.evaluate(plan, 'advisor_messages', features.advisor_messages.used).allowed;
+    const advisorLimit = features.advisor_messages.limit;
+    features.advisor_messages.reached = !planLimits.evaluate(plan, 'advisor_messages', features.advisor_messages.used, advisorLimit).allowed;
     // Settings › Membership draws a bar (Figma page 33): how full this month's
     // allowance is, 0–100. The number behind it stays private.
-    features.advisor_messages.pct = planLimits.usagePercent(plan, 'advisor_messages', features.advisor_messages.used);
+    features.advisor_messages.pct = planLimits.usagePercent(plan, 'advisor_messages', features.advisor_messages.used, advisorLimit);
     // The member Ask Maal cap is never shown: send usage but no number to show.
     if (plan === 'member') features.advisor_messages.limit = null;
     // Usage resets at Sydney midnight on the 1st (planLimits.periodKey).
@@ -316,8 +319,21 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       const plan = await effectivePlanFor(user);
       const limit = planLimits.limitFor(plan, 'active_radars');
       signal?.throwIfAborted();
-      const result = await radarTool.runWatchTool({ userId: req.session.userId, prompt: watch, limit, signal });
+      // Each model call that reads a watch request counts as one advisor
+      // message, so repeated watch commands can't run unmetered model calls.
+      const messageLimit = planLimits.limitFor(plan, 'advisor_messages');
+      const meter = async () => {
+        if (messageLimit <= 0) return false;
+        try {
+          return (await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', messageLimit)) !== null;
+        } catch (e) {
+          console.error('[usage] metering failed open for advisor_messages:', safeError(e));
+          return true;
+        }
+      };
+      const result = await radarTool.runWatchTool({ userId: req.session.userId, prompt: watch, limit, signal, meter });
       if (result.limited) return send402(res, plan, 'active_radars', limit, limit);
+      if (result.quotaReached) return send402(res, plan, 'advisor_messages', messageLimit, messageLimit);
       return res.json({ ok: true, reply: result.reply, live: false });
     }
 
@@ -1500,8 +1516,7 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
       let allowed = true;
       try {
         const user = await findUserById(req.session.userId);
-        const plan = await effectivePlanFor(user);
-        const limit = planLimits.limitFor(plan, 'advisor_messages');
+        const limit = planLimits.limitForAccess(await access.forUser(user), 'advisor_messages');
         if (limit <= 0) { allowed = false; wordingStatus = 'plan'; }
         else if ((await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', limit)) === null) {
           allowed = false; wordingStatus = 'limit';
