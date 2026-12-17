@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BUILDER_SCREENS, WillBuilder } from "@/components/maal/estate/builder/WillBuilder";
+import { WillBuilder } from "@/components/maal/estate/builder/WillBuilder";
+import { BUILDER_SCREENS } from "@/components/maal/estate/search";
 import type { Screen, WillType } from "../../../../shared/estate-will.mjs";
 
 // Will builder: one screen per step. ?type starts or switches the plan, ?step opens a screen.
