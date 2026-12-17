@@ -6,7 +6,7 @@ this file is the short view agents read before they start.
 
 ## In progress
 
-- Cloudflare edge protection plan (docs/security/cloudflare-edge-plan.md), applied after the nameserver move; awaiting Mahmoud's plan choice
+- Cloudflare edge protection plan (docs/security/cloudflare-edge-plan.md), applied after the nameserver move; Free plan chosen 17 Dec
 - Team-harness rules and these files (this PR)
 - HEL-309: stream advisor answers while the fact-check runs (draft PR, awaiting Mahmoud)
 

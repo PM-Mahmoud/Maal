@@ -1,6 +1,6 @@
 # Cloudflare edge protection plan
 
-Status: **plan only**. Nothing here is applied yet. Every Cloudflare dashboard
+Status: **plan only**. Plan: **Free** (Mahmoud, 17 Dec 2026; revisit Pro when Stripe goes live). Nothing here is applied yet. Every Cloudflare dashboard
 change needs Mahmoud's go, and the rules go on only after the nameservers move
 from GoDaddy to Cloudflare (owned by the DigitalOcean migration work, not this
 doc). Written 17 Dec 2026.
