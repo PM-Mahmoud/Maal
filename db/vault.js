@@ -31,10 +31,10 @@ class VaultQuotaError extends Error {
 }
 
 async function addFile(userId, { kind, filename, mime, size, content, extractedText, folderId }) {
-  const used = Number((await pool.query(
-    'SELECT COALESCE(SUM(size_bytes), 0) AS used FROM vault_files WHERE user_id = $1', [userId]
-  )).rows[0].used);
-  if (used + Number(size || 0) > vaultQuotaBytes()) throw new VaultQuotaError();
+  const bytes = Number(size || 0);
+  // Cheap early refusal, before any bytes go to object storage. The check that
+  // counts is the one inside insertWithinQuota.
+  if (await usedBytes(userId) + bytes > vaultQuotaBytes()) throw new VaultQuotaError();
 
   let storageKey = null;
   let dbContent = content;
@@ -46,20 +46,49 @@ async function addFile(userId, { kind, filename, mime, size, content, extractedT
     dbContent = null;
   }
 
-  // folder_id is only kept when the folder is the member's own (the sub-select
-  // is owner-scoped), so a foreign folder id quietly lands in My Documents.
-  const r = folderId
-    ? await pool.query(
+  const id = await insertWithinQuota(userId, bytes,
+    [userId, kind || 'vault', filename, mime || null, size || 0, dbContent, storageKey, extractedText || null, folderId || null]);
+  if (id !== null) return id;
+  // Refused: no row counts this object towards the quota, so it must not stay.
+  if (storageKey) {
+    try { await storage.deleteObject(storageKey); }
+    catch (e) { console.error('[vault] object cleanup after a refused upload failed:', safeError(e)); }
+  }
+  throw new VaultQuotaError();
+}
+
+// Quota check and insert as one step. A per-user transaction-scoped advisory
+// lock serialises a user's uploads, so parallel ones cannot all read the same
+// total and pass (the same pattern as createWebhook in db/extensibility.js).
+// Runs after the object upload, so the lock and the connection are never held
+// while bytes travel to storage. Returns null when the file does not fit.
+async function insertWithinQuota(userId, bytes, values) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`vault:${userId}`]);
+    const used = Number((await client.query(
+      'SELECT COALESCE(SUM(size_bytes), 0) AS used FROM vault_files WHERE user_id = $1', [userId]
+    )).rows[0].used);
+    if (used + bytes > vaultQuotaBytes()) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    // folder_id is only kept when the folder is the member's own (the sub-select
+    // is owner-scoped), so a foreign folder id quietly lands in My Documents.
+    const r = await client.query(
       `INSERT INTO vault_files (user_id, kind, filename, mime, size_bytes, content, storage_key, extracted_text, folder_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, (SELECT id FROM vault_folders WHERE id = $9 AND user_id = $1)) RETURNING id`,
-      [userId, kind || 'vault', filename, mime || null, size || 0, dbContent, storageKey, extractedText || null, folderId]
-    )
-    : await pool.query(
-      `INSERT INTO vault_files (user_id, kind, filename, mime, size_bytes, content, storage_key, extracted_text)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [userId, kind || 'vault', filename, mime || null, size || 0, dbContent, storageKey, extractedText || null]
+      values
     );
-  return r.rows[0].id;
+    await client.query('COMMIT');
+    return r.rows[0].id;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection already unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 // Metadata only (no bytes) for listing. has_text flags whether Maal can read

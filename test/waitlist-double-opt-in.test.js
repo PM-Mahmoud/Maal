@@ -19,10 +19,10 @@ let queries = [];
 pool.query = async (sql, params = []) => {
   queries.push({ sql, params });
   if (/INSERT INTO waitlist_emails/.test(sql)) {
-    const [email, name, consent, source, score, hash, expires] = params;
+    const [email, name, source, score, hash, expires] = params;
     let row = rows.find((r) => r.email.toLowerCase() === email.toLowerCase());
     if (!row) {
-      row = { email, name, consent_contact: consent, source, score, confirmed_at: null, confirm_token_hash: hash, confirm_expires_at: expires };
+      row = { email, name, consent_contact: false, consent_at: null, source, score, confirmed_at: null, confirm_token_hash: hash, confirm_expires_at: expires };
       rows.push(row);
       return { rows: [{ inserted: true, confirmed: false }] };
     }
@@ -37,6 +37,7 @@ pool.query = async (sql, params = []) => {
       && !r.confirmed_at && r.confirm_expires_at > new Date());
     if (!row) return { rows: [] };
     row.confirmed_at = new Date();
+    if (/consent_contact = TRUE/.test(sql)) { row.consent_contact = true; row.consent_at = row.consent_at || new Date(); }
     row.confirm_token_hash = null;
     row.confirm_expires_at = null;
     return { rows: [{ id: 1 }] };
@@ -273,7 +274,7 @@ test('the waitlist form ignores a client-supplied score', async () => {
   await flush();
   const insert = queries.find((q) => /INSERT INTO waitlist_emails/.test(q.sql));
   assert.ok(insert);
-  assert.equal(insert.params[4], null);
+  assert.equal(insert.params[3], null);
   assert.equal(rows[0].score, null);
 });
 
@@ -284,4 +285,26 @@ test('a confirmed entry keeps its score when the address is submitted again', as
   assert.ok(scoreSet, 'score is set in the ON CONFLICT clause');
   assert.match(scoreSet[1], /CASE WHEN waitlist_emails\.confirmed_at IS NULL/);
   assert.match(scoreSet[1], /ELSE waitlist_emails\.score END/);
+});
+
+// Same finding, consent half: a public request can name any address, so ticking
+// the box must not record consent until the mailbox owner confirms.
+test('a public signup never records consent; confirming the emailed link does', async () => {
+  for (const [router, path, body] of [
+    [waitlistRouter, '/', { email: 'consent1@example.com', consent: true }],
+    [scoreRouter, '/save', scoreBody({ email: 'consent2@example.com', consent: true })],
+  ]) {
+    await call(handler(router, 'post', path), { body });
+    await flush();
+    const row = rows.find((r) => r.email === body.email);
+    assert.equal(row.consent_contact, false, path);
+    const { sql } = queries.findLast((q) => /INSERT INTO waitlist_emails/.test(q.sql));
+    assert.doesNotMatch(sql, /consent_/, 'neither the insert nor the conflict update touches consent');
+
+    const { confirmUrl } = path === '/' ? sent.confirm.at(-1) : sent.score.at(-1);
+    const confirmed = await call(handler(confirmRouter, 'post', '/'), { body: { token: tokenFromUrl(confirmUrl) } });
+    assert.equal(confirmed.locals.success, true);
+    assert.equal(row.consent_contact, true, path);
+    assert.ok(row.consent_at instanceof Date);
+  }
 });

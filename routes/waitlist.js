@@ -40,7 +40,6 @@ router.post('/', formLimiter, publicEmailLimiter, async (req, res) => {
 
     const { confirmed } = await saveWaitlistEmail(email, {
       name,
-      consent: true,
       source: gate.normaliseSource(body.source),
       // No score from this form: the browser never sends one, and a
       // client-supplied number is not trusted. /score/save stores the
