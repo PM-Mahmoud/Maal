@@ -1,6 +1,6 @@
 # Maal deployment guide
 
-Render runs the Node.js web service and import worker against PostgreSQL. `render.yaml` declares the build commands and process entry points. Use Node 20 as specified in `package.json`.
+Render runs the Node.js web service and import worker against PostgreSQL. `render.yaml` declares the build commands and process entry points. Use Node 24 as specified in `package.json` and `.nvmrc` (Render reads `.nvmrc`; DigitalOcean reads `engines`).
 
 ## Render services
 
@@ -150,8 +150,28 @@ Vault to S3-compatible object storage (Cloudflare R2 recommended — zero egress
 | `STORAGE_ACCESS_KEY_ID` | *(from R2 token)* | Use an **Account** API token, scoped to the bucket, Object Read & Write |
 | `STORAGE_SECRET_ACCESS_KEY` | *(from R2 token)* | Shown once at token creation |
 | `STORAGE_REGION` | `auto` | Optional, defaults to `auto`. Set the actual region for AWS S3. |
+| `VAULT_ENCRYPTION_KEY` | *(32+ random characters, e.g. `openssl rand -base64 32`)* | **Required in production** (HEL-311). Files are encrypted in the app (AES-256-GCM) before upload, so the bucket only holds ciphertext. Without it, production refuses Vault uploads rather than store them in the clear. Keep a copy in the password manager: lose it and the files can't be opened. |
+| `VAULT_ENCRYPTION_KEY_PREVIOUS` | *(the old key)* | Only while rotating: lets files written under the old key still open. |
+| `VAULT_REQUIRE_ENCRYPTED` | `1` | Set once `scripts/encrypt-vault-objects.js` reports `toEncrypt: 0`. Plain objects are then refused, so a leaked bucket token can't swap a member's file for another. |
 
 Notes:
+- **Encryption and rotation.** `GET /internal/health` reports `vaultEncryption`.
+  Objects stored before HEL-311 are plain and still open. To encrypt them, or to
+  re-encrypt after a rotation (new key in `VAULT_ENCRYPTION_KEY`, old one in
+  `VAULT_ENCRYPTION_KEY_PREVIOUS`), run on the host:
+  `node scripts/encrypt-vault-objects.js` (dry run: counts only), then the same
+  with `--apply`. Remove `VAULT_ENCRYPTION_KEY_PREVIOUS` once it reports
+  `toEncrypt: 0`.
+- **Bucket location.** R2 has no Australian jurisdiction, only the best-effort
+  Oceania location hint, which can only be set when the bucket is created
+  (`wrangler r2 bucket create <name> --location oc`, or Location → Oceania in
+  the dashboard). DigitalOcean Spaces `syd1` keeps the data in Sydney and works
+  with the same `STORAGE_*` variables
+  (`STORAGE_ENDPOINT=https://syd1.digitaloceanspaces.com`, `STORAGE_REGION=syd1`).
+- **Privacy.** Keep the bucket private: no public access, no r2.dev URL, no
+  custom domain. Members download through `GET /api/v1/vault/:id`, which checks
+  the session and ownership and sends `Cache-Control: private, no-store`; the
+  app never hands out bucket URLs.
 - **Coexistence is automatic.** Existing `bytea`-stored files keep working; only
   *new* uploads go to object storage (`db/vault.js` reads by `storage_key` else
   `content`). No backfill needed.

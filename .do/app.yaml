@@ -60,6 +60,8 @@ envs:
   - { key: STORAGE_ACCESS_KEY_ID, type: SECRET, scope: RUN_TIME }
   - { key: STORAGE_SECRET_ACCESS_KEY, type: SECRET, scope: RUN_TIME }
   - { key: STORAGE_REGION, type: SECRET, scope: RUN_TIME }
+  - { key: VAULT_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
+  # Add VAULT_REQUIRE_ENCRYPTED=1 once scripts/encrypt-vault-objects.js reports toEncrypt: 0 (DEPLOY.md).
   # Cron + ops
   - { key: RADAR_CRON_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: OPERATIONAL_ALERT_WEBHOOK_URL, type: SECRET, scope: RUN_TIME }
@@ -70,10 +72,12 @@ services:
   - name: web
     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
     environment_slug: node-js
-    build_command: npm install && npm run build:client
+    # The client bundle in public/app/ is committed (DEPLOY.md), as Render
+    # serves it today, so the build only installs dependencies.
     run_command: npm start
     http_port: 8080
-    instance_size_slug: apps-s-1vcpu-1gb
+    # 2 GiB to match Render today; `npm start` sets a 1536 MB heap.
+    instance_size_slug: apps-s-1vcpu-2gb
     instance_count: 1
     health_check:
       http_path: /health
@@ -82,14 +86,16 @@ services:
       - { domain: hellomaal.com, type: PRIMARY }
       - { domain: www.hellomaal.com, type: ALIAS }
 
-workers:
-  - name: import-worker
-    github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
-    environment_slug: node-js
-    build_command: npm install
-    run_command: npm run worker
-    instance_size_slug: apps-s-1vcpu-0.5gb
-    instance_count: 1
+# The import worker only runs the sandbox bank-feed imports, and Render does not
+# run it today. It polls the database every second, which keeps Neon awake, so
+# add it back only when the TaleFin/Fiskil sandbox testing starts:
+# workers:
+#   - name: import-worker
+#     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
+#     environment_slug: node-js
+#     run_command: npm run worker
+#     instance_size_slug: apps-s-1vcpu-0.5gb
+#     instance_count: 1
 
 jobs:
   # Runs ONCE per deploy before the new version goes live (Render ran
@@ -98,7 +104,6 @@ jobs:
     kind: PRE_DEPLOY
     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
     environment_slug: node-js
-    build_command: npm install
     run_command: npm run migrate
     instance_size_slug: apps-s-1vcpu-0.5gb
     envs:
@@ -113,7 +118,6 @@ jobs:
     schedule: { cron: "0 18 * * *", time_zone: UTC }
     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
     environment_slug: node-js
-    build_command: npm install
     run_command: npm run verify:backup
     instance_size_slug: apps-s-1vcpu-0.5gb
     envs:
@@ -124,6 +128,5 @@ jobs:
     schedule: { cron: "0 12 * * *", time_zone: UTC }
     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
     environment_slug: node-js
-    build_command: npm install
     run_command: npm run mark:backup-source
     instance_size_slug: apps-s-1vcpu-0.5gb

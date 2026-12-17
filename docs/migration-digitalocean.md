@@ -1,6 +1,69 @@
 # Migration runbook: Render (Singapore) → DigitalOcean App Platform (Sydney)
 
-**Status:** planned · **Written:** 2026-09-29 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-17 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+
+## December 2026 plan (read this first)
+
+Checked on 17 Dec 2026 against the live setup:
+
+- **Render runs one service only:** the web app (`Maal`, Singapore, 1 CPU / 2 GB,
+  `node server.js`, no health check). The import worker and the two backup jobs in
+  `render.yaml` were never created, so backup verification is not running today.
+  The live build runs `npm install && npm run migrate` and serves the committed
+  client bundle in `public/app/`.
+- **DNS is at GoDaddy, not Cloudflare** (nameservers `ns73/ns74.domaincontrol.com`).
+  The `server: cloudflare` header comes from Render's own edge. So none of our
+  Cloudflare rules (origin secret, WAF, rate limits) can be on today.
+  `hellomaal.com` is an A record to Render and redirects to `www`.
+- **Node:** Render ran 20.11, which crashed on `require()` of an ES module
+  (#328, #341). Node 20 is out of support. This branch pins **Node 24** (LTS until April 2028)
+  (`engines` for DigitalOcean, `.nvmrc` for Render, CI and Docker). The full
+  `npm test` suite passes on 24.24 (and on 22.24).
+
+### Target
+
+| Piece | DigitalOcean App Platform, Sydney | Monthly |
+|---|---|---|
+| Web (`npm start`) | `apps-s-1vcpu-2gb`, 1 instance | US$25 |
+| Migrations | `PRE_DEPLOY` job, once per deploy | cents (billed only while running) |
+| Backup verification and marker | `SCHEDULED` jobs, 18:00 and 12:00 UTC | cents |
+| Import worker | left out until bank-feed sandbox testing starts (it polls Neon every second) | US$5 when added |
+| Dedicated egress IP | only if Neon's IP allow-list is on | US$25 |
+| DNS, proxy, WAF | Cloudflare Free | US$0 |
+| Database, Vault files | Neon Sydney, Cloudflare R2 | unchanged |
+
+Render today: the 2 GB web service is US$25 a month plus any workspace plan fee
+(check Render → Billing). So hosting costs about the same; the gain is a Sydney
+host next to the database (about 175 ms saved on every query) and Cloudflare in front.
+
+### Phases
+
+Each phase is reversible on its own and has no planned downtime.
+
+0. **Move DNS to Cloudflare.** Add the zone on Cloudflare Free, check the
+   imported records match GoDaddy exactly (including mail: MX, SPF, DKIM for
+   Resend, any verification TXT), keep every record grey-clouded (DNS only),
+   then change the nameservers at GoDaddy. Rollback: put GoDaddy's nameservers
+   back. Mail must keep working, so compare the records twice.
+1. **Build on DigitalOcean without traffic.** Steps 2 to 4 below. Copy every
+   Render variable. Test on the `…ondigitalocean.app` URL.
+2. **Cut over `hellomaal.com` and `www`.** Step 5 below, done in Cloudflare.
+   Keep Render running for a week as the rollback target.
+3. **Move the app to `app.hellomaal.com`.** A code PR: marketing pages stay on
+   `hellomaal.com`, signed-in routes move to `app.` with 301 redirects, and
+   `BASE_URL` becomes `https://app.hellomaal.com`. Update the Google sign-in
+   redirect URI, the Stripe webhook URL, the bank-feed callback, cron-job.org
+   URLs and email links. The session cookie is host-only, so members sign in
+   once more. Ship in a quiet window.
+4. **Create `support.hellomaal.com`.** Content to be decided (help pages and
+   the contact form, or an external help desk).
+5. **Turn on Cloudflare protection.** Proxy on (orange cloud) after DO shows
+   each domain as Active, SSL mode Full (strict), origin secret on (see
+   `DEPLOY.md`), then WAF and rate-limit rules. With the origin secret on, rate
+   limits use Cloudflare's visitor address, which also settles the
+   *Client IP behind DigitalOcean* check below.
+6. **Stop Render billing.** After a quiet week on DigitalOcean: delete the
+   Render service, drop the workspace to Hobby, delete `render.yaml`.
 
 ## Why
 
@@ -76,9 +139,9 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
   `MAAL_WATCHLIST`, `GATEWAY_*`,
   `FEEDBACK_EMAIL`) must be added too. Compare the two
   lists side by side before continuing.
-- Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY` and
-  `WEBHOOK_SECRET_ENCRYPTION_KEY` — a new value logs everyone out or makes
-  stored provider tokens / webhook secrets unreadable.
+- Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY`,
+  `WEBHOOK_SECRET_ENCRYPTION_KEY` and `VAULT_ENCRYPTION_KEY` — a new value logs everyone out or makes
+  stored provider tokens / webhook secrets / Vault files unreadable.
 - Keep `BASE_URL=https://hellomaal.com` (not the temporary DO URL).
 - Never paste keys into chat, commits, or this repo (CLAUDE.md hard rule).
 
