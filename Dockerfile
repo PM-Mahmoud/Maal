@@ -2,7 +2,7 @@
 # Local Docker image for HelloMaal (Stage 0). It mirrors Render's build:
 # install, then the client build; migrations run when the container starts
 # because the database only exists at run time. Not used by Render.
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 
 WORKDIR /app
 ENV NODE_ENV=development

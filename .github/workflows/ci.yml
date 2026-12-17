@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '20.11.0'
+          node-version: '22'
       - run: npm ci
       - run: node scripts/check-test-chain.js
       - run: npm test
@@ -59,7 +59,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '20.11.0'
+          node-version: '22'
       - run: npm ci
       - name: Run migrations twice
         run: |
@@ -134,7 +134,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '20.11.0'
+          node-version: '22'
       - name: Determine base ref
         id: base
         run: |
@@ -162,7 +162,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '20.11.0'
+          node-version: '22'
       - run: npm ci
       - run: npm run eval
         env:

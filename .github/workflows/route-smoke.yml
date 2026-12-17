@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '20.11.0'
+          node-version: '22'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:route-smoke
