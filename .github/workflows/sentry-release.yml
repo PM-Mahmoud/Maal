@@ -1,0 +1,55 @@
+name: Sentry release
+
+# Tells Sentry about each commit that reaches main, so an error report shows
+# which release (commit) it came from and which commits went into it. The app
+# reports the same name: lib/monitoring.js uses the commit hash the host gives
+# it (COMMIT_HASH on DigitalOcean, RENDER_GIT_COMMIT on Render).
+#
+# Off until it is configured (docs/monitoring-sentry.md):
+#   repository variables SENTRY_ORG, SENTRY_PROJECT and, for an EU-region
+#   organisation, SENTRY_URL=https://de.sentry.io
+#   repository secret    SENTRY_AUTH_TOKEN (an organisation token)
+# It never blocks a merge or a deploy: a failure here only shows as a red run.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Create the Sentry release
+    if: ${{ vars.SENTRY_ORG != '' && vars.SENTRY_PROJECT != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create the release with its commits
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_URL: ${{ vars.SENTRY_URL || 'https://sentry.io' }}
+          VERSION: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          COMMITS: ${{ toJSON(github.event.commits) }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "SENTRY_AUTH_TOKEN is not set; skipping."
+            exit 0
+          fi
+          # Commit ids and first lines of messages only: no author emails.
+          body=$(jq -n \
+            --arg version "$VERSION" \
+            --arg project "$SENTRY_PROJECT" \
+            --arg repo "$REPOSITORY" \
+            --argjson commits "${COMMITS:-[]}" \
+            '{version: $version, projects: [$project],
+              commits: [($commits // [])[] | {id: .id, repository: $repo, message: (.message | split("\n")[0])}]}')
+          curl --silent --show-error --fail-with-body \
+            -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$body" \
+            "$SENTRY_URL/api/0/organizations/$SENTRY_ORG/releases/" > /dev/null
+          echo "Sentry release $VERSION created."

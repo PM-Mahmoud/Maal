@@ -1,17 +1,25 @@
 // server.js
 // Application entry point. Wires middleware, mounts route groups, starts server.
 
+// Error monitoring starts before anything else is loaded, so a crash while the
+// app loads (a bad deploy) is reported too. Off unless SENTRY_DSN is set.
+const monitoring = require('./lib/monitoring');
+monitoring.init({ service: 'web' });
+// ─── Process-level error handlers ─────────────────────────────────────────
+// Log safely, report to error monitoring, and exit 1 on an uncaught
+// exception once the report has had up to 2 seconds to leave. Installed
+// before the other requires, so a module that fails to load is reported.
+monitoring.installProcessHandlers();
+
 const { safeError } = require('./lib/safe-log');
 const express = require('express');
 const expressLayouts = require('express-ejs-layouts');
 const path = require('path');
 const { sessionStore } = require('./db/auth');
 
-// ─── Process-level error handlers ─────────────────────────────────────────
-process.on('unhandledRejection', (reason) => console.error('Unhandled rejection:', safeError(reason)));
-process.on('uncaughtException', (err) => { console.error('Uncaught exception:', safeError(err)); process.exit(1); });
-
 const app = express();
+// Reports a caught error when its request ends in a 5xx (lib/monitoring.js).
+app.use(monitoring.requestMiddleware);
 // HEL-228: log heap size + in-flight request paths when memory spikes.
 const memoryWatchdog = require('./lib/memory-watchdog').createWatchdog();
 app.use(memoryWatchdog.middleware);
@@ -22,8 +30,10 @@ if (queryMetrics.enabled) app.use('/api', queryMetrics.beginRequest);
 
 // ─── Security headers (Helmet + nonce-based CSP + CSRF guard) ───────
 // See lib/security-headers.js for what each piece does and why.
+const browserMonitoring = monitoring.browserConfig();
 require('./lib/security-headers').applySecurityHeaders(app, {
   reportLimiter: require('./lib/rate-limiters').cspReportLimiter,
+  monitoringOrigin: browserMonitoring ? monitoring.ingestOrigin(browserMonitoring.dsn) : null,
 });
 
 // Trust Render's reverse proxy so req.secure is correct (needed for secure cookies)
@@ -440,9 +450,10 @@ app.use('*', (req, res, next) => {
   if (fs.existsSync(reactBuild)) {
     if (kind === 'spa-404') res.status(404);
     // The homepage is the only indexable page the shell serves.
-    const transform = req.path === '/' && kind !== 'spa-404'
+    const homeMeta = req.path === '/' && kind !== 'spa-404'
       ? (html) => seo.withHomeMeta(html, { termsApproved: !!publicTermsUrl() })
-      : undefined;
+      : (html) => html;
+    const transform = (html) => monitoring.withMonitoringMeta(homeMeta(html), browserMonitoring);
     return require('./lib/security-headers').sendShell(res, reactBuild, transform);
   }
   // No client build on disk (a broken deploy): say so plainly rather than
@@ -458,12 +469,14 @@ app.use('*', (req, res, next) => {
 // or thrown in a synchronous route handler.
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
+  monitoring.captureRequestError(err, req); // skips 4xx errors such as bad JSON
   if (res.headersSent) return next(err);
   res.status(500).render('error', { layout: false });
 });
 
 const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
+  monitoring.markReady();
   require('./services/advisor-analytics').preload();
   memoryWatchdog.start();
   // Zakat date reminders: an in-process sweep every 6 hours (production only).
