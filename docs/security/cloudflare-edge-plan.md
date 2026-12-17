@@ -129,6 +129,35 @@ Rehearse on the temporary app URL: proxied request works, direct request gets
 returns 200, `req.ip` matches the real visitor IP (see
 `docs/migration-digitalocean.md`, "Client IP behind DigitalOcean").
 
+## Rollout while Render still hosts (from 17 Dec 2026)
+
+The nameservers moved to Cloudflare on 17 Dec 2026. The apex, `www` and
+`_domainconnect` records are DNS only (grey cloud), so nothing above is in
+effect yet. Mail records (MX, SPF, DKIM, DMARC for Spacemail and Resend) stay
+DNS only for good.
+
+Stage 1, about 15 minutes, each step reversible on its own:
+
+1. Render dashboard → Custom Domains: confirm `hellomaal.com` and
+   `www.hellomaal.com` show certificates issued (Render's Cloudflare guide
+   says to proxy only after that).
+2. Cloudflare → SSL/TLS: **Full (strict)** (Render serves a valid public
+   certificate; drop to Full only if strict errors). Always Use HTTPS on,
+   minimum TLS 1.2. Remove any AAAA record for the apex or `www` (Render has
+   no IPv6).
+3. Create rules 2 to 7, 9 and 11 above. They do nothing until the proxy is on.
+4. DNS: switch `hellomaal.com` and `www` to **Proxied**. Leave
+   `_domainconnect` and mail records DNS only.
+5. Run "Checks after applying" (below). Rollback: switch the two records back
+   to DNS only; traffic returns to Render direct within the 5-minute TTL.
+
+Stage 2 (after a day of clean Security Events): the origin header Transform
+rule (rule 10) and `ORIGIN_SECRET` on Render, in the order in DEPLOY.md.
+`X-Maal-Host` is harmless on Render until `APP_HOST` is set.
+
+Stage 3 is the DigitalOcean switch: the proxied records move to CNAMEs for
+`<app>.ondigitalocean.app`, the rules stay as they are.
+
 ## Checks after applying
 
 - Security Events shows no blocks on `/billing/webhook` or `/internal/*`.
