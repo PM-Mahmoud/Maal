@@ -359,3 +359,58 @@ test('a chat turn starts its data, memory and knowledge lookups together, not on
     patched.forEach(([mod, name], i) => { mod[name] = originals[i]; });
   }
 });
+
+// HEL-309: the draft streams to the chat while the fact-check runs.
+function streamedCompletion(pieces) {
+  const raw = pieces.map((p) => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: p } }] })}\n\n`).join('') + 'data: [DONE]\n\n';
+  return new Response(raw, { headers: { 'content-type': 'text/event-stream' } });
+}
+const LONG_ANSWER = 'Super is money your employer pays into a fund for your retirement. It grows over time through contributions and investment returns, and you can usually reach it from your preservation age.';
+
+test('the draft streams as draft events before the check, then the final answer follows', async () => {
+  gateway._setFetchForTests(async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.model === 'verifier') return completion('{"pass":true}');
+    assert.equal(body.stream, true);
+    return streamedCompletion(LONG_ANSWER.match(/.{1,25}/g));
+  });
+  const events = packets(await (await ask()).text());
+  const drafts = events.filter(([name]) => name === 'draft');
+  assert.ok(drafts.length >= 2, 'several draft pieces');
+  assert.equal(drafts.map(([, d]) => d.text).join(''), LONG_ANSWER);
+  const names = events.map(([name, data]) => (name === 'step' ? `${data.stage}:${data.phase}` : name));
+  assert.ok(names.indexOf('draft') > names.indexOf('drafting:start'));
+  assert.ok(names.lastIndexOf('draft') < names.indexOf('drafting:end'));
+  assert.deepEqual(events.at(-2), ['final', { reply: LONG_ANSWER, widgets: [], followUps: [], citations: [] }]);
+});
+
+test('widget directives never reach the draft', async () => {
+  const answer = 'Here is how your net worth has moved over the last few months, based on your accounts.\n```maal-widget\n{"source":"net_worth_trend"}\n```';
+  gateway._setFetchForTests(async (_url, opts) =>
+    JSON.parse(opts.body).model === 'verifier' ? completion('{"pass":true}') : streamedCompletion(answer.match(/.{1,9}/gs)));
+  const body = await (await ask()).text();
+  const drafted = packets(body).filter(([name]) => name === 'draft').map(([, d]) => d.text).join('');
+  assert.equal(drafted, 'Here is how your net worth has moved over the last few months, based on your accounts.\n');
+});
+
+test('a question about integration providers is not streamed', async () => {
+  let streamAsked = false;
+  gateway._setFetchForTests(async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.model === 'verifier') return completion('{"pass":true}');
+    streamAsked = streamAsked || body.stream === true;
+    return completion(LONG_ANSWER);
+  });
+  const body = await (await ask(undefined, 'Which bank feed provider powers your connections?')).text();
+  assert.equal(streamAsked, false);
+  assert.equal(packets(body).filter(([name]) => name === 'draft').length, 0);
+  assert.equal(packets(body).at(-2)[0], 'final');
+});
+
+test('when the check cannot finish, the stream ends in an error and no final answer', async () => {
+  gateway._setFetchForTests(async (_url, opts) =>
+    JSON.parse(opts.body).model === 'verifier' ? completion('Invalid verifier result') : streamedCompletion(LONG_ANSWER.match(/.{1,25}/g)));
+  const body = await (await ask()).text();
+  assert.doesNotMatch(body, /event: final/);
+  assert.equal(packets(body).at(-1)[0], 'error');
+});

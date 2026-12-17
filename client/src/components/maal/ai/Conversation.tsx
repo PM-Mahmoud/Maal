@@ -82,6 +82,22 @@ function Working({ progress, insight }: { progress: Progress; insight: boolean }
   );
 }
 
+/**
+ * The answer as it is written (HEL-309), shown while the fact-check runs. The
+ * checked answer replaces it; a failed check removes it.
+ */
+function DraftAnswer({ text }: { text: string }) {
+  return (
+    <div className="ai-answer ai-draft" aria-busy="true">
+      <p className="ai-draft-status" role="status">
+        <LoaderCircle className="ai-spin" aria-hidden />
+        <span>Checking figures</span>
+      </p>
+      <AnswerText text={text} />
+    </div>
+  );
+}
+
 /** Insight card at the top of a sparkle chat (Figma 379:5866). */
 export function ContextCard({ context }: { context: AiContext }) {
   return (
@@ -340,6 +356,7 @@ export function Conversation({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress>({});
+  const [draft, setDraft] = useState("");
   const [failure, setFailure] = useState<{ text: string; retry: () => void } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [insight, setInsight] = useState(false);
@@ -362,7 +379,7 @@ export function Conversation({
 
   useEffect(() => {
     const gen = ++genRef.current;
-    setMessages([]); setFailure(null); setLoadError(null); setProgress({});
+    setMessages([]); setFailure(null); setLoadError(null); setProgress({}); setDraft("");
     draftKeyRef.current = null;
     if (!threadId) { canCompose.current = true; setComposerOpen(true); setLoaded(true); setInput(""); return; }
     canCompose.current = false; setComposerOpen(false);
@@ -441,17 +458,27 @@ export function Conversation({
     if (context) setInsight(true);
     setMessages((m) => [...m, { role: "user", content: q, context: context ?? undefined }]);
     setProgress({});
+    setDraft("");
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
     toEnd();
+    let draftStarted = false;
     const res = await sendAdvisorMessage({ threadId, content: q }, {
       signal: controller.signal, history, context,
       onProgress: ({ stage, phase }) => {
         if (genRef.current === gen && !controller.signal.aborted) setProgress((p) => ({ ...p, [stage]: phase === "start" ? "active" : "done" }));
       },
+      onDraft: (d) => {
+        if (genRef.current !== gen || controller.signal.aborted) return;
+        // The first words of a draft: bring the question to the top, so the answer grows in view.
+        if (d.type === "delta" && !draftStarted) { draftStarted = true; toLastQuestion(); }
+        if (d.type === "reset") draftStarted = false;
+        setDraft((t) => (d.type === "reset" ? "" : t + d.text));
+      },
     });
     if (genRef.current !== gen) return;
+    setDraft("");
     setBusy(false);
     abortRef.current = null;
     if (res.aborted) {
@@ -489,7 +516,7 @@ export function Conversation({
             ? <div key={m.id ?? `u${i}`} data-q><ContextCard context={m.context} /></div>
             : <div key={m.id ?? `u${i}`} className="ai-q" data-q><p>{m.content}</p></div>)
           : <Answer key={m.id ?? `a${i}`} threadId={threadId ?? ""} msg={m} last={i === lastAnswer} busy={busy || limit.reached} onAsk={(q) => submit(q)} />)}
-        {busy && threadId && <Working progress={progress} insight={insight} />}
+        {busy && threadId && (draft.trim() ? <DraftAnswer text={draft} /> : <Working progress={progress} insight={insight} />)}
         {failure && <ErrorCard text={failure.text} onRetry={failure.retry} />}
         {limit.reached && loaded && <LimitCard />}
         <div ref={endRef} />

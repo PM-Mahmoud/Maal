@@ -15,7 +15,8 @@
 const { safeError } = require('../lib/safe-log');
 const gateway = require('./gateway');
 const { buildConstantsPrompt } = require('../lib/au-constants');
-const { guardProviderPrivacy } = require('../lib/advisor-provider-privacy');
+const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-provider-privacy');
+const { createDraftStream } = require('../lib/advisor-draft-stream');
 const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
 
 function hasAdvisor() {
@@ -279,7 +280,7 @@ async function runChat(user, profile, maal, messages, docs, extra, systemExtra, 
   }
 }
 
-async function runChatUnfiltered(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, requireVerification, calculators, knowledge } = {}) {
+async function runChatUnfiltered(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, onDraft, requireVerification, calculators, knowledge } = {}) {
   signal?.throwIfAborted();
   if (requireVerification && !gateway.hasRole('verifier')) throw new Error('Advisor verifier unavailable');
   // RAG: knowledge chunks for the latest user message. The route starts this
@@ -295,21 +296,31 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   ];
   onStep?.('checking_constants', 'end');
   const opts = { maxTokens: 700, temperature: 0.6, signal, requireVerification };
+  // Web chat (HEL-309): show the draft while it is written and checked. Not
+  // for questions about integration providers: their guard needs the whole
+  // reply before anything is shown.
+  const lastUserText = messages.filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '')).join('\n');
+  const draftStream = onDraft && !asksAboutProvider(lastUserText)
+    ? createDraftStream({ emit: onDraft, systemPrompt: promptMessages[0].content })
+    : null;
+  const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
   onStep?.('drafting', 'start');
   let initial;
   try {
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, tools: calculators?.definitions });
+    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, tools: calculators?.definitions });
   } catch (error) {
     signal?.throwIfAborted();
     if (!calculators) throw error;
     console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
     promptMessages[0].content += '\nThe calculator function is unavailable. Explain the limitation and do not estimate figures manually.';
-    initial = await gateway.completeAs('reasoner', promptMessages, opts);
+    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts });
   }
   signal?.throwIfAborted();
   let draft = typeof initial === 'string' ? initial : initial.text;
   let calculatedWidgets = [];
   if (calculators && initial?.toolCalls?.length) {
+    // Text written before a calculator call is a lead-in, not the answer.
+    draftStream?.reset();
     const result = await runCalculatorCalls(initial.toolCalls, { ...calculators, signal });
     if (result.calls.length) {
       calculatedWidgets = result.widgets;
@@ -318,11 +329,12 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
         ...promptMessages,
         { role: 'assistant', content: draft || null, tool_calls: result.calls },
         ...result.replies,
-      ], opts);
+      ], { ...opts, ...streamOpts });
     }
   }
   signal?.throwIfAborted();
   if (!draft && calculators) draft = 'I couldn’t run that calculation. Please check the inputs and try again.';
+  draftStream?.finish();
   onStep?.('drafting', 'end');
   // Verify-and-revise pass (blocking, one revision round, ships regardless).
   // Checks math, AU constants, and claims-vs-user-data — never style.

@@ -354,3 +354,8 @@ html[data-privacy="on"] .ai-context-note .mh-amount { filter: blur(6px); }
 @media print { .ai-drawer, .ai-toasts, .ai-composer-dock, .ai-page-list { display: none !important; } }
 .ai [data-q] { scroll-margin-top: 12px; }
 @media (max-width: 899.98px) { .ai-page [data-q] { scroll-margin-top: 80px; } }
+
+/* Draft answer while the figures are checked (HEL-309) */
+.ai-draft-status { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--mh-muted); }
+.ai-draft-status svg { width: 16px; height: 16px; stroke-width: 1.75; color: var(--mh-accent); flex-shrink: 0; }
+.ai-draft .ai-md { color: var(--mh-muted); }

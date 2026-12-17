@@ -131,16 +131,130 @@ const DEFAULT_TIMEOUT_MS = Number(process.env.GATEWAY_TIMEOUT_MS) || 60000;
 
 // fetch with a bounded abort timeout, so a hung provider socket can never wedge
 // a request forever (and lets completeAs move on to the next candidate).
-async function fetchWithTimeout(url, init, timeoutMs, signal) {
+// `consume`, when given, reads the response inside the same time budget, so a
+// streamed body that stalls is cut off too, not only a slow first byte.
+async function fetchWithTimeout(url, init, timeoutMs, signal, consume) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs || DEFAULT_TIMEOUT_MS);
   try {
     signal?.throwIfAborted();
     const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-    return await doFetch(url, Object.assign({}, init, { signal: combined }));
+    const res = await doFetch(url, Object.assign({}, init, { signal: combined }));
+    return consume ? await consume(res) : res;
   } finally {
     clearTimeout(timer);
   }
+}
+
+// ─── Streaming (HEL-309) ──────────────────────────────────────────────────────
+// opts.onText(delta) asks for the answer text as it is written, so the web
+// chat can show the draft while the fact-check runs. The full result is still
+// returned at the end, shaped exactly like the non-streamed one. A provider
+// that answers with plain JSON instead of an event stream still works.
+
+function isEventStream(res) {
+  return /text\/event-stream/i.test(String(res.headers?.get?.('content-type') || ''));
+}
+
+// Calls onEvent(eventName, data) for each server-sent event in the body.
+async function readServerEvents(res, onEvent) {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const handle = (block) => {
+    let name = '';
+    const data = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) name = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    }
+    if (data.length) onEvent(name, data.join('\n'));
+  };
+  for await (const chunk of res.body) {
+    buffer += typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
+    let sep;
+    while ((sep = /\r?\n\r?\n/.exec(buffer))) {
+      const block = buffer.slice(0, sep.index);
+      buffer = buffer.slice(sep.index + sep[0].length);
+      handle(block);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) handle(buffer);
+}
+
+// Rebuilds a Chat Completions response from its stream chunks.
+async function readOpenAIStream(res, onText) {
+  let content = '';
+  let finishReason = null;
+  const calls = [];
+  await readServerEvents(res, (_name, data) => {
+    if (data.trim() === '[DONE]') return;
+    const chunk = JSON.parse(data);
+    if (chunk.error) throw new Error('LLM provider stream error: ' + String(chunk.error.message || chunk.error.type || '').slice(0, 200));
+    const choice = chunk.choices?.[0];
+    if (!choice) return; // Azure sends filter results in a choice-less chunk
+    if (choice.finish_reason) finishReason = choice.finish_reason;
+    const delta = choice.delta || {};
+    if (typeof delta.content === 'string' && delta.content) {
+      content += delta.content;
+      onText(delta.content);
+    }
+    for (const part of delta.tool_calls || []) {
+      const i = Number.isInteger(part.index) ? part.index : calls.length;
+      const call = calls[i] || (calls[i] = { id: '', type: 'function', function: { name: '', arguments: '' } });
+      if (part.id) call.id = part.id;
+      if (part.function?.name) call.function.name += part.function.name;
+      if (part.function?.arguments) call.function.arguments += part.function.arguments;
+    }
+  });
+  const message = { content };
+  const toolCalls = calls.filter(Boolean);
+  if (toolCalls.length) message.tool_calls = toolCalls;
+  return { choices: [{ message, finish_reason: finishReason }] };
+}
+
+// Rebuilds a Messages API response from its stream events.
+async function readAnthropicStream(res, onText) {
+  const blocks = [];
+  let stopReason = null;
+  await readServerEvents(res, (_name, data) => {
+    const event = JSON.parse(data);
+    if (event.type === 'error') {
+      const err = new Error('Anthropic stream error');
+      err.providerErrorType = String(event.error?.type || 'error').slice(0, 60);
+      throw err;
+    }
+    if (event.type === 'content_block_start') {
+      blocks[event.index] = Object.assign({}, event.content_block, { partialJson: '' });
+    } else if (event.type === 'content_block_delta') {
+      const block = blocks[event.index];
+      if (!block) return;
+      if (event.delta?.type === 'text_delta') {
+        block.text = (block.text || '') + event.delta.text;
+        if (event.delta.text) onText(event.delta.text);
+      } else if (event.delta?.type === 'input_json_delta') {
+        block.partialJson += event.delta.partial_json || '';
+      }
+    } else if (event.type === 'content_block_stop') {
+      const block = blocks[event.index];
+      if (block && block.type === 'tool_use' && block.partialJson) {
+        try { block.input = JSON.parse(block.partialJson); } catch { block.input = {}; }
+      }
+    } else if (event.type === 'message_delta') {
+      if (event.delta?.stop_reason) stopReason = event.delta.stop_reason;
+    }
+  });
+  return { content: blocks.filter(Boolean).map(({ partialJson, ...block }) => block), stop_reason: stopReason };
+}
+
+// Reads a successful response: the event stream when one was asked for and
+// sent, the JSON body otherwise. An error response is handed back unread.
+function readBody(onText, readStream) {
+  return async (res) => {
+    if (!res.ok) return { res };
+    if (onText && isEventStream(res)) return { res, json: await readStream(res, onText) };
+    return { res, json: await res.json() };
+  };
 }
 
 function openAITools(definitions) {
@@ -189,18 +303,18 @@ async function azureComplete(cfg, messages, opts) {
   const body = azureBody(cfg, messages, opts);
   const reasoningEnabled = !!body.reasoning_effort;
   if (cfg.useV1) body.model = cfg.model; // v1 routes by model name
-  const res = await fetchWithTimeout(cfg.url, {
+  if (opts.onText) body.stream = true;
+  const { res, json } = await fetchWithTimeout(cfg.url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'api-key': cfg.apiKey },
     body: JSON.stringify(body),
-  }, opts.timeoutMs, opts.signal);
+  }, opts.timeoutMs, opts.signal, readBody(opts.onText, readOpenAIStream));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     const err = new Error('Azure OpenAI ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
     if (res.status === 400 && CONTENT_FILTER_DETAIL.test(detail)) err.code = 'content_filter';
     throw err;
   }
-  const json = await res.json();
   if (json.choices?.[0]?.finish_reason === 'content_filter' && !json.choices[0].message?.content) {
     throw contentFilterError(cfg.label);
   }
@@ -229,16 +343,15 @@ function contentFilterError(label) {
 
 async function openaiCompatComplete(cfg, messages, opts) {
   if (!cfg.model) throw new Error('gateway proxy (GATEWAY_BASE_URL) is configured but no model is set for this role — set GATEWAY_MODEL or GATEWAY_MODEL_<ROLE>');
-  const res = await fetchWithTimeout(cfg.baseURL + '/chat/completions', {
+  const { res, json } = await fetchWithTimeout(cfg.baseURL + '/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.apiKey },
-    body: JSON.stringify({ model: cfg.model, messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools) }),
-  }, opts.timeoutMs, opts.signal);
+    body: JSON.stringify({ model: cfg.model, messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools), ...(opts.onText ? { stream: true } : {}) }),
+  }, opts.timeoutMs, opts.signal, readBody(opts.onText, readOpenAIStream));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     throw new Error('LLM provider ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
   }
-  const json = await res.json();
   return openAIResult(json, opts.tools);
 }
 
@@ -303,7 +416,7 @@ async function anthropicComplete(cfg, messages, opts) {
   // Anthropic Messages API: system prompt is a top-level field.
   const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
   const effort = cfg.reasoner ? cfg.effort : opts.effort;
-  const res = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
+  const { res, json } = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -321,8 +434,9 @@ async function anthropicComplete(cfg, messages, opts) {
       ...(system ? { system } : {}),
       ...(cfg.reasoner ? anthropicTools(opts.tools) : {}),
       messages: anthropicTurns(messages),
+      ...(opts.onText ? { stream: true } : {}),
     }),
-  }, opts.timeoutMs, opts.signal);
+  }, opts.timeoutMs, opts.signal, readBody(opts.onText, readAnthropicStream));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     const err = new Error('Anthropic ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
@@ -331,7 +445,6 @@ async function anthropicComplete(cfg, messages, opts) {
     try { err.providerErrorType = String(JSON.parse(detail).error.type).slice(0, 60); } catch { /* not JSON */ }
     throw err;
   }
-  const json = await res.json();
   // A safety decline is a refusal, not an outage: same handling as Azure's filter.
   if (json.stop_reason === 'refusal') throw contentFilterError(cfg.label);
   // Join the `text` blocks — with thinking on, the first block can be a
@@ -376,6 +489,17 @@ async function completeAs(role, messages, opts) {
     effort: opts?.effort,
     temperature: opts && opts.temperature != null ? opts.temperature : 0.6,
   };
+  // Streaming: when a provider fails part way, opts.onTextReset() tells the
+  // caller to drop what it was sent before the next provider starts again.
+  let streamed = false;
+  if (typeof opts?.onText === 'function') {
+    base.onText = (delta) => { streamed = true; opts.onText(delta); };
+  }
+  const resetStream = () => {
+    if (!streamed) return;
+    streamed = false;
+    opts?.onTextReset?.();
+  };
   let lastErr;
   for (let i = 0; i < candidates.length; i++) {
     const remaining = deadline - Date.now();
@@ -384,6 +508,7 @@ async function completeAs(role, messages, opts) {
       return await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining }));
     } catch (e) {
       opts?.signal?.throwIfAborted();
+      resetStream();
       if (e && e.code === 'content_filter') throw e; // a refusal: another provider must not bypass it
       lastErr = e;
       if (i < candidates.length - 1) {
