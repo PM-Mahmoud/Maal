@@ -10,8 +10,8 @@
 // cookies, query strings, user details, local variables, console breadcrumbs
 // and any extra field whose name suggests money or a person, and it rewrites
 // what text is left: emails, dollar amounts, decimals, any run of 4+ digits
-// (account, card, BSB, TFN, phone, balance) and Postgres "Key (x)=(value)"
-// details. Long text is removed, because a long string in an error is
+// (account, card, BSB, TFN, phone, balance), quoted values and Postgres
+// "Key (x)=(value)" details. Long text is removed, because a long string in an error is
 // usually someone's words (an advisor message or a document).
 //
 // Best effort: a regex cannot find people's names, which is why bodies and
@@ -41,6 +41,15 @@ const SCRUB_MAX_TEXT = 300;
 
 const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,253}\.[A-Z]{2,63}/gi;
 const PG_DETAIL = /=\([^)]*\)/g;
+// Quoted text in an error is often a value from the request ("invalid input
+// syntax for type uuid: "Fatima Khan"", a JSON parse error quoting the body).
+// Double-quoted and backtick text always goes. Single-quoted text stays only
+// when it looks like a code name ("reading 'balance'"); a single word that is
+// someone's name in single quotes cannot be told apart and stays.
+// Greedy within a line: quotes inside quotes (a JSON body) go as one.
+const DOUBLE_QUOTED = /"[^\n]{0,2000}"|`[^\n]{0,2000}`/g;
+const SINGLE_QUOTED = /'([^'\n]{1,2000})'/g;
+const CODE_NAME = /^[A-Za-z_$][\w$.\-/]{0,60}$/;
 const URL_QUERY = /(\bhttps?:\/\/[^\s?#"'<>]*|(?:^|\s)\/[^\s?#"'<>]*)\?[^\s#"'<>]*/g;
 const MONEY = /(?:A?\$|AUD\s?)\s?-?\d[\d,]*(?:\.\d+)?/gi;
 const DECIMAL = /\b\d+[.,]\d+(?:[.,]\d+)*\b/g;
@@ -56,6 +65,10 @@ const SAFE_CONTEXTS = new Set(['os', 'runtime', 'app', 'device', 'browser', 'cul
 const PLATFORM_KEY = /^(?:name|version|type|family|model|arch|kernel_version|build|app_start_time|app_memory|timezone|locale|trace_id|span_id|parent_span_id|op|status|origin)$/;
 const SAFE_BREADCRUMBS = new Set(['navigation', 'http', 'fetch', 'xhr']);
 
+function quotedLiteral(match, inner) {
+  return CODE_NAME.test(inner) && !/\d{4}/.test(inner) ? match : "'[text]'";
+}
+
 /** Error text with identifiers, amounts and long runs of digits replaced. */
 function scrubText(text) {
   if (typeof text !== 'string' || !text) return text;
@@ -63,6 +76,8 @@ function scrubText(text) {
   out = out
     .replace(EMAIL, '[email]')
     .replace(PG_DETAIL, '=([redacted])')
+    .replace(DOUBLE_QUOTED, '"[text]"')
+    .replace(SINGLE_QUOTED, quotedLiteral)
     .replace(URL_QUERY, '$1?[query]')
     .replace(MONEY, '[amount]')
     .replace(DECIMAL, '[number]')
@@ -126,7 +141,8 @@ function scrubException(ex) {
     out.stacktrace = {
       ...ex.stacktrace,
       frames: ex.stacktrace.frames.map((frame) => {
-        const { vars, ...rest } = frame;
+        // Never variables or source lines, whatever the SDK settings say.
+        const { vars, pre_context, context_line, post_context, ...rest } = frame;
         return rest;
       }),
     };

@@ -38,6 +38,7 @@ function sampleEvent() {
         stacktrace: {
           frames: [{
             filename: '/app/routes/api.js', function: 'handler', lineno: 120, colno: 5,
+            context_line: "const note = 'Fatima Rahman';",
             vars: { password: 'hunter2', balance: 98765.43, body: CHAT },
           }],
         },
@@ -98,6 +99,14 @@ test('scrubText removes emails, amounts, account-like numbers and Postgres value
   assert.match(out, /=\(\[redacted\]\)/);
 });
 
+test('scrubText removes quoted values that came from a request', () => {
+  assert.equal(scrubText('invalid input syntax for type uuid: "Fatima Khan"'), 'invalid input syntax for type uuid: "[text]"');
+  const json = scrubText('Unexpected token \'F\', "{"balance": Fatima 12" is not valid JSON');
+  for (const leak of ['Fatima', 'balance', '12']) assert.ok(!json.includes(leak), `leaked ${leak}: ${json}`);
+  assert.equal(scrubText("value 'Omar Rahman' is too long"), "value '[text]' is too long");
+  assert.equal(scrubText('template `hi Fatima`'), 'template "[text]"');
+});
+
 test('scrubText keeps the code facts that make an error useful', () => {
   assert.equal(scrubText("Cannot read properties of undefined (reading 'balance')"), "Cannot read properties of undefined (reading 'balance')");
   assert.equal(scrubText('Request failed with status code 502'), 'Request failed with status code 502');
@@ -133,6 +142,7 @@ test('scrubEvent removes user, request data, variables and chat text', () => {
   assert.deepEqual(out.request, { method: 'POST', url: 'https://hellomaal.com/api/v1/advisor/message' });
   assert.equal(out.transaction, 'POST /api/v1/goals/[number]');
   assert.equal(out.exception.values[0].stacktrace.frames[0].vars, undefined);
+  assert.equal(out.exception.values[0].stacktrace.frames[0].context_line, undefined);
   assert.equal(out.exception.values[0].stacktrace.frames[0].lineno, 120);
   assert.equal(out.exception.values[0].stacktrace.frames[0].filename, '/app/routes/api.js');
 });

@@ -467,7 +467,7 @@ app.use('*', (req, res, next) => {
 // or thrown in a synchronous route handler.
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
-  monitoring.captureRequestError(err, req);
+  monitoring.captureRequestError(err, req); // skips 4xx errors such as bad JSON
   if (res.headersSent) return next(err);
   res.status(500).render('error', { layout: false });
 });

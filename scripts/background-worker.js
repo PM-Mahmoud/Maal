@@ -17,6 +17,8 @@ const worker = createBackgroundWorker({
     bankfeed_a_import: bankfeedAImportHandler,
     bankfeed_b_import: bankfeedBImportHandler,
   },
+  // A failed job is retried or parked, not a crash: report it as an error.
+  onJobError: (error, job) => monitoring.captureException(error, { tags: { job_type: String(job.job_type || 'unknown') } }),
 });
 
 let stopping = false;

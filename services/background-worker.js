@@ -5,6 +5,8 @@ function createBackgroundWorker({
   queues = ['default'],
   leaseSeconds = 60,
   heartbeatIntervalMs = Math.max(1000, Math.floor((leaseSeconds * 1000) / 3)),
+  // Called with (error, job) when a job fails; e.g. error monitoring.
+  onJobError = null,
 }) {
   if (!workerId) throw new Error('Background worker requires a stable workerId');
 
@@ -58,6 +60,9 @@ function createBackgroundWorker({
       }
       if (error.code === 'JOB_LEASE_LOST') {
         return { status: 'lease_lost', jobId: job.id, error: error.message };
+      }
+      if (onJobError) {
+        try { onJobError(error, job); } catch { /* reporting never fails a job twice */ }
       }
       let failed;
       try {

@@ -12,11 +12,11 @@ replaced `sendDefaultPii` in Sentry SDK v11) is switched off in full.
 
 | Sent | Never sent |
 | --- | --- |
-| Error type and message, with emails, dollar amounts, decimals, runs of 4+ digits and Postgres `Key (x)=(value)` details replaced | Request bodies, headers, cookies and query strings |
+| Error type and message, with emails, dollar amounts, decimals, runs of 4+ digits, quoted values and Postgres `Key (x)=(value)` details replaced | Request bodies, headers, cookies and query strings |
 | Stack frames: file, function, line | Local variables and source lines |
 | Route pattern (`POST /api/v1/goals/:id`), HTTP method, status | User id, name, email or IP address |
 | Release (commit), environment, `service` (web, worker, browser), `phase` (startup, running) | Console breadcrumbs, click breadcrumbs, advisor chat text |
-| OS, runtime and browser name and version | Extra fields named like money or a person (amount, balance, account, name, email, message, …) |
+| OS, runtime and browser name and version (the browser's user agent, for release health) | Extra fields named like money or a person (amount, balance, account, name, email, message, …) |
 
 Long text in an error (over 300 characters) is dropped, apart from a short
 label before the first colon, because it is usually someone's words. A regex
@@ -29,7 +29,9 @@ Which errors are reported:
 - crashes and unhandled rejections in the web server and the worker, including
   a crash while the app loads (tagged `phase:startup`), sent before the process
   exits;
-- errors that reach the Express error handler;
+- errors that reach the Express error handler, except 4xx errors such as
+  malformed JSON (their message can quote the request body);
+- a failed background job (bank-feed imports), tagged with its job type;
 - an error a route catches and logs with `safeError()`, when that request ends
   in a 5xx. A 4xx is never reported;
 - errors in the React app (window errors and errors React catches).

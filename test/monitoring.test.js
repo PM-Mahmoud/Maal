@@ -15,7 +15,7 @@ const { spawn } = require('child_process');
 const express = require('express');
 
 const ROOT = path.join(__dirname, '..');
-const PII = ['fatima', 'Fatima', '5,000', '5000', '062-000', '12345678', 'hunter2', 'Should I'];
+const PII = ['fatima', 'Fatima', 'balance": ', '5,000', '5000', '062-000', '12345678', 'hunter2', 'Should I'];
 
 function fakeIngest() {
   const events = [];
@@ -147,6 +147,40 @@ test('a crash while the app loads is reported before the process exits', async (
   }
 });
 
+test('a crash after start-up is reported once, as phase=running, without raw text in the log', async () => {
+  const ingest = await fakeIngest();
+  try {
+    const script = `
+      const m = require('./lib/monitoring');
+      m.init({ service: 'web' });
+      m.installProcessHandlers();
+      m.markReady();
+      setTimeout(() => { Promise.reject(new Error('rejected for fatima@example.com')); }, 10);
+      setTimeout(() => { throw new Error('later crash for fatima@example.com'); }, 300);
+    `;
+    const child = spawn(process.execPath, ['-e', script], {
+      cwd: ROOT,
+      env: { PATH: process.env.PATH, SENTRY_DSN: ingest.dsn, NODE_ENV: 'production' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { out += d; });
+    const code = await new Promise((r) => child.on('exit', r));
+    assert.equal(code, 1, out);
+    assert.equal(ingest.events.length, 2, `expected 2 reports, got ${ingest.events.length}`);
+    const kinds = ingest.events.map((e) => e.event.tags.kind).sort();
+    assert.deepEqual(kinds, ['uncaughtException', 'unhandledRejection']);
+    for (const { raw, event } of ingest.events) {
+      assert.equal(event.tags.phase, 'running');
+      assertNoPii(raw);
+    }
+    assert.ok(!out.includes('fatima'), `raw error text in the log: ${out}`);
+  } finally {
+    await ingest.close();
+  }
+});
+
 test('a caught error that ends a request in a 5xx is reported under its route; a 4xx is not', async () => {
   const ingest = await fakeIngest();
   const m = require('../lib/monitoring');
@@ -171,6 +205,11 @@ test('a caught error that ends a request in a 5xx is reported under its route; a
     try { throw new Error('not found'); } catch (e) { safeError(e); res.status(404).end(); }
   });
   app.use('/api/v1', router);
+  app.use((err, req, res, next) => { // the shape of server.js's global handler
+    safeError(err);
+    m.captureRequestError(err, req);
+    res.status(500).end();
+  });
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const error = console.error;
@@ -178,6 +217,8 @@ test('a caught error that ends a request in a 5xx is reported under its route; a
   try {
     const got = ingest.next();
     await fetch(`${base}/api/v1/missing`);
+    // Malformed JSON: the parser's message quotes the body. A 4xx, never reported.
+    await fetch(`${base}/api/v1/goals/1`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"balance": Fatima 12' });
     const res = await fetch(`${base}/api/v1/goals/987654?email=fatima@example.com`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie: 'hm.sid=hunter2' },
@@ -186,7 +227,7 @@ test('a caught error that ends a request in a 5xx is reported under its route; a
     assert.equal(res.status, 500);
     await Promise.race([got, new Promise((_, no) => setTimeout(() => no(new Error('no report within 5s')), 5000))]);
     await m.flush(2000);
-    assert.equal(ingest.events.length, 1, 'the 404 must not be reported');
+    assert.equal(ingest.events.length, 1, 'the 404 and the bad JSON must not be reported');
     const { raw, event } = ingest.events[0];
     assert.equal(event.transaction, 'POST /api/v1/goals/:id');
     assert.equal(event.tags.status, '500');
