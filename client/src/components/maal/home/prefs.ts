@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
+import { setAmountsHidden } from "../../../../../shared/privacy-amounts.mjs";
 
 /**
  * Small persisted Home preferences (per browser, via localStorage):
  *   - privacy mode   `maal-privacy` = "on" — same key and `html[data-privacy="on"]`
  *     attribute the EJS dashboard used, so the concept carries across. Amounts
- *     marked `.mh-amount` are blurred app-wide by home.css while it's on.
+ *     marked `.mh-amount` are blurred app-wide by home.css while it's on, and
+ *     named "Hidden" for screen readers by shared/privacy-amounts.mjs.
  *   - graph hidden   `maal.home.graphHidden` = "1"
  *   - account filter `maal.home.accountFilter` = JSON string[] of account ids
  *     (absent = all accounts).
@@ -40,6 +42,7 @@ function applyPrivacyAttr(on: boolean) {
   if (typeof document === "undefined") return;
   if (on) document.documentElement.setAttribute("data-privacy", "on");
   else document.documentElement.removeAttribute("data-privacy");
+  setAmountsHidden(on);
 }
 
 export function initPrivacy() {
