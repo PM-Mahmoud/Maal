@@ -9,7 +9,7 @@ const KEY_A = 'a'.repeat(40);
 const KEY_B = 'b'.repeat(40);
 const saved = { ...process.env };
 function env(vars) {
-  for (const k of ['VAULT_ENCRYPTION_KEY', 'VAULT_ENCRYPTION_KEY_PREVIOUS', 'NODE_ENV']) delete process.env[k];
+  for (const k of ['VAULT_ENCRYPTION_KEY', 'VAULT_ENCRYPTION_KEY_PREVIOUS', 'VAULT_REQUIRE_ENCRYPTED', 'NODE_ENV']) delete process.env[k];
   Object.assign(process.env, vars);
 }
 test.after(() => { process.env = saved; });
@@ -150,7 +150,7 @@ test('encrypt-vault-objects: dry run changes nothing; apply seals plain and old-
 
   const before = new Map(objects);
   const dry = await run({ objects: list, store, apply: false });
-  assert.deepEqual(dry, { objects: 3, alreadyCurrent: 1, toEncrypt: 2, encrypted: 0, failed: 0 });
+  assert.deepEqual(dry, { objects: 3, alreadyCurrent: 1, toEncrypt: 2, encrypted: 0, skippedDeleted: 0, failed: 0 });
   assert.deepEqual(objects, before);
 
   const done = await run({ objects: list, store, apply: true });
@@ -160,4 +160,43 @@ test('encrypt-vault-objects: dry run changes nothing; apply seals plain and old-
     assert.equal(vc.needsRotation(objects.get(key)), false);
     assert.deepEqual(vc.decrypt(objects.get(key), key), plain);
   }
+});
+
+test('VAULT_REQUIRE_ENCRYPTED refuses plain objects (no swapped-in files)', () => {
+  env({ VAULT_ENCRYPTION_KEY: KEY_A, VAULT_REQUIRE_ENCRYPTED: '1' });
+  assert.throws(() => vc.decrypt(plain, STORAGE_KEY), /not encrypted/);
+  assert.deepEqual(vc.decrypt(vc.encrypt(plain, STORAGE_KEY), STORAGE_KEY), plain);
+});
+
+test('encrypt-vault-objects: an object it cannot open is left untouched', async () => {
+  const { run } = require('../scripts/encrypt-vault-objects');
+  env({ VAULT_ENCRYPTION_KEY: 'c'.repeat(40) });
+  const unknown = vc.encrypt(plain, 'vault/1/x');
+  const objects = new Map([['vault/1/x', unknown]]);
+  env({ VAULT_ENCRYPTION_KEY: KEY_A });
+  const store = { getObject: async (k) => objects.get(k), putObject: async (k, b) => { objects.set(k, b); } };
+  const done = await run({ objects: [{ key: 'vault/1/x' }], store, apply: true });
+  assert.equal(done.failed, 1);
+  assert.equal(objects.get('vault/1/x'), unknown, 'same bytes, not rewritten');
+});
+
+test('encrypt-vault-objects: a file deleted mid-run is not written back', async () => {
+  const { run } = require('../scripts/encrypt-vault-objects');
+  env({ VAULT_ENCRYPTION_KEY: KEY_A });
+  const objects = new Map([['vault/1/gone', plain]]);
+  let puts = 0;
+  const store = { getObject: async (k) => objects.get(k), putObject: async () => { puts += 1; } };
+  const done = await run({ objects: [{ key: 'vault/1/gone' }], store, apply: true, stillExists: async () => false });
+  assert.equal(done.skippedDeleted, 1);
+  assert.equal(puts, 0);
+});
+
+test('readContent: shared (collaboration) downloads decrypt object-storage files', async () => {
+  env({ VAULT_ENCRYPTION_KEY: KEY_A });
+  const { vault, objects, restore } = loadVaultWithStubs();
+  try {
+    objects.set('vault/9/k', vc.encrypt(plain, 'vault/9/k'));
+    assert.deepEqual(await vault.readContent({ storage_key: 'vault/9/k', content: null }), plain);
+    assert.deepEqual(await vault.readContent({ storage_key: null, content: plain }), plain);
+  } finally { restore(); }
 });

@@ -40,8 +40,13 @@ function derive(secret) {
   return _derived.get(secret);
 }
 
+const _warned = new Set();
 function secretFrom(name) {
   const s = (process.env[name] || '').trim();
+  if (s && s.length < MIN_SECRET_LEN && !_warned.has(name)) {
+    _warned.add(name);
+    console.error(`[vault-crypto] ${name} is set but shorter than ${MIN_SECRET_LEN} characters: ignored`);
+  }
   return s.length >= MIN_SECRET_LEN ? s : '';
 }
 
@@ -84,9 +89,19 @@ function encrypt(plaintext, storageKey) {
   return Buffer.concat([MAGIC, id, iv, cipher.getAuthTag(), ciphertext]);
 }
 
+// Once every object is encrypted (the script reports toEncrypt: 0), set
+// VAULT_REQUIRE_ENCRYPTED=1 so plain bytes are refused: otherwise someone with a
+// leaked bucket token could swap a member's file for one of their own.
+function plainAllowed() {
+  return !/^(1|true|yes)$/i.test((process.env.VAULT_REQUIRE_ENCRYPTED || '').trim());
+}
+
 // Plain (pre-HEL-311) objects pass through unchanged so older uploads still open.
-function decrypt(buffer, storageKey) {
-  if (!isEncrypted(buffer)) return buffer;
+function decrypt(buffer, storageKey, { allowPlain = plainAllowed() } = {}) {
+  if (!isEncrypted(buffer)) {
+    if (!allowPlain) throw new Error('Vault object is not encrypted and VAULT_REQUIRE_ENCRYPTED is set');
+    return buffer;
+  }
   let at = MAGIC.length;
   const id = buffer.subarray(at, at += KEY_ID_LEN);
   const iv = buffer.subarray(at, at += IV_LEN);

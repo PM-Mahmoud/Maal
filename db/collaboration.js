@@ -539,7 +539,7 @@ async function unlinkDocument(userId, documentId) {
 async function getSharedDocument(ownerUserId, documentId) {
   return (await pool.query(
     `SELECT d.id,d.tax_year,d.document_type,d.entity_type,d.entity_id,d.created_at,
-            v.filename,v.mime,v.content
+            v.filename,v.mime,v.content,v.storage_key
        FROM supporting_documents d
        JOIN vault_files v ON v.id = d.vault_file_id AND v.user_id = d.user_id
       WHERE d.id = $1 AND d.user_id = $2`,

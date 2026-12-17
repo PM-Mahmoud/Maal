@@ -130,11 +130,14 @@ async function getFile(id, userId) {
   );
   const row = r.rows[0];
   if (!row) return null;
-  if (row.storage_key) {
-    const content = vaultCrypto.decrypt(await storage.getObject(row.storage_key), row.storage_key);
-    return { filename: row.filename, mime: row.mime, content };
-  }
-  return { filename: row.filename, mime: row.mime, content: row.content };
+  return { filename: row.filename, mime: row.mime, content: await readContent(row) };
+}
+
+// Bytes of a vault_files row ({ content, storage_key }), from bytea or object
+// storage, decrypted. Shared with the collaboration download (HEL-311).
+async function readContent(row) {
+  if (!row.storage_key) return row.content;
+  return vaultCrypto.decrypt(await storage.getObject(row.storage_key), row.storage_key);
 }
 
 // Extracted text for one document (used by the "Extract figures" flow).
@@ -265,4 +268,4 @@ async function usedBytes(userId) {
   return Number(r.rows[0].used) || 0;
 }
 
-module.exports = { listFolders, createFolder, renameFolder, deleteFolder, updateFile, usedBytes, VaultFolderNameTaken, addFile, listFiles, getFile, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };
+module.exports = { listFolders, createFolder, renameFolder, deleteFolder, updateFile, usedBytes, VaultFolderNameTaken, addFile, listFiles, getFile, readContent, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };

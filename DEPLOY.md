@@ -152,6 +152,7 @@ Vault to S3-compatible object storage (Cloudflare R2 recommended — zero egress
 | `STORAGE_REGION` | `auto` | Optional, defaults to `auto`. Set the actual region for AWS S3. |
 | `VAULT_ENCRYPTION_KEY` | *(32+ random characters, e.g. `openssl rand -base64 32`)* | **Required in production** (HEL-311). Files are encrypted in the app (AES-256-GCM) before upload, so the bucket only holds ciphertext. Without it, production refuses Vault uploads rather than store them in the clear. Keep a copy in the password manager: lose it and the files can't be opened. |
 | `VAULT_ENCRYPTION_KEY_PREVIOUS` | *(the old key)* | Only while rotating: lets files written under the old key still open. |
+| `VAULT_REQUIRE_ENCRYPTED` | `1` | Set once `scripts/encrypt-vault-objects.js` reports `toEncrypt: 0`. Plain objects are then refused, so a leaked bucket token can't swap a member's file for another. |
 
 Notes:
 - **Encryption and rotation.** `GET /internal/health` reports `vaultEncryption`.
