@@ -6,11 +6,14 @@
 const pool = require('./pool');
 
 /**
- * Add an email to the waitlist (or refresh an existing entry's consent/name).
+ * Add an email to the waitlist (or refresh an existing unconfirmed entry).
  * Returns { inserted, confirmed }: inserted is true if the row is new, confirmed
  * is true if the address's owner has already clicked their confirm link.
- * An existing entry keeps its original source and status; consent is only
- * ever upgraded (false → true), never silently withdrawn by a re-signup.
+ * An existing entry keeps its original source, status and consent.
+ *
+ * This never records consent: anyone can type any address into a public form,
+ * so a ticked box proves nothing about the mailbox. consent_contact and
+ * consent_at are set only by confirmByTokenHash, when the owner confirms.
  *
  * Double opt-in: pass confirmTokenHash (sha256 of the emailed token, never the
  * token itself) and confirmExpiresAt. They are stored only while the row is
@@ -20,16 +23,14 @@ const pool = require('./pool');
  */
 async function saveWaitlistEmail(email, opts = {}) {
   const {
-    name = null, consent = false, source = 'website', score = null,
+    name = null, source = 'website', score = null,
     confirmTokenHash = null, confirmExpiresAt = null,
   } = opts;
   const result = await pool.query(
-    `INSERT INTO waitlist_emails (email, name, consent_contact, consent_at, source, score, confirm_token_hash, confirm_expires_at)
-     VALUES ($1, $2, $3, CASE WHEN $3 THEN NOW() END, $4, $5, $6, $7)
+    `INSERT INTO waitlist_emails (email, name, source, score, confirm_token_hash, confirm_expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (LOWER(email)) DO UPDATE SET
        name            = COALESCE(waitlist_emails.name, EXCLUDED.name),
-       consent_contact = waitlist_emails.consent_contact OR EXCLUDED.consent_contact,
-       consent_at      = COALESCE(waitlist_emails.consent_at, EXCLUDED.consent_at),
        -- An unauthenticated request can name any address, so it may only
        -- change the score while that address is unconfirmed (Aikido: data
        -- authenticity). Once the owner confirms, their score is theirs.
@@ -43,21 +44,23 @@ async function saveWaitlistEmail(email, opts = {}) {
                                  THEN COALESCE(EXCLUDED.confirm_expires_at, waitlist_emails.confirm_expires_at)
                                  ELSE waitlist_emails.confirm_expires_at END
      RETURNING (xmax = 0) AS inserted, (confirmed_at IS NOT NULL) AS confirmed`,
-    [email, name, !!consent, source, score, confirmTokenHash, confirmExpiresAt]
+    [email, name, source, score, confirmTokenHash, confirmExpiresAt]
   );
   const row = result.rows[0] || {};
   return { inserted: !!row.inserted, confirmed: !!row.confirmed };
 }
 
 /**
- * Consume a confirm token: marks the row confirmed and clears the token so the
- * link works once. Returns true if a valid, unexpired token was found.
+ * Consume a confirm token: marks the row confirmed, records the owner's consent
+ * (the link is only emailed after the consent box was ticked) and clears the
+ * token so the link works once. Returns true if a valid, unexpired token was found.
  */
 async function confirmByTokenHash(tokenHash) {
   if (!tokenHash) return false;
   const { rows } = await pool.query(
     `UPDATE waitlist_emails
-        SET confirmed_at = NOW(), confirm_token_hash = NULL, confirm_expires_at = NULL
+        SET confirmed_at = NOW(), consent_contact = TRUE, consent_at = COALESCE(consent_at, NOW()),
+            confirm_token_hash = NULL, confirm_expires_at = NULL
       WHERE confirm_token_hash = $1
         AND confirmed_at IS NULL
         AND confirm_expires_at > NOW()
