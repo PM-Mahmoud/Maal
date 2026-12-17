@@ -54,13 +54,19 @@ async function main() {
     assert.strictEqual(v.model, 'claude-sonnet-5');
   });
 
-  await test('graceful degradation: no ANTHROPIC_API_KEY → verifier role absent, others unaffected', () => {
+  await test('graceful degradation: no ANTHROPIC_API_KEY → verifier falls back to Azure, others unaffected', () => {
     const saved = process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;
-    assert.strictEqual(gateway.resolveRole('verifier'), null);
-    assert.strictEqual(gateway.hasRole('verifier'), false);
-    assert.strictEqual(gateway.hasAnyProvider(), true);
-    process.env.ANTHROPIC_API_KEY = saved;
+    try {
+      assert.strictEqual(gateway.resolveRole('verifier').kind, 'azure');
+      assert.strictEqual(gateway.hasAnyProvider(), true);
+      const savedAzure = process.env.AZURE_OPENAI_API_KEY;
+      delete process.env.AZURE_OPENAI_API_KEY;
+      try {
+        assert.strictEqual(gateway.resolveRole('verifier'), null);
+        assert.strictEqual(gateway.hasRole('verifier'), false);
+      } finally { process.env.AZURE_OPENAI_API_KEY = savedAzure; }
+    } finally { process.env.ANTHROPIC_API_KEY = saved; }
   });
 
   await test('no Groq → cheap falls back to Azure cheap deployment', () => {
