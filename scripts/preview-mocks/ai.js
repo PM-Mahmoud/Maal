@@ -105,16 +105,31 @@ module.exports = function aiMocks(app) {
   });
   app.post('/api/v1/advisor/threads/:id/messages/:mid/feedback', json, (req, res) => res.json({ rating: req.body.rating ?? null }));
 
-  // Streams the working steps, then the canned answer.
+  // Streams the working steps, the draft word by word while "drafting" runs
+  // (HEL-309), then the canned answer. ?draft_ms=N on the page sets the pace.
   app.post('/api/v1/advisor/stream', json, (req, res) => {
     if (flag(req, 'error')) return res.status(500).json({ error: 'Preview failure' });
     res.setHeader('Content-Type', 'text/event-stream');
     const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    const referer = new URL(req.get('Referer') || '/', 'http://localhost');
+    const pace = Number(referer.searchParams.get('draft_ms')) || 40;
+    const words = ANSWER.reply.match(/\S+\s*/g) || [];
     const stages = ['retrieving_data', 'checking_constants', 'drafting', 'verifying'];
     let i = 0;
     const tick = () => {
       if (i > 0) send('step', { stage: stages[i - 1], phase: 'end' });
-      if (i < stages.length) { send('step', { stage: stages[i], phase: 'start' }); i++; setTimeout(tick, 700); return; }
+      if (i < stages.length) {
+        send('step', { stage: stages[i], phase: 'start' });
+        i++;
+        if (stages[i - 1] !== 'drafting') { setTimeout(tick, 700); return; }
+        let w = 0;
+        const word = () => {
+          if (w < words.length) { send('draft', { type: 'delta', text: words[w++] }); setTimeout(word, pace); return; }
+          tick();
+        };
+        word();
+        return;
+      }
       send('final', ANSWER); send('done', {}); res.end();
     };
     tick();

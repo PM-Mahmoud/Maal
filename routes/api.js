@@ -285,6 +285,10 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
   };
   const onStep = stream ? (stage, phase) => event('step', { stage, phase }) : undefined;
+  // The answer's draft as it is written (HEL-309): { type: 'delta', text } or
+  // { type: 'reset' }. The web chat shows it as "Checking figures" until
+  // `final` replaces it.
+  const onDraft = stream ? (draft) => event('draft', draft) : undefined;
   if (stream) res.once('close', disconnect);
   try {
     const advisor = require('../services/advisor');
@@ -459,7 +463,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
-    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, requireVerification: stream, knowledge });
+    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, onDraft, requireVerification: stream, knowledge });
     const { reply, widgets, followUps, citations, live } = rich;
     // Replies that drew on Vault documents may quote them, so send no reply text.
     turn.end(true, { live: live !== false, output: docs.length ? '' : reply });

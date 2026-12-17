@@ -7,6 +7,7 @@ this file is the short view agents read before they start.
 ## In progress
 
 - Team-harness rules and these files (this PR)
+- HEL-309: stream advisor answers while the fact-check runs (draft PR, awaiting Mahmoud)
 
 ## Blocked
 

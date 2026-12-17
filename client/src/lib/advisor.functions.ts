@@ -120,9 +120,15 @@ export type AdvisorReply = {
 export const ADVISOR_STAGES = ["retrieving_data", "checking_constants", "drafting", "verifying", "revising"] as const;
 export type AdvisorStage = (typeof ADVISOR_STAGES)[number];
 type AdvisorProgress = { stage: AdvisorStage; phase: "start" | "end" };
+/** The answer's draft while it is written and checked: add text, or clear it. */
+export type AdvisorDraft = { type: "delta"; text: string } | { type: "reset" };
 type AdvisorAnswer = Pick<AdvisorReply, "reply" | "widgets" | "followUps" | "citations">;
 
-async function readAdvisorStream(response: Response, onProgress?: (progress: AdvisorProgress) => void): Promise<AdvisorAnswer> {
+async function readAdvisorStream(
+  response: Response,
+  onProgress?: (progress: AdvisorProgress) => void,
+  onDraft?: (draft: AdvisorDraft) => void,
+): Promise<AdvisorAnswer> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Advisor stream unavailable");
   const decoder = new TextDecoder();
@@ -140,9 +146,11 @@ async function readAdvisorStream(response: Response, onProgress?: (progress: Adv
         const event = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
         if (event === "error") throw new Error("Advisor stream failed");
         if (event === "done" && answer) return answer;
-        if (event !== "step" && event !== "final") continue;
+        if (event !== "step" && event !== "final" && event !== "draft") continue;
         const payload = JSON.parse(lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n"));
         if (event === "final" && typeof payload?.reply === "string") answer = payload;
+        if (event === "draft" && payload?.type === "reset") onDraft?.({ type: "reset" });
+        if (event === "draft" && payload?.type === "delta" && typeof payload.text === "string") onDraft?.({ type: "delta", text: payload.text });
         if (event === "step" && ADVISOR_STAGES.includes(payload?.stage) && (payload.phase === "start" || payload.phase === "end")) {
           onProgress?.({ stage: payload.stage, phase: payload.phase });
         }
@@ -166,6 +174,7 @@ export async function sendAdvisorMessage(
     history?: { role: string; content: string }[];
     context?: { label: string; value?: string; note?: string } | null;
     onProgress?: (progress: AdvisorProgress) => void;
+    onDraft?: (draft: AdvisorDraft) => void;
   },
 ): Promise<AdvisorReply> {
   const { threadId, content } = unwrapArg<{ threadId?: string; content?: string }>(data);
@@ -195,7 +204,7 @@ export async function sendAdvisorMessage(
 
     let answer: AdvisorAnswer;
     if (response.ok && response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
-      answer = await readAdvisorStream(response, opts?.onProgress);
+      answer = await readAdvisorStream(response, opts?.onProgress, opts?.onDraft);
     } else {
       const json = await response.json().catch(() => null);
       if (response.status === 402 && json?.code === "usage_limit") {
