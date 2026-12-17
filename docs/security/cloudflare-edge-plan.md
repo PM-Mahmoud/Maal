@@ -87,9 +87,13 @@ Order matters: skips first.
 8. **Bot Fight Mode**: **off** on Free, because it can't be skipped for the
    Stripe webhook. Use Turnstile on sign-up instead (follow-up PR below).
 9. **Browser Integrity Check**: on (skipped by rule 2 for machine callers).
-10. **Origin header** (Transform rule, Modify Request Header): **Set**
-    `X-Maal-Origin-Secret` on proxied app hostnames. Then set `ORIGIN_SECRET`
-    on the host. Order and rollback in DEPLOY.md.
+10. **Origin headers** (one Transform rule, Modify Request Header, on
+    `hellomaal.com`, `www.hellomaal.com` and `app.hellomaal.com`):
+    **Set** `X-Maal-Origin-Secret` to the static secret, and **Set**
+    `X-Maal-Host` to the dynamic value `http.host`. The app trusts
+    `X-Maal-Host` only when the origin secret matches (PR 356), so `APP_HOST`
+    works only once `ORIGIN_SECRET` is on. Don't add a Host-override Origin
+    Rule. Order and rollback in DEPLOY.md (PR 356 branch).
 11. **Leaked credentials detection**: on (alerts only; app sign-in unchanged).
 
 If Mahmoud picks Pro: turn on Cloudflare Managed + OWASP rulesets (log mode
@@ -110,16 +114,14 @@ The edge rules slow bulk sign-ups; the fix is in the app (follow-up PR):
 
 DigitalOcean's guide for Cloudflare in front of App Platform
 ([link](https://docs.digitalocean.com/products/app-platform/how-to/configure-external-cdn/))
-says not to add the custom domain in App Platform; point the proxied CNAME at
-`<app>.ondigitalocean.app` with Full (strict) TLS. Two things follow:
+says not to add the custom domain in App Platform. The migration work follows
+it (PR 356):
 
-- `.do/app.yaml` (PR 352) currently lists `hellomaal.com` and `www` under
-  `domains`. The migration work decides which way to go.
-- With DigitalOcean's way, the app sees `Host: <app>.ondigitalocean.app`, so
-  the host split in PR 356 (reads `Host`) won't fire. Options: a Cloudflare
-  Transform rule that sends the public host in a header the app trusts only
-  with a valid origin secret, or doing the app/marketing redirects as
-  Cloudflare Redirect Rules.
+- `.do/app.yaml` adds no domains in App Platform. Each proxied hostname is a
+  CNAME to `<app>.ondigitalocean.app`, with SSL/TLS **Full (strict)**.
+- No Host-override Origin Rule. The origin sees
+  `Host: <app>.ondigitalocean.app`, and the app reads the visitor's hostname
+  from `X-Maal-Host` (rule 10), trusted only with a valid origin secret.
 - `<app>.ondigitalocean.app` stays reachable directly; the origin lock covers it.
 
 Rehearse on the temporary app URL: proxied request works, direct request gets
