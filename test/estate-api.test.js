@@ -138,7 +138,7 @@ test('tidy wording: checks input, meters one AI use, returns a suggestion only',
   const seen = [];
   const deps = {
     gateway: { hasRole: () => true, completeAs: async (role, msgs) => { seen.push([role, msgs[1].content]); return '"Please bury me quickly, following Islamic practice."'; } },
-    planLimits: { limitFor: () => 5, normalizePlan: (p) => p, upgradeMessage: () => 'Limit reached' },
+    planLimits: { limitFor: () => 5, limitForAccess: () => 5, isTrialAccess: () => false, normalizePlan: (p) => p, upgradeMessage: () => 'Limit reached' },
     usageDb: { incrementIfUnder: async () => 1 },
     access: { forUser: async () => ({ plan: 'member' }) },
     users: { findUserById: async (id) => ({ id }) },
