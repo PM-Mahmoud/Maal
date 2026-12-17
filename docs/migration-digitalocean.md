@@ -16,9 +16,9 @@ Checked on 17 Dec 2026 against the live setup:
   Cloudflare rules (origin secret, WAF, rate limits) can be on today.
   `hellomaal.com` is an A record to Render and redirects to `www`.
 - **Node:** Render ran 20.11, which crashed on `require()` of an ES module
-  (#328, #341). Node 20 is out of support. This branch pins **Node 22**
+  (#328, #341). Node 20 is out of support. This branch pins **Node 24** (LTS until April 2028)
   (`engines` for DigitalOcean, `.nvmrc` for Render, CI and Docker). The full
-  `npm test` suite passes on 22.24.
+  `npm test` suite passes on 24.24 (and on 22.24).
 
 ### Target
 

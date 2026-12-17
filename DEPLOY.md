@@ -1,6 +1,6 @@
 # Maal deployment guide
 
-Render runs the Node.js web service and import worker against PostgreSQL. `render.yaml` declares the build commands and process entry points. Use Node 22 as specified in `package.json` and `.nvmrc` (Render reads `.nvmrc`; DigitalOcean reads `engines`).
+Render runs the Node.js web service and import worker against PostgreSQL. `render.yaml` declares the build commands and process entry points. Use Node 24 as specified in `package.json` and `.nvmrc` (Render reads `.nvmrc`; DigitalOcean reads `engines`).
 
 ## Render services
 
