@@ -45,6 +45,59 @@ test('a Vault upload over the per-user quota is refused before storing anything'
   assert.equal(await vault.addFile(5, { filename: 'fits.pdf', size: 101, content: Buffer.alloc(1) }), 1);
 });
 
+// A fake Postgres where the advisory lock is a real mutex held until COMMIT or
+// ROLLBACK, and the total is read after a yield, so an unserialised
+// check-then-insert would let every parallel upload through.
+function racingVaultPool(startBytes) {
+  const state = { used: startBytes, lockKeys: [] };
+  const locks = new Map();
+  const readTotal = async () => {
+    const seen = state.used;
+    await new Promise((r) => setImmediate(r));
+    return { rows: [{ used: String(seen) }] };
+  };
+  pool.query = async (sql) => (/SUM\(size_bytes\)/.test(sql) ? readTotal() : { rows: [] });
+  pool.connect = async () => {
+    let held = null;
+    const unlock = () => { if (held) { const waiting = locks.get(held); locks.delete(held); held = null; waiting.forEach((r) => r()); } };
+    return {
+      async query(sql, params) {
+        if (/pg_advisory_xact_lock/.test(sql)) {
+          state.lockKeys.push(params[0]);
+          while (locks.has(params[0])) await new Promise((r) => locks.get(params[0]).push(r));
+          held = params[0];
+          locks.set(held, []);
+        } else if (/COMMIT|ROLLBACK/.test(sql)) unlock();
+        else if (/SUM\(size_bytes\)/.test(sql)) return readTotal();
+        else if (/INSERT INTO vault_files/.test(sql)) { state.used += params[4]; return { rows: [{ id: 1 }] }; }
+        return { rows: [] };
+      },
+      release: unlock,
+    };
+  };
+  return state;
+}
+
+test('parallel Vault uploads cannot exceed the quota, and refused ones leave no stored object', async (t) => {
+  const { query, connect } = pool;
+  t.after(() => { pool.query = query; pool.connect = connect; });
+  const objects = new Set();
+  t.mock.method(storage, 'isConfigured', () => true);
+  t.mock.method(storage, 'putObject', async (key) => { objects.add(key); });
+  t.mock.method(storage, 'deleteObject', async (key) => { objects.delete(key); });
+
+  const quota = vault.vaultQuotaBytes();
+  const state = racingVaultPool(quota - 100); // room for exactly one
+  const results = await Promise.allSettled(
+    Array.from({ length: 5 }, () => vault.addFile(5, { filename: 'a.pdf', size: 100, content: Buffer.alloc(1) })),
+  );
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  results.filter((r) => r.status === 'rejected').forEach((r) => assert.equal(r.reason.code, 'VAULT_QUOTA'));
+  assert.equal(state.used, quota);
+  assert.equal(objects.size, 1);
+  assert.ok(state.lockKeys.every((k) => k === 'vault:5'));
+});
+
 test('the Vault quota defaults to 500 MB and follows VAULT_QUOTA_MB', () => {
   assert.equal(vault.vaultQuotaBytes(), 500 * 1024 * 1024);
   process.env.VAULT_QUOTA_MB = '50';
