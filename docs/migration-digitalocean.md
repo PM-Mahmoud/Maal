@@ -139,9 +139,9 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
   `MAAL_WATCHLIST`, `GATEWAY_*`,
   `FEEDBACK_EMAIL`) must be added too. Compare the two
   lists side by side before continuing.
-- Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY` and
-  `WEBHOOK_SECRET_ENCRYPTION_KEY` — a new value logs everyone out or makes
-  stored provider tokens / webhook secrets unreadable.
+- Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY`,
+  `WEBHOOK_SECRET_ENCRYPTION_KEY` and `VAULT_ENCRYPTION_KEY` — a new value logs everyone out or makes
+  stored provider tokens / webhook secrets / Vault files unreadable.
 - Keep `BASE_URL=https://hellomaal.com` (not the temporary DO URL).
 - Never paste keys into chat, commits, or this repo (CLAUDE.md hard rule).
 

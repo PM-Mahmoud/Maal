@@ -6,6 +6,7 @@ this file is the short view agents read before they start.
 
 ## In progress
 
+- HEL-311: encrypt Vault files before they reach R2; stays on R2 with the Oceania hint (Mahmoud, 17 Dec); check the current bucket was created with it
 - Team-harness rules and these files (this PR)
 - HEL-309: stream advisor answers while the fact-check runs (draft PR, awaiting Mahmoud)
 - Sentry error monitoring for server, worker and browser, with PII and financial data scrubbing (draft PR, awaiting Mahmoud's Sentry account and DSN)

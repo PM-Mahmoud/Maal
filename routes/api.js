@@ -1268,6 +1268,8 @@ router.get('/v1/vault/:id', async (req, res) => {
     const safeFilename = (f.filename || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    // HEL-311: member documents never sit in a shared or browser cache.
+    res.setHeader('Cache-Control', 'private, no-store');
     res.send(f.content);
   } catch (err) {
     console.error('/api/v1/vault/:id GET error:', safeError(err));
