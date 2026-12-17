@@ -12,12 +12,17 @@ const DISPOSABLE_MESSAGE = 'Please use your everyday email address. Temporary in
 const CHECK_FAILED_MESSAGE = 'We couldn’t confirm you’re not a bot. Please try again.';
 
 async function signupBlockReason(req, email, deps = {}) {
-  if (isDisposableEmail(email)) return DISPOSABLE_MESSAGE;
+  if (isDisposableEmail(email)) {
+    console.warn('[signup] blocked: disposable_email');
+    return DISPOSABLE_MESSAGE;
+  }
   const body = req.body || {};
   const token = body['cf-turnstile-response'] || body.turnstileToken;
   const verify = deps.verifyTurnstile || verifyTurnstile;
   const result = await verify(token, clientIP(req));
-  return result.ok ? null : CHECK_FAILED_MESSAGE;
+  if (result.ok) return null;
+  console.warn('[signup] blocked: turnstile');
+  return CHECK_FAILED_MESSAGE;
 }
 
 module.exports = { signupBlockReason, DISPOSABLE_MESSAGE, CHECK_FAILED_MESSAGE };

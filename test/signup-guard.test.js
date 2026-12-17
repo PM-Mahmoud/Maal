@@ -30,11 +30,21 @@ test('Turnstile is off unless both keys are set', async () => {
   assert.strictEqual(called, false, 'no network call when off');
 });
 
-test('Turnstile: missing token fails without a network call', async () => {
-  let called = false;
-  const r = await verifyTurnstile('', '1.2.3.4', { env: ON, fetchImpl: async () => { called = true; } });
+test('Turnstile: an empty token still asks Cloudflare (outage lets it through)', async () => {
+  let sent;
+  const r = await verifyTurnstile('', '1.2.3.4', { env: ON, fetchImpl: async (u, init) => { sent = init.body; return { status: 200, json: async () => ({ success: false, 'error-codes': ['missing-input-response'] }) }; } });
   assert.strictEqual(r.ok, false);
-  assert.strictEqual(called, false);
+  assert.strictEqual(sent.get('response'), '');
+  const down = async () => { throw new Error('unreachable'); };
+  assert.strictEqual((await verifyTurnstile('', null, { env: ON, fetchImpl: down })).ok, true);
+  assert.strictEqual((await verifyTurnstile(['a'], null, { env: ON, fetchImpl: down })).ok, false, 'non-string rejected');
+  assert.strictEqual((await verifyTurnstile('x'.repeat(2049), null, { env: ON, fetchImpl: down })).ok, false, 'oversized rejected');
+});
+
+test('Turnstile: a wrong secret key does not lock everyone out', async () => {
+  const r = await verifyTurnstile('tok', null, { env: ON, fetchImpl: reply(200, { success: false, 'error-codes': ['invalid-input-secret'] }) });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.misconfigured, true);
 });
 
 test('Turnstile: sends secret, token and IP; honours success flag', async () => {

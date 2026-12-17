@@ -26,7 +26,7 @@ const securityEvents = require('../lib/security-events');
 const { requestSignup, signupBindingHash } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
-const { signupBlockReason } = require('../services/signup-guard');
+const { signupBlockReason, DISPOSABLE_MESSAGE } = require('../services/signup-guard');
 const { turnstileConfig } = require('../lib/turnstile');
 
 const RESET_TOKEN_TTL  = 3600 * 1000;       // 1 hour
@@ -200,10 +200,11 @@ router.post('/login', authLimiter,
 router.get('/signup', withTurnstile, (req, res) => {
   // HEL-219: show the "Continue as" screen rather than skipping into the app.
   if (req.session.userId) return res.redirect('/login');
-  const error = req.query.invite === 'required' ? waitlistAccess.NOT_INVITED_MESSAGE : null;
+  const error = req.query.invite === 'required' ? waitlistAccess.NOT_INVITED_MESSAGE
+    : req.query.blocked === 'disposable' ? DISPOSABLE_MESSAGE : null;
   // Arrived through a friend's referral link: no invite-only notice.
   const referred = !!req.session.referralCode;
-  res.render('auth-signup', { layout: false, error, notInvited: !!error, gated: isGateOn() && !referred, referred, email: '', name: '' });
+  res.render('auth-signup', { layout: false, error, notInvited: req.query.invite === 'required', gated: isGateOn() && !referred, referred, email: '', name: '' });
 });
 
 router.post('/signup', authLimiter, withTurnstile,
