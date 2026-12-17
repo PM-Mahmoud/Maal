@@ -63,6 +63,8 @@ envs:
   # Cron + ops
   - { key: RADAR_CRON_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: OPERATIONAL_ALERT_WEBHOOK_URL, type: SECRET, scope: RUN_TIME }
+  # Error monitoring (docs/monitoring-sentry.md). Unset = off.
+  - { key: SENTRY_DSN, type: SECRET, scope: RUN_TIME }
   # Any other key set on Render (MAAL_WATCHLIST, GATEWAY_*, …) — add
   # here or in the dashboard. Copy the full list from Render; see the runbook.
 
@@ -74,6 +76,10 @@ services:
     # serves it today, so the build only installs dependencies.
     run_command: npm start
     http_port: 8080
+    envs:
+      # The commit being run, so error reports name their release
+      # (lib/monitoring.js). Render sets RENDER_GIT_COMMIT itself.
+      - { key: COMMIT_HASH, value: "${_self.COMMIT_HASH}", scope: RUN_TIME }
     # 2 GiB to match Render today; `npm start` sets a 1536 MB heap.
     instance_size_slug: apps-s-1vcpu-2gb
     instance_count: 1
@@ -94,6 +100,8 @@ services:
 #     run_command: npm run worker
 #     instance_size_slug: apps-s-1vcpu-0.5gb
 #     instance_count: 1
+#     envs:
+#       - { key: COMMIT_HASH, value: "${_self.COMMIT_HASH}", scope: RUN_TIME }
 
 jobs:
   # Runs ONCE per deploy before the new version goes live (Render ran

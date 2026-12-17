@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const MODULES = ['shared/private-health.mjs'];
+const MODULES = ['shared/private-health.mjs', 'shared/sentry-scrub.mjs'];
 const ROOT = path.join(__dirname, '..');
 
 function toCommonJs(source, file) {

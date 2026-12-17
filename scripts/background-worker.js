@@ -1,3 +1,7 @@
+const monitoring = require('../lib/monitoring');
+monitoring.init({ service: 'worker' });
+monitoring.installProcessHandlers();
+
 const { safeError } = require('../lib/safe-log');
 const os = require('os');
 const jobs = require('../db/background-jobs');
@@ -28,7 +32,9 @@ async function run() {
   }
 }
 
+monitoring.markReady();
 run().then(() => process.exit(0)).catch((error) => {
   console.error('Background worker stopped:', safeError(error));
-  process.exit(1);
+  monitoring.captureException(error, { level: 'fatal', tags: { handled: 'no' } });
+  monitoring.flush(2000).finally(() => process.exit(1));
 });

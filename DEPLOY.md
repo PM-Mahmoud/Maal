@@ -43,6 +43,10 @@ The build runs pending database migrations and builds the React client and its r
 | `NODE_OPTIONS` | `--max-old-space-size=1536` on a 2 GB instance (about 75% of RAM). Without it Node caps its heap near 1 GB whatever the plan size. `npm start` passes the same flag |
 | `MEMORY_WATCHDOG_MB` | Optional. Heap size that triggers the `[memory]` log of in-flight request paths; default 600 |
 | `VAULT_QUOTA_MB` | Optional. Total Vault storage per user in MB; default 500 |
+| `SENTRY_DSN` | Optional. Turns on error monitoring for the server, the worker and the browser app. Unset = off. See [docs/monitoring-sentry.md](docs/monitoring-sentry.md) |
+| `SENTRY_BROWSER_DSN` | Optional. A separate DSN for the browser app; defaults to `SENTRY_DSN` |
+| `SENTRY_ENVIRONMENT` | Optional. Environment name on error reports; defaults to `NODE_ENV` |
+| `SENTRY_RELEASE` | Optional. Release name on error reports; defaults to the host's commit hash (`COMMIT_HASH` on DigitalOcean, set in `.do/app.yaml`; `RENDER_GIT_COMMIT` on Render) |
 | `ADVISOR_ANALYTICS_ENDPOINT` | Optional. Analytics API base; unset uses the SDK default. The three older vendor-named variables are still read as a fallback until Render is renamed |
 
 Set environment values in Render. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
