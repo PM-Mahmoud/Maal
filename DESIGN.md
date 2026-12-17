@@ -299,7 +299,7 @@ A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white
 ## 12. Brand
 
 - **Name:** HelloMaal for the company (HelloMaal Pty Ltd), the product and the domain. Never write "Maal" alone in copy.
-- **Logo:** the lockup (Figma `2:20`) is the app icon plus the "HelloMaal" wordmark. The app icon (`2:8`) is an eye watching a rising arrow: a lime tile `#C3E7A6` with a jade mark `#07583F`. These two colours are fixed in light and dark and are **never tokenised**, never bound to theme variables and never recoloured. The wordmark uses `text/primary`, or white on Forest. In code the `MaalLogo` component still draws the old "maal" wordmark until HEL-199 replaces it.
+- **Logo:** the lockup (Figma `2:20`) is the app icon plus the "HelloMaal" wordmark. The app icon (`2:8`) is an eye watching a rising arrow: a lime tile `#C3E7A6` with a jade mark `#07583F`. These two colours are fixed in light and dark and are **never tokenised**, never bound to theme variables and never recoloured. The wordmark uses `text/primary`, or white on Forest. In code, `MaalLogo.tsx` and `views/partials/v2-logo.ejs` draw the lockup, and `node scripts/build-brand-images.js` rebuilds the favicon, touch icon and social preview (`public/images/og.png`) from the same vectors.
 - **Base unit and clear space:** the base unit is the app icon's height. Keep clear space of half the base unit on every side of the icon and the lockup.
 - **Minimum size:** app icon 24px. Use the full lockup only when it is at least 120px wide; below that, use the app icon alone.
 - **Do not** recolour, stretch, outline, rotate or add effects to the logo, or place it on a photo without a plain backing.
