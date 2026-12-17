@@ -8,10 +8,12 @@
  * FY constant set (shared/au-constants.json → getConstants()); nothing is
  * hard-coded here. Covered by test/private-health.test.js.
  *
- * ESM (.mjs) so Vite bundles it natively. The CommonJS server loads it with
- * require(), which Node supports for ESM without top-level await from 20.19
- * (engines: "20.x" resolves to the latest 20.x on Render and in CI). Keep
- * this module free of imports and top-level await so that stays true.
+ * ESM (.mjs) so Vite bundles it natively. Production runs Node 20.11, which
+ * cannot require() an ES module, so the CommonJS server loads a generated copy,
+ * shared/private-health.cjs. After editing this file run
+ * `node scripts/build-shared-cjs.js`; test/shared-cjs.test.js fails if the copy
+ * is stale. Keep this module free of imports, and export only with
+ * `export function` / `export const`.
  *
  * Education only: these numbers describe the rules. They never recommend
  * taking out (or dropping) hospital cover.
