@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DASH_TABS, EstatePage, type DashTab } from "@/components/maal/estate/EstatePage";
+import { EstatePage } from "@/components/maal/estate/EstatePage";
+import { DASH_TABS, type DashTab } from "@/components/maal/estate/search";
 
 // Estate planning (Figma page 31, 431:6237): overview with plans until the will
 // is created, then the will dashboard (Overview / Summary / People / Documents).
