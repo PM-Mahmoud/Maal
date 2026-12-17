@@ -76,3 +76,15 @@ that data path. They apply to every agent session, not just this one.
   stop and report to the human rather than guessing further.
 - Use the bank-feed provider's sandbox and Stripe test credentials for development.
 - `.claude/settings.json` runs a guard before agent shell and file calls. It blocks pushes to `main`, force pushes, `--no-verify`, env-file reads, hosted database URLs and broad deletes. When it blocks a call, take the route its message names. See [docs/security/agent-guardrails.md](docs/security/agent-guardrails.md).
+
+## Agent team rules
+
+These rules apply whenever more than one agent or session works on HelloMaal.
+
+- **Shared state lives in files, not chat.** Read [docs/harness/PLAN.md](docs/harness/PLAN.md), [DECISIONS.md](docs/harness/DECISIONS.md) and [PROGRESS.md](docs/harness/PROGRESS.md) before you start. Record decisions in DECISIONS.md (append only) and state changes in PROGRESS.md.
+- **One writer per area.** Check the ownership table in PLAN.md before editing. If another branch owns the area, read and report instead of editing.
+- **Every handoff gets a contract:** task, output, tools, boundary, done-when (template in PLAN.md). "Research X" is not a contract.
+- **Review with a clean context.** A reviewer gets the contract, the diff and the test output, never the writer's conversation. Run `/gstack-review` (or `/code-review`) in a fresh session before opening a PR.
+- **Done needs evidence.** "Tests pass" means the test log; "UI works" means a browser run or screenshot at 1440px and 375px; "bug fixed" means a test that failed now passes.
+- **Team size follows task size.** One agent for a fix; two to four read-only readers for a comparison; a lead with a clear split only for broad work. When a budget or retry limit is hit, stop and report.
+- **Every repeated failure becomes harness.** When an agent makes the same mistake twice, add the rule, test or hook that prevents it to this file or the guard in `.claude/settings.json`, in the same PR.
