@@ -20,8 +20,14 @@ let memoryStarts = 0;
 users.findUserById = async id => ({ id });
 access.forUser = async () => ({ plan });
 let researchOverLimit = false;
+let messagesOverLimit = false;
 let featureCalls = [];
-usage.incrementIfUnder = async (id, feature) => { featureCalls.push([id, feature]); return feature === 'research_runs' && researchOverLimit ? null : 1; };
+usage.incrementIfUnder = async (id, feature) => {
+  featureCalls.push([id, feature]);
+  if (feature === 'research_runs' && researchOverLimit) return null;
+  if (feature === 'advisor_messages' && messagesOverLimit) return null;
+  return 1;
+};
 memory.shouldMerge = () => { memoryStarts++; return false; };
 
 require('../db/profiles').getProfileByUserId = async () => ({});
@@ -273,9 +279,11 @@ test('a native watch tool uses the request account and never implicitly enables 
       { id: 'c1', type: 'function', function: { name: 'create_radar_watch', arguments: '{}' } },
     ] } }] }));
   });
+  featureCalls = [];
   try {
     const res = await ask(undefined, 'Watch falls in NVDA for me.');
     assert.equal(res.status, 200);
+    assert.deepEqual(featureCalls, [[7, 'advisor_messages']]);
     assert.match((await res.json()).reply, /Your watch is active/);
     assert.deepEqual(recorded, [[7, {
       prompt: 'falls in NVDA', symbols: ['NVDA'], frequency: 'daily', notifyEmail: false, notifySms: false,
@@ -293,6 +301,7 @@ test('watch retries at capacity are safe and new requests return the existing qu
   radarDb.listRadars = async id => { assert.equal(id, 7); return sample; };
   let calls = 0;
   gateway._setFetchForTests(async () => { calls++; return completion('Unexpected model request'); });
+  featureCalls = [];
   try {
     const denied = await ask(undefined, 'Watch a new financial event for me.');
     assert.equal(denied.status, 402);
@@ -301,7 +310,47 @@ test('watch retries at capacity are safe and new requests return the existing qu
     assert.equal(repeated.status, 200);
     assert.match((await repeated.json()).reply, /Your watch is active/);
     assert.equal(calls, 0);
+    assert.deepEqual(featureCalls, [], 'requests that never reach the model are not metered');
   } finally { radarDb.listRadars = list; }
+});
+
+test('watch requests count against the monthly message allowance and stop before the model once it is used', async () => {
+  const original = { list: radarDb.listRadars, create: radarDb.createRadarIfUnderActiveLimit };
+  radarDb.listRadars = async () => [];
+  let writes = 0;
+  radarDb.createRadarIfUnderActiveLimit = async () => { writes++; return '32'; };
+  let calls = 0;
+  gateway._setFetchForTests(async () => { calls++; return completion('Unexpected model request'); });
+  messagesOverLimit = true;
+  featureCalls = [];
+  try {
+    for (const message of ['Watch the next RBA rate decision for me.', '/watch a fall in NVDA', 'Watch for a rise in BHP']) {
+      const res = await ask(undefined, message);
+      assert.equal(res.status, 402);
+      const body = await res.json();
+      assert.equal(body.code, 'usage_limit');
+      assert.equal(body.feature, 'advisor_messages');
+    }
+    assert.equal(calls, 0, 'no paid model call once the allowance is used');
+    assert.equal(writes, 0);
+    assert.deepEqual(featureCalls, [[7, 'advisor_messages'], [7, 'advisor_messages'], [7, 'advisor_messages']]);
+  } finally {
+    messagesOverLimit = false;
+    radarDb.listRadars = original.list;
+    radarDb.createRadarIfUnderActiveLimit = original.create;
+  }
+});
+
+test('the watch tool refuses to call the model without a meter', async () => {
+  const original = radarDb.listRadars;
+  radarDb.listRadars = async () => [];
+  let calls = 0;
+  gateway._setFetchForTests(async () => { calls++; return completion(''); });
+  try {
+    const result = await radarTool.runWatchTool({ userId: 7, prompt: 'a fall in NVDA', limit: 10 });
+    assert.deepEqual(result, { quotaReached: true });
+    assert.equal(calls, 0);
+  } finally { radarDb.listRadars = original; }
 });
 
 test('an invalid watch tool result cannot write a watch', async () => {

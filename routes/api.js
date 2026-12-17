@@ -312,8 +312,21 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       const plan = await effectivePlanFor(user);
       const limit = planLimits.limitFor(plan, 'active_radars');
       signal?.throwIfAborted();
-      const result = await radarTool.runWatchTool({ userId: req.session.userId, prompt: watch, limit, signal });
+      // Each model call that reads a watch request counts as one advisor
+      // message, so repeated watch commands can't run unmetered model calls.
+      const messageLimit = planLimits.limitFor(plan, 'advisor_messages');
+      const meter = async () => {
+        if (messageLimit <= 0) return false;
+        try {
+          return (await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', messageLimit)) !== null;
+        } catch (e) {
+          console.error('[usage] metering failed open for advisor_messages:', safeError(e));
+          return true;
+        }
+      };
+      const result = await radarTool.runWatchTool({ userId: req.session.userId, prompt: watch, limit, signal, meter });
       if (result.limited) return send402(res, plan, 'active_radars', limit, limit);
+      if (result.quotaReached) return send402(res, plan, 'advisor_messages', messageLimit, messageLimit);
       return res.json({ ok: true, reply: result.reply, live: false });
     }
 
