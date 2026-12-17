@@ -37,17 +37,36 @@ const EXTRACT_FIELDS = {
   total_debt: 'Other debt (loans, cards)',
 };
 
+// Characters of Vault text the advisor reads in total (HEL-307). It was 8,000,
+// which hid every document after the first long one: the advisor told a member
+// it could not see a contract they had uploaded. 60,000 characters is about
+// 15,000 tokens, roughly a tenth of a cent per answer on Claude Haiku 5.5.
+const VAULT_DOCS_CHAR_BUDGET = 60000;
+
+// Share the budget so every document gets a fair slice: short documents keep
+// all their text, and what they leave over goes to the longer ones.
+function docAllowances(lengths, budget) {
+  const allowance = new Array(lengths.length).fill(0);
+  const order = lengths.map((len, i) => i).filter(i => lengths[i] > 0).sort((a, b) => lengths[a] - lengths[b]);
+  let left = budget;
+  order.forEach((i, k) => {
+    const share = Math.floor(left / (order.length - k));
+    allowance[i] = Math.min(lengths[i], share);
+    left -= allowance[i];
+  });
+  return allowance;
+}
+
 function buildDocsSection(docs) {
   if (!Array.isArray(docs) || !docs.length) return '';
-  let budget = 8000;
+  const texts = docs.map(d => String((d && d.extracted_text) || ''));
+  const allowance = docAllowances(texts.map(t => t.length), VAULT_DOCS_CHAR_BUDGET);
   const parts = [];
-  for (let i = 0; i < docs.length && budget > 0; i++) {
-    const d = docs[i] || {};
-    const text = String(d.extracted_text || '').slice(0, budget);
-    if (!text) continue;
-    budget -= text.length;
-    const safeName = String(d.filename || 'document').replace(/[<>"]/g, '');
-    parts.push('<document name="' + safeName + '">\n' + text + '\n</document>');
+  for (let i = 0; i < docs.length; i++) {
+    if (!allowance[i]) continue;
+    const text = texts[i].slice(0, allowance[i]);
+    const safeName = String(docs[i].filename || 'document').replace(/[<>"]/g, '');
+    parts.push('<document name="' + safeName + '">\n' + text + (text.length < texts[i].length ? '\n[document shortened]' : '') + '\n</document>');
   }
   if (!parts.length) return '';
   return '\n\nThe user has uploaded these documents to their Vault. Use them as a ' +
@@ -395,4 +414,4 @@ async function complete(messages, opts) {
   return gateway.completeAs(role, messages, opts);
 }
 
-module.exports = { FILTERED_REPLY: FILTERED_REPLY, hasAdvisor: hasAdvisor, chat: chat, chatRich: chatRich, complete: complete, extractFigures: extractFigures, fetchKnowledge: fetchKnowledge };
+module.exports = { FILTERED_REPLY: FILTERED_REPLY, buildDocsSection: buildDocsSection, docAllowances: docAllowances, hasAdvisor: hasAdvisor, chat: chat, chatRich: chatRich, complete: complete, extractFigures: extractFigures, fetchKnowledge: fetchKnowledge };

@@ -394,6 +394,11 @@ async function completeAs(role, messages, opts) {
   throw lastErr || new Error('gateway: all providers failed for role "' + role + '"');
 }
 
+// The verifier sees the advisor's whole system prompt, Vault documents
+// included (up to 60,000 characters since HEL-307), so it can confirm a figure
+// taken from a document rather than flag it as unsupported.
+const VERIFIER_GROUNDING_CHARS = 100000;
+
 const VERIFIER_SYSTEM = [
   'You are a strict fact-checker for an Australian financial education assistant.',
   'You are given grounding context (authoritative FY constants and the user\'s actual financial data) and a draft answer.',
@@ -424,7 +429,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
       {
         role: 'user',
         content:
-          '<grounding>\n' + grounding.slice(0, 24000) + '\n</grounding>\n\n' +
+          '<grounding>\n' + grounding.slice(0, VERIFIER_GROUNDING_CHARS) + '\n</grounding>\n\n' +
           '<question>\n' + String(lastUser ? lastUser.content : '').slice(0, 4000) + '\n</question>\n\n' +
           '<draft>\n' + String(draft).slice(0, 12000) + '\n</draft>',
       },

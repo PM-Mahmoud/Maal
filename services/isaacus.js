@@ -81,7 +81,15 @@ async function classifyLegalIntent(message, options) {
 //     inextractability_score instead; use answers[].score only to rank
 //     candidates against each other once we know an answer exists.
 async function extractAnswer(query, texts, { maxInextractability = 0.5, signal } = {}) {
-  const inputs = (texts || []).filter(Boolean).map((t) => redactIdentifiers(String(t).slice(0, 20000)));
+  // sourceIndex must point into the caller's `texts`, so remember where each
+  // non-empty text came from before dropping the empty ones.
+  const origin = [];
+  const inputs = [];
+  (texts || []).forEach((t, i) => {
+    if (!t) return;
+    origin.push(i);
+    inputs.push(redactIdentifiers(String(t).slice(0, 20000)));
+  });
   if (!inputs.length) return null;
 
   const json = await isaacusFetch('/extractions/qa', {
@@ -91,7 +99,13 @@ async function extractAnswer(query, texts, { maxInextractability = 0.5, signal }
   }, signal);
 
   let best = null;
-  (json.extractions || []).forEach((extraction, sourceIndex) => {
+  // Extractions come back sorted by confidence, not in input order (HEL-307):
+  // each carries the `index` of its text. Fall back to position only when the
+  // index is missing.
+  (json.extractions || []).forEach((extraction, position) => {
+    const inputIndex = Number.isInteger(extraction.index) ? extraction.index : position;
+    const sourceIndex = origin[inputIndex];
+    if (sourceIndex === undefined) return;
     const inextractability = Number(extraction.inextractability_score);
     if (Number.isFinite(inextractability) && inextractability > maxInextractability) return;
     (extraction.answers || []).forEach((a) => {
