@@ -5,7 +5,9 @@ name: CI
 #   - skips draft PRs (it runs when the PR is marked ready for review),
 #   - skips changes that only touch docs (Secret scan in guards.yml still runs),
 #   - cancels a PR's older run when a newer commit arrives,
-#   - packs the unit and database tests into one job.
+#   - runs every check in one job, with the browser route smoke in the
+#     background while the unit and database tests run (about 3 billed
+#     minutes instead of 8 across six jobs).
 # Pushes to main always run in full: they test the merged code together.
 
 on:
@@ -37,11 +39,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Tests and PostgreSQL migrations
+  checks:
+    name: Tests, PostgreSQL migrations and route smoke
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     services:
       # Two disposable databases side by side: one with pgvector, one without.
       pgvector:
@@ -83,7 +85,20 @@ jobs:
       - id: install
         run: npm ci
       - run: node scripts/check-test-chain.js
+      # The route smoke mostly waits on page loads, so it runs in the
+      # background while the tests below use the CPU. Its result is reported
+      # by the last step. Every server in the tests listens on a random port.
+      - name: Start the Chromium route smoke
+        id: smoke
+        run: |
+          # The image already has the system libraries Chrome needs, so only
+          # the headless shell is downloaded; fall back to the full install.
+          npx playwright install --only-shell chromium \
+            || npx playwright install --with-deps --only-shell chromium
+          mkdir -p "$RUNNER_TEMP/smoke"
+          ( npm run test:route-smoke > "$RUNNER_TEMP/smoke/log" 2>&1; echo $? > "$RUNNER_TEMP/smoke/exit" ) &
       - name: Deterministic tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
       # Each later step runs even if an earlier check failed, so one run
       # reports every failure.
@@ -99,29 +114,16 @@ jobs:
           DATABASE_URL: postgresql://postgres@127.0.0.1:5433/maal_test
           EXPECT_PGVECTOR: 'false'
         run: bash scripts/ci-postgres-contract.sh
-
-  route-smoke:
-    name: Chromium route smoke
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: npm
-      - run: npm ci
-      # GitHub's Ubuntu image ships Google Chrome; using it saves the ~30 s
-      # Playwright browser and system-package download on every run.
-      - name: Find a browser
+      - name: Chromium route smoke
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
         run: |
-          if [ -x /usr/bin/google-chrome ]; then
-            echo "MAAL_CHROMIUM_PATH=/usr/bin/google-chrome" >> "$GITHUB_ENV"
-            /usr/bin/google-chrome --version
-          else
-            npx playwright install --with-deps chromium
+          for _ in $(seq 1 480); do
+            [ -s "$RUNNER_TEMP/smoke/exit" ] && break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/smoke/log"
+          if [ ! -s "$RUNNER_TEMP/smoke/exit" ]; then
+            echo "Route smoke did not finish within 8 minutes." >&2
+            exit 1
           fi
-      - run: npm run test:route-smoke
+          exit "$(cat "$RUNNER_TEMP/smoke/exit")"
