@@ -61,7 +61,7 @@ test('resolveLogoKey: one shared key per logo', () => {
   assert.equal(resolveLogoKey('ticker', 'VGS.AX'), 'domain:vanguard.com.au');
   assert.equal(resolveLogoKey('ticker', 'CBA', 'ASX'), 'ticker:CBA.AX');
   assert.equal(resolveLogoKey('ticker', 'AAPL'), 'ticker:AAPL');
-  assert.equal(resolveLogoKey('ticker', 'btc'), 'crypto:BTC');
+  assert.equal(resolveLogoKey('ticker', 'STX'), 'ticker:STX', 'a share ticker is never read as a coin');
   assert.equal(resolveLogoKey('crypto', 'eth'), 'crypto:ETH');
   assert.equal(resolveLogoKey('crypto', 'e'), null);
   assert.equal(resolveLogoKey('isin', 'us0378331005'), 'isin:US0378331005');
