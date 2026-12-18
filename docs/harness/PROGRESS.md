@@ -13,6 +13,8 @@ this file is the short view agents read before they start.
 - HEL-309: stream advisor answers while the fact-check runs (draft PR, awaiting Mahmoud)
 - Sentry error monitoring for server, worker and browser, with PII and financial data scrubbing (draft PR, awaiting Mahmoud's Sentry account and DSN)
 
+- HEL-283: app on a least-privilege database role. Code was already in main; follow-up PR closes the erasure_log write gap and rewrites the DEPLOY.md runbook. Waiting on Mahmoud to create the `maal_app` role in Neon and set the host variables (before or at the DigitalOcean move)
+
 ## Blocked
 
 _none_
