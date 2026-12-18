@@ -322,8 +322,18 @@ for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
 - `/admin` can be limited to its own host and to known IPs. Set `ADMIN_HOST`
   (e.g. `admin.hellomaal.com`, a CNAME to the same service) and
   `ADMIN_ALLOWED_IPS` (comma-separated). Anything else gets 404. Both are off
-  until set, so add the DNS record and the custom domain first. Put the admin
-  host behind Cloudflare Access for a sign-in in front of the password.
+  until set, so add the DNS record and the custom domain first.
+- Put the admin host behind **Cloudflare Access** (Zero Trust → Access →
+  Applications → Self-hosted, domain `admin.hellomaal.com`, policy: Allow,
+  your emails, sign-in with Google or one-time PIN). The `admin` DNS record
+  must be Proxied. Then set `CF_ACCESS_TEAM_DOMAIN` (e.g.
+  `hellomaal.cloudflareaccess.com`), `CF_ACCESS_AUD` (the application's
+  Audience tag, under its Overview) and `ADMIN_EMAILS` (comma-separated). The
+  app then checks the `Cf-Access-Jwt-Assertion` token on every `/admin`
+  request (`lib/cf-access.js`: signature against the team's published keys,
+  audience, issuer, expiry, email) and answers 404 without a valid one. The
+  admin password still runs after it. Set the env vars only after Access is
+  live, or admin locks you out until they are removed.
 
 ## Cross-site request protection
 
