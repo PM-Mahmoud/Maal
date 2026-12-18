@@ -95,6 +95,10 @@ Order matters: skips first.
     works only once `ORIGIN_SECRET` is on. Don't add a Host-override Origin
     Rule. Order and rollback in DEPLOY.md (PR 356 branch).
 11. **Leaked credentials detection**: on (alerts only; app sign-in unchanged).
+12. **Email Address Obfuscation: off. Rocket Loader: off.** Both inject
+    Cloudflare scripts without the app's CSP nonce, so the browser blocks
+    them. With obfuscation on, every email shows as "[email protected]"
+    (seen 18 Dec 2026 on /login and /admin).
 
 If Mahmoud picks Pro: turn on Cloudflare Managed + OWASP rulesets (log mode
 for a week, then block), Super Bot Fight Mode with a skip for rule 2's
