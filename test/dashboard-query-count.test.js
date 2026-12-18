@@ -51,6 +51,10 @@ test('recurring manual query overlaps transaction loading and preserves the merg
     started = true;
     return manualRows;
   });
+  t.mock.method(recurringDb, 'listCancellations', async (id) => {
+    assert.equal(id, 42);
+    return [];
+  });
   t.mock.method(transactions, 'getTransactionsWithCategory', async (id, limit) => {
     assert.equal(id, 42);
     assert.equal(limit, 2000);
@@ -64,7 +68,7 @@ test('recurring manual query overlaps transaction loading and preserves the merg
   });
   const handler = require('../routes/api').stack.find((layer) => layer.route?.path === '/v1/transactions/recurring').route.stack[0].handle;
   await handler({ session: { userId: 42 } }, {
-    json(body) { assert.deepEqual(body, { recurring: mergeRecurring([], manualRows) }); },
+    json(body) { assert.deepEqual(body, { recurring: mergeRecurring([], manualRows), cancelled: [] }); },
     status(code) { assert.fail(`unexpected status ${code}`); },
   });
 });

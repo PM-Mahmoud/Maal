@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listTransactions } from "@/lib/transactions.functions";
-import { listRecurring, type RecurringItem } from "./api";
+import { listRecurring, type CancelledItem, type RecurringItem } from "./api";
 
 export type RecurringTxn = {
   id?: string | number;
@@ -16,6 +16,8 @@ export type RecurringTxn = {
 
 export type RecurringData = {
   items: RecurringItem[];
+  /** Items the member marked cancelled (no longer counted). */
+  cancelled: CancelledItem[];
   transactions: RecurringTxn[];
   loading: boolean;
   /** Sections that failed (shown as errors, never as $0). */
@@ -24,12 +26,13 @@ export type RecurringData = {
 
 /** Recurring page data: merged recurring items + transactions (for the add picker and card repayments). */
 export function useRecurringData() {
-  const [data, setData] = useState<RecurringData>({ items: [], transactions: [], loading: true, errors: {} });
+  const [data, setData] = useState<RecurringData>({ items: [], cancelled: [], transactions: [], loading: true, errors: {} });
 
   const load = useCallback(async () => {
     const [rec, txn] = await Promise.allSettled([listRecurring(), listTransactions()]);
     setData({
       items: rec.status === "fulfilled" ? rec.value.items : [],
+      cancelled: rec.status === "fulfilled" ? rec.value.cancelled : [],
       transactions: txn.status === "fulfilled" ? (txn.value as RecurringTxn[]) : [],
       loading: false,
       errors: {

@@ -72,9 +72,20 @@ test('associated rows and worker writes bind their owner in SQL', async () => {
     () => research.failJob(recordId, owner, 'Failed'),
     () => linked.updateAccountStatus(recordId, owner, 'active'),
     () => recurring.createRecurringItem(owner, { transaction_id: String(recordId) }),
+    () => recurring.listCancellations(owner),
+    () => recurring.clearCancellation(owner, 'netflix'),
   ];
   for (const operation of operations) {
     await operation();
     assertOwnerBinding();
   }
+});
+
+test('recurring cancellations insert under the caller and upsert only their own key', async () => {
+  result = { rows: [{ key: 'netflix', cancelled_on: '2026-11-22' }], rowCount: 1 };
+  await recurring.setCancellation(owner, { key: 'netflix', name: 'Netflix', cancelled_on: '2026-11-22' });
+  const { sql, params } = calls.at(-1);
+  assert.match(sql, /INSERT INTO recurring_cancellations \(user_id,/);
+  assert.match(sql, /ON CONFLICT \(user_id, key\)/);
+  assert.equal(params[0], owner);
 });

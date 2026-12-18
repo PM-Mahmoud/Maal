@@ -5,7 +5,11 @@
 //   DELETE /api/v1/recurring-items/:id      remove a manual item
 //   POST   /api/v1/recurring-items/decisions          dismiss / confirm a detected row
 //   DELETE /api/v1/recurring-items/decisions/:key     undo that
-import type { Frequency, RecurringInput, RecurringKind } from "../../../../../../shared/recurring.mjs";
+//   POST   /api/v1/recurring-items/cancellations      mark as cancelled (HEL-191)
+//   DELETE /api/v1/recurring-items/cancellations/:key undo that
+import type { CancelledItem, Frequency, RecurringInput, RecurringKind } from "../../../../../../shared/recurring.mjs";
+
+export type { CancelledItem };
 
 /** One row of GET /api/v1/transactions/recurring (detector fields + additive id/source/confirmed). */
 export type RecurringItem = {
@@ -22,6 +26,9 @@ export type RecurringItem = {
   category_group?: string | null;
   source: "manual" | "detected";
   confirmed?: boolean;
+  /** Set when the member marked it cancelled but a charge came back after that day. */
+  cancelledOn?: string;
+  cameBackOn?: string;
 };
 
 async function json<T>(r: Response, fallback: string): Promise<T> {
@@ -37,10 +44,14 @@ const opts = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-export async function listRecurring(): Promise<{ items: RecurringItem[]; manualError: boolean }> {
+export async function listRecurring(): Promise<{ items: RecurringItem[]; cancelled: CancelledItem[]; manualError: boolean }> {
   const r = await fetch("/api/v1/transactions/recurring", { credentials: "include" });
-  const j = await json<{ recurring?: RecurringItem[]; manual_error?: boolean }>(r, "Couldn't load your recurring payments.");
-  return { items: Array.isArray(j?.recurring) ? j.recurring : [], manualError: Boolean(j?.manual_error) };
+  const j = await json<{ recurring?: RecurringItem[]; cancelled?: CancelledItem[]; manual_error?: boolean }>(r, "Couldn't load your recurring payments.");
+  return {
+    items: Array.isArray(j?.recurring) ? j.recurring : [],
+    cancelled: Array.isArray(j?.cancelled) ? j.cancelled : [],
+    manualError: Boolean(j?.manual_error),
+  };
 }
 
 /** "manual:12" → "12" (null for detected rows). */
@@ -70,5 +81,18 @@ export async function decideDetected(sourceKey: string, status: "dismissed" | "c
 
 export async function undoDecision(sourceKey: string) {
   const r = await fetch(`/api/v1/recurring-items/decisions/${encodeURIComponent(sourceKey)}`, opts("DELETE"));
+  await json(r, "Couldn't undo that change.");
+}
+
+/** Mark a recurring item cancelled from `cancelledOn` (the member's local day). */
+export async function markCancelled(key: string, item: Pick<RecurringItem, "merchant" | "averageAmount" | "kind" | "cadence">, cancelledOn: string) {
+  const r = await fetch("/api/v1/recurring-items/cancellations", opts("POST", {
+    key, name: item.merchant, amount: item.averageAmount, kind: item.kind, cadence: item.cadence, cancelled_on: cancelledOn,
+  }));
+  await json(r, "Couldn't save that change.");
+}
+
+export async function undoCancelled(key: string) {
+  const r = await fetch(`/api/v1/recurring-items/cancellations/${encodeURIComponent(key)}`, opts("DELETE"));
   await json(r, "Couldn't undo that change.");
 }
