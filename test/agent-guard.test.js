@@ -34,6 +34,8 @@ test('git: pushes to main, force pushes and hook bypasses are blocked', () => {
   blocked('git push --all origin');
   blocked('cd ~/Developer/x && git add -A && git push origin main');
   blocked('git -C ~/Developer/x push origin main');
+  blocked('git status & git push origin main');
+  blocked('git fetch 2>&1; git push --force');
   blocked('git commit --no-verify -m wip');
   blocked('git commit -nm wip');
   blocked('git push --no-verify -u origin hel-1-example');
@@ -64,6 +66,12 @@ test('git: restore may unstage, but not overwrite working files', () => {
   blocked('git restore --staged --source HEAD src/app.js');
   blocked('git restore --staged -p');
   blocked('git restore -- --staged');
+  // A glob can expand to a file whose name is a flag; a lone `&` starts another command.
+  blocked('git restore --staged *');
+  blocked('git restore --staged src/[a-z]*.js');
+  blocked('git restore --staged ~/x');
+  blocked('git status & git restore .');
+  blocked('git restore --staged src/app.js & git restore src/app.js');
   allowed('git restore --staged src/app.js');
   allowed('git restore -S .');
   allowed('git restore --staged -- src/app.js client/src/main.tsx');

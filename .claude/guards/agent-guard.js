@@ -98,7 +98,8 @@ function globHitsEnvFile(base) {
   } catch { return true; } // unreadable glob aimed at dotfiles: refuse
 }
 
-const segments = (command) => command.split(/&&|\|\||[;\n|]/).map((s) => s.trim()).filter(Boolean);
+// A single `&` (background) also starts a new command, as do `&&`, `||`, `;`, `|` and a newline.
+const segments = (command) => command.split(/[;\n|&]+/).map((s) => s.trim()).filter(Boolean);
 
 // The words of a git subcommand, or null if the segment is not that subcommand.
 function gitArgs(segment, subcommand) {
@@ -152,7 +153,8 @@ function checkGit(segment, ctx) {
     const options = (separator === -1 ? restore : restore.slice(0, separator)).filter((a) => a.startsWith('-'));
     const unstageOnly = options.length > 0
       && options.every((a) => a === '--staged' || a === '-S')
-      && !restore.some((a) => /['"`$\\(){}<>]/.test(a));
+      // Plain words only: a quote, `$`, glob or `~` could turn into a flag once the shell expands it.
+      && restore.every((a) => /^[\w./@+-]+$/.test(a));
     if (!unstageOnly) {
       return block('`git restore` is blocked unless it only unstages: it can discard uncommitted work for good. Allowed form: `git restore --staged <unquoted paths>`, with no other option. Otherwise ask Mahmoud.');
     }
