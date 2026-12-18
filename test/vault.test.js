@@ -118,6 +118,9 @@ test('From HelloMaal: six documents, the same words as the public pages', () => 
   assert.deepEqual(list[1].clauses, locals.privacyClauses);
   const membership = list.find((d) => d.key === 'membership');
   assert.ok(membership.clauses.some((c) => c.html.includes(locals.month) && c.html.includes(locals.year)), 'prices come from lib/membership.js');
+  const refunds = membership.clauses.find((c) => c.id === 'refunds');
+  assert.ok(refunds && refunds.html.includes('within 14 days') && refunds.html.includes('Australian Consumer Law'), 'refund policy matches the help centre');
+  assert.ok(list[0].clauses.some((c) => c.id === 'refunds'), 'refunds are in the Terms of Service');
   const disclaimer = list.find((d) => d.key === 'disclaimer');
   assert.ok(disclaimer.clauses.some((c) => c.html.includes('HelloMaal does not provide financial advice.')));
   assert.equal(docs.findDoc(locals, 'nope'), null);
