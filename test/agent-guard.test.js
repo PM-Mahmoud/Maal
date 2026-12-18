@@ -42,6 +42,11 @@ test('git: pushes to main, force pushes and hook bypasses are blocked', () => {
   blocked('git push >&2 origin main');
   blocked('git push &>/dev/null origin main');
   blocked('git commit 2>&1 --no-verify -m wip');
+  // An escaped `>` is a literal, so the `&` after it is a real separator.
+  blocked('echo \\>& git push origin main');
+  blocked('echo \\>& git restore .');
+  blocked('git restore --staged \\--worktree src/app.js');
+  blocked('git push \\\n --force origin hel-1-example');
   blocked('git commit --no-verify -m wip');
   blocked('git commit -nm wip');
   blocked('git push --no-verify -u origin hel-1-example');

@@ -101,7 +101,10 @@ function globHitsEnvFile(base) {
 // A single `&` (background) also starts a new command, as do `&&`, `||`, `;`, `|` and a newline.
 // The `&` inside a redirection (`2>&1`, `>&2`, `&>file`) is not a separator, so
 // redirections are taken out first; otherwise `git push 2>&1 --force` would be cut in two.
+// A backslash-escaped character is never an operator, so it is neutralised first
+// (`\>&` is a literal `>` followed by a real `&`); the backslash itself is kept.
 const segments = (command) => command
+  .replace(/\\[\s\S]/g, '\\_')
   .replace(/\d*[<>]&\d*-?/g, ' ')
   .replace(/&>>?/g, ' > ')
   .split(/&&|\|\||[;\n|&]/).map((s) => s.trim()).filter(Boolean);
