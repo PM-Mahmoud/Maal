@@ -1,6 +1,6 @@
 ---
 title: Cancelling your membership and refunds
-summary: Cancel any time from Settings. You keep access until the end of the period you’ve paid for.
+summary: Cancel any time from Settings, and when you can get your money back.
 collection: billing
 order: 3
 keywords: cancel cancellation stop subscription refund money back reactivate charged
@@ -21,9 +21,15 @@ Before your access ends, go to **Settings › Membership** and choose **Reactiva
 
 ## Refunds
 
-Cancelling stops future payments. It doesn’t refund a payment you’ve already made, so cancel before your renewal date if you don’t want to be charged for another month or year.
+**Yearly membership.** If you change your mind, ask for a refund within 14 days of a yearly payment, including a renewal, and we’ll refund it in full. Your membership ends when the refund is made.
 
-If you think you’ve been charged by mistake, or something isn’t working as it should, [contact us]({{CONTACT}}) and we’ll look into it. Your rights under the Australian Consumer Law aren’t affected.
+**Monthly membership.** Monthly payments aren’t refunded if you change your mind part-way through a month. Cancel any time to stop the next payment, and you keep access until the end of the month you’ve paid for.
+
+**Charged by mistake.** If you’re charged twice, charged after you cancelled, or charged for something you didn’t sign up for, we’ll refund it.
+
+**If something goes wrong.** Your rights under the Australian Consumer Law always apply. If HelloMaal has a major problem we can’t fix, you may be entitled to a refund for the part of your membership you couldn’t use.
+
+To ask for a refund, [contact us]({{CONTACT}}) from the email on your account. Refunds go back to the card you paid with and usually take 5 to 10 business days to appear.
 
 ## Deleting your account
 
