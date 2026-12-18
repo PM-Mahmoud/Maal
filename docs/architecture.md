@@ -33,9 +33,11 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
 
 No bank-feed provider is connected right now. The earlier open-banking and bank-feed
 providers were removed, and `/app/accounts/connect` shows a "coming soon" state with the
-manual account flow. Rows those providers wrote (`source` of `basiq` or `lunchflow`,
-`basiq:` / `lunchflow:` account references, `users.basiq_user_id`) remain in the database
-as read-only history; no migration drops or alters them.
+manual account flow. Their data was removed from production on 18 Dec 2026
+(`scripts/cleanup-old-build.js --bankfeed-only`). A new adapter writes its rows with
+`source = 'connected'` (`PROVIDER_SOURCES` in `lib/data-quality.js`), which members can't
+edit or delete apart from `include_in_net_worth`. `transactions.basiq_id` is the generic
+provider transaction id column; the legacy name stays because `transactions` is protected.
 
 What stays, ready for the next adapters:
 

@@ -2622,12 +2622,12 @@ const MANUAL_NET_WORTH_TABLES = new Set([
 
 const READ_ONLY_TABLES = new Set(['linked_accounts', 'transactions']);
 
-// Tables whose rows can be mirrored from a provider (source = 'basiq' / 'lunchflow').
+// Tables whose rows can be mirrored from a bank-feed provider (see PROVIDER_SOURCES).
 // Users may not forge provenance via `source` / `account_reference`, and may only
 // toggle include_in_net_worth on provider-mirrored rows; other edits and deletes
 // apply to user-owned rows only. Provider syncs own those fields.
 const PROVIDER_MIRRORED_TABLES = new Set(['cash_accounts', 'investments', 'debts', 'super_accounts', 'properties']);
-const PROVIDER_SOURCES_SQL = `COALESCE(source, 'manual') NOT IN ('basiq', 'lunchflow')`;
+const PROVIDER_SOURCES_SQL = `COALESCE(source, 'manual') NOT IN (${[...require('../lib/data-quality').PROVIDER_SOURCES].map((s) => `'${s}'`).join(', ')})`;
 const PROVIDER_ROW_EDITABLE = new Set(['include_in_net_worth']);
 
 router.all('/v1/:table', async (req, res) => {
