@@ -134,9 +134,12 @@ ${noindex ? '  <meta name="robots" content="noindex">\n' : `  <link rel="canonic
   <a class="hc-skip" href="#main">Skip to content</a>
   <header class="hc-top">
     <div class="hc-top-inner">
-      <a class="hc-brand" href="/" aria-label="HelloMaal Help Centre home">${logo()}<span class="hc-brand-tag">Help Centre</span></a>
+      <div class="hc-brand">
+        <a class="hc-brand-logo" href="${cfg.site}/" aria-label="HelloMaal main site">${logo()}</a>
+        <a class="hc-brand-tag" href="/">Help Centre</a>
+      </div>
       <nav class="hc-top-links" aria-label="HelloMaal">
-        <a href="${cfg.site}/">hellomaal.com</a>
+        <a class="hc-main-link" href="${cfg.site}/"><span aria-hidden="true">←</span> <span class="hc-main-long">Back to main site</span><span class="hc-main-short">Main site</span></a>
         <a class="hc-btn hc-btn-secondary" href="${cfg.login}">Log in</a>
       </nav>
     </div>

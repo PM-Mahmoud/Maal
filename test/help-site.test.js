@@ -89,3 +89,12 @@ test('URLs follow env so the app can move to app.hellomaal.com', () => {
   assert.strictEqual(c.login, 'https://app.hellomaal.com/login');
   assert.strictEqual(help.config({}).contact, 'https://www.hellomaal.com/contact');
 });
+
+test('header: logo goes to the main site, "Help Centre" to the help home', () => {
+  for (const p of pages) {
+    const html = read(p);
+    assert.ok(html.includes(`class="hc-brand-logo" href="${cfg.site}/"`), `${p} logo link`);
+    assert.ok(html.includes('class="hc-brand-tag" href="/"'), `${p} Help Centre link`);
+    assert.match(html, /Back to main site/, p);
+  }
+});

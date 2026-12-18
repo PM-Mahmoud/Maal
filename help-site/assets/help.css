@@ -53,12 +53,16 @@ h1 { font: 400 44px/50px var(--serif); letter-spacing: -.02em; }
 /* Top bar */
 .hc-top { background: var(--bg-page); border-bottom: 1px solid var(--line); }
 .hc-top-inner { max-width: 1040px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.hc-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
-.hc-brand:hover { text-decoration: none; }
+.hc-brand { display: inline-flex; align-items: center; gap: 12px; }
+.hc-brand-logo { display: inline-flex; color: var(--ink); }
+.hc-brand a, .hc-brand a:hover { text-decoration: none; }
+.hc-brand-tag:hover { color: var(--ink); }
 .hc-logo { display: block; height: 28px; width: auto; }
 .hc-brand-tag { padding-left: 12px; border-left: 1px solid var(--line-strong); font: 500 15px/22px var(--sans); color: var(--ink-2); white-space: nowrap; }
 .hc-top-links { display: flex; align-items: center; gap: 20px; font-weight: 500; }
-.hc-top-links > a:not(.hc-btn) { color: var(--ink-2); }
+.hc-top-links > a:not(.hc-btn) { color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+.hc-top-links > a:not(.hc-btn):hover { color: var(--ink); }
+.hc-main-short { display: none; }
 
 /* Buttons: 10px corners, matte ink primary */
 .hc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 10px; font: 500 15px/22px var(--sans); text-decoration: none; border: 1px solid transparent; }
@@ -132,8 +136,18 @@ h1 { font: 400 44px/50px var(--serif); letter-spacing: -.02em; }
   .hc-hero h1 { font-size: 40px; line-height: 46px; }
   .hc-cards { grid-template-columns: 1fr; }
   .hc-card a { padding: 16px; }
-  .hc-top-links > a:not(.hc-btn) { display: none; }
+  .hc-top-links { gap: 12px; }
+  .hc-main-long { display: none; }
+  .hc-main-short { display: inline; }
   .hc-brand-tag { font-size: 13px; padding-left: 10px; }
   .hc-logo { height: 24px; }
   .hc-stuck { padding: 20px 16px; }
+}
+@media (max-width: 420px) {
+  .hc-top-inner { padding: 12px 16px; gap: 10px; }
+  .hc-brand { gap: 10px; }
+  .hc-brand-logo { width: 24px; overflow: hidden; }
+  .hc-logo { flex: none; width: 111px; height: 24px; max-width: none; }
+  .hc-top-links { gap: 10px; font-size: 14px; }
+  .hc-top-links .hc-btn { min-height: 40px; padding: 0 12px; font-size: 14px; }
 }
