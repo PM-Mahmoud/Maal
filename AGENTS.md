@@ -157,10 +157,10 @@ Bank connections are not available yet (the previous providers were removed). `/
 | OpenAI-compatible fallback | `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | Same (e.g. Groq, Together AI) |
 | Groq fallback | `GROQ_API_KEY` | Same |
 | Finnhub | `FINNHUB_API_KEY` | Market data, movers, company news |
-| Bing Search | `BING_SEARCH_KEY` | Research grounding |
+| Exa | `EXA_API_KEY` | Research grounding |
 | Stripe | `STRIPE_SECRET_KEY` | Subscriptions (Free/Pro/Max) |
 | Neon PostgreSQL | `DATABASE_URL` | Everything |
-| Polsia Email Proxy | `POLSIA_EMAIL_PROXY_URL`, `POLSIA_API_KEY` | Transactional email |
+| Resend | `RESEND_API_KEY`, `EMAIL_FROM` | Transactional email |
 
 **Check integration health:** `GET /health` returns boolean flags for each.
 
