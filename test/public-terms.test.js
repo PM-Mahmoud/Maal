@@ -43,3 +43,15 @@ test('the public footer and signup link to terms only after approval', async () 
     assert.match(linked, /href="\/terms"/);
   }
 });
+
+test('the footer (both twins), Security and AI pages link to the help centre (HEL-214)', async () => {
+  const fs = require('node:fs');
+  const footer = await render('partials/hm-footer', { publicTermsUrl: null });
+  assert.match(footer, /<a href="https:\/\/help\.hellomaal\.com\/">Help centre<\/a>/);
+  const tsx = fs.readFileSync(path.join(__dirname, '../client/src/components/maal/site/PublicFooter.tsx'), 'utf8');
+  assert.match(tsx, /<a href="https:\/\/help\.hellomaal\.com\/">Help centre<\/a>/, 'keep PublicFooter.tsx in step');
+  for (const view of ['security', 'ai-transparency']) {
+    const src = fs.readFileSync(path.join(__dirname, '../views', view + '.ejs'), 'utf8');
+    assert.match(src, /href="https:\/\/help\.hellomaal\.com\//, `${view} links to the help centre`);
+  }
+});
