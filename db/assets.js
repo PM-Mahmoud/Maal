@@ -365,8 +365,7 @@ async function deleteOtherAsset(id, userId) {
 // Projects every provider-owned financial account into the common shape
 // consumed by the integrity checker. Values remain in their stored financial
 // meaning; debt balances are positive liabilities, which is valid for this
-// check. Rows from retired providers ('basiq', 'lunchflow') are included so
-// existing history keeps being checked.
+// check.
 async function listProviderAccountsForQuality(userId) {
   const { rows } = await pool.query(
     `SELECT 'cash:' || id AS id, account_reference, balance, source, updated_at

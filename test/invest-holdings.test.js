@@ -64,9 +64,9 @@ assert.equal(holdings[1].editable, false);
 // the earlier manual asset forms saved source 'manual' (or no source) only.
 assert.equal(h.isHandEntered({ source: 'manual' }), true);
 assert.equal(h.isHandEntered({ source: null }), true);
-assert.equal(h.isHandEntered({ source: 'basiq', manual_id: null }), false);
-assert.equal(h.isHandEntered({ source: 'lunchflow' }), false);
-assert.equal(h.isHandEntered({ source: 'basiq', manual_id: 3 }), true);
+assert.equal(h.isHandEntered({ source: 'connected', manual_id: null }), false);
+assert.equal(h.isHandEntered({ source: 'connected' }), false);
+assert.equal(h.isHandEntered({ source: 'connected', manual_id: 3 }), true);
 const legacy = h.buildHoldings([{ id: 5, name: 'Share portfolio', kind: 'shares', ticker: null, units: '0', value: '20000', cost_basis: '0', source: 'manual' }]);
 assert.equal(legacy[0].editable, true);
 assert.equal(legacy[0].account_name, 'Manual holdings');
