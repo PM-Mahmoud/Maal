@@ -126,6 +126,10 @@ test('secrets: env files and secret variables cannot be printed', () => {
   blocked('source .env && node server.js');
   blocked('grep STRIPE .env.local');
   blocked('cat ".env"');
+  // A backslash inside single quotes escapes nothing, so the next command still counts.
+  blocked("echo 'x\\'; cat .env");
+  blocked("echo 'x\\' & cat .env");
+  blocked("echo '>'& cat .env");
   blocked("cat '.env.production'");
   blocked('cat .env*');
   blocked('cat<.env');

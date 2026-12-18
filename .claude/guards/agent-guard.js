@@ -109,6 +109,15 @@ const segments = (command) => command
   .replace(/&>>?/g, ' > ')
   .split(/&&|\|\||[;\n|&]/).map((s) => s.trim()).filter(Boolean);
 
+// For text whose quote marks were removed (unquote): a backslash there may have
+// come from inside single quotes, where it escapes nothing, so `segments` could
+// join two commands. These callers only ask "does any command start with X",
+// so they also get every piece of a plain cut at each separator character.
+const looseSegments = (command) => [...new Set([
+  ...segments(command),
+  ...command.split(/[;\n|&]+/).map((s) => s.trim()).filter(Boolean),
+])];
+
 // The words of a git subcommand, or null if the segment is not that subcommand.
 function gitArgs(segment, subcommand) {
   const m = segment.match(/^(?:\w+=\S*\s+)*git\s+((?:-[cC]\s+\S+\s+|--\S+\s+)*)(\S+)\s*(.*)$/);
@@ -195,7 +204,7 @@ function checkSecrets(raw, stripped) {
   if (/\b(sk|rk)_live_[A-Za-z0-9]/.test(raw)) {
     return block('A live Stripe key is in this command. Development and tests use Stripe test keys only.');
   }
-  for (const segment of segments(unquote(raw))) {
+  for (const segment of looseSegments(unquote(raw))) {
     const m = segment.match(/^(?:sudo\s+)?(cat|less|more|head|tail|bat|nl|strings|xxd|base64|source|\.|open|code|cp|scp|grep|rg|awk|sed)([\s<>].*)$/);
     if (m && m[2].split(/[\s<>]+/).some(namesSecretEnvFile)) {
       return block('Reading an env file from the shell is blocked: it would print real keys into the transcript.');
@@ -233,7 +242,7 @@ function checkDatabase(raw) {
   for (const m of plain.matchAll(/\b(?:PGHOST|host(?:addr)?)=([^\s;&|]+)/g)) {
     if (!isLocalDbHost(m[1])) return hostedDb(m[1]);
   }
-  for (const segment of segments(plain)) {
+  for (const segment of looseSegments(plain)) {
     if (!/^(?:\w+=\S*\s+)*(psql|pg_dump|pg_dumpall|pg_restore|createdb|dropdb|pgbench)\b/.test(segment)) continue;
     for (const m of segment.matchAll(/\s(?:-h\s*|--host[=\s]\s*)([^\s-][^\s]*)/g)) {
       if (!isLocalDbHost(m[1])) return hostedDb(m[1]);
@@ -282,7 +291,7 @@ function loopModeOn() {
 function checkLoopCommand(raw, ctx) {
   const plain = unquote(raw);
   if (GATED_HOSTS.test(plain)) return block(`Calling a hosting, DNS or Stripe API ${LOOP_GATE}`);
-  for (const segment of segments(stripHeredocs(plain))) {
+  for (const segment of looseSegments(stripHeredocs(plain))) {
     if (/^gh\s+pr\s+merge\b/.test(segment)) return block(`Merging a PR ${LOOP_GATE}`);
     if (/^gh\s+api\b.*\/pulls\/\d+\/(merge|ccr\/auto_merge)\b/.test(segment)) return block(`Merging a PR ${LOOP_GATE}`);
     if (/^gh\s+api\b.*\/merges\b/.test(segment)) return block(`Merging into a branch ${LOOP_GATE}`);
