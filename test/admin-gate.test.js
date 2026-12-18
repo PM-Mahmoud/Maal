@@ -9,7 +9,7 @@ const { createAdminGate } = require('../lib/admin-gate');
 function run(gate, { path: p = '/admin', hostname = 'hellomaal.com', ip = '203.0.113.5' } = {}) {
   const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, send() { this.sent = true; return this; } };
   let passed = false;
-  gate({ path: p, hostname, ip }, res, () => { passed = true; });
+  gate({ path: p, hostname, ip, get: (n) => (n.toLowerCase() === 'host' ? hostname : undefined) }, res, () => { passed = true; });
   return passed ? 'next' : res.statusCode;
 }
 
