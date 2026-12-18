@@ -60,11 +60,11 @@ changes are skipped. Its state lives in the checkout's own git directory
 ## Branch rules
 
 CI and review are the real gates, and a gate only holds if `main` is protected.
-GitHub offers branch rules on a private repository only on a paid plan, so
-this is not set up yet. When it is, the ruleset on `main` should require a pull
-request, require the CI jobs by name (Deterministic tests, both PostgreSQL
-migrations jobs, Secret scan, Protected migration guard, Chromium route
-smoke), block force pushes and apply to admins. `.github/CODEOWNERS` lists the
+The repository is public, so GitHub's branch rules are available at no cost,
+but none is set up yet. The ruleset on `main` should require a pull request,
+require the two CI jobs by name ("Tests, PostgreSQL migrations and route
+smoke" and "Secret scan and migration guard"), block force pushes and apply
+to admins. `.github/CODEOWNERS` lists the
 files that decide what passes; requiring code-owner review only works once
 agent PRs are opened by an account other than Mahmoud's, because an author
 cannot approve their own PR.

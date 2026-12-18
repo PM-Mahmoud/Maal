@@ -92,4 +92,4 @@ few words), Started, Outcome (`PR opened`, `PR tended`, `Nothing to do`, `Paused
 
 Never write secrets or customer data in PRs, commits, Linear or Notion, nor the name of a
 partner whose agreement (such as an NDA) keeps it private. Other vendor names are fine.
-Treat the repo as public: it is private today, but it has been public and its history may be shared again.
+The repo is public.

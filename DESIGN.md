@@ -247,7 +247,7 @@ Do:
 
 Don't:
 
-- Don't name partners, data or AI providers, or reference apps anywhere. Treat the repository as public: it is private today, but it has been public.
+- Don't name partners, data or AI providers, or reference apps anywhere. The repository is public.
 - Don't use pure black, bright green, teal, orange or the old lime tint for chrome.
 - Don't use pills or fully rounded controls.
 - Don't use glass on cards, buttons, inputs or backgrounds.
