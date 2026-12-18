@@ -129,3 +129,15 @@ test('the admin gate needs a valid Access token on /admin only', async () => {
   assert.equal(await runGate(gate, { path: '/app' }), 'next', 'other paths are untouched');
   assert.equal(await runGate(createAdminGate({}), {}), 'next', 'off without the env vars');
 });
+
+test('keys stop being trusted an hour after the last successful fetch', async () => {
+  let t = NOW;
+  let fail = false;
+  const fetchImpl = async () => (fail ? { ok: false, status: 503, json: async () => ({}) } : { ok: true, status: 200, json: async () => certs() });
+  const verify = createAccessVerifier(readConfig(env), { fetchImpl, now: () => t });
+  assert.equal(await verify(sign()), 'admin@hellomaal.com');
+  fail = true;
+  t += 61 * 60_000;
+  const nowS = Math.floor(t / 1000);
+  assert.equal(await verify(sign({ exp: nowS + 300, nbf: nowS - 5 })), null);
+});
