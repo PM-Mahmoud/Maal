@@ -35,6 +35,7 @@ export function PublicFooter() {
             <h2 id="hs-f-company">Company</h2>
             <a href="/about">About</a>
             <a href="/security">Security</a>
+            <a href="https://help.hellomaal.com/">Help centre</a>
             <a href="/contact">Contact</a>
           </nav>
           <nav className="hs-footer-col" aria-labelledby="hs-f-account">
