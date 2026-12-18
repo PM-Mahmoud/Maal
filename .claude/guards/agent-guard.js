@@ -98,7 +98,25 @@ function globHitsEnvFile(base) {
   } catch { return true; } // unreadable glob aimed at dotfiles: refuse
 }
 
-const segments = (command) => command.split(/&&|\|\||[;\n|]/).map((s) => s.trim()).filter(Boolean);
+// A single `&` (background) also starts a new command, as do `&&`, `||`, `;`, `|` and a newline.
+// The `&` inside a redirection (`2>&1`, `>&2`, `&>file`) is not a separator, so
+// redirections are taken out first; otherwise `git push 2>&1 --force` would be cut in two.
+// A backslash-escaped character is never an operator, so it is neutralised first
+// (`\>&` is a literal `>` followed by a real `&`); the backslash itself is kept.
+const segments = (command) => command
+  .replace(/\\[\s\S]/g, '\\_')
+  .replace(/\d*[<>]&\d*-?/g, ' ')
+  .replace(/&>>?/g, ' > ')
+  .split(/&&|\|\||[;\n|&]/).map((s) => s.trim()).filter(Boolean);
+
+// For text whose quote marks were removed (unquote): a backslash there may have
+// come from inside single quotes, where it escapes nothing, so `segments` could
+// join two commands. These callers only ask "does any command start with X",
+// so they also get every piece of a plain cut at each separator character.
+const looseSegments = (command) => [...new Set([
+  ...segments(command),
+  ...command.split(/[;\n|&]+/).map((s) => s.trim()).filter(Boolean),
+])];
 
 // The words of a git subcommand, or null if the segment is not that subcommand.
 function gitArgs(segment, subcommand) {
@@ -141,6 +159,23 @@ function checkGit(segment, ctx) {
   if (branch && branch.some((a) => /^-[a-zA-Z]*[dD]/.test(a) || a === '--delete') && branch.some((a) => PROTECTED_BRANCHES.includes(a))) {
     return block('Deleting main is blocked.');
   }
+  // `git restore --staged <path>` only takes a file out of the index; every
+  // other form can overwrite working files. Fail closed: the only options let
+  // through are exactly `--staged`, `-S` and `--`. Anything else is blocked,
+  // including an abbreviated long option (`--work`), a second option, and a
+  // quoted or expanded word, which could hide a flag from this check.
+  const restore = gitArgs(segment, 'restore');
+  if (restore) {
+    const separator = restore.indexOf('--');
+    const options = (separator === -1 ? restore : restore.slice(0, separator)).filter((a) => a.startsWith('-'));
+    const unstageOnly = options.length > 0
+      && options.every((a) => a === '--staged' || a === '-S')
+      // Plain words only: a quote, `$`, glob or `~` could turn into a flag once the shell expands it.
+      && restore.every((a) => /^[\w./@+-]+$/.test(a));
+    if (!unstageOnly) {
+      return block('`git restore` is blocked unless it only unstages: it can discard uncommitted work for good. Allowed form: `git restore --staged <unquoted paths>`, with no other option. Otherwise ask Mahmoud.');
+    }
+  }
   const config = gitArgs(segment, 'config');
   if (config && config.some((a) => /^core\.hookspath$/i.test(a))) {
     return block('Changing core.hooksPath is blocked: it would turn off the secret-scan pre-commit hook.');
@@ -169,7 +204,7 @@ function checkSecrets(raw, stripped) {
   if (/\b(sk|rk)_live_[A-Za-z0-9]/.test(raw)) {
     return block('A live Stripe key is in this command. Development and tests use Stripe test keys only.');
   }
-  for (const segment of segments(unquote(raw))) {
+  for (const segment of looseSegments(unquote(raw))) {
     const m = segment.match(/^(?:sudo\s+)?(cat|less|more|head|tail|bat|nl|strings|xxd|base64|source|\.|open|code|cp|scp|grep|rg|awk|sed)([\s<>].*)$/);
     if (m && m[2].split(/[\s<>]+/).some(namesSecretEnvFile)) {
       return block('Reading an env file from the shell is blocked: it would print real keys into the transcript.');
@@ -207,7 +242,7 @@ function checkDatabase(raw) {
   for (const m of plain.matchAll(/\b(?:PGHOST|host(?:addr)?)=([^\s;&|]+)/g)) {
     if (!isLocalDbHost(m[1])) return hostedDb(m[1]);
   }
-  for (const segment of segments(plain)) {
+  for (const segment of looseSegments(plain)) {
     if (!/^(?:\w+=\S*\s+)*(psql|pg_dump|pg_dumpall|pg_restore|createdb|dropdb|pgbench)\b/.test(segment)) continue;
     for (const m of segment.matchAll(/\s(?:-h\s*|--host[=\s]\s*)([^\s-][^\s]*)/g)) {
       if (!isLocalDbHost(m[1])) return hostedDb(m[1]);
@@ -256,7 +291,7 @@ function loopModeOn() {
 function checkLoopCommand(raw, ctx) {
   const plain = unquote(raw);
   if (GATED_HOSTS.test(plain)) return block(`Calling a hosting, DNS or Stripe API ${LOOP_GATE}`);
-  for (const segment of segments(stripHeredocs(plain))) {
+  for (const segment of looseSegments(stripHeredocs(plain))) {
     if (/^gh\s+pr\s+merge\b/.test(segment)) return block(`Merging a PR ${LOOP_GATE}`);
     if (/^gh\s+api\b.*\/pulls\/\d+\/(merge|ccr\/auto_merge)\b/.test(segment)) return block(`Merging a PR ${LOOP_GATE}`);
     if (/^gh\s+api\b.*\/merges\b/.test(segment)) return block(`Merging into a branch ${LOOP_GATE}`);

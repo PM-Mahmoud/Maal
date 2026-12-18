@@ -1,0 +1,26 @@
+# Files that decide what passes, what ships and what an agent may do.
+# A change to any of them needs Mahmoud's review.
+#
+# This file only blocks a merge once a branch rule on main requires code-owner
+# review (docs/security/agent-guardrails.md, "Branch rules").
+
+/.github/                      @PM-Mahmoud
+/.claude/                      @PM-Mahmoud
+/CLAUDE.md                     @PM-Mahmoud
+/AGENTS.md                     @PM-Mahmoud
+/REVIEW.md                     @PM-Mahmoud
+/scripts/check.sh              @PM-Mahmoud
+/scripts/check-test-chain.js   @PM-Mahmoud
+/scripts/ci-*                  @PM-Mahmoud
+/scripts/install-hooks.js      @PM-Mahmoud
+/package.json                  @PM-Mahmoud
+/client/package.json           @PM-Mahmoud
+/client/tsconfig.json          @PM-Mahmoud
+
+# Risky paths: schema, deploys and money.
+/migrations/                   @PM-Mahmoud
+/migrate.js                    @PM-Mahmoud
+/.do/                          @PM-Mahmoud
+/render.yaml                   @PM-Mahmoud
+/Dockerfile                    @PM-Mahmoud
+/routes/billing.js             @PM-Mahmoud

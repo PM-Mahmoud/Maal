@@ -34,6 +34,19 @@ test('git: pushes to main, force pushes and hook bypasses are blocked', () => {
   blocked('git push --all origin');
   blocked('cd ~/Developer/x && git add -A && git push origin main');
   blocked('git -C ~/Developer/x push origin main');
+  blocked('git status & git push origin main');
+  blocked('git fetch 2>&1; git push --force');
+  // The `&` in a redirection must not cut the command in two.
+  blocked('git push 2>&1 --force origin hel-1-example');
+  blocked('git push 2>&1 origin main');
+  blocked('git push >&2 origin main');
+  blocked('git push &>/dev/null origin main');
+  blocked('git commit 2>&1 --no-verify -m wip');
+  // An escaped `>` is a literal, so the `&` after it is a real separator.
+  blocked('echo \\>& git push origin main');
+  blocked('echo \\>& git restore .');
+  blocked('git restore --staged \\--worktree src/app.js');
+  blocked('git push \\\n --force origin hel-1-example');
   blocked('git commit --no-verify -m wip');
   blocked('git commit -nm wip');
   blocked('git push --no-verify -u origin hel-1-example');
@@ -43,6 +56,37 @@ test('git: pushes to main, force pushes and hook bypasses are blocked', () => {
   blocked('git push origin HEAD', 'main');
   blocked('git push origin @', 'main');
   blocked('git push -u origin HEAD:refs/heads/main');
+});
+
+test('git: restore may unstage, but not overwrite working files', () => {
+  blocked('git restore .');
+  blocked('git restore src/app.js');
+  blocked('git restore --source HEAD~1 src/app.js');
+  blocked('git restore --staged --worktree src/app.js');
+  blocked('git restore -SW src/app.js');
+  blocked('git restore -W src/app.js');
+  blocked('git add -A && git restore .');
+  blocked('git -C ~/Developer/x restore .');
+  // Abbreviated or hidden flags must not slip past (git accepts `--work` for `--worktree`).
+  blocked('git restore --staged --work src/app.js');
+  blocked('git restore --stage --worktree src/app.js');
+  blocked('git restore --staged "--worktree" src/app.js');
+  blocked("git restore --staged '-W' src/app.js");
+  blocked('git restore --staged $FLAGS src/app.js');
+  blocked('git restore --staged $(echo --worktree) src/app.js');
+  blocked('git restore --staged --source HEAD src/app.js');
+  blocked('git restore --staged -p');
+  blocked('git restore -- --staged');
+  // A glob can expand to a file whose name is a flag; a lone `&` starts another command.
+  blocked('git restore --staged *');
+  blocked('git restore --staged src/[a-z]*.js');
+  blocked('git restore --staged ~/x');
+  blocked('git status & git restore .');
+  blocked('git restore --staged src/app.js & git restore src/app.js');
+  allowed('git restore --staged src/app.js');
+  allowed('git restore -S .');
+  allowed('git restore --staged -- src/app.js client/src/main.tsx');
+  allowed('git -C ~/Developer/x restore --staged src/app.js');
 });
 
 test('git: normal branch work is allowed', () => {
@@ -82,6 +126,10 @@ test('secrets: env files and secret variables cannot be printed', () => {
   blocked('source .env && node server.js');
   blocked('grep STRIPE .env.local');
   blocked('cat ".env"');
+  // A backslash inside single quotes escapes nothing, so the next command still counts.
+  blocked("echo 'x\\'; cat .env");
+  blocked("echo 'x\\' & cat .env");
+  blocked("echo '>'& cat .env");
   blocked("cat '.env.production'");
   blocked('cat .env*');
   blocked('cat<.env');

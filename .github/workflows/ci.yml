@@ -84,7 +84,6 @@ jobs:
           cache: npm
       - id: install
         run: npm ci
-      - run: node scripts/check-test-chain.js
       # The route smoke mostly waits on page loads, so it runs in the
       # background while the tests below use the CPU. Its result is reported
       # by the last step. Every server in the tests listens on a random port.
@@ -97,9 +96,11 @@ jobs:
             || npx playwright install --with-deps --only-shell chromium
           mkdir -p "$RUNNER_TEMP/smoke"
           ( npm run test:route-smoke > "$RUNNER_TEMP/smoke/log" 2>&1; echo $? > "$RUNNER_TEMP/smoke/exit" ) &
+      # One definition of "passes", shared with the agent Stop hook: the test
+      # chain check, npm test, the EJS render test and the client type check.
       - name: Deterministic tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm test
+        run: bash scripts/check.sh
       # Each later step runs even if an earlier check failed, so one run
       # reports every failure.
       - name: PostgreSQL migrations (pgvector)

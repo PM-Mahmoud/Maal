@@ -21,6 +21,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/guards/on-stop.sh\"",
+            "timeout": 600
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -32,7 +43,17 @@
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.production)",
-      "Read(**/.env.*.local)"
+      "Read(**/.env.*.local)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git clean *)",
+      "Bash(git checkout .)",
+      "Bash(git checkout * .)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)",
+      "Bash(gh api *Merge*)"
     ]
   }
 }
