@@ -4,6 +4,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Download, EllipsisVertical, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/maal/settings/ui";
+import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import {
   fetchHoldings, PREF_LIVE, PREF_PRO, readPref, removeHolding, writePref, type Holding, type HoldingsList,
@@ -191,6 +192,9 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
                 <span className="sr-only">Search holdings</span>
                 <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search holdings" />
               </label>
+              <span className="iv-tool-end">
+              <AskSparkButton label="Ask HelloMaal about your holdings"
+                question="How are my holdings performing, and how concentrated is my portfolio across them?" />
               <Menu.Root>
                 <Menu.Trigger className="hp-iconbtn iv-kebab" aria-label="More actions"><EllipsisVertical aria-hidden /></Menu.Trigger>
                 <Menu.Portal>
@@ -201,6 +205,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
                   </Menu.Content>
                 </Menu.Portal>
               </Menu.Root>
+              </span>
             </div>
           </div>
 
