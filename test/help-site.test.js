@@ -106,3 +106,9 @@ test('phones get the icon-only logo and the production pages.dev host redirects'
   assert.match(read('canonical-host.js'), /help\.hellomaal\.com/);
   assert.match(read('_headers'), /https:\/\/:version\.:project\.pages\.dev\/\*\n {2}X-Robots-Tag: noindex/);
 });
+
+test('the trial article states the trial message allowance from lib/plan-limits.js', () => {
+  const { TRIAL_ADVISOR_MESSAGES_DEFAULT } = require('../lib/plan-limits');
+  const trial = articles.find((a) => a.slug === 'free-trial').body;
+  assert.ok(trial.includes(`${TRIAL_ADVISOR_MESSAGES_DEFAULT} Ask HelloMaal messages`));
+});
