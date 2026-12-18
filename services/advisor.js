@@ -295,7 +295,9 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     ...messages.slice(-10),
   ];
   onStep?.('checking_constants', 'end');
-  const opts = { maxTokens: 700, temperature: 0.6, signal, requireVerification };
+  // The provider that wrote the draft (the last reasoner call that answered).
+  let drafter = null;
+  const opts = { maxTokens: 700, temperature: 0.6, signal, requireVerification, onProvider: (label) => { drafter = label; } };
   // Web chat (HEL-309): show the draft while it is written and checked. Not
   // for questions about integration providers: their guard needs the whole
   // reply before anything is shown.
@@ -340,6 +342,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   onStep?.('drafting', 'end');
   // Verify-and-revise pass (blocking, one revision round, ships regardless).
   // Checks math, AU constants, and claims-vs-user-data — never style.
+  const draftedBy = drafter;
   const verdict = await gateway.verifyAndRevise({ messages: promptMessages, draft, opts, onStep });
   signal?.throwIfAborted();
   if (requireVerification && !verdict.accepted) throw new Error('Advisor verification did not complete');
@@ -355,7 +358,17 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const sealed = guardPromptLeak(promptMessages[0]?.content, guarded.text);
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
-  return { text: sealed.text, calculatedWidgets: replaced ? [] : calculatedWidgets };
+  // What lib/training-pairs.js needs to decide whether this answer may become
+  // a training pair: only a draft the checker passed as written, unchanged.
+  const check = {
+    verified: verdict.verified === true,
+    accepted: verdict.accepted === true,
+    revised: verdict.revised === true,
+    replaced,
+    drafter: draftedBy,
+    checker: verdict.checker || null,
+  };
+  return { text: sealed.text, calculatedWidgets: replaced ? [] : calculatedWidgets, check };
 }
 
 // Text-only chat (SMS, email, any non-web surface): no generative-UI directives.
@@ -373,12 +386,12 @@ async function chatRich(user, profile, maal, messages, docs, extra = {}, options
   const calculators = user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined;
   const instructions = widgets.widgetInstructions() +
     '\nUse the calculator function for requested tax, super, debt or growth figures. Treat its returned figures as authoritative. Ask for missing scenario inputs.';
-  const { text, calculatedWidgets } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
+  const { text, calculatedWidgets, check } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
   const parsed = widgets.parseDirectives(text);
   const ctx = { profile, maal, snapshots: extra.snapshots, transactions: extra.transactions, goals: extra.goals };
   const built = [...calculatedWidgets, ...widgets.buildWidgets(parsed.widgetRequests, ctx)].slice(0, 2);
   const citations = widgets.internalCitations(built, extra);
-  return { reply: parsed.text, widgets: built, followUps: parsed.followUps, citations, live: true };
+  return { reply: parsed.text, widgets: built, followUps: parsed.followUps, citations, live: true, check: check || null };
 }
 
 async function extractFigures(text) {
