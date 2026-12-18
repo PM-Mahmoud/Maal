@@ -134,6 +134,8 @@ router.post('/auth/signup', authLimiter, body('email').isEmail().normalizeEmail(
   const strengthError = require('../lib/password-rules').passwordStrengthError(password);
   if (strengthError) return res.status(400).json({ error: strengthError });
   try {
+    const blocked = await require('../services/signup-guard').signupBlockReason(req, email);
+    if (blocked) return res.status(400).json({ error: blocked, code: 'signup_blocked' });
     if (!(await requestSignup(req, { email: email.toLowerCase().trim(), password }))) {
       const { NOT_INVITED_MESSAGE } = require('../services/waitlist-access');
       return res.status(403).json({ error: NOT_INVITED_MESSAGE, code: 'not_invited' });

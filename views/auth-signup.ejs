@@ -71,12 +71,14 @@
         </div>
         <%- include('partials/hm-auth-password', { id: 'acc-password', name: 'password', label: 'Create a password', autocomplete: 'new-password', maxlength: 64, describedby: 'pw-label pw-rules' }) %>
         <%- include('partials/hm-auth-rules') %>
+        <% if (locals.turnstileSiteKey) { %><div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey %>" data-size="flexible" data-response-field-name="cf-turnstile-response"></div><% } %>
         <button type="submit" class="hs-btn hs-btn-primary" id="acc-next" disabled>Create account</button>
       </form>
       <p class="ha-small">Prefer no password? <button type="button" class="ha-link" id="use-code">Email me a sign-up code instead</button></p>
       <form id="code-form" action="/signup/email-code" method="POST" hidden>
         <input type="hidden" name="email" id="code-email">
         <input type="hidden" name="name" id="code-name">
+        <input type="hidden" name="cf-turnstile-response" id="code-turnstile">
       </form>
       <div class="ha-stack">
         <p class="ha-fine"><%- terms %></p>
@@ -84,4 +86,4 @@
       </div>
     </section>
 <% } %>
-<%- include('partials/hm-auth-bottom', { scripts: ['/js/hm-auth.js'] }) %>
+<%- include('partials/hm-auth-bottom', { scripts: locals.turnstileSiteKey ? ['/js/hm-auth.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js'] : ['/js/hm-auth.js'] }) %>
