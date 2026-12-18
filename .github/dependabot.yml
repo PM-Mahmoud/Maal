@@ -1,5 +1,5 @@
-# Weekly dependency and security update PRs (HEL-261). The repo is public, so
-# known-vulnerable packages should surface as PRs rather than by chance.
+# Weekly dependency and security update PRs (HEL-261), so known-vulnerable
+# packages surface as PRs rather than by chance.
 version: 2
 updates:
   - package-ecosystem: npm

@@ -86,4 +86,4 @@ few words), Started, Outcome (`PR opened`, `PR tended`, `Nothing to do`, `Paused
 `Escalated`, `Failed`), Issues, PRs, Needs Mahmoud. Then `rm .claude/loop-mode` and end.
 
 Never write secrets, customer data or partner names in PRs, commits, Linear or Notion.
-The repo is public.
+Treat the repo as public: it is private today, but it has been public and its history may be shared again.

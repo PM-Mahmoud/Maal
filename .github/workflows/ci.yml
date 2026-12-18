@@ -18,8 +18,9 @@ jobs:
         with:
           node-version-file: '.nvmrc'
       - run: npm ci
-      - run: node scripts/check-test-chain.js
-      - run: npm test
+      # One definition of "passes", shared with the agent Stop hook: the test
+      # chain check, npm test, the EJS render test and the client type check.
+      - run: bash scripts/check.sh
 
   postgres-migrations:
     name: PostgreSQL migrations (${{ matrix.variant }})

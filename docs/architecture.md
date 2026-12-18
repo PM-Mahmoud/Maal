@@ -1,126 +1,23 @@
-# Maal — Architecture
+# Architecture notes
 
-One page. Written by a human, not an agent. This is what stops an agent from "helpfully"
-restructuring the auth model or the bank-feed import flow because it looked inefficient — read this
-before touching auth, session, or bank-feed code.
+How the main parts of HelloMaal fit together: which file owns what, which
+tests cover it, and the decisions behind it. Moved out of [CLAUDE.md](../CLAUDE.md)
+so agent sessions load it only when the task touches one of these areas.
+Capitalised words in older entries are emphasis from when they were written.
 
-## Stack (actual, not aspirational)
+- **HelloMaal Score**: `lib/maal-score.js` — single 0–100 composite (5 pillars: savings 25%, debt 25% w/ HECS at 30% weight, super-vs-ASFA-curve 20%, wealth trajectory 15%, protection 15%). Computed by `POST /api/v1/score/compute` in `routes/api.js`
+- **Model gateway**: `services/gateway.js` — ALL LLM calls route through it by ROLE: `reasoner` (synthesis; Azure first, then a configured OpenAI-compatible endpoint, then Groq. Setting `ANTHROPIC_REASONER_MODEL`, e.g. claude-haiku-5-5, puts Claude first with the rest as failover; `ANTHROPIC_REASONER_EFFORT` defaults to low. Tests: `test/gateway-claude-reasoner.test.js`), `cheap` (extraction/classification; Groq-first → Azure cheap), `verifier` (Anthropic Claude via **ANTHROPIC_API_KEY** + optional ANTHROPIC_MODEL, default claude-sonnet-5). Every role degrades gracefully when its key is missing (no verifier → verify pass skipped with a log line). `GATEWAY_BASE_URL`+`GATEWAY_API_KEY`(+GATEWAY_MODEL[_ROLE]) reroutes every role to a LiteLLM-style proxy (graduation path). Verify-and-revise: `gateway.verifyAndRevise()` runs a blocking Claude critique (narrow rubric: math, AU constants, claims-vs-user-data — never style) with ONE reasoner revision round, then ships regardless; wired into `advisor.chat()`. Deterministic tests: `test/gateway.test.js` (stubbed fetch). The advisor's own model calls send the member's data as is (first name, account numbers in their documents), by Mahmoud's decision on 16 Dec 2026; `completeAs(role, messages, { redact: true })` strips identifiers for a call that doesn't need them. Third-party tools that never need identifiers always strip them with `lib/pii.js` (emails, phones, addresses, BSBs, account, card and tax file numbers; dollar amounts and dates are kept): Exa web search (`services/grounding.js`), Isaacus (`services/isaacus.js`) and embeddings (`services/embeddings.js`). Tests: `test/pii.test.js`
+- **AU constants (FY-keyed, 2026-07-12)**: `lib/au-constants.js` — CONSTANT_SETS keyed by financial year ('2025-26', '2026-27', …), each with effectiveFrom/reviewed/sources; date-based `getConstants()` switches automatically on 1 July, so legislated future changes are entered in advance. AUTHORITATIVE over model knowledge/RAG/web (enforced by the verifier). `lib/tax.js` consumes it (no duplicated brackets). **ANNUAL REVIEW CONTRACT**: `test/au-constants.test.js` FAILS every July until the new FY entry is human-reviewed against the ATO. Monthly drift-check: GET /internal/constants/drift with `Authorization: Bearer <RADAR_CRON_SECRET>` (`services/constants-audit.js`, Exa search over ato.gov.au + cheap model, propose-only — never auto-applies)
+- **Transactions depth**: 18-group AU category taxonomy in `lib/transaction-categories.js` (+ keyword `autoCategorize()` fallback). Rules engine + subscriptions detection are PURE in `services/transaction-rules.js` (`matchRule`/`computeAssignments`/`detectSubscriptions` — deterministic-tested in `test/transaction-rules.test.js`). Categories are stored in a SEPARATE `transaction_categories` table (FK to transactions) so the **protected `transactions` table is never altered**; rules in `transaction_rules` (migration 1752600000000, both additive/FK-only). Endpoints (all before `/v1/:table`): GET `/v1/transaction-categories`, dedicated GET `/v1/transactions` (joins category + auto-category fallback for display), GET `/v1/transactions/subscriptions`, PATCH `/v1/transactions/:id/category`, GET/POST/DELETE `/v1/transaction-rules`, POST `/v1/transaction-rules/apply`. Client: transactions page All/Subscriptions toggle + `RulesModal.tsx` (create rules, apply-to-all). `db/transactions.js` gains the category/rules helpers
+- **Advisor memory + custom instructions**: `services/advisor-memory.js` synthesizes a per-user markdown memory doc (`advisor_memory` table, migration 1752500000000, `db/advisor-memory.js`) via the **cheap** role on a DEFERRED debounce (`setImmediate` after the reply, `MERGE_DEBOUNCE_MS` default 10min) — never per turn, never blocking. `redactSensitive()` strips account numbers/BSBs/$balances before storage (belt over the prompt rule). Memory + user-authored **custom instructions** (stored in `user_profiles.onboarding_data.custom_instructions`, 500-char cap) are injected into `buildSystemPrompt` via `extra.memory`/`extra.customInstructions` (each in an XML wrapper, subordinate to guardrails/constants). User-steerable: GET/PUT/DELETE `/api/v1/advisor/memory` + `MemoryPanel.tsx` (view/edit instructions, inspect/edit/clear memory). Composer niceties on the thread page: stop button (AbortController → `/message` signal), draft autosave (localStorage per thread), download conversation, voice input (Web Speech API). Tests: `test/advisor-memory.test.js`
+- **Advisor chat**: `services/advisor.js` — prompt building + orchestration on top of the gateway (Azure endpoint schemes: classic `*.openai.azure.com` and Foundry v1 `*.services.ai.azure.com` both supported in the gateway). Exposes `complete(messages, opts)` (opts.role: reasoner/cheap; legacy opts.tier maps to reasoner) reused by research/radar; `extractFigures` uses the cheap role. `chat()` = text-only (email), `chatRich()` = web (generative UI). Endpoint: POST /api/v1/advisor/message. Education-only guardrails + profile (incl. onboarding_data preferences) + HelloMaal Score in system prompt
+- **Agentic advisor / generative UI**: `services/advisor-widgets.js` — the reasoner may emit fenced `maal-widget {"source":...}` + `maal-followups [...]` directives; `advisor.chatRich()` parses them out, fills each widget's data SERVER-SIDE from the user's real data (never the model — no fabricated figures) via a `WIDGET_SOURCES` whitelist (networth_composition/net_worth_trend/cashflow_summary/score_breakdown/goals_summary), returns `{reply, widgets, followUps, citations}`. **Citations are internal-only** (user's portfolio/transactions/goals/Vault doc — NEVER web/RAG, per user directive). **Add to Dashboard** persists only the widget SOURCE to `user_widgets` (`db/widgets.js`, migration 1752400000000); GET /api/v1/widgets re-renders saved widgets LIVE from current data (`renderSaved`). Client: `WidgetRenderer.tsx` (monochrome donut/line/table/stat-cards), advisor thread renders widgets+chips+cites, `SavedWidgets.tsx` under the dashboard. RAG chunks are explicitly subordinate to FY constants + app data in the prompt. Tests: `test/advisor-widgets.test.js`
+- **Diagnostics**: public GET /health says only healthy/unhealthy. GET /internal/health with `Authorization: Bearer <HEALTH_CHECK_SECRET>` returns the boolean integration flags (advisor/azure/stripe) — first stop when an env var "isn't working". `/admin` can be pinned to `ADMIN_HOST` and `ADMIN_ALLOWED_IPS` (`lib/admin-gate.js`)
+- **Error monitoring**: Sentry, off unless `SENTRY_DSN` is set (`lib/monitoring.js`, started first in `server.js` and the worker; browser in `client/src/lib/monitoring.ts`, SDK lazily loaded). Everything that leaves goes through `shared/sentry-scrub.mjs` (server uses the generated `.cjs`): no bodies, headers, cookies, query strings, user details, local variables or source lines; amounts, emails and 4+ digit runs removed from text; long text dropped. Handled errors: `safeError()` notes the error and it is reported only when that request ends in a 5xx. Never pass member data to `captureException` context. Setup and alerts: `docs/monitoring-sentry.md`. Tests: `test/sentry-scrub.test.js`, `test/monitoring.test.js` (real SDK against a fake ingest)
+- **Gotcha**: Postgres BIGINT columns return as strings — always `Number()` profile money fields before arithmetic (string concat bug bit us once)
 
-Node.js + Express + EJS server-rendered dashboard, a small React/Vite SPA mounted at `/app`
-(built to `public/app/`), PostgreSQL on Neon accessed via a single shared `pg.Pool`
-(`db/pool.js`, `max: 10`). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
-modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, table
-`session`). Hosting on Render.
-
-## Auth model
-
-- Password auth: bcrypt (cost 12) via `routes/api.js` / `routes/auth.js`. Google OAuth via
-  `routes/oauth.js`.
-- Every login path (password, OTP verify, Google callback) calls
-  `req.session.regenerate()` before writing `req.session.userId` — this prevents session
-  fixation. If you add a new login path, it must do the same.
-- Failed-login lockout: `users.locked_until` + `incrementFailedAttempts` (see `db/users.js`).
-  OTP brute-force: `users.otp_attempts` / `otp_locked_until`.
-- 2FA: `users.two_factor_enabled` gates a 6-digit email OTP at login.
-- **No RLS.** Neon/Postgres here is accessed through a plain connection pool with no
-  row-level-security policies. Every per-user table (`linked_accounts`, `transactions`,
-  `goals`, `vault_files`, `advisor_sessions`, `net_worth_snapshots`, etc.) enforces ownership
-  by including `WHERE user_id = $N` in the query itself — see `db/advisor.js` `getMessages()`
-  for the reference pattern (fetch is scoped by both `id` and `user_id`, returns null/404 on
-  mismatch rather than leaking existence). A query missing that clause is an IDOR bug.
-
-## Bank-feed data flow
-
-No bank-feed provider is connected right now. The earlier open-banking and bank-feed
-providers were removed, and `/app/accounts/connect` shows a "coming soon" state with the
-manual account flow. Rows those providers wrote (`source` of `basiq` or `lunchflow`,
-`basiq:` / `lunchflow:` account references, `users.basiq_user_id`) remain in the database
-as read-only history; no migration drops or alters them.
-
-What stays, ready for the next adapters:
-
-- `lib/provider-adapter-contract.js` — the adapter manifest and method contract, with
-  `test/provider-adapter-contract.test.js` using an inline fake adapter.
-- `services/provider-import-job.js` — the durable import job wrapper (import runs, fenced
-  writes, connection health, provider events).
-- `services/provider-token-crypto.js` — encrypted provider token storage.
-- `db/import-runs.js`, `db/connection-health.js`, `services/connection-health.js`,
-  `GET /api/v1/import-runs/:id` and `GET /api/v1/connection-health?provider=<id>`.
-- `scripts/background-worker.js` — register `<provider>_import` handlers in its `handlers` map.
-
-A new adapter must keep every per-user query filtered by `user_id`, treat provider data as
-PII until it has passed the mapping layer, and ship a deterministic mapping test.
-
-## Where Azure OpenAI sits
-
-`services/advisor.js` — financial education chat only. It is never in the bank-feed
-data-sync path and never in the money-movement path (there is no money movement; Maal is
-read-only against bank data and does not initiate transfers). RAG retrieval
-(`lib/rag.js` + `knowledge_chunks`), prompt-injection guards, and `<user_preferences>` /
-`<document>` XML delimiters live in `services/advisor.js` and `routes/dashboard.js`
-`/ask/message` — see `CLAUDE.md` "Key architecture" for the full breakdown.
-
-## Path of one advisor message
-
-What happens between a member pressing send and the reply, in order. Useful when
-a reply is slow or wrong: find the step first.
-
-1. **Browser** posts to `/api/v1/advisor/stream` (or `/message`). The stream
-   route answers with server-sent events, including step names and a keep-alive
-   every 15 seconds.
-2. **Session and limits** (`routes/api.js` `advisorMessage`): session check,
-   then the per-user burst limit (20 a minute, `lib/rate-limiters.js`), then the
-   monthly plan quota (`gateMonthlyAiUsage`, `lib/plan-limits.js`). A member over
-   quota gets a 402 before any model is called.
-3. **Short cuts**: a "watch this event" or "research" message goes to its own
-   tool (`services/advisor-radar.js`, `services/advisor-research.js`).
-4. **The member's data** is read from PostgreSQL, all filtered by user id:
-   profile and assets, Maal Score, readable Vault documents, 30 days of
-   transactions, 90 days of net-worth snapshots, goals. Advisor memory and custom
-   instructions are added.
-5. **Grounding**: passages from the member's own Vault documents, and knowledge
-   chunks. Both rank below the financial-year constants and the member's data in
-   the prompt.
-6. **Reasoner call** through `services/gateway.js` (`advisor.chatRich`). The
-   gateway picks the provider by role and falls back when one is missing.
-7. **Verify and revise**: one blocking critique by the verifier (maths, AU
-   constants, claims against the member's data) and at most one revision.
-8. **Widgets**: any chart the model asked for is filled on the server from the
-   member's real data (`services/advisor-widgets.js`). The model never supplies
-   the figures.
-9. **Reply** is sent. After it, memory is updated on a deferred, debounced job
-   with the cheap model; it never delays the reply.
-
-Slow reply: steps 6 and 7 are the model calls and dominate. Step 4 is the only
-part the hosting move speeds up.
-
-## Billing
-
-Stripe Checkout (`routes/billing.js`), test mode by default. Webhook uses
-`express.raw({ type: 'application/json' })` + `stripe.webhooks.constructEvent()` — this is
-the one place a raw (non-JSON-parsed) body is required; do not wrap it in the global
-`express.json()` middleware.
-
-### Consistency and idempotency (HEL-243)
-
-Strongly consistent, written in the request or webhook that causes them: the
-member's plan, Stripe customer id, referral counts and rewards, usage quotas,
-and account balances and transactions once imported. These must never be
-double-counted, so each write is either an upsert on a natural key or guarded
-by a key:
-
-- Stripe webhooks: one row per event id in `stripe_webhook_events`
-  (`db/stripe-events.js`). A redelivery is acknowledged without running the
-  handler; a delivery that overlaps one in flight gets 409 so Stripe retries.
-- Checkout: `checkoutIdempotencyKey()` in `routes/billing.js` sends Stripe a
-  key built from the session parameters and the current minute.
-- Bank-feed imports: `Idempotency-Key` header → `import_runs.request_key`,
-  `background_jobs.idempotency_key`, and transaction upserts on the provider id.
-
-Ask Maal chat is rate limited per user by a token bucket (`lib/token-bucket.js`,
-wired as `aiLimiter`): a burst of 20, refilling at 20 a minute. Buckets live in
-process memory, so the limit is per instance and resets on deploy; the monthly
-plan quota in PostgreSQL is the durable cap.
-
-Eventually consistent, safe to be minutes behind: Maal Score snapshots, daily
-net-worth snapshots, advisor memory, digests, radar runs and analytics.
+- **Membership and metering** use `routes/billing.js`, `lib/membership.js`, `lib/plan-limits.js` and `db/usage.js`. The plan limits module is authoritative for member and legacy plan quotas.
+- **Research and radar** use Finnhub for market data and Exa (`EXA_API_KEY`) for web grounding. `services/grounding.js` handles search. Missing Exa credentials leave the market data path available.
+- **Bank feeds**: no provider is connected right now (the previous providers were removed). `/app/accounts/connect` shows a "coming soon" state with the manual account flow. Provider-neutral plumbing remains for the next adapters: `lib/provider-adapter-contract.js`, `services/provider-import-job.js`, `services/provider-token-crypto.js`, `db/import-runs.js`, `services/connection-health.js` and the worker declared in `render.yaml`. Rows written by the retired providers (`source` of `basiq` or `lunchflow`, `basiq:`/`lunchflow:` references) stay as read-only history.
+- **Vault** uses PostgreSQL by default and supports object storage. See [DEPLOY.md](DEPLOY.md#object-storage-for-vault-cloudflare-r2--s3).
+- **Transactional email** uses Resend (`RESEND_API_KEY` and `EMAIL_FROM`). In-app feedback and support notification emails use `FEEDBACK_EMAIL`. Submissions are still saved if the team inbox is unset.

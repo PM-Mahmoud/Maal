@@ -19,7 +19,46 @@ When the guard blocks a call, the agent sees the reason and the safe route.
 | Database | A `postgres://` URL, `-h`/`--host`, `host=` or `PGHOST` that names a host that is not local; `DROP`, `TRUNCATE`, `ALTER` or `DELETE FROM` on `users`, `linked_accounts`, `transactions` or `session` through `psql` or `node -e` | Use a local or disposable database. Put new data in additive side tables. |
 | Other | `curl … | sh`, `npm publish`, deleting or re-scoping the repository, changing repository secrets, deleting hosting resources | Ask Mahmoud. |
 
-Merging a reviewed PR with `gh pr merge` is not blocked: that is the normal way to ship.
+## Deny rules
+
+`.claude/settings.json` also carries permission deny rules. Claude Code checks
+them before anything else, in every permission mode, so they hold when nobody
+is there to answer a prompt.
+
+| Denied | Why |
+|---|---|
+| Reading `.env`, `.env.local`, `.env.production`, `.env.*.local` | Real keys would land in the transcript. |
+| `git reset --hard` (any `git … --hard`), `git clean`, `git restore`, `git checkout -- <path>`, `git stash drop` | They discard uncommitted work, and Claude Code's rewind cannot bring back files a shell command changed. |
+| `gh pr merge`, `gh api` calls with `merge` in them | Every merge to `main` deploys to production. Mahmoud merges. |
+
+A deny rule matches the text of the command only. It does not see inside
+`bash -c "…"` or a script, and the `gh api *merge*` rule also refuses harmless
+reads that mention a `mergeable` field; read those with `gh pr view` instead.
+If Mahmoud wants agents to merge on his word again, move the two merge rules
+from `deny` to `ask`.
+
+## Stop hook
+
+`.claude/guards/on-stop.sh` runs when an agent tries to end a turn. If code
+changed against `origin/main` and `bash scripts/check.sh` has not passed on
+exactly this state of the checkout, it runs the checks. A failure sends the
+agent back with the last lines of the output. After three failed tries in a
+row it lets the turn end with a visible "not verified" message, so a check
+that cannot pass in that session does not trap it. Markdown-only and `docs/`
+changes are skipped. Its state lives in the checkout's own git directory
+(`maal-check.*`), so worktrees do not share it. Tests: `test/on-stop-hook.test.js`.
+
+## Branch rules
+
+CI and review are the real gates, and a gate only holds if `main` is protected.
+GitHub offers branch rules on a private repository only on a paid plan, so
+this is not set up yet. When it is, the ruleset on `main` should require a pull
+request, require the CI jobs by name (Deterministic tests, both PostgreSQL
+migrations jobs, Secret scan, Protected migration guard, Chromium route
+smoke), block force pushes and apply to admins. `.github/CODEOWNERS` lists the
+files that decide what passes; requiring code-owner review only works once
+agent PRs are opened by an account other than Mahmoud's, because an author
+cannot approve their own PR.
 
 ## Loop mode
 
