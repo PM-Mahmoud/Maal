@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import {
-  ChartLine, ChevronLeft, EyeOff, HandCoins, House, Landmark, MoreVertical, Package, Pencil, Sparkles, Sprout, Trash2,
-  TrendingDown, TrendingUp, Wallet,
+  Archive, ArchiveRestore, ChartLine, ChevronLeft, EyeOff, HandCoins, House, Landmark, MoreVertical, Package, Pencil, Sparkles,
+  Sprout, Trash2, TrendingDown, TrendingUp, Wallet,
 } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { ConfirmDialog } from "@/components/maal/settings/ui";
@@ -17,10 +17,11 @@ import { catVars } from "@/components/maal/spending/categoryColour";
 import { setPageTitleOverride } from "@/components/maal/nav/sections";
 import { buildHomeAccounts, changeTone, type HomeAccount, type HomeRange } from "../../../../../shared/home-accounts.mjs";
 import {
-  accountSubtitle, accountTypeLabel, balanceChange, isManual, ownerLabel, parseAccountParam, spendingKey,
+  accountSubtitle, accountTypeLabel, balanceChange, closedOnLabel, closureFor, isManual, ownerLabel, parseAccountParam,
+  spendingKey,
 } from "../../../../../shared/account-detail.mjs";
 import {
-  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, deleteAccountRow, getAccountHistory, getAccountRow, getAccountTransactions,
+  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, closeAccount, deleteAccountRow, getClosures, reopenAccount, type AccountClosure, getAccountHistory, getAccountRow, getAccountTransactions,
   getSpendingExclusions, setPreference, setSpendingInclusion, type AccountRow, type AccountTxn, type SeriesPoint,
 } from "./api";
 import { EditAccountDrawer } from "./EditAccountDrawer";
@@ -67,6 +68,8 @@ export function AccountDetailPage({ param }: { param: string }) {
   const [excluded, setExcluded] = useState<string[] | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [closures, setClosures] = useState<AccountClosure[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -90,6 +93,7 @@ export function AccountDetailPage({ param }: { param: string }) {
       setNames({ me: meFull.split(" ")[0], partner: partnerFull.split(" ")[0], meFull, partnerFull });
     }).catch(() => setNames({ me: "You", partner: "Partner", meFull: "You", partnerFull: "Partner" }));
     getSpendingExclusions().then(setExcluded).catch(() => setExcluded([]));
+    getClosures().then(setClosures).catch(() => setClosures([]));
   }, []);
 
   const account: HomeAccount | null = useMemo(() => {
@@ -154,6 +158,9 @@ export function AccountDetailPage({ param }: { param: string }) {
   const Trend = change < 0 ? TrendingDown : TrendingUp;
   const Icon = KIND_ICON[account.kind] ?? Landmark;
   const included = row.include_in_net_worth !== false;
+  // HEL-313: a closed account stays out of net worth until it is reopened.
+  const closure = closureFor(account, closures);
+  const closable = closures !== null && !closure;
   const inSpending = txnKey ? !(excluded ?? []).includes(txnKey) : null;
   const ownerText = ownerLabel(account.owner, names ? { me: names.meFull, partner: names.partnerFull } : undefined);
   const detailLabel = ACCOUNT_DETAILS.find((d) => d.value === row.account_detail)?.label;
@@ -190,6 +197,38 @@ export function AccountDetailPage({ param }: { param: string }) {
     } catch (e) {
       setExcluded(prev);
       toast.error(e instanceof Error ? e.message : "We couldn’t update this account.");
+    }
+  };
+  const markClosed = async () => {
+    setBusy(true);
+    try {
+      const c = await closeAccount(parsed.table, parsed.rowId);
+      setClosures((list) => [...(list ?? []).filter((x) => x.account_key !== c.account_key), c]);
+      setRow((r) => ({ ...r, include_in_net_worth: false }));
+      setConfirmClose(false);
+      window.dispatchEvent(new CustomEvent(ACCOUNTS_CHANGED_EVENT));
+      toast.success("Account closed", { description: `${account.name} no longer counts in your net worth. Its history stays.` });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "We couldn’t close this account.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const reopen = async () => {
+    if (!closure) return;
+    setBusy(true);
+    try {
+      const r = await reopenAccount(parsed.table, parsed.rowId);
+      setClosures((list) => (list ?? []).filter((x) => x.account_key !== closure.account_key));
+      setRow((prev) => ({ ...prev, include_in_net_worth: r.include_in_net_worth }));
+      window.dispatchEvent(new CustomEvent(ACCOUNTS_CHANGED_EVENT));
+      toast.success("Account reopened", {
+        description: r.include_in_net_worth ? `${account.name} counts in your net worth again.` : `${account.name} is open again and still hidden from your net worth.`,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "We couldn’t reopen this account.");
+    } finally {
+      setBusy(false);
     }
   };
   const remove = async () => {
@@ -248,9 +287,17 @@ export function AccountDetailPage({ param }: { param: string }) {
                           {manual && (
                             <DropdownMenu.Item className="mh-menu-item" onSelect={() => setEditOpen(true)}><Pencil aria-hidden /> Edit details</DropdownMenu.Item>
                           )}
-                          <DropdownMenu.Item className="mh-menu-item" onSelect={() => void toggleNetWorth(!included)}>
-                            <EyeOff aria-hidden /> {included ? "Hide from net worth" : "Show in net worth"}
-                          </DropdownMenu.Item>
+                          {!closure && (
+                            <DropdownMenu.Item className="mh-menu-item" onSelect={() => void toggleNetWorth(!included)}>
+                              <EyeOff aria-hidden /> {included ? "Hide from net worth" : "Show in net worth"}
+                            </DropdownMenu.Item>
+                          )}
+                          {closable && (
+                            <DropdownMenu.Item className="mh-menu-item" onSelect={() => setConfirmClose(true)}><Archive aria-hidden /> Mark as closed</DropdownMenu.Item>
+                          )}
+                          {closure && (
+                            <DropdownMenu.Item className="mh-menu-item" disabled={busy} onSelect={() => void reopen()}><ArchiveRestore aria-hidden /> Reopen account</DropdownMenu.Item>
+                          )}
                           {manual && (
                             <DropdownMenu.Item className="mh-menu-item ac-menu-danger" onSelect={() => setConfirmDelete(true)}><Trash2 aria-hidden /> Delete account</DropdownMenu.Item>
                           )}
@@ -270,7 +317,9 @@ export function AccountDetailPage({ param }: { param: string }) {
                   )}
                   <span className="ac-muted-inline">{points.length > 1 ? "· " : ""}{manual ? "Added manually" : updatedLabel(account.updatedAt)}</span>
                 </p>
-                {!included && <p className="ac-hidden-note"><EyeOff aria-hidden /> Hidden from your net worth</p>}
+                {closure
+                  ? <p className="ac-hidden-note"><Archive aria-hidden /> Closed on {closedOnLabel(closure.closed_on)}. Not counted in your net worth.</p>
+                  : !included && <p className="ac-hidden-note"><EyeOff aria-hidden /> Hidden from your net worth</p>}
                 <div className="ac-chart">
                   <AreaChart axis={false} grid={false} height={170} label={`${account.name} balance`} points={points}
                     emptyMessage={history === null ? "Loading balance history…" : "HelloMaal records this balance once a day. The graph fills in over the next few days."} />
@@ -331,13 +380,22 @@ export function AccountDetailPage({ param }: { param: string }) {
                 <NameField key={account.name} initial={account.name} onSave={saveName} />
                 <div className="ac-switch-row">
                   <span><span className="ac-switch-title" id="ac-nw">Show in net worth</span><span className="ac-switch-sub">Include this balance in your net worth</span></span>
-                  <Switch checked={included} onChange={(v) => void toggleNetWorth(v)} label="Show in net worth" />
+                  <Switch checked={included} disabled={!!closure} onChange={(v) => void toggleNetWorth(v)} label="Show in net worth" />
                 </div>
                 {txnKey && (
                   <div className="ac-switch-row">
                     <span><span className="ac-switch-title">Include in spending</span><span className="ac-switch-sub">Count this account’s transactions in Spending</span></span>
                     <Switch checked={inSpending ?? true} disabled={excluded === null} onChange={(v) => void toggleSpending(v)} label="Include in spending" />
                   </div>
+                )}
+                {closure ? (
+                  <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" disabled={busy} onClick={() => void reopen()}>
+                    <ArchiveRestore aria-hidden /> {busy ? "Reopening…" : "Reopen account"}
+                  </button>
+                ) : closable && (
+                  <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => setConfirmClose(true)}>
+                    <Archive aria-hidden /> Mark as closed
+                  </button>
                 )}
                 {manual ? (
                   <>
@@ -361,6 +419,12 @@ export function AccountDetailPage({ param }: { param: string }) {
         <EditAccountDrawer open={editOpen} onOpenChange={setEditOpen} table={parsed.table} row={row}
           onSaved={(r) => { setRow(r); window.dispatchEvent(new CustomEvent(ACCOUNTS_CHANGED_EVENT)); toast.success("Details saved"); }} />
       )}
+      <ConfirmDialog open={confirmClose} onOpenChange={setConfirmClose} title={`Mark ${account.name} as closed?`}
+        description="Past balances and transactions stay. It no longer counts in your net worth from today."
+        actions={<>
+          <button type="button" className="st-btn st-btn--secondary" onClick={() => setConfirmClose(false)}>Cancel</button>
+          <button type="button" className="st-btn" disabled={busy} onClick={() => void markClosed()}>{busy ? "Closing…" : "Mark as closed"}</button>
+        </>} />
       <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} title={`Delete ${account.name}?`}
         description="This removes the account and its balance from HelloMaal. Transactions you added stay in Spending. You can’t undo this."
         actions={<>

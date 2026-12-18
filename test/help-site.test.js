@@ -89,3 +89,26 @@ test('URLs follow env so the app can move to app.hellomaal.com', () => {
   assert.strictEqual(c.login, 'https://app.hellomaal.com/login');
   assert.strictEqual(help.config({}).contact, 'https://www.hellomaal.com/contact');
 });
+
+test('header: logo goes to the main site, "Help Centre" to the help home', () => {
+  for (const p of pages) {
+    const html = read(p);
+    assert.ok(html.includes(`class="hc-brand-logo" href="${cfg.site}/"`), `${p} logo link`);
+    assert.ok(html.includes('class="hc-brand-tag" href="/"'), `${p} Help Centre link`);
+    assert.match(html, /Back to main site/, p);
+  }
+});
+
+test('phones get the icon-only logo and the production pages.dev host redirects', () => {
+  const html = read('index.html');
+  assert.match(html, /class="hc-logo-icon"/);
+  assert.match(html, /<script src="\/canonical-host.js"><\/script>/);
+  assert.match(read('canonical-host.js'), /help\.hellomaal\.com/);
+  assert.match(read('_headers'), /https:\/\/:version\.:project\.pages\.dev\/\*\n {2}X-Robots-Tag: noindex/);
+});
+
+test('the trial article states the trial message allowance from lib/plan-limits.js', () => {
+  const { TRIAL_ADVISOR_MESSAGES_DEFAULT } = require('../lib/plan-limits');
+  const trial = articles.find((a) => a.slug === 'free-trial').body;
+  assert.ok(trial.includes(`${TRIAL_ADVISOR_MESSAGES_DEFAULT} Ask HelloMaal messages`));
+});

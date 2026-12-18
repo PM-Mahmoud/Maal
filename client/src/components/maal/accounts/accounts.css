@@ -18,6 +18,9 @@
 .ac-group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-group-total { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ac-group-total[data-neg="true"] { color: var(--mh-bad); }
+/* HEL-313: Closed accounts group (icon does not turn; the note is not an amount). */
+.ac-group-head > svg.ac-group-icon, .ac-group-head[aria-expanded="false"] > svg.ac-group-icon { transform: none; }
+.ac-group-note { font: 400 13px/18px var(--mh-sans); color: var(--mh-muted); }
 .ac-sq { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--mh-accent); }
 .ac-sq--cash { background: #0A8C6E; }
 .ac-sq--investment { background: #2699F3; }

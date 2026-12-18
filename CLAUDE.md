@@ -28,7 +28,7 @@ Keep the mandatory disclaimer on every page. “HelloMaal does not provide finan
 - Create one `hel-<number>-<slug>` branch per issue from the latest `origin/main`. Open a PR with `Fixes HEL-<number>` and comment on the Linear issue with verification and the PR link. Mahmoud merges: every merge to `main` deploys to production, so `gh pr merge` is denied to agents in `.claude/settings.json`. When the PR is verified, commit the source and applicable generated assets, mark it ready and say what he should check. After he merges, confirm the production deployment (`/health` and the changed behaviour) before calling the build complete.
 - In a fresh worktree, install dependencies with `npm ci --ignore-scripts` at the repo root and in `client/`. Run `bash scripts/check.sh` (the test chain, the EJS render test and the client type check, about a minute). CI runs the same script, and a Stop hook runs it before an agent turn that changed code can end. To prove a change in the running app, follow the `verify` skill.
 - After the final client change, run `cd client && npm run build`. Commit the generated `public/app/` files, including `route-manifest.json`, in a separate commit. After a bundle conflict, rebase on `main` and rebuild the bundle.
-- Use Australian English and Australian context. Keep partner and reference app names out of public work. The private HelloMaal Operating Manual holds account and cost information.
+- Use Australian English and Australian context. Naming vendors and third-party services in public work is fine when it helps (for example a required attribution or a help article). Keep a partner's name out only when an NDA or agreement says so. The private HelloMaal Operating Manual holds account and cost information.
 
 ## Architecture notes
 

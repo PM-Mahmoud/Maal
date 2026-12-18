@@ -16,7 +16,7 @@ Your trial includes everything in membership:
 - Vault for your documents
 - Ask HelloMaal, which answers questions using your own accounts and goals
 
-Ask HelloMaal has a smaller monthly message allowance during the trial than it does for paying members. If you reach it, you can become a member to keep asking.
+Your trial includes **25 Ask HelloMaal messages**. If you use them all, become a member to keep asking.
 
 ## See how many days you have left
 
