@@ -26,6 +26,8 @@ The build runs pending database migrations and builds the React client and its r
 | `OTP_HMAC_KEY` | Optional. Key for hashing one-time sign-in codes; defaults to one derived from `SESSION_SECRET` (rotating either invalidates codes already sent) |
 | `BASE_URL` | Canonical public HTTPS origin used by checkout and auth links |
 | `PUBLIC_TERMS_LINKS` | Set to `1` only after counsel approves the Terms text and the reviewed copy is deployed. The default keeps links hidden and the draft excluded from indexing. |
+| `APP_HOST` | Optional. Host that serves the signed-in app, e.g. `app.hellomaal.com`. Set it only after that hostname reaches this service; then app paths on the marketing host redirect there and public pages on it redirect back. Unset = one host for everything |
+| `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional. Cloudflare Turnstile widget keys. With both set, email sign-up (`/signup`, `/signup/email-code`, `/api/auth/signup`) needs a passing check. Unset leaves it off. If Cloudflare can't be reached the sign-up goes ahead with a log line |
 | `DISPOSABLE_EMAIL_DOMAINS` | Optional. Comma-separated extra throwaway-inbox domains to refuse at sign-up, on top of the list in `lib/disposable-email.js` |
@@ -58,7 +60,12 @@ Set environment values in Render. Keep credentials out of the repository. See th
 1. Generate and store an origin secret privately. In Cloudflare, add a Modify
    Request Header rule for the proxied app hostnames and set
    `X-Maal-Origin-Secret` to that value. Use a **set** operation so it replaces
-   any value a client submitted. All browser, webhook, callback and cron
+   any value a client submitted. In the same rule, set `X-Maal-Host` to the
+   dynamic value `http.host`. Behind Cloudflare, DigitalOcean receives its own
+   `*.ondigitalocean.app` hostname, so this header is how the app tells
+   `app.hellomaal.com` from `hellomaal.com` (`APP_HOST`). The app trusts it only
+   when the origin secret matches. Don't add an Origin Rule that overrides the
+   Host header, and don't add the proxied domains in App Platform. All browser, webhook, callback and cron
    traffic should use the proxied public hostname.
 2. Set `ORIGIN_SECRET` to the same value on Render's web service after the
    Cloudflare rule is active. Keep it unset while the rule is being prepared.
@@ -72,6 +79,37 @@ Set environment values in Render. Keep credentials out of the repository. See th
 ## Deploy and verify
 
 For an authorised release, commit the verified source and any generated client bundle, then merge the reviewed pull request to `main`. Render deploys automatically. Check the build logs for successful migrations and client build, then confirm `/health` returns HTTP 200 and `status: healthy`. Check the landing page and any affected routes. A failed build leaves the previous version serving, so confirm the deployed commit in Render or verify a release-specific change on the live site before reporting the build complete.
+
+### Moving the app to app.hellomaal.com
+
+`lib/host-split.js` lists which paths are public (the homepage, pricing, legal
+pages, the waitlist) and which belong to the app (everything else).
+`/internal/*` and `/billing/webhook` answer on every host, so cron-job.org and
+Stripe keep working during the move. `/health` answers 404 on the public
+hostnames (app, apex, www) once `APP_HOST` is set; the platform's own probe
+reaches the service on its internal or `*.onrender.com` / `*.ondigitalocean.app`
+address, and uptime monitors use `/internal/health` with `HEALTH_CHECK_SECRET`.
+`/admin` moves to its own host with `ADMIN_HOST=admin.hellomaal.com` (and
+optionally `ADMIN_ALLOWED_IPS`); everywhere else it answers 404.
+
+1. In Cloudflare, add `app.hellomaal.com` as a proxied CNAME to the app's
+   `*.ondigitalocean.app` address (SSL Full (strict)), with the origin secret
+   and `X-Maal-Host` rule covering it. Check it serves over HTTPS. `APP_HOST`
+   needs `ORIGIN_SECRET` on, or the app only sees DigitalOcean's hostname.
+2. In Google Cloud Console, add `https://app.hellomaal.com/auth/google/callback`
+   as a redirect URI. Keep the old one until step 5.
+3. Set `BASE_URL=https://app.hellomaal.com` (auth, billing and email links), and
+   `BANKFEED_REDIRECT_BASE_URL` if a bank feed callback is registered elsewhere.
+4. Set `APP_HOST=app.hellomaal.com` and `MARKETING_HOST` to the public host
+   that serves the site (`hellomaal.com`, or `www.hellomaal.com` while the apex
+   still redirects to www). Deploy in a quiet window. The session cookie is
+   host-only, so members sign in once more.
+5. Check: `hellomaal.com/login` lands on `app.hellomaal.com/login`, Google and
+   email-code sign-in work, `app.hellomaal.com/pricing` goes back to the public
+   site, and a Stripe test event still returns 200. Then remove the old Google
+   redirect URI.
+
+Rollback: unset `APP_HOST` and set `BASE_URL` back. Members sign in once more.
 
 ### Production session cookie
 

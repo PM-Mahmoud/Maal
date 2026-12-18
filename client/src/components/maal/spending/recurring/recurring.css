@@ -204,3 +204,14 @@ html[data-privacy="on"] .rc-due-amt.mh-amount { filter: blur(6px); }
   .rc-due-full { display: none; }
   .rc-due-short { display: inline; }
 }
+
+/* HEL-191: a cancelled payment that charged again, and the Cancelled list. */
+.rc-back { padding: 14px 16px; margin-bottom: 16px; border: 1px solid color-mix(in srgb, var(--mh-bad) 35%, transparent); }
+.rc-back-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--mh-ink); }
+.rc-back-h svg { width: 18px; height: 18px; color: var(--mh-bad); flex: none; }
+.rc-back-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: var(--mh-ink); }
+.rc-back-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.rc-cancelled { margin-top: 16px; }
+.rc-cancelled-lede { margin: 0 0 10px; }
+.rc-cancelled-amt { color: var(--mh-muted); text-decoration: line-through; }
+.rc-cancelled-undo { flex: none; margin-left: 8px; }
