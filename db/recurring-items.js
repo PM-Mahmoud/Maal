@@ -87,7 +87,41 @@ async function clearDetectedDecision(userId, sourceKey) {
   return r.rowCount > 0;
 }
 
+// ─── Cancellations (HEL-191, migration 1766700000000) ───────────────────
+
+const CANCEL_COLS = 'key, name, amount, kind, cadence, cancelled_on::text AS cancelled_on, created_at, updated_at';
+
+/** The user's "Mark as cancelled" rows. */
+async function listCancellations(userId) {
+  const r = await pool.query(
+    `SELECT ${CANCEL_COLS} FROM recurring_cancellations WHERE user_id = $1 ORDER BY cancelled_on DESC, key ASC`,
+    [userId]
+  );
+  return r.rows;
+}
+
+/** Mark one recurring item cancelled (replaces an earlier cancel of the same key). */
+async function setCancellation(userId, c) {
+  const r = await pool.query(
+    `INSERT INTO recurring_cancellations (user_id, key, name, amount, kind, cadence, cancelled_on)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (user_id, key)
+     DO UPDATE SET name = EXCLUDED.name, amount = EXCLUDED.amount, kind = EXCLUDED.kind,
+       cadence = EXCLUDED.cadence, cancelled_on = EXCLUDED.cancelled_on, updated_at = NOW()
+     RETURNING ${CANCEL_COLS}`,
+    [userId, c.key, c.name, c.amount ?? null, c.kind ?? null, c.cadence ?? null, c.cancelled_on]
+  );
+  return r.rows[0];
+}
+
+/** Undo a cancel ("I'm still paying for this"). */
+async function clearCancellation(userId, key) {
+  const r = await pool.query('DELETE FROM recurring_cancellations WHERE user_id = $1 AND key = $2', [userId, key]);
+  return r.rowCount > 0;
+}
+
 module.exports = {
   listRecurringItems, createRecurringItem, updateRecurringItem, deleteRecurringItem,
   setDetectedDecision, clearDetectedDecision,
+  listCancellations, setCancellation, clearCancellation,
 };

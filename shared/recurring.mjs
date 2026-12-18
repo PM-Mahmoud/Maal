@@ -304,6 +304,102 @@ export function mergeRecurring(detected, rows, today = new Date()) {
     .map(({ item }) => item);
 }
 
+/**
+ * The key a cancellation is stored under (HEL-191): the detected merchant key
+ * when there is one (so a returning charge can be matched), else the item id
+ * ("manual:12" for a manual item with no detected merchant).
+ */
+export function cancelKey(item) {
+  return String(item?.merchant_key || item?.id || "").slice(0, 80) || null;
+}
+
+/**
+ * Validate a "Mark as cancelled" body: { key, name, amount?, kind?, cadence?,
+ * cancelled_on? }. `today` is the server's day; a cancel date may be up to one
+ * day ahead of it (time zones) and no earlier than 2000. Returns { item } or
+ * { error }.
+ */
+export function validateCancelInput(body, today = new Date()) {
+  const b = body && typeof body === "object" ? body : {};
+  const key = typeof b.key === "string" ? b.key.trim().slice(0, 80) : "";
+  if (!key) return { error: "Missing recurring item." };
+  const name = String(b.name ?? "").trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
+  if (!name) return { error: "Missing recurring item." };
+  let cancelledOn = isoDay(today);
+  if (b.cancelled_on !== undefined && b.cancelled_on !== null && b.cancelled_on !== "") {
+    const d = typeof b.cancelled_on === "string" ? parseDay(b.cancelled_on) : null;
+    const latest = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    if (!d || d > latest || d.getFullYear() < 2000) return { error: "Choose the day you cancelled it." };
+    cancelledOn = isoDay(d);
+  }
+  const raw = Number(b.amount);
+  const amount = Number.isFinite(raw) && raw > 0 && raw <= MAX_AMOUNT ? round2(raw) : null;
+  return {
+    item: {
+      key, name, amount,
+      kind: KINDS.includes(b.kind) ? b.kind : null,
+      cadence: FREQUENCIES.includes(b.cadence) ? b.cadence : null,
+      cancelled_on: cancelledOn,
+    },
+  };
+}
+
+/**
+ * Apply the member's cancellations (HEL-191) to merged recurring items.
+ *   merged        — mergeRecurring() output
+ *   cancellations — rows { key, name, amount, kind, cadence, cancelled_on }
+ *   detected      — detector rows (their lastDate is the latest real charge)
+ * A cancelled item leaves `active`, so it stops counting in upcoming bills,
+ * and is listed in `cancelled`. If a charge for the same merchant is dated
+ * after the cancel day, the item stays in `active` with `cancelledOn` and
+ * `cameBackOn` so the page can warn that it came back.
+ * Returns { active, cancelled }; cancelled is newest cancel first.
+ */
+export function applyCancellations(merged, cancellations, detected = []) {
+  const byKey = new Map();
+  for (const c of cancellations || []) {
+    const day = c?.cancelled_on instanceof Date ? isoDay(c.cancelled_on) : String(c?.cancelled_on || "").slice(0, 10);
+    if (c?.key && parseDay(day)) byKey.set(String(c.key), { ...c, cancelled_on: day });
+  }
+  const lastCharge = new Map();
+  for (const d of detected || []) {
+    const day = String(d?.lastDate || "").slice(0, 10);
+    if (!d?.merchant_key || !parseDay(day)) continue;
+    const cur = lastCharge.get(d.merchant_key);
+    if (!cur || day > cur) lastCharge.set(d.merchant_key, day);
+  }
+  const active = [];
+  const cancelled = [];
+  const seen = new Set();
+  for (const item of merged || []) {
+    const key = cancelKey(item);
+    const c = key ? byKey.get(key) : null;
+    if (!c) { active.push(item); continue; }
+    seen.add(key);
+    const own = String(item.lastDate || "").slice(0, 10);
+    const last = [lastCharge.get(key), parseDay(own) ? own : null].filter(Boolean).sort().pop() || null;
+    if (last && last > c.cancelled_on) {
+      active.push({ ...item, cancelledOn: c.cancelled_on, cameBackOn: last });
+      continue;
+    }
+    cancelled.push({
+      key, merchant: item.merchant || c.name, kind: item.kind || c.kind || "subscription",
+      averageAmount: round2(Math.abs(Number(item.averageAmount ?? c.amount) || 0)),
+      cadence: item.cadence || c.cadence || null, cancelledOn: c.cancelled_on, lastDate: last,
+    });
+  }
+  // A cancelled merchant the detector no longer reports (it stopped charging).
+  for (const [key, c] of byKey) {
+    if (seen.has(key)) continue;
+    cancelled.push({
+      key, merchant: c.name, kind: c.kind || "subscription", averageAmount: round2(Math.abs(Number(c.amount) || 0)),
+      cadence: c.cadence || null, cancelledOn: c.cancelled_on, lastDate: lastCharge.get(key) || null,
+    });
+  }
+  cancelled.sort((a, b) => b.cancelledOn.localeCompare(a.cancelledOn) || String(a.merchant).localeCompare(String(b.merchant)));
+  return { active, cancelled };
+}
+
 /** Suggest a kind for a picked transaction: credit → income, else subscription if it looks like one, else bill. */
 export function suggestKind(txn) {
   const amt = Number(txn?.amount) || 0;

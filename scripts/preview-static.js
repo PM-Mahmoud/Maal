@@ -615,10 +615,25 @@ app.get('/api/v1/transactions', (req, res) => res.json(previewEmpty(req) ? [] : 
 let pvRecurringRows = [];
 let pvRecurringNextId = 1;
 const pvRecurring = () => import('../shared/recurring.mjs');
+// HEL-191 "Mark as cancelled" rows, applied like routes/api.js does.
+let pvCancellations = [];
 async function pvMergeRecurring(detected) {
-  const { mergeRecurring } = await pvRecurring();
-  return mergeRecurring(detected, pvRecurringRows);
+  const { mergeRecurring, applyCancellations } = await pvRecurring();
+  const { active, cancelled } = applyCancellations(mergeRecurring(detected, pvRecurringRows), pvCancellations, detected);
+  return { recurring: active, cancelled };
 }
+app.post('/api/v1/recurring-items/cancellations', express.json(), async (req, res) => {
+  const { validateCancelInput } = await pvRecurring();
+  const v = validateCancelInput(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  pvCancellations = pvCancellations.filter((c) => c.key !== v.item.key).concat([v.item]);
+  res.json({ ok: true, key: v.item.key, cancelled_on: v.item.cancelled_on });
+});
+app.delete('/api/v1/recurring-items/cancellations/:key', (req, res) => {
+  const n = pvCancellations.length;
+  pvCancellations = pvCancellations.filter((c) => c.key !== req.params.key);
+  res.json({ ok: pvCancellations.length < n });
+});
 app.post('/api/v1/recurring-items/decisions', express.json(), (req, res) => {
   const key = String((req.body && req.body.source_key) || '');
   const status = req.body && req.body.status;
@@ -662,14 +677,19 @@ app.delete('/api/v1/recurring-items/:id', (req, res) => {
 // ── end Session 2 – Recurring preview ───────────────────────────────────────
 // Mirrors services/transaction-rules.js detectRecurringTransactions() output.
 app.get('/api/v1/transactions/recurring', (req, res) => {
-  if (previewEmpty(req)) return pvMergeRecurring([]).then((recurring) => res.json({ recurring }));
+  if (previewEmpty(req)) return pvMergeRecurring([]).then((body) => res.json(body));
   const now = new Date();
   const next = (day) => {
     let d = new Date(now.getFullYear(), now.getMonth(), day);
     if (d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) d = new Date(now.getFullYear(), now.getMonth() + 1, day);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
-  const r = (kind, merchant, averageAmount, cadence, nextEstimate) => ({ kind, merchant, merchant_key: merchant.toLowerCase(), averageAmount, cadence, nextEstimate, confidence: 0.9, occurrences: 6 });
+  const ago = (days) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  // lastDate: the latest charge (a charge after a cancel day shows the HEL-191 "came back" alert).
+  const r = (kind, merchant, averageAmount, cadence, nextEstimate) => ({ kind, merchant, merchant_key: merchant.toLowerCase(), averageAmount, cadence, nextEstimate, lastDate: ago(3), confidence: 0.9, occurrences: 6 });
   pvMergeRecurring([
     r('income', 'Acme Pty Ltd', 3650, 'monthly', next(29)),
     r('bill', 'Rent — Ray White', 1950, 'monthly', next(3)),
@@ -679,7 +699,7 @@ app.get('/api/v1/transactions/recurring', (req, res) => {
     r('bill', 'Telstra', 65, 'monthly', next(20)),
     r('bill', 'Anytime Fitness', 21.95, 'monthly', next(22)),
     r('bill', 'NIB health insurance', 142.3, 'monthly', next(24)),
-  ]).then((recurring) => res.json({ recurring }));
+  ]).then((body) => res.json(body));
 });
 
 app.get('/api/v1/markets/indices', (_req, res) => res.json([
