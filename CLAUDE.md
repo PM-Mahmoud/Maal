@@ -28,7 +28,7 @@ Keep the mandatory disclaimer on every page. “HelloMaal does not provide finan
 - Create one `hel-<number>-<slug>` branch per issue from the latest `origin/main`. Open a PR with `Fixes HEL-<number>` and comment on the Linear issue with verification and the PR link. When Mahmoud authorises the work to ship, commit the source and applicable generated assets, merge the verified PR to `main`, and confirm the Render deployment on production before calling the build complete.
 - In a fresh worktree, install dependencies with `npm ci --ignore-scripts` at the repo root and in `client/`. Run `npm test`, `node scripts/render-test.js` and `npx tsc --noEmit -p client`.
 - After the final client change, run `cd client && npm run build`. Commit the generated `public/app/` files, including `route-manifest.json`, in a separate commit. After a bundle conflict, rebase on `main` and rebuild the bundle.
-- Use Australian English and Australian context. Keep partner and reference app names out of public work. The private HelloMaal Operating Manual holds account and cost information.
+- Use Australian English and Australian context. Naming vendors and third-party services in public work is fine when it helps (for example a required attribution or a help article). Keep a partner's name out only when an NDA or agreement says so. The private HelloMaal Operating Manual holds account and cost information.
 
 ## Architecture notes
 - **HelloMaal Score**: `lib/maal-score.js` — single 0–100 composite (5 pillars: savings 25%, debt 25% w/ HECS at 30% weight, super-vs-ASFA-curve 20%, wealth trajectory 15%, protection 15%). Computed by `POST /api/v1/score/compute` in `routes/api.js`

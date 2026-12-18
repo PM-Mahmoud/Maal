@@ -90,5 +90,6 @@ Add one row to the **Agent loop runs** database on the steering page: Run (date 
 few words), Started, Outcome (`PR opened`, `PR tended`, `Nothing to do`, `Paused`,
 `Escalated`, `Failed`), Issues, PRs, Needs Mahmoud. Then `rm .claude/loop-mode` and end.
 
-Never write secrets, customer data or partner names in PRs, commits, Linear or Notion.
+Never write secrets or customer data in PRs, commits, Linear or Notion, nor the name of a
+partner whose agreement (such as an NDA) keeps it private. Other vendor names are fine.
 The repo is public.
