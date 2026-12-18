@@ -48,7 +48,10 @@
       "Bash(git checkout -- *)",
       "Bash(git clean *)",
       "Bash(git restore *)",
+      "Bash(git checkout .)",
+      "Bash(git checkout * .)",
       "Bash(git stash drop *)",
+      "Bash(git stash clear*)",
       "Bash(gh pr merge *)",
       "Bash(gh api *merge*)"
     ]

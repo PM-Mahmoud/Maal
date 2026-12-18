@@ -28,7 +28,7 @@ is there to answer a prompt.
 | Denied | Why |
 |---|---|
 | Reading `.env`, `.env.local`, `.env.production`, `.env.*.local` | Real keys would land in the transcript. |
-| `git reset --hard` (any `git … --hard`), `git clean`, `git restore`, `git checkout -- <path>`, `git stash drop` | They discard uncommitted work, and Claude Code's rewind cannot bring back files a shell command changed. |
+| `git reset --hard` (any `git … --hard`), `git clean`, `git restore`, `git checkout -- <path>`, `git checkout .`, `git stash drop`, `git stash clear` | They discard uncommitted work, and Claude Code's rewind cannot bring back files a shell command changed. |
 | `gh pr merge`, `gh api` calls with `merge` in them | Every merge to `main` deploys to production. Mahmoud merges. |
 
 A deny rule matches the text of the command only. It does not see inside

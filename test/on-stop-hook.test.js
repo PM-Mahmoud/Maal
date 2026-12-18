@@ -128,6 +128,7 @@ test('settings.json wires the Stop hook and the deny rules for irreversible comm
   const stop = settings.hooks.Stop.flatMap((entry) => entry.hooks.map((hook) => hook.command));
   assert.ok(stop.some((command) => command.includes('.claude/guards/on-stop.sh')));
   for (const rule of ['Bash(git * --hard*)', 'Bash(git clean *)', 'Bash(git restore *)', 'Bash(git checkout -- *)',
+    'Bash(git checkout .)', 'Bash(git checkout * .)', 'Bash(git stash clear*)',
     'Bash(git stash drop *)', 'Bash(gh pr merge *)', 'Bash(gh api *merge*)', 'Read(./.env)']) {
     assert.ok(settings.permissions.deny.includes(rule), `missing deny rule: ${rule}`);
   }
