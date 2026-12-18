@@ -88,9 +88,11 @@ services:
     health_check:
       http_path: /health
       initial_delay_seconds: 20
-    domains:
-      - { domain: hellomaal.com, type: PRIMARY }
-      - { domain: www.hellomaal.com, type: ALIAS }
+    # No custom domains here: Cloudflare proxies hellomaal.com, app. and www.
+    # to the *.ondigitalocean.app address, and DigitalOcean's external-CDN guide
+    # says not to add a proxied domain in App Platform (certificate renewals
+    # fail). The app reads the visitor's hostname from Cloudflare's X-Maal-Host
+    # header (DEPLOY.md, "Enable Cloudflare origin enforcement").
 
 # The import worker only runs the sandbox bank-feed imports, and Render does not
 # run it today. It polls the database every second, which keeps Neon awake, so

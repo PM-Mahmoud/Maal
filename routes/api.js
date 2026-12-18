@@ -1717,11 +1717,20 @@ router.get('/v1/transactions/recurring', async (req, res) => {
     const { detectRecurringTransactions } = require('../services/transaction-rules');
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
     const userId = req.session.userId;
-    const manual = require('../db/recurring-items').listRecurringItems(userId).then(
+    const recurringDb = require('../db/recurring-items');
+    const manual = recurringDb.listRecurringItems(userId).then(
       (rows) => ({ rows, failed: false }),
       (e) => {
         // Manual items are additive: still return detected rows, but flag it.
         console.error('/api/v1/transactions/recurring manual items error:', safeError(e));
+        return { rows: [], failed: true };
+      }
+    );
+    // HEL-191 cancellations are additive in the same way.
+    const cancels = recurringDb.listCancellations(userId).then(
+      (rows) => ({ rows, failed: false }),
+      (e) => {
+        console.error('/api/v1/transactions/recurring cancellations error:', safeError(e));
         return { rows: [], failed: true };
       }
     );
@@ -1732,10 +1741,14 @@ router.get('/v1/transactions/recurring', async (req, res) => {
       : row);
     const { getEffectivePayments } = require('../db/transaction-detail');
     const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
-    const { mergeRecurring } = await import('../shared/recurring.mjs');
-    const { rows: manualRows, failed: manualError } = await manual;
-    const recurring = mergeRecurring(detected, manualRows);
-    res.json(manualError ? { recurring, manual_error: true } : { recurring });
+    const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
+    const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
+    // Cancelled items leave `recurring` (so they stop counting in upcoming
+    // bills) unless a charge came back after the cancel day.
+    const { active: recurring, cancelled } = applyCancellations(mergeRecurring(detected, manualRows), cancelRows, detected);
+    const body = { recurring, cancelled };
+    if (manualFailed || cancelFailed) body.manual_error = true;
+    res.json(body);
   } catch (error) {
     console.error('/api/v1/transactions/recurring error:', safeError(error));
     res.status(500).json({ error: 'Could not detect recurring transactions' });
@@ -1774,6 +1787,35 @@ router.delete('/v1/recurring-items/decisions/:sourceKey', async (req, res) => {
     res.json({ ok });
   } catch (e) {
     console.error('/api/v1/recurring-items/decisions DELETE error:', safeError(e));
+    res.status(500).json({ error: 'Could not undo that change.' });
+  }
+});
+
+// POST /v1/recurring-items/cancellations — "Mark as cancelled" (HEL-191).
+// Body: { key, name, amount?, kind?, cadence?, cancelled_on? }. key is the
+// item's merchant_key, or its id for a manual item with none.
+router.post('/v1/recurring-items/cancellations', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { validateCancelInput } = await import('../shared/recurring.mjs');
+    const v = validateCancelInput(req.body);
+    if (v.error) return res.status(400).json({ error: v.error });
+    const row = await require('../db/recurring-items').setCancellation(req.session.userId, v.item);
+    res.json({ ok: true, key: row.key, cancelled_on: row.cancelled_on });
+  } catch (e) {
+    console.error('/api/v1/recurring-items/cancellations POST error:', safeError(e));
+    res.status(500).json({ error: 'Could not save that change.' });
+  }
+});
+
+// DELETE /v1/recurring-items/cancellations/:key — undo a cancel.
+router.delete('/v1/recurring-items/cancellations/:key', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const ok = await require('../db/recurring-items').clearCancellation(req.session.userId, String(req.params.key).slice(0, 80));
+    res.json({ ok });
+  } catch (e) {
+    console.error('/api/v1/recurring-items/cancellations DELETE error:', safeError(e));
     res.status(500).json({ error: 'Could not undo that change.' });
   }
 });
