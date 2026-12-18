@@ -90,6 +90,8 @@ export const supabaseAuth = {
     return { data: { user: json.user, session: _session }, error: null };
   },
 
+  // Not used by any screen: sign-up runs on the server-rendered /signup page,
+  // which carries the Turnstile token. With Turnstile on, this call is refused.
   async signUp(params: { email: string; password: string; options?: unknown }) {
     const r = await fetch("/api/auth/signup", {
       method: "POST",
