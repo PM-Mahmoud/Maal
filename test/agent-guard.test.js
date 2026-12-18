@@ -36,6 +36,12 @@ test('git: pushes to main, force pushes and hook bypasses are blocked', () => {
   blocked('git -C ~/Developer/x push origin main');
   blocked('git status & git push origin main');
   blocked('git fetch 2>&1; git push --force');
+  // The `&` in a redirection must not cut the command in two.
+  blocked('git push 2>&1 --force origin hel-1-example');
+  blocked('git push 2>&1 origin main');
+  blocked('git push >&2 origin main');
+  blocked('git push &>/dev/null origin main');
+  blocked('git commit 2>&1 --no-verify -m wip');
   blocked('git commit --no-verify -m wip');
   blocked('git commit -nm wip');
   blocked('git push --no-verify -u origin hel-1-example');

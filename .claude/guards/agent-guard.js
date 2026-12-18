@@ -99,7 +99,12 @@ function globHitsEnvFile(base) {
 }
 
 // A single `&` (background) also starts a new command, as do `&&`, `||`, `;`, `|` and a newline.
-const segments = (command) => command.split(/[;\n|&]+/).map((s) => s.trim()).filter(Boolean);
+// The `&` inside a redirection (`2>&1`, `>&2`, `&>file`) is not a separator, so
+// redirections are taken out first; otherwise `git push 2>&1 --force` would be cut in two.
+const segments = (command) => command
+  .replace(/\d*[<>]&\d*-?/g, ' ')
+  .replace(/&>>?/g, ' > ')
+  .split(/&&|\|\||[;\n|&]/).map((s) => s.trim()).filter(Boolean);
 
 // The words of a git subcommand, or null if the segment is not that subcommand.
 function gitArgs(segment, subcommand) {
