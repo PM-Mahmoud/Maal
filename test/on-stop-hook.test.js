@@ -11,8 +11,12 @@ const { test } = require('node:test');
 
 const hookPath = path.join(__dirname, '..', '.claude', 'guards', 'on-stop.sh');
 
+// Git exports GIT_DIR and friends to hooks. If this suite ever runs from one,
+// those would point the throwaway repositories at the real checkout.
+const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+
 function git(cwd, ...args) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: cleanEnv });
   assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
   return result.stdout.trim();
 }
@@ -43,7 +47,7 @@ function runHook(dir) {
     cwd: dir,
     encoding: 'utf8',
     input: '{}',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+    env: { ...cleanEnv, CLAUDE_PROJECT_DIR: dir },
   });
 }
 
@@ -82,6 +86,18 @@ test('code changed and checks pass: exit 0, and the same state is not checked tw
   // A further edit is a new state, so the checks run again.
   fs.writeFileSync(path.join(dir, 'app.js'), '// app, edited twice\n');
   assert.equal(runHook(dir).status, 0);
+  assert.equal(runs(dir), 2);
+});
+
+test('editing a new, untracked file is a new state, so the checks run again', (t) => {
+  const dir = makeRepo(t);
+  fs.writeFileSync(path.join(dir, 'new.js'), '// new\n');
+  fs.writeFileSync(path.join(dir, 'result'), 'pass');
+  assert.equal(runHook(dir).status, 0);
+  assert.equal(runs(dir), 1);
+  fs.writeFileSync(path.join(dir, 'new.js'), '// new, edited\n');
+  fs.writeFileSync(path.join(dir, 'result'), 'fail');
+  assert.equal(runHook(dir).status, 2);
   assert.equal(runs(dir), 2);
 });
 

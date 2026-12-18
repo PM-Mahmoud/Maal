@@ -50,6 +50,8 @@ fingerprint="$(
     git rev-parse HEAD
     git status --porcelain
     git diff HEAD
+    # New files are not in `git diff HEAD`, so hash their content as well.
+    git ls-files --others --exclude-standard -z | xargs -0 cksum
   } 2>/dev/null | cksum
 )"
 if [ -f "$passed_file" ] && [ "$(cat "$passed_file")" = "$fingerprint" ]; then
