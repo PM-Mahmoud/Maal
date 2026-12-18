@@ -134,6 +134,9 @@
       if (!name) { accName.focus(); return; }
       $('code-email').value = accEmail.value;
       $('code-name').value = name;
+      // Carry the Turnstile token from the account form, when the widget is on.
+      var token = document.querySelector('#account-form [name="cf-turnstile-response"]');
+      if (token && $('code-turnstile')) $('code-turnstile').value = token.value;
       $('code-form').submit();
     });
     $('account-form').addEventListener('submit', function (e) {

@@ -26,8 +26,17 @@ const securityEvents = require('../lib/security-events');
 const { requestSignup, signupBindingHash } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
+const { signupBlockReason, DISPOSABLE_MESSAGE } = require('../services/signup-guard');
+const { turnstileConfig } = require('../lib/turnstile');
 
 const RESET_TOKEN_TTL  = 3600 * 1000;       // 1 hour
+
+// Sign-up pages render the Turnstile widget when it is configured.
+function withTurnstile(req, res, next) {
+  const config = turnstileConfig();
+  res.locals.turnstileSiteKey = config ? config.siteKey : '';
+  next();
+}
 const OTP_TTL          = 10 * 60 * 1000;    // 10 minutes
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -188,16 +197,17 @@ router.post('/login', authLimiter,
 
 // ─── Page: /signup ────────────────────────────────────────────────────────────
 
-router.get('/signup', (req, res) => {
+router.get('/signup', withTurnstile, (req, res) => {
   // HEL-219: show the "Continue as" screen rather than skipping into the app.
   if (req.session.userId) return res.redirect('/login');
-  const error = req.query.invite === 'required' ? waitlistAccess.NOT_INVITED_MESSAGE : null;
+  const error = req.query.invite === 'required' ? waitlistAccess.NOT_INVITED_MESSAGE
+    : req.query.blocked === 'disposable' ? DISPOSABLE_MESSAGE : null;
   // Arrived through a friend's referral link: no invite-only notice.
   const referred = !!req.session.referralCode;
-  res.render('auth-signup', { layout: false, error, notInvited: !!error, gated: isGateOn() && !referred, referred, email: '', name: '' });
+  res.render('auth-signup', { layout: false, error, notInvited: req.query.invite === 'required', gated: isGateOn() && !referred, referred, email: '', name: '' });
 });
 
-router.post('/signup', authLimiter,
+router.post('/signup', authLimiter, withTurnstile,
   body('name').trim().isLength({ min: 1, max: 100 }),
   body('email').isEmail().normalizeEmail(),
   body('password').isLength({ min: 8, max: 64 }),
@@ -214,6 +224,9 @@ router.post('/signup', authLimiter,
     if (strengthError) {
       return res.render('auth-signup', { layout: false, error: strengthError, email, name });
     }
+
+    const blocked = await signupBlockReason(req, email);
+    if (blocked) return res.render('auth-signup', { layout: false, error: blocked, email, name });
 
     if (!(await requestSignup(req, { email, name, password }))) {
       return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
@@ -258,7 +271,7 @@ router.post('/login/email-code', authLimiter,
 
 // ─── API: /signup/email-code — passwordless account creation ─────────────────
 
-router.post('/signup/email-code', authLimiter,
+router.post('/signup/email-code', authLimiter, withTurnstile,
   body('name').trim().isLength({ min: 1, max: 100 }),
   body('email').isEmail().normalizeEmail(),
   async (req, res) => {
@@ -268,6 +281,8 @@ router.post('/signup/email-code', authLimiter,
     }
 
     const { name, email } = req.body;
+    const blocked = await signupBlockReason(req, email);
+    if (blocked) return res.render('auth-signup', { layout: false, error: blocked, email, name });
     if (!(await requestSignup(req, { email, name }))) {
       return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
     }

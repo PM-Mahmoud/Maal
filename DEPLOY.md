@@ -29,6 +29,8 @@ The build runs pending database migrations and builds the React client and its r
 | `APP_HOST` | Optional. Host that serves the signed-in app, e.g. `app.hellomaal.com`. Set it only after that hostname reaches this service; then app paths on the marketing host redirect there and public pages on it redirect back. Unset = one host for everything |
 | `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional. Cloudflare Turnstile widget keys. With both set, email sign-up (`/signup`, `/signup/email-code`, `/api/auth/signup`) needs a passing check. Unset leaves it off. If Cloudflare can't be reached the sign-up goes ahead with a log line |
+| `DISPOSABLE_EMAIL_DOMAINS` | Optional. Comma-separated extra throwaway-inbox domains to refuse at sign-up, on top of the list in `lib/disposable-email.js` |
 | `PORT` | Assigned by Render |
 | `RESEND_API_KEY` | Sends transactional email through Resend |
 | `EMAIL_FROM` | Verified sender address for signup, password reset and other transactional email |
