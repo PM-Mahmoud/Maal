@@ -32,7 +32,7 @@ Keep the mandatory disclaimer on every page. “HelloMaal does not provide finan
 
 ## Architecture notes
 
-[docs/architecture.md](docs/architecture.md) describes each subsystem (score, model gateway, AU constants, transactions, advisor, widgets, monitoring, membership, bank feeds, Vault, email) with its files and tests. Read the entry for the area you are changing. Four points apply everywhere:
+[docs/subsystems.md](docs/subsystems.md) describes each subsystem (score, model gateway, AU constants, transactions, advisor, widgets, monitoring, membership, bank feeds, Vault, email) with its files and tests; read the entry for the area you are changing. [docs/architecture.md](docs/architecture.md) holds the auth model, the data flow and the trade-offs already made; read it before touching auth, sessions or bank-feed code. Four points apply everywhere:
 
 - Every model call goes through `services/gateway.js` by role, because that is where failover, redaction and the fact-check live.
 - `lib/au-constants.js` is the source for tax and super figures, ahead of model knowledge or web results, because the figures are reviewed against the ATO each July.

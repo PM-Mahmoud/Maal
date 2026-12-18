@@ -6,7 +6,8 @@ the design system, the pull request flow, the engineering rules and the rules
 for several agents working at once.
 
 - Review rules: [REVIEW.md](REVIEW.md)
-- How the subsystems fit together: [docs/architecture.md](docs/architecture.md)
+- Auth model, data flow and trade-offs: [docs/architecture.md](docs/architecture.md)
+- Each subsystem's files and tests: [docs/subsystems.md](docs/subsystems.md)
 - Checks to run before finishing: `bash scripts/check.sh`
 - Commands an agent may not run, and why: [docs/security/agent-guardrails.md](docs/security/agent-guardrails.md)
 - Deploying: [DEPLOY.md](DEPLOY.md)
