@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Filter, Info, List, MoreVertical, Pencil, Plus, Trash2, X, XCircle,
+  Ban, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Filter, Info, List, MoreVertical, Pencil, Plus, Sparkles, Trash2,
+  TriangleAlert, X, XCircle,
 } from "lucide-react";
 import {
-  FREQUENCY_LABELS, creditCardPayments, isoDay, monthNet, monthOccurrences, parseDay, rollForward,
+  FREQUENCY_LABELS, cancelKey, creditCardPayments, isoDay, monthNet, monthOccurrences, parseDay, rollForward,
   type Occurrence, type RecurringKind,
 } from "../../../../../../shared/recurring.mjs";
 import { aud, audCents } from "@/components/maal/home/format";
@@ -14,7 +15,8 @@ import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { LockedState, SpendingPage, SummaryTile, useAskHelloMaal } from "../ui";
 import { AddRecurringDialog, type DialogMode } from "./AddRecurringDialog";
 import {
-  createRecurringItem, decideDetected, deleteRecurringItem, manualRowId, undoDecision, type RecurringItem,
+  createRecurringItem, decideDetected, deleteRecurringItem, manualRowId, markCancelled, undoCancelled, undoDecision,
+  type CancelledItem, type RecurringItem,
 } from "./api";
 import { KindBadge } from "./KindIcon";
 import { useRecurringData, type RecurringTxn } from "./useRecurringData";
@@ -46,10 +48,13 @@ const shortMoney = (kind: RecurringKind, n: number) => {
  * HEL-104 + HEL-105; Stage 3 Figma 172:10797 / 172:11539). Bills,
  * subscriptions and income on a month calendar or as a month table; add /
  * edit / remove manual items, and confirm or dismiss ones HelloMaal detected.
+ * "Mark as cancelled" (HEL-191) takes an item out of the totals, lists it
+ * under Cancelled, and warns if a charge comes back after the cancel day.
  * Maths: shared/recurring.mjs (tested in test/recurring-items.test.js).
  */
 export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onAddClosed?: () => void }) {
   const data = useRecurringData();
+  const ask = useAskHelloMaal();
   const today = useMemo(() => new Date(), []);
   const [dialog, setDialog] = useState<DialogMode | null>(openAdd ? { mode: "add" } : null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -99,16 +104,28 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
       const key = item.merchant_key;
       void act(() => decideDetected(key, "dismissed"), `${item.merchant} hidden from recurring.`, () => undoDecision(key));
     },
+    cancel: (item) => {
+      const key = cancelKey(item);
+      if (!key) return;
+      void act(() => markCancelled(key, item, isoDay(new Date())), `${item.merchant} marked as cancelled. It no longer counts in your bills.`, () => undoCancelled(key));
+    },
+    howToCancel: (item) => void ask(`How do I cancel ${item.merchant}? Give me the official steps for Australia.`),
   };
+
+  const uncancel = (key: string, merchant: string) => void act(() => undoCancelled(key), `${merchant} counts in your bills again.`);
 
   return (
     <SpendingPage title="Recurring bills, subscriptions and income" className="rc">
       {!data.loading && !data.errors.transactions && data.transactions.length === 0 && data.items.length === 0 ? (
         <LockedState tab="recurring" />
       ) : (
-        <RecurringCard items={data.items} transactions={data.transactions} loading={data.loading} error={data.errors.recurring}
-          manualError={data.errors.manual} txnError={data.errors.transactions} today={today} month={month} setMonth={setMonth}
-          onAdd={() => setDialog({ mode: "add" })} handlers={handlers} />
+        <>
+          <CameBack items={data.items} handlers={handlers} onStillPaying={uncancel} />
+          <RecurringCard items={data.items} transactions={data.transactions} loading={data.loading} error={data.errors.recurring}
+            manualError={data.errors.manual} txnError={data.errors.transactions} today={today} month={month} setMonth={setMonth}
+            onAdd={() => setDialog({ mode: "add" })} handlers={handlers} />
+          <CancelledList items={data.cancelled} onUndo={uncancel} />
+        </>
       )}
 
       {dialog && (
@@ -147,7 +164,59 @@ type RowHandlers = {
   remove: (item: RecurringItem) => void;
   confirm: (item: RecurringItem) => void;
   dismiss: (item: RecurringItem) => void;
+  cancel: (item: RecurringItem) => void;
+  howToCancel: (item: RecurringItem) => void;
 };
+
+/** Items the member cancelled that charged again after the cancel day (HEL-191). */
+function CameBack({ items, handlers, onStillPaying }: {
+  items: RecurringItem[]; handlers: RowHandlers; onStillPaying: (key: string, merchant: string) => void;
+}) {
+  const back = items.filter((i) => i.cameBackOn && i.cancelledOn);
+  if (!back.length) return null;
+  return (
+    <section className="mh-card rc-back" aria-labelledby="rc-back-h">
+      <h2 id="rc-back-h" className="rc-back-h"><TriangleAlert aria-hidden />{back.length === 1 ? "A cancelled payment came back" : `${back.length} cancelled payments came back`}</h2>
+      <ul className="rc-back-list">
+        {back.map((i) => (
+          <li key={i.id}>
+            <p className="m-0">
+              <strong>{i.merchant}</strong> charged you on {dayMonth(i.cameBackOn!, { day: "numeric", month: "long" })}, after you marked it cancelled on {dayMonth(i.cancelledOn!, { day: "numeric", month: "long" })}. Check your account with them.
+            </p>
+            <span className="rc-back-actions">
+              <button type="button" className="sp-btn sp-btn--line sp-btn--sm" onClick={() => handlers.howToCancel(i)}><Sparkles aria-hidden />How do I cancel this?</button>
+              <button type="button" className="sp-link" onClick={() => { const key = cancelKey(i); if (key) onStillPaying(key, i.merchant); }}>I’m still paying for it</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Items marked cancelled: no longer counted; Undo puts one back. */
+function CancelledList({ items, onUndo }: { items: CancelledItem[]; onUndo: (key: string, merchant: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <section className="mh-card rc-cancelled" aria-labelledby="rc-cancelled-h">
+      <div className="mh-card-head"><h2 id="rc-cancelled-h" className="mh-card-label">Cancelled</h2></div>
+      <div className="mh-card-body">
+        <p className="sp-muted sp-small rc-cancelled-lede">These no longer count in your bills. If one charges you again, we’ll show it at the top of this page.</p>
+        <ul className="rc-mini">
+          {items.map((c) => (
+            <li key={c.key}>
+              <KindBadge kind={c.kind} merchant={c.merchant} tone="plain" />
+              <span className="rc-mini-main"><span className="rc-mini-name">{c.merchant}</span>
+                <span className="rc-mini-sub">Cancelled {dayMonth(c.cancelledOn, { day: "numeric", month: "short", year: "numeric" })}{c.cadence ? ` · was ${FREQUENCY_LABELS[c.cadence].toLowerCase()}` : ""}</span></span>
+              {c.averageAmount > 0 && <span className="rc-mini-amt mh-amount rc-cancelled-amt">{audCents(c.averageAmount)}</span>}
+              <button type="button" className="sp-link rc-cancelled-undo" onClick={() => onUndo(c.key, c.merchant)} aria-label={`Undo cancel for ${c.merchant}`}>Undo</button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
 
 const KIND_FILTER: Record<"all" | RecurringKind, string> = { all: "All recurring", bill: "Bills", subscription: "Subscriptions", income: "Income" };
 
@@ -421,6 +490,12 @@ function RowMenu({ item, handlers }: { item: RecurringItem; handlers: RowHandler
             <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.confirm(item)}><Check aria-hidden /> Yes, it’s recurring</DropdownMenu.Item>
           )}
           <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.edit(item)}><Pencil aria-hidden /> Edit</DropdownMenu.Item>
+          {item.kind !== "income" && !item.cameBackOn && (
+            <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.cancel(item)}><Ban aria-hidden /> Mark as cancelled</DropdownMenu.Item>
+          )}
+          {item.kind !== "income" && (
+            <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.howToCancel(item)}><Sparkles aria-hidden /> How do I cancel this?</DropdownMenu.Item>
+          )}
           {detected ? (
             item.merchant_key && (
               <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.dismiss(item)}><XCircle aria-hidden /> Not recurring</DropdownMenu.Item>

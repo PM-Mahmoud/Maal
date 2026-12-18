@@ -16,6 +16,11 @@ declare module "*recurring.mjs" {
     category_group?: string | null; source_key?: string | null; transaction_id?: string | null;
   };
 
+  export type CancelledItem = {
+    key: string; merchant: string; kind: RecurringKind; averageAmount: number;
+    cadence: Frequency | null; cancelledOn: string; lastDate: string | null;
+  };
+
   export const FREQUENCIES: Frequency[];
   export const KINDS: RecurringKind[];
   export const FREQUENCY_LABELS: Record<Frequency, string>;
@@ -37,6 +42,9 @@ declare module "*recurring.mjs" {
   export function validateRecurringInput(body: unknown, opts?: { partial?: boolean }): { item: Partial<RecurringInput>; error?: undefined } | { error: string; item?: undefined };
   export function manualToRecurring(row: Record<string, any>, today?: Date): Record<string, any>;
   export function mergeRecurring(detected: Array<Record<string, any>>, rows: Array<Record<string, any>>, today?: Date): Array<Record<string, any>>;
+  export function cancelKey(item: Record<string, any>): string | null;
+  export function validateCancelInput(body: unknown, today?: Date): { item: Record<string, any>; error?: undefined } | { error: string; item?: undefined };
+  export function applyCancellations(merged: Array<Record<string, any>>, cancellations: Array<Record<string, any>>, detected?: Array<Record<string, any>>): { active: Array<Record<string, any>>; cancelled: CancelledItem[] };
   export function suggestKind(txn: Record<string, any>): RecurringKind;
   export function suggestNextDate(txnDay: string | undefined, cadence: string, today?: Date): string;
   export function creditCardPayments(txns: Array<Record<string, any>>, today?: Date, days?: number): CardPayment[];

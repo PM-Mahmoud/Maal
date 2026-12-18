@@ -158,6 +158,75 @@ async function test(name, fn) {
     ]);
   });
 
+  await test('validateCancelInput: needs key and name, defaults the day, rejects far-future days', () => {
+    assert.equal(m.validateCancelInput({ name: 'Netflix' }, today).error, 'Missing recurring item.');
+    assert.equal(m.validateCancelInput({ key: 'netflix' }, today).error, 'Missing recurring item.');
+    const ok = m.validateCancelInput({ key: ' netflix ', name: '  Netflix  Premium ', amount: '18.994', kind: 'subscription', cadence: 'monthly' }, today);
+    assert.deepStrictEqual(ok.item, { key: 'netflix', name: 'Netflix Premium', amount: 18.99, kind: 'subscription', cadence: 'monthly', cancelled_on: '2026-11-22' });
+    assert.equal(m.validateCancelInput({ key: 'k', name: 'n', cancelled_on: '2026-11-23' }, today).item.cancelled_on, '2026-11-23', 'one day ahead allowed (time zones)');
+    assert.equal(m.validateCancelInput({ key: 'k', name: 'n', cancelled_on: '2026-11-24' }, today).error, 'Choose the day you cancelled it.');
+    assert.equal(m.validateCancelInput({ key: 'k', name: 'n', cancelled_on: '2026-02-30' }, today).error, 'Choose the day you cancelled it.');
+    assert.equal(m.validateCancelInput({ key: 'k', name: 'n', cancelled_on: { x: 1 } }, today).error, 'Choose the day you cancelled it.');
+    const odd = m.validateCancelInput({ key: 'k', name: 'n', amount: -5, kind: 'loan', cadence: 'daily' }, today).item;
+    assert.deepStrictEqual([odd.amount, odd.kind, odd.cadence], [null, null, null]);
+  });
+
+  await test('cancelKey: merchant key first, else the item id', () => {
+    assert.equal(m.cancelKey({ id: 'detected:netflix', merchant_key: 'netflix' }), 'netflix');
+    assert.equal(m.cancelKey({ id: 'manual:7', merchant_key: null }), 'manual:7');
+    assert.equal(m.cancelKey({}), null);
+  });
+
+  await test('applyCancellations: cancelled items stop counting; a charge after the cancel day comes back', () => {
+    const detected = [
+      { kind: 'subscription', merchant: 'Netflix', merchant_key: 'netflix', averageAmount: 18.99, cadence: 'monthly', lastDate: '2026-11-05', nextEstimate: '2026-12-05' },
+      { kind: 'subscription', merchant: 'Stan', merchant_key: 'stan', averageAmount: 12, cadence: 'monthly', lastDate: '2026-11-20', nextEstimate: '2026-12-20' },
+      { kind: 'bill', merchant: 'Agl Energy', merchant_key: 'agl energy', averageAmount: 190, cadence: 'monthly', lastDate: '2026-11-10', nextEstimate: '2026-12-10' },
+    ];
+    const rows = [{ id: 7, name: 'Gym', amount: '21.95', frequency: 'fortnightly', kind: 'bill', next_date: '2026-11-29', status: 'active', source_key: null }];
+    const merged = m.mergeRecurring(detected, rows, today);
+    const cancels = [
+      { key: 'netflix', name: 'Netflix', amount: '18.99', kind: 'subscription', cadence: 'monthly', cancelled_on: '2026-11-06' },
+      { key: 'stan', name: 'Stan', amount: '12.00', kind: 'subscription', cadence: 'monthly', cancelled_on: '2026-11-12' },
+      { key: 'manual:7', name: 'Gym', amount: '21.95', kind: 'bill', cadence: 'fortnightly', cancelled_on: '2026-11-20' },
+      { key: 'kayo', name: 'Kayo', amount: '25.00', kind: 'subscription', cadence: 'monthly', cancelled_on: '2026-10-01' },
+    ];
+    const { active, cancelled } = m.applyCancellations(merged, cancels, detected);
+    assert.deepStrictEqual(active.map((i) => i.merchant), ['Agl Energy', 'Stan'], 'Netflix and Gym leave the upcoming list; Stan charged again on 20 Nov');
+    const stan = active.find((i) => i.merchant === 'Stan');
+    assert.equal(stan.cancelledOn, '2026-11-12');
+    assert.equal(stan.cameBackOn, '2026-11-20');
+    assert.equal(active[0].cameBackOn, undefined);
+    assert.deepStrictEqual(cancelled.map((c) => [c.key, c.merchant, c.cancelledOn, c.averageAmount]), [
+      ['manual:7', 'Gym', '2026-11-20', 21.95],
+      ['netflix', 'Netflix', '2026-11-06', 18.99],
+      ['kayo', 'Kayo', '2026-10-01', 25],
+    ], 'newest cancel first; a merchant the detector dropped is still listed from the stored row');
+    // Monthly totals no longer include the cancelled Netflix or Gym.
+    assert.equal(m.monthlyTotals(active).outgoing, 202);
+  });
+
+  await test('applyCancellations: a charge on the cancel day itself is not a comeback; Date cancel days work', () => {
+    const detected = [{ merchant: 'Netflix', merchant_key: 'netflix', averageAmount: 18.99, cadence: 'monthly', lastDate: '2026-11-06', nextEstimate: '2026-12-06' }];
+    const merged = m.mergeRecurring(detected, [], today);
+    const same = m.applyCancellations(merged, [{ key: 'netflix', name: 'Netflix', cancelled_on: '2026-11-06' }], detected);
+    assert.equal(same.active.length, 0);
+    assert.equal(same.cancelled[0].lastDate, '2026-11-06');
+    const asDate = m.applyCancellations(merged, [{ key: 'netflix', name: 'Netflix', cancelled_on: new Date(2026, 10, 1) }], detected);
+    assert.equal(asDate.active[0].cameBackOn, '2026-11-06');
+    assert.deepStrictEqual(m.applyCancellations(merged, [], detected), { active: merged, cancelled: [] });
+    assert.deepStrictEqual(m.applyCancellations(merged, [{ key: 'netflix', name: 'Netflix', cancelled_on: 'bad' }], detected).active, merged, 'a row with no valid day is ignored');
+  });
+
+  await test('applyCancellations: an edited detected item still matches its merchant charges', () => {
+    const detected = [{ merchant: 'Agl Energy', merchant_key: 'agl energy', averageAmount: 190, cadence: 'monthly', lastDate: '2026-11-15', nextEstimate: '2026-12-15' }];
+    const rows = [{ id: 8, name: 'AGL (fixed plan)', amount: '175.00', frequency: 'monthly', kind: 'bill', next_date: '2026-12-07', status: 'active', source_key: 'agl energy' }];
+    const merged = m.mergeRecurring(detected, rows, today);
+    assert.equal(merged[0].source, 'manual');
+    const out = m.applyCancellations(merged, [{ key: 'agl energy', name: 'AGL (fixed plan)', cancelled_on: '2026-11-10' }], detected);
+    assert.equal(out.active[0].cameBackOn, '2026-11-15');
+  });
+
   await test('suggestKind / suggestNextDate for a picked transaction', () => {
     assert.equal(m.suggestKind({ amount: 5 }), 'income');
     assert.equal(m.suggestKind({ amount: -18.99, description: 'NETFLIX.COM' }), 'subscription');
