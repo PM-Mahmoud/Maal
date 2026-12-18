@@ -287,6 +287,8 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 .iv-search svg { width: 16px; height: 16px; color: var(--mh-muted); flex: none; }
 .iv-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; line-height: 20px; color: var(--mh-ink); }
 .iv-search input::placeholder { color: var(--mh-muted); }
+/* HEL-190: the Ask spark button and the kebab stay together at the end of the toolbar. */
+.iv-tool-end { display: inline-flex; align-items: center; gap: 10px; }
 .iv-kebab { width: 36px !important; height: 36px !important; background: var(--mh-chip) !important; border-color: var(--mh-chip) !important; }
 @container (max-width: 620px) {
   .iv-hold-head { flex-direction: column; align-items: stretch; }
@@ -294,7 +296,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
   .iv-toolbar .iv-select select { width: 100%; }
   .iv-toolbar .iv-search { width: auto; grid-column: 1 / -1; order: 3; }
   .iv-toolbar .iv-switch-row { order: 2; }
-  .iv-toolbar .iv-kebab { order: 2; justify-self: end; }
+  .iv-toolbar .iv-tool-end { order: 2; justify-self: end; }
 }
 
 .iv-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px clamp(16px, 2.5cqi, 20px) 8px; }
