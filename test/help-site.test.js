@@ -98,3 +98,11 @@ test('header: logo goes to the main site, "Help Centre" to the help home', () =>
     assert.match(html, /Back to main site/, p);
   }
 });
+
+test('phones get the icon-only logo and the production pages.dev host redirects', () => {
+  const html = read('index.html');
+  assert.match(html, /class="hc-logo-icon"/);
+  assert.match(html, /<script src="\/canonical-host.js"><\/script>/);
+  assert.match(read('canonical-host.js'), /help\.hellomaal\.com/);
+  assert.match(read('_headers'), /https:\/\/:version\.:project\.pages\.dev\/\*\n {2}X-Robots-Tag: noindex/);
+});

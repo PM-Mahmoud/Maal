@@ -111,7 +111,9 @@ function markdown(src) {
 // ── Page chrome ─────────────────────────────────────────────────────────────
 
 function logo() {
-  return fs.readFileSync(path.join(ROOT, 'assets', 'logo.svg'), 'utf8').trim();
+  const read = (f) => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8').trim();
+  // Full lockup on wider screens, the icon alone on phones (help.css).
+  return read('logo.svg') + read('logo-icon.svg');
 }
 
 function page({ title, description, pathName, body, cfg, noindex }) {
@@ -128,6 +130,7 @@ ${noindex ? '  <meta name="robots" content="noindex">\n' : `  <link rel="canonic
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/canonical-host.js"></script>
   <link rel="stylesheet" href="/help.css">
 </head>
 <body>
@@ -268,7 +271,7 @@ function build({ out = path.join(ROOT, 'dist'), env = process.env } = {}) {
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', ...articles.map((a) => `/${a.slug}/`)].map((p) => `  <url><loc>${SITE_URL}${p}</loc></url>`).join('\n')}\n</urlset>\n`);
   write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 
-  for (const f of ['help.css', 'search.js', '_headers']) fs.copyFileSync(path.join(ROOT, 'assets', f), path.join(out, f));
+  for (const f of ['help.css', 'search.js', 'canonical-host.js', '_headers']) fs.copyFileSync(path.join(ROOT, 'assets', f), path.join(out, f));
   const pub = path.join(ROOT, '..', 'public');
   for (const f of FONTS) fs.copyFileSync(path.join(pub, 'fonts', f), path.join(out, 'fonts', f));
   fs.copyFileSync(path.join(pub, 'images', 'favicon-32.png'), path.join(out, 'favicon-32.png'));
