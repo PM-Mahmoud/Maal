@@ -30,3 +30,6 @@ npm-debug.log*
 * [0-9].*
 * [0-9][0-9].*
 docs/batch-1-screens/
+
+# Help centre build output (help-site/build.js, HEL-214).
+help-site/dist/

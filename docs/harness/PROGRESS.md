@@ -6,6 +6,7 @@ this file is the short view agents read before they start.
 
 ## In progress
 
+- HEL-214: help.hellomaal.com static help centre in `help-site/` (draft PR, awaiting Mahmoud's wording review and the Cloudflare Pages project)
 - HEL-311: encrypt Vault files before they reach R2; stays on R2 with the Oceania hint (Mahmoud, 17 Dec); check the current bucket was created with it
 - Cloudflare edge protection plan (docs/security/cloudflare-edge-plan.md), applied after the nameserver move; Free plan chosen 17 Dec
 - Team-harness rules and these files (this PR)
