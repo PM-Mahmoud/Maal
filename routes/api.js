@@ -477,6 +477,18 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       res.json({ ok: true, reply, widgets, followUps, citations, live });
     }
 
+    // Training pairs (after the response is flushed): only fact-checked answers
+    // from members who opted in, de-identified. Off unless
+    // ADVISOR_TRAINING_PAIRS=1. Rules: lib/training-pairs.js.
+    if (rich.live) {
+      setImmediate(() => {
+        require('../services/training-pairs').collect({
+          userId, userName: user && user.name, kind: 'chat', question: message,
+          history: clean.slice(0, -1), answer: rich.reply, check: rich.check, docsCount: docs.length,
+        });
+      });
+    }
+
     // Deferred memory merge (after the response is flushed, debounced) — updates
     // the user's memory from this turn without adding latency to the reply.
     const memoryService = require('../services/advisor-memory');
@@ -751,6 +763,8 @@ router.post('/v1/privacy/training-consent', async (req, res) => {
     const { record, listForUser } = require('../db/training-consents');
     const { summarize } = require('../lib/training-consent');
     await record(req.session.userId, { scope: 'general', granted: d.granted, source });
+    // Opting out removes the member's training pairs at once.
+    if (d.granted === false) await require('../db/training-pairs').deleteForUser(req.session.userId);
     res.json(summarize(await listForUser(req.session.userId)));
   } catch (e) {
     console.error('/api/v1/privacy/training-consent POST error:', safeError(e));

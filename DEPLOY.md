@@ -44,6 +44,7 @@ The build runs pending database migrations and builds the React client and its r
 | `ANTHROPIC_PAUSE_MS` | Optional. How long the gateway skips Claude after Anthropic reports that the spend limit or credit balance is used up; default 600000 (10 minutes). Answers and fact-checks go to the Azure strong deployment meanwhile, and `/internal/health` shows `anthropicPaused: true` |
 | `EXA_API_KEY` | Web grounding for research and radar when enabled |
 | `ADVISOR_ANALYTICS_PROJECT_ID` | Advisor analytics project ID (vendor named in the private Operating Manual). Unset = off. Member and conversation IDs are keyed hashes. Message and reply text are sent de-identified, and only for members who opted in to AI improvement and have no bank data (reply text is also withheld when Vault documents were used); everyone else is metadata only |
+| `ADVISOR_TRAINING_PAIRS` | Optional. `1` keeps fact-checked advisor answers from members who opted in to AI improvement (no bank data, no Vault documents) as de-identified training pairs in `advisor_training_pairs`. Unset = off. See `docs/advisor-training-data.md` |
 | `ADVISOR_ANALYTICS_ID_KEY` | Optional. Key for the hashed analytics ids; defaults to one derived from `SESSION_SECRET` (rotating either changes the ids) |
 | `NODE_OPTIONS` | `--max-old-space-size=1536` on a 2 GB instance (about 75% of RAM). Without it Node caps its heap near 1 GB whatever the plan size. `npm start` passes the same flag |
 | `MEMORY_WATCHDOG_MB` | Optional. Heap size that triggers the `[memory]` log of in-flight request paths; default 600 |

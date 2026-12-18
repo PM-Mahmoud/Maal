@@ -558,7 +558,11 @@ async function completeAs(role, messages, opts) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) { lastErr = lastErr || new Error('gateway: overall timeout budget exhausted for role "' + role + '"'); break; }
     try {
-      return await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining }));
+      const out = await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining }));
+      // Which provider answered (label only, e.g. anthropic/claude-haiku-5-5):
+      // training pairs record it so a later export can filter by model terms.
+      try { opts?.onProvider?.(candidates[i].label); } catch { /* never fail a reply over this */ }
+      return out;
     } catch (e) {
       opts?.signal?.throwIfAborted();
       resetStream();
@@ -593,7 +597,7 @@ const VERIFIER_SYSTEM = [
 // Never blocks on verifier failure — any error returns the original draft.
 // Returns { text, verified, revised, issues }.
 async function verifyAndRevise({ messages, draft, opts, onStep, verification }) {
-  const result = { text: draft, verified: false, revised: false, issues: [], accepted: false };
+  const result = { text: draft, verified: false, revised: false, issues: [], accepted: false, checker: null };
   if (!hasRole('verifier')) {
     console.log('[gateway] verifier not configured (no Anthropic or Azure key) — skipping verify pass');
     return result;
@@ -611,7 +615,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
           '<question>\n' + String(lastUser ? lastUser.content : '').slice(0, 4000) + '\n</question>\n\n' +
           '<draft>\n' + String(draft).slice(0, 12000) + '\n</draft>',
       },
-    ], { maxTokens: 4000, temperature: 0, effort: 'low', signal: opts?.signal }); // room for thinking before the JSON verdict
+    ], { maxTokens: 4000, temperature: 0, effort: 'low', signal: opts?.signal, onProvider: (label) => { result.checker = label; } }); // room for thinking before the JSON verdict
     onStep?.('verifying', 'end');
 
     const m = String(raw || '').match(/\{[\s\S]*\}/);
