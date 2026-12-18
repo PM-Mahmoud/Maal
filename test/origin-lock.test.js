@@ -61,3 +61,25 @@ test('only exact read-only health checks bypass an enabled lock', () => {
   assert.equal(run(lock, { path: '/health', method: 'POST' }).status, 403);
   assert.equal(run(lock, { path: '/health/other' }).status, 403);
 });
+
+test('the visitor host comes from Cloudflare only when the origin secret checks out', () => {
+  const { visitorHost } = require('../lib/origin-lock');
+  const make = (headers) => ({
+    path: '/app', method: 'GET', ip: '192.0.2.10',
+    get(name) { return headers[name.toLowerCase()]; },
+  });
+  const pass = (lock, req) => { let ok = false; lock(req, { status() { return this; }, json() {} }, () => { ok = true; }); return ok; };
+
+  const locked = createOriginLock(fixtureSecret);
+  const good = make({ host: 'maal-x1.ondigitalocean.app', 'x-maal-origin-secret': fixtureSecret, 'x-maal-host': 'App.HelloMaal.com' });
+  assert.equal(pass(locked, good), true);
+  assert.equal(visitorHost(good), 'app.hellomaal.com');
+
+  const junk = make({ host: 'maal-x1.ondigitalocean.app', 'x-maal-origin-secret': fixtureSecret, 'x-maal-host': 'evil.com/<x>' });
+  assert.equal(pass(locked, junk), true);
+  assert.equal(visitorHost(junk), 'maal-x1.ondigitalocean.app');
+
+  const open = make({ host: 'hellomaal.com', 'x-maal-host': 'app.hellomaal.com' });
+  assert.equal(pass(createOriginLock(''), open), true);
+  assert.equal(visitorHost(open), 'hellomaal.com', 'an unverified header is ignored');
+});
