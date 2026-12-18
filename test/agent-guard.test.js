@@ -45,6 +45,20 @@ test('git: pushes to main, force pushes and hook bypasses are blocked', () => {
   blocked('git push -u origin HEAD:refs/heads/main');
 });
 
+test('git: restore may unstage, but not overwrite working files', () => {
+  blocked('git restore .');
+  blocked('git restore src/app.js');
+  blocked('git restore --source HEAD~1 src/app.js');
+  blocked('git restore --staged --worktree src/app.js');
+  blocked('git restore -SW src/app.js');
+  blocked('git restore -W src/app.js');
+  blocked('git add -A && git restore .');
+  blocked('git -C ~/Developer/x restore .');
+  allowed('git restore --staged src/app.js');
+  allowed('git restore -S .');
+  allowed('git restore --staged --source HEAD src/app.js');
+});
+
 test('git: normal branch work is allowed', () => {
   allowed('git push -u origin hel-1-example');
   allowed('git push');

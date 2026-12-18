@@ -141,6 +141,17 @@ function checkGit(segment, ctx) {
   if (branch && branch.some((a) => /^-[a-zA-Z]*[dD]/.test(a) || a === '--delete') && branch.some((a) => PROTECTED_BRANCHES.includes(a))) {
     return block('Deleting main is blocked.');
   }
+  // `git restore --staged <path>` only takes a file out of the index. Every
+  // other form (no --staged, or --staged with --worktree) overwrites the file.
+  const restore = gitArgs(segment, 'restore');
+  if (restore) {
+    const short = (letter) => restore.some((a) => /^-[a-zA-Z]+$/.test(a) && a.includes(letter));
+    const staged = restore.includes('--staged') || short('S');
+    const worktree = restore.includes('--worktree') || short('W');
+    if (!staged || worktree) {
+      return block('`git restore` on working files is blocked: it discards uncommitted work for good. `git restore --staged <path>` (unstage only) is fine; otherwise ask Mahmoud.');
+    }
+  }
   const config = gitArgs(segment, 'config');
   if (config && config.some((a) => /^core\.hookspath$/i.test(a))) {
     return block('Changing core.hooksPath is blocked: it would turn off the secret-scan pre-commit hook.');
