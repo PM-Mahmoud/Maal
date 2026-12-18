@@ -28,7 +28,7 @@ is there to answer a prompt.
 | Denied | Why |
 |---|---|
 | Reading `.env`, `.env.local`, `.env.production`, `.env.*.local` | Real keys would land in the transcript. |
-| `git reset --hard` (any `git … --hard`), `git clean`, `git restore`, `git checkout -- <path>`, `git checkout .`, `git stash drop`, `git stash clear` | They discard uncommitted work, and Claude Code's rewind cannot bring back files a shell command changed. |
+| `git reset --hard` (any `git … --hard`), `git clean`, `git checkout -- <path>`, `git checkout .`, `git stash drop`, `git stash clear` | They discard uncommitted work, and Claude Code's rewind cannot bring back files a shell command changed. |
 | `gh pr merge`, `gh api` calls with `merge` or `Merge` in them (the second catches the GraphQL `enablePullRequestAutoMerge` mutation) | Every merge to `main` deploys to production. Mahmoud merges. |
 
 A deny rule matches the text of the command only. It does not see inside
@@ -36,6 +36,12 @@ A deny rule matches the text of the command only. It does not see inside
 reads that mention a `mergeable` field; read those with `gh pr view` instead.
 If Mahmoud wants agents to merge on his word again, move the two merge rules
 from `deny` to `ask`.
+
+`git restore` is not a deny rule, because a deny rule cannot carry an exception
+and `git restore --staged <path>` only unstages. The guard
+(`.claude/guards/agent-guard.js`) blocks every form that overwrites working
+files (no `--staged`, or `--staged` with `--worktree`) and lets the
+unstage-only form through. Tests: `test/agent-guard.test.js`.
 
 ## Stop hook
 
