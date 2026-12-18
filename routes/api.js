@@ -2483,11 +2483,66 @@ router.patch('/v1/account-preferences/:table/:id', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Account not found' });
     res.json(row);
   } catch (e) {
+    if (e && e.code === 'ACCOUNT_CLOSED') {
+      return res.status(409).json({ error: 'This account is closed. Reopen it to count it in your net worth.' });
+    }
     console.error('/api/v1/account-preferences PATCH error:', safeError(e));
     res.status(500).json({ error: 'Could not update this account.' });
   }
 });
 // ─── end HEL-42 ───────────────────────────────────────────────────────────
+
+// ─── HEL-193: Mark as closed and keep history ─────────────────────────────
+// GET  /api/v1/account-closures                  → { closed: [{ account_key, table, id, closed_on }] }
+// POST /api/v1/account-closures/:table/:id/close  → { closure }  (closed as of today)
+// POST /api/v1/account-closures/:table/:id/reopen → { reopened: true, include_in_net_worth }
+// Closing keeps the row, its past balances, snapshots and transactions; the
+// account counts as zero in net worth after the close date.
+router.get('/v1/account-closures', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { closureView } = require('../lib/account-closures');
+    const rows = await require('../db/account-closures').listClosures(req.session.userId);
+    res.json({ closed: rows.map(closureView) });
+  } catch (e) {
+    console.error('/api/v1/account-closures GET error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your closed accounts.' });
+  }
+});
+
+router.post('/v1/account-closures/:table/:id/close', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { validateCloseTarget, closureView } = require('../lib/account-closures');
+  const check = validateCloseTarget(req.params.table, req.params.id);
+  if (!check.ok) return res.status(check.status).json({ error: check.error });
+  try {
+    const result = await require('../db/account-closures').closeAccount(req.session.userId, req.params.table, req.params.id);
+    if (result.status === 'not_found') return res.status(404).json({ error: 'Account not found' });
+    if (result.status === 'already_closed') {
+      return res.status(409).json({ error: 'This account is already closed.', closure: closureView(result.closure) });
+    }
+    res.json({ closure: closureView(result.closure) });
+  } catch (e) {
+    console.error('/api/v1/account-closures close error:', safeError(e));
+    res.status(500).json({ error: 'Could not close this account.' });
+  }
+});
+
+router.post('/v1/account-closures/:table/:id/reopen', async (req, res) => {
+  if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const check = require('../lib/account-closures').validateCloseTarget(req.params.table, req.params.id);
+  if (!check.ok) return res.status(check.status).json({ error: check.error });
+  try {
+    const result = await require('../db/account-closures').reopenAccount(req.session.userId, req.params.table, req.params.id);
+    if (result.status === 'not_found') return res.status(404).json({ error: 'Account not found' });
+    if (result.status === 'not_closed') return res.status(409).json({ error: 'This account is not closed.' });
+    res.json({ reopened: true, include_in_net_worth: result.include });
+  } catch (e) {
+    console.error('/api/v1/account-closures reopen error:', safeError(e));
+    res.status(500).json({ error: 'Could not reopen this account.' });
+  }
+});
+// ─── end HEL-193 ──────────────────────────────────────────────────────────
 
 // ─── Accounts page: Include in spending (Figma page 22) ──────────────────────
 // GET  /api/v1/account-spending → { excluded: [account_key] }
