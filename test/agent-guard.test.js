@@ -54,9 +54,20 @@ test('git: restore may unstage, but not overwrite working files', () => {
   blocked('git restore -W src/app.js');
   blocked('git add -A && git restore .');
   blocked('git -C ~/Developer/x restore .');
+  // Abbreviated or hidden flags must not slip past (git accepts `--work` for `--worktree`).
+  blocked('git restore --staged --work src/app.js');
+  blocked('git restore --stage --worktree src/app.js');
+  blocked('git restore --staged "--worktree" src/app.js');
+  blocked("git restore --staged '-W' src/app.js");
+  blocked('git restore --staged $FLAGS src/app.js');
+  blocked('git restore --staged $(echo --worktree) src/app.js');
+  blocked('git restore --staged --source HEAD src/app.js');
+  blocked('git restore --staged -p');
+  blocked('git restore -- --staged');
   allowed('git restore --staged src/app.js');
   allowed('git restore -S .');
-  allowed('git restore --staged --source HEAD src/app.js');
+  allowed('git restore --staged -- src/app.js client/src/main.tsx');
+  allowed('git -C ~/Developer/x restore --staged src/app.js');
 });
 
 test('git: normal branch work is allowed', () => {

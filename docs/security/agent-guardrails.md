@@ -39,9 +39,12 @@ from `deny` to `ask`.
 
 `git restore` is not a deny rule, because a deny rule cannot carry an exception
 and `git restore --staged <path>` only unstages. The guard
-(`.claude/guards/agent-guard.js`) blocks every form that overwrites working
-files (no `--staged`, or `--staged` with `--worktree`) and lets the
-unstage-only form through. Tests: `test/agent-guard.test.js`.
+(`.claude/guards/agent-guard.js`) fails closed: it lets through only
+`git restore --staged <paths>` (or `-S`) with unquoted paths and no other
+option, and blocks every other form, including abbreviated options such as
+`--work` and quoted or `$`-expanded words that could hide a flag. Like the deny
+rules, it reads the command text, so it does not see `git` run by full path,
+through `command`/`env`, or inside `bash -c`. Tests: `test/agent-guard.test.js`.
 
 ## Stop hook
 
