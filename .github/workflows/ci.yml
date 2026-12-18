@@ -1,43 +1,53 @@
 name: CI
 
+# Minutes budget (Dec 2026): the private repo has a monthly free allowance and
+# every job is billed rounded up to a whole minute. So this workflow
+#   - skips draft PRs (it runs when the PR is marked ready for review),
+#   - skips changes that only touch docs (Secret scan in guards.yml still runs),
+#   - cancels a PR's older run when a newer commit arrives,
+#   - runs every check in one job, with the browser route smoke in the
+#     background while the unit and database tests run (about 3 billed
+#     minutes instead of 8 across six jobs).
+# Pushes to main always run in full: they test the merged code together.
+
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!**/*.docx'
+      - 'content/**'
   push:
     branches: [main]
+    # Keep in step with the pull_request paths above.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!**/*.docx'
+      - 'content/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Deterministic tests
+  checks:
+    name: Tests, PostgreSQL migrations and route smoke
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-      - run: npm ci
-      - run: node scripts/check-test-chain.js
-      - run: npm test
-
-  postgres-migrations:
-    name: PostgreSQL migrations (${{ matrix.variant }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - variant: pgvector
-            image: pgvector/pgvector:0.8.7-pg17-bookworm
-            vector: 'true'
-          - variant: plain
-            image: postgres:17-bookworm
-            vector: 'false'
+    timeout-minutes: 15
     services:
-      postgres:
-        image: ${{ matrix.image }}
+      # Two disposable databases side by side: one with pgvector, one without.
+      pgvector:
+        image: pgvector/pgvector:0.8.7-pg17-bookworm
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: local-test-only
@@ -49,125 +59,71 @@ jobs:
           --health-interval 3s
           --health-timeout 5s
           --health-retries 15
-    env:
-      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/maal_test
-      PGPASSWORD: local-test-only
-      EXPECT_PGVECTOR: ${{ matrix.vector }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-      - run: npm ci
-      - name: Run migrations twice
-        run: |
-          node migrate.js
-          node migrate.js
-      - name: Verify the expected knowledge schema
-        run: |
-          node <<'JS'
-          const assert = require('node:assert/strict');
-          const { Client } = require('pg');
-
-          async function verify() {
-            const client = new Client({ connectionString: process.env.DATABASE_URL });
-            try {
-              await client.connect();
-              const { rows: [schema] } = await client.query(`
-                SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') AS vector,
-                       EXISTS (
-                         SELECT 1 FROM pg_attribute
-                         WHERE attrelid = 'knowledge_chunks'::regclass
-                           AND attname = 'embedding'
-                           AND NOT attisdropped
-                       ) AS embedding,
-                       to_regclass('knowledge_chunks_embedding_idx') IS NOT NULL AS hnsw
-              `);
-              const expected = process.env.EXPECT_PGVECTOR === 'true';
-              assert.deepEqual(schema, { vector: expected, embedding: expected, hnsw: expected });
-            } finally {
-              await client.end();
-            }
-          }
-
-          verify().catch((error) => {
-            console.error(error.message);
-            process.exitCode = 1;
-          });
-          JS
-      # These contract tests deliberately reset public in the disposable DB.
-      - run: npm run test:integrity-db
-      - run: npm run test:collaboration-db
-      - run: npm run test:stripe-events-db
-      - run: npm run test:security-events-db
-      - run: npm run test:account-security-db
-      - run: npm run test:db-role-db
-      - run: npm run test:session-store-db
-
-  secret-scan:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Determine base ref
-        id: base
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
-          fi
-      - run: BASE_REF="${{ steps.base.outputs.ref }}" bash scripts/ci-secret-scan.sh
-
-  migration-guard:
-    name: Protected migration guard
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-      - name: Determine base ref
-        id: base
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
-          fi
-      - run: BASE_REF="${{ steps.base.outputs.ref }}" node scripts/ci-migration-guard.js
-
-  eval:
-    name: Advisor content evals
-    runs-on: ubuntu-latest
-    # This job gets model API secrets and runs code from the checkout, so it
-    # only runs on pushes to main, never on pull requests. Evals for a PR can
-    # be run locally with `npm run eval`.
-    if: github.event_name == 'push'
-    # Soft-gated on secrets being configured — see evals/advisor-education.md.
-    # Add AZURE_OPENAI_ENDPOINT/_API_KEY/_DEPLOYMENT (or GROQ_API_KEY) as repo
-    # secrets to activate this as a real merge gate; until then it runs but
-    # evals/run-evals.js soft-skips with exit 0.
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-      - run: npm ci
-      - run: npm run eval
+      plain:
+        image: postgres:17-bookworm
         env:
-          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
-          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
-          AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
-          AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: maal_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d maal_test"
+          --health-interval 3s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGPASSWORD: local-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - id: install
+        run: npm ci
+      - run: node scripts/check-test-chain.js
+      # The route smoke mostly waits on page loads, so it runs in the
+      # background while the tests below use the CPU. Its result is reported
+      # by the last step. Every server in the tests listens on a random port.
+      - name: Start the Chromium route smoke
+        id: smoke
+        run: |
+          # The image already has the system libraries Chrome needs, so only
+          # the headless shell is downloaded; fall back to the full install.
+          npx playwright install --only-shell chromium \
+            || npx playwright install --with-deps --only-shell chromium
+          mkdir -p "$RUNNER_TEMP/smoke"
+          ( npm run test:route-smoke > "$RUNNER_TEMP/smoke/log" 2>&1; echo $? > "$RUNNER_TEMP/smoke/exit" ) &
+      - name: Deterministic tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      # Each later step runs even if an earlier check failed, so one run
+      # reports every failure.
+      - name: PostgreSQL migrations (pgvector)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/maal_test
+          EXPECT_PGVECTOR: 'true'
+        run: bash scripts/ci-postgres-contract.sh
+      - name: PostgreSQL migrations (plain)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5433/maal_test
+          EXPECT_PGVECTOR: 'false'
+        run: bash scripts/ci-postgres-contract.sh
+      - name: Chromium route smoke
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: |
+          for _ in $(seq 1 480); do
+            [ -s "$RUNNER_TEMP/smoke/exit" ] && break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/smoke/log"
+          if [ ! -s "$RUNNER_TEMP/smoke/exit" ]; then
+            echo "Route smoke did not finish within 8 minutes." >&2
+            exit 1
+          fi
+          exit "$(cat "$RUNNER_TEMP/smoke/exit")"
