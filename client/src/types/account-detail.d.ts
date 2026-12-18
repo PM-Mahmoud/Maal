@@ -11,4 +11,9 @@ declare module "*account-detail.mjs" {
   export function isManual(account: Partial<HomeAccount> | null | undefined): boolean;
   export function spendingKey(account: Partial<HomeAccount> | null | undefined): string | null;
   export function balanceChange(series: SeriesPoint[], range: HomeRange, liveBalance: number, now?: Date): { points: SeriesPoint[]; change: number; pct: number | null };
+  export type ClosureRow = { account_key?: string; table: string; id: string | number; closed_on: string };
+  export function closureAccountId(closure: ClosureRow | null | undefined): string | null;
+  export function closureFor<C extends ClosureRow>(account: { id: string } | null | undefined, closures: C[] | null | undefined): C | null;
+  export function splitClosedAccounts<A extends { id: string }>(hiddenAccounts: A[], closures: ClosureRow[] | null | undefined): { closed: { account: A; closedOn: string }[]; hidden: A[] };
+  export function closedOnLabel(iso: string | null | undefined): string;
 }

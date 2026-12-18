@@ -753,6 +753,26 @@ app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) =
   res.json(out);
 });
 // ─── end HEL-42 mock ─────────────────────────────────────────────────────────
+// ─── HEL-313 mock: Mark as closed / Reopen (in memory, shapes as routes/api.js) ─
+{
+  let pvClosures = [{ account_key: 'cash:3', table: 'cash_accounts', id: '3', closed_on: '2026-11-02' }];
+  app.get('/api/v1/account-closures', (_req, res) => res.json({ closed: pvClosures }));
+  app.post('/api/v1/account-closures/:table/:id/close', (req, res) => {
+    const prefix = { cash_accounts: 'cash', investments: 'investment', super_accounts: 'super', properties: 'property', debts: 'debt', other_assets: 'other' }[req.params.table];
+    if (!prefix || !/^\d{1,18}$/.test(req.params.id)) return res.status(404).json({ error: 'Account not found' });
+    if (pvClosures.some((c) => c.table === req.params.table && c.id === req.params.id)) return res.status(409).json({ error: 'This account is already closed.' });
+    const closure = { account_key: `${prefix}:${req.params.id}`, table: req.params.table, id: req.params.id, closed_on: new Date().toISOString().slice(0, 10) };
+    pvClosures = [...pvClosures, closure];
+    res.json({ closure });
+  });
+  app.post('/api/v1/account-closures/:table/:id/reopen', (req, res) => {
+    const before = pvClosures.length;
+    pvClosures = pvClosures.filter((c) => !(c.table === req.params.table && c.id === req.params.id));
+    if (pvClosures.length === before) return res.status(409).json({ error: 'This account is not closed.' });
+    res.json({ reopened: true, include_in_net_worth: true });
+  });
+}
+// ─── end HEL-313 mock ────────────────────────────────────────────────────────
 // Spending settings preview (in-memory; mirrors routes/spending-settings.js shapes).
 {
   const { TAXONOMY } = require('../lib/transaction-categories');
@@ -882,6 +902,8 @@ const PREVIEW_TABLES = {
   cash_accounts: [
     { id: 'c1', name: 'ING Savings Maximiser', balance: 18600 },
     { id: 'c2', name: 'Everyday account', balance: 2400 },
+    // HEL-313: a closed account (out of net worth, listed under Closed accounts).
+    { id: 3, label: 'Old online saver', institution: 'ING', account_type: 'savings', balance: 0, source: 'manual', include_in_net_worth: false },
   ],
   debts: [
     { id: 'd1', name: 'HECS-HELP', balance: 23400 },

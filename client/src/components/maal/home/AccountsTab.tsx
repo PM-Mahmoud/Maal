@@ -1,13 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet,
+  Archive, ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet,
 } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { BenefitItem } from "@/components/maal/spending/ui";
 import { groupAccounts, whereItSits, type AccountGroup, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
-import { accountParam, accountTypeLabel, isManual, ownerLabel } from "../../../../../shared/account-detail.mjs";
+import {
+  accountParam, accountTypeLabel, closedOnLabel, isManual, ownerLabel, splitClosedAccounts,
+} from "../../../../../shared/account-detail.mjs";
+import { ACCOUNTS_CHANGED_EVENT, getClosures, type AccountClosure } from "@/components/maal/accounts/api";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
 import { aud, updatedLabel } from "./format";
@@ -33,10 +36,10 @@ function RowLead({ a }: { a: HomeAccount }) {
   return <span className="ac-tile" aria-hidden><Icon /></span>;
 }
 
-function AccountRow({ a, hidden }: { a: HomeAccount; hidden: boolean }) {
+function AccountRow({ a, hidden, closedOn }: { a: HomeAccount; hidden: boolean; closedOn?: string }) {
   const owner = a.owner === "shared" ? ownerLabel(a.owner) : null;
   const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter(Boolean).join(" · ");
-  const status = isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
+  const status = closedOn ? `Closed ${closedOnLabel(closedOn)}` : isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
   return (
     <Link {...rowLink(a)} className="hp-acc-row ac-row">
       <RowLead a={a} />
@@ -44,7 +47,7 @@ function AccountRow({ a, hidden }: { a: HomeAccount; hidden: boolean }) {
         <span className="hp-acc-name ac-row-name">
           <span className={`ac-status${hidden ? " ac-status--off" : ""}`} aria-hidden />
           <span>{a.name}</span>
-          <span className="sr-only">{hidden ? " (hidden from net worth)" : ""}</span>
+          <span className="sr-only">{closedOn ? " (closed)" : hidden ? " (hidden from net worth)" : ""}</span>
         </span>
         <span className="hp-acc-sub">{sub}</span>
       </span>
@@ -65,22 +68,27 @@ function AccountRow({ a, hidden }: { a: HomeAccount; hidden: boolean }) {
 
 type GroupLike = AccountGroup | { key: string; kind: string; name: string; accounts: HomeAccount[]; total: number };
 
-function GroupCard({ group, hidden = false }: { group: GroupLike; hidden?: boolean }) {
-  const [open, setOpen] = useState(true);
+function GroupCard({ group, hidden = false, closedOn, startOpen = true }: {
+  group: GroupLike; hidden?: boolean; closedOn?: Record<string, string>; startOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(startOpen);
   const bodyId = `ac-grp-${group.key.replace(/[^a-z0-9]/gi, "")}`;
   return (
     <section className="mh-card ac-group" aria-label={group.name}>
       <button type="button" className="ac-group-head" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)}>
         {group.kind === "institution"
           ? <InstitutionLogo name={group.name} size={24} />
+          : group.kind === "closed" ? <Archive className="ac-group-icon" aria-hidden />
           : !hidden && <span className={`ac-sq ac-sq--${group.kind}`} aria-hidden />}
         <span className="ac-group-name">{group.name}</span>
-        <span className="ac-group-total mh-amount" data-neg={group.total < 0 || undefined}>{signed(group.total)}</span>
+        {group.kind === "closed"
+          ? <span className="ac-group-total ac-group-note">Not in net worth</span>
+          : <span className="ac-group-total mh-amount" data-neg={group.total < 0 || undefined}>{signed(group.total)}</span>}
         <ChevronDown aria-hidden />
       </button>
       {open && (
         <div id={bodyId}>
-          {group.accounts.map((a) => <AccountRow key={a.id} a={a} hidden={hidden} />)}
+          {group.accounts.map((a) => <AccountRow key={a.id} a={a} hidden={hidden} closedOn={closedOn?.[a.id]} />)}
         </div>
       )}
     </section>
@@ -170,7 +178,20 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
 }) {
   const view = useAccountsView();
   const groups = useMemo(() => groupAccounts(accounts, view), [accounts, view]);
-  const hiddenTotal = hiddenAccounts.reduce((s, a) => s + a.balance, 0);
+  // HEL-313: closed accounts get their own collapsed group, apart from "hidden".
+  const [closures, setClosures] = useState<AccountClosure[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => getClosures().then((c) => { if (live) setClosures(c); }).catch(() => { if (live) setClosures([]); });
+    void load();
+    window.addEventListener(ACCOUNTS_CHANGED_EVENT, load);
+    return () => { live = false; window.removeEventListener(ACCOUNTS_CHANGED_EVENT, load); };
+  }, []);
+  const split = useMemo(() => splitClosedAccounts(hiddenAccounts, closures), [hiddenAccounts, closures]);
+  const onlyHidden = split.hidden;
+  const closedAccounts = split.closed.map((c) => c.account);
+  const closedOn = useMemo(() => Object.fromEntries(split.closed.map((c) => [c.account.id, c.closedOn])), [split]);
+  const hiddenTotal = onlyHidden.reduce((s, a) => s + a.balance, 0);
   const empty = !loading && !error && !accounts.length && !hiddenAccounts.length;
   if (empty) return <AccountsLocked />;
   return (
@@ -186,8 +207,12 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
           ) : (
             <>
               {groups.map((g) => <GroupCard key={g.key} group={g} />)}
-              {hiddenAccounts.length > 0 && (
-                <GroupCard hidden group={{ key: "hidden", kind: "hidden", name: "Hidden from net worth", accounts: hiddenAccounts, total: hiddenTotal }} />
+              {onlyHidden.length > 0 && (
+                <GroupCard hidden group={{ key: "hidden", kind: "hidden", name: "Hidden from net worth", accounts: onlyHidden, total: hiddenTotal }} />
+              )}
+              {closedAccounts.length > 0 && (
+                <GroupCard hidden startOpen={false} closedOn={closedOn}
+                  group={{ key: "closed", kind: "closed", name: `Closed accounts (${closedAccounts.length})`, accounts: closedAccounts, total: 0 }} />
               )}
             </>
           )}
