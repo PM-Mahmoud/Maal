@@ -1,11 +1,13 @@
-# Weekly dependency and security update PRs (HEL-261). The repo is public, so
+# Dependency and security update PRs (HEL-261).
 # known-vulnerable packages should surface as PRs rather than by chance.
+# Version updates are monthly to save Actions minutes (each PR runs CI);
+# security updates are separate and still open as soon as an advisory lands.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -13,7 +15,7 @@ updates:
   - package-ecosystem: npm
     directory: /client
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -21,5 +23,5 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 3

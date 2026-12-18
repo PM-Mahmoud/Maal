@@ -1,0 +1,48 @@
+name: Guards
+
+# Cheap checks that run on every PR, drafts and docs-only changes included,
+# because a leaked secret in a doc matters as much as one in code.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guards-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  guards:
+    name: Secret scan and migration guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Determine base ref
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            echo "ref=origin/$BASE" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Secret scan
+        run: BASE_REF="${{ steps.base.outputs.ref }}" bash scripts/ci-secret-scan.sh
+      - name: Protected migration guard
+        if: ${{ !cancelled() }}
+        run: BASE_REF="${{ steps.base.outputs.ref }}" node scripts/ci-migration-guard.js
