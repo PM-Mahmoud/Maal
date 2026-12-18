@@ -67,11 +67,36 @@ test('rejects tokens that are forged, expired, for another app or another team',
   assert.equal(await verify(undefined), null);
 });
 
-test('refetches keys once when Cloudflare rotates them', async () => {
+test('refetches keys when Cloudflare rotates them, at most once a minute', async () => {
+  let t = NOW;
   const fetchImpl = fakeFetch(certs('old'), certs('new'));
-  const verify = createAccessVerifier(readConfig(env), { fetchImpl, now: () => NOW });
+  const verify = createAccessVerifier(readConfig(env), { fetchImpl, now: () => t });
+  assert.equal(await verify(sign({}, { kid: 'old' })), 'admin@hellomaal.com');
+  assert.equal(await verify(sign({}, { kid: 'new' })), null, 'unknown key right after a fetch');
+  assert.equal(fetchImpl.calls.length, 1, 'made-up key ids do not force a fetch');
+  t += 61_000;
   assert.equal(await verify(sign({}, { kid: 'new' })), 'admin@hellomaal.com');
   assert.equal(fetchImpl.calls.length, 2);
+});
+
+test('concurrent requests share one key fetch', async () => {
+  const fetchImpl = fakeFetch(certs());
+  const verify = createAccessVerifier(readConfig(env), { fetchImpl, now: () => NOW });
+  const out = await Promise.all([verify(sign()), verify(sign()), verify(sign())]);
+  assert.deepEqual(out, ['admin@hellomaal.com', 'admin@hellomaal.com', 'admin@hellomaal.com']);
+  assert.equal(fetchImpl.calls.length, 1);
+});
+
+test('a failed refresh keeps the keys already loaded', async () => {
+  let t = NOW;
+  let fail = false;
+  const fetchImpl = async () => (fail ? { ok: false, status: 503, json: async () => ({}) } : { ok: true, status: 200, json: async () => certs() });
+  const verify = createAccessVerifier(readConfig(env), { fetchImpl, now: () => t });
+  assert.equal(await verify(sign()), 'admin@hellomaal.com');
+  fail = true;
+  t += 11 * 60_000;
+  const nowS = Math.floor(t / 1000);
+  assert.equal(await verify(sign({ exp: nowS + 300, nbf: nowS - 5 })), 'admin@hellomaal.com');
 });
 
 test('a certs outage fails closed', async () => {
