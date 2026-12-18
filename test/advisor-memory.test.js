@@ -60,6 +60,61 @@ async function main() {
     assert.ok(!t.includes('ignore me'));
   });
 
+  console.log('\nHEL-322: hypothetical questions are not facts about the member');
+
+  await test('isQuestionOnly: questions and "If I…" hypotheticals are question-only', () => {
+    assert.strictEqual(mem.isQuestionOnly('If I rent out my home while I work interstate for 3 years, will I pay CGT when I sell?'), true);
+    assert.strictEqual(mem.isQuestionOnly('What can I claim on my rental property?'), true);
+    assert.strictEqual(mem.isQuestionOnly('Can I salary sacrifice into super'), true);
+    assert.strictEqual(mem.isQuestionOnly('What happens when I turn 60'), true);
+  });
+
+  await test('isQuestionOnly: a turn with a statement about the member is not question-only', () => {
+    assert.strictEqual(mem.isQuestionOnly('I rent out my home. What can I claim?'), false);
+    assert.strictEqual(mem.isQuestionOnly('We have two kids and I earn about 90k.'), false);
+    assert.strictEqual(mem.isQuestionOnly('Always show the maths please'), false);
+    assert.strictEqual(mem.isQuestionOnly(''), false);
+  });
+
+  await test('transcript labels a hypothetical question so it cannot read as a fact', () => {
+    const t = mem.transcriptFromMessages([
+      { role: 'user', content: 'If I rent out my home while I work interstate for 3 years, will I pay CGT when I sell?' },
+      { role: 'assistant', content: 'Since you rent out your home while working interstate, the six-year rule may apply.' },
+      { role: 'user', content: 'I am saving for a house deposit.' },
+    ]);
+    const lines = t.split('\n');
+    assert.ok(lines[0].startsWith(mem.QUESTION_LABEL), 'question turn carries the question label');
+    assert.ok(!lines[0].startsWith('User: '), 'question turn is not labelled as a plain user statement');
+    assert.ok(lines[1].startsWith('HelloMaal: '));
+    assert.ok(lines[2].startsWith('User: I am saving'), 'a real statement keeps the plain label');
+  });
+
+  await test('merge prompt only records stated facts, never asked-about situations or replies', () => {
+    const p = mem.MERGE_SYSTEM;
+    assert.match(p, /Only record facts the user states about themselves/);
+    assert.match(p, /NEVER record what the user only asked about/);
+    assert.match(p, /"If I…"/);
+    assert.match(p, /not personal context or financial situation/);
+    assert.ok(p.includes(mem.QUESTION_LABEL.trim()), 'prompt explains the question label');
+    assert.match(p, /Never take facts from HelloMaal's replies/);
+    // Few-shot example: the CGT question becomes a discussion topic, not a fact.
+    assert.match(p, /Wrong: "## Personal context\n- Renting out their home/);
+    assert.match(p, /Right: "## Notable past discussions\n- Asked how CGT applies/);
+  });
+
+  await test('mergeMemory sends the labelled transcript and the rules to the model', async () => {
+    let sent;
+    gateway._setFetchForTests(async (url, init) => {
+      sent = JSON.parse(init.body).messages;
+      return { ok: true, json: async () => ({ choices: [{ message: { content: '## Notable past discussions\n- Asked about CGT' } }] }), text: async () => '' };
+    });
+    const transcript = mem.transcriptFromMessages([{ role: 'user', content: 'If I rent out my home, will I pay CGT?' }]);
+    await mem.mergeMemory('(empty)', transcript);
+    assert.ok(sent[0].content.includes('NEVER record what the user only asked about'));
+    assert.ok(sent[1].content.includes(mem.QUESTION_LABEL + 'If I rent out my home'));
+    gateway._setFetchForTests(null);
+  });
+
   console.log('\nmergeMemory');
 
   await test('returns redacted merged memory from the cheap model', async () => {
