@@ -134,6 +134,11 @@ router.get('/auth/google/callback', async (req, res) => {
         await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
         return res.redirect('/auth/google/link-required');
       } else {
+        // Throwaway inboxes can hold a Google account too (signup-guard covers email sign-up).
+        if (require('../lib/disposable-email').isDisposableEmail(profile.email)) {
+          console.warn('[signup] blocked: disposable_email (google)');
+          return res.redirect('/signup?blocked=disposable');
+        }
         // Brand new user via Google — invite-only while the waitlist gate is on.
         const access = await waitlist.signupAccess(profile.email, req.session.referralCode);
         if (!access) return res.redirect('/signup?invite=required');
