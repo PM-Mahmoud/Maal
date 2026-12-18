@@ -157,5 +157,6 @@ every time.
 `npm run eval` (three runs) or `node evals/run-evals.js --runs 5 --json eval-results.json` — requires an AI provider configured (Azure OpenAI or a
 fallback per `services/advisor.js`). If none is configured, the runner
 soft-skips with exit 0 (this is infra-dependent, not a code defect) rather
-than hard-failing CI on missing secrets. See `.github/workflows/ci.yml` for
-how this is wired into the CI gate.
+than hard-failing CI on missing secrets. See `.github/workflows/evals.yml`:
+it runs on a push to `main` that touches the advisor, its models, prompts or
+AU constants, and on demand from the Actions tab.

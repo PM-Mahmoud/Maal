@@ -1,0 +1,55 @@
+name: Advisor evals
+
+# Live-model evals of the advisor (evals/advisor-education.md). They take about
+# 4 minutes and call paid AI providers, so they run on a push to main only when
+# the advisor, its prompts, its models or its AU constants change, and on demand
+# from the Actions tab. Never on pull requests: this job gets model secrets and
+# runs code from the checkout. Run them for a PR locally with `npm run eval`.
+# Soft-gated: without provider secrets evals/run-evals.js skips with exit 0.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/advisor*.js'
+      - 'services/gateway.js'
+      - 'services/grounding.js'
+      - 'services/embeddings.js'
+      - 'lib/advisor-*.js'
+      - 'services/research.js'
+      - 'lib/au-constants.js'
+      - 'lib/tax.js'
+      - 'lib/pii.js'
+      - 'evals/**'
+      - 'content/knowledge/**'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: Advisor content evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - run: npm run eval
+        env:
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+          AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

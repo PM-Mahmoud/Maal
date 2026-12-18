@@ -38,6 +38,9 @@ For each open loop PR, oldest first:
   and comment what fails and what you tried.
 - `main` moved and the PR conflicts: rebase onto `origin/main`; rebuild `public/app`
   instead of hand-merging bundle files.
+- Draft PRs get only the Guards check (secret scan, migration guard); CI (tests,
+  PostgreSQL, route smoke) runs once the PR is ready for review. So when local
+  verification passes, mark it ready to get CI, then treat CI as the grade.
 - Green, reviewed, and nothing left: mark it ready for review
   (`gh api -X POST repos/PM-Mahmoud/Maal/pulls/<n>/ccr/ready_for_review`), move the issue
   to **In Review**, comment the verification. Then leave it. Do not merge.
@@ -71,7 +74,9 @@ claiming; if someone else moved it in the meantime, drop it.
 Draft PR into `main`. Body starts with `<!-- agent-loop -->`, then `Fixes HEL-<n>`, what
 changed, how it was verified, and a **Needs Mahmoud** section (migrations, copy,
 constants, anything at a gate). You do not grade your own work: CI and CodeRabbit do.
-Watch the PR's checks; fixes happen in the next run's Tend step if not this one.
+CI skips drafts to save Actions minutes: once `npm test`, `node scripts/render-test.js`
+and `npx tsc --noEmit -p client` pass locally, mark the PR ready for review so CI runs,
+and watch its checks; fixes happen in the next run's Tend step if not this one.
 
 ## 6. Escalate instead of guessing
 
