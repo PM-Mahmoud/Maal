@@ -12,7 +12,7 @@ fact: the rule is marked `needs_data` and reports the fallback separately under
 lineage version 2.
 
 > Version: 2.0 (2026-05-23)
-> Owned by: Maal (Polsia)
+> Owned by: HelloMaal
 > Audience: Engineering team, product team
 
 ---
