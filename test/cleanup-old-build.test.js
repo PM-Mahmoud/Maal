@@ -76,6 +76,21 @@ function stub({ missing = [], failOn = null } = {}) {
   await assert.rejects(run(hard, { apply: true, everything: true }), /boom/);
   assert.equal(hard.sql[hard.sql.length - 1], 'ROLLBACK');
 
+  // --bankfeed-only: only the retired bank-feed steps plus the Basiq user id,
+  // nothing else (no investments, profiles or snapshots).
+  const feedDry = stub();
+  const feedCounts = await run(feedDry, { bankfeedOnly: true });
+  assert.ok(feedCounts.every((c) => c.key.startsWith('bankfeed_')));
+  assert.ok(feedCounts.some((c) => c.key === 'bankfeed_users_basiq_ref'));
+  assert.ok(feedDry.sql.every((q) => !/^(DELETE|UPDATE|BEGIN|COMMIT)/.test(q)), 'dry run writes nothing');
+  const feed = stub();
+  await run(feed, { apply: true, bankfeedOnly: true });
+  assert.ok(feed.sql.some((q) => q === 'UPDATE users SET basiq_user_id = NULL WHERE basiq_user_id IS NOT NULL'));
+  assert.ok(!feed.sql.some((q) => /user_profiles|net_worth_snapshots|invest_manual_holdings/.test(q)), 'other steps skipped');
+  assert.ok(!feed.sql.some((q) => /^(ALTER|DROP)/.test(q)), 'no schema change');
+  assert.equal(feed.sql[feed.sql.length - 1], 'COMMIT');
+  await assert.rejects(run(stub(), { bankfeedOnly: true, everything: true }), /cannot be combined/);
+
   // --apply without the confirm phrase changes nothing and never opens the pool.
   const err = console.error; console.error = () => {};
   try { await main(['--apply']); } finally { console.error = err; }
