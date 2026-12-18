@@ -102,3 +102,45 @@ export function balanceChange(series, range, liveBalance, now = new Date()) {
   if (visible.length) visible[visible.length - 1] = { ...visible[visible.length - 1], value: num(liveBalance) };
   return { points: visible, ...seriesChange(visible) };
 }
+
+// ---- HEL-313: Mark as closed (closures come from GET /api/v1/account-closures) ----
+
+/** The Home id ("cash:7") of a closure row ({ table, id, closed_on }), or null. */
+export function closureAccountId(closure) {
+  if (!closure || typeof closure !== "object") return null;
+  const kind = Object.keys(KIND_TABLES).find((k) => KIND_TABLES[k] === closure.table);
+  if (!kind || !/^\d{1,18}$/.test(String(closure.id ?? ""))) return null;
+  return `${kind}:${closure.id}`;
+}
+
+/** The closure for one Home account (matched by table and row id), or null. */
+export function closureFor(account, closures) {
+  if (!account || !Array.isArray(closures)) return null;
+  return closures.find((c) => closureAccountId(c) === account.id) || null;
+}
+
+/**
+ * Split the accounts left out of net worth into closed ones (with their close
+ * date, newest first) and ones the member only hid. Closed accounts are always
+ * out of net worth, so only the hidden list needs checking.
+ */
+export function splitClosedAccounts(hiddenAccounts, closures) {
+  const closed = [];
+  const hidden = [];
+  for (const a of Array.isArray(hiddenAccounts) ? hiddenAccounts : []) {
+    const c = closureFor(a, closures);
+    if (c) closed.push({ account: a, closedOn: String(c.closed_on || "").slice(0, 10) });
+    else hidden.push(a);
+  }
+  closed.sort((x, y) => (x.closedOn < y.closedOn ? 1 : x.closedOn > y.closedOn ? -1 : 0));
+  return { closed, hidden };
+}
+
+/** "2026-12-18" -> "18 Dec 2026" (no timezone shift: the date is a calendar date). */
+export function closedOnLabel(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!m) return "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const month = months[Number(m[2]) - 1];
+  return month ? `${Number(m[3])} ${month} ${m[1]}` : "";
+}

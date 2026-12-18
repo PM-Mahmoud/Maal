@@ -3,6 +3,7 @@
 //   PATCH /api/v1/account-preferences/...     rename / show in net worth (any row)
 //   GET/PUT /api/v1/account-spending          include in spending
 //   GET /api/v1/transactions?account=<key>    one account's transactions
+//   GET/POST /api/v1/account-closures         Mark as closed / Reopen (HEL-193)
 import { supabase, handleUnauthenticated } from "@/integrations/api";
 
 export type ManualKind =
@@ -145,6 +146,29 @@ export async function setSpendingInclusion(accountKey: string, include: boolean)
   if (!r.ok) throw await readError(r, "We couldn’t update this account.");
   const j = await r.json();
   return Array.isArray(j?.excluded) ? j.excluded : [];
+}
+
+export type AccountClosure = { account_key: string; table: string; id: string; closed_on: string };
+
+export async function getClosures(): Promise<AccountClosure[]> {
+  const r = await fetch("/api/v1/account-closures", { credentials: "include" });
+  if (!r.ok) throw await readError(r, "We couldn’t load your closed accounts.");
+  const j = await r.json();
+  return Array.isArray(j?.closed) ? j.closed : [];
+}
+
+export async function closeAccount(table: string, rowId: string): Promise<AccountClosure> {
+  const r = await fetch(`/api/v1/account-closures/${table}/${rowId}/close`, { method: "POST", credentials: "include" });
+  if (!r.ok) throw await readError(r, "We couldn’t close this account.");
+  const j = await r.json();
+  return j.closure as AccountClosure;
+}
+
+export async function reopenAccount(table: string, rowId: string): Promise<{ include_in_net_worth: boolean }> {
+  const r = await fetch(`/api/v1/account-closures/${table}/${rowId}/reopen`, { method: "POST", credentials: "include" });
+  if (!r.ok) throw await readError(r, "We couldn’t reopen this account.");
+  const j = await r.json();
+  return { include_in_net_worth: j?.include_in_net_worth !== false };
 }
 
 export type AccountTxn = {

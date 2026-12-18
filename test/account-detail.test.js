@@ -51,4 +51,37 @@ test('account-detail helpers', async (t) => {
     const none = m.balanceChange([], '1M', 100, now);
     assert.deepEqual(none, { points: [], change: 0, pct: null });
   });
+  await t.test('HEL-313: closed accounts are matched by table and row id', () => {
+    assert.equal(m.closureAccountId({ table: 'cash_accounts', id: '7', closed_on: '2026-12-18' }), 'cash:7');
+    assert.equal(m.closureAccountId({ table: 'debts', id: 31 }), 'debt:31');
+    assert.equal(m.closureAccountId({ table: 'users', id: '1' }), null);
+    assert.equal(m.closureAccountId({ table: 'cash_accounts', id: '7; drop' }), null);
+    assert.equal(m.closureAccountId(null), null);
+
+    const closures = [
+      { account_key: 'cash:7', table: 'cash_accounts', id: '7', closed_on: '2026-11-02' },
+      { account_key: 'bank:card-9', table: 'debts', id: '31', closed_on: '2026-12-18' },
+    ];
+    const hidden = [
+      { id: 'cash:7', name: 'Old saver' },
+      { id: 'cash:8', name: 'Hidden only' },
+      { id: 'debt:31', name: 'Old card', historyKey: 'bank:card-9' },
+      { id: 'equity:2', name: 'Grant' },
+    ];
+    const { closed, hidden: rest } = m.splitClosedAccounts(hidden, closures);
+    assert.deepEqual(closed.map((c) => [c.account.id, c.closedOn]), [['debt:31', '2026-12-18'], ['cash:7', '2026-11-02']]);
+    assert.deepEqual(rest.map((a) => a.id), ['cash:8', 'equity:2']);
+    assert.equal(m.closureFor({ id: 'cash:8' }, closures), null);
+    assert.equal(m.closureFor({ id: 'cash:7' }, closures).closed_on, '2026-11-02');
+    // No closures (or the list failed to load): nothing is closed.
+    assert.deepEqual(m.splitClosedAccounts(hidden, null).closed, []);
+    assert.equal(m.splitClosedAccounts(hidden, []).hidden.length, 4);
+  });
+
+  await t.test('HEL-313: close date label is the calendar date', () => {
+    assert.equal(m.closedOnLabel('2026-12-18'), '18 Dec 2026');
+    assert.equal(m.closedOnLabel('2026-01-01'), '1 Jan 2026');
+    assert.equal(m.closedOnLabel('2026-13-01'), '');
+    assert.equal(m.closedOnLabel(''), '');
+  });
 });
