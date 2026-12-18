@@ -82,8 +82,13 @@ For an authorised release, commit the verified source and any generated client b
 
 `lib/host-split.js` lists which paths are public (the homepage, pricing, legal
 pages, the waitlist) and which belong to the app (everything else).
-`/health`, `/internal/*` and `/billing/webhook` answer on every host, so uptime
-checks, cron-job.org and Stripe keep working during the move.
+`/internal/*` and `/billing/webhook` answer on every host, so cron-job.org and
+Stripe keep working during the move. `/health` answers 404 on the public
+hostnames (app, apex, www) once `APP_HOST` is set; the platform's own probe
+reaches the service on its internal or `*.onrender.com` / `*.ondigitalocean.app`
+address, and uptime monitors use `/internal/health` with `HEALTH_CHECK_SECRET`.
+`/admin` moves to its own host with `ADMIN_HOST=admin.hellomaal.com` (and
+optionally `ADMIN_ALLOWED_IPS`); everywhere else it answers 404.
 
 1. In Cloudflare, add `app.hellomaal.com` as a proxied CNAME to the app's
    `*.ondigitalocean.app` address (SSL Full (strict)), with the origin secret

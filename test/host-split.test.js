@@ -12,6 +12,7 @@ function run(split, { host, path, method = 'GET' }) {
   const out = { passed: false };
   split(req, {
     redirect(code, url) { out.code = code; out.url = url; },
+    status(code) { out.code = code; return this; },
     type() { return this; },
     send(body) { out.body = body; },
   }, () => { out.passed = true; });
@@ -25,9 +26,10 @@ test('off when APP_HOST is unset or names the marketing host', () => {
 });
 
 test('MARKETING_HOST defaults to APP_HOST without its first label', () => {
-  assert.deepEqual(readConfig({ APP_HOST: 'https://App.HelloMaal.com/' }), {
-    appHost: 'app.hellomaal.com', marketingHost: 'hellomaal.com',
-  });
+  const cfg = readConfig({ APP_HOST: 'https://App.HelloMaal.com/' });
+  assert.equal(cfg.appHost, 'app.hellomaal.com');
+  assert.equal(cfg.marketingHost, 'hellomaal.com');
+  assert.deepEqual([...cfg.publicHosts].sort(), ['app.hellomaal.com', 'hellomaal.com', 'www.hellomaal.com']);
 });
 
 test('paths are sorted into public, app and shared', () => {
@@ -37,7 +39,8 @@ test('paths are sorted into public, app and shared', () => {
   for (const p of ['/app', '/app/home', '/login', '/signup', '/auth/google/callback', '/api/v1/me', '/billing/checkout', '/score', '/r/abc', '/admin', '/subscribe', '/welcome']) {
     assert.equal(classifyPath(p), 'app', p);
   }
-  for (const p of ['/health', '/internal/health', '/billing/webhook', '/.well-known/security.txt']) {
+  assert.equal(classifyPath('/health'), 'health');
+  for (const p of ['/internal/health', '/billing/webhook', '/.well-known/security.txt']) {
     assert.equal(classifyPath(p), 'shared', p);
   }
 });
@@ -64,8 +67,17 @@ test('each host serves its own pages, shared paths and other hosts pass through'
   assert.equal(run(split, { host: 'hellomaal.com', path: '/' }).passed, true);
   assert.equal(run(split, { host: 'app.hellomaal.com', path: '/app/home' }).passed, true);
   assert.equal(run(split, { host: 'hellomaal.com', path: '/billing/webhook', method: 'POST' }).passed, true);
-  assert.equal(run(split, { host: 'app.hellomaal.com', path: '/health' }).passed, true);
   assert.equal(run(split, { host: 'maal-x1.ondigitalocean.app', path: '/app' }).passed, true);
   assert.equal(run(split, { host: 'www.hellomaal.com', path: '/login' }).passed, true);
   assert.equal(run(split, { host: 'app.hellomaal.com:443', path: '/pricing' }).code, 307);
+});
+
+test('/health is hidden on the public hostnames and kept for the platform probe', () => {
+  const split = createHostSplit(env);
+  for (const host of ['hellomaal.com', 'www.hellomaal.com', 'app.hellomaal.com']) {
+    assert.equal(run(split, { host, path: '/health' }).body, 'Not found', host);
+  }
+  assert.equal(run(split, { host: 'maal-x1.ondigitalocean.app', path: '/health' }).passed, true);
+  assert.equal(run(split, { host: '10.0.0.5:8080', path: '/health' }).passed, true);
+  assert.equal(run(createHostSplit({}), { host: 'hellomaal.com', path: '/health' }).passed, true, 'off without APP_HOST');
 });
