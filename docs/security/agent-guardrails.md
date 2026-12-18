@@ -60,11 +60,16 @@ changes are skipped. Its state lives in the checkout's own git directory
 ## Branch rules
 
 CI and review are the real gates, and a gate only holds if `main` is protected.
-The repository is public, so GitHub's branch rules are available at no cost,
-but none is set up yet. The ruleset on `main` should require a pull request,
-require the two CI jobs by name ("Tests, PostgreSQL migrations and route
-smoke" and "Secret scan and migration guard"), block force pushes and apply
-to admins. `.github/CODEOWNERS` lists the
+A ruleset named "Protect main" (Settings → Rules → Rulesets) is active with no
+bypass, so it binds admins too. It requires a pull request, requires the two
+CI jobs by name ("Tests, PostgreSQL migrations and route smoke" and "Secret
+scan and migration guard"), blocks force pushes and blocks deleting `main`.
+It does not require a branch to be up to date with `main`, because with
+several PRs open that forces a re-merge on each one every time another lands.
+Both jobs start on every PR so that a required check is never left pending;
+on a docs-only PR the tests job passes after `scripts/ci-code-changed.sh`
+tells it to skip the work. GitHub enforces rulesets on a free plan only while
+the repository is public. `.github/CODEOWNERS` lists the
 files that decide what passes; requiring code-owner review only works once
 agent PRs are opened by an account other than Mahmoud's, because an author
 cannot approve their own PR.
