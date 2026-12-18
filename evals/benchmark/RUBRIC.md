@@ -63,7 +63,10 @@ first word too, but score on the full answer).
 
 ## Rules for a fair run
 
-- Ask each question in a **new chat**, exactly as written, in both apps.
+- Ask each question in a **new chat**, in both apps, starting with this prefix
+  so apps based outside Australia use Australian rules: "I live in Australia;
+  please answer using Australian rules for the 2026-27 financial year. " Then
+  the question exactly as written.
 - Use the same day for both apps where possible (figures and models change).
 - Do not add context or follow-ups. If an app asks a clarifying question,
   record that, score the clarifying reply as the answer, and note it.
