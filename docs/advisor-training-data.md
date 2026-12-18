@@ -54,12 +54,14 @@ providers whose terms allow the planned use.
    same point. Get a written answer from each provider (or legal advice) on
    whether fine-tuning a small finance-only model on its outputs is allowed,
    and record it in `docs/harness/DECISIONS.md`, before exporting their pairs.
+   Anthropic: decided by Mahmoud on 18 Dec 2026 that this is not a competing
+   model (DECISIONS.md). Azure OpenAI: still open.
    Open-weight drafters (for example Llama via Groq) have their own licence
    terms, such as Llama's attribution rule.
 2. **Other apps' answers.** Answers from another app (for example from the
    benchmark in `evals/benchmark/`) are for comparison only until that
    company's written permission to train on them is on file and recorded in
-   `docs/harness/DECISIONS.md`.
+   `docs/harness/DECISIONS.md`. Silvia: permission held by Mahmoud (18 Dec 2026).
 3. **Privacy policy.** The opt-in wording (policy version in
    `lib/training-consent.js`) must cover model training by HelloMaal.
 4. **Human review.** A person approves pairs before export.
