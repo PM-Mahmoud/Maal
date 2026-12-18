@@ -8,6 +8,9 @@
 //   node scripts/cleanup-old-build.js --apply --confirm=delete-old-build-data
 //   add --everything to also clear ALL financial data for every user (see
 //   below); Mahmoud asked for this on 16 Dec 2026 ("clean everything").
+//   add --bankfeed-only to run ONLY step 1 below plus clearing the old
+//   users.basiq_user_id values (Mahmoud, 18 Dec 2026: "remove all basiq
+//   data"). It leaves investments, profiles and snapshots alone.
 //
 // Removes, in ONE transaction (all or nothing):
 //   1. Data from the retired bank feeds (source / provider 'basiq' or
@@ -63,6 +66,16 @@ const STEPS = [
   { key: 'account_snapshots', label: 'Daily per-account snapshots', table: 'account_net_worth_snapshots', where: 'TRUE' },
 ];
 
+// --bankfeed-only also clears the retired Basiq user reference. The column
+// stays (users is a protected table: no schema change), only its values go.
+const BASIQ_USER_REF = { key: 'bankfeed_users_basiq_ref', label: 'Users with an old Basiq user id', table: 'users',
+  update: true, where: 'basiq_user_id IS NOT NULL', set: 'basiq_user_id = NULL' };
+
+function stepsFor({ bankfeedOnly = false } = {}) {
+  if (!bankfeedOnly) return STEPS;
+  return [...STEPS.filter((s) => s.key.startsWith('bankfeed_')), BASIQ_USER_REF];
+}
+
 const { KEEP, resetTables: everythingTables, emptyTables, ident } = require('../lib/data-reset');
 
 const CONFIRM = 'delete-old-build-data';
@@ -79,7 +92,8 @@ async function tableExists(db, table) {
  * are retried in later passes, so foreign keys between those tables never
  * depend on a hand-kept order.
  */
-async function run(db, { apply = false, everything = false } = {}) {
+async function run(db, { apply = false, everything = false, bankfeedOnly = false } = {}) {
+  if (bankfeedOnly && everything) throw new Error('--bankfeed-only and --everything cannot be combined');
   const out = [];
   if (apply) {
     await db.query('BEGIN');
@@ -88,7 +102,7 @@ async function run(db, { apply = false, everything = false } = {}) {
     await db.query('SELECT hellomaal_begin_erasure(NULL)');
   }
   try {
-    for (const s of STEPS) {
+    for (const s of stepsFor({ bankfeedOnly })) {
       if (!(await tableExists(db, s.table))) { out.push({ key: s.key, label: s.label, count: 0, skipped: true }); continue; }
       let count;
       if (!apply) {
@@ -122,6 +136,7 @@ async function run(db, { apply = false, everything = false } = {}) {
 async function main(argv = process.argv.slice(2)) {
   const apply = argv.includes('--apply');
   const everything = argv.includes('--everything');
+  const bankfeedOnly = argv.includes('--bankfeed-only');
   if (apply && !argv.includes(`--confirm=${CONFIRM}`)) {
     console.error(`Refusing to change data: add --confirm=${CONFIRM}.`);
     process.exitCode = 2;
@@ -130,7 +145,7 @@ async function main(argv = process.argv.slice(2)) {
   const pool = require('../db/pool');
   const client = await pool.connect();
   try {
-    const result = await run(client, { apply, everything });
+    const result = await run(client, { apply, everything, bankfeedOnly });
     console.log(apply ? 'Removed or cleared (committed):' : 'Would remove or clear (nothing changed):');
     for (const r of result) {
       if (r.key.startsWith('all_') && !r.count) continue; // empty tables: no line
@@ -149,4 +164,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { STEPS, CONFIRM, KEEP, run, main, everythingTables };
+module.exports = { STEPS, BASIQ_USER_REF, CONFIRM, KEEP, run, main, everythingTables, stepsFor };
