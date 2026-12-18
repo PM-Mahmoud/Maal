@@ -410,6 +410,7 @@ app.use('/api', require('./routes/invest'));
 app.use('/api', require('./routes/market-watch'));
 app.use('/api', require('./routes/forecast'));
 app.use('/api', require('./routes/equity'));
+app.use('/api', require('./routes/logos'));
 app.use('/api', require('./routes/api'));
 
 // ─── Server-side gate for the React app shell ─────────────────────────────
