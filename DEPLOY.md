@@ -303,6 +303,26 @@ After the column and index are present, run `node scripts/ingest-knowledge.js`
 with the configured embedding credentials to populate the vectors. The ingestion
 upserts existing chunks by article slug and chunk index.
 
+## AU library (official pages for the advisor)
+
+The advisor also searches a library of official Australian pages (ATO,
+Services Australia, Moneysmart, state revenue offices). The reading list is
+`lib/au-library-sources.js`; pages live in `au_library_pages` and their text in
+`knowledge_chunks` (source `au-library`). Only `*.gov.au` addresses are fetched.
+After the `au_library_pages` migration is live, on the host:
+
+```bash
+node scripts/refresh-au-library.js --dry-run   # fetch only: which pages load, nothing written
+node scripts/refresh-au-library.js             # fetch, embed changed pages, skip unchanged ones
+node scripts/refresh-au-library.js --report    # counts, and pages that failed or moved (404)
+```
+
+It needs `DATABASE_URL` and the Azure embedding variables. A full first run is
+about 300 to 500 pages and well under a dollar of embeddings; later runs only
+embed pages whose text changed. A page that returns 404 is marked `gone` and
+its chunks are removed, so check `--report` after each run and fix moved
+addresses in the reading list.
+
 ## Internal cron endpoints (`/internal/*`)
 
 External schedulers (not `render.yaml`) call `/internal/radar/run`,
