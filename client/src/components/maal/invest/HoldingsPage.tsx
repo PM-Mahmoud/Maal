@@ -10,7 +10,8 @@ import {
   fetchHoldings, PREF_LIVE, PREF_PRO, readPref, removeHolding, writePref, type Holding, type HoldingsList,
 } from "./api";
 import { audCents, compactAud, compactNumber, displaySymbol, signedCents, tone, unitPrice, units } from "./format";
-import { HoldingLogo, InvestPage, LockedState, MarketNote, PctPill, Switch } from "./ui";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { InvestPage, LockedState, MarketNote, PctPill, Switch } from "./ui";
 
 type Period = "all" | "day";
 type Col = {
@@ -246,7 +247,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
                       <tr key={h.id}>
                         <th scope="row">
                           <span className="iv-hcell">
-                            <HoldingLogo symbol={h.symbol} kind={h.kind} name={h.name} size={pro ? 26 : 30} />
+                            <AssetLogo symbol={h.symbol} kind={h.kind} size={pro ? 26 : 30} />
                             <span className="iv-hcell-text">
                               {h.symbol ? (
                                 <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-sym">{displaySymbol(h.symbol)}</Link>
