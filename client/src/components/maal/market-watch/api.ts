@@ -10,14 +10,14 @@ export type Coin = { symbol: string; name: string; priceAud: number | null; chan
 export type CryptoResponse = { available: boolean; coins: Coin[] };
 
 export type QuoteRow = {
-  symbol: string; name: string; logo: string | null; exchange: string | null; currency: string;
+  symbol: string; name: string; exchange: string | null; currency: string;
   price: number | null; change: number | null; changePercent: number | null; starred: boolean;
 };
 export type WatchlistResponse = { items: QuoteRow[]; suggestions: QuoteRow[] };
 
 export type SearchResult = { symbol: string; name: string; type: string };
 
-export type EarningsItem = { symbol: string; name: string | null; logo: string | null; hour: string | null; mine: boolean };
+export type EarningsItem = { symbol: string; name: string | null; hour: string | null; mine: boolean };
 export type EarningsDay = { date: string; weekday: string; total: number; items: EarningsItem[] };
 export type EarningsResponse = {
   start: string; end: string; today: string; available: boolean; days: EarningsDay[];
@@ -29,7 +29,7 @@ export type Holding = {
   symbol: string;
   available: boolean;
   profile: {
-    name: string; logo: string | null; exchange: string | null; industry: string | null; country: string | null;
+    name: string; exchange: string | null; industry: string | null; country: string | null;
     currency: string | null; marketCap: number | null; weburl: string | null; ipo: string | null;
   } | null;
   quote: { price: number; change: number; percent: number; high?: number; low?: number; prevClose?: number } | null;

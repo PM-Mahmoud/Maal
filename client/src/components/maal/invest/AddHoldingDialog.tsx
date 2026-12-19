@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { SelectField, TextField } from "@/components/maal/settings/ui";
 import { addHolding, searchSymbols, updateHolding, type Holding, type SymbolResult } from "./api";
 import { displaySymbol } from "./format";
-import { HoldingLogo } from "./ui";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import "@/components/maal/accounts/accounts.css";
 
 const KIND_LABELS: Record<Holding["kind"], string> = {
@@ -143,7 +143,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
                 {results.map((r) => (
                   <li key={r.symbol}>
                     <button type="button" className="ac-option" onClick={() => pick(r)}>
-                      <HoldingLogo symbol={r.symbol} kind={r.kind} size={32} />
+                      <AssetLogo symbol={r.symbol} kind={r.kind} exchange={r.exchange} size={32} />
                       <span className="ac-option-text"><span className="ac-option-title">{displaySymbol(r.symbol)}</span><span className="ac-option-sub">{r.name}</span></span>
                       <span className="iv-exch">{r.exchange}</span>
                       <ChevronRight aria-hidden />
@@ -157,7 +157,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
           ) : picked && (
             <form className="ac-form" onSubmit={submit} noValidate>
               <div className="ac-option iv-picked">
-                <HoldingLogo symbol={picked.symbol} kind={kind} name={picked.name} size={36} />
+                <AssetLogo symbol={picked.symbol} kind={kind} exchange={picked.exchange} size={36} />
                 <span className="ac-option-text"><span className="ac-option-title">{displaySymbol(picked.symbol) || picked.name}</span><span className="ac-option-sub">{picked.name}</span></span>
                 {picked.exchange && <span className="iv-exch">{picked.exchange}</span>}
               </div>

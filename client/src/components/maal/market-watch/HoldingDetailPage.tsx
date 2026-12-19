@@ -6,7 +6,8 @@ import { AreaChart } from "@/components/maal/AreaChart";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, signedCents } from "@/components/maal/home/format";
 import { RANGES, ago, day, getHistory, getHolding, mwKeys, pct, price, tone, type Range } from "./api";
-import { Skel, StarButton, SymbolLogo } from "./parts";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { Skel, StarButton } from "./parts";
 import { useWatchlist } from "./useWatchlist";
 import "@/components/maal/home/home.css";
 import "@/components/maal/home/home-page.css";
@@ -46,7 +47,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
       <div className="mh-page">
         <Link to="/app/invest/market-watch" className="mw-back"><ArrowLeft aria-hidden />Market watch</Link>
         <div className="mw-hd-head">
-          <SymbolLogo symbol={sym} logo={d?.profile?.logo} size="lg" />
+          <AssetLogo symbol={sym} kind="stock" size={48} />
           <div style={{ minWidth: 0 }}>
             <h1 className="mw-hd-title">{d?.profile?.name || sym}</h1>
             <p className="mw-hd-sub">{sym}{d?.profile?.exchange ? ` · ${d.profile.exchange}` : ""}</p>

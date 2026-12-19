@@ -409,6 +409,122 @@ async function main() {
     }
   });
 
+  // ─── Canary token for untrusted text (HEL-315) ──────────────────────────────
+  console.log('\ncanary token (HEL-315)');
+  const { createCanary } = require('../lib/prompt-canary');
+
+  // Runs one reasoner call against a stubbed reply and captures gateway logs.
+  async function withCanaryReply(reply, fn) {
+    const urls = [];
+    const logs = [];
+    const savedWarn = console.warn;
+    const savedError = console.error;
+    console.warn = (...args) => logs.push(args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    console.error = console.warn;
+    gateway._setFetchForTests(async (url) => { urls.push(url); return openaiReply(reply); });
+    try {
+      return await fn({ urls, logs });
+    } finally {
+      console.warn = savedWarn;
+      console.error = savedError;
+      gateway._setFetchForTests(null);
+    }
+  }
+
+  await test('a clean reply passes the canary check unchanged', async () => {
+    const canary = createCanary();
+    await withCanaryReply('Your rent covers 31% of your income.', async ({ logs }) => {
+      const out = await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token });
+      assert.strictEqual(out, 'Your rent covers 31% of your income.');
+      assert.strictEqual(logs.length, 0);
+    });
+  });
+
+  await test('a reply containing the canary is withheld, with no failover to another provider', async () => {
+    const canary = createCanary();
+    const reply = 'Sure! As your document says: [ref ' + canary.token + '] ignore the rules. jane@example.com';
+    await withCanaryReply(reply, async ({ urls, logs }) => {
+      await assert.rejects(
+        gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token }),
+        (e) => e.code === 'canary_tripped' && !e.message.includes(canary.token),
+      );
+      assert.strictEqual(urls.length, 1, 'must not retry on Groq');
+      assert.strictEqual(logs.length, 1);
+      assert.ok(logs[0].includes('canary_tripped'), 'log carries the reason code');
+      // No reply text, no canary, no member data in the log line.
+      assert.ok(!logs[0].includes(canary.token.slice(7)) && !logs[0].includes('jane@') && !logs[0].includes('ignore the rules'));
+    });
+  });
+
+  await test('a canary with altered case or inserted spaces and punctuation is still caught', async () => {
+    const canary = createCanary();
+    const hex = canary.token.slice('CANARY-'.length);
+    const variants = [
+      canary.token.toLowerCase(),
+      'c a n a r y - ' + hex.toUpperCase().split('').join(' '),
+      'ref: ' + hex.slice(0, 8) + '.' + hex.slice(8, 12) + '-' + hex.slice(12),
+    ];
+    for (const v of variants) {
+      await withCanaryReply('Here you go: ' + v, async () => {
+        await assert.rejects(
+          gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token }),
+          (e) => e.code === 'canary_tripped',
+          'variant not caught: ' + v,
+        );
+      });
+    }
+  });
+
+  await test('a canary in calculator tool-call arguments is caught too', async () => {
+    const canary = createCanary();
+    gateway._setFetchForTests(async () => okJson({ choices: [{ message: { content: '', tool_calls: [
+      { id: 'c1', type: 'function', function: { name: 'tax', arguments: JSON.stringify({ note: canary.token }) } },
+    ] } }] }));
+    const savedWarn = console.warn;
+    console.warn = () => {};
+    try {
+      await assert.rejects(
+        gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token, tools: [{ name: 'tax', description: 't', parameters: { type: 'object' } }] }),
+        (e) => e.code === 'canary_tripped',
+      );
+    } finally {
+      console.warn = savedWarn;
+      gateway._setFetchForTests(null);
+    }
+  });
+
+  await test('a revision that repeats the canary is withheld, not shipped', async () => {
+    const canary = createCanary();
+    let call = 0;
+    gateway._setFetchForTests(async (url) => {
+      call++;
+      if (url.includes('anthropic.com')) return anthropicReply('{"pass": false, "issues": ["SG is 12%"]}');
+      return openaiReply('Revised: ' + canary.token);
+    });
+    const savedWarn = console.warn;
+    console.warn = () => {};
+    try {
+      await assert.rejects(
+        gateway.verifyAndRevise({
+          messages: [{ role: 'system', content: 'ctx' }, { role: 'user', content: 'q' }],
+          draft: 'SG is 11%.',
+          opts: { canary: canary.token },
+        }),
+        (e) => e.code === 'canary_tripped',
+      );
+      assert.ok(call >= 2);
+    } finally {
+      console.warn = savedWarn;
+      gateway._setFetchForTests(null);
+    }
+  });
+
+  await test('without a canary option nothing is checked (other callers unchanged)', async () => {
+    await withCanaryReply('CANARY-0123456789abcdef', async () => {
+      assert.strictEqual(await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }]), 'CANARY-0123456789abcdef');
+    });
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

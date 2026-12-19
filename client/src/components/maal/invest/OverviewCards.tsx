@@ -2,7 +2,8 @@ import { useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bitcoin, Building2, ChartPie, ChevronRight, Gauge, Landmark, Layers, Shapes, type LucideIcon } from "lucide-react";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
-import { HoldingLogo, PctPill } from "./ui";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { PctPill } from "./ui";
 import { aud, audCents, auDate, displaySymbol, signedCents, tone, unitPrice } from "./format";
 import type { Holding, Overview, SlimHolding } from "./api";
 
@@ -10,7 +11,7 @@ function NameCell({ h }: { h: SlimHolding }) {
   const sym = displaySymbol(h.symbol);
   return (
     <span className="iv-hname">
-      <HoldingLogo symbol={h.symbol} kind={h.kind} name={h.name} size={26} />
+      <AssetLogo symbol={h.symbol} kind={h.kind} size={26} />
       {h.symbol ? (
         <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-sym">{sym}</Link>
       ) : <span className="iv-sym">{h.name}</span>}

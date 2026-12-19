@@ -59,18 +59,24 @@ async function checkPage({ template, viewport }, origin) {
   const failures = new Set();
   const isLocal = (url) => url.startsWith(origin + '/');
   const localPath = (url) => new URL(url).pathname;
+  // GET /api/v1/logos answers 404 when there is no logo (routes/logos.js,
+  // HEL-195/HEL-320): that is its contract, and the screen shows the
+  // asset-class icon. Any other status from it still fails the check.
+  const isNoLogo = (url, status) => isLocal(url) && localPath(url) === '/api/v1/logos' && status === 404;
 
   // The preview must work offline. Block third-party resources so their
   // availability cannot change the result, and retain every local failure.
   await page.route('**/*', (route) => isLocal(route.request().url()) ? route.continue() : route.abort());
   page.on('console', (message) => {
     const { url } = message.location();
+    if (message.type() === 'error' && url && isNoLogo(url, 404) && /status of 404/.test(message.text())) return;
     if (message.type() === 'error' && (!url || isLocal(url))) {
       failures.add(`console: ${message.text()}`);
     }
   });
   page.on('pageerror', (error) => failures.add(`page: ${error.message}`));
   page.on('response', (response) => {
+    if (isNoLogo(response.url(), response.status())) return;
     if (isLocal(response.url()) && response.status() >= 400) {
       failures.add(`HTTP ${response.status()}: ${response.request().method()} ${localPath(response.url())}`);
     }
