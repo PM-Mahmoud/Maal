@@ -215,3 +215,5 @@ html[data-privacy="on"] .rc-due-amt.mh-amount { filter: blur(6px); }
 .rc-cancelled-lede { margin: 0 0 10px; }
 .rc-cancelled-amt { color: var(--mh-muted); text-decoration: line-through; }
 .rc-cancelled-undo { flex: none; margin-left: 8px; }
+/* HEL-323: merchant logo in the add-recurring transaction list (falls back to .rc-txn-icon). */
+.rc-txn-logo { border-radius: 4px; }
