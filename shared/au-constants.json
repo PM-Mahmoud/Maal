@@ -195,7 +195,8 @@
       "CGT reform (royal assent 26 June 2026): the 50% discount ends for gains accruing on or after 1 July 2027, replaced by CPI cost-base indexation with a 30% minimum rate on real gains for individuals, trusts and partnerships. The 50% discount still applies for all of FY2026-27 and to gains accrued before 1 July 2027 (transitional). Encoded under cgt.reform; the 2027-28 CONSTANT_SET must apply it when that FY entry is human-reviewed.",
       "upTo: null represents Infinity (no upper bound) — wrappers convert on load.",
       "Payday Super (from 1 July 2026): employers must pay super guarantee for each payday, and it must reach the fund within 7 business days after payday (ATO \"About Payday Super\", last updated 10 August 2026). The quarterly due dates (28 Oct, 28 Jan, 28 Apr, 28 Jul) stay in the 2025-26 set only; the last one, 28 July 2026, covers the April-June 2026 quarter.",
-      "Standard deduction for work-related expenses (HEL-210): up to $1,000 (or total assessable labour income if lower) for residents with labour income, applied automatically from the 2026-27 income year and reduced dollar for dollar by covered work-related expenses claimed. Not available for 2025-26. Source: ATO page last updated 2 November 2026; draft ruling LCR 2026/D5 (published 26 August 2026). HELP repayment income starts from taxable income and the ATO add-backs (reportable fringe benefits, net investment loss, reportable super, exempt foreign employment income) do not include it, so it also lowers repayment income (ATO repayment thresholds page, last updated 30 June 2026)."
+      "Standard deduction for work-related expenses (HEL-210): up to $1,000 (or total assessable labour income if lower) for residents with labour income, applied automatically from the 2026-27 income year and reduced dollar for dollar by covered work-related expenses claimed. Not available for 2025-26. Source: ATO page last updated 2 November 2026; draft ruling LCR 2026/D5 (published 26 August 2026). HELP repayment income starts from taxable income and the ATO add-backs (reportable fringe benefits, net investment loss, reportable super, exempt foreign employment income) do not include it, so it also lowers repayment income (ATO repayment thresholds page, last updated 30 June 2026).",
+      "reviewedRules (advisor benchmark 19 Dec 2026): short facts the advisor got wrong or would not give in the HelloMaal vs Silvia benchmark (HELP overseas, super fund CGT discount, exit fees, credit reports, WFH 70c, Work Bonus, gifting, FHSS, downsizer, spouse offset, LHC, ABN/GST, indexed Centrelink figures). Each has its source; rendered into the advisor prompt by buildConstantsPrompt. Review them with the rest of the set each July."
     ],
     "incomeTaxBrackets": [
       {
@@ -930,6 +931,73 @@
       ],
       "educationCostGrowth": 0.045,
       "childCostPerYear": 18000
-    }
+    },
+    "reviewedRules": [
+      {
+        "topic": "HELP debt overseas",
+        "text": "Anyone with a HELP debt who moves overseas for 183 days or more in any 12 months must update their contact details with the ATO within 7 days of leaving. Each year overseas they must report their worldwide income (or lodge a non-lodgement advice). Repayments (the overseas levy) are worked out on worldwide income above the repayment threshold, whether or not they stay an Australian tax resident. The debt is not frozen or forgiven overseas, and indexation continues.",
+        "source": "ATO: Overseas obligations for study and training loans"
+      },
+      {
+        "topic": "Super fund CGT discount",
+        "text": "A complying super fund gets a one-third CGT discount (not 50%) on assets held more than 12 months, so discounted gains in accumulation phase are taxed at an effective 10%. Earnings in retirement phase are tax-free.",
+        "source": "ATO: CGT discount (super funds one-third)"
+      },
+      {
+        "topic": "Super exit fees",
+        "text": "Super funds have been banned from charging exit fees since 1 July 2019. Do not say a fund may charge an exit fee; the real costs of switching are lost insurance cover, buy-sell spreads and, for defined benefit funds, lost entitlements.",
+        "source": "Treasury Laws Amendment (Protecting Your Superannuation Package) Act 2019; Moneysmart"
+      },
+      {
+        "topic": "Free credit reports",
+        "text": "Australians can get a free credit report from each of the three credit reporting bodies (Equifax, Experian and illion) every 3 months. Comprehensive credit reporting means on-time and missed repayments both show. Errors are corrected through the bureau or the credit provider; free checks do not affect the score.",
+        "source": "Moneysmart: Credit scores and credit reports"
+      },
+      {
+        "topic": "Working from home fixed rate",
+        "text": "The ATO fixed rate method is 70 cents per hour worked from home for 2024-25 and 2025-26. It covers energy, internet, phone and stationery. The 2026-27 rate had not been published as of the ATO page updated 8 June 2026: quote 70c as the latest published rate and say to check before lodging. It needs a record of the actual hours worked from home for the whole year (an estimate or sample week is not accepted) and one bill per expense type. Claims count toward the work-related expenses that reduce the $1,000 standard deduction.",
+        "source": "ATO: Fixed rate method (page updated 8 June 2026) https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/working-from-home-expenses/fixed-rate-method"
+      },
+      {
+        "topic": "Work Bonus (Age Pension)",
+        "text": "The Work Bonus means the first $300 a fortnight of employment income is not counted in the pension income test. Unused amounts build up in a Work Bonus income bank, up to $11,800, which offsets later earnings. Earnings must be reported to Centrelink each fortnight.",
+        "source": "Services Australia: Work Bonus"
+      },
+      {
+        "topic": "Gifting (Centrelink)",
+        "text": "For pensions, gifts of up to $10,000 a financial year, and no more than $30,000 over five financial years, are not counted. Any amount above those limits is a deprived asset: it is still counted under the assets test and deemed under the income test for five years from the date of the gift. Spreading gifts at $10,000 a year only stays clear while the five-year total is $30,000 or less.",
+        "source": "Services Australia: Gifting"
+      },
+      {
+        "topic": "First Home Super Saver",
+        "text": "The FHSS scheme lets eligible first home buyers release voluntary super contributions of up to $15,000 a financial year and $50,000 in total, plus deemed earnings. The released amount is taxed at marginal rates less a 30% offset. A FHSS determination must be requested before signing a contract, or within 14 days after signing.",
+        "source": "ATO: First home super saver scheme"
+      },
+      {
+        "topic": "Downsizer contribution",
+        "text": "People aged 55 or over can contribute up to $300,000 each (a couple up to $600,000) from the sale of a home they owned for 10 years or more, within 90 days of settlement. It does not count toward the contribution caps and has no work test or balance limit, but money moved into super can still affect the Age Pension assets test.",
+        "source": "ATO: Downsizer super contributions"
+      },
+      {
+        "topic": "Spouse contribution tax offset",
+        "text": "Contributing to a spouse's super can earn an offset of 18% of up to $3,000 contributed (maximum $540). The full offset applies when the spouse's income is $37,000 or less and phases out to nil at $40,000. The contribution counts toward the spouse's non-concessional cap.",
+        "source": "ATO: Spouse contributions tax offset"
+      },
+      {
+        "topic": "Lifetime Health Cover loading",
+        "text": "Taking out private hospital cover for the first time after 1 July following the 31st birthday adds a loading of 2% for each year over 30 (age on 1 July before joining), up to 70%. It applies to the hospital part only and is removed after 10 continuous years of hospital cover.",
+        "source": "privatehealth.gov.au: Lifetime Health Cover"
+      },
+      {
+        "topic": "Side income, ABN and GST",
+        "text": "Regular sales made to profit (for example restoring and reselling goods) are usually assessable: the net profit is declared and related costs are deductible. An ABN is needed only when the activity is carrying on an enterprise. GST registration is required once turnover reaches $75,000.",
+        "source": "ATO: Online selling; ATO: Registering for GST"
+      },
+      {
+        "topic": "Indexed Centrelink figures",
+        "text": "Deeming rates and thresholds, pension rates, assets test limits, income free areas, CSHC income limits and FTB income tests change in March and September (some on 1 July). Explain how the test works, and give a figure only if it is in this block; otherwise point to servicesaustralia.gov.au for the current number. Never present a deeming rate as fixed.",
+        "source": "Services Australia: Deeming; Department of Social Services rates list"
+      }
+    ]
   }
 }
