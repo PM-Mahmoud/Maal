@@ -344,6 +344,7 @@ test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', ()
   assert.match(rule('Home Equity Access Scheme'), /not a line of credit[\s\S]*3\.95%/);
   assert.match(rule('Age Pension assets test for couples'), /added together/);
   assert.match(rule('Paid Parental Leave'), /130 days[\s\S]*\$200\.94/);
+  assert.match(rule('Carer Allowance'), /\$162\.60[\s\S]*\$168\.90 a fortnight from 1 January 2027/);
   assert.match(rule('Rent Assistance'), /\$223\.80/);
   assert.match(rule('HELP debt 20% cut and death'), /20%, before indexation/);
   assert.match(rule('Super co-contribution'), /\$49,293/);
@@ -360,12 +361,15 @@ test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', ()
 
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
-  assert.ok(!/HAVE CHANGED/.test(line('2026-12-31', 'Carer Allowance')), 'last day still current');
-  assert.ok(/APPLIED UNTIL 2026-12-31 AND HAVE CHANGED/.test(line('2027-01-01', 'Carer Allowance')), 'next day flagged');
-  assert.ok(!/HAVE CHANGED/.test(line('2027-01-01', 'Rent Assistance')), 'others unaffected');
-  // 11:30 pm on 31 Dec in Sydney is current; half an hour later it is not.
-  assert.ok(!/HAVE CHANGED/.test(line(new Date('2026-12-31T12:30:00Z'), 'Carer Allowance')));
-  assert.ok(/HAVE CHANGED/.test(line(new Date('2026-12-31T13:00:00Z'), 'Carer Allowance')));
+  const old = /REVIEWED FOR THE PERIOD TO/;
+  assert.ok(!old.test(line('2027-03-19', 'Rent Assistance')), 'last day still current');
+  assert.ok(/REVIEWED FOR THE PERIOD TO 2027-03-19/.test(line('2027-03-20', 'Rent Assistance')), 'next day flagged');
+  assert.ok(!old.test(line('2027-03-20', 'Carer Allowance')), 'others unaffected');
+  // 11:30 pm on 19 March in Sydney (UTC+11) is current; half an hour later it is not.
+  assert.ok(!old.test(line(new Date('2027-03-19T12:30:00Z'), 'Rent Assistance')));
+  assert.ok(old.test(line(new Date('2027-03-19T13:00:00Z'), 'Rent Assistance')));
+  // No reviewed set for the new financial year yet: every 2026-27 rule is flagged.
+  if (!CONSTANT_SETS['2027-28']) assert.ok(/PERIOD TO 2027-06-30/.test(line('2027-07-01', 'Paid Parental Leave')));
   for (const r of getConstants(D).reviewedRules) {
     if (r.figuresUntil) assert.match(r.figuresUntil, /^\d{4}-\d{2}-\d{2}$/, r.topic);
   }

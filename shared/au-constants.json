@@ -197,7 +197,7 @@
       "Payday Super (from 1 July 2026): employers must pay super guarantee for each payday, and it must reach the fund within 7 business days after payday (ATO \"About Payday Super\", last updated 10 August 2026). The quarterly due dates (28 Oct, 28 Jan, 28 Apr, 28 Jul) stay in the 2025-26 set only; the last one, 28 July 2026, covers the April-June 2026 quarter.",
       "Standard deduction for work-related expenses (HEL-210): up to $1,000 (or total assessable labour income if lower) for residents with labour income, applied automatically from the 2026-27 income year and reduced dollar for dollar by covered work-related expenses claimed. Not available for 2025-26. Source: ATO page last updated 2 November 2026; draft ruling LCR 2026/D5 (published 26 August 2026). HELP repayment income starts from taxable income and the ATO add-backs (reportable fringe benefits, net investment loss, reportable super, exempt foreign employment income) do not include it, so it also lowers repayment income (ATO repayment thresholds page, last updated 30 June 2026).",
       "reviewedRules (advisor benchmark 19 Dec 2026): short facts the advisor got wrong or would not give in the HelloMaal vs Silvia benchmark (HELP overseas, super fund CGT discount, exit fees, credit reports, WFH 70c, Work Bonus, gifting, FHSS, downsizer, spouse offset, LHC, ABN/GST, indexed Centrelink figures). Each has its source; rendered into the advisor prompt by buildConstantsPrompt. Review them with the rest of the set each July.",
-      "reviewedRules added 20 Dec 2026 from the second benchmark (45 new questions): Centrelink payments, HELP 20% cut, co-contribution, health rebate, cents per km, EV leases, inherited home, super death benefits, NSW intestacy, bonds, Help to Buy, FHOG, payday loans. figuresUntil is the last day a figure is in force; after it the prompt tells the advisor the figure has been replaced. Next: 31 Dec 2026 (Carer Allowance, Youth Allowance), 19 Mar 2027 (Rent Assistance, Carer Payment), 31 Mar 2027 (health rebate)."
+      "reviewedRules added 20 Dec 2026 from the second benchmark (45 new questions): Centrelink payments, HELP 20% cut, co-contribution, health rebate, cents per km, EV leases, inherited home, super death benefits, NSW intestacy, bonds, Help to Buy, FHOG, payday loans. figuresUntil is the last day a figure is in force; after it the prompt tells the advisor the figure has been replaced. Next: 19 Mar 2027 (Rent Assistance, Carer Payment), 31 Mar 2027 (health rebate), 31 Dec 2027 (Carer Allowance, Youth Allowance; their 1 January 2027 rates are already in)."
     ],
     "incomeTaxBrackets": [
       {
@@ -1018,19 +1018,19 @@
       },
       {
         "topic": "Carer Allowance",
-        "text": "$162.60 a fortnight in 2026, not taxable, indexed each 1 January. It IS income-tested: the carer and partner together must earn under $250,000 a year. There is no assets test. It can be paid on top of Carer Payment or wages.",
-        "source": "Services Australia: Carer Allowance https://www.servicesaustralia.gov.au/carer-allowance",
-        "figuresUntil": "2026-12-31"
+        "text": "$162.60 a fortnight to 31 December 2026, then $168.90 a fortnight from 1 January 2027. Not taxable; indexed each 1 January. It IS income-tested: the carer and partner together must earn under $250,000 a year. There is no assets test. It can be paid on top of Carer Payment or wages.",
+        "source": "Services Australia: Carer Allowance https://www.servicesaustralia.gov.au/carer-allowance; DSS rates list, 1 January 2027",
+        "figuresUntil": "2027-12-31"
       },
       {
         "topic": "Youth Allowance for students",
-        "text": "For full-time students aged 18 to 24 (not \"under 22\"; that age belongs to job seekers). Centrelink decides whether the student is dependent, and a dependent student faces a parental income test. The maximum for a single student aged 18 or over living at home is $482.40 a fortnight in 2026. These student rates change each 1 January, not in March and September.",
-        "source": "Services Australia: Youth Allowance for students https://www.servicesaustralia.gov.au/youth-allowance-for-students-and-australian-apprentices",
-        "figuresUntil": "2026-12-31"
+        "text": "Mainly for full-time students aged 18 to 24 (not \"under 22\"; that age belongs to job seekers). Some 16 and 17 year olds qualify, and people already on it can finish a course after turning 25. Centrelink decides whether the student is dependent, and a dependent student faces a parental income test. The maximum basic rate for a single student aged 18 or over living at home is $482.40 a fortnight to 31 December 2026, then $501.20 from 1 January 2027. These student rates change each 1 January, not in March and September.",
+        "source": "Services Australia: Youth Allowance for students https://www.servicesaustralia.gov.au/youth-allowance-for-students-and-australian-apprentices; DSS rates list, 1 January 2027",
+        "figuresUntil": "2027-12-31"
       },
       {
         "topic": "Home Equity Access Scheme",
-        "text": "A government loan secured against Australian property, for people of Age Pension age. It is paid fortnightly, as lump-sum advances, or both; it is not a line of credit. Interest is 3.95% a year, compounding fortnightly, plus legal costs. Pension plus loan payments cannot exceed 150% of the maximum fortnightly pension. A no negative equity guarantee applies. When asked what it costs, give the interest rate.",
+        "text": "A government loan secured against Australian property, for people who are, or whose partner is, of Age Pension age and who meet pension residence and other rules. It is paid fortnightly, as lump-sum advances, or both; it is not a line of credit. Interest is 3.95% a year, compounding fortnightly, plus legal costs. Pension plus loan payments cannot exceed 150% of the maximum fortnightly pension. A no negative equity guarantee applies. When asked what it costs, give the interest rate.",
         "source": "Services Australia: Home Equity Access Scheme https://www.servicesaustralia.gov.au/home-equity-access-scheme"
       },
       {
@@ -1045,7 +1045,7 @@
       },
       {
         "topic": "Super co-contribution",
-        "text": "The government adds 50 cents for each $1 of personal after-tax super contributions, up to $500 a year. In 2026-27 the full $500 (for $1,000 contributed) applies at income of $49,293 or less, reducing to nil at $64,293. At least 10% of income must come from work or business, the person must be under 71 at year end and lodge a tax return, and no deduction may be claimed for the contribution. It is paid automatically.",
+        "text": "The government adds 50 cents for each $1 of personal after-tax super contributions, up to $500 a year. In 2026-27 the full $500 (for $1,000 contributed) applies at income of $49,293 or less, reducing to nil at $64,293. At least 10% of income must come from work or business, total super must be below the general transfer balance cap at the previous 30 June, and the person must be under 71 at year end and lodge a tax return, and no deduction may be claimed for the contribution. It is paid automatically.",
         "source": "ATO: Government contributions https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/government-contributions"
       },
       {
@@ -1076,22 +1076,22 @@
       },
       {
         "topic": "Dying without a will in NSW",
-        "text": "If all the deceased's children are also the partner's children, the partner gets the WHOLE estate and the children get nothing directly. Only if there is a child from another relationship is it split: the partner gets personal effects, an indexed statutory legacy and half the rest, and the children share the other half. Give both cases when the question does not say whose child it is. Other states have different rules.",
+        "text": "If all the deceased's children are also the partner's children, the partner gets the WHOLE estate and the children get nothing directly. Only if there is a child from another relationship is it split: the partner gets personal effects, an indexed statutory legacy and half the rest, and the children share the other half. Give both cases when the question does not say whose child it is. A de facto partner must meet the legal test, usually two years together, a child together or a registered relationship. Other states have different rules.",
         "source": "NSW Government: Dying without a will https://www.nsw.gov.au/family-and-relationships/deaths/after-a-death/will-and-deceased-estate/dying-without-a-will"
       },
       {
         "topic": "Rental bond disputes",
-        "text": "The bond is held by the state bond authority, not the landlord. In NSW a tenant has 14 days from the notice of claim to dispute it. If they do NOT respond, the bond is paid out as the landlord claimed, so always stress the deadline. NCAT decides disputed claims. In Victoria the renter can lodge their own claim with the RTBA, and the rental provider then has 14 days to apply to VCAT. Condition reports and photos are the key evidence. State tenant advice services are free.",
+        "text": "The bond is held by the state bond authority, not the landlord. In NSW a tenant has 14 days from the notice of claim to dispute it. If they do NOT respond, the bond is paid out as the landlord claimed, so always stress the deadline (they can still apply to NCAT within 6 months). NCAT decides disputed claims. In Victoria the renter can lodge their own claim with the RTBA, and the rental provider then has 14 days (20 if notified by post) to apply to VCAT or Rental Dispute Resolution Victoria. Condition reports and photos are the key evidence. State tenant advice services are free.",
         "source": "NSW Government: Bond disputes for tenants https://www.nsw.gov.au/housing-and-construction/renting-a-place-to-live/residential-rental-bonds/dealing-bond-disputes-for-tenants; Consumer Affairs Victoria"
       },
       {
         "topic": "Help to Buy",
-        "text": "A Commonwealth shared equity scheme run by Housing Australia, open since 5 December 2025 through participating lenders. The government contributes up to 40% of the price of a new home or 30% of an existing one. Buyers need a 2% deposit and pay no lenders mortgage insurance. They must be Australian citizens aged 18 or over who own no other property, with taxable income of $103,000 or less (individual) or $165,000 or less (joint or single parent). Price caps depend on the location. The share is repaid at the value of the home at that time.",
+        "text": "A Commonwealth shared equity scheme run by Housing Australia, open since 5 December 2025 through participating lenders. The government contributes up to 40% of the price of a new home or 30% of an existing one. Buyers need a 2% deposit and pay no lenders mortgage insurance. They must be Australian citizens aged 18 or over who own no other property (with an exception for some single parents), with taxable income of $103,000 or less (individual) or $165,000 or less (joint or single parent). Price caps depend on the location. The share is repaid at the value of the home at that time.",
         "source": "Australian Government https://firsthomebuyers.gov.au/australian-government-help-buy-scheme"
       },
       {
         "topic": "First Home Owner Grant",
-        "text": "Run by each state and territory, and generally only for new homes, not established ones. NSW: $10,000 for a new home up to $600,000. Victoria: $10,000 for a new home up to $750,000. First home buyer stamp duty concessions are separate and can apply to established homes.",
+        "text": "Run by each state and territory, and generally only for new homes, not established ones. NSW: $10,000 for a new home up to $600,000, or up to $750,000 in total for land plus a building contract. Victoria: $10,000 for a new home up to $750,000. First home buyer stamp duty concessions are separate and can apply to established homes.",
         "source": "Revenue NSW https://www.revenue.nsw.gov.au/grants-schemes/first-home-owner-new-homes-grant; State Revenue Office Victoria https://www.sro.vic.gov.au/first-home-owner"
       },
       {

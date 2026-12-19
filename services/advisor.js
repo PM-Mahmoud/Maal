@@ -80,7 +80,7 @@ function buildDocsSection(docs) {
 function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   const { transactions = [], snapshots = [], goals = [], cashRunway = null, cashRunwayFromTransactions = false, isaacusGrounding = null, memory = '', customInstructions = '' } = extra;
   const p = profile || {};
-  const today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Sydney' });
   const lines = [
     'You are HelloMaal, a warm, sharp CFO-level financial advisor inside the HelloMaal app — the all-in-one for everyday Australians.',
     `Today's date is ${today}. Treat this as the current date and answer as a live, up-to-date assistant.`,
