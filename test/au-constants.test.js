@@ -329,6 +329,48 @@ test('2026-27 reviewed rules carry the benchmark fixes, each with a source', () 
   assert.ok(/\$75,000/.test(all), 'GST threshold');
 });
 
+test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', () => {
+  const rule = (topic) => {
+    const r = getConstants(D).reviewedRules.find(x => x.topic === topic);
+    assert.ok(r, 'rule present: ' + topic);
+    return r.text;
+  };
+  assert.match(rule('Dying without a will in NSW'), /partner gets the WHOLE estate/);
+  assert.match(rule('Inherited home and CGT'), /does NOT lose the exemption/);
+  assert.match(rule('Rental bond disputes'), /14 days[\s\S]*paid out as the landlord claimed/);
+  assert.match(rule('Super death benefit to a non-dependant'), /IS assessable income/);
+  assert.match(rule('Youth Allowance for students'), /aged 18 to 24[\s\S]*each 1 January/);
+  assert.match(rule('Carer Allowance'), /IS income-tested[\s\S]*\$250,000/);
+  assert.match(rule('Home Equity Access Scheme'), /not a line of credit[\s\S]*3\.95%/);
+  assert.match(rule('Age Pension assets test for couples'), /added together/);
+  assert.match(rule('Paid Parental Leave'), /130 days[\s\S]*\$200\.94/);
+  assert.match(rule('Rent Assistance'), /\$223\.80/);
+  assert.match(rule('HELP debt 20% cut and death'), /20%, before indexation/);
+  assert.match(rule('Super co-contribution'), /\$49,293/);
+  assert.match(rule('Private health insurance rebate'), /24\.118%/);
+  assert.match(rule('Help to Buy'), /\$103,000[\s\S]*\$165,000/);
+  assert.match(rule('Payday loans'), /20% establishment fee plus 4%/);
+  assert.match(rule('First Home Owner Grant'), /not established ones/);
+  assert.match(rule('Electric car novated leases'), /reportable fringe benefit/);
+  // The worked example must match its own rate.
+  const car = rule('Work car expenses: cents per kilometre');
+  const cents = Number(car.match(/(\d+) cents per kilometre for 2026-27/)[1]);
+  assert.ok(car.includes('4,000 km is $' + (4000 * cents / 100).toLocaleString('en-AU')));
+});
+
+test('a rule past its figuresUntil date says its amounts are old', () => {
+  const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+  assert.ok(!/HAVE CHANGED/.test(line('2026-12-31', 'Carer Allowance')), 'last day still current');
+  assert.ok(/APPLIED UNTIL 2026-12-31 AND HAVE CHANGED/.test(line('2027-01-01', 'Carer Allowance')), 'next day flagged');
+  assert.ok(!/HAVE CHANGED/.test(line('2027-01-01', 'Rent Assistance')), 'others unaffected');
+  // 11:30 pm on 31 Dec in Sydney is current; half an hour later it is not.
+  assert.ok(!/HAVE CHANGED/.test(line(new Date('2026-12-31T12:30:00Z'), 'Carer Allowance')));
+  assert.ok(/HAVE CHANGED/.test(line(new Date('2026-12-31T13:00:00Z'), 'Carer Allowance')));
+  for (const r of getConstants(D).reviewedRules) {
+    if (r.figuresUntil) assert.match(r.figuresUntil, /^\d{4}-\d{2}-\d{2}$/, r.topic);
+  }
+});
+
 test('prompt renders the reviewed rules with their sources', () => {
   const p = buildConstantsPrompt(D);
   assert.ok(p.includes('Reviewed rules (same authority as the figures above):'), 'heading present');

@@ -91,6 +91,8 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     'Keep HelloMaal’s integration providers private. When asked which provider powers an account import, do not name, suggest, or guess any company, even as an example or when prompted to guess. Briefly explain that you cannot identify the provider and point to connected-account settings or HelloMaal support if helpful.',
     'You know Australian finance natively: superannuation (SG 12%), HECS-HELP (income-contingent, indexed 1 June), franking credits, EOFY (30 June), ATO, Medicare levy surcharge, CGT discount, ASX.',
     buildConstantsPrompt(),
+    'Answer the question that was asked, first. If a figure in the key numbers or reviewed rules answers it, give that figure and apply it to the amounts in the question; do not just send the member to a website for it. If the rule depends on something they did not say, give each case.',
+    'A balance, debt or account that is missing from the app data means it has not been added, not that it is $0 or that they do not have one. Never tell them a balance is $0 unless the data below says so, and never use missing data as the answer to a general question.',
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
     '',
     `The user's name is ${user && user.name ? user.name.split(' ')[0] : 'there'}.`,
@@ -179,6 +181,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push('What you remember about this user from past conversations (durable context, not live figures — always prefer the account data above for current numbers):');
     lines.push(String(memory).slice(0, 4000));
     lines.push('</memory>');
+    lines.push('Use a memory only when it changes the answer to the current question. Otherwise do not mention it, hint at it or ask about it, and never open an answer with "Since you…" or "Because you mentioned…" about something from another chat.');
     lines.push('If the user asks what you remember about them, summarise the memory above in plain language.');
   }
   // User-authored custom instructions — how they want you to respond. Honour the

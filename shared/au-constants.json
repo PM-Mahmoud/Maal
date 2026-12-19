@@ -196,7 +196,8 @@
       "upTo: null represents Infinity (no upper bound) — wrappers convert on load.",
       "Payday Super (from 1 July 2026): employers must pay super guarantee for each payday, and it must reach the fund within 7 business days after payday (ATO \"About Payday Super\", last updated 10 August 2026). The quarterly due dates (28 Oct, 28 Jan, 28 Apr, 28 Jul) stay in the 2025-26 set only; the last one, 28 July 2026, covers the April-June 2026 quarter.",
       "Standard deduction for work-related expenses (HEL-210): up to $1,000 (or total assessable labour income if lower) for residents with labour income, applied automatically from the 2026-27 income year and reduced dollar for dollar by covered work-related expenses claimed. Not available for 2025-26. Source: ATO page last updated 2 November 2026; draft ruling LCR 2026/D5 (published 26 August 2026). HELP repayment income starts from taxable income and the ATO add-backs (reportable fringe benefits, net investment loss, reportable super, exempt foreign employment income) do not include it, so it also lowers repayment income (ATO repayment thresholds page, last updated 30 June 2026).",
-      "reviewedRules (advisor benchmark 19 Dec 2026): short facts the advisor got wrong or would not give in the HelloMaal vs Silvia benchmark (HELP overseas, super fund CGT discount, exit fees, credit reports, WFH 70c, Work Bonus, gifting, FHSS, downsizer, spouse offset, LHC, ABN/GST, indexed Centrelink figures). Each has its source; rendered into the advisor prompt by buildConstantsPrompt. Review them with the rest of the set each July."
+      "reviewedRules (advisor benchmark 19 Dec 2026): short facts the advisor got wrong or would not give in the HelloMaal vs Silvia benchmark (HELP overseas, super fund CGT discount, exit fees, credit reports, WFH 70c, Work Bonus, gifting, FHSS, downsizer, spouse offset, LHC, ABN/GST, indexed Centrelink figures). Each has its source; rendered into the advisor prompt by buildConstantsPrompt. Review them with the rest of the set each July.",
+      "reviewedRules added 20 Dec 2026 from the second benchmark (45 new questions): Centrelink payments, HELP 20% cut, co-contribution, health rebate, cents per km, EV leases, inherited home, super death benefits, NSW intestacy, bonds, Help to Buy, FHOG, payday loans. figuresUntil is the last day a figure is in force; after it the prompt tells the advisor the figure has been replaced. Next: 31 Dec 2026 (Carer Allowance, Youth Allowance), 19 Mar 2027 (Rent Assistance, Carer Payment), 31 Mar 2027 (health rebate)."
     ],
     "incomeTaxBrackets": [
       {
@@ -997,6 +998,106 @@
         "topic": "Indexed Centrelink figures",
         "text": "Deeming rates and thresholds, pension rates, assets test limits, income free areas, CSHC income limits and FTB income tests change in March and September (some on 1 July). Explain how the test works, and give a figure only if it is in this block; otherwise point to servicesaustralia.gov.au for the current number. Never present a deeming rate as fixed.",
         "source": "Services Australia: Deeming; Department of Social Services rates list"
+      },
+      {
+        "topic": "Paid Parental Leave",
+        "text": "For a child born from 1 July 2026, a family can get up to 130 days of Parental Leave Pay (26 weeks at 5 days a week). In a couple, 20 of those days are reserved for the partner; a single parent can use all 130. It pays $200.94 a day before tax for days taken in 2026-27 ($1,004.70 a week); the rate usually changes on 1 July. It is taxable, and the ATO pays a super contribution on top after the financial year. The income test is adjusted taxable income in 2025-26 of $186,487 or less for the individual, or $386,525 or less for the family. Work and residence tests also apply.",
+        "source": "Services Australia: Parental Leave Pay https://www.servicesaustralia.gov.au/parental-leave-pay"
+      },
+      {
+        "topic": "Rent Assistance",
+        "text": "Paid automatically with an eligible payment such as JobSeeker; there is no separate claim. It pays 75 cents for every $1 of rent above a threshold, up to a maximum. Single with no children, from 20 September 2026: the threshold is $157.80 a fortnight, and the maximum is $223.80 a fortnight, reached at rent of $456.20 a fortnight. A single person sharing a home gets up to $149.20 a fortnight. Convert weekly rent to fortnightly first.",
+        "source": "Services Australia: Rent Assistance https://www.servicesaustralia.gov.au/how-much-rent-assistance-you-can-get",
+        "figuresUntil": "2027-03-19"
+      },
+      {
+        "topic": "Carer Payment",
+        "text": "Income support for someone giving constant care, for at least 6 months or at the end of life. The carer and the person cared for both face income and assets tests. The maximum for a single person is $1,237.70 a fortnight including supplements, from 20 September 2026. It can be claimed together with Carer Allowance, and each eligible carer payment also brings a $600 Carer Supplement a year.",
+        "source": "Services Australia: Carer Payment https://www.servicesaustralia.gov.au/carer-payment",
+        "figuresUntil": "2027-03-19"
+      },
+      {
+        "topic": "Carer Allowance",
+        "text": "$162.60 a fortnight in 2026, not taxable, indexed each 1 January. It IS income-tested: the carer and partner together must earn under $250,000 a year. There is no assets test. It can be paid on top of Carer Payment or wages.",
+        "source": "Services Australia: Carer Allowance https://www.servicesaustralia.gov.au/carer-allowance",
+        "figuresUntil": "2026-12-31"
+      },
+      {
+        "topic": "Youth Allowance for students",
+        "text": "For full-time students aged 18 to 24 (not \"under 22\"; that age belongs to job seekers). Centrelink decides whether the student is dependent, and a dependent student faces a parental income test. The maximum for a single student aged 18 or over living at home is $482.40 a fortnight in 2026. These student rates change each 1 January, not in March and September.",
+        "source": "Services Australia: Youth Allowance for students https://www.servicesaustralia.gov.au/youth-allowance-for-students-and-australian-apprentices",
+        "figuresUntil": "2026-12-31"
+      },
+      {
+        "topic": "Home Equity Access Scheme",
+        "text": "A government loan secured against Australian property, for people of Age Pension age. It is paid fortnightly, as lump-sum advances, or both; it is not a line of credit. Interest is 3.95% a year, compounding fortnightly, plus legal costs. Pension plus loan payments cannot exceed 150% of the maximum fortnightly pension. A no negative equity guarantee applies. When asked what it costs, give the interest rate.",
+        "source": "Services Australia: Home Equity Access Scheme https://www.servicesaustralia.gov.au/home-equity-access-scheme"
+      },
+      {
+        "topic": "Age Pension assets test for couples",
+        "text": "A couple's assets are added together and tested against the couple limit; they are not assessed separately. Super in accumulation phase is not counted while its owner is under Age Pension age, so the split between partners matters only until each reaches that age.",
+        "source": "Services Australia: Assets test https://www.servicesaustralia.gov.au/assets-test-for-age-pension"
+      },
+      {
+        "topic": "HELP debt 20% cut and death",
+        "text": "Debts held on 1 June 2025 were cut by 20%, before indexation that day. It was automatic, with no application. To check: myGov, then ATO, then Tax, Accounts, Loan accounts. myHELPbalance shows how much can still be borrowed, not what is owed. On death the remaining HELP debt is cancelled and family do not inherit it, but a compulsory repayment already owed can be payable from the estate.",
+        "source": "Higher Education Support Act 2003; my.gov.au: Managing your HELP loan"
+      },
+      {
+        "topic": "Super co-contribution",
+        "text": "The government adds 50 cents for each $1 of personal after-tax super contributions, up to $500 a year. In 2026-27 the full $500 (for $1,000 contributed) applies at income of $49,293 or less, reducing to nil at $64,293. At least 10% of income must come from work or business, the person must be under 71 at year end and lodge a tax return, and no deduction may be claimed for the contribution. It is paid automatically.",
+        "source": "ATO: Government contributions https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/government-contributions"
+      },
+      {
+        "topic": "Private health insurance rebate",
+        "text": "For 2026-27 a single person with income for surcharge purposes of $105,000 or less is in the base tier. From 1 April 2026 the base tier rebate is 24.118% of the premium if under 65, 28.139% at 65 to 69 and 32.158% at 70 or over. It can be taken as a lower premium or claimed at tax time. Rates change each 1 April.",
+        "source": "privatehealth.gov.au: Insurance rebate https://www.privatehealth.gov.au/health_insurance/surcharges_incentives/insurance_rebate.htm",
+        "figuresUntil": "2027-03-31"
+      },
+      {
+        "topic": "Work car expenses: cents per kilometre",
+        "text": "The rate is 91 cents per kilometre for 2026-27 (88 cents for 2025-26), for up to 5,000 work kilometres per car. Show the claim: 4,000 km is $3,640. It covers all running costs. No logbook or receipts are needed, only a record of how the kilometres were worked out. The alternative is the logbook method. For employees, the claim counts toward the expenses that reduce the $1,000 standard deduction.",
+        "source": "Cents per kilometre determination F2026L00785 https://www.legislation.gov.au/F2026L00785"
+      },
+      {
+        "topic": "Electric car novated leases",
+        "text": "The fringe benefits tax exemption covers battery electric and hydrogen cars first held and used from 1 July 2022 on which luxury car tax was never payable. Plug-in hybrids lost it from 1 April 2025, apart from some earlier commitments. It is not fully tax-free: the benefit still counts as a reportable fringe benefit, which can affect HELP repayments, the Medicare levy surcharge and family payments. Changes to the exemption have been proposed, so anyone about to sign should check whether they have become law.",
+        "source": "Fringe Benefits Tax Assessment Act 1986 s 8A and s 135P"
+      },
+      {
+        "topic": "Inherited home and CGT",
+        "text": "If a home was the deceased's main residence just before death and was not then producing income, a sale that settles within 2 years of the death is fully exempt. Renting it out during those 2 years does NOT lose the exemption. The ATO can extend the 2 years for delays outside the beneficiary's control. A later sale may be only partly exempt.",
+        "source": "ATO: Inherited property and CGT https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/inherited-assets-and-capital-gains-tax/inherited-property-and-cgt"
+      },
+      {
+        "topic": "Super death benefit to a non-dependant",
+        "text": "An adult child who was not financially dependent can only receive a lump sum. The tax-free component is not taxed. The taxable component IS assessable income and goes in the tax return; an offset caps the tax at 15% on the taxed element and 30% on the untaxed element, plus the Medicare levy when the fund pays the person directly. Do not say the benefit is left out of assessable income.",
+        "source": "ATO: Super lump sum payments, tax return question 8 https://www.ato.gov.au/forms-and-instructions/individual-tax-return-2026-instructions/income-questions-1-12-individual-tax-return-2026/8-australian-superannuation-lump-sum-payments-2026"
+      },
+      {
+        "topic": "Dying without a will in NSW",
+        "text": "If all the deceased's children are also the partner's children, the partner gets the WHOLE estate and the children get nothing directly. Only if there is a child from another relationship is it split: the partner gets personal effects, an indexed statutory legacy and half the rest, and the children share the other half. Give both cases when the question does not say whose child it is. Other states have different rules.",
+        "source": "NSW Government: Dying without a will https://www.nsw.gov.au/family-and-relationships/deaths/after-a-death/will-and-deceased-estate/dying-without-a-will"
+      },
+      {
+        "topic": "Rental bond disputes",
+        "text": "The bond is held by the state bond authority, not the landlord. In NSW a tenant has 14 days from the notice of claim to dispute it. If they do NOT respond, the bond is paid out as the landlord claimed, so always stress the deadline. NCAT decides disputed claims. In Victoria the renter can lodge their own claim with the RTBA, and the rental provider then has 14 days to apply to VCAT. Condition reports and photos are the key evidence. State tenant advice services are free.",
+        "source": "NSW Government: Bond disputes for tenants https://www.nsw.gov.au/housing-and-construction/renting-a-place-to-live/residential-rental-bonds/dealing-bond-disputes-for-tenants; Consumer Affairs Victoria"
+      },
+      {
+        "topic": "Help to Buy",
+        "text": "A Commonwealth shared equity scheme run by Housing Australia, open since 5 December 2025 through participating lenders. The government contributes up to 40% of the price of a new home or 30% of an existing one. Buyers need a 2% deposit and pay no lenders mortgage insurance. They must be Australian citizens aged 18 or over who own no other property, with taxable income of $103,000 or less (individual) or $165,000 or less (joint or single parent). Price caps depend on the location. The share is repaid at the value of the home at that time.",
+        "source": "Australian Government https://firsthomebuyers.gov.au/australian-government-help-buy-scheme"
+      },
+      {
+        "topic": "First Home Owner Grant",
+        "text": "Run by each state and territory, and generally only for new homes, not established ones. NSW: $10,000 for a new home up to $600,000. Victoria: $10,000 for a new home up to $750,000. First home buyer stamp duty concessions are separate and can apply to established homes.",
+        "source": "Revenue NSW https://www.revenue.nsw.gov.au/grants-schemes/first-home-owner-new-homes-grant; State Revenue Office Victoria https://www.sro.vic.gov.au/first-home-owner"
+      },
+      {
+        "topic": "Payday loans",
+        "text": "Fees on small loans (up to $2,000) are capped at a 20% establishment fee plus 4% of the amount borrowed a month, which is very expensive over a short term. Cheaper options to raise first: a No Interest Loan (NILS) of up to $2,000, a Centrelink advance payment for people on an eligible payment, and more time from the biller. The National Debt Helpline is free.",
+        "source": "Moneysmart: Payday loans https://moneysmart.gov.au/loans/payday-loans"
       }
     ]
   }
