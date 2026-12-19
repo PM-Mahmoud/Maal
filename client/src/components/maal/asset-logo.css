@@ -1,0 +1,18 @@
+/* HEL-320: AssetLogo. Round tile tinted by asset class (the --iv-* tints from
+   investments.css when inside .iv, neutral otherwise) with the class icon,
+   replaced by the logo image once it has loaded. */
+.mh-alogo {
+  position: relative; display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%;
+  background: var(--iv-other, var(--mh-chip)); color: var(--iv-other-ink, var(--mh-muted));
+}
+.mh-alogo[data-kind="etf"] { background: var(--iv-etf, var(--mh-chip)); color: var(--iv-etf-ink, var(--mh-muted)); }
+.mh-alogo[data-kind="stock"] { background: var(--iv-stock, var(--mh-chip)); color: var(--iv-stock-ink, var(--mh-muted)); }
+.mh-alogo[data-kind="crypto"] { background: var(--iv-crypto, var(--mh-chip)); color: var(--iv-crypto-ink, var(--mh-muted)); }
+.mh-alogo[data-kind="managed_fund"] { background: var(--iv-managed_fund, var(--mh-chip)); color: var(--iv-managed_fund-ink, var(--mh-muted)); }
+.mh-alogo svg { width: 54%; height: 54%; }
+/* Logos are drawn for light backgrounds: keep them on white in both themes. */
+.mh-alogo[data-state="img"] { background: #fff; box-shadow: inset 0 0 0 1px var(--mh-line); }
+/* Laid out (not display:none) while loading, so loading="lazy" still fetches it. */
+.mh-alogo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mh-alogo[data-state="icon"] img { opacity: 0; }
+.mh-alogo[data-mine="true"] { box-shadow: 0 0 0 1.5px var(--mh-card), 0 0 0 3px var(--mh-accent); }
