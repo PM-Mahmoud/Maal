@@ -50,6 +50,31 @@ function withGatewayMocks(mocks, fn) {
 }
 
 async function main() {
+  // ─── prompt rules from the 20 Dec 2026 benchmark ──────────────────────────
+  console.log('\nprompt rules');
+
+  const promptFor = async (profile, extra) => {
+    let sent;
+    await withGatewayMocks({
+      hasAnyProvider: () => true,
+      completeAs: async (role, messages) => { sent = sent || messages[0].content; return 'ok'; },
+      verifyAndRevise: async ({ draft }) => ({ text: draft }),
+    }, () => advisor.chat({ name: 'Sam' }, profile, null, [{ role: 'user', content: 'Did my HECS debt get cut by 20%?' }], [], extra));
+    return sent;
+  };
+
+  await test('missing app data is not a $0 balance', async () => {
+    const p = await promptFor({ hecs_balance: 0 }, {});
+    assert.match(p, /missing from the app data means it has not been added, not that it is \$0/);
+    assert.match(p, /Answer the question that was asked, first/);
+  });
+
+  await test('memory comes with the rule to leave it out unless it matters', async () => {
+    const p = await promptFor({}, { memory: '- Drives own car for client visits' });
+    assert.ok(p.indexOf('Use a memory only when it changes the answer') > p.indexOf('Drives own car for client visits'));
+    assert.ok(!(await promptFor({}, {})).includes('Use a memory only when'), 'no memory, no rule');
+  });
+
   // ─── hasAdvisor ───────────────────────────────────────────────────────────
   console.log('\nhasAdvisor');
 
