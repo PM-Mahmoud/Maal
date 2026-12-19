@@ -253,11 +253,29 @@ async function runCalculatorCalls(toolCalls, calculators) {
 // (an abort still propagates).
 const NO_KNOWLEDGE = Object.freeze({ section: '', sources: [] });
 async function fetchKnowledge(messages, signal) {
-  if (!hasEmbeddings()) return NO_KNOWLEDGE;
   var lastUserMsg = messages.slice().reverse().find(function(m) { return m.role === 'user'; });
   if (!lastUserMsg) return NO_KNOWLEDGE;
+  var library = await libraryKnowledge(lastUserMsg.content, signal);
+  // Labelled web fallback (plan step 6): only when the library found no
+  // official page and the question is about something recent or changing.
+  var web = require('./advisor-web-fallback');
+  if (!web.shouldSearch(lastUserMsg.content, library.sources)) return library;
   try {
-    var ragResult = await retrieveAndFormat(lastUserMsg.content, { topK: 5, minScore: 0.35, signal });
+    var found = await web.search(lastUserMsg.content);
+    signal?.throwIfAborted();
+    if (!found.length) return library;
+    return { section: library.section + web.section(found), sources: library.sources.concat(web.sources(found)) };
+  } catch (webErr) {
+    signal?.throwIfAborted();
+    console.error('[advisor] web fallback failed:', safeError(webErr));
+    return library;
+  }
+}
+
+async function libraryKnowledge(question, signal) {
+  if (!hasEmbeddings()) return NO_KNOWLEDGE;
+  try {
+    var ragResult = await retrieveAndFormat(question, { topK: 5, minScore: 0.35, signal });
     if (!ragResult.section) return NO_KNOWLEDGE;
     // RAG audit (spec decision 12): knowledge chunks are BACKGROUND
     // concepts, not authoritative figures. Any number in a chunk is

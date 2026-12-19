@@ -324,6 +324,19 @@ embed pages whose text changed. A page that returns 404 is marked `gone` and
 its chunks are removed, so check `--report` after each run and fix moved
 addresses in the reading list.
 
+The web server refreshes the library by itself in production (when the Azure
+embedding variables are set): about 10 minutes after start-up if the library is
+empty, then whenever the last check is a week old, and on 1 July, 20 March and
+20 September (Sydney time). Only one instance refreshes at a time. When a page
+behind a reviewed constant changes, the constants drift check runs against the
+library's copy and logs `[constants-audit]` lines for a person to review. Set
+`AU_LIBRARY_REFRESH=off` to stop the schedule.
+
+When the library has no page for a question about something recent (a new
+rule, a budget measure), the advisor searches official `*.gov.au` sites through
+Exa (`EXA_API_KEY`) and labels those results as a live, unreviewed search. Set
+`ADVISOR_WEB_FALLBACK=off` to turn that off.
+
 ## Internal cron endpoints (`/internal/*`)
 
 External schedulers (not `render.yaml`) call `/internal/radar/run`,
