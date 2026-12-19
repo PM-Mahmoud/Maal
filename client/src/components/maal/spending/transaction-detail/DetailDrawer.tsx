@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, CircleCheck, EyeOff, Pencil } from "lucide-r
 import { audCents, signedCents } from "@/components/maal/home/format";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { iconForGroup } from "../overview/categoryIcons";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { catVars } from "../categoryColour";
 import {
   getCategoryGroups, getTransactionDetail, listTags, patchMeta, setCategory, setTags,
@@ -201,6 +202,7 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
       <div className="td-body">
         <ErrorNote message={error} onDismiss={onDismissError} />
         <div className="td-hero">
+          <AssetLogo kind="merchant" symbol={merchant} size={44} className="td-merchant-logo" fallback={null} />
           <p className="td-amount mh-amount" data-in={amount > 0}>{amount > 0 ? signedCents(amount) : audCents(Math.abs(amount))}</p>
           <button type="button" className="td-cat-chip" onClick={() => onOpen("category")}
             aria-label={`Category: ${txn.category_group || "Uncategorised"}. Change category`}>

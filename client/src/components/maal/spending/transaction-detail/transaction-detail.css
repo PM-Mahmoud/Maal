@@ -219,3 +219,5 @@ html.dark .td-error { background: #2A1717; color: #F08C78; }
 .td-tag-manager-list { list-style: none; }
 .td-tag-manager-label { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .td-tag-manager-list .td-actions { flex: none; }
+/* HEL-323: merchant logo above the amount, only when one exists. */
+.td-merchant-logo { border-radius: 12px; }

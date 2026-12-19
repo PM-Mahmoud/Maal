@@ -8,6 +8,7 @@ import {
 import { DEFAULT_EXCLUDED_GROUPS, groupOf } from "../../../../../../shared/spending-overview.mjs";
 import { audCents, signedCents } from "@/components/maal/home/format";
 import { iconForGroup } from "../overview/categoryIcons";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { catColour } from "../categoryColour";
 import {
   createRecurringItem, manualRowId, updateRecurringItem, type RecurringItem,
@@ -179,7 +180,8 @@ function PickStep({ transactions, error, onPick, onManual }: {
                   <li key={t.id ?? `${day}-${i}`}>
                     <button type="button" className="rc-txn" data-muted={muted} onClick={() => onPick(t)}
                       aria-label={`${name}, ${amt > 0 ? "received" : "spent"} ${audCents(Math.abs(amt))}. Make recurring`}>
-                      <Icon className="rc-txn-icon" style={{ color: catColour(group) }} aria-hidden />
+                      <AssetLogo kind="merchant" symbol={name} size={20} className="rc-txn-logo"
+                        fallback={<Icon className="rc-txn-icon" style={{ color: catColour(group) }} aria-hidden />} />
                       <span className="rc-txn-name">{name}</span>
                       {muted && <EyeOff className="rc-txn-hidden" aria-hidden />}
                       <span className="rc-txn-amt mh-amount" data-in={amt > 0 && !muted}>
@@ -242,7 +244,7 @@ function FormStep({ draft, setDraft, picked, editing, today, onSaved }: {
     <form className="rc-form" onSubmit={submit} noValidate>
       {picked && PickedIcon && (
         <p className="rc-form-merchant">
-          <PickedIcon aria-hidden /> <span>{draft.name}</span>
+          <AssetLogo kind="merchant" symbol={picked.merchant || picked.description} size={28} fallback={<PickedIcon aria-hidden />} /> <span>{draft.name}</span>
         </p>
       )}
       {editing && editing.source === "detected" && (

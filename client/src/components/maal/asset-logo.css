@@ -16,3 +16,8 @@
 .mh-alogo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .mh-alogo[data-state="icon"] img { opacity: 0; }
 .mh-alogo[data-mine="true"] { box-shadow: 0 0 0 1.5px var(--mh-card), 0 0 0 3px var(--mh-accent); }
+/* HEL-323: load probe used while a caller's own fallback icon is showing. */
+.mh-alogo-probe { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+/* HEL-323: fill the caller's own icon slot (its size, radius and show/hide
+   rules stay in charge); beats the inline size from the size prop. */
+.mh-alogo.mh-alogo-fill { width: 100% !important; height: 100% !important; border-radius: inherit; }
