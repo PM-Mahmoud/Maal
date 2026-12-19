@@ -170,9 +170,6 @@ const usageDb = require('../db/usage');
 // get member limits; an expired trial without a paid plan is 'free' (paywall).
 const access = require('../services/access');
 const { unknownColumnMessage } = require('../lib/db-errors');
-async function effectivePlanFor(user) {
-  return (await access.forUser(user)).plan;
-}
 
 function send402(res, plan, feature, limit, used, opts) {
   const p = planLimits.normalizePlan(plan);
@@ -244,7 +241,7 @@ router.get('/v1/usage', async (req, res) => {
     // allowance is, 0–100. The number behind it stays private.
     features.advisor_messages.pct = planLimits.usagePercent(plan, 'advisor_messages', features.advisor_messages.used, advisorLimit);
     // The member Ask Maal cap is never shown: send usage but no number to show.
-    if (plan === 'member') features.advisor_messages.limit = null;
+    if (plan === 'member' || acc.unlimitedAi) features.advisor_messages.limit = null;
     // Usage resets at Sydney midnight on the 1st (planLimits.periodKey).
     const [py, pm] = period.split('-').map(Number);
     const resetsOn = pm === 12 ? `${py + 1}-01-01` : `${py}-${String(pm + 1).padStart(2, '0')}-01`;
@@ -318,12 +315,13 @@ async function advisorMessage(req, res, { stream = false } = {}) {
         return res.json({ ok: true, reply: 'Which financial event would you like me to watch? Try “Watch the next RBA rate decision for me.”', live: false });
       }
       const user = await findUserById(req.session.userId);
-      const plan = await effectivePlanFor(user);
+      const acc = await access.forUser(user);
+      const plan = acc.plan;
       const limit = planLimits.limitFor(plan, 'active_radars');
       signal?.throwIfAborted();
       // Each model call that reads a watch request counts as one advisor
       // message, so repeated watch commands can't run unmetered model calls.
-      const messageLimit = planLimits.limitFor(plan, 'advisor_messages');
+      const messageLimit = planLimits.limitForAccess(acc, 'advisor_messages');
       const meter = async () => {
         if (messageLimit <= 0) return false;
         try {
@@ -335,7 +333,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       };
       const result = await radarTool.runWatchTool({ userId: req.session.userId, prompt: watch, limit, signal, meter });
       if (result.limited) return send402(res, plan, 'active_radars', limit, limit);
-      if (result.quotaReached) return send402(res, plan, 'advisor_messages', messageLimit, messageLimit);
+      if (result.quotaReached) return send402(res, plan, 'advisor_messages', messageLimit, messageLimit, { trial: planLimits.isTrialAccess(acc) });
       return res.json({ ok: true, reply: result.reply, live: false });
     }
 

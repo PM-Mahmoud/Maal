@@ -29,7 +29,11 @@ type Msg = {
   rating?: FeedbackRating;
   context?: AiContext;
   stopped?: boolean;
+  /** What the advisor did for this answer, shown under it (this session only). */
+  work?: Work;
 };
+
+type Work = { stages: AdvisorStage[]; seconds: number; calculations: string[] };
 
 /** Try asking (Figma 370:4440). Australian, profit-based starters. */
 export const TRY_ASKING = [
@@ -76,6 +80,47 @@ function Working({ progress, insight }: { progress: Progress; insight: boolean }
               </li>
             );
           })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The honest work panel under a finished answer: how long it took and, when
+ * opened, the steps that actually ran and any calculation the server worked
+ * out. Built only from step events and figure cards, never from model text.
+ */
+function WorkSummary({ work }: { work: Work }) {
+  const [open, setOpen] = useState(false);
+  const count = work.stages.length + work.calculations.length;
+  return (
+    <div className="ai-work-done">
+      <button type="button" className="ai-work-done-head" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={!count}>
+        <CircleCheck aria-hidden />
+        <span>Answered in {work.seconds}s</span>
+        {count > 0 && <span className="ai-work-done-count">· {count} {count === 1 ? "step" : "steps"}</span>}
+        {count > 0 && (open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />)}
+      </button>
+      {open && count > 0 && (
+        <ol className="ai-steps">
+          {work.stages.map((s) => {
+            const { title, desc } = stepCopy(s, true);
+            return (
+              <li key={s} data-done>
+                <CircleCheck aria-hidden />
+                <span className="ai-step-title">{title}</span>
+                <span className="ai-step-desc">{desc}</span>
+              </li>
+            );
+          })}
+          {work.calculations.map((c, i) => (
+            <li key={`c${i}`} data-done>
+              <CircleCheck aria-hidden />
+              <span className="ai-step-title">Worked out the figures</span>
+              <span className="ai-step-desc">{c}, calculated by HelloMaal from reviewed rates.</span>
+            </li>
+          ))}
         </ol>
       )}
     </div>
@@ -174,10 +219,15 @@ function FeedbackRow({ threadId, msg }: { threadId: string; msg: Msg }) {
 
 function Answer({ threadId, msg, last, busy, onAsk }: { threadId: string; msg: Msg; last: boolean; busy: boolean; onAsk: (q: string) => void }) {
   if (msg.stopped) return <p className="ai-stopped">Stopped. Ask again whenever you’re ready.</p>;
+  // Figure cards lead the answer (the text quotes them); charts follow it.
+  const cards = msg.widgets?.filter((w) => w.type === "figures") ?? [];
+  const charts = msg.widgets?.filter((w) => w.type !== "figures") ?? [];
   return (
     <div className="ai-answer">
+      {msg.work && <WorkSummary work={msg.work} />}
+      {cards.map((w, i) => <AiWidget key={`f${i}`} widget={w} />)}
       <AnswerText text={msg.content} />
-      {msg.widgets?.map((w, i) => (
+      {charts.map((w, i) => (
         <AiWidget key={i} widget={w} action={w.canSave !== false ? <AddToDashboard widget={w} /> : undefined} />
       ))}
       {msg.citations && msg.citations.length > 0 && (
@@ -356,6 +406,8 @@ export function Conversation({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress>({});
+  const progressRef = useRef<Progress>({});
+  progressRef.current = progress;
   const [draft, setDraft] = useState("");
   const [failure, setFailure] = useState<{ text: string; retry: () => void } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -460,6 +512,7 @@ export function Conversation({
     setProgress({});
     setDraft("");
     setBusy(true);
+    const started = performance.now();
     const controller = new AbortController();
     abortRef.current = controller;
     toEnd();
@@ -493,7 +546,12 @@ export function Conversation({
         retry: () => { setMessages((m) => m.slice(0, -1)); setFailure(null); submit(q, context); },
       });
     } else {
-      setMessages((m) => [...m, { id: res.messageId, role: "assistant", content: res.reply, widgets: res.widgets, followUps: res.followUps, citations: res.citations }]);
+      const work: Work = {
+        stages: ADVISOR_STAGES.filter((s) => progressRef.current[s] === "done"),
+        seconds: Math.max(1, Math.round((performance.now() - started) / 1000)),
+        calculations: (res.widgets ?? []).filter((w) => w.type === "figures").map((w) => w.title),
+      };
+      setMessages((m) => [...m, { id: res.messageId, role: "assistant", content: res.reply, widgets: res.widgets, followUps: res.followUps, citations: res.citations, work }]);
       if (res.thread) threads.upsert(res.thread);
       onThreadSaved?.(res.thread);
     }

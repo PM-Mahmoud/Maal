@@ -33,6 +33,24 @@ const ANSWER = {
   citations: [{ label: 'Accounts' }, { label: 'Super' }, { label: 'Investments' }],
 };
 
+// A general question answered with a server-worked figure card (the real
+// calculator, so the preview shows what members see). Ask anything with
+// "tax" in it to get this answer.
+async function taxAnswer() {
+  const { runCalculator } = require('../../lib/advisor-calculators');
+  const { widget } = await runCalculator('income_tax_estimate', { annualIncome: 90_000 }, {});
+  return {
+    reply: [
+      'On a **$90,000** salary this financial year you would pay about **$19,000** in tax, including the Medicare levy, and take home about **$71,000** (around $5,917 a month).',
+      '',
+      'Your marginal rate is **32%** including the Medicare levy, so each extra dollar you earn up to $135,000 keeps 68 cents. The figure includes the new $1,000 standard deduction for work-related expenses. If your actual work expenses are higher, you can claim those instead.',
+    ].join('\n'),
+    widgets: [widget],
+    followUps: ['How much would salary sacrificing $5,000 save me?', 'What is my HELP repayment on $90,000?', 'How does the standard deduction work?'],
+    citations: [{ label: widget.cite }],
+  };
+}
+
 let seq = 100;
 let threads = null;
 let messages = null;
@@ -113,6 +131,10 @@ module.exports = function aiMocks(app) {
     const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     const referer = new URL(req.get('Referer') || '/', 'http://localhost');
     const pace = Number(referer.searchParams.get('draft_ms')) || 40;
+    const answer = /\btax\b/i.test(String(req.body && req.body.message || '')) ? null : ANSWER;
+    if (!answer) return taxAnswer().then((a) => stream(a)).catch(() => res.end());
+    stream(answer);
+    function stream(ANSWER) {
     const words = ANSWER.reply.match(/\S+\s*/g) || [];
     const stages = ['retrieving_data', 'checking_constants', 'drafting', 'verifying'];
     let i = 0;
@@ -133,6 +155,7 @@ module.exports = function aiMocks(app) {
       send('final', ANSWER); send('done', {}); res.end();
     };
     tick();
+    }
   });
 
   app.get('/api/v1/advisor/memory', (req, res) => res.json(flag(req, 'nomemory')
