@@ -33,6 +33,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const { redactMessages } = require('../lib/pii');
+const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const ANTHROPIC_VERSION = '2023-06-01';
 
@@ -522,6 +523,13 @@ function runProvider(cfg, messages, o) {
   return openaiCompatComplete(cfg, messages, o);
 }
 
+// HEL-315: does a provider result (text, or { text, toolCalls }) contain the canary?
+function replyHasCanary(out, token) {
+  if (typeof out === 'string') return containsCanary(out, token);
+  if (!out || typeof out !== 'object') return false;
+  return containsCanary(out.text, token) || containsCanary(JSON.stringify(out.toolCalls || []), token);
+}
+
 // Complete `messages` using `role`. Tries each configured provider for the role
 // in order, falling through to the next on failure (network error, timeout,
 // 5xx). opts.timeoutMs (default DEFAULT_TIMEOUT_MS) is the TOTAL budget across
@@ -559,6 +567,16 @@ async function completeAs(role, messages, opts) {
     if (remaining <= 0) { lastErr = lastErr || new Error('gateway: overall timeout budget exhausted for role "' + role + '"'); break; }
     try {
       const out = await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining }));
+      // HEL-315: the reply repeats the canary planted in untrusted text, so the
+      // model echoed or obeyed that text. Fail closed: withhold the reply, log
+      // a reason code only, and do not retry on another provider.
+      if (opts?.canary && replyHasCanary(out, opts.canary)) {
+        resetStream();
+        console.warn('[gateway] reply withheld:', { reason: CANARY_REASON, role, provider: candidates[i].label });
+        const err = new Error('gateway: reply withheld (' + CANARY_REASON + ')');
+        err.code = CANARY_REASON;
+        throw err;
+      }
       // Which provider answered (label only, e.g. anthropic/claude-haiku-5-5):
       // training pairs record it so a later export can filter by model terms.
       try { opts?.onProvider?.(candidates[i].label); } catch { /* never fail a reply over this */ }
@@ -566,7 +584,7 @@ async function completeAs(role, messages, opts) {
     } catch (e) {
       opts?.signal?.throwIfAborted();
       resetStream();
-      if (e && e.code === 'content_filter') throw e; // a refusal: another provider must not bypass it
+      if (e && (e.code === 'content_filter' || e.code === CANARY_REASON)) throw e; // a refusal or a tripped canary: another provider must not bypass it
       lastErr = e;
       if (i < candidates.length - 1) {
         console.warn(`[gateway] ${role} provider ${candidates[i].label} failed. Trying ${candidates[i + 1].label}.`, safeError(e));
@@ -652,6 +670,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
     }
   } catch (e) {
     opts?.signal?.throwIfAborted();
+    if (e && e.code === CANARY_REASON) throw e; // a revision that obeyed untrusted text: withhold, never ship
     const why = { ...safeError(e), ...(e && e.providerErrorType ? { type: e.providerErrorType } : {}) };
     if (opts?.requireVerification) {
       console.error('[gateway] verify pass failed (answer withheld):', why);
