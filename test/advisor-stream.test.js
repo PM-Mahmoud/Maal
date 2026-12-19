@@ -95,6 +95,25 @@ test('streams stage boundaries, then a single assistant reply after the verifier
   ]);
 });
 
+test('only the memories a question needs reach the advisor prompt', async () => {
+  const getMemory = memoryDb.getMemory;
+  memoryDb.getMemory = async () => ({ content: '## Personal context\n- Starting a second job on weekends.\n- Drives own car to visit clients.', last_merged_at: null });
+  process.env.GATEWAY_MODEL_CHEAP = 'cheap';
+  let prompt = '';
+  gateway._setFetchForTests(async (_url, opts) => {
+    const { model, messages } = JSON.parse(opts.body);
+    if (messages[0].content.startsWith('You choose which saved notes')) return completion('[2]');
+    if (model === 'reasoner') { prompt = messages[0].content; return completion('Verified education.'); }
+    return completion('{"pass":true}');
+  });
+  try {
+    const events = packets(await (await ask(undefined, 'How do I claim my car on tax?')).text());
+    assert.equal(events.at(-1)[0], 'done');
+    assert.match(prompt, /Drives own car to visit clients/);
+    assert.doesNotMatch(prompt, /second job/);
+  } finally { memoryDb.getMemory = getMemory; delete process.env.GATEWAY_MODEL_CHEAP; }
+});
+
 test('a revision emits its own step and never exposes the original draft', async () => {
   let drafts = 0;
   gateway._setFetchForTests(async (_url, opts) => {
