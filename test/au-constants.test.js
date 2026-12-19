@@ -309,5 +309,33 @@ test('current prompt surfaces the legislated CGT change so the advisor cannot mi
   assert.ok(p.includes('2027-07-01'), 'prompt names the start date');
 });
 
+test('2026-27 reviewed rules carry the benchmark fixes, each with a source', () => {
+  const rules = getConstants(D).reviewedRules;
+  assert.ok(Array.isArray(rules) && rules.length >= 10, 'rules present');
+  for (const r of rules) {
+    assert.ok(r.topic && r.text && r.source, 'topic, text and source on ' + r.topic);
+    assert.ok(r.text.length < 700, 'rule stays short: ' + r.topic);
+  }
+  const all = rules.map(r => r.text).join(' ');
+  assert.ok(/worldwide income/.test(all) && /whether or not they stay an Australian tax resident/.test(all), 'HELP overseas uses worldwide income for non-residents too');
+  assert.ok(/one-third CGT discount/.test(all) && /effective 10%/.test(all), 'super fund discount is one-third (10%)');
+  assert.ok(/banned from charging exit fees since 1 July 2019/.test(all), 'super exit fees banned');
+  assert.ok(/every 3 months/.test(all), 'free credit report every 3 months');
+  assert.ok(/70 cents per hour/.test(all), 'WFH fixed rate');
+  assert.ok(/\$300 a fortnight/.test(all) && /\$11,800/.test(all), 'Work Bonus');
+  assert.ok(/\$10,000 a financial year/.test(all) && /\$30,000 over five financial years/.test(all), 'gifting limits');
+  assert.ok(/\$15,000 a financial year and \$50,000/.test(all), 'FHSS caps');
+  assert.ok(/\$540/.test(all) && /\$37,000/.test(all) && /\$40,000/.test(all), 'spouse offset');
+  assert.ok(/\$75,000/.test(all), 'GST threshold');
+});
+
+test('prompt renders the reviewed rules with their sources', () => {
+  const p = buildConstantsPrompt(D);
+  assert.ok(p.includes('Reviewed rules (same authority as the figures above):'), 'heading present');
+  assert.ok(p.includes('- Work Bonus (Age Pension): '), 'rule rendered');
+  assert.ok(p.includes('[ATO: Fixed rate method'), 'source rendered');
+  assert.ok(!buildConstantsPrompt('2026-06-15').includes('Reviewed rules'), '2025-26 set has none');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -149,6 +149,22 @@
 .ai-context-icon { width: 16px; height: 16px; color: var(--mh-accent); flex-shrink: 0; }
 
 /* Widget (371:1136) */
+/* Honest work panel under a finished answer: time taken, steps that ran. */
+.ai-work-done { margin-bottom: 10px; }
+.ai-work-done-head { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--mh-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.ai-work-done-head:disabled { cursor: default; }
+.ai-work-done-head svg { width: 15px; height: 15px; stroke-width: 1.75; color: var(--mh-accent); flex-shrink: 0; }
+.ai-work-done-head:focus-visible { outline: 2px solid var(--mh-accent); outline-offset: 2px; border-radius: 4px; }
+.ai-work-done .ai-steps { padding: 6px 0 4px; }
+/* Figure card: headline figures, then the working on request. */
+.ai-figures-detail { margin-top: 10px; }
+.ai-figures-detail summary { cursor: pointer; font-size: 13px; color: var(--mh-muted); min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.ai-figures-detail summary::-webkit-details-marker { display: none; }
+.ai-figures-detail summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.ai-figures-detail[open] summary::before { transform: rotate(45deg); }
+.ai-figures-detail summary:focus-visible { outline: 2px solid var(--mh-accent); outline-offset: 2px; border-radius: 4px; }
+.ai-figures-detail table { margin-top: 6px; }
+.ai-answer > .ai-widget:first-of-type { margin-bottom: 12px; }
 .ai-widget { margin: 0; padding: 14px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card); }
 .ai-widget-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .ai-widget-figure { margin: 2px 0 0; font-size: 18px; line-height: 24px; font-weight: 600; }
