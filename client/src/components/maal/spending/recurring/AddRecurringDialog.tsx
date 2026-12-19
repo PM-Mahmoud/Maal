@@ -180,7 +180,7 @@ function PickStep({ transactions, error, onPick, onManual }: {
                   <li key={t.id ?? `${day}-${i}`}>
                     <button type="button" className="rc-txn" data-muted={muted} onClick={() => onPick(t)}
                       aria-label={`${name}, ${amt > 0 ? "received" : "spent"} ${audCents(Math.abs(amt))}. Make recurring`}>
-                      <AssetLogo kind="merchant" symbol={name} size={20} className="rc-txn-logo"
+                      <AssetLogo kind="merchant" symbol={name} size={16} className="rc-txn-logo"
                         fallback={<Icon className="rc-txn-icon" style={{ color: catColour(group) }} aria-hidden />} />
                       <span className="rc-txn-name">{name}</span>
                       {muted && <EyeOff className="rc-txn-hidden" aria-hidden />}
