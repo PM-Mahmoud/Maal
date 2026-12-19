@@ -341,7 +341,8 @@ test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', ()
   assert.match(rule('Super death benefit to a non-dependant'), /IS assessable income/);
   assert.match(rule('Youth Allowance for students'), /aged 18 to 24[\s\S]*each 1 January/);
   assert.match(rule('Carer Allowance'), /IS income-tested[\s\S]*\$250,000/);
-  assert.match(rule('Home Equity Access Scheme'), /not a line of credit[\s\S]*3\.95%/);
+  assert.match(rule('Home Equity Access Scheme'), /not a line of credit, but it can be repaid[\s\S]*3\.95%/);
+  assert.match(rule('CTP and your own injuries'), /depends on the state/);
   assert.match(rule('Age Pension assets test for couples'), /added together/);
   assert.match(rule('Paid Parental Leave'), /130 days[\s\S]*\$200\.94/);
   assert.match(rule('Carer Allowance'), /\$162\.60[\s\S]*\$168\.90 a fortnight from 1 January 2027/);
