@@ -250,26 +250,32 @@ async function runCalculatorCalls(toolCalls, calculators) {
 }
 
 // Retrieve background knowledge for the latest user message and format it as a
-// prompt section. Never throws: a failed lookup returns '' and the answer goes
-// ahead without it (an abort still propagates).
+// prompt section. Returns { section, sources }: sources are the official AU
+// library pages behind it, for the answer's source chips. Never throws: a
+// failed lookup returns an empty section and the answer goes ahead without it
+// (an abort still propagates).
+const NO_KNOWLEDGE = Object.freeze({ section: '', sources: [] });
 async function fetchKnowledge(messages, signal) {
-  if (!hasEmbeddings()) return '';
+  if (!hasEmbeddings()) return NO_KNOWLEDGE;
   var lastUserMsg = messages.slice().reverse().find(function(m) { return m.role === 'user'; });
-  if (!lastUserMsg) return '';
+  if (!lastUserMsg) return NO_KNOWLEDGE;
   try {
-    var ragResult = await retrieveAndFormat(lastUserMsg.content, { topK: 4, minScore: 0.35, signal });
-    if (!ragResult.section) return '';
+    var ragResult = await retrieveAndFormat(lastUserMsg.content, { topK: 5, minScore: 0.35, signal });
+    if (!ragResult.section) return NO_KNOWLEDGE;
     // RAG audit (spec decision 12): knowledge chunks are BACKGROUND
     // concepts, not authoritative figures. Any number in a chunk is
     // overridden by the FY constants block above and by the user's own
     // app data. This stops a stale figure baked into an old article from
     // leaking into an answer.
-    return ragResult.section +
-      '\n\nThe knowledge above is general background for explaining concepts. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct — never quote a rate, threshold or cap from the knowledge above.';
+    return {
+      section: ragResult.section +
+        '\n\nThe knowledge above is background for explaining rules. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct. Never quote a rate, threshold or cap from a general article. A figure from an official page may be quoted only when the FY constants have none, and then with the page named.',
+      sources: ragResult.sources || [],
+    };
   } catch (ragErr) {
     signal?.throwIfAborted();
     console.error('[advisor] RAG retrieval failed:', safeError(ragErr));
-    return '';
+    return NO_KNOWLEDGE;
   }
 }
 
@@ -309,7 +315,10 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // RAG: knowledge chunks for the latest user message. The route starts this
   // lookup early (options.knowledge) so it overlaps the database reads; other
   // callers fetch it here.
-  var knowledgeSection = await (knowledge || fetchKnowledge(messages, signal));
+  // Older callers and test doubles may still hand back a plain string.
+  var knowledgeResult = await (knowledge || fetchKnowledge(messages, signal));
+  var knowledgeSection = typeof knowledgeResult === 'string' ? knowledgeResult : (knowledgeResult?.section || '');
+  var knowledgeSources = typeof knowledgeResult === 'string' ? [] : (knowledgeResult?.sources || []);
   signal?.throwIfAborted();
   onStep?.('retrieving_data', 'end');
   onStep?.('checking_constants', 'start');
@@ -393,7 +402,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     drafter: draftedBy,
     checker: verdict.checker || null,
   };
-  return { text: sealed.text, calculatedWidgets: replaced ? [] : calculatedWidgets, check };
+  return { text: sealed.text, calculatedWidgets: replaced ? [] : calculatedWidgets, check, sources: replaced ? [] : knowledgeSources };
 }
 
 // Text-only chat (SMS, email, any non-web surface): no generative-UI directives.
@@ -411,11 +420,13 @@ async function chatRich(user, profile, maal, messages, docs, extra = {}, options
   const calculators = user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined;
   const instructions = widgets.widgetInstructions() +
     '\nUse the calculator function for requested tax, HELP, stamp duty, super, debt or growth figures, including hypothetical incomes or prices the member names. Its result is shown to the member as a figure card above your answer, so quote its figures exactly, treat them as authoritative and do not repeat the whole table. Ask for missing scenario inputs.';
-  const { text, calculatedWidgets, check } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
+  const { text, calculatedWidgets, check, sources } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
   const parsed = widgets.parseDirectives(text);
   const ctx = { profile, maal, snapshots: extra.snapshots, transactions: extra.transactions, goals: extra.goals };
   const built = [...calculatedWidgets, ...widgets.buildWidgets(parsed.widgetRequests, ctx)].slice(0, 2);
-  const citations = widgets.internalCitations(built, extra);
+  // The member's own data and calculator sources first, then the official
+  // AU library pages the answer was given (each with its address).
+  const citations = widgets.internalCitations(built, extra).concat(sources || []);
   return { reply: parsed.text, widgets: built, followUps: parsed.followUps, citations, live: true, check: check || null };
 }
 

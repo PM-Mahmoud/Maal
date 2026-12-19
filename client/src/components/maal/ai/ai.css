@@ -172,6 +172,10 @@
 
 .ai-based { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ai-source { padding: 3px 8px; border-radius: var(--mh-radius-control); background: var(--mh-chip); color: var(--mh-muted); }
+.ai-source--link { display: inline-flex; align-items: center; gap: 4px; color: var(--mh-ink); text-decoration: none; }
+.ai-source--link:hover { text-decoration: underline; }
+.ai-source--link:focus-visible { outline: 2px solid var(--mh-accent); outline-offset: 2px; }
+.ai-source--link svg { width: 12px; height: 12px; stroke-width: 1.75; color: var(--mh-muted); }
 .ai-feedback { display: flex; align-items: center; gap: 4px; margin-left: -6px; }
 .ai-thanks { margin-left: 6px; font-size: 13px; color: var(--mh-muted); }
 .ai-followups { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
