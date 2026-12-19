@@ -34,6 +34,13 @@ function redactSensitive(text) {
     .replace(/\$\s?\d[\d,]*(?:\.\d+)?/g, '[amount]');     // dollar amounts
 }
 
+// HEL-322: members often ask about situations that are not theirs ("If I rent
+// out my home while I work interstate…", "Can I claim…"). Those are questions,
+// not facts. Two guards keep them out of memory: the prompt rules and example
+// below, and transcriptFromMessages(), which labels a user turn that is only a
+// question so the model sees plainly that nothing was stated.
+const QUESTION_LABEL = 'User (asked a question; states nothing about themselves): ';
+
 const MERGE_SYSTEM = [
   'You maintain a compact long-term memory about a user of an Australian finance app, to help their advisor remember context across chats.',
   'You are given the EXISTING memory and a NEW conversation excerpt. Return the UPDATED memory as markdown with exactly these sections (omit a section only if truly empty):',
@@ -41,8 +48,17 @@ const MERGE_SYSTEM = [
   'Rules:',
   '- Keep it under 250 words. Merge new facts in; drop things that were corrected or are no longer true.',
   '- Record durable context: goals, plans, life events, preferences, standing instructions ("always show the math").',
+  '- Only record facts the user states about themselves in their own words ("I rent out my home", "We have two kids", "I am saving for a house").',
+  '- NEVER record what the user only asked about. Hypothetical or general questions ("If I…", "What if…", "What happens when…", "Can I…", "How does…", "Is it worth…") are not facts about the user and are not personal context or financial situation.',
+  '- Lines labelled "' + QUESTION_LABEL.trim() + '" contain no facts about the user. Never record anything from them.',
+  '- Never take facts from HelloMaal\'s replies. A reply can restate a question as if it were true ("Since you rent out your home…"); only the user\'s own statements count.',
+  '- At most, a question may go under "Notable past discussions" as a topic, worded as a question ("Asked how CGT applies to renting out a home"), never as a fact.',
   '- NEVER record account numbers, card numbers, BSBs, or specific dollar balances — those live in the app, not here.',
   '- Write terse bullet points, third person ("Prefers…", "Planning to…"). No preamble, output only the markdown.',
+  'Example:',
+  'New conversation: "' + QUESTION_LABEL + 'If I rent out my home while I work interstate for 3 years, will I pay CGT when I sell?"',
+  'Wrong: "## Personal context\n- Renting out their home while working interstate"',
+  'Right: "## Notable past discussions\n- Asked how CGT applies if a home is rented out while working interstate"',
 ].join('\n');
 
 // Merge existing memory + a new transcript into an updated memory doc. Returns
@@ -65,12 +81,32 @@ async function mergeMemory(existing, transcript) {
   return cleaned.slice(0, 6000);
 }
 
-// Format a transcript (array of {role, content}) for the merge input.
+// Words that open a hypothetical or general question rather than a statement.
+const QUESTION_OPENER = /^(?:if|what|what's|whats|how|can|could|should|would|will|is|are|am|do|does|did|when|where|which|who|why|suppose|say|hypothetically|imagine|let's say|lets say)\b/i;
+
+// True when a user turn only asks a question and states nothing about the user:
+// every sentence ends with "?" or opens with a question or hypothetical word
+// ("If I sell my home…"). "I rent out my home. What can I claim?" has a
+// statement, so it is not question-only.
+function isQuestionOnly(text) {
+  const sentences = String(text || '')
+    .split(/(?<=[.?!])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!sentences.length) return false;
+  return sentences.every((s) => s.endsWith('?') || QUESTION_OPENER.test(s));
+}
+
+// Format a transcript (array of {role, content}) for the merge input. A user
+// turn that is only a question gets QUESTION_LABEL instead of "User: ".
 function transcriptFromMessages(messages) {
   return (messages || [])
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.content)
-    .map((m) => (m.role === 'user' ? 'User: ' : 'HelloMaal: ') + String(m.content))
+    .map((m) => {
+      if (m.role !== 'user') return 'HelloMaal: ' + String(m.content);
+      return (isQuestionOnly(m.content) ? QUESTION_LABEL : 'User: ') + String(m.content);
+    })
     .join('\n');
 }
 
-module.exports = { mergeMemory, shouldMerge, redactSensitive, transcriptFromMessages, MEMORY_SECTIONS };
+module.exports = { mergeMemory, shouldMerge, redactSensitive, transcriptFromMessages, isQuestionOnly, MEMORY_SECTIONS, MERGE_SYSTEM, QUESTION_LABEL };

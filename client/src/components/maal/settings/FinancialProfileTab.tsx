@@ -275,7 +275,7 @@ export function FinancialProfileTab({ initialSection }: { initialSection?: Secti
       </div>
 
       <Card label="HelloMaal AI memory" labelId="st-memory" icon={<Sparkles aria-hidden />} className="st-memory">
-        <p>Ask HelloMaal AI to “remember” a detail, and it will use it in future answers. You can see and edit what it remembers.</p>
+        <p>HelloMaal AI keeps a short memory from your chats: details you tell it about yourself, such as your goals and plans. It uses them in future answers, and it doesn’t save questions you only ask about. You can see and edit what it remembers.</p>
         <Link to="/app/advisor" search={{ panel: "personalise" } as never} className="st-btn st-btn--block">Personalise your answers</Link>
       </Card>
 
