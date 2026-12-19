@@ -144,5 +144,11 @@ test('instruction block lists only whitelisted sources', () => {
   assert.ok(instr.includes('maal-widget') && instr.includes('maal-followups'));
 });
 
+test('calculator figure cards cite the constants set they used', () => {
+  const { internalCitations } = require('../services/advisor-widgets');
+  const cites = internalCitations([{ source: 'income_tax_estimate', type: 'figures', cite: 'ATO rates for FY 2026-27 (HelloMaal reviewed figures)' }], {});
+  assert.deepEqual(cites, [{ label: 'ATO rates for FY 2026-27 (HelloMaal reviewed figures)' }]);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);

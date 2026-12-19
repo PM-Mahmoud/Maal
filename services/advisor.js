@@ -385,7 +385,7 @@ async function chatRich(user, profile, maal, messages, docs, extra = {}, options
   if (!hasAdvisor()) return { reply: FALLBACK_REPLY, widgets: [], followUps: [], citations: [], live: false };
   const calculators = user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined;
   const instructions = widgets.widgetInstructions() +
-    '\nUse the calculator function for requested tax, super, debt or growth figures. Treat its returned figures as authoritative. Ask for missing scenario inputs.';
+    '\nUse the calculator function for requested tax, HELP, stamp duty, super, debt or growth figures, including hypothetical incomes or prices the member names. Its result is shown to the member as a figure card above your answer, so quote its figures exactly, treat them as authoritative and do not repeat the whole table. Ask for missing scenario inputs.';
   const { text, calculatedWidgets, check } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
   const parsed = widgets.parseDirectives(text);
   const ctx = { profile, maal, snapshots: extra.snapshots, transactions: extra.transactions, goals: extra.goals };

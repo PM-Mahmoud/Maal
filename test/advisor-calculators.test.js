@@ -115,3 +115,57 @@ test('Advisor sends a real tool declaration and can only show its calculated res
   assert.equal(response.widgets[0].source, 'growth_scenario');
   assert.equal(response.reply, 'This illustrates the result with your chosen assumptions.');
 });
+
+test('income tax on a stated income uses the named year and shows a figure card', async () => {
+  const fy26 = await runCalculator('income_tax_estimate', { annualIncome: 90_000, financialYear: '2025-26' }, { date });
+  assert.equal(fy26.result.fy, '2025-26');
+  // 2025-26: $4,288 + 30% of $45,000 = $17,788, plus the 2% Medicare levy.
+  assert.equal(fy26.result.incomeTax, 17_788);
+  assert.equal(fy26.result.medicare, 1_800);
+  assert.equal(fy26.result.totalTax, 19_588);
+  assert.equal(fy26.widget.type, 'figures');
+  assert.equal(fy26.widget.canSave, false);
+  assert.match(fy26.widget.cite, /FY 2025-26/);
+  assert.deepEqual(fy26.widget.data.cards.map(c => c.value), ['$19,588', '$70,412', '21.8%']);
+  assert.ok(fy26.widget.data.rows.length > 0 && fy26.widget.data.caption);
+
+  // 2026-27 (current set): 15% second bracket and the $1,000 standard deduction.
+  const fy27 = await runCalculator('income_tax_estimate', { annualIncome: 90_000 }, { date });
+  assert.equal(fy27.result.fy, '2026-27');
+  assert.equal(fy27.result.standardDeduction, 1_000);
+  assert.equal(fy27.result.incomeTax, 17_220);
+  const notLabour = await runCalculator('income_tax_estimate', { annualIncome: 90_000, labourIncome: false }, { date });
+  assert.equal(notLabour.result.standardDeduction, 0);
+  await assert.rejects(runCalculator('income_tax_estimate', { annualIncome: 90_000, labourIncome: 'yes' }, { date }), /Invalid calculation input labourIncome/);
+  await assert.rejects(runCalculator('income_tax_estimate', { annualIncome: 90_000, financialYear: '2019-20' }, { date }), /Invalid calculation input financialYear/);
+});
+
+test('HELP repayment follows the marginal system and caps at a stated balance', async () => {
+  const { result, widget } = await runCalculator('help_repayment', { repaymentIncome: 80_000 }, { date });
+  // 15% of the income above the $69,527 threshold for 2026-27.
+  assert.equal(result.annualRepayment, Math.round((80_000 - result.minThreshold) * 0.15));
+  assert.equal(result.yearsToPayOff, null);
+  assert.equal(widget.type, 'figures');
+  const small = await runCalculator('help_repayment', { repaymentIncome: 200_000, helpBalance: 5_000 }, { date });
+  assert.equal(small.result.annualRepayment, 5_000);
+  assert.equal(small.result.yearsToPayOff, 1);
+  const below = await runCalculator('help_repayment', { repaymentIncome: 40_000 }, { date });
+  assert.equal(below.result.annualRepayment, 0);
+});
+
+test('stamp duty uses the reviewed state tables and first home relief', async () => {
+  const full = await runCalculator('stamp_duty_estimate', { state: 'NSW', price: 750_000 }, { date });
+  const first = await runCalculator('stamp_duty_estimate', { state: 'NSW', price: 750_000, firstHomeBuyer: true }, { date });
+  assert.ok(full.result.duty > 0);
+  assert.equal(first.result.fullDuty, full.result.duty);
+  assert.equal(first.result.duty, 0);
+  assert.equal(first.result.relief, 'exempt');
+  assert.equal(first.widget.type, 'figures');
+  await assert.rejects(runCalculator('stamp_duty_estimate', { state: 'XX', price: 750_000 }, { date }), /Invalid calculation input state/);
+});
+
+test('the super comparison can use an income the member states', async () => {
+  const { result } = await runCalculator('super_tax_scenario', { additionalContribution: 5_000, annualIncome: 100_000 }, { date, profile: {} });
+  assert.equal(result.employerContribution, 12_000);
+  assert.equal(result.addedContribution, 5_000);
+});
