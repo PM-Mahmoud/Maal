@@ -15,6 +15,8 @@ this file is the short view agents read before they start.
 - Claude Code set-up from the best-practices audit: deny rules, `scripts/check.sh`, Stop hook, verify skill, CODEOWNERS, leaner CLAUDE.md (draft PR, awaiting Mahmoud). Still his to do: branch rules on `main` (needs a paid GitHub plan) and `/doctor prompt-audit`
 - HEL-195: logos. Server half (logo.dev proxy, shared cache, `/api/v1/logos`) in a loop PR awaiting Mahmoud; screen half in a child issue
 
+- HEL-283: app on a least-privilege database role. Code was already in main; follow-up PR closes the erasure_log write gap and rewrites the DEPLOY.md runbook. Waiting on Mahmoud to create the `maal_app` role in Neon and set the host variables (before or at the DigitalOcean move)
+
 ## Blocked
 
 _none_
