@@ -98,17 +98,21 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     '',
     `The user's name is ${user && user.name ? user.name.split(' ')[0] : 'there'}.`,
   ];
-  if (p.annual_income || p.super_balance || p.investment_portfolio || p.hecs_balance || p.total_debt) {
+  // PostgreSQL returns NUMERIC columns as strings, so an untouched default of
+  // "0" is truthy. Compare as numbers, or a member who never entered a HELP
+  // debt is told their balance is $0.
+  const has = (field) => Number(p[field]) > 0;
+  if (['annual_income', 'super_balance', 'investment_portfolio', 'property_value', 'hecs_balance', 'total_debt'].some(has)) {
     lines.push('Their current financial snapshot (from their profile — use it to ground your answers):');
     // Career-agnostic (2026-06-25 rebrand): do NOT surface occupation/profession or
     // years-in-practice — Maal is for all Australians and must not frame answers
     // around a specific career (this previously leaked e.g. "your medical studies").
-    if (p.annual_income) lines.push('- Annual gross income: ' + aud(p.annual_income));
-    if (p.super_balance) lines.push('- Super balance: ' + aud(p.super_balance));
-    if (p.investment_portfolio) lines.push('- Investments (non-super): ' + aud(p.investment_portfolio));
-    if (p.property_value) lines.push('- Property value: ' + aud(p.property_value));
-    if (p.hecs_balance) lines.push('- HECS-HELP balance: ' + aud(p.hecs_balance));
-    if (p.total_debt) lines.push('- Other debt: ' + aud(p.total_debt));
+    if (has('annual_income')) lines.push('- Annual gross income: ' + aud(p.annual_income));
+    if (has('super_balance')) lines.push('- Super balance: ' + aud(p.super_balance));
+    if (has('investment_portfolio')) lines.push('- Investments (non-super): ' + aud(p.investment_portfolio));
+    if (has('property_value')) lines.push('- Property value: ' + aud(p.property_value));
+    if (has('hecs_balance')) lines.push('- HECS-HELP balance: ' + aud(p.hecs_balance));
+    if (has('total_debt')) lines.push('- Other debt: ' + aud(p.total_debt));
   } else {
     lines.push('They have not added financial data yet — answer generally and suggest adding assets & liabilities in the app for personalised education.');
   }

@@ -1030,7 +1030,7 @@
       },
       {
         "topic": "Home Equity Access Scheme",
-        "text": "A government loan secured against Australian property, for people who are, or whose partner is, of Age Pension age and who meet pension residence and other rules. It is paid fortnightly, as lump-sum advances, or both; it is not a line of credit. Interest is 3.95% a year, compounding fortnightly, plus legal costs. Pension plus loan payments cannot exceed 150% of the maximum fortnightly pension. A no negative equity guarantee applies. When asked what it costs, give the interest rate.",
+        "text": "A government loan secured against Australian property, for people who are, or whose partner is, of Age Pension age and who meet pension residence and other rules. It is paid fortnightly, as lump-sum advances, or both; it is not a line of credit, but it can be repaid in part or full at any time. Interest is 3.95% a year, compounding fortnightly, plus legal costs. Pension plus loan payments cannot exceed 150% of the maximum fortnightly pension. A no negative equity guarantee applies. When asked what it costs, give the interest rate.",
         "source": "Services Australia: Home Equity Access Scheme https://www.servicesaustralia.gov.au/home-equity-access-scheme"
       },
       {
@@ -1056,7 +1056,7 @@
       },
       {
         "topic": "Work car expenses: cents per kilometre",
-        "text": "The rate is 91 cents per kilometre for 2026-27 (88 cents for 2025-26), for up to 5,000 work kilometres per car. Show the claim: 4,000 km is $3,640. It covers all running costs. No logbook or receipts are needed, only a record of how the kilometres were worked out. The alternative is the logbook method. For employees, the claim counts toward the expenses that reduce the $1,000 standard deduction.",
+        "text": "The rate is 91 cents per kilometre for 2026-27 (88 cents for 2025-26), for up to 5,000 work kilometres per car. Show the claim: 4,000 km is $3,640. It covers all running costs. No logbook or receipts are needed, only a record of how the kilometres were worked out. The alternative is the logbook method: a 12-week logbook sets the work-use percentage, which is applied to the whole year's car costs. For employees, the claim counts toward the expenses that reduce the $1,000 standard deduction.",
         "source": "Cents per kilometre determination F2026L00785 https://www.legislation.gov.au/F2026L00785"
       },
       {
@@ -1096,8 +1096,13 @@
       },
       {
         "topic": "Payday loans",
-        "text": "Fees on small loans (up to $2,000) are capped at a 20% establishment fee plus 4% of the amount borrowed a month, which is very expensive over a short term. Cheaper options to raise first: a No Interest Loan (NILS) of up to $2,000, a Centrelink advance payment for people on an eligible payment, and more time from the biller. The National Debt Helpline is free.",
+        "text": "Fees on small loans (up to $2,000) are capped at a 20% establishment fee plus 4% of the amount borrowed a month, which is very expensive over a short term. Cheaper options to raise first: a No Interest Loan (NILS) of up to $2,000 with no interest, fees or charges, a Centrelink advance payment for people on an eligible payment, and more time from the biller. The National Debt Helpline is free.",
         "source": "Moneysmart: Payday loans https://moneysmart.gov.au/loans/payday-loans"
+      },
+      {
+        "topic": "CTP and your own injuries",
+        "text": "CTP covers people injured in a crash, not damage to cars or property. Whether it covers the at-fault driver's own injuries depends on the state: NSW and Victoria pay some benefits whoever was at fault, while Queensland does not cover a driver who was totally at fault. Never say flatly that CTP does or does not cover the driver's own injuries.",
+        "source": "SIRA NSW https://www.sira.nsw.gov.au; TAC https://www.tac.vic.gov.au; MAIC Queensland https://maic.qld.gov.au/about-ctp-insurance/what-is-ctp-insurance/"
       }
     ]
   }

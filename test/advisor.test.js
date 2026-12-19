@@ -64,7 +64,14 @@ async function main() {
   };
 
   await test('missing app data is not a $0 balance', async () => {
-    const p = await promptFor({ hecs_balance: 0 }, {});
+    // The database sends NUMERIC columns as strings.
+    for (const zero of [0, '0', '0.00', null]) {
+      const z = await promptFor({ hecs_balance: zero, total_debt: zero }, {});
+      assert.ok(!z.includes('HECS-HELP balance: $0') && !z.includes('Other debt: $0'), 'no $0 line for ' + JSON.stringify(zero));
+      assert.match(z, /have not added financial data yet/);
+    }
+    assert.ok((await promptFor({ hecs_balance: '18200.00' }, {})).includes('- HECS-HELP balance: $18,200'));
+    const p = await promptFor({ hecs_balance: '0' }, {});
     assert.match(p, /missing from the app data means it has not been added, not that it is \$0/);
     assert.match(p, /Answer the question that was asked, first/);
   });
