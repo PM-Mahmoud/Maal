@@ -217,6 +217,16 @@ function FeedbackRow({ threadId, msg }: { threadId: string; msg: Msg }) {
   );
 }
 
+/** An official Australian government page (https, *.gov.au) or null. */
+function officialLink(url?: string): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase();
+    return u.protocol === "https:" && (host === "gov.au" || host.endsWith(".gov.au")) ? u.toString() : null;
+  } catch { return null; }
+}
+
 function Answer({ threadId, msg, last, busy, onAsk }: { threadId: string; msg: Msg; last: boolean; busy: boolean; onAsk: (q: string) => void }) {
   if (msg.stopped) return <p className="ai-stopped">Stopped. Ask again whenever you’re ready.</p>;
   // Figure cards lead the answer (the text quotes them); charts follow it.
@@ -233,7 +243,9 @@ function Answer({ threadId, msg, last, busy, onAsk }: { threadId: string; msg: M
       {msg.citations && msg.citations.length > 0 && (
         <div className="ai-based">
           <span>Based on</span>
-          {msg.citations.map((c, i) => <span key={i} className="ai-source">{c.label}</span>)}
+          {msg.citations.map((c, i) => officialLink(c.url)
+            ? <a key={i} className="ai-source ai-source--link" href={officialLink(c.url)!} target="_blank" rel="noopener noreferrer">{c.label}<ArrowUpRight aria-hidden /></a>
+            : <span key={i} className="ai-source">{c.label}</span>)}
         </div>
       )}
       <FeedbackRow threadId={threadId} msg={msg} />

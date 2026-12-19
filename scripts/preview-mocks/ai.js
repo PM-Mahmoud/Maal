@@ -47,7 +47,7 @@ async function taxAnswer() {
     ].join('\n'),
     widgets: [widget],
     followUps: ['How much would salary sacrificing $5,000 save me?', 'What is my HELP repayment on $90,000?', 'How does the standard deduction work?'],
-    citations: [{ label: widget.cite }],
+    citations: [{ label: widget.cite }, { label: 'ATO: Tax rates – Australian residents', url: 'https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents' }],
   };
 }
 
