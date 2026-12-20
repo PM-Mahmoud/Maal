@@ -15,6 +15,9 @@ test('robots.txt keeps crawlers out of private paths and points to the sitemap',
   for (const p of ['/api/', '/app/', '/admin', '/internal/']) assert.ok(robots.includes(`Disallow: ${p}\n`), p);
   assert.doesNotMatch(robots, /^Disallow: \/$/m);
   assert.match(robots, /^Sitemap: https:\/\/www\.hellomaal\.com\/sitemap\.xml$/m);
+  // Gemini (Google-Extended) may use public pages, despite Cloudflare's managed Disallow.
+  const gext = robots.split('\n\n').find((g) => g.startsWith('User-agent: Google-Extended'));
+  assert.ok(gext && /^Allow: \/$/m.test(gext) && gext.includes('Disallow: /api/'), 'Google-Extended group');
 });
 
 test('the sitemap lists the public pages and adds /terms only once approved', () => {
