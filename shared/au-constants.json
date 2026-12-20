@@ -13,7 +13,8 @@
       "Medicare: single, no dependants (2025-26, uplifted 2.9% retrospectively to 1 July 2025). Below lowIncomeSingle = no levy; between it and lowIncomeSingleUpper the levy shades in at 10c per $1 over the lower threshold; above the upper threshold the full 2% applies. Single-taxpayer case only (family thresholds not modelled).",
       "MLS tiers are for singles (family = double, +$1,500 per MLS dependent child after the first).",
       "HECS-HELP marginal repayment system (from 1 July 2025): nothing below the threshold, 15c/$ then 17c/$ on income ABOVE each boundary; once repayment income exceeds tenPercentAbove, repayment = 10% of total. indexationRate is the 1 June 2025 debt indexation.",
-      "upTo: null represents Infinity (no upper bound) — wrappers convert on load."
+      "upTo: null represents Infinity (no upper bound) — wrappers convert on load.",
+      "asfa: ASFA Retirement Standard lump sums needed at 67 for a comfortable retirement (homeowner, part Age Pension, savings drawn down to 92): $630,000 single, $730,000 couple, revised February 2026; read on superannuation.asn.au/consumers/retirement-standard on 21 Dec 2026 (was $595,000 / $690,000)."
     ],
     "incomeTaxBrackets": [
       {
@@ -139,8 +140,8 @@
       "phaseOut2End": 66667
     },
     "asfa": {
-      "comfortableSingle": 595000,
-      "comfortableCouple": 690000
+      "comfortableSingle": 630000,
+      "comfortableCouple": 730000
     },
     "ess": {
       "maxDeferralYears": 15,
@@ -198,7 +199,8 @@
       "Standard deduction for work-related expenses (HEL-210): up to $1,000 (or total assessable labour income if lower) for residents with labour income, applied automatically from the 2026-27 income year and reduced dollar for dollar by covered work-related expenses claimed. Not available for 2025-26. Source: ATO page last updated 2 November 2026; draft ruling LCR 2026/D5 (published 26 August 2026). HELP repayment income starts from taxable income and the ATO add-backs (reportable fringe benefits, net investment loss, reportable super, exempt foreign employment income) do not include it, so it also lowers repayment income (ATO repayment thresholds page, last updated 30 June 2026).",
       "reviewedRules (advisor benchmark 19 Dec 2026): short facts the advisor got wrong or would not give in the HelloMaal vs Silvia benchmark (HELP overseas, super fund CGT discount, exit fees, credit reports, WFH 70c, Work Bonus, gifting, FHSS, downsizer, spouse offset, LHC, ABN/GST, indexed Centrelink figures). Each has its source; rendered into the advisor prompt by buildConstantsPrompt. Review them with the rest of the set each July.",
       "reviewedRules added 20 Dec 2026 from the second benchmark (45 new questions): Centrelink payments, HELP 20% cut, co-contribution, health rebate, cents per km, EV leases, inherited home, super death benefits, NSW intestacy, bonds, Help to Buy, FHOG, payday loans. figuresUntil is the last day a figure is in force; after it the prompt tells the advisor the figure has been replaced. Next: 19 Mar 2027 (Rent Assistance, Carer Payment), 31 Mar 2027 (health rebate), 31 Dec 2027 (Carer Allowance, Youth Allowance; their 1 January 2027 rates are already in).",
-      "Genuine redundancy payment tax (HEL-327, 20 Dec 2026): the tax-free base and per-year amounts and the ETP cap are indexed each 1 July. Refresh them every July from the ATO key super rates and thresholds page (employment termination payments); figuresUntil 2027-06-30 makes the prompt flag them as old after that."
+      "Genuine redundancy payment tax (HEL-327, 20 Dec 2026): the tax-free base and per-year amounts and the ETP cap are indexed each 1 July. Refresh them every July from the ATO key super rates and thresholds page (employment termination payments); figuresUntil 2027-06-30 makes the prompt flag them as old after that.",
+      "asfa: ASFA Retirement Standard lump sums needed at 67 for a comfortable retirement (homeowner, part Age Pension, savings drawn down to 92): $630,000 single, $730,000 couple, revised February 2026; read on superannuation.asn.au/consumers/retirement-standard on 21 Dec 2026 (was $595,000 / $690,000)."
     ],
     "incomeTaxBrackets": [
       {
@@ -346,8 +348,8 @@
       ]
     },
     "asfa": {
-      "comfortableSingle": 595000,
-      "comfortableCouple": 690000
+      "comfortableSingle": 630000,
+      "comfortableCouple": 730000
     },
     "ess": {
       "maxDeferralYears": 15,
