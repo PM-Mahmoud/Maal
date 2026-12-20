@@ -78,9 +78,10 @@ async function main() {
 
   await test('memory comes with the rule to leave it out unless it matters', async () => {
     const p = await promptFor({}, { memory: '- Drives own car for client visits' });
-    assert.ok(p.indexOf('Leave out every memory that changes nothing') > p.indexOf('Drives own car for client visits'));
-    assert.match(p, /conflicts with their profile, say so and ask which is right/);
-    assert.ok(!(await promptFor({}, {})).includes('Leave out every memory'), 'no memory, no rule');
+    assert.ok(p.indexOf('leave out every memory that changes nothing') > p.indexOf('Drives own car for client visits'));
+    assert.match(p, /conflicts with their profile, say so .*and ask which is right/);
+    assert.match(p, /never write "my notes"/);
+    assert.ok(!(await promptFor({}, {})).includes('leave out every memory'), 'no memory, no rule');
   });
 
   await test('answer style is followed silently and kept apart from memories', async () => {

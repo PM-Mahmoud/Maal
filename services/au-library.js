@@ -11,6 +11,19 @@ const L = require('../lib/au-library');
 const sources = require('../lib/au-library-sources');
 const { safeError } = require('../lib/safe-log');
 
+// safeError gives an object; logs and the page row need a short string.
+function errorText(e) {
+  const d = safeError(e);
+  return [d.name, d.code, d.status && `HTTP ${d.status}`].filter(Boolean).join(' ');
+}
+
+// Pages that refuse our server (many federal sites answer 403 to hosting
+// providers' addresses) or need a browser to show text are read from Exa's
+// copy instead. The source link stays the official address.
+function wantsCopy(result) {
+  return result.status === 'failed' && /HTTP 403|HTTP 429|No readable text|Error|Timeout/.test(result.error || '');
+}
+
 const USER_AGENT = 'HelloMaalLibrary/1.0 (+https://www.hellomaal.com/help)';
 const MIN_TEXT = 200;
 
@@ -58,7 +71,7 @@ async function readingList({ fetchImpl, log = () => {}, maxPages = sources.MAX_P
       for (const url of frontier) {
         let page = fetched.get(url);
         if (!page) {
-          try { page = await fetchPage(url, { fetchImpl }); } catch (e) { page = { status: 'failed', error: safeError(e) }; }
+          try { page = await fetchPage(url, { fetchImpl }); } catch (e) { page = { status: 'failed', error: errorText(e) }; }
           fetched.set(url, page);
         }
         if (page.status !== 'ok') { log(`hub page unavailable: ${url} (${page.error})`); continue; }
@@ -79,7 +92,7 @@ async function readingList({ fetchImpl, log = () => {}, maxPages = sources.MAX_P
 
 /**
  * Refresh the library. Unchanged pages cost one fetch and no embeddings.
- * opts: { dryRun, limit, fetchImpl, embed(texts) → vectors, db, log, delayMs }
+ * opts: { dryRun, limit, fetchImpl, embed(texts) → vectors, db, log, delayMs, readCopies(urls) → Map }
  * Returns counts: { pages, changed, unchanged, failed, gone, chunks }.
  */
 async function refresh(opts = {}) {
@@ -91,19 +104,48 @@ async function refresh(opts = {}) {
   const { list, fetched } = await readingList({ fetchImpl, log, maxPages: opts.maxPages });
   const todo = opts.limit ? list.slice(0, opts.limit) : list;
   const counts = { pages: todo.length, changed: 0, unchanged: 0, failed: 0, gone: 0, chunks: 0, changedUrls: [] };
+  counts.viaCopy = 0;
+  const readCopies = opts.readCopies || ((urls) => require('./grounding').exaContents(urls, { maxAgeHours: 168 }));
+  const results = new Map();
   log(`${list.length} pages on the reading list; checking ${todo.length}`);
   for (const item of todo) {
     let result = fetched.get(item.url);
     fetched.delete(item.url);
     if (!result) {
-      try { result = digest(await fetchPage(item.url, { fetchImpl })); } catch (e) { result = { status: 'failed', error: safeError(e) }; }
+      try { result = digest(await fetchPage(item.url, { fetchImpl })); } catch (e) { result = { status: 'failed', error: errorText(e) }; }
       if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     }
+    if (result.status === 'ok' && (result.text || '').length < MIN_TEXT) result = { status: 'failed', error: 'No readable text on the page' };
+    results.set(item.url, result);
+  }
+
+  // Second pass: one batched request for the pages that refused us.
+  const needCopy = todo.filter((item) => wantsCopy(results.get(item.url))).map((item) => item.url);
+  if (needCopy.length) {
+    const copies = new Map();
+    for (const [id, copy] of await readCopies(needCopy)) {
+      for (const u of [id, copy.url]) { try { copies.set(L.normaliseUrl(u), copy); } catch { /* skip odd ids */ } }
+    }
+    for (const url of needCopy) {
+      const copy = copies.get(L.normaliseUrl(url));
+      const first = results.get(url);
+      if (copy && copy.text.length >= MIN_TEXT) {
+        results.set(url, { status: 'ok', text: copy.text, title: copy.title, via: 'copy' });
+        counts.viaCopy++;
+      } else {
+        results.set(url, { ...first, error: `${first.error}; no copy available` });
+      }
+    }
+    log(`read ${counts.viaCopy} of ${needCopy.length} refused pages from Exa's copy`);
+  }
+
+  for (const item of todo) {
+    const result = results.get(item.url);
     const text = result.status === 'ok' ? result.text : '';
-    if (result.status === 'ok' && text.length < MIN_TEXT) result = { status: 'failed', error: 'No readable text on the page' };
+    const tag = result.via === 'copy' ? ' (copy)' : '';
     if (opts.dryRun) {
       counts[result.status === 'ok' ? 'changed' : result.status]++;
-      log(`${result.status === 'ok' ? 'ok  ' : result.status}  ${item.url}${result.error ? ' (' + result.error + ')' : ''}`);
+      log(`${result.status === 'ok' ? 'ok  ' : result.status}  ${item.url}${tag}${result.error ? ' (' + result.error + ')' : ''}`);
       continue;
     }
     const page = await db.ensurePage({ ...item, slug: L.slugFor(item.url) });
@@ -126,9 +168,9 @@ async function refresh(opts = {}) {
     counts.changed++;
     counts.chunks += chunks.length;
     counts.changedUrls.push(item.url);
-    log(`changed  ${item.url} (${chunks.length} chunks)`);
+    log(`changed  ${item.url}${tag} (${chunks.length} chunks)`);
   }
   return counts;
 }
 
-module.exports = { refresh, readingList, fetchPage, USER_AGENT };
+module.exports = { refresh, readingList, fetchPage, USER_AGENT, errorText };

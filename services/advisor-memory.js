@@ -160,11 +160,28 @@ const BASIC_FACT = new RegExp([
 ].join('|'), 'i');
 const ASKS_FOR_SELF = /\b(?:can|could|should|do|will|would|am|are|is|may|have|did|does) (?:i|we|my|our)\b|\b(?:i|we) (?:can|could|should|need|get|qualify|claim|have|want|plan|hope)\b|\b(?:i|we)['’](?:m|re|ve|d)\b|\b(?:to|for) (?:me|us)\b|\beligib(?:le|ility)\b|\bmy (?:situation|options|family|first home|kids|children|partner|wife|husband)\b/i;
 
+// "How do I find lost super?" asks for steps that are the same for everyone, so
+// basic facts stay out unless it is about whether the member qualifies.
+const LOOKUP = /\bhow (?:do|can) (?:i|we) (?:find|check|look up|report|contact|update|log in|sign up|link)\b/i;
+const ABOUT_QUALIFYING = /\b(?:qualif\w*|eligib\w*|entitle\w*|afford|enough|get|access|(?:can|should) (?:i|we)|(?:i|we) (?:can|should))\b/i;
+const asksForSelf = (text) => ASKS_FOR_SELF.test(text) && !(LOOKUP.test(text) && !ABOUT_QUALIFYING.test(text));
+
+// Notes that always matter to one kind of question. The small model usually picks
+// them, but left the client driving out of 1 car answer in 4 on 20 Dec 2026.
+const PAIRED = [
+  { note: /\b(?:cars?|vehicles?|ute|van|dr[io]ves?|driving|kilomet(?:re|er)s?|kms?)\b/i,
+    ask: (q) => /\b(?:cars?|vehicles?|ute|van|driv(?:e|ing)|kilomet(?:re|er)s?|kms?|petrol|fuel)\b/i.test(q) &&
+      (/\b(?:tax|deduct\w*|logbook|write[- ]?off|write off)\b/i.test(q) || (/\bclaim(?:ing)?\b/i.test(q) && !/\b(?:insur\w*|accident|crash)\b/i.test(q))) },
+  { note: /\b(?:jobs?|employers?|casual|shifts?|sources of income|works?\b.{0,20}\b(?:at|for|part|full|weekends?))\b/i,
+    ask: (q) => /\b(?:tax[- ]free threshold|claim(?:ing)? the threshold|tax bill|withh(?:old|eld)\w*|tfn declaration|(?:enough|right amount of|too much|too little) tax|tax\b.{0,30}\b(?:out of|from|off) my (?:pay|wages?|salary))\b/i.test(q) ||
+      (/\bhow much (?:income )?tax (?:will|do|should|would) (?:i|we) (?:pay|owe)\b/i.test(q) && !/\b(?:super|shares?|crypto|dividends?|property|house|capital)\b/i.test(q)) },
+];
+
 // "Preferences" may hold a fact a member or an older merge put there ("Has two
 // children"). It must reach the answer as a fact, not as a writing style.
 const STYLE_VERB = /^(?:please )?(?:prefers?|wants?|likes?|always|never|keep|use|explain|answer|show|write|speak|reply)\b/i;
 const inPreferences = (section) => sectionKey(section).startsWith('preference');
-const isPreference = (n) => inPreferences(n.section) && !TOPIC_INTEREST.test(n.text) && (STYLE_VERB.test(n.text) || !BASIC_FACT.test(n.text));
+const isPreference = (n) => inPreferences(n.section) && !TOPIC_INTEREST.test(n.text) && (STYLE_VERB.test(n.text) || !(BASIC_FACT.test(n.text) || PAIRED.some((p) => p.note.test(n.text))));
 const isTopic = (n) => sectionKey(n.section).startsWith('notable past discussion');
 const PLAIN_SECTIONS = new Set(['', ...MEMORY_SECTIONS.map(sectionKey)]);
 
@@ -188,7 +205,8 @@ function memoryNotes(memory) {
 
 // The part of `memory` the advisor may use for the latest message, as
 // { facts, style }. `style` is how the member wants answers written and is always
-// kept. `facts` holds the basic facts when they ask about themselves, plus what
+// kept. `facts` holds the basic facts when they ask about themselves, notes paired
+// with the question (a car with a car claim), and what
 // the cheap role picks from the other notes; earlier topics are never offered.
 // Never throws except on abort: if the choice cannot be made in time, the other
 // notes are left out, because a missing one is better than one that does not
@@ -202,8 +220,19 @@ async function relevantMemory(memory, messages, { signal, timeoutMs = SELECT_TIM
   const notes = memoryNotes(text).filter((n) => !isTopic(n));
   const style = list(notes.filter(isPreference));
   if (ASKS_ABOUT_MEMORY.test(question.slice(0, 2000))) return { facts: text, style };
-  const personal = turns.slice(-4).some((m) => m.role === 'user' && ASKS_FOR_SELF.test(String(m.content).slice(0, 2000)));
-  const isKept = (n) => personal && BASIC_FACT.test(n.text);
+  // A short follow-up ("And for my wife?") is read with the questions before it.
+  // A full question stands alone, so a new topic does not inherit the last one's facts.
+  const asked = turns.slice(-4).filter((m) => m.role === 'user').map((m) => String(m.content).slice(0, 2000));
+  const last = asked.at(-1) || '';
+  const recent = last.length > 40 || LOOKUP.test(last) ? [last] : asked;
+  const personal = recent.some(asksForSelf);
+  const paired = PAIRED.filter((p) => recent.some(p.ask));
+  // Only the part of a note before an interest counts: "Permanent resident; wants
+  // to understand Help to Buy" holds a fact, "Interested in ETFs" does not.
+  const isKept = (n) => {
+    const fact = n.text.split(TOPIC_INTEREST)[0];
+    return (personal && BASIC_FACT.test(fact)) || paired.some((p) => p.note.test(fact));
+  };
   const known = notes.filter((n) => !isPreference(n));
   const facts = known.filter((n) => !isKept(n)); // what the cheap role chooses from
   const render = (picked) => ({ facts: list(known.filter((n) => isKept(n) || picked.has(n))), style });

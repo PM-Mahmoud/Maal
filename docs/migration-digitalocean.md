@@ -1,6 +1,6 @@
 # Migration runbook: Render (Singapore) → DigitalOcean App Platform (Sydney)
 
-**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-17 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-19 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
 
 ## December 2026 plan (read this first)
 
@@ -261,3 +261,74 @@ backup scripts from a GitHub Actions workflow on the same UTC schedule
 `BACKUP_RESTORE_DATABASE_URL` / `OPERATIONAL_ALERT_WEBHOOK_URL` as repository
 secrets). Note this runs from GitHub's servers, outside Australia — acceptable
 for a verification job, but worth knowing.
+
+## Server access hardening (SSH)
+
+Source: HEL-319. The 15 items below are the day-one checklist for any server
+we run ourselves.
+
+### On App Platform there is no SSH to harden
+
+The plan above runs everything on App Platform, which gives us no server and
+no SSH port: containers take traffic only on the HTTP port Cloudflare proxies,
+and a shell is only through the DigitalOcean control panel or
+`doctl apps console`, both behind the DigitalOcean account login. So the SSH
+checklist scores **not applicable** for the web service and the jobs, and the
+door it protects moves to the DigitalOcean account. Day-one checks for that:
+
+- [ ] Two-factor sign-in on the DigitalOcean account, and on every team member.
+- [ ] Team members: only people who need it; remove anyone who doesn't.
+- [ ] API tokens: one per use (for example CI), scoped and with an expiry; no
+      unused tokens. Keep them only in the place that uses them.
+- [ ] Look at the account's security history after the cutover (logins and
+      token creation), then every quarter with the review below.
+- [ ] Quarterly review (same slot as the `authorized_keys` review below): team
+      members, API tokens, and who can open `doctl apps console`.
+
+### If we ever add a Droplet
+
+Run all 15 before the server takes traffic. Keep a second SSH session open
+while you change `/etc/ssh/sshd_config`, and test a new login before closing it
+(`sudo sshd -t` checks the file first). Record the score in HEL-319 (or the
+issue that adds the server): 12 or more of 15 is the bar, and each skipped item
+needs a one-line reason.
+
+**1. Authentication**
+
+- [ ] Keys only: `PasswordAuthentication no` (and `KbdInteractiveAuthentication no`).
+- [ ] No root login: `PermitRootLogin no`. DigitalOcean images start with root
+      access, so create a sudo user with your key first.
+- [ ] Modern keys: `ssh-keygen -t ed25519`.
+
+**2. Who can log in**
+
+- [ ] An explicit allow list: `AllowGroups ssh-users`.
+- [ ] Fewer guesses per connection: `MaxAuthTries 3`.
+- [ ] Drop idle handshakes: `LoginGraceTime 30`.
+
+**3. Exposure**
+
+- [ ] Not on the open internet: reach port 22 through a VPN or tunnel first
+      (Tailscale or WireGuard), or no inbound port at all.
+- [ ] Allow only known addresses at the firewall: a DigitalOcean Cloud
+      Firewall rule, or `ufw allow from <ip> to any port 22`.
+- [ ] Ban brute-forcers automatically: fail2ban (`fail2ban-client status sshd`).
+
+**4. Crypto**
+
+- [ ] Audit the algorithms and drop the weak ones: `ssh-audit <host>`.
+- [ ] Unique host keys on cloned servers or snapshots:
+      `dpkg-reconfigure openssh-server`.
+- [ ] Two-factor for admins: TOTP through PAM (`libpam-google-authenticator`).
+
+**5. Watch it**
+
+- [ ] Review successful logins, not just failures: `journalctl -u ssh | grep Accepted`.
+- [ ] Review `authorized_keys` every quarter for every user, and remove keys
+      nobody owns.
+- [ ] Alert on admin logins: a `pam_exec` script that posts to
+      `OPERATIONAL_ALERT_WEBHOOK_URL`, or a log-based alert.
+
+| Server | Score (of 15) | Skipped items and why | Checked on |
+|---|---|---|---|
+| App Platform web service and jobs | not applicable (no SSH) | see above | at cutover |
