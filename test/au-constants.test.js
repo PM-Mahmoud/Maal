@@ -375,6 +375,16 @@ test('hardship early release rule reaches the advisor (HEL-326)', () => {
   assert.match(line, /\[ATO: Access due to severe financial hardship/, 'source rendered');
 });
 
+test('Age Pension overseas rule reaches the advisor (HEL-325)', () => {
+  const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Age Pension overseas: '));
+  assert.ok(line, 'rule rendered into the advisor prompt');
+  assert.match(line, /keeps being paid[\s\S]*for any length of trip/, 'pension continues overseas');
+  assert.match(line, /does NOT stop after 6 weeks/, 'corrects the benchmark error');
+  assert.match(line, /From 12 weeks the Pension Supplement stops \(since 20 September 2026/, '12-week point');
+  assert.match(line, /From 26 weeks[\s\S]*working life residence[\s\S]*35 years/, '26-week point');
+  assert.match(line, /\[Services Australia: When you leave Australia/, 'source rendered');
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;

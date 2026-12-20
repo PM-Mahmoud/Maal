@@ -217,3 +217,17 @@ html[data-privacy="on"] .rc-due-amt.mh-amount { filter: blur(6px); }
 .rc-cancelled-undo { flex: none; margin-left: 8px; }
 /* HEL-323: merchant logo in the add-recurring transaction list (falls back to .rc-txn-icon). */
 .rc-txn-logo { border-radius: 4px; }
+
+/* ---------- How to cancel guide (HEL-312) ---------- */
+.rc-guide { width: min(520px, calc(100vw - 32px)); }
+.rc-guide-body { display: flex; flex-direction: column; gap: 16px; padding: 20px 20px 22px; overflow-y: auto; }
+.rc-guide-steps { list-style: decimal; margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 22px; color: var(--mh-ink); }
+.rc-guide-steps li::marker { font-family: var(--mh-serif, "Lora", serif); color: var(--mh-muted); }
+.rc-guide-note { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--mh-bg); border: 1px solid var(--mh-line); font-size: 14px; line-height: 20px; color: var(--mh-ink); }
+.rc-guide-open { justify-content: center; text-align: center; text-decoration: none; height: auto; min-height: 46px; padding: 11px 16px; white-space: normal; border-radius: 10px; }
+.rc-guide-open svg { width: 16px; height: 16px; margin-left: 8px; flex: none; }
+.rc-guide-fine { margin: 0; }
+.rc-guide-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--mh-line); padding-top: 14px; }
+.rc-guide-ask { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.rc-guide-ask svg { width: 15px; height: 15px; }
+@media (max-width: 640px) { .rc-guide { width: 100vw; } }
