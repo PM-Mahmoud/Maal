@@ -16,7 +16,7 @@ async function main() {
   const pool = require('../db/pool');
   const m = require('../db/admin-metrics');
   try {
-    const pages = { overview: await m.overview(7), membership: await m.membership(7), ai: await m.ai(7, { period: '2026-12', nearLimit: 80 }), features: await m.features(), health: await m.health(), security: await m.security(7), waitlist: await m.waitlist(7) };
+    const pages = { overview: await m.overview(7), membership: await m.membership(7), ai: await m.ai(7, { period: '2026-12', heavyUse: 80 }), features: await m.features(), health: await m.health(), security: await m.security(7), waitlist: await m.waitlist(7) };
     for (const [page, trackers] of Object.entries(pages)) {
       for (const [name, value] of Object.entries(trackers)) assert.notEqual(value, null, `${page}.${name}`);
     }

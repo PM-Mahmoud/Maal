@@ -3,12 +3,15 @@
 // here returns a balance, a transaction, chat text or anyone's name or email.
 //
 // Every read runs in a READ ONLY transaction with a time limit, one after
-// another on one connection, so opening a dashboard cannot change data or
-// starve the app of connections.
+// another on one connection, with a limit for the whole page too, so opening a
+// dashboard cannot change data or starve the app of connections.
 const pool = require('./pool');
 const { safeError } = require('../lib/safe-log');
+const { MONTHLY_FEATURES } = require('../lib/plan-limits');
 
 const READ_LIMIT_MS = 5000;
+const PAGE_LIMIT_MS = 15000;
+const REUSE_MS = 15000;
 const TODAY = "(NOW() AT TIME ZONE 'Australia/Sydney')::date";
 const dayOf = (column) => `(${column} AT TIME ZONE 'Australia/Sydney')::date`;
 
@@ -22,12 +25,14 @@ const PERIOD = since('$1::int');
 async function readAll(queries, db = pool) {
   const out = {};
   const client = await db.connect();
+  const deadline = Date.now() + PAGE_LIMIT_MS;
   let broken = null;
   try {
     for (const [name, [sql, params = [], pick = (rows) => rows]] of Object.entries(queries)) {
-      if (broken) { out[name] = null; continue; }
+      const left = Math.min(READ_LIMIT_MS, deadline - Date.now());
+      if (broken || left <= 0) { out[name] = null; continue; }
       try {
-        await client.query(`BEGIN READ ONLY; SET LOCAL statement_timeout = ${READ_LIMIT_MS}`);
+        await client.query(`BEGIN READ ONLY; SET LOCAL statement_timeout = ${left}`);
         const { rows } = await client.query(sql, params);
         await client.query('COMMIT');
         out[name] = pick(rows);
@@ -42,6 +47,22 @@ async function readAll(queries, db = pool) {
     client.release(broken || undefined);
   }
   return out;
+}
+
+// Refreshing a page joins the read already running, or reuses one from the last
+// few seconds. Tests pass their own `db` and are never served a shared result.
+const recent = new Map();
+function shared(name, read) {
+  return (...args) => {
+    if (args.length > read.length - 1 && args[read.length - 1]) return read(...args);
+    const key = `${name}:${JSON.stringify(args)}`;
+    const hit = recent.get(key);
+    if (hit && Date.now() - hit.at < REUSE_MS) return hit.result;
+    const result = read(...args);
+    recent.set(key, { at: Date.now(), result });
+    result.catch(() => recent.delete(key));
+    return result;
+  };
 }
 
 const first = (rows) => rows[0];
@@ -113,7 +134,8 @@ const overview = (days, db) => readAll({
   attention: [`
     SELECT (SELECT COUNT(*)::int FROM operational_alerts WHERE status = 'open') AS alerts,
            (SELECT COUNT(*)::int FROM feedback WHERE page LIKE 'support:%' AND created_at >= NOW() - INTERVAL '7 days') AS support,
-           (SELECT COUNT(*)::int FROM provider_connection_health WHERE status IN ('degraded', 'expiring', 'reauthorization_required')) AS connections,
+           (SELECT COUNT(*)::int FROM provider_connection_health h JOIN provider_connections c USING (user_id, provider)
+                WHERE h.status IN ('degraded', 'expiring', 'reauthorization_required')) AS connections,
            (SELECT COUNT(*)::int FROM waitlist_emails WHERE status = 'pending' AND confirmed_at IS NOT NULL) AS waiting,
            (SELECT COUNT(*)::int FROM security_events WHERE event_type = 'admin_sign_in_failed' AND created_at >= NOW() - INTERVAL '7 days') AS admin_failures`,
     [], first],
@@ -139,8 +161,7 @@ const membership = (days, db) => readAll({
     SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status = 'paid')::int AS paid FROM referrals`, [], first],
 }, db);
 
-// `nearLimit` is the count that puts a member close to the monthly allowance.
-const ai = (days, { period, nearLimit }, db) => readAll({
+const ai = (days, { period, heavyUse }, db) => readAll({
   messages: daily(days, { from: 'advisor_messages', at: 'created_at', where: "role = 'user'", columns: [['n', 'COUNT(*)']] }),
   people: [`
     SELECT COUNT(DISTINCT s.user_id)::int AS n
@@ -151,10 +172,10 @@ const ai = (days, { period, nearLimit }, db) => readAll({
       FROM advisor_message_feedback WHERE updated_at >= ${PERIOD}`, [days], first],
   usage: [`
     SELECT feature, SUM(used)::int AS used, COUNT(*) FILTER (WHERE used > 0)::int AS people
-      FROM usage_counters WHERE period = $1 GROUP BY 1`, [period]],
-  nearLimit: [`
+      FROM usage_counters WHERE period = $1 AND feature = ANY($2::text[]) GROUP BY 1`, [period, MONTHLY_FEATURES]],
+  heavyUsers: [`
     SELECT COUNT(*)::int AS n FROM usage_counters
-     WHERE period = $1 AND feature = 'advisor_messages' AND used >= $2`, [period, nearLimit], (rows) => rows[0].n],
+     WHERE period = $1 AND feature = 'advisor_messages' AND used >= $2`, [period, heavyUse], (rows) => rows[0].n],
 }, db);
 
 // How many members have at least one row for each feature.
@@ -232,7 +253,7 @@ const MEMBER_FILTERS = {
 const MEMBER_LIMIT = 1000;
 async function listMembers(filter = 'all', db = pool) {
   const where = Object.hasOwn(MEMBER_FILTERS, filter) ? MEMBER_FILTERS[filter] : MEMBER_FILTERS.all;
-  const { rows } = await db.query(`
+  const { members } = await readAll({ members: [`
     SELECT u.id, u.email, u.name, u.provider, u.email_verified, u.two_factor_enabled, u.failed_attempts, u.locked_until,
            u.last_login_at, u.created_at, u.plan, t.started_at AS trial_started_at, t.ends_at AS trial_ends_at,
            COALESCE(p.completed_onboarding, FALSE) AS completed_onboarding
@@ -240,8 +261,14 @@ async function listMembers(filter = 'all', db = pool) {
       LEFT JOIN user_profiles p ON p.user_id = u.id
       LEFT JOIN user_trials t ON t.user_id = u.id
      WHERE ${where}
-     ORDER BY u.created_at DESC LIMIT ${MEMBER_LIMIT}`);
-  return rows;
+     ORDER BY u.created_at DESC LIMIT ${MEMBER_LIMIT}`] }, db);
+  if (!members) throw new Error('The member list could not load');
+  return members;
 }
 
-module.exports = { readAll, overview, membership, ai, features, health, security, waitlist, listMembers, MEMBER_FILTERS, MEMBER_LIMIT };
+module.exports = {
+  readAll, listMembers, MEMBER_FILTERS, MEMBER_LIMIT,
+  overview: shared('overview', overview), membership: shared('membership', membership), ai: shared('ai', ai),
+  features: shared('features', features), health: shared('health', health), security: shared('security', security),
+  waitlist: shared('waitlist', waitlist),
+};

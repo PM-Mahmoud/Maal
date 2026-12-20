@@ -123,13 +123,13 @@ page('/admin/features', async () => ({ title: 'Features', body: pages.features(a
 
 page('/admin/ai', async (req) => {
   const days = ui.range(req.query.days);
-  const nearLimit = Math.round(PLAN_LIMITS.member.advisor_messages * 0.8);
-  return { title: 'Ask HelloMaal', days, body: pages.ai(await metrics.ai(days, { period: periodKey(), nearLimit }), { days, nearLimit }) };
+  const heavyUse = Math.round(PLAN_LIMITS.member.advisor_messages * 0.8);
+  return { title: 'Ask HelloMaal', days, body: pages.ai(await metrics.ai(days, { period: periodKey(), heavyUse }), { days, heavyUse }) };
 });
 
 page('/admin/feedback', async (req) => {
   const type = ['support', 'feedback'].includes(req.query.type) ? req.query.type : 'all';
-  const rows = await getRecentFeedback(300);
+  const rows = await getRecentFeedback(300, type);
   audit(req, 'admin_feedback_viewed');
   return { title: 'Feedback', intro: 'Support requests and ideas sent from inside the app, newest first.', body: pages.feedback(rows, { type }) };
 });
@@ -145,6 +145,7 @@ page('/admin/health', async () => ({
 page('/admin/security', async (req) => {
   const days = ui.range(req.query.days);
   const activity = await listAdminEvents(100).catch((e) => { console.error('[admin] Activity failed:', safeError(e)); return null; });
+  audit(req, 'admin_security_viewed');
   return { title: 'Security', days, body: pages.security(await metrics.security(days), activity, { days }) };
 });
 

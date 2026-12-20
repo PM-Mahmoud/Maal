@@ -27,9 +27,19 @@ test('every dashboard read is read-only and time-limited, and one failure leaves
   assert.equal(db.client.released, 1);
 });
 
+test('refreshing a page shares one read', async (t) => {
+  let opened = 0;
+  t.mock.method(pool, 'connect', async () => { opened += 1; return fakeDb().client; });
+  await Promise.all([metrics.waitlist(7), metrics.waitlist(7)]);
+  await metrics.waitlist(7);
+  assert.equal(opened, 1);
+  await metrics.waitlist(30);
+  assert.equal(opened, 2);
+});
+
 test('no dashboard query reads balances, chat text, secrets or IP addresses', async () => {
   const db = fakeDb();
-  for (const run of [() => metrics.overview(30, db), () => metrics.membership(30, db), () => metrics.ai(30, { period: '2026-12', nearLimit: 80 }, db),
+  for (const run of [() => metrics.overview(30, db), () => metrics.membership(30, db), () => metrics.ai(30, { period: '2026-12', heavyUse: 80 }, db),
     () => metrics.features(db), () => metrics.health(db), () => metrics.security(30, db), () => metrics.waitlist(30, db), () => metrics.listMembers('all', db)]) {
     await run();
   }
@@ -43,8 +53,9 @@ test('no dashboard query reads balances, chat text, secrets or IP addresses', as
 test('an unknown member filter falls back to everyone', async () => {
   const db = fakeDb();
   for (const filter of ['nope', '__proto__', "1; DROP TABLE users"]) await metrics.listMembers(filter, db);
-  assert.equal(new Set(db.sent).size, 1);
-  assert.match(db.sent[0], /WHERE TRUE/);
+  const reads = db.sent.filter((s) => /FROM users/.test(s));
+  assert.equal(reads.length, 3);
+  assert.ok(reads.every((s) => /WHERE TRUE/.test(s)));
 });
 
 test('member and feedback text is escaped', () => {
@@ -60,9 +71,17 @@ test('member and feedback text is escaped', () => {
 test('a tracker that failed says so and is never shown as zero', () => {
   const none = new Proxy({}, { get: () => null });
   const html = pages.overview(none, { days: 30 }) + pages.membership(none, { days: 30, stripeMode: 'test' })
-    + pages.ai(none, { days: 30, nearLimit: 80 }) + pages.security(none, null, { days: 30 })
+    + pages.ai(none, { days: 30, heavyUse: 80 }) + pages.security(none, null, { days: 30 })
     + pages.health(none, { services: {}, uptimeSeconds: 5, memoryBytes: 1 });
   assert.match(html, /could not load/);
+  const all = { plans: null, trials: [], ending: [], stripeEvents: [], stripeStuck: 0, referrals: null };
+  const stripeCard = (m) => pages.membership(m, { days: 30, stripeMode: 'test' }).split('Stripe events in')[1];
+  assert.ok(!/could not load/.test(stripeCard(all)));
+  assert.match(stripeCard({ ...all, stripeStuck: null }), /could not load/);
+  const jobs = { alerts: [], connections: [], database: 1, backup: {}, jobs: { queued: 0, running: 0, succeeded: 0, dead: 0 }, failedJobs: [] };
+  const healthPage = (m) => pages.health(m, { services: {}, uptimeSeconds: 5, memoryBytes: 1 });
+  assert.ok(!/could not load/.test(healthPage(jobs)));
+  assert.match(healthPage({ ...jobs, failedJobs: null }), /could not load/);
   assert.ok(!html.includes('Nothing needs you right now'));
   assert.ok(!/stat-val">0</.test(html));
   assert.ok(!/NaN|undefined/.test(html));
