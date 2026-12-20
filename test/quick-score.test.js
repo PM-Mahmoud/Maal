@@ -8,7 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { computeQuickScore, sanitiseInputs, scoreBand } = require('../lib/quick-score');
+const { computeQuickScore, sanitiseInputs, scoreBand, ASFA_BENCHMARKS } = require('../lib/quick-score');
 
 let passed = 0;
 let failed = 0;
@@ -23,20 +23,32 @@ const DEFAULTS = { age: 35, income: 95000, assets: 250000, debts: 80000, superBa
 
 test('default answers: worked example', () => {
   // savings: 170k / (95k × 35/5 = 665k) = 25.6 · debt: 1 − 80/250 = 68
-  // super: 90k / 175k (ASFA @35) = 51.4 · trajectory: 250k / 285k = 87.7 · protection 55
-  // total = 6.39 + 17 + 10.29 + 13.16 + 8.25 = 55.08 → 55
+  // super: 90k / 118k (ASFA @35) = 76.3 · trajectory: 250k / 285k = 87.7 · protection 55
+  // total = 6.39 + 17 + 15.25 + 13.16 + 8.25 = 60.05 → 60
   const r = computeQuickScore(DEFAULTS);
-  assert.strictEqual(r.total, 55);
+  assert.strictEqual(r.total, 60);
   assert.strictEqual(r.band, 'Steady');
   assert.strictEqual(r.netWorth, 170000);
-  assert.deepStrictEqual(r.pillars.map((p) => p.score), [26, 68, 51, 88, 55]);
+  assert.deepStrictEqual(r.pillars.map((p) => p.score), [26, 68, 76, 88, 55]);
   assert.deepStrictEqual(r.helping, [
     'Wealth Trajectory is growing faster than your income alone would suggest.',
-    'Debt Management is well managed relative to what you own.',
+    'Superannuation is tracking well against the ASFA benchmark for your age.',
   ]);
   assert.strictEqual(r.holdingBack.length, 2);
   assert.ok(r.holdingBack[0].startsWith('Savings & Net Worth'));
   assert.strictEqual(r.nextSteps.length, 3);
+});
+
+test('super targets rise with age and end at the ASFA lump sum at 67', () => {
+  const ages = Object.keys(ASFA_BENCHMARKS).map(Number);
+  ages.slice(1).forEach((a, i) => assert.ok(ASFA_BENCHMARKS[a] > ASFA_BENCHMARKS[ages[i]], `age ${a}`));
+  assert.strictEqual(ASFA_BENCHMARKS[67], 630000);
+  assert.strictEqual(Math.max(...Object.values(ASFA_BENCHMARKS)), 630000);
+  const superAt = (age, superBalance) => computeQuickScore({ ...DEFAULTS, age, superBalance })
+    .pillars.find((p) => p.key === 'super').score;
+  assert.strictEqual(superAt(60, 496500), 100);
+  assert.strictEqual(superAt(70, 315000), 50);
+  assert.strictEqual(superAt(20, 13750), 50); // under 25 uses the age 25 target
 });
 
 test('pillars are clamped to 0–100 and protection is a fixed estimate', () => {
