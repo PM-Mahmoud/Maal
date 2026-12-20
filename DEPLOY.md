@@ -93,7 +93,12 @@ hostnames (app, apex, www) once `APP_HOST` is set; the platform's own probe
 reaches the service on its internal or `*.onrender.com` / `*.ondigitalocean.app`
 address, and uptime monitors use `/internal/health` with `HEALTH_CHECK_SECRET`.
 `/admin` moves to its own host with `ADMIN_HOST=admin.hellomaal.com` (and
-optionally `ADMIN_ALLOWED_IPS`); everywhere else it answers 404.
+optionally `ADMIN_ALLOWED_IPS`); everywhere else it answers 404. With `APP_HOST`
+set, the admin host opens `/admin` at `/` and answers 404 for everything else.
+
+App pages have no `/app` prefix on the app host: `app.hellomaal.com/goals`, and
+`app.hellomaal.com/` for Home. Old `/app/...` links redirect. The code keeps its
+internal `/app/...` paths (`lib/app-urls.js`, `client/src/lib/app-url.ts`).
 
 1. In Cloudflare, add `app.hellomaal.com` as a proxied CNAME to the app's
    `*.ondigitalocean.app` address (SSL Full (strict)), with the origin secret
