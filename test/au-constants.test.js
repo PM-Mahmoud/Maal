@@ -400,6 +400,7 @@ test('Age Pension overseas rule reaches the advisor (HEL-325)', () => {
   assert.match(line, /does NOT stop after 6 weeks/, 'corrects the benchmark error');
   assert.match(line, /From 12 weeks the Pension Supplement stops \(since 20 September 2026/, '12-week point');
   assert.match(line, /From 26 weeks[\s\S]*working life residence[\s\S]*35 years/, '26-week point');
+  assert.match(line, /Each loss starts at its point, not on departure: never say both supplements are lost for the whole trip/, 'losses timed from 6 and 12 weeks (HEL-334)');
   assert.match(line, /\[Services Australia: When you leave Australia/, 'source rendered');
 });
 
