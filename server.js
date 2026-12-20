@@ -489,6 +489,9 @@ const server = app.listen(port, () => {
   // Daily net-worth snapshots: an in-process sweep every 3 hours (production
   // only), so balance history does not depend on an external cron.
   require('./services/snapshot-scheduler').start();
+  // AU library: weekly refresh of the official pages the advisor searches, plus
+  // 1 July / 20 March / 20 September (production with embeddings only).
+  require('./services/au-library-scheduler').start();
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.
   if (process.env.NODE_ENV === 'production') {

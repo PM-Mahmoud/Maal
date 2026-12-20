@@ -33,7 +33,7 @@ function hostOf(url) {
 
 // Core Exa /search call. Returns the raw results array (or [] on any failure —
 // grounding is always best-effort and must never break the caller).
-async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAgeHours, maxChars } = {}) {
+async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAgeHours, maxChars, includeDomains, timeoutMs = EXA_TIMEOUT_MS } = {}) {
   if (!hasGrounding() || !query) return [];
   const contents = { highlights: true };
   if (maxChars) contents.text = { maxCharacters: maxChars };
@@ -43,9 +43,10 @@ async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAg
   // search engine, so personal identifiers are stripped first (HEL-300).
   const body = { query: redactIdentifiers(String(query)), type, numResults, contents };
   if (category) body.category = category;
+  if (Array.isArray(includeDomains) && includeDomains.length) body.includeDomains = includeDomains;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), EXA_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(EXA_URL, {
       method: 'POST',

@@ -30,6 +30,12 @@ async function fetchPage(url, { fetchImpl = fetch, timeoutMs = 20000 } = {}) {
   return { status: 'ok', html: html.slice(0, 3_000_000), finalUrl };
 }
 
+// A fetched page reduced to what the refresh needs.
+function digest(page) {
+  if (page.status !== 'ok' || !page.html) return page;
+  return { status: 'ok', text: L.htmlToText(page.html), title: L.pageTitle(page.html), finalUrl: page.finalUrl };
+}
+
 // The reading list: single pages, then each hub and the pages it links to
 // under its prefixes (breadth first, `depth` levels, `max` per hub), capped
 // at MAX_PAGES overall. Hub pages are fetched here once and reused.
@@ -56,9 +62,13 @@ async function readingList({ fetchImpl, log = () => {}, maxPages = sources.MAX_P
           fetched.set(url, page);
         }
         if (page.status !== 'ok') { log(`hub page unavailable: ${url} (${page.error})`); continue; }
-        for (const link of L.linksUnder(page.html, page.finalUrl || url, hub.prefixes)) {
-          if (count >= hub.max) break;
-          if (add(link, hub.publisher, hub.topic)) { count++; next.push(link); }
+        if (page.html) {
+          for (const link of L.linksUnder(page.html, page.finalUrl || url, hub.prefixes)) {
+            if (count >= hub.max) break;
+            if (add(link, hub.publisher, hub.topic)) { count++; next.push(link); }
+          }
+          // Keep only the text and title, so hundreds of pages don't sit in memory as HTML.
+          fetched.set(url, digest(page));
         }
       }
       frontier = next;
@@ -80,19 +90,17 @@ async function refresh(opts = {}) {
   const delayMs = opts.delayMs ?? 300;
   const { list, fetched } = await readingList({ fetchImpl, log, maxPages: opts.maxPages });
   const todo = opts.limit ? list.slice(0, opts.limit) : list;
-  const counts = { pages: todo.length, changed: 0, unchanged: 0, failed: 0, gone: 0, chunks: 0 };
+  const counts = { pages: todo.length, changed: 0, unchanged: 0, failed: 0, gone: 0, chunks: 0, changedUrls: [] };
   log(`${list.length} pages on the reading list; checking ${todo.length}`);
   for (const item of todo) {
     let result = fetched.get(item.url);
+    fetched.delete(item.url);
     if (!result) {
-      try { result = await fetchPage(item.url, { fetchImpl }); } catch (e) { result = { status: 'failed', error: safeError(e) }; }
+      try { result = digest(await fetchPage(item.url, { fetchImpl })); } catch (e) { result = { status: 'failed', error: safeError(e) }; }
       if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     }
-    let text = '';
-    if (result.status === 'ok') {
-      text = L.htmlToText(result.html);
-      if (text.length < MIN_TEXT) result = { status: 'failed', error: 'No readable text on the page' };
-    }
+    const text = result.status === 'ok' ? result.text : '';
+    if (result.status === 'ok' && text.length < MIN_TEXT) result = { status: 'failed', error: 'No readable text on the page' };
     if (opts.dryRun) {
       counts[result.status === 'ok' ? 'changed' : result.status]++;
       log(`${result.status === 'ok' ? 'ok  ' : result.status}  ${item.url}${result.error ? ' (' + result.error + ')' : ''}`);
@@ -111,12 +119,13 @@ async function refresh(opts = {}) {
       counts.unchanged++;
       continue;
     }
-    const title = L.pageTitle(result.html) || item.url;
+    const title = result.title || item.url;
     const chunks = L.chunkText(text).slice(0, 60).map((c) => `${item.publisher}: ${title}\n${c}`);
     const embeddings = await embed(chunks);
     await db.replaceChunks(page, { title, hash, chunks, embeddings, topic: item.topic });
     counts.changed++;
     counts.chunks += chunks.length;
+    counts.changedUrls.push(item.url);
     log(`changed  ${item.url} (${chunks.length} chunks)`);
   }
   return counts;

@@ -153,3 +153,58 @@ test('official chunks are labelled with their page and become source chips', () 
   assert.match(section, /### Franking credits/);
   assert.deepEqual(officialSources(chunks), [{ label: 'ATO: CGT discount', url: 'https://www.ato.gov.au/cgt' }]);
 });
+
+const scheduler = require('../services/au-library-scheduler');
+
+test('a refresh is due when empty, weekly, and on the indexation and new-year dates in Sydney', () => {
+  const at = (s) => new Date(s);
+  assert.equal(scheduler.isDue(at('2027-02-10T00:00:00Z'), null), true);
+  assert.equal(scheduler.isDue(at('2027-02-10T00:00:00Z'), at('2027-02-05T00:00:00Z')), false);
+  assert.equal(scheduler.isDue(at('2027-02-12T01:00:00Z'), at('2027-02-05T00:00:00Z')), true);
+  // 20 March in Sydney (UTC 19 March 14:00 is 20 March 01:00 AEDT), last check the day before.
+  assert.equal(scheduler.isDue(at('2027-03-19T14:00:00Z'), at('2027-03-18T20:00:00Z')), true);
+  // Already refreshed on 20 March (Sydney): not again that day.
+  assert.equal(scheduler.isDue(at('2027-03-20T05:00:00Z'), at('2027-03-19T14:30:00Z')), false);
+  // 1 July in Sydney (AEST, UTC+10).
+  assert.equal(scheduler.isDue(at('2027-06-30T15:00:00Z'), at('2027-06-29T00:00:00Z')), true);
+});
+
+test('the schedule only starts in production with embeddings, and can be switched off', () => {
+  const run = () => {};
+  {
+    assert.equal(scheduler.start({ env: { NODE_ENV: 'development' }, run, hasEmbeddings: () => true }), false);
+    assert.equal(scheduler.start({ env: { NODE_ENV: 'production', AU_LIBRARY_REFRESH: 'off' }, run, hasEmbeddings: () => true }), false);
+    assert.equal(scheduler.start({ env: { NODE_ENV: 'production' }, run, hasEmbeddings: () => false }), false);
+    assert.equal(scheduler.start({ env: { NODE_ENV: 'production' }, run, hasEmbeddings: () => true }), true);
+    scheduler.stop();
+  }
+});
+
+function fakePool({ last = null, locked = true } = {}) {
+  const sql = [];
+  const client = { query: async (q) => { sql.push(q); return { rows: [{ locked }] }; }, release() { sql.push('release'); } };
+  return { sql, query: async (q) => { sql.push(q); return { rows: [{ last }] }; }, connect: async () => client };
+}
+
+test('a scheduled refresh takes the lock, and runs the drift check when a reviewed source page changed', async () => {
+  const pool = fakePool();
+  const watched = require('../services/constants-audit').TOPICS[0].page;
+  let drift = 0;
+  const result = await scheduler.tick({
+    pool, log: () => {}, drift: async () => { drift++; },
+    refresh: async () => ({ changed: 2, unchanged: 0, failed: 0, gone: 0, changedUrls: [watched, 'https://moneysmart.gov.au/budgeting'] }),
+  });
+  assert.deepEqual(result.changedSources, [watched]);
+  assert.equal(drift, 1);
+  assert.ok(pool.sql.some((q) => /pg_try_advisory_lock/.test(q)));
+  assert.ok(pool.sql.some((q) => /pg_advisory_unlock/.test(q)));
+  assert.equal(pool.sql[pool.sql.length - 1], 'release');
+});
+
+test('a scheduled refresh stands down when not due or when another instance holds the lock', async () => {
+  let ran = 0;
+  const refresh = async () => { ran++; return { changedUrls: [] }; };
+  assert.deepEqual(await scheduler.tick({ pool: fakePool({ last: new Date() }), refresh }), { skipped: 'not due' });
+  assert.deepEqual(await scheduler.tick({ pool: fakePool({ locked: false }), refresh }), { skipped: 'another instance is refreshing' });
+  assert.equal(ran, 0);
+});
