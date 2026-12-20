@@ -126,6 +126,42 @@ test('refresh embeds changed pages once, skips unchanged ones and drops gone one
   assert.equal(embedded, before, 'an unchanged page is not embedded again');
 });
 
+test('pages that refuse our server are read from the copy, in one batch, keeping the official address', async (t) => {
+  const [a, b, c] = sources.pages.slice(0, 3).map((p) => p.url);
+  const original = { pages: sources.pages, hubs: sources.hubs };
+  sources.pages = sources.pages.slice(0, 3);
+  sources.hubs = [];
+  t.after(() => { sources.pages = original.pages; sources.hubs = original.hubs; });
+  const web = fakeWeb({
+    [a]: { status: 403, html: 'denied' },
+    [b]: { status: 403, html: 'denied' },
+    [c]: { html: body('Direct') },
+  });
+  const asked = [];
+  const readCopies = async (urls) => {
+    asked.push(urls);
+    // Exa may hand back a slightly different spelling of the address.
+    return new Map([[a + '/', { text: 'Copy of the official page. '.repeat(20), title: 'From copy', url: a + '/' }]]);
+  };
+  const db = fakeDb();
+  const embed = async (texts) => texts.map(() => [0.1]);
+  const counts = await refresh({ fetchImpl: web.fetchImpl, db, embed, readCopies, delayMs: 0 });
+  assert.equal(asked.length, 1, 'one batched request');
+  assert.deepEqual(asked[0], [L.normaliseUrl(a), L.normaliseUrl(b)]);
+  assert.deepEqual([counts.changed, counts.failed, counts.viaCopy], [2, 1, 1]);
+  const stored = db.pages.get(L.normaliseUrl(a));
+  assert.equal(stored.title, 'From copy');
+  assert.equal(stored.url, L.normaliseUrl(a), 'source link stays the official address');
+  assert.match(db.pages.get(L.normaliseUrl(b)).error, /HTTP 403; no copy available/);
+});
+
+test('thrown fetch errors are logged as short text, not [object Object]', () => {
+  const { errorText } = require('../services/au-library');
+  const e = Object.assign(new TypeError('fetch failed'), { code: 'ECONNRESET' });
+  assert.equal(errorText(e), 'TypeError ECONNRESET');
+  assert.equal(typeof errorText('weird'), 'string');
+});
+
 test('hub discovery follows links under the prefix up to the cap', async (t) => {
   const original = { pages: sources.pages, hubs: sources.hubs };
   sources.pages = [];
@@ -207,4 +243,28 @@ test('a scheduled refresh stands down when not due or when another instance hold
   assert.deepEqual(await scheduler.tick({ pool: fakePool({ last: new Date() }), refresh }), { skipped: 'not due' });
   assert.deepEqual(await scheduler.tick({ pool: fakePool({ locked: false }), refresh }), { skipped: 'another instance is refreshing' });
   assert.equal(ran, 0);
+});
+
+test('exaContents sends only the addresses and keeps only successful pages', async (t) => {
+  const { exaContents } = require('../services/grounding');
+  const prev = process.env.EXA_API_KEY;
+  process.env.EXA_API_KEY = 'test-key';
+  t.after(() => { if (prev === undefined) delete process.env.EXA_API_KEY; else process.env.EXA_API_KEY = prev; });
+  let sent;
+  const fetchImpl = async (url, init) => {
+    sent = { url, body: JSON.parse(init.body) };
+    return { ok: true, json: async () => ({
+      results: [
+        { id: 'https://www.ato.gov.au/a', url: 'https://www.ato.gov.au/a', title: 'A', text: 'page a text' },
+        { id: 'https://www.ato.gov.au/b', url: 'https://www.ato.gov.au/b', title: 'B', text: 'page b text' },
+      ],
+      statuses: [{ id: 'https://www.ato.gov.au/a', status: 'success' }, { id: 'https://www.ato.gov.au/b', status: 'error' }],
+    }) };
+  };
+  const out = await exaContents(['https://www.ato.gov.au/a', 'https://www.ato.gov.au/b'], { fetchImpl });
+  assert.equal(sent.url, 'https://api.exa.ai/contents');
+  assert.deepEqual(Object.keys(sent.body).sort(), ['maxAgeHours', 'text', 'urls']);
+  assert.deepEqual([...out.keys()], ['https://www.ato.gov.au/a']);
+  delete process.env.EXA_API_KEY;
+  assert.equal((await exaContents(['https://www.ato.gov.au/a'], { fetchImpl })).size, 0, 'no key, no call');
 });

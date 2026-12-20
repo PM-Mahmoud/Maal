@@ -332,6 +332,13 @@ behind a reviewed constant changes, the constants drift check runs against the
 library's copy and logs `[constants-audit]` lines for a person to review. Set
 `AU_LIBRARY_REFRESH=off` to stop the schedule.
 
+Many federal sites (ATO, Services Australia, Moneysmart) answer HTTP 403 to
+hosting providers' addresses, and some state pages need a browser to show
+text. The refresh reads those pages from Exa's copy instead (one batched
+`/contents` request, copies up to a week old, needs `EXA_API_KEY`). The source
+link still points at the official address. Output marks them `(copy)` and ends
+with `read N of M refused pages from Exa's copy`.
+
 When the library has no page for a question about something recent (a new
 rule, a budget measure), the advisor searches official `*.gov.au` sites through
 Exa (`EXA_API_KEY`) and labels those results as a live, unreviewed search. Set
