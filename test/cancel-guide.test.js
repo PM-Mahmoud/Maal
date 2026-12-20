@@ -93,6 +93,19 @@ const FIXTURE = [
     }
   });
 
+  await test('common bank descriptors find the right merchant in the real guide', () => {
+    const cases = {
+      'NETFLIX.COM': 'netflix', 'SPOTIFY P2F3A1': 'spotify', 'APPLE.COM/BILL': 'apple', 'GOOGLE *YouTubePremium': 'youtube-premium',
+      'MICROSOFT*XBOX': 'xbox', 'Microsoft*Microsoft 365 P': 'microsoft-365', 'AMZNPRIMEAU MEMBERSHIP': 'amazon-prime',
+      'PARAMOUNT+': 'paramount-plus', 'DISNEY PLUS': 'disney-plus', 'CLAUDE.AI SUBSCRIPTION': 'claude', 'Telstra Corp': 'telstra',
+      'Anytime Fitness Bondi': 'anytime-fitness', 'HelloFresh AU': 'hellofresh', 'Amazon Marketplace': null, 'Woolworths': null, 'Calm Cafe': null,
+    };
+    for (const [desc, want] of Object.entries(cases)) {
+      const hit = m.findCancelGuide(desc, guide.entries);
+      assert.equal(hit ? hit.id : null, want, `${desc} → ${hit && hit.id}`);
+    }
+  });
+
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);
 })();
