@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-<%- include('partials/hm-head', { title: 'Free HelloMaal Score: your financial health in 2 minutes', path: '/score', description: 'Get your free 0–100 HelloMaal Score in about two minutes. No bank login, no card. Educational only, not financial advice.' }) %>
+<%- include('partials/hm-head', { title: 'Free financial health check for Australians | HelloMaal Score', path: '/score', description: 'Am I on track for my age? Get a free 0–100 financial health score in about two minutes, with the ASFA retirement benchmarks. No bank login, no card. General information, not financial advice.' }) %>
+<% if (locals.faqJsonLd && !locals.kiosk) { %><script type="application/ld+json" nonce="<%= locals.cspNonce || '' %>"><%- locals.faqJsonLd %></script><% } %>
 </head>
 <%# Free HelloMaal Score (Figma page 03: intro 26:50, steps 26:89–26:227, result 27:148; mobile 27:269–27:356).
     The intro is server-rendered; public/js/score-flow.js runs the four steps and the result with the
@@ -17,8 +18,8 @@
     <div id="sc-intro">
       <section class="sc-intro" aria-labelledby="sc-title">
         <p class="pp-eyebrow">Free HelloMaal Score</p>
-        <h1 id="sc-title" class="pp-h1">Get your free <em>HelloMaal Score.</em></h1>
-        <p class="pp-lead">Takes about two minutes. No bank login required. Educational only, not financial advice.</p>
+        <h1 id="sc-title" class="pp-h1">Free financial health check: <em>am I on track for my age?</em></h1>
+        <p class="pp-lead">Get your HelloMaal Score out of 100 in about two minutes. No bank login, no card. Educational only, not financial advice.</p>
         <ul class="pp-chips" aria-label="What we ask">
           <li class="pp-chip">Age and income</li>
           <li class="pp-chip">What you own</li>
@@ -58,6 +59,41 @@
           <p class="pp-small">The free score is a quick estimate from five answers. Inside HelloMaal, your score uses your real accounts, spending, super and cover.</p>
         </div>
       </section>
+
+      <% if (locals.asfa) { %>
+      <section class="pp-section" aria-labelledby="sc-asfa-title">
+        <div class="pp-inner pp-prose">
+          <p class="pp-eyebrow">Benchmarks</p>
+          <h2 id="sc-asfa-title" class="pp-h2">How much do Australians need to retire?</h2>
+          <p>The Association of Superannuation Funds of Australia (ASFA) publishes what a retirement costs for homeowners aged 65 to 84, and the super you would need at 67 to fund it alongside a part Age Pension.</p>
+          <div class="pp-table-wrap">
+            <table class="pp-table">
+              <caption class="hs-sr-only">ASFA Retirement Standard, <%= asfa.asAt %></caption>
+              <thead><tr><th scope="col">Lifestyle</th><th scope="col">Yearly spending</th><th scope="col">Super needed at 67</th></tr></thead>
+              <tbody>
+                <% asfa.rows.forEach(([who, spend, lump]) => { %>
+                <tr><th scope="row"><%= who %></th><td><%= spend %></td><td><%= lump %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+          <p class="pp-small">Source: <a class="pp-link pp-underline" href="<%= asfa.url %>" rel="noopener">ASFA Retirement Standard</a>, <%= asfa.asAt %>, in today’s dollars. Renters need much more. Guides: <a class="pp-link pp-underline" href="/guides/net-worth-australia">how to calculate your net worth, including super and HECS</a> and <a class="pp-link pp-underline" href="/guides/pay-off-hecs-or-invest">should I pay off HECS early or invest?</a></p>
+        </div>
+      </section>
+      <% } %>
+
+      <% if (locals.faq) { %>
+      <section class="pp-section" aria-labelledby="sc-faq-title">
+        <div class="pp-inner">
+          <h2 id="sc-faq-title" class="pp-h2">Questions</h2>
+          <div class="pp-faq">
+            <% faq.forEach(([q, a]) => { %>
+            <div class="pp-faq-item"><h3><%= q %></h3><p><%= a %></p></div>
+            <% }) %>
+          </div>
+        </div>
+      </section>
+      <% } %>
       <% } %>
     </div>
 

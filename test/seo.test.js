@@ -45,7 +45,7 @@ test('every server-rendered page in the sitemap uses the head partial with its o
     const src = fs.readFileSync(view(p.slice(1)), 'utf8');
     // Old pages call seo-meta directly; Stage 2b pages go through hm-head (which calls seo-meta).
     const viaSeo = src.includes(`include('partials/seo-meta', {`) && src.includes(`path: "${p}"`);
-    const viaHead = src.includes(`include('partials/hm-head', {`) && src.includes(`path: '${p}'`) && !/noindex: true/.test(src);
+    const viaHead = /include\('(\.\.\/)?partials\/hm-head', \{/.test(src) && src.includes(`path: '${p}'`) && !/noindex: true/.test(src);
     assert.ok(viaSeo || viaHead, p);
     assert.doesNotMatch(src, /<title>/, `${p} should not set its own <title>`);
   }
@@ -60,4 +60,39 @@ test('the homepage shell gains canonical and Open Graph tags from its own title 
   assert.match(html, /property="og:description" content="[^"]+"/);
   assert.equal(html.match(/<\/head>/g).length, 1);
   assert.equal(seo.withHomeMeta('<p>no head</p>'), '<p>no head</p>');
+});
+
+test('guide pages and the score page render with their figures', async () => {
+  const guides = require('../lib/guides');
+  const settings = { views: path.join(__dirname, '../views') };
+  const render = (name, locals) => ejs.renderFile(view(name), { settings, layout: false, ...locals });
+  const date = new Date('2026-12-21');
+  const hecs = guides.hecsFacts(date);
+  assert.equal(hecs.fy, '2026–27');
+  assert.equal(hecs.threshold, '$69,528');
+  // 15c on each dollar over $69,528: $100,000 → $4,571 (lib/au-constants.js).
+  assert.deepEqual(hecs.rows.find((r) => r.income === '$100,000'), { income: '$100,000', yearly: '$4,571', fortnightly: '$176' });
+  assert.equal(hecs.rows[0].yearly, '$0');
+
+  const ex = guides.netWorthExample();
+  assert.equal(ex.netWorth, '$336,000');
+
+  for (const g of guides.GUIDES) {
+    const html = await render(`guides/${g.slug}`, { guide: g, example: ex, hecs });
+    assert.ok(html.includes(`<title>${g.title.replace(/&/g, '&amp;')}</title>`) || html.includes(g.title.split(' |')[0]), g.slug);
+    assert.ok(html.includes('HelloMaal does not provide financial advice.'), `${g.slug} disclaimer`);
+    assert.ok(seo.PUBLIC_PATHS.includes(`/guides/${g.slug}`), `${g.slug} in sitemap`);
+  }
+  const hecsPage = await render('guides/pay-off-hecs-or-invest', { guide: guides.GUIDES[1], example: ex, hecs });
+  assert.ok(hecsPage.includes('$4,571') && hecsPage.includes('2.8%'));
+
+  const score = await render('score', { asfa: guides.ASFA_STANDARD, faq: guides.SCORE_FAQ, faqJsonLd: guides.faqJsonLd(guides.SCORE_FAQ) });
+  assert.match(score, /Free financial health check: <em>am I on track for my age\?<\/em>/);
+  assert.ok(score.includes('$630,000'));
+  const ld = JSON.parse(score.match(/<script type="application\/ld\+json"[^>]*>([^<]*)<\/script>/)[1]);
+  assert.equal(ld['@type'], 'FAQPage');
+  assert.equal(ld.mainEntity.length, guides.SCORE_FAQ.length);
+  // Kiosk mode keeps the event tablet page short.
+  const kiosk = await render('score', { kiosk: true, asfa: guides.ASFA_STANDARD, faq: guides.SCORE_FAQ, faqJsonLd: '{}' });
+  assert.doesNotMatch(kiosk, /\$630,000|FAQPage/);
 });

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<%- include('../partials/hm-head', { title: guide.title, path: '/guides/net-worth-australia', description: guide.description }) %>
+</head>
+<%# Guide: net worth including super and HECS (AEO action 2). Figures come from lib/guides.js. %>
+<body class="hm-site">
+  <%- include('../partials/hm-nav', { current: 'other' }) %>
+
+  <main class="pp-main">
+    <header class="pp-head">
+      <p class="pp-eyebrow">Guide</p>
+      <h1 class="pp-h1 pp-h1-sm">How to calculate your net worth in Australia, <em>including super and HECS.</em></h1>
+      <p class="pp-lead">Your net worth is everything you own minus everything you owe. In Australia, count your super as something you own and your HECS-HELP balance as something you owe.</p>
+    </header>
+
+    <article class="pp-section">
+      <div class="pp-inner pp-prose">
+        <h2 class="pp-h2">The formula</h2>
+        <p><strong>Net worth = total assets − total debts.</strong> Use what each thing is worth today, not what you paid for it.</p>
+
+        <h2 class="pp-h2">1. Add up what you own</h2>
+        <ul>
+          <li><strong>Cash, savings and offset accounts.</strong> An offset account is your money, so count its balance here and the full home loan balance as a debt.</li>
+          <li><strong>Super.</strong> Your fund’s latest balance. You usually can’t reach it until you retire, but it is still yours, so it counts.</li>
+          <li><strong>Shares, ETFs and crypto.</strong> At today’s market value.</li>
+          <li><strong>Property.</strong> What it would sell for today. A recent sale of a similar home nearby is a fair guide.</li>
+          <li><strong>Cars and other valuables.</strong> What they would sell for. Many people leave cars out, because they lose value quickly. Either way is fine if you are consistent.</li>
+        </ul>
+
+        <h2 class="pp-h2">2. Add up what you owe</h2>
+        <ul>
+          <li><strong>Home and investment loans.</strong> The balance owing, not the original loan.</li>
+          <li><strong>HECS-HELP.</strong> It isn’t charged interest, but it is indexed each 1 June and you repay it through your tax, so it is a real debt. Your current balance is in the ATO’s online services, reached through myGov.</li>
+          <li><strong>Car loans, personal loans and buy now, pay later.</strong></li>
+          <li><strong>Credit cards.</strong> The balance owing today, not the card limit.</li>
+        </ul>
+
+        <h2 class="pp-h2">3. A worked example</h2>
+        <div class="pp-table-wrap">
+          <table class="pp-table">
+            <caption class="hs-sr-only">Example net worth calculation with made-up figures</caption>
+            <thead><tr><th scope="col">What you own</th><th scope="col">Value</th></tr></thead>
+            <tbody>
+              <% example.assets.forEach(([k, v]) => { %><tr><th scope="row"><%= k %></th><td><%= v %></td></tr><% }) %>
+              <tr class="pp-total"><th scope="row">Total assets</th><td><%= example.totalAssets %></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pp-table-wrap">
+          <table class="pp-table">
+            <thead><tr><th scope="col">What you owe</th><th scope="col">Balance</th></tr></thead>
+            <tbody>
+              <% example.debts.forEach(([k, v]) => { %><tr><th scope="row"><%= k %></th><td><%= v %></td></tr><% }) %>
+              <tr class="pp-total"><th scope="row">Total debts</th><td><%= example.totalDebts %></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Net worth: <%= example.totalAssets %> − <%= example.totalDebts %> = <strong><%= example.netWorth %></strong>. Without super it is <%= example.outsideSuper %>. These are made-up figures.</p>
+
+        <h2 class="pp-h2">4. Track it the same way each time</h2>
+        <p>Work it out on the same day each month or quarter, using the same rules. Keep two figures: your total net worth, and your net worth outside super, which shows the wealth you can use before retirement. The trend over a year tells you more than any single month.</p>
+
+        <h2 class="pp-h2">Is my net worth on track for my age?</h2>
+        <p>It depends on your income, where you live and whether you own a home, so a single number for your age can mislead. The free <a class="pp-link pp-underline" href="/score">HelloMaal Score</a> looks at your net worth together with your savings, debts and super, and compares your super with the retirement benchmarks for your age. It takes about two minutes, with no bank login.</p>
+        <p class="pp-small">Next: <a class="pp-link pp-underline" href="/guides/pay-off-hecs-or-invest">should I pay off HECS early or invest?</a></p>
+      </div>
+    </article>
+
+    <%- include('../partials/hm-closing', { id: 'g-close' }) %>
+  </main>
+
+  <%- include('../partials/hm-footer') %>
+</body>
+</html>

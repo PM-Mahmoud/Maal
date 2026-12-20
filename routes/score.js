@@ -14,6 +14,7 @@ const { computeQuickScore } = require('../lib/quick-score');
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendScoreReport } = require('../services/email');
 const gate = require('../lib/waitlist-gate');
+const guides = require('../lib/guides');
 const { newConfirmToken, confirmUrl } = require('../lib/waitlist-confirm');
 const { authLimiter, publicEmailLimiter } = require('../lib/rate-limiters');
 const { createRecipientThrottle } = require('../lib/recipient-throttle');
@@ -32,6 +33,10 @@ router.get('/', (req, res) => {
   res.render('score', { layout: false,
     // Event tablet mode: no site nav, touch-sized, resets between people.
     kiosk: req.query.kiosk === '1',
+    // Benchmarks and FAQ under the intro (lib/guides.js).
+    asfa: guides.ASFA_STANDARD,
+    faq: guides.SCORE_FAQ,
+    faqJsonLd: guides.faqJsonLd(guides.SCORE_FAQ),
     result: null,
     formData: null,
     error: null,
