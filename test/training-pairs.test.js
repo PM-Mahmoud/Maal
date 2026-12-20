@@ -90,6 +90,28 @@ test('exportLine writes chat messages with no member id', () => {
   assert.ok(!JSON.stringify(line).includes('42'));
 });
 
+test('extraLines takes only pairs a named person approved', () => {
+  const pair = (meta = {}, messages = [{ role: 'user', content: 'Q?' }, { role: 'assistant', content: 'A.' }]) =>
+    JSON.stringify({ messages, meta: { drafter: 'silvia', review: 'approved', approvedBy: 'Reviewer', month: '2026-12', validFor: '2026-27', note: 'private', ...meta } });
+  const [line, ...rest] = rules.extraLines(pair() + '\n\n', []).lines.map((l) => JSON.parse(l));
+  assert.equal(rest.length, 0);
+  assert.deepEqual(line, {
+    messages: [{ role: 'user', content: 'Q?' }, { role: 'assistant', content: 'A.' }],
+    meta: { drafter: 'silvia', checker: null, month: '2026-12', review: 'approved', validFor: '2026-27' },
+  });
+  assert.deepEqual(rules.extraLines('', []), { lines: [], total: 0 });
+  assert.equal(rules.extraLines(pair(), ['groq/']).lines.length, 0);
+  assert.equal(rules.extraLines(pair(), ['groq/']).total, 1);
+  assert.equal(rules.extraLines(pair(), ['groq/', 'silvia']).lines.length, 1);
+  const bad = [
+    pair({ review: 'pending' }), pair({ approvedBy: '' }), pair({ approvedBy: ' ' }), pair({ approvedBy: true }), pair({ checker: { a: 1 } }), pair({ drafter: undefined }), 'not json', 'null',
+    pair({}, [{ role: 'user', content: 'Q?' }]),
+    pair({}, [{ role: 'user', content: 'Q?' }, { role: 'assistant', content: ' ' }]),
+    pair({}, [{ role: 'system', content: 'x' }, { role: 'assistant', content: 'A.' }]),
+  ];
+  for (const b of bad) assert.throws(() => rules.extraLines(pair() + '\n' + b, []), /extra pair on line 2/, b);
+});
+
 test('buildPair removes the member name, contact details, account numbers and amounts', () => {
   const p = service.buildPair({
     userName: 'Jane Citizen',
