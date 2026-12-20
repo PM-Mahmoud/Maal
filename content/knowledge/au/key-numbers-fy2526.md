@@ -143,11 +143,13 @@ From preservation age: can access super tax-free once retired (or via transition
 - **Assets test — full pension** (homeowner): Single $314,000 / Couple $470,000
 - **Income test — full pension**: Single $212/fortnight / Couple $372/fortnight combined
 
-## ASFA Comfortable Retirement Standard (2025)
+## ASFA Comfortable Retirement Standard (lump sums revised February 2026)
 
-- **Single**: $595,000 superannuation balance at retirement
-- **Couple**: $690,000 superannuation balance at retirement
-- Assumes homeownership, takes account income + part Age Pension
+- **Single**: $630,000 superannuation balance needed at 67
+- **Couple**: $730,000 superannuation balance needed at 67
+- Assumes homeownership, takes account income + part Age Pension, savings drawn down by 92
+- Earlier figures ($595,000 single / $690,000 couple) are out of date
+- Source: superannuation.asn.au/consumers/retirement-standard (read 21 Dec 2026)
 
 ## Franking Credits
 

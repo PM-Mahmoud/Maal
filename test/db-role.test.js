@@ -112,8 +112,31 @@ test('applyGrants does nothing without DB_APP_ROLE and refuses a missing role', 
 
   ran.length = 0;
   assert.deepEqual(await dbRole.applyGrants(client(true), { env: { DB_APP_ROLE: 'maal_app' }, log() {} }), { applied: true });
-  assert.deepEqual(ran.slice(1), dbRole.grantStatements('maal_app'));
+  const grants = dbRole.grantStatements('maal_app');
+  assert.deepEqual(ran.slice(1, 1 + grants.length), grants);
   await assert.rejects(() => dbRole.applyGrants(client(true), { env: { DB_APP_ROLE: 'bad name' }, log() {} }), /plain lower-case/);
+});
+
+test('applyGrants takes direct writes on erasure_log away from the app role when the table exists', async () => {
+  const run = async (present) => {
+    const ran = [];
+    const client = {
+      query: async (sql, params) => {
+        ran.push(sql);
+        if (/FROM pg_roles/.test(sql)) return { rows: [{}] };
+        if (/FROM pg_tables/.test(sql)) return { rows: present.map((tablename) => ({ tablename })) };
+        return { rows: [] };
+      },
+    };
+    await dbRole.applyGrants(client, { env: { DB_APP_ROLE: 'maal_app' }, log() {} });
+    return ran;
+  };
+  const withLog = await run(['erasure_log']);
+  const revoke = 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE erasure_log FROM "maal_app"';
+  assert.equal(withLog[withLog.length - 1], revoke, 'the revoke runs after the blanket table grant');
+  assert.ok(withLog.indexOf(revoke) > withLog.findIndex((sql) => /GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES/.test(sql)));
+  assert.ok(!(await run([])).some((sql) => /erasure_log/.test(sql)), 'a database without the table is left alone');
+  assert.deepEqual(dbRole.ownerWriteOnlyStatements('maal_app', ['erasure_log', 'users']), [revoke], 'only listed tables');
 });
 
 test('inspectRole reports every extra power in plain words', async () => {

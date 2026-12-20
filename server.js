@@ -161,35 +161,7 @@ app.get('/internal/health', async (req, res) => {
   res.json({
     status: 'healthy',
     db: true,
-    integrations: {
-      bankfeedA: require('./services/bankfeed-a').isConfigured(),
-      bankfeedB: require('./services/bankfeed-b').isConfigured(),
-      advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.AI_API_KEY || '').trim()),
-      azure: !!((process.env.AZURE_OPENAI_API_KEY || '').trim() && (process.env.AZURE_OPENAI_ENDPOINT || '').trim() && (process.env.AZURE_OPENAI_DEPLOYMENT || '').trim()),
-      stripe: !!(process.env.STRIPE_SECRET_KEY || '').trim(),
-      // Stripe Checkout ALSO needs these two. Without BASE_URL the checkout
-      // route cannot build redirect URLs and every upgrade fails with a generic
-      // error, which is invisible from the outside — hence surfacing it here.
-      stripeWebhook: !!(process.env.STRIPE_WEBHOOK_SECRET || '').trim(),
-      baseUrl: !!(process.env.BASE_URL || '').trim(),
-      email: !!(process.env.RESEND_API_KEY || '').trim(),
-      // Sending needs a verified-domain EMAIL_FROM too. Without it Resend falls
-      // back to its sandbox sender, which only delivers to the Resend account
-      // owner — so verification/feedback/report emails silently never arrive.
-      emailFrom: !!(process.env.EMAIL_FROM || '').trim(),
-      isaacus: !!(process.env.ISAACUS_API_KEY || '').trim(),
-      // When false, Vault stores file bytes in Postgres (bytea), which counts
-      // against Neon's transfer allowance. Set the STORAGE_* vars (Cloudflare R2)
-      // to move bytes to object storage.
-      objectStorage: require('./services/storage').isConfigured(),
-      // HEL-311: false with objectStorage true means production Vault uploads are refused.
-      vaultEncryption: require('./services/vault-crypto').isConfigured(),
-      verifier: require('./services/gateway').hasRole('verifier'),
-      // True while Claude is skipped because its spend limit or credit balance ran out.
-      anthropicPaused: require('./services/gateway').anthropicPaused(),
-      exa: !!(process.env.EXA_API_KEY || '').trim(),
-      financialdatasets: !!(process.env.FINANCIAL_DATASETS_API_KEY || '').trim(),
-    },
+    integrations: require('./lib/integration-status').integrationStatus(),
   });
 });
 

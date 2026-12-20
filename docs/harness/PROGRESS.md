@@ -17,6 +17,8 @@ this file is the short view agents read before they start.
 - HEL-195: logos. Server half (logo.dev proxy, shared cache, `/api/v1/logos`) in a loop PR awaiting Mahmoud; screen half in a child issue
 - HEL-319: SSH and DigitalOcean account hardening checklist in the migration runbook (loop PR, awaiting Mahmoud)
 
+- HEL-283: app on a least-privilege database role. Code was already in main; follow-up PR closes the erasure_log write gap and rewrites the DEPLOY.md runbook. Waiting on Mahmoud to create the `maal_app` role in Neon and set the host variables (before or at the DigitalOcean move)
+
 ## Blocked
 
 _none_

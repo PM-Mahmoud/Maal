@@ -122,6 +122,17 @@ test('couple ASFA target is higher than single', () => {
   assert.ok(couple.asfaTarget > single.asfaTarget);
 });
 
+test('ASFA comfortable targets are the February 2026 lump sums, read from the reviewed constants', () => {
+  // ASFA Retirement Standard: $630,000 single / $730,000 couple needed at 67.
+  const { getConstants } = require('../lib/au-constants');
+  assert.deepStrictEqual(getConstants().asfa, { comfortableSingle: 630000, comfortableCouple: 730000 });
+  const single = superProjection({ currentBalance: 0, salary: 80000, age: 30, retirementAge: 67 });
+  const couple = superProjection({ currentBalance: 0, salary: 80000, age: 30, retirementAge: 67, maritalStatus: 'couple' });
+  assert.strictEqual(single.asfaTarget, 630000);
+  assert.strictEqual(couple.asfaTarget, 730000);
+  assert.strictEqual(single.asfaGap, 630000 - single.projectedBalance);
+});
+
 test('extra voluntary contributions increase projected balance', () => {
   const base = superProjection({ currentBalance: 50000, salary: 100000, age: 35, retirementAge: 67 });
   const withExtra = superProjection({ currentBalance: 50000, salary: 100000, age: 35, retirementAge: 67, extraAnnual: 5000 });
