@@ -15,7 +15,8 @@ node migrate.js
 node migrate.js
 node scripts/ci-verify-knowledge-schema.js
 
-for suite in integrity-db collaboration-db stripe-events-db security-events-db \
+# admin-metrics-db reads the migrated schema, so it runs before the suites that reset it.
+for suite in admin-metrics-db integrity-db collaboration-db stripe-events-db security-events-db \
              account-security-db db-role-db session-store-db; do
   echo "::group::npm run test:$suite"
   npm run --silent "test:$suite"
