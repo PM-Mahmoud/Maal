@@ -964,7 +964,10 @@ app.use('*', (req, res, next) => {
   }
   if (fs.existsSync(reactIndex)) {
     if (kind === 'spa-404') res.status(404);
-    res.type('html').send(appUrls.withSectionsMeta(fs.readFileSync(reactIndex, 'utf8'), res.locals.appSections));
+    // The homepage gets the same crawler text and tags as server.js (lib/seo.js).
+    const shell = fs.readFileSync(reactIndex, 'utf8');
+    const html = req.originalUrl.split('?')[0] === '/' ? require('../lib/seo').withHomeMeta(shell) : shell;
+    res.type('html').send(appUrls.withSectionsMeta(html, res.locals.appSections));
   } else {
     res.status(404).send('404 - React build not found. Run: cd client && npm run build');
   }

@@ -147,28 +147,50 @@ npm run db:role-check
 
 The web service also logs one `[db-role]` warning at start-up in production while the app role can change the schema.
 
-**Set-up, once per environment.** Do it in a quiet period; step 4 restarts the app.
+**Set-up, once per environment.** Do it in a quiet period; step 5 restarts the app.
 
-1. Create the app role **with SQL**, in the Neon SQL editor, signed in as the owner. Neon gives roles made in its console or API administrator membership (`neon_superuser`); a role made with SQL starts with no extra powers.
+1. Make a long random password on your own computer, for example
+   `openssl rand -base64 33 | tr -d '/+='`, and save it in the password manager
+   as "Neon maal_app". Don't paste it in a chat, a ticket or a file in the repo.
+2. Create the app role **with SQL**, in the Neon SQL editor, on the production
+   branch and database, signed in as the owner. Neon gives roles made in its
+   console or API administrator membership (`neon_superuser`); a role made with
+   SQL starts with no extra powers.
 
    ```sql
-   CREATE ROLE maal_app LOGIN PASSWORD '<a long random password>';
+   CREATE ROLE maal_app LOGIN PASSWORD '<the password from step 1>';
    ```
 
-   Its connection string is the owner's string with the user name and password swapped. Keep the password in the password manager, not in a file or a chat.
-2. On the host, on the migration step only: set `MIGRATION_DATABASE_URL` to the **current** (owner) connection string and `DB_APP_ROLE` to the new role's name.
-3. Deploy once. The migration step grants the app role row access to every table and to tables created later.
-4. Change `DATABASE_URL` on the web service, worker and scheduled jobs to the **app role's** connection string, and deploy.
-5. Run `npm run db:role-check` against the new `DATABASE_URL`. It should print `OK`. Sign in and load the dashboard.
+   Its connection string is the owner's string with the user name and password
+   swapped (keep the same host, including `-pooler` if the owner string has it,
+   and the same `?sslmode=...`).
+3. On the host, add two variables and leave `DATABASE_URL` as it is for now:
+   - `MIGRATION_DATABASE_URL` = the **current** (owner) connection string
+   - `DB_APP_ROLE` = `maal_app`
 
-**Rollback:** set `DATABASE_URL` back to the owner connection string and deploy. Nothing else changes.
+   On Render, migrations run inside every service's build, so add both to the
+   web service, the import worker and both backup crons. On DigitalOcean they
+   go on the `migrate` pre-deploy job only (`.do/app.yaml`).
+4. Deploy once and check the build log shows `App role privileges applied.`
+   That step grants the app role row access to every table, and to tables that
+   later migrations create.
+5. Change `DATABASE_URL` on the web service, worker and crons to the **app
+   role's** connection string, and deploy.
+6. Check: the start-up log no longer has a `[db-role]` warning; `npm run
+   db:role-check` in the host shell prints `OK`; `/health` is healthy; sign in
+   and load the dashboard.
+
+**Rollback:** set `DATABASE_URL` back to the owner connection string and deploy.
+Nothing else changes. To remove the role later, as the owner:
+`REASSIGN OWNED BY maal_app TO <owner>; DROP OWNED BY maal_app; DROP ROLE maal_app;`
 
 Notes:
 
 - Every migration must still run as the owner. A table created by any other role would not be covered by the default grants.
 - The app role cannot write the `_migrations` ledger.
+- The app role can read `erasure_log` but not write it. Only `hellomaal_begin_erasure()` adds a row, so the erasure switch for the protected audit tables is a real privilege boundary once the app is on its own role.
 - `BACKUP_RESTORE_DATABASE_URL` points at the separate restore target and is unchanged.
-- On Render, where migrations run inside each service's build, set `MIGRATION_DATABASE_URL` and `DB_APP_ROLE` on every service.
+- Moving hosts (Render to DigitalOcean): copy the app role's `DATABASE_URL` and the owner's `MIGRATION_DATABASE_URL` as they are. The role lives in Neon, not on the host, so nothing in the database changes.
 
 ## Local development
 

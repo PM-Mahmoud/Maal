@@ -8,7 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { computeQuickScore, sanitiseInputs, scoreBand } = require('../lib/quick-score');
+const { computeQuickScore, sanitiseInputs, scoreBand, superTargetForAge, ASFA_ON_TRACK, ASFA_ON_TRACK_SOURCE } = require('../lib/quick-score');
 
 let passed = 0;
 let failed = 0;
@@ -23,20 +23,45 @@ const DEFAULTS = { age: 35, income: 95000, assets: 250000, debts: 80000, superBa
 
 test('default answers: worked example', () => {
   // savings: 170k / (95k × 35/5 = 665k) = 25.6 · debt: 1 − 80/250 = 68
-  // super: 90k / 175k (ASFA @35) = 51.4 · trajectory: 250k / 285k = 87.7 · protection 55
-  // total = 6.39 + 17 + 10.29 + 13.16 + 8.25 = 55.08 → 55
+  // super: 90k / 119k (on track for ASFA comfortable @35) = 75.6 · trajectory: 250k / 285k = 87.7 · protection 55
+  // total = 6.39 + 17 + 15.13 + 13.16 + 8.25 = 59.93 → 60
   const r = computeQuickScore(DEFAULTS);
-  assert.strictEqual(r.total, 55);
+  assert.strictEqual(r.total, 60);
   assert.strictEqual(r.band, 'Steady');
   assert.strictEqual(r.netWorth, 170000);
-  assert.deepStrictEqual(r.pillars.map((p) => p.score), [26, 68, 51, 88, 55]);
+  assert.deepStrictEqual(r.pillars.map((p) => p.score), [26, 68, 76, 88, 55]);
   assert.deepStrictEqual(r.helping, [
     'Wealth Trajectory is growing faster than your income alone would suggest.',
-    'Debt Management is well managed relative to what you own.',
+    'Superannuation is tracking well against the ASFA benchmark for your age.',
   ]);
   assert.strictEqual(r.holdingBack.length, 2);
   assert.ok(r.holdingBack[0].startsWith('Savings & Net Worth'));
   assert.strictEqual(r.nextSteps.length, 3);
+});
+
+test('super targets: ASFA on-track table scaled to the current comfortable lump sum', () => {
+  // Source shape: ASFA Research Note (Nov 2023), $65k wage, goal $595k at 67.
+  // Scaled to the reviewed constant (ASFA Feb 2026: $630k single), nearest $1,000.
+  const { getConstants } = require('../lib/au-constants');
+  const goal = getConstants().asfa.comfortableSingle;
+  assert.strictEqual(goal, 630000);
+  assert.strictEqual(ASFA_ON_TRACK_SOURCE[67], 595000);
+  for (const age of Object.keys(ASFA_ON_TRACK_SOURCE)) {
+    const expected = Math.round(ASFA_ON_TRACK_SOURCE[age] * goal / 595000 / 1000) * 1000;
+    assert.strictEqual(ASFA_ON_TRACK[age], expected, 'age ' + age);
+  }
+  assert.strictEqual(superTargetForAge(67), goal);
+  assert.strictEqual(superTargetForAge(85), goal);
+  assert.strictEqual(superTargetForAge(60), 470000);
+  assert.strictEqual(superTargetForAge(34), 109600); // 72k + 4/5 × (119k − 72k)
+  assert.strictEqual(superTargetForAge(16), 8000);
+  // Never above the goal at 67, and rising with age.
+  let prev = 0;
+  for (let a = 16; a <= 100; a++) {
+    const t = superTargetForAge(a);
+    assert.ok(t >= prev && t <= goal, 'age ' + a);
+    prev = t;
+  }
 });
 
 test('pillars are clamped to 0–100 and protection is a fixed estimate', () => {

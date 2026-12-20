@@ -371,26 +371,10 @@ async function recordLogin(userId, ip) {
   );
 }
 
-// ─── Admin ───────────────────────────────────────────────────────────────────
-
-async function getAllUsers() {
-  const result = await pool.query(
-    `SELECT u.id, u.email, u.name, u.provider, u.email_verified,
-            u.failed_attempts, u.locked_until,
-            u.last_login_at, u.last_login_ip, u.created_at,
-            p.completed_onboarding, p.profession
-     FROM users u
-     LEFT JOIN user_profiles p ON p.user_id = u.id
-     ORDER BY u.created_at DESC`
-  );
-  return result.rows;
-}
-
 module.exports = {
   ...module.exports,
   setOtp, consumeOtp, clearOtp,
   resetFailedAttempts, recordLogin,
-  getAllUsers,
 };
 
 // ─── Phone ───────────────────────────────────────────────────────────────────
