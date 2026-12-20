@@ -33,7 +33,7 @@
         <%- trialPill %>
         <h1 class="ha-h1" id="ha-title-1">Create your account</h1>
         <% if (locals.referred) { %><p class="ha-sub">A friend invited you to HelloMaal, so you can skip the waitlist.</p>
-        <% } else if (locals.gated) { %><p class="ha-sub">HelloMaal is invite-only for now. Use the email address your invite was sent to.</p>
+        <% } else if (locals.gated) { %><p class="ha-sub">HelloMaal is letting people in from the waitlist for now. Use the email address your invite was sent to.</p>
         <% } else { %><p class="ha-sub">See what you own and owe, in one place.</p><% } %>
       </div>
       <a href="/auth/google?from=signup" class="ha-google"><%- include('partials/hm-google') %>Continue with Google</a>

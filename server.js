@@ -282,6 +282,7 @@ app.locals.publicTermsUrl = publicTermsUrl();
 // Crawler files (lib/seo.js). /terms joins the sitemap once the terms are approved.
 const seo = require('./lib/seo');
 app.get('/robots.txt', (_req, res) => res.type('text/plain').send(seo.robotsTxt()));
+app.get('/llms.txt', (_req, res) => res.type('text/plain').send(seo.llmsTxt()));
 app.get('/sitemap.xml', (_req, res) => {
   res.type('application/xml').send(seo.sitemapXml({ includeTerms: !!publicTermsUrl() }));
 });
@@ -431,7 +432,7 @@ app.use('*', (req, res, next) => {
     if (kind === 'spa-404') res.status(404);
     // The homepage is the only indexable page the shell serves.
     const homeMeta = req.path === '/' && kind !== 'spa-404'
-      ? (html) => seo.withHomeMeta(html, { termsApproved: !!publicTermsUrl() })
+      ? (html) => seo.withHomeMeta(html, { termsApproved: !!publicTermsUrl(), gated: !!res.locals.waitlistGated })
       : (html) => html;
     const transform = (html) => appUrls.withSectionsMeta(
       monitoring.withMonitoringMeta(homeMeta(html), browserMonitoring), res.locals.appSections);
