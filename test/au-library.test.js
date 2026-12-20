@@ -268,3 +268,15 @@ test('exaContents sends only the addresses and keeps only successful pages', asy
   delete process.env.EXA_API_KEY;
   assert.equal((await exaContents(['https://www.ato.gov.au/a'], { fetchImpl })).size, 0, 'no key, no call');
 });
+
+test('retrieval keeps at most two passages per page, so a second topic still gets a source', () => {
+  const { diversify } = require('../lib/rag');
+  const row = (slug, i, url) => ({ article_slug: slug, id: `${slug}-${i}`, source: 'au-library', url, publisher: 'X', article_title: slug });
+  const caps = 'https://www.ato.gov.au/caps';
+  const bonus = 'https://www.servicesaustralia.gov.au/how-work-bonus-works';
+  const rows = [row('caps', 1, caps), row('caps', 2, caps), row('caps', 3, caps), row('caps', 4, caps), row('caps', 5, caps), row('bonus', 1, bonus), row('test', 1, 'https://www.servicesaustralia.gov.au/income-test')];
+  const picked = diversify(rows, 5, 2);
+  assert.deepEqual(picked.map((r) => r.id), ['caps-1', 'caps-2', 'bonus-1', 'test-1']);
+  assert.deepEqual(officialSources(picked).map((s) => s.url), [caps, bonus, 'https://www.servicesaustralia.gov.au/income-test']);
+  assert.equal(diversify(rows, 2, 2).length, 2, 'never more than topK');
+});
