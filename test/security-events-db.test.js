@@ -35,13 +35,17 @@ async function main() {
     await pool.query("INSERT INTO users (id, email) VALUES (1, 'one@example.com'), (2, 'two@example.com')");
     await migration.up(pool);
     await migration.up(pool); // safe to run twice
+    const actorMigration = require('../migrations/1767200000000_security_events_actor');
+    await actorMigration.up(pool);
+    await actorMigration.up(pool);
 
     // A known user, and a failed sign-in that knows only the email typed.
     await db.insertEvent({ userId: 1, type: 'sign_in', outcome: 'success', method: 'password', ipHash: 'h1', network: '203.0.113.x', device: 'Chrome on macOS' });
     assert.strictEqual(await db.insertEvent({ email: 'ONE@example.com', type: 'sign_in_failed', outcome: 'failure', method: 'password' }), 1);
     assert.strictEqual(await db.insertEvent({ email: 'nobody@example.com', type: 'sign_in_failed', outcome: 'failure' }), 0, 'unknown email writes nothing');
     await db.insertEvent({ userId: 2, type: 'sign_in', outcome: 'success', method: 'google' });
-    await db.insertEvent({ userId: null, type: 'admin_sign_in', outcome: 'success' });
+    await db.insertEvent({ userId: null, type: 'admin_sign_in', outcome: 'success', actor: 'admin@example.com' });
+    assert.strictEqual((await db.listAdminEvents())[0].actor, 'admin@example.com');
     assert.strictEqual(await count(), 4);
 
     // Each member sees only their own rows, newest first, without the IP hash.

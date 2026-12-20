@@ -22,6 +22,15 @@ const host = process.env.MAAL_PREVIEW_HOST;
 // React build and plain 404s for missing files.
 require('../lib/static-assets').mountStatic(app, path.join(__dirname, '..', 'public'));
 
+// Off unless APP_HOST is set. To preview the clean app.hellomaal.com addresses:
+// APP_HOST=localhost MARKETING_HOST=www.localhost node scripts/preview-static.js
+const appRoutes = require('../lib/app-routes');
+const appUrls = require('../lib/app-urls');
+const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, '..', 'public', 'app', 'route-manifest.json'));
+app.use(require('../lib/host-split').createHostSplit(process.env, {
+  sections: appUrls.sectionsFrom((routeManifest || []).map((r) => r.raw)),
+}));
+
 // Set PREVIEW_USAGE_LIMIT=1 or open a preview page with ?usage_limit=1
 // to exercise the billing prompts with deterministic 402 responses.
 const previewLimits = {
@@ -946,8 +955,6 @@ app.use((err, _req, res, _next) => {
 // dashboard), with the same 404 rules as server.js (lib/app-routes.js).
 const reactIndex = path.join(__dirname, '..', 'public', 'app', 'index.html');
 const fs = require('fs');
-const appRoutes = require('../lib/app-routes');
-const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, '..', 'public', 'app', 'route-manifest.json'));
 app.use('*', (req, res, next) => {
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
@@ -957,7 +964,7 @@ app.use('*', (req, res, next) => {
   }
   if (fs.existsSync(reactIndex)) {
     if (kind === 'spa-404') res.status(404);
-    res.sendFile(reactIndex);
+    res.type('html').send(appUrls.withSectionsMeta(fs.readFileSync(reactIndex, 'utf8'), res.locals.appSections));
   } else {
     res.status(404).send('404 - React build not found. Run: cd client && npm run build');
   }

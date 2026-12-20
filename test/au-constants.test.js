@@ -309,5 +309,154 @@ test('current prompt surfaces the legislated CGT change so the advisor cannot mi
   assert.ok(p.includes('2027-07-01'), 'prompt names the start date');
 });
 
+test('2026-27 reviewed rules carry the benchmark fixes, each with a source', () => {
+  const rules = getConstants(D).reviewedRules;
+  assert.ok(Array.isArray(rules) && rules.length >= 10, 'rules present');
+  for (const r of rules) {
+    assert.ok(r.topic && r.text && r.source, 'topic, text and source on ' + r.topic);
+    assert.ok(r.text.length < 700, 'rule stays short: ' + r.topic);
+  }
+  const all = rules.map(r => r.text).join(' ');
+  assert.ok(/worldwide income/.test(all) && /whether or not they stay an Australian tax resident/.test(all), 'HELP overseas uses worldwide income for non-residents too');
+  assert.ok(/one-third CGT discount/.test(all) && /effective 10%/.test(all), 'super fund discount is one-third (10%)');
+  assert.ok(/banned from charging exit fees since 1 July 2019/.test(all), 'super exit fees banned');
+  assert.ok(/every 3 months/.test(all), 'free credit report every 3 months');
+  assert.ok(/70 cents per hour/.test(all), 'WFH fixed rate');
+  assert.ok(/\$300 a fortnight/.test(all) && /\$11,800/.test(all), 'Work Bonus');
+  assert.ok(/\$10,000 a financial year/.test(all) && /\$30,000 over five financial years/.test(all), 'gifting limits');
+  assert.ok(/\$15,000 a financial year and \$50,000/.test(all), 'FHSS caps');
+  assert.ok(/\$540/.test(all) && /\$37,000/.test(all) && /\$40,000/.test(all), 'spouse offset');
+  assert.ok(/\$75,000/.test(all), 'GST threshold');
+});
+
+test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', () => {
+  const rule = (topic) => {
+    const r = getConstants(D).reviewedRules.find(x => x.topic === topic);
+    assert.ok(r, 'rule present: ' + topic);
+    return r.text;
+  };
+  assert.match(rule('Dying without a will in NSW'), /partner gets the WHOLE estate/);
+  assert.match(rule('Inherited home and CGT'), /does NOT lose the exemption/);
+  assert.match(rule('Rental bond disputes'), /14 days[\s\S]*paid out as the landlord claimed/);
+  assert.match(rule('Super death benefit to a non-dependant'), /IS assessable income/);
+  assert.match(rule('Youth Allowance for students'), /aged 18 to 24[\s\S]*each 1 January/);
+  assert.match(rule('Carer Allowance'), /IS income-tested[\s\S]*\$250,000/);
+  assert.match(rule('Home Equity Access Scheme'), /not a line of credit, but it can be repaid[\s\S]*3\.95%/);
+  assert.match(rule('CTP and your own injuries'), /depends on the state/);
+  assert.match(rule('Family Tax Benefit'), /on 1 July, not in March[\s\S]*does NOT stop at 5[\s\S]*never to 19/);
+  assert.match(rule('What a will covers'), /owned in one name alone passes under the will/);
+  assert.doesNotMatch(rule('Indexed Centrelink figures'), /FTB/);
+  assert.match(rule('Age Pension assets test for couples'), /added together/);
+  assert.match(rule('Paid Parental Leave'), /130 days[\s\S]*\$200\.94/);
+  assert.match(rule('Carer Allowance'), /\$162\.60[\s\S]*\$168\.90 a fortnight from 1 January 2027/);
+  assert.match(rule('Rent Assistance'), /\$223\.80/);
+  assert.match(rule('HELP debt 20% cut and death'), /20%, before indexation/);
+  assert.match(rule('Super co-contribution'), /\$49,293/);
+  assert.match(rule('Private health insurance rebate'), /24\.118%/);
+  assert.match(rule('Help to Buy'), /\$103,000[\s\S]*\$165,000/);
+  assert.match(rule('Payday loans'), /20% establishment fee plus 4%/);
+  assert.match(rule('First Home Owner Grant'), /not established ones/);
+  assert.match(rule('Electric car novated leases'), /reportable fringe benefit/);
+  // The worked example must match its own rate.
+  const car = rule('Work car expenses: cents per kilometre');
+  const cents = Number(car.match(/(\d+) cents per kilometre for 2026-27/)[1]);
+  assert.ok(car.includes('4,000 km is $' + (4000 * cents / 100).toLocaleString('en-AU')));
+});
+
+test('genuine redundancy rule reaches the advisor with 2026-27 figures (HEL-327)', () => {
+  const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Genuine redundancy payment tax: '));
+  assert.ok(line, 'rule rendered into the advisor prompt');
+  assert.match(line, /^- Genuine redundancy payment tax: Open with sympathy for the job loss, never congratulations\./, 'tone fits a job loss');
+  const base = 13598, perYear = 6801, years = 8;
+  assert.equal(base + perYear * years, 68006, 'worked example adds up');
+  assert.match(line, /\$13,598 plus \$6,801 per completed year of service \(8 years = \$68,006\)/, 'tax-free limit and example');
+  assert.match(line, /genuinely redundant[\s\S]*under Age Pension age[\s\S]*no deal to re-employ/, 'eligibility conditions');
+  assert.match(line, /no more than 32% including Medicare levy under 60, or 17% at 60 or over/, 'capped ETP rates, not marginal rates');
+  assert.match(line, /\$270,000 ETP cap/, 'ETP cap');
+  assert.match(line, /annual and long service leave is taxed separately/, 'leave is separate');
+  assert.match(line, /\[ATO: Employment termination payments/, 'source rendered');
+  assert.doesNotMatch(line, /REVIEWED FOR THE PERIOD TO/, 'current inside 2026-27');
+  const later = buildConstantsPrompt('2027-07-15').split('\n').find(l => l.startsWith('- Genuine redundancy payment tax: '));
+  assert.ok(later, 'still rendered after the year ends');
+  assert.match(later, /REVIEWED FOR THE PERIOD TO 2027-06-30/, 'flagged as old after 30 June 2027 so it is refreshed each July');
+});
+
+test('hardship early release rule reaches the advisor (HEL-326)', () => {
+  const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Early super release for severe financial hardship: '));
+  assert.ok(line, 'rule rendered into the advisor prompt');
+  assert.match(line, /Apply to the super FUND, which decides; the ATO does not handle hardship/, 'fund decides, not the ATO');
+  assert.match(line, /26 weeks in a row, still receiving it/, 'income support test');
+  assert.match(line, /\$1,000 to \$10,000 before tax in any 12 months/, 'amount limit');
+  assert.match(line, /22% including Medicare levy[\s\S]*tax-free from a taxed fund/, 'tax under and over 60');
+  assert.match(line, /39 weeks[\s\S]*no \$10,000 limit/, 'preservation age plus 39 weeks test');
+  assert.match(line, /free National Debt Helpline/, 'points to free help');
+  assert.match(line, /\[ATO: Access due to severe financial hardship/, 'source rendered');
+});
+
+test('Age Pension overseas rule reaches the advisor (HEL-325)', () => {
+  const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Age Pension overseas: '));
+  assert.ok(line, 'rule rendered into the advisor prompt');
+  assert.match(line, /keeps being paid[\s\S]*for any length of trip/, 'pension continues overseas');
+  assert.match(line, /does NOT stop after 6 weeks/, 'corrects the benchmark error');
+  assert.match(line, /From 12 weeks the Pension Supplement stops \(since 20 September 2026/, '12-week point');
+  assert.match(line, /From 26 weeks[\s\S]*working life residence[\s\S]*35 years/, '26-week point');
+  assert.match(line, /Each loss starts at its point, not on departure: never say both supplements are lost for the whole trip/, 'losses timed from 6 and 12 weeks (HEL-334)');
+  assert.match(line, /\[Services Australia: When you leave Australia/, 'source rendered');
+});
+
+test('HELP rules for two jobs, voluntary repayments and borrowing power reach the advisor (HEL-328)', () => {
+  const prompt = buildConstantsPrompt(D).split('\n');
+  const line = (topic) => {
+    const l = prompt.find(x => x.startsWith('- ' + topic + ': '));
+    assert.ok(l, 'rule rendered into the advisor prompt: ' + topic);
+    return l;
+  };
+  // Two jobs: figures must agree with the 2026-27 HELP constants.
+  const h = getConstants(D).hecs;
+  const owed = Math.round(h.band1Rate * (80000 - h.minThreshold));
+  assert.equal(owed, 1571, 'combined $80,000 owes about $1,571');
+  const weekly = Math.round(h.minThreshold / 52);
+  const weeklyNoTft = Math.round((h.minThreshold - 18200) / 52);
+  const jobs = line('HELP with two jobs');
+  assert.ok(jobs.includes('$' + weekly.toLocaleString('en-AU') + ' a week where the tax-free threshold is claimed'), 'withholding level with tax-free threshold');
+  assert.ok(jobs.includes('$' + weeklyNoTft + ' a week where it is not'), 'withholding level without tax-free threshold');
+  assert.ok(Math.round(40000 / 52) < weeklyNoTft, 'each $40,000 job is below both withholding levels');
+  assert.ok(jobs.includes('owes about $' + owed.toLocaleString('en-AU')), 'tax-time amount matches the constants');
+  assert.match(jobs, /combined repayment income[\s\S]*bill at tax time[\s\S]*answer "yes"/, 'opens with yes: a bill is likely');
+  const vol = line('Voluntary HELP repayments');
+  assert.match(vol, /^- Voluntary HELP repayments: Answer "no": there is no discount or bonus/, 'opens with no');
+  assert.match(vol, /before 1 June lowers the balance that is indexed on 1 June/, 'benefit is less indexation');
+  assert.match(vol, /does not replace or reduce the compulsory repayment/, 'compulsory repayment still applies');
+  const home = line('HELP debt and home loan borrowing power');
+  assert.match(home, /Answer "yes, mainly through your repayment"/, 'opens with the repayment effect');
+  assert.match(home, /depends on income, not the size of the balance/, 'balance is not the main driver');
+  assert.match(home, /repaid within about 12 months/, 'APRA near-term exclusion');
+  assert.match(home, /\[APRA: Clarifying the treatment of HELP debt/, 'source rendered');
+});
+
+test('a rule past its figuresUntil date says its amounts are old', () => {
+  const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+  const old = /REVIEWED FOR THE PERIOD TO/;
+  assert.ok(!old.test(line('2027-03-19', 'Rent Assistance')), 'last day still current');
+  assert.ok(/REVIEWED FOR THE PERIOD TO 2027-03-19/.test(line('2027-03-20', 'Rent Assistance')), 'next day flagged');
+  assert.ok(!old.test(line('2027-03-20', 'Carer Allowance')), 'others unaffected');
+  // 11:30 pm on 19 March in Sydney (UTC+11) is current; half an hour later it is not.
+  assert.ok(!old.test(line(new Date('2027-03-19T12:30:00Z'), 'Rent Assistance')));
+  assert.ok(old.test(line(new Date('2027-03-19T13:00:00Z'), 'Rent Assistance')));
+  // No reviewed set for the new financial year yet: every 2026-27 rule is flagged.
+  if (!CONSTANT_SETS['2027-28']) assert.ok(/PERIOD TO 2027-06-30/.test(line('2027-07-01', 'Paid Parental Leave')));
+  for (const r of getConstants(D).reviewedRules) {
+    if (r.figuresUntil) assert.match(r.figuresUntil, /^\d{4}-\d{2}-\d{2}$/, r.topic);
+  }
+});
+
+test('prompt renders the reviewed rules with their sources', () => {
+  const p = buildConstantsPrompt(D);
+  assert.ok(p.includes('Reviewed rules (same authority as the figures above):'), 'heading present');
+  assert.ok(p.includes('- Work Bonus (Age Pension): '), 'rule rendered');
+  assert.ok(p.includes('[ATO: Fixed rate method'), 'source rendered');
+  assert.ok(!buildConstantsPrompt('2026-06-15').includes('Reviewed rules'), '2025-26 set has none');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -19,7 +19,10 @@
           try { p = localStorage.getItem('maal-theme'); } catch (e) {}
           var dark = p === 'dark' || (p !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var el = document.documentElement;
-          var inApp = location.pathname === '/app' || location.pathname.startsWith('/app/');
+          // On app.hellomaal.com app pages have no /app prefix (src/lib/app-url.ts).
+          var clean = document.querySelector('meta[name="hm-app-sections"]');
+          var first = location.pathname.split('/')[1].toLowerCase();
+          var inApp = first === 'app' || (!!clean && (!first || clean.content.split(' ').indexOf(first) !== -1));
           el.toggleAttribute('data-app-page', inApp);
           if (inApp) {
             document.querySelector('meta[name="theme-color"]').content = dark ? '#050505' : '#F8F9F6';

@@ -19,54 +19,6 @@ function handlersFor(router, method, routePath) {
   return layer.route.stack.map((s) => s.handle);
 }
 
-test('admin Basic and form sign-in share a budget without limiting session access', async (t) => {
-  const previousPassword = process.env.ADMIN_PASSWORD;
-  const password = 'local-test-admin';
-  process.env.ADMIN_PASSWORD = password;
-  t.after(() => {
-    if (previousPassword === undefined) delete process.env.ADMIN_PASSWORD;
-    else process.env.ADMIN_PASSWORD = previousPassword;
-  });
-  t.mock.method(require('../lib/security-events'), 'record', () => {});
-  const listAlerts = t.mock.method(require('../db/operational-resilience'), 'listOpenAlerts', async () => []);
-
-  const app = express();
-  app.use(express.urlencoded({ extended: false }));
-  app.use(session({ secret: 'local-test-session', resave: false, saveUninitialized: false }));
-  app.use(require('../routes/admin'));
-  const server = await new Promise(resolve => {
-    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
-  });
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  const url = `http://127.0.0.1:${server.address().port}`;
-  const basic = pass => fetch(`${url}/admin/operations`, {
-    headers: { Authorization: `Basic ${Buffer.from(`admin:${pass}`).toString('base64')}` },
-  });
-  const form = pass => fetch(`${url}/admin/login`, {
-    method: 'POST', body: new URLSearchParams({ password: pass }), redirect: 'manual',
-  });
-
-  const signedIn = await basic(password);
-  assert.deepEqual(await signedIn.json(), { alerts: [] });
-  const cookie = signedIn.headers.get('set-cookie').split(';')[0];
-  for (let attempt = 0; attempt < 4; attempt++) {
-    assert.equal((await form('incorrect')).headers.get('location'), '/admin?error=1');
-  }
-  for (let attempt = 0; attempt < 5; attempt++) {
-    assert.match(await (await basic('incorrect')).text(), /action="\/admin\/login"/);
-  }
-  for (const response of [await basic(password), await form(password)]) {
-    assert.equal(response.status, 429);
-    assert.equal(response.headers.get('set-cookie'), null);
-  }
-  assert.equal(listAlerts.mock.callCount(), 1);
-
-  const prompt = await fetch(`${url}/admin/operations`);
-  assert.match(await prompt.text(), /action="\/admin\/login"/);
-  const existingSession = await fetch(`${url}/admin/operations`, { headers: { Cookie: cookie } });
-  assert.deepEqual(await existingSession.json(), { alerts: [] });
-});
-
 test('exports and statement imports are rate limited', () => {
   const api = require('../routes/api');
   assert.ok(handlersFor(api, 'post', '/v1/financial-export').includes(limiters.dataExportLimiter));

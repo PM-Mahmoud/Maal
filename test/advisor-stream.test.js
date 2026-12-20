@@ -44,7 +44,7 @@ memoryDb.getCustomInstructions = async () => '';
 
 const app = express();
 app.use(express.json());
-app.use((req, _res, next) => { req.session = { userId: 7 }; next(); });
+app.use((req, _res, next) => { req.session = { userId: Number(req.get('x-test-user')) || 7 }; next(); });
 app.use('/api', require('../routes/api'));
 
 let server;
@@ -95,6 +95,26 @@ test('streams stage boundaries, then a single assistant reply after the verifier
   ]);
 });
 
+test('only the memories a question needs reach the advisor prompt', async () => {
+  const getMemory = memoryDb.getMemory;
+  memoryDb.getMemory = async () => ({ content: '## Personal context\n- Starting a second job on weekends.\n- Drives own car to visit clients.\n\n## Preferences & instructions\n- Prefers dot points.', last_merged_at: null });
+  process.env.GATEWAY_MODEL_CHEAP = 'cheap';
+  let prompt = '';
+  gateway._setFetchForTests(async (_url, opts) => {
+    const { model, messages } = JSON.parse(opts.body);
+    if (messages[0].content.startsWith('You choose which saved notes')) return completion('[2]');
+    if (model === 'reasoner') { prompt = messages[0].content; return completion('Verified education.'); }
+    return completion('{"pass":true}');
+  });
+  try {
+    const events = packets(await (await ask(undefined, 'How do I claim my car on tax?')).text());
+    assert.equal(events.at(-1)[0], 'done');
+    assert.match(prompt, /Drives own car to visit clients/);
+    assert.doesNotMatch(prompt, /second job/);
+    assert.match(prompt, /<answer_style>\n- Prefers dot points\.\n<\/answer_style>/);
+  } finally { memoryDb.getMemory = getMemory; delete process.env.GATEWAY_MODEL_CHEAP; }
+});
+
 test('a revision emits its own step and never exposes the original draft', async () => {
   let drafts = 0;
   gateway._setFetchForTests(async (_url, opts) => {
@@ -110,6 +130,23 @@ test('a revision emits its own step and never exposes the original draft', async
     ['final', { reply: 'The corrected answer.', widgets: [], followUps: [], citations: [] }],
     ['done', {}],
   ]);
+});
+
+test('a rewrite that drops the question ends in an error, never in that text', async () => {
+  const draft = 'A will sets out who inherits your estate and names an executor and a guardian for young children. Without one, state intestacy rules decide, and a court appoints someone to manage everything. Superannuation usually follows your nomination, while jointly held property passes to the surviving owner. Review the document after marriage, separation, divorce, buying a house or having another child.';
+  let calls = 0;
+  gateway._setFetchForTests(async (_url, opts) => {
+    if (JSON.parse(opts.body).model === 'verifier') return completion('{"pass":false,"issues":["Wrong threshold"]}');
+    return completion(++calls === 1 ? draft : "I don't have a new question from you, so I'll leave the answer as it stands.");
+  });
+  // Its own user: this file's other requests fill user 7's rate limit of 20.
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-user': '8' }, body: JSON.stringify({ message: 'Do I need a will?', history: [] }) });
+  const body = await res.text();
+  assert.equal(calls, 3);
+  assert.doesNotMatch(body, /new question from you/);
+  const events = packets(body);
+  assert.equal(events.at(-1)[0], 'error');
+  assert.ok(!events.some(([name]) => name === 'final'));
 });
 
 test('usage denial remains a 402 JSON response before any provider work', async () => {

@@ -1,10 +1,14 @@
-// routes/admin.js — Password-protected admin dashboard
-// Set ADMIN_PASSWORD in Render env vars. Default is insecure — always override.
+// routes/admin.js — admin dashboard. lib/admin-gate.js runs first (host, IP and
+// Cloudflare Access sign-in); ADMIN_PASSWORD is the second lock. Sessions are in
+// lib/admin-session.js, and every sign-in, view, export and invite is recorded.
 
 const { safeError } = require('../lib/safe-log');
 const express = require('express');
 const crypto = require('crypto');
-const { authLimiter } = require('../lib/rate-limiters');
+const { adminLoginLimiter } = require('../lib/rate-limiters');
+const { hasAdminSession, startAdminSession } = require('../lib/admin-session');
+const { requireSameOriginIntent } = require('../lib/security-headers');
+const securityEvents = require('../lib/security-events');
 
 function safeEqual(a, b) {
   if (!a || !b) return false;
@@ -16,6 +20,7 @@ function safeEqual(a, b) {
 const router = express.Router();
 const { getAllUsers } = require('../db/users');
 const { getRecentFeedback } = require('../db/feedback');
+const { listAdminEvents } = require('../db/security-events');
 
 // HTML-escape helper — prevents stored XSS in admin dashboard
 function esc(str) {
@@ -27,25 +32,28 @@ function esc(str) {
     .replace(/'/g, '&#x27;');
 }
 
+// Admin pages hold member data: never cached, indexed or framed, and no
+// outside content. Stricter than the site-wide policy in lib/security-headers.js.
+function adminHeaders(_req, res, next) {
+  res.set({
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex, nofollow',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': [
+      "default-src 'none'", `script-src 'nonce-${res.locals.cspNonce || ''}'`, "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'", "img-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
+      'report-uri /csp-report',
+    ].join(';'),
+  });
+  next();
+}
+router.use('/admin', adminHeaders);
+
+const audit = (req, type) => securityEvents.record(req, type, { actor: req.adminAccessEmail });
+
 function requireAdmin(req, res, next) {
-  const adminPass = process.env.ADMIN_PASSWORD;
-  if (!adminPass) return res.status(503).send('Admin not configured. Set ADMIN_PASSWORD env var.');
-
-  // Check session
-  if (req.session.isAdmin) return next();
-
-  // Check basic auth header (for API/programmatic access)
-  const auth = req.headers.authorization;
-  if (auth && auth.startsWith('Basic ')) {
-    // Share the form login's budget before checking any Basic credentials.
-    return authLimiter(req, res, (err) => {
-      if (err) return next(err);
-      const [, pass] = Buffer.from(auth.slice(6), 'base64').toString().split(':');
-      if (safeEqual(pass, adminPass)) { req.session.isAdmin = true; return next(); }
-      return showAdminLogin(req, res);
-    });
-  }
-
+  if (!process.env.ADMIN_PASSWORD) return res.status(503).send('Admin not configured. Set ADMIN_PASSWORD env var.');
+  if (hasAdminSession(req)) return next();
   return showAdminLogin(req, res);
 }
 
@@ -58,20 +66,52 @@ ${req.query.error ? '<div class="err">Incorrect password.</div>' : ''}
 </div></body></html>`);
 }
 
-router.post('/admin/login', authLimiter, (req, res) => {
-  const adminPass = process.env.ADMIN_PASSWORD;
-  if (safeEqual(req.body.password, adminPass)) {
-    req.session.isAdmin = true;
-    require('../lib/security-events').record(req, 'admin_sign_in');
-    return req.session.save(() => res.redirect('/admin'));
+// Tell the admins about every password attempt, so a sign-in nobody expected
+// is noticed. Never blocks the sign-in.
+function alertAdmins(req, ok) {
+  const to = String(process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim()).filter(Boolean);
+  if (!to.length) return;
+  const { device, network } = securityEvents.buildEvent(req, 'admin_sign_in');
+  const when = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'medium', timeStyle: 'short' });
+  const what = ok ? 'New sign-in to HelloMaal admin' : 'Wrong password on HelloMaal admin';
+  const lines = [
+    `Who: ${req.adminAccessEmail || 'unknown'}`, `When: ${when} (Sydney)`,
+    `Device: ${device || 'unknown'}`, `Network: ${network || 'unknown'}`,
+    "If this wasn't you, change ADMIN_PASSWORD and remove the person in Cloudflare Access.",
+  ];
+  const { sendEmail } = require('../services/email');
+  for (const address of to) {
+    Promise.resolve()
+      .then(() => sendEmail({ to: address, subject: what, text: lines.join('\n'), html: lines.map((l) => `<p>${esc(l)}</p>`).join('') }))
+      .catch((e) => console.error('[admin] Sign-in alert failed:', safeError(e)));
   }
-  require('../lib/security-events').record(req, 'admin_sign_in_failed');
-  res.redirect('/admin?error=1');
+}
+
+router.post('/admin/login', adminLoginLimiter, (req, res, next) => {
+  if (!safeEqual(req.body.password, process.env.ADMIN_PASSWORD)) {
+    audit(req, 'admin_sign_in_failed');
+    alertAdmins(req, false);
+    return res.redirect('/admin?error=1');
+  }
+  return startAdminSession(req, (err) => {
+    if (err) return next(err);
+    audit(req, 'admin_sign_in');
+    alertAdmins(req, true);
+    return res.redirect('/admin');
+  });
 });
+
+const ACTIVITY = {
+  admin_sign_in: 'Signed in', admin_sign_in_failed: 'Wrong password', admin_sign_out: 'Signed out',
+  admin_members_viewed: 'Opened the member list', admin_waitlist_viewed: 'Opened the waitlist',
+  admin_waitlist_exported: 'Exported the waitlist', admin_waitlist_invited: 'Sent waitlist invites',
+};
 
 router.get('/admin', requireAdmin, async (req, res) => {
   const users = await getAllUsers();
   const feedback = await getRecentFeedback(100).catch(() => []);
+  const activity = await listAdminEvents(50).catch(() => []);
+  audit(req, 'admin_members_viewed');
 
   const total = users.length;
   const verified = users.filter(u => u.email_verified).length;
@@ -99,6 +139,14 @@ router.get('/admin', requireAdmin, async (req, res) => {
       <td style="font-size:0.8rem;color:var(--fg-muted);white-space:nowrap">${ago(f.created_at)}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="5" style="color:var(--fg-muted)">No feedback yet.</td></tr>';
+
+  const activityRows = activity.length ? activity.map(e => `<tr>
+      <td>${e.outcome === 'failure' ? '<span class="badge danger">Failed</span>' : '<span class="badge ok">OK</span>'}</td>
+      <td>${esc(ACTIVITY[e.event_type] || e.event_type)}</td>
+      <td>${esc(e.actor) || '—'}</td>
+      <td style="font-size:0.8rem;color:var(--fg-muted)">${esc([e.device, e.network].filter(Boolean).join(' · ')) || '—'}</td>
+      <td style="font-size:0.8rem;color:var(--fg-muted);white-space:nowrap">${ago(e.created_at)}</td>
+    </tr>`).join('') : '<tr><td colspan="5" style="color:var(--fg-muted)">No admin activity yet.</td></tr>';
 
   const rows = users.map(u => {
     const isLocked = u.locked_until && new Date(u.locked_until) > new Date();
@@ -142,6 +190,12 @@ router.get('/admin', requireAdmin, async (req, res) => {
     <thead><tr><th>Type</th><th>From</th><th>Message</th><th>Page</th><th>When</th></tr></thead>
     <tbody>${feedbackRows}</tbody>
   </table></div>
+
+  <div class="section-title" style="margin-top:2.5rem">Admin activity</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Result</th><th>Action</th><th>Who</th><th>Device</th><th>When</th></tr></thead>
+    <tbody>${activityRows}</tbody>
+  </table></div>
 </div></body></html>`);
 });
 
@@ -156,6 +210,7 @@ router.get('/admin/waitlist', requireAdmin, async (req, res) => {
     waitlistDb.listWaitlist({ status, source }),
     waitlistDb.waitlistCounts(),
   ]);
+  audit(req, 'admin_waitlist_viewed');
   const flash = req.query.invited != null
     ? `<div class="flash">Invited ${esc(req.query.invited)} ${req.query.invited === '1' ? 'person' : 'people'}${Number(req.query.failed) ? ` · ${esc(req.query.failed)} email(s) failed to send (they are still marked invited)` : ''}.</div>`
     : '';
@@ -193,25 +248,29 @@ router.get('/admin/waitlist', requireAdmin, async (req, res) => {
     ${source ? `<span class="muted">source: ${esc(source)} · <a class="muted" href="/admin/waitlist${qs({ status })}">clear</a></span>` : ''}
     <span class="spacer"></span>
     <a class="btn ghost" href="/admin/waitlist.csv${qs({ status, source })}">Export CSV</a>
-    <form id="invite-form" method="POST" action="/admin/waitlist/invite" onsubmit="return confirm('Send invite emails to the selected people?')">
+    <form id="invite-form" method="POST" action="/admin/waitlist/invite">
       <button class="btn" type="submit">Invite selected</button>
     </form>
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th><input type="checkbox" aria-label="Select all waiting" onclick="document.querySelectorAll('input[name=ids]').forEach(c=>c.checked=this.checked)"></th><th>Person</th><th>Status</th><th>Source</th><th>Consent</th><th>Confirmed</th><th>Score</th><th>Joined list</th><th>Invited</th></tr></thead>
+    <thead><tr><th><input type="checkbox" aria-label="Select all waiting" id="select-all"></th><th>Person</th><th>Status</th><th>Source</th><th>Consent</th><th>Confirmed</th><th>Score</th><th>Joined list</th><th>Invited</th></tr></thead>
     <tbody>${body}</tbody>
   </table></div>
-</div></body></html>`);
+</div>
+<script nonce="${esc(res.locals.cspNonce)}">
+  document.getElementById('invite-form').addEventListener('submit', (e) => { if (!confirm('Send invite emails to the selected people?')) e.preventDefault(); });
+  document.getElementById('select-all').addEventListener('change', (e) => { document.querySelectorAll('input[name=ids]').forEach((c) => { c.checked = e.target.checked; }); });
+</script></body></html>`);
 });
 
-router.get('/admin/waitlist.csv', requireAdmin, async (req, res) => {
+router.get('/admin/waitlist.csv', requireSameOriginIntent, requireAdmin, async (req, res) => {
   const status = waitlistGate.normaliseStatus(req.query.status);
   const source = req.query.source ? waitlistGate.normaliseSource(req.query.source) : null;
   const rows = await waitlistDb.listWaitlist({ status, source });
+  audit(req, 'admin_waitlist_exported');
   const stamp = new Date().toISOString().slice(0, 10);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="maal-waitlist-${stamp}.csv"`);
-  res.setHeader('Cache-Control', 'no-store');
   res.send(waitlistGate.toCsv(rows));
 });
 
@@ -219,6 +278,7 @@ router.post('/admin/waitlist/invite', requireAdmin, async (req, res) => {
   const raw = [].concat(req.body.ids || []);
   const ids = [...new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
   const invited = await waitlistDb.markInvited(ids);
+  audit(req, 'admin_waitlist_invited');
   const { sendWaitlistInvite } = require('../services/email');
   let failed = 0;
   for (const row of invited) {
@@ -228,8 +288,11 @@ router.post('/admin/waitlist/invite', requireAdmin, async (req, res) => {
   res.redirect(`/admin/waitlist?status=invited&invited=${invited.length}&failed=${failed}`);
 });
 
-router.get('/admin/logout', (req, res) => {
-  req.session.destroy(() => res.redirect('/admin'));
+// Signs out of Cloudflare Access too, when it is in front.
+router.get('/admin/logout', requireSameOriginIntent, (req, res, next) => {
+  const onAccess = Boolean(req.adminAccessEmail);
+  if (req.session.admin) audit(req, 'admin_sign_out');
+  req.session.destroy((err) => (err ? next(err) : res.redirect(onAccess ? '/cdn-cgi/access/logout' : '/admin')));
 });
 
 router.get('/admin/operations', requireAdmin, async (_req, res) => {

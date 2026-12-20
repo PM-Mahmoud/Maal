@@ -95,7 +95,12 @@ require('./lib/static-assets').mountStatic(app, path.join(__dirname, 'public'));
 
 // app.hellomaal.com serves the app, hellomaal.com the public site (APP_HOST,
 // lib/host-split.js). Before the session so a redirect costs no query.
-app.use(require('./lib/host-split').createHostSplit());
+const appRoutes = require('./lib/app-routes');
+const appUrls = require('./lib/app-urls');
+const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, 'public', 'app', 'route-manifest.json'));
+app.use(require('./lib/host-split').createHostSplit(process.env, {
+  sections: appUrls.sectionsFrom((routeManifest || []).map((r) => r.raw)),
+}));
 
 app.use(sessionMiddleware);
 app.use(require('./lib/session-credentials'));
@@ -410,6 +415,7 @@ app.use('/api', require('./routes/invest'));
 app.use('/api', require('./routes/market-watch'));
 app.use('/api', require('./routes/forecast'));
 app.use('/api', require('./routes/equity'));
+app.use('/api', require('./routes/logos'));
 app.use('/api', require('./routes/api'));
 
 // ─── Server-side gate for the React app shell ─────────────────────────────
@@ -440,8 +446,6 @@ app.get(/^\/app(\/.*)?$/, (req, res, next) => {
 // paths get a plain 404. No manifest → the old behaviour (200), logged once.
 const reactBuild = path.join(__dirname, 'public', 'app', 'index.html');
 const fs = require('fs');
-const appRoutes = require('./lib/app-routes');
-const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, 'public', 'app', 'route-manifest.json'));
 app.use('*', (req, res, next) => {
   // Skip API, dashboard (EJS), billing, score, onboarding, admin paths
   const skip = ['/api/', '/dashboard', '/billing', '/onboarding', '/score', '/login', '/signup', '/logout', '/forgot-password', '/reset-password', '/verify-email', '/admin', '/health', '/feedback', '/internal'];
@@ -457,7 +461,8 @@ app.use('*', (req, res, next) => {
     const homeMeta = req.path === '/' && kind !== 'spa-404'
       ? (html) => seo.withHomeMeta(html, { termsApproved: !!publicTermsUrl() })
       : (html) => html;
-    const transform = (html) => monitoring.withMonitoringMeta(homeMeta(html), browserMonitoring);
+    const transform = (html) => appUrls.withSectionsMeta(
+      monitoring.withMonitoringMeta(homeMeta(html), browserMonitoring), res.locals.appSections);
     return require('./lib/security-headers').sendShell(res, reactBuild, transform);
   }
   // No client build on disk (a broken deploy): say so plainly rather than
@@ -488,6 +493,9 @@ const server = app.listen(port, () => {
   // Daily net-worth snapshots: an in-process sweep every 3 hours (production
   // only), so balance history does not depend on an external cron.
   require('./services/snapshot-scheduler').start();
+  // AU library: weekly refresh of the official pages the advisor searches, plus
+  // 1 July / 20 March / 20 September (production with embeddings only).
+  require('./services/au-library-scheduler').start();
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.
   if (process.env.NODE_ENV === 'production') {

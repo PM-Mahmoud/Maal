@@ -4,7 +4,8 @@ import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { CATEGORY_PALETTE } from "../../../../../shared/category-colours.mjs";
 import { fetchBenchmarks, RANGES, type Benchmarks, type Overview, type Range } from "./api";
 import { InvestChart, type Line } from "./InvestChart";
-import { HoldingLogo, MarketPill, Switch } from "./ui";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { MarketPill, Switch } from "./ui";
 import { aud, ago, pct, signedCents, tone } from "./format";
 
 const pal = (k: string) => (CATEGORY_PALETTE as Readonly<Record<string, readonly string[]>>)[k][0];
@@ -83,7 +84,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
                 <ul>
                   {data?.accounts.map((a) => (
                     <li key={a.key} className="iv-acct">
-                      <HoldingLogo symbol={null} name={a.name} kind="other" size={28} />
+                      <AssetLogo symbol={null} institution={a.institution} kind="other" size={28} />
                       <span className="iv-acct-main">
                         <span className="iv-acct-name">{a.name}</span>
                         <span className="iv-acct-sub">{a.manual && !a.updated_at ? "Manual" : ago(a.updated_at) || "Manual"}</span>

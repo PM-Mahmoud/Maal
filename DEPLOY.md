@@ -35,14 +35,17 @@ The build runs pending database migrations and builds the React client and its r
 | `RESEND_API_KEY` | Sends transactional email through Resend |
 | `EMAIL_FROM` | Verified sender address for signup, password reset and other transactional email |
 | `FEEDBACK_EMAIL` | Team inbox for in-app feedback and support notifications. Set this to the team feedback alias. If unset, the app saves submissions to the database and skips the notification email |
+| `LOGO_DEV_PUBLISHABLE_KEY` | Optional. logo.dev **publishable** key (`pk_`; its image service does not accept the secret `sk_` key). The server fetches each logo once, stores it in `logo_cache` and serves it from `/api/v1/logos`, so browsers never call logo.dev. Unset = no logos, screens show category icons. Leave the key's domain restriction off: requests come from the server, not a browser. Optional `LOGO_DEV_DAILY_CAP` (default 1000) caps calls per UTC day; the daily count is in `logo_api_usage` |
 | `BANKFEED_A_ENABLED`, `BANKFEED_A_BASE_URL`, `BANKFEED_A_CLIENT_ID`, `BANKFEED_A_CLIENT_SECRET` | Sandbox bank feed A. Off unless `BANKFEED_A_ENABLED` is exactly `true`. Set on both the web service and import worker. No defaults: every URL comes from env |
 | `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_AUTH_URL`, `BANKFEED_B_TOKEN_URL`, `BANKFEED_B_CLIENT_ID`, `BANKFEED_B_CLIENT_SECRET`, `BANKFEED_B_SCOPE` | Sandbox bank feed B (scope optional). Off unless `BANKFEED_B_ENABLED` is exactly `true`. Set on both the web service and import worker |
 | `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use either bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
+| `AI_UNLIMITED_EMAILS` | Optional. Comma-separated account emails with no monthly Ask HelloMaal message cap. Use is still counted, and plan, paywall, other feature limits and request rate limits don't change. Keep real emails out of the repo |
 | `TRIAL_ADVISOR_MESSAGES` | Optional. Ask HelloMaal messages a month during the 14-day free trial; default 25, never above the member allowance. Other trial limits match membership |
 | `ANTHROPIC_PAUSE_MS` | Optional. How long the gateway skips Claude after Anthropic reports that the spend limit or credit balance is used up; default 600000 (10 minutes). Answers and fact-checks go to the Azure strong deployment meanwhile, and `/internal/health` shows `anthropicPaused: true` |
 | `EXA_API_KEY` | Web grounding for research and radar when enabled |
 | `ADVISOR_ANALYTICS_PROJECT_ID` | Advisor analytics project ID (vendor named in the private Operating Manual). Unset = off. Member and conversation IDs are keyed hashes. Message and reply text are sent de-identified, and only for members who opted in to AI improvement and have no bank data (reply text is also withheld when Vault documents were used); everyone else is metadata only |
+| `ADVISOR_TRAINING_PAIRS` | Optional. `1` keeps fact-checked advisor answers from members who opted in to AI improvement (no bank data, no Vault documents) as de-identified training pairs in `advisor_training_pairs`. Unset = off. See `docs/advisor-training-data.md` |
 | `ADVISOR_ANALYTICS_ID_KEY` | Optional. Key for the hashed analytics ids; defaults to one derived from `SESSION_SECRET` (rotating either changes the ids) |
 | `NODE_OPTIONS` | `--max-old-space-size=1536` on a 2 GB instance (about 75% of RAM). Without it Node caps its heap near 1 GB whatever the plan size. `npm start` passes the same flag |
 | `MEMORY_WATCHDOG_MB` | Optional. Heap size that triggers the `[memory]` log of in-flight request paths; default 600 |
@@ -90,7 +93,12 @@ hostnames (app, apex, www) once `APP_HOST` is set; the platform's own probe
 reaches the service on its internal or `*.onrender.com` / `*.ondigitalocean.app`
 address, and uptime monitors use `/internal/health` with `HEALTH_CHECK_SECRET`.
 `/admin` moves to its own host with `ADMIN_HOST=admin.hellomaal.com` (and
-optionally `ADMIN_ALLOWED_IPS`); everywhere else it answers 404.
+optionally `ADMIN_ALLOWED_IPS`); everywhere else it answers 404. With `APP_HOST`
+set, the admin host opens `/admin` at `/` and answers 404 for everything else.
+
+App pages have no `/app` prefix on the app host: `app.hellomaal.com/goals`, and
+`app.hellomaal.com/` for Home. Old `/app/...` links redirect. The code keeps its
+internal `/app/...` paths (`lib/app-urls.js`, `client/src/lib/app-url.ts`).
 
 1. In Cloudflare, add `app.hellomaal.com` as a proxied CNAME to the app's
    `*.ondigitalocean.app` address (SSL Full (strict)), with the origin secret
@@ -323,6 +331,46 @@ After the column and index are present, run `node scripts/ingest-knowledge.js`
 with the configured embedding credentials to populate the vectors. The ingestion
 upserts existing chunks by article slug and chunk index.
 
+## AU library (official pages for the advisor)
+
+The advisor also searches a library of official Australian pages (ATO,
+Services Australia, Moneysmart, state revenue offices). The reading list is
+`lib/au-library-sources.js`; pages live in `au_library_pages` and their text in
+`knowledge_chunks` (source `au-library`). Only `*.gov.au` addresses are fetched.
+After the `au_library_pages` migration is live, on the host:
+
+```bash
+node scripts/refresh-au-library.js --dry-run   # fetch only: which pages load, nothing written
+node scripts/refresh-au-library.js             # fetch, embed changed pages, skip unchanged ones
+node scripts/refresh-au-library.js --report    # counts, and pages that failed or moved (404)
+```
+
+It needs `DATABASE_URL` and the Azure embedding variables. A full first run is
+about 300 to 500 pages and well under a dollar of embeddings; later runs only
+embed pages whose text changed. A page that returns 404 is marked `gone` and
+its chunks are removed, so check `--report` after each run and fix moved
+addresses in the reading list.
+
+The web server refreshes the library by itself in production (when the Azure
+embedding variables are set): about 10 minutes after start-up if the library is
+empty, then whenever the last check is a week old, and on 1 July, 20 March and
+20 September (Sydney time). Only one instance refreshes at a time. When a page
+behind a reviewed constant changes, the constants drift check runs against the
+library's copy and logs `[constants-audit]` lines for a person to review. Set
+`AU_LIBRARY_REFRESH=off` to stop the schedule.
+
+Many federal sites (ATO, Services Australia, Moneysmart) answer HTTP 403 to
+hosting providers' addresses, and some state pages need a browser to show
+text. The refresh reads those pages from Exa's copy instead (one batched
+`/contents` request, copies up to a week old, needs `EXA_API_KEY`). The source
+link still points at the official address. Output marks them `(copy)` and ends
+with `read N of M refused pages from Exa's copy`.
+
+When the library has no page for a question about something recent (a new
+rule, a budget measure), the advisor searches official `*.gov.au` sites through
+Exa (`EXA_API_KEY`) and labels those results as a live, unreviewed search. Set
+`ADVISOR_WEB_FALLBACK=off` to turn that off.
+
 ## Internal cron endpoints (`/internal/*`)
 
 External schedulers (not `render.yaml`) call `/internal/radar/run`,
@@ -344,8 +392,25 @@ for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
 - `/admin` can be limited to its own host and to known IPs. Set `ADMIN_HOST`
   (e.g. `admin.hellomaal.com`, a CNAME to the same service) and
   `ADMIN_ALLOWED_IPS` (comma-separated). Anything else gets 404. Both are off
-  until set, so add the DNS record and the custom domain first. Put the admin
-  host behind Cloudflare Access for a sign-in in front of the password.
+  until set, so add the DNS record and the custom domain first.
+- **`/admin` is closed in production until Cloudflare Access is set up.** It
+  answers 404 unless `CF_ACCESS_TEAM_DOMAIN` (e.g.
+  `hellomaal.cloudflareaccess.com`), `CF_ACCESS_AUD` (the application's
+  Audience tag) and `ADMIN_EMAILS` (comma-separated) are all set, so a missing
+  variable never leaves the password as the only lock. Set it up in this order:
+  1. Zero Trust → Access controls → Applications: a self-hosted application for
+     `admin.hellomaal.com` (no path), one Allow policy listing your emails, and
+     multi-factor authentication required. The `admin` DNS record must be Proxied.
+  2. Set the three variables. 3. Deploy this version.
+- The app checks the `Cf-Access-Jwt-Assertion` token on every `/admin` request
+  (`lib/cf-access.js`: signature against the team's published keys, audience,
+  issuer, expiry, email). `ADMIN_PASSWORD` is a second lock after it: use 24 or
+  more random characters. Five tries per 15 minutes; no HTTP Basic.
+- Admin sessions (`lib/admin-session.js`) belong to the person Access signed in
+  and end after 15 idle minutes or 8 hours. Sign out also ends the Access
+  session. Every sign-in, view, export and invite is recorded with the person's
+  email and shown under "Admin activity". `ADMIN_EMAILS` get an email for each
+  password attempt.
 
 ## Cross-site request protection
 

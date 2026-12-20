@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import type { LogoAssetKind } from "@/lib/logo-url.mjs";
 import { Link } from "@tanstack/react-router";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
@@ -15,6 +17,13 @@ const INV_RANGES: HomeRange[] = ["1W", "1M", "3M", "YTD", "1Y"];
  * moves per holding yet, so the table shows each holding's return since
  * purchase (value against cost), not a day's move.
  */
+const LOGO_KINDS = new Set<LogoAssetKind>(["stock", "etf", "managed_fund", "crypto", "other"]);
+/** investments.kind → AssetLogo kind; unknown kinds use the generic tile. */
+function logoKind(kind: unknown): LogoAssetKind {
+  const k = String(kind || "").toLowerCase() as LogoAssetKind;
+  return LOGO_KINDS.has(k) ? k : "other";
+}
+
 export function InvestmentsCard({
   total, snapshots, rows, loading, order,
 }: {
@@ -88,7 +97,12 @@ export function InvestmentsCard({
                   const up = (r.pct ?? 0) >= 0;
                   return (
                     <tr key={h.id}>
-                      <td>{h.ticker ? String(h.ticker).toUpperCase() : "—"}</td>
+                      <td>
+                        <span className="hp-sym">
+                          {h.ticker && <AssetLogo kind={logoKind(h.kind)} symbol={String(h.ticker).toUpperCase()} size={24} />}
+                          {h.ticker ? String(h.ticker).toUpperCase() : "—"}
+                        </span>
+                      </td>
                       <td>{h.name}</td>
                       {/* Price per unit is public; what you hold and your return are yours, so they blur. */}
                       <td className="num wide">{price === null ? "—" : audCents(price)}</td>

@@ -170,9 +170,6 @@ const usageDb = require('../db/usage');
 // get member limits; an expired trial without a paid plan is 'free' (paywall).
 const access = require('../services/access');
 const { unknownColumnMessage } = require('../lib/db-errors');
-async function effectivePlanFor(user) {
-  return (await access.forUser(user)).plan;
-}
 
 function send402(res, plan, feature, limit, used, opts) {
   const p = planLimits.normalizePlan(plan);
@@ -244,7 +241,7 @@ router.get('/v1/usage', async (req, res) => {
     // allowance is, 0–100. The number behind it stays private.
     features.advisor_messages.pct = planLimits.usagePercent(plan, 'advisor_messages', features.advisor_messages.used, advisorLimit);
     // The member Ask Maal cap is never shown: send usage but no number to show.
-    if (plan === 'member') features.advisor_messages.limit = null;
+    if (plan === 'member' || acc.unlimitedAi) features.advisor_messages.limit = null;
     // Usage resets at Sydney midnight on the 1st (planLimits.periodKey).
     const [py, pm] = period.split('-').map(Number);
     const resetsOn = pm === 12 ? `${py + 1}-01-01` : `${py}-${String(pm + 1).padStart(2, '0')}-01`;
@@ -318,12 +315,13 @@ async function advisorMessage(req, res, { stream = false } = {}) {
         return res.json({ ok: true, reply: 'Which financial event would you like me to watch? Try “Watch the next RBA rate decision for me.”', live: false });
       }
       const user = await findUserById(req.session.userId);
-      const plan = await effectivePlanFor(user);
+      const acc = await access.forUser(user);
+      const plan = acc.plan;
       const limit = planLimits.limitFor(plan, 'active_radars');
       signal?.throwIfAborted();
       // Each model call that reads a watch request counts as one advisor
       // message, so repeated watch commands can't run unmetered model calls.
-      const messageLimit = planLimits.limitFor(plan, 'advisor_messages');
+      const messageLimit = planLimits.limitForAccess(acc, 'advisor_messages');
       const meter = async () => {
         if (messageLimit <= 0) return false;
         try {
@@ -335,7 +333,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       };
       const result = await radarTool.runWatchTool({ userId: req.session.userId, prompt: watch, limit, signal, meter });
       if (result.limited) return send402(res, plan, 'active_radars', limit, limit);
-      if (result.quotaReached) return send402(res, plan, 'advisor_messages', messageLimit, messageLimit);
+      if (result.quotaReached) return send402(res, plan, 'advisor_messages', messageLimit, messageLimit, { trial: planLimits.isTrialAccess(acc) });
       return res.json({ ok: true, reply: result.reply, live: false });
     }
 
@@ -421,10 +419,15 @@ async function advisorMessage(req, res, { stream = false } = {}) {
         getSnapshots(userId, 90).catch(() => []),
         goalsDb.listGoals(userId).catch(() => []),
         // Cross-session memory + the user's custom instructions, injected into the prompt.
-        Promise.resolve().then(() => Promise.all([memoryDb.getMemory(userId), memoryDb.getCustomInstructions(userId)]))
+        // Only the memories this question needs reach the prompt.
+        Promise.resolve().then(() => Promise.all([
+          memoryDb.getMemory(userId).then(async (row) => ({ ...row, relevant: await require('../services/advisor-memory').relevantMemory(row.content, clean, { signal }) })),
+          memoryDb.getCustomInstructions(userId),
+        ]))
           .catch((e) => {
+            signal?.throwIfAborted();
             console.error('[advisor] memory/instructions load failed:', safeError(e));
-            return [{ content: '', last_merged_at: null, updated_at: null }, ''];
+            return [{ content: '', relevant: { facts: '', style: '' }, last_merged_at: null, updated_at: null }, ''];
           }),
         isaacusPromise,
       ]);
@@ -461,7 +464,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
     const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
-    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.content, customInstructions };
+    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
@@ -475,6 +478,18 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       res.end();
     } else {
       res.json({ ok: true, reply, widgets, followUps, citations, live });
+    }
+
+    // Training pairs (after the response is flushed): only fact-checked answers
+    // from members who opted in, de-identified. Off unless
+    // ADVISOR_TRAINING_PAIRS=1. Rules: lib/training-pairs.js.
+    if (rich.live) {
+      setImmediate(() => {
+        require('../services/training-pairs').collect({
+          userId, userName: user && user.name, kind: 'chat', question: message,
+          history: clean.slice(0, -1), answer: rich.reply, check: rich.check, docsCount: docs.length,
+        });
+      });
     }
 
     // Deferred memory merge (after the response is flushed, debounced) — updates
@@ -751,6 +766,8 @@ router.post('/v1/privacy/training-consent', async (req, res) => {
     const { record, listForUser } = require('../db/training-consents');
     const { summarize } = require('../lib/training-consent');
     await record(req.session.userId, { scope: 'general', granted: d.granted, source });
+    // Opting out removes the member's training pairs at once.
+    if (d.granted === false) await require('../db/training-pairs').deleteForUser(req.session.userId);
     res.json(summarize(await listForUser(req.session.userId)));
   } catch (e) {
     console.error('/api/v1/privacy/training-consent POST error:', safeError(e));

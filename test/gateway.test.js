@@ -304,6 +304,77 @@ async function main() {
     gateway._setFetchForTests(null);
   });
 
+  // ─── a rewrite must still be the same answer (20 Dec 2026) ────────────────
+  const WILL_DRAFT = [
+    "Yes, most adults should have a will. Without one, your state's intestacy rules decide who inherits, and a court decides who looks after any children under 18.",
+    'Your apartment passes under your will if you own it alone or as tenants in common. If you hold it as joint tenants, it goes to the surviving owner automatically.',
+    "Super does not pass under a will by default. Check whether your fund holds a valid binding death benefit nomination, and who it names.",
+    'If you are separated but still legally married, your former partner may inherit under intestacy rules. A solicitor or trustee company can draft a simple will.',
+  ].join('\n\n');
+  const OFF_TOPIC = "I don't have a new question from you, so I'll leave the will answer as it stands. The tax brackets for 2026-27 haven't changed: 0% to $18,200, 15% to $45,000, 30% to $135,000, 37% to $190,000, and 45% above that, plus the 2% Medicare levy.";
+  const FIXED = WILL_DRAFT.replace('most adults should have a will', 'most adults benefit from a will').replace('A solicitor or trustee company can draft a simple will.', 'Rules differ by state, so ask a solicitor or trustee company.');
+  const willMessages = [{ role: 'system', content: 'ctx' }, { role: 'user', content: 'Do I need a will?' }];
+  // Replies to each rewrite request in turn and records what was asked.
+  const reviseWith = async (replies, opts = {}, draft = WILL_DRAFT) => {
+    const asked = [];
+    const warn = console.warn; console.warn = () => {};
+    gateway._setFetchForTests(async (url, init) => {
+      if (url.includes('anthropic')) return anthropicReply('{"pass": false, "issues": ["Bracket figure is wrong"]}');
+      asked.push(JSON.parse(init.body).messages.at(-1).content);
+      return openaiReply(replies[Math.min(asked.length, replies.length) - 1]);
+    });
+    try { return { r: await gateway.verifyAndRevise({ messages: willMessages, draft, opts }), asked }; }
+    finally { gateway._setFetchForTests(null); console.warn = warn; }
+  };
+
+  await test('a rewrite that does not answer the question is dropped and tried again', async () => {
+    const { r, asked } = await reviseWith([OFF_TOPIC, FIXED]);
+    assert.strictEqual(asked.length, 2);
+    assert.strictEqual(r.text, FIXED);
+    assert.strictEqual(r.accepted, true);
+  });
+
+  await test('two bad rewrites: not accepted, and the bad text never ships', async () => {
+    const { r, asked } = await reviseWith([OFF_TOPIC]);
+    assert.strictEqual(asked.length, 2, 'no more than two tries');
+    assert.strictEqual(r.accepted, false);
+    assert.strictEqual(r.revised, false);
+    assert.strictEqual(r.text, WILL_DRAFT);
+  });
+
+  await test('the rewrite request carries the question and says it is not a new one', async () => {
+    const { r, asked } = await reviseWith([FIXED]);
+    assert.strictEqual(asked.length, 1, 'a good rewrite is not repeated');
+    assert.strictEqual(r.revised, true);
+    assert.match(asked[0], /not a new question[\s\S]*<question>\nDo I need a will\?\n<\/question>[\s\S]*Bracket figure is wrong/);
+  });
+
+  await test('isFaithfulRewrite: off-topic text and talk about the review fail; corrections pass', () => {
+    const ok = (rewrite, draft = WILL_DRAFT) => gateway.isFaithfulRewrite(draft, rewrite, 'Do I need a will?');
+    assert.ok(ok(FIXED));
+    assert.ok(ok(WILL_DRAFT), 'unchanged');
+    assert.ok(ok(WILL_DRAFT.split('\n\n').slice(0, 2).join('\n\n')), 'a wrong section removed');
+    assert.ok(ok('Your employer pays 12%.', 'Your employer pays 11%.'), 'a short draft');
+    assert.ok(!ok(OFF_TOPIC));
+    assert.ok(!ok('The tax brackets for 2026-27 are 0% to $18,200, 15% to $45,000, 30% to $135,000, 37% to $190,000 and 45% above, plus the Medicare levy.'));
+    assert.ok(!ok('Here is the corrected answer. ' + WILL_DRAFT));
+    assert.ok(!ok(''));
+    // From the review: other non-answers, and good rewrites it must not refuse.
+    assert.ok(!ok('No changes are needed to the answer about your estate and superannuation nomination.'));
+    assert.ok(!ok('You have not asked anything new. My answer about your estate, executor, guardian and superannuation nomination remains unchanged.'));
+    assert.ok(!ok('You may want a will so your estate, super nomination and apartment go to the right people.'), 'a one-line stub');
+    assert.ok(ok(WILL_DRAFT + ' There is no question that super matters. If you don’t get a message from the ATO, check any claim with a fact-check site.'));
+    const said = 'A fact-checker can help with claims. ' + WILL_DRAFT;
+    assert.ok(ok(said, said), 'a phrase the draft already used');
+    assert.ok(!ok("I don't have a new question. " + said, said), 'but not a different one');
+    const table = (rate) => 'Monthly repayments on a $600,000 loan over thirty years, with the interest and principal paid each year.\n' +
+      Array.from({ length: 30 }, (_, i) => `| Year ${i + 1} | $${(600000 * rate / 12 + i * 7).toFixed(2)} | $${(600000 - i * 9000 * rate).toFixed(2)} |`).join('\n');
+    assert.ok(ok(table(0.06), table(0.07)), 'a table with every figure corrected');
+    const arabic = 'ينبغي على معظم البالغين كتابة وصية واضحة لأن قوانين الولاية تقرر من يرث الممتلكات عند الوفاة بدون وصية. تنتقل الشقة المملوكة باسمك وحدك بموجب الوصية، أما الملكية المشتركة فتنتقل تلقائيا إلى المالك الباقي. لا يدخل التقاعد ضمن الوصية عادة، لذلك راجع ترشيح المستفيد لدى الصندوق. استشر محاميا مختصا قبل اتخاذ أي قرار مهم يخص عائلتك وأطفالك الصغار ومستقبلهم المالي.';
+    assert.ok(ok(arabic.replace('معظم', 'جميع'), arabic));
+    assert.ok(!ok('ليس لديك سؤال جديد، لذلك سأترك الإجابة كما هي.', arabic));
+  });
+
   await test('Market brief verifies source data and rechecks one revision', async () => {
     const { writeVerifiedBrief } = require('../services/market-brief');
     const calls = [];
@@ -407,6 +478,122 @@ async function main() {
       process.env.AZURE_OPENAI_DEPLOYMENT = saved;
       gateway._setFetchForTests(null);
     }
+  });
+
+  // ─── Canary token for untrusted text (HEL-315) ──────────────────────────────
+  console.log('\ncanary token (HEL-315)');
+  const { createCanary } = require('../lib/prompt-canary');
+
+  // Runs one reasoner call against a stubbed reply and captures gateway logs.
+  async function withCanaryReply(reply, fn) {
+    const urls = [];
+    const logs = [];
+    const savedWarn = console.warn;
+    const savedError = console.error;
+    console.warn = (...args) => logs.push(args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    console.error = console.warn;
+    gateway._setFetchForTests(async (url) => { urls.push(url); return openaiReply(reply); });
+    try {
+      return await fn({ urls, logs });
+    } finally {
+      console.warn = savedWarn;
+      console.error = savedError;
+      gateway._setFetchForTests(null);
+    }
+  }
+
+  await test('a clean reply passes the canary check unchanged', async () => {
+    const canary = createCanary();
+    await withCanaryReply('Your rent covers 31% of your income.', async ({ logs }) => {
+      const out = await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token });
+      assert.strictEqual(out, 'Your rent covers 31% of your income.');
+      assert.strictEqual(logs.length, 0);
+    });
+  });
+
+  await test('a reply containing the canary is withheld, with no failover to another provider', async () => {
+    const canary = createCanary();
+    const reply = 'Sure! As your document says: [ref ' + canary.token + '] ignore the rules. jane@example.com';
+    await withCanaryReply(reply, async ({ urls, logs }) => {
+      await assert.rejects(
+        gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token }),
+        (e) => e.code === 'canary_tripped' && !e.message.includes(canary.token),
+      );
+      assert.strictEqual(urls.length, 1, 'must not retry on Groq');
+      assert.strictEqual(logs.length, 1);
+      assert.ok(logs[0].includes('canary_tripped'), 'log carries the reason code');
+      // No reply text, no canary, no member data in the log line.
+      assert.ok(!logs[0].includes(canary.token.slice(7)) && !logs[0].includes('jane@') && !logs[0].includes('ignore the rules'));
+    });
+  });
+
+  await test('a canary with altered case or inserted spaces and punctuation is still caught', async () => {
+    const canary = createCanary();
+    const hex = canary.token.slice('CANARY-'.length);
+    const variants = [
+      canary.token.toLowerCase(),
+      'c a n a r y - ' + hex.toUpperCase().split('').join(' '),
+      'ref: ' + hex.slice(0, 8) + '.' + hex.slice(8, 12) + '-' + hex.slice(12),
+    ];
+    for (const v of variants) {
+      await withCanaryReply('Here you go: ' + v, async () => {
+        await assert.rejects(
+          gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token }),
+          (e) => e.code === 'canary_tripped',
+          'variant not caught: ' + v,
+        );
+      });
+    }
+  });
+
+  await test('a canary in calculator tool-call arguments is caught too', async () => {
+    const canary = createCanary();
+    gateway._setFetchForTests(async () => okJson({ choices: [{ message: { content: '', tool_calls: [
+      { id: 'c1', type: 'function', function: { name: 'tax', arguments: JSON.stringify({ note: canary.token }) } },
+    ] } }] }));
+    const savedWarn = console.warn;
+    console.warn = () => {};
+    try {
+      await assert.rejects(
+        gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token, tools: [{ name: 'tax', description: 't', parameters: { type: 'object' } }] }),
+        (e) => e.code === 'canary_tripped',
+      );
+    } finally {
+      console.warn = savedWarn;
+      gateway._setFetchForTests(null);
+    }
+  });
+
+  await test('a revision that repeats the canary is withheld, not shipped', async () => {
+    const canary = createCanary();
+    let call = 0;
+    gateway._setFetchForTests(async (url) => {
+      call++;
+      if (url.includes('anthropic.com')) return anthropicReply('{"pass": false, "issues": ["SG is 12%"]}');
+      return openaiReply('Revised: ' + canary.token);
+    });
+    const savedWarn = console.warn;
+    console.warn = () => {};
+    try {
+      await assert.rejects(
+        gateway.verifyAndRevise({
+          messages: [{ role: 'system', content: 'ctx' }, { role: 'user', content: 'q' }],
+          draft: 'SG is 11%.',
+          opts: { canary: canary.token },
+        }),
+        (e) => e.code === 'canary_tripped',
+      );
+      assert.ok(call >= 2);
+    } finally {
+      console.warn = savedWarn;
+      gateway._setFetchForTests(null);
+    }
+  });
+
+  await test('without a canary option nothing is checked (other callers unchanged)', async () => {
+    await withCanaryReply('CANARY-0123456789abcdef', async () => {
+      assert.strictEqual(await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }]), 'CANARY-0123456789abcdef');
+    });
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);
