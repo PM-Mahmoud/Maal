@@ -343,7 +343,8 @@ test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', ()
   assert.match(rule('Carer Allowance'), /IS income-tested[\s\S]*\$250,000/);
   assert.match(rule('Home Equity Access Scheme'), /not a line of credit, but it can be repaid[\s\S]*3\.95%/);
   assert.match(rule('CTP and your own injuries'), /depends on the state/);
-  assert.match(rule('Family Tax Benefit'), /on 1 July, not in March[\s\S]*does NOT stop at 5/);
+  assert.match(rule('Family Tax Benefit'), /on 1 July, not in March[\s\S]*does NOT stop at 5[\s\S]*never to 19/);
+  assert.match(rule('What a will covers'), /owned in one name alone passes under the will/);
   assert.doesNotMatch(rule('Indexed Centrelink figures'), /FTB/);
   assert.match(rule('Age Pension assets test for couples'), /added together/);
   assert.match(rule('Paid Parental Leave'), /130 days[\s\S]*\$200\.94/);

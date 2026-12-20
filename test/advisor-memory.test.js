@@ -159,11 +159,12 @@ async function main() {
       '- Prefers to understand tax implications of multiple jobs.', '- Interested in guidance on building an emergency fund.',
       '- Prefers short answers.', '- Wants the maths shown.', '- Always answer in Arabic.'].join('\n');
     const style = '- Prefers short answers.\n- Wants the maths shown.\n- Always answer in Arabic.';
-    const sent = stubChoice('[1]');
+    const sent = stubChoice('[]');
     assert.strictEqual(await pick('Should I claim the tax-free threshold at work?', memory), '- Starting a second job on weekends.\n' + style);
-    assert.ok(sent[0][1].content.includes('2. Prefers to understand tax implications'), 'still offered to the choice');
+    assert.ok(sent[0][1].content.includes('1. Prefers to understand tax implications'), 'still offered to the choice');
     stubChoice(new Error('provider down'));
-    assert.strictEqual(await pick('Should I claim the tax-free threshold at work?', memory), style);
+    assert.strictEqual(await pick('Should I claim the tax-free threshold at work?', memory), '- Starting a second job on weekends.\n' + style, 'the paired job note survives a failed choice');
+    assert.strictEqual(await pick('How do I budget?', memory), style);
   });
 
   await test('the choice is told which facts decide an answer', async () => {
@@ -245,6 +246,51 @@ async function main() {
     for (const q of ['Is Help to Buy available to me?', 'What payments are available to me?', 'I want to buy my first home, what schemes are there?', 'Help to Buy eligibility']) {
       assert.ok(await gets('Permanent resident, not a citizen.', q), q);
     }
+  });
+
+  await test('a car claim always gets the car note, and a tax withholding question the jobs', async () => {
+    const CAR = '- Drives own car to visit clients.', JOB = '- Starting a second job on weekends.';
+    const facts = async (q) => { stubChoice('[]'); return (await mem.relevantMemory(MEMORY, asks(q))).facts; };
+    for (const q of ['How do I claim my car on tax?', 'Can I deduct petrol?', 'Do I need a logbook for my car?']) assert.strictEqual(await facts(q), CAR, q);
+    for (const q of ['Should I claim the tax-free threshold at work?', 'Why would I end up with a tax bill at the end of the year?', 'Is my employer taking the right amount of tax out of my pay?', 'How much tax will I pay?']) assert.strictEqual(await facts(q), JOB, q);
+    for (const q of ["What's the difference between CTP and comprehensive car insurance? Do I need both?", 'How do I budget?', 'How do I find out if I have lost or unclaimed super?', 'Do I pay tax when I swap one crypto for another?']) assert.strictEqual(await facts(q), '', q);
+  });
+
+  await test('a how-to question leaves basic facts out unless it is about qualifying', async () => {
+    const memory = '- Is 24 and studying full time at uni.';
+    const facts = async (q) => { stubChoice('[]'); return (await mem.relevantMemory(memory, asks(q))).facts; };
+    assert.strictEqual(await facts('How do I find out if I have lost or unclaimed super?'), '');
+    assert.strictEqual(await facts('How do I report a scam?'), '');
+    assert.strictEqual(await facts('How do I check if I qualify for Youth Allowance?'), memory);
+    assert.strictEqual(await facts('Can I get Youth Allowance, and how do I check?'), memory);
+  });
+
+  await test('cases from the review: mixed notes, other wording, wrong matches, new topics', async () => {
+    const facts = async (note, q, before = []) => {
+      stubChoice(new Error('provider down'));
+      return (await mem.relevantMemory(note, [...before, ...asks(q)])).facts !== '';
+    };
+    const kept = [
+      ['- Permanent resident; wants to understand Help to Buy.', 'Can I use Help to Buy?'],
+      ['- Works two jobs and is interested in investing.', 'Should I claim the tax-free threshold?'],
+      ['- Is 24 and studying.', 'How do I find out which payments I can get?'],
+      ['- Is 61.', 'How do I check when I can access my super?'],
+      ['- Drove 4,000 kms for work.', 'Can I write off my car?'],
+      ['- Uses two vehicles for work.', 'How do I claim my car on tax?'],
+      ['- Works part time at a cafe and at a shop.', 'Is enough tax coming out of my pay?'],
+      ['- Works two jobs.', 'Should I claim the threshold from my second job?'],
+      ['## Preferences & instructions\n- Works two jobs.', 'Should I claim the tax-free threshold?'],
+    ];
+    for (const [note, q] of kept) assert.ok(await facts(note, q), note + ' / ' + q);
+    const left = [
+      ['- Drives own car to visit clients.', 'How do I make a car insurance claim?'],
+      ['- Starting a second job.', 'How much tax do I pay on a super withdrawal?'],
+      ['- Interested in investing.', 'Can I claim my car?'],
+    ];
+    for (const [note, q] of left) assert.ok(!(await facts(note, q)), note + ' / ' + q);
+    const before = [{ role: 'user', content: 'Can I get Youth Allowance?' }, { role: 'assistant', content: 'Possibly.' }];
+    assert.ok(!(await facts('- Is 24 and studying.', 'How do I find lost super?', before)), 'a new topic');
+    assert.ok(await facts('- Is 24 and studying.', 'And next year?', before), 'a short follow-up');
   });
 
   await test('a fact filed under preferences is a fact, not a writing style', async () => {

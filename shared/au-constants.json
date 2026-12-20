@@ -1106,8 +1106,13 @@
       },
       {
         "topic": "Family Tax Benefit",
-        "text": "Rates and income limits change once a year, on 1 July, not in March and September. Part A is per child: in 2026-27 up to $235.48 a fortnight under 13 and $306.46 from 13 to 15, or 16 to 19 in full-time secondary study. It reduces above family income of $69,131. Part B is per family: up to $200.34 a fortnight if the youngest is under 5, or $139.86 from 5 to 18; it does NOT stop at 5. The main earner's income must be $124,327 or less. Couples get it only until the youngest turns 13. Single parents and grandparent carers can get it to the end of the year the youngest turns 18, if in full-time secondary study from 16. At least 35% care is needed.",
+        "text": "Rates and income limits change once a year, on 1 July, not in March and September. Part A is per child: in 2026-27 up to $235.48 a fortnight under 13 and $306.46 from 13 to 15, or 16 to 19 in full-time secondary study. It reduces above family income of $69,131. Part B is per family: up to $200.34 a fortnight if the youngest is under 5, or $139.86 from 5 to 18; it does NOT stop at 5. The main earner's income must be $124,327 or less. Couples get it only until the youngest turns 13. Single parents and grandparent carers can get it to the end of the year the youngest turns 18 (never to 19), if in full-time secondary study from 16. At least 35% care is needed.",
         "source": "DSS rates list, 1 July 2026 https://www.dss.gov.au/system/files/documents/2026-05/rates-list-1-july-2026.pdf; Services Australia https://www.servicesaustralia.gov.au/family-tax-benefit"
+      },
+      {
+        "topic": "What a will covers",
+        "text": "A home owned in one name alone passes under the will, or under intestacy rules if there is none. So does a share held as tenants in common. A home held as joint tenants passes automatically to the surviving owner, whatever the will says. Do not say a home passes under a will only if it is held as tenants in common. Super does not pass under the will by default: the fund must follow a valid binding nomination, and otherwise its trustee decides, which can include paying it to the estate.",
+        "source": "State Library of NSW: Rest Assured https://sl.nsw.gov.au/find-legal-answers/rest-assured-legal-guide-wills-estates-planning-ahead-and-funerals-nsw/after; Supreme Court of NSW probate checklist"
       }
     ]
   }
