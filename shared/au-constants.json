@@ -1130,6 +1130,22 @@
         "text": "Open with sympathy for the job loss, never congratulations. 2026-27 tax-free limit: $13,598 plus $6,801 per completed year of service (8 years = $68,006). Applies only if the job is genuinely redundant, the person is under Age Pension age, and there is no deal to re-employ them. Any excess is an employment termination payment taxed at no more than 32% including Medicare levy under 60, or 17% at 60 or over, up to the $270,000 ETP cap. Unused annual and long service leave is taxed separately and is not part of the tax-free amount.",
         "source": "ATO: Employment termination payments (key super rates and thresholds) https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/employment-termination-payments; ATO: Genuine redundancy payments https://www.ato.gov.au/individuals-and-families/jobs-and-employment-types/working-as-an-employee/leaving-your-job/genuine-redundancy-payments; Income Tax Assessment Act 1997 s 83-170, 82-10",
         "figuresUntil": "2027-06-30"
+      },
+      {
+        "topic": "HELP with two jobs",
+        "text": "HELP repayments are worked out on combined repayment income from all jobs, but each employer withholds for HELP only on its own pay. Withholding starts at about $1,337 a week where the tax-free threshold is claimed and about $987 a week where it is not (2026-27). So two jobs of $40,000 each ($769 a week each) usually have no HELP withheld, yet $80,000 combined owes about $1,571, which falls due as a bill at tax time. So answer \"yes\". To avoid the bill, ask an employer to withhold extra, or set money aside.",
+        "source": "ATO Schedule 8: Statement of formulas for calculating Study and training support loans components, 2026-27 https://www.legislation.gov.au/C2026G00249/asmade/2026-04-20/text/original/epub/OEBPS/document_1/document_1.html; ATO: Study and training loan repayment thresholds and rates",
+        "figuresUntil": "2027-06-30"
+      },
+      {
+        "topic": "Voluntary HELP repayments",
+        "text": "Answer \"no\": there is no discount or bonus on a voluntary HELP repayment (the bonus ended on 1 January 2017). The benefit is that a voluntary repayment made before 1 June lowers the balance that is indexed on 1 June. It does not replace or reduce the compulsory repayment worked out on the tax return, unless the debt is paid off. Pay through the ATO (BPAY or card) using the payment reference number in myGov.",
+        "source": "Higher Education Support Act 2003 https://www.legislation.gov.au/C2004A01234/2026-10-17/2026-10-17/text/original/pdf; ATO: Voluntary repayments of study and training loans"
+      },
+      {
+        "topic": "HELP debt and home loan borrowing power",
+        "text": "Answer \"yes, mainly through your repayment\". Lenders mostly count the compulsory HELP repayment, which depends on income, not the size of the balance, as a cost that lowers the income left to service a loan. Do not say lenders take a percentage of the balance or that a bigger balance alone cuts borrowing power. APRA has said a lender may leave the repayments out when the debt is expected to be repaid within about 12 months. Policies differ by lender, so suggest asking the lender or a broker.",
+        "source": "APRA: Clarifying the treatment of HELP debt obligations, response to consultation https://www.apra.gov.au/news-and-publications/clarifying-treatment-help-debt-obligations-response-consultation"
       }
     ]
   }

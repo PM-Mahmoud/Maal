@@ -404,6 +404,36 @@ test('Age Pension overseas rule reaches the advisor (HEL-325)', () => {
   assert.match(line, /\[Services Australia: When you leave Australia/, 'source rendered');
 });
 
+test('HELP rules for two jobs, voluntary repayments and borrowing power reach the advisor (HEL-328)', () => {
+  const prompt = buildConstantsPrompt(D).split('\n');
+  const line = (topic) => {
+    const l = prompt.find(x => x.startsWith('- ' + topic + ': '));
+    assert.ok(l, 'rule rendered into the advisor prompt: ' + topic);
+    return l;
+  };
+  // Two jobs: figures must agree with the 2026-27 HELP constants.
+  const h = getConstants(D).hecs;
+  const owed = Math.round(h.band1Rate * (80000 - h.minThreshold));
+  assert.equal(owed, 1571, 'combined $80,000 owes about $1,571');
+  const weekly = Math.round(h.minThreshold / 52);
+  const weeklyNoTft = Math.round((h.minThreshold - 18200) / 52);
+  const jobs = line('HELP with two jobs');
+  assert.ok(jobs.includes('$' + weekly.toLocaleString('en-AU') + ' a week where the tax-free threshold is claimed'), 'withholding level with tax-free threshold');
+  assert.ok(jobs.includes('$' + weeklyNoTft + ' a week where it is not'), 'withholding level without tax-free threshold');
+  assert.ok(Math.round(40000 / 52) < weeklyNoTft, 'each $40,000 job is below both withholding levels');
+  assert.ok(jobs.includes('owes about $' + owed.toLocaleString('en-AU')), 'tax-time amount matches the constants');
+  assert.match(jobs, /combined repayment income[\s\S]*bill at tax time[\s\S]*answer "yes"/, 'opens with yes: a bill is likely');
+  const vol = line('Voluntary HELP repayments');
+  assert.match(vol, /^- Voluntary HELP repayments: Answer "no": there is no discount or bonus/, 'opens with no');
+  assert.match(vol, /before 1 June lowers the balance that is indexed on 1 June/, 'benefit is less indexation');
+  assert.match(vol, /does not replace or reduce the compulsory repayment/, 'compulsory repayment still applies');
+  const home = line('HELP debt and home loan borrowing power');
+  assert.match(home, /Answer "yes, mainly through your repayment"/, 'opens with the repayment effect');
+  assert.match(home, /depends on income, not the size of the balance/, 'balance is not the main driver');
+  assert.match(home, /repaid within about 12 months/, 'APRA near-term exclusion');
+  assert.match(home, /\[APRA: Clarifying the treatment of HELP debt/, 'source rendered');
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;
