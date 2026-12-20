@@ -78,8 +78,17 @@ async function main() {
 
   await test('memory comes with the rule to leave it out unless it matters', async () => {
     const p = await promptFor({}, { memory: '- Drives own car for client visits' });
-    assert.ok(p.indexOf('Use a memory only when it changes the answer') > p.indexOf('Drives own car for client visits'));
-    assert.ok(!(await promptFor({}, {})).includes('Use a memory only when'), 'no memory, no rule');
+    assert.ok(p.indexOf('Leave out every memory that changes nothing') > p.indexOf('Drives own car for client visits'));
+    assert.match(p, /conflicts with their profile, say so and ask which is right/);
+    assert.ok(!(await promptFor({}, {})).includes('Leave out every memory'), 'no memory, no rule');
+  });
+
+  await test('answer style is followed silently and kept apart from memories', async () => {
+    const p = await promptFor({}, { answerStyle: '- Prefers answers in dot points.' });
+    assert.match(p, /<answer_style>\n- Prefers answers in dot points\.\n<\/answer_style>/);
+    assert.match(p, /do not mention it or say the user told you/);
+    assert.ok(!p.includes('<memory>'));
+    assert.ok(!(await promptFor({}, {})).includes('<answer_style>'));
   });
 
   // ─── hasAdvisor ───────────────────────────────────────────────────────────

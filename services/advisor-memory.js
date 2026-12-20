@@ -147,8 +147,24 @@ const sectionKey = (heading) => heading.toLowerCase().replace(/[^a-z]+/g, ' ').t
 // implications of multiple jobs"), and every answer then repeated them. Those go
 // through the choice like any other note. "Prefers short answers" does not match.
 const TOPIC_INTEREST = /\b(?:interested in|open to|may seek|(?:prefers?|wants?|likes?|keen|would like) to (?:understand|learn|know|explore|find out))\b/i;
+// Facts that decide most questions about what a member can, should or needs to do:
+// age, citizenship, family, home, study and how they work. The choice kept
+// missing one of them (a permanent resident asking about Help to Buy), so for a
+// personal question they are always passed on and the advisor weighs them.
+const BASIC_FACT = new RegExp([
+  "\\b(?:is|am|aged?:?|turn(?:ed|s|ing)) \\d{1,3}\\b(?!\\s*(?:%|per ?cent|km|kilomet|min|hour|day|week|month))|\\b\\d{1,3}[- ]years?[- ]old\\b|\\byears? old\\b|\\bin (?:their|his|her|my) (?:early |mid[- ]?|late )?\\d0s\\b|\\bborn (?:in )?(?:\\w+ )?\\d{4}\\b|\\bretir(?:e|ed|es|ing|ement)\\b",
+  "\\b(?:citizens?|citizenship|permanent residen(?:ts?|cy)|PR since|visa(?!\\s+(?:debit|credit|card))|non-residents?|foreign residents?)\\b",
+  "\\b(?:married|wife|husband|partner|spouse|de facto|single|separated|divorced|widow(?:ed|er)?|child|children|kids?|twins|triplets|sons?|daughters?|baby|pregnant|dependants?|carer|car(?:es|ing) (?:for|full)|mother|father|mum|dad|parents?)\\b",
+  "\\b(?:rents?|renting|mortgage|home ?owner|first home buyer|own(?:s|ed)?\\b.{0,40}\\b(?:home|house|apartment|unit|flat|property))\\b",
+  "\\b(?:student|studying|self-employed|sole trader|contractor|unemployed|not working|disability|disabled)\\b",
+].join('|'), 'i');
+const ASKS_FOR_SELF = /\b(?:can|could|should|do|will|would|am|are|is|may|have|did|does) (?:i|we|my|our)\b|\b(?:i|we) (?:can|could|should|need|get|qualify|claim|have|want|plan|hope)\b|\b(?:i|we)['’](?:m|re|ve|d)\b|\b(?:to|for) (?:me|us)\b|\beligib(?:le|ility)\b|\bmy (?:situation|options|family|first home|kids|children|partner|wife|husband)\b/i;
+
+// "Preferences" may hold a fact a member or an older merge put there ("Has two
+// children"). It must reach the answer as a fact, not as a writing style.
+const STYLE_VERB = /^(?:please )?(?:prefers?|wants?|likes?|always|never|keep|use|explain|answer|show|write|speak|reply)\b/i;
 const inPreferences = (section) => sectionKey(section).startsWith('preference');
-const isPreference = (n) => inPreferences(n.section) && !TOPIC_INTEREST.test(n.text);
+const isPreference = (n) => inPreferences(n.section) && !TOPIC_INTEREST.test(n.text) && (STYLE_VERB.test(n.text) || !BASIC_FACT.test(n.text));
 const isTopic = (n) => sectionKey(n.section).startsWith('notable past discussion');
 const PLAIN_SECTIONS = new Set(['', ...MEMORY_SECTIONS.map(sectionKey)]);
 
@@ -170,20 +186,27 @@ function memoryNotes(memory) {
   return notes;
 }
 
-// The part of `memory` the advisor may use for the latest message. The member's
-// answer preferences are always kept, earlier topics never are, and the cheap
-// role picks from the rest. Never throws except on abort: if the choice cannot
-// be made in time, only the preferences are kept, because a missing memory is
-// better than one that does not belong.
+// The part of `memory` the advisor may use for the latest message, as
+// { facts, style }. `style` is how the member wants answers written and is always
+// kept. `facts` holds the basic facts when they ask about themselves, plus what
+// the cheap role picks from the other notes; earlier topics are never offered.
+// Never throws except on abort: if the choice cannot be made in time, the other
+// notes are left out, because a missing one is better than one that does not
+// belong.
 async function relevantMemory(memory, messages, { signal, timeoutMs = SELECT_TIMEOUT_MS } = {}) {
   const text = String(memory || '').trim();
-  if (!text) return '';
+  if (!text) return { facts: '', style: '' };
   const turns = (messages || []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.content);
   const question = String(turns.findLast((m) => m.role === 'user')?.content || '');
-  if (ASKS_ABOUT_MEMORY.test(question.slice(0, 2000))) return text;
+  const list = (notes) => notes.map((n) => '- ' + n.text).join('\n');
   const notes = memoryNotes(text).filter((n) => !isTopic(n));
-  const facts = notes.filter((n) => !isPreference(n));
-  const render = (picked) => notes.filter((n) => isPreference(n) || picked.has(n)).map((n) => '- ' + n.text).join('\n');
+  const style = list(notes.filter(isPreference));
+  if (ASKS_ABOUT_MEMORY.test(question.slice(0, 2000))) return { facts: text, style };
+  const personal = turns.slice(-4).some((m) => m.role === 'user' && ASKS_FOR_SELF.test(String(m.content).slice(0, 2000)));
+  const isKept = (n) => personal && BASIC_FACT.test(n.text);
+  const known = notes.filter((n) => !isPreference(n));
+  const facts = known.filter((n) => !isKept(n)); // what the cheap role chooses from
+  const render = (picked) => ({ facts: list(known.filter((n) => isKept(n) || picked.has(n))), style });
   if (!facts.length || !gateway.hasRole('cheap')) return render(new Set());
   const plain = (v) => String(v).replace(/[<>]/g, ' ');
   // Recent turns from both sides, so "Yes please" is read with the offer it answers.
@@ -204,7 +227,7 @@ async function relevantMemory(memory, messages, { signal, timeoutMs = SELECT_TIM
     return render(new Set(facts.filter((_, i) => numbers.has(i + 1))));
   } catch (e) {
     signal?.throwIfAborted();
-    console.warn('[advisor-memory] could not choose memories; using preferences only:', safeError(e));
+    console.warn('[advisor-memory] could not choose memories; leaving the optional ones out:', safeError(e));
     return render(new Set());
   } finally {
     clearTimeout(timer);

@@ -427,7 +427,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
           .catch((e) => {
             signal?.throwIfAborted();
             console.error('[advisor] memory/instructions load failed:', safeError(e));
-            return [{ content: '', relevant: '', last_merged_at: null, updated_at: null }, ''];
+            return [{ content: '', relevant: { facts: '', style: '' }, last_merged_at: null, updated_at: null }, ''];
           }),
         isaacusPromise,
       ]);
@@ -464,7 +464,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
     const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
-    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant, customInstructions };
+    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
