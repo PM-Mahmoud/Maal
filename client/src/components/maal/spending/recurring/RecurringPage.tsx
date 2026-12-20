@@ -14,6 +14,7 @@ import { usePrivacy } from "@/components/maal/home/prefs";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { LockedState, SpendingPage, SummaryTile, useAskHelloMaal } from "../ui";
 import { AddRecurringDialog, type DialogMode } from "./AddRecurringDialog";
+import { CancelGuideDialog, cancelGuideFor, type CancelGuideEntry } from "./CancelGuideDialog";
 import {
   createRecurringItem, decideDetected, deleteRecurringItem, manualRowId, markCancelled, undoCancelled, undoDecision,
   type CancelledItem, type RecurringItem,
@@ -58,6 +59,7 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
   const today = useMemo(() => new Date(), []);
   const [dialog, setDialog] = useState<DialogMode | null>(openAdd ? { mode: "add" } : null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [guideFor, setGuideFor] = useState<{ item: RecurringItem; entry: CancelGuideEntry } | null>(null);
   const [month, setMonth] = useState(() => ({ year: today.getFullYear(), month: today.getMonth() }));
 
   useEffect(() => { if (openAdd) setDialog((d) => d ?? { mode: "add" }); }, [openAdd]);
@@ -109,8 +111,18 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
       if (!key) return;
       void act(() => markCancelled(key, item, isoDay(new Date())), `${item.merchant} marked as cancelled. It no longer counts in your bills.`, () => undoCancelled(key));
     },
-    howToCancel: (item) => void ask(`How do I cancel ${item.merchant}? Give me the official steps for Australia.`),
+    // A merchant in the checked guide (HEL-312) gets its own steps and link;
+    // anything else falls back to Ask HelloMaal (HEL-191).
+    howToCancel: (item) => {
+      const entry = cancelGuideFor(item.merchant);
+      if (entry) setGuideFor({ item, entry });
+      else askHowToCancel(item);
+    },
   };
+
+  function askHowToCancel(item: RecurringItem) {
+    void ask(`How do I cancel ${item.merchant}? Give me the official steps for Australia.`);
+  }
 
   const uncancel = (key: string, merchant: string) => void act(() => undoCancelled(key), `${merchant} counts in your bills again.`);
 
@@ -139,6 +151,13 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
             setToast({ msg });
             void data.reload();
           }} />
+      )}
+
+      {guideFor && (
+        <CancelGuideDialog merchant={guideFor.item.merchant} entry={guideFor.entry} onClose={() => setGuideFor(null)}
+          onAsk={() => { const item = guideFor.item; setGuideFor(null); askHowToCancel(item); }}
+          onMarkCancelled={guideFor.item.cameBackOn || !cancelKey(guideFor.item) ? undefined
+            : () => { const item = guideFor.item; setGuideFor(null); handlers.cancel(item); }} />
       )}
 
       {toast && (

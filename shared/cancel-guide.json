@@ -1,0 +1,15 @@
+{
+  "about": "HEL-312 How to cancel guide. Each url was opened by hand on its reviewed date. Keywords are normalised (lower case, a-z0-9 and single spaces). Re-check every entry each quarter.",
+  "entries": [
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "match": ["spotify"],
+      "domains": ["spotify.com"],
+      "url": "https://support.spotify.com/au/article/cancel-premium/",
+      "steps": ["Sign in to your Spotify account page in a web browser.", "Go to Manage your plan, then choose Cancel subscription."],
+      "note": "Premium stays until your next billing date, then the account moves to the free plan.",
+      "reviewed": "2026-12-20"
+    }
+  ]
+}
