@@ -153,6 +153,24 @@ async function main() {
     assert.ok((await pick('How much tax will I pay?')).startsWith('- Starting a second job'), 'a fenced array is a clear reply');
   });
 
+  await test('an interest saved as a preference is not passed on unless it is chosen', async () => {
+    const memory = ['## Personal context', '- Starting a second job on weekends.', '## Preferences & instructions',
+      '- Prefers to understand tax implications of multiple jobs.', '- Interested in guidance on building an emergency fund.',
+      '- Prefers short answers.', '- Wants the maths shown.', '- Always answer in Arabic.'].join('\n');
+    const style = '- Prefers short answers.\n- Wants the maths shown.\n- Always answer in Arabic.';
+    const sent = stubChoice('[1]');
+    assert.strictEqual(await pick('Should I claim the tax-free threshold at work?', memory), '- Starting a second job on weekends.\n' + style);
+    assert.ok(sent[0][1].content.includes('2. Prefers to understand tax implications'), 'still offered to the choice');
+    stubChoice(new Error('provider down'));
+    assert.strictEqual(await pick('Should I claim the tax-free threshold at work?', memory), style);
+  });
+
+  await test('the choice is told which facts decide an answer', async () => {
+    const sent = stubChoice('[]');
+    await pick('Should I claim the tax-free threshold at work?');
+    assert.match(sent[0][0].content, /how many jobs or employers they have decides the tax-free threshold/);
+  });
+
   await test('a provider that stalls cannot hold up the answer', async () => {
     gateway._setFetchForTests(async () => ({ ok: false, status: 503, json: () => new Promise(() => {}), text: () => new Promise(() => {}) }));
     const started = Date.now();
