@@ -7,8 +7,8 @@
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#020109" />
-    <title>HelloMaal: Your interest-free ecosystem</title>
-    <meta name="description" content="A CFO-level advisor that reads your assets, debts, super, and income to deliver a 0–100 Financial Health Score and a personalised action plan." />
+    <title>HelloMaal: ask AI about your money, with a free financial health score</title>
+    <meta name="description" content="Australian money app. Ask questions about your own finances and get answers from your real numbers, see your net worth, super and HECS in one place, and get a free 0–100 HelloMaal Score. General information, not financial advice." />
     <!-- Self-hosted fonts (public/css/fonts.css), discovered by the preload scanner straight from the HTML. -->
     <link rel="stylesheet" href="/css/fonts.css">
     <!-- Theme before first paint (no flash). Mirrors src/lib/theme.ts: maal-theme = light | dark | system (default). -->
@@ -27,6 +27,8 @@
           if (inApp) {
             document.querySelector('meta[name="theme-color"]').content = dark ? '#050505' : '#F8F9F6';
           }
+          // JS is on: hide the homepage's crawler text (lib/home-static.js) until React replaces it.
+          el.setAttribute('data-js', '');
           el.setAttribute('data-theme', dark ? 'dark' : 'light');
           if (dark) el.classList.add('dark');
           el.style.colorScheme = dark ? 'dark' : 'light';
@@ -44,8 +46,8 @@
     <script type="speculationrules">
       {"prefetch":[{"where":{"or":[{"href_matches":"/login"},{"href_matches":"/signup"},{"href_matches":"/waitlist"},{"href_matches":"/forgot-password"},{"href_matches":"/pricing"},{"href_matches":"/about"},{"href_matches":"/security"},{"href_matches":"/contact"},{"href_matches":"/score"}]},"eagerness":"moderate"}]}
     </script>
-    <script type="module" crossorigin src="/assets/index-BuOGW7C4.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DC2AFRlX.css">
+    <script type="module" crossorigin src="/assets/index-BZqvpyoR.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BT6cdtzR.css">
   </head>
   <body>
     <div id="root"></div>
