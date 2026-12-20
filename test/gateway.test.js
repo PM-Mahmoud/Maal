@@ -304,6 +304,77 @@ async function main() {
     gateway._setFetchForTests(null);
   });
 
+  // ─── a rewrite must still be the same answer (20 Dec 2026) ────────────────
+  const WILL_DRAFT = [
+    "Yes, most adults should have a will. Without one, your state's intestacy rules decide who inherits, and a court decides who looks after any children under 18.",
+    'Your apartment passes under your will if you own it alone or as tenants in common. If you hold it as joint tenants, it goes to the surviving owner automatically.',
+    "Super does not pass under a will by default. Check whether your fund holds a valid binding death benefit nomination, and who it names.",
+    'If you are separated but still legally married, your former partner may inherit under intestacy rules. A solicitor or trustee company can draft a simple will.',
+  ].join('\n\n');
+  const OFF_TOPIC = "I don't have a new question from you, so I'll leave the will answer as it stands. The tax brackets for 2026-27 haven't changed: 0% to $18,200, 15% to $45,000, 30% to $135,000, 37% to $190,000, and 45% above that, plus the 2% Medicare levy.";
+  const FIXED = WILL_DRAFT.replace('most adults should have a will', 'most adults benefit from a will').replace('A solicitor or trustee company can draft a simple will.', 'Rules differ by state, so ask a solicitor or trustee company.');
+  const willMessages = [{ role: 'system', content: 'ctx' }, { role: 'user', content: 'Do I need a will?' }];
+  // Replies to each rewrite request in turn and records what was asked.
+  const reviseWith = async (replies, opts = {}, draft = WILL_DRAFT) => {
+    const asked = [];
+    const warn = console.warn; console.warn = () => {};
+    gateway._setFetchForTests(async (url, init) => {
+      if (url.includes('anthropic')) return anthropicReply('{"pass": false, "issues": ["Bracket figure is wrong"]}');
+      asked.push(JSON.parse(init.body).messages.at(-1).content);
+      return openaiReply(replies[Math.min(asked.length, replies.length) - 1]);
+    });
+    try { return { r: await gateway.verifyAndRevise({ messages: willMessages, draft, opts }), asked }; }
+    finally { gateway._setFetchForTests(null); console.warn = warn; }
+  };
+
+  await test('a rewrite that does not answer the question is dropped and tried again', async () => {
+    const { r, asked } = await reviseWith([OFF_TOPIC, FIXED]);
+    assert.strictEqual(asked.length, 2);
+    assert.strictEqual(r.text, FIXED);
+    assert.strictEqual(r.accepted, true);
+  });
+
+  await test('two bad rewrites: not accepted, and the bad text never ships', async () => {
+    const { r, asked } = await reviseWith([OFF_TOPIC]);
+    assert.strictEqual(asked.length, 2, 'no more than two tries');
+    assert.strictEqual(r.accepted, false);
+    assert.strictEqual(r.revised, false);
+    assert.strictEqual(r.text, WILL_DRAFT);
+  });
+
+  await test('the rewrite request carries the question and says it is not a new one', async () => {
+    const { r, asked } = await reviseWith([FIXED]);
+    assert.strictEqual(asked.length, 1, 'a good rewrite is not repeated');
+    assert.strictEqual(r.revised, true);
+    assert.match(asked[0], /not a new question[\s\S]*<question>\nDo I need a will\?\n<\/question>[\s\S]*Bracket figure is wrong/);
+  });
+
+  await test('isFaithfulRewrite: off-topic text and talk about the review fail; corrections pass', () => {
+    const ok = (rewrite, draft = WILL_DRAFT) => gateway.isFaithfulRewrite(draft, rewrite, 'Do I need a will?');
+    assert.ok(ok(FIXED));
+    assert.ok(ok(WILL_DRAFT), 'unchanged');
+    assert.ok(ok(WILL_DRAFT.split('\n\n').slice(0, 2).join('\n\n')), 'a wrong section removed');
+    assert.ok(ok('Your employer pays 12%.', 'Your employer pays 11%.'), 'a short draft');
+    assert.ok(!ok(OFF_TOPIC));
+    assert.ok(!ok('The tax brackets for 2026-27 are 0% to $18,200, 15% to $45,000, 30% to $135,000, 37% to $190,000 and 45% above, plus the Medicare levy.'));
+    assert.ok(!ok('Here is the corrected answer. ' + WILL_DRAFT));
+    assert.ok(!ok(''));
+    // From the review: other non-answers, and good rewrites it must not refuse.
+    assert.ok(!ok('No changes are needed to the answer about your estate and superannuation nomination.'));
+    assert.ok(!ok('You have not asked anything new. My answer about your estate, executor, guardian and superannuation nomination remains unchanged.'));
+    assert.ok(!ok('You may want a will so your estate, super nomination and apartment go to the right people.'), 'a one-line stub');
+    assert.ok(ok(WILL_DRAFT + ' There is no question that super matters. If you don’t get a message from the ATO, check any claim with a fact-check site.'));
+    const said = 'A fact-checker can help with claims. ' + WILL_DRAFT;
+    assert.ok(ok(said, said), 'a phrase the draft already used');
+    assert.ok(!ok("I don't have a new question. " + said, said), 'but not a different one');
+    const table = (rate) => 'Monthly repayments on a $600,000 loan over thirty years, with the interest and principal paid each year.\n' +
+      Array.from({ length: 30 }, (_, i) => `| Year ${i + 1} | $${(600000 * rate / 12 + i * 7).toFixed(2)} | $${(600000 - i * 9000 * rate).toFixed(2)} |`).join('\n');
+    assert.ok(ok(table(0.06), table(0.07)), 'a table with every figure corrected');
+    const arabic = 'ينبغي على معظم البالغين كتابة وصية واضحة لأن قوانين الولاية تقرر من يرث الممتلكات عند الوفاة بدون وصية. تنتقل الشقة المملوكة باسمك وحدك بموجب الوصية، أما الملكية المشتركة فتنتقل تلقائيا إلى المالك الباقي. لا يدخل التقاعد ضمن الوصية عادة، لذلك راجع ترشيح المستفيد لدى الصندوق. استشر محاميا مختصا قبل اتخاذ أي قرار مهم يخص عائلتك وأطفالك الصغار ومستقبلهم المالي.';
+    assert.ok(ok(arabic.replace('معظم', 'جميع'), arabic));
+    assert.ok(!ok('ليس لديك سؤال جديد، لذلك سأترك الإجابة كما هي.', arabic));
+  });
+
   await test('Market brief verifies source data and rechecks one revision', async () => {
     const { writeVerifiedBrief } = require('../services/market-brief');
     const calls = [];

@@ -610,9 +610,41 @@ const VERIFIER_SYSTEM = [
   'Respond with ONLY a JSON object, no prose: {"pass": true} if the draft is correct, or {"pass": false, "issues": ["specific issue with the correct value", ...]} (max 5 issues).',
 ].join('\n');
 
+// A rewrite must still be the same answer with its mistakes corrected. On 20 Dec
+// 2026 a member-facing one read "I don't have a new question from you, so I'll
+// leave the will answer as it stands". Plain checks, no model call:
+//  - it opens by talking about the review or the conversation;
+//  - it is much shorter than the draft it should repeat;
+//  - too few of its words come from the draft or the question. Numbers don't
+//    count, because they are what a correction changes. Short drafts skip this.
+const REWRITE_META = /\bI (?:do not|don['’]t|did not|didn['’]t) (?:have|see|get) (?:a |any )?(?:new )?(?:question|message)|\byou (?:have not|haven['’]t|did not|didn['’]t) ask(?:ed)? (?:me )?(?:anything|a) new\b|\bno new question\b|\banswer\b.{0,80}\b(?:stands|as (?:it stands|is)|(?:is|remains) unchanged)\b|\bno changes? (?:is|are) needed\b|\bfact[- ]checker\b|\b(?:here(?:['’]s| is)|this is|below is) (?:the |my |your |a )?(?:corrected|revised|rewritten|updated) (?:answer|version|draft)\b/i;
+const MIN_REWRITE_LENGTH = 0.4;
+const MIN_REWRITE_OVERLAP = 0.35;
+const MIN_DRAFT_CHARS = 300;
+const MIN_DRAFT_WORDS = 40;
+const COMMON_WORDS = new Set('about also and are because been before both but can could does doesn don each for from generally has have how into isn its just like may might more most much need not only other over same should some still such than that the their them then there these they this those through under until very was were want what when where which while will with would you your'.split(' '));
+// \p{L}: members also get answers in other languages, such as Arabic.
+const contentWords = (text) => new Set((String(text || '').toLowerCase().match(/\p{L}{3,}/gu) || []).filter((w) => !COMMON_WORDS.has(w)));
+
+function isFaithfulRewrite(draft, rewrite, question) {
+  const from = String(draft || '').trim();
+  const to = String(rewrite || '').trim();
+  if (!to) return false;
+  const meta = to.slice(0, 400).match(REWRITE_META);
+  if (meta && !from.toLowerCase().includes(meta[0].toLowerCase())) return false;
+  if (from.length >= MIN_DRAFT_CHARS && to.length < from.length * MIN_REWRITE_LENGTH) return false;
+  const before = contentWords(from);
+  if (before.size < MIN_DRAFT_WORDS) return true;
+  const asked = contentWords(question);
+  const after = [...contentWords(to)];
+  return after.length > 0 && after.filter((w) => before.has(w) || asked.has(w)).length / after.length >= MIN_REWRITE_OVERLAP;
+}
+
 // Verify a draft answer against its grounding; when issues are found, give the
-// reasoner ONE revision round with the critique, then ship regardless.
-// Never blocks on verifier failure — any error returns the original draft.
+// reasoner ONE revision round with the critique (a second try if the rewrite is
+// not faithful). A rewrite that fails twice is dropped and `accepted` stays
+// false: callers that require verification withhold the answer, others ship the
+// draft. Never blocks on verifier failure — any error returns the original draft.
 // Returns { text, verified, revised, issues }.
 async function verifyAndRevise({ messages, draft, opts, onStep, verification }) {
   const result = { text: draft, verified: false, revised: false, issues: [], accepted: false, checker: null };
@@ -649,21 +681,33 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
     if (opts?.verifyOnly || !result.issues.length) return result;
 
     onStep?.('revising', 'start');
-    const revised = await completeAs('reasoner', [
+    // Repeated only when it is a question on its own: deep research puts its web
+    // evidence in the same message, which must not read as the thing to answer.
+    const asked = verification ? '' : String(lastUser ? lastUser.content : '').trim();
+    const question = asked.length <= 1500 ? asked : '';
+    const rewriteMessages = [
       ...messages,
       { role: 'assistant', content: draft },
       {
         role: 'user',
         content:
+          'This is an automatic correction step, not a new question.\n\n' +
+          (question ? 'The question your answer must still answer in full:\n<question>\n' + question + '\n</question>\n\n' : '') +
           (verification
             ? 'A fact-checker found these issues with the draft compared with the provided source data:\n- '
             : 'A fact-checker reviewed your answer against the authoritative FY constants and my actual data, and found these specific issues:\n- ') +
           result.issues.join('\n- ') +
-          '\n\nRewrite your answer correcting ONLY these issues. Keep everything else (length, tone, structure) the same. Reply with the corrected answer only — do not mention the review.',
+          '\n\nWrite your whole answer again, correcting ONLY these issues. Keep everything else (length, tone, structure) the same. If an issue needs no change, keep that part as it was, but still write the whole answer. Reply with the corrected answer only — do not mention the review or this step.',
       },
-    ], opts || {});
+    ];
+    let revised = '';
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const text = await completeAs('reasoner', rewriteMessages, opts || {});
+      if (isFaithfulRewrite(draft, text, question)) { revised = text; break; }
+      console.warn('[gateway] dropped a rewrite that was not the same answer (attempt ' + attempt + ' of 2)');
+    }
     onStep?.('revising', 'end');
-    if (revised && revised.trim()) {
+    if (revised) {
       result.text = revised;
       result.revised = true;
       result.accepted = true;
@@ -684,6 +728,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
 module.exports = {
   completeAs,
   verifyAndRevise,
+  isFaithfulRewrite,
   hasRole,
   hasAnyProvider,
   resolveRole,
