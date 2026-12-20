@@ -169,6 +169,7 @@ async function main() {
     const sent = stubChoice('[]');
     await pick('Should I claim the tax-free threshold at work?');
     assert.match(sent[0][0].content, /how many jobs or employers they have decides the tax-free threshold/);
+    assert.match(sent[0][0].content, /how far they drive for work, decide a car claim/);
   });
 
   await test('a provider that stalls cannot hold up the answer', async () => {
