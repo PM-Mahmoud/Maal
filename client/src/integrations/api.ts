@@ -5,6 +5,7 @@
  */
 
 import { advisorDraftKey, clearStoredKeys as clearKeys, AUTOSEND_PREFIX, DRAFT_PREFIX, LEGACY_DRAFT_PREFIX } from "@/lib/advisor-drafts.mjs";
+import { currentAppPath } from "@/lib/app-url";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -37,7 +38,7 @@ function notifyListeners(event: string) {
 let _redirecting = false;
 export function handleUnauthenticated() {
   clearLocalSession();
-  if (!_redirecting && window.location.pathname.startsWith("/app")) {
+  if (!_redirecting && currentAppPath().startsWith("/app")) {
     _redirecting = true;
     window.location.assign("/login");
   }

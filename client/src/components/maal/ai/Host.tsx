@@ -12,6 +12,7 @@ import {
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { ChatMenu } from "./menus";
+import { currentAppPath } from "@/lib/app-url";
 import "./ai.css";
 
 const DOCK_KEY = "maal.ai.docked";
@@ -42,7 +43,7 @@ export function AiHost() {
   useEffect(() => {
     const onOpen = (e: Event) => {
       const d: OpenDetail = (e as CustomEvent<OpenDetail>).detail || {};
-      if (isAiRoute(window.location.pathname)) {
+      if (isAiRoute(currentAppPath())) {
         if (d.question?.trim()) {
           startChat(d.question.trim(), d.context)
             .then((t) => navigate({ to: "/app/advisor/$threadId", params: { threadId: t.id } }))

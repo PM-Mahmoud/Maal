@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { routeTree } from "./routeTree.gen";
+import { appUrlRewrite } from "./lib/app-url";
 import { initMonitoring, reportError } from "./lib/monitoring";
 
 initMonitoring();
@@ -20,6 +21,7 @@ const router = createRouter({
   routeTree,
   context: { queryClient },
   defaultPreload: "intent",
+  rewrite: appUrlRewrite,
 });
 router.subscribe("onResolved", () => initTheme());
 

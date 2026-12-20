@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { INSTITUTIONS } from "@/lib/institutions";
+import { internalPath } from "@/lib/app-url";
 import { TextField, SelectField } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
@@ -368,7 +369,7 @@ export function AddAccountHost(): ReactNode {
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target === "_blank") return;
       const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin || url.pathname !== "/app/accounts/connect") return;
+      if (url.origin !== window.location.origin || internalPath(url.pathname) !== "/app/accounts/connect") return;
       e.preventDefault();
       e.stopPropagation();
       setStart(url.searchParams.get("start") === "manual" ? "manual" : "add");
