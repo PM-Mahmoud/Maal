@@ -1,5 +1,5 @@
 {
-  "about": "HEL-312 How to cancel guide. Each url was opened and read on its reviewed date (20 Dec 2026, on Mahmoud's Mac). Keywords are normalised: lower case, a-z0-9, single spaces. Re-check every entry each quarter. Left out until checked: Stan, Binge, Kayo, Foxtel, BritBox, Crunchyroll, F45, SMH/The Age, The Australian, AFR, Herald Sun/Daily Telegraph/Courier-Mail.",
+  "about": "HEL-312 How to cancel guide. Each url was opened and read on its reviewed date (20 Dec 2026, on Mahmoud's Mac). Keywords are normalised (lower case, a-z0-9, single spaces) and name the subscription, not a brand that also sells other things (dashpass, not doordash). Re-check every entry each quarter. Left out until checked: Stan, Binge, Kayo, Foxtel, BritBox, Crunchyroll, F45, SMH/The Age, The Australian, AFR, Herald Sun/Daily Telegraph/Courier-Mail.",
   "entries": [
     {
       "id": "netflix",
@@ -25,8 +25,7 @@
       "name": "Disney+",
       "match": [
         "disney plus",
-        "disneyplus",
-        "disney"
+        "disneyplus"
       ],
       "domains": [
         "disneyplus.com"
@@ -90,8 +89,7 @@
         "youtube premium",
         "youtubepremium",
         "youtube music",
-        "google youtube",
-        "youtube"
+        "youtubemusic"
       ],
       "domains": [
         "google.com"
@@ -231,9 +229,7 @@
       "name": "Kindle Unlimited",
       "match": [
         "kindle unlimited",
-        "kindle svcs",
-        "kindle plus",
-        "kindle"
+        "kindle plus"
       ],
       "domains": [
         "amazon.com.au"
@@ -388,8 +384,8 @@
       "name": "ChatGPT",
       "match": [
         "chatgpt",
-        "openai",
-        "chatgpt subscription"
+        "chatgpt subscription",
+        "openai chatgpt"
       ],
       "domains": [
         "openai.com"
@@ -408,7 +404,6 @@
       "name": "Claude",
       "match": [
         "claude ai",
-        "anthropic",
         "claude ai subscription"
       ],
       "domains": [
@@ -466,10 +461,9 @@
       "id": "xbox",
       "name": "Xbox Game Pass",
       "match": [
-        "xbox",
-        "msft xbox",
-        "microsoft xbox",
-        "xbox game pass"
+        "xbox game pass",
+        "game pass",
+        "xbox live"
       ],
       "domains": [
         "xbox.com"
@@ -487,10 +481,8 @@
       "id": "playstation-plus",
       "name": "PlayStation Plus",
       "match": [
-        "playstation",
-        "playstation network",
-        "psn",
-        "sony playstation"
+        "playstation plus",
+        "ps plus"
       ],
       "domains": [
         "playstation.com"
@@ -508,9 +500,8 @@
       "id": "nintendo-online",
       "name": "Nintendo Switch Online",
       "match": [
-        "nintendo",
         "nintendo switch online",
-        "nintendo eshop"
+        "switch online"
       ],
       "domains": [
         "nintendo.com"
@@ -963,8 +954,7 @@
       "name": "DoorDash DashPass",
       "match": [
         "dashpass",
-        "doordash dashpass",
-        "doordash"
+        "doordash dashpass"
       ],
       "domains": [
         "doordash.com"
