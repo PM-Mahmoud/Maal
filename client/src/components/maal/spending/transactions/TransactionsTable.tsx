@@ -126,6 +126,10 @@ export function TransactionsTable({
                   </span>
                   <button type="button" className="tx-name-btn" onClick={(e) => { e.stopPropagation(); open(); }} onKeyDown={onKey}
                     aria-label={`${name}, ${signedCents(amt)}, ${longDate(dayOf(t))}. Open details`}>
+                    {/* HEL-324: desktop logo slot (mobile uses .tx-mobile-icon). */}
+                    <span className="tx-name-icon cat-chip" style={catVars(group, groups)} aria-hidden>
+                      <AssetLogo kind="merchant" symbol={name} className="mh-alogo-fill" fallback={<Icon />} />
+                    </span>
                     <span className="tx-name">{name}</span>
                     {isReviewed(t) && <span className="tx-reviewed">Reviewed</span>}
                   </button>
