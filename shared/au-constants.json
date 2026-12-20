@@ -1146,6 +1146,21 @@
         "topic": "HELP debt and home loan borrowing power",
         "text": "Answer \"yes, mainly through your repayment\". Lenders mostly count the compulsory HELP repayment, which depends on income, not the size of the balance, as a cost that lowers the income left to service a loan. Do not say lenders take a percentage of the balance or that a bigger balance alone cuts borrowing power. APRA has said a lender may leave the repayments out when the debt is expected to be repaid within about 12 months. Policies differ by lender, so suggest asking the lender or a broker.",
         "source": "APRA: Clarifying the treatment of HELP debt obligations, response to consultation https://www.apra.gov.au/news-and-publications/clarifying-treatment-help-debt-obligations-response-consultation"
+      },
+      {
+        "topic": "Credit default listing",
+        "text": "A lender or provider can list a default on a credit report only when the amount owed is $150 or more, the payment is at least 60 days overdue, and they have asked for payment and warned the person before listing it. Do not say a few hundred dollars is the threshold: the minimum is $150. A default stays on the report for 5 years, or 7 years for a clearout (the provider cannot contact the person). Paying it does not remove the listing, but the report then shows it as paid.",
+        "source": "Moneysmart: Credit scores and credit reports https://moneysmart.gov.au/managing-debt/credit-scores-and-credit-reports"
+      },
+      {
+        "topic": "Bankruptcy records",
+        "text": "Bankruptcy usually lasts 3 years, and can be extended. It stays on a credit report for 5 years. The person's name stays on the National Personal Insolvency Index permanently. Do not say the National Personal Insolvency Index listing ends after five years: only the credit report entry expires.",
+        "source": "Moneysmart: Bankruptcy and debt agreements https://moneysmart.gov.au/managing-debt/bankruptcy-and-debt-agreements"
+      },
+      {
+        "topic": "Debt collector contact limits",
+        "text": "Lead with the contact limit: under the ACCC and ASIC debt collection guideline, a collector should make no more than 3 contacts a week or 10 a month. Phone calls are expected between 7:30am and 9pm on weekdays and 9am and 9pm on weekends, and not on national public holidays. The guideline is a recommendation, but harassment, threats and misleading conduct are against the law. A person can ask for contact in writing only, and can complain to the creditor, the Australian Financial Complaints Authority or ASIC.",
+        "source": "ACCC and ASIC: Debt collection guideline for collectors and creditors (ASIC RG 96) https://download.asic.gov.au/media/hw4nf11g/rg96-published-13-april-2021.pdf"
       }
     ]
   }
