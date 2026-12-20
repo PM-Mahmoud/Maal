@@ -44,6 +44,14 @@ node scripts/export-training-pairs.js --out ~/training/pairs.jsonl --status appr
 Chat-format JSONL with no member ids. `--drafter` keeps only pairs written by
 providers whose terms allow the planned use.
 
+`--extra ~/path/approved-pairs.jsonl` adds approved pairs that did not come from a
+member, such as a benchmark answer. The database cannot hold them, because every
+row there belongs to a member and follows that member's consent. Each line is the
+same chat format, with `meta.drafter`, `meta.review` set to `approved` and
+`meta.approvedBy`; one line without them stops the export. `--drafter` applies to
+these pairs too, so add their prefix (for example `silvia`) when you use it. Keep
+the file outside the repo: the repo is public.
+
 ## Gates before training on any of it
 
 1. **Model provider terms.** Most answers today are drafted by Claude
