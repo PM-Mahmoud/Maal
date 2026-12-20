@@ -97,7 +97,7 @@ test('streams stage boundaries, then a single assistant reply after the verifier
 
 test('only the memories a question needs reach the advisor prompt', async () => {
   const getMemory = memoryDb.getMemory;
-  memoryDb.getMemory = async () => ({ content: '## Personal context\n- Starting a second job on weekends.\n- Drives own car to visit clients.', last_merged_at: null });
+  memoryDb.getMemory = async () => ({ content: '## Personal context\n- Starting a second job on weekends.\n- Drives own car to visit clients.\n\n## Preferences & instructions\n- Prefers dot points.', last_merged_at: null });
   process.env.GATEWAY_MODEL_CHEAP = 'cheap';
   let prompt = '';
   gateway._setFetchForTests(async (_url, opts) => {
@@ -111,6 +111,7 @@ test('only the memories a question needs reach the advisor prompt', async () => 
     assert.equal(events.at(-1)[0], 'done');
     assert.match(prompt, /Drives own car to visit clients/);
     assert.doesNotMatch(prompt, /second job/);
+    assert.match(prompt, /<answer_style>\n- Prefers dot points\.\n<\/answer_style>/);
   } finally { memoryDb.getMemory = getMemory; delete process.env.GATEWAY_MODEL_CHEAP; }
 });
 

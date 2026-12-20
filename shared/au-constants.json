@@ -996,7 +996,7 @@
       },
       {
         "topic": "Indexed Centrelink figures",
-        "text": "Deeming rates and thresholds, pension rates, assets test limits, income free areas, CSHC income limits and FTB income tests change in March and September (some on 1 July). Explain how the test works, and give a figure only if it is in this block; otherwise point to servicesaustralia.gov.au for the current number. Never present a deeming rate as fixed.",
+        "text": "Deeming rates and thresholds, pension rates, assets test limits, income free areas, and CSHC income limits change in March and September (some on 1 July). Family Tax Benefit changes once a year, on 1 July. Explain how the test works, and give a figure only if it is in this block; otherwise point to servicesaustralia.gov.au for the current number. Never present a deeming rate as fixed.",
         "source": "Services Australia: Deeming; Department of Social Services rates list"
       },
       {
@@ -1103,6 +1103,11 @@
         "topic": "CTP and your own injuries",
         "text": "CTP covers people injured in a crash, not damage to cars or property. Whether it covers the at-fault driver's own injuries depends on the state: NSW and Victoria pay some benefits whoever was at fault, while Queensland does not cover a driver who was totally at fault. Never say flatly that CTP does or does not cover the driver's own injuries.",
         "source": "SIRA NSW https://www.sira.nsw.gov.au; TAC https://www.tac.vic.gov.au; MAIC Queensland https://maic.qld.gov.au/about-ctp-insurance/what-is-ctp-insurance/"
+      },
+      {
+        "topic": "Family Tax Benefit",
+        "text": "Rates and income limits change once a year, on 1 July, not in March and September. Part A is per child: in 2026-27 up to $235.48 a fortnight under 13 and $306.46 from 13 to 15, or 16 to 19 in full-time secondary study. It reduces above family income of $69,131. Part B is per family: up to $200.34 a fortnight if the youngest is under 5, or $139.86 from 5 to 18; it does NOT stop at 5. The main earner's income must be $124,327 or less. Couples get it only until the youngest turns 13. Single parents and grandparent carers can get it to the end of the year the youngest turns 18, if in full-time secondary study from 16. At least 35% care is needed.",
+        "source": "DSS rates list, 1 July 2026 https://www.dss.gov.au/system/files/documents/2026-05/rates-list-1-july-2026.pdf; Services Australia https://www.servicesaustralia.gov.au/family-tax-benefit"
       }
     ]
   }
