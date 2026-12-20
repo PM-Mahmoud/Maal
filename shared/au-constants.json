@@ -346,8 +346,11 @@
       ]
     },
     "asfa": {
-      "comfortableSingle": 595000,
-      "comfortableCouple": 690000
+      "comfortableSingle": 630000,
+      "comfortableCouple": 730000,
+      "sources": [
+        "https://moneysmart.gov.au/grow-your-super/how-much-super-should-i-have (last updated 14 December 2026; cites the ASFA Retirement Standard, accessed September 2026; savings at 67, own home outright, part Age Pension)"
+      ]
     },
     "ess": {
       "maxDeferralYears": 15,

@@ -116,6 +116,12 @@ test('not on track: young, small balance, low salary', () => {
   assert.strictEqual(typeof r.asfaGap, 'number');
 });
 
+test('ASFA targets are the published 2026 lump sums ($630k single, $730k couple)', () => {
+  const p = { currentBalance: 0, salary: 80000, age: 30 };
+  assert.strictEqual(superProjection({ ...p, maritalStatus: 'single' }).asfaTarget, 630000);
+  assert.strictEqual(superProjection({ ...p, maritalStatus: 'couple' }).asfaTarget, 730000);
+});
+
 test('couple ASFA target is higher than single', () => {
   const single = superProjection({ currentBalance: 0, salary: 80000, age: 30, retirementAge: 67, maritalStatus: 'single' });
   const couple = superProjection({ currentBalance: 0, salary: 80000, age: 30, retirementAge: 67, maritalStatus: 'couple' });
