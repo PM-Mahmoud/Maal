@@ -13,6 +13,7 @@
 // Write --out outside the repo, and keep the --extra file outside it too.
 
 const fs = require('fs');
+const path = require('path');
 const rules = require('../lib/training-pairs');
 
 function arg(name) {
@@ -29,9 +30,11 @@ async function main() {
   const allow = (arg('drafter') || '').split(',').map((s) => s.trim()).filter(Boolean);
   // Read first, so a bad file stops the export before anything is written.
   const extraPath = arg('extra');
-  let extra = [];
+  let extra = null;
   if (process.argv.includes('--extra')) {
     if (!extraPath) { console.error('--extra needs a file'); process.exit(2); }
+    const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+    if (real(extraPath) === real(out)) { console.error('--out would overwrite the --extra file'); process.exit(2); }
     try { extra = rules.extraLines(fs.readFileSync(extraPath, 'utf8'), allow); } catch (e) {
       console.error('--extra:', e.code ? 'cannot read the file (' + e.code + ')' : e.message);
       process.exit(2);
@@ -41,9 +44,9 @@ async function main() {
   const pairs = await db.listForExport({ statuses });
   const consents = await db.consentsForUsers([...new Set(pairs.map((p) => String(p.user_id)))]);
   const keep = rules.exportable(pairs, consents).filter((p) => rules.drafterAllowed(p.drafter, allow));
-  const lines = keep.map(rules.exportLine).concat(extra);
+  const lines = keep.map(rules.exportLine).concat(extra ? extra.lines : []);
   fs.writeFileSync(out, lines.join('\n') + (lines.length ? '\n' : ''));
-  console.log(`exported ${keep.length} of ${pairs.length} pairs (${statuses.join('+')})${extra.length ? ` and ${extra.length} from --extra` : ''}`);
+  console.log(`exported ${keep.length} of ${pairs.length} pairs (${statuses.join('+')})${extra ? ` and ${extra.lines.length} of ${extra.total} from --extra` : ''}`);
   await require('../db/pool').end();
 }
 
