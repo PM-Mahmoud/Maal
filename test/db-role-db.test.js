@@ -41,11 +41,22 @@ async function main() {
     }
   };
 
+  let createdErasureLog = false;
   try {
     await cleanup();
     await pool.query('CREATE TABLE IF NOT EXISTS _migrations (id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)');
     await pool.query(`CREATE ROLE "${ROLE}" NOLOGIN`);
     await pool.query('CREATE TABLE role_contract_before (id BIGSERIAL PRIMARY KEY, note TEXT)');
+    // erasure_log as migration 1766600000000 makes it: written only through a
+    // SECURITY DEFINER function. Created here only if the database lacks it.
+    const hadErasureLog = (await pool.query("SELECT to_regclass('public.erasure_log') AS t")).rows[0].t !== null;
+    if (!hadErasureLog) {
+      await pool.query(`CREATE TABLE erasure_log (id BIGSERIAL PRIMARY KEY, txid BIGINT NOT NULL, target_user BIGINT)`);
+      await pool.query(`CREATE OR REPLACE FUNCTION hellomaal_begin_erasure(target_user BIGINT) RETURNS VOID
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+        BEGIN INSERT INTO erasure_log (txid, target_user) VALUES (txid_current(), target_user); END; $$`);
+    }
+    createdErasureLog = !hadErasureLog;
 
     // The connecting (owner) role is reported as over-privileged.
     const owner = await dbRole.inspectRole(pool);
@@ -78,6 +89,13 @@ async function main() {
     await denied('DELETE FROM _migrations');
     await denied('CREATE ROLE role_contract_other');
     await denied('CREATE SCHEMA role_contract_schema');
+    // The erasure switch can only be turned on through its function.
+    await denied('INSERT INTO erasure_log (txid, target_user) VALUES (txid_current(), NULL)');
+    await asApp('BEGIN');
+    try {
+      await asApp('SELECT hellomaal_begin_erasure(NULL)');
+      assert.strictEqual(Number((await asApp('SELECT COUNT(*) AS n FROM erasure_log WHERE txid = txid_current()')).rows[0].n), 1);
+    } finally { await pool.query('ROLLBACK'); }
     assert.ok((await asApp('SELECT COUNT(*) AS n FROM _migrations')).rows.length === 1, 'the ledger stays readable');
 
     // And the inspection agrees.
@@ -88,6 +106,9 @@ async function main() {
 
     console.log('✓ Database role PostgreSQL contract passed');
   } finally {
+    if (createdErasureLog) {
+      await pool.query('DROP FUNCTION IF EXISTS hellomaal_begin_erasure(BIGINT); DROP TABLE IF EXISTS erasure_log').catch(() => {});
+    }
     await cleanup().catch((e) => console.error('cleanup failed:', e.message));
     await pool.end();
   }
