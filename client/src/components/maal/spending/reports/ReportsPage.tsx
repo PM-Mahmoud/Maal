@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { toast } from "sonner";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, Filter, GitFork, PieChart, Printer, SquareSplitVertical } from "lucide-react";
 import {
@@ -265,7 +266,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
         first: (
           <span className="rp-cat">
             {config.viewBy === "merchant"
-              ? <i className="rp-swatch" style={{ background: colour }} aria-hidden />
+              ? <><i className="rp-swatch" style={{ background: colour }} aria-hidden /><AssetLogo kind="merchant" symbol={r.label} size={30} className="rp-merchant-logo" /></>
               : <span className="rp-cat-icon cat-chip" style={r.label === "Everything else" ? dataVars("neutral") : kind === "income" ? incomeVars(r.label, custom) : catVars(r.label, custom)} aria-hidden><Icon /></span>}
             <span className="rp-cat-name">{r.label}</span>
           </span>

@@ -444,3 +444,9 @@ html.dark .tx-field input, html.dark .tx-field textarea, html.dark .tx-select se
   .sp.tx .tx-table td:first-child { padding-left: 0; }
 }
 .sp.tx .tx-src { display: none; }
+/* HEL-324: merchant logo (or category icon) before the name on desktop rows. */
+.tx-name-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; flex: none; }
+.tx-name-icon svg { width: 13px; height: 13px; }
+@media (max-width: 899.98px) { .tx-name-icon { display: none; } }
+.tx-import-desc { display: inline-flex; align-items: center; gap: 8px; }
+.tx-import-desc .mh-alogo { flex: none; }

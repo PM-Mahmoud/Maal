@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { ChevronDown } from "lucide-react";
 import {
   parseMappedStatement, previewStatementRows, statementColumns,
@@ -99,7 +100,7 @@ export function StatementImportDialog({ onClose, onImport }: {
                 {preview.rows.slice(0, 10).map((row, index) => (
                   <tr key={index}>
                     <td>{longDate(row.occurred_on)}</td>
-                    <td>{row.description}</td>
+                    <td><span className="tx-import-desc"><AssetLogo kind="merchant" symbol={row.description} size={20} />{row.description}</span></td>
                     <td className="mh-amount">{signedCents(Math.round(row.amount * 100))}</td>
                   </tr>
                 ))}
