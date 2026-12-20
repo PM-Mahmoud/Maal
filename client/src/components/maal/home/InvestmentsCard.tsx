@@ -99,7 +99,7 @@ export function InvestmentsCard({
                     <tr key={h.id}>
                       <td>
                         <span className="hp-sym">
-                          <AssetLogo kind={logoKind(h.kind)} symbol={h.ticker ? String(h.ticker).toUpperCase() : null} size={24} />
+                          {h.ticker && <AssetLogo kind={logoKind(h.kind)} symbol={String(h.ticker).toUpperCase()} size={24} />}
                           {h.ticker ? String(h.ticker).toUpperCase() : "—"}
                         </span>
                       </td>
