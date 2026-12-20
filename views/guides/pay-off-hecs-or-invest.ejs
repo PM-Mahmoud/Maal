@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<%- include('../partials/hm-head', { title: guide.title, path: '/guides/pay-off-hecs-or-invest', description: guide.description }) %>
+</head>
+<%# Guide: pay off HECS early or invest (AEO action 2). HECS figures come from
+    shared/au-constants.json through lib/guides.js hecsFacts(), so they update
+    with the July constants review. %>
+<body class="hm-site">
+  <%- include('../partials/hm-nav', { current: 'other' }) %>
+
+  <main class="pp-main">
+    <header class="pp-head">
+      <p class="pp-eyebrow">Guide · <%= hecs.fy %></p>
+      <h1 class="pp-h1 pp-h1-sm">Should I pay off HECS early <em>or invest?</em></h1>
+      <p class="pp-lead">A voluntary HECS-HELP repayment saves you future indexation, which was <%= hecs.indexation %> on 1 June 2026. Investing only comes out ahead if its return, after tax and fees, beats that rate, and investment returns aren’t guaranteed.</p>
+    </header>
+
+    <article class="pp-section">
+      <div class="pp-inner pp-prose">
+        <h2 class="pp-h2">How HECS-HELP grows</h2>
+        <p>HECS-HELP isn’t charged interest. Instead, the balance is indexed on 1 June each year by the lower of inflation (CPI) and wage growth (WPI). The rate applied on 1 June 2026 was <strong><%= hecs.indexation %></strong>.</p>
+
+        <h2 class="pp-h2">How compulsory repayments work in <%= hecs.fy %></h2>
+        <p>Nothing is repaid until your repayment income passes <strong><%= hecs.threshold %></strong>. Above that, you repay <%= hecs.band1Rate %> for each dollar up to <%= hecs.band1To %>, then <%= hecs.band2Rate %> for each dollar above it. Once your repayment income is over <%= hecs.tenPercentAbove %>, you repay 10% of all of it. Repayment income is your taxable income plus some add-backs, such as reportable fringe benefits and reportable super contributions.</p>
+        <div class="pp-table-wrap">
+          <table class="pp-table">
+            <caption class="hs-sr-only">Compulsory HECS-HELP repayments in <%= hecs.fy %></caption>
+            <thead><tr><th scope="col">Repayment income</th><th scope="col">Compulsory repayment a year</th><th scope="col">About a fortnight</th></tr></thead>
+            <tbody>
+              <% hecs.rows.forEach((r) => { %><tr><th scope="row"><%= r.income %></th><td><%= r.yearly %></td><td><%= r.fortnightly %></td></tr><% }) %>
+            </tbody>
+          </table>
+        </div>
+        <p class="pp-small">Worked out with the same code HelloMaal uses in the app, from the ATO’s <a class="pp-link pp-underline" href="https://www.ato.gov.au/tax-rates-and-codes/study-and-training-support-loans-rates-and-repayment-thresholds" rel="noopener"><%= hecs.fy %> repayment thresholds</a>.</p>
+
+        <h2 class="pp-h2">What a voluntary repayment does</h2>
+        <ul>
+          <li>It lowers the balance that is indexed next 1 June. Pay well before 1 June so it is processed in time.</li>
+          <li>It doesn’t lower your compulsory repayments, which depend on your income, until the debt is gone. Paying it off completely does free up that money in your pay.</li>
+          <li>The saving is certain but small while indexation is low: each $1,000 repaid saves about <%= hecs.savedPer1000 %> of indexation a year at <%= hecs.indexation %>.</li>
+        </ul>
+
+        <h2 class="pp-h2">What to weigh before investing instead</h2>
+        <ul>
+          <li><strong>An emergency fund first.</strong> Money in HECS or in shares isn’t there for a sudden bill.</li>
+          <li><strong>Debts that cost more.</strong> Credit cards and personal loans usually cost far more than HECS indexation, so they usually come first.</li>
+          <li><strong>Buying a home soon.</strong> Lenders count your compulsory HECS repayment when they work out how much you can borrow. Clearing the debt can raise your borrowing power, but it also uses money you might need for a deposit.</li>
+          <li><strong>Time and risk.</strong> Shares have returned more than indexation over long periods, but they can fall, and a few bad years can wipe out the difference. The longer you can leave money invested, the more that risk evens out.</li>
+          <li><strong>A small balance.</strong> If you are close to finishing, clearing it removes the repayment from your pay for good.</li>
+        </ul>
+
+        <h2 class="pp-h2">See it with your own numbers</h2>
+        <p>The free <a class="pp-link pp-underline" href="/score">HelloMaal Score</a> shows how your debts, including HECS, sit alongside your savings, super and net worth. Inside HelloMaal, Ask HelloMaal can work through this question with your own balance and income.</p>
+        <p class="pp-small">Next: <a class="pp-link pp-underline" href="/guides/net-worth-australia">how to calculate your net worth, including super and HECS</a>.</p>
+      </div>
+    </article>
+
+    <%- include('../partials/hm-closing', { id: 'g-close' }) %>
+  </main>
+
+  <%- include('../partials/hm-footer') %>
+</body>
+</html>

@@ -324,6 +324,15 @@ app.get('/about', (req, res) => {
 // Stage 2b: the wellbeing score explainer is now part of the free score page.
 app.get('/financial-wellbeing-score', (_req, res) => res.redirect(301, '/score'));
 
+// Public guides (lib/guides.js): plain server-rendered pages AI search can read.
+const guides = require('./lib/guides');
+app.get('/guides/:slug', (req, res, next) => {
+  const guide = guides.GUIDES.find((g) => g.slug === req.params.slug);
+  if (!guide) return next();
+  res.render(`guides/${guide.slug}`, { layout: false, guide,
+    example: guides.netWorthExample(), hecs: guides.hecsFacts(new Date()) });
+});
+
 app.get('/ai-transparency', (_req, res) => res.render('ai-transparency', { layout: false }));
 
 app.get('/security', (req, res) => {
