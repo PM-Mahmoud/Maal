@@ -363,6 +363,24 @@ test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', ()
   assert.ok(car.includes('4,000 km is $' + (4000 * cents / 100).toLocaleString('en-AU')));
 });
 
+test('genuine redundancy rule reaches the advisor with 2026-27 figures (HEL-327)', () => {
+  const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Genuine redundancy payment tax: '));
+  assert.ok(line, 'rule rendered into the advisor prompt');
+  assert.match(line, /^- Genuine redundancy payment tax: Open with sympathy for the job loss, never congratulations\./, 'tone fits a job loss');
+  const base = 13598, perYear = 6801, years = 8;
+  assert.equal(base + perYear * years, 68006, 'worked example adds up');
+  assert.match(line, /\$13,598 plus \$6,801 per completed year of service \(8 years = \$68,006\)/, 'tax-free limit and example');
+  assert.match(line, /genuinely redundant[\s\S]*under Age Pension age[\s\S]*no deal to re-employ/, 'eligibility conditions');
+  assert.match(line, /no more than 32% including Medicare levy under 60, or 17% at 60 or over/, 'capped ETP rates, not marginal rates');
+  assert.match(line, /\$270,000 ETP cap/, 'ETP cap');
+  assert.match(line, /annual and long service leave is taxed separately/, 'leave is separate');
+  assert.match(line, /\[ATO: Employment termination payments/, 'source rendered');
+  assert.doesNotMatch(line, /REVIEWED FOR THE PERIOD TO/, 'current inside 2026-27');
+  const later = buildConstantsPrompt('2027-07-15').split('\n').find(l => l.startsWith('- Genuine redundancy payment tax: '));
+  assert.ok(later, 'still rendered after the year ends');
+  assert.match(later, /REVIEWED FOR THE PERIOD TO 2027-06-30/, 'flagged as old after 30 June 2027 so it is refreshed each July');
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;
