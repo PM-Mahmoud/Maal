@@ -1,5 +1,5 @@
 {
-  "about": "HEL-312 How to cancel guide. Each url was opened and read on its reviewed date (20 Dec 2026, on Mahmoud's Mac). Keywords are normalised (lower case, a-z0-9, single spaces) and name the subscription, not a brand that also sells other things (dashpass, not doordash). Re-check every entry each quarter. Left out until checked: Stan, Binge, Kayo, Foxtel, BritBox, Crunchyroll, F45, SMH/The Age, The Australian, AFR, Herald Sun/Daily Telegraph/Courier-Mail.",
+  "about": "HEL-312 How to cancel guide. Each url was opened and read on its reviewed date (20 Dec 2026, on Mahmoud's Mac; bot-blocked sites in its built-in browser). Keywords are normalised (lower case, a-z0-9, single spaces) and name the subscription, not a brand that also sells other things (dashpass, not doordash). Re-check every entry each quarter. Left out until checked: Crunchyroll (page came back in another language), F45 (cancel per studio).",
   "entries": [
     {
       "id": "netflix",
@@ -1006,6 +1006,259 @@
         "Select Cancel Subscription and follow the prompts."
       ],
       "note": "If you pay through Apple or Google Play, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "stan",
+      "name": "Stan",
+      "match": [
+        "stan com au",
+        "stan entertainment",
+        "stan subscription"
+      ],
+      "domains": [
+        "stan.com.au"
+      ],
+      "url": "https://help.stan.com.au/hc/en-us/articles/202759790-How-do-I-cancel-my-Stan-account",
+      "steps": [
+        "In a web browser, go to my.stan.com.au and log in.",
+        "Under Subscription Information, find Cancel your subscription.",
+        "Follow the prompts to finish."
+      ],
+      "note": "Your service runs until the end of your last billed period. If you joined through Apple or Optus SubHub, cancel there instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "binge",
+      "name": "Binge",
+      "match": [
+        "binge",
+        "binge com au",
+        "binge streaming"
+      ],
+      "domains": [
+        "binge.com.au"
+      ],
+      "url": "https://binge.com.au/en-AU/help/articles/31655274083229-how-do-i-cancel-binge",
+      "steps": [
+        "Log in to My Account on the Binge website.",
+        "Open Subscription and scroll to the bottom of the page.",
+        "Select Cancel Subscription, then Continue.",
+        "Review your changes, then select Complete."
+      ],
+      "note": "You keep access until the end of your billing period. Can't see Cancel? Apple probably bills you, so cancel with Apple.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "kayo",
+      "name": "Kayo Sports",
+      "match": [
+        "kayo",
+        "kayo sports",
+        "kayosports"
+      ],
+      "domains": [
+        "kayosports.com.au"
+      ],
+      "url": "https://kayosports.com.au/en-AU/help/articles/31174020694301-how-do-i-cancel-kayo",
+      "steps": [
+        "Log in to My Account and, under My Subscriptions, select Manage Subscription.",
+        "Scroll to the bottom, select Cancel Subscription, then Continue.",
+        "Choose your reason for cancelling, then Continue.",
+        "Enter your password, select Continue, then Confirm."
+      ],
+      "note": "You keep access until the end of your billing period. Cancel missing or greyed out? Apple probably bills you, so cancel with Apple.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "foxtel",
+      "name": "Foxtel",
+      "match": [
+        "foxtel",
+        "foxtel management",
+        "foxtel cable"
+      ],
+      "domains": [
+        "foxtel.com.au"
+      ],
+      "url": "https://help.foxtel.com.au/sub-section/32662101709853/32979969921309/cancelling-my-subscription",
+      "steps": [
+        "Call Foxtel on 131 999 to cancel.",
+        "Give 30 days' notice, as the service usually ends on your next billing date.",
+        "On the call, check your last day of service and any early termination fee.",
+        "Check whether you need to return your set top box."
+      ],
+      "note": "An early termination fee may apply if you're still in contract. Foxtel Now is cancelled online instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "foxtel-now",
+      "name": "Foxtel Now",
+      "match": [
+        "foxtel now",
+        "foxtelnow"
+      ],
+      "domains": [
+        "foxtel.com.au"
+      ],
+      "url": "https://www.foxtel.com.au/now/support/account-and-billing/cancel.html",
+      "steps": [
+        "Log in to My Account.",
+        "Select Cancel Subscription, then Yes, Cancel.",
+        "Choose your reason for cancelling and your most used device.",
+        "Select Cancel my membership."
+      ],
+      "note": "You can watch until the end of your billing cycle. New customers must wait 24 hours after signing up before they can cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "britbox",
+      "name": "BritBox",
+      "match": [
+        "britbox"
+      ],
+      "domains": [
+        "britbox.com"
+      ],
+      "url": "https://help.britbox.com/hc/en-us/articles/360042977193-How-do-I-cancel",
+      "steps": [
+        "Sign in at BritBox.com in a web browser, not the app.",
+        "Select your name at the top right, then My Account.",
+        "Under Plan & Billing, select Cancel subscription.",
+        "Select I still want to cancel and follow the prompts."
+      ],
+      "note": "Cancel at least 24 hours before your next payment date. If you pay through Apple, Google Play or Amazon, cancel with them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "smh",
+      "name": "The Sydney Morning Herald",
+      "match": [
+        "sydney morning herald",
+        "smh",
+        "smh com au"
+      ],
+      "domains": [
+        "smh.com.au"
+      ],
+      "url": "https://help.smh.com.au/hc/en-au/articles/11258183743129-Cancel-Change-your-subscription",
+      "steps": [
+        "Call 13 66 66, Monday to Friday, 8:30am to 5pm Sydney time (closed on NSW public holidays). From overseas, call +61 2 9163 6119.",
+        "Ask at least 72 hours before your next billing date, so it's cancelled before the next payment.",
+        "If you subscribed in the app, cancel through Apple or Google Play instead."
+      ],
+      "note": "Cancellations take effect at the end of the next billing cycle. Paper deliveries can be paused instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "the-age",
+      "name": "The Age",
+      "match": [
+        "the age",
+        "theage",
+        "theage com au"
+      ],
+      "domains": [
+        "theage.com.au"
+      ],
+      "url": "https://help.theage.com.au/hc/en-au/articles/11450430017049-Cancel-Change-your-subscription",
+      "steps": [
+        "Call 13 66 66, Monday to Friday, 8:30am to 5pm Sydney time (closed on NSW public holidays). From overseas, call +61 2 9163 6119.",
+        "Ask at least 72 hours before your next billing date, so it's cancelled before the next payment.",
+        "If you subscribed in the app, cancel through Apple or Google Play instead."
+      ],
+      "note": "Cancellations take effect at the end of the next billing cycle. Paper deliveries can be paused instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "afr",
+      "name": "Australian Financial Review",
+      "match": [
+        "australian financial review",
+        "afr",
+        "afr com"
+      ],
+      "domains": [
+        "afr.com"
+      ],
+      "url": "https://help.afr.com/hc/en-au/articles/12503132059161-Cancel-Change-your-subscription",
+      "steps": [
+        "Call 13 66 66, Monday to Friday, 8:30am to 5pm Sydney time (closed on NSW public holidays). From overseas, call +61 2 9163 6119.",
+        "Ask at least 72 hours before your next billing date, so it's cancelled before the next payment.",
+        "If you subscribed in the app, cancel through Apple or Google Play instead."
+      ],
+      "note": "Cancellations take effect at the end of the next billing cycle. Paper deliveries can be paused instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "the-australian",
+      "name": "The Australian",
+      "match": [
+        "theaustralian",
+        "theaustralian com au",
+        "the australian digital",
+        "the australian subscription"
+      ],
+      "domains": [
+        "theaustralian.com.au"
+      ],
+      "url": "https://www.theaustralian.com.au/manage-my-subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
+      "note": "Digital access ends within 5 business days. Home delivery may continue for up to 5 more business days, or up to 10 in WA.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "herald-sun",
+      "name": "Herald Sun",
+      "match": [
+        "herald sun",
+        "heraldsun"
+      ],
+      "domains": [
+        "heraldsun.com.au"
+      ],
+      "url": "https://www.heraldsun.com.au/help/subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "daily-telegraph",
+      "name": "The Daily Telegraph",
+      "match": [
+        "daily telegraph",
+        "dailytelegraph"
+      ],
+      "domains": [
+        "dailytelegraph.com.au"
+      ],
+      "url": "https://www.dailytelegraph.com.au/help/subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "courier-mail",
+      "name": "The Courier-Mail",
+      "match": [
+        "courier mail",
+        "couriermail"
+      ],
+      "domains": [
+        "couriermail.com.au"
+      ],
+      "url": "https://www.couriermail.com.au/help/subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
       "reviewed": "2026-12-20"
     }
   ]

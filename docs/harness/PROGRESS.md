@@ -13,7 +13,7 @@ this file is the short view agents read before they start.
 - HEL-309: stream advisor answers while the fact-check runs (draft PR, awaiting Mahmoud)
 - Sentry error monitoring for server, worker and browser, with PII and financial data scrubbing (draft PR, awaiting Mahmoud's Sentry account and DSN)
 - Claude Code set-up from the best-practices audit: deny rules, `scripts/check.sh`, Stop hook, verify skill, CODEOWNERS, leaner CLAUDE.md (draft PR, awaiting Mahmoud). Still his to do: branch rules on `main` (needs a paid GitHub plan) and `/doctor prompt-audit`
-- HEL-312: How to cancel guide on Recurring (`shared/cancel-guide.json`, 53 merchants checked 20 Dec 2026; Stan, Binge, Kayo, Foxtel, BritBox, Crunchyroll, F45 and news mastheads left out until checked). PR awaiting Mahmoud; re-check entries quarterly
+- HEL-312: How to cancel guide on Recurring (`shared/cancel-guide.json`, 66 merchants checked 20 Dec 2026; Crunchyroll and F45 left out until checked). PR awaiting Mahmoud; re-check entries quarterly
 - HEL-195: logos. Server half (logo.dev proxy, shared cache, `/api/v1/logos`) in a loop PR awaiting Mahmoud; screen half in a child issue
 - HEL-319: SSH and DigitalOcean account hardening checklist in the migration runbook (loop PR, awaiting Mahmoud)
 

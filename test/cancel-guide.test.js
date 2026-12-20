@@ -98,7 +98,7 @@ const FIXTURE = [
       'NETFLIX.COM': 'netflix', 'SPOTIFY P2F3A1': 'spotify', 'APPLE.COM/BILL': 'apple', 'GOOGLE *YouTubePremium': 'youtube-premium',
       'Xbox Game Pass Ultimate': 'xbox', 'MICROSOFT*XBOX': null, 'DOORDASH*SUSHI HUB': null, 'KINDLE SVCS': null, 'OPENAI *API': null, 'Microsoft*Microsoft 365 P': 'microsoft-365', 'AMZNPRIMEAU MEMBERSHIP': 'amazon-prime',
       'PARAMOUNT+': 'paramount-plus', 'DISNEY PLUS': 'disney-plus', 'CLAUDE.AI SUBSCRIPTION': 'claude', 'Telstra Corp': 'telstra',
-      'Anytime Fitness Bondi': 'anytime-fitness', 'HelloFresh AU': 'hellofresh', 'Amazon Marketplace': null, 'Woolworths': null, 'Calm Cafe': null,
+      'Anytime Fitness Bondi': 'anytime-fitness', 'HelloFresh AU': 'hellofresh', 'STAN.COM.AU SYDNEY': 'stan', 'FOXTEL NOW': 'foxtel-now', 'Foxtel Management': 'foxtel', 'KAYO SPORTS': 'kayo', 'The Australian Ballet': null, 'Amazon Marketplace': null, 'Woolworths': null, 'Calm Cafe': null,
     };
     for (const [desc, want] of Object.entries(cases)) {
       const hit = m.findCancelGuide(desc, guide.entries);
