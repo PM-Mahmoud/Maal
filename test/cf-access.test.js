@@ -36,6 +36,7 @@ function fakeFetch(...responses) {
 }
 
 const env = { CF_ACCESS_TEAM_DOMAIN: `https://${TEAM}/`, CF_ACCESS_AUD: AUD };
+const gateEnv = { ...env, ADMIN_EMAILS: 'admin@hellomaal.com' };
 
 test('off unless both the team domain and audience are set', () => {
   assert.equal(readConfig({}), null);
@@ -122,12 +123,24 @@ function runGate(gate, { path = '/admin', token } = {}) {
 }
 
 test('the admin gate needs a valid Access token on /admin only', async () => {
-  const gate = createAdminGate(env, { fetchImpl: fakeFetch(certs()), now: () => NOW });
+  const gate = createAdminGate(gateEnv, { fetchImpl: fakeFetch(certs()), now: () => NOW });
   assert.equal(await runGate(gate, { token: sign() }), 'next');
   assert.equal(await runGate(gate, {}), 404);
   assert.equal(await runGate(gate, { token: sign({}, { key: other.privateKey }) }), 404);
   assert.equal(await runGate(gate, { path: '/app' }), 'next', 'other paths are untouched');
-  assert.equal(await runGate(createAdminGate({}), {}), 'next', 'off without the env vars');
+  assert.equal(await runGate(createAdminGate({}), {}), 'next', 'off for local work without the env vars');
+});
+
+test('admin is closed, not password-only, when Access is missing or half set', async () => {
+  const opts = { fetchImpl: fakeFetch(certs()), now: () => NOW };
+  const half = [{ NODE_ENV: 'production' }, { ...env }, { ...env, NODE_ENV: 'production' }, { ADMIN_EMAILS: 'admin@hellomaal.com' },
+    { CF_ACCESS_AUD: AUD, ADMIN_EMAILS: 'admin@hellomaal.com' }];
+  for (const e of half) {
+    const gate = createAdminGate(e, opts);
+    assert.equal(await runGate(gate, { token: sign() }), 404, JSON.stringify(e));
+    assert.equal(await runGate(gate, { path: '/app' }), 'next', 'the rest of the site is unaffected');
+  }
+  assert.equal(await runGate(createAdminGate({ ...gateEnv, NODE_ENV: 'production' }, opts), { token: sign() }), 'next');
 });
 
 test('keys stop being trusted an hour after the last successful fetch', async () => {

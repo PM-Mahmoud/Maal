@@ -366,17 +366,24 @@ for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
   (e.g. `admin.hellomaal.com`, a CNAME to the same service) and
   `ADMIN_ALLOWED_IPS` (comma-separated). Anything else gets 404. Both are off
   until set, so add the DNS record and the custom domain first.
-- Put the admin host behind **Cloudflare Access** (Zero Trust → Access →
-  Applications → Self-hosted, domain `admin.hellomaal.com`, policy: Allow,
-  your emails, sign-in with Google or one-time PIN). The `admin` DNS record
-  must be Proxied. Then set `CF_ACCESS_TEAM_DOMAIN` (e.g.
+- **`/admin` is closed in production until Cloudflare Access is set up.** It
+  answers 404 unless `CF_ACCESS_TEAM_DOMAIN` (e.g.
   `hellomaal.cloudflareaccess.com`), `CF_ACCESS_AUD` (the application's
-  Audience tag, under its Overview) and `ADMIN_EMAILS` (comma-separated). The
-  app then checks the `Cf-Access-Jwt-Assertion` token on every `/admin`
-  request (`lib/cf-access.js`: signature against the team's published keys,
-  audience, issuer, expiry, email) and answers 404 without a valid one. The
-  admin password still runs after it. Set the env vars only after Access is
-  live, or admin locks you out until they are removed.
+  Audience tag) and `ADMIN_EMAILS` (comma-separated) are all set, so a missing
+  variable never leaves the password as the only lock. Set it up in this order:
+  1. Zero Trust → Access controls → Applications: a self-hosted application for
+     `admin.hellomaal.com` (no path), one Allow policy listing your emails, and
+     multi-factor authentication required. The `admin` DNS record must be Proxied.
+  2. Set the three variables. 3. Deploy this version.
+- The app checks the `Cf-Access-Jwt-Assertion` token on every `/admin` request
+  (`lib/cf-access.js`: signature against the team's published keys, audience,
+  issuer, expiry, email). `ADMIN_PASSWORD` is a second lock after it: use 24 or
+  more random characters. Five tries per 15 minutes; no HTTP Basic.
+- Admin sessions (`lib/admin-session.js`) belong to the person Access signed in
+  and end after 15 idle minutes or 8 hours. Sign out also ends the Access
+  session. Every sign-in, view, export and invite is recorded with the person's
+  email and shown under "Admin activity". `ADMIN_EMAILS` get an email for each
+  password attempt.
 
 ## Cross-site request protection
 

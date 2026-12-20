@@ -94,8 +94,8 @@ test('recordOnSuccess records after a successful response only', async () => {
 test('database statements bind the user and never select the IP hash', async () => {
   queries.length = 0;
   await db.insertEvent({ userId: 7, type: 'sign_in', outcome: 'success', method: 'password', ipHash: 'h', network: 'n', device: 'd' });
-  assert.match(queries[0].sql, /^INSERT INTO security_events \(user_id, event_type, outcome, method, ip_hash, network, device\) VALUES \(\$1/);
-  assert.deepEqual(queries[0].params, [7, 'sign_in', 'success', 'password', 'h', 'n', 'd']);
+  assert.match(queries[0].sql, /^INSERT INTO security_events \(user_id, event_type, outcome, method, ip_hash, network, device, actor\) VALUES \(\$1/);
+  assert.deepEqual(queries[0].params, [7, 'sign_in', 'success', 'password', 'h', 'n', 'd', null]);
 
   // Unknown user: resolved from the email inside the statement, email not stored.
   queries.length = 0;
@@ -186,7 +186,7 @@ test('every call site still records its event', () => {
     'routes/api.js': ["'sign_in_failed'", "'sign_in', { userId: user.id, method: 'password' }", "'sign_out'", "recordOnSuccess('data_export', { method: 'tax' })", "recordOnSuccess('data_export', { method: 'financial' })", "recordOnSuccess('data_export', { method: 'full' })"],
     'routes/oauth.js': ["'sign_in', { userId: user.id, method: 'google' }"],
     'routes/reset.js': ["'password_reset', { userId: user.id }"],
-    'routes/admin.js': ["'admin_sign_in')", "'admin_sign_in_failed')"],
+    'routes/admin.js': ["'admin_sign_in')", "'admin_sign_in_failed')", "'admin_sign_out')", "'admin_members_viewed')", "'admin_waitlist_exported')", "'admin_waitlist_invited')"],
     'routes/bank-feeds.js': ["'bank_connection_added', { userId }", "'bank_connection_removed', { userId }"],
   };
   for (const [file, needles] of Object.entries(expected)) {
