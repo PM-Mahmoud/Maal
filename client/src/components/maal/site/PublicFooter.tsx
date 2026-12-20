@@ -24,7 +24,7 @@ export function PublicFooter() {
             <a href="/" aria-label="HelloMaal home" style={{ display: "inline-flex", width: "fit-content" }}>
               <MaalLogo height={32} />
             </a>
-            <p>Your interest-free finance ecosystem. See what you own and owe, in one place.</p>
+            <p>Ask anything about your money. See what you own and owe, in one place.</p>
           </div>
           <nav className="hs-footer-col" aria-labelledby="hs-f-product">
             <h2 id="hs-f-product">Product</h2>

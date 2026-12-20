@@ -12,15 +12,17 @@ import "../components/maal/landing/landing.css";
 
 // Homepage, rebuilt from Figma "HelloMaal · Unified design" page 02 (signed off
 // 14 Dec 2026) with previews of the real app cards. Prices must match
-// lib/membership.js; test/membership.test.js checks this file.
+// lib/membership.js; test/membership.test.js checks this file. Crawlers that
+// don't run JavaScript read lib/home-static.js instead: keep the hero and the
+// section headings the same there (test/seo.test.js checks).
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "HelloMaal: See what you own and owe, in one place" },
-      { name: "description", content: "Bring your cash, spending, property, shares, debt and super into one view. Get your HelloMaal Score and ask HelloMaal what’s changed. Interest-free by default." },
-      { property: "og:title", content: "HelloMaal: See what you own and owe, in one place" },
-      { property: "og:description", content: "Your cash, spending, property, shares, debt and super in one view, with a HelloMaal Score and AI chat." },
+      { title: "HelloMaal: ask AI about your money, with a free financial health score" },
+      { name: "description", content: "Australian money app. Ask questions about your own finances and get answers from your real numbers, see your net worth, super and HECS in one place, and get a free 0–100 HelloMaal Score. General information, not financial advice." },
+      { property: "og:title", content: "HelloMaal: ask AI about your money, with a free financial health score" },
+      { property: "og:description", content: "Ask questions about your own finances, see your net worth, super and HECS in one place, and get a free 0–100 HelloMaal Score." },
     ],
   }),
   component: Index,
@@ -30,7 +32,7 @@ const ASK_PROMPTS = [
   "am I on track for retirement?",
   "where is my money going each month?",
   "how fast can I clear my HECS?",
-  "what would an interest-free plan look like?",
+  "should I pay off HECS early or invest?",
 ];
 
 function useRotatingPrompt() {
@@ -61,7 +63,7 @@ function Index() {
   const [question, setQuestion] = useState("");
 
   // The hero Ask bar is a door into HelloMaal: asking starts the trial (or the
-  // waitlist while invite-only), and the question is kept for after sign-up.
+  // waitlist while sign-ups are gated), and the question is kept for after sign-up.
   const ask = (e: FormEvent) => {
     e.preventDefault();
     try { if (question.trim()) sessionStorage.setItem("maal_first_question", question.trim().slice(0, 300)); } catch { /* private mode */ }
@@ -77,14 +79,15 @@ function Index() {
         <section className="hl-hero hs-forest" aria-labelledby="hl-title">
           <div className="hl-guilloche" aria-hidden />
           <div className="hl-hero-copy">
-            <p className="hl-badge">Your interest-free finance ecosystem</p>
-            <h1 id="hl-title" className="hl-h1">See what you <em>own and owe</em>, in one place.</h1>
+            <p className="hl-badge">Australian tax and super rules, built in</p>
+            <h1 id="hl-title" className="hl-h1">Ask anything about your money. <em>Get answers from your own numbers.</em></h1>
             <p className="hl-sub">
-              Bring your cash, spending, property, shares, debt and super into one view. Ask HelloMaal what’s changed, how it
-              all fits together and what you could explore next.
+              HelloMaal puts your accounts, super, HECS, property and debts in one place, scores your financial health out
+              of 100, and answers your questions using Australian tax and super rules. The rules are worked out in tested
+              code, not guessed by AI.
             </p>
             <div className="hl-ctas">
-              <a href="/score" className="hs-btn hs-btn-light">Get my free HelloMaal Score</a>
+              <a href="/score" className="hs-btn hs-btn-light">Get your free HelloMaal Score</a>
               <a href={trial.href} className="hs-btn hs-btn-glass">{trial.label}</a>
             </div>
             <div className="hl-ask-wrap">
@@ -121,9 +124,9 @@ function Index() {
         <section className="hl-cash" aria-labelledby="hl-cash-title">
           <div className="hl-inner">
             <div className="hl-cash-copy">
-              <p className="hl-eyebrow">Interest-free, in practice</p>
+              <p className="hl-eyebrow">Goals</p>
               <h2 id="hl-cash-title" className="hl-h2">Give your cash <em>a purpose.</em></h2>
-              <p className="hl-lead">See what you’ve set aside for bills, emergencies and goals. Then explore interest-free ways to put spare cash to work.</p>
+              <p className="hl-lead">See what you’ve set aside for bills, emergencies and goals. Then see where spare cash could do more for you.</p>
             </div>
             <figure style={{ margin: 0 }} aria-label="Example goals card with sample figures">
               <figcaption className="hs-sr-only">Sample goals: emergency fund $18,900 of $25,200; home deposit $34,500 of $120,000, behind; Japan trip $2,400 of $6,000.</figcaption>
@@ -200,8 +203,8 @@ function Index() {
               </li>
               <li className="hl-step">
                 <span className="hl-step-num" aria-hidden>3</span>
-                <h3 className="hl-h3s">Improve, the interest-free way</h3>
-                <p>Ask HelloMaal questions and see profit-based ways to grow, so your score keeps climbing.</p>
+                <h3 className="hl-h3s">Ask, then improve</h3>
+                <p>Ask HelloMaal what to look at next and see ways to grow, so your score keeps climbing.</p>
               </li>
             </ol>
           </div>
@@ -211,13 +214,13 @@ function Index() {
         <section className="hl-section hl-why" aria-labelledby="hl-why-title">
           <div className="hl-inner">
             <div className="hl-head">
-              <p className="hl-eyebrow">The interest-free ecosystem</p>
-              <h2 id="hl-why-title" className="hl-h2">Built to grow your money, <em>without interest.</em></h2>
+              <p className="hl-eyebrow">Why HelloMaal</p>
+              <h2 id="hl-why-title" className="hl-h2">Built to grow your money, <em>on your terms.</em></h2>
             </div>
             <div className="hl-grid4">
               <div className="hl-why-item">
-                <h3 className="hl-h3s">Interest-free by default</h3>
-                <p>HelloMaal analyses the debts you already have honestly, and points you to profit-based alternatives rather than new interest-bearing products.</p>
+                <h3 className="hl-h3s">Honest about debt</h3>
+                <p>HelloMaal looks at the debts you already have honestly, and never pushes you towards new loans or credit cards.</p>
               </div>
               <div className="hl-why-item">
                 <h3 className="hl-h3s">Tax and super, kept current</h3>
@@ -249,6 +252,7 @@ function Index() {
               </div>
               <p className="hl-price"><span className="hl-price-num">$14.99</span><span>a month</span></p>
               <p className="hl-muted">Or $149.90/year billed annually. Starts with a 14-day free trial, no card needed. Cancel anytime.</p>
+              {gated && <p className="hl-muted">Opening to everyone in February 2027. Until then, we let people in from the waitlist.</p>}
               <ul className="hl-includes">
                 {[
                   "Access to AI chat with Ask HelloMaal",
@@ -272,7 +276,7 @@ function Index() {
               <h2 id="hl-close-title" className="hl-h2">Stop guessing. <em>Start knowing.</em></h2>
               <p>Two minutes to your first HelloMaal Score. No bank login, no card.</p>
             </div>
-            <a href="/score" className="hs-btn hs-btn-light">Get my free HelloMaal Score</a>
+            <a href="/score" className="hs-btn hs-btn-light">Get your free HelloMaal Score</a>
           </div>
         </section>
       </main>

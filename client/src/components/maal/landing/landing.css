@@ -285,3 +285,8 @@
   .hc-gauge-row { justify-content: center; }
   .hc-ai-q span { max-width: 85%; }
 }
+
+/* The homepage text for crawlers that skip JavaScript (lib/home-static.js).
+   With JavaScript on, it stays hidden until React replaces it, so people see
+   the same first paint as before. */
+html[data-js] [data-static-home] { visibility: hidden; }
