@@ -361,3 +361,5 @@ html .hp .mh-amount { transition: filter var(--mh-dur-base) var(--mh-ease-in); }
 @media (max-width: 767.98px) { .hp-topbar { display: none; } }
 /* Phones (Figma 114:949): the Net worth card drops the Net worth / Assets / Debt switch. */
 @container (max-width: 420px) { .hp-nw-top .hp-seg { display: none; } }
+/* HEL-324: holding logo before the ticker. */
+.hp-sym { display: inline-flex; align-items: center; gap: 8px; }
