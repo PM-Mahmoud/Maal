@@ -65,14 +65,6 @@ a.mw-row-link:hover b { text-decoration: underline; text-underline-offset: 3px; 
 .mw-row-text span { font-size: 12.5px; line-height: 17px; color: var(--mh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mw-row-fig { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .mw-row-price { font-size: 14px; line-height: 19px; color: var(--mh-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mw-logo {
-  display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; overflow: hidden; border-radius: 50%;
-  background: var(--iv-stock, #DCE6F6); color: var(--iv-stock-ink, #1F4E8C); font: 600 13px/1 var(--mh-sans);
-}
-.mw-logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.mw-logo[data-size="sm"] { width: 24px; height: 24px; font-size: 11px; }
-.mw-logo[data-size="lg"] { width: 48px; height: 48px; font-size: 19px; }
-.mw-logo[data-mine="true"] { box-shadow: 0 0 0 1.5px var(--mh-card), 0 0 0 3px var(--mh-accent); }
 .mw-star {
   position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; padding: 0; border: 0;
   border-radius: var(--mh-radius-control); background: none; color: var(--mh-muted); cursor: pointer;
@@ -109,7 +101,7 @@ a.mw-row-link:hover b { text-decoration: underline; text-underline-offset: 3px; 
 .mw-cal-cell[data-today="true"] { border-color: var(--mh-ink); box-shadow: inset 0 0 0 1px var(--mh-ink); }
 .mw-cal-num { font-size: 13px; line-height: 16px; color: var(--mh-ink); }
 .mw-cal-logos { display: flex; justify-content: center; }
-.mw-cal-logos .mw-logo + .mw-logo { margin-left: -4px; }
+.mw-cal-logos .mh-alogo + .mh-alogo { margin-left: -4px; }
 .mw-cal-more {
   height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--mh-chip); color: var(--mh-muted);
   font: 12px/1 var(--mh-sans); cursor: pointer; white-space: nowrap;
@@ -119,7 +111,7 @@ a.mw-row-link:hover b { text-decoration: underline; text-underline-offset: 3px; 
   .mw-cal-head, .mw-cal-week { gap: 4px; }
   .mw-cal-cell { min-height: 76px; padding: 6px 2px; gap: 4px; }
   .mw-cal-logos { flex-direction: column; align-items: center; }
-  .mw-cal-logos .mw-logo + .mw-logo { margin: -4px 0 0; }
+  .mw-cal-logos .mh-alogo + .mh-alogo { margin: -4px 0 0; }
   .mw-more-word { display: none; }
   .mw-cal-more { padding: 0 6px; }
 }

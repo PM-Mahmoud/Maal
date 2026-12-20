@@ -74,16 +74,7 @@
 .iv-pill[data-tone="down"] { background: var(--iv-down-bg); color: var(--iv-down-ink); }
 .iv-pill svg { width: 13px; height: 13px; stroke-width: 2; }
 
-/* Round lettered logo, tinted by asset class. */
-.iv-mono {
-  display: inline-grid; place-items: center; flex: none; border-radius: 50%;
-  font-family: var(--mh-sans); font-weight: 600; line-height: 1;
-  background: var(--iv-other); color: var(--iv-other-ink);
-}
-.iv-mono[data-kind="etf"] { background: var(--iv-etf); color: var(--iv-etf-ink); }
-.iv-mono[data-kind="stock"] { background: var(--iv-stock); color: var(--iv-stock-ink); }
-.iv-mono[data-kind="crypto"] { background: var(--iv-crypto); color: var(--iv-crypto-ink); }
-.iv-mono[data-kind="managed_fund"] { background: var(--iv-managed_fund); color: var(--iv-managed_fund-ink); }
+/* Holding logos: components/maal/AssetLogo.tsx + asset-logo.css (HEL-320). */
 
 /* ASX status pill. */
 .iv-market {
@@ -156,7 +147,7 @@
 .iv-rail-group { margin: 0 0 4px; font-size: 12.5px; line-height: 16px; color: var(--mh-muted); }
 .iv-rail ul { list-style: none; margin: 0; padding: 0; }
 .iv-acct { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
-.iv-acct .iv-mono { width: 26px !important; height: 26px !important; }
+.iv-acct .mh-alogo { width: 26px !important; height: 26px !important; }
 .iv-acct-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .iv-acct-name { font-size: 14px; line-height: 19px; color: var(--mh-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .iv-acct-sub { font-size: 12px; line-height: 16px; color: var(--mh-muted); }

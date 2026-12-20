@@ -50,6 +50,48 @@ function withGatewayMocks(mocks, fn) {
 }
 
 async function main() {
+  // ─── prompt rules from the 20 Dec 2026 benchmark ──────────────────────────
+  console.log('\nprompt rules');
+
+  const promptFor = async (profile, extra) => {
+    let sent;
+    await withGatewayMocks({
+      hasAnyProvider: () => true,
+      completeAs: async (role, messages) => { sent = sent || messages[0].content; return 'ok'; },
+      verifyAndRevise: async ({ draft }) => ({ text: draft }),
+    }, () => advisor.chat({ name: 'Sam' }, profile, null, [{ role: 'user', content: 'Did my HECS debt get cut by 20%?' }], [], extra));
+    return sent;
+  };
+
+  await test('missing app data is not a $0 balance', async () => {
+    // The database sends NUMERIC columns as strings.
+    for (const zero of [0, '0', '0.00', null]) {
+      const z = await promptFor({ hecs_balance: zero, total_debt: zero }, {});
+      assert.ok(!z.includes('HECS-HELP balance: $0') && !z.includes('Other debt: $0'), 'no $0 line for ' + JSON.stringify(zero));
+      assert.match(z, /have not added financial data yet/);
+    }
+    assert.ok((await promptFor({ hecs_balance: '18200.00' }, {})).includes('- HECS-HELP balance: $18,200'));
+    const p = await promptFor({ hecs_balance: '0' }, {});
+    assert.match(p, /missing from the app data means it has not been added, not that it is \$0/);
+    assert.match(p, /Answer the question that was asked, first/);
+  });
+
+  await test('memory comes with the rule to leave it out unless it matters', async () => {
+    const p = await promptFor({}, { memory: '- Drives own car for client visits' });
+    assert.ok(p.indexOf('leave out every memory that changes nothing') > p.indexOf('Drives own car for client visits'));
+    assert.match(p, /conflicts with their profile, say so .*and ask which is right/);
+    assert.match(p, /never write "my notes"/);
+    assert.ok(!(await promptFor({}, {})).includes('leave out every memory'), 'no memory, no rule');
+  });
+
+  await test('answer style is followed silently and kept apart from memories', async () => {
+    const p = await promptFor({}, { answerStyle: '- Prefers answers in dot points.' });
+    assert.match(p, /<answer_style>\n- Prefers answers in dot points\.\n<\/answer_style>/);
+    assert.match(p, /do not mention it or say the user told you/);
+    assert.ok(!p.includes('<memory>'));
+    assert.ok(!(await promptFor({}, {})).includes('<answer_style>'));
+  });
+
   // ─── hasAdvisor ───────────────────────────────────────────────────────────
   console.log('\nhasAdvisor');
 

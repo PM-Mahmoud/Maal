@@ -8,6 +8,7 @@ import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { iconForGroup } from "./categoryIcons";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { KindBadge } from "../recurring/KindIcon";
 import type { RecurringKind } from "../../../../../../shared/recurring.mjs";
 
@@ -53,7 +54,9 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
               <li key={t.id ?? i} className="so-txn" data-muted={!counted}>
                 <button type="button" className="td-txn-open" disabled={t.id == null}
                   onClick={() => t.id != null && openTransactionDetail(t.id)}>
-                <span className="so-txn-icon cat-chip" style={catVars(group)} aria-hidden><Icon /></span>
+                <span className="so-txn-icon cat-chip" style={catVars(group)} aria-hidden>
+                  <AssetLogo kind="merchant" symbol={t.merchant || t.description} className="mh-alogo-fill" fallback={<Icon />} />
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="so-txn-name">{t.merchant || t.description || "Transaction"}</span>
                   <span className="so-txn-date">{shortDate(t.post_date)}</span>

@@ -33,7 +33,7 @@ function hostOf(url) {
 
 // Core Exa /search call. Returns the raw results array (or [] on any failure —
 // grounding is always best-effort and must never break the caller).
-async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAgeHours, maxChars } = {}) {
+async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAgeHours, maxChars, includeDomains, timeoutMs = EXA_TIMEOUT_MS } = {}) {
   if (!hasGrounding() || !query) return [];
   const contents = { highlights: true };
   if (maxChars) contents.text = { maxCharacters: maxChars };
@@ -43,9 +43,10 @@ async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAg
   // search engine, so personal identifiers are stripped first (HEL-300).
   const body = { query: redactIdentifiers(String(query)), type, numResults, contents };
   if (category) body.category = category;
+  if (Array.isArray(includeDomains) && includeDomains.length) body.includeDomains = includeDomains;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), EXA_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(EXA_URL, {
       method: 'POST',
@@ -62,6 +63,40 @@ async function exaSearch(query, { type = 'auto', numResults = 5, category, maxAg
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Exa /contents: the text of known public pages, from Exa's copy (fetched
+// fresh when older than maxAgeHours). Used by the AU library for official
+// pages that refuse our own server. Returns Map(url -> { text, title, url });
+// empty on any failure. Only public page addresses are sent.
+async function exaContents(urls, { maxAgeHours = 168, fetchImpl = fetch, timeoutMs = 60000 } = {}) {
+  const out = new Map();
+  if (!key() || !Array.isArray(urls) || !urls.length) return out;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl('https://api.exa.ai/contents', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key() },
+      body: JSON.stringify({ urls, text: { maxCharacters: 200000 }, maxAgeHours }),
+    });
+    if (!res.ok) throw Object.assign(new Error('Exa contents ' + res.status), { status: res.status });
+    const data = await res.json();
+    const ok = new Set((Array.isArray(data && data.statuses) ? data.statuses : [])
+      .filter((s) => s && s.status === 'success').map((s) => s.id));
+    for (const r of Array.isArray(data && data.results) ? data.results : []) {
+      const id = r.id || r.url;
+      if (ok.size && !ok.has(id)) continue;
+      if (typeof r.text !== 'string' || !r.text.trim()) continue;
+      out.set(id, { text: r.text, title: typeof r.title === 'string' ? r.title : '', url: r.url || id });
+    }
+  } catch (e) {
+    console.error('grounding: Exa contents failed:', safeError(e));
+  } finally {
+    clearTimeout(timer);
+  }
+  return out;
 }
 
 // Best short excerpt for a result: prefer highlights, fall back to a text slice.
@@ -108,4 +143,4 @@ async function deepSearch(query, count = 8) {
   }));
 }
 
-module.exports = { hasGrounding, searchWeb, searchNews, deepSearch, exaSearch };
+module.exports = { hasGrounding, searchWeb, searchNews, deepSearch, exaSearch, exaContents };

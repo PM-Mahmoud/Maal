@@ -3,7 +3,8 @@ import { Plus } from "lucide-react";
 import { Drawer } from "@/components/maal/settings/ui";
 import { PctPill } from "@/components/maal/invest/ui";
 import { price } from "./api";
-import { Skel, StarButton, SymbolLogo } from "./parts";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { Skel, StarButton } from "./parts";
 import { useWatchlist } from "./useWatchlist";
 import "@/components/maal/accounts/accounts.css";
 import "./market-watch.css";
@@ -25,7 +26,7 @@ export function WatchlistDrawer({ onClose, onAdd }: { onClose: () => void; onAdd
             {items.map((r) => (
               <li key={r.symbol} className="mw-row">
                 <Link to="/app/invest/holding/$symbol" params={{ symbol: r.symbol }} onClick={onClose} className="mw-row-link">
-                  <SymbolLogo symbol={r.symbol} logo={r.logo} size="sm" />
+                  <AssetLogo symbol={r.symbol} kind="stock" size={24} />
                   <span className="mw-row-text"><b>{r.symbol}</b><span>{r.name}</span></span>
                 </Link>
                 <span className="mw-row-fig">

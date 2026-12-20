@@ -5,9 +5,16 @@ They add to the Engineering rules in [CLAUDE.md](CLAUDE.md). Each rule comes
 from a bug that shipped and was found later by a scanner; the eval in
 [evals/code-review/](evals/code-review/README.md) replays those bugs.
 
-Report a breach of any rule below as a defect, with the file and line and a
+Report a breach of any rule below as Important, with the file and line and a
 concrete way it fails. These are not style points. Check every rule against
 every changed route, query and parser, including code the diff only moves.
+When a breach is one instance of a pattern, say where else the pattern occurs.
+
+Skip lockfiles, the generated bundle in `public/app/`, and anything CI already
+checks (tests, types, the secret scan, the migration guard): a red check says
+it better.
+
+Style and naming are a Nit. Report five of those at most.
 
 ## 1. Cap what one account can create or trigger
 

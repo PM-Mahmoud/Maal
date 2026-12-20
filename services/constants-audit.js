@@ -13,12 +13,35 @@ const { buildConstantsPrompt, getConstants } = require('../lib/au-constants');
 
 const EXA_URL = 'https://api.exa.ai/search';
 
+// Each topic names the official page the AU library keeps for it; the library's
+// stored text is used first, and Exa search only when the library has none.
 const TOPICS = [
-  { id: 'income-tax', query: 'individual income tax rates and brackets for Australian residents current financial year' },
-  { id: 'hecs', query: 'study and training support loans HELP compulsory repayment threshold and rates current financial year' },
-  { id: 'super-caps', query: 'superannuation concessional and non-concessional contributions caps current financial year' },
-  { id: 'mls', query: 'Medicare levy surcharge income thresholds and rates current financial year' },
+  { id: 'income-tax', query: 'individual income tax rates and brackets for Australian residents current financial year',
+    page: 'https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents' },
+  { id: 'hecs', query: 'study and training support loans HELP compulsory repayment threshold and rates current financial year',
+    page: 'https://www.ato.gov.au/tax-rates-and-codes/study-and-training-support-loans-rates-and-repayment-thresholds' },
+  { id: 'super-caps', query: 'superannuation concessional and non-concessional contributions caps current financial year',
+    page: 'https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/contributions-caps' },
+  { id: 'mls', query: 'Medicare levy surcharge income thresholds and rates current financial year',
+    page: 'https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy-surcharge/medicare-levy-surcharge-income-thresholds-and-rates' },
 ];
+
+// The AU library's current text for one official page, as drift evidence:
+// [{ url, title, highlights }] or [] when the library has no live copy.
+async function libraryEvidence(url) {
+  if (!process.env.DATABASE_URL) return [];
+  try {
+    const { rows } = await require('../db/pool').query(`
+      SELECT p.url, p.title, string_agg(k.content, E'\n' ORDER BY k.chunk_index) AS text
+      FROM au_library_pages p
+      JOIN knowledge_chunks k ON k.source = 'au-library' AND k.article_slug = p.slug
+      WHERE p.url = $1 AND p.status = 'ok'
+      GROUP BY p.url, p.title`, [url]);
+    return rows.map((r) => ({ url: r.url, title: r.title, highlights: String(r.text || '').slice(0, 6000) }));
+  } catch (e) {
+    return [];
+  }
+}
 
 function hasExa() {
   return !!(process.env.EXA_API_KEY || '').trim();
@@ -60,8 +83,12 @@ async function exaSearch(query) {
 
 // Run the drift check. Returns { fy, checkedAt, topics: [...], discrepancies: [...] }
 // or { skipped: reason } when a dependency is missing.
-async function runDriftCheck() {
-  if (!hasExa()) return { skipped: 'EXA_API_KEY not configured' };
+async function runDriftCheck({ library = libraryEvidence } = {}) {
+  const fromLibrary = {};
+  for (const topic of TOPICS) fromLibrary[topic.id] = topic.page ? await library(topic.page) : [];
+  const libraryCovers = TOPICS.every((t) => fromLibrary[t.id].length);
+  // Without Exa, every topic needs its page in the library.
+  if (!libraryCovers && !hasExa()) return { skipped: 'EXA_API_KEY not configured' };
   if (!gateway.hasRole('cheap')) return { skipped: 'no cheap-role model configured' };
 
   const constants = buildConstantsPrompt();
@@ -71,9 +98,9 @@ async function runDriftCheck() {
   let failures = 0; // topics that could not be fully checked (Exa/model/parse errors, no sources)
 
   for (const topic of TOPICS) {
-    let sources;
+    let sources = fromLibrary[topic.id];
     try {
-      sources = await exaSearch(topic.query);
+      if (!sources.length) sources = await exaSearch(topic.query);
     } catch (e) {
       topics.push({ id: topic.id, status: 'error', error: e.message });
       failures++;
@@ -85,7 +112,7 @@ async function runDriftCheck() {
       continue;
     }
     const evidence = sources
-      .map(s => '<source url="' + s.url + '">\n' + String(s.highlights).slice(0, 1500) + '\n</source>')
+      .map(s => '<source url="' + s.url + '">\n' + String(s.highlights).slice(0, fromLibrary[topic.id].length ? 6000 : 1500) + '\n</source>')
       .join('\n');
     let raw = '';
     try {
@@ -136,4 +163,4 @@ async function runDriftCheck() {
   return report;
 }
 
-module.exports = { runDriftCheck, hasExa };
+module.exports = { runDriftCheck, hasExa, libraryEvidence, TOPICS };

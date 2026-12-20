@@ -5,7 +5,8 @@ import { ChevronRight } from "lucide-react";
 import { HomeCard } from "@/components/maal/home/HomeCard";
 import { PctPill } from "@/components/maal/invest/ui";
 import { audPrice, getCrypto, getSectors, mwKeys, pct, price, type QuoteRow } from "./api";
-import { Skel, StarButton, SymbolLogo } from "./parts";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { Skel, StarButton } from "./parts";
 import { useWatchlist } from "./useWatchlist";
 import { WatchlistDrawer } from "./WatchlistDrawer";
 
@@ -36,7 +37,7 @@ export function WatchlistCard({ onAdd, order }: { onAdd: () => void; order?: num
               {rows.map((r) => (
                 <li key={r.symbol} className="mw-row">
                   <Link to="/app/invest/holding/$symbol" params={{ symbol: r.symbol }} className="mw-row-link">
-                    <SymbolLogo symbol={r.symbol} logo={r.logo} />
+                    <AssetLogo symbol={r.symbol} kind="stock" size={30} />
                     <span className="mw-row-text"><b>{r.symbol}</b><span>{r.name}</span></span>
                   </Link>
                   <span className="mw-row-fig">
@@ -100,7 +101,7 @@ export function CryptoCard({ order }: { order?: number }) {
           {q.data.coins.map((c) => (
             <li key={c.symbol} className="mw-row">
               <span className="mw-row-link">
-                <span className="iv-mono" data-kind="crypto" aria-hidden style={{ width: 30, height: 30, fontSize: 13 }}>{c.symbol.charAt(0)}</span>
+                <AssetLogo symbol={c.symbol} kind="crypto" size={30} />
                 <span className="mw-row-text"><b>{c.symbol}</b><span>{c.name}</span></span>
               </span>
               <span className="mw-row-fig">

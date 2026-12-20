@@ -129,7 +129,7 @@ function widgetInstructions() {
     '```maal-widget {"source":"<source>","title":"<short title>"}```',
     'Valid sources (you may ONLY use these, and only when the user actually has that data): ' + sources + '.',
     'Do NOT put any numbers or data in the block — the app fills real figures from the user\'s account. Use at most 2 widgets per reply, and still explain the point in words.',
-    'You may also suggest up to 3 short follow-up questions on their own line:',
+    'End every answer with 3 short follow-up questions the member is likely to ask next, on their own line:',
     '```maal-followups ["question one","question two"]```',
     'These fenced blocks are stripped from your visible reply, so never rely on them for the actual answer.',
   ].join('\n');
@@ -211,7 +211,8 @@ function internalCitations(widgets, extra) {
   const cites = [];
   const seen = new Set();
   for (const w of widgets || []) {
-    const label = WIDGET_SOURCES[w.source] && WIDGET_SOURCES[w.source].cite;
+    // Calculator figure cards carry their own source (the FY constants set).
+    const label = (WIDGET_SOURCES[w.source] && WIDGET_SOURCES[w.source].cite) || (typeof w.cite === 'string' ? w.cite : null);
     if (label && !seen.has(label)) { seen.add(label); cites.push({ label }); }
   }
   if (extra && extra.isaacusGrounding && extra.isaacusGrounding.filename) {

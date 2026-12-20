@@ -57,6 +57,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <AiHost />
         <footer className="mh-app-footer mh-gutter-x border-t border-[var(--mh-line)] py-4">
           <Disclaimer variant="inline" />
+          {/* HEL-320: attribution the Logo.dev free plan asks for (logos are served via /api/v1/logos). */}
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground tracking-wide">
+            <a href="https://www.logo.dev" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-[var(--mh-ink)]">Logos provided by Logo.dev</a>
+          </p>
         </footer>
       </div>
       <MobileTabBar />

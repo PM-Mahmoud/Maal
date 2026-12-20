@@ -12,9 +12,11 @@ npm-debug.log*
 !package.json
 !package-lock.json
 !evals/*.json
+!evals/benchmark/*.json
 !evals/code-review/cases.json
 !shared/au-constants.json
 !shared/institutions.json
+!shared/cancel-guide.json
 !client/tsconfig.json
 # Client route list for real 404s (scripts/build-route-manifest.js, HEL-110).
 !public/app/route-manifest.json

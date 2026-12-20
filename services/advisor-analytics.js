@@ -199,18 +199,7 @@ function isEnabled() {
 async function canCaptureContent(userId, deps = {}) {
   try {
     if (!isEnabled() || userId == null) return false;
-    const listConsents = deps.listConsents || require('../db/training-consents').listForUser;
-    const listAccounts = deps.listAccounts || require('../db/linked_accounts').getAccountsByUserId;
-    const hasTransactions = deps.hasTransactions || require('../db/transactions').hasAnyTransactions;
-    const listProviderAssets = deps.listProviderAssets || require('../db/assets').listProviderAccountsForQuality;
-    const { isEligibleForSource } = require('../lib/training-consent');
-    const [rows, accounts, txns, assets] = await Promise.all([
-      listConsents(userId), listAccounts(userId), hasTransactions(userId), listProviderAssets(userId),
-    ]);
-    const bankData = (accounts && accounts.length) || txns || (assets && assets.length);
-    const provenance = bankData ? 'cdr' : 'general';
-    const now = new Date();
-    return isEligibleForSource(rows, 'chat', now, now, provenance) === true;
+    return await require('./chat-training-eligibility').isChatEligible(userId, deps);
   } catch {
     return false;
   }

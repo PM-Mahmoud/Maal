@@ -69,7 +69,6 @@ async function quoteRow(symbol, name, starred) {
   return {
     symbol,
     name: (p && p.name) || name || symbol,
-    logo: (p && p.logo) || null,
     exchange: (p && p.exchange) || null,
     currency: (p && p.currency) || 'USD',
     price: q ? q.price : null,
@@ -193,9 +192,9 @@ function createMarketWatchRouter() {
       const end = mw.addDays(start, 13);
       const [rows, mine] = await Promise.all([sources.getEarningsCalendar(start, end), myTickers(req.session.userId)]);
       const days = mw.earningsWeek(rows, start, { mine, perDay: MAX_WEEK_ITEMS, days: 14 });
-      const logos = await sources.enrich([...new Set(days.flatMap((d) => d.items.map((i) => i.symbol)))], 28);
+      const names = await sources.enrich([...new Set(days.flatMap((d) => d.items.map((i) => i.symbol)))], 28);
       for (const d of days) {
-        d.items = d.items.map((i) => ({ ...i, name: logos.get(i.symbol)?.name || null, logo: logos.get(i.symbol)?.logo || null }));
+        d.items = d.items.map((i) => ({ ...i, name: names.get(i.symbol)?.name || null }));
       }
       res.json({ start, end, today, available: sources.hasKey(), days, season: mw.reportingSeason(today) || mw.reportingSeason(end) });
     } catch (e) {
@@ -214,7 +213,7 @@ function createMarketWatchRouter() {
       res.json({
         date,
         total: day.total,
-        items: day.items.map((i) => ({ ...i, name: names.get(i.symbol)?.name || null, logo: names.get(i.symbol)?.logo || null })),
+        items: day.items.map((i) => ({ ...i, name: names.get(i.symbol)?.name || null })),
       });
     } catch (e) {
       console.error('[market-watch] earnings day failed:', safeError(e));
