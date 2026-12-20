@@ -381,6 +381,18 @@ test('genuine redundancy rule reaches the advisor with 2026-27 figures (HEL-327)
   assert.match(later, /REVIEWED FOR THE PERIOD TO 2027-06-30/, 'flagged as old after 30 June 2027 so it is refreshed each July');
 });
 
+test('hardship early release rule reaches the advisor (HEL-326)', () => {
+  const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Early super release for severe financial hardship: '));
+  assert.ok(line, 'rule rendered into the advisor prompt');
+  assert.match(line, /Apply to the super FUND, which decides; the ATO does not handle hardship/, 'fund decides, not the ATO');
+  assert.match(line, /26 weeks in a row, still receiving it/, 'income support test');
+  assert.match(line, /\$1,000 to \$10,000 before tax in any 12 months/, 'amount limit');
+  assert.match(line, /22% including Medicare levy[\s\S]*tax-free from a taxed fund/, 'tax under and over 60');
+  assert.match(line, /39 weeks[\s\S]*no \$10,000 limit/, 'preservation age plus 39 weeks test');
+  assert.match(line, /free National Debt Helpline/, 'points to free help');
+  assert.match(line, /\[ATO: Access due to severe financial hardship/, 'source rendered');
+});
+
 test('Age Pension overseas rule reaches the advisor (HEL-325)', () => {
   const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Age Pension overseas: '));
   assert.ok(line, 'rule rendered into the advisor prompt');
