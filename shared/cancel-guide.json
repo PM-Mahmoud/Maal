@@ -1,5 +1,5 @@
 {
-  "about": "HEL-312 How to cancel guide. Each url was opened and read on its reviewed date (20 Dec 2026, on Mahmoud's Mac; bot-blocked sites in its built-in browser). Keywords are normalised (lower case, a-z0-9, single spaces) and name the subscription, not a brand that also sells other things (dashpass, not doordash). Re-check every entry each quarter. Left out until checked: Crunchyroll (page came back in another language), F45 (cancel per studio).",
+  "about": "HEL-312 How to cancel guide. Each url was opened and read on its reviewed date (20 Dec 2026, on Mahmoud's Mac; bot-blocked sites in its built-in browser). Keywords are normalised (lower case, a-z0-9, single spaces) and name the subscription, not a brand that also sells other things (dashpass, not doordash). Re-check every entry each quarter.",
   "entries": [
     {
       "id": "netflix",
@@ -1259,6 +1259,44 @@
         "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
         "Ask to cancel your subscription."
       ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "crunchyroll",
+      "name": "Crunchyroll",
+      "match": [
+        "crunchyroll"
+      ],
+      "domains": [
+        "crunchyroll.com"
+      ],
+      "url": "https://help.crunchyroll.com/article/how-do-i-cancel-my-membership",
+      "steps": [
+        "Log in to Crunchyroll in a web browser and select your profile.",
+        "Select your profile picture, then Settings.",
+        "Go to Membership Info, then Cancel Subscription.",
+        "Select No thanks, Finish Cancellation, then Skip and exit."
+      ],
+      "note": "You keep Premium until your billing period ends. If you signed up in the app or through Amazon, PlayStation, Roku or YouTube, cancel there instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "f45",
+      "name": "F45 Training",
+      "match": [
+        "f45",
+        "f45 training",
+        "f45training"
+      ],
+      "domains": [
+        "f45training.com"
+      ],
+      "url": "https://f45training.com/au/faqs/",
+      "steps": [
+        "Find your studio at f45training.com/au/find-a-studio.",
+        "Contact the studio and ask to cancel your membership."
+      ],
+      "note": "Each F45 studio is independently owned. Your studio will explain how to cancel your contract.",
       "reviewed": "2026-12-20"
     }
   ]
