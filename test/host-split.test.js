@@ -34,10 +34,11 @@ test('MARKETING_HOST defaults to APP_HOST without its first label', () => {
 });
 
 test('paths are sorted into public, app and shared', () => {
-  for (const p of ['/', '/pricing', '/terms', '/api/waitlist', '/api/waitlist/status', '/waitlist/confirm', '/robots.txt']) {
+  for (const p of ['/', '/pricing', '/terms', '/api/waitlist', '/api/waitlist/status', '/waitlist/confirm', '/robots.txt',
+    '/llms.txt', '/score', '/score/calculate', '/score/quick-score.js', '/guides/net-worth-australia']) {
     assert.equal(classifyPath(p), 'marketing', p);
   }
-  for (const p of ['/app', '/app/home', '/login', '/signup', '/auth/google/callback', '/api/v1/me', '/billing/checkout', '/score', '/r/abc', '/admin', '/subscribe', '/welcome']) {
+  for (const p of ['/app', '/app/home', '/login', '/signup', '/auth/google/callback', '/api/v1/me', '/billing/checkout', '/scores', '/guides', '/r/abc', '/admin', '/subscribe', '/welcome']) {
     assert.equal(classifyPath(p), 'app', p);
   }
   assert.equal(classifyPath('/health'), 'health');
@@ -136,7 +137,7 @@ test('every app route round-trips without a loop', () => {
 });
 
 test('server routes, public pages and unsafe paths are not treated as app pages', () => {
-  for (const p of ['/login', '/api/v1/me', '/billing/checkout', '/onboarding', '/assets/x.js', '/welcome', '/subscribe', '/score', '/nope']) {
+  for (const p of ['/login', '/api/v1/me', '/billing/checkout', '/onboarding', '/assets/x.js', '/welcome', '/subscribe', '/nope']) {
     assert.equal(visit(p).served, p, p);
   }
   for (const p of ['/app//evil.com', '/app/nope', '/app/billing?billing=success']) assert.equal(visit(p).served, p, p);
