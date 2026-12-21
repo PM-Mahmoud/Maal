@@ -2646,6 +2646,8 @@ const READ_ONLY_TABLES = new Set(['linked_accounts', 'transactions']);
 const PROVIDER_MIRRORED_TABLES = new Set(['cash_accounts', 'investments', 'debts', 'super_accounts', 'properties']);
 const PROVIDER_SOURCES_SQL = `COALESCE(source, 'manual') NOT IN (${[...require('../lib/data-quality').PROVIDER_SOURCES].map((s) => `'${s}'`).join(', ')})`;
 const PROVIDER_ROW_EDITABLE = new Set(['include_in_net_worth']);
+// HEL-346: the server sets these. Values a client sends for them are ignored.
+const SERVER_SET_COLUMNS = new Set(['id', 'user_id', 'created_at', 'updated_at']);
 
 router.all('/v1/:table', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -2655,7 +2657,7 @@ router.all('/v1/:table', async (req, res) => {
   const uid = req.session.userId;
   const ucol = 'user_id';
   const mirrored = PROVIDER_MIRRORED_TABLES.has(table);
-  const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && key.toLowerCase() !== ucol
+  const writableColumns = (body) => Object.keys(body).filter((key) => /^\w+$/.test(key) && !SERVER_SET_COLUMNS.has(key.toLowerCase())
     && !(mirrored && ['source', 'account_reference'].includes(key.toLowerCase())));
   // HEL-177: CDR-sourced tables are read-only here (CLAUDE.md: never alter
   // transactions / linked_accounts). Their writes go through dedicated routes.
