@@ -1134,6 +1134,23 @@
         "figuresUntil": "2027-06-30"
       },
       {
+        "topic": "NSW land tax",
+        "text": "The general threshold is $1,075,000 for the 2026 and 2027 land tax years (it is frozen, not indexed each year). Tax is worked out on the combined taxable land value of all NSW land owned at midnight on 31 December. Above $1,075,000 it is $100 plus 1.6% of the value above $1,075,000; above the premium threshold of $6,571,000 it is $88,036 plus 2% of the excess. Co-owners get one threshold for land owned together, not one each. A principal place of residence is generally exempt. Give the figure; do not say only that the threshold is indexed.",
+        "source": "Revenue NSW: Land tax thresholds and rates https://www.revenue.nsw.gov.au/taxes-duties-levies-royalties/land-tax/understanding-land-tax/thresholds-and-rates",
+        "figuresUntil": "2027-12-31"
+      },
+      {
+        "topic": "Dividends or interest in a child's name",
+        "text": "Children under 18 at 30 June pay special rates on unearned income such as dividends, interest and trust distributions (unless an excepted person, such as one working full time). Up to $416: nil. $417 to $1,307: 66% of the part over $416. Over $1,307: 45% of the WHOLE amount, not just the part over $1,307. Example: $2,000 of unearned income (franking credits included) is taxed $900, and the franking credits then offset that tax. Shares held in trust by a parent can be taxed to the parent if the parent provided the money and uses the income.",
+        "source": "Income Tax Rates Act 1986 Part III Division 2 https://www.legislation.gov.au/C2004A03348/2026-07-01/2026-07-01/text/original/epub/OEBPS/document_1/document_1.html; ATO: Children's investments",
+        "figuresUntil": "2027-06-30"
+      },
+      {
+        "topic": "Insurance in an inactive super account",
+        "text": "By law, a fund must cancel insurance (life, TPD, income protection) in an account that has had no contributions or rollovers for 16 months in a row, unless the member has told the fund in writing that they want to keep the cover. The fund sends warning notices at 9, 12 and 15 months. To keep cover, make an election with the fund or add money to the account. Cancelled cover may need new health questions to restart, so suggest checking before it lapses, especially with dependants or no cover elsewhere.",
+        "source": "Moneysmart: Insurance through super https://moneysmart.gov.au/how-life-insurance-works/insurance-through-super; Superannuation Industry (Supervision) Act 1993 s 68AAA (Protecting Your Super)"
+      },
+      {
         "topic": "HELP with two jobs",
         "text": "HELP repayments are worked out on combined repayment income from all jobs, but each employer withholds for HELP only on its own pay. Withholding starts at about $1,337 a week where the tax-free threshold is claimed and about $987 a week where it is not (2026-27). So two jobs of $40,000 each ($769 a week each) usually have no HELP withheld, yet $80,000 combined owes about $1,571, which falls due as a bill at tax time. So answer \"yes\". To avoid the bill, ask an employer to withhold extra, or set money aside.",
         "source": "ATO Schedule 8: Statement of formulas for calculating Study and training support loans components, 2026-27 https://www.legislation.gov.au/C2026G00249/asmade/2026-04-20/text/original/epub/OEBPS/document_1/document_1.html; ATO: Study and training loan repayment thresholds and rates",

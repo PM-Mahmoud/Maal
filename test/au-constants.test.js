@@ -393,6 +393,38 @@ test('hardship early release rule reaches the advisor (HEL-326)', () => {
   assert.match(line, /\[ATO: Access due to severe financial hardship/, 'source rendered');
 });
 
+test('NSW land tax, children\'s dividends and inactive super insurance rules reach the advisor (HEL-331)', () => {
+  const prompt = buildConstantsPrompt(D).split('\n');
+  const line = topic => prompt.find(l => l.startsWith('- ' + topic + ': '));
+
+  const land = line('NSW land tax');
+  assert.ok(land, 'land tax rule rendered');
+  assert.match(land, /general threshold is \$1,075,000 for the 2026 and 2027 land tax years/, 'gives the figure');
+  assert.match(land, /\$100 plus 1\.6% of the value above \$1,075,000/, 'general rate');
+  assert.match(land, /\$6,571,000 it is \$88,036 plus 2%/, 'premium rate');
+  assert.match(land, /Co-owners get one threshold for land owned together/, 'co-owners share one threshold');
+  assert.match(land, /\[Revenue NSW: Land tax thresholds and rates/, 'source rendered');
+  // The premium base must equal the general formula at the premium threshold.
+  assert.strictEqual(Math.round(100 + 0.016 * (6571000 - 1075000)), 88036, 'premium base matches the general rate');
+
+  const kids = line("Dividends or interest in a child's name");
+  assert.ok(kids, 'children\'s unearned income rule rendered');
+  assert.match(kids, /\$417 to \$1,307: 66% of the part over \$416/, 'shading-in band');
+  assert.match(kids, /Over \$1,307: 45% of the WHOLE amount/, '45% on the whole amount');
+  assert.match(kids, /\$2,000 of unearned income \(franking credits included\) is taxed \$900/, 'worked example');
+  assert.match(kids, /\[Income Tax Rates Act 1986/, 'source rendered');
+  const childTax = x => (x <= 416 ? 0 : x <= 1307 ? 0.66 * (x - 416) : 0.45 * x);
+  assert.strictEqual(childTax(2000), 900, 'example figure');
+  assert.ok(Math.abs(childTax(1307) - childTax(1308)) < 1, 'bands meet at $1,307 (no cliff)');
+
+  const ins = line('Insurance in an inactive super account');
+  assert.ok(ins, 'inactive super insurance rule rendered');
+  assert.match(ins, /no contributions or rollovers for 16 months in a row/, '16 months');
+  assert.match(ins, /told the fund in writing that they want to keep the cover/, 'written election keeps cover');
+  assert.match(ins, /notices at 9, 12 and 15 months/, 'notice schedule');
+  assert.match(ins, /\[Moneysmart: Insurance through super/, 'source rendered');
+});
+
 test('Age Pension overseas rule reaches the advisor (HEL-325)', () => {
   const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Age Pension overseas: '));
   assert.ok(line, 'rule rendered into the advisor prompt');
