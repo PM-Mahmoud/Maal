@@ -178,6 +178,25 @@ export function budgetRows(breakdown, budgets) {
 }
 
 /**
+ * How one new expense moved this month's budget, for the note shown after
+ * adding a transaction. `txns` already includes the new row (`id`). Uses the
+ * category's own budget, or the overall budget when the category has none.
+ * Null when the row isn't spending this month or no budget covers it.
+ */
+export function budgetMove(txns, budgets, id, today, excluded) {
+  const row = (txns || []).find((t) => String(t.id) === String(id));
+  const day = row && txnDay(row);
+  if (!day || day.slice(0, 7) !== isoDay(today).slice(0, 7) || !countsAsSpend(row, excluded)) return null;
+  const breakdown = categoryBreakdown(txns, today.getFullYear(), today.getMonth(), excluded);
+  const own = budgets.find((b) => b.category_group && b.category_group === groupOf(row));
+  const used = own ?? budgets.find((b) => !b.category_group);
+  const budget = round2(num(used?.monthly_amount));
+  if (!(budget > 0)) return null;
+  const after = round2(breakdown.filter((r) => !own || r.group === own.category_group).reduce((a, r) => a + r.amount, 0));
+  return { group: own ? own.category_group : null, budget, before: round2(after + num(row.amount)), after };
+}
+
+/**
  * Project recurring payments (GET /v1/transactions/recurring rows) onto the
  * days between `from` and `to` inclusive ("YYYY-MM-DD"). Each recurring row
  * repeats from its nextEstimate by its cadence. Returns [{ date, merchant,

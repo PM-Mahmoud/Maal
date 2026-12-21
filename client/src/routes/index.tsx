@@ -6,7 +6,7 @@ import { PublicFooter } from "../components/maal/site/PublicFooter";
 import {
   AiAnswer, BudgetCard, FinancialHealthCard, GoalsCard, NetWorthCard, ScoreCard, WhereItSitsCard,
 } from "../components/maal/landing/HomeCards";
-import { FilmButton } from "../components/maal/landing/FilmButton";
+import { HeroFilm } from "../components/maal/landing/HeroFilm";
 import { useWaitlistGated } from "../lib/waitlist";
 import "../components/maal/site/site.css";
 import "../components/maal/landing/landing.css";
@@ -80,7 +80,6 @@ function Index() {
         <section className="hl-hero hs-forest" aria-labelledby="hl-title">
           <div className="hl-guilloche" aria-hidden />
           <div className="hl-hero-copy">
-            <p className="hl-badge">Australian tax and super rules, built in</p>
             <h1 id="hl-title" className="hl-h1">Ask anything about your money. <em>Get answers from your own numbers.</em></h1>
             <p className="hl-sub">
               Your super, HECS, mortgage and savings in one place, scored out of 100. Ask a question and HelloMaal answers from
@@ -90,7 +89,6 @@ function Index() {
               <a href="/score" className="hs-btn hs-btn-light">Get your free HelloMaal Score</a>
               <a href={trial.href} className="hs-btn hs-btn-glass">{trial.label}</a>
             </div>
-            <FilmButton />
             <div className="hl-ask-wrap">
               <form className="hl-ask" onSubmit={ask} role="search">
                 <label htmlFor="hl-ask-input" className="hs-sr-only">Ask HelloMaal a question</label>
@@ -107,6 +105,7 @@ function Index() {
               <p className="hl-ask-note">HelloMaal keeps your question until you’ve signed up.</p>
             </div>
           </div>
+          <HeroFilm />
 
           <figure className="hl-preview" aria-label="Example HelloMaal Home screen with sample figures">
             <figcaption className="hs-sr-only">

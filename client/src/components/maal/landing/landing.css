@@ -27,29 +27,30 @@
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 20px;
   padding: 196px 0 72px; text-align: center; color: var(--hs-on-forest);
 }
-.hl-badge { padding: 6px 0; font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: #DCE4DE; }
 .hl-h1 { max-width: 900px; font-size: 80px; line-height: 88px; letter-spacing: -.015em; color: #FFFFFF; }
 .hl-h1 em { font-style: normal; color: inherit; }
 .hl-sub { max-width: 600px; font-size: 18px; line-height: 27px; color: var(--hs-on-forest-2); }
 .hl-ctas { display: flex; gap: 12px; padding-top: 12px; }
-.hl-film-btn {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px;
-  background: transparent; color: #FFFFFF; font: 500 16px/22px var(--hs-sans); cursor: pointer;
-  transition: background-color .15s var(--hs-ease-in);
+.hl-film { position: relative; margin: 0; width: 100%; }
+.hl-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; background: #F8F9F6; box-shadow: 0 30px 80px -20px rgba(12, 18, 32, .45); }
+.hl-film-ctl { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.hl-film-ctl p { flex: 1; font: 400 13px/18px var(--hs-sans); color: var(--hs-on-forest-2); text-align: left; }
+.hl-film-ctl button {
+  flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; cursor: pointer; color: #FFFFFF; background: rgba(255, 255, 255, .14);
+  display: inline-flex; align-items: center; justify-content: center; transition: background-color .15s var(--hs-ease-in);
 }
-.hl-film-btn span { color: var(--hs-on-forest-2); font-weight: 400; }
-.hl-film-btn:hover { background: rgba(255, 255, 255, .12); }
-.hl-film { width: min(1120px, 100vw - 24px, (100dvh - 130px) * 16 / 9); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: transparent; color: #FFFFFF; text-align: left; }
-.hl-film[open] { animation: hs-fade .2s var(--hs-ease-in); }
-.hl-film::backdrop { background: rgba(14, 27, 22, .88); }
-.hl-film-in { display: flex; flex-direction: column; gap: 10px; }
-.hl-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 16px; background: #0E1B16; }
-.hl-film p { font: 400 13px/18px var(--hs-sans); color: var(--hs-on-forest-2); }
-.hl-film-x {
-  align-self: flex-end; width: 44px; height: 44px; border: 0; border-radius: 10px; cursor: pointer;
-  background: rgba(255, 255, 255, .14); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center;
+.hl-film-ctl button:hover { background: rgba(255, 255, 255, .24); }
+.hl-film-ctl button:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+.hl-film-ctl svg { width: 20px; height: 20px; }
+/* Wide screens: the film sits beside the copy, with the app preview under both. */
+@media (min-width: 1001px) {
+  .hl-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 56px; align-items: center; justify-content: center; }
+  .hl-hero .hl-hero-copy { align-items: flex-start; text-align: left; padding: 168px 0 88px; width: 100%; max-width: 560px; }
+  .hl-hero .hl-h1 { font-size: 56px; line-height: 62px; }
+  .hl-hero .hl-ask-wrap { align-items: flex-start; }
+  .hl-hero .hl-film { margin-top: 80px; max-width: 720px; }
+  .hl-hero .hl-preview { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
 }
-.hl-film-x:hover { background: rgba(255, 255, 255, .24); }
 .hl-ask-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 20px; width: 100%; }
 .hl-ask {
   display: flex; align-items: center; gap: 8px; width: 560px; max-width: 100%;
@@ -265,6 +266,7 @@
 }
 
 @media (max-width: 1000px) {
+  .hl-film { margin-bottom: 20px; }
   .hl-grid2 { grid-template-columns: 1fr; }
   .hl-preview { flex-direction: column; }
   .hl-preview > .hc-nw-wrap, .hl-preview-col { flex: none !important; width: 100%; }

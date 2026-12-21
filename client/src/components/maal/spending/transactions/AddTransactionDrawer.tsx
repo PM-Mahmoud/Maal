@@ -19,7 +19,7 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
   onOpenChange: (open: boolean) => void;
   groups: CategoryGroup[];
   accounts: Map<string, AccountInfo>;
-  onAdded: (message: string) => void;
+  onAdded: (message: string, id?: string) => void;
   today: Date;
 }) {
   const [form, setForm] = useState<ManualForm>(() => blank(today));
@@ -59,7 +59,7 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
         const ok = await setTransactionCategory(Number(row.id), built.category.group, built.category.category);
         if (!ok) note = " The category couldn’t be saved; you can set it from the list.";
       }
-      onAdded(`Added “${built.body.description}”.${note}`);
+      onAdded(`Added “${built.body.description}”.${note}`, row?.id != null ? String(row.id) : undefined);
       onOpenChange(false);
     } catch (err: any) {
       // Keep the drawer open so nothing typed is lost.

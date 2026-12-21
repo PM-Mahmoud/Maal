@@ -19,6 +19,25 @@ async function test(name, fn) {
   const m = await import('../shared/spending-overview.mjs');
   console.log('\nspending-overview');
 
+  await test('budgetMove: category budget first, then overall, else null', () => {
+    const today = new Date(2026, 11, 22);
+    const row = (id, day, amount, group) => ({ id, post_date: day, amount: String(amount), category_group: group });
+    const rows = [
+      row(1, '2026-12-02', '-412.10', 'Groceries'), row(2, '2026-12-20', '-86.30', 'Groceries'),
+      row(3, '2026-12-21', '-10', 'Shopping'), row(4, '2026-11-30', '-99', 'Groceries'),
+      row(5, '2026-12-21', '50', 'Groceries'), row(6, '2026-12-21', '-70', 'Transfers'),
+    ];
+    const cat = { category_group: 'Groceries', monthly_amount: '650' };
+    const all = { category_group: null, monthly_amount: '3000' };
+    assert.deepStrictEqual(m.budgetMove(rows, [all, cat], 2, today), { group: 'Groceries', budget: 650, before: 412.1, after: 498.4 });
+    assert.deepStrictEqual(m.budgetMove(rows, [all, cat], '3', today), { group: null, budget: 3000, before: 498.4, after: 508.4 });
+    assert.strictEqual(m.budgetMove(rows, [cat], 3, today), null); // nothing covers Shopping
+    assert.strictEqual(m.budgetMove(rows, [all, cat], 4, today), null); // last month
+    assert.strictEqual(m.budgetMove(rows, [all, cat], 5, today), null); // money in
+    assert.strictEqual(m.budgetMove(rows, [all, cat], 6, today), null); // own-account transfer
+    assert.strictEqual(m.budgetMove(rows, [all, cat], 99, today), null);
+  });
+
   // Amounts arrive as strings from NUMERIC columns — mirror that.
   const T = (id, day, amount, group, extra = {}) => ({ id, post_date: day, amount: String(amount), category_group: group, ...extra });
   const txns = [

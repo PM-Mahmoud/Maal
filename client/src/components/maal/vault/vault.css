@@ -184,11 +184,11 @@
 .vt-uploads { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
 .vt-uploads-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 18px; }
 .vt-uploads-row > svg { width: 16px; height: 16px; flex: none; color: var(--mh-muted); }
+.vt-uploads-row > svg.mo-filed { width: 32px; height: 32px; }
 .vt-uploads-row > svg.vt-bad { color: var(--mh-bad); }
 .vt-uploads-name { flex: 1; min-width: 0; color: var(--mh-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-uploads-pct { color: var(--mh-muted); font-variant-numeric: tabular-nums; }
-.vt-uploads-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--mh-good); font-weight: 500; }
-.vt-uploads-ok svg { width: 14px; height: 14px; }
+.vt-uploads-ok { max-width: 55%; text-align: right; color: var(--mh-good); font-weight: 500; }
 .vt-uploads-err { margin: 2px 0 0 24px; color: var(--mh-bad); font-size: 13px; line-height: 18px; }
 .vt-x { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--mh-ink); cursor: pointer; }
 .vt-x:hover { background: var(--mh-chip); }

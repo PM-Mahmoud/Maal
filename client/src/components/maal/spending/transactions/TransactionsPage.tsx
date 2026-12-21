@@ -17,6 +17,7 @@ import {
 import {
   bulkEdit, TransactionDetailMount, TransactionEditDrawer, undoPlan, type EditableRow, type EditView,
 } from "../transaction-detail/TransactionDetailMount";
+import { BudgetMove } from "./BudgetMove";
 import { BulkBar } from "./BulkBar";
 import { BankSyncNotice } from "./BankSyncNotice";
 import { AddTransactionDrawer } from "./AddTransactionDrawer";
@@ -32,7 +33,7 @@ import "../spending.css";
 import "./transactions.css";
 
 type View = "list" | "recurring" | "reconcile";
-type Toast = { tone: "ok" | "error"; text: string; onUndo?: () => void } | null;
+type Toast = { tone: "ok" | "error"; text: string; addedId?: string; onUndo?: () => void } | null;
 
 /**
  * Transactions list (/app/transactions, redesign session 2, HEL-91..95):
@@ -255,7 +256,7 @@ export function TransactionsPage() {
         {toast && (
           <div className="tx-toast" data-tone={toast.tone} role={toast.tone === "error" ? "alert" : "status"}>
             {toast.tone === "ok" && <Check aria-hidden className="tx-toast-icon" />}
-            <span className="flex-1">{toast.text}</span>
+            <span className="flex-1">{toast.text}{toast.addedId && <BudgetMove key={toast.addedId} id={toast.addedId} />}</span>
             {toast.onUndo && (
               <button type="button" className="tx-toast-undo" onClick={toast.onUndo}><RotateCcw aria-hidden /> Undo</button>
             )}
@@ -392,7 +393,7 @@ export function TransactionsPage() {
       <FiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} value={filters} onApply={setFilters}
         accounts={accountOptions} groups={groupOptions} merchants={merchantOptions} tags={tagOptions} flags={flags} today={today} />
       <AddTransactionDrawer open={addOpen} onOpenChange={setAddOpen} groups={data.groups} accounts={data.accounts} today={today}
-        onAdded={(msg) => { say("ok", msg); void refresh(); }} />
+        onAdded={(text, addedId) => { setToast({ tone: "ok", text, addedId }); void refresh(); }} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} count={sorted.length} filtered={narrowing}
         onExport={doExport} onOpenFilters={() => { setExportOpen(false); setFiltersOpen(true); }} />
       {importOpen && <StatementImportDialog onClose={closeImport} onImport={(result) => {

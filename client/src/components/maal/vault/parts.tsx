@@ -2,8 +2,9 @@
 // folder ⋯ menus, "From HelloMaal" rows and the right-column cards.
 import type { ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Filed } from "@/components/maal/motion/Marks";
 import {
-  ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Download, FileImage, FileSpreadsheet, FileText, Folder, FolderInput,
+  ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Download, FileImage, FileSpreadsheet, FileText, Folder, FolderInput,
   FolderOpen, Lock, MoreHorizontal, Pencil, Plus, ScrollText, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
@@ -154,7 +155,7 @@ export function UpdatedPill({ date }: { date?: string }) {
   return <span className="vt-chip vt-chip--updated"><CircleAlert aria-hidden />{date ? `Updated ${date}` : "Updated"}</span>;
 }
 
-export type UploadItem = { key: string; name: string; status: "uploading" | "done" | "error"; pct: number; error?: string };
+export type UploadItem = { key: string; name: string; status: "uploading" | "done" | "error"; pct: number; error?: string; where?: string };
 
 /** Upload card (Figma 395:449 right column; progress + errors 403:3161; drag-over 403:3839). */
 export function UploadCard({ items, dragOver, folderOptions, target, onTarget, onChoose, onDismiss, dropProps }: {
@@ -175,10 +176,10 @@ export function UploadCard({ items, dragOver, folderOptions, target, onTarget, o
           {items.map((u) => (
             <li key={u.key} data-status={u.status}>
               <div className="vt-uploads-row">
-                {u.status === "error" ? <CircleAlert aria-hidden className="vt-bad" /> : <FileText aria-hidden />}
+                {u.status === "error" ? <CircleAlert aria-hidden className="vt-bad" /> : u.status === "done" ? <Filed /> : <FileText aria-hidden />}
                 <span className="vt-uploads-name">{u.name}</span>
                 {u.status === "uploading" && <span className="vt-uploads-pct">{u.pct}%</span>}
-                {u.status === "done" && <span className="vt-uploads-ok"><CircleCheck aria-hidden />Uploaded</span>}
+                {u.status === "done" && <span className="vt-uploads-ok">Filed in {u.where}</span>}
                 {u.status === "error" && (
                   <button type="button" className="vt-x" onClick={() => onDismiss(u.key)} aria-label={`Dismiss ${u.name}`}><X aria-hidden /></button>
                 )}

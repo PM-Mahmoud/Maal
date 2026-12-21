@@ -233,6 +233,10 @@
 .ct-sent .hs-btn { margin-top: 8px; }
 .wl-wrap { display: flex; flex-direction: column; align-items: center; gap: 72px; padding-top: 40px; padding-bottom: 104px; }
 .wl-card { width: 100%; max-width: 560px; box-sizing: border-box; padding: 40px; gap: 20px; }
+.wl-sent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; opacity: 1 !important; }
+.wl-sent svg { width: 18px; height: 18px; }
+.wl-sent path { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: wl-draw .3s ease-out both; }
+@keyframes wl-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .wl-facts { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
 .wl-fact { padding: 24px; gap: 10px; }
 .wl-shape { padding: 24px 28px; gap: 14px; }

@@ -216,6 +216,8 @@ th.tx-col-amt .tx-sort { margin-left: auto; }
   border: 1px solid var(--mh-line); background: var(--mh-card); color: var(--mh-ink); font-size: 14.5px; line-height: 1.45;
 }
 .tx-toast[data-tone="error"] { border-color: color-mix(in srgb, var(--mh-bad) 45%, transparent); color: var(--mh-bad); }
+.tx-move { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-top: 8px; font-size: 13.5px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
+.tx-move .sp-bar { grid-column: 1 / -1; height: 6px; }
 .tx-toast-icon { width: 18px; height: 18px; color: var(--mh-good); flex: none; }
 
 /* ---------- Recurring + reconcile ---------- */
