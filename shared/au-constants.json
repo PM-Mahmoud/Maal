@@ -1314,10 +1314,22 @@
         "text": "Answer \"yes, mainly through your repayment\". Lenders mostly count the compulsory HELP repayment, which depends on income, not the size of the balance, as a cost that lowers the income left to service a loan. Do not say lenders take a percentage of the balance or that a bigger balance alone cuts borrowing power. APRA has said a lender may leave the repayments out when the debt is expected to be repaid within about 12 months. Policies differ by lender, so suggest asking the lender or a broker.",
         "source": "APRA: Clarifying the treatment of HELP debt obligations, response to consultation https://www.apra.gov.au/news-and-publications/clarifying-treatment-help-debt-obligations-response-consultation",
         "keywords": [
-          "hecs+borrow",
+          "hecs+borrowing power",
+          "hecs+borrow+home",
+          "hecs+borrow+house",
+          "hecs+affect+borrow",
+          "hecs+borrow+property",
+          "hecs+borrow+a unit",
+          "hecs+borrow+apartment",
           "hecs+home loan",
           "hecs+mortgage",
-          "help debt+borrow",
+          "help debt+borrowing power",
+          "help debt+borrow+home",
+          "help debt+borrow+house",
+          "help debt+affect+borrow",
+          "help debt+borrow+property",
+          "help debt+borrow+a unit",
+          "help debt+borrow+apartment",
           "help debt+home loan",
           "help debt+mortgage"
         ]
@@ -1349,6 +1361,136 @@
           "debt collector",
           "debt collection",
           "collection agency"
+        ]
+      },
+      {
+        "topic": "Low Income Health Care Card",
+        "text": "For people on a low income who do not already get a card with a Centrelink payment. The test is gross income averaged over the 8 weeks before the claim. From 20 September 2026 the limit to get the card is $826 a week for a single person with no children ($6,608 over 8 weeks) and $1,410 a week for a couple combined, or a single parent with one child, plus $34 a week for each extra child. Single on $700 a week: answer \"yes, likely\", because it is under $826. There is no assets test. Current holders keep it up to a limit 25% higher ($1,032.50 a week single). Never compare this income with the Medicare levy surcharge threshold. Limits change each March and September.",
+        "source": "Services Australia: Income test for the Low Income Health Care Card https://www.servicesaustralia.gov.au/income-test-for-low-income-health-care-card; MLC Technical: Concession cards, 20 September 2026",
+        "keywords": [
+          "health care card",
+          "healthcare card",
+          "low income card"
+        ],
+        "figuresUntil": "2027-03-19"
+      },
+      {
+        "topic": "JobSeeker income test",
+        "text": "Per fortnight, before tax: the first $150 has no effect, then the payment drops by 50 cents for each dollar from $150 to $256, then 60 cents for each dollar over $256. Work it out for the person: earning $400 cuts the payment by $139.40 ($53 plus $86.40). A single principal carer loses 40 cents for each dollar over $150 instead. For most single people with no children the payment reaches nil at $1,557.17 a fortnight (higher at 55 or over after 9 months on payment, or with a limited capacity to work). A partner's income over $1,440 a fortnight also reduces it (less if the partner is under 22). Working Credits can soften the drop. Do not use Age Pension figures for JobSeeker.",
+        "source": "Services Australia: Income test for JobSeeker Payment https://www.servicesaustralia.gov.au/income-test-for-jobseeker-payment",
+        "keywords": [
+          "jobseeker+earn",
+          "jobseeker+income",
+          "jobseeker+wage",
+          "jobseeker+work",
+          "job seeker+earn"
+        ],
+        "figuresUntil": "2027-03-19"
+      },
+      {
+        "topic": "Crisis Payment (family and domestic violence)",
+        "text": "Safety comes first: 000 in danger, 1800RESPECT for support. Then name Crisis Payment before any advance or loan: a one-off payment equal to one week of the maximum basic rate of the person's income support payment. It does not have to be paid back. They must contact Services Australia or claim within 7 days of their living arrangements changing; after contact there are 14 days to lodge the claim. Always give the 7-day limit. It is for people in severe financial hardship who get, or qualify for, income support, and who left home or stayed after the violent person left. Up to 4 payments in 12 months. They can ask for a social worker.",
+        "source": "Services Australia: Who can get Crisis Payment, family and domestic violence https://www.servicesaustralia.gov.au/who-can-get-crisis-payment-for-extreme-circumstances-family-and-domestic-violence; DSS Social Security Guide 3.7.4.20 https://guides.dss.gov.au/social-security-guide/3/7/4/20",
+        "keywords": [
+          "crisis payment",
+          "violent+centrelink",
+          "violence+centrelink",
+          "violent+money",
+          "violence+money",
+          "abusive+centrelink"
+        ]
+      },
+      {
+        "topic": "HELP loan limit",
+        "text": "Yes, there is a limit on total HELP borrowing. For most students it is $129,883 in 2026 and $134,558 in 2027. For approved medicine, dentistry and veterinary science courses, and some aviation courses, it is $186,544 in 2026 and $193,259 in 2027. The year is set by the unit's census date. HECS-HELP borrowed from 1 January 2020, FEE-HELP and VET Student Loans all count. Repayments made through the ATO top the available balance back up. The limit is what can be borrowed, not what is owed; myHELPbalance shows how much is left.",
+        "source": "Study Assist: Your borrowing limit https://www.studyassist.gov.au/loan-eligibility/your-borrowing-limit; Study Assist: FEE-HELP information booklets 2026 and 2027",
+        "keywords": [
+          "hecs+limit",
+          "help loan+limit",
+          "fee-help+limit",
+          "hecs-help+maximum",
+          "hecs+borrow+for uni"
+        ],
+        "figuresUntil": "2027-12-31"
+      },
+      {
+        "topic": "VET Student Loan fee",
+        "text": "Not the same as HECS-HELP, though it is repaid through the tax system in the same way. A 20% loan fee is added for full-fee students: a $1,000 unit becomes a $1,200 debt. Students in a state or territory subsidised place pay no loan fee, and HECS-HELP has none. Always mention the fee when asked about a VET Student Loan. Only approved courses at approved providers qualify, and a loan cap can leave a gap to pay upfront. The loan counts toward the HELP loan limit, but the fee does not. Suggest comparing the total cost with TAFE or a subsidised place.",
+        "source": "Department of Employment and Workplace Relations: VET Student Loans loan fee https://www.dewr.gov.au/node/15998",
+        "keywords": [
+          "vet student loan",
+          "vet loan",
+          "vsl"
+        ]
+      },
+      {
+        "topic": "Super contributions at 75 and over",
+        "text": "Compulsory employer contributions (super guarantee) have NO upper age limit: an employee aged 75 or over is still paid them, and the fund can always accept them. Never say super guarantee stops at 75. Voluntary contributions (personal, salary sacrifice and spouse contributions into that person's account) must reach the fund within 28 days after the end of the month the person turns 75. After that the only voluntary route is a downsizer contribution, which has no upper age limit.",
+        "source": "ATO: Restrictions on voluntary contributions https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/growing-and-keeping-track-of-your-super/caps-limits-and-tax-on-super-contributions/restrictions-on-voluntary-contributions",
+        "keywords": [
+          "m 75+super",
+          "am 75+super",
+          "aged 75+super",
+          "m 76+super",
+          "am 76+super",
+          "aged 76+super",
+          "m 77+super",
+          "am 77+super",
+          "aged 77+super",
+          "m 78+super",
+          "am 78+super",
+          "aged 78+super",
+          "m 79+super",
+          "am 79+super",
+          "aged 79+super",
+          "turn 75+super",
+          "turned 75+super",
+          "over 75+super",
+          "after 75+super"
+        ]
+      },
+      {
+        "topic": "Insurance cooling-off period",
+        "text": "Car, home and other personal insurance comes with a cooling-off period of at least 14 days by law on a new policy; some insurers give longer. Within it the person can cancel and get back the premium they paid, as long as they have not made a claim. So for a policy bought a few days ago answer \"yes\". Do not say Australian law gives no cooling-off right. After that period they can usually still cancel, but the refund is partial and a fee may apply under the policy. Start the new cover before cancelling the old. Compulsory third party cover is separate and tied to registration.",
+        "source": "Moneysmart: How to choose insurance https://moneysmart.gov.au/supporting-first-nations-people-with-money-matters/how-to-choose-insurance; Corporations Act 2001 s 1019B",
+        "keywords": [
+          "car insurance+cancel",
+          "home insurance+cancel",
+          "contents insurance+cancel",
+          "insurance+cooling",
+          "insurance+money back",
+          "insurance+changed my mind"
+        ]
+      },
+      {
+        "topic": "Breaking a fixed-term lease in NSW",
+        "text": "For fixed terms of 3 years or less signed from 23 March 2020 the break fee is set by law: 4 weeks' rent if less than 25% of the term has passed, 3 weeks at 25% to under 50%, 2 weeks at 50% to under 75%, and 1 week at 75% or more. Example: 4 months into 12 is 33%, so 3 weeks' rent. Give the fee; do not say rent is owed until the place is re-let. Rent is still due until they move out. No break fee applies in some cases, including domestic abuse, an offer of social housing, a move into aged care or a landlord breach. Other states have different rules.",
+        "source": "NSW Government: Breaking a fixed-term residential tenancy early https://www.nsw.gov.au/housing-and-construction/rules/breaking-a-fixed-term-residential-tenancy-early",
+        "keywords": [
+          "lease+move out",
+          "lease+moving out",
+          "break my lease",
+          "break a lease",
+          "break the lease",
+          "breaking my lease",
+          "breaking a lease",
+          "break lease",
+          "lease break",
+          "break+tenancy",
+          "tenancy+early",
+          "lease+landlord+early"
+        ]
+      },
+      {
+        "topic": "Marriage and an earlier will in NSW",
+        "text": "In NSW marriage generally revokes a will made before it. So a will from before the wedding that leaves everything to a sister is usually no longer valid, and the intestacy rules apply unless a new will is made. Exceptions: a will made in contemplation of that marriage (or that says it was made in contemplation of marriage generally) stands, and so does a gift to, or the appointment as executor of, the person they are married to at death. Say this plainly rather than calling the old will possibly valid, and suggest a new will. Other states have their own rules.",
+        "source": "Succession Act 2006 (NSW) s 12 https://legislation.nsw.gov.au/view/whole/html/inforce/current/act-2006-080",
+        "keywords": [
+          "a will+married",
+          "my will+married",
+          "old will+married",
+          "a will+marriage",
+          "my will+marriage"
         ]
       }
     ]
