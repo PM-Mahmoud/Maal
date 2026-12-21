@@ -5,6 +5,8 @@ import { splitMoney } from "../../../../../shared/ai-chats.mjs";
 // **bold**, *italic*, `code`, rules and paragraphs. React nodes only (never
 // innerHTML), so model output can't inject markup. Dollar figures are wrapped
 // in .mh-amount so privacy mode hides them like every other balance.
+// Every block takes its direction from its own text (dir="auto", HEL-341), so an
+// Arabic answer reads right to left and English is unchanged.
 
 /** Text with each $ figure in a privacy span. */
 export function Money({ text, k }: { text: string; k: string }) {
@@ -84,13 +86,13 @@ export function AnswerText({ text }: { text: string }) {
         if (b.kind === "hr") return <hr key={k} />;
         if (b.kind === "h") {
           const Tag = (`h${b.level}` as "h2" | "h3" | "h4");
-          return <Tag key={k}>{inline(b.text, k)}</Tag>;
+          return <Tag key={k} dir="auto">{inline(b.text, k)}</Tag>;
         }
         if (b.kind === "ul" || b.kind === "ol") {
           const List = b.kind;
-          return <List key={k}>{b.items.map((it, j) => <li key={j}>{inline(it, `${k}-${j}`)}</li>)}</List>;
+          return <List key={k} dir="auto">{b.items.map((it, j) => <li key={j} dir="auto">{inline(it, `${k}-${j}`)}</li>)}</List>;
         }
-        if (b.kind === "p") return <p key={k}>{inline(b.text, k)}</p>;
+        if (b.kind === "p") return <p key={k} dir="auto">{inline(b.text, k)}</p>;
         return null;
       })}
     </div>
