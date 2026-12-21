@@ -1,0 +1,112 @@
+'use strict';
+// HEL-335: a reviewed rule's official page shows as a "Based on" chip when the
+// rule matches the member's question by its stored keywords.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+for (const key of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT',
+  'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'AI_API_KEY', 'DEEPSEEK_API_KEY',
+  'GATEWAY_BASE_URL', 'GATEWAY_API_KEY', 'LLM_MODEL_STRONG', 'LLM_MODEL_CHEAP']) {
+  delete process.env[key];
+}
+
+const { ruleSources, mergeSources, ruleMatches, sourceLinks, ruleChip } = require('../lib/rule-sources');
+const { getConstants } = require('../lib/au-constants');
+
+const D = '2026-12-21';
+const REDUNDANCY_URL = 'https://www.ato.gov.au/individuals-and-families/jobs-and-employment-types/working-as-an-employee/leaving-your-job/genuine-redundancy-payments';
+const PENSION_URL = 'https://www.servicesaustralia.gov.au/when-you-leave-australia-if-you-get-age-pension';
+const REDUNDANCY_Q = 'I was made redundant after 8 years and got a $90,000 payout. How much tax will I pay on it?';
+const PENSION_Q = "I'm on the Age Pension and want to spend 6 months overseas with family. Will my pension stop?";
+
+test('the redundancy question gets the ATO genuine redundancy page chip, labelled with publisher and page', () => {
+  const chips = ruleSources(REDUNDANCY_Q, D);
+  assert.deepEqual(chips, [{ label: 'ATO: Genuine redundancy payments', url: REDUNDANCY_URL }]);
+});
+
+test('an unrelated question does not get the redundancy chip', () => {
+  const chips = ruleSources(PENSION_Q, D);
+  assert.ok(!chips.some((c) => c.url === REDUNDANCY_URL));
+  assert.deepEqual(chips, [{ label: 'Services Australia: When you leave Australia if you get Age Pension', url: PENSION_URL }]);
+});
+
+test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
+  assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
+  // "hardship" alone is a loan question, not early super release.
+  assert.deepEqual(ruleSources("I'm in hardship and can't make my loan repayments this month.", D), []);
+  assert.equal(ruleSources('Can I get my super early on hardship grounds?', D)[0].url,
+    'https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/early-access-to-super/access-due-to-severe-financial-hardship');
+  // Keywords start at a word boundary: "etp" must not match inside "pets".
+  assert.equal(ruleMatches({ keywords: ['etp'] }, 'Can I claim my pets?'), false);
+  assert.equal(ruleMatches({ keywords: ['etp'] }, 'How is my ETP taxed?'), true);
+  assert.equal(ruleMatches({ keywords: [] }, 'anything'), false);
+  assert.deepEqual(ruleSources('', D), []);
+});
+
+test('a rule whose source has no address adds no chip, even when its keywords match', () => {
+  assert.equal(ruleChip({ topic: 'Act only', source: 'Higher Education Support Act 2003; ATO: Voluntary repayments' }), null);
+  assert.deepEqual(sourceLinks('Income Tax Assessment Act 1997 s 83-170'), []);
+});
+
+test('the chip is the first address in the source unless chipUrl names another one in it', () => {
+  const source = 'ATO: First page https://www.ato.gov.au/a; ATO: Second page https://www.ato.gov.au/b, ok';
+  assert.deepEqual(ruleChip({ source }), { label: 'ATO: First page', url: 'https://www.ato.gov.au/a' });
+  assert.deepEqual(ruleChip({ source, chipUrl: 'https://www.ato.gov.au/b' }), { label: 'ATO: Second page', url: 'https://www.ato.gov.au/b' });
+  // A chipUrl that is not in the source can't add a page: the first one is used.
+  assert.deepEqual(ruleChip({ source, chipUrl: 'https://evil.example/x' }), { label: 'ATO: First page', url: 'https://www.ato.gov.au/a' });
+  // No label before the address: the host stands in.
+  assert.deepEqual(sourceLinks('SIRA NSW https://www.sira.nsw.gov.au; https://www.tac.vic.gov.au'),
+    [{ label: 'SIRA NSW', url: 'https://www.sira.nsw.gov.au' }, { label: 'tac.vic.gov.au', url: 'https://www.tac.vic.gov.au' }]);
+});
+
+test('rule chips lead, chips are de-duplicated by address, and there are at most 3', () => {
+  const rule = [{ label: 'ATO: Genuine redundancy payments', url: REDUNDANCY_URL }];
+  const library = [
+    { label: 'ATO: Genuine redundancy payments (library)', url: REDUNDANCY_URL },
+    { label: 'ATO: Payments from super', url: 'https://www.ato.gov.au/super' },
+    { label: 'ATO: Standard deduction', url: 'https://www.ato.gov.au/sd' },
+    { label: 'ATO: Tax rates', url: 'https://www.ato.gov.au/rates' },
+  ];
+  assert.deepEqual(mergeSources(rule, library), [rule[0], library[1], library[2]]);
+  assert.deepEqual(mergeSources([], library.slice(1, 3)), library.slice(1, 3));
+});
+
+test('every rule keyword set and chipUrl is well formed', () => {
+  for (const r of getConstants(D).reviewedRules) {
+    if (r.keywords !== undefined) {
+      assert.ok(Array.isArray(r.keywords) && r.keywords.length > 0, 'keywords on ' + r.topic);
+      for (const k of r.keywords) assert.ok(typeof k === 'string' && k === k.toLowerCase() && k.trim().length >= 3, r.topic + ': ' + k);
+      assert.ok(ruleChip(r), 'a rule with keywords has an address to show: ' + r.topic);
+    }
+    if (r.chipUrl !== undefined) {
+      assert.ok(sourceLinks(r.source).some((l) => l.url === r.chipUrl), 'chipUrl is in the source: ' + r.topic);
+    }
+  }
+});
+
+test('the advisor answer puts the matching rule chip first and keeps at most 3 chips', async () => {
+  const gateway = require('../services/gateway');
+  const advisor = require('../services/advisor');
+  const saved = { hasAnyProvider: gateway.hasAnyProvider, completeAs: gateway.completeAs, verifyAndRevise: gateway.verifyAndRevise };
+  gateway.hasAnyProvider = () => true;
+  gateway.completeAs = async () => 'Sorry to hear about the job. Here is how the tax works.';
+  gateway.verifyAndRevise = async ({ draft: text }) => ({ text, accepted: true, revised: false, issues: [] });
+  const library = [
+    { label: 'ATO: Payments from super', url: 'https://www.ato.gov.au/super' },
+    { label: 'ATO: Standard deduction', url: 'https://www.ato.gov.au/sd' },
+    { label: 'ATO: Tax rates', url: 'https://www.ato.gov.au/rates' },
+  ];
+  const knowledge = Promise.resolve({ section: '', sources: library });
+  try {
+    const rich = await advisor.chatRich({ name: 'Sam' }, {}, null, [{ role: 'user', content: REDUNDANCY_Q }], [], {}, { knowledge });
+    const links = rich.citations.filter((c) => c.url);
+    assert.deepEqual(links.map((c) => c.url), [REDUNDANCY_URL, library[0].url, library[1].url]);
+
+    const other = await advisor.chatRich({ name: 'Sam' }, {}, null, [{ role: 'user', content: 'How does salary sacrifice work?' }], [], {},
+      { knowledge: Promise.resolve({ section: '', sources: library }) });
+    assert.deepEqual(other.citations.filter((c) => c.url), library, 'no rule matched: retrieval chips unchanged');
+  } finally {
+    Object.assign(gateway, saved);
+  }
+});
