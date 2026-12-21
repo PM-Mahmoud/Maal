@@ -16,7 +16,7 @@
 /* ── Type ────────────────────────────────────────────────────────── */
 .hm-site .pp-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-accent); }
 .pp-h1 { font-size: 56px; line-height: 62px; letter-spacing: -.02em; color: var(--hs-ink); }
-.pp-h1 em, .pp-h2 em { font-style: italic; color: var(--hs-accent); }
+.pp-h1 em, .pp-h2 em { font-style: normal; color: inherit; }
 .pp-h1-sm { font-size: 40px; line-height: 46px; letter-spacing: -.02em; }
 .pp-h2 { font-size: 30px; line-height: 36px; letter-spacing: -.012em; color: var(--hs-ink); }
 .hm-site .pp-h3 { font: 600 19px/24px var(--hs-sans); letter-spacing: -.006em; color: var(--hs-ink); }
@@ -320,3 +320,6 @@
 @media (prefers-reduced-motion: reduce) {
   .sc-ring-arc, .sc-track span { transition: none; }
 }
+
+/* Headings are one colour, no italics (Mahmoud, 21 Dec 2026). */
+:is(h1, h2, h3) em { font-style: normal; color: inherit; }

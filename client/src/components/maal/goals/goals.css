@@ -194,7 +194,7 @@
   background: linear-gradient(135deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); color: #fff;
 }
 .gl-hero-title { margin: 0; font: 400 clamp(26px, 1.6vw + 18px, 34px)/1.2 var(--mh-serif); letter-spacing: -.015em; color: #fff; }
-.gl-hero-title em { font-style: italic; }
+.gl-hero-title em { font-style: normal; color: inherit; }
 .gl-hero p { max-width: 520px; margin: 12px 0 20px; color: rgba(255, 255, 255, .88); font-size: 15px; line-height: 22px; }
 .gl-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .gl-btn-light, .gl-btn-glass {

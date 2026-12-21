@@ -40,7 +40,7 @@
 .fc-hero[data-photo] .fc-hero-bg { opacity: .55; }
 .fc-hero-inner { width: 100%; margin: auto; padding: 56px 20px 48px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .fc-hero-title { margin: 0; font-family: var(--mh-serif); font-weight: 400; color: #fff; font-size: clamp(32px, 3.4vw, 48px); line-height: 1.1; letter-spacing: -.015em; text-wrap: balance; max-width: 520px; }
-.fc-hero-title em { font-style: italic; }
+.fc-hero-title em { font-style: normal; color: inherit; }
 .fc-hero-lines { margin: 14px 0 0; max-width: 460px; font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, .86); text-wrap: balance; }
 .fc-hero-btn {
   margin-top: 22px; display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 10px;

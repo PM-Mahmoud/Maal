@@ -176,7 +176,7 @@ html.dark .sp-switch:not([aria-checked="true"]) { background: #3A4842; }
   background: linear-gradient(135deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); color: #fff;
 }
 .sp-hero-title { margin: 0; font: 400 clamp(30px, 2.2vw + 20px, 44px)/1.14 var(--mh-serif); letter-spacing: -.02em; color: #fff; }
-.sp-hero-title em { font-style: italic; }
+.sp-hero-title em { font-style: normal; color: inherit; }
 .sp-hero-text { margin: 12px 0 0; max-width: 430px; font-size: 15px; line-height: 22px; color: rgba(255, 255, 255, .86); }
 .sp-hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
 .sp-btn--light { background: #fff; color: #192C26; }

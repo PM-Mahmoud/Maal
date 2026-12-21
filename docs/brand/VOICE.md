@@ -25,7 +25,8 @@ We sound like a friend who's good with money and talks to you straight. We take 
 4. **Say what's live and what isn't.** "Read-only bank connections are coming." Never imply a feature exists before it does.
 5. **Explain, don't advise.** HelloMaal shows and explains. It never says what someone should do with their money. The AI is "HelloMaal AI" or "Ask HelloMaal", never "advisor".
 6. **Calm about money.** No fear, no hype, no urgency tricks.
-7. **First look is short.** One line up front, the rest behind "More" (`client/src/components/maal/MoreText.tsx`) or a "How it's calculated" dialog. Required warnings and the disclaimer always stay visible.
+7. **Headings are one plain sentence.** One colour, no italic or accent-coloured second half (decided 21 Dec 2026). Global CSS keeps an `<em>` inside a heading plain.
+8. **First look is short.** One line up front, the rest behind "More" (`client/src/components/maal/MoreText.tsx`) or a "How it's calculated" dialog. Required warnings and the disclaimer always stay visible.
 
 ## Words and patterns we avoid
 
