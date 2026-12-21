@@ -47,7 +47,8 @@ router.use('/admin', adminHeaders);
 const audit = (req, type) => securityEvents.record(req, type, { actor: req.adminAccessEmail });
 
 function requireAdmin(req, res, next) {
-  if (!process.env.ADMIN_PASSWORD) return res.status(503).send('Admin not configured. Set ADMIN_PASSWORD env var.');
+  // The gate already closes /admin without a password; never fall open here.
+  if (!process.env.ADMIN_PASSWORD) return res.status(404).send('Not found');
   if (hasAdminSession(req)) return next();
   return showAdminLogin(req, res);
 }

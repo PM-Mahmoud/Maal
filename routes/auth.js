@@ -50,10 +50,6 @@ async function sendTwoFactorPasswordNotice(user) {
   await sendEmail({ to: user.email, ...authEmails.twoFactorPasswordNoticeEmail() });
 }
 
-function getIp(req) {
-  return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-}
-
 // New-account password rules (8–64 chars, upper, lower, number, special) —
 // shared with the sign-up page's live checklist.
 const { passwordStrengthError } = require('../lib/password-rules');
@@ -155,7 +151,7 @@ router.post('/login', authLimiter,
     }
 
     await resetFailedAttempts(user.id);
-    await recordLogin(user.id, getIp(req));
+    await recordLogin(user.id, clientIP(req));
     securityEvents.record(req, 'sign_in', { userId: user.id, method: 'password' });
 
     // SECURITY: regenerate session ID before writing auth state (prevents session fixation)
@@ -374,7 +370,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   const { user } = redeemed;
 
   await otpLockoutDb.clearOtpFailures(user.id);
-  await recordLogin(user.id, getIp(req));
+  await recordLogin(user.id, clientIP(req));
   securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.

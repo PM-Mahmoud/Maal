@@ -180,10 +180,11 @@ export function budgetRows(breakdown, budgets) {
 /**
  * How one new expense moved this month's budget, for the note shown after
  * adding a transaction. `txns` already includes the new row (`id`). Uses the
- * category's own budget, or the overall budget when the category has none.
+ * category's own budget, or the overall budget when the category has none; the
+ * overall figure counts bills still due (`upcoming`), like the Budget page.
  * Null when the row isn't spending this month or no budget covers it.
  */
-export function budgetMove(txns, budgets, id, today, excluded) {
+export function budgetMove(txns, budgets, id, today, excluded, upcoming = 0) {
   const row = (txns || []).find((t) => String(t.id) === String(id));
   const day = row && txnDay(row);
   if (!day || day.slice(0, 7) !== isoDay(today).slice(0, 7) || !countsAsSpend(row, excluded)) return null;
@@ -192,7 +193,7 @@ export function budgetMove(txns, budgets, id, today, excluded) {
   const used = own ?? budgets.find((b) => !b.category_group);
   const budget = round2(num(used?.monthly_amount));
   if (!(budget > 0)) return null;
-  const after = round2(breakdown.filter((r) => !own || r.group === own.category_group).reduce((a, r) => a + r.amount, 0));
+  const after = round2(breakdown.filter((r) => !own || r.group === own.category_group).reduce((a, r) => a + r.amount, own ? 0 : num(upcoming)));
   return { group: own ? own.category_group : null, budget, before: round2(after + num(row.amount)), after };
 }
 

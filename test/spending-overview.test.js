@@ -31,6 +31,9 @@ async function test(name, fn) {
     const all = { category_group: null, monthly_amount: '3000' };
     assert.deepStrictEqual(m.budgetMove(rows, [all, cat], 2, today), { group: 'Groceries', budget: 650, before: 412.1, after: 498.4 });
     assert.deepStrictEqual(m.budgetMove(rows, [all, cat], '3', today), { group: null, budget: 3000, before: 498.4, after: 508.4 });
+    // Bills still due count towards the overall budget only, as on the Budget page.
+    assert.deepStrictEqual(m.budgetMove(rows, [all, cat], 3, today, undefined, 400), { group: null, budget: 3000, before: 898.4, after: 908.4 });
+    assert.strictEqual(m.budgetMove(rows, [all, cat], 2, today, undefined, 400).after, 498.4);
     assert.strictEqual(m.budgetMove(rows, [cat], 3, today), null); // nothing covers Shopping
     assert.strictEqual(m.budgetMove(rows, [all, cat], 4, today), null); // last month
     assert.strictEqual(m.budgetMove(rows, [all, cat], 5, today), null); // money in

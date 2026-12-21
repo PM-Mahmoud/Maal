@@ -113,6 +113,8 @@ test('ADMIN_EMAILS limits which signed-in people get through', async () => {
   assert.equal(await verify(sign({ email: 'someone@gmail.com' })), null);
 });
 
+const ADMIN_PASSWORD = 'local-test-admin'; // the gate is closed without one
+
 function runGate(gate, { path = '/admin', token } = {}) {
   return new Promise((resolve) => {
     const res = { status(code) { this.code = code; return this; }, send() { resolve(this.code); return this; } };
@@ -123,12 +125,12 @@ function runGate(gate, { path = '/admin', token } = {}) {
 }
 
 test('the admin gate needs a valid Access token on /admin only', async () => {
-  const gate = createAdminGate(gateEnv, { fetchImpl: fakeFetch(certs()), now: () => NOW });
+  const gate = createAdminGate({ ...gateEnv, ADMIN_PASSWORD }, { fetchImpl: fakeFetch(certs()), now: () => NOW });
   assert.equal(await runGate(gate, { token: sign() }), 'next');
   assert.equal(await runGate(gate, {}), 404);
   assert.equal(await runGate(gate, { token: sign({}, { key: other.privateKey }) }), 404);
   assert.equal(await runGate(gate, { path: '/app' }), 'next', 'other paths are untouched');
-  assert.equal(await runGate(createAdminGate({}), {}), 'next', 'off for local work without the env vars');
+  assert.equal(await runGate(createAdminGate({ ADMIN_PASSWORD }), {}), 'next', 'off for local work without the env vars');
 });
 
 test('admin is closed, not password-only, when Access is missing or half set', async () => {
@@ -136,11 +138,11 @@ test('admin is closed, not password-only, when Access is missing or half set', a
   const half = [{ NODE_ENV: 'production' }, { ...env }, { ...env, NODE_ENV: 'production' }, { ADMIN_EMAILS: 'admin@hellomaal.com' },
     { CF_ACCESS_AUD: AUD, ADMIN_EMAILS: 'admin@hellomaal.com' }];
   for (const e of half) {
-    const gate = createAdminGate(e, opts);
+    const gate = createAdminGate({ ...e, ADMIN_PASSWORD }, opts);
     assert.equal(await runGate(gate, { token: sign() }), 404, JSON.stringify(e));
     assert.equal(await runGate(gate, { path: '/app' }), 'next', 'the rest of the site is unaffected');
   }
-  assert.equal(await runGate(createAdminGate({ ...gateEnv, NODE_ENV: 'production' }, opts), { token: sign() }), 'next');
+  assert.equal(await runGate(createAdminGate({ ...gateEnv, ADMIN_PASSWORD, NODE_ENV: 'production' }, opts), { token: sign() }), 'next');
 });
 
 test('keys stop being trusted an hour after the last successful fetch', async () => {

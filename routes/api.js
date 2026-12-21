@@ -2,6 +2,7 @@
 const { safeError } = require('../lib/safe-log');
 const { clearSessionCookie } = require('../lib/session-cookie');
 const { isOwnOriginRequest } = require('../lib/security-headers');
+const { clientIP } = require('../lib/origin-lock');
 const express = require('express');
 const router = express.Router();
 const { findUserById } = require('../db/users');
@@ -111,7 +112,7 @@ router.post('/auth/login', authLimiter, async (req, res) => {
         : { ok: true, requires2fa: true, next: '/verify-email' });
     }
     await resetFailedAttempts(user.id);
-    await _recordLogin(user.id, req.ip);
+    await _recordLogin(user.id, clientIP(req));
     securityEvents.record(req, 'sign_in', { userId: user.id, method: 'password' });
     // SECURITY: regenerate session ID to prevent fixation
     await new Promise((resolve, reject) => req.session.regenerate(e => e ? reject(e) : resolve()));

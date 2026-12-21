@@ -18,6 +18,7 @@ this file is the short view agents read before they start.
 - HEL-319: SSH and DigitalOcean account hardening checklist in the migration runbook (loop PR, awaiting Mahmoud)
 
 - HEL-283: app on a least-privilege database role. Code was already in main; follow-up PR closes the erasure_log write gap and rewrites the DEPLOY.md runbook. Waiting on Mahmoud to create the `maal_app` role in Neon and set the host variables (before or at the DigitalOcean move)
+- HEL-345: three findings from the 22 Dec security test (proxy trust, admin 404, cookie check). PR awaiting Mahmoud
 
 ## Blocked
 
