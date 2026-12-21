@@ -140,6 +140,31 @@ test('income tax on a stated income uses the named year and shows a figure card'
   await assert.rejects(runCalculator('income_tax_estimate', { annualIncome: 90_000, financialYear: '2019-20' }, { date }), /Invalid calculation input financialYear/);
 });
 
+test('income tax with wages plus interest gives the standard deduction to the wages only (HEL-332)', async () => {
+  // $95,000 wages: $95,000 − $1,000 standard deduction = $94,000 taxable.
+  const wages = await runCalculator('income_tax_estimate', { annualIncome: 95_000 }, { date });
+  assert.equal(wages.result.totalTax, 20_600);
+  // Adding $1,200 of interest keeps the deduction: $95,200 taxable, $20,984 tax,
+  // so the interest costs $384 (30% + 2% Medicare), matching the answer text.
+  const both = await runCalculator('income_tax_estimate', { annualIncome: 95_000, otherIncome: 1_200 }, { date });
+  assert.equal(both.result.grossIncome, 96_200);
+  assert.equal(both.result.standardDeduction, 1_000);
+  assert.equal(both.result.taxableIncome, 95_200);
+  assert.equal(both.result.totalTax, 20_984);
+  assert.equal(both.result.totalTax - wages.result.totalTax, 384);
+  assert.equal(both.widget.data.cards[0].value, '$20,984');
+  const items = both.widget.data.rows.map(r => r.Item);
+  assert.ok(items.includes('Wages or salary') && items.includes('Other income (interest, dividends, rent)'));
+  assert.match(both.widget.data.caption, /wages only/);
+  // Interest alone never gets the standard deduction.
+  const interestOnly = await runCalculator('income_tax_estimate', { annualIncome: 0, otherIncome: 1_200 }, { date });
+  assert.equal(interestOnly.result.standardDeduction, 0);
+  const notLabour = await runCalculator('income_tax_estimate', { annualIncome: 95_000, otherIncome: 1_200, labourIncome: false }, { date });
+  assert.equal(notLabour.result.standardDeduction, 0);
+  assert.equal(notLabour.result.totalTax, 21_304);
+  await assert.rejects(runCalculator('income_tax_estimate', { annualIncome: 95_000, otherIncome: -1 }, { date }), /Invalid calculation input otherIncome/);
+});
+
 test('HELP repayment follows the marginal system and caps at a stated balance', async () => {
   const { result, widget } = await runCalculator('help_repayment', { repaymentIncome: 80_000 }, { date });
   // 15% of the income above the $69,527 threshold for 2026-27.
