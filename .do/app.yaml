@@ -18,6 +18,9 @@ envs:
   # Core
   - { key: DATABASE_URL, type: SECRET, scope: RUN_TIME }
   - { key: SESSION_SECRET, type: SECRET, scope: RUN_TIME }
+  # Same value as Cloudflare's X-Maal-Origin-Secret rule. Rate limits count the
+  # visitor's own address only while this is set (DEPLOY.md).
+  - { key: ORIGIN_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: ADMIN_PASSWORD, type: SECRET, scope: RUN_TIME }
   - { key: PROVIDER_TOKEN_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
   - { key: WEBHOOK_SECRET_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }

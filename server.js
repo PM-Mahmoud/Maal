@@ -36,8 +36,9 @@ require('./lib/security-headers').applySecurityHeaders(app, {
   monitoringOrigin: browserMonitoring ? monitoring.ingestOrigin(browserMonitoring.dsn) : null,
 });
 
-// Trust Render's reverse proxy so req.secure is correct (needed for secure cookies)
-app.set('trust proxy', 1);
+// Trust the host's reverse proxy in production, so req.secure is correct (needed
+// for secure cookies), and nobody's forwarding headers elsewhere.
+app.set('trust proxy', require('./lib/origin-lock').trustProxySetting());
 
 if (!process.env.DATABASE_URL) {
   console.error('ERROR: DATABASE_URL environment variable is required');
@@ -252,7 +253,7 @@ app.get('/internal/digest/run', async (req, res) => {
 
 app.use(require('./routes/auth'));
 app.use(require('./routes/oauth'));
-app.use(require('./lib/admin-gate').createAdminGate());
+app.use(require('./lib/admin-gate').createAdminGate(process.env, { notFound: sendNotFound }));
 app.use(require('./routes/admin'));
 app.use(require('./routes/reset'));
 app.use(require('./routes/feedback'));
@@ -418,6 +419,13 @@ app.get(/^\/app(\/.*)?$/, (req, res, next) => {
   next();
 });
 
+// The site's 404. The admin gate uses it too, so a refused /admin address looks
+// like any address that does not exist.
+function sendNotFound(req, res) {
+  if (appRoutes.looksLikeFile(req.originalUrl)) return res.status(404).type('text/plain').send('Not found');
+  return res.status(404).render('not-found', { layout: false, signedIn: !!(req.session && req.session.userId) });
+}
+
 // ─── React SPA catch-all ──────────────────────────────────────────────────
 // Serve React app for all routes not already handled by Express. Real 404s
 // (HEL-110): lib/app-routes.js checks the path against the client's route
@@ -434,9 +442,7 @@ app.use('*', (req, res, next) => {
   if (skip.some(p => req.originalUrl.startsWith(p))) return next();
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
-  if (kind === 'public-404') {
-    return res.status(404).render('not-found', { layout: false, signedIn: !!(req.session && req.session.userId) });
-  }
+  if (kind === 'public-404') return sendNotFound(req, res);
   if (fs.existsSync(reactBuild)) {
     if (kind === 'spa-404') res.status(404);
     // The homepage is the only indexable page the shell serves.
@@ -481,6 +487,7 @@ const server = app.listen(port, () => {
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.
   if (process.env.NODE_ENV === 'production') {
+    if (!(process.env.ORIGIN_SECRET || '').trim()) console.warn('[origin-lock] ORIGIN_SECRET is not set: requests that skip Cloudflare are accepted, and rate limits may count the proxy\'s address instead of the visitor\'s. See DEPLOY.md.');
     require('./lib/db-role').inspectRole(require('./db/pool'))
       .then((role) => { if (!role.leastPrivilege) console.warn(`[db-role] the app database role is not least-privilege: it ${role.reasons.join('; ')}. See DEPLOY.md, "Database roles".`); })
       .catch((e) => console.error('[db-role] could not inspect the database role:', safeError(e)));

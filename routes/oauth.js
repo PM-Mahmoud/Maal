@@ -7,10 +7,7 @@ const router = express.Router();
 const https = require('https');
 const { findUserByEmail, findUserByProvider, recordLogin } = require('../db/users');
 const waitlist = require('../services/waitlist-access');
-
-function getIp(req) {
-  return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-}
+const { clientIP } = require('../lib/origin-lock');
 
 // The OAuth redirect_uri must exactly match a URI registered in Google Console
 // AND the host the user's session cookie lives on. Production serves the site
@@ -158,7 +155,7 @@ router.get('/auth/google/callback', async (req, res) => {
       }
     }
 
-    await recordLogin(user.id, getIp(req));
+    await recordLogin(user.id, clientIP(req));
     require('../lib/security-events').record(req, 'sign_in', { userId: user.id, method: 'google' });
 
     // SECURITY: regenerate session ID to prevent fixation
