@@ -6,7 +6,7 @@
 .hl-ticks, .hl-includes, .hc-ai-a ul { list-style: none; margin: 0; padding: 0; }
 .hl-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-accent); }
 .hl-h2 { font-size: 52px; line-height: 58px; letter-spacing: -.02em; color: var(--hs-ink); }
-.hl-h2 em { font-style: italic; color: var(--hs-accent); }
+.hl-h2 em { font-style: normal; color: inherit; }
 .hl-lead { font-size: 17px; line-height: 26px; letter-spacing: -.002em; color: var(--hs-ink-2); }
 .hl-head { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
 .hl-section { padding: 104px 96px; }
@@ -29,7 +29,7 @@
 }
 .hl-badge { padding: 6px 0; font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: #DCE4DE; }
 .hl-h1 { max-width: 900px; font-size: 80px; line-height: 88px; letter-spacing: -.015em; color: #FFFFFF; }
-.hl-h1 em { font-style: italic; color: var(--hs-on-forest-accent); }
+.hl-h1 em { font-style: normal; color: inherit; }
 .hl-sub { max-width: 600px; font-size: 18px; line-height: 27px; color: var(--hs-on-forest-2); }
 .hl-ctas { display: flex; gap: 12px; padding-top: 12px; }
 .hl-ask-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 20px; width: 100%; }
@@ -136,7 +136,7 @@
 .hl-band .hl-guilloche { top: -42px; right: -205px; width: 354px; height: 354px; }
 .hl-band-copy { position: relative; display: flex; flex-direction: column; gap: 12px; }
 .hl-band .hl-h2 { color: #FFFFFF; max-width: 620px; }
-.hl-band .hl-h2 em { color: var(--hs-on-forest-accent); }
+.hl-band .hl-h2 em { color: inherit; }
 .hl-band p { max-width: 520px; font-size: 17px; line-height: 26px; color: var(--hs-on-forest-2); }
 .hl-band .hs-btn { position: relative; }
 
