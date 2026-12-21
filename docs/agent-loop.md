@@ -15,8 +15,8 @@ The playbook each run follows is [`.claude/skills/agent-loop/SKILL.md`](../.clau
   deploys, hosting and DNS, Stripe and subscriptions are not, so the loop cannot.
 - **Rules are code, not prose.** The gates are enforced by the agent guard in loop
   mode and by CI, not by asking the model to behave.
-- **The writer is not the grader.** The loop writes; CI, the advisor evals and
-  CodeRabbit judge; Mahmoud merges.
+- **The writer is not the grader.** The loop writes; a fresh reviewer, CI and the
+  advisor evals judge; Mahmoud merges.
 - **Every task has a check.** An issue's "Done when" becomes a failing test first.
 
 ## The graph
@@ -27,15 +27,15 @@ flowchart LR
   L[Linear: agent-ready, Backlog or Todo] --> S
   G[Open loop PRs] --> S
   S -->|paused| X[Log and stop]
-  S --> T[Tend open PRs: fix CI and review, rebase]
+  S --> T[Tend open PRs: fix CI and review, merge main in]
   T --> P{Under WIP limit?}
   P -->|no| X
   P -->|yes| C[Claim one issue: In Progress + comment]
   C --> B[Build on hel-n branch, test first]
-  B --> V[npm test, render test, typecheck]
+  B --> V[scripts/check.sh, once]
   V -->|fails 3 times| E[Label needs-Mahmoud]
-  V --> R[Draft PR, CI and CodeRabbit grade it]
-  R --> I[Ready for review, Linear In Review]
+  V --> R[Draft PR, fresh subagent reviews it]
+  R --> I[Ready for review, CI grades it, Linear In Review]
   I --> H((Mahmoud merges = deploy))
   E --> X
   I --> X
