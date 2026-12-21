@@ -63,6 +63,13 @@ async function main() {
     return sent;
   };
 
+  await test('replies in the member\'s language; only translated text changes language (HEL-333)', async () => {
+    const p = await promptFor({}, {});
+    assert.match(p, /Reply in the language of the member's latest message/);
+    assert.match(p, /only the translated text is in the other language: explanations, warnings, refusals and follow-up suggestions stay in the language they wrote in/);
+    assert.match(p, /reply language they set in their preferences or answer style still applies/);
+  });
+
   await test('missing app data is not a $0 balance', async () => {
     // The database sends NUMERIC columns as strings.
     for (const zero of [0, '0', '0.00', null]) {

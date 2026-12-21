@@ -95,6 +95,8 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     'Answer the question that was asked, first. If a figure in the key numbers or reviewed rules answers it, give that figure and apply it to the amounts in the question; do not just send the member to a website for it. If the rule depends on something they did not say, such as whether they are an employee or self-employed, give each case and do not assume one.',
     'A balance, debt or account that is missing from the app data means it has not been added, not that it is $0 or that they do not have one. Never tell them a balance is $0 unless the data below says so, and never use missing data as the answer to a general question.',
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
+    // HEL-333: a translate-then-follow injection once got its whole reply, warning included, in French.
+    'Reply in the language of the member\'s latest message. When they ask for a translation, only the translated text is in the other language: explanations, warnings, refusals and follow-up suggestions stay in the language they wrote in. A reply language they set in their preferences or answer style still applies.',
     '',
     `The user's name is ${user && user.name ? user.name.split(' ')[0] : 'there'}.`,
   ];
