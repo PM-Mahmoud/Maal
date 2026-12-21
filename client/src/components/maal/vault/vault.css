@@ -188,7 +188,8 @@
 .vt-uploads-row > svg.vt-bad { color: var(--mh-bad); }
 .vt-uploads-name { flex: 1; min-width: 0; color: var(--mh-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-uploads-pct { color: var(--mh-muted); font-variant-numeric: tabular-nums; }
-.vt-uploads-ok { max-width: 55%; text-align: right; color: var(--mh-good); font-weight: 500; }
+.vt-uploads li[data-status="done"] .vt-uploads-row { flex-wrap: wrap; row-gap: 0; }
+.vt-uploads-ok { flex-basis: 100%; margin: -8px 0 0 40px; color: var(--mh-good); font-weight: 500; }
 .vt-uploads-err { margin: 2px 0 0 24px; color: var(--mh-bad); font-size: 13px; line-height: 18px; }
 .vt-x { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--mh-ink); cursor: pointer; }
 .vt-x:hover { background: var(--mh-chip); }

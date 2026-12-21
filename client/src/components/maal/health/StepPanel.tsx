@@ -105,14 +105,15 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
   const cat = step ? categoryOf(step) : null;
   const Icon = cat?.icon;
   // Marking a step done ticks the button and crosses the title off, then closes the panel.
-  const [ticked, setTicked] = useState(false);
+  // Holds the step's status from before the tick, so the other button doesn't change under it.
+  const [ticked, setTicked] = useState<StepStatus | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const stepId = step?.id;
-  useEffect(() => () => { clearTimeout(timer.current); setTicked(false); }, [stepId]);
+  useEffect(() => () => { clearTimeout(timer.current); setTicked(null); }, [stepId]);
   const finish = async (s: RecommendationAction) => {
     if (ticked || !(await actions.done(s))) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { onClose(); return; }
-    setTicked(true);
+    setTicked(s.status);
     timer.current = setTimeout(onClose, 800);
   };
   const closed = !ticked && (step?.status === "completed" || step?.status === "dismissed");
@@ -179,7 +180,7 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
                   <button type="button" className="hp-btn hp-btn--muted hp-btn--block" onClick={() => void actions.restore(step)}>Move back to To do</button>
                 ) : (
                   <div className="fh-foot-btns">
-                    {step.status === "pending"
+                    {(ticked ?? step.status) === "pending"
                       ? <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.start(step)}>Mark in progress</button>
                       : <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.restore(step)}>Move to To do</button>}
                     <button type="button" className="hp-btn hp-btn--ink" onClick={() => void finish(step)}>{ticked ? <><DrawnTick />Done</> : "Mark done"}</button>
