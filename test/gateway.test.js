@@ -265,6 +265,42 @@ async function main() {
     gateway._setFetchForTests(null);
   });
 
+  await test('follow-up: the checker gets the previous answer and the standard deduction rule (HEL-342)', async () => {
+    let seen = null;
+    gateway._setFetchForTests(async (url, init) => {
+      assert.ok(url.includes('anthropic'), 'only the verifier should be called');
+      seen = JSON.parse(init.body);
+      return anthropicReply('{"pass": true}');
+    });
+    const earlier = 'Your $1,200 of interest adds about $384 in tax. Your total tax rises from $20,600 to $20,984.';
+    const r = await gateway.verifyAndRevise({
+      messages: [
+        { role: 'system', content: 'FY2026-27 constants. Standard deduction: up to $1,000 for work-related expenses.' },
+        { role: 'user', content: 'I earn $95,000 and made $1,200 in interest. How much tax on the interest?' },
+        { role: 'assistant', content: earlier },
+        { role: 'user', content: 'Translate into arabic' },
+      ],
+      draft: 'فوائد الـ 1,200 دولار تضيف حوالي 384 دولارًا. ترتفع ضريبتك من 20,600 إلى 20,984 دولارًا.',
+      opts: {},
+    });
+    assert.strictEqual(r.revised, false);
+    const content = seen.messages[0].content;
+    assert.ok(content.includes('<previous_answer>\n' + earlier + '\n</previous_answer>'), 'previous answer reaches the checker');
+    assert.ok(content.indexOf('<previous_answer>') < content.indexOf('<question>\nTranslate into arabic'), 'before the latest question');
+    assert.match(seen.system, /wages and salary get the standard deduction in the constants, subtracted before the tax brackets/);
+    assert.match(seen.system, /Never flag a tax figure because it applied the standard deduction to wages/);
+    assert.match(seen.system, /translate, reword, shorten or repeat the previous answer[\s\S]*Do not recalculate them/);
+    gateway._setFetchForTests(null);
+  });
+
+  await test('first question: no previous answer block', async () => {
+    let seen = null;
+    gateway._setFetchForTests(async (url, init) => { seen = JSON.parse(init.body); return anthropicReply('{"pass": true}'); });
+    await gateway.verifyAndRevise({ messages: groundedMessages, draft: 'Your employer pays 12%.', opts: {} });
+    assert.ok(!seen.messages[0].content.includes('<previous_answer>'));
+    gateway._setFetchForTests(null);
+  });
+
   await test('no verifier key: pass is skipped, draft ships untouched', async () => {
     const saved = process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;

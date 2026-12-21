@@ -607,6 +607,11 @@ const VERIFIER_SYSTEM = [
   '2. Every Australian figure (tax brackets, SG rate, HECS thresholds, super caps, CGT discount, key dates) matches the AUTHORITATIVE constants in the grounding. The constants ALWAYS win over any other knowledge.',
   '3. Claims about the user\'s situation match the user data in the grounding.',
   'Do NOT comment on style, tone, structure, or completeness.',
+  // HEL-342: on 21 Dec 2026 a "translate into Arabic" follow-up got a member-facing
+  // "correction" to $21,304, because the checker redid the tax on $95,000 of
+  // wages without the standard deduction ($20,984 was right).
+  'Income tax: from 2026-27, wages and salary get the standard deduction in the constants, subtracted before the tax brackets (for example $95,000 of wages is taxed on $94,000). Interest, dividends and rent do not get it. Never flag a tax figure because it applied the standard deduction to wages.',
+  'When the question asks to translate, reword, shorten or repeat the previous answer, its figures come from that answer, which HelloMaal worked out with its calculators. Do not recalculate them: check only that the draft keeps the same figures as <previous_answer>.',
   'Respond with ONLY a JSON object, no prose: {"pass": true} if the draft is correct, or {"pass": false, "issues": ["specific issue with the correct value", ...]} (max 5 issues).',
 ].join('\n');
 
@@ -654,7 +659,11 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
   }
   try {
     const grounding = verification?.grounding ?? messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
-    const lastUser = [...messages].reverse().find(m => m.role === 'user');
+    const lastUserIndex = messages.map(m => m.role).lastIndexOf('user');
+    const lastUser = messages[lastUserIndex];
+    // The answer the question follows up on, so a translated or reworded answer
+    // is checked against it rather than recalculated (HEL-342).
+    const previous = [...messages.slice(0, Math.max(lastUserIndex, 0))].reverse().find(m => m.role === 'assistant' && typeof m.content === 'string' && m.content.trim());
     onStep?.('verifying', 'start');
     const raw = await completeAs('verifier', [
       { role: 'system', content: verification?.instructions || VERIFIER_SYSTEM },
@@ -662,6 +671,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
         role: 'user',
         content:
           '<grounding>\n' + grounding.slice(0, VERIFIER_GROUNDING_CHARS) + '\n</grounding>\n\n' +
+          (previous ? '<previous_answer>\n' + previous.content.slice(0, 6000) + '\n</previous_answer>\n\n' : '') +
           '<question>\n' + String(lastUser ? lastUser.content : '').slice(0, 4000) + '\n</question>\n\n' +
           '<draft>\n' + String(draft).slice(0, 12000) + '\n</draft>',
       },
