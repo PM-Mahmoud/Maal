@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Play, X } from "lucide-react";
 
 // "Watch the film" under the homepage headline: a 15-second product film in a
@@ -7,7 +7,10 @@ export function FilmButton() {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
 
+  const [opened, setOpened] = useState(false);
+
   const open = () => {
+    setOpened(true);
     dialog.current?.showModal();
     const v = video.current;
     if (!v) return;
@@ -32,7 +35,7 @@ export function FilmButton() {
           <button type="button" className="hl-film-x" aria-label="Close the film" onClick={() => dialog.current?.close()}>
             <X size={20} strokeWidth={1.75} aria-hidden />
           </button>
-          <video ref={video} src="/media/hellomaal-film.mp4" poster="/media/hellomaal-film.jpg" controls playsInline preload="none" width={1600} height={900} />
+          <video ref={video} src="/media/hellomaal-film.mp4" poster={opened ? "/media/hellomaal-film.jpg" : undefined} controls playsInline preload="none" width={1600} height={900} />
           <p>Sample figures. General information only, not financial advice.</p>
           <p id="hl-film-text" className="hs-sr-only">
             The film has music and no speech. Savings of $43,210, super of $79,228, investments of $80,082 and a HECS-HELP debt

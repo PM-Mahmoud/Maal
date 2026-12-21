@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { easeBoth, easeOut } from "../../../../../shared/motion.mjs";
 import { aud } from "@/components/maal/home/format";
 import { usePlayOnce } from "../motion/usePlayOnce";
@@ -20,12 +19,7 @@ const ROSETTE = Array.from({ length: 16 }, (_, j) => Array.from({ length: 169 },
 }).join("")).join("");
 
 export function GoalReached({ goal, onDone }: { goal: Goal; onDone: () => void }) {
-  const [ref, t] = usePlayOnce<SVGSVGElement>(TOTAL);
-  useEffect(() => {
-    // The clock starts at its end value, so wait for a real run before closing.
-    const timer = setTimeout(onDone, (TOTAL + 0.35) * 1000);
-    return () => clearTimeout(timer);
-  }, [onDone]);
+  const [ref, t] = usePlayOnce<SVGSVGElement>(TOTAL, true, onDone);
 
   const close = easeBoth(t, 0.55, 1.05);
   const tick = easeOut(t, 1, 1.35);

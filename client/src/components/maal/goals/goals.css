@@ -449,6 +449,7 @@ select.gl-input { appearance: auto; padding-right: 8px; }
 
 /* ---------- Privacy mode (page 35): own money blurred, text keeps colour ---------- */
 html[data-privacy="on"] .gl .gl-of .mh-amount,
+html[data-privacy="on"] .gl .gl-reached .mh-amount,
 html[data-privacy="on"] .gl .gl-monthly .mh-amount,
 html[data-privacy="on"] .gl .gl-stat small .mh-amount,
 html[data-privacy="on"] .gl .gl-source .mh-amount,
