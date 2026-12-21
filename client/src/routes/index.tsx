@@ -168,13 +168,13 @@ function Index() {
               </article>
               <article className="hl-feature">
                 <div className="hl-feature-top">
-                  <p className="hl-eyebrow">Profit-based investing</p>
+                  <p className="hl-eyebrow">Investing</p>
                   <span className="hl-soon">Coming soon</span>
                 </div>
                 <h3>Investment options from partners.</h3>
-                <p>We’re lining up profit-based investment options from partners. You’ll see them side by side as general information, and the decision stays yours.</p>
+                <p>We’re lining up investment options from partners. You’ll see them side by side as general information, and the decision stays yours.</p>
                 <ul className="hl-ticks">
-                  <li><CircleCheck size={18} strokeWidth={1.75} aria-hidden />Profit-sharing returns</li>
+                  <li><CircleCheck size={18} strokeWidth={1.75} aria-hidden />Options shown side by side</li>
                   <li><CircleCheck size={18} strokeWidth={1.75} aria-hidden />General information only, not advice</li>
                 </ul>
               </article>
@@ -257,7 +257,7 @@ function Index() {
                   "Ask HelloMaal, the AI that answers from your own numbers",
                   "Your HelloMaal Score, plan and net worth in one place",
                   "Tax and super tools and retirement projections",
-                  "Profit-based investment options from our partners (coming soon, general information only)",
+                  "Investment options from our partners (coming soon, general information only)",
                 ].map((item) => (
                   <li key={item}><span className="hl-check" aria-hidden><Check size={13} strokeWidth={2.25} /></span>{item}</li>
                 ))}

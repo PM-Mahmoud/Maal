@@ -10,9 +10,10 @@ Use these lines as the source for About pages, pitch decks and investor notes. P
 - **The problem.** Most of us keep money in six or seven places: a bank or two, a super fund, a HECS debt with the ATO, a mortgage, maybe some shares. Each one shows a slice. None shows the whole thing, and none can answer the question you actually have.
 - **What HelloMaal is.** The financial context layer for Australians: everything you own and owe in one place, a HelloMaal Score out of 100, and answers from your own numbers.
 - **What we believe.** Everyone should have the clear picture that used to take an accountant and a planner. So the HelloMaal Score is free for everyone.
-- **Where it's going.** Read-only bank connections, then products we build ourselves or choose carefully from partners. Over time, our own financial AI built in Australia.
+- **Where it's going.** Read-only bank connections, then products we build ourselves or choose carefully from partners.
+- **Our own AI (internal only).** The long-term plan for our own Australian financial AI stays out of public copy until Mahmoud says otherwise (decided 21 Dec 2026).
 - **How we make money (investors, not the public site).** Give away the intelligence, earn from helping people act on it, and own the infrastructure underneath.
-- **Values, built in.** Profit-based by default, and honest about the cost of debt people already have. We don't headline "interest-free". It's part of how the product works.
+- **Values, built in.** The products are built to work without interest, and HelloMaal is honest about the cost of debt people already have. Public copy never mentions interest-free or profit-based products, in headings or body text. It's part of how the products work, and we don't announce it (decided 21 Dec 2026).
 
 ## How we sound
 
