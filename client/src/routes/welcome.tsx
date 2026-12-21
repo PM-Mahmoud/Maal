@@ -40,7 +40,7 @@ const GOALS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "understand", label: "Understand my money", icon: <Gauge size={18} strokeWidth={1.75} /> },
   { id: "debt", label: "Pay down debt", icon: <Wallet size={18} strokeWidth={1.75} /> },
   { id: "super", label: "Grow my super", icon: <Landmark size={18} strokeWidth={1.75} /> },
-  { id: "invest", label: "Invest in interest-free products", icon: <Sprout size={18} strokeWidth={1.75} /> },
+  { id: "invest", label: "Grow my wealth", icon: <Sprout size={18} strokeWidth={1.75} /> },
   { id: "ask", label: "Use HelloMaal AI", icon: <MessageCircle size={18} strokeWidth={1.75} /> },
   { id: "unsure", label: "Not sure yet", icon: <CircleHelp size={18} strokeWidth={1.75} /> },
 ];
