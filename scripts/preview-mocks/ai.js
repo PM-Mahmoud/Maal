@@ -51,6 +51,22 @@ async function taxAnswer() {
   };
 }
 
+// HEL-341: ask anything in Arabic script to get a right-to-left answer, with a
+// list and $ figures mixed in, so the chat's text direction can be checked.
+const ARABIC_ANSWER = {
+  reply: [
+    'صافي ثروتك هو **$184,320** حتى 8 ديسمبر، بزيادة **$2,140** منذ 1 نوفمبر.',
+    '',
+    '- **النقد: $43,210** في 3 حسابات',
+    '- **التقاعد (super): $79,228**',
+    '- **الاستثمارات: $80,082**',
+    '',
+    'هل تريد أن ترى كيف يسير رصيد التقاعد مقارنة بهدفك؟',
+  ].join('\n'),
+  followUps: ['Break down my cash accounts'],
+  citations: [{ label: 'Accounts' }],
+};
+
 let seq = 100;
 let threads = null;
 let messages = null;
@@ -131,7 +147,8 @@ module.exports = function aiMocks(app) {
     const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     const referer = new URL(req.get('Referer') || '/', 'http://localhost');
     const pace = Number(referer.searchParams.get('draft_ms')) || 40;
-    const answer = /\btax\b/i.test(String(req.body && req.body.message || '')) ? null : ANSWER;
+    const asked = String(req.body && req.body.message || '');
+    const answer = /\btax\b/i.test(asked) ? null : /[\u0590-\u08FF]/.test(asked) ? ARABIC_ANSWER : ANSWER;
     if (!answer) return taxAnswer().then((a) => stream(a)).catch(() => res.end());
     stream(answer);
     function stream(ANSWER) {

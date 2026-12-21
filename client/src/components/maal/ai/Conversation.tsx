@@ -332,6 +332,7 @@ export function Composer({
         <textarea
           ref={ref}
           rows={3}
+          dir="auto"
           value={locked ? "" : value}
           autoFocus={autoFocus}
           disabled={locked}
@@ -584,7 +585,7 @@ export function Conversation({
         {messages.map((m, i) => m.role === "user"
           ? (m.context
             ? <div key={m.id ?? `u${i}`} data-q><ContextCard context={m.context} /></div>
-            : <div key={m.id ?? `u${i}`} className="ai-q" data-q><p>{m.content}</p></div>)
+            : <div key={m.id ?? `u${i}`} className="ai-q" data-q><p dir="auto">{m.content}</p></div>)
           : <Answer key={m.id ?? `a${i}`} threadId={threadId ?? ""} msg={m} last={i === lastAnswer} busy={busy || limit.reached} onAsk={(q) => submit(q)} />)}
         {busy && threadId && (draft.trim() ? <DraftAnswer text={draft} /> : <Working progress={progress} insight={insight} />)}
         {failure && <ErrorCard text={failure.text} onRetry={failure.retry} />}
