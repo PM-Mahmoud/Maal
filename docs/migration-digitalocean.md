@@ -240,7 +240,8 @@ bucket — so rollback loses nothing.
 
 ## Client IP behind DigitalOcean
 
-Set `ORIGIN_SECRET` before traffic moves. With it, every request must come
+Set `ORIGIN_SECRET` after the temp URL checks in step 4 and before traffic moves.
+With it, every request must come
 through Cloudflare, and the rate limits, sign-in lockouts and the sign-in log
 use the visitor address Cloudflare verified (`clientIP` in `lib/origin-lock.js`).
 That works the same on Render and DigitalOcean.
@@ -254,8 +255,8 @@ when `ORIGIN_SECRET` is missing in production.
 Outside production the app trusts no forwarding headers. Never read
 `X-Forwarded-For` or `do-connecting-ip` directly: use `clientIP(req)`.
 
-**Check on the temp URL (step 4):** a request without the Cloudflare header gets
-403, and the site through Cloudflare still works.
+**Check once it is set:** the temp URL answers 403 to everything except `/health`,
+and the site through Cloudflare still works.
 
 ## Fallback for scheduled jobs
 

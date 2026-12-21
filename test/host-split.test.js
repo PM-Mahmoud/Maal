@@ -191,8 +191,12 @@ test('the admin host opens /admin and serves nothing else', () => {
   for (const p of ['/login', '/app', '/pricing', '/health', '/api/v1/me', '/billing/webhook']) {
     assert.deepEqual(visit(p, { host }), { code: 404, body: 'Not found' }, p);
   }
-  // Other hosts leave /admin to the admin gate, which answers 404.
-  assert.equal(visit('/admin', { host: 'www.hellomaal.com' }).served, '/admin');
+  // Elsewhere /admin gets the same answer as an address that does not exist;
+  // on the app host the admin gate then answers 404.
+  for (const p of ['/admin', '/nope']) {
+    assert.deepEqual(visit(p, { host: 'www.hellomaal.com' }), { code: 307, url: `https://app.hellomaal.com${p}` });
+    assert.equal(visit(p).served, p);
+  }
   // An admin host that is also a public host would lose its own pages.
   assert.equal(visit('/pricing', { host: 'www.hellomaal.com', cfg: { ...full, ADMIN_HOST: 'www.hellomaal.com' } }).served, '/pricing');
 });
