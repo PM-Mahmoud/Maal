@@ -14,6 +14,7 @@ const cases = {
   unlock: emails.unlockAccountEmail({ url: 'https://www.hellomaal.com/unlock-account?token=def' }),
   deleted: emails.accountDeletedEmail(),
   existing: emails.existingAccountEmail(),
+  notInvited: emails.notInvitedEmail(),
   twoFactorNotice: emails.twoFactorPasswordNoticeEmail(),
 };
 

@@ -11,13 +11,15 @@ const waitlist = require('../services/waitlist-access');
 const referrals = require('../services/referrals');
 const referralDb = require('../db/referrals');
 const otpEmail = require('../services/auth-otp-email');
+const emailService = require('../services/email');
 
 const EMAIL = 'new@example.invalid';
-let account, emailsSent, liveCode;
+let account, emailsSent, notices, liveCode;
 
 beforeEach(() => {
   account = null;
   emailsSent = [];
+  notices = [];
   liveCode = null;
 });
 
@@ -36,6 +38,7 @@ waitlist.signupAccess = async () => ({ referral: null });
 waitlist.recordJoined = async () => {};
 referrals.onSignup = async () => {};
 otpEmail.sendOtpEmail = async (email) => { emailsSent.push(email); };
+emailService.sendEmail = async (mail) => { notices.push(mail); };
 
 const { requestSignup } = require('../services/signup-verification');
 const auth = require('../routes/auth');
@@ -66,7 +69,7 @@ async function call(handler, session, body) {
 
 test('signup emails a code and keeps no phone or SMS proof in the session', async () => {
   const session = newSession();
-  assert.equal(await requestSignup({ session }, { email: EMAIL, name: 'Fixture', password: null, phone: '+61400000000' }), true);
+  await requestSignup({ session }, { email: EMAIL, name: 'Fixture', password: null, phone: '+61400000000' });
   assert.deepEqual(emailsSent, [EMAIL]);
   assert.equal(session.pendingEmail, EMAIL);
   assert.equal(session.otpPurpose, 'signup');
@@ -87,10 +90,50 @@ test('signup denied at referral admission does not create an account or send a c
   t.mock.method(referralDb, 'createReferredUser', async () => null);
   const session = newSession();
   session.referralCode = 'AAAAAAAA';
-  assert.equal(await requestSignup({ session }, { email: EMAIL, name: 'Fixture' }), false);
+  await requestSignup({ session }, { email: EMAIL, name: 'Fixture' });
   assert.equal(account, null);
   assert.deepEqual(emailsSent, []);
-  assert.equal(session.pendingEmail, undefined);
+  assert.deepEqual(notices.map((m) => m.subject), ['Your HelloMaal sign-up']);
+  assert.equal(session.pendingEmail, EMAIL);
+});
+
+// HEL-347: the response must not show whether an address is invited or a member.
+const signupRoutes = {
+  '/signup': (email) => ({ name: 'Fixture', email, password: 'Str0ng-Passw0rd!' }),
+  '/signup/email-code': (email) => ({ name: 'Fixture', email }),
+};
+for (const [path, body] of Object.entries(signupRoutes)) {
+  test(`${path} answers the same for invited, uninvited and existing addresses`, async (t) => {
+    const handler = route(path, 'post').route.stack.at(-1).handle;
+    const attempt = async (email, { invited, member }) => {
+      account = member ? { id: 32, email, name: 'Member', email_verified: true } : null;
+      t.mock.method(waitlist, 'signupAccess', async () => (invited ? { referral: null } : null));
+      const session = newSession();
+      const { status, location, view } = await call(handler, session, body(email));
+      return { status, location, view, purpose: session.otpPurpose, pending: session.pendingEmail === email, bound: !!session.signupBinding };
+    };
+    const slug = path.replace(/\W/g, '');
+    const invited = await attempt(`invited-${slug}@example.invalid`, { invited: true });
+    assert.equal(invited.location, '/verify-email');
+    assert.equal(emailsSent.length, 1);
+    assert.deepEqual(await attempt(`uninvited-${slug}@example.invalid`, { invited: false }), invited);
+    assert.equal(account, null, 'no account is created without an invite');
+    assert.deepEqual(await attempt(`member-${slug}@example.invalid`, { invited: false, member: true }), invited);
+    assert.equal(emailsSent.length, 1, 'only the invited address gets a code');
+    assert.deepEqual(notices.map((m) => m.subject), ['Your HelloMaal sign-up', 'Continue to HelloMaal']);
+  });
+}
+
+test('an uninvited address is emailed at most once a day', async (t) => {
+  t.mock.method(waitlist, 'signupAccess', async () => null);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const signup = () => requestSignup({ session: newSession() }, { email: 'repeat@example.invalid', name: 'Fixture' });
+  await signup();
+  await signup();
+  assert.equal(notices.length, 1);
+  t.mock.timers.tick(24 * 60 * 60 * 1000);
+  await signup();
+  assert.equal(notices.length, 2);
 });
 
 test('the SMS resend and phone-change routes no longer exist', () => {
