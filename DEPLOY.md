@@ -397,7 +397,9 @@ for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
   answers 404 unless `CF_ACCESS_TEAM_DOMAIN` (e.g.
   `hellomaal.cloudflareaccess.com`), `CF_ACCESS_AUD` (the application's
   Audience tag) and `ADMIN_EMAILS` (comma-separated) are all set, so a missing
-  variable never leaves the password as the only lock. Set it up in this order:
+  variable never leaves the password as the only lock. It is also closed, in every
+  environment, without `ADMIN_PASSWORD`. A closed `/admin` shows the site's
+  normal 404 page; the server log says which variable is missing. Set it up in this order:
   1. Zero Trust → Access controls → Applications: a self-hosted application for
      `admin.hellomaal.com` (no path), one Allow policy listing your emails, and
      multi-factor authentication required. The `admin` DNS record must be Proxied.

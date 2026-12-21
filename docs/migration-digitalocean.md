@@ -240,18 +240,23 @@ bucket — so rollback loses nothing.
 
 ## Client IP behind DigitalOcean
 
-`server.js` sets `app.set('trust proxy', 1)`, and the login/OTP rate limiters
-(`lib/rate-limiters.js`) plus login lockout key on `req.ip`. On Render this is
-the visitor's IP. DO App Platform puts its own edge in front and sends the real
-visitor IP in the **`do-connecting-ip`** header; with `trust proxy 1`, `req.ip`
-may instead be an edge address shared by many users — meaning one person's
-failed logins could rate-limit everyone behind that edge.
+Set `ORIGIN_SECRET` after the temp URL checks in step 4 and before traffic moves.
+With it, every request must come
+through Cloudflare, and the rate limits, sign-in lockouts and the sign-in log
+use the visitor address Cloudflare verified (`clientIP` in `lib/origin-lock.js`).
+That works the same on Render and DigitalOcean.
 
-**Check on the temp URL (step 4):** temporarily log `req.ip` next to
-`req.headers['do-connecting-ip']` on one request (no user data), and compare with
-your real IP. If `req.ip` is wrong, the fix is to key the limiters on
-`do-connecting-ip` when running on DO (a small PR — only trust that header
-behind DO, since elsewhere a client could forge it).
+Without it, production trusts one proxy (`trustProxySetting`), so the address is
+the last `X-Forwarded-For` entry. A visitor can't forge that entry, but behind
+DigitalOcean's edge it may be an address many people share, so one person's
+failed sign-ins could slow others down. The server logs a warning at start-up
+when `ORIGIN_SECRET` is missing in production.
+
+Outside production the app trusts no forwarding headers. Never read
+`X-Forwarded-For` or `do-connecting-ip` directly: use `clientIP(req)`.
+
+**Check once it is set:** the temp URL answers 403 to everything except `/health`,
+and the site through Cloudflare still works.
 
 ## Fallback for scheduled jobs
 

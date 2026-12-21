@@ -38,7 +38,7 @@ new host before switching DNS.
 |---|---|---|
 | Every API route refuses signed-out callers | Pass, automated | `test/signed-out-api-routes.test.js` calls all routes mounted under `/api` signed out. 9 routes are public on purpose and listed in that file. |
 | Session cookie flags | Pass, automated | `httpOnly`, `sameSite=lax`, `secure` in production (`lib/session-cookie.js`, `test/session-cookie.test.js`). |
-| Login and one-time-code brute force | Pass, automated | `authLimiter`, `otpLimiter`, per-account and per-network lockout (`test/auth-hardening.test.js`, `test/otp-lockout-per-ip.test.js`). |
+| Login and one-time-code brute force | Pass, automated | `authLimiter`, `otpLimiter`, per-account and per-network lockout (`test/auth-hardening.test.js`, `test/otp-lockout-per-ip.test.js`). A client can't choose the address it is limited by (`test/proxy-trust.test.js`). |
 | Two-factor cannot be skipped | Pass, automated | `test/two-factor-login.test.js`. |
 | Password reset | Pass, automated | Random token, only its hash stored, single use, expiry (`lib/auth-tokens.js`, `test/reset-flow.test.js`, `test/auth-tokens.test.js`). |
 | Cross-site requests (CSRF) | Pass, automated | Cross-site writes are refused by Fetch Metadata and origin checks in `lib/security-headers.js` (`test/security-headers.test.js`, `test/aikido-web-hardening.test.js`). No CORS headers are sent, so other origins cannot read responses. |
