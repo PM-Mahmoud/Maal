@@ -6,6 +6,7 @@ import {
 import { WILL_TYPES, screensFor, screenDone, type WillType } from "../../../../../shared/estate-will.mjs";
 import { todayIso, type SavedWill } from "./api";
 import { HelpMeChoose, SuperDialog } from "./dialogs";
+import { MoreText } from "../MoreText";
 
 const PLAN_ICONS = { basic: ScrollText, full: ShieldCheck, islamic: Moon } as const;
 
@@ -50,11 +51,13 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
             <span className="ep-badge">{draft ? "In progress" : "Beta"}</span>
           </div>
           <h2 id="ep-hero-title" className="ep-h1">{draft ? `Your ${WILL_TYPES[draft.data.willType].name.toLowerCase()} is under way` : "Get your will in order"}</h2>
-          <p className="ep-lead">
-            {draft
-              ? "Pick up where you left off. Your answers are saved as you go, and you can change any step before you create your will."
-              : "Write a will for your state or territory, choose who looks after your family, and keep it with the rest of your money. Pick a Basic will, a Full will, or an Islamic will that follows faraid, the fixed shares of Islamic inheritance."}
-          </p>
+          {draft ? (
+            <p className="ep-lead">Pick up where you left off. Your answers save as you go, and you can change any step before you create your will.</p>
+          ) : (
+            <MoreText className="ep-lead" lead="Write a will for your state or territory and keep it with the rest of your money.">
+              <p>Choose who looks after your family, then pick a Basic will, a Full will, or an Islamic will that follows faraid, the fixed shares of Islamic inheritance.</p>
+            </MoreText>
+          )}
           {draft && (
             <div className="ep-progress">
               <div className="ep-bar" role="progressbar" aria-label="Will progress" aria-valuemin={0} aria-valuemax={screens.length - 1} aria-valuenow={done}>

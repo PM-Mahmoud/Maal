@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-<%- include('partials/hm-head', { title: 'About | HelloMaal', path: '/about', description: 'HelloMaal Pty Ltd is an Australian company building the financial context layer for all Australians. See your accounts, spending, property, shares, debt and super in one view.' }) %>
+<%- include('partials/hm-head', { title: 'About | HelloMaal', path: '/about', description: 'HelloMaal Pty Ltd is an Australian company building the financial context layer for all Australians: your accounts, super, HECS, property, shares and debts in one view, with answers from your own numbers.' }) %>
 </head>
 <%# About (Figma page 05: desktop 42:358, mobile 42:567, dark 42:497 / 42:698). %>
 <body class="hm-site">
@@ -10,31 +10,32 @@
   <main class="pp-main">
     <header class="pp-head">
       <p class="pp-eyebrow">About HelloMaal</p>
-      <h1 class="pp-h1">A clearer picture of <em>your money.</em></h1>
-      <p class="pp-lead">Bring your accounts, spending, super and debts together. See where you stand and what you want to work towards.</p>
+      <h1 class="pp-h1">Your money, with <em>the full context.</em></h1>
+      <p class="pp-lead">Your bank knows your spending. Your fund knows your super. The ATO knows your HECS. Nobody puts them side by side, so that’s what we do.</p>
     </header>
 
     <section class="pp-section">
       <div class="pp-inner">
         <div class="ab-who">
           <h2 class="pp-eyebrow">Who we are</h2>
-          <p>HelloMaal Pty Ltd is an Australian company building the financial context layer for all Australians. We bring your accounts, spending, property, shares, debt and super into one view, so you can see how it all fits together.</p>
+          <p>HelloMaal Pty Ltd is an Australian company building the financial context layer for all Australians. Most of us keep money in six or seven places, and each one shows a slice. We think everyone should have the clear picture that used to take an accountant and a planner, and be able to ask it questions.</p>
+          <p>So the HelloMaal Score is free for everyone. Next come read-only bank connections, then products we build ourselves or choose carefully from partners. Over time, we’re building our own financial AI here in Australia.</p>
         </div>
         <div class="pp-grid3">
           <div class="pp-card ab-card">
             <span class="pp-tile"><%- include('partials/hm-icon', { name: 'circle-percent', size: 24 }) %></span>
-            <h3 class="pp-h3">Interest-free by default.</h3>
-            <p>HelloMaal helps you explore ways to build wealth without taking on interest, and understand the cost of any interest-bearing debts you already have.</p>
+            <h3 class="pp-h3">Profit-based by default.</h3>
+            <p>You can grow your money without paying or earning interest, and see the real cost of any interest-bearing debt you already have.</p>
           </div>
           <div class="pp-card ab-card">
             <span class="pp-tile"><%- include('partials/hm-icon', { name: 'compass', size: 24 }) %></span>
-            <h3 class="pp-h3">Plan for the long term.</h3>
-            <p>Track your net worth, set goals and see how your super and spending fit into your plans.</p>
+            <h3 class="pp-h3">Planning that spans decades.</h3>
+            <p>Net worth, goals and super, measured against Australian benchmarks like the ASFA Retirement Standard.</p>
           </div>
           <div class="pp-card ab-card">
             <span class="pp-tile"><%- include('partials/hm-icon', { name: 'lock', size: 24 }) %></span>
             <h3 class="pp-h3">Your data stays yours.</h3>
-            <p>Encryption and a clear choice over how your data is used. See how we protect it on our <a class="pp-link pp-underline" href="/security">Security page</a>.</p>
+            <p>Encrypted, never sold, and you choose how it’s used. The details are on our <a class="pp-link pp-underline" href="/security">Security page</a>.</p>
           </div>
         </div>
         <div class="pp-center"><a href="/score" class="hs-btn hs-btn-primary">Get my free HelloMaal Score</a></div>

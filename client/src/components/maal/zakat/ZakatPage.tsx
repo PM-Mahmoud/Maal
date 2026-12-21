@@ -125,7 +125,7 @@ export function ZakatPage() {
       <div className="mp-body zk-body">
         <h1 className="zk-page-title">Zakat</h1>
         <div className="zk-lede-row">
-          <p className="mp-lede">Add up what you own on your zakat date, take off debts due now, and see your zakat. Open only the sections that apply to you.</p>
+          <p className="mp-lede">Add what you own on your zakat date, take off debts due now, and see your zakat. Open only the sections you need.</p>
           <Link to="/app/services/zakat/past-years" className="mh-btn-outline zk-btn zk-btn--outline"><CalendarDays aria-hidden />Past years</Link>
         </div>
 

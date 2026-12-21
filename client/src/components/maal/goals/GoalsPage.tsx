@@ -18,15 +18,17 @@ import { GoalCard } from "./GoalCard";
 import { GoalDrawer } from "./GoalDetail";
 import { goalIcon, kindOf, type GoalKind } from "./meta";
 import { InfoTip } from "./ui";
+import { MoreText } from "../MoreText";
 
 type Sort = "date" | "progress" | "newest" | "name";
 const SORTS: Record<Sort, string> = { date: "Target date", progress: "Progress", newest: "Newest", name: "Name" };
 
 export function GoalsFootnote() {
   return (
-    <p className="gl-footnote">
-      Goal progress uses your linked accounts and the figures you enter. Projected dates assume you keep putting aside the same amount each month; they are estimates, not guarantees. Retirement and net worth goals use your account totals. This is general information for educational purposes only and does not consider your objectives, financial situation or needs.
-    </p>
+    <MoreText className="gl-footnote"
+      lead="Projected dates are estimates. This is general information for educational purposes only and does not consider your objectives, financial situation or needs.">
+      <p>Progress uses your linked accounts and the figures you enter. Dates assume you keep putting aside the same amount each month. Retirement and net worth goals use your account totals.</p>
+    </MoreText>
   );
 }
 
@@ -335,7 +337,7 @@ function EmptyState({ suggestions, onNew, onSuggestion }: { suggestions: Suggest
     <section className="mh-card gl-empty" aria-labelledby="gl-empty-h">
       <span className="gl-tile gl-tile--lg" aria-hidden><Target aria-hidden /></span>
       <h2 id="gl-empty-h" className="gl-serif">Give your money a purpose</h2>
-      <p>Set a goal here, or from your Budget savings target, a spending category or your Forecast. Every goal shows up on this page, with progress that updates from your accounts.</p>
+      <p>Set a goal here or from your Budget, a spending category or your Forecast. Progress updates from your accounts.</p>
       <button type="button" className="hp-btn hp-btn--ink" onClick={onNew}>New goal</button>
       <ul className="gl-quick">
         {suggestions.map((s) => {
@@ -368,7 +370,7 @@ function LockedState({ onConnect, onManual }: { onConnect: () => void; onManual:
     <div className="gl-locked">
       <section className="gl-hero" aria-labelledby="gl-hero-h">
         <h2 id="gl-hero-h" className="gl-hero-title"><em>Reach</em> your goals, one month at a time</h2>
-        <p>Add your accounts and your goals update by themselves as you save, pay down debt or grow your super. You can still add goals you track yourself.</p>
+        <p>Add your accounts and your goals update as you save, pay down debt or grow your super.</p>
         <div className="gl-hero-actions">
           <button type="button" className="gl-btn-light" onClick={onConnect}>Add your accounts</button>
           <button type="button" className="gl-btn-glass" onClick={onManual}>Add a goal I’ll track myself</button>

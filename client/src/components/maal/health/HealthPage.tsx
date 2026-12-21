@@ -37,8 +37,8 @@ export function HealthFootnote({ steps }: { steps?: boolean }) {
   return (
     <p className="fh-footnote">
       {steps
-        ? "Steps to consider are based on your HelloMaal Score and the data you’ve linked or entered. They are general information for educational purposes only and do not consider your objectives, financial situation or needs."
-        : "Your HelloMaal Score is based on the data you’ve linked or entered. The Smart Score is not a credit score and isn’t available yet. Both are general information for educational purposes only and do not consider your objectives, financial situation or needs."}
+        ? "Steps come from your HelloMaal Score and the details you’ve added. They are general information for educational purposes only and do not consider your objectives, financial situation or needs."
+        : "Your HelloMaal Score comes from the details you’ve added. It isn’t a credit score. It is general information for educational purposes only and does not consider your objectives, financial situation or needs."}
     </p>
   );
 }

@@ -307,4 +307,4 @@ A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white
 - **Typefaces:** Lora for headings and big figures, Inter for everything else.
 - **Pattern:** the guilloché rosette on Forest, at low opacity.
 - **Imagery:** close-up natural textures, Unsplash free licence, credited in a code comment. No stock people and no illustrations of money.
-- **Voice:** plain, calm, educational. HelloMaal explains; it does not give financial advice.
+- **Voice:** plain, calm, educational. HelloMaal explains; it does not give financial advice. Full voice guide, banned words and before/after examples: [docs/brand/VOICE.md](docs/brand/VOICE.md).
