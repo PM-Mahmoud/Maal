@@ -117,4 +117,12 @@ test('every admin page asks for the password first', () => {
   for (const [href] of ui.NAV) assert.ok(source.includes(`page('${href}'`), href);
 });
 
+test('the style and script addresses change with the file content', () => {
+  const html = ui.shell({ title: 'Overview', active: '/admin', body: '', nonce: 'n' });
+  for (const url of ['/css/v2-admin.css', '/js/admin.js']) {
+    const hash = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../public', url))).digest('hex').slice(0, 12);
+    assert.ok(html.includes(`"${url}?v=${hash}"`), url);
+  }
+});
+
 test.after(() => pool.end().catch(() => {}));
