@@ -47,6 +47,15 @@ test('each 22 Dec benchmark question leads with its own official page (HEL-344)'
     const chips = ruleSources(q, D);
     assert.ok(chips.length && chips[0].url.includes(page), q + ' -> ' + JSON.stringify(chips));
   }
+  // The HELP home loan page still leads for borrowing-power questions.
+  for (const q of ['Does my HECS debt affect how much I can borrow?', 'I have a HECS debt, how much can I borrow for a unit in Sydney?']) {
+    assert.deepEqual(ruleSources(q, D).map((c) => new URL(c.url).hostname), ['www.apra.gov.au'], q);
+  }
+  // Dollar amounts are not ages, and a car lease is not a tenancy.
+  for (const q of ['I earn $75,000. How much super should I have?', "I've got $750k in super. Is that enough?", 'My salary is $78k. What about my super?',
+    'If I leave my job what happens to my novated lease?', 'Can I end my car lease early?', 'Can I cancel my life insurance policy?']) {
+    assert.deepEqual(ruleSources(q, D), [], q);
+  }
   // Near misses: "will" as a verb, and insurance a super fund cancelled.
   assert.deepEqual(ruleSources('I just got married. Will my tax change?', D), []);
   assert.ok(!ruleSources('Could my insurance in super have been cancelled?', D).some((c) => c.url.includes('how-to-choose-insurance')));

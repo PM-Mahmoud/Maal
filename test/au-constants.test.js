@@ -503,6 +503,7 @@ test('reviewed rules carry the 22 Dec 2026 benchmark fixes (HEL-344)', () => {
   const weekly = Number(card.match(/is \$(\d+) a week for a single person/)[1]);
   assert.equal(weekly, 826);
   assert.ok(card.includes('(' + money(weekly * 8) + ' over 8 weeks)'), '8-week figure matches the weekly one');
+  assert.ok(card.includes('($1,032.50 a week single)') && weekly * 1.25 === 1032.5, 'keep-the-card limit is 25% higher');
   assert.match(card, /Never compare this income with the Medicare levy surcharge/);
 
   // The $400 example must follow from the rule's own free area and tapers.
