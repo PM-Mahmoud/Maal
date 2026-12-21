@@ -1,6 +1,8 @@
 import {
   ChevronRight, Clock, EllipsisVertical, Flag, HeartPulse, HousePlus, Info, Shield, Sparkles, TrendingUp,
 } from "lucide-react";
+import { easeOut, runningTotal } from "../../../../../shared/motion.mjs";
+import { usePlayOnce } from "../motion/usePlayOnce";
 
 // Homepage previews of real app cards (Figma "App card / …" components, used
 // on Homepage page 02). Figures are the sample member Alex Morgan's, the
@@ -173,51 +175,76 @@ export function ScoreCard() {
   );
 }
 
+const money = (n: number) => `$${n.toLocaleString("en-AU")}`;
+/** Fades and settles an element in as its moment arrives. */
+const arrive = (q: number, from = 10) => (q < 1 ? { opacity: q, transform: `translateY(${from * (1 - q)}px)` } : undefined);
+
+// "A question answered": the parts arrive one by one and add up to the answer.
+const ANSWER_AT = [0.55, 0.85, 1.15];
+
 export function AiAnswer() {
+  const [ref, t] = usePlayOnce<HTMLDivElement>(2.1);
+  const line = (i: number) => arrive(easeOut(t, ANSWER_AT[i], ANSWER_AT[i] + 0.35));
   return (
-    <div className="hc-ai">
-      <div className="hc-ai-q"><span>How is my net worth tracking, and what’s driving it?</span></div>
+    <div className="hc-ai" ref={ref}>
+      <div className="hc-ai-q" style={arrive(easeOut(t, 0, 0.3))}><span>How is my net worth tracking, and what’s driving it?</span></div>
       <div className="hc-ai-a">
-        <p>Your net worth is <b>$184,320</b> as of 8 December, up <b>$2,140 (1.2%)</b> since 1 November. Most of the rise came from saving, not market moves.</p>
+        <p style={arrive(easeOut(t, 0.35, 0.65))}>
+          Your net worth is <b>$184,320</b> as of 8 December, up{" "}
+          <b><span className="hs-sr-only">$2,140</span><span aria-hidden className="hc-tab">{money(runningTotal([1200, 720, 220], t, ANSWER_AT))}</span> (1.2%)</b>{" "}
+          since 1 November. Most of the rise came from saving, not market moves.
+        </p>
         <ul>
-          <li><b>Cash: $43,210</b> across 3 accounts, up $1,200 from saving</li>
-          <li><b>Super: $79,228</b>, up $720 from contributions</li>
-          <li><b>Investments: $80,082</b>, up $220 with market moves</li>
-          <li><b>HECS-HELP: −$18,200</b>, unchanged until indexation on 1 June</li>
+          <li style={line(0)}><b>Cash: $43,210</b> across 3 accounts, up $1,200 from saving</li>
+          <li style={line(1)}><b>Super: $79,228</b>, up $720 from contributions</li>
+          <li style={line(2)}><b>Investments: $80,082</b>, up $220 with market moves</li>
+          <li style={arrive(easeOut(t, 1.45, 1.8))}><b>HECS-HELP: −$18,200</b>, unchanged until indexation on 1 June</li>
         </ul>
-        <p>Would you like to see how your super is tracking against your retirement goal?</p>
+        <p style={arrive(easeOut(t, 1.7, 2.1))}>Would you like to see how your super is tracking against your retirement goal?</p>
       </div>
     </div>
   );
 }
 
 const ASSETS = [
-  { name: "Super", value: "$79,228", pct: 39, o: 1 },
-  { name: "Investments", value: "$80,082", pct: 40, o: 0.6 },
-  { name: "Cash", value: "$43,210", pct: 21, o: 0.3 },
+  { name: "Super", amount: 79228, pct: 39, o: 1 },
+  { name: "Investments", amount: 80082, pct: 40, o: 0.6 },
+  { name: "Cash", amount: 43210, pct: 21, o: 0.3 },
 ];
+const HECS = 18200;
+
+// "Accounts add up": each account drops into the bar and net worth recounts;
+// the HECS debt arrives last and takes it back down.
+const ADD_AT = [0.2, 0.55, 0.9, 1.4];
 
 export function WhereItSitsCard() {
+  const [ref, t] = usePlayOnce<HTMLDivElement>(2);
+  const q = ADD_AT.map((at) => easeOut(t, at, at + 0.4));
+  const assets = ASSETS.map((a) => a.amount);
   return (
-    <div className="hc-card">
+    <div className="hc-card" ref={ref}>
       <Header label="Where it sits" chevron={false} />
       <div className="hc-body hc-gap14">
-        <div className="hc-row hc-strong"><span>Assets</span><span className="hc-spacer" /><span>$202,520</span></div>
-        <div className="hc-stack">
-          {ASSETS.map((a) => <span key={a.name} style={{ flex: a.pct, opacity: a.o }} />)}
+        <div className="hc-value">
+          <span className="hc-small hc-muted">Net worth</span>
+          <span className="hc-num-l">{money(runningTotal([...assets, -HECS], t, ADD_AT))}</span>
         </div>
-        {ASSETS.map((a) => (
-          <div key={a.name} className="hc-legend hc-small">
+        <div className="hc-row hc-strong"><span>Assets</span><span className="hc-spacer" /><span className="hc-tab">{money(runningTotal(assets, t, ADD_AT))}</span></div>
+        <div className="hc-stack hc-stack-grow">
+          {ASSETS.map((a, i) => <span key={a.name} style={{ width: `${a.pct * q[i]}%`, opacity: a.o }} />)}
+        </div>
+        {ASSETS.map((a, i) => (
+          <div key={a.name} className="hc-legend hc-small" style={arrive(q[i], -16)}>
             <span className="hc-sq" style={{ opacity: a.o }} />
-            <span>{a.name}</span><span className="hc-spacer" /><span>{a.value}</span><span className="hc-muted">{a.pct}%</span>
+            <span>{a.name}</span><span className="hc-spacer" /><span>{money(a.amount)}</span><span className="hc-muted">{a.pct}%</span>
           </div>
         ))}
         <div className="hc-rule" />
-        <div className="hc-row hc-strong"><span>Debts</span><span className="hc-spacer" /><span>$18,200</span></div>
-        <div className="hc-stack hc-debt"><span style={{ flex: 1 }} /></div>
-        <div className="hc-legend hc-small">
+        <div className="hc-row hc-strong"><span>Debts</span><span className="hc-spacer" /><span className="hc-tab">{money(Math.round(HECS * q[3]))}</span></div>
+        <div className="hc-stack hc-stack-grow hc-debt"><span style={{ width: `${100 * q[3]}%` }} /></div>
+        <div className="hc-legend hc-small" style={arrive(q[3], -16)}>
           <span className="hc-sq hc-sq-debt" />
-          <span>HECS-HELP</span><span className="hc-spacer" /><span>$18,200</span><span className="hc-muted">100%</span>
+          <span>HECS-HELP</span><span className="hc-spacer" /><span>{money(HECS)}</span><span className="hc-muted">100%</span>
         </div>
       </div>
     </div>

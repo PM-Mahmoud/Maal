@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 import { aud } from "@/components/maal/home/format";
 import type { Goal, GoalContext, OwnerNames } from "./api";
 import { goalIcon, monthlyText, OwnerTag, sourceText, StatusChip, statusInfo } from "./meta";
+import { GoalReached } from "./GoalReached";
 import { GoalMenu, type MenuAction } from "./ui";
 
 /**
@@ -9,9 +10,10 @@ import { GoalMenu, type MenuAction } from "./ui";
  * of target, bar, status + date + %, source + monthly amount. The whole card
  * opens the detail drawer; the ⋯ menu holds the actions.
  */
-export function GoalCard({ goal, ctx, names, today, onOpen, onAction, onArchive, onNewTarget }: {
+export function GoalCard({ goal, ctx, names, today, onOpen, onAction, onArchive, onNewTarget, celebrate, onCelebrated }: {
   goal: Goal; ctx: GoalContext | null; names: OwnerNames; today: Date;
   onOpen: () => void; onAction: (a: MenuAction) => void; onArchive: () => void; onNewTarget: () => void;
+  celebrate: boolean; onCelebrated: () => void;
 }) {
   const Icon = goalIcon(goal.category);
   const status = statusInfo(goal, today);
@@ -54,6 +56,7 @@ export function GoalCard({ goal, ctx, names, today, onOpen, onAction, onArchive,
           <button type="button" className="hp-btn hp-btn--ink" onClick={onNewTarget}>Set a new target</button>
         </div>
       )}
+      {celebrate && <GoalReached goal={goal} onDone={onCelebrated} />}
     </li>
   );
 }

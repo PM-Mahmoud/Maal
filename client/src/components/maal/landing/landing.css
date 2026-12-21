@@ -32,6 +32,24 @@
 .hl-h1 em { font-style: normal; color: inherit; }
 .hl-sub { max-width: 600px; font-size: 18px; line-height: 27px; color: var(--hs-on-forest-2); }
 .hl-ctas { display: flex; gap: 12px; padding-top: 12px; }
+.hl-film-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: transparent; color: #FFFFFF; font: 500 16px/22px var(--hs-sans); cursor: pointer;
+  transition: background-color .15s var(--hs-ease-in);
+}
+.hl-film-btn span { color: var(--hs-on-forest-2); font-weight: 400; }
+.hl-film-btn:hover { background: rgba(255, 255, 255, .12); }
+.hl-film { width: min(1120px, 100vw - 24px, (100dvh - 130px) * 16 / 9); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: transparent; color: #FFFFFF; text-align: left; }
+.hl-film[open] { animation: hs-fade .2s var(--hs-ease-in); }
+.hl-film::backdrop { background: rgba(14, 27, 22, .88); }
+.hl-film-in { display: flex; flex-direction: column; gap: 10px; }
+.hl-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 16px; background: #0E1B16; }
+.hl-film p { font: 400 13px/18px var(--hs-sans); color: var(--hs-on-forest-2); }
+.hl-film-x {
+  align-self: flex-end; width: 44px; height: 44px; border: 0; border-radius: 10px; cursor: pointer;
+  background: rgba(255, 255, 255, .14); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center;
+}
+.hl-film-x:hover { background: rgba(255, 255, 255, .24); }
 .hl-ask-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 20px; width: 100%; }
 .hl-ask {
   display: flex; align-items: center; gap: 8px; width: 560px; max-width: 100%;
@@ -230,6 +248,8 @@
 .hc-ai-a li::before { content: "• "; }
 .hc-stack { display: flex; gap: 3px; height: 8px; border-radius: 4px; overflow: hidden; }
 .hc-stack span { background: var(--hs-accent); }
+.hc-stack-grow { background: var(--hs-muted); }
+.hc-tab { font-variant-numeric: tabular-nums; }
 .hc-debt span { background: var(--hs-negative); opacity: .8; }
 .hc-legend { display: flex; align-items: center; gap: 8px; }
 .hc-sq { width: 10px; height: 10px; border-radius: 3px; background: var(--hs-accent); flex: none; }

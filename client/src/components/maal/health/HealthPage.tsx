@@ -11,6 +11,8 @@ import {
   ArrowLeft, Ban, CalendarCheck2, ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleUserRound, Clock3, Gauge, Hourglass,
   Info, Landmark, ListChecks, RefreshCw, Sparkles, TrendingDown, TrendingUp, UserRound, X,
 } from "lucide-react";
+import { easeOut } from "../../../../../shared/motion.mjs";
+import { usePlayOnce } from "@/components/maal/motion/usePlayOnce";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { refreshRecommendationActions, type RecommendationAction } from "@/lib/recommendation-actions.functions";
@@ -28,6 +30,8 @@ export type StepTab = "todo" | "progress" | "done" | "dismissed";
 const TABS: { key: StepTab; label: string }[] = [
   { key: "todo", label: "To do" }, { key: "progress", label: "In progress" }, { key: "done", label: "Done" }, { key: "dismissed", label: "Dismissed" },
 ];
+/** Set once this browser has shown the score reveal; later visits show the score straight away. */
+const REVEAL_KEY = "maal.score.revealed";
 const BANNER_KEY = "maal.health.profileBanner";
 
 type PartKey = "savings" | "debt" | "super" | "wealth" | "protection";
@@ -198,6 +202,10 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
   const [how, setHow] = useState(false);
   const s = data.score;
   const value = Math.round(s.score);
+  const [first] = useState(() => { try { return !localStorage.getItem(REVEAL_KEY); } catch { return false; } });
+  const [ref, t] = usePlayOnce<HTMLElement>(2.1, first);
+  useEffect(() => { try { localStorage.setItem(REVEAL_KEY, "1"); } catch { /* private mode */ } }, []);
+  const partIn = (i: number) => easeOut(t, 0.7 + i * 0.12, 1.5 + i * 0.12);
   const change = s.change;
   const low = [...data.parts].sort((a, b) => a.score - b.score).slice(0, 2);
   const best = [...data.parts].sort((a, b) => b.score - a.score)[0];
@@ -205,19 +213,19 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
     ? `Your strongest part is ${best.label.toLowerCase()} at ${best.score}. ${low.map((p) => p.label).join(" and ")} have the most room to lift your score.`
     : "";
   return (
-    <section className="mh-card fh-pad fh-score" aria-labelledby="fh-score-label">
+    <section ref={ref} className="mh-card fh-pad fh-score" aria-labelledby="fh-score-label">
       <div className="fh-score-left">
         <p className="fh-label" id="fh-score-label">HelloMaal Score
           <button type="button" className="fh-info" aria-label="How your HelloMaal Score works" onClick={() => setHow(true)}><Info aria-hidden /></button>
         </p>
-        <p className="fh-big"><span className="fh-num-xl">{value}</span><span className="fh-of">out of 100</span></p>
+        <p className="fh-big"><span className="sr-only">{value}</span><span className="fh-num-xl" aria-hidden>{Math.round(value * easeOut(t, 0.1, 1.4))}</span><span className="fh-of">out of 100</span></p>
         {change && change.delta !== 0 && (
           <span className="fh-chip fh-chip--lift">{change.delta > 0 ? <TrendingUp aria-hidden /> : <TrendingDown aria-hidden />}{change.delta > 0 ? "Up" : "Down"} {Math.abs(change.delta)} since {shortDate(change.since)}</span>
         )}
         {summary && <p className="fh-summary"><Sparkles aria-hidden />{summary}</p>}
       </div>
       <ul className="fh-parts">
-        {data.parts.map((p) => {
+        {data.parts.map((p, i) => {
           const Icon = PART_ICONS[p.key] ?? Gauge;
           return (
             <li key={p.key}>
@@ -225,9 +233,9 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
                 <span className="fh-tile fh-tile--xs"><Icon aria-hidden /></span>
                 <span className="fh-part-name">{p.label}</span>
                 <span className="fh-part-weight">{Math.round(p.weight * 100)}% weight</span>
-                <b className="fh-part-num">{p.score}</b>
+                <b className="fh-part-num">{Math.round(p.score * partIn(i))}</b>
                 <ChevronRight aria-hidden className="fh-chev" />
-                <span className="hp-bar hp-bar--6 fh-part-bar" aria-hidden><i style={{ width: `${p.score}%` }} /></span>
+                <span className="hp-bar hp-bar--6 fh-part-bar" aria-hidden><i style={{ width: `${p.score * partIn(i)}%` }} /></span>
               </button>
             </li>
           );

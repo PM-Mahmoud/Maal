@@ -6,6 +6,7 @@ import { PublicFooter } from "../components/maal/site/PublicFooter";
 import {
   AiAnswer, BudgetCard, FinancialHealthCard, GoalsCard, NetWorthCard, ScoreCard, WhereItSitsCard,
 } from "../components/maal/landing/HomeCards";
+import { FilmButton } from "../components/maal/landing/FilmButton";
 import { useWaitlistGated } from "../lib/waitlist";
 import "../components/maal/site/site.css";
 import "../components/maal/landing/landing.css";
@@ -89,6 +90,7 @@ function Index() {
               <a href="/score" className="hs-btn hs-btn-light">Get your free HelloMaal Score</a>
               <a href={trial.href} className="hs-btn hs-btn-glass">{trial.label}</a>
             </div>
+            <FilmButton />
             <div className="hl-ask-wrap">
               <form className="hl-ask" onSubmit={ask} role="search">
                 <label htmlFor="hl-ask-input" className="hs-sr-only">Ask HelloMaal a question</label>
@@ -163,7 +165,7 @@ function Index() {
                 <div className="hl-feature-top"><p className="hl-eyebrow">Accounts</p></div>
                 <h3>Every account, in one view.</h3>
                 <p>Bank accounts, super, shares, property, cash and debts, HECS included. Add them by hand now. Read-only bank connections are coming.</p>
-                <p className="hs-sr-only">Sample: assets $202,520 (super $79,228, investments $80,082, cash $43,210); debts $18,200 HECS-HELP.</p>
+                <p className="hs-sr-only">Sample: net worth $184,320; assets $202,520 (super $79,228, investments $80,082, cash $43,210); debts $18,200 HECS-HELP.</p>
                 <div aria-hidden><WhereItSitsCard /></div>
               </article>
               <article className="hl-feature">

@@ -118,8 +118,8 @@
 .sc-summary { flex-direction: row; align-items: center; gap: 40px; padding: 40px; }
 .sc-ring { position: relative; width: 180px; height: 180px; flex: none; color: var(--hs-accent); }
 .sc-ring svg { display: block; }
-.sc-ring-track { stroke: var(--hs-muted); }
-.sc-ring-arc { transition: stroke-dashoffset 1.2s var(--hs-ease-in); }
+.sc-mark { stroke: var(--hs-line); stroke-width: 2.6; stroke-linecap: round; }
+.sc-mark.on { stroke: currentColor; }
 .sc-ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .sc-ring-num b { font: 500 48px/52px var(--hs-serif); letter-spacing: -.01em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
 .sc-ring-num span { font-size: 13px; line-height: 18px; color: var(--hs-ink-2); margin-top: 12px; }
@@ -318,7 +318,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-ring-arc, .sc-track span { transition: none; }
+  .sc-track span { transition: none; }
 }
 
 /* Headings are one colour, no italics (Mahmoud, 21 Dec 2026). */

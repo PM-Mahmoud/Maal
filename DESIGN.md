@@ -226,11 +226,16 @@ Cards, buttons, inputs, dialog content areas and page or Forest backgrounds are 
 |---|---|---|
 | Fast | 0.15s | Hover, press, toggles, tooltips, and exits of menus and toasts |
 | Base | 0.2s | Menus and popovers opening, tab underline, toasts in, top bar turning glass on scroll, privacy blur |
-| Max | 0.3s | Sheets, drawers and dialogs. Nothing runs longer |
+| Max | 0.3s | Sheets, drawers and dialogs. Nothing runs longer, except the signature motions below |
 
 - Enter with ease-out `cubic-bezier(0.2, 0, 0, 1)`; leave with ease-in `cubic-bezier(0.4, 0, 1, 1)`, one step faster than the entrance.
 - Menus and toasts travel 8px or less; sheets and drawers slide from their own edge. Prefer fades over movement.
 - No looping or decorative motion. The skeleton shimmer runs only while data loads. Charts appear without drawing in.
+- **Signature motions** are the only exceptions to the 0.3s limit (Mahmoud, 22 Dec 2026). Each plays once, in under 3 seconds (Goal reached holds its last frame a moment longer), and marks something that happened. Use `motion/usePlayOnce.ts` for the clock and `shared/motion.mjs` for the figures, so a count always ends on the exact number. Don't add another without sign-off:
+  - *Accounts add up*: homepage, "Every account, in one view".
+  - *A question answered*: homepage, "An AI that knows your numbers".
+  - *Score reveal*: the free score result, and the first time a browser shows the score on Financial health.
+  - *Goal reached*: a goal's own card on Goals, when it goes from open to 100%.
 - `prefers-reduced-motion: reduce` makes everything change instantly: no slides, scaling, parallax, shimmer or smooth scrolling, and the privacy blur switches without a fade.
 
 ## 9. Do and don't
