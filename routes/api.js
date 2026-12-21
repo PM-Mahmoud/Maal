@@ -136,10 +136,7 @@ router.post('/auth/signup', authLimiter, body('email').isEmail().normalizeEmail(
   try {
     const blocked = await require('../services/signup-guard').signupBlockReason(req, email);
     if (blocked) return res.status(400).json({ error: blocked, code: 'signup_blocked' });
-    if (!(await requestSignup(req, { email: email.toLowerCase().trim(), password }))) {
-      const { NOT_INVITED_MESSAGE } = require('../services/waitlist-access');
-      return res.status(403).json({ error: NOT_INVITED_MESSAGE, code: 'not_invited' });
-    }
+    await requestSignup(req, { email: email.toLowerCase().trim(), password });
     await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
     res.status(202).json({
       message: 'If there’s an account for this address, we’ve emailed you the next step.',

@@ -5,7 +5,7 @@
   //   purpose 'signup'    sign-up code (copy never says whether the address has an account)
   //   purpose 'login'     passwordless sign-in code
   //   purpose 'twofactor' email two-step sign-in after the password
-  // Locals: email, maskedEmail, error, purpose, plus optional overrides heading, subtitle,
+  // Locals: email, maskedEmail, error, purpose, gated (waitlist gate on), plus optional overrides heading, subtitle,
   // action, submitLabel, resend:false (for a future authenticator-app step).
   const purpose = locals.purpose || 'verify';
   const email = locals.email || '';
@@ -32,7 +32,7 @@
           <% if (locals.subtitle) { %><%= subtitle %>
           <% } else if (purpose === 'twofactor') { %>Two-step sign-in is on for your account. We sent a 6-digit code to <strong><%= masked %></strong>.
           <% } else if (purpose === 'login') { %>If there’s a HelloMaal account for <strong><%= email %></strong>, we’ve sent it a 6-digit sign-in code. It expires in 10 minutes.
-          <% } else if (purpose === 'signup') { %>If there’s an account to set up for <strong><%= email %></strong>, we’ve emailed a 6-digit code. Enter it below, or log in if your account is already verified.
+          <% } else if (purpose === 'signup') { %>If there’s an account to set up for <strong><%= email %></strong>, we’ve emailed a 6-digit code. Enter it below, or log in if your account is already verified.<% if (locals.gated) { %> We’re opening accounts from a waitlist, so if your spot isn’t open yet, our email will say so.<% } %>
           <% } else { %>We sent a 6-digit code to <strong><%= email %></strong>. It expires in 10 minutes.<% } %>
         </p>
       </div>

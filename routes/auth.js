@@ -228,9 +228,7 @@ router.post('/signup', authLimiter, withTurnstile,
     const blocked = await signupBlockReason(req, email);
     if (blocked) return res.render('auth-signup', { layout: false, error: blocked, email, name });
 
-    if (!(await requestSignup(req, { email, name, password }))) {
-      return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
-    }
+    await requestSignup(req, { email, name, password });
     req.session.save((err) => {
       if (err) console.error('[signup] Session save error:', safeError(err));
       res.redirect('/verify-email');
@@ -283,9 +281,7 @@ router.post('/signup/email-code', authLimiter, withTurnstile,
     const { name, email } = req.body;
     const blocked = await signupBlockReason(req, email);
     if (blocked) return res.render('auth-signup', { layout: false, error: blocked, email, name });
-    if (!(await requestSignup(req, { email, name }))) {
-      return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
-    }
+    await requestSignup(req, { email, name });
     req.session.save((err) => {
       if (err) console.error('[signup/email-code] Session save error:', safeError(err));
       res.redirect('/verify-email');
@@ -323,7 +319,7 @@ function otpPurpose(req) {
 function renderOtp(req, res, locals) {
   const purpose = otpPurpose(req);
   res.render('auth-verify-otp', {
-    layout: false, error: null, purpose, maskedEmail: maskEmail(locals && locals.email), ...locals,
+    layout: false, error: null, purpose, gated: isGateOn(), maskedEmail: maskEmail(locals && locals.email), ...locals,
   });
 }
 

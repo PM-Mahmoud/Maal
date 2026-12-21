@@ -212,6 +212,16 @@ function existingAccountEmail() {
   };
 }
 
+// Same template: signup for an address whose waitlist spot isn't open (HEL-347).
+function notInvitedEmail() {
+  const body = 'Thanks for your interest in HelloMaal. We’re opening accounts from a waitlist, and this email address doesn’t have a spot yet. Join the waitlist and we’ll email you when it opens.';
+  return {
+    subject: 'Your HelloMaal sign-up',
+    html: renderEmail({ preheader: 'This email address doesn’t have a spot yet.', icon: 'mail', heading: 'Your spot isn’t open yet', body, button: { label: 'Join the waitlist', url: `${baseUrl()}/waitlist` }, notes: ['Already invited? Sign up with the address we sent the invite to.', 'Didn’t ask for this? You can ignore this email.'] }),
+    text: textVersion([body, '', `${baseUrl()}/waitlist`, '', 'Already invited? Sign up with the address we sent the invite to.', 'Didn’t ask for this? You can ignore this email.']),
+  };
+}
+
 // Same template: someone asked for a passwordless code on a two-step account.
 function twoFactorPasswordNoticeEmail() {
   const body = 'Someone asked for a sign-in code for your HelloMaal account. Two-step sign-in is on, so we only send codes after you enter your password.';
@@ -224,5 +234,5 @@ function twoFactorPasswordNoticeEmail() {
 
 module.exports = {
   renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, resetPasswordEmail,
-  unlockAccountEmail, accountDeletedEmail, existingAccountEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
+  unlockAccountEmail, accountDeletedEmail, existingAccountEmail, notInvitedEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
 };
