@@ -491,6 +491,46 @@ test('debt rules for defaults, bankruptcy and debt collectors reach the advisor 
   assert.match(dc, /\[ACCC and ASIC: Debt collection guideline/, 'source rendered');
 });
 
+test('reviewed rules carry the 22 Dec 2026 benchmark fixes (HEL-344)', () => {
+  const rule = (topic) => {
+    const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  const money = (n) => '$' + n.toLocaleString('en-AU');
+
+  const card = rule('Low Income Health Care Card');
+  const weekly = Number(card.match(/is \$(\d+) a week for a single person/)[1]);
+  assert.equal(weekly, 826);
+  assert.ok(card.includes('(' + money(weekly * 8) + ' over 8 weeks)'), '8-week figure matches the weekly one');
+  assert.match(card, /Never compare this income with the Medicare levy surcharge/);
+
+  // The $400 example must follow from the rule's own free area and tapers.
+  const js = rule('JobSeeker income test');
+  const [, free, c1, from, to, c2, over] = js.match(/first \$(\d+) has no effect, then the payment drops by (\d+) cents for each dollar from \$(\d+) to \$(\d+), then (\d+) cents for each dollar over \$(\d+)/).map(Number);
+  assert.deepEqual([free, c1, from, to, c2, over], [150, 50, 150, 256, 60, 256]);
+  const low = (to - free) * c1 / 100, high = (400 - over) * c2 / 100;
+  assert.ok(js.includes('$' + (low + high).toFixed(2) + ' ($' + low + ' plus $' + high.toFixed(2) + ')'), 'worked example adds up');
+
+  assert.match(rule('Crisis Payment (family and domestic violence)'), /Safety comes first: 000[\s\S]*1800RESPECT[\s\S]*within 7 days/);
+  assert.match(rule('HELP loan limit'), /\$129,883 in 2026 and \$134,558 in 2027/);
+  const vsl = rule('VET Student Loan fee');
+  assert.match(vsl, /20% loan fee/);
+  assert.ok(vsl.includes('a $1,000 unit becomes a ' + money(1000 * 1.2) + ' debt'));
+  assert.match(rule('Super contributions at 75 and over'), /super guarantee\) have NO upper age limit/);
+  assert.match(rule('Insurance cooling-off period'), /at least 14 days/);
+  const lease = rule('Breaking a fixed-term lease in NSW');
+  assert.match(lease, /4 weeks' rent if less than 25%[\s\S]*3 weeks at 25% to under 50%, 2 weeks at 50% to under 75%, and 1 week at 75% or more/);
+  assert.ok(lease.includes('4 months into 12 is ' + Math.round(4 / 12 * 100) + "%, so 3 weeks' rent"));
+  assert.match(rule('Marriage and an earlier will in NSW'), /marriage generally revokes a will made before it/);
+
+  // Centrelink limits move on 20 March, so those rules say their amounts are old after that.
+  const later = buildConstantsPrompt('2027-03-20').split('\n');
+  for (const t of ['Low Income Health Care Card', 'JobSeeker income test']) {
+    assert.match(later.find(l => l.startsWith('- ' + t + ': ')), /REVIEWED FOR THE PERIOD TO 2027-03-19/);
+  }
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;

@@ -31,6 +31,27 @@ test('an unrelated question does not get the redundancy chip', () => {
   assert.deepEqual(chips, [{ label: 'Services Australia: When you leave Australia if you get Age Pension', url: PENSION_URL }]);
 });
 
+test('each 22 Dec benchmark question leads with its own official page (HEL-344)', () => {
+  const expected = [
+    ["I'm single, earn about $700 a week and don't get any Centrelink payments. Can I get a health care card?", 'income-test-for-low-income-health-care-card'],
+    ["I'm single with no kids and on JobSeeker. If I earn $400 in a fortnight, how much will my payment drop?", 'income-test-for-jobseeker-payment'],
+    ["I've just left a violent relationship and I have almost no money. Is there anything Centrelink can do quickly?", 'who-can-get-crisis-payment'],
+    ['Is there a limit on how much HECS-HELP I can borrow for uni?', 'your-borrowing-limit'],
+    ["I'm thinking of doing a diploma at a private college with a VET Student Loan. Is it the same as HECS?", 'dewr.gov.au/node/15998'],
+    ["I'm 76. Can I still put extra money into super?", 'restrictions-on-voluntary-contributions'],
+    ['I bought car insurance three days ago and found a cheaper one. Can I cancel and get my money back?', 'how-to-choose-insurance'],
+    ["I'm 4 months into a 12-month lease in Sydney and need to move out. What will it cost me?", 'breaking-a-fixed-term-residential-tenancy-early'],
+    ['I made a will in 2019 leaving everything to my sister and got married last year. I live in NSW. Is the will still good?', 'act-2006-080'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.length && chips[0].url.includes(page), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses: "will" as a verb, and insurance a super fund cancelled.
+  assert.deepEqual(ruleSources('I just got married. Will my tax change?', D), []);
+  assert.ok(!ruleSources('Could my insurance in super have been cancelled?', D).some((c) => c.url.includes('how-to-choose-insurance')));
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.
