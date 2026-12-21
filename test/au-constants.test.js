@@ -434,6 +434,31 @@ test('HELP rules for two jobs, voluntary repayments and borrowing power reach th
   assert.match(home, /\[APRA: Clarifying the treatment of HELP debt/, 'source rendered');
 });
 
+test('debt rules for defaults, bankruptcy and debt collectors reach the advisor (HEL-329)', () => {
+  const prompt = buildConstantsPrompt(D).split('\n');
+  const line = (topic) => {
+    const l = prompt.find(x => x.startsWith('- ' + topic + ': '));
+    assert.ok(l, 'rule rendered into the advisor prompt: ' + topic);
+    return l;
+  };
+  const def = line('Credit default listing');
+  assert.match(def, /\$150 or more/, 'minimum default amount');
+  assert.match(def, /at least 60 days overdue/, '60 days overdue');
+  assert.match(def, /Do not say a few hundred dollars is the threshold/, 'corrects the benchmark error');
+  assert.match(def, /5 years, or 7 years for a clearout/, 'how long a default stays');
+  assert.match(def, /\[Moneysmart: Credit scores and credit reports/, 'source rendered');
+  const bk = line('Bankruptcy records');
+  assert.match(bk, /National Personal Insolvency Index permanently/, 'NPII listing is permanent');
+  assert.match(bk, /credit report for 5 years/, 'credit report entry is 5 years');
+  assert.match(bk, /\[Moneysmart: Bankruptcy and debt agreements/, 'source rendered');
+  const dc = line('Debt collector contact limits');
+  assert.match(dc, /no more than 3 contacts a week or 10 a month/, 'contact limit');
+  assert.match(dc, /7:30am and 9pm on weekdays and 9am and 9pm on weekends/, 'phone hours');
+  assert.match(dc, /not on national public holidays/, 'public holidays');
+  assert.match(dc, /harassment[\s\S]*against the law/, 'harassment is illegal');
+  assert.match(dc, /\[ACCC and ASIC: Debt collection guideline/, 'source rendered');
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;
