@@ -24,7 +24,7 @@ export const FIELDS = {
   ],
   income_tax: [
     { key: 'employment_status', kind: 'select', label: 'Your employment status' },
-    { key: 'annual_income', kind: 'money', label: 'Your annual income before tax', hint: (d) => (NOT_WORKING.includes(d.employment_status) ? 'Include any pension or rent. Leave it blank if you have none.' : 'Your salary before tax, without super.') },
+    { key: 'annual_income', kind: 'money', label: 'Your annual income before tax', hint: (d) => (NOT_WORKING.includes(d.employment_status) ? 'Include any pension or rent. Enter $0 if you have none.' : 'Your salary before tax, without super.') },
     { key: 'partner_employment_status', kind: 'select', label: '{partner}’s employment status', when: (d, c) => !!c.partner, optional: true },
     { key: 'partner_annual_income', kind: 'money', label: '{partner}’s annual income before tax', when: (d, c) => !!c.partner, hint: () => 'Enter $0 if they have none.' },
     { key: 'has_hecs', kind: 'yesno', label: 'Do you have a HECS-HELP debt?', when: (d, c) => !c.known.hecs_balance },

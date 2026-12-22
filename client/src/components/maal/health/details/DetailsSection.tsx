@@ -24,9 +24,9 @@ function summaryOf(fp: FinancialProfile, section: SectionKey): string {
   const v = fp.values;
   const figure = (key: string, typed: number | null) => {
     const known = fp.known[key];
-    if (known && !known.editable && typeof known.value === "number") return money(known.value);
-    if (typed !== null) return money(typed);
-    return known && typeof known.value === "number" ? money(known.value) : null;
+    // `known` is always the figure in use, so it comes before what was typed.
+    if (known && typeof known.value === "number") return money(known.value);
+    return typed !== null ? money(typed) : null;
   };
   const labelled = (key: string, typed: number | null, label: (m: string) => string) => { const f = figure(key, typed); return f ? label(f) : null; };
   switch (section) {
@@ -36,7 +36,7 @@ function summaryOf(fp: FinancialProfile, section: SectionKey): string {
       return join([age !== null && `Age ${age}`, fp.partner ? `Partner ${fp.partner.name.split(/\s+/)[0]}` : v.dependants.has_partner === false && "No partner",
         v.dependants.has_dependants === false ? "No dependants" : n > 0 && `${n} ${n === 1 ? "dependant" : "dependants"}`]);
     }
-    case "income_tax": return join([!!v.income_tax.annual_income && `${money(v.income_tax.annual_income)} a year`, optionLabel("employment_status", v.income_tax.employment_status),
+    case "income_tax": return join([v.income_tax.annual_income !== null && `${money(v.income_tax.annual_income)} a year`, optionLabel("employment_status", v.income_tax.employment_status),
       labelled("hecs_balance", v.income_tax.hecs_balance, (m) => `${m} HECS-HELP`)]);
     case "cash_spending": return join([labelled("cash_estimate", v.cash_spending.cash_estimate, (m) => `${m} saved`), labelled("monthly_expenses", v.cash_spending.monthly_expenses, (m) => `${m} spent a month`)]);
     case "super_savings": return join([figure("super_balance", v.super_savings.super_balance), v.super_savings.sg_rate !== null && `${v.super_savings.sg_rate}% from your employer`]);
@@ -78,7 +78,7 @@ export function DetailsSection({ data, onEdit }: { data: HealthData; onEdit: (se
                 <button type="button" aria-haspopup="dialog" onClick={() => onEdit(s)}>
                   <span className="fh-tile fh-tile--sm"><M.icon aria-hidden /></span>
                   <span className="fd-text"><b>{M.label}</b>{summary && <small>{maskMoney(summary)}</small>}</span>
-                  <span className="fd-state">{open ? s === "risk" ? "Not started" : `${open} left` : <><CircleCheck aria-hidden /><span className="sr-only">Done</span></>}</span>
+                  <span className="fd-state">{open ? s === "risk" ? "Optional" : `${open} left` : <><CircleCheck aria-hidden /><span className="sr-only">Done</span></>}</span>
                   <ChevronRight aria-hidden className="fh-chev" />
                 </button>
               </li>

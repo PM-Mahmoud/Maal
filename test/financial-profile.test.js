@@ -46,7 +46,7 @@ test('income and tax map to columns, existing keys and the new object', () => {
   assert.deepStrictEqual(r.errors, {});
   assert.deepStrictEqual(r.cols, { annual_income: 95000, hecs_balance: 18200 });
   assert.deepStrictEqual(r.top, { employment_status: 'full_time', tax_residency: 'resident' });
-  assert.deepStrictEqual(r.fp, { partner_employment_status: 'part_time', partner_annual_income: 52000, has_hecs: true });
+  assert.deepStrictEqual(r.fp, { partner_employment_status: 'part_time', partner_annual_income: 52000, has_hecs: true, no_income: false });
   const noHecs = fp.validateSection('income_tax', { has_hecs: false, hecs_balance: '999' });
   assert.strictEqual(noHecs.cols.hecs_balance, 0, 'No HECS clears the balance');
   const bad = fp.validateSection('income_tax', { employment_status: 'astronaut', tax_residency: 'mars', has_hecs: 'maybe' });
@@ -81,7 +81,7 @@ test('readModel counts Done sections, including the risk questionnaire', () => {
   };
   const m = fp.readModel(row, { riskDone: true, riskLabel: 'Growth' });
   assert.deepStrictEqual(fp.SECTIONS.filter((s) => m.done[s]), ['super_savings', 'risk'], 'pressing Save isn’t enough: the date of birth is missing');
-  assert.strictEqual(m.total, 8);
+  assert.strictEqual(m.total, 7, 'the risk questions are optional');
   assert.strictEqual(m.done.income_tax, false);
   assert.strictEqual(m.values.income_tax.annual_income, 95000, 'BIGINT strings become numbers');
   assert.strictEqual(m.values.income_tax.has_hecs, true, 'a HECS balance implies Yes');
@@ -105,7 +105,7 @@ test('a figure from accounts is shown, not asked for', () => {
   const m = fp.readModel({}, { effective, will: { status: 'signed' } });
   assert.deepStrictEqual(m.known, {
     cash_estimate: { value: 5000, from: 'accounts' }, super_balance: { value: 90000, from: 'accounts' }, debt_estimate: { value: 8000, from: 'accounts' },
-    hecs_balance: { value: 15000, from: 'accounts' }, monthly_expenses: { value: 4100, from: 'transactions' }, will: { value: true, from: 'will' },
+    hecs_balance: { value: 15000, from: 'accounts' }, monthly_expenses: { value: 4100, from: 'transactions', editable: true }, will: { value: true, from: 'will' },
   });
   assert.deepStrictEqual([m.done.cash_spending, m.done.super_savings], [true, true]);
   assert.deepStrictEqual(m.missing.debt_credit, ['housing']);
@@ -182,12 +182,47 @@ test('a figure applied from a Vault document replaces the typed estimate', () =>
   assert.strictEqual(fp.replaceEstimates(stored, { monthly_expenses: 3000 }), null);
   assert.strictEqual(fp.replaceEstimates(undefined, { cash_savings: 8200 }), null);
 });
-test('a budget or a few weeks of transactions stands in for spending until a figure is typed', () => {
+test('spending from a budget or transactions can still be corrected', () => {
   const known = (score_inputs) => fp.knownElsewhere({ score_inputs }, null).monthly_expenses;
   assert.deepStrictEqual(known({ expenses: 3000, expensesSource: 'budget' }), { value: 3000, from: 'budget', editable: true });
-  assert.deepStrictEqual(known({ expenses: 3000, expensesSource: 'transactions', expensesPartial: true }), { value: 3000, from: 'transactions', editable: true });
-  assert.deepStrictEqual(known({ expenses: 3000, expensesSource: 'transactions' }), { value: 3000, from: 'transactions' });
+  assert.deepStrictEqual(known({ expenses: 3000, expensesSource: 'transactions' }), { value: 3000, from: 'transactions', editable: true });
   assert.strictEqual(known({ expenses: 3000, expensesSource: 'stated' }), undefined);
+});
+test('a card account doesn’t hide a typed car loan', () => {
+  const { accountDetail, profileFacts } = require('../lib/score-inputs');
+  const answers = { housing: 'rent', credit_card: true, bnpl: false, car_loan: true, debt_estimate: 25000 };
+  const withDebts = (debts, over = {}) => ({ ...od({ ...answers, ...over }), score_detail: accountDetail({ debts }) });
+  const card = withDebts([{ kind: 'credit_card', balance: 200 }]);
+  assert.strictEqual(profileFacts(card).debt, 25000);
+  assert.strictEqual(fp.knownElsewhere(card, null).debt_estimate, undefined, 'the questions stay open to edit');
+  const both = withDebts([{ kind: 'credit_card', balance: 200 }, { kind: 'car', balance: 24000 }]);
+  assert.strictEqual(profileFacts(both).debt, 24200);
+  assert.strictEqual(fp.knownElsewhere(both, null).debt_estimate.value, 24200);
+});
+test('an investment property is added to the typed home, with each loan counted once', () => {
+  const { accountDetail, profileFacts } = require('../lib/score-inputs');
+  const answers = { housing: 'mortgage', home_value: 900000, home_loan: 600000 };
+  const withProperty = (p) => ({ ...od(answers), property_value: p.value, score_detail: accountDetail({ properties: [p] }) });
+  const rental = profileFacts(withProperty({ property_type: 'investment', value: 500000, mortgage_balance: 300000 }));
+  assert.deepStrictEqual([rental.property, rental.homeLoan], [1400000, 900000]);
+  assert.strictEqual(fp.knownElsewhere(withProperty({ property_type: 'investment', value: 500000 }), null).home_value, undefined);
+  const home = profileFacts(withProperty({ property_type: 'ppor', value: 950000, mortgage_balance: 580000 }));
+  assert.deepStrictEqual([home.property, home.homeLoan], [950000, 580000]);
+});
+test('"No" to every debt clears an older figure, and a newer Vault figure reopens it', () => {
+  const { profileFacts } = require('../lib/score-inputs');
+  const no = { credit_card: false, bnpl: false, car_loan: false };
+  assert.strictEqual(profileFacts({ total_debt: '20000', ...od(no) }).debt, 0);
+  assert.strictEqual(fp.validateSection('debt_credit', no).cols.total_debt, 0);
+  assert.deepStrictEqual(fp.replaceEstimates(no, { total_debt: 7000 }), { credit_card: null, bnpl: null, car_loan: null });
+});
+test('$0 income and cleared answers are kept', () => {
+  const r = fp.validateSection('income_tax', { employment_status: 'unemployed', annual_income: '$0' });
+  const m = fp.readModel({ ...r.cols, onboarding_data: { ...r.top, financial_profile: { ...r.fp, credit_card: true, debt_estimate: 3000 } } });
+  assert.strictEqual(m.values.income_tax.annual_income, 0);
+  assert.ok(!m.missing.income_tax.includes('annual_income'));
+  assert.strictEqual(fp.validateSection('dependants', { date_of_birth: '' }).top.date_of_birth, null);
+  assert.strictEqual(fp.validateSection('cash_spending', { cash_estimate: '' }).cols.cash_savings, 0);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

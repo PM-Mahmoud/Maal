@@ -31,7 +31,7 @@
 html[data-privacy="on"] .fd-money { filter: blur(5px); }
 html[data-privacy="on"] .fd-money:focus { filter: none; }
 
-/* Guided flow. Same layer as the panels, so the risk questions open above it. */
+/* Guided flow */
 .fd-flow { z-index: 50; }
 .fd-flow h1:focus { outline: none; }
 .fd-flow .st-yesno { background: var(--mh-card); border: 1px solid var(--mh-line); }
@@ -41,3 +41,8 @@ html[data-privacy="on"] .fd-money:focus { filter: none; }
 .fd-actions .hp-link { min-height: 44px; }
 .fd-score { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
 .fd-score b { font: 500 48px/52px var(--mh-serif); letter-spacing: -.01em; color: var(--mh-ink); font-variant-numeric: lining-nums tabular-nums; }
+.fd-needs { margin: 0 0 8px; padding: 0; list-style: none; font-size: 15px; line-height: 22px; color: var(--mh-ink); }
+.fd-needs li { padding: 6px 0; }
+.fd-needs li::first-letter { text-transform: uppercase; }
+/* One message at a time above the score. */
+.fh-banner + .fh-banner { display: none; }

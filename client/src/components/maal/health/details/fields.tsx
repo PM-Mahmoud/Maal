@@ -65,9 +65,11 @@ export function useSectionForm(fp: FinancialProfile, section: SectionKey) {
   const [draft, setDraft] = useState<Draft>(() => draftFor(fp, section));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const ctx = contextFor(fp);
   const set = (key: string, value: string | boolean) => {
     setDraft((d) => ({ ...d, [key]: value }));
+    setDirty(true);
     setErrors((e) => { const next = { ...e }; delete next[key]; delete next.form; return next; });
   };
   /** Saves the questions on screen. Null when something needs fixing. */
@@ -81,12 +83,14 @@ export function useSectionForm(fp: FinancialProfile, section: SectionKey) {
       // An error on a question that isn't on screen still has to be readable.
       const visible = fields && Object.keys(fields).some((k) => shown.some((f) => f.key === k));
       setErrors(visible ? fields : { form: e instanceof Error ? e.message : "We couldn’t save your details. Try again." });
+      // The Save button is disabled while it saves, which drops focus. Go to what needs fixing.
+      if (visible) requestAnimationFrame(() => document.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"]')?.focus());
       return null;
     } finally {
       setSaving(false);
     }
   }
-  return { draft, set, errors, saving, save, ctx, all: visibleFields(section, draft, ctx) };
+  return { draft, set, errors, setErrors, saving, dirty, save, ctx, all: visibleFields(section, draft, ctx) };
 }
 
 const SOURCE: Record<KnownFigure["from"], { text: string; to: string; link: string }> = {
@@ -118,7 +122,7 @@ export function DetailFields({ fields, draft, set, errors, ctx }: {
     const value = draft[f.key];
     const text = typeof value === "string" ? value : "";
     const error = errors[f.key];
-    const standIn = figure?.editable && !text ? (figure.from === "budget" ? "We use your budget until you add a figure." : "We use your recent transactions until you add a figure.") : null;
+    const standIn = figure?.editable ? (figure.from === "budget" ? "We use your budget until you add a figure." : "We use your transactions. Add a figure if some of your spending isn’t in HelloMaal.") : null;
     const hint = standIn ?? f.hint?.(draft, ctx);
     const common = { label, error, hint, value: text };
     switch (f.kind) {

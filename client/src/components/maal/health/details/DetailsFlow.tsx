@@ -1,4 +1,5 @@
-// The guided flow: one section per screen, asking only what is still open.
+// The guided flow: one section per screen, asking only what the
+// score still needs (the risk questions aren't part of it).
 // Each screen saves as it goes, and the score is worked out again at the end.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -10,23 +11,27 @@ import type { FinancialProfile, SectionKey } from "@/components/maal/settings/ap
 import { askedFields } from "../../../../../../shared/profile-fields.mjs";
 import type { HealthData } from "../api";
 import { DetailFields, SECTION_META, useSectionForm } from "./fields";
-import { RiskPanel } from "./RiskPanel";
 
 export const questions = (n: number) => `${n} ${n === 1 ? "question" : "questions"}`;
 
-export function DetailsFlow({ data, onReload, onClose }: { data: HealthData; onReload: () => Promise<HealthData | null>; onClose: () => void }) {
+const open = (fp: FinancialProfile) => fp.sections.filter((s) => s !== "risk" && fp.missing[s].length);
+
+export function DetailsFlow({ data, onReload, onClose, onDone, onRisk }: {
+  data: HealthData; onReload: () => Promise<HealthData | null>; onClose: () => void; onDone: () => void; onRisk: () => void;
+}) {
   const [fp, setFp] = useState(data.details);
   // Sections shown so far, and what each asked, so Back shows the same questions.
   const [seen, setSeen] = useState<{ section: SectionKey; ask: string[] }[]>(() => {
-    const first = data.details.sections.find((s) => data.details.missing[s].length);
+    const [first] = open(data.details);
     return first ? [{ section: first, ask: data.details.missing[first] }] : [];
   });
   const [at, setAt] = useState(0);
   const [result, setResult] = useState<HealthData | "failed" | null>(null);
   const [finishing, setFinishing] = useState(!seen.length);
   const before = useRef(data.score.score);
+  const savedAny = useRef(false);
   const step = finishing ? null : seen[at];
-  const waiting = (model: FinancialProfile) => model.sections.filter((s) => model.missing[s].length && !seen.some((x) => x.section === s));
+  const waiting = (model: FinancialProfile) => open(model).filter((s) => !seen.some((x) => x.section === s));
 
   async function finish() {
     setFinishing(true);
@@ -44,7 +49,7 @@ export function DetailsFlow({ data, onReload, onClose }: { data: HealthData; onR
   }
   /** Closing part way still picks up what was saved. */
   function close() {
-    if (!finishing && at > 0) void onReload();
+    if (!finishing && savedAny.current) void onReload();
     onClose();
   }
 
@@ -64,13 +69,10 @@ export function DetailsFlow({ data, onReload, onClose }: { data: HealthData; onR
                 <span>Step {at + 1} of {total}</span>
                 <div className="st-stepper-bars" aria-hidden>{Array.from({ length: total }, (_, n) => <span key={n} data-on={n <= at} />)}</div>
               </div>
-              {step.section === "risk"
-                ? <RiskStep onBack={at ? () => setAt(at - 1) : undefined} onSkip={() => next(fp)}
-                    onSaved={() => next({ ...fp, missing: { ...fp.missing, risk: [] }, missingCount: fp.missingCount - fp.missing.risk.length })} />
-                : <SectionStep key={step.section} fp={fp} section={step.section} ask={step.ask}
-                    onBack={at ? () => setAt(at - 1) : undefined} onSkip={() => next(fp)} onSaved={next} />}
+              <SectionStep key={step.section} fp={fp} section={step.section} ask={step.ask}
+                onBack={at ? () => setAt(at - 1) : undefined} onSkip={() => next(fp)} onSaved={(model) => { savedAny.current = true; next(model); }} />
             </>
-          ) : <Finished before={before.current} result={result} onClose={onClose} />}
+          ) : <Finished before={before.current} added={savedAny.current} result={result} onDone={onDone} onRisk={onRisk} />}
           <div className="st-flow-foot"><Disclaimer variant="inline" /></div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -108,6 +110,10 @@ function SectionStep({ fp, section, ask, onBack, onSkip, onSaved }: {
   const form = useSectionForm(fp, section);
   const fields = askedFields(section, form.draft, form.ctx, ask);
   async function submit() {
+    if (fields.every((f) => form.draft[f.key] === null || form.draft[f.key] === undefined || form.draft[f.key] === "")) {
+      form.setErrors({ form: "Answer at least one question, or skip this for now." });
+      return;
+    }
     const saved = await form.save(fields);
     if (saved) onSaved(saved);
   }
@@ -123,17 +129,9 @@ function SectionStep({ fp, section, ask, onBack, onSkip, onSaved }: {
   );
 }
 
-function RiskStep({ onBack, onSkip, onSaved }: { onBack?: () => void; onSkip: () => void; onSaved: () => void }) {
-  return (
-    <div className="st-flow-form">
-      <StepHead section="risk" />
-      <RiskPanel onSaved={onSaved} />
-      <Actions onBack={onBack} onSkip={onSkip} />
-    </div>
-  );
-}
-
-function Finished({ before, result, onClose }: { before: number | null; result: HealthData | "failed" | null; onClose: () => void }) {
+function Finished({ before, added, result, onDone, onRisk }: {
+  before: number | null; added: boolean; result: HealthData | "failed" | null; onDone: () => void; onRisk: () => void;
+}) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { ref.current?.focus(); }, [result]);
   if (!result) {
@@ -144,28 +142,30 @@ function Finished({ before, result, onClose }: { before: number | null; result: 
       <div className="st-flow-form st-flow-done">
         <Dialog.Title asChild><h1 ref={ref} tabIndex={-1}>Your details are saved</h1></Dialog.Title>
         <p>We couldn’t work out your score just now. Refresh Financial health in a moment to see it.</p>
-        <div className="fd-actions"><button type="button" className="st-btn st-btn--lg st-btn--block" onClick={onClose}>Back to Financial health</button></div>
+        <div className="fd-actions"><button type="button" className="st-btn st-btn--lg st-btn--block" onClick={onDone}>Back to Financial health</button></div>
       </div>
     );
   }
   const { score } = result.score;
   const left = result.details.missingCount;
   const moved = score !== null && before !== null && score !== before;
+  const needs = [...new Set(result.score.needs.flatMap((n) => n.add))].slice(0, 5);
   return (
     <div className="st-flow-form st-flow-done">
-      {score === null ? null : <CircleCheck aria-hidden />}
+      {score !== null && <CircleCheck aria-hidden />}
       <Dialog.Title asChild>
-        <h1 ref={ref} tabIndex={-1}>{score === null ? "Your details are saved" : before === null ? "Your score is ready" : "Your score is up to date"}</h1>
+        <h1 ref={ref} tabIndex={-1}>{score === null ? (added ? "Your details are saved" : "No details added yet") : before === null ? "Your score is ready" : "Your score is up to date"}</h1>
       </Dialog.Title>
       {score !== null && <p className="fd-score"><b>{score}</b><span>out of 100</span></p>}
-      <p>
-        {score === null ? `Your score still needs ${result.score.needs.slice(0, 2).map((n) => n.add.join(" and ")).filter(Boolean).join(", and ") || "a few more details"}.`
-          : moved ? `It was ${before} before you added these details.` : "Your score, your steps and HelloMaal AI now use these details."}
-        {left > 0 ? ` You skipped ${questions(left)}, and you can answer ${left === 1 ? "it" : "them"} any time.` : ""}
-      </p>
+      {score === null
+        ? <><p>Your score still needs:</p><ul className="fd-needs">{needs.map((n) => <li key={n}>{n}</li>)}</ul></>
+        : <p>{moved ? `It was ${before} before you added these details.` : added ? "Your score, your steps and HelloMaal AI now use these details." : "You can add more details any time."}
+            {left > 0 && added ? ` You skipped ${questions(left)}, and you can answer ${left === 1 ? "it" : "them"} any time.` : ""}</p>}
       <div className="fd-actions">
-        <button type="button" className="st-btn st-btn--lg st-btn--block" onClick={onClose}>{score === null ? "Back to Financial health" : "See my score"}</button>
-        {score === null && <button type="button" className="st-btn st-btn--lg st-btn--block st-btn--secondary" onClick={() => { onClose(); openAddAccount(); }}>Add an account</button>}
+        <button type="button" className="st-btn st-btn--lg st-btn--block" onClick={onDone}>{score === null ? "Back to Financial health" : "See my score"}</button>
+        {score === null
+          ? <button type="button" className="st-btn st-btn--lg st-btn--block st-btn--secondary" onClick={() => { onDone(); openAddAccount(); }}>Add an account</button>
+          : !result.details.done.risk && <button type="button" className="st-btn st-btn--lg st-btn--block st-btn--secondary" onClick={onRisk}>Answer the risk questions (optional)</button>}
       </div>
     </div>
   );

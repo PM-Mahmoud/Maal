@@ -43,7 +43,8 @@ home is worth, the home loan, and what is owed on cards and loans. Each one is
 used only while no account records the same thing. An account balance always
 wins, and a typed $0 is an answer. Repayments on typed amounts aren't known, so
 the formula estimates them. A figure applied from a Vault document replaces the
-typed one.
+typed one. A card account alone doesn't stand in for a car loan, and an investment
+property doesn't stand in for the home, so those are added to what was typed.
 
 ## Where monthly expenses come from
 

@@ -131,8 +131,8 @@ test('monthly expenses: three months of transactions, then stated, then the budg
   assert.deepEqual(chooseExpenses({ spending: long, stated: 3000, budgets }), { expenses: 5000, source: 'transactions' });
   assert.deepEqual(chooseExpenses({ spending: short, stated: '3000', budgets }), { expenses: 3000, source: 'stated' });
   assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets }), { expenses: 4200, source: 'budget' });
-  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: budgets.slice(1) }), { expenses: 5000, source: 'transactions', partial: true }); // one category isn't the total
-  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: null }), { expenses: 5000, source: 'transactions', partial: true });
+  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: budgets.slice(1) }), { expenses: 5000, source: 'transactions' }); // one category isn't the total
+  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: null }), { expenses: 5000, source: 'transactions' });
   assert.deepEqual(chooseExpenses({ spending: null, stated: 0, budgets: [] }), { expenses: null, source: null });
 });
 

@@ -261,8 +261,8 @@ test('service syncs steps, closes resolved ones with outcomes and shapes the pag
   assert.ok(sync[3].includes('step:estate-epoa'));
   assert.equal(page.smart_score.status, 'coming_soon');
   assert.equal(page.parts.length, 5);
-  assert.equal(page.profile.total, 8);
-  assert.equal(page.details.total, 8); // the profile the page edits, from the same read
+  assert.equal(page.profile.total, 7);
+  assert.equal(page.details.total, 7); // the profile the page edits, from the same read
   assert.equal(page.steps[0].id, '3');
 });
 

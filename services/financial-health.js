@@ -46,12 +46,12 @@ async function effectiveProfile(userId, today = new Date()) {
   const od = merged.onboarding_data && typeof merged.onboarding_data === 'object' ? merged.onboarding_data : {};
   const age = ageFromDob(od.date_of_birth);
   const spending = spendingFacts(transactions, { today, income: merged.annual_income });
-  const { expenses, source, partial } = chooseExpenses({ spending, stated: merged.monthly_expenses, budgets });
+  const { expenses, source } = chooseExpenses({ spending, stated: merged.monthly_expenses, budgets });
   const effective = {
     ...merged,
     ...(age != null && !(Number(merged.age) > 0) ? { age } : {}),
     score_inputs: {
-      expenses, expensesSource: source, expensesPartial: !!partial, spendShare: spending.share,
+      expenses, expensesSource: source, spendShare: spending.share,
       netWorthGrowth: yearGrowth(year, netWorthOf(profileFacts(merged))),
       // A will only counts once it's signed; null when none was made here.
       willSigned: will ? will.status === 'signed' : null,

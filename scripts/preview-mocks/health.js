@@ -18,7 +18,7 @@ const PROFILE = {
   annual_income: 95000, super_balance: 79228, investment_portfolio: 80082, property_value: 0, hecs_balance: 18200,
   total_debt: 0, cash_savings: 43210,
   score_detail: { homeLoan: 0, homeRepayments: 0, cards: 0, hecs: 18200, debt: 0, debtRepayments: 0, rent: 0, cardRows: [], partnerDebts: false, householdMoney: false,
-    cashRecorded: true, superRecorded: true, debtsRecorded: true, propertyRecorded: false, anyRecorded: true },
+    cashRecorded: true, superRecorded: true, debtsRecorded: true, anyProperty: false, homeRecorded: false, homeValue: 0, ownHomeLoan: 0, anyRecorded: true },
   monthly_expenses: 3500, retirement_age: 67, completed_onboarding: true, age: 34,
   onboarding_data: {
     employment_status: 'full_time', date_of_birth: '1992-03-14', partner: { name: 'Sam Morgan' }, address: { suburb: 'Surry Hills', state: 'NSW' },

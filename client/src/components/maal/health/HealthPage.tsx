@@ -4,7 +4,7 @@
 // (?view=steps&tab=), step panel 328:711 (?step=), How the score works
 // 337:5662, locked 339:6591, Smart Score states 339:8735; mobile frames
 // 554:72633 and 583:224660… (same components, one column).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -59,7 +59,18 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
   const go = (s: Search, replace = false) => navigate({ to: "/app/financial-health", search: s, replace });
   const here: Search = { ...(view === "steps" ? { view, tab } : view === "profile" ? { view } : {}), ...(part ? { part: part as PartKey } : {}) };
   const openStep = (id: string | undefined) => go({ ...here, ...(id ? { step: id } : {}) }, true);
-  const onEdit = (target: EditTarget | undefined) => go({ ...here, ...(target ? { edit: target } : {}) }, true);
+  // Closing a panel puts focus back on what opened it.
+  const opener = useRef<HTMLElement | null>(null);
+  function onEdit(target: EditTarget | undefined) {
+    if (target && !edit) opener.current = document.activeElement as HTMLElement | null;
+    void go({ ...here, ...(target ? { edit: target } : {}) }, true);
+    if (!target) setTimeout(() => { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); }, 50);
+  }
+  /** The guided flow ends at the score. */
+  function flowDone() {
+    void go({}, true);
+    setTimeout(() => document.querySelector(".fh-score")?.scrollIntoView({ block: "center" }), 80);
+  }
   /** After an edit panel saves: read the score again and say what it did. */
   async function detailsSaved() {
     const before = data?.score.score ?? null;
@@ -87,9 +98,9 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
   const ask = view === "steps"
     ? { label: "Ask about my plan", q: "Which of my steps to consider would make the biggest difference, and why?" }
     : { label: "Ask about my health", q: "Can you explain my HelloMaal Score and what would lift it the most?" };
-  const header = (
+  const header = view === "profile" ? null : (
     <div className="fh-head">
-      <p className="fh-lede">{view === "profile" ? "Financial profile · The details your score, your steps and HelloMaal AI all use." : view === "steps" ? "Action plan · Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your HelloMaal Score and a prioritised action roadmap, with your Smart Score and financial profile."}</p>
+      <p className="fh-lede">{view === "steps" ? "Action plan · Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your HelloMaal Score and a prioritised action roadmap, with your Smart Score and financial profile."}</p>
       <div className="fh-head-actions">
         <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
         <button type="button" className="hp-btn" onClick={() => void refreshPlan()} disabled={refreshing || !data} aria-busy={refreshing || undefined}>
@@ -128,7 +139,7 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
       </div>
       {data && <StepPanel step={step} updatedAt={data.updated_at} onClose={() => openStep(undefined)} actions={actions} onEdit={onEdit} />}
       {data && edit && (edit === "all"
-        ? <DetailsFlow data={data} onReload={reload} onClose={() => onEdit(undefined)} />
+        ? <DetailsFlow data={data} onReload={reload} onClose={() => onEdit(undefined)} onDone={flowDone} onRisk={() => onEdit("risk")} />
         : <DetailsDrawer fp={data.details} section={edit} onClose={() => onEdit(undefined)} onSaved={() => void detailsSaved()} />)}
       {actions.dialog}
       <HealthToaster />
@@ -289,7 +300,7 @@ function ProfileView({ data, onEdit, onBack }: { data: HealthData; onEdit: (t: E
   return (
     <div className="fh-stack">
       <button type="button" className="hp-link fd-back" onClick={onBack}><ArrowLeft aria-hidden />Back to my score</button>
-      <DetailsSection data={data} onEdit={onEdit} />
+      <ProfileSection data={data} onEdit={onEdit} />
     </div>
   );
 }

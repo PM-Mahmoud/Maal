@@ -89,16 +89,19 @@ export function YesNoField({ label, value, onChange, error }: {
 }
 
 /** Right-hand drawer on desktop, bottom sheet on phones (same component, CSS decides). */
-export function Drawer({ open, onOpenChange, title, description, children, footer, variant }: {
+export function Drawer({ open, onOpenChange, title, description, children, footer, variant, focusPanel }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string;
   children: ReactNode; footer?: ReactNode; variant?: "menu";
+  /** Start on the panel itself, so the first thing highlighted isn't Close. */
+  focusPanel?: boolean;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="st-scrim" />
         <DialogPrimitive.Content className={`mh st-drawer${variant === "menu" ? " st-drawer--menu" : ""}`}
->
+          tabIndex={-1}
+          onOpenAutoFocus={focusPanel ? (e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); } : undefined}>
           <span className="st-grabber" aria-hidden />
           <div className="st-drawer-head">
             <DialogPrimitive.Title className="st-drawer-title">{title}</DialogPrimitive.Title>
