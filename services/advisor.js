@@ -276,9 +276,9 @@ async function fetchKnowledge(messages, signal) {
   if (!lastUserMsg) return NO_KNOWLEDGE;
   var library = await libraryKnowledge(lastUserMsg.content, signal);
   // Labelled web fallback (plan step 6): only when the library found no
-  // official page and the question is about something recent or changing.
+  // official page (chip or not) and the question is about something recent or changing.
   var web = require('./advisor-web-fallback');
-  if (!web.shouldSearch(lastUserMsg.content, library.sources)) return library;
+  if (!web.shouldSearch(lastUserMsg.content, library.hasOfficialPage)) return library;
   try {
     var found = await web.search(lastUserMsg.content);
     signal?.throwIfAborted();
@@ -305,6 +305,7 @@ async function libraryKnowledge(question, signal) {
       section: ragResult.section +
         '\n\nThe knowledge above is background for explaining rules. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct. Never quote a rate, threshold or cap from a general article. A figure from an official page may be quoted only when the FY constants have none, and then with the page named.',
       sources: ragResult.sources || [],
+      hasOfficialPage: ragResult.hasOfficialPage,
     };
   } catch (ragErr) {
     signal?.throwIfAborted();
