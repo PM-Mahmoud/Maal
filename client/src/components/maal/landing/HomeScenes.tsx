@@ -62,7 +62,7 @@ const ACCOUNTS = [
 const DEAL_AT = [0.2, 0.55, 0.9, 1.4];
 const signed = (n: number) => (n < 0 ? `−${money(-n)}` : money(n));
 
-/** "Accounts add up": the film's cards are dealt one at a time and net worth recounts; the debt lands last. */
+/** "Accounts add up": the cards are dealt one at a time and net worth recounts; the debt lands last. */
 export function AccountCards() {
   const [ref, t] = usePlayOnce<HTMLDivElement>(2);
   const q = DEAL_AT.map((at) => easeOut(t, at, at + 0.4));
@@ -185,7 +185,7 @@ export function Forecast({ children }: { children: ReactNode }) {
   );
 }
 
-// ── Plan: the score as the film's five rings ───────────────────────────────
+// ── Plan: the score as five engraved rings ─────────────────────────────────
 
 const TICKS = 80;
 

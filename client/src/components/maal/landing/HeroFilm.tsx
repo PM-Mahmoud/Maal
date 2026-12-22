@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { HOME_SAMPLE } from "../../../../../shared/home-sample.mjs";
+import { money } from "./HomeCards";
+
+const { hecs, spending } = HOME_SAMPLE;
+const spent = spending.categories.reduce((sum, c) => sum + c.amount, 0);
+const food = spending.categories.reduce((a, b) => (b.amount > a.amount ? b : a));
 
 /**
  * The homepage film. It starts by itself, muted, once half of it is on screen,
@@ -49,7 +54,7 @@ export function HeroFilm() {
   return (
     <figure className="hl-film" aria-label="HelloMaal film with sample figures">
       <video
-        ref={video} src="/media/hellomaal-film.mp4" poster="/media/hellomaal-film.jpg" muted playsInline preload="none"
+        ref={video} src="/media/hellomaal-film-questions.mp4" poster="/media/hellomaal-film-questions.jpg" muted playsInline preload="none"
         width={1280} height={720} aria-hidden tabIndex={-1}
         onPlay={() => { setPlaying(true); setEnded(false); }}
         onPause={() => setPlaying(false)}
@@ -61,9 +66,10 @@ export function HeroFilm() {
         <button type="button" onClick={sound} aria-label="Film sound" aria-pressed={!muted}>{muted ? <VolumeX strokeWidth={1.75} aria-hidden /> : <Volume2 strokeWidth={1.75} aria-hidden />}</button>
       </div>
       <figcaption className="hs-sr-only">
-        The film has music and no speech. Cash of $43,210, super of $79,228, investments of $80,082 and a HECS-HELP debt
-        of $18,200 add up to a net worth of $184,320. The HelloMaal Score fills to {HOME_SAMPLE.score.total} out of 100. The question “How fast
-        can I clear my HECS?” is answered: in about 5 years, or about 3 with an extra $200 a month.
+        The film has music and no speech. Three questions are typed into Ask HelloMaal, and each one is answered.
+        “Where is my money going each month?” Mostly food and dining: {money(food.amount)} of the {money(spent)} spent this month.
+        “How fast can I clear my HECS?” In about {hecs.years} years, or about {hecs.yearsWithExtra} with an extra {money(hecs.extraMonthly)} a month.
+        “Am I on track for retirement?” Your super is on track.
       </figcaption>
     </figure>
   );

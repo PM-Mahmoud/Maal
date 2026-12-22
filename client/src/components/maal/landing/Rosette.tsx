@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 const LOOPS = 34;
 
 /**
- * The film's banknote rosette, drawn once as a still picture: line loops wound
+ * The banknote rosette, drawn once as a still picture: line loops wound
  * around a ring, with the far side fainter than the near side. `size` is how
  * large it is drawn; CSS decides how large it shows. It waits until it is close
  * to the screen, so the page doesn't pay for it on load.

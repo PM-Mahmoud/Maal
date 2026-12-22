@@ -2,6 +2,10 @@
 // every picture on the page agrees with the others. Real rules (HECS, zakat)
 // are applied to them in test/home-sample.test.js, so a July constants change
 // that makes a figure wrong fails a test instead of going out of date quietly.
+//
+// The film (public/media/hellomaal-film-questions.mp4) shows the spending
+// categories, the HECS years and super on track (a super score of 100), so it
+// needs rendering again when those change.
 
 export const HOME_SAMPLE = Object.freeze({
   assets: { super: 79228, investments: 80082, cash: 43210 },
@@ -32,9 +36,8 @@ export const HOME_SAMPLE = Object.freeze({
     ],
     total: 1836,
   },
-  // The HelloMaal Score for this member, from lib/score-formula.js. The film
-  // (public/media/hellomaal-film.mp4) shows the same score, so it needs
-  // rendering again when these change. "change" is what signing the will added.
+  // The HelloMaal Score for this member, from lib/score-formula.js. "change" is
+  // what signing the will added.
   score: {
     total: 85, change: 3,
     parts: [
