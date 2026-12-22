@@ -62,7 +62,7 @@ export type ToastState = { text: string; sub?: string; onUndo?: () => void } | n
 
 export function Toast({ toast, onClose }: { toast: ToastState; onClose: () => void }) {
   if (!toast) return null;
-  return <Notice title={toast.text} text={toast.sub} onClose={onClose} action={toast.onUndo && { label: "Undo", onClick: toast.onUndo }} />;
+  return <Notice inPanel title={toast.text} text={toast.sub} onClose={onClose} action={toast.onUndo && { label: "Undo", onClick: toast.onUndo }} />;
 }
 
 export function ErrorNote({ message, onDismiss }: { message: string | null; onDismiss?: () => void }) {

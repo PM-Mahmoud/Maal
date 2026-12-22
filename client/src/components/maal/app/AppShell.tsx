@@ -9,7 +9,7 @@ import "@/components/maal/home/home.css";
 import "./shell.css";
 import { Sidebar } from "./Sidebar";
 import { PageTop } from "./PageTop";
-import { MobileTabBar, MobileTopBar } from "./TopBar";
+import { CONNECT_PATH, MobileTabBar, MobileTopBar } from "./TopBar";
 import { AddAccountHost } from "@/components/maal/accounts/AddAccountDialog";
 import { OPEN_FEEDBACK_EVENT, OPEN_SUPPORT_EVENT } from "./SettingsMenu";
 import { ShellPanels } from "./ShellPanels";
@@ -30,7 +30,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   // Full-screen pages without the shell (Personalise your answers, Figma 380:6494).
   const bare = location.pathname === "/app/advisor/personalise";
-  const isHome = location.pathname === "/app" || location.pathname === "/app/";
+  // Add account opens over Home, which has its own header.
+  const isHome = ["/app", CONNECT_PATH].includes(location.pathname.replace(/\/+$/, ""));
 
   useEffect(() => { initPrivacy(); }, []);
 

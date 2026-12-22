@@ -85,8 +85,8 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 | `--mh-soft` | `#E6ECE7` | `#26332D` | Secondary buttons |
 | `--mh-tab-on` | `#DCE4DE` | `#3A4C43` | Chosen tab on a glass bar |
 | `--mh-glass-bar` | white 74% → 62% | ink 70% | Header capsules, Ask bar, phone tab bar |
-| `--mh-glass-menu` | white 82% → 74% | 84% | Menus, popovers, notices |
-| `--mh-glass-panel` | white 90% → 86% | 92% | Side panels, sheets, dialogs |
+| `--mh-glass-menu` | white 82% → 74% | 84% | Menus, popovers |
+| `--mh-glass-panel` | white 90% → 86% | 92% | Side panels, sheets, dialogs, notices |
 | `--mh-scrim` | ink 20% | black 50% | Behind panels and dialogs |
 
 **Sage primitives:** `sage/50` `#F4F6F4`, `sage/100` `#EEF2EF`, `sage/200` `#E6ECE7`, `sage/300` `#DCE4DE`, `sage/900` `#26332D`. **Jade:** `jade/700` `#07583F`, `jade/600` `#0B6B4C`, `jade/400` `#3FA57A`, `jade/300` `#7FD49B`. **Ink:** `ink/950` `#0F1A16`, `ink/900` `#192C26`. **Forest:** `forest/950` `#0E1B16`, `forest/800` `#12382C`, `forest/600` `#1C5A43`. The old lime tint is gone; do not bring back `#C3E7A6` except inside the logo.
@@ -129,7 +129,7 @@ Figma node IDs are given so you can inspect the source.
 | **Icon button** | 44px target, circle, 20px lucide icon, flat until hover. Pressed state fills `bg/brand-tint` |
 | **Input** (`3:30`) | 52px high, 14px radius (`--mh-radius-field`), `border/strong` 1px, label **above** the field (never placeholder-only), hint below. Focus: the 1px border turns ink; no ring and no glow. Search boxes are pills. Errors are validated inline as you go, with the message in `text/negative` |
 | **Chip, segmented control** (`3:35`, `3:36`) | Pills. The chosen segment is a raised `--mh-thumb` pill on a `bg/muted` track, and it slides to the new choice. The look is shared in `glass.css`: add a new control's class to that list instead of styling it again |
-| **Section tabs** (`93:237`) | A glass capsule under the page title. Chosen tab: `--mh-tab-on` pill, Body/M Strong. The title scrolls away and the capsule sticks 12px from the top. On phones it sits under the title, scrolls sideways and brings the chosen tab into view |
+| **Section tabs** (`93:237`) | A glass capsule under the page title. Chosen tab: `--mh-tab-on` pill, Body/M Strong. The title scrolls away and the capsule sticks 12px from the top. From 768 to 1239px it takes its own row under the title and scrolls away, while the actions stay. On phones it sits under the title, scrolls sideways and brings the chosen tab into view |
 | **Sidebar** (`93:31`) | 256px, solid, four groups separated by dividers, no group labels. Active item: `--mh-soft` pill, `text/primary` Body/M Strong. The app-wide Beta badge sits beside the logo |
 | **Header** (`93:207`) | Page title in Lora, then two capsules: section tabs left, actions right (privacy eye, gift, +, sparkles for HelloMaal AI, gear, avatar last). The page scrolls under the capsules; there is no full-width bar. Phones show the logo and a short action capsule. Render it with `PageTop`; pages never draw their own |
 | **Privacy button** (`763:11196`) | In the action capsule on every page, desktop and mobile. Off: open eye. On: the eye closes and the button fills. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
@@ -140,7 +140,7 @@ Figma node IDs are given so you can inspect the source.
 | **Selected tile** | `bg/brand-tint` with a 1.5px ink outline. The HelloMaal Score tile always has the 1.5px outline |
 | **Highlight card** (`3:47`) | At most one per screen, for the single most important item |
 | **Dialog, drawer, sheet, menu** | Dialogs and side panels are `--mh-glass-panel`, 24px radius. From 768px a side panel floats 12px in from the screen edges; on phones it is a sheet. Menus are `--mh-glass-menu`, 20px radius, with 14px rows. Cards and fields inside stay solid |
-| **Notice** | `--mh-glass-menu`, 20px radius, at the **top right of the screen** (16px in), above everything. The close button is at the notice's top right. Use `toast()` from sonner, or `NoticeSpot` with `Notice` from `app/Notice.tsx`; never place one by hand |
+| **Notice** | `--mh-glass-panel`, 20px radius, at the **top right of the screen** (16px in), above everything. The close button is at the notice's top right. It goes by itself after 4 to 8 seconds. Use `toast()` from sonner or `Notice` from `app/Notice.tsx`; never place one by hand. One raised inside a side panel that traps focus uses `inPanel`, which keeps it under that panel's header |
 | **Badge** (`747:287`) | Pill, 26px high, `bg/brand-tint` fill, `text/primary`, `border/strong`. See feature labels below |
 | **Disclaimer** (`3:51`) | Mandatory on every page, including flows and dialogs that fill the screen. Never edit the wording |
 | **Amount** | Put `.mh-amount` on every money figure so privacy mode hides it |
@@ -184,9 +184,9 @@ Figma node IDs are given so you can inspect the source.
 
 **Liquid glass.** One material in three strengths, set in `glass.css`. Each has a fill, a backdrop filter and an edge: `--mh-glass-bar*`, `--mh-glass-menu*` and `--mh-glass-panel*`. The larger the surface and the more text on it, the more solid it is. Use it only on things that float or are being touched:
 
-- **Bar:** the header's two capsules, the Ask HelloMaal bar, the phone action capsule and tab bar, floating action bars (transaction selection, Zakat total, Forecast compare). Wrap them in `GlassBar`. In Chrome and Edge the rim also bends what passes behind it; Safari and Firefox show the same bar without the bend.
-- **Menu:** menus, popovers, notices and the ⌘/ quick-ask palette.
-- **Panel:** side panels, sheets and dialogs.
+- **Bar:** the header's two capsules, the Ask HelloMaal bar, the phone action capsule and tab bar. Wrap them in `GlassBar`. In Chrome and Edge the rim also bends what passes behind it; Safari and Firefox show the same bar without the bend.
+- **Menu:** menus, popovers, the ⌘/ quick-ask palette, and the Zakat total and Forecast compare bars. The transaction selection bar is solid ink.
+- **Panel:** side panels, sheets, dialogs and notices.
 - **Chart tracker:** the small bead on the line while a finger or pointer is on the chart.
 - **One button** on the green Forest card.
 

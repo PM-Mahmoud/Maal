@@ -477,7 +477,8 @@ select.st-input option { color: #192C26; background: #fff; }
 .rk-used svg { flex: none; width: 20px; height: 20px; color: var(--mh-accent); stroke-width: 1.75; }
 .rk-edu { padding-top: 4px; }
 
-/* ---------- Account deleted (public) ---------- */
+/* ---------- Account deleted (public): keeps the public site's 10px corners ---------- */
+.st-gone { --mh-radius-control: 10px; --mh-radius-sm: 10px; --mh-radius-tile: 10px; }
 .st-gone { min-height: 100dvh; display: flex; flex-direction: column; background: var(--mh-bg); color: var(--mh-ink); font-family: var(--mh-sans); }
 .st-gone-top { padding: 24px clamp(16px, 4vw, 48px); }
 .st-gone-top a { display: inline-flex; border-radius: var(--mh-radius-sm); }

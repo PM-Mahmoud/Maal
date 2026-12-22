@@ -72,7 +72,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 /* ---------- Ask HelloMaal bar (93:196): floats over the end of the sidebar list ---------- */
 .as-ask-foot { padding: 12px 12px 16px; }
 .as-side:not([data-collapsed="true"]) .as-ask-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px 14px; }
-.as-side:not([data-collapsed="true"]) .as-nav:not(:last-child) { padding-bottom: 76px; }
+.as-side:not([data-collapsed="true"]) .as-nav:not(:last-child) { padding-bottom: 76px; scroll-padding-bottom: 76px; }
 .as-ask { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px 0 16px; }
 /* Focus is a 1px ink border, never a glow. */
 .as-ask::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow var(--mh-dur-fast) var(--mh-ease-in); }
@@ -117,6 +117,21 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   .as-top[data-tabs="false"] .as-title { padding-right: 320px; min-height: 40px; box-sizing: content-box; }
   /* The chat fills the screen, so its header stays with the title instead of floating over the chat. */
   .as-top:has(~ .mh-main .ai-page) .as-dock { position: relative; top: auto; }
+}
+/* Section tabs too wide to share a row with the actions (small laptops and
+   tablets, or HelloMaal AI docked): the actions sit beside the title and stay,
+   the tabs take the next row (14 + 48px) and scroll away. */
+@media (min-width: 768px) and (max-width: 1239.98px) {
+  .as-top[data-tabs="true"] .as-title { padding-right: 320px; min-height: 40px; box-sizing: content-box; }
+  .as-top[data-tabs="true"] .as-dock { display: contents; }
+  .as-top[data-tabs="true"] .as-dock-tabs { align-self: flex-start; max-width: calc(100% - 2 * var(--mh-gutter)); margin: 14px var(--mh-gutter) 0; pointer-events: auto; }
+  .as-top[data-tabs="true"] .as-dock-actions { position: sticky; top: 12px; z-index: 30; align-self: flex-end; margin: -106px var(--mh-gutter) 58px; pointer-events: auto; }
+}
+@media (min-width: 1240px) {
+  html[data-ai-dock="on"] .as-top[data-tabs="true"] .as-title { padding-right: 320px; min-height: 40px; box-sizing: content-box; }
+  html[data-ai-dock="on"] .as-top[data-tabs="true"] .as-dock { display: contents; }
+  html[data-ai-dock="on"] .as-top[data-tabs="true"] .as-dock-tabs { align-self: flex-start; max-width: calc(100% - 2 * var(--mh-gutter)); margin: 14px var(--mh-gutter) 0; pointer-events: auto; }
+  html[data-ai-dock="on"] .as-top[data-tabs="true"] .as-dock-actions { position: sticky; top: 12px; z-index: 30; align-self: flex-end; margin: -106px var(--mh-gutter) 58px; pointer-events: auto; }
 }
 .as-btn {
   position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0;

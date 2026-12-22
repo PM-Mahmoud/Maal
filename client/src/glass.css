@@ -108,7 +108,8 @@ html :is(.zk-menu-item, .ai-menu-item, .gl-mitem, .st-menu-item, .ep-menu-item, 
 }
 
 /* ---------- Notices ----------
-   Every notice, on every page: top right of the screen, X at its top right. */
+   Every notice, on every page: top right of the screen, X at its top right.
+   One raised inside a side panel stays in it, under the panel's header. */
 html .mh-toast {
   display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; width: 380px; max-width: calc(100vw - 32px); min-height: 48px;
   padding: 13px 10px 13px 16px; border: 0; border-radius: var(--mh-radius-menu); color: var(--mh-ink); font: 400 14.5px/22px var(--mh-sans);
@@ -135,18 +136,23 @@ html .mh-toast {
 .mh-toast .mh-toast-x:hover { background: color-mix(in srgb, var(--mh-ink) 8%, transparent); color: var(--mh-ink); }
 .mh-toast .mh-toast-x svg { width: 15px; height: 15px; }
 .mh-toast :is(.mh-toast-x, .mh-toast-action):focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 1px; }
-/* Where a notice that isn't drawn by sonner sits. */
+/* The corner hand-drawn notices share (Notices in app/Notice.tsx). */
 .mh-toast-spot {
   position: fixed; z-index: 120; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none;
-  animation: mh-toast-in var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out);
 }
+.mh-toast-spot > *, .mh-toast[data-in-panel] { animation: mh-toast-in var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out); }
+.mh-toast[data-in-panel] { position: absolute; z-index: 3; top: 84px; right: 12px; max-width: calc(100% - 24px); }
+/* Clear of the buttons in HelloMaal AI's header, and of a sonner notice. */
+html:has(.ai-drawer) .mh-toast-spot { top: 84px; }
+html:has(.ai-drawer) [data-sonner-toaster] { top: 84px; }
+html:has([data-sonner-toast]) .mh-toast-spot { top: 88px; }
 .mh-toast-spot > * { pointer-events: auto; }
 @keyframes mh-toast-in { from { opacity: 0; transform: translateY(-8px); } }
 @media (max-width: 600px) { html .mh-toast { width: calc(100vw - 32px); } }
 
 @media (prefers-reduced-motion: reduce) {
   html :is(.mn-tabs, .as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs)::before { transition: none; }
-  .mh-toast-spot { animation: none; }
+  .mh-toast-spot > *, .mh-toast[data-in-panel] { animation: none; }
 }
 @media print { .mh-toast-spot { display: none !important; } }
 

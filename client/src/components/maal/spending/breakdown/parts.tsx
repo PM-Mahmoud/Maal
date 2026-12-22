@@ -99,12 +99,12 @@ export function Gauge({ pct }: { pct: number }) {
 }
 
 /** Self-dismissing confirmation toast. */
-export function Toast({ title, text, onClose }: { title: string; text?: string; onClose: () => void }) {
+export function Toast({ title, text, onClose, inPanel }: { title: string; text?: string; onClose: () => void; inPanel?: boolean }) {
   useEffect(() => {
     const t = setTimeout(onClose, 5000);
     return () => clearTimeout(t);
   }, [onClose]);
-  return <Notice title={title} text={text} onClose={onClose} />;
+  return <Notice title={title} text={text} onClose={onClose} inPanel={inPanel} />;
 }
 
 export function ErrorLine({ children }: { children: ReactNode }) {

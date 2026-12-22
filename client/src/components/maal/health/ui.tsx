@@ -103,7 +103,7 @@ export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChi
           {step.description && <p>{maskMoney(step.description)}</p>}
           <div className="fh-step-foot">
             {doneLine ? <p className="fh-done-line">{doneLine}</p> : <StepChips step={step} compact={compactChips} />}
-            <button type="button" className={`hp-btn ${top && step.status === "pending" ? "hp-btn--ink" : "hp-btn--muted"} fh-step-cta`}
+            <button type="button" className={`hp-btn${top && step.status === "pending" ? " hp-btn--ink" : ""} fh-step-cta`}
               onClick={step.status === "pending" ? onStart : onOpen}>{cta}</button>
           </div>
         </div>

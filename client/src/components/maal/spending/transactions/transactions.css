@@ -217,7 +217,6 @@ th.tx-col-amt .tx-sort { margin-left: auto; }
 .tx-toast[data-tone="error"] { border-color: color-mix(in srgb, var(--mh-bad) 45%, transparent); color: var(--mh-bad); }
 .tx-move { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-top: 8px; font-size: 13.5px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
 .tx-move .sp-bar { grid-column: 1 / -1; height: 6px; }
-.tx-toast-icon { width: 18px; height: 18px; color: var(--mh-good); flex: none; }
 
 /* ---------- Recurring + reconcile ---------- */
 .tx-sub-summary { margin: 0; padding: 16px 20px; font-size: 14.5px; color: var(--mh-muted); border-bottom: 1px solid var(--mh-line); }
@@ -302,7 +301,7 @@ th.tx-col-amt .tx-sort { margin-left: auto; }
 }
 html.dark .tx-field input, html.dark .tx-field textarea, html.dark .tx-select select { color-scheme: dark; }
 .tx-field textarea { height: 96px; padding: 12px 14px; resize: vertical; }
-.tx-field input:focus, .tx-field textarea:focus, .tx-select select:focus, .tx-money:focus-within { border-color: var(--mh-ink); }
+.tx-field input:not([type="radio"]):not([type="checkbox"]):focus, .tx-field textarea:focus, .tx-select select:focus, .tx-money:focus-within { border-color: var(--mh-ink); }
 .tx-field input[readonly] { background: var(--mh-chip); color: var(--mh-muted); }
 .tx-field[data-error="true"] input, .tx-field[data-error="true"] .tx-money { border-color: var(--mh-bad); }
 .tx-field-error { font-size: 13px; color: var(--mh-bad); }

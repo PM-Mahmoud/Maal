@@ -70,6 +70,12 @@ export function TransactionsPage() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(statementRequested);
   const [toast, setToast] = useState<Toast>(null);
+  // Longer when there is something to read or undo.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.onUndo || toast.addedId || toast.tone === "error" ? 8000 : 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [version, setVersion] = useState(0);
   // HEL-206 multi-select: ids of selected rows; only rows still on screen count.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());

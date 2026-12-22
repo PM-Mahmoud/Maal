@@ -104,7 +104,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
     <div className="gl-head">
       <p className="gl-lede">Every goal you set in HelloMaal, in one place.</p>
       <div className="gl-head-actions">
-        <button type="button" className="hp-btn hp-btn--muted" onClick={() => openAdvisorPopup({ question: "How are my goals tracking, and what could help me reach them sooner?" })}>Ask about my goals</button>
+        <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: "How are my goals tracking, and what could help me reach them sooner?" })}>Ask about my goals</button>
         <button type="button" className="hp-btn hp-btn--ink" onClick={() => actions.openNew()}>New goal</button>
       </div>
     </div>

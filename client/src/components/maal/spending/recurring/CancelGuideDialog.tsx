@@ -58,7 +58,7 @@ export function CancelGuideDialog({ merchant, entry, onClose, onAsk, onMarkCance
             </p>
             <div className="rc-guide-more">
               {onMarkCancelled && (
-                <button type="button" className="sp-btn sp-btn--line sp-btn--sm" onClick={onMarkCancelled}><Ban aria-hidden />I’ve cancelled it</button>
+                <button type="button" className="sp-btn sp-btn--sm" onClick={onMarkCancelled}><Ban aria-hidden />I’ve cancelled it</button>
               )}
               <button type="button" className="sp-link rc-guide-ask" onClick={onAsk}><Sparkles aria-hidden />Ask HelloMaal instead</button>
             </div>

@@ -195,7 +195,7 @@ function AiToaster() {
   return (
     <NoticeSpot>
       {toasts.map((t) => (
-        <div key={t.id} className="mh-toast" data-tone={t.tone} role={t.tone === "error" ? "alert" : "status"}>
+        <div key={t.id} className="mh-toast" data-tone={t.tone} role={t.tone === "error" ? "alert" : undefined}>
           <span className="mh-toast-icon">{t.tone === "error" ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}</span>
           <div className="mh-toast-text">{t.text}</div>
           <button type="button" className="mh-toast-x" onClick={() => dismissAiToast(t.id)} aria-label="Dismiss"><X aria-hidden /></button>

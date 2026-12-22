@@ -144,7 +144,7 @@ export function ManageCategoriesDrawer({ custom, groups, onClose, onChanged, onN
             <DialogPrimitive.Title className="ss-eyebrow">Manage categories</DialogPrimitive.Title>
             <DialogPrimitive.Close className="ss-iconbtn ss-close" aria-label="Close manage categories"><X aria-hidden /></DialogPrimitive.Close>
           </header>
-          {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
+          {toast && <Toast inPanel title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
           <div className="ss-body">
             <label className="bd-search">
               <Search aria-hidden />

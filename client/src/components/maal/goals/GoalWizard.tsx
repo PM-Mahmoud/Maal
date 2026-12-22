@@ -248,7 +248,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
       <GlDialog open={open} onOpenChange={(v) => !v && onClose()} eyebrow={eyebrow} steps={edit ? undefined : 3} step={2}
         title="How should we track progress?" sub="Progress updates by itself when it is linked to your accounts."
         footer={<>
-          <button type="button" className="hp-btn hp-btn--muted" onClick={() => setStep(edit ? 3 : 1)}>Back</button>
+          <button type="button" className="hp-btn" onClick={() => setStep(edit ? 3 : 1)}>Back</button>
           <button type="button" className="hp-btn hp-btn--ink" disabled={!!step2Error} onClick={toStep3}>Continue</button>
         </>}>
         <div className="gl-options" role="radiogroup" aria-label="How to track progress">
@@ -304,7 +304,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
         <button type="button" className="hp-link gl-cancel" onClick={onClose}>Cancel</button>
         <button type="button" className="hp-btn hp-btn--ink" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</button>
       </> : <>
-        <button type="button" className="hp-btn hp-btn--muted" onClick={() => setStep(2)}>Back</button>
+        <button type="button" className="hp-btn" onClick={() => setStep(2)}>Back</button>
         <button type="button" className="hp-btn hp-btn--ink" disabled={busy} onClick={save}>{busy ? "Creating…" : "Create goal"}</button>
       </>}>
       <div className="gl-form">

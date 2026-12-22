@@ -322,7 +322,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
         <div className="vt-head">
           <p className="vt-lede">Your documents and the ones HelloMaal gives you, kept private in one place.</p>
           <div className="vt-head-actions">
-            <button type="button" className="hp-btn hp-btn--muted" onClick={() => setNewFolder(true)}><FolderPlus aria-hidden className="vt-phone-only" />New folder</button>
+            <button type="button" className="hp-btn" onClick={() => setNewFolder(true)}><FolderPlus aria-hidden className="vt-phone-only" />New folder</button>
             <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden className="vt-phone-only" />Upload files</button>
           </div>
         </div>
