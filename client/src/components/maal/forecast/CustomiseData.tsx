@@ -219,7 +219,7 @@ export function RetirementEdit({ draft, setDraft, setup, onSuper }: { draft: For
         Choose when you stop working and how much you'd like to spend. Your super and investments fund it, with the Age Pension if you qualify.
       </EventIntro>
       <div className="fc-empty-row fc-empty-row--inline">
-        <p>Add more linked accounts, like super or investments, for a more accurate forecast.</p>
+        <p>Add more accounts, like super or investments, for a more accurate forecast.</p>
         <button type="button" className="fc-btn fc-btn--secondary" onClick={() => openAddAccount()}>Add accounts</button>
       </div>
       <div className="fc-field">

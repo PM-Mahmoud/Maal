@@ -21,7 +21,10 @@ const { unsubscribeUrl, unsubscribeHeaders } = require('../lib/waitlist-unsubscr
 
 // attachments: optional [{ filename, content }] where content is base64 (Resend's
 // attachment shape). Used by the AI-generated-files feature (PR 11).
-async function sendEmail({ to, subject, html, text, attachments, replyTo, headers }) {
+// idempotencyKey: the provider sends one email per key within 24 hours, so a
+// retry after a timeout can't reach someone twice.
+// A refusal rejects with `status` (HTTP) and `providerError` (its error name).
+async function sendEmail({ to, subject, html, text, attachments, replyTo, headers, idempotencyKey }) {
   // Local Docker (Stage 0): send to the Mailpit catcher instead of real inboxes.
   // Ignored in production so a stray variable can never divert live email.
   const catcherUrl = process.env.EMAIL_CATCHER_URL;
@@ -56,6 +59,7 @@ async function sendEmail({ to, subject, html, text, attachments, replyTo, header
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(payload),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
     }, (res) => {
       let body = '';
@@ -65,6 +69,8 @@ async function sendEmail({ to, subject, html, text, attachments, replyTo, header
           resolve(JSON.parse(body));
         } else {
           const err = new Error(`Resend API error ${res.statusCode}: ${body}`);
+          err.status = res.statusCode;
+          try { err.providerError = JSON.parse(body).name; } catch { /* not JSON */ }
           console.error('[email] Send failed:', safeError(err));
           reject(err);
         }

@@ -186,7 +186,7 @@ test('every call site still records its event', () => {
     'routes/api.js': ["'sign_in_failed'", "'sign_in', { userId: user.id, method: 'password' }", "'sign_out'", "recordOnSuccess('data_export', { method: 'tax' })", "recordOnSuccess('data_export', { method: 'financial' })", "recordOnSuccess('data_export', { method: 'full' })"],
     'routes/oauth.js': ["'sign_in', { userId: user.id, method: 'google' }"],
     'routes/reset.js': ["'password_reset', { userId: user.id }"],
-    'routes/admin.js': ["'admin_sign_in')", "'admin_sign_in_failed')", "'admin_sign_out')", "'admin_members_viewed')", "'admin_waitlist_exported')", "'admin_waitlist_invited')"],
+    'routes/admin.js': ["'admin_sign_in')", "'admin_sign_in_failed')", "'admin_sign_out')", "'admin_members_viewed')", "'admin_waitlist_exported')", "'admin_waitlist_invited')", "'admin_waitlist_email_tested')", "'admin_waitlist_emailed')"],
     'routes/bank-feeds.js': ["'bank_connection_added', { userId }", "'bank_connection_removed', { userId }"],
   };
   for (const [file, needles] of Object.entries(expected)) {

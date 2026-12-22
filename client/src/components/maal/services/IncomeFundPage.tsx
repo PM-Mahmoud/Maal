@@ -1,7 +1,7 @@
 // Services → Income fund (Figma page "30 Services · Income fund", 421:30,
 // signed off 9 Dec 2026). HelloMaal shows a partner's income fund and links
 // out to apply; it never holds money. The partner is named inside the app
-// only (fine print, links, leaving modal), never on public pages.
+// only, in the fine print and the leaving modal, never on public pages.
 //
 // Views: "Not invested" (421:132, everyone today) and "Your holding" (421:31),
 // which turns on once the partner's monthly holdings feed exists (the API
@@ -32,10 +32,10 @@ const FUND_LEGAL =
   `Read the PDS and TMD before you decide. It isn’t a bank deposit and your capital is at risk. HelloMaal may receive a referral fee from ${PARTNER} if you invest. It doesn’t change what you pay.`;
 
 const FAQS = [
-  { q: "Who runs the fund?", a: `${PARTNER} manages it and Primary Securities Ltd issues it. HelloMaal shows you the details and links you to ${PARTNER}. We never hold your money.` },
-  { q: "Does HelloMaal get paid?", a: `HelloMaal may receive a referral fee from ${PARTNER} if you invest. It doesn’t change what you pay, and it doesn’t change the fund’s fees.` },
-  { q: "How do I get my money out?", a: `Ask ${PARTNER} to withdraw. It takes ${FUND_FACTS.noticeDays} days’ notice, a ${FUND_FACTS.earlyFeePct}% fee applies in the first ${FUND_FACTS.earlyFeeMonths} months, and the trustee can delay or pause withdrawals.` },
-  { q: "What happens after I apply?", a: `${PARTNER} checks your application and identity. New investors join from the ${FUND_FACTS.joinFromDay}th of the month, and income is paid between the ${FUND_FACTS.incomeDays} of each month after that.` },
+  { q: "Who runs the fund?", a: "An outside fund manager runs it and a separate licensed company issues it. Both are named at the bottom of this page. HelloMaal shows you the details and links you to their site. We never hold your money." },
+  { q: "Does HelloMaal get paid?", a: "HelloMaal may receive a referral fee from the fund manager if you invest. It doesn’t change what you pay, and it doesn’t change the fund’s fees." },
+  { q: "How do I get my money out?", a: `Ask the fund manager to withdraw. It takes ${FUND_FACTS.noticeDays} days’ notice, a ${FUND_FACTS.earlyFeePct}% fee applies in the first ${FUND_FACTS.earlyFeeMonths} months, and the trustee can delay or pause withdrawals.` },
+  { q: "What happens after I apply?", a: `The fund manager checks your application and identity. New investors join from the ${FUND_FACTS.joinFromDay}th of the month, and income is paid between the ${FUND_FACTS.incomeDays} of each month after that.` },
 ];
 
 export function IncomeFundPage() {
@@ -55,7 +55,7 @@ export function IncomeFundPage() {
       {holding ? (
         <ServicePage
           title="Income fund"
-          lede={`Your holding in the income fund. Figures come from ${PARTNER} and update once a month.`}
+          lede={`Your holding in the income fund. Figures come from the fund manager and update once a month.`}
           actions={(
             <>
               <span className="sv-small">Last updated {shortDate(holding.asAt, true)}</span>
@@ -70,7 +70,7 @@ export function IncomeFundPage() {
         <ServicePage
           title="Income fund"
           busy={!data}
-          lede={`A fund that finances businesses and aims to pay you income every month. It’s run by our partner, ${PARTNER}.`}
+          lede="A fund that finances businesses and aims to pay you income every month. It’s run by a partner, not HelloMaal."
           main={<NotInvested error={error} onApply={() => setLeaving("apply")} onPds={() => setLeaving("pds")} />}
           side={<NotInvestedSide />}
           foot={<p className="sv-fine">Fund figures are from {PARTNER} as at {longDate(FACTS_AS_AT)} and are general information only. {FUND_LEGAL}</p>}
@@ -99,8 +99,8 @@ function NotInvested({ onApply, onPds, error }: { onApply: () => void; onPds: ()
         <p className="sv-lead">The fund finances businesses through profit-share and fixed-rate deals, and aims to pay income every month. Your capital is at risk.</p>
         {error && <p className="sv-err" role="alert">{error}</p>}
         <div className="sv-cta">
-          <button type="button" className="sv-btn sv-btn--primary sv-btn--lg" onClick={onApply}>Continue to {PARTNER}</button>
-          <span className="sv-small">You’ll read the PDS and apply on their site.</span>
+          <button type="button" className="sv-btn sv-btn--primary sv-btn--lg" onClick={onApply}>Continue to the fund’s site</button>
+          <span className="sv-small">You’ll read the PDS and apply there.</span>
         </div>
       </section>
 
@@ -128,7 +128,7 @@ function NotInvested({ onApply, onPds, error }: { onApply: () => void; onPds: ()
           <li><Info aria-hidden />Withdrawals can be delayed or paused by the trustee.</li>
           <li><Info aria-hidden />It isn’t a bank deposit and isn’t covered by the government deposit guarantee.</li>
         </ul>
-        <button type="button" className="sv-link" onClick={onPds}>Read the PDS and TMD on {PARTNER}<ArrowUpRight aria-hidden /></button>
+        <button type="button" className="sv-link" onClick={onPds}>Read the PDS and TMD on the fund’s site<ArrowUpRight aria-hidden /></button>
       </section>
 
       <Faq id="sv-if-faq" items={FAQS} />
@@ -178,7 +178,7 @@ function HoldingMain({ h }: { h: HoldingSummary }) {
           <span className="sv-head-trail" />
         </div>
         <div className="sv-value">
-          <p className="sv-label">Current value<InfoTip label="About current value">Units held × the latest unit price, as reported by {PARTNER}.</InfoTip></p>
+          <p className="sv-label">Current value<InfoTip label="About current value">Units held × the latest unit price, as reported by the fund manager.</InfoTip></p>
           <p className="sv-big"><Amount>{money(h.value)}</Amount></p>
           <p className="sv-delta" data-down={h.growth < 0 || undefined}><TrendingUp aria-hidden /><span><Amount>{signed(h.growth)}</Amount> since you started on {longDate(h.startDate)}</span></p>
         </div>
@@ -303,8 +303,8 @@ function HoldingSide({ h, onManage }: { h: HoldingSummary; onManage: () => void 
           ...(h.incomeAccount ? [{ k: "Income paid to", v: h.incomeAccount }] : []),
           { k: "To withdraw", v: `${FUND_FACTS.noticeDays} days’ notice` },
         ]} />
-        <button type="button" className="sv-link sv-mt8" onClick={onManage}>Withdraw or change details on {PARTNER}<ArrowUpRight aria-hidden /></button>
-        <p className="sv-small sv-mt8">Withdrawals and account changes happen on {PARTNER}’s site.</p>
+        <button type="button" className="sv-link sv-mt8" onClick={onManage}>Withdraw or change details on the fund’s site<ArrowUpRight aria-hidden /></button>
+        <p className="sv-small sv-mt8">Withdrawals and account changes happen on the fund’s site.</p>
       </section>
     </>
   );

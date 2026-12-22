@@ -5,7 +5,7 @@
 // same. Pure functions: tested in test/waitlist-emails.test.js. Sending is in
 // services/email.js.
 
-const { TRIAL_DAYS } = require('../lib/membership');
+const { TRIAL_DAYS, MEMBERSHIP, formatAud } = require('../lib/membership');
 const { BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail } = require('./auth-emails');
 
 const ASKED = 'You’re getting this because someone entered this address on hellomaal.com.';
@@ -82,4 +82,55 @@ function inviteEmail({ name, unsubscribeUrl }) {
   };
 }
 
-module.exports = { confirmEmail, scoreEmail, inviteEmail };
+// ─── To the whole waitlist (sent from /admin/waitlist/emails) ───────────────
+// Wording approved by Mahmoud, 22 Dec 2026.
+const TEAM = 'The HelloMaal team';
+const para = (t) => `<p class="hm-ink2" style="margin:0;font-family:${SANS};font-size:17px;line-height:26px;color:${BRAND.ink2};">${esc(t)}</p>`;
+
+function waitlistWide({ name, unsubscribeUrl, subject, preheader, paragraphs, button, after = [] }) {
+  const first = firstName(name);
+  const hi = first ? `Hi ${first},` : 'Hi,';
+  const notes = [...after, TEAM];
+  return {
+    subject,
+    html: renderEmail({ preheader, icon: 'mail', heading: subject, body: hi, detail: paragraphs.map((t) => row(para(t))).join(''), button, notes, reason: ON_LIST, unsubscribeUrl }),
+    text: textVersion([hi, '', ...paragraphs.flatMap((t) => [t, '']), `${button.label}: ${button.url}`, '', ...notes.flatMap((t) => [t, '']), ON_LIST, `Unsubscribe: ${unsubscribeUrl}`]),
+  };
+}
+
+function updateEmail({ name, unsubscribeUrl }) {
+  return waitlistWide({
+    name, unsubscribeUrl, subject: 'HelloMaal opens in February', preheader: 'Your invite may come sooner.',
+    paragraphs: [
+      'Thanks for joining the HelloMaal waitlist. We open to everyone in February, and we’re sending invites in small groups before then.',
+      'HelloMaal is one place to make sense of your money. You can see your cash flow, assets and debts in one dashboard, plan for things like a house deposit or retirement, and ask questions about your own numbers.',
+      'Today you add accounts yourself or upload a bank statement as a CSV file. Automated, read-only Open Banking is coming soon.',
+      'While you wait, the HelloMaal Score is free and open now.',
+    ],
+    button: { label: 'Get your free HelloMaal Score', url: `${baseUrl()}/score` },
+    after: ['Is there something you’d like HelloMaal to help with? Reply and tell us. We read every email.'],
+  });
+}
+
+function reminderEmail({ name, unsubscribeUrl }) {
+  return waitlistWide({
+    name, unsubscribeUrl, subject: 'Your HelloMaal spot is still open', preheader: 'Sign up with this email address.',
+    paragraphs: [`Your invite is still here if you’d like it. Sign up with this email address and your ${TRIAL_DAYS}-day free trial starts that day. No card needed.`],
+    button: { label: 'Create my account', url: `${baseUrl()}/signup` },
+    after: ['If now isn’t a good time, that’s fine. This is the only reminder we’ll send about your invite.'],
+  });
+}
+
+function openingEmail({ name, unsubscribeUrl }) {
+  return waitlistWide({
+    name, unsubscribeUrl, subject: 'HelloMaal is open', preheader: `Try it free for ${TRIAL_DAYS} days, no card needed.`,
+    paragraphs: [
+      'HelloMaal is open to everyone today. Thanks for waiting.',
+      'See everything you own and owe in one place, plan for what’s ahead, and ask questions about your own numbers.',
+      `It’s free for ${TRIAL_DAYS} days, with no card needed. After that, membership is ${formatAud(MEMBERSHIP.monthCents)} a month or ${formatAud(MEMBERSHIP.yearCents)} a year. The HelloMaal Score stays free.`,
+    ],
+    button: { label: 'Start your free trial', url: `${baseUrl()}/signup` },
+  });
+}
+
+module.exports = { confirmEmail, scoreEmail, inviteEmail, updateEmail, reminderEmail, openingEmail };
