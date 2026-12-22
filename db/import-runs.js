@@ -92,6 +92,9 @@ async function withImportFence(runId, userId, attempt, mutation) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Fail and retry later rather than hold up the worker's queue for good
+    // behind a write that has hung.
+    await client.query(`SET LOCAL lock_timeout = '2min'`);
     await client.query(
       `SELECT pg_advisory_xact_lock(hashtextextended('import-write:' || user_id::text || ':' || provider, 0))
          FROM import_runs WHERE id = $1 AND user_id = $2`,

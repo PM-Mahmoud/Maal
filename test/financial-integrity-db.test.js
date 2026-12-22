@@ -578,6 +578,22 @@ async function main() {
     lastAttempt.release();
     await Promise.all([lastAttempt.done, nextWrite]);
     assert.deepStrictEqual(writeOrder, ['slow', 'takeover', 'last', 'next-run']);
+    // A lease that runs out while its owner waits for the lock is not honoured.
+    // It expires at NOW(), later than the waiter's own BEGIN.
+    const holder = await holdFence(nextImport.run.id, nextAttempt, 'holder');
+    const waiter = importRunsDb.withImportFence(
+      nextImport.run.id, firstUser, nextAttempt, async () => { writeOrder.push('expired-waiter'); }
+    );
+    assert.equal(await settlesWithin(waiter, 100), false);
+    await pool.query('UPDATE background_jobs SET lease_expires_at = NOW() WHERE id = $1', [nextImport.job.id]);
+    holder.release();
+    await holder.done;
+    await assert.rejects(waiter, (error) => error.code === 'JOB_LEASE_LOST');
+    assert.equal(writeOrder.includes('expired-waiter'), false);
+    await pool.query(
+      `UPDATE background_jobs SET lease_expires_at = NOW() + INTERVAL '30 seconds' WHERE id = $1`,
+      [nextImport.job.id]
+    );
     await importRunsDb.completeImportRun(
       nextImport.run.id, firstUser, nextAttempt, { accounts: 0, transactions: 0 }
     );
