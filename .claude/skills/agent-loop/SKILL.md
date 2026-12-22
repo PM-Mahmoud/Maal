@@ -14,6 +14,18 @@ piece of work, leave a clear trail, and stop. Design and reasons: `docs/agent-lo
 touch .claude/loop-mode   # git-ignored; the agent guard now blocks every human gate
 ```
 
+Run that from the repository root. Then, in a **separate** Bash call (the guard checks a call
+before it runs, so it must already see the file), run this harmless probe:
+
+```bash
+wrangler --version
+```
+
+It must come back as `BLOCKED by the Maal agent guard`. Anything else, "command not found"
+included, means the guard is not loaded and nothing enforces the gates:
+change nothing in GitHub or Linear, log a `Failed` run (step 7) with "agent guard not
+loaded", tell Mahmoud to add the plugin in `tools/maal-guard-plugin/README.md`, and stop.
+
 Human gates, never yours: merging to `main` (each merge deploys), deploying, Render,
 DigitalOcean or DNS changes, Stripe writes or live mode, cancelling subscriptions,
 deleting branches. If the guard blocks you, that is the design: do not route around it
