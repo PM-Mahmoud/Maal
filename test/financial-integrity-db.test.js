@@ -38,6 +38,100 @@ async function expectPgError(fn, expectedCode) {
   assert.equal(error.code, expectedCode);
 }
 
+// HEL-355: bank import transactions are saved with multi-row statements.
+async function checkBankfeedTransactionImport(pool) {
+  const [member, otherMember] = (await pool.query(
+    'INSERT INTO users SELECT FROM generate_series(1, 2) RETURNING id'
+  )).rows.map((row) => row.id);
+  const store = require('../db/bankfeed-import').createStore('bankfeed-a');
+  const transaction = (id, fields = {}) => ({
+    provider_id: `bankfeed-a:${id}`, account_reference: 'bankfeed-a:acc-1',
+    description: `Row ${id}`, amount: -1.25, status: 'posted', post_date: '2026-07-10', ...fields,
+  });
+  const savedRows = async (userId) => (await pool.query(
+    `SELECT t.basiq_id AS id, t.description, t.amount::text, t.status, t.post_date::text, d.account_reference AS account
+       FROM transactions t LEFT JOIN transaction_provider_details d ON d.transaction_id = t.id AND d.user_id = t.user_id
+      WHERE t.user_id = $1 ORDER BY t.id`,
+    [userId]
+  )).rows;
+  const ids = (rows) => rows.map((row) => row.id.replace('bankfeed-a:', ''));
+
+  // A large first import takes a handful of statements, not two per row. The
+  // repeated id sits in the first and last chunk, and its last version wins.
+  const large = Array.from({ length: 2500 }, (_, index) => transaction(index));
+  large.push(transaction(0, {
+    description: 'Café "A", {B} \\ NULL', amount: 1234.56, post_date: null, account_reference: 'bankfeed-a:acc-2',
+  }));
+  const statements = [];
+  const connect = pool.connect;
+  pool.connect = async () => {
+    const client = await connect.call(pool);
+    return {
+      query: (sql, params) => { statements.push(sql); return client.query(sql, params); },
+      release: () => client.release(),
+    };
+  };
+  try {
+    assert.deepEqual(await store.upsertTransactions(member, large), { saved: 2501, stale_removed: 0 });
+  } finally {
+    pool.connect = connect;
+  }
+  assert(statements.length <= 10, `2,501 rows took ${statements.length} statements`);
+  const firstImport = await savedRows(member);
+  assert.deepEqual(ids(firstImport), Array.from({ length: 2500 }, (_, index) => String(index)));
+  assert.deepEqual(firstImport[0], {
+    id: 'bankfeed-a:0', description: 'Café "A", {B} \\ NULL', amount: '1234.56',
+    status: 'posted', post_date: null, account: 'bankfeed-a:acc-2',
+  });
+  assert.deepEqual(firstImport[2499], {
+    id: 'bankfeed-a:2499', description: 'Row 2499', amount: '-1.25',
+    status: 'posted', post_date: '2026-07-10', account: 'bankfeed-a:acc-1',
+  });
+  await pool.query('DELETE FROM transactions WHERE user_id = $1', [member]);
+
+  // Pending rows the provider no longer sends go; a re-sent id is updated in place.
+  await store.upsertTransactions(otherMember, [transaction('keep'), transaction('hold', { status: 'pending' })]);
+  await store.upsertTransactions(member, [
+    transaction('keep'), transaction('hold', { status: 'pending' }),
+    transaction('old', { post_date: '2026-06-01' }), transaction('gone'),
+    transaction('elsewhere', { account_reference: 'bankfeed-a:acc-2' }),
+  ]);
+  await pool.query(
+    `INSERT INTO transactions (user_id, basiq_id, status, post_date) VALUES ($1, 'bankfeed-b:hold', 'pending', '2026-07-10')`,
+    [member]
+  );
+  const keepId = async () => (await pool.query(
+    `SELECT id FROM transactions WHERE user_id = $1 AND basiq_id = 'bankfeed-a:keep'`, [member]
+  )).rows[0].id;
+  const keepIdBefore = await keepId();
+  assert.deepEqual(
+    await store.upsertTransactions(member, [transaction('keep', { amount: -2 })]),
+    { saved: 1, stale_removed: 0 }
+  );
+  assert.equal(await keepId(), keepIdBefore);
+  assert.deepEqual(ids(await savedRows(member)), ['keep', 'old', 'gone', 'elsewhere', 'bankfeed-b:hold']);
+
+  // Stale cleanup removes only posted rows inside the window, for the accounts read in full.
+  const window = { windowStart: '2026-07-01', accountReferences: ['bankfeed-a:acc-1'] };
+  assert.deepEqual(
+    await store.upsertTransactions(member, [transaction('keep', { amount: -3 })], window),
+    { saved: 1, stale_removed: 1 }
+  );
+  const afterStale = await savedRows(member);
+  assert.deepEqual(ids(afterStale), ['keep', 'old', 'elsewhere', 'bankfeed-b:hold']);
+  assert.equal(afterStale[0].amount, '-3');
+  // An import with no transactions still cleans up.
+  assert.deepEqual(await store.upsertTransactions(member, [], window), { saved: 0, stale_removed: 1 });
+  assert.deepEqual(ids(await savedRows(member)), ['old', 'elsewhere', 'bankfeed-b:hold']);
+
+  // The other member holds the same provider ids and is untouched throughout.
+  const others = await savedRows(otherMember);
+  assert.deepEqual(ids(others), ['keep', 'hold']);
+  assert.equal(others[0].amount, '-1.25');
+
+  await pool.query('DELETE FROM users WHERE id = ANY($1::bigint[])', [[member, otherMember]]);
+}
+
 async function main() {
   const url = new URL(process.env.DATABASE_URL || '');
   const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
@@ -620,6 +714,8 @@ async function main() {
 
     global.__maalPool = pool;
     delete require.cache[require.resolve('../db/pool')];
+    delete require.cache[require.resolve('../db/bankfeed-import')];
+    await checkBankfeedTransactionImport(pool);
     await pool.query(
       `INSERT INTO linked_accounts
          (user_id, institution_name, institution_type, account_reference, balance)
