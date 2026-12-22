@@ -6,8 +6,8 @@ in its `.claude/settings.json`, so the agent guard and loop mode did nothing the
 the user's claude.ai account do load in cloud threads, hooks included. This plugin carries the
 guard in that way.
 
-It applies the rules in `.claude/guards/agent-guard.js` to every session with a Maal checkout,
-and loop mode when that checkout has `.claude/loop-mode`. It does nothing in other sessions and
+It applies the rules in `.claude/guards/agent-guard.js` to every session that starts in a Maal
+checkout or in the folder directly above one, and loop mode when that checkout has `.claude/loop-mode`. It does nothing in other sessions and
 sends no data anywhere. It does not carry the deny rules, so a merge that Mahmoud asks for in a
 thread still works outside loop mode.
 

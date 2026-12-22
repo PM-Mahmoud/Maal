@@ -54,7 +54,7 @@ test('the always-on rules apply from the start folder, the checkout and a folder
 test('loop mode adds the human gates, for commands and connector tools', (t) => {
   const { run } = setup(t, { loop: true });
   assert.equal(run('Bash', MERGE).status, 2);
-  assert.equal(run('Bash', { command: 'gh pr merge --help' }).status, 2, 'the probe in the agent-loop skill');
+  assert.equal(run('Bash', { command: 'wrangler --version' }).status, 2, 'the probe in the agent-loop skill');
   assert.equal(run('mcp__Stripe__stripe_api_write', {}).status, 2);
   assert.equal(run('mcp__Linear__UpdateIssue', {}).status, 0);
 });
@@ -63,6 +63,19 @@ test('in loop mode a push of HEAD uses the branch of the checkout, not of the st
   const { run } = setup(t, { loop: true });
   assert.equal(run('Bash', { command: 'git push -u origin HEAD' }).status, 0);
   assert.equal(run('Bash', { command: 'git push origin other-branch' }).status, 2);
+});
+
+test('the branch comes from the folder the command names, then the session folder', (t) => {
+  const { home, run } = setup(t, { loop: true });
+  const other = path.join(home, 'other');
+  fs.mkdirSync(other);
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: other });
+  spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+    'commit', '-q', '--allow-empty', '-m', 'base'], { cwd: other });
+  assert.equal(run('Bash', { command: 'cd other && git push origin HEAD' }).status, 2);
+  assert.equal(run('Bash', { command: 'git push origin HEAD' }, other).status, 2);
+  assert.equal(run('Bash', { command: 'cd maal && git push origin HEAD' }).status, 0);
+  assert.equal(run('Bash', { command: `cd "${path.join(home, 'maal')}" && git push origin HEAD` }, other).status, 0);
 });
 
 test('outside loop mode a merge is left to the person and auto mode', (t) => {

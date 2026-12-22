@@ -12,6 +12,7 @@
 // checkout means no rules, so other projects are unaffected.
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 function isMaalCheckout(dir) {
@@ -47,15 +48,34 @@ function findCheckouts(starts) {
   return [...found];
 }
 
+function inGitRepo(dir) {
+  for (let at = path.resolve(dir); ; at = path.dirname(at)) {
+    if (fs.existsSync(path.join(at, '.git'))) return true;
+    if (at === path.dirname(at)) return false;
+  }
+}
+
+// The folder a git command will run in, because the guard reads the current
+// branch there: where the command says it goes (`cd x && …`, `git -C x …`),
+// else the session's folder, else the checkout.
+function gitFolder(command, cwd, checkouts) {
+  const named = /(?:^|[\s;&|(])(?:cd|git\s+-C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))/.exec(String(command || ''));
+  if (named) {
+    const target = (named[1] || named[2] || named[3]).replace(/^(~|\$HOME)(?=\/|$)/, os.homedir());
+    const dir = path.resolve(cwd, target);
+    if (fs.existsSync(dir) && inGitRepo(dir)) return dir;
+  }
+  return inGitRepo(cwd) ? cwd : checkouts[0];
+}
+
 function check(event, { env = process.env, evaluate = require('./agent-guard.js').evaluate } = {}) {
   const cwd = event.cwd || process.cwd();
   const checkouts = findCheckouts([cwd, env.CLAUDE_PROJECT_DIR]);
   if (!checkouts.length) return { block: false };
   const loop = env.MAAL_AGENT_LOOP === '1'
     || checkouts.some((dir) => fs.existsSync(path.join(dir, '.claude', 'loop-mode')));
-  // The guard reads the current branch from its cwd, so outside a checkout
-  // point it at the checkout instead.
-  return evaluate(event.tool_name, event.tool_input || {}, { cwd: enclosingCheckout(cwd) ? cwd : checkouts[0], loop });
+  const input = event.tool_input || {};
+  return evaluate(event.tool_name, input, { cwd: gitFolder(input.command, cwd, checkouts), loop });
 }
 
 function main() {
