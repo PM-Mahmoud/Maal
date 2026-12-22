@@ -47,6 +47,7 @@ type Toast = { tone: "ok" | "error"; text: string; onUndo?: () => void } | null;
 export function TransactionsPage() {
   const search = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const statementRequested = search.get("import") === "statement";
+  const addRequested = search.get("add") === "transaction";
   const importRun = search.get("sync") === "queued" ? search.get("import_run") : null;
   const bankSyncRunId = importRun && /^[1-9]\d{0,18}$/.test(importRun) ? importRun : null;
   const today = useMemo(() => new Date(), []);
@@ -65,7 +66,7 @@ export function TransactionsPage() {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
   const [view, setView] = useState<View>("list");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(addRequested);
   const [exportOpen, setExportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(statementRequested);
@@ -89,14 +90,19 @@ export function TransactionsPage() {
     if (statementRequested) setImportOpen(true);
   }, [statementRequested]);
 
+  function dropParam(name: string) {
+    // Read the live URL: it carries the filter params this page writes with replaceState.
+    const live = new URL(window.location.href);
+    live.searchParams.delete(name);
+    window.history.replaceState(window.history.state, "", live);
+  }
   function closeImport() {
     setImportOpen(false);
-    if (statementRequested) {
-      // Read the live URL: it carries the filter params this page writes with replaceState.
-      const live = new URL(window.location.href);
-      live.searchParams.delete("import");
-      window.history.replaceState(window.history.state, "", live);
-    }
+    if (statementRequested) dropParam("import");
+  }
+  function changeAddOpen(open: boolean) {
+    setAddOpen(open);
+    if (!open && addRequested) dropParam("add");
   }
 
   const refresh = useCallback(async () => { await reload(); setVersion((v) => v + 1); }, [reload]);
@@ -264,9 +270,7 @@ export function TransactionsPage() {
         )}
 
         {empty && view === "list" ? (
-          <LockedState tab="transactions" extra={
-            <button type="button" className="sp-btn sp-btn--glass" onClick={() => setImportOpen(true)}><Upload aria-hidden /> Import CSV</button>
-          } />
+          <LockedState tab="transactions" onImport={() => setImportOpen(true)} onAdd={() => setAddOpen(true)} />
         ) : (
         <section className="mh-card tx-card" aria-labelledby="tx-card-label">
           <div className="mh-card-head tx-head">
@@ -391,7 +395,7 @@ export function TransactionsPage() {
 
       <FiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} value={filters} onApply={setFilters}
         accounts={accountOptions} groups={groupOptions} merchants={merchantOptions} tags={tagOptions} flags={flags} today={today} />
-      <AddTransactionDrawer open={addOpen} onOpenChange={setAddOpen} groups={data.groups} accounts={data.accounts} today={today}
+      <AddTransactionDrawer open={addOpen} onOpenChange={changeAddOpen} groups={data.groups} accounts={data.accounts} today={today}
         onAdded={(msg) => { say("ok", msg); void refresh(); }} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} count={sorted.length} filtered={narrowing}
         onExport={doExport} onOpenFilters={() => { setExportOpen(false); setFiltersOpen(true); }} />

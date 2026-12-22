@@ -125,7 +125,7 @@ async function test(name, fn) {
       const password = prefix + suffix;
       const res = fakeRes();
       await submitReset({ body: { token: TOKEN, password, confirm: password }, session: {} }, res);
-      assert.match(res.locals.error, /72 UTF-8 bytes/);
+      assert.match(res.locals.error, /too long.*[Ee]moji/);
       assert.strictEqual(res.locals.step, 'create');
       assert.strictEqual(db.users[0].password_hash, 'old');
       assert.strictEqual(db.users[0].reset_token, sha(TOKEN));
