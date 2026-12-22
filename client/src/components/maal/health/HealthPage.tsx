@@ -602,7 +602,7 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onSaved }: {
           </ul>
           <p className="fh-fine">Each part is weighted into your score. A part with missing details is left out. Select a part to see what we check.</p>
         </section>
-        <PartDetail part={current} steps={stepsFor(current.key)} onHow={() => setHow(true)} onOpen={onOpen} actions={actions} expenses={p.expenses} onSaved={onSaved} />
+        <PartDetail part={current} steps={stepsFor(current.key)} onHow={() => setHow(true)} onOpen={onOpen} actions={actions} expenses={p.expenses} canEditExpenses={p.expenses_source === "stated"} onSaved={onSaved} />
       </div>
       <HowScoreWorks open={how} onOpenChange={setHow} />
     </div>
@@ -610,8 +610,8 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onSaved }: {
 }
 
 const ARC = 2 * Math.PI * 80 * 0.75;
-function PartDetail({ part, steps, onHow, onOpen, actions, expenses, onSaved }: {
-  part: Part; steps: RecommendationAction[]; onHow: () => void; onOpen: (id: string) => void; actions: StepActions; expenses: number | null; onSaved: () => void;
+function PartDetail({ part, steps, onHow, onOpen, actions, expenses, canEditExpenses, onSaved }: {
+  part: Part; steps: RecommendationAction[]; onHow: () => void; onOpen: (id: string) => void; actions: StepActions; expenses: number | null; canEditExpenses: boolean; onSaved: () => void;
 }) {
   const Icon = PART_ICONS[part.key] ?? Gauge;
   const groups: { state: PartCheck["state"][]; title: string }[] = [
@@ -652,7 +652,7 @@ function PartDetail({ part, steps, onHow, onOpen, actions, expenses, onSaved }: 
           <div key={g.title}>
             <p className="fh-label fh-mt">{g.title}</p>
             <ul className="fh-checks">
-              {items.map((c) => <CheckRow key={c.key} check={c} part={part.key} expenses={expenses} onSaved={onSaved} />)}
+              {items.map((c) => <CheckRow key={c.key} check={c} part={part.key} expenses={expenses} canEditExpenses={canEditExpenses} onSaved={onSaved} />)}
             </ul>
           </div>
         );
@@ -677,11 +677,11 @@ const CHECK_LINK: Record<string, { to: string; search?: Record<string, string>; 
   "protection:attorney": { to: "/app/settings/financial-profile", search: { section: "estate" }, label: "Update estate details" },
 };
 
-function CheckRow({ check, part, expenses, onSaved }: { check: PartCheck; part: string; expenses: number | null; onSaved: () => void }) {
+function CheckRow({ check, part, expenses, canEditExpenses, onSaved }: { check: PartCheck; part: string; expenses: number | null; canEditExpenses: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState(check.state === "to_complete");
   const Icon = CHECK_ICON[check.state];
   const link = check.state === "to_complete" || check.state === "attention" ? CHECK_LINK[`${part}:${check.key}`] : undefined;
-  const askExpenses = part === "savings" && check.key === "expenses" && check.state === "to_complete";
+  const askExpenses = part === "savings" && check.key === "expenses" && (check.state === "to_complete" || canEditExpenses);
   return (
     <li className="fh-check" data-state={check.state}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>

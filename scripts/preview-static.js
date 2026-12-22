@@ -247,13 +247,13 @@ app.get('/api/v1/profile', (_req, res) => res.json({
 }));
 
 app.get('/api/v1/score', (_req, res) => res.json({
-  score: 68, band: 'Strong', hasData: true, measured: 4, total: 5,
+  score: 68, band: 'Strong', hasData: true, measured: 4, total: 5, capped: false,
   pillars: [
-    { key: 'savings', label: 'Liquidity', score: 72, weight: 0.3, note: '4 months of expenses covered' },
-    { key: 'debt', label: 'Debt-to-income', score: 58, weight: 0.2, note: 'Repayments take 18% of income' },
-    { key: 'super', label: 'Super adequacy', score: 74, weight: 0.2, note: 'On track for 74% of a comfortable balance' },
-    { key: 'wealth', label: 'Wealth accumulation', score: 65, weight: 0.15, note: 'At or above the middle for your age' },
-    { key: 'protection', label: 'Risk protection', score: null, weight: 0.15, note: 'Not included yet' },
+    { key: 'savings', label: 'Liquidity', score: 72, weight: 0.3, lift: 8, note: '4 months of expenses covered' },
+    { key: 'debt', label: 'Debt-to-income', score: 58, weight: 0.2, lift: 8, note: 'Repayments take 18% of income' },
+    { key: 'super', label: 'Super adequacy', score: 74, weight: 0.2, lift: 5, note: 'On track for 74% of a comfortable balance' },
+    { key: 'wealth', label: 'Wealth accumulation', score: 65, weight: 0.15, lift: 5, note: 'At or above the middle for your age' },
+    { key: 'protection', label: 'Risk protection', score: null, weight: 0.15, lift: null, note: 'Not included yet' },
   ],
   history: [
     { value: 55, at: iso(150) }, { value: 59, at: iso(120) }, { value: 61, at: iso(90) },

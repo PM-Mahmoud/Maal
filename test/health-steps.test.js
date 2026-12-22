@@ -129,13 +129,48 @@ test('steps are ranked, and each lift is what reaching its target alone would ad
   const ctx = alex();
   const r = buildSteps(ctx);
   for (let i = 1; i < r.steps.length; i++) assert.ok(r.steps[i - 1].rank_score >= r.steps[i].rank_score);
-  for (const p of ctx.score.pillars) assert.equal(partLift(ctx.score, p.key), Math.round((100 - p.score) * p.share) || null);
+  for (const p of ctx.score.pillars) {
+    // Rounding the whole score can differ by a point from rounding the part.
+    assert.ok(Math.abs((partLift(ctx.score, p.key) || 0) - (100 - p.score) * p.share) <= 1, p.key);
+  }
   for (const s of r.steps) assert.ok(s.source_key.startsWith('step:'));
   // Taking up income protection really does move the score by the points shown.
   const step = r.steps.find((s) => s.key === 'income-protection');
   assert.equal(step.lift, alex({ fp: { income_protection: true } }).score.score - ctx.score.score);
   // A HECS-HELP plan is useful but changes nothing the score measures.
   assert.equal(r.steps.find((s) => s.key === 'hecs-plan').lift, null);
+});
+
+test('debt steps promise only what reaching their target adds', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const withDebts = (debts) => {
+    const detail = accountDetail({ debts, cashAccounts: [{ balance: 43210 }], superAccounts: [{ balance: 62000 }] });
+    return alex({ profile: { total_debt: debts.reduce((a, d) => a + d.balance, 0), score_detail: detail } });
+  };
+  const liftOf = (ctx, key) => buildSteps(ctx).steps.find((s) => s.key === key).lift;
+  // Repayments of $32,000 are 33.7% of $95,000; the target is 30% ($28,500).
+  const car = withDebts([{ kind: 'car', balance: 32000, min_payment: 32000 / 12 }]);
+  const paid = withDebts([{ kind: 'car', balance: 28500, min_payment: 28500 / 12 }]);
+  assert.equal(liftOf(car, 'debt-load') || 0, paid.score.score - car.score.score);
+  // A card of $12,000 against $3,500 of monthly spending: $8,500 looks carried.
+  const card = withDebts([{ kind: 'credit_card', balance: 12000 }]);
+  assert.equal(liftOf(card, 'card-balance'), withDebts([{ kind: 'credit_card', balance: 3500 }]).score.score - card.score.score);
+});
+
+test('no points are promised while the two-week limit holds the score', () => {
+  const ctx = alex({ profile: { cash_savings: 1000, investment_portfolio: 0, age: 60, super_balance: 560000, annual_income: 60000 }, fp: { income_protection: true, will: true, epoa: true } });
+  assert.equal(ctx.score.capped, true);
+  assert.equal(partLift(ctx.score, 'super'), null);
+  assert.ok(partLift(ctx.score, 'savings') > 0);
+});
+
+test('steps that stop applying are cleared, not left open or marked done', () => {
+  const retired = alex({ profile: { annual_income: 0, age: 61, onboarding_data: { employment_status: 'retired', financial_profile: { credit_card: false, bnpl: false, car_loan: false } } } });
+  const r = buildSteps(retired);
+  for (const key of ['step:income-protection', 'step:life-cover', 'step:data-insurance', 'step:data-income']) {
+    assert.ok(r.cleared.includes(key), key);
+    assert.ok(!r.resolved.includes(key) && !keys(r).includes(key.slice(5)), key);
+  }
 });
 
 test('parts carry checks for every score part', () => {

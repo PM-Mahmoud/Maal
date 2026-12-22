@@ -26,7 +26,7 @@
       { key: 'assets', label: 'Total assets', prefix: '$', hint: 'Home, investments, savings: everything you own.' },
     ] },
     { title: 'Debt', question: 'And what do you owe?', fields: [
-      { key: 'debts', label: 'Total debts', prefix: '$', hint: 'Mortgage, HECS, car, credit cards.' },
+      { key: 'debts', label: 'Total debts', prefix: '$', hint: 'Mortgage, car, credit cards. Leave out HECS-HELP.' },
     ] },
     { title: 'Super', question: 'What’s your current super balance?', fields: [
       { key: 'superBalance', label: 'Super balance', prefix: '$', hint: 'Combined across all your funds.' },

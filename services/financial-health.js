@@ -134,7 +134,7 @@ function createFinancialHealthService(deps = {}) {
       const o = row && outcomeFor(row, ctx.score.rules, at);
       if (o) outcomes[key] = o;
     }
-    await db.syncSteps(userId, built.steps, built.resolved, at, outcomes);
+    await db.syncSteps(userId, built.steps, built.resolved, at, outcomes, built.cleared);
     return (await db.listRecommendations(userId)).map(shapeStep);
   }
 
@@ -166,6 +166,7 @@ function createFinancialHealthService(deps = {}) {
         suburb: details.address && details.address.suburb ? `${details.address.suburb}${details.address.state ? ' ' + details.address.state : ''}` : null,
         retirement_age: Number(ctx.row.retirement_age) || null,
         expenses: (ctx.profile.score_inputs && ctx.profile.score_inputs.expenses) || Number(ctx.profile.monthly_expenses) || null,
+        expenses_source: (ctx.profile.score_inputs && ctx.profile.score_inputs.expensesSource) || null,
       },
       // Smart Score: not built yet (sandbox integration pending). The page
       // shows it as Coming soon; it never names its provider.

@@ -28,7 +28,7 @@ export type HealthData = {
   };
   parts: Part[];
   steps: RecommendationAction[];
-  profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null; expenses: number | null };
+  profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null; expenses: number | null; expenses_source: "transactions" | "stated" | "budget" | null };
   smart_score: { status: "coming_soon" };
 };
 

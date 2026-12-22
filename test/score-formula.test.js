@@ -109,7 +109,7 @@ test('retirees are judged on a goal that shrinks towards 92, and are not marked 
 test('wealth: the ABS median for the age scores 65', () => {
   const median = F.wealthMedian(45, false);
   near(median, (272 - 46.1) * 1000 * (103.64 / 80.32), 1);
-  near(F.scoreParts({ age: 45, debt: 0, cash: median }).wealth.score, 65);
+  near(F.scoreParts({ age: 45, debt: 0, superBalance: 0, cash: median }).wealth.score, 65);
   assert.ok(F.wealthMedian(45, true) > median);
   // Couple figures only when both partners' money is counted.
   assert.equal(score({ couple: true }).parts.wealth.median, F.wealthMedian(38, false));
@@ -142,6 +142,19 @@ test('missing data is left out, never scored', () => {
   assert.equal(r.score, Math.round((74.1667 * 0.3 + 81 * 0.2 + 100 * 0.2 + 100 * 0.15) / 0.85));
   near(Object.values(F.shares(r.parts)).reduce((a, b) => a + b, 0), 1, 1e-9);
   assert.equal(F.shares(r.parts).protection, 0);
+});
+
+test('net worth waits for super, so a missing fund is never read as $0', () => {
+  assert.equal(part('wealth', { superBalance: null }), null);
+  assert.ok(part('wealth', { superBalance: 0 }) > 0);
+});
+
+test('someone without their own income is judged on the household’s', () => {
+  const home = { income: 0, noIncome: true, working: false, homeLoan: 400000 };
+  assert.equal(part('debt', home), null); // owes money, nothing to compare it with
+  const shared = score({ ...home, partnerIncome: 120000 });
+  assert.equal(shared.parts.debt.score, part('debt', { homeLoan: 400000 }));
+  assert.notEqual(shared.score, null);
 });
 
 test('a recorded $0 is data', () => {

@@ -6,7 +6,7 @@ import {
   CalendarDays, ChartPie, Check, ChevronRight, HandCoins, Info, ListChecks, MoreVertical, PiggyBank, Sparkles,
   Sprout, TrendingUp, Umbrella, X,
 } from "lucide-react";
-import type { MaalPillar, MaalScore } from "@/lib/maalScore";
+import type { MaalScore } from "@/lib/maalScore";
 import {
   listRecommendationActions, refreshRecommendationActions, updateRecommendationAction, type RecommendationAction,
 } from "@/lib/recommendation-actions.functions";
@@ -21,12 +21,13 @@ export function scoreSummary(score: MaalScore): string {
   if (!pillars.length) return "";
   pillars.sort((a, b) => Number(b.score) - Number(a.score));
   const best = pillars[0];
-  // The parts whose gap is worth the most points, not just the lowest ones.
-  const room = (p: MaalPillar) => (100 - Number(p.score)) * p.weight;
-  const low = pillars.filter((p) => p.key !== best.key && Number(p.score) < 100).sort((a, b) => room(b) - room(a)).slice(0, 2);
+  const start = `Your strongest area is ${best.label.toLowerCase()}, at ${Math.round(Number(best.score))} out of 100.`;
+  if (score.capped) return `${start} Your score is held at ${Math.round(score.score)} until you have two weeks of expenses within reach.`;
+  // The parts worth the most points, not just the lowest ones.
+  const low = pillars.filter((p) => p.key !== best.key && p.lift).sort((a, b) => Number(b.lift) - Number(a.lift)).slice(0, 2);
   const lows = low.map((p) => p.label.toLowerCase());
   const tail = lows.length === 2 ? `${lows[0]} and ${lows[1]}` : lows[0];
-  return `Your strongest area is ${best.label.toLowerCase()}, at ${Math.round(Number(best.score))} out of 100.${tail ? ` Improving ${tail} would lift your score the most.` : ""}`;
+  return `${start}${tail ? ` Improving ${tail} would lift your score the most.` : ""}`;
 }
 
 function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean }) {

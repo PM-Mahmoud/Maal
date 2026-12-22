@@ -63,7 +63,7 @@ module.exports = function registerHealthMocks(app) {
       updated_at: new Date().toISOString(),
       score: { ...c.score, history, change: scoreDelta(history, c.score.score, c.today, 31, c.score.pillars), previous: mode(req) === 'locked' ? null : { score: 64, at: ago(29) } },
       parts: buildParts(c), steps: steps(),
-      profile: { completed: 4, total: 7, missing: ['risk', 'debt_credit', 'estate'], partner: 'Sam Morgan', suburb: 'Surry Hills NSW', retirement_age: 67, expenses: Number(c.profile.monthly_expenses) || null },
+      profile: { completed: 4, total: 7, missing: ['risk', 'debt_credit', 'estate'], partner: 'Sam Morgan', suburb: 'Surry Hills NSW', retirement_age: 67, expenses: Number(c.profile.monthly_expenses) || null, expenses_source: Number(c.profile.monthly_expenses) ? 'stated' : null },
       smart_score: { status: 'coming_soon' },
     });
   });

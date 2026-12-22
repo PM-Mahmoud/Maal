@@ -23,7 +23,8 @@ public copy. The points marked "our judgement" are ours to change after testing.
 
 1. **No data, no points.** A part that can't be measured is `null` and its weight
    is shared among the others. A score needs liquidity, debt and one other part.
-   "No debt" counts only when the member says so or has added accounts.
+   "No debt" counts only when the member says so or has added accounts. Net worth
+   waits for a super balance, because a missing fund would read as $0.
 2. **A safety limit.** With under half a month of expenses within reach the score
    can't pass 64 (the top of Steady).
 3. **Outcomes only.** Marking a step done, finishing set-up or using a HelloMaal
@@ -34,6 +35,23 @@ public copy. The points marked "our judgement" are ours to change after testing.
 6. **History is never mixed.** Each daily snapshot stores the method with its
    parts, and the chart shows one method only. For 60 days the page says what the
    last score under the earlier method was.
+
+## Where monthly expenses come from
+
+In order: about three months of transactions, what the member typed in, their
+budget, then at least four weeks of transactions. Transactions count only when
+spending shows in three of every four weeks and comes to at least a fifth of
+income, and they don't replace a typed figure they fall well short of (under 60%).
+A few old rows must never make expenses look tiny and lift the score.
+
+Someone with no income of their own is judged on a partner's income and rent.
+
+## Points on each step
+
+"Up to +N" reworks the whole score with that step's target met and nothing else
+changed, the two-week limit included. A done step comes back when what it asks for
+changes, such as the next savings milestone. A step that stops applying closes
+without counting as done.
 
 ## Assumptions when a detail is missing
 

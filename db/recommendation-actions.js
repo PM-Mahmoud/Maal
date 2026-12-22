@@ -1,15 +1,29 @@
 const pool = require('./pool');
 
 // Financial health steps (lib/health-steps.js). One transaction:
-//  1. upsert every current step (status untouched, detail refreshed),
+//  1. upsert every current step, detail refreshed. Its status stays, except
+//     that a done step comes back when its ask has changed (a new savings
+//     milestone, a will still to sign), and so does one that had stopped applying,
 //  2. close open steps whose condition has cleared as done, with an event
 //     and, where the step tracks a score rule, a measured outcome,
-//  3. retire open steps from the old one-per-part generator ("health:*").
-async function syncSteps(userId, steps, resolved, measuredAt, outcomes = {}) {
+//  3. close open steps that no longer apply to the member (`cleared`),
+//  4. retire open steps from the old one-per-part generator ("health:*").
+async function syncSteps(userId, steps, resolved, measuredAt, outcomes = {}, cleared = []) {
   const client = await pool.connect();
   const rows = [];
   try {
     await client.query('BEGIN');
+    const { rows: closed } = await client.query(
+      `SELECT id,source_key,title,status,dismiss_reason FROM recommendations
+        WHERE user_id=$1 AND source_key = ANY($2::text[]) AND (status='completed' OR dismiss_reason='cleared') FOR UPDATE`,
+      [userId, steps.map((s) => s.source_key)]);
+    for (const old of closed) {
+      const step = steps.find((s) => s.source_key === old.source_key);
+      if (old.dismiss_reason !== 'cleared' && old.title === step.title) continue;
+      await client.query("UPDATE recommendations SET status='pending',dismiss_reason=NULL,implemented_at=NULL WHERE id=$1 AND user_id=$2", [old.id, userId]);
+      await client.query('INSERT INTO recommendation_events(recommendation_id,user_id,from_status,to_status,occurred_at) VALUES($1,$2,$3,$4,$5)',
+        [old.id, userId, old.status, 'pending', measuredAt]);
+    }
     for (const step of steps) {
       const detail = {
         part: step.part, lift: step.lift, due: step.due, about: step.about || null, rows: step.rows || [], note: step.note || null,
@@ -50,6 +64,8 @@ async function syncSteps(userId, steps, resolved, measuredAt, outcomes = {}) {
           [done.id, userId, o.metric, o.value, o.unit, o.baseline_value, o.delta, o.target, o.target_met, o.outcome_status, measuredAt, 'Closed automatically because your latest figures meet this step.']);
       }
     }
+    await client.query(`UPDATE recommendations SET status='dismissed',dismiss_reason='cleared',updated_at=$2
+      WHERE user_id=$1 AND source_key = ANY($3::text[]) AND status IN ('pending','in_progress')`, [userId, measuredAt, cleared]);
     await client.query(`UPDATE recommendations SET status='dismissed',dismiss_reason='replaced',updated_at=$2
       WHERE user_id=$1 AND source_key LIKE 'health:%' AND status IN ('pending','in_progress')`, [userId, measuredAt]);
     await client.query('COMMIT'); return rows;
@@ -61,7 +77,7 @@ async function listRecommendations(userId) {
     SELECT r.*,
       COALESCE((SELECT json_agg(e ORDER BY e.occurred_at) FROM recommendation_events e WHERE e.recommendation_id=r.id AND e.user_id=$1),'[]') events,
       COALESCE((SELECT json_agg(o ORDER BY o.measured_at) FROM recommendation_outcomes o WHERE o.recommendation_id=r.id AND o.user_id=$1),'[]') outcomes
-    FROM recommendations r WHERE r.user_id=$1 AND r.dismiss_reason IS DISTINCT FROM 'replaced'
+    FROM recommendations r WHERE r.user_id=$1 AND COALESCE(r.dismiss_reason,'') NOT IN ('replaced','cleared')
     ORDER BY r.rank_score DESC NULLS LAST, r.created_at DESC`, [userId])).rows;
 }
 async function getRecommendation(userId, id) { return (await pool.query('SELECT * FROM recommendations WHERE id=$1 AND user_id=$2', [id, userId])).rows[0] || null; }
