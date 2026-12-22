@@ -1,7 +1,7 @@
 /* ============================================================
    Settings, Stage 3 (Figma page 20 "HelloMaal · 20 Settings", 124:30,
    signed off 6 Dec): Profile, Refer friends, Security, Membership,
-   Financial profile + section drawers, Complete your details stepper,
+   section drawers and stepper (used by Financial health),
    Membership ⋯ menu / sheet. Tokens are the --mh-* set (home/home.css,
    dark values in theme-dark.css). Prefix .st- (settings).
    Layout is fluid: the page is an inline-size container ("st") and every
@@ -224,36 +224,8 @@ select.st-input option { color: #192C26; background: #fff; }
 .st-menu-item--danger, .st-menu-item--danger svg { color: var(--mh-bad); }
 .st-menu[data-state="open"] { animation: st-fade-in var(--mh-dur-base) var(--mh-ease-in); }
 
-/* ---------- Financial profile ---------- */
-.st-fp-cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-@container st (min-width: 820px) { .st-fp-cols { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); } }
-.st-fp-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.st-progress {
-  display: flex; align-items: center; gap: 16px; width: 100%; padding: 20px 24px; border: 0; text-align: left; cursor: pointer;
-  border-radius: var(--mh-radius); font: inherit;
-}
-.st-progress .st-eyebrow { color: rgba(255, 255, 255, .86); }
-.st-progress strong { display: block; margin: 6px 0 10px; font-size: 17px; line-height: 22px; font-weight: 600; color: #fff; }
-.st-progress > svg { margin-left: auto; width: 20px; height: 20px; color: #fff; flex: none; }
-.st-bar { display: block; height: 4px; max-width: 320px; border-radius: 999px; background: rgba(255, 255, 255, .22); overflow: hidden; }
-.st-bar > span { display: block; height: 100%; border-radius: 999px; background: #7FD49B; transition: width var(--mh-dur-max) var(--mh-ease-in); }
-.st-progress:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
-.st-progress[data-complete="true"] { cursor: default; }
-.st-sections { padding-top: 8px; padding-bottom: 8px; }
-.st-sec {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 12px 0; border: 0; border-top: 1px solid var(--mh-line);
-  background: none; color: var(--mh-ink); font: 500 15px/22px var(--mh-sans); text-align: left; cursor: pointer;
-}
-.st-sec:first-child { border-top: 0; }
-.st-sec:hover .st-sec-label { color: var(--mh-accent); }
-.st-sec:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: 4px; }
 .st-sec-tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--mh-radius-tile); background: var(--mh-chip); color: var(--mh-accent); flex: none; }
 .st-sec-tile svg { width: 20px; height: 20px; stroke-width: 1.75; }
-.st-sec-label { flex: 1; min-width: 0; }
-.st-sec-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--mh-muted); white-space: nowrap; }
-.st-sec-state svg { width: 18px; height: 18px; color: var(--mh-good); stroke-width: 1.75; }
-.st-sec > svg:last-child { width: 18px; height: 18px; color: var(--mh-ink); flex: none; }
-.st-memory p { margin: 0 0 16px; font-size: 15px; line-height: 22px; color: var(--mh-muted); }
 
 /* ---------- Drawer (desktop right panel) / sheet (phones) ---------- */
 .st-scrim { position: fixed; inset: 0; z-index: 50; background: var(--mh-scrim); }
@@ -499,5 +471,5 @@ select.st-input option { color: #192C26; background: #fff; }
 @keyframes st-sheet-out { from { transform: none; } to { transform: translateY(100%); } }
 @keyframes st-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) {
-  .st-drawer, .st-dialog, .st-menu, .st-skel, .st-bar > span, .st-switch, .st-switch::before, .st-usage-bar > span, .st-chip, .rk-option { animation: none !important; transition: none !important; }
+  .st-drawer, .st-dialog, .st-menu, .st-skel, .st-switch, .st-switch::before, .st-usage-bar > span, .st-chip, .rk-option { animation: none !important; transition: none !important; }
 }

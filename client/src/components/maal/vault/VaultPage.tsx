@@ -179,7 +179,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
     try { await updateFile(file.id, { figuresApplied: true }); } catch { /* the profile is updated; the chip is cosmetic */ }
     setFigures(null);
     say(`${chosen.length} figure${chosen.length === 1 ? "" : "s"} applied to your profile`, <CircleCheck aria-hidden />, {
-      action: { label: "View profile", onClick: () => navigate({ to: "/app/settings/financial-profile" }) },
+      action: { label: "View profile", onClick: () => navigate({ to: "/app/financial-health", search: { view: "profile" } }) },
     });
   }
 

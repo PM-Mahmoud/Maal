@@ -24,7 +24,7 @@ const ACCOUNT: Row[] = [
   { label: "Membership", icon: Award, to: "/app/settings/membership" },
   { label: "Privacy & Security", icon: Lock, to: "/app/settings/security" },
   { label: "Accounts", icon: Landmark, to: "/app/accounts" },
-  { label: "Financial profile", icon: ScanFace, to: "/app/settings/financial-profile" },
+  { label: "Financial profile", icon: ScanFace, to: "/app/financial-health", search: { view: "profile" } },
 ];
 const RESOURCES: Row[] = [
   { label: "Support", icon: Headphones, event: OPEN_SUPPORT_EVENT },

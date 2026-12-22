@@ -4,11 +4,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { handleUnauthenticated } from "@/integrations/api";
 import type { MaalPillar } from "@/lib/maalScore";
+import type { FinancialProfile, SectionKey } from "@/components/maal/settings/api";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 
 export type CheckState = "on_track" | "to_complete" | "attention" | "not_applicable";
-/** `add_at` names the Settings section that holds what is missing ("profile" is the Profile tab). */
-export type PartCheck = { key: string; title: string; state: CheckState; body: string; add_at?: string };
+/** `add_at` names the Financial profile section that holds what is missing. */
+export type PartCheck = { key: string; title: string; state: CheckState; body: string; add_at?: SectionKey };
 /** `score` is null when the part can't be measured yet; it is then left out of the score. */
 export type Part = { key: string; label: string; score: number | null; weight: number; lift: number | null; summary: string; checks: PartCheck[] };
 
@@ -29,6 +30,8 @@ export type HealthData = {
   };
   parts: Part[];
   steps: RecommendationAction[];
+  /** The Financial profile: answers, what is already known and what is still open. */
+  details: FinancialProfile;
   profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null; expenses: number | null; expenses_source: "transactions" | "stated" | "budget" | null };
   smart_score: { status: "coming_soon" };
 };
@@ -47,8 +50,8 @@ export function useHealth() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     setBusy(true);
-    try { setData(await fetchHealth()); setError(null); }
-    catch (e) { setError(e instanceof Error ? e.message : "Your financial health couldn’t load."); }
+    try { const next = await fetchHealth(); setData(next); setError(null); return next; }
+    catch (e) { setError(e instanceof Error ? e.message : "Your financial health couldn’t load."); return null; }
     finally { setBusy(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -58,11 +61,6 @@ export function useHealth() {
   }, []);
   return { data, error, busy, reload: load, patchStep };
 }
-
-export const SECTION_LABELS: Record<string, string> = {
-  dependants: "Dependants", income_tax: "Income and tax", super_savings: "Super and savings", risk: "Risk profile",
-  debt_credit: "Debt and credit", insurance: "Insurance", estate: "Estate",
-};
 
 /** Open steps (To do + In progress) in rank order. */
 export function openSteps(steps: RecommendationAction[]) {

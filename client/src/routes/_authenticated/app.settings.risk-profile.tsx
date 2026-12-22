@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// Risk profile now lives in Settings → Financial profile (Figma page 20).
+// The risk profile is part of the Financial profile in Financial health.
 export const Route = createFileRoute("/_authenticated/app/settings/risk-profile")({
-  beforeLoad: () => { throw redirect({ to: "/app/settings/financial-profile", search: { section: "risk" }, replace: true }); },
+  beforeLoad: () => { throw redirect({ to: "/app/financial-health", search: { view: "profile", edit: "risk" }, replace: true }); },
 });
