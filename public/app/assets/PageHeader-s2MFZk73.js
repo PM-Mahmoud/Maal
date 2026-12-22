@@ -1,1 +1,0 @@
-import{j as e}from"./index-B6JklT7W.js";/* empty css            */function t({title:a,actions:s}){return e.jsx("header",{className:"mn-tabs mp-head",children:e.jsxs("div",{className:"mp-head-row",children:[e.jsx("h1",{className:"mn-tabs-title mp-title",children:a}),s&&e.jsx("div",{className:"mp-head-actions",children:s})]})})}export{t as P};
