@@ -27,6 +27,7 @@ The build runs pending database migrations and builds the React client and its r
 | `BASE_URL` | Canonical public HTTPS origin used by checkout and auth links |
 | `PUBLIC_TERMS_LINKS` | Terms and privacy links show by default. Set to `0` to hide them and keep both pages out of search. |
 | `APP_HOST` | Optional. Host that serves the signed-in app, e.g. `app.hellomaal.com`. Set it only after that hostname reaches this service; then app paths on the marketing host redirect there and public pages on it redirect back. Unset = one host for everything |
+| `APP_SIGN_IN` | Optional. `on` lets the iPhone app log in (`lib/app-sign-in.js`). Any other value is off: `/login/iphone` answers 404 and app keys stop working |
 | `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional. Cloudflare Turnstile widget keys. With both set, email sign-up (`/signup`, `/signup/email-code`, `/api/auth/signup`) needs a passing check. Unset leaves it off. If Cloudflare can't be reached the sign-up goes ahead with a log line |

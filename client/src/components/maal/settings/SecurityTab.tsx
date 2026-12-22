@@ -5,12 +5,12 @@
 // activity, reset all data (keeps the login and membership; same dialog
 // pattern as delete), delete account (493:4181 dialog, then /account-deleted 493:4373).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CircleCheck, Circle, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CircleCheck, Circle, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTrainingConsent } from "@/components/maal/app/TrainingConsentProvider";
 import {
-  confirmTwoFactor, disableTwoFactorWithPassword, fetchSecurityEvents, fetchTwoFactor, startTwoFactor,
-  type SecurityEvent, type TwoFactorStatus,
+  confirmTwoFactor, disableTwoFactorWithPassword, fetchAppSignIns, fetchSecurityEvents, fetchTwoFactor, signOutIphone, startTwoFactor,
+  type AppSignIn, type SecurityEvent, type TwoFactorStatus,
 } from "./security/api";
 import { openSupport } from "@/components/maal/app/ShellPanels";
 import { ApiError, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, getSettingsProfile, resetAllData } from "./api";
@@ -39,6 +39,7 @@ export function SecurityTab() {
     <div className="st-body" style={{ marginTop: 0 }}>
       <PasswordCard status={status} />
       {statusError ? <LoadError message={statusError} onRetry={load} /> : <TwoStepCard status={status} onChanged={(on) => setStatus((s) => (s ? { ...s, enabled: on } : s))} />}
+      <IphoneCard />
       <YourDataCard />
       <ActivityCard />
       <section className="st-danger-zone" aria-labelledby="st-danger-zone">
@@ -194,6 +195,53 @@ function TwoStepDialog({ mode, status, onClose, onChanged }: {
   );
 }
 
+/** iPhones signed in to the app. Hidden while the app's log-in is switched off. */
+function IphoneCard() {
+  const [devices, setDevices] = useState<AppSignIn[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetchAppSignIns()
+      .then((r) => { if (live && r.enabled) setDevices(r.devices); })
+      .catch((e) => { if (live) { setDevices([]); setError(e instanceof Error ? e.message : "Could not load your signed-in iPhones."); } });
+    return () => { live = false; };
+  }, []);
+  if (!devices) return null;
+
+  async function signOut(device: AppSignIn) {
+    setBusy(device.id); setError(null);
+    try {
+      await signOutIphone(device.id);
+      setDevices((list) => (list ?? []).filter((d) => d.id !== device.id));
+      toast.success(`${device.name} is signed out.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t sign that iPhone out. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card label="iPhone app" labelId="st-iphone">
+      <p className="st-lede">iPhones signed in to your account. Changing your password or two-step verification signs them all out.</p>
+      {error && <p className="st-err" role="alert">{error}</p>}
+      {!error && devices.length === 0 && <p className="st-note">No iPhones are signed in.</p>}
+      {devices.map((d) => (
+        <div key={d.id} className="st-data-row">
+          <span className="st-data-text">
+            <span className="st-data-title"><Smartphone aria-hidden size={16} style={{ display: "inline", verticalAlign: "-3px", marginRight: 6 }} />{d.name}</span>
+            <span className="st-note">Signed in {WHEN.format(new Date(d.signedInAt))} · last used {DAY.format(new Date(d.lastUsedAt))}</span>
+          </span>
+          <button type="button" className="st-btn st-btn--secondary" disabled={busy !== null} aria-label={`Sign out ${d.name}`} onClick={() => void signOut(d)}>
+            {busy === d.id ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
 function YourDataCard() {
   const { consent, loading, saving, save } = useTrainingConsent();
   const [error, setError] = useState<string | null>(null);
@@ -235,6 +283,7 @@ const EVENT_ICONS: Record<string, typeof LogIn> = {
   sign_in: LogIn, sign_out: LogOut, password_reset: KeyRound, password_changed: KeyRound, data_export: Download,
   two_factor_enabled: ShieldCheck, two_factor_disabled: ShieldCheck, bank_connection_added: Landmark, bank_connection_removed: Landmark,
 };
+const DAY = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const WHEN = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 function ActivityCard() {

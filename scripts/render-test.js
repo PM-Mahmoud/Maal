@@ -35,6 +35,7 @@ const cases = {
   'waitlist-confirm': { success: true },
   'score': { kiosk: false },
   'auth-google-link': { email: 'test@example.invalid' },
+  'auth-app-sign-in': { name: 'Test Member', email: 'test@example.invalid' },
   'auth-login': { error: null, email: '' },
   'auth-signup': { error: null, email: '', name: '', membership: require('../lib/membership') },
   'pricing': { user: null, membership: require('../lib/membership') },

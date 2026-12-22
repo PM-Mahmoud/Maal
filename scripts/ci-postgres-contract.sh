@@ -17,7 +17,7 @@ node scripts/ci-verify-knowledge-schema.js
 
 # admin-metrics-db reads the migrated schema, so it runs before the suites that reset it.
 for suite in admin-metrics-db integrity-db collaboration-db stripe-events-db security-events-db \
-             account-security-db db-role-db session-store-db; do
+             account-security-db db-role-db session-store-db app-sign-in-db; do
   echo "::group::npm run test:$suite"
   npm run --silent "test:$suite"
   echo "::endgroup::"

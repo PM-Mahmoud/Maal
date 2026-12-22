@@ -60,3 +60,22 @@ export async function fetchSecurityEvents(): Promise<{ events: SecurityEvent[]; 
   const j = await r.json();
   return { events: Array.isArray(j.events) ? j.events : [], retentionDays: Number(j.retentionDays) || 0 };
 }
+
+// iPhones signed in to the app (routes/app-sign-in-api.js). `enabled` is false
+// while the app's log-in is switched off, and the card stays hidden.
+export interface AppSignIn { id: string; name: string; signedInAt: string; lastUsedAt: string; current: boolean }
+
+export async function fetchAppSignIns(): Promise<{ enabled: boolean; devices: AppSignIn[] }> {
+  const r = await fetch("/api/v1/app-sign-ins", { credentials: "include", headers: { Accept: "application/json" } });
+  if (r.status === 401) handleUnauthenticated();
+  if (!r.ok) throw new SecurityError("Could not load your signed-in iPhones.", null, r.status);
+  const j = await r.json();
+  return { enabled: j.enabled === true, devices: Array.isArray(j.devices) ? j.devices : [] };
+}
+
+/** An iPhone that is already signed out counts as done. */
+export async function signOutIphone(id: string): Promise<void> {
+  const r = await fetch(`/api/v1/app-sign-ins/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "include", headers: { Accept: "application/json" } });
+  if (r.status === 401) handleUnauthenticated();
+  if (!r.ok && r.status !== 404) throw new SecurityError("Couldn’t sign that iPhone out. Please try again.", null, r.status);
+}

@@ -1,0 +1,28 @@
+<%
+  // Last step of logging in to the iPhone app (routes/app-sign-in.js). Locals:
+  // expired (the app's request is missing or too old), name, email.
+  const first = String(locals.name || '').trim().split(/\s+/)[0] || '';
+  const initials = String(locals.name || locals.email || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+%><%- include('partials/hm-auth-top', { title: 'Log in to the iPhone app' }) %>
+<% if (locals.expired) { %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <h1 class="ha-h1" id="ha-title">This log-in has expired</h1>
+        <p class="ha-sub">Close this page, open the HelloMaal app and tap Log in again.</p>
+      </div>
+    </section>
+<% } else { %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <h1 class="ha-h1" id="ha-title">Log in to the iPhone app?</h1>
+        <p class="ha-sub">The app will be able to see and change your HelloMaal account. Only continue if you just tapped Log in inside the app.</p>
+      </div>
+      <div class="ha-account">
+        <span class="ha-avatar" aria-hidden="true"><%= initials %></span>
+        <div><strong><%= locals.name || locals.email %></strong><% if (locals.name) { %><span><%= locals.email %></span><% } %></div>
+      </div>
+      <form method="POST" action="/login/iphone"><button type="submit" class="hs-btn hs-btn-primary">Continue<%= first ? ' as ' + first : '' %></button></form>
+      <form method="POST" action="/login/iphone"><input type="hidden" name="choice" value="switch"><button type="submit" class="hs-btn hs-btn-secondary">Use another account</button></form>
+    </section>
+<% } %>
+<%- include('partials/hm-auth-bottom', { scripts: [] }) %>
