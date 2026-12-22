@@ -6,6 +6,44 @@
 
 const pool = require('./pool');
 
+// Rows per multi-row statement. The columns travel as arrays, so this bounds
+// the size of one statement, not its parameter count.
+const UPSERT_CHUNK_ROWS = 1000;
+
+// A provider can send the same id twice in one import. One INSERT cannot update
+// the same row twice, so keep the last, across the whole import and not per chunk.
+function lastRowPerProviderId(transactions) {
+  return [...new Map(transactions.map((row) => [row.provider_id, row])).values()];
+}
+
+// Expects each provider_id at most once.
+async function upsertChunk(client, userId, chunk) {
+  const column = (name) => chunk.map((row) => row[name]);
+  // Ordered, so new rows get their ids in the order the provider sent them.
+  const { rows: saved } = await client.query(
+    `INSERT INTO transactions (user_id, basiq_id, description, amount, status, post_date)
+     SELECT $1, incoming.provider_id, incoming.description, incoming.amount, incoming.status, incoming.post_date
+       FROM UNNEST($2::text[], $3::text[], $4::numeric[], $5::text[], $6::date[]) WITH ORDINALITY
+         AS incoming(provider_id, description, amount, status, post_date, position)
+      ORDER BY incoming.position
+     ON CONFLICT (user_id, basiq_id) WHERE basiq_id IS NOT NULL DO UPDATE
+       SET description = EXCLUDED.description, amount = EXCLUDED.amount,
+           status = EXCLUDED.status, post_date = EXCLUDED.post_date
+     RETURNING id, basiq_id`,
+    [userId, column('provider_id'), column('description'), column('amount'), column('status'), column('post_date')]
+  );
+  const accountReferences = new Map(chunk.map((row) => [row.provider_id, row.account_reference]));
+  await client.query(
+    `INSERT INTO transaction_provider_details
+       (transaction_id, user_id, account_reference, observed_at)
+     SELECT detail.transaction_id, $1, detail.account_reference, NOW()
+       FROM UNNEST($2::bigint[], $3::text[]) AS detail(transaction_id, account_reference)
+     ON CONFLICT (transaction_id) DO UPDATE
+       SET account_reference = EXCLUDED.account_reference, observed_at = NOW()`,
+    [userId, saved.map((row) => row.id), saved.map((row) => accountReferences.get(row.basiq_id))]
+  );
+}
+
 function createStore(providerId) {
   const likePrefix = `${providerId}:%`;
 
@@ -47,26 +85,9 @@ function createStore(providerId) {
           WHERE user_id = $1 AND status = 'pending' AND basiq_id LIKE $2`,
         [userId, likePrefix]
       );
-      let saved = 0;
-      for (const transaction of transactions) {
-        const { rows } = await client.query(
-          `INSERT INTO transactions (user_id, basiq_id, description, amount, status, post_date)
-           VALUES ($1,$2,$3,$4,$5,$6)
-           ON CONFLICT (user_id, basiq_id) WHERE basiq_id IS NOT NULL DO UPDATE
-             SET description = EXCLUDED.description, amount = EXCLUDED.amount,
-                 status = EXCLUDED.status, post_date = EXCLUDED.post_date
-           RETURNING id`,
-          [userId, transaction.provider_id, transaction.description, transaction.amount, transaction.status, transaction.post_date]
-        );
-        await client.query(
-          `INSERT INTO transaction_provider_details
-             (transaction_id, user_id, account_reference, observed_at)
-           VALUES ($1,$2,$3,NOW())
-           ON CONFLICT (transaction_id) DO UPDATE
-             SET account_reference = EXCLUDED.account_reference, observed_at = NOW()`,
-          [rows[0].id, userId, transaction.account_reference]
-        );
-        saved++;
+      const rows = lastRowPerProviderId(transactions);
+      for (let start = 0; start < rows.length; start += UPSERT_CHUNK_ROWS) {
+        await upsertChunk(client, userId, rows.slice(start, start + UPSERT_CHUNK_ROWS));
       }
       let staleRemoved = 0;
       const accountReferences = (options.accountReferences || []).filter(Boolean);
@@ -85,7 +106,7 @@ function createStore(providerId) {
         staleRemoved = removed.rowCount;
       }
       await client.query('COMMIT');
-      return { saved, stale_removed: staleRemoved };
+      return { saved: transactions.length, stale_removed: staleRemoved };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
