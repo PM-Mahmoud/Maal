@@ -28,7 +28,7 @@ export function GoalsFootnote() {
   return (
     <MoreText className="gl-footnote"
       lead="Projected dates are estimates. This is general information for educational purposes only and does not consider your objectives, financial situation or needs.">
-      <p>Progress uses your linked accounts and the figures you enter. Dates assume you keep putting aside the same amount each month. Retirement and net worth goals use your account totals.</p>
+      <p>Progress uses your accounts and the figures you enter. Dates assume you keep putting aside the same amount each month. Retirement and net worth goals use your account totals.</p>
     </MoreText>
   );
 }

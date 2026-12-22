@@ -192,6 +192,8 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
   const spent = breakdown.reduce((a, r) => a + r.amount, 0);
   const upcoming = current ? upcomingThisMonth(extras.recurring, today) : 0;
   const usage = budgetUsage({ spent, budget, upcoming, includeUpcoming: current && includeUpcoming });
+  // The total only includes bills still to come when the member's setting says so.
+  const withUpcoming = current && includeUpcoming && upcoming > 0;
   const income = useMemo(() => averageMonthlyIncome(data.transactions, today, 3), [data.transactions, today]);
   const target = savingsTarget(income, budget);
   const split = useMemo(() => goalSplit(extras.goals, target.savings, today), [extras.goals, target.savings, today]);
@@ -234,7 +236,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
         ? `You went ${aud(usage.used - usage.budget)} over your ${aud(usage.budget)} budget in ${monthLabel(year, month)}.`
         : `You used ${used}% of your ${aud(usage.budget)} budget in ${monthLabel(year, month)}, leaving ${aud(usage.remaining)}.`;
     }
-    const start = `You have used ${used}% of your budget with ${pace?.elapsedPct ?? 0}% of the month gone.`;
+    const start = `${withUpcoming ? "Counting upcoming bills, you" : "You"} have used ${used}% of your budget with ${pace?.elapsedPct ?? 0}% of the month gone.`;
     const big = biggest && spent > 0 && -Number(biggest.amount) / spent >= 0.4
       ? ` ${String(biggest.merchant || biggest.description || "One payment")} on ${new Date(String(biggest.post_date).slice(0, 10) + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "long" })} makes up most of it,`
       : null;
@@ -290,7 +292,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
             <div className="bd-gauge-wrap bg-gauge">
               <Gauge pct={usage?.pct ?? 0} />
               <div className="bd-gauge-text">
-                <span className="bd-gauge-pct">Spent</span>
+                <span className="bd-gauge-pct" data-wrap={withUpcoming || undefined}>{withUpcoming ? "Spent and upcoming" : "Spent"}</span>
                 <span className="bd-gauge-amt mh-amount">{aud(usage?.used ?? spent)}</span>
                 <span className="bd-gauge-sub">of <span className="mh-amount">{aud(budget)}</span> budget</span>
               </div>
@@ -302,7 +304,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
               {target.savings > 0 && (
                 <div className="bg-goals">
                   <dt className="bg-goals-head">
-                    <span>Split across goals</span>
+                    <span>Suggested split</span>
                     <Link to="/app/goals" className="sp-link">Plan in Goals<ChevronRight aria-hidden /></Link>
                   </dt>
                   <dd className="bg-goals-body">

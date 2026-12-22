@@ -20,6 +20,8 @@
 .bg .bd-gauge-fill[data-over="true"] { stroke: var(--mh-bad); }
 .bg .bd-gauge-text { inset: 32% 0 auto; }
 .bg .bd-gauge-pct { font-size: 13px; }
+/* "Spent and upcoming" takes two lines so it stays clear of the arc. */
+.bg .bd-gauge-pct[data-wrap] { max-width: 80px; margin-top: -16px; line-height: 16px; }
 .bg .bd-gauge-amt { font: 400 32px/1.15 var(--mh-serif); color: var(--mh-ink); letter-spacing: -.01em; }
 .bg .bd-gauge-sub { font-size: 13px; }
 .bg-edit { align-self: center; margin-top: -8px; background: var(--mh-chip); }

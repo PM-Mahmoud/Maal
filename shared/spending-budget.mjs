@@ -23,7 +23,7 @@ export function monthsUntil(date, today = new Date()) {
 }
 
 /**
- * Split a monthly savings target across goals (Budget "Split across goals").
+ * Split a monthly savings target across goals (Budget "Suggested split").
  * Goals with a monthly amount set on the Goals page (Monthly plan) get exactly
  * that amount. Every other unfinished goal with a future target date needs
  * (target − saved) ÷ months left, rounded up to the next $10; when those
