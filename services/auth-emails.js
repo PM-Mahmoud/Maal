@@ -15,6 +15,8 @@ const BRAND = {
 const DISCLAIMER = 'HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.';
 const SAFETY = 'HelloMaal will never ask for your password or code by phone, text or email.';
 
+const SECURITY_REASON = 'You’re receiving this security email because of activity on your HelloMaal account.';
+
 function baseUrl() {
   return (process.env.BASE_URL || 'https://www.hellomaal.com').replace(/\/+$/, '');
 }
@@ -26,8 +28,10 @@ function esc(s) {
 const SERIF = "Lora,Georgia,'Times New Roman',serif";
 const SANS = "Inter,Helvetica,Arial,sans-serif";
 
-// blocks: { icon, heading, body, code?, codeNote?, button?: { label, url }, notes: [primary, ...] }
-function renderEmail({ preheader, icon, heading, body, code, codeNote, button, notes = [] }) {
+// blocks: { icon, heading, body, code?, codeNote?, detail?, button?: { label, url }, notes: [primary, ...] }
+// detail is ready-made table rows: its caller escapes anything it didn't write.
+// reason is the footer's "why you got this" line; unsubscribeUrl adds the link after it.
+function renderEmail({ preheader, icon, heading, body, code, codeNote, detail = '', button, notes = [], reason = SECURITY_REASON, unsubscribeUrl }) {
   const base = baseUrl();
   const img = (file) => `${base}/images/email/${file}`;
   const codeBlock = code ? `
@@ -72,6 +76,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
     .hm-card { background:#121A17 !important; border-color:#24302B !important; }
     .hm-muted { background:#19231F !important; border-color:#24302B !important; }
     .hm-rule { background:#24302B !important; }
+    .hm-line { border-color:#24302B !important; }
     .hm-ink { color:#F2F5F3 !important; }
     .hm-ink2 { color:#A9B5AF !important; }
     .hm-ink3 { color:#8A9791 !important; }
@@ -102,13 +107,13 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
           <tr><td style="padding:0 40px 20px;">
             <h1 class="hm-ink" style="margin:0 0 10px;font-family:${SERIF};font-size:30px;line-height:36px;font-weight:400;color:${BRAND.ink};">${esc(heading)}</h1>
             <p class="hm-ink2" style="margin:0;font-family:${SANS};font-size:17px;line-height:26px;color:${BRAND.ink2};">${esc(body)}</p>
-          </td></tr>${codeBlock}${buttonBlock}
+          </td></tr>${codeBlock}${detail}${buttonBlock}
           <tr><td style="padding:0 40px 20px;"><div class="hm-rule" style="height:1px;line-height:1px;font-size:1px;background:${BRAND.line};">&nbsp;</div></td></tr>${noteRows}
         </table>
       </td></tr>
       <tr><td align="center" style="padding:24px 0 40px;font-family:${SANS};">
         <p class="hm-ink2" style="margin:0 0 10px;font-size:13px;line-height:18px;color:${BRAND.ink2};">${footerLinks.join(' &nbsp;·&nbsp; ')}</p>
-        <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">You’re receiving this security email because of activity on your HelloMaal account.</p>
+        <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">${esc(reason)}${unsubscribeUrl ? ` <a href="${esc(unsubscribeUrl)}" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:underline;">Unsubscribe</a>` : ''}</p>
         <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">${esc(DISCLAIMER)}</p>
         <p class="hm-ink3" style="margin:0;font-size:12px;line-height:18px;color:${BRAND.ink3};">© ${new Date().getFullYear()} HelloMaal Pty Ltd · ABN to be confirmed</p>
       </td></tr>
@@ -120,7 +125,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
 }
 
 function textVersion(lines) {
-  return [...lines.filter(Boolean), '', SAFETY, '', DISCLAIMER].join('\n');
+  return [...lines.filter((l) => l != null), '', SAFETY, '', DISCLAIMER].join('\n');
 }
 
 function firstName(name) {
@@ -233,6 +238,6 @@ function twoFactorPasswordNoticeEmail() {
 }
 
 module.exports = {
-  renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, resetPasswordEmail,
+  BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, resetPasswordEmail,
   unlockAccountEmail, accountDeletedEmail, existingAccountEmail, notInvitedEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
 };

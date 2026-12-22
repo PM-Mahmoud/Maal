@@ -1,0 +1,38 @@
+<%
+  // Waitlist unsubscribe. Locals: state ('ask' | 'done' | 'invalid' | 'error')
+  // and token. Same shell as waitlist-confirm.ejs; the footer carries the
+  // mandatory disclaimer.
+  const wuTitle = { ask: 'Unsubscribe', done: 'Unsubscribed', invalid: 'Link not valid', error: 'Something went wrong' }[state];
+%><!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<%- include('partials/hm-head', { title: wuTitle + ' | HelloMaal', noindex: true }) %>
+</head>
+<body class="hm-site">
+  <%- include('partials/hm-nav', { current: 'waitlist' }) %>
+  <main class="hs-er">
+    <div class="hs-er-inner">
+      <% if (state === 'done') { %>
+        <span class="pp-tile ct-sent-tile"><%- include('partials/hm-icon', { name: 'check', size: 26 }) %></span>
+        <h1>You’re unsubscribed.</h1>
+        <p class="hs-er-lead">We won’t send you any more waitlist emails. If you change your mind, you can join the waitlist again.</p>
+        <div class="hs-er-actions"><a href="/" class="hs-btn hs-btn-primary">Back to HelloMaal</a></div>
+      <% } else if (state === 'invalid') { %>
+        <span class="pp-tile ct-sent-tile"><%- include('partials/hm-icon', { name: 'circle-alert', size: 26 }) %></span>
+        <h1>This link isn’t valid.</h1>
+        <p class="hs-er-lead">Open the unsubscribe link from one of our emails again, or email hello@hellomaal.com and we’ll take you off the list.</p>
+        <div class="hs-er-actions"><a href="mailto:hello@hellomaal.com?subject=Unsubscribe" class="hs-btn hs-btn-primary">Email us</a></div>
+      <% } else { %>
+        <span class="pp-tile ct-sent-tile"><%- include('partials/hm-icon', { name: state === 'error' ? 'circle-alert' : 'mail', size: 26 }) %></span>
+        <h1><%= state === 'error' ? 'That didn’t work.' : 'Unsubscribe from waitlist emails?' %></h1>
+        <p class="hs-er-lead"><%= state === 'error' ? 'We couldn’t unsubscribe you just now. Please try again.' : 'We’ll stop emailing you about the waitlist. If we’ve already invited you, your invite still works.' %></p>
+        <form method="post" action="/waitlist/unsubscribe" class="hs-er-actions">
+          <input type="hidden" name="token" value="<%= token %>">
+          <button type="submit" class="hs-btn hs-btn-primary"><%= state === 'error' ? 'Try again' : 'Unsubscribe' %></button>
+        </form>
+      <% } %>
+    </div>
+  </main>
+  <%- include('partials/hm-footer') %>
+</body>
+</html>
