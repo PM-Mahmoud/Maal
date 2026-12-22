@@ -124,6 +124,10 @@ body.adm .services li { display: flex; align-items: center; justify-content: spa
 body.adm .services small { display: block; color: var(--fg-muted); font-size: 13px; }
 body.adm .message { display: block; min-width: 260px; max-width: 60ch; white-space: pre-line; overflow-wrap: anywhere; }
 body.adm .search input { height: 40px; width: min(320px, 100%); padding: 0 12px; border: 1px solid #A3ABA6; border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; }
+body.adm .send-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
+body.adm .send-row label { display: grid; gap: 6px; font-size: 14px; }
+body.adm .send-row input { height: 40px; width: 200px; padding: 0 12px; border: 1px solid #A3ABA6; border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; }
+body.adm .card p.gap { margin: 12px 0 0; font-size: 14px; }
 body.adm [hidden] { display: none !important; }
 body.adm .note { font-size: 14px; color: var(--fg-muted); margin: 0 0 1.25rem; }
 body.adm .note strong { color: var(--fg); font-weight: 600; }

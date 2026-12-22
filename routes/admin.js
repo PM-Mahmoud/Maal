@@ -195,6 +195,7 @@ page('/admin/waitlist', async (req) => {
     ${tab('All', null)}${tab('Waiting', 'pending')}${tab('Invited', 'invited')}${tab('Joined', 'joined')}
     ${source ? `<span class="muted">source: ${esc(source)} · <a class="muted" href="/admin/waitlist${qs({ status })}">clear</a></span>` : ''}
     <span class="spacer"></span>
+    <a class="btn ghost" href="/admin/waitlist/emails">Email the waitlist</a>
     <a class="btn ghost" href="/admin/waitlist.csv${qs({ status, source })}">Export CSV</a>
     <form id="invite-form" method="POST" action="/admin/waitlist/invite">
       <button class="btn" type="submit">Invite selected</button>
@@ -230,6 +231,78 @@ router.post('/admin/waitlist/invite', requireAdmin, async (req, res) => {
     catch (e) { failed++; console.error('[admin] Invite email failed:', safeError(e)); }
   }
   res.redirect(`/admin/waitlist?status=invited&invited=${invited.length}&failed=${failed}`);
+});
+
+// ─── Emails to the whole waitlist ───────────────────────────────────────────
+// Preview, test, then send. The sending itself is services/waitlist-campaigns.js.
+const campaigns = require('../services/waitlist-campaigns');
+const waitlistSends = require('../db/waitlist-sends');
+const EMAILS_PATH = '/admin/waitlist/emails';
+const testAddress = (req) => req.adminAccessEmail || String(process.env.ADMIN_EMAILS || '').split(',')[0].trim();
+const EMAIL_FLASH = {
+  tested: 'Test sent. Check your inbox.',
+  test_failed: 'The test didn’t send. Check that email is set up on this server.',
+  busy: 'A send is already under way.',
+  count: 'Nothing was sent. Type a number from 1 up to the number of people still to email.',
+  blocked: 'Nothing was sent. That email can’t go out yet.',
+};
+
+page(EMAILS_PATH, async (req) => {
+  const run = campaigns.current();
+  if (run?.running) req.res.set('Refresh', `5; url=${EMAILS_PATH}`);
+  const list = await Promise.all(Object.entries(campaigns.CAMPAIGNS).map(async ([id, c]) => ({
+    id, title: c.title, who: c.who, subject: c.build({ unsubscribeUrl: '' }).subject, blocked: c.blocked(),
+    counts: await waitlistSends.counts(id), run: run?.id === id ? run : null,
+  })));
+  const flash = Object.hasOwn(EMAIL_FLASH, String(req.query.result)) ? EMAIL_FLASH[req.query.result] : '';
+  return {
+    title: 'Email the waitlist',
+    intro: 'Each person gets each email once, and only if they confirmed their address and haven’t unsubscribed. Nothing sends until you type a number and press Send.',
+    body: pages.waitlistEmails(list, { flash, path: EMAILS_PATH, testTo: testAddress(req), busy: Boolean(run?.running) }),
+  };
+});
+
+const withCampaign = (req, res, next) => (campaigns.campaign(req.params.id) ? next() : res.status(404).send('Not found'));
+const backToEmails = (res, result) => res.redirect(EMAILS_PATH + (result ? `?result=${result}` : ''));
+
+// The email exactly as it is sent. Its images may be on the public site's address.
+router.get(`${EMAILS_PATH}/:id/preview`, requireAdmin, withCampaign, (req, res) => {
+  const { html } = campaigns.sample(req.params.id);
+  const images = new URL(process.env.BASE_URL || 'https://www.hellomaal.com').origin;
+  res.set('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' ${images}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+  res.send(html);
+});
+
+router.post(`${EMAILS_PATH}/stop`, requireAdmin, (_req, res) => {
+  campaigns.stop();
+  backToEmails(res);
+});
+
+router.post(`${EMAILS_PATH}/:id/test`, requireAdmin, withCampaign, async (req, res) => {
+  const to = testAddress(req);
+  try {
+    if (!to) throw new Error('No admin address');
+    await campaigns.sendTest(req.params.id, to);
+  } catch (e) {
+    console.error('[admin] Test waitlist email failed:', safeError(e));
+    return backToEmails(res, 'test_failed');
+  }
+  audit(req, 'admin_waitlist_email_tested');
+  return backToEmails(res, 'tested');
+});
+
+router.post(`${EMAILS_PATH}/:id/send`, requireAdmin, withCampaign, async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (campaigns.campaign(id).blocked()) return backToEmails(res, 'blocked');
+    const typed = String(req.body.count || '').trim();
+    const { waiting } = await waitlistSends.counts(id);
+    if (!/^[1-9]\d{0,6}$/.test(typed) || Number(typed) > waiting) return backToEmails(res, 'count');
+    const { started } = await campaigns.start(id, Number(typed));
+    if (!started) return backToEmails(res, 'busy');
+    audit(req, 'admin_waitlist_emailed');
+    return backToEmails(res);
+  } catch (err) { return next(err); }
 });
 
 // Signs out of Cloudflare Access too, when it is in front.
