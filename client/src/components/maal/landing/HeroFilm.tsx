@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { HOME_SAMPLE } from "../../../../../shared/home-sample.mjs";
 
 /**
  * The homepage film. It starts by itself, muted, once half of it is on screen,
@@ -61,7 +62,7 @@ export function HeroFilm() {
       </div>
       <figcaption className="hs-sr-only">
         The film has music and no speech. Cash of $43,210, super of $79,228, investments of $80,082 and a HECS-HELP debt
-        of $18,200 add up to a net worth of $184,320. The HelloMaal Score fills to 72 out of 100. The question “How fast
+        of $18,200 add up to a net worth of $184,320. The HelloMaal Score fills to {HOME_SAMPLE.score.total} out of 100. The question “How fast
         can I clear my HECS?” is answered: in about 5 years, or about 3 with an extra $200 a month.
       </figcaption>
     </figure>
