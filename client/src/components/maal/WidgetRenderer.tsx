@@ -73,7 +73,7 @@ export function StatCards({ data }: { data: any }) {
   return (
     <div className="grid grid-cols-3 gap-3">
       {cards.map((c, i) => (
-        <div key={i} className="rounded-[10px] border border-border bg-background p-3">
+        <div key={i} className="rounded-[var(--mh-radius-tile)] border border-border bg-background p-3">
           <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
           <p className="text-[16px] font-bold tracking-display tabular-nums mt-0.5 mh-amount">{c.value}</p>
         </div>

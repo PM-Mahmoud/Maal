@@ -38,7 +38,7 @@ export function LogoutRow({ className = "", onBeforeLogout }: { className?: stri
         type="button"
         onClick={() => { onBeforeLogout?.(); void logout(); }}
         disabled={pending}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-[10px] border border-[var(--mh-line)] bg-[var(--mh-card)] px-4 py-3.5 text-[15px] text-[var(--mh-bad)] hover:bg-[var(--mh-hover)] disabled:cursor-wait disabled:opacity-60"
+        className="flex w-full cursor-pointer items-center gap-3 rounded-[var(--mh-radius-tile)] border border-[var(--mh-line)] bg-[var(--mh-card)] px-4 py-3.5 text-[15px] text-[var(--mh-bad)] hover:bg-[var(--mh-hover)] disabled:cursor-wait disabled:opacity-60"
       >
         <LogOut aria-hidden className="size-[18px] shrink-0" />
         <span className="flex-1 text-left">{pending ? "Logging out…" : "Log out"}</span>
@@ -60,7 +60,7 @@ export function LogoutIconButton() {
       disabled={pending}
       aria-label={label}
       title={label}
-      className={`grid size-7 place-items-center rounded-[10px] hover:bg-[var(--mh-chip)] ${error ? "text-[var(--mh-bad)]" : "text-[var(--mh-muted)] hover:text-[var(--mh-bad)]"}`}
+      className={`grid size-7 place-items-center rounded-full hover:bg-[var(--mh-chip)] ${error ? "text-[var(--mh-bad)]" : "text-[var(--mh-muted)] hover:text-[var(--mh-bad)]"}`}
     >
       <LogOut className="size-3.5" aria-hidden />
     </button>

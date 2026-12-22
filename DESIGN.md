@@ -2,7 +2,7 @@
 
 The visual rules for every HelloMaal surface, written for coding agents and anyone building a screen. They describe the signed-off Figma file **HelloMaal · Unified design** (https://www.figma.com/design/BnjvVDFRHIi4nplmylslx3). Page 01 Foundations holds the variables, text styles, effect styles and base components.
 
-**Source of truth.** Figma decides the look. The code is still on the previous theme (black buttons, teal badges, 21px cards, round pills), so for new or changed screens follow this file, not the nearest old screen. Section 10 maps each Figma token to the CSS variable that has to be re-pointed. If this file and Figma disagree, Figma wins and this file needs fixing.
+**Source of truth.** For the signed-in app, this file and `client/src/glass.css` decide the look: Mahmoud approved the refined liquid glass look on 22 December 2026, and Figma still shows the version before it (10px corners, underline tabs, solid top bar). Take layout, content, colours and type from Figma, and take corners, header, controls and glass from here. The public site and sign-up pages keep the earlier look (10px buttons, solid Forest hero) until they are redesigned; rules that differ there say "public site".
 
 | What | Where |
 |---|---|
@@ -10,6 +10,8 @@ The visual rules for every HelloMaal surface, written for coding agents and anyo
 | App shell components (sidebar, top bar, tabs, Ask bar) | Figma page 18 App shell (node `93:30`) |
 | App light tokens (`--mh-*`), shell, cards, buttons | `client/src/components/maal/home/home.css` |
 | Standalone page frame (`.mp-*`) | `client/src/components/maal/page/page.css` |
+| Corners, control fills, glass, shared segmented control, side panels, notices | `client/src/glass.css` |
+| Glass bar, floating header, notices (components) | `client/src/components/maal/app/GlassBar.tsx`, `PageTop.tsx`, `Notice.tsx` |
 | Dark palette and dark re-points | `client/src/theme-dark.css` |
 | Public site chrome (floating nav, mobile menu, footer, `--hs-*` tokens) | `client/src/components/maal/site/` |
 | Homepage sections and app card previews | `client/src/components/maal/landing/` |
@@ -20,13 +22,13 @@ The visual rules for every HelloMaal surface, written for coding agents and anyo
 
 ## 1. Visual theme
 
-Classy, not glossy. A calm editorial base: warm off-white page, white cards with a hairline, Lora headings and figures, Inter for everything else, and matte ink-green primary buttons. Colour comes from one restrained green family (ink, jade and sage). Category colours are kept for data. Public heroes sit on a dark Forest gradient with a faint engraved banknote pattern. Liquid glass is used sparingly, only on things that float above content. Nothing glows, and nothing is shiny.
+Classy, not glossy. A calm editorial base: warm off-white page, white cards with a hairline, Lora headings and figures, Inter for everything else, and matte ink-green primary buttons. Colour comes from one restrained green family (ink, jade and sage). Category colours are kept for data. Public heroes sit on a dark Forest gradient with a faint engraved banknote pattern. Liquid glass is used on the few things that float above content or are being touched. Nothing glows.
 
 Three rules hold the system together:
 
-1. Everything you can tap is 10px square-ish: buttons, inputs, chips, badges, tabs and icon buttons. Only cards, dialogs and floating bars are rounder.
-2. Selection is shown with a sage tint and an ink rule or outline, never with a bright fill or a pill.
-3. Cards, buttons and backgrounds are always solid. Only floating layers are glass.
+1. In the app, everything you tap is a pill or a circle, text fields are 14px, cards are 16px and floating panels are 20 to 24px. The public site keeps 10px controls.
+2. Selection is shown with a sage fill (tabs, nav), a raised white segment (segmented controls) or a sage tint with an ink outline (tiles), never with a bright fill.
+3. The page, cards and resting buttons are solid. Only what floats, or is being dragged, is glass.
 
 ## 2. Colour palette
 
@@ -80,10 +82,12 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 | `chart/area top` → `chart/area bottom` | ink 12% → 0% | `#F2F5F3` 14% → 0% | Vertical gradient under line charts |
 | `bg/heat 1–4` | `#E6ECE7` `#CFDAD2` `#9FB3A6` `#5F7A6A` | `#26332D` `#33443B` `#4D6657` `#79A08A` | Spending calendar heat levels |
 | `text/on heat strong` | `#FFFFFF` | `#0F1613` | Text on heat level 4 |
-| `bg/glass` | white 90% | `#121A17` 84% | Floating bars |
-| `bg/glass elevated` | white 96% | `#1F2A26` 95% | Glass menus, sheets, ⌘/ palette, chart read-outs |
-| `bg/glass inverse` | `#192C26` 86% | `#F2F5F3` 90% | Toasts |
-| `border/glass` | white 90% | white 12% | 1px hairline on glass |
+| `--mh-soft` | `#E6ECE7` | `#26332D` | Secondary buttons |
+| `--mh-tab-on` | `#DCE4DE` | `#3A4C43` | Chosen tab on a glass bar |
+| `--mh-glass-bar` | white 74% → 62% | ink 70% | Header capsules, Ask bar, phone tab bar |
+| `--mh-glass-menu` | white 82% → 74% | 84% | Menus, popovers, notices |
+| `--mh-glass-panel` | white 90% → 86% | 92% | Side panels, sheets, dialogs |
+| `--mh-scrim` | ink 20% | black 50% | Behind panels and dialogs |
 
 **Sage primitives:** `sage/50` `#F4F6F4`, `sage/100` `#EEF2EF`, `sage/200` `#E6ECE7`, `sage/300` `#DCE4DE`, `sage/900` `#26332D`. **Jade:** `jade/700` `#07583F`, `jade/600` `#0B6B4C`, `jade/400` `#3FA57A`, `jade/300` `#7FD49B`. **Ink:** `ink/950` `#0F1A16`, `ink/900` `#192C26`. **Forest:** `forest/950` `#0E1B16`, `forest/800` `#12382C`, `forest/600` `#1C5A43`. The old lime tint is gone; do not bring back `#C3E7A6` except inside the logo.
 
@@ -111,7 +115,7 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 | Legal/Disclaimer | Inter Regular | 12/18 | +0.1% | Disclaimer and fine print |
 
 - Big money figures are Lora Medium with `font-variant-numeric: tabular-nums`. Cents are set smaller than dollars. Every money figure uses tabular numbers.
-- The change next to a hero figure is plain text in `text/positive` or `text/negative`, not a coloured pill. Tables may use a tinted change pill (7% tint, 10px radius).
+- The change next to a hero figure is plain text in `text/positive` or `text/negative`, not a coloured pill. Tables may use a tinted change pill (7% tint).
 - Lora headings are regular weight, never bold. Set the font and weight explicitly, because the base `h1` to `h4` rule in `globals.css` still applies the legacy font at weight 800.
 - On redesigned surfaces do not use Tailwind's `bg-primary`, `text-primary` or `font-display`, Space Grotesk, Bricolage Grotesque or the old orange `--primary`.
 
@@ -121,23 +125,23 @@ Figma node IDs are given so you can inspect the source.
 
 | Component | Rules |
 |---|---|
-| **Button** (`2:72`) | 10px radius. Large 52px, Medium 44px high. Primary: `action/primary` fill, `text/on-primary` label, matte. Secondary: `action/secondary` fill. Ghost: text only. One primary per view where possible. Light and Glass variants are for the Forest hero only |
-| **Icon button** | 44px target, 10px radius, `bg/muted`, 20px lucide icon |
-| **Input** (`3:30`) | 52px high, 10px radius, `border/strong` 1px, label **above** the field (never placeholder-only), hint below. Focus: 2px `border/focus` ring. Errors are validated inline as you go, with the message in `text/negative` |
-| **Chip, segmented control** (`3:35`, `3:36`) | 10px radius. Segments inside a segmented control use 8px (nested radius). Selected = `bg/card` segment on a `bg/muted` track |
-| **Section tabs** (`93:237`) | Underline tabs. Container has a 1px `border/default` bottom rule. Active: `text/primary`, Body/M Strong, 2px ink bottom rule. Inactive: `text/secondary`. Solid `bg/page` at rest; glass when stuck on scroll |
-| **Sidebar** (`93:31`) | 256px, four groups separated by dividers, no group labels. Active item: `bg/muted` fill, 3px ink left rule, `text/primary` Body/M Strong. 10px item radius. The app-wide Beta badge sits beside the logo |
-| **Top bar** (`93:207`) | Page title left; privacy eye, gift, avatar, +, sparkles (HelloMaal AI), gear right. Solid `bg/page` at rest; glass when stuck on scroll |
-| **Privacy button** (`763:11196`) | In the desktop and mobile top bars on every page. Off: eye icon on `bg/card`. On: eye-off icon on `bg/muted`. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
-| **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px, 10px radius, glass, placeholder in `text/secondary` |
-| **Bottom tab bar** (`93:238`) | Mobile only. Floating glass bar inset 12px, 20px radius, five tabs ending in More (which opens every other area). Active label and icon in ink |
+| **Button** (`2:72`) | Pill (`--mh-radius-control`). Large 52px, Medium 44px high. Primary: `action/primary` fill, `text/on-primary` label, matte. Secondary: sage `--mh-soft` fill, no border. Ghost: text only. One primary per view where possible. The Forest card in the app has one glass button. Public site: 10px radius |
+| **Icon button** | 44px target, circle, 20px lucide icon, flat until hover. Pressed state fills `bg/brand-tint` |
+| **Input** (`3:30`) | 52px high, 14px radius (`--mh-radius-field`), `border/strong` 1px, label **above** the field (never placeholder-only), hint below. Focus: the 1px border turns ink; no ring and no glow. Search boxes are pills. Errors are validated inline as you go, with the message in `text/negative` |
+| **Chip, segmented control** (`3:35`, `3:36`) | Pills. The chosen segment is a raised `--mh-thumb` pill on a `bg/muted` track, and it slides to the new choice. The look is shared in `glass.css`: add a new control's class to that list instead of styling it again |
+| **Section tabs** (`93:237`) | A glass capsule under the page title. Chosen tab: `--mh-tab-on` pill, Body/M Strong. The title scrolls away and the capsule sticks 12px from the top. On phones it sits under the title, scrolls sideways and brings the chosen tab into view |
+| **Sidebar** (`93:31`) | 256px, solid, four groups separated by dividers, no group labels. Active item: `--mh-soft` pill, `text/primary` Body/M Strong. The app-wide Beta badge sits beside the logo |
+| **Header** (`93:207`) | Page title in Lora, then two capsules: section tabs left, actions right (privacy eye, gift, +, sparkles for HelloMaal AI, gear, avatar last). The page scrolls under the capsules; there is no full-width bar. Phones show the logo and a short action capsule. Render it with `PageTop`; pages never draw their own |
+| **Privacy button** (`763:11196`) | In the action capsule on every page, desktop and mobile. Off: eye icon. On: eye-off icon on `bg/brand-tint`. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
+| **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px glass pill, placeholder in `text/secondary` |
+| **Bottom tab bar** (`93:238`) | Mobile only. Floating glass pill inset 12px, five tabs ending in More (which opens every other area). The chosen tab has a sage fill |
 | **Card** (`3:43`) | `bg/card`, 1px `border/default`, `Elevation/Card` soft lift in light mode, padding 20px (16px on phones). App cards 16px radius; public marketing cards 20px. Header row on `bg/muted` where a card has one |
-| **Small card in a card** | 12px radius. Small cards inside the same main card share one size (for example the HelloMaal Score tiles are 108px high) |
+| **Small card in a card** | 14px radius. Small cards inside the same main card share one size (for example the HelloMaal Score tiles are 108px high) |
 | **Selected tile** | `bg/brand-tint` with a 1.5px ink outline. The HelloMaal Score tile always has the 1.5px outline |
 | **Highlight card** (`3:47`) | At most one per screen, for the single most important item |
-| **Dialog, drawer, sheet, menu** | `bg/elevated` (glass elevated where listed in section 6). Dialogs 16px radius, sheets 16px top corners, menus 10px |
-| **Toast** | `bg/glass inverse`, 10px radius, inverse text |
-| **Badge** (`747:287`) | 10px radius, 26px high, `bg/brand-tint` fill, `text/primary`, `border/strong`. See feature labels below |
+| **Dialog, drawer, sheet, menu** | Dialogs and side panels are `--mh-glass-panel`, 24px radius. From 768px a side panel floats 12px in from the screen edges; on phones it is a sheet. Menus are `--mh-glass-menu`, 20px radius, with 14px rows. Cards and fields inside stay solid |
+| **Notice** | `--mh-glass-menu`, 20px radius, at the **top right of the screen** (16px in), above everything. The close button is at the notice's top right. Use `toast()` from sonner, or `NoticeSpot` with `Notice` from `app/Notice.tsx`; never place one by hand |
+| **Badge** (`747:287`) | Pill, 26px high, `bg/brand-tint` fill, `text/primary`, `border/strong`. See feature labels below |
 | **Disclaimer** (`3:51`) | Mandatory on every page, including flows and dialogs that fill the screen. Never edit the wording |
 | **Amount** | Put `.mh-amount` on every money figure so privacy mode hides it |
 
@@ -154,44 +158,46 @@ Figma node IDs are given so you can inspect the source.
 ## 5. Layout, spacing and radius
 
 - **Spacing scale (4px grid):** 4, 8, 12, 16, 24, 32, 48, 64, 96 (`space/*`). 20px is also used for card padding and the gap between cards. New values stay on the 4px grid.
-- **Shell:** desktop has the 256px left sidebar, a 76px top bar and content left-aligned at the gutter (`--mh-gutter`, 16px on phones up to 40px; content capped by `--mh-max`). Mobile has a 64px top bar, content padded 16px, and the floating bottom tab bar. Frames are designed at 1440px and 390px.
-- **Radius scale:**
+- **Shell:** desktop has the 256px left sidebar, the floating header and content left-aligned at the gutter (`--mh-gutter`, 16px on phones up to 40px; content capped by `--mh-max`). Mobile has a 64px top bar, content padded 16px, and the floating bottom tab bar. Frames are designed at 1440px and 390px.
+- **Radius scale (app, `glass.css`):**
 
-| Radius | Use |
-|---|---|
-| 10px (`radius/button`) | Buttons, inputs, chips, segmented controls, badges, Soon and Trial pills, tab items, icon buttons, sidebar items, Ask bar, "Try:" example chips, menus, toasts |
-| 8px | Segments and buttons nested inside a 10px control |
-| 12px | Small cards inside a main card |
-| 16px | App cards, dialogs, sheets, the public floating nav |
-| 20px | Public marketing cards, the mobile bottom tab bar |
-| Full round | Avatars and progress bar ends only |
+| Token | Radius | Use |
+|---|---|---|
+| `--mh-radius-control`, `--mh-radius-nested` | full | Buttons, icon buttons, chips, segmented controls and their segments, badges, tabs, nav items, Ask bar |
+| `--mh-radius-field` | 14px | Text fields, selects, text areas |
+| `--mh-radius-sm` | 14px | Small cards inside a main card |
+| `--mh-radius-tile` | 12px | Icon tiles, logo tiles |
+| `--mh-radius-item` | 14px | Rows in a menu or list |
+| `--mh-radius` | 16px | App cards |
+| `--mh-radius-menu` | 20px | Menus, popovers, notices |
+| `--mh-radius-panel` | 24px | Side panels, sheets, dialogs, the AI message box |
 
-- **Nested radius:** an element inside a rounded container uses the outer radius minus the gap between them, with 8px as the floor. That is why a 16px card holds 12px tiles and 10px controls hold 8px segments.
-- **No pills.** Nothing interactive is fully rounded, including badges, status labels, category labels and filter chips.
+- Calendar day cells and market tiles are 10px, and checkboxes and chart bars keep their small corners. The public site keeps 10px controls, a 16px nav and 20px marketing cards.
+- Use the tokens, never a number, so the shape can change in one place.
 - **Navigation** areas (Track, Services, Calculators, Account) are defined in `nav/sections.ts`. Spending sub-pages use the non-nested `app.spending_.<page>.tsx` route convention. Navigation never links to the page you are on.
 
 ## 6. Depth, glass and pattern
 
-**Light mode.** Surfaces separate with the hairline border plus the very soft `Elevation/Card` lift (0 1 2 at 4% and 0 8 24 −4 at 5%, ink). Floating layers use `Elevation/Floating` (0 12 32 −8 at 8%).
+**Light mode.** Surfaces separate with the hairline border plus the very soft `Elevation/Card` lift (0 1 2 at 4% and 0 8 24 −4 at 5%, ink). Floating layers carry their own lift in the glass tokens.
 
-**Dark mode.** Elevation is shown by getting lighter, one step per level: page `#0B110F` → card `#121A17` → muted `#19231F` → elevated `#1F2A26`. Every pop-up (dialog, drawer, sheet, menu, popover, modal) uses `bg/elevated`, never `bg/card`, so it is lighter than what is behind it. Never use a shadow to lift a dark surface, and never put a surface darker than the one beneath it.
+**Dark mode.** Elevation is shown by getting lighter, one step per level: page `#0B110F` → card `#121A17` → muted `#19231F` → elevated `#1F2A26`. Every pop-up (dialog, drawer, sheet, menu, popover, modal) uses its glass token (or `bg/elevated` where it is solid), never `bg/card`, so it is lighter than what is behind it. Never put a surface darker than the one beneath it.
 
-**Liquid glass** (rules board `763:287` on Foundations). Glass is `bg/glass` (or the elevated or inverse variant), a 20px background blur, a 1px `border/glass` hairline and the `Material/Liquid glass` shadow (0 8 28 at 12%). One recipe everywhere: no extra glows, gradients or sheen. Use it only on things that float above scrolling content:
+**Liquid glass.** One material in three strengths, set in `glass.css`. Each has a fill, a backdrop filter and an edge: `--mh-glass-bar*`, `--mh-glass-menu*` and `--mh-glass-panel*`. The larger the surface and the more text on it, the more solid it is. Use it only on things that float or are being touched:
 
-- the public floating nav
-- the Ask HelloMaal bar
-- the mobile bottom tab bar
-- the desktop top bar and sticky section tabs, **only once stuck on scroll** (solid `bg/page` at rest)
-- menus, sheets, the ⌘/ quick-ask palette and the chart hover read-out (`bg/glass elevated`)
-- toasts (`bg/glass inverse`)
-- floating action bars (transaction selection, Zakat total, Forecast compare) and the sticky Join or Continue bar on mobile checkout and paywall
-- the public mobile menu (dark glass, `#121A17` at 82%, white 12% hairline)
+- **Bar:** the header's two capsules, the Ask HelloMaal bar, the phone action capsule and tab bar, floating action bars (transaction selection, Zakat total, Forecast compare). Wrap them in `GlassBar`. In Chrome and Edge the rim also bends what passes behind it; Safari and Firefox show the same bar without the bend.
+- **Menu:** menus, popovers, notices and the ⌘/ quick-ask palette.
+- **Panel:** side panels, sheets and dialogs.
+- **Chart tracker:** the small bead on the line while a finger or pointer is on the chart.
+- **One button** on the green Forest card.
 
-Cards, buttons, inputs, dialog content areas and page or Forest backgrounds are **never** glass. There is no reduced-transparency fallback, so the glass itself must pass:
+The page, cards, resting buttons, inputs, tables and the sidebar are **never** glass, and never put glass inside glass. The public site's floating nav and mobile menu keep the earlier recipe (`--hs-*`: 20px blur, white hairline).
 
-- Text on glass uses `text/primary`, `text/secondary` or `text/accent` only. Never `text/tertiary` or raw greys: tertiary fails AA on glass.
-- Measure contrast against the glass composited over solid `text/primary` (light) or solid `#F2F5F3` (dark). If it passes there, it passes over anything. Worst cases: light glass 12.2:1 primary and 4.6:1 secondary; dark glass 10.1:1 and 5.3:1.
-- Icons and the active-tab rule on glass need 3:1.
+It is plain CSS `backdrop-filter`. The "Liquid Glass UI" kit is not used: its bars redraw a picture of the page on every scroll step, which was slow in testing, and it adds about 156 KB to the download.
+
+There is no reduced-transparency fallback, so the glass itself must pass:
+
+- Text on glass uses `text/primary`, `text/secondary` or `text/accent` only, never `text/tertiary`.
+- Measure contrast with the busiest thing the page can scroll behind it (Forest cards, photos and charts), in light and dark: 4.5:1 for text, 3:1 for icons.
 
 **Forest background** (`15:213`). A dark gradient, `#0E1B16` → `#12382C` → `#1C5A43`, that stays dark in both modes so white text reads. Use it for public heroes, the sign-up side panel and Forest promo cards only.
 
@@ -200,7 +206,7 @@ Cards, buttons, inputs, dialog content areas and page or Forest backgrounds are 
 ## 7. Charts
 
 - **Line charts:** a 2px `text/accent` line with a vertical `chart/area top` → `chart/area bottom` gradient underneath, and an accent dot on the end point. No chart junk, light gridlines in `border/default` at most.
-- **Hover read-out:** a glass tooltip with the date and value, and a thin scrubber line.
+- **Tracker:** a 20px glass bead on the line and a thin vertical line. The date and value sit in a small label **below** the plot, so nothing covers the graph (`ChartBead` and `ChartTip` in `home/ChartTip.tsx`).
 - **Spending calendar:** day cells use heat levels by amount spent: `bg/heat 1` under $50, `2` from $50, `3` from $150, `4` from $500 (with `text/on heat strong`).
 - **Category charts** (donuts, category tiles, treemaps, account-type squares) use the category colours. Everything else is monochrome accent.
 - **Gauges, progress and score bars:** `text/accent` on a `bg/muted` track.
@@ -224,12 +230,12 @@ Cards, buttons, inputs, dialog content areas and page or Forest backgrounds are 
 
 | Speed | Duration | Use |
 |---|---|---|
-| Fast | 0.15s | Hover, press, toggles, tooltips, and exits of menus and toasts |
-| Base | 0.2s | Menus and popovers opening, tab underline, toasts in, top bar turning glass on scroll, privacy blur |
+| Fast | 0.15s | Hover, press, toggles, tooltips, and exits of menus and notices |
+| Base | 0.2s | Menus and popovers opening, chosen tab or segment sliding, notices in, privacy blur |
 | Max | 0.3s | Sheets, drawers and dialogs. Nothing runs longer |
 
 - Enter with ease-out `cubic-bezier(0.2, 0, 0, 1)`; leave with ease-in `cubic-bezier(0.4, 0, 1, 1)`, one step faster than the entrance.
-- Menus and toasts travel 8px or less; sheets and drawers slide from their own edge. Prefer fades over movement.
+- Menus and notices travel 8px or less; sheets and drawers slide from their own edge. Prefer fades over movement.
 - No looping or decorative motion. The skeleton shimmer runs only while data loads. Charts appear without drawing in.
 - `prefers-reduced-motion: reduce` makes everything change instantly: no slides, scaling, parallax, shimmer or smooth scrolling, and the privacy blur switches without a fade.
 
@@ -238,7 +244,7 @@ Cards, buttons, inputs, dialog content areas and page or Forest backgrounds are 
 Do:
 
 - Keep chrome in ink, sage and white; spend colour on data.
-- Keep focus visible: a 2px `border/focus` outline with a 2px offset.
+- Keep focus visible on buttons, links and other controls: a 2px `border/focus` outline with a 2px offset. Text fields show an ink border instead.
 - Make every interactive target at least 44 by 44px, and put labels above form fields.
 - Run a contrast check on every new screen in light and dark, including text on glass and on `bg/brand-tint`.
 - Write Australian English with Australian context: AUD, ATO, super, DD/MM/YYYY.
@@ -249,17 +255,18 @@ Don't:
 
 - Don't name partners, data or AI providers, or reference apps anywhere. The repository is public.
 - Don't use pure black, bright green, teal, orange or the old lime tint for chrome.
-- Don't use pills or fully rounded controls.
-- Don't use glass on cards, buttons, inputs or backgrounds.
+- Don't use glass on the page, cards, resting buttons, inputs or the sidebar.
+- Don't hard-code a corner size or a glass recipe in a feature file; use the tokens.
+- Don't place a notice anywhere but the top right of the screen.
 - Don't add glows, glossy gradients or sparkle decoration. The Forest gradient and guilloché are the only decorative surfaces.
 - Don't put a pop-up on `bg/card` in dark mode.
 - Don't recommend new interest-bearing products in copy. Partner products are display and link-out only.
 - Don't write "Australian-built" or similar slogans.
 - Don't commit reference screenshots.
 
-## 10. Code migration map
+## 10. Figma to code map
 
-The CSS still holds the previous theme. When a screen moves to this design, re-point the existing variables in `home.css` and `theme-dark.css` rather than inventing new names, and add the missing ones.
+Use these variables rather than inventing new names. Colours live in `home.css` and `theme-dark.css`; corners and glass live in `glass.css`.
 
 | Figma token | Current CSS variable | Light → new value |
 |---|---|---|
@@ -277,8 +284,9 @@ The CSS still holds the previous theme. When a screen moves to this design, re-p
 | `text/negative` | `--mh-bad` | `#C2412D` |
 | `text/accent` | `--mh-chart`, `--mh-spark` | `#07583F` (no separate AI colour) |
 | `chart/area top` | `--mh-chart-fill` | ink at 12% |
-| `radius/button` | `--mh-radius` and hard-coded 8px and 999px | 10px |
-| `bg/elevated`, `bg/glass*`, `border/glass`, `bg/heat 1–4`, `border/focus`, `status/warning` | none yet | add as `--mh-elevated`, `--mh-glass`, `--mh-glass-elevated`, `--mh-glass-inverse`, `--mh-glass-line`, `--mh-heat-1` to `--mh-heat-4`, `--mh-focus`, `--mh-warn` |
+| `radius/button` | `--mh-radius-control` | full (Figma still shows 10px) |
+| `bg/glass*`, `border/glass` | `--mh-glass-bar*`, `--mh-glass-menu*`, `--mh-glass-panel*` | see section 6 |
+| `bg/elevated`, `bg/heat 1–4`, `border/focus`, `status/warning` | `--mh-elevated`, `--mh-heat-1` to `--mh-heat-4`, `--mh-focus`, `--mh-warn` | |
 
 Dark values come from the Dark column in section 2. Landing pages (`--v2-*`) follow the same mapping, with `--v2-accent` becoming `text/accent`.
 
@@ -286,7 +294,7 @@ Dark values come from the Dark column in section 2. Landing pages (`--v2-*`) fol
 
 When asked to build or change a screen:
 
-1. Read this file, then find the screen in Figma (page list in the file) and the nearest existing page in `client/src/components/maal/`. Copy the code structure, take the look from Figma.
+1. Read this file, then find the screen in Figma (page list in the file) and the nearest existing page in `client/src/components/maal/`. Copy the code structure and the shared controls; take content and layout from Figma.
 2. Render inside the app shell so the `--mh-*` tokens apply. For a standalone page use the `.mp` frame in `page/page.css`.
 3. Use tokens for every colour. If a token from section 10 does not exist yet, add it with its light and dark value; do not hard-code the hex in a component.
 4. Add new CSS to a feature-scoped file next to the component, with its own prefix. Do not edit `globals.css`.
@@ -294,7 +302,7 @@ When asked to build or change a screen:
 6. Add the `Disclaimer` component.
 7. Preview with `node scripts/preview-static.js` and check 1440px and 375px in light and dark, including contrast on glass.
 
-A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white 16px cards with a hairline on the `#F8F9F6` page, one ink-green `#192C26` primary button with 10px corners, underline section tabs, Inter 15px body, Lora Medium tabular figures, accent line charts with a fading area, category colours from `categoryColour.ts`, pop-ups on `bg/elevated`, amounts marked `.mh-amount`, Disclaimer at the bottom."
+A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white 16px cards with a hairline on the `#F8F9F6` page, one ink-green primary pill button and sage secondary pills, the shared floating header (`PageTop`), Inter 15px body, Lora Medium tabular figures, accent line charts with a fading area, category colours from `categoryColour.ts`, pop-ups on the shared glass tokens, notices top right, amounts marked `.mh-amount`, Disclaimer at the bottom."
 
 ## 12. Brand
 

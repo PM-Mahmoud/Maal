@@ -7,12 +7,13 @@ import {
   Maximize2, Sparkles, X,
 } from "lucide-react";
 import {
-  OPEN_AI_EVENT, aiToast, startChat, threads, useAiToasts, useThreads, type AiContext, type OpenDetail,
+  OPEN_AI_EVENT, aiToast, startChat, threads, dismissAiToast, useAiToasts, useThreads, type AiContext, type OpenDetail,
 } from "./api";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { ChatMenu } from "./menus";
 import { currentAppPath } from "@/lib/app-url";
+import { NoticeSpot } from "@/components/maal/app/Notice";
 import "./ai.css";
 
 const DOCK_KEY = "maal.ai.docked";
@@ -187,18 +188,19 @@ function QuickAsk({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Bottom-centre toasts (Figma 378:3649). */
+/** HelloMaal AI notices (Figma 378:3649), top right like every other. */
 function AiToaster() {
   const toasts = useAiToasts();
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="mh ai-toasts" role="status" aria-live="polite">
+  if (!toasts.length) return null;
+  return (
+    <NoticeSpot>
       {toasts.map((t) => (
-        <div key={t.id} className="ai-toast" data-tone={t.tone}>
-          {t.tone === "error" ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}{t.text}
+        <div key={t.id} className="mh-toast" data-tone={t.tone} role={t.tone === "error" ? "alert" : "status"}>
+          <span className="mh-toast-icon">{t.tone === "error" ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}</span>
+          <div className="mh-toast-text">{t.text}</div>
+          <button type="button" className="mh-toast-x" onClick={() => dismissAiToast(t.id)} aria-label="Dismiss"><X aria-hidden /></button>
         </div>
       ))}
-    </div>,
-    document.body,
+    </NoticeSpot>
   );
 }

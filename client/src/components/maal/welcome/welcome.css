@@ -5,7 +5,7 @@
 .wc-logo { display: inline-flex; color: var(--hs-ink); }
 .wc-chip, .wc-chip-space { min-width: 61px; height: 40px; }
 .wc-chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--mh-radius-control); cursor: pointer;
   background: var(--hs-card); border: 1px solid var(--hs-line); color: var(--hs-ink); font: 500 15px/22px var(--hs-sans);
 }
 .wc-chip:hover { background: var(--hs-muted); }
@@ -22,25 +22,25 @@
 .wc-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wc-goal {
   display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 7px 16px 7px 8px; text-align: left; cursor: pointer;
-  border-radius: 10px; border: 1px solid var(--hs-line); background: var(--hs-card); color: var(--hs-ink);
+  border-radius: var(--mh-radius-sm); border: 1px solid var(--hs-line); background: var(--hs-card); color: var(--hs-ink);
   font: 500 15px/22px var(--hs-sans);
 }
 .wc-goal:hover { border-color: var(--hs-line-strong); }
 .wc-goal.on { background: var(--hs-tint); border: 1.5px solid var(--hs-accent); }
-.wc-goal-icon { flex: none; display: inline-flex; padding: 8px; border-radius: 8px; background: var(--hs-muted); color: var(--hs-accent); }
+.wc-goal-icon { flex: none; display: inline-flex; padding: 8px; border-radius: var(--mh-radius-tile); background: var(--hs-muted); color: var(--hs-accent); }
 .wc-goal.on .wc-goal-icon { background: var(--hs-card); }
 .wc-goal-label { flex: 1; }
 .wc-tick { flex: none; color: var(--hs-accent); }
 
 .wc-safety { list-style: none; margin: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px; border-radius: 16px; background: var(--hs-card); border: 1px solid var(--hs-line); }
 .wc-safety li { display: flex; gap: 12px; align-items: flex-start; }
-.wc-safety-icon { flex: none; display: inline-flex; padding: 10px; border-radius: 10px; background: var(--hs-muted); color: var(--hs-accent); }
+.wc-safety-icon { flex: none; display: inline-flex; padding: 10px; border-radius: var(--mh-radius-tile); background: var(--hs-muted); color: var(--hs-accent); }
 .wc-safety strong { display: block; font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
 .wc-safety span { display: block; font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 
 .wc-chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .wc-pick {
-  display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: var(--mh-radius-sm); cursor: pointer;
   border: 1px solid var(--hs-line); background: var(--hs-card); color: var(--hs-ink); font: 500 15px/22px var(--hs-sans);
 }
 .wc-pick:hover { border-color: var(--hs-line-strong); }
@@ -65,21 +65,21 @@
 .wc-card { margin: 0; padding: 16px 20px; border-radius: 16px; background: var(--hs-card); border: 1px solid var(--hs-line); box-shadow: var(--hs-shadow-card); }
 .wc-rows { list-style: none; display: flex; flex-direction: column; gap: 14px; }
 .wc-rows li, .wc-row-link { display: flex; gap: 12px; align-items: center; }
-.wc-row-link { margin: -6px -8px; padding: 6px 8px; border-radius: 10px; }
+.wc-row-link { margin: -6px -8px; padding: 6px 8px; border-radius: var(--mh-radius-sm); }
 .wc-row-link:hover { background: var(--hs-muted); }
-.wc-row-icon { flex: none; display: inline-flex; padding: 9px; border-radius: 10px; background: var(--hs-muted); color: var(--hs-accent); }
+.wc-row-icon { flex: none; display: inline-flex; padding: 9px; border-radius: var(--mh-radius-tile); background: var(--hs-muted); color: var(--hs-accent); }
 .wc-rows strong { display: block; font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
 .wc-rows span:not(.wc-row-icon) { display: block; font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .wc-invite { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .wc-invite-h { font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
 .wc-link-row { display: flex; gap: 8px; }
 .wc-link {
-  flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px;
+  flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: var(--mh-radius-control);
   background: var(--hs-muted); color: var(--hs-ink); font: 400 15px/22px var(--hs-sans);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all;
 }
 .wc-copy {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: var(--mh-radius-control); cursor: pointer;
   background: var(--hs-card); border: 1px solid var(--hs-line-strong); color: var(--hs-ink); font: 500 15px/22px var(--hs-sans);
 }
 .wc-copy:hover { background: var(--hs-muted); }
@@ -89,11 +89,11 @@
 .wc-segs span.on { background: var(--hs-accent); }
 .wc-invite-note { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .hm-site .wc-text-btn {
-  align-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px;
+  align-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--mh-radius-control);
   background: none; cursor: pointer; font: 500 15px/22px var(--hs-sans); color: var(--hs-accent);
 }
 .wc-text-btn:hover { background: var(--hs-muted); }
 .wc-fine { margin-top: -8px; text-align: center; font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .wc-fine a { color: var(--hs-accent); text-decoration: underline; text-underline-offset: 3px; }
-.wc-done-tile { align-self: flex-start; display: inline-flex; padding: 12px; border-radius: 10px; background: var(--hs-tint); color: var(--hs-accent); }
+.wc-done-tile { align-self: flex-start; display: inline-flex; padding: 12px; border-radius: var(--mh-radius-tile); background: var(--hs-tint); color: var(--hs-accent); }
 .wc-done-tile + .wc-eyebrow { margin-top: -4px; }

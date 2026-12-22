@@ -1,29 +1,18 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Ellipsis, Gift, Plus, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
-import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive, pageTitleFor, pageTitleOverrideFor, subscribePageTitle } from "@/components/maal/nav/sections";
+import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
+import { GlassBar } from "./GlassBar";
 import { PrivacyToggle } from "./PrivacyToggle";
 import { SettingsMenu, Sheet } from "./SettingsMenu";
 import { PROFILE_UPDATED_EVENT } from "@/components/maal/settings/api";
 
 /** Bank connections land on the Accounts "connect" page (manual flow while no provider is live). */
 export const CONNECT_PATH = "/app/accounts/connect";
-
-/** The top bar turns glass once content scrolls under it (DESIGN.md section 6). */
-export function useScrolled() {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  return scrolled;
-}
 
 export function initialsFor(name: string) {
   const parts = name.replace(/@.*$/, "").replace(/[._-]+/g, " ").trim().split(/\s+/).filter(Boolean);
@@ -70,59 +59,43 @@ function Avatar() {
 }
 
 /**
- * Right-hand actions of the desktop top bar (Figma App / Top bar 93:207):
- * privacy eye, refer friends, avatar, add account, HelloMaal AI, settings.
- * Home renders the same cluster beside its greeting.
+ * Actions in the floating header capsule (Figma App / Top bar 93:207):
+ * privacy eye, refer friends, add account, HelloMaal AI, settings, avatar.
  */
 export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
   return (
-    <div className="as-actions">
+    <>
       <PrivacyToggle />
-      <Link to="/app/settings/refer" className="as-btn as-btn--accent" aria-label="Refer friends" title="Refer friends">
+      <Link to="/app/settings/refer" className="as-btn" aria-label="Refer friends" title="Refer friends">
         <Gift aria-hidden />
       </Link>
-      <Avatar />
       <Link to={CONNECT_PATH} className="as-btn" aria-label="Add account" title="Add account">
         <Plus aria-hidden />
       </Link>
       {showAi && (
-        <button type="button" className="as-btn as-btn--accent" onClick={() => openAdvisorPopup()} aria-label="Open HelloMaal AI" title="HelloMaal AI">
+        <button type="button" className="as-btn" onClick={() => openAdvisorPopup()} aria-label="Open HelloMaal AI" title="HelloMaal AI">
           <Sparkles aria-hidden />
         </button>
       )}
       <SettingsMenu variant="popover" />
-    </div>
+      <Avatar />
+    </>
   );
 }
 
-/** Desktop top bar: the page title on the left (every page), actions on the right. */
-export function DesktopTopBar({ showAi }: { showAi: boolean }) {
-  const { pathname } = useLocation();
-  const scrolled = useScrolled();
-  const override = useSyncExternalStore(subscribePageTitle, () => pageTitleOverrideFor(pathname), () => null);
-  const title = override ?? pageTitleFor(pathname);
-  return (
-    <header className="as-topbar" data-scrolled={scrolled}>
-      {title && <p className="as-title">{title}</p>}
-      <TopBarActions showAi={showAi} />
-    </header>
-  );
-}
-
-/** Mobile top bar (Figma 93:269): logo + Beta, then privacy eye, settings, avatar. */
+/** Mobile top bar (Figma 93:269): logo + Beta on a fade, then privacy eye, settings and avatar on glass. */
 export function MobileTopBar() {
-  const scrolled = useScrolled();
   return (
-    <header className="as-mtop" data-scrolled={scrolled}>
+    <header className="as-mtop">
       <div className="flex items-center gap-2 min-w-0">
         <Link to="/app" aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
         <BetaBadge />
       </div>
-      <div className="flex items-center gap-2">
+      <GlassBar className="as-dock-actions">
         <PrivacyToggle />
         <SettingsMenu variant="sheet" />
         <Avatar />
-      </div>
+      </GlassBar>
     </header>
   );
 }
@@ -138,18 +111,20 @@ export function MobileTabBar() {
   return (
     <>
       <nav className="as-tabbar" aria-label="Main navigation">
-        {MOBILE_TABS.map((t) => {
-          const active = !moreOpen && tabActive(t);
-          return (
-            <Link key={t.key} to={t.to} className="as-tab" data-active={active} aria-current={active ? "page" : undefined}>
-              <t.icon aria-hidden /><span>{t.label}</span>
-            </Link>
-          );
-        })}
-        <button type="button" className="as-tab" data-active={moreOpen || !onMain} aria-haspopup="dialog"
-          aria-expanded={moreOpen} onClick={() => setMoreOpen(true)}>
-          <Ellipsis aria-hidden /><span>More</span>
-        </button>
+        <GlassBar className="as-tabbar-body">
+          {MOBILE_TABS.map((t) => {
+            const active = !moreOpen && tabActive(t);
+            return (
+              <Link key={t.key} to={t.to} activeOptions={{ exact: true }} className="as-tab" data-active={active} aria-current={active ? "page" : undefined}>
+                <t.icon aria-hidden /><span>{t.label}</span>
+              </Link>
+            );
+          })}
+          <button type="button" className="as-tab" data-active={moreOpen || !onMain} aria-haspopup="dialog"
+            aria-expanded={moreOpen} onClick={() => setMoreOpen(true)}>
+            <Ellipsis aria-hidden /><span>More</span>
+          </button>
+        </GlassBar>
       </nav>
       <Sheet open={moreOpen} onOpenChange={setMoreOpen} title="More">
         {MORE_GROUPS.map((g) => (
@@ -167,7 +142,7 @@ export function MobileTabBar() {
                 if (!item.to) return <div key={item.key} className="as-tile" aria-disabled="true">{body}</div>;
                 const active = itemActive(item, pathname);
                 return (
-                  <Link key={item.key} to={item.to} className="as-tile" data-active={active}
+                  <Link key={item.key} to={item.to} activeOptions={{ exact: true }} className="as-tile" data-active={active}
                     aria-current={active ? "page" : undefined} onClick={() => setMoreOpen(false)}>
                     {body}
                   </Link>

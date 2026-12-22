@@ -140,9 +140,10 @@ const toastEmit = (n: AiToast[]) => { toastState = n; toastSubs.forEach((f) => f
 export function aiToast(text: string, tone: "success" | "error" = "success") {
   const id = Date.now() + Math.random();
   toastEmit([...toastState.slice(-2), { id, text, tone }]);
-  setTimeout(() => toastEmit(toastState.filter((t) => t.id !== id)), 4000);
+  setTimeout(() => dismissAiToast(id), 4000);
 }
 
+export function dismissAiToast(id: AiToast["id"]) { toastEmit(toastState.filter((t) => t.id !== id)); }
 export function useAiToasts(): AiToast[] {
   return useSyncExternalStore((f) => { toastSubs.add(f); return () => toastSubs.delete(f); }, () => toastState, () => toastState);
 }

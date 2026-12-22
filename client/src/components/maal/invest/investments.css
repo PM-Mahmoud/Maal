@@ -59,9 +59,9 @@
 .iv .mh-card-label { text-transform: uppercase; }
 .iv .mh-card-label > svg:last-child:not(:first-child) { width: 14px; height: 14px; }
 
-.iv-tile { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--mh-radius-control); background: var(--mh-chip); color: var(--mh-accent); }
+.iv-tile { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--mh-radius-tile); background: var(--mh-chip); color: var(--mh-accent); }
 .iv-tile svg { width: 18px; height: 18px; stroke-width: 1.75; }
-.iv-tile--sm { width: 28px; height: 28px; border-radius: 8px; }
+.iv-tile--sm { width: 28px; height: 28px; border-radius: 9px; }
 .iv-tile--sm svg { width: 15px; height: 15px; }
 
 /* % pill: tinted, with a trend arrow. 10px corners like every badge. */
@@ -97,23 +97,19 @@
 /* Segmented icon toggle (chart view, allocation/risk). */
 .iv-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--mh-radius-control); background: var(--mh-chip); }
 .iv-seg button {
-  position: relative; display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  position: relative; display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: var(--mh-radius-control);
   background: transparent; color: var(--mh-muted); cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
 .iv-seg button::after { content: ""; position: absolute; inset: -6px -1px; }
 .iv-seg button svg { width: 16px; height: 16px; }
-.iv-seg button[aria-pressed="true"] { background: var(--mh-card); color: var(--mh-ink); box-shadow: 0 1px 2px rgba(25, 44, 38, .08); }
-:root.dark .iv-seg button[aria-pressed="true"] { background: var(--mh-hover); box-shadow: none; }
 
 /* Range segmented control (1W … 1Y). */
 .iv-ranges { display: flex; width: max-content; max-width: 100%; margin: 14px auto 0; padding: 3px; gap: 2px; border-radius: var(--mh-radius-control); background: var(--mh-chip); }
 .iv-ranges button {
-  position: relative; min-width: 42px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
+  position: relative; min-width: 42px; height: 30px; padding: 0 10px; border: 0; border-radius: var(--mh-radius-control); background: transparent;
   color: var(--mh-muted); font: 500 13px/1 var(--mh-sans); cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
 .iv-ranges button::after { content: ""; position: absolute; inset: -7px -1px; }
-.iv-ranges button[aria-pressed="true"] { background: var(--mh-card); color: var(--mh-ink); box-shadow: 0 1px 2px rgba(25, 44, 38, .08); }
-:root.dark .iv-ranges button[aria-pressed="true"] { background: var(--mh-hover); box-shadow: none; }
 @container (max-width: 420px) { .iv-ranges { width: 100%; } .iv-ranges button { flex: 1; min-width: 0; padding: 0; } }
 
 :is(.iv-seg button, .iv-ranges button, .iv-switch, .iv-add-link, .iv-class-row, .iv-th-btn, .iv-sym, .iv-chip, .iv-filter-chip, .iv-select select, .iv-search input, .iv-btn, .iv-info):focus-visible {
@@ -167,15 +163,15 @@
 .iv-info { display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--mh-muted); cursor: help; border-radius: 50%; }
 .iv-info svg { width: 14px; height: 14px; }
 .iv-info-tip {
-  position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; width: min(300px, 80vw); padding: 10px 12px; border-radius: var(--mh-radius-control);
-  background: var(--mh-elevated); color: var(--mh-ink); box-shadow: var(--mh-shadow-float), 0 0 0 1px var(--mh-line); font-size: 13px; line-height: 18px;
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; width: min(300px, 80vw); padding: 10px 12px; border-radius: var(--mh-radius-field);
+  background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); color: var(--mh-ink); box-shadow: var(--mh-glass-menu-edge); font-size: 13px; line-height: 18px;
   opacity: 0; visibility: hidden; transition: opacity var(--mh-dur-fast) var(--mh-ease-in);
 }
 .iv-info:hover + .iv-info-tip, .iv-info:focus + .iv-info-tip { opacity: 1; visibility: visible; }
 .iv-total-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .iv-big { margin: 2px 0 0; font: 400 clamp(36px, 2.4vw + 24px, 48px)/1.1 var(--mh-serif); letter-spacing: -.02em; color: var(--mh-ink); font-variant-numeric: tabular-nums; }
 .iv-delta { margin: 0; font-size: 14px; line-height: 20px; }
-.iv-chart { position: relative; margin-top: 14px; touch-action: pan-y; }
+.iv-chart { position: relative; margin: 14px 0 30px; touch-action: pan-y; }
 .iv-axis { position: absolute; right: 0; top: 0; bottom: 0; width: 56px; }
 .iv-axis span { position: absolute; right: 0; transform: translateY(-50%); font-size: 12px; line-height: 14px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
 .iv-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; box-shadow: 0 0 0 2px var(--mh-card); }
@@ -184,7 +180,7 @@
 .iv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .iv-chip {
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--mh-line);
-  border-radius: var(--mh-radius-control); background: var(--mh-card); color: var(--mh-ink); font: 13px/18px var(--mh-sans); cursor: pointer;
+  border-radius: var(--mh-radius-sm); background: var(--mh-card); color: var(--mh-ink); font: 13px/18px var(--mh-sans); cursor: pointer;
 }
 .iv-chip[aria-pressed="false"] { opacity: .6; }
 .iv-chip:disabled { cursor: default; }
@@ -221,7 +217,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* ---------- Allocation & risk ---------- */
 .iv-treemap { display: flex; gap: 4px; height: clamp(170px, 22cqi + 90px, 196px); }
 .iv-tm {
-  display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--mh-radius-control);
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--mh-radius-sm);
   background: var(--iv-other); color: var(--iv-other-ink); font-size: 12.5px; line-height: 16px; overflow: hidden;
 }
 .iv-tm b { font: 600 14px/18px var(--mh-sans); font-variant-numeric: tabular-nums; }
@@ -248,7 +244,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 .iv-risk { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .iv-risk-band { margin: 0; font: 400 26px/1.2 var(--mh-serif); color: var(--mh-ink); }
 .iv-scale { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; }
-.iv-scale li { padding: 8px 4px; border-radius: 8px; background: var(--mh-chip); color: var(--mh-muted); font-size: 12px; line-height: 16px; text-align: center; }
+.iv-scale li { padding: 8px 4px; border-radius: var(--mh-radius-control); background: var(--mh-chip); color: var(--mh-muted); font-size: 12px; line-height: 16px; text-align: center; }
 .iv-scale li[data-on] { background: var(--mh-badge); color: var(--mh-badge-ink); box-shadow: inset 0 0 0 1.5px var(--mh-ink); font-weight: 500; }
 
 /* ---------- HelloMaal's market recap ---------- */
@@ -296,7 +292,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
   background: var(--mh-badge); color: var(--mh-badge-ink); font: 500 13px/1 var(--mh-sans); cursor: pointer;
 }
 .iv-filter-chip svg { width: 14px; height: 14px; }
-.iv-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; flex: 1; margin: 0; padding: 8px 8px 8px 14px; border-radius: var(--mh-radius-control); background: var(--mh-chip); font-size: 13px; line-height: 18px; color: var(--mh-ink); }
+.iv-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; flex: 1; margin: 0; padding: 8px 8px 8px 14px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); font-size: 13px; line-height: 18px; color: var(--mh-ink); }
 .iv-edit-bar .hp-btn { margin-left: auto; height: 34px; }
 
 .iv-holdings .iv-scroll { padding: 0 clamp(16px, 2.5cqi, 20px); }
@@ -318,11 +314,11 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ⋯ menu (Figma 173:20261): bg/elevated, 10px. On phones it opens as a list too. */
 .iv-menu {
-  z-index: 80; min-width: 210px; padding: 6px; border-radius: var(--mh-radius-control); background: var(--mh-elevated);
-  box-shadow: var(--mh-shadow-float), 0 0 0 1px var(--mh-line); font-family: var(--mh-sans);
+  z-index: 80; min-width: 210px; padding: 6px; border-radius: var(--mh-radius-menu); background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter);
+  box-shadow: var(--mh-glass-menu-edge); font-family: var(--mh-sans);
 }
 .iv-menu-item {
-  display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 8px; color: var(--mh-ink);
+  display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: var(--mh-radius-item); color: var(--mh-ink);
   font-size: 15px; line-height: 20px; cursor: pointer; outline: none; user-select: none;
 }
 .iv-menu-item svg { width: 18px; height: 18px; stroke-width: 1.75; }

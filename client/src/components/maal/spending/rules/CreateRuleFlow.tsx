@@ -10,6 +10,7 @@ import {
   fullDate, previewRule, saveRule, txnAmount,
   type AmountOp, type Direction, type MatchItem, type MatchType, type RuleInput, type SavedRule,
 } from "./api";
+import { Notice } from "@/components/maal/app/Notice";
 import "../../../../v2-landing.css"; // v2 tokens (scoped to .v2); fonts come from index.html
 import "./rules.css";
 
@@ -680,16 +681,7 @@ function ReviewView({ draft, onCreated }: { draft: Draft; onCreated: (rule: Save
 /* ---------- Toast ---------- */
 
 function RuleToast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  return (
-    <div className="cr cr-toast" role="status" aria-live="polite">
-      <Check className="cr-toast-tick" aria-hidden="true" />
-      <span>{message}</span>
-      <button type="button" className="cr-icon-btn" onClick={onDismiss} aria-label="Dismiss">
-        <X className="size-4" />
-      </button>
-      <span className="cr-toast-bar" aria-hidden="true" />
-    </div>
-  );
+  return <Notice title={message} onClose={onDismiss} />;
 }
 
 export default CreateRuleFlow;

@@ -43,14 +43,14 @@
 /* Icon buttons (32px visual, 44px hit area). */
 .sp .mh-spark-btn, .sp-iconbtn {
   position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; flex: none;
-  border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card);
+  border: 1px solid transparent; border-radius: var(--mh-radius-control); background: transparent;
   color: var(--mh-ink); cursor: pointer; text-decoration: none; transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
 .sp .mh-spark-btn { color: var(--mh-accent); }
 .sp .mh-spark-btn::after, .sp-iconbtn::after { content: ""; position: absolute; inset: -6px; }
 .sp .mh-spark-btn svg, .sp-iconbtn svg { width: 16px; height: 16px; }
 .sp .mh-spark-btn:hover, .sp-iconbtn:hover, .sp-iconbtn[data-state="open"] { background: var(--mh-chip); }
-.sp-iconbtn[aria-pressed="true"] { background: var(--mh-chip); border-color: var(--mh-line-strong); }
+.sp-iconbtn[aria-pressed="true"] { background: var(--mh-badge); }
 .sp-iconbtn--lg { width: 40px; height: 40px; }
 .sp-iconbtn--lg svg { width: 18px; height: 18px; }
 .sp-iconbtn:disabled { opacity: .45; cursor: default; }
@@ -58,15 +58,14 @@
 /* ---------- Buttons ---------- */
 .sp-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px;
-  border: 0; border-radius: var(--mh-radius-control); background: var(--mh-chip); color: var(--mh-ink);
+  border: 0; border-radius: var(--mh-radius-control); background: var(--mh-soft); color: var(--mh-ink);
   font: 500 15px/20px var(--mh-sans); cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
-.sp-btn:hover { background: var(--mh-hover); box-shadow: inset 0 0 0 1px var(--mh-line); }
+.sp-btn:hover { background: var(--mh-soft-hover); }
 .sp-btn svg { width: 17px; height: 17px; }
 .sp-btn--primary { background: var(--mh-btn); color: var(--mh-btn-ink); }
-.sp-btn--primary:hover { background: var(--mh-btn-pressed); box-shadow: none; }
-.sp-btn--line { background: var(--mh-card); box-shadow: inset 0 0 0 1px var(--mh-line); }
+.sp-btn--primary:hover { background: var(--mh-btn-pressed); }
 .sp-btn--sm { height: 36px; padding: 0 12px; font-size: 14px; }
 .sp-btn--block { width: 100%; }
 .sp-btn:disabled { opacity: .5; cursor: default; }
@@ -80,8 +79,6 @@
   border: 0; border-radius: var(--mh-radius-nested); background: transparent; color: var(--mh-muted);
   font: 400 15px/20px var(--mh-sans); cursor: pointer; white-space: nowrap;
 }
-.sp-seg button[aria-pressed="true"], .sp-seg button[aria-selected="true"] { background: var(--mh-card); color: var(--mh-ink); box-shadow: 0 1px 2px rgba(25, 44, 38, .08); }
-html.dark .sp-seg button[aria-pressed="true"], html.dark .sp-seg button[aria-selected="true"] { background: var(--mh-hover); box-shadow: none; }
 .sp-seg--icons button { width: 30px; min-height: 26px; padding: 0; }
 .sp-seg--icons svg { width: 16px; height: 16px; }
 .sp-seg--block { display: flex; }
@@ -97,7 +94,7 @@ html.dark .sp-seg button[aria-pressed="true"], html.dark .sp-seg button[aria-sel
 .sp-eyebrow { margin: 0; font: 600 11px/14px var(--mh-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--mh-muted); }
 
 /* ---------- Icon tile (category or feature) ---------- */
-.sp-tile { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--mh-chip); color: var(--mh-accent); }
+.sp-tile { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--mh-radius-tile); background: var(--mh-chip); color: var(--mh-accent); }
 .sp-tile svg { width: 16px; height: 16px; }
 .sp-tile--lg { width: 36px; height: 36px; }
 .sp-tile--lg svg { width: 18px; height: 18px; }
@@ -199,23 +196,22 @@ html.dark .sp-switch:not([aria-checked="true"]) { background: #3A4842; }
 .sp-benefit p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 
 /* ---------- Dialogs (Create rule …): bg/elevated, 16px; bottom sheet on phones ---------- */
-.sp-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(15, 26, 22, .38); animation: sp-fade var(--mh-dur-base) var(--mh-ease-in); }
+.sp-scrim { position: fixed; inset: 0; z-index: 70; background: var(--mh-scrim); animation: sp-fade var(--mh-dur-base) var(--mh-ease-in); }
 .sp-dialog {
   position: fixed; z-index: 71; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px 22px 22px; border-radius: var(--mh-radius);
-  background: var(--mh-elevated); color: var(--mh-ink); box-shadow: var(--mh-shadow-float), 0 24px 48px -12px rgba(15, 26, 22, .22);
+  max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px 22px 22px; border-radius: var(--mh-radius-panel);
+  background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter); color: var(--mh-ink); box-shadow: var(--mh-glass-panel-edge);
   font-family: var(--mh-sans); animation: sp-pop var(--mh-dur-max) var(--mh-ease-in);
 }
-html.dark .sp-dialog { box-shadow: none; border: 1px solid var(--mh-line); }
 @media (max-width: 599.98px) {
-  .sp-dialog { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: 100%; max-height: calc(100dvh - 48px); border-radius: var(--mh-radius) var(--mh-radius) 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); animation-name: sp-sheet; }
+  .sp-dialog { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: 100%; max-height: calc(100dvh - 48px); border-radius: var(--mh-radius-panel) var(--mh-radius-panel) 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); animation-name: sp-sheet; }
 }
 .sp-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .sp-dialog-x { border-color: transparent; background: transparent; }
 .sp-dialog-lead { margin: 12px 0 8px; font: 500 15px/22px var(--mh-sans); }
 .sp-dialog-seg { margin-top: 12px; }
 .sp-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-.sp-field { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control); background: var(--mh-card); }
+.sp-field { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-field); background: var(--mh-card); }
 html.dark .sp-field { background: var(--mh-chip); }
 .sp-field:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .sp-field-label { font-size: 12px; line-height: 16px; color: var(--mh-muted); }

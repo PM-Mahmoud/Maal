@@ -29,9 +29,6 @@
 
 /* ---------- Header + tabs ---------- */
 .hp .mh-greeting { font-size: clamp(26px, 1.2vw + 20px, 32px); line-height: 1.2; }
-.hp .mh-tabs { margin-top: clamp(10px, 1vw, 18px); gap: 0; }
-.hp .mh-tab { padding: 10px 12px 12px; }
-.hp .mh-tab:first-child { padding-left: 0; }
 
 /* ---------- Card (Card 3:43): 16px, hairline, soft lift ---------- */
 .hp .mh-card { border-radius: var(--mh-radius); }
@@ -46,7 +43,7 @@
 /* Icon buttons in card heads: 32px visual, 44px hit area. */
 .hp .mh-spark-btn, .hp .mh-dots, .hp-iconbtn {
   position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card);
+  border: 1px solid transparent; border-radius: var(--mh-radius-control); background: transparent;
   color: var(--mh-ink); cursor: pointer; text-decoration: none;
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
@@ -55,7 +52,6 @@
 .hp .mh-spark-btn svg, .hp .mh-dots svg, .hp-iconbtn svg { width: 16px; height: 16px; }
 .hp .mh-spark-btn:hover, .hp .mh-dots:hover, .hp .mh-dots[data-state="open"], .hp-iconbtn:hover { background: var(--mh-chip); }
 .hp-iconbtn[aria-pressed="true"] { background: var(--mh-chip); border-color: var(--mh-chip); }
-.hp-close { border-color: var(--mh-line); }
 :is(.hp .mh-spark-btn, .hp .mh-dots, .hp-iconbtn, .hp-btn, .hp-link, .hp-seg button, .hp-range):focus-visible {
   outline: 2px solid var(--mh-focus); outline-offset: 2px;
 }
@@ -81,14 +77,12 @@
 /* ---------- Controls ---------- */
 .hp-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
-  border: 1px solid var(--mh-btn-line); border-radius: var(--mh-radius-control); background: var(--mh-card);
+  border: 1px solid transparent; border-radius: var(--mh-radius-control); background: var(--mh-soft);
   color: var(--mh-ink); font: 500 15px/1 var(--mh-sans); text-decoration: none; cursor: pointer;
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
-.hp-btn:hover { background: var(--mh-chip); }
+.hp-btn:hover { background: var(--mh-soft-hover); }
 .hp-btn--block { width: 100%; }
-.hp-btn--muted { border-color: var(--mh-chip); background: var(--mh-chip); }
-.hp-btn--muted:hover { background: var(--mh-hover); }
 .hp-btn--ink { border-color: var(--mh-btn); background: var(--mh-btn); color: var(--mh-btn-ink); }
 .hp-btn--ink:hover { background: var(--mh-btn-pressed); }
 .hp-btn svg { width: 16px; height: 16px; }
@@ -100,22 +94,18 @@
 .hp-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hp-link--u { text-decoration: underline; text-underline-offset: 3px; font-weight: 400; }
 
-/* Segmented control (3:36): bg/muted track, card segment, nested 8px. */
+/* Segmented control (3:36); look in src/glass.css. */
 .hp-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--mh-radius-control); background: var(--mh-chip); flex: none; }
 .hp-seg button {
   min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--mh-radius-nested); background: none;
   font: 400 13px/22px var(--mh-sans); color: var(--mh-muted); cursor: pointer;
 }
-.hp-seg button[aria-pressed="true"] { background: var(--mh-card); color: var(--mh-ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
 
-/* Range chips under charts. */
-.hp-ranges { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 14px 0 16px; }
-.hp-range {
-  min-width: 44px; min-height: 32px; padding: 0 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control);
-  background: none; font: 400 13px/22px var(--mh-sans); color: var(--mh-muted); cursor: pointer;
-}
-.hp-range:hover { color: var(--mh-ink); }
-.hp-range[aria-pressed="true"] { background: var(--mh-chip); border-color: var(--mh-chip); color: var(--mh-ink); font-weight: 500; }
+/* Range switch under charts (look: src/glass.css). */
+.hp-ranges { display: flex; width: max-content; max-width: 100%; box-sizing: border-box; margin: 14px auto 16px; }
+.mh-chart[data-interactive="true"] + .hp-ranges { margin-top: 0; }
+.hp-range { min-width: 44px; min-height: 32px; padding: 0 12px; font: 500 13px/22px var(--mh-sans); cursor: pointer; }
+@container (max-width: 380px) { .hp-ranges { width: 100%; } .hp-range { flex: 1; min-width: 0; padding: 0; } }
 
 /* Progress bars: accent on a muted track, round ends. */
 .hp-bar { position: relative; width: 100%; height: 8px; border-radius: 999px; background: var(--mh-chip); overflow: hidden; }
@@ -158,7 +148,7 @@
 .hp-startdate { width: min(320px, calc(100vw - 32px)); padding: 16px; display: grid; gap: 12px; }
 .hp-startdate label { font-size: 13px; color: var(--mh-muted); display: grid; gap: 6px; }
 .hp-startdate input {
-  height: 44px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-control);
+  height: 44px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-field);
   background: var(--mh-card); color: var(--mh-ink); font: 15px var(--mh-sans);
 }
 .hp-startdate input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
@@ -173,7 +163,7 @@
 .hp-cal-dow { text-align: center; font: 600 11px/14px var(--mh-sans); letter-spacing: .06em; color: var(--mh-muted); padding-bottom: 4px; }
 .hp-day {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: clamp(44px, 8cqi, 56px); padding: 4px 2px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-nested);
+  min-height: clamp(44px, 8cqi, 56px); padding: 4px 2px; border: 1px solid var(--mh-line); border-radius: 10px;
   background: var(--mh-card); font-size: clamp(10.5px, 1.6cqi, 12px); line-height: 1.25; color: var(--mh-ink);
   font-variant-numeric: tabular-nums; min-width: 0;
 }
@@ -238,8 +228,16 @@ a.hp-fh-head:hover { color: var(--mh-ink); }
 .hp-forest .mh-card-body { padding-top: 0; }
 .hp-forest h3 { font: 400 24px/30px var(--mh-serif); letter-spacing: -.012em; margin: 0; color: #fff; }
 .hp-forest p { margin: 8px 0 16px; font-size: 13px; line-height: 18px; color: rgba(255, 255, 255, .86); }
-.hp-forest .hp-btn { width: 100%; border-color: #fff; background: #fff; color: #192C26; }
-.hp-forest .hp-btn:hover { background: #E6ECE7; }
+/* The one glass button that rests on a card: the Forest card has depth to show through it. */
+.hp-forest .hp-btn {
+  width: 100%; min-height: 46px; border: 0; background: rgba(255, 255, 255, .14); color: #fff;
+  -webkit-backdrop-filter: blur(4px) saturate(1.4); backdrop-filter: blur(4px) saturate(1.4);
+  box-shadow: inset 0 0 0 .75px rgba(255, 255, 255, .4), inset 0 1.5px 1px rgba(255, 255, 255, .5), inset 0 -1.5px 1px rgba(255, 255, 255, .18);
+}
+.hp-forest .hp-btn:hover { background: rgba(255, 255, 255, .22); }
+/* Banknote pattern, behind the text. */
+.hp-guilloche { position: absolute; width: 360px; max-width: none; height: 360px; right: -90px; bottom: -150px; pointer-events: none; }
+.hp-forest > :not(.hp-guilloche) { position: relative; }
 .hp-forest .hp-btn:focus-visible, .hp-forest .hp-iconbtn:focus-visible { outline-color: #fff; }
 
 .hp-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); overflow: hidden; }
@@ -260,7 +258,7 @@ a.hp-list-row:hover { background: var(--mh-hover); }
 .hp-completed[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 
 .hp-goal { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-.hp-goal-tile { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--mh-radius-control); background: var(--mh-chip); color: var(--mh-accent); }
+.hp-goal-tile { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--mh-radius-tile); background: var(--mh-chip); color: var(--mh-accent); }
 .hp-goal-tile svg { width: 18px; height: 18px; }
 .hp-goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .hp-goal-name { display: flex; align-items: center; gap: 8px; font-weight: 500; min-width: 0; }
@@ -355,10 +353,6 @@ html .hp .mh-amount { transition: filter var(--mh-dur-base) var(--mh-ease-in); }
   html .hp .mh-amount, .hp-switch, .hp-switch::after, .hp-completed svg { transition: none; }
 }
 
-/* Top bar actions beside the greeting follow the shell's own chrome switch
-   (shell.css: the mobile top bar takes over below 768px). */
-.hp-topbar { display: flex; }
-@media (max-width: 767.98px) { .hp-topbar { display: none; } }
 /* Phones (Figma 114:949): the Net worth card drops the Net worth / Assets / Debt switch. */
 @container (max-width: 420px) { .hp-nw-top .hp-seg { display: none; } }
 /* HEL-324: holding logo before the ticker. */

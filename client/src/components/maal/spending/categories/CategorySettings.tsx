@@ -187,7 +187,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
       </div>
       <CreateRuleDialog open={ruleOpen} onClose={() => onRule(false)}
         onCreated={(m) => { setToast({ title: "Rule created", text: m }); refreshRules(); onSettingsChanged(); }} />
-      {toast && <div className="bd-page-toast"><Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} /></div>}
+      {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
     </div>
   );
 }

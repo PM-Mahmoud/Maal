@@ -85,7 +85,7 @@ export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch
         </>
       )}
 
-      {toast && <div className="bd-page-toast"><Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} /></div>}
+      {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
       {search.cat && (
         <CategoryDetailDrawer name={search.cat} transactions={data.transactions} excluded={excluded} budgets={data.budgets}
           custom={data.custom} today={today} onClose={() => setSearch({ cat: undefined })} onBudgetChanged={() => data.reloadBudgets()}

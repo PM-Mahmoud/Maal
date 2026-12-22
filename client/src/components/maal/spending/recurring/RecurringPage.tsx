@@ -1,10 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {
-  Ban, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Filter, Info, List, MoreVertical, Pencil, Plus, Sparkles, Trash2,
-  TriangleAlert, X, XCircle,
-} from "lucide-react";
+import { Ban, CalendarDays, Check, ChevronLeft, ChevronRight, Filter, Info, List, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, XCircle } from "lucide-react";
 import {
   FREQUENCY_LABELS, cancelKey, creditCardPayments, isoDay, monthNet, monthOccurrences, parseDay, rollForward,
   type Occurrence, type RecurringKind,
@@ -21,6 +17,7 @@ import {
 } from "./api";
 import { KindBadge } from "./KindIcon";
 import { useRecurringData, type RecurringTxn } from "./useRecurringData";
+import { Notice } from "@/components/maal/app/Notice";
 import "../settings/spending-settings.css";
 import "./recurring.css";
 
@@ -161,18 +158,14 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
       )}
 
       {toast && (
-        <div className="mh-shell rc-toast" role="status" aria-live="polite">
-          <CircleCheck className="rc-toast-icon" aria-hidden />
-          <span className="rc-toast-msg">{toast.msg}</span>
-          {toast.undo && (
-            <button type="button" className="mh-link-btn rc-toast-undo" onClick={() => {
-              const undo = toast.undo!;
-              setToast(null);
-              void act(undo, "Change undone.");
-            }}>Undo</button>
-          )}
-          <button type="button" className="ss-iconbtn" onClick={() => setToast(null)} aria-label="Dismiss message"><X aria-hidden /></button>
-        </div>
+        <Notice title={toast.msg} onClose={() => setToast(null)} action={toast.undo && {
+          label: "Undo",
+          onClick: () => {
+            const undo = toast.undo!;
+            setToast(null);
+            void act(undo, "Change undone.");
+          },
+        }} />
       )}
     </SpendingPage>
   );

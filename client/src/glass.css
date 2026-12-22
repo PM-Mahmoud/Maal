@@ -1,0 +1,154 @@
+/* ============================================================
+   Liquid glass, refined (DESIGN.md section 6; approved by Mahmoud, 22 Dec 2026).
+   Glass only on what floats or is being touched: the header capsules, Ask bar,
+   phone tab bar, menus, side panels, dialogs, notices and the chart tracker.
+   The page, cards and resting buttons stay solid.
+   Set on :root so pop-ups in portals and pages with their own token sets
+   (connect, briefs, checkout, welcome) can use them too. Loaded from main.tsx.
+   ============================================================ */
+:root {
+  /* Corners. Cards keep --mh-radius (16px, home.css). */
+  --mh-radius-control: 999px;  /* buttons, chips, badges, tabs, search */
+  --mh-radius-nested: 999px;   /* a control inside a control */
+  --mh-radius-sm: 14px;        /* small card inside a card */
+  --mh-radius-tile: 12px;      /* icon tile */
+  --mh-radius-field: 14px;     /* text field, select, small read-out */
+  --mh-radius-item: 14px;      /* row in a menu */
+  --mh-radius-menu: 20px;      /* menu, notice */
+  --mh-radius-panel: 24px;     /* side panel, sheet, dialog */
+
+  /* Solid fills for resting controls. */
+  --mh-soft: #E6ECE7;          /* secondary button */
+  --mh-soft-hover: #DCE4DE;
+  --mh-thumb: #FFFFFF;         /* chosen segment */
+  --mh-thumb-edge: 0 1px 3px rgba(25, 44, 38, .12);
+  --mh-tab-on: #DCE4DE;        /* chosen tab on a glass bar */
+
+  --mh-glass-bar: linear-gradient(180deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .62));
+  --mh-glass-bar-filter: blur(6px) saturate(1.6);
+  --mh-glass-bar-rim: inset 0 0 0 .75px rgba(25, 44, 38, .12), inset 0 1.5px 1px rgba(255, 255, 255, .95), inset 0 -1.5px 1px rgba(255, 255, 255, .7), inset 0 -8px 10px -8px rgba(25, 44, 38, .10);
+  --mh-glass-bar-lift: 0 1px 2px rgba(25, 44, 38, .05), 0 10px 28px -6px rgba(25, 44, 38, .16);
+
+  --mh-glass-menu: linear-gradient(180deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .74));
+  --mh-glass-menu-filter: blur(16px) saturate(1.7);
+  --mh-glass-menu-edge: inset 0 0 0 .75px rgba(25, 44, 38, .14), inset 0 1.5px 1px rgba(255, 255, 255, .95), inset 0 -1.5px 1px rgba(255, 255, 255, .7), 0 2px 6px rgba(25, 44, 38, .06), 0 18px 44px -10px rgba(25, 44, 38, .24);
+
+  --mh-glass-panel: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(252, 253, 251, .86));
+  --mh-glass-panel-filter: blur(24px) saturate(1.7);
+  --mh-glass-panel-edge: inset 0 0 0 .75px rgba(25, 44, 38, .12), inset 0 1.5px 1px #FFF, 0 24px 64px -12px rgba(15, 26, 22, .32);
+
+  --mh-scrim: rgba(15, 26, 22, .2);
+}
+:root.dark {
+  --mh-soft: #26332D;
+  --mh-soft-hover: #33443B;
+  --mh-thumb: #33443B;
+  --mh-thumb-edge: none;
+  --mh-tab-on: #3A4C43;
+
+  --mh-glass-bar: linear-gradient(180deg, rgba(38, 51, 45, .70), rgba(22, 32, 28, .70));
+  --mh-glass-bar-rim: inset 0 0 0 .75px rgba(255, 255, 255, .14), inset 0 1px .5px rgba(255, 255, 255, .22), inset 0 -8px 12px -8px rgba(0, 0, 0, .35);
+  --mh-glass-bar-lift: 0 10px 28px -4px rgba(0, 0, 0, .5);
+
+  --mh-glass-menu: linear-gradient(180deg, rgba(42, 56, 50, .84), rgba(30, 42, 37, .84));
+  --mh-glass-menu-edge: inset 0 0 0 .75px rgba(255, 255, 255, .16), inset 0 1px .5px rgba(255, 255, 255, .24), 0 18px 44px -8px rgba(0, 0, 0, .6);
+
+  --mh-glass-panel: linear-gradient(180deg, rgba(34, 46, 41, .92), rgba(24, 34, 30, .92));
+  --mh-glass-panel-edge: inset 0 0 0 .75px rgba(255, 255, 255, .14), inset 0 1px .5px rgba(255, 255, 255, .2), 0 24px 64px -8px rgba(0, 0, 0, .7);
+
+  --mh-scrim: rgba(0, 0, 0, .5);
+}
+
+/* ---------- Segmented controls ----------
+   One look for every one in the app: a quiet track and a solid thumb on the
+   chosen segment. Sizes stay in each feature's own file. `html` lifts these
+   above the page files, which load later. */
+html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) {
+  position: relative; isolation: isolate; padding: 3px; gap: 2px; border: 0; border-radius: var(--mh-radius-control); background: var(--mh-chip);
+}
+html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button {
+  border: 0; border-radius: var(--mh-radius-control); background: transparent; color: var(--mh-muted); font-weight: 500;
+}
+html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button:hover { color: var(--mh-ink); }
+html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
+  background: var(--mh-thumb); box-shadow: var(--mh-thumb-edge); color: var(--mh-ink);
+}
+/* On a pop-up the track must not melt into the glass. */
+:root.dark :is(.as-menu, .as-sheet, [role="dialog"]) :is(.as-seg, .sp-seg, .iv-seg, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg) { background: rgba(0, 0, 0, .24); }
+
+/* Where the browser can follow the chosen button, one thumb slides between them. */
+@supports (anchor-scope: --seg) {
+  html :is(.mn-tabs, .as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) { anchor-scope: --seg; isolation: isolate; }
+  html :is(.mn-tabs, .as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs)::before {
+    content: ""; position: absolute; z-index: -1; position-anchor: --seg;
+    top: anchor(top); left: anchor(left); width: anchor-size(width); height: anchor-size(height);
+    border-radius: var(--mh-radius-control); background: var(--mh-thumb); box-shadow: var(--mh-thumb-edge);
+    transition: left var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out), width var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out), top var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out);
+  }
+  html .mn-tabs::before { background: var(--mh-tab-on); box-shadow: none; }
+  html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]),
+  html .mn-tabs > .mn-tab[data-active="true"] { anchor-name: --seg; background: transparent; box-shadow: none; }
+}
+
+/* ---------- Side panels ----------
+   They float clear of the screen edge on desktop, and rise as sheets on phones. */
+html :is(.gl-drawer, .st-drawer, .fh-drawer, .rp-drawer, .tx-drawer, .td-drawer, .ss-drawer, .ai-drawer, .cr-panel) { overflow: hidden; }
+@media (min-width: 768px) {
+  html :is(.gl-drawer, .st-drawer, .fh-drawer, .rp-drawer, .tx-drawer, .td-drawer, .ss-drawer, .ai-drawer) { top: 12px; right: 12px; bottom: 12px; left: auto; height: auto; max-height: none; border-radius: var(--mh-radius-panel); }
+  html .cr-panel { margin: 12px; height: calc(100% - 24px); border-radius: var(--mh-radius-panel); }
+}
+@media (max-width: 767.98px) {
+  html :is(.rp-drawer, .tx-drawer, .td-drawer, .ss-drawer) { top: 12px; left: 0; width: 100vw; border-radius: var(--mh-radius-panel) var(--mh-radius-panel) 0 0; }
+  html .cr-panel { width: 100%; margin-top: 12px; height: calc(100% - 12px); border-radius: var(--mh-radius-panel) var(--mh-radius-panel) 0 0; }
+}
+
+/* ---------- Menu rows ---------- a soft ink tint, so the glass shows through. */
+html :is(.zk-menu-item, .ai-menu-item, .gl-mitem, .st-menu-item, .ep-menu-item, .iv-menu-item, .fc-menu-row, .fc-menu-item, .mh-menu-item, .fh-mitem, .tx-menu-item, .mw-result, .mh-filter-row, .bd-check-row, .as-mrow):is([data-highlighted], [aria-selected="true"], :hover):not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--mh-ink) 8%, transparent);
+}
+
+/* ---------- Notices ----------
+   Every notice, on every page: top right of the screen, X at its top right. */
+html .mh-toast {
+  display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; width: 380px; max-width: calc(100vw - 32px); min-height: 48px;
+  padding: 13px 10px 13px 16px; border: 0; border-radius: var(--mh-radius-menu); color: var(--mh-ink); font: 400 14.5px/22px var(--mh-sans);
+  background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter);
+  box-shadow: var(--mh-glass-panel-edge);
+}
+.mh-toast-icon { display: inline-grid; place-items: center; flex: none; width: 20px; height: 22px; margin: 0; color: var(--mh-good); }
+.mh-toast[data-type="error"] .mh-toast-icon, .mh-toast[data-tone="error"] .mh-toast-icon { color: var(--mh-bad); }
+.mh-toast-icon svg, svg.mh-toast-icon { width: 18px; }
+.mh-toast-icon svg { height: 18px; }
+.mh-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mh-toast-text > :first-child { font-weight: 500; }
+.mh-toast-sub { font-size: 13px; line-height: 18px; color: var(--mh-muted); }
+.mh-toast-action {
+  order: 8; flex: none; min-height: 28px; margin: -3px 0; padding: 0 12px; border: 0; border-radius: var(--mh-radius-control);
+  background: var(--mh-soft); color: var(--mh-ink); font: 500 13.5px/1 var(--mh-sans); cursor: pointer;
+}
+.mh-toast-action:hover { background: var(--mh-soft-hover); }
+.mh-toast .mh-toast-x {
+  position: relative; inset: auto; transform: none; order: 9; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -3px 0; padding: 0;
+  border: 0; border-radius: var(--mh-radius-control); background: transparent; color: var(--mh-muted); cursor: pointer;
+}
+.mh-toast .mh-toast-x::after { content: ""; position: absolute; inset: -8px; }
+.mh-toast .mh-toast-x:hover { background: color-mix(in srgb, var(--mh-ink) 8%, transparent); color: var(--mh-ink); }
+.mh-toast .mh-toast-x svg { width: 15px; height: 15px; }
+.mh-toast :is(.mh-toast-x, .mh-toast-action):focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 1px; }
+/* Where a notice that isn't drawn by sonner sits. */
+.mh-toast-spot {
+  position: fixed; z-index: 120; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none;
+  animation: mh-toast-in var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out);
+}
+.mh-toast-spot > * { pointer-events: auto; }
+@keyframes mh-toast-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (max-width: 600px) { html .mh-toast { width: calc(100vw - 32px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html :is(.mn-tabs, .as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs)::before { transition: none; }
+  .mh-toast-spot { animation: none; }
+}
+@media print { .mh-toast-spot { display: none !important; } }
+
+/* Welcome, checkout and the signed-in 404 borrow the public buttons; in the app they are pills too. */
+html :is(.co, .wc, .hs-er-shell) .hs-btn { border-radius: var(--mh-radius-control); }

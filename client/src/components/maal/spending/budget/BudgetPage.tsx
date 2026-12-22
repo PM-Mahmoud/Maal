@@ -97,7 +97,7 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
             if (el?.isConnected) { event.preventDefault(); el.focus(); }
           }} />
       )}
-      {toast && <div className="bd-page-toast"><Toast title={toast} onClose={() => setToast(null)} /></div>}
+      {toast && <Toast title={toast} onClose={() => setToast(null)} />}
       <TransactionDetailMount onChanged={() => void data.reload()} />
     </>
   );

@@ -1,5 +1,6 @@
 import "./globals.css";
 import "./theme-dark.css";
+import "./glass.css";
 import "./print.css";
 import { initTheme } from "./lib/theme";
 import { installPrintTheme } from "./lib/print-theme";

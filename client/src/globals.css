@@ -291,7 +291,6 @@ textarea:focus-visible {
    DESIGN.md sections 3, 4, 6 and 8.
    ============================================================ */
 :root {
-  --hm-radius-control: 10px;
   --hm-dur-fast: .15s;
   --hm-dur-base: .2s;
   --hm-dur-max: .3s;

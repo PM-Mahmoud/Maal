@@ -37,7 +37,7 @@
 .mb-overlay {
   position: fixed; inset: 0; z-index: 80;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(10, 11, 10, 0.55);
+  background: var(--mh-scrim);
   animation: mb-fade .18s ease-out;
 }
 @keyframes mb-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -89,7 +89,7 @@ html.dark .mb-progress span { background: rgba(255,255,255,.36); }
 html.dark .mb-progress span.on { background: #FFFFFF; }
 .mb-icon-btn {
   border: 0; background: transparent; color: inherit; padding: 6px; margin: -6px; cursor: pointer;
-  display: grid; place-items: center; border-radius: 10px;
+  display: grid; place-items: center; border-radius: var(--mh-radius-control);
 }
 
 /* Scrollable slide body */
@@ -170,7 +170,7 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 .mb-feedback { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 20px; }
 .mb-chip {
   display: inline-flex; align-items: center; gap: 9px;
-  height: 40px; padding: 0 14px 0 9px; border: 0; border-radius: 10px;
+  height: 40px; padding: 0 14px 0 9px; border: 0; border-radius: var(--mh-radius-control);
   background: #E9EAE8; color: #101410; font-family: var(--mb-sans); font-size: 14px; cursor: pointer;
   transition: background .15s, color .15s;
 }
@@ -196,7 +196,7 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 .mb-cover .mb-disclaimer { position: absolute; left: 24px; right: 24px; bottom: 18px; text-align: left; font-size: 10.5px; }
 .mb-cta {
   display: inline-flex; align-items: center; gap: 8px;
-  height: 42px; padding: 0 14px; border: 0; border-radius: 10px;
+  height: 42px; padding: 0 14px; border: 0; border-radius: var(--mh-radius-control);
   background: #FFFFFF; color: #111; font-family: var(--mb-sans); font-size: 15px; cursor: pointer;
 }
 .mb-cta:disabled { opacity: .7; cursor: progress; }
@@ -233,7 +233,7 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 .mb-skel i { display: block; height: 16px; border-radius: 6px; background: linear-gradient(90deg, #EEEEEA, #F6F6F3, #EEEEEA); background-size: 200% 100%; animation: mb-shimmer 1.2s infinite linear; }
 .mb-skel i.big { height: 40px; width: 80%; }
 @keyframes mb-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-.mb-retry { border: 1px solid var(--mb-hair); background: #fff; border-radius: 8px; height: 38px; padding: 0 14px; cursor: pointer; font: inherit; color: var(--mb-ink); }
+.mb-retry { border: 1px solid var(--mb-hair); background: #fff; border-radius: var(--mh-radius-control); height: 38px; padding: 0 14px; cursor: pointer; font: inherit; color: var(--mb-ink); }
 
 /* ── Home entry cards ──────────────────────────────────────── */
 /* minmax(0, 1fr): the one-line subtitle must ellipsis, not widen the column

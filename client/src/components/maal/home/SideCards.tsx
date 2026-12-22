@@ -21,6 +21,7 @@ import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { dismissCard, useCardDismissed, usePrivacy } from "./prefs";
 import type { HomeGoal } from "./useHomeData";
+import guilloche from "./guilloche.svg";
 
 const orderStyle = (order?: number) => (order ? ({ "--o": order } as CSSProperties) : undefined);
 const monthName = () => new Date().toLocaleDateString("en-AU", { month: "long" });
@@ -163,6 +164,7 @@ export function ScorePromoCard({ order }: { order?: number }) {
   if (dismissed) return null;
   return (
     <section className="mh-card hp-forest" aria-labelledby="hp-promo-title" style={orderStyle(order)}>
+      <img src={guilloche} alt="" aria-hidden className="hp-guilloche" />
       <div className="mh-card-head">
         <span className="mh-card-label"><Gauge className="hp-label-icon" aria-hidden strokeWidth={1.75} />HelloMaal Score</span>
         <span className="hp-spacer" />

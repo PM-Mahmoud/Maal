@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Outlet, createRootRouteWithContext } from "@tanstack/react-router";
 import { NotFoundPage } from "@/components/maal/not-found/NotFoundPage";
-import { Toaster } from "sonner";
+import { Notices } from "@/components/maal/app/Notice";
 
 // Unknown client routes outside /app (unknown /app/* paths render the same page
 // inside the app shell — see _authenticated/app.tsx).
@@ -19,7 +19,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
-      <Toaster richColors position="top-right" />
+      <Notices />
     </QueryClientProvider>
   );
 }

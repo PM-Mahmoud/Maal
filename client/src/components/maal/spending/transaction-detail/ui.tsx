@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Check, ChevronLeft, RotateCcw, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
+import { Notice } from "@/components/maal/app/Notice";
 
 /** Muted tag swatches (keys match lib/transaction-detail.js TAG_COLORS). */
 export const TAG_SWATCHES: Record<string, { light: string; dark: string; label: string }> = {
@@ -61,23 +62,7 @@ export type ToastState = { text: string; sub?: string; onUndo?: () => void } | n
 
 export function Toast({ toast, onClose }: { toast: ToastState; onClose: () => void }) {
   if (!toast) return null;
-  return (
-    <div className="td-toast" role="status" aria-live="polite">
-      <Check className="td-toast-icon" aria-hidden />
-      <span className="td-toast-text">
-        <strong>{toast.text}</strong>
-        {toast.sub && <span>{toast.sub}</span>}
-        {toast.onUndo && (
-          <button type="button" className="td-btn-sm td-toast-undo" onClick={toast.onUndo}>
-            <RotateCcw aria-hidden /> Undo changes
-          </button>
-        )}
-      </span>
-      <button type="button" className="td-iconbtn" onClick={onClose} aria-label="Dismiss">
-        <X aria-hidden />
-      </button>
-    </div>
-  );
+  return <Notice title={toast.text} text={toast.sub} onClose={onClose} action={toast.onUndo && { label: "Undo", onClick: toast.onUndo }} />;
 }
 
 export function ErrorNote({ message, onDismiss }: { message: string | null; onDismiss?: () => void }) {

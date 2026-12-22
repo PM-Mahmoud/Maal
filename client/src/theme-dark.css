@@ -129,11 +129,6 @@
   --mh-focus: #DCE4DE;
   --mh-heat-1: #26332D; --mh-heat-2: #33443B; --mh-heat-3: #4D6657; --mh-heat-4: #79A08A;
   --mh-on-heat: #0F1613;
-  --mh-glass: rgba(18, 26, 23, .84);
-  --mh-glass-elevated: rgba(31, 42, 38, .95);
-  --mh-glass-inverse: rgba(242, 245, 243, .90);
-  --mh-glass-line: rgba(255, 255, 255, .12);
-  --mh-glass-shadow: 0 8px 28px rgba(0, 0, 0, .12);
   /* Dark surfaces lift by getting lighter, never with a shadow. */
   --mh-shadow-card: none;
   --mh-shadow-float: none;

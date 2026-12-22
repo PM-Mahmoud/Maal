@@ -12,8 +12,8 @@
 .mg-btn:hover { background: var(--mh-btn-pressed); color: var(--mh-btn-ink); }
 .mg-btn--sm { height: 40px; padding: 0 16px; font-size: 14px; }
 .mg-btn--block { width: 100%; }
-.mg-btn--secondary { background: var(--mh-chip); color: var(--mh-ink); border-color: var(--mh-line); }
-.mg-btn--secondary:hover { background: var(--mh-hover); color: var(--mh-ink); }
+.mg-btn--secondary { background: var(--mh-soft); color: var(--mh-ink); border-color: transparent; }
+.mg-btn--secondary:hover { background: var(--mh-soft-hover); color: var(--mh-ink); }
 .mg-btn--ghost { background: transparent; color: var(--mh-ink); }
 .mg-btn--ghost:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .mg-btn svg { width: 16px; height: 16px; stroke-width: 1.75; }
@@ -42,26 +42,25 @@
 .mg-blur { filter: blur(6px); pointer-events: none; user-select: none; }
 
 /* ── Dialogs (Join pop-up + paywall card) ───────────────────────────── */
-.mg-veil { position: fixed; inset: 0; z-index: 50; background: rgba(15, 26, 22, .20); }
-:root.dark .mg-veil { background: rgba(0, 0, 0, .45); }
+.mg-veil { position: fixed; inset: 0; z-index: 50; background: var(--mh-scrim); }
 .mg-dialog {
   position: fixed; left: 50%; top: 50%; z-index: 51; transform: translate(-50%, -50%);
   width: min(calc(100vw - 32px), 440px); max-height: calc(100dvh - 32px); overflow-y: auto;
   display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px;
-  border-radius: var(--mh-radius); border: 1px solid var(--mh-line); background: var(--mh-elevated);
-  box-shadow: var(--mh-shadow-float); color: var(--mh-ink); outline: none;
+  border-radius: var(--mh-radius-panel); border: 0; background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter);
+  box-shadow: var(--mh-glass-panel-edge); color: var(--mh-ink); outline: none;
 }
 .mg-dialog:focus, .mg-dialog:focus-visible { outline: none; }
 .mg-dialog[data-state="open"] { animation: as-dialog-in var(--mh-dur-max) var(--mh-ease-in); }
 .mg-veil[data-state="open"] { animation: as-fade-in var(--mh-dur-base) var(--mh-ease-in); }
 .mg-close {
   position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 36px; height: 36px;
-  border-radius: var(--mh-radius-control); border: 1px solid var(--mh-line); background: var(--mh-card); color: var(--mh-ink); cursor: pointer;
+  border-radius: var(--mh-radius-control); border: 1px solid transparent; background: transparent; color: var(--mh-ink); cursor: pointer;
 }
 .mg-close:hover { background: var(--mh-hover); }
 .mg-close svg { width: 18px; height: 18px; stroke-width: 1.75; }
-.mg-appicon { border-radius: var(--mh-radius-control); }
-.mg-tile { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--mh-radius-control); background: var(--mh-badge); color: var(--mh-badge-ink); }
+.mg-appicon { border-radius: var(--mh-radius-tile); }
+.mg-tile { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--mh-radius-tile); background: var(--mh-badge); color: var(--mh-badge-ink); }
 .mg-tile svg { width: 20px; height: 20px; stroke-width: 1.75; }
 .mg-eyebrow { margin: 4px 0 0; font: 600 11px/14px var(--mh-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--mh-muted); }
 .mg-title { margin: 0; padding-right: 32px; font: 400 30px/36px var(--mh-serif); letter-spacing: -.012em; color: var(--mh-ink); }

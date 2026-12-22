@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { Archive, Award, ChartLine, CircleCheck } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
 import { deleteGoal, updateGoal, type Goal, type GoalsData } from "./api";
@@ -9,16 +9,14 @@ import { MonthlyPlanDialog } from "./MonthlyPlanDialog";
 import { GlDialog } from "./ui";
 import type { MenuAction } from "./ui";
 import type { GoalKind } from "./meta";
+import { Notices } from "@/components/maal/app/Notice";
 
 const TOASTER = "goals";
 const opts = (icon: ReactNode) => ({ toasterId: TOASTER, icon, duration: 5000 });
 
-/** Dark toasts, bottom centre of the content area (Figma toasts board 282:5855). */
+/** Notices for this page, top right (app/Notice.tsx). */
 export function GoalsToaster() {
-  return (
-    <Toaster id={TOASTER} position="bottom-center" closeButton
-      toastOptions={{ unstyled: true, classNames: { toast: "mh gl-toast", actionButton: "gl-toast-action", closeButton: "gl-toast-close", icon: "gl-toast-icon" } }} />
-  );
+  return <Notices id={TOASTER} />;
 }
 
 /**
