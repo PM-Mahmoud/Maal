@@ -18,8 +18,12 @@ function createAppSignInRouter({
     const csp = res.getHeader('Content-Security-Policy');
     if (csp) res.setHeader('Content-Security-Policy', String(csp).replace(/form-action /, `form-action ${appSignIn.CALLBACK_SCHEME}: `));
     res.set('Cache-Control', 'no-store');
-    res.status(status).render('auth-app-sign-in', { layout: false, expired: false, name: '', email: '', ...locals });
+    res.status(status).render('auth-app-sign-in', { layout: false, expired: false, name: '', email: '', member: '', ...locals });
   }
+
+  // Always ask, even when this browser is already logged in: otherwise any app
+  // on the iPhone could collect a log-in without the member knowing.
+  const ask = (req, res) => render(res, 200, { name: req.session.name || '', email: req.session.email || '', member: String(req.session.userId) });
 
   const enabled = (_req, _res, next) => next(appSignIn.isEnabled() ? undefined : 'route');
 
@@ -33,9 +37,7 @@ function createAppSignInRouter({
         return res.status(500).render('error', { layout: false, message: 'Session error.' });
       }
       if (!req.session.userId) return res.redirect('/login');
-      // Always ask, even when this browser is already logged in: otherwise any
-      // app on the iPhone could collect a log-in without the member knowing.
-      render(res, 200, { name: req.session.name || '', email: req.session.email || '' });
+      ask(req, res);
     });
   });
 
@@ -51,13 +53,17 @@ function createAppSignInRouter({
       });
     }
     if (!req.session.userId) return res.redirect(303, '/login');
+    // Another tab may have switched account since the page was shown.
+    if (!req.body || req.body.member !== String(req.session.userId)) return ask(req, res);
     try {
       const code = appSignIn.createCode();
-      await db.issueCode({
-        userId: req.session.userId, codeHash: appSignIn.hash(code), challenge: pending.challenge,
+      // The request stays pending, so a double tap still ends in the app.
+      const issued = await db.issueCode({
+        userId: req.session.userId, sessionId: req.sessionID, codeHash: appSignIn.hash(code), challenge: pending.challenge,
         // The version this browser logged in under: a password change since then ends the code too.
         credentialVersion: req.session.credentialVersion ?? 0,
       });
+      if (!issued) return render(res, 400, { expired: true });
       res.set('Cache-Control', 'no-store');
       res.redirect(303, `${appSignIn.CALLBACK_URL}?${new URLSearchParams({ code, state: pending.state })}`);
     } catch (err) {

@@ -7,7 +7,8 @@
  *                      the last one.
  *   app_sign_ins       one row per signed-in iPhone. Deleting the row signs
  *                      that iPhone out.
- * Only SHA-256 hashes of the code and the key are stored.
+ * Only SHA-256 hashes of the code and the key are stored. credential_version and
+ * two_factor are the member's settings at log-in: a change to either ends it.
  *
  * Additive only: two new side tables. users is only referenced (rows go with
  * the account), and none of the protected tables (users, linked_accounts,
@@ -22,6 +23,7 @@ module.exports = {
         code_hash          TEXT NOT NULL UNIQUE,
         code_challenge     TEXT NOT NULL,
         credential_version INTEGER NOT NULL,
+        two_factor         BOOLEAN NOT NULL,
         expires_at         TIMESTAMPTZ NOT NULL
       );
       CREATE TABLE IF NOT EXISTS app_sign_ins (
@@ -30,6 +32,7 @@ module.exports = {
         key_hash           TEXT NOT NULL UNIQUE,
         device_name        TEXT NOT NULL,
         credential_version INTEGER NOT NULL,
+        two_factor         BOOLEAN NOT NULL,
         created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         last_used_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );

@@ -1,6 +1,6 @@
 <%
   // Last step of logging in to the iPhone app (routes/app-sign-in.js). Locals:
-  // expired (the app's request is missing or too old), name, email.
+  // expired (the app's request is missing or too old), name, email, member (the account shown).
   const first = String(locals.name || '').trim().split(/\s+/)[0] || '';
   const initials = String(locals.name || locals.email || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 %><%- include('partials/hm-auth-top', { title: 'Log in to the iPhone app' }) %>
@@ -21,7 +21,7 @@
         <span class="ha-avatar" aria-hidden="true"><%= initials %></span>
         <div><strong><%= locals.name || locals.email %></strong><% if (locals.name) { %><span><%= locals.email %></span><% } %></div>
       </div>
-      <form method="POST" action="/login/iphone"><button type="submit" class="hs-btn hs-btn-primary">Continue<%= first ? ' as ' + first : '' %></button></form>
+      <form method="POST" action="/login/iphone"><input type="hidden" name="member" value="<%= locals.member %>"><button type="submit" class="hs-btn hs-btn-primary">Continue<%= first ? ' as ' + first : '' %></button></form>
       <form method="POST" action="/login/iphone"><input type="hidden" name="choice" value="switch"><button type="submit" class="hs-btn hs-btn-secondary">Use another account</button></form>
     </section>
 <% } %>

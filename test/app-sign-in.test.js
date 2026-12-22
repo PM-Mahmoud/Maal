@@ -23,7 +23,7 @@ const START = `/login/iphone?code_challenge=${CHALLENGE}&state=${STATE}`;
 
 let codes; let signIns; let events; let store;
 const db = {
-  async issueCode(c) { codes = codes.filter((x) => x.userId !== c.userId).concat(c); },
+  async issueCode(c) { if (!store.sessions[c.sessionId]) return false; codes = codes.filter((x) => x.userId !== c.userId).concat(c); return true; },
   async redeemCode({ codeHash, challenge, keyHash, deviceName }) {
     const code = codes.find((c) => c.codeHash === codeHash);
     codes = codes.filter((c) => c !== code);
@@ -65,7 +65,8 @@ const whoami = (req, res) => res.json({ userId: (req.session && req.session.user
 app.all(['/api/v1/whoami', '/admin', '/billing/x', '/api/auth/login', '/api/v1/api-tokens', '/api/v1/security/2fa/start'], whoami);
 // Mounted like server.js does it: Express then also matches '/api//v1/…'.
 const mounted = express.Router();
-mounted.post(['/v1/api-tokens', '/v1/webhooks', '/v1/security/2fa/start', '/auth/login'], whoami);
+mounted.post(['/v1/api-tokens', '/v1/webhooks', '/v1/security/2fa/start', '/auth/login', '/v1/collaboration/grants', '/v1/collaboration/households/1/members', '/v1/partners/x/consents'], whoami);
+mounted.get(['/v1/admin/partners', '/v1/collaboration/grants'], whoami);
 app.use('/api', mounted);
 app.post('/api/v1/leave', (req, res) => req.session.destroy(() => res.json({ left: req.session === undefined })));
 
@@ -98,7 +99,7 @@ async function getCode(go = browser(), userId = 7) {
   await go(START);
   await go(`/test-login/${userId}`);
   await go(START);
-  const r = await go('/login/iphone', { method: 'POST' });
+  const r = await go('/login/iphone', { method: 'POST', form: { member: String(userId) } });
   assert.equal(r.status, 303);
   return new URL(r.headers.get('location'));
 }
@@ -120,7 +121,7 @@ test('the whole log-in: browser, code, key, then data', async () => {
   assert.equal(codes.length, 0, 'opening the page issues nothing until the member continues');
   assert.match(page.headers.get('content-security-policy'), /form-action com\.hellomaal\.app: 'self'/);
 
-  const done = await go('/login/iphone', { method: 'POST' });
+  const done = await go('/login/iphone', { method: 'POST', form: { member: '7' } });
   const callback = new URL(done.headers.get('location'));
   assert.equal(callback.protocol, 'com.hellomaal.app:');
   assert.equal(callback.searchParams.get('state'), STATE);
@@ -191,7 +192,7 @@ test('a key does nothing outside /api and cannot mint credentials', async () => 
   for (const url of ['/admin', '/billing/x']) {
     assert.deepEqual(await (await fetch(base() + url, { headers: bearer(key) })).json(), { userId: null }, url);
   }
-  for (const url of ['/api/auth/login', '/api/AUTH/login', '/api/v1/api-tokens', '/api/v1/api-tokens/', '/api/v1/security/2fa/start']) {
+  for (const url of ['/api/v1/collaboration/grants', '/api/v1/collaboration/households/1/members', '/api/v1/partners/x/consents', '/api/auth/login', '/api/AUTH/login', '/api/v1/api-tokens', '/api/v1/api-tokens/', '/api/v1/security/2fa/start']) {
     assert.equal((await post(url, {}, bearer(key))).status, 403, url);
   }
   for (const url of ['/api//v1/api-tokens', '/api//v1/webhooks', '/api//v1/security/2fa/start', '/api//auth/login', '/api/v1//api-tokens', '/API//v1/api-tokens']) {
@@ -199,6 +200,35 @@ test('a key does nothing outside /api and cannot mint credentials', async () => 
     assert.ok(r.status >= 400, `${url} ${r.status}`);
   }
   assert.equal((await fetch(`${base()}/api/v1/api-tokens`, { headers: bearer(key) })).status, 200);
+});
+
+test('a key never reaches the staff tools, even to read, but can read shared access', async () => {
+  const key = await getKey();
+  assert.equal((await fetch(`${base()}/api/v1/admin/partners`, { headers: bearer(key) })).status, 403);
+  assert.equal((await fetch(`${base()}/api/v1/collaboration/grants`, { headers: bearer(key) })).status, 200);
+});
+
+test('continuing is for the account on the page: switching in another tab asks again', async () => {
+  const go = browser();
+  await go('/test-login/7');
+  assert.match(await (await go(START)).text(), /name="member" value="7"/);
+  await go('/test-login/8');
+  await go(START);
+  const r = await go('/login/iphone', { method: 'POST', form: { member: '7' } });
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /name="member" value="8"/);
+  assert.equal(codes.length, 0);
+});
+
+test('the log-in addresses are rate limited by default', async () => {
+  const limited = express();
+  limited.use(express.json());
+  limited.use('/api', createAppSignInApiRouter({ db }));
+  const s = limited.listen(0);
+  try {
+    const statuses = await Promise.all(Array.from({ length: 31 }, () => fetch(`http://127.0.0.1:${s.address().port}/api/app-sign-in/token`, { method: 'POST' }).then((r) => r.status)));
+    assert.equal(statuses.filter((x) => x === 429).length, 1);
+  } finally { s.close(); }
 });
 
 test('an unknown key is refused even with a valid website cookie', async () => {

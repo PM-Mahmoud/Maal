@@ -22,11 +22,13 @@ test('iPhone app log-ins in PostgreSQL', {
   const db = require('../db/app-sign-in');
   const count = async (table) => Number((await pool.query(`SELECT COUNT(*) AS n FROM ${table}`)).rows[0].n);
   let n = 0;
-  const issue = (userId, over = {}) => db.issueCode({ userId, codeHash: 'code', challenge: 'c', credentialVersion: 0, ...over });
+  const issue = (userId, over = {}) => db.issueCode({ userId, codeHash: 'code', challenge: 'c', credentialVersion: 0, sessionId: `browser-${userId}`, ...over });
   const redeem = (over = {}) => db.redeemCode({ codeHash: 'code', challenge: 'c', keyHash: `key${n += 1}`, deviceName: 'iPhone', ...over });
 
   try {
-    await pool.query("CREATE TABLE users (id SERIAL PRIMARY KEY, email TEXT, name TEXT, provider TEXT, email_verified BOOLEAN)");
+    await pool.query("CREATE TABLE users (id SERIAL PRIMARY KEY, email TEXT, name TEXT, provider TEXT, email_verified BOOLEAN, two_factor_enabled BOOLEAN DEFAULT false)");
+    await pool.query('CREATE TABLE session (sid VARCHAR PRIMARY KEY, sess JSON NOT NULL, expire TIMESTAMP(6) NOT NULL)');
+    await pool.query(`INSERT INTO session VALUES ('browser-1', '{"userId":1}', NOW() + INTERVAL '1 day'), ('browser-2', '{"userId":2}', NOW() + INTERVAL '1 day')`);
     await pool.query("INSERT INTO users (email, name, provider, email_verified) VALUES ('one@example.com', 'One', 'credentials', true), ('two@example.com', 'Two', 'google', true)");
     await require('../migrations/1765600000000_credential_versions').up(pool);
     const migration = require('../migrations/1767500000000_app_sign_in');
@@ -85,6 +87,41 @@ test('iPhone app log-ins in PostgreSQL', {
     assert.ok(await redeem({ keyHash: 'after-change' }));
     assert.ok(await db.findByKey('after-change'));
 
+    // A two-step change ends them as well, even if the clean-up after it fails.
+    await issue(2, { credentialVersion: 1 });
+    await pool.query('UPDATE users SET two_factor_enabled = true WHERE id = 2');
+    assert.equal(await db.findByKey('after-change'), null);
+    assert.equal((await db.listForUser(2)).length, 0);
+    assert.equal(await redeem(), null);
+    await issue(2, { credentialVersion: 1 });
+    assert.ok(await redeem({ keyHash: 'after-change-2' }));
+
+    // No code without a live browser session of the same member.
+    assert.equal(await issue(1, { sessionId: 'gone' }), false);
+    assert.equal(await issue(1, { sessionId: 'browser-2' }), false);
+
+    // A code being issued while the change is sweeping: the sweep waits for the
+    // session row, so it finds the code and removes it.
+    await db.removeAll(1);
+    let swept = false;
+    let sweep;
+    const busy = await pool.connect();
+    try {
+      await busy.query('BEGIN');
+      await busy.query("SELECT 1 FROM session WHERE sid = 'browser-1' FOR SHARE");
+      sweep = require('../db/sessions').destroyUserSessions(1).then(() => { swept = true; return db.removeAll(1); });
+      await new Promise((r) => setTimeout(r, 150));
+      assert.equal(swept, false, 'the sweep waits');
+      await busy.query("INSERT INTO app_sign_in_codes VALUES (1, 'code', 'c', 0, false, NOW() + INTERVAL '1 minute')");
+      await busy.query('COMMIT');
+    } finally {
+      busy.release(true);
+    }
+    await sweep;
+    assert.equal(await redeem(), null);
+    assert.equal(await issue(1), false, 'the browser was signed out');
+    await pool.query(`INSERT INTO session VALUES ('browser-1', '{"userId":1}', NOW() + INTERVAL '1 day')`);
+
     // At most ten iPhones; the longest unused is signed out first.
     await db.removeAll(1);
     for (let i = 0; i < 12; i += 1) {
@@ -99,7 +136,7 @@ test('iPhone app log-ins in PostgreSQL', {
     // Sign out everywhere, and account deletion takes everything with it.
     assert.equal(await db.removeAll(1), db.MAX_DEVICES);
     assert.equal(await db.findByKey('cap11'), null);
-    assert.ok(await db.findByKey('after-change'), 'the other member is untouched');
+    assert.ok(await db.findByKey('after-change-2'), 'the other member is untouched');
     await issue(2, { credentialVersion: 1 });
     await pool.query('DELETE FROM users WHERE id = 2');
     assert.equal(await count('app_sign_ins') + await count('app_sign_in_codes'), 0);
