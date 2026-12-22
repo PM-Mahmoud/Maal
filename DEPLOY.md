@@ -25,7 +25,7 @@ The build runs pending database migrations and builds the React client and its r
 | `SESSION_SECRET` | Random secret for signing session cookies |
 | `OTP_HMAC_KEY` | Optional. Key for hashing one-time sign-in codes; defaults to one derived from `SESSION_SECRET` (rotating either invalidates codes already sent) |
 | `BASE_URL` | Canonical public HTTPS origin used by checkout and auth links |
-| `PUBLIC_TERMS_LINKS` | Set to `1` only after counsel approves the Terms text and the reviewed copy is deployed. The default keeps links hidden and the draft excluded from indexing. |
+| `PUBLIC_TERMS_LINKS` | Terms and privacy links show by default. Set to `0` to hide them and keep both pages out of search. |
 | `APP_HOST` | Optional. Host that serves the signed-in app, e.g. `app.hellomaal.com`. Set it only after that hostname reaches this service; then app paths on the marketing host redirect there and public pages on it redirect back. Unset = one host for everything |
 | `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |

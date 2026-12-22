@@ -7,7 +7,7 @@ import "./site.css";
 // Public site footer (Figma Footer / Site · Desktop 31:343, · Mobile 31:344).
 // The social icon row in Figma waits for the social pages (HEL-217); it is
 // left out until those accounts exist, so no link goes nowhere.
-// Terms and Privacy are linked only once legal approves them: the server adds
+// Terms and Privacy are linked unless PUBLIC_TERMS_LINKS=0: the server adds
 // <meta name="hm-terms" content="approved"> to the shell (lib/seo.js).
 function termsAreApproved() {
   return typeof document !== "undefined" && !!document.querySelector('meta[name="hm-terms"][content="approved"]');

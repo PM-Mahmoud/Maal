@@ -4,7 +4,7 @@
 <%- include('partials/hm-head', { title: 'Terms of Service | HelloMaal', path: '/terms', noindex: draft, description: 'The terms that apply when you use HelloMaal.' }) %>
 </head>
 <%# Terms of Service (Figma page 10, 53:31). Clause copy (shared with the Vault) is in lib/hellomaal-docs.js.
-    Stays marked Beta and noindex until PUBLIC_TERMS_LINKS=1 (HEL-213). %>
+    Marked Beta and noindex only when PUBLIC_TERMS_LINKS=0. %>
 <body class="hm-site">
   <%- include('partials/hm-nav', { current: 'terms' }) %>
   <%- include('partials/hm-legal', {

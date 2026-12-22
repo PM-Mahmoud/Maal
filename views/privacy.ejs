@@ -4,7 +4,7 @@
 <%- include('partials/hm-head', { title: 'Privacy Policy | HelloMaal', path: '/privacy', noindex: draft, description: 'What information HelloMaal collects, why, and the choices you have.' }) %>
 </head>
 <%# Privacy Policy (Figma page 10, 53:379). Clause copy (shared with the Vault) is in lib/hellomaal-docs.js; bank wording is future tense.
-    Stays marked Beta and noindex until PUBLIC_TERMS_LINKS=1 (HEL-213). %>
+    Marked Beta and noindex only when PUBLIC_TERMS_LINKS=0. %>
 <body class="hm-site">
   <%- include('partials/hm-nav', { current: 'privacy' }) %>
   <%- include('partials/hm-legal', {
