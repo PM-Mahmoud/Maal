@@ -83,10 +83,22 @@ class ImportAttemptLostError extends Error {
   }
 }
 
+// Runs `mutation` only while `attempt` still owns the job, one import write at a
+// time per member and provider. The mutation runs on its own connections, so
+// this transaction must not lock the background_jobs row: the worker's heartbeat
+// updates that row, and a blocked heartbeat lets the lease expire mid-import. The
+// advisory lock keeps a later attempt or run waiting until this write has ended.
 async function withImportFence(runId, userId, attempt, mutation) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtextextended('import-write:' || user_id::text || ':' || provider, 0))
+         FROM import_runs WHERE id = $1 AND user_id = $2`,
+      [runId, userId]
+    );
+    // A separate statement, so ownership is read after any wait for the lock.
+    // clock_timestamp() because NOW() is fixed at BEGIN, before that wait.
     const fence = await client.query(
       `SELECT 1
          FROM import_runs run
@@ -95,8 +107,7 @@ async function withImportFence(runId, userId, attempt, mutation) {
           AND run.active_attempt_token = $3
           AND job.status = 'running' AND job.locked_by = run.active_worker_id
           AND job.attempts = run.active_job_attempt
-          AND job.lease_expires_at > NOW()
-        FOR UPDATE OF job`,
+          AND job.lease_expires_at > clock_timestamp()`,
       [runId, userId, attempt.token]
     );
     if (!fence.rows[0]) throw new ImportAttemptLostError();

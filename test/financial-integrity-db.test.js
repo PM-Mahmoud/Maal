@@ -476,48 +476,63 @@ async function main() {
       ),
       (error) => error.code === 'JOB_LEASE_LOST'
     );
-    let releaseFencedMutation;
-    let fenceAcquired;
-    const fenceReady = new Promise((resolve) => { fenceAcquired = resolve; });
-    const mutationGate = new Promise((resolve) => { releaseFencedMutation = resolve; });
-    const fencedMutation = importRunsDb.withImportFence(
-      crashImport.run.id, firstUser, recoveryAttempt,
-      async () => {
-        fenceAcquired();
-        await mutationGate;
-        await pool.query(
-          `INSERT INTO raw_financial_records
-             (user_id, source, entity_type, source_record_id, payload, payload_hash)
-           VALUES ($1, 'fake-bank', 'account', 'fenced-write', '{}', 'fenced-hash')`,
-          [firstUser]
-        );
-      }
+    // HEL-179: the fence must not lock the job row, or a mutation longer than the
+    // lease stops the worker renewing it. It must still keep a later import out.
+    const settlesWithin = (promise, ms) => Promise.race([
+      promise.then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), ms)),
+    ]);
+    const writeOrder = [];
+    async function holdFence(runId, attempt, label) {
+      let release;
+      let acquired;
+      const ready = new Promise((resolve) => { acquired = resolve; });
+      const gate = new Promise((resolve) => { release = resolve; });
+      const done = importRunsDb.withImportFence(runId, firstUser, attempt, async () => {
+        acquired();
+        await gate;
+        writeOrder.push(label);
+      });
+      await Promise.race([ready, done]);
+      return { release, done };
+    }
+    const expireLease = (jobId) => pool.query(
+      `UPDATE background_jobs SET lease_expires_at = NOW() - INTERVAL '1 second' WHERE id = $1`,
+      [jobId]
     );
-    await fenceReady;
-    const takeover = pool.query(
-      `UPDATE background_jobs SET lease_expires_at = NOW() - INTERVAL '1 second'
-        WHERE id = $1`,
-      [recoveryJob.id]
+    async function claimImport(workerId) {
+      const job = await jobsDb.claimNextJob({ workerId, queues: ['imports'], leaseSeconds: 30 });
+      return { token: workerId, jobId: job.id, workerId, attempts: job.attempts };
+    }
+
+    const slowImport = await holdFence(crashImport.run.id, recoveryAttempt, 'slow');
+    const heartbeat = jobsDb.heartbeatJob(recoveryJob.id, 'recovery-worker', 30);
+    const renewedDuringMutation = await settlesWithin(heartbeat, 1000);
+    if (!renewedDuringMutation) {
+      slowImport.release();
+      await slowImport.done;
+      await heartbeat;
+    }
+    assert.equal(
+      renewedDuringMutation, true,
+      'the job heartbeat must renew the lease while a fenced mutation is running'
+    );
+
+    // The worker stalls and a second one takes the job over: its writes wait.
+    await expireLease(recoveryJob.id);
+    const takeoverAttempt = await claimImport('takeover-worker');
+    assert.equal(takeoverAttempt.jobId, recoveryJob.id);
+    await importRunsDb.startImportRun(crashImport.run.id, firstUser, takeoverAttempt);
+    const takeoverWrite = importRunsDb.withImportFence(
+      crashImport.run.id, firstUser, takeoverAttempt, async () => { writeOrder.push('takeover'); }
     );
     assert.equal(
-      await Promise.race([
-        takeover.then(() => 'took-over'),
-        new Promise((resolve) => setTimeout(() => resolve('blocked'), 50)),
-      ]),
-      'blocked',
-      'takeover must wait while a fenced financial mutation holds the job row'
+      await settlesWithin(takeoverWrite, 100), false,
+      'a takeover must not write while the previous attempt is still writing'
     );
-    releaseFencedMutation();
-    await fencedMutation;
-    await takeover;
-    assert.equal(
-      Number((await pool.query(
-        `SELECT COUNT(*) AS count FROM raw_financial_records
-          WHERE user_id = $1 AND source_record_id = 'fenced-write'`,
-        [firstUser]
-      )).rows[0].count),
-      1
-    );
+    slowImport.release();
+    await Promise.all([slowImport.done, takeoverWrite]);
+    assert.deepStrictEqual(writeOrder, ['slow', 'takeover']);
     await assert.rejects(
       () => importRunsDb.withImportFence(
         crashImport.run.id, firstUser, recoveryAttempt, async () => {
@@ -526,13 +541,45 @@ async function main() {
       ),
       (error) => error.code === 'JOB_LEASE_LOST'
     );
-    await pool.query(
-      `UPDATE background_jobs SET lease_expires_at = NOW() + INTERVAL '30 seconds'
-        WHERE id = $1`,
-      [recoveryJob.id]
+
+    // The last attempt stalls and is marked dead, so a new run (a different
+    // import_runs row) can start. Its writes must wait too.
+    const lastAttempt = await holdFence(crashImport.run.id, takeoverAttempt, 'last');
+    await expireLease(recoveryJob.id);
+    await jobsDb.claimNextJob({ workerId: 'reaper', queues: ['unused'], leaseSeconds: 30 });
+    const nextImport = await importRunsDb.enqueueImportRun(firstUser, {
+      provider: 'fake-bank',
+      requestKey: 'after-dead-run',
+    });
+    assert.notEqual(nextImport.run.id, crashImport.run.id);
+    await pool.query('UPDATE background_jobs SET priority = 30 WHERE id = $1', [nextImport.job.id]);
+    const nextAttempt = await claimImport('next-run-worker');
+    assert.equal(nextAttempt.jobId, nextImport.job.id);
+    await importRunsDb.startImportRun(nextImport.run.id, firstUser, nextAttempt);
+    const nextWrite = importRunsDb.withImportFence(
+      nextImport.run.id, firstUser, nextAttempt, async () => { writeOrder.push('next-run'); }
     );
+    assert.equal(
+      await settlesWithin(nextWrite, 100), false,
+      'a new run must not write while a dead run is still writing'
+    );
+    // Another member's import of the same provider is not held up.
+    await pool.query('UPDATE background_jobs SET priority = 30 WHERE id = $1', [otherImport.job.id]);
+    const otherAttempt = await claimImport('other-user-worker');
+    assert.equal(otherAttempt.jobId, otherImport.job.id);
+    await importRunsDb.startImportRun(otherImport.run.id, secondUser, otherAttempt);
+    assert.equal(
+      await settlesWithin(importRunsDb.withImportFence(
+        otherImport.run.id, secondUser, otherAttempt, async () => {}
+      ), 1000),
+      true,
+      'the fence must be scoped to one member'
+    );
+    lastAttempt.release();
+    await Promise.all([lastAttempt.done, nextWrite]);
+    assert.deepStrictEqual(writeOrder, ['slow', 'takeover', 'last', 'next-run']);
     await importRunsDb.completeImportRun(
-      crashImport.run.id, firstUser, recoveryAttempt, { accounts: 0, transactions: 0 }
+      nextImport.run.id, firstUser, nextAttempt, { accounts: 0, transactions: 0 }
     );
     assert.equal(
       await importRunsDb.getImportRunForUser(queuedImport.run.id, secondUser),
