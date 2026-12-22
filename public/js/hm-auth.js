@@ -52,7 +52,7 @@
         if (!v) label.textContent = 'Use at least 8 characters.';
         else if (ok) label.textContent = v.length >= 12 ? 'Strong password.' : 'Good. A longer password is even stronger.';
         else if (!c.len) label.textContent = v.length > 64 ? 'Too long. Use 64 characters or fewer.' : 'Too short. Use at least 8 characters.';
-        else if (!c.bytes) label.textContent = 'Use 72 UTF-8 bytes or fewer. Some characters use more than one byte.';
+        else if (!c.bytes) label.textContent = 'That password is too long. Emoji and accented letters take up more room, so use fewer of them.';
         else label.textContent = (level >= 3 ? 'Good. ' : 'Weak. ') + 'Add ' + RULE_TIPS[missing[0]] + ' to make it strong.';
       }
       if (onChange) onChange(ok);
