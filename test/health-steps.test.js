@@ -56,11 +56,47 @@ test('someone without their own income sees household wording, and isn’t asked
   assert.doesNotMatch(debt, /income/);
 });
 
-test('missing super and wealth details link to the section that holds them', () => {
-  const addAt = (profile) => buildParts(alex({ profile })).flatMap((p) => p.checks.filter((c) => c.key === 'inputs').map((c) => c.add_at));
-  assert.deepEqual(addAt({ super_balance: 0 }), ['super_savings', 'super_savings']);
-  assert.deepEqual(addAt({ age: null }), ['dependants', 'dependants']);
-  assert.deepEqual(addAt({}), [undefined, undefined]);
+test('every part lists the figures behind it, and where to change each one', () => {
+  const part = (key, profile) => buildParts(alex({ profile })).find((p) => p.key === key);
+  const needed = (key, profile) => part(key, profile).inputs.filter((i) => i.needed).map((i) => [i.key, i.edit]);
+  assert.deepEqual(needed('super', { super_balance: 0 }), [['super', 'super_savings']]);
+  assert.deepEqual(needed('wealth', { super_balance: 0 }), [['super', 'super_savings']]);
+  assert.deepEqual(needed('wealth', { age: null }), [['age', 'dependants']]);
+  for (const p of buildParts(alex())) assert.ok(p.inputs.length >= 2 && p.inputs.every((i) => i.edit && !i.needed), p.key);
+  // The wealth figures add up to the net worth in the sentence above them.
+  const wealth = part('wealth', {});
+  const total = wealth.inputs.reduce((sum, i) => sum + (i.minus ? -1 : 1) * (i.value || 0), 0);
+  assert.ok(wealth.summary.includes(`$${Math.round(total).toLocaleString('en-AU')}`), `${total}: ${wealth.summary}`);
+});
+
+test('a home loan without the home’s value leaves wealth out instead of scoring a false loss', () => {
+  const answers = (fp) => ({ onboarding_data: { employment_status: 'full_time', financial_profile: { credit_card: false, bnpl: false, car_loan: false, ...fp } } });
+  const wealth = (fp) => buildParts(alex({ profile: { property_value: 0, ...answers(fp) } })).find((p) => p.key === 'wealth');
+  const open = wealth({ housing: 'mortgage', home_loan: 400000 });
+  assert.equal(open.score, null);
+  assert.match(open.summary, /what your home is worth/);
+  assert.deepEqual(open.inputs.filter((i) => i.needed).map((i) => i.key), ['property']);
+  assert.equal(typeof wealth({ housing: 'mortgage', home_loan: 400000, home_value: 700000 }).score, 'number');
+  assert.equal(typeof wealth({ housing: 'rent' }).score, 'number');
+});
+
+test('each figure opens the place that holds it, and only a real gap is marked', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const no = { credit_card: false, bnpl: false, car_loan: false };
+  const input = (part, key, { fp = {}, od = {}, accounts = null, ...profile }) => buildParts(alex({ profile: {
+    ...profile, ...(accounts ? { score_detail: accountDetail(accounts) } : {}), onboarding_data: { employment_status: 'full_time', ...od, financial_profile: { ...no, ...fp } },
+  } })).find((p) => p.key === part).inputs.find((i) => i.key === key);
+  const rental = { accounts: { properties: [{ property_type: 'investment', value: 600000, mortgage_balance: 400000 }] }, property_value: 600000 };
+  assert.equal(input('wealth', 'property', { ...rental, fp: { housing: 'rent' } }).edit, 'accounts');
+  assert.equal(input('wealth', 'home_loan', { ...rental, fp: { housing: 'rent' } }).edit, 'accounts');
+  assert.equal(input('wealth', 'property', { ...rental, fp: { housing: 'mortgage', home_value: 900000, home_loan: 1 } }).edit, 'debt_credit');
+  const noBalance = { property_value: 0, fp: { housing: 'mortgage', home_value: 900000 } };
+  assert.equal(input('debt', 'home_loan', noBalance).needed, true);
+  assert.deepEqual([input('debt', 'owed', noBalance).value, input('debt', 'owed', noBalance).needed], [0, false]);
+  assert.equal(input('debt', 'income', { annual_income: 0, od: { employment_status: 'retired' }, fp: { car_loan: true, debt_estimate: 9000 } }).needed, true);
+  // A home recorded at $0 with a loan isn't covered by another property's value.
+  const mixed = { property_value: 600000, accounts: { properties: [{ property_type: 'ppor', value: 0, mortgage_balance: 300000 }, { property_type: 'investment', value: 600000 }] } };
+  assert.equal(input('wealth', 'property', mixed).needed, true);
 });
 
 test('every step and check that needs a detail opens it on this page', () => {
@@ -199,18 +235,17 @@ test('steps that stop applying are cleared, not left open or marked done', () =>
   }
 });
 
-test('parts carry checks for every score part', () => {
+test('parts carry their answers and how they measure up', () => {
   const parts = buildParts(alex());
   assert.deepEqual(parts.map((p) => p.key), ['savings', 'debt', 'super', 'wealth', 'protection']);
-  const check = (part, key) => parts.find((p) => p.key === part).checks.find((c) => c.key === key).state;
-  assert.equal(check('protection', 'life'), 'on_track');
-  assert.equal(check('protection', 'cover'), 'attention');
-  assert.equal(check('protection', 'will'), 'attention');
-  assert.equal(check('savings', 'expenses'), 'on_track');
+  const answer = (key) => parts.find((p) => p.key === 'protection').inputs.find((i) => i.key === key).text;
+  assert.deepEqual(['life', 'cover', 'will'].map(answer), ['Yes', 'No', 'No']);
+  assert.ok(parts.find((p) => p.key === 'savings').checks.some((c) => c.key === 'buffer'));
   const missing = buildParts(alex({ profile: { monthly_expenses: 0 } })).find((p) => p.key === 'savings');
   assert.equal(missing.score, null);
   assert.equal(missing.lift, null);
-  assert.equal(missing.checks.find((c) => c.key === 'expenses').state, 'to_complete');
+  assert.deepEqual(missing.checks, []);
+  assert.deepEqual(missing.inputs.filter((i) => i.needed).map((i) => i.key), ['expenses']);
 });
 
 test('score change compares with the earliest point in the last month', () => {

@@ -1,0 +1,1 @@
+import{n as o,Z as n,$ as u}from"./index-B_rA0sZ4.js";function a(e){const r=o();if(r.isServer){const t=r.stores.location.get();return e!=null&&e.select?e.select(t):t}return n(r.stores.location,u(e,r))}export{a as u};

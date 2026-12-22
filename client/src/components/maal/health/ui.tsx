@@ -40,7 +40,7 @@ export function categoryOf(step: Pick<RecommendationAction, "category" | "source
 
 /** Wraps dollar figures so privacy mode hides them. */
 export function maskMoney(text: string) {
-  return text.split(/(\$[\d,]+(?:\.\d+)?)/).map((part, i) => (i % 2 ? <span key={i} className="mh-amount">{part}</span> : part));
+  return text.split(/(−?\$[\d,]+(?:\.\d+)?)/).map((part, i) => (i % 2 ? <span key={i} className="mh-amount">{part}</span> : part));
 }
 export const money = (n: number) => `$${Math.round(n).toLocaleString("en-AU")}`;
 
