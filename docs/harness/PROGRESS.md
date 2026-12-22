@@ -25,6 +25,7 @@ this file is the short view agents read before they start.
 - HEL-356: admin page to preview, test and send the update, reminder and opening emails to the whole waitlist. PR awaiting Mahmoud; its migration needs his review
 
 - New HelloMaal Score: one formula everywhere, missing details left out, points only for real changes (docs/score-method.md). PR awaiting Mahmoud
+- HEL-357: homepage sample figures and film corrected, and the homepage redesigned to match the app. PR awaiting Mahmoud
 
 - Financial profile moved into Financial health, with one guided flow (`health/details/`). PR awaiting Mahmoud, stacked on #454 (current super and ASFA figures)
 

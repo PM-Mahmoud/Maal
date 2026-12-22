@@ -3,16 +3,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowUp, CalendarCheck, Check, Gauge, Landmark, ReceiptText } from "lucide-react";
 import { PublicNav, trialLink } from "../components/maal/site/PublicNav";
 import { PublicFooter } from "../components/maal/site/PublicFooter";
-import {
-  AiAnswer, BudgetCard, FinancialHealthCard, GoalsCard, NetWorthCard, ScoreCard, WhereItSitsCard,
-} from "../components/maal/landing/HomeCards";
-import {
-  AllocationCard, EquityCard, ForecastCard, SpendCard, VaultCard, WillCard, ZakatCard,
-} from "../components/maal/landing/FeatureCards";
+import { GoalsCard } from "../components/maal/landing/HomeCards";
+import { AllocationCard, EquityCard, SpendCard, VaultCard, WillCard, ZakatCard } from "../components/maal/landing/FeatureCards";
+import { AccountCards, AppWindow, AskDemo, Forecast, ScoreRings } from "../components/maal/landing/HomeScenes";
+import { Rosette } from "../components/maal/landing/Rosette";
 import { HeroFilm } from "../components/maal/landing/HeroFilm";
 import { useWaitlistGated } from "../lib/waitlist";
+import { HOME_SAMPLE, sampleDates } from "../../../shared/home-sample.mjs";
 import "../components/maal/site/site.css";
 import "../components/maal/landing/landing.css";
+import "../components/maal/landing/home.css";
 
 // Homepage. The words were written and signed off by Mahmoud on 22 Dec 2026
 // (docs/brand/VOICE.md, "Homepage copy"): change them only when he asks. Each
@@ -47,6 +47,9 @@ const NEXT = [
   { label: "Credit score monitoring", icon: Gauge },
 ];
 
+const { score } = HOME_SAMPLE;
+const SCORE_PARTS = score.parts.map((p) => `${p.name.toLowerCase()} ${p.points}`).join(", ");
+
 function useRotatingPrompt() {
   const [i, setI] = useState(0);
   const [narrow, setNarrow] = useState(false);
@@ -72,6 +75,7 @@ function Index() {
   const gated = useWaitlistGated();
   const trial = trialLink(gated, true);
   const prompt = useRotatingPrompt();
+  const { zakatDue } = sampleDates();
   const [question, setQuestion] = useState("");
 
   // The Ask bar is a door into HelloMaal: asking starts the trial (or the
@@ -83,7 +87,7 @@ function Index() {
   };
 
   return (
-    <div className="hm-site">
+    <div className="hm-site hm-home">
       <PublicNav current="home" />
 
       <main>
@@ -104,16 +108,12 @@ function Index() {
           </div>
           <HeroFilm />
 
-          <figure className="hl-preview" aria-label="Example HelloMaal Home screen with sample figures">
+          <figure className="hx-preview" aria-label="Example HelloMaal Home screen with sample figures">
             <figcaption className="hs-sr-only">
-              Sample member’s Home screen: net worth $184,320, up $2,140 this month; HelloMaal Score 72 out of 100, up 8;
-              December budget $1,014 left to spend.
+              Sample member’s Home screen: net worth $184,320, up $2,140 this month; HelloMaal Score {score.total} out of 100,
+              up {score.change}; $1,014 of this month’s budget left to spend.
             </figcaption>
-            <div className="hc-nw-wrap" aria-hidden><NetWorthCard /></div>
-            <div className="hl-preview-col" aria-hidden>
-              <FinancialHealthCard />
-              <div className="hc-budget-wrap"><BudgetCard /></div>
-            </div>
+            <AppWindow />
           </figure>
         </section>
 
@@ -121,62 +121,62 @@ function Index() {
         <section className="hl-section hl-features" id="track" aria-labelledby="hl-track-title">
           <div className="hl-inner">
             <div className="hl-head"><h2 id="hl-track-title" className="hl-h2">Clear snapshot of everything you own and owe.</h2></div>
-            <div className="hl-grid2">
-              <article className="hl-feature">
-                <h3>All-in-One Net Worth.</h3>
-                <p>
-                  Bring together cash accounts, super, property, investments, and debts together in one view.
-                  Track your net worth over time.
-                </p>
+            <div className="hx-bento">
+              <article className="hx-wide">
+                <div className="hx-wide-copy">
+                  <h3>All-in-One Net Worth.</h3>
+                  <p>
+                    Bring together cash accounts, super, property, investments, and debts together in one view.
+                    Track your net worth over time.
+                  </p>
+                </div>
                 <p className="hs-sr-only">Sample: net worth $184,320; assets $202,520 (super $79,228, investments $80,082, cash $43,210); debts $18,200 HECS-HELP.</p>
-                <div aria-hidden><WhereItSitsCard /></div>
+                <AccountCards />
               </article>
-              <article className="hl-feature">
+              <article className="hx-tile">
                 <h3>Cash Flow & Spend Intelligence.</h3>
                 <p>
                   Categorise spending automatically, forecast recurring bills, and monitor real-time spending
                   against your monthly budget.
                 </p>
                 <p className="hs-sr-only">Sample: $2,486 spent of a $3,500 monthly budget across housing, food, bills and transport, with $1,014 left and an electricity bill of $184 coming up.</p>
-                <div aria-hidden><SpendCard /></div>
+                <div className="hx-pic" aria-hidden><SpendCard /></div>
               </article>
-              <article className="hl-feature">
+              <article className="hx-tile">
                 <h3>Portfolio & Asset Allocation.</h3>
                 <p>
                   Track shares, ETFs, and crypto in one view with clear visibility into your exposure,
                   diversification, and asset mix.
                 </p>
                 <p className="hs-sr-only">Sample: a portfolio of $80,082, with 46% in shares, 37% in ETFs and 17% in crypto.</p>
-                <div aria-hidden><AllocationCard /></div>
+                <div className="hx-pic" aria-hidden><AllocationCard /></div>
               </article>
-              <article className="hl-feature">
+              <article className="hx-tile">
                 <h3>Equity Compensation.</h3>
                 <p>
                   Monitor vested vs. unvested RSUs and options so you always know what’s liquid now and what’s
                   on your vesting schedule.
                 </p>
                 <p className="hs-sr-only">Sample: 1,500 of 2,400 RSUs vested, 900 still to vest.</p>
-                <div aria-hidden><EquityCard /></div>
+                <div className="hx-pic" aria-hidden><EquityCard /></div>
               </article>
             </div>
           </div>
         </section>
 
         {/* Plan */}
-        <section className="hl-section hl-features hl-alt" id="plan" aria-labelledby="hl-plan-title">
+        <section className="hl-section hx-plan" id="plan" aria-labelledby="hl-plan-title">
           <div className="hl-inner">
             <div className="hl-head"><h2 id="hl-plan-title" className="hl-h2">Institutional-grade scenario modelling for real life.</h2></div>
-            <div className="hl-grid2">
-              <article className="hl-feature">
-                <h3>Long-Horizon Forecasting.</h3>
-                <p>
-                  Stress-test major decisions like a home purchase, private education, or career break and
-                  project their compounding impact through to retirement.
-                </p>
-                <p className="hs-sr-only">Sample chart: today’s path to retirement beside the path with a home purchase, private education and a career break.</p>
-                <div aria-hidden><ForecastCard /></div>
-              </article>
-              <article className="hl-feature">
+            <Forecast>
+              <h3>Long-Horizon Forecasting.</h3>
+              <p>
+                Stress-test major decisions like a home purchase, private education, or career break and
+                project their compounding impact through to retirement.
+              </p>
+            </Forecast>
+            <div className="hx-three">
+              <article className="hx-glass">
                 <h3>Goal Trajectory.</h3>
                 <p>
                   Saving for a house deposit or a trip to Japan? HelloMaal calculates how much to set aside
@@ -185,22 +185,22 @@ function Index() {
                 <p className="hs-sr-only">Sample goals: emergency fund $18,900 of $25,200; home deposit $34,500 of $120,000, behind; Japan trip $2,400 of $6,000.</p>
                 <div aria-hidden><GoalsCard /></div>
               </article>
-              <article className="hl-feature">
+              <article className="hx-glass">
                 <h3>Financial Health Score.</h3>
                 <p>
                   Get a prioritised action roadmap built on a 100-point benchmark across liquidity,
                   debt-to-income, super adequacy, wealth accumulation, and risk protection.
                 </p>
-                <p className="hs-sr-only">Sample score 72 out of 100: liquidity 80, debt-to-income 74, super adequacy 62, wealth accumulation 70, risk protection 68.</p>
-                <div aria-hidden><ScoreCard /></div>
+                <p className="hs-sr-only">Sample score {score.total} out of 100: {SCORE_PARTS}.</p>
+                <div aria-hidden><ScoreRings /></div>
               </article>
-              <article className="hl-feature">
+              <article className="hx-glass">
                 <h3>Automated Zakat Engine.</h3>
                 <p>
                   Calculate your obligation using live balances and spot prices for gold and silver, complete
                   with scheduled due-date reminders.
                 </p>
-                <p className="hs-sr-only">Sample: zakat of $1,836 on cash, shares and crypto, due 8 February 2027 with a reminder a week before.</p>
+                <p className="hs-sr-only">Sample: zakat of $1,836 on cash, shares and crypto, due {zakatDue} with a reminder a week before.</p>
                 <div aria-hidden><ZakatCard /></div>
               </article>
             </div>
@@ -217,6 +217,9 @@ function Index() {
                 contextual answers. Model how fast you can clear your HECS/HELP balance, or ask questions about any document
                 stored in your Vault. <em>(AI can make mistakes—always verify critical figures.)</em>
               </p>
+            </div>
+            <div className="hx-stage">
+              <AskDemo />
               <form className="hl-askform" onSubmit={ask} role="search">
                 <label htmlFor="hl-ask-input">Ask questions about your money</label>
                 <div className="hl-ask">
@@ -233,7 +236,6 @@ function Index() {
                 <p className="hl-ask-note">HelloMaal keeps your question until you’ve signed up.</p>
               </form>
             </div>
-            <div className="hl-feature"><AiAnswer /></div>
           </div>
         </section>
 
@@ -257,7 +259,7 @@ function Index() {
                   Complete a streamlined questionnaire to generate a legally structured standard or
                   Shariah-compliant Islamic will.
                 </p>
-                <p className="hs-sr-only">Sample: the will questionnaire with its five steps complete.</p>
+                <p className="hs-sr-only">Sample: the will questionnaire with its six steps complete.</p>
                 <div aria-hidden><WillCard /></div>
               </article>
             </div>
@@ -266,7 +268,7 @@ function Index() {
 
         {/* Grow */}
         <section className="hl-section hl-grow" id="grow" aria-labelledby="hl-grow-title">
-          <div className="hl-inner">
+          <div className="hl-inner hx-grow">
             <div className="hl-head">
               <span className="hl-soon">Coming soon</span>
               <h2 id="hl-grow-title" className="hl-h2">Curated access to high-conviction wealth opportunities.</h2>
@@ -275,6 +277,7 @@ function Index() {
                 capital to work and grow your wealth.
               </p>
             </div>
+            <Rosette size={620} lobes={7} colour="#07583F" line={0.8} turn={2.2} />
           </div>
         </section>
 

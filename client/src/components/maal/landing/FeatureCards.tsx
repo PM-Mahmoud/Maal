@@ -1,8 +1,8 @@
 import {
-  BriefcaseBusiness, CalendarClock, Check, FileText, GraduationCap, HandCoins, House, Sparkles, Zap,
+  CalendarClock, Check, FileText, HandCoins, Sparkles, Zap,
 } from "lucide-react";
 import { easeBoth, easeOut, runningTotal } from "../../../../../shared/motion.mjs";
-import { HOME_SAMPLE } from "../../../../../shared/home-sample.mjs";
+import { HOME_SAMPLE, sampleDates } from "../../../../../shared/home-sample.mjs";
 import { usePlayOnce } from "../motion/usePlayOnce";
 import { Header, arrive, money } from "./HomeCards";
 
@@ -21,7 +21,7 @@ export function SpendCard() {
   const spent = runningTotal(categories.map((c) => c.amount), t, at);
   return (
     <div className="hc-card" ref={ref}>
-      <Header label="Spending in December" chevron={false} />
+      <Header label="Spending this month" chevron={false} />
       <div className="hc-body hc-gap14">
         <div className="hc-value">
           <span className="hc-small hc-muted">Left to spend</span>
@@ -38,7 +38,7 @@ export function SpendCard() {
         ))}
         <div className="hc-rule" />
         <div className="hc-legend hc-small" style={arrive(easeOut(t, 1.5, 1.9))}>
-          <Zap size={16} {...ICON} /><span>{bill.name}, due {bill.due}</span><span className="hc-spacer" /><span className="hc-tab">{money(bill.amount)}</span>
+          <Zap size={16} {...ICON} /><span>{bill.name}, due in {bill.dueInDays} days</span><span className="hc-spacer" /><span className="hc-tab">{money(bill.amount)}</span>
         </div>
       </div>
     </div>
@@ -89,7 +89,7 @@ export function AllocationCard() {
 /** Equity Compensation: vested units fill in, quarter by quarter. */
 export function EquityCard() {
   const [ref, t] = usePlayOnce<HTMLDivElement>(1.8);
-  const { granted, perQuarter, quarters, vestedQuarters, next } = HOME_SAMPLE.equity;
+  const { granted, perQuarter, quarters, vestedQuarters } = HOME_SAMPLE.equity;
   const vested = perQuarter * vestedQuarters;
   const reached = easeBoth(t, 0.1, 1.3) * vestedQuarters;
   return (
@@ -109,44 +109,9 @@ export function EquityCard() {
           ))}
         </div>
         <div className="hc-legend hc-small" style={arrive(easeOut(t, 1.3, 1.7))}>
-          <CalendarClock size={16} {...ICON} /><span>Next: {perQuarter} RSUs vest on {next}</span>
+          <CalendarClock size={16} {...ICON} /><span>Next: {perQuarter} RSUs vest on {sampleDates().nextVest}</span>
         </div>
         <span className="hs-sr-only">{vested} of {granted} RSUs vested</span>
-      </div>
-    </div>
-  );
-}
-
-// Shapes only: no dollar axis, because these curves are drawn, not worked out.
-const BASE = "M0 150 C 90 138 160 112 240 78 S 380 18 440 22 S 560 62 620 88";
-const CHANGED = "M0 150 C 60 142 96 136 118 130 L 126 154 C 190 142 250 116 320 82 S 420 42 470 48 S 570 88 620 116";
-const EVENTS = [
-  { label: "Home purchase", icon: House, at: 0.9 },
-  { label: "Private education", icon: GraduationCap, at: 1.15 },
-  { label: "Career break", icon: BriefcaseBusiness, at: 1.4 },
-];
-
-/** Long-Horizon Forecasting: today's path draws, then the path with life events. */
-export function ForecastCard() {
-  const [ref, t] = usePlayOnce<HTMLDivElement>(2.4);
-  const draw = (a: number, b: number) => ({ pathLength: 1, strokeDasharray: 1, strokeDashoffset: 1 - easeBoth(t, a, b) });
-  return (
-    <div className="hc-card" ref={ref}>
-      <Header label="Forecast" chevron={false} />
-      <div className="hc-body hc-gap14">
-        <div className="hc-legend hc-small">
-          <span className="hc-key hc-key-dash" /><span className="hc-muted">Today’s path</span>
-          <span className="hc-key" /><span>With your decisions</span>
-        </div>
-        <svg className="hc-fc" viewBox="0 0 620 170" preserveAspectRatio="none" aria-hidden>
-          <line x1="440" x2="440" y1="0" y2="170" className="hc-fc-mark" vectorEffect="non-scaling-stroke" />
-          <path d={BASE} fill="none" className="hc-fc-base" vectorEffect="non-scaling-stroke" style={{ opacity: easeOut(t, 0, 0.6) }} />
-          <path d={CHANGED} fill="none" stroke="currentColor" strokeWidth="2.5" {...draw(0.6, 2)} />
-        </svg>
-        <div className="hc-row hc-small hc-muted hc-axis"><span>Today</span><span style={{ left: "71%" }}>Retire at 67</span></div>
-        <div className="hc-chips">
-          {EVENTS.map((e) => <span key={e.label} style={arrive(easeOut(t, e.at, e.at + 0.4))}><e.icon size={14} {...ICON} />{e.label}</span>)}
-        </div>
       </div>
     </div>
   );
@@ -155,7 +120,8 @@ export function ForecastCard() {
 /** Automated Zakat Engine: each balance arrives and the zakat adds up. */
 export function ZakatCard() {
   const [ref, t] = usePlayOnce<HTMLDivElement>(2);
-  const { lines, due, reminder } = HOME_SAMPLE.zakat;
+  const { lines } = HOME_SAMPLE.zakat;
+  const { zakatDue, zakatReminder } = sampleDates();
   const at = [0.2, 0.6, 1];
   return (
     <div className="hc-card" ref={ref}>
@@ -172,7 +138,7 @@ export function ZakatCard() {
         ))}
         <div className="hc-rule" />
         <div className="hc-legend hc-small" style={arrive(easeOut(t, 1.5, 1.9))}>
-          <HandCoins size={16} {...ICON} /><span>Due {due}. Reminder set for {reminder}.</span>
+          <HandCoins size={16} {...ICON} /><span>Due {zakatDue}. Reminder set for {zakatReminder}.</span>
         </div>
       </div>
     </div>
@@ -203,18 +169,18 @@ export function VaultCard() {
   );
 }
 
-const WILL_STEPS = ["About you", "Who carries out your wishes", "What you own", "Who inherits", "Review"];
+const WILL_STEPS = HOME_SAMPLE.willSteps;
 
 /** Guided Will Builder: the questionnaire completes one step at a time. */
 export function WillCard() {
-  const [ref, t] = usePlayOnce<HTMLDivElement>(2.1);
+  const [ref, t] = usePlayOnce<HTMLDivElement>(2.4);
   const at = (i: number) => 0.2 + i * 0.32;
   return (
     <div className="hc-card" ref={ref}>
       <Header label="Estate planning" chevron={false}><span className="hl-soon">Beta</span></Header>
       <div className="hc-body hc-gap14">
         <span className="hc-seg hc-seg-fill"><span className="on">Basic</span><span>Full</span><span>Islamic</span></span>
-        <div className="hc-bar hc-bar6"><span style={{ width: pct(WILL_STEPS.reduce((a, _, i) => a + easeOut(t, at(i), at(i) + 0.35), 0) * 20) }} /></div>
+        <div className="hc-bar hc-bar6"><span style={{ width: pct(WILL_STEPS.reduce((a, _, i) => a + easeOut(t, at(i), at(i) + 0.35), 0) * (100 / WILL_STEPS.length)) }} /></div>
         {WILL_STEPS.map((s, i) => {
           const q = easeOut(t, at(i), at(i) + 0.35);
           return (
