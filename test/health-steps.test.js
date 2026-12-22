@@ -210,9 +210,10 @@ test('debt steps promise only what reaching their target adds', () => {
     return alex({ profile: { total_debt: debts.reduce((a, d) => a + d.balance, 0), score_detail: detail } });
   };
   const liftOf = (ctx, key) => buildSteps(ctx).steps.find((s) => s.key === key).lift;
-  // Repayments of $32,000 are 33.7% of $95,000; the target is 30% ($28,500).
+  // $32,000 on the car and $3,821 of HECS-HELP are 37.7% of $95,000. The target
+  // is 30% ($28,500), and HECS-HELP stays, so the car has to come down to $24,679.
   const car = withDebts([{ kind: 'car', balance: 32000, min_payment: 32000 / 12 }]);
-  const paid = withDebts([{ kind: 'car', balance: 28500, min_payment: 28500 / 12 }]);
+  const paid = withDebts([{ kind: 'car', balance: 24679, min_payment: 24679 / 12 }]);
   assert.equal(liftOf(car, 'debt-load') || 0, paid.score.score - car.score.score);
   // A card of $12,000 against $3,500 of monthly spending: $8,500 looks carried.
   const card = withDebts([{ kind: 'credit_card', balance: 12000 }]);

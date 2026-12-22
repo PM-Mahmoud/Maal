@@ -16,7 +16,7 @@
   const SOURCE = params.get('src') || (KIOSK ? 'kiosk' : 'website');
   const IDLE_RESET_MS = 90 * 1000;
   const DONE_RESET_SECONDS = 15;
-  const DEFAULT_INPUTS = { age: 35, income: 95000, assets: 250000, debts: 80000, superBalance: 90000 };
+  const DEFAULT_INPUTS = { age: 35, income: 95000, assets: 250000, debts: 80000, hecs: 0, superBalance: 90000 };
   const STEPS = [
     { title: 'You', question: 'How old are you and what do you earn?', fields: [
       { key: 'age', label: 'Age', suffix: 'years', max: 100 },
@@ -26,7 +26,8 @@
       { key: 'assets', label: 'Total assets', prefix: '$', hint: 'Home, investments, savings: everything you own.' },
     ] },
     { title: 'Debt', question: 'And what do you owe?', fields: [
-      { key: 'debts', label: 'Total debts', prefix: '$', hint: 'Mortgage, car, credit cards. Leave out HECS-HELP.' },
+      { key: 'debts', label: 'Loans and cards', prefix: '$', hint: 'Mortgage, car, credit cards. HECS-HELP goes below.' },
+      { key: 'hecs', label: 'HECS-HELP debt', prefix: '$', hint: 'Your balance is in myGov, under the ATO. Leave it at 0 if you have none.' },
     ] },
     { title: 'Super', question: 'What’s your current super balance?', fields: [
       { key: 'superBalance', label: 'Super balance', prefix: '$', hint: 'Combined across all your funds.' },
@@ -231,7 +232,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          age: inputs.age, income: inputs.income, assets: inputs.assets, debts: inputs.debts,
+          age: inputs.age, income: inputs.income, assets: inputs.assets, debts: inputs.debts, hecs: inputs.hecs,
           superBalance: inputs.superBalance, email, name, consent, source: SOURCE,
         }),
       }).then((resp) => resp.json().catch(() => ({})).then((data) => {

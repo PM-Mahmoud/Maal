@@ -38,6 +38,16 @@ test('default answers: worked example', () => {
   assert.strictEqual(r.nextSteps.length, 3);
 });
 
+test('HECS-HELP comes off net worth and adds its yearly repayment', () => {
+  const r = computeQuickScore({ ...DEFAULTS, hecs: '200000' });
+  assert.strictEqual(r.netWorth, 60000);
+  // ($6,185 home loan + $3,821 HECS-HELP) / $95,000 = 10.5% → 89.5, halved with 100
+  assert.strictEqual(r.pillars[1].score, 95);
+  assert.ok(r.pillars[3].score < 80);
+  // Not answering is the same as having none.
+  assert.deepStrictEqual(computeQuickScore({ ...DEFAULTS, hecs: 0 }), computeQuickScore(DEFAULTS));
+});
+
 test('liquidity and protection are left out, not guessed', () => {
   const r = computeQuickScore(DEFAULTS);
   assert.deepStrictEqual(r.pillars.filter((p) => !p.included).map((p) => p.key), ['savings', 'protection']);
@@ -86,7 +96,7 @@ test('pillars stay between 0 and 100 at both extremes', () => {
 
 test('garbage input is sanitised, never NaN', () => {
   const s = sanitiseInputs({ age: 'abc', income: -5, assets: 'NaN', debts: Infinity, superBalance: '1e20' });
-  assert.deepStrictEqual(s, { age: 35, income: 0, assets: 0, debts: 0, superBalance: 1e9 });
+  assert.deepStrictEqual(s, { age: 35, income: 0, assets: 0, debts: 0, hecs: 0, superBalance: 1e9 });
   assert.strictEqual(sanitiseInputs({ age: 7 }).age, 16);
   assert.strictEqual(sanitiseInputs({ age: 150 }).age, 100);
   const r = computeQuickScore({ email: 'x', foo: 'bar' });
