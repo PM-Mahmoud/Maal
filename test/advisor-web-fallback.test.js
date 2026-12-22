@@ -12,13 +12,13 @@ const on = { EXA_API_KEY: 'stub' };
 
 test('searches only for recent questions with no library page, and only when enabled', (t) => {
   t.mock.method(grounding, 'hasGrounding', () => true);
-  assert.equal(web.shouldSearch('What changed in the 2027 budget for super?', [], on), true);
-  assert.equal(web.shouldSearch('Is the new CGT minimum tax law yet?', [], on), true);
-  assert.equal(web.shouldSearch('How does the CGT discount work?', [], on), false, 'not about anything recent');
-  assert.equal(web.shouldSearch('What changed in the 2027 budget?', [{ label: 'ATO: Budget', url: 'https://www.ato.gov.au/x' }], on), false, 'library already has a page');
-  assert.equal(web.shouldSearch('What changed in the 2027 budget?', [], { ADVISOR_WEB_FALLBACK: 'off' }), false);
+  assert.equal(web.shouldSearch('What changed in the 2027 budget for super?', false, on), true);
+  assert.equal(web.shouldSearch('Is the new CGT minimum tax law yet?', false, on), true);
+  assert.equal(web.shouldSearch('How does the CGT discount work?', false, on), false, 'not about anything recent');
+  assert.equal(web.shouldSearch('What changed in the 2027 budget?', true, on), false, 'library already has a page');
+  assert.equal(web.shouldSearch('What changed in the 2027 budget?', false, { ADVISOR_WEB_FALLBACK: 'off' }), false);
   t.mock.method(grounding, 'hasGrounding', () => false);
-  assert.equal(web.shouldSearch('What changed in the 2027 budget?', [], on), false, 'no Exa key');
+  assert.equal(web.shouldSearch('What changed in the 2027 budget?', false, on), false, 'no Exa key');
 });
 
 test('search asks official domains only and drops anything that is not https *.gov.au', async () => {
