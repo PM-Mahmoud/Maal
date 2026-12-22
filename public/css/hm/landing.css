@@ -5,7 +5,7 @@
 
 /* ── Shared type ─────────────────────────────────────────────────── */
 .hl-includes { list-style: none; margin: 0; padding: 0; }
-.hl-h2 { font-size: 52px; line-height: 58px; letter-spacing: -.02em; color: var(--hs-ink); }
+.hl-h2 { text-wrap: balance; font-size: 52px; line-height: 58px; letter-spacing: -.02em; color: var(--hs-ink); }
 .hl-h2 em { font-style: normal; color: inherit; }
 .hl-lead { font-size: 17px; line-height: 26px; letter-spacing: -.002em; color: var(--hs-ink-2); }
 .hl-head { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
@@ -84,8 +84,10 @@
 }
 .hl-feature h3 { font-size: 30px; line-height: 36px; letter-spacing: -.012em; color: var(--hs-ink); max-width: 520px; }
 .hl-feature > p { max-width: 520px; color: var(--hs-ink-2); }
-/* Cards in a row line up along the bottom, whatever the text above them runs to. */
-.hl-feature > div[aria-hidden] { margin-top: auto; padding-top: 8px; }
+/* Two cards in a row end level: the shorter one spreads its rows out. */
+.hl-feature > div[aria-hidden] { flex: 1; display: flex; flex-direction: column; padding-top: 8px; }
+.hl-feature > div[aria-hidden] > .hc-card { flex: 1; }
+.hl-feature > div[aria-hidden] .hc-body, .hl-feature .hc-goals { flex: 1; justify-content: space-between; }
 .hl-soon {
   padding: 6px 12px; border-radius: 10px; background: var(--hs-muted);
   font-size: 13px; line-height: 18px; color: var(--hs-ink-2);

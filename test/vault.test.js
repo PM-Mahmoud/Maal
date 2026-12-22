@@ -129,7 +129,7 @@ test('From HelloMaal: six documents, the same words as the public pages', () => 
 test('Updated pill: only for documents changed after the member joined', () => {
   const [terms] = docs.hellomaalDocs(termsLocals(''));
   assert.equal(docs.changedSince(terms, '2026-11-01T00:00:00Z'), true);
-  assert.equal(docs.changedSince(terms, '2026-12-20T00:00:00Z'), false);
+  assert.equal(docs.changedSince(terms, '2026-12-23T00:00:00Z'), false);
   assert.equal(docs.changedSince(terms, null), false);
 });
 
