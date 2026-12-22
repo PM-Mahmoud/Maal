@@ -88,6 +88,7 @@ async function main() {
     ['auth-signup', { error: 'Password must contain at least one number.', email: 'a@b.co', name: 'A', gated: true, publicTermsUrl: '/terms' }],
     ['auth-verify-otp', { email: 'alex@example.com', maskedEmail: 'a•••@example.com', error: null, purpose: 'twofactor' }],
     ['auth-verify-otp', { email: 'alex@example.com', error: null, purpose: 'signup' }],
+    ['auth-verify-otp', { email: 'alex@example.com', error: null, purpose: 'signup', gated: true }],
     ['auth-unlock-account', { success: true }],
     ['auth-unlock-account', { error: 'This unlock link is invalid or has expired.' }],
     ['auth-google-link', { email: 'a@b.co', error: 'That password isn’t right.' }],
