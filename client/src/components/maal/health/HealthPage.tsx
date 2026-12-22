@@ -668,19 +668,25 @@ const CHECK_LINK: Record<string, { to: string; search?: Record<string, string>; 
   "savings:spending": { to: "/app/spending/budget", label: "Open Budget" },
   "debt:income": { to: "/app/settings/financial-profile", search: { section: "income_tax" }, label: "Add income" },
   "debt:owed": { to: "/app/settings/financial-profile", search: { section: "debt_credit" }, label: "Answer in Financial profile" },
-  "super:inputs": { to: "/app/settings/financial-profile", search: { section: "income_tax" }, label: "Add details" },
   "super:sg": { to: "/app/settings/financial-profile", search: { section: "super_savings" }, label: "Add super details" },
-  "wealth:inputs": { to: "/app/settings/financial-profile", search: { section: "income_tax" }, label: "Add details" },
   "protection:cover": { to: "/app/settings/financial-profile", search: { section: "insurance" }, label: "Update insurance" },
   "protection:life": { to: "/app/settings/financial-profile", search: { section: "insurance" }, label: "Update insurance" },
   "protection:will": { to: "/app/settings/financial-profile", search: { section: "estate" }, label: "Update estate details" },
   "protection:attorney": { to: "/app/settings/financial-profile", search: { section: "estate" }, label: "Update estate details" },
 };
 
+/** Where a check that needs something sends the member. */
+function checkLink(part: string, check: PartCheck) {
+  if (check.state !== "to_complete" && check.state !== "attention") return undefined;
+  if (!check.add_at) return CHECK_LINK[`${part}:${check.key}`];
+  if (check.add_at === "profile") return { to: "/app/settings/profile", search: undefined, label: "Add date of birth" };
+  return { to: "/app/settings/financial-profile", search: { section: check.add_at }, label: "Add details" };
+}
+
 function CheckRow({ check, part, expenses, canEditExpenses, onSaved }: { check: PartCheck; part: string; expenses: number | null; canEditExpenses: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState(check.state === "to_complete");
   const Icon = CHECK_ICON[check.state];
-  const link = check.state === "to_complete" || check.state === "attention" ? CHECK_LINK[`${part}:${check.key}`] : undefined;
+  const link = checkLink(part, check);
   const askExpenses = part === "savings" && check.key === "expenses" && (check.state === "to_complete" || canEditExpenses);
   return (
     <li className="fh-check" data-state={check.state}>

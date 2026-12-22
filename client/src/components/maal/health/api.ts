@@ -7,7 +7,8 @@ import type { MaalPillar } from "@/lib/maalScore";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 
 export type CheckState = "on_track" | "to_complete" | "attention" | "not_applicable";
-export type PartCheck = { key: string; title: string; state: CheckState; body: string };
+/** `add_at` names the Settings section that holds what is missing ("profile" is the Profile tab). */
+export type PartCheck = { key: string; title: string; state: CheckState; body: string; add_at?: string };
 /** `score` is null when the part can't be measured yet; it is then left out of the score. */
 export type Part = { key: string; label: string; score: number | null; weight: number; lift: number | null; summary: string; checks: PartCheck[] };
 

@@ -39,10 +39,12 @@ public copy. The points marked "our judgement" are ours to change after testing.
 ## Where monthly expenses come from
 
 In order: about three months of transactions, what the member typed in, their
-budget, then at least four weeks of transactions. Transactions count only when
-spending shows in three of every four weeks and comes to at least a fifth of
-income, and they don't replace a typed figure they fall well short of (under 60%).
-A few old rows must never make expenses look tiny and lift the score.
+overall budget, then at least four weeks of transactions. Category budgets alone
+don't count, because they aren't the total. Transactions count only when spending
+shows in three of every four weeks and comes to at least a fifth of income
+(never under $800 or over $3,000 a month), and they don't replace a typed figure they fall well short of (under 60%).
+They are averaged up to where
+the records stop, not to today. A few old rows must never make expenses look tiny and lift the score.
 
 Someone with no income of their own is judged on a partner's income and rent.
 
@@ -50,7 +52,8 @@ Someone with no income of their own is judged on a partner's income and rent.
 
 "Up to +N" reworks the whole score with that step's target met and nothing else
 changed, the two-week limit included. A done step comes back when what it asks for
-changes, such as the next savings milestone. A step that stops applying closes
+changes, such as the next savings milestone, or when it closed itself and the
+problem is back. A step that stops applying closes
 without counting as done.
 
 ## Assumptions when a detail is missing

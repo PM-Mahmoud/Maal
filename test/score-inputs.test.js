@@ -63,14 +63,17 @@ test('spending share comes from about three months of visible pay and spending',
 test('a few old rows never stand in for three months of spending', () => {
   const member = { today: TODAY, income: 90000 };
   const one = spendingFacts([{ amount: -50, post_date: day(80), category_group: 'Shopping' }], member);
-  assert.deepEqual(one, { days: 81, monthly: null, share: null });
+  assert.deepEqual(one, { days: 1, monthly: null, share: null });
   assert.deepEqual(chooseExpenses({ spending: one, stated: 4000, budgets: [] }), { expenses: 4000, source: 'stated' });
   // One month's statement, two months old.
   const statement = Array.from({ length: 30 }, (_, i) => ({ amount: -133, post_date: day(60 + i), category_group: 'Shopping' }));
-  assert.equal(spendingFacts(statement, member).monthly, null);
+  const month1 = spendingFacts(statement, member);
+  assert.deepEqual(month1, { days: 30, monthly: Math.round((3990 / 30) * (365.25 / 12)), share: null });
+  assert.equal(chooseExpenses({ spending: month1, stated: 4000, budgets: [] }).source, 'stated');
   // Only the coffees are recorded: every week has a row, but far too little.
   const coffees = Array.from({ length: 85 }, (_, i) => ({ amount: -6, post_date: day(i), category_group: 'Food & Dining' }));
   assert.equal(spendingFacts(coffees, member).monthly, null);
+  assert.equal(spendingFacts(coffees, { today: TODAY, income: 0 }).monthly, null); // also with no income recorded
   // Recorded spending well under what the member told us isn't the whole picture.
   assert.equal(chooseExpenses({ spending: { days: 82, monthly: 2000 }, stated: 4000, budgets: [] }).source, 'stated');
 });
@@ -81,6 +84,27 @@ test('pay from a shop or university isn’t read as a refund', () => {
   const share = (rows) => spendingFacts([...spend, ...rows], { today: TODAY, income: 95000 }).share;
   assert.equal(share(pay('UNIVERSITY OF SYDNEY SALARY', 6000)), 0.8);
   assert.equal(share(pay('WOOLWORTHS GROUP', 6000)), 0.8);
+});
+
+test('days since the last import don’t count as days without spending', () => {
+  const daily = (from) => Array.from({ length: 90 - from }, (_, i) => ({ amount: -100, post_date: day(from + i), category_group: 'Shopping' }));
+  for (const from of [0, 14, 20, 30]) assert.equal(spendingFacts(daily(from), { today: TODAY, income: 90000 }).monthly, 3044);
+  // An import that stopped a month ago covers too little to replace a stated figure.
+  assert.equal(chooseExpenses({ spending: spendingFacts(daily(30), { today: TODAY }), stated: 4000, budgets: [] }).source, 'stated');
+});
+
+test('small money in from a shop is neither pay nor a refund unless it says so', () => {
+  const spend = Array.from({ length: 13 }, (_, i) => ({ amount: -600, post_date: day(i * 7), category_group: 'Food & Dining' }));
+  const weekly = (description) => spendingFacts([...spend, ...spend.map((r) => ({ amount: 450, description, post_date: r.post_date }))], { today: TODAY }).monthly;
+  const alone = spendingFacts(spend, { today: TODAY }).monthly;
+  assert.equal(weekly('WOOLWORTHS GROUP LIMITED'), alone);
+  const back = { amount: 85, description: 'WOOLWORTHS REFUND', post_date: day(3) };
+  assert.equal(spendingFacts([...spend, back], { today: TODAY }).monthly, Math.round(((7800 - 85) / 85) * (365.25 / 12)));
+});
+
+test('a high earner who spends little still gets their spending measured', () => {
+  const rows = Array.from({ length: 13 }, (_, i) => ({ amount: -1250, post_date: day(i * 7), category_group: 'Shopping' }));
+  assert.ok(spendingFacts(rows, { today: TODAY, income: 350000 }).monthly > 5000);
 });
 
 test('the type a member chose beats the debt’s name', () => {
@@ -107,7 +131,7 @@ test('monthly expenses: three months of transactions, then stated, then the budg
   assert.deepEqual(chooseExpenses({ spending: long, stated: 3000, budgets }), { expenses: 5000, source: 'transactions' });
   assert.deepEqual(chooseExpenses({ spending: short, stated: '3000', budgets }), { expenses: 3000, source: 'stated' });
   assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets }), { expenses: 4200, source: 'budget' });
-  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: budgets.slice(1) }), { expenses: 2000, source: 'budget' });
+  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: budgets.slice(1) }), { expenses: 5000, source: 'transactions' }); // one category isn't the total
   assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: null }), { expenses: 5000, source: 'transactions' });
   assert.deepEqual(chooseExpenses({ spending: null, stated: 0, budgets: [] }), { expenses: null, source: null });
 });

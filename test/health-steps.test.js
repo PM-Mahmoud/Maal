@@ -44,6 +44,25 @@ test('ranking keeps its disclosed formula', () => {
   assert.match(ranked[0].ranking.formula, /impact/);
 });
 
+test('someone without their own income sees household wording, and isn’t asked for it twice', () => {
+  const home = { annual_income: 0, property_value: 700000, property_mortgage_balance: 500000 };
+  const od = (fp) => ({ onboarding_data: { employment_status: 'not_working', financial_profile: { partner_annual_income: 80000, ...fp } } });
+  const step = buildSteps(alex({ profile: { ...home, ...od({ credit_card: false, bnpl: false, car_loan: false }) } })).steps.find((s) => s.key === 'debt-load');
+  assert.match(step.description, /your household’s income/);
+  assert.deepEqual(step.rows.find((r) => r.label === 'Household income').value, 80000);
+  const ctx = alex({ profile: { annual_income: 0, ...od({}) } });
+  const debt = ctx.score.rules.find((r) => r.key === 'debt').explanation;
+  assert.match(debt, /what you owe/);
+  assert.doesNotMatch(debt, /income/);
+});
+
+test('missing super and wealth details link to the section that holds them', () => {
+  const addAt = (profile) => buildParts(alex({ profile })).flatMap((p) => p.checks.filter((c) => c.key === 'inputs').map((c) => c.add_at));
+  assert.deepEqual(addAt({ super_balance: 0 }), ['super_savings', 'super_savings']);
+  assert.deepEqual(addAt({ age: null }), ['profile', 'profile']);
+  assert.deepEqual(addAt({}), [undefined, undefined]);
+});
+
 test('financial year dates for super and HECS-HELP', () => {
   assert.equal(_internal.fyLabel(TODAY), '2026–27');
   assert.equal(_internal.eofy(TODAY).getMonth(), 5);

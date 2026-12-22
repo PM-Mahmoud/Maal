@@ -3,7 +3,8 @@ const pool = require('./pool');
 // Financial health steps (lib/health-steps.js). One transaction:
 //  1. upsert every current step, detail refreshed. Its status stays, except
 //     that a done step comes back when its ask has changed (a new savings
-//     milestone, a will still to sign), and so does one that had stopped applying,
+//     milestone, a will still to sign) or when it closed itself and the
+//     problem is back, and so does one that had stopped applying,
 //  2. close open steps whose condition has cleared as done, with an event
 //     and, where the step tracks a score rule, a measured outcome,
 //  3. close open steps that no longer apply to the member (`cleared`),
@@ -14,19 +15,21 @@ async function syncSteps(userId, steps, resolved, measuredAt, outcomes = {}, cle
   try {
     await client.query('BEGIN');
     const { rows: closed } = await client.query(
-      `SELECT id,source_key,title,status,dismiss_reason FROM recommendations
+      `SELECT id,source_key,detail,status,dismiss_reason FROM recommendations
         WHERE user_id=$1 AND source_key = ANY($2::text[]) AND (status='completed' OR dismiss_reason='cleared') FOR UPDATE`,
       [userId, steps.map((s) => s.source_key)]);
     for (const old of closed) {
       const step = steps.find((s) => s.source_key === old.source_key);
-      if (old.dismiss_reason !== 'cleared' && old.title === step.title) continue;
+      const was = old.detail || {};
+      const newAsk = !!was.ask && !!step.ask && was.ask !== step.ask;
+      if (old.dismiss_reason !== 'cleared' && !was.closed_itself && !newAsk) continue;
       await client.query("UPDATE recommendations SET status='pending',dismiss_reason=NULL,implemented_at=NULL WHERE id=$1 AND user_id=$2", [old.id, userId]);
       await client.query('INSERT INTO recommendation_events(recommendation_id,user_id,from_status,to_status,occurred_at) VALUES($1,$2,$3,$4,$5)',
         [old.id, userId, old.status, 'pending', measuredAt]);
     }
     for (const step of steps) {
       const detail = {
-        part: step.part, lift: step.lift, due: step.due, about: step.about || null, rows: step.rows || [], note: step.note || null,
+        ask: step.ask || null, part: step.part, lift: step.lift, due: step.due, about: step.about || null, rows: step.rows || [], note: step.note || null,
         considerations: step.considerations || [], link: step.link || null, source: step.source || null, metric: step.metric || null,
       };
       const result = await client.query(`
@@ -50,7 +53,8 @@ async function syncSteps(userId, steps, resolved, measuredAt, outcomes = {}, cle
           SELECT id,status AS previous_status FROM recommendations
           WHERE user_id=$1 AND source_key=$2 AND status IN ('pending','in_progress') FOR UPDATE
         ), updated AS (
-          UPDATE recommendations r SET status='completed',implemented_at=$3,updated_at=$3
+          UPDATE recommendations r SET status='completed',implemented_at=$3,updated_at=$3,
+            detail=COALESCE(r.detail,'{}'::jsonb) || '{"closed_itself":true}'::jsonb
           FROM candidate c WHERE r.id=c.id AND r.user_id=$1
           RETURNING r.*,c.previous_status
         )
