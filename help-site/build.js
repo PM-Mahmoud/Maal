@@ -160,7 +160,7 @@ ${body}
         <a href="${cfg.site}/privacy">Privacy Policy</a>
       </nav>
       <p class="hc-disclaimer">${DISCLAIMER}</p>
-      <p class="hc-fine">© ${new Date().getFullYear()} HelloMaal Pty Ltd. All rights reserved.</p>
+      <p class="hc-fine">© ${new Date().getFullYear()} HelloMaal Pty Ltd · ACN 704 715 597 · ABN 84 704 715 597. All rights reserved.</p>
     </div>
   </footer>
 </body>

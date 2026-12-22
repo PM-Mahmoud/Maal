@@ -1,5 +1,6 @@
 import { MaalLogo } from "../MaalLogo";
 import { MANDATORY_DISCLAIMER } from "../Disclaimer";
+import { COMPANY_NUMBERS } from "@/lib/company";
 import { useWaitlistGated } from "@/lib/waitlist";
 import { trialLink } from "./PublicNav";
 import "./site.css";
@@ -47,7 +48,7 @@ export function PublicFooter() {
         <div className="hs-footer-rule" />
         <div className="hs-legal">
           <p>
-            HelloMaal Pty Ltd (ABN to be confirmed) is working towards becoming a CDR representative under the Australian
+            HelloMaal Pty Ltd ({COMPANY_NUMBERS}) is working towards becoming a CDR representative under the Australian
             Government’s Open Banking rules (the Consumer Data Right). Bank connections aren’t live yet. When they launch,
             they’ll be read-only and provided by accredited data recipients.
           </p>

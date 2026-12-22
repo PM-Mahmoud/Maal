@@ -133,6 +133,7 @@ async function sendWaitlistInvite(email, { name, unsubscribeToken }) {
   const url = unsubscribeUrl(unsubscribeToken);
   return sendEmail({ to: email, replyTo: 'hello@hellomaal.com', headers: unsubscribeHeaders(url), ...waitlistEmails.inviteEmail({ name, unsubscribeUrl: url }) });
 }
+const { LINE: COMPANY_LINE } = require('../lib/company');
 const AUD = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -157,9 +158,9 @@ async function sendPortfolioDigest(user, model) {
     <p style="margin:0 0 6px;color:#6B6F76;font-size:0.85rem;">Cash ${AUD(m.cash)} · Investments ${AUD(m.investments)} · Super ${AUD(m.superBalance)} · Debts ${AUD(m.debts)}</p>
     ${scoreLine}${runwayLine}
     <p style="margin:20px 0;"><a href="${BASE_URL}/app" style="background:#0E0E10;color:#fff;padding:0.6rem 1.2rem;border-radius:8px;text-decoration:none;font-size:0.9rem;">Open HelloMaal</a></p>
-    <p style="font-size:0.72rem;color:#888;">Education only — not financial advice. You can turn off this digest in Settings.</p>
+    <p style="font-size:0.72rem;color:#888;">Education only — not financial advice. You can turn off this digest in Settings.<br>${COMPANY_LINE}</p>
   </div>`;
-  const text = `HelloMaal — your daily snapshot\nNet worth: ${AUD(m.netWorth)}\n${changeLine}\nCash ${AUD(m.cash)} · Investments ${AUD(m.investments)} · Super ${AUD(m.superBalance)} · Debts ${AUD(m.debts)}\n${BASE_URL}/app\n\nEducation only — not financial advice.`;
+  const text = `HelloMaal — your daily snapshot\nNet worth: ${AUD(m.netWorth)}\n${changeLine}\nCash ${AUD(m.cash)} · Investments ${AUD(m.investments)} · Super ${AUD(m.superBalance)} · Debts ${AUD(m.debts)}\n${BASE_URL}/app\n\nEducation only — not financial advice.\n${COMPANY_LINE}`;
   return sendEmail({ to: user.email, subject: 'Your HelloMaal daily snapshot', html, text });
 }
 
@@ -173,9 +174,9 @@ async function sendResearchComplete(user, report) {
     <h1 style="font-size:1.2rem;font-weight:700;color:#0E0E10;margin:0 0 12px;">Your research is ready</h1>
     <p style="margin:0 0 16px;color:#333;font-size:0.95rem;line-height:1.6;">“${esc(title)}” has finished. Open HelloMaal to read the full report and download the PDF.</p>
     <p style="margin:0 0 20px;"><a href="${esc(link)}" style="background:#0E0E10;color:#fff;padding:0.6rem 1.2rem;border-radius:8px;text-decoration:none;font-size:0.9rem;">View report</a></p>
-    <p style="font-size:0.72rem;color:#888;">Education only — not financial advice.</p>
+    <p style="font-size:0.72rem;color:#888;">Education only — not financial advice.<br>${COMPANY_LINE}</p>
   </div>`;
-  const text = `Your HelloMaal research is ready\n"${title}" has finished.\n${link}\n\nEducation only — not financial advice.`;
+  const text = `Your HelloMaal research is ready\n"${title}" has finished.\n${link}\n\nEducation only — not financial advice.\n${COMPANY_LINE}`;
   return sendEmail({ to: user.email, subject: 'Your HelloMaal research is ready', html, text });
 }
 
@@ -188,9 +189,9 @@ async function sendGeneratedFile(user, file) {
     <h1 style="font-size:1.2rem;font-weight:700;color:#0E0E10;margin:0 0 12px;">${esc(title)}</h1>
     <p style="margin:0 0 16px;color:#333;font-size:0.95rem;line-height:1.6;">Your file is attached (<b>${esc(file.filename)}</b>), generated from your own HelloMaal data.</p>
     <p style="margin:0 0 20px;"><a href="${BASE_URL}/app" style="background:#0E0E10;color:#fff;padding:0.6rem 1.2rem;border-radius:8px;text-decoration:none;font-size:0.9rem;">Open HelloMaal</a></p>
-    <p style="font-size:0.72rem;color:#888;">Education only — not financial advice.</p>
+    <p style="font-size:0.72rem;color:#888;">Education only — not financial advice.<br>${COMPANY_LINE}</p>
   </div>`;
-  const text = `${title}\nYour file is attached (${file.filename}), generated from your own HelloMaal data.\n${BASE_URL}/app\n\nEducation only — not financial advice.`;
+  const text = `${title}\nYour file is attached (${file.filename}), generated from your own HelloMaal data.\n${BASE_URL}/app\n\nEducation only — not financial advice.\n${COMPANY_LINE}`;
   return sendEmail({
     to: user.email,
     subject: title,
