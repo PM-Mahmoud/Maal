@@ -158,6 +158,7 @@ router.get('/auth/google/callback', async (req, res) => {
     await recordLogin(user.id, clientIP(req));
     require('../lib/security-events').record(req, 'sign_in', { userId: user.id, method: 'google' });
 
+    const appNext = require('../lib/app-sign-in').resumePath(req);
     // SECURITY: regenerate session ID to prevent fixation
     req.session.regenerate((regenErr) => {
       if (regenErr) { console.error('[oauth] Session regenerate error:', safeError(regenErr)); return res.redirect('/login?error=google_failed'); }
@@ -171,7 +172,7 @@ router.get('/auth/google/callback', async (req, res) => {
         if (err) console.error('[oauth] Session save error:', safeError(err));
         // New Google accounts go through the welcome flow; returning users
         // land straight on the React app.
-        res.redirect(isNewUser ? '/welcome' : '/app');
+        res.redirect(appNext || (isNewUser ? '/welcome' : '/app'));
       });
     });
   } catch (err) {

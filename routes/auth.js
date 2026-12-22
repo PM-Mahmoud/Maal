@@ -54,6 +54,7 @@ async function sendTwoFactorPasswordNotice(user) {
 // shared with the sign-up page's live checklist.
 const { passwordStrengthError } = require('../lib/password-rules');
 const { generateResetToken, safeRedirectPath } = require('../lib/auth-tokens');
+const appSignIn = require('../lib/app-sign-in');
 
 // ─── Page: /login ─────────────────────────────────────────────────────────────
 
@@ -156,7 +157,7 @@ router.post('/login', authLimiter,
 
     // SECURITY: regenerate session ID before writing auth state (prevents session fixation)
     const pendingLink = req.session.pendingGoogleLink || null;
-    const next = requestedNext(req) || '/app';
+    const next = appSignIn.resumePath(req) || requestedNext(req) || '/app';
     req.session.regenerate((regenErr) => {
       if (regenErr) { console.error('[login] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
       req.session.userId = user.id;
@@ -372,6 +373,7 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
   const isPasswordlessLogin = req.session.otpPurpose === 'login';
   const loginNext = safeRedirectPath(req.session.postLoginRedirect, '/app');
+  const appNext = appSignIn.resumePath(req);
 
   // SECURITY: regenerate session ID to prevent fixation
   req.session.regenerate((regenErr) => {
@@ -387,7 +389,8 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
       // React app owns both destinations now: the EJS /dashboard is retired and
       // the EJS /onboarding wizard is legacy — new users get the React flow.
       // New accounts go through the welcome flow (onboarding v2, PR 4).
-      res.redirect(isPasswordlessLogin ? loginNext : '/welcome');
+      // The iPhone app has its own welcome steps, so it always goes back there.
+      res.redirect(appNext || (isPasswordlessLogin ? loginNext : '/welcome'));
     });
   });
 });

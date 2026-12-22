@@ -76,15 +76,18 @@ async function withServer(router, userId, fn) {
 function build(users, extra = {}) {
   const sent = [];
   const swept = [];
+  const iphonesOut = [];
   const router = sec.createAccountSecurityRouter({
     users, limiters,
     bcrypt: { compare: async (pw, hash) => hash === `hash:${pw}`, hash: async (pw) => `hash:${pw}` },
     sessions: { destroyUserSessions: async (id, keep) => { swept.push([id, keep]); return 1; } },
+    appSignIns: { removeAll: async (id) => { iphonesOut.push(id); return 1; } },
     sendEmail: async (m) => { sent.push(m); },
     generateCode: () => '123456',
     ...extra,
   });
   router.swept = swept;
+  router.iphonesOut = iphonesOut;
   return { router, sent };
 }
 
@@ -217,6 +220,7 @@ test('2FA change signs out the other devices of the same user only', async () =>
     await post('/start', { purpose: 'enable' });
     assert.strictEqual((await post('/confirm', { code: '123456' })).status, 200);
     assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
+    assert.deepStrictEqual(router.iphonesOut, [7], 'two-step changes sign iPhones out too');
   });
 });
 
@@ -253,6 +257,7 @@ test('change password: success re-hashes, resets attempts and signs out other de
   assert.strictEqual(ok.status, 200);
   assert.strictEqual(users.state.password_hash, 'hash:NewPass-123');
   assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
+  assert.deepStrictEqual(router.iphonesOut, [7]);
   assert.strictEqual(ok.session.credentialVersion, 9, 'this browser keeps its session at the new credential version');
   assert.ok(users.state.calls.some((c) => c.name === 'withSecurityAttempt' && c.args[0] === 7));
 });

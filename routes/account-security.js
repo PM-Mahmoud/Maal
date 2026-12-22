@@ -56,6 +56,7 @@ function createAccountSecurityRouter({
   securityEvents = require('../lib/security-events'),
   securityEventsDb = require('../db/security-events'),
   sessions = { destroyUserSessions: (...a) => require('../db/sessions').destroyUserSessions(...a) },
+  appSignIns = { removeAll: (...a) => require('../db/app-sign-in').removeAll(...a) },
   passwordRules = require('../lib/password-rules'),
 } = {}) {
   const router = express.Router();
@@ -85,6 +86,9 @@ function createAccountSecurityRouter({
   async function signOutOthers(req, userId) {
     try { await sessions.destroyUserSessions(userId, req.sessionID || null); }
     catch (e) { console.error('[account-security] session sweep failed:', safeError(e)); }
+    // iPhones too, including one that made the change.
+    try { await appSignIns.removeAll(userId); }
+    catch (e) { console.error('[account-security] iPhone sign-out failed:', safeError(e)); }
   }
 
   function lockedUntil(status) {

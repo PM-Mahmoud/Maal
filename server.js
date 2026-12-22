@@ -103,6 +103,9 @@ app.use(require('./lib/host-split').createHostSplit(process.env, {
   sections: appUrls.sectionsFrom((routeManifest || []).map((r) => r.raw)),
 }));
 
+// iPhone app keys (lib/app-sign-in.js, off unless APP_SIGN_IN=on). Before the
+// cookie session, so a request with a key never touches a website session.
+app.use(require('./lib/app-sign-in').createAttachAppSignIn());
 app.use(sessionMiddleware);
 app.use(require('./lib/session-credentials'));
 
@@ -253,6 +256,7 @@ app.get('/internal/digest/run', async (req, res) => {
 
 app.use(require('./routes/auth'));
 app.use(require('./routes/oauth'));
+app.use(require('./routes/app-sign-in'));
 app.use(require('./lib/admin-gate').createAdminGate(process.env, { notFound: sendNotFound }));
 app.use(require('./routes/admin'));
 app.use(require('./routes/reset'));
@@ -392,6 +396,7 @@ app.use('/api/v1/briefs', require('./routes/briefs'));
 app.use('/api', require('./routes/extensibility'));
 app.use('/api', require('./routes/advisor-threads'));
 app.use('/api', require('./routes/account-security'));
+app.use('/api', require('./routes/app-sign-in-api'));
 app.use('/api', require('./routes/risk-profile'));
 app.use('/api', require('./routes/spending-settings'));
 // Redesign session 3 part routers (scaffold).

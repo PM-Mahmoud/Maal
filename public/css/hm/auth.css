@@ -3,6 +3,7 @@
    Split layout: Forest panel (600px) + form column with a 460px card.
    Built on the .hm-site tokens in site.css. EJS only (views/auth-*.ejs). */
 
+body.hm-site { margin: 0; } /* these pages load no reset, so the browser's 8px edge showed */
 .ha { display: flex; min-height: 100vh; min-height: 100dvh; }
 .ha [hidden] { display: none !important; }
 
