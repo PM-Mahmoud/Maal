@@ -49,7 +49,7 @@ export function SpendingCard({ transactions, loading, error, order }: {
       {empty ? (
         <div className="hp-empty">
           <p className="hp-title">See where your money goes</p>
-          <p>Bank connections are coming soon. For now, add your transactions yourself and HelloMaal builds this calendar from them.</p>
+          <p>Automated, read-only Open Banking is coming soon. For now, add your transactions or upload a bank statement and HelloMaal builds this calendar from them.</p>
           <Link to="/app/transactions" className="hp-btn">Add a transaction</Link>
         </div>
       ) : (

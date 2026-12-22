@@ -25,7 +25,7 @@ const BLURBS: Record<EventType, string> = {
   additional_income: "Extra income such as rent, a side business or dividends. Taxed as income.",
   pay_down_debt: "Put extra money towards your debts each month and see when you could be debt-free.",
   equity: "Rights or options from your employer. We model the tax when you sell, using the deferred taxing point.",
-  custom: "Any other amount coming in or going out, once or on repeat.",
+  custom: "Any other amount in or out, once or on repeat. For a career break, enter the take-home pay you’d miss.",
 };
 
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"];

@@ -1,15 +1,15 @@
 ---
-title: Bank connections and open banking
-summary: Bank connections aren’t live yet. Here’s how they will work when they launch.
+title: Open Banking and bank connections
+summary: Automated, read-only Open Banking is coming soon. Here’s how it will work when it launches.
 collection: data
 order: 1
 keywords: bank connection open banking cdr consumer data right connect sync read only
 ---
-> Bank connections aren’t live yet. Until they launch, you can [add your accounts by hand](/adding-accounts/) or import transactions from a CSV file.
+> Automated, read-only Open Banking is coming soon. Until it launches, you can [add your accounts by hand](/adding-accounts/) or upload a bank statement as a CSV file.
 
 ## How they will work
 
-When bank connections launch, they will use Australia’s Consumer Data Right (CDR), often called open banking. Connections will be provided by accredited data recipients. With your consent, they collect your data from your bank and pass it on so HelloMaal can show you your finances.
+When bank connections launch, they will use Australia’s Consumer Data Right (CDR), often called Open Banking. Connections will be provided by accredited data recipients. With your consent, they collect your data from your bank and pass it on so HelloMaal can show you your finances.
 
 HelloMaal is working towards becoming a CDR representative, but isn’t one yet.
 

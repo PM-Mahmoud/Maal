@@ -50,7 +50,7 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
             <span className="ep-tile ep-tile--tint"><ScrollText aria-hidden /></span>
             <span className="ep-badge">{draft ? "In progress" : "Beta"}</span>
           </div>
-          <h2 id="ep-hero-title" className="ep-h1">{draft ? `Your ${WILL_TYPES[draft.data.willType].name.toLowerCase()} is under way` : "Get your will in order"}</h2>
+          <h2 id="ep-hero-title" className="ep-h1">{draft ? `Your ${WILL_TYPES[draft.data.willType].name.toLowerCase()} is under way` : "Guided Will Builder"}</h2>
           {draft ? (
             <p className="ep-lead">Pick up where you left off. Your answers save as you go, and you can change any step before you create your will.</p>
           ) : (

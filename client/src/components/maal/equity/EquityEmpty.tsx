@@ -29,7 +29,7 @@ export function EquityEmpty({ onAdd }: { onAdd: () => void }) {
         <div className="cs-hero-scrim" aria-hidden />
         <div className="cs-hero-inner">
           <h2 id="eq-hero-title" className="cs-headline"><em>Understand</em> your equity</h2>
-          <p className="cs-lines"><span>Follow your vesting, see what your grants are worth</span> <span>and what it would cost to exercise your options.</span></p>
+          <p className="cs-lines"><span>Monitor vested vs. unvested RSUs and options,</span> <span>and see what’s on your vesting schedule.</span></p>
           <button type="button" className="cs-btn" onClick={onAdd}>Add my equity</button>
           <div className="cs-glass eq-glass" aria-label="Example of the exercising options card">
             <div className="cs-glass-head"><span className="cs-label cs-glass-label">Exercising options</span><span className="cs-example">Example</span></div>

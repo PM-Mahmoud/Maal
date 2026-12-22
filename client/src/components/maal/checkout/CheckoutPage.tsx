@@ -34,11 +34,11 @@ type Me = { email?: string; name?: string };
 const DISCLAIMER = "HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";
 
 const BENEFITS = [
-  "Accounts, net worth, spending and goals in one place",
-  "HelloMaal AI for questions about your own money",
-  "Financial health score with an action plan",
-  "Forecast to see where you’re heading",
-  "Vault for your important documents",
+  "Net worth, cash flow, portfolio and equity in one dashboard",
+  "HelloMaal AI, grounded in your actual numbers",
+  "Financial Health Score with a prioritised action roadmap",
+  "Long-horizon forecasting and goals",
+  "Encrypted Document Vault and Guided Will Builder (Beta)",
 ];
 
 export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }: Props) {
