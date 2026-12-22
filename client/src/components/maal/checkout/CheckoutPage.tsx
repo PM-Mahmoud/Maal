@@ -93,7 +93,7 @@ export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }
             <ul className="co-features">
               <Feature icon={<Wallet size={20} strokeWidth={1.75} />} title="Everything in one view" body="Accounts, super, property and debts, side by side." />
               <Feature icon={<MessageCircle size={20} strokeWidth={1.75} />} title="HelloMaal AI" body="Ask questions about your own money, any time." />
-              <Feature icon={<ShieldCheck size={20} strokeWidth={1.75} />} title="Read-only by design" body="HelloMaal can see your balances, but it can’t move your money." />
+              <Feature icon={<ShieldCheck size={20} strokeWidth={1.75} />} title="Read-only by design" body="HelloMaal shows your balances, but it can’t move your money." />
             </ul>
           </div>
           <p className="co-panel-copy">© {new Date().getFullYear()} HelloMaal Pty Ltd</p>
