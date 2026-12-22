@@ -331,7 +331,7 @@ function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partia
         )}
       </section>
       <Money id="fw-exp" label="Expenses per month" value={s.monthlyExpenses} onChange={(v) => patch({ monthlyExpenses: v })}
-        hint="Include rent or loan repayments you already make. Linked accounts keep this up to date." />
+        hint="Include rent or loan repayments you already make." />
       <Continue onClick={onNext} disabled={!(s.monthlyExpenses > 0)} />
     </>
   );
@@ -454,7 +454,7 @@ function Ready({ onView, onEvents }: { onView: () => void; onEvents: () => void 
         <div><strong>Add life events</strong><p>Want a more personal forecast? Add future goals like buying a home before you look.</p><small className="mh-muted">About 2 minutes</small></div>
         <ChevronRight aria-hidden />
       </button>
-      <p className="fc-fine fw-legal">This forecast is hypothetical and based on the information you and your linked accounts provide. Results aren’t guaranteed and shouldn’t be read as a prediction. It’s general information for education only and doesn’t consider your objectives, financial situation or needs. All figures are in today’s dollars and assume current tax, super and Age Pension rules.</p>
+      <p className="fc-fine fw-legal">This forecast is hypothetical and based on your accounts and the details you enter. Results aren’t guaranteed and shouldn’t be read as a prediction. It’s general information for education only and doesn’t consider your objectives, financial situation or needs. All figures are in today’s dollars and assume current tax, super and Age Pension rules.</p>
     </div>
   );
 }

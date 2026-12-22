@@ -238,7 +238,7 @@ export function FaqRow() {
 export function IllustrativeDisclaimer() {
   return (
     <div className="fc-disclaimer">
-      <p>The HelloMaal forecast is hypothetical and based on the information you and your linked accounts provide. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
+      <p>The HelloMaal forecast is hypothetical and based on your accounts and the details you enter. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
       <p>Projections assume long-run returns, inflation within the Reserve Bank's target band and current tax, super, stamp duty and Age Pension rules, all of which change over time. Market scenarios don't reflect every possible outcome, and past returns don't guarantee future returns. Stamp duty, capital gains tax and employee share tax are estimates. Lenders mortgage insurance and fees are not included.</p>
       <p>Check the rules that apply to you with the ATO, Services Australia or your state revenue office before acting.</p>
     </div>
