@@ -78,6 +78,17 @@ cannot approve their own PR.
 
 The scheduled agent loop ([docs/agent-loop.md](../agent-loop.md)) runs with nobody watching, so it turns on loop mode (`MAAL_AGENT_LOOP=1` or a git-ignored `.claude/loop-mode` file). Loop mode adds hard blocks for the human gates: merging PRs, deploy workflows, `doctl` writes, hosting and DNS CLIs and APIs, the Stripe CLI and API, pushes to anything but a `hel-<number>-<slug>` branch, and deleting remote branches. A second hook entry routes connector (MCP) tools through the guard, and in loop mode it blocks merge tools and Stripe, hosting and DNS writes. Outside loop mode nothing changes.
 
+## Cloud threads
+
+A cloud thread in a Claude project loads this repository's `CLAUDE.md` and skills but not the
+hooks or deny rules in `.claude/settings.json`, so the guard, loop mode and the Stop hook do
+nothing there by themselves (found 22 Dec 2026). The `maal-guard` plugin in
+[tools/maal-guard-plugin](../../tools/maal-guard-plugin/README.md) carries the guard and loop
+mode into those threads through Mahmoud's claude.ai account. It holds a copy, so build and
+upload it again after changing `agent-guard.js`. The deny rules and the Stop hook still do not
+apply in cloud threads; CI and the "Protect main" ruleset do. The agent loop probes the guard
+at the start of each run and stops if it is missing.
+
 ## Limits
 
 - It guards against mistakes. It is not a sandbox: a command inside `bash -c "…"`,

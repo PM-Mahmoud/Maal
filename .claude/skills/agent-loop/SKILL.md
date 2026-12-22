@@ -12,7 +12,13 @@ piece of work, leave a clear trail, and stop. Design and reasons: `docs/agent-lo
 
 ```bash
 touch .claude/loop-mode   # git-ignored; the agent guard now blocks every human gate
+gh pr merge --help        # harmless probe: the guard must refuse this
 ```
+
+The probe must come back as `BLOCKED by the Maal agent guard`, or refused by a permission
+rule. If it prints anything else, the guard is not loaded and nothing enforces the gates:
+change nothing in GitHub or Linear, log a `Failed` run (step 7) with "agent guard not
+loaded", tell Mahmoud to add the plugin in `tools/maal-guard-plugin/README.md`, and stop.
 
 Human gates, never yours: merging to `main` (each merge deploys), deploying, Render,
 DigitalOcean or DNS changes, Stripe writes or live mode, cancelling subscriptions,

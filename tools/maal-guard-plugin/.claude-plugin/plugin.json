@@ -1,0 +1,7 @@
+{
+  "name": "maal-guard",
+  "displayName": "Maal agent guard",
+  "version": "1.0.0",
+  "description": "Runs the Maal repository's agent guard in cloud threads, which do not load a repository's own hooks. It does nothing in sessions without a Maal checkout.",
+  "author": { "name": "HelloMaal" }
+}
