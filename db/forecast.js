@@ -144,10 +144,12 @@ async function loadRecords(userId) {
     assets.listCashAccounts(userId), assets.listInvestments(userId), assets.listSuperAccounts(userId),
     assets.listProperties(userId), assets.listDebts(userId), assets.listOtherAssets(userId),
   ]);
+  // HECS-HELP typed in Financial health counts here as it does in net worth.
+  const typedHecs = Number(summary.typedHecsTotal) || 0;
   return {
     profile: normalizeProfile(row, user),
     summary,
-    debts,
+    debts: typedHecs > 0 ? [...debts, { id: 'typed-hecs', label: 'HECS-HELP', kind: 'hecs', balance: typedHecs }] : debts,
     accounts: { cash, investments, super: superAccounts, properties, other },
   };
 }

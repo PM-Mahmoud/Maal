@@ -100,10 +100,11 @@ function SideCards({ data }: { data: HealthData }) {
     import("@/components/maal/home/useHomeData").then((m) => m.loadAccounts()).then((r) => {
       if (!live) return;
       // Banks, super funds and lenders by name; investments as one group.
-      const names = [...new Set(r.accounts.filter((a) => a.kind !== "investment" && a.kind !== "other" && a.kind !== "property")
+      const added = r.accounts.filter((a) => a.source !== "profile"); // typed here, not an account
+      const names = [...new Set(added.filter((a) => a.kind !== "investment" && a.kind !== "other" && a.kind !== "property")
         .map((a) => a.institution || a.name).filter(Boolean) as string[])];
-      if (r.accounts.some((a) => a.kind === "investment")) names.push("your investments");
-      setAcc({ count: r.accounts.length, names });
+      if (added.some((a) => a.kind === "investment")) names.push("your investments");
+      setAcc({ count: added.length, names });
     }).catch(() => live && setAcc({ count: 0, names: [] }));
     fetch("/api/v1/profile", { credentials: "include" }).then((r) => r.json()).then((p) => live && setName(p.legal_name || p.display_name || "")).catch(() => {});
     return () => { live = false; };

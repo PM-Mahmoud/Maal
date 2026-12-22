@@ -428,7 +428,7 @@ function summarizeAssets({ cashAccounts = [], investments = [], properties = [],
 function wealthTotalsFromSummary(summary = {}) {
   const assetTotal = ['cashTotal', 'investmentsTotal', 'propertyTotal', 'superTotal', 'otherAssetsTotal', 'equityTotal']
     .reduce((total, field) => total + (Number(summary[field]) || 0), 0);
-  const liabilityTotal = (Number(summary.propertyMortgageTotal) || 0) + (Number(summary.debtsTotal) || 0);
+  const liabilityTotal = (Number(summary.propertyMortgageTotal) || 0) + (Number(summary.debtsTotal) || 0) + (Number(summary.typedHecsTotal) || 0);
   return { assetTotal, liabilityTotal, netWorth: assetTotal - liabilityTotal };
 }
 
@@ -461,7 +461,9 @@ function mergeAssetSummaryIntoProfile(profile, assetSummary) {
     // income lives only in the `incomes` table scored as if they earned $0 —
     // which floors the savings, debt and trajectory pillars at once.
     annual_income: s.incomeTotal > 0 ? s.incomeTotal : (Number(p.annual_income) || 0),
-    // hecs_balance intentionally untouched — stays a flat column, see the plan
+    // hecs_balance stays the typed figure (tax and the advisor read it). When a
+    // HECS-HELP account exists it is already in total_debt, so net worth uses this.
+    typed_hecs: s[scoreDetail]?.hecsRecorded ? 0 : (Number(p.hecs_balance) || 0),
     ...(s[scoreDetail] ? { score_detail: s[scoreDetail] } : {}),
   };
 }
@@ -509,8 +511,15 @@ function withVisibleEquity(summary, equityTotal) {
 
 async function getAssetSummary(userId) {
   const equity = require('./equity').visibleEquityTotal(userId);
-  equity.catch(() => {}); // awaited below; avoids an unhandled rejection meanwhile
-  return withVisibleEquity(await getRegisterAssetSummary(userId), await equity);
+  const typed = pool.query('SELECT hecs_balance FROM user_profiles WHERE user_id = $1', [userId]);
+  // Awaited below; avoids an unhandled rejection meanwhile.
+  equity.catch(() => {});
+  typed.catch(() => {});
+  const summary = withVisibleEquity(await getRegisterAssetSummary(userId), await equity);
+  // HECS-HELP typed in Financial health, when no account holds it.
+  const { rows } = await typed;
+  summary.typedHecsTotal = summary[scoreDetail]?.hecsRecorded ? 0 : Number(rows[0]?.hecs_balance) || 0;
+  return summary;
 }
 
 async function getRegisterAssetSummary(userId) {

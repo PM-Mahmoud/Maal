@@ -21,6 +21,8 @@ async function captureAccountSnapshots(client, userId, date) {
   for (const { kind, account } of rows) {
     (accountsByKind[kind] ||= []).push(account);
   }
+  const { rows: [profile] } = await client.query('SELECT hecs_balance FROM user_profiles WHERE user_id = $1', [userId]);
+  accountsByKind.profileHecs = profile?.hecs_balance;
   const { buildHomeAccounts, accountSnapshotValues } = await import('../shared/home-accounts.mjs');
   const values = accountSnapshotValues(buildHomeAccounts(accountsByKind));
   if (!values.length) return;
