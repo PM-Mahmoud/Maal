@@ -27,9 +27,9 @@ function enabled(env = process.env) {
 }
 
 /** Whether to search: no official library page matched, and the question is about something recent. */
-function shouldSearch(question, librarySources, env = process.env) {
+function shouldSearch(question, hasOfficialPage, env = process.env) {
   if (!enabled(env)) return false;
-  if (Array.isArray(librarySources) && librarySources.length) return false;
+  if (hasOfficialPage) return false;
   return RECENT.test(String(question || ''));
 }
 
