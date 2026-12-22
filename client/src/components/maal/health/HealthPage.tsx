@@ -218,7 +218,7 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
   );
 }
 
-const METHOD_NOTE_KEY = "maal_fh_method_v2";
+const METHOD_NOTE_KEY = "maal_fh_method_v3";
 /** Explains a score that moved because the way it's worked out changed. */
 function PreviousNote({ data }: { data: HealthData }) {
   const { previous, score } = data.score;

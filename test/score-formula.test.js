@@ -99,6 +99,16 @@ test('HECS-HELP: the balance comes off net worth, the yearly repayment joins the
   assert.equal(F.scoreParts({ age: 30, income: 0, noIncome: true, debt: 0, hecs: 50000 }).debt.score, 100);
 });
 
+test('a partner’s HECS-HELP is repaid from the partner’s income', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const d = accountDetail({ debts: [{ kind: 'hecs', balance: 50000, owner: 'partner' }, { kind: 'hecs', balance: 9000, owner: 'me' }] });
+  assert.deepEqual([d.hecs, d.partnerHecs], [59000, 50000]);
+  const paid = (over) => score({ hecs: 50000, partnerHecs: 50000, ...over }).parts.debt.hecsRepayments;
+  assert.equal(paid({ partnerIncome: 50000 }), 0);
+  assert.equal(paid({ income: 40000, partnerIncome: 120000 }), 7571);
+  assert.equal(paid({ hecs: 59000, partnerIncome: 120000 }), 7571 * 2);
+});
+
 test('HECS-HELP repayments match the reviewed calculator', () => {
   const { computeHecsRepayment } = require('../lib/au-constants');
   const on = new Date(2026, 11, 22);

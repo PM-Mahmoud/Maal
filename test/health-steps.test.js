@@ -220,6 +220,16 @@ test('debt steps promise only what reaching their target adds', () => {
   assert.equal(liftOf(card, 'card-balance'), withDebts([{ kind: 'credit_card', balance: 3500 }]).score.score - card.score.score);
 });
 
+test('the HECS-HELP repayment shows whether or not the debt part can be measured', () => {
+  const row = (over) => buildParts(alex(over)).find((p) => p.key === 'debt').inputs.find((i) => i.key === 'hecs_repayments');
+  const unanswered = { onboarding_data: { employment_status: 'full_time' }, hecs_balance: 200000 };
+  assert.equal(buildParts(alex({ profile: { ...unanswered, annual_income: 120000 } })).find((p) => p.key === 'debt').score, null);
+  assert.equal(row({ profile: { ...unanswered, annual_income: 120000 } }).value, 7571);
+  assert.equal(row({ profile: { ...unanswered, annual_income: 60000 } }).text, 'None');
+  // No income given: unknown, not "None".
+  assert.equal(row({ profile: { ...unanswered, annual_income: 0 } }).text, null);
+});
+
 test('no points are promised while the two-week limit holds the score', () => {
   const ctx = alex({ profile: { cash_savings: 1000, investment_portfolio: 0, age: 60, super_balance: 560000, annual_income: 60000 }, fp: { income_protection: true, will: true, epoa: true } });
   assert.equal(ctx.score.capped, true);

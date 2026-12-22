@@ -37,7 +37,8 @@ public copy. The points marked "our judgement" are ours to change after testing.
    The year's compulsory repayment does count with the other repayments, because
    it cuts take-home pay. It is worked out from income and the ATO thresholds in
    `lib/au-constants.js`, is nothing below the threshold and never more than the
-   balance. Repayments follow income, so losing a job stops them.
+   balance. Repayments follow income, so losing a job stops them. A loan marked as
+   the partner's is worked out from the partner's income.
 6. **A will counts once it is signed.**
 7. **History is never mixed.** Each daily snapshot stores the method with its
    parts, and the chart shows one method only. For 60 days the page says what the
