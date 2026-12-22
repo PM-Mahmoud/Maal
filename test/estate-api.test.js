@@ -148,6 +148,9 @@ test('PDF line breaks stay, so words on either side never join', async () => {
     const text = (await pagesOf('will', wishes)).join('\n');
     assert.ok(text.includes('No flowers\nA short service'), `kept ${JSON.stringify(br)}`);
   }
+  // A long run of blank lines adds no near-empty pages.
+  const gappy = { ...w, wishes: { ...w.wishes, other: `First${'\n \n'.repeat(600)}Last` } };
+  assert.equal((await pagesOf('will', gappy)).length, (await pagesOf('will', w)).length);
 });
 
 test('PDF "Prepared on" date is the day in Sydney, not UTC', async (t) => {
