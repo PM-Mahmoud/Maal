@@ -1,6 +1,17 @@
 # HelloMaal voice
 
-Draft for Mahmoud's review, 21 Dec 2026. Read this before writing any public or in-app copy. DESIGN.md §12 points here.
+First written 21 Dec 2026; homepage copy added 22 Dec 2026. Read this before writing any public or in-app copy. DESIGN.md §12 points here.
+
+## Homepage copy: the source wording
+
+Mahmoud wrote and signed off the homepage copy on 22 Dec 2026. It lives in `lib/home-static.js` and `client/src/routes/index.tsx`, and it is the source for the app, documents, legal pages and launch material. Don't reword it unless he asks. Where it breaks a rule below (for example the em dash in the AI warning), his wording wins.
+
+- **Opening line:** "One place to make sense of your money."
+- **Product names in public copy:** All-in-One Net Worth, Cash Flow & Spend Intelligence, Portfolio & Asset Allocation, Equity Compensation, Long-Horizon Forecasting, Goal Trajectory, Financial Health Score, Automated Zakat Engine, HelloMaal AI, Encrypted Document Vault, Guided Will Builder (Beta). Short sidebar labels in the app stay short.
+- **HelloMaal AI** is the product. "Ask HelloMaal" is the bar and the button.
+- **Bank feeds** are "automated, read-only Open Banking", coming soon.
+- **Never show customers the word "draft"** for something of ours. It is "Beta" when it works and "Coming soon" when it doesn't.
+- **Legal pages** use the product names but don't repeat the marketing claims as promises. Keep the lawyer and scholar checks beside the will builder.
 
 ## What we're building, in our own words
 

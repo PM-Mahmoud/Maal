@@ -18,8 +18,8 @@
       <div class="pp-inner">
         <div class="ab-who">
           <h2 class="pp-eyebrow">Who we are</h2>
-          <p>HelloMaal Pty Ltd is an Australian company building the financial context layer for all Australians. Most of us keep money in six or seven places, and each one shows a slice. We think everyone should have the clear picture that used to take an accountant and a planner, and be able to ask it questions.</p>
-          <p>So the HelloMaal Score is free for everyone. Next come read-only bank connections, then products we build ourselves or choose carefully from partners.</p>
+          <p>HelloMaal Pty Ltd is an Australian company building one place to make sense of your money. Most of us keep money in six or seven places, and each one shows a slice. HelloMaal brings your cash flow, assets, and debts into one clean dashboard, helps you plan for big life milestones, and lets you ask real questions about your finances with AI.</p>
+          <p>The HelloMaal Score is free for everyone. Direct, read-only Open Banking feeds are next. In-house financial tools and partner-led investment products are coming soon.</p>
         </div>
         <div class="pp-grid3">
           <div class="pp-card ab-card">
@@ -30,7 +30,7 @@
           <div class="pp-card ab-card">
             <span class="pp-tile"><%- include('partials/hm-icon', { name: 'compass', size: 24 }) %></span>
             <h3 class="pp-h3">Planning that spans decades.</h3>
-            <p>Net worth, goals and super, measured against Australian benchmarks like the ASFA Retirement Standard.</p>
+            <p>Forecasting, goals and super, measured against Australian benchmarks like the ASFA Retirement Standard.</p>
           </div>
           <div class="pp-card ab-card">
             <span class="pp-tile"><%- include('partials/hm-icon', { name: 'lock', size: 24 }) %></span>
@@ -45,11 +45,11 @@
     <section class="pp-section ab-track" aria-labelledby="ab-track">
       <div class="pp-inner">
         <div class="pp-head pp-head-tight">
-          <p class="pp-eyebrow">What you can track</p>
-          <h2 id="ab-track" class="pp-h2">Everything in <em>one place.</em></h2>
+          <p class="pp-eyebrow">What you can do</p>
+          <h2 id="ab-track" class="pp-h2">Clear snapshot of everything you own and owe.</h2>
         </div>
         <ul class="ab-tiles">
-          <% [['trending-up', 'Net worth & assets'], ['sunrise', 'Super & retirement'], ['graduation-cap', 'Debt & HECS'], ['receipt', 'Tax & cashflow'], ['chart-pie', 'Investments & portfolio'], ['target', 'Goals & planning'], ['file-text', 'Documents & records']].forEach(([icon, label]) => { %>
+          <% [['trending-up', 'All-in-One Net Worth'], ['receipt', 'Cash Flow & Spend Intelligence'], ['chart-pie', 'Portfolio & Asset Allocation'], ['sunrise', 'Long-Horizon Forecasting'], ['target', 'Goal Trajectory'], ['graduation-cap', 'Super and HECS/HELP'], ['file-text', 'Encrypted Document Vault']].forEach(([icon, label]) => { %>
           <li class="ab-tile"><%- include('partials/hm-icon', { name: icon, size: 20 }) %><span><%= label %></span></li>
           <% }) %>
         </ul>

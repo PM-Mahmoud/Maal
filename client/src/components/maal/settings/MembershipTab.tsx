@@ -266,10 +266,10 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
 }
 
 const INCLUDED = [
-  "HelloMaal AI answers based on your own accounts and goals",
-  "Net worth, spending, budget and goals in one place",
-  "Forecast, Financial health and your HelloMaal Score",
-  "Vault for your documents",
+  "HelloMaal AI, grounded in your actual numbers",
+  "Net worth, cash flow, portfolio and equity in one dashboard",
+  "Forecasting, goals and your Financial Health Score",
+  "Encrypted Document Vault and Guided Will Builder (Beta)",
 ];
 
 function JoinCard({ title, text }: { title: string; text: string }) {

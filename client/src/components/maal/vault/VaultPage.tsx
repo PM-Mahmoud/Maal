@@ -211,7 +211,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
       <section className="mh-card vt-empty" aria-labelledby="vt-empty-h">
         <span className="vt-tile vt-tile--lg" aria-hidden><Archive /></span>
         <h2 id="vt-empty-h" className="vt-h2">Your Vault is ready</h2>
-        <p>Keep payslips, tax notices, super statements and other paperwork in one private place. HelloMaal AI can read them to answer your questions.</p>
+        <p>Securely house tax returns, super statements, insurance policies and estate records, and ask HelloMaal AI questions about them anytime.</p>
         <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose(null)}>Upload files</button>
         <p className="vt-ideas"><span>Ideas:</span>{["Notice of assessment", "Payslips", "Super statement", "Lease or loan papers"].map((t) => <span key={t} className="vt-idea">{t}</span>)}</p>
       </section>

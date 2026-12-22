@@ -7,7 +7,7 @@ import "./site.css";
 // Public site footer (Figma Footer / Site · Desktop 31:343, · Mobile 31:344).
 // The social icon row in Figma waits for the social pages (HEL-217); it is
 // left out until those accounts exist, so no link goes nowhere.
-// Terms and Privacy are linked only once legal approves them: the server adds
+// Terms and Privacy are linked unless PUBLIC_TERMS_LINKS=0: the server adds
 // <meta name="hm-terms" content="approved"> to the shell (lib/seo.js).
 function termsAreApproved() {
   return typeof document !== "undefined" && !!document.querySelector('meta[name="hm-terms"][content="approved"]');
@@ -24,7 +24,7 @@ export function PublicFooter() {
             <a href="/" aria-label="HelloMaal home" style={{ display: "inline-flex", width: "fit-content" }}>
               <MaalLogo height={32} />
             </a>
-            <p>Everything you own and owe in one place, and answers from your own numbers.</p>
+            <p>One place to make sense of your money.</p>
           </div>
           <nav className="hs-footer-col" aria-labelledby="hs-f-product">
             <h2 id="hs-f-product">Product</h2>

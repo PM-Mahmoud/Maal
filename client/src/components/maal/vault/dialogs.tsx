@@ -175,7 +175,7 @@ export function DocDrawer({ doc, showUpdated, onClose, onDownload }: {
               <div className="vt-drawer-pills">
                 {showUpdated ? <UpdatedPill date={shortDate(`${doc.updated}T12:00:00+10:00`)} /> : <span className="vt-chip vt-chip--plain">Updated {shortDate(`${doc.updated}T12:00:00+10:00`)}</span>}
                 <span className="vt-readonly">Read-only</span>
-                {doc.draft && <span className="vt-chip vt-chip--plain">Draft · pending legal review</span>}
+                {doc.draft && <span className="vt-chip vt-chip--plain">Beta</span>}
               </div>
               <button type="button" className="hp-btn vt-drawer-dl" onClick={() => onDownload(doc)}><Download aria-hidden />Download PDF</button>
             </div>

@@ -106,7 +106,8 @@ test('the homepage shell carries readable homepage text and JSON-LD for crawlers
   const root = html.slice(html.indexOf('<div id="root">'));
   const text = root.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.ok(text.length > 1500, `only ${text.length} characters of text`);
-  assert.ok(text.includes('Ask anything about your money.'));
+  assert.ok(text.includes('One place to make sense of your money.'));
+  assert.ok(text.includes('Ask questions about your money'), 'the phrase AI search tools look for');
   assert.ok(text.includes('HelloMaal does not provide financial advice.'), 'disclaimer');
   assert.match(text, /\$14\.99 a month/);
   assert.ok(text.includes('Join the waitlist'));
@@ -124,11 +125,10 @@ test('the crawler text says the same as the React homepage (no cloaking)', () =>
   const { HOME } = require('../lib/home-static');
   const tsx = fs.readFileSync(path.join(__dirname, '../client/src/routes/index.tsx'), 'utf8').replace(/\s+/g, ' ');
   const shell = fs.readFileSync(path.join(__dirname, '../client/index.html'), 'utf8');
-  const strings = [HOME.h1, HOME.h1Em, HOME.sub, HOME.scoreCta, HOME.closing, ...HOME.askExamples];
+  const strings = [HOME.h1, HOME.sub, HOME.note, HOME.scoreCta, HOME.askLabel, HOME.closingH2, HOME.closing, HOME.closingOpen, ...HOME.askExamples];
   for (const s of HOME.sections) {
-    strings.push(s.eyebrow, s.h2, s.h2Em);
-    if (s.lead) strings.push(s.lead);
-    for (const [h, p] of s.items) strings.push(h, p);
+    strings.push(...[s.tag, s.h2, s.lead, s.aside].filter(Boolean));
+    for (const [h, p] of s.items || []) strings.push(h, p);
   }
   for (const s of strings) assert.ok(tsx.includes(s), `index.tsx is missing: ${s}`);
   // The shell's title and description match the React route's head.

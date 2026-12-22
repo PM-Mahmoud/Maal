@@ -55,7 +55,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
             <p class="${i === notes.length ? 'hm-ink3' : 'hm-ink2'}" style="margin:0;font-family:${SANS};font-size:13px;line-height:18px;color:${i === notes.length ? BRAND.ink3 : BRAND.ink2};">${esc(n)}</p>
           </td></tr>`).join('');
   const footerLinks = [`<a href="${base}/contact" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Help</a>`];
-  if (process.env.PUBLIC_TERMS_LINKS) footerLinks.push(`<a href="${base}/privacy" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Privacy</a>`);
+  if (require('../lib/public-terms').publicTermsUrl()) footerLinks.push(`<a href="${base}/privacy" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Privacy</a>`);
   footerLinks.push(`<a href="${base}/security" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Security</a>`);
 
   return `<!DOCTYPE html>

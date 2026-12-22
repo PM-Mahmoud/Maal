@@ -153,14 +153,14 @@ function AccountsLocked() {
             <span key={w} className="ac-hp-row"><i className="ac-hp-dot" /><i className="ac-hp-line"><b style={{ width: `${w}%` }} /></i><i className="ac-hp-amt" /></span>
           ))}
         </div>
-        <p className="sp-hero-note">Bank connections are coming soon. For now, add your accounts by hand.</p>
+        <p className="sp-hero-note">Connect manually or upload a bank statement. Automated, read-only Open Banking is coming soon.</p>
       </section>
       <section className="mh-card sp-benefits" aria-labelledby="ac-benefits-h">
         <h2 id="ac-benefits-h" className="sp-eyebrow">Benefits</h2>
         <div className="sp-benefits-grid">
           <BenefitItem icon={ChartLine} title="Your net worth, live" text="Assets minus debts, updated as your balances change." />
           <BenefitItem icon={Landmark} title="Grouped by bank" text="See every account by institution or by type." />
-          <BenefitItem icon={ShieldCheck} title="Private and secure" text="HelloMaal never moves your money. Bank connections, when they arrive, are read-only." />
+          <BenefitItem icon={ShieldCheck} title="Private and secure" text="HelloMaal never moves your money. Open Banking, when it arrives, will be read-only." />
         </div>
       </section>
     </div>

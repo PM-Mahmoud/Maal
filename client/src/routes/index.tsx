@@ -1,29 +1,33 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowUp, Check, CircleCheck } from "lucide-react";
+import { ArrowUp, CalendarCheck, Check, Gauge, Landmark, ReceiptText } from "lucide-react";
 import { PublicNav, trialLink } from "../components/maal/site/PublicNav";
 import { PublicFooter } from "../components/maal/site/PublicFooter";
 import {
   AiAnswer, BudgetCard, FinancialHealthCard, GoalsCard, NetWorthCard, ScoreCard, WhereItSitsCard,
 } from "../components/maal/landing/HomeCards";
+import {
+  AllocationCard, EquityCard, ForecastCard, SpendCard, VaultCard, WillCard, ZakatCard,
+} from "../components/maal/landing/FeatureCards";
 import { HeroFilm } from "../components/maal/landing/HeroFilm";
 import { useWaitlistGated } from "../lib/waitlist";
 import "../components/maal/site/site.css";
 import "../components/maal/landing/landing.css";
 
-// Homepage, rebuilt from Figma "HelloMaal · Unified design" page 02 (signed off
-// 14 Dec 2026) with previews of the real app cards. Prices must match
+// Homepage. The words were written and signed off by Mahmoud on 22 Dec 2026
+// (docs/brand/VOICE.md, "Homepage copy"): change them only when he asks. Each
+// product line sits with a picture of the real app card. Prices must match
 // lib/membership.js; test/membership.test.js checks this file. Crawlers that
-// don't run JavaScript read lib/home-static.js instead: keep the hero and the
-// section headings the same there (test/seo.test.js checks).
+// don't run JavaScript read lib/home-static.js instead: keep the words the
+// same there (test/seo.test.js checks).
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "HelloMaal: ask AI about your money, with a free financial health score" },
-      { name: "description", content: "Australian money app. Ask questions about your own finances and get answers from your real numbers, see your net worth, super and HECS in one place, and get a free 0–100 HelloMaal Score. General information, not financial advice." },
-      { property: "og:title", content: "HelloMaal: ask AI about your money, with a free financial health score" },
-      { property: "og:description", content: "Ask questions about your own finances, see your net worth, super and HECS in one place, and get a free 0–100 HelloMaal Score." },
+      { title: "HelloMaal: one place to make sense of your money" },
+      { name: "description", content: "See your cash flow, assets and debts in one clean dashboard, map out your path to retirement, and ask questions about your money with AI that uses Australian tax and super rules. General information, not financial advice." },
+      { property: "og:title", content: "HelloMaal: one place to make sense of your money" },
+      { property: "og:description", content: "See your cash flow, assets and debts in one clean dashboard, map out your path to retirement, and ask questions about your money with AI." },
     ],
   }),
   component: Index,
@@ -33,7 +37,14 @@ const ASK_PROMPTS = [
   "am I on track for retirement?",
   "where is my money going each month?",
   "how fast can I clear my HECS?",
-  "should I pay off HECS early or invest?",
+  "what does my home insurance cover?",
+];
+
+const NEXT = [
+  { label: "Open Banking feeds", icon: Landmark },
+  { label: "Tax-time automation", icon: ReceiptText },
+  { label: "Licensed planner sessions", icon: CalendarCheck },
+  { label: "Credit score monitoring", icon: Gauge },
 ];
 
 function useRotatingPrompt() {
@@ -54,7 +65,7 @@ function useRotatingPrompt() {
     const t = setInterval(() => setI((n) => (n + 1) % ASK_PROMPTS.length), 3200);
     return () => clearInterval(t);
   }, []);
-  return narrow ? "Ask HelloMaal anything…" : `Ask HelloMaal: ${ASK_PROMPTS[i]}`;
+  return narrow ? "How fast can I clear my HECS?" : `Ask HelloMaal: ${ASK_PROMPTS[i]}`;
 }
 
 function Index() {
@@ -63,7 +74,7 @@ function Index() {
   const prompt = useRotatingPrompt();
   const [question, setQuestion] = useState("");
 
-  // The hero Ask bar is a door into HelloMaal: asking starts the trial (or the
+  // The Ask bar is a door into HelloMaal: asking starts the trial (or the
   // waitlist while sign-ups are gated), and the question is kept for after sign-up.
   const ask = (e: FormEvent) => {
     e.preventDefault();
@@ -80,30 +91,16 @@ function Index() {
         <section className="hl-hero hs-forest" aria-labelledby="hl-title">
           <div className="hl-guilloche" aria-hidden />
           <div className="hl-hero-copy">
-            <h1 id="hl-title" className="hl-h1">Ask anything about your money. <em>Get answers from your own numbers.</em></h1>
+            <h1 id="hl-title" className="hl-h1">One place to make sense of your money.</h1>
             <p className="hl-sub">
-              Your super, HECS, mortgage and savings in one place, scored out of 100. Ask a question and HelloMaal answers from
-              your real numbers, with the tax and super maths done in tested code.
+              See your cash flow, assets, and debts in one clean dashboard. Plan for big life milestones, map out your path to
+              retirement, and ask real questions about your finances with AI.
             </p>
             <div className="hl-ctas">
-              <a href="/score" className="hs-btn hs-btn-light">Get your free HelloMaal Score</a>
-              <a href={trial.href} className="hs-btn hs-btn-glass">{trial.label}</a>
+              <a href={trial.href} className="hs-btn hs-btn-light">{trial.label}</a>
+              <a href="/score" className="hs-btn hs-btn-glass">Get your free HelloMaal Score</a>
             </div>
-            <div className="hl-ask-wrap">
-              <form className="hl-ask" onSubmit={ask} role="search">
-                <label htmlFor="hl-ask-input" className="hs-sr-only">Ask HelloMaal a question</label>
-                <input
-                  id="hl-ask-input"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder={prompt}
-                  maxLength={300}
-                  autoComplete="off"
-                />
-                <button type="submit" aria-label="Ask"><ArrowUp size={16} strokeWidth={2} aria-hidden /></button>
-              </form>
-              <p className="hl-ask-note">HelloMaal keeps your question until you’ve signed up.</p>
-            </div>
+            <p className="hl-note">Connect manually or upload a bank statement in seconds. Automated, read-only Open Banking is coming soon.</p>
           </div>
           <HeroFilm />
 
@@ -120,121 +117,180 @@ function Index() {
           </figure>
         </section>
 
-        {/* Give your cash a purpose */}
-        <section className="hl-cash" aria-labelledby="hl-cash-title">
+        {/* Track */}
+        <section className="hl-section hl-features" id="track" aria-labelledby="hl-track-title">
           <div className="hl-inner">
-            <div className="hl-cash-copy">
-              <p className="hl-eyebrow">Goals</p>
-              <h2 id="hl-cash-title" className="hl-h2">Cash, sorted by <em>what it’s for.</em></h2>
-              <p className="hl-lead">Bills, the emergency fund, the house deposit, the trip to Japan. See how each one is tracking, and spot the cash that’s sitting idle.</p>
-            </div>
-            <figure style={{ margin: 0 }} aria-label="Example goals card with sample figures">
-              <figcaption className="hs-sr-only">Sample goals: emergency fund $18,900 of $25,200; home deposit $34,500 of $120,000, behind; Japan trip $2,400 of $6,000.</figcaption>
-              <div aria-hidden><GoalsCard /></div>
-            </figure>
-          </div>
-        </section>
-
-        {/* Everything in one place */}
-        <section className="hl-section hl-features" aria-labelledby="hl-features-title">
-          <div className="hl-inner">
-            <div className="hl-head">
-              <p className="hl-eyebrow">Everything in one place</p>
-              <h2 id="hl-features-title" className="hl-h2">One picture of <em>everything you own and owe.</em></h2>
-              <p className="hl-lead">
-                Add your accounts and assets by hand today. Read-only bank connections are on the way. Because every number is
-                linked, a change to your super moves your score, your plan and the answers you get.
-              </p>
-            </div>
+            <div className="hl-head"><h2 id="hl-track-title" className="hl-h2">Clear snapshot of everything you own and owe.</h2></div>
             <div className="hl-grid2">
               <article className="hl-feature">
-                <div className="hl-feature-top"><p className="hl-eyebrow">HelloMaal Score</p></div>
-                <h3>Your money in one number.</h3>
-                <p>A score out of 100 across savings, debt, super, wealth trajectory and protection, so you can see which one is holding you back.</p>
-                <p className="hs-sr-only">Sample score 72 out of 100: savings 80, debt 74, super 62, wealth trajectory 70, protection 68.</p>
-                <div aria-hidden><ScoreCard /></div>
-              </article>
-              <article className="hl-feature">
-                <div className="hl-feature-top"><p className="hl-eyebrow">Ask HelloMaal</p></div>
-                <h3>An AI that knows your numbers.</h3>
-                <p>Ask HelloMaal knows your balances, your HECS and your super, and it knows the Australian rules. Ask whether you can clear your HECS by 35 and the answer is about you.</p>
-                <AiAnswer />
-              </article>
-              <article className="hl-feature">
-                <div className="hl-feature-top"><p className="hl-eyebrow">Accounts</p></div>
-                <h3>Every account, in one view.</h3>
-                <p>Bank accounts, super, shares, property, cash and debts, HECS included. Add them by hand now. Read-only bank connections are coming.</p>
+                <h3>All-in-One Net Worth.</h3>
+                <p>
+                  Bring together cash accounts, super, property, investments, and debts together in one view.
+                  Track your net worth over time.
+                </p>
                 <p className="hs-sr-only">Sample: net worth $184,320; assets $202,520 (super $79,228, investments $80,082, cash $43,210); debts $18,200 HECS-HELP.</p>
                 <div aria-hidden><WhereItSitsCard /></div>
               </article>
               <article className="hl-feature">
-                <div className="hl-feature-top">
-                  <p className="hl-eyebrow">Investing</p>
-                  <span className="hl-soon">Coming soon</span>
-                </div>
-                <h3>Investment options from partners.</h3>
-                <p>We’re lining up investment options from partners. You’ll see them side by side as general information, and the decision stays yours.</p>
-                <ul className="hl-ticks">
-                  <li><CircleCheck size={18} strokeWidth={1.75} aria-hidden />Options shown side by side</li>
-                  <li><CircleCheck size={18} strokeWidth={1.75} aria-hidden />General information only, not advice</li>
-                </ul>
+                <h3>Cash Flow & Spend Intelligence.</h3>
+                <p>
+                  Categorise spending automatically, forecast recurring bills, and monitor real-time spending
+                  against your monthly budget.
+                </p>
+                <p className="hs-sr-only">Sample: $2,486 spent of a $3,500 monthly budget across housing, food, bills and transport, with $1,014 left and an electricity bill of $184 coming up.</p>
+                <div aria-hidden><SpendCard /></div>
+              </article>
+              <article className="hl-feature">
+                <h3>Portfolio & Asset Allocation.</h3>
+                <p>
+                  Track shares, ETFs, and crypto in one view with clear visibility into your exposure,
+                  diversification, and asset mix.
+                </p>
+                <p className="hs-sr-only">Sample: a portfolio of $80,082, with 46% in shares, 37% in ETFs and 17% in crypto.</p>
+                <div aria-hidden><AllocationCard /></div>
+              </article>
+              <article className="hl-feature">
+                <h3>Equity Compensation.</h3>
+                <p>
+                  Monitor vested vs. unvested RSUs and options so you always know what’s liquid now and what’s
+                  on your vesting schedule.
+                </p>
+                <p className="hs-sr-only">Sample: 1,500 of 2,400 RSUs vested, 900 still to vest.</p>
+                <div aria-hidden><EquityCard /></div>
               </article>
             </div>
           </div>
         </section>
 
-        {/* How it works */}
-        <section className="hl-section hl-alt hl-how" id="how" aria-labelledby="hl-how-title">
+        {/* Plan */}
+        <section className="hl-section hl-features hl-alt" id="plan" aria-labelledby="hl-plan-title">
           <div className="hl-inner">
-            <div className="hl-head">
-              <p className="hl-eyebrow">How it works</p>
-              <h2 id="hl-how-title" className="hl-h2">From scattered accounts to <em>one clear number.</em></h2>
+            <div className="hl-head"><h2 id="hl-plan-title" className="hl-h2">Institutional-grade scenario modelling for real life.</h2></div>
+            <div className="hl-grid2">
+              <article className="hl-feature">
+                <h3>Long-Horizon Forecasting.</h3>
+                <p>
+                  Stress-test major decisions like a home purchase, private education, or career break and
+                  project their compounding impact through to retirement.
+                </p>
+                <p className="hs-sr-only">Sample chart: today’s path to retirement beside the path with a home purchase, private education and a career break.</p>
+                <div aria-hidden><ForecastCard /></div>
+              </article>
+              <article className="hl-feature">
+                <h3>Goal Trajectory.</h3>
+                <p>
+                  Saving for a house deposit or a trip to Japan? HelloMaal calculates how much to set aside
+                  each month and when you’ll get there.
+                </p>
+                <p className="hs-sr-only">Sample goals: emergency fund $18,900 of $25,200; home deposit $34,500 of $120,000, behind; Japan trip $2,400 of $6,000.</p>
+                <div aria-hidden><GoalsCard /></div>
+              </article>
+              <article className="hl-feature">
+                <h3>Financial Health Score.</h3>
+                <p>
+                  Get a prioritised action roadmap built on a 100-point benchmark across liquidity,
+                  debt-to-income, super adequacy, wealth accumulation, and risk protection.
+                </p>
+                <p className="hs-sr-only">Sample score 72 out of 100: liquidity 80, debt-to-income 74, super adequacy 62, wealth accumulation 70, risk protection 68.</p>
+                <div aria-hidden><ScoreCard /></div>
+              </article>
+              <article className="hl-feature">
+                <h3>Automated Zakat Engine.</h3>
+                <p>
+                  Calculate your obligation using live balances and spot prices for gold and silver, complete
+                  with scheduled due-date reminders.
+                </p>
+                <p className="hs-sr-only">Sample: zakat of $1,836 on cash, shares and crypto, due 8 February 2027 with a reminder a week before.</p>
+                <div aria-hidden><ZakatCard /></div>
+              </article>
             </div>
-            <ol className="hl-grid3" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              <li className="hl-step">
-                <span className="hl-step-num" aria-hidden>1</span>
-                <h3 className="hl-h3s">Your accounts, added by hand</h3>
-                <p>Your income, super, HECS, mortgage and savings, added by hand in a few minutes. Read-only bank connections are coming.</p>
-              </li>
-              <li className="hl-step">
-                <span className="hl-step-num" aria-hidden>2</span>
-                <h3 className="hl-h3s">Your HelloMaal Score</h3>
-                <p>A score out of 100, with what’s helping and what’s dragging it down.</p>
-              </li>
-              <li className="hl-step">
-                <span className="hl-step-num" aria-hidden>3</span>
-                <h3 className="hl-h3s">Questions and next steps</h3>
-                <p>Ask what to look at first, work through your next steps and watch how each one moves your score.</p>
-              </li>
-            </ol>
           </div>
         </section>
 
-        {/* Why */}
-        <section className="hl-section hl-why" aria-labelledby="hl-why-title">
+        {/* Ask. The label says "Ask questions about your money" so AI search tools still find those words. */}
+        <section className="hl-section" id="ask" aria-labelledby="hl-ask-title">
+          <div className="hl-inner hl-split">
+            <div className="hl-split-copy">
+              <h2 id="hl-ask-title" className="hl-h2">An AI assistant grounded in your actual numbers.</h2>
+              <p className="hl-lead">
+                HelloMaal AI combines your live financial profile with Australian tax and superannuation rules to deliver
+                contextual answers. Model how fast you can clear your HECS/HELP balance, or ask questions about any document
+                stored in your Vault. <em>(AI can make mistakes—always verify critical figures.)</em>
+              </p>
+              <form className="hl-askform" onSubmit={ask} role="search">
+                <label htmlFor="hl-ask-input">Ask questions about your money</label>
+                <div className="hl-ask">
+                  <input
+                    id="hl-ask-input"
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    placeholder={prompt}
+                    maxLength={300}
+                    autoComplete="off"
+                  />
+                  <button type="submit" aria-label="Ask"><ArrowUp size={16} strokeWidth={2} aria-hidden /></button>
+                </div>
+                <p className="hl-ask-note">HelloMaal keeps your question until you’ve signed up.</p>
+              </form>
+            </div>
+            <div className="hl-feature"><AiAnswer /></div>
+          </div>
+        </section>
+
+        {/* Protect */}
+        <section className="hl-section hl-features hl-alt" id="protect" aria-labelledby="hl-protect-title">
+          <div className="hl-inner">
+            <div className="hl-head"><h2 id="hl-protect-title" className="hl-h2">Centralise your critical records and estate readiness.</h2></div>
+            <div className="hl-grid2">
+              <article className="hl-feature">
+                <h3>Encrypted Document Vault.</h3>
+                <p>
+                  Securely house tax returns, super statements, insurance policies, and estate records and ask
+                  HelloMaal AI questions about them anytime.
+                </p>
+                <p className="hs-sr-only">Sample Vault: a tax return, a super statement, a home insurance policy and a signed will.</p>
+                <div aria-hidden><VaultCard /></div>
+              </article>
+              <article className="hl-feature">
+                <h3>Guided Will Builder (Beta).</h3>
+                <p>
+                  Complete a streamlined questionnaire to generate a legally structured standard or
+                  Shariah-compliant Islamic will.
+                </p>
+                <p className="hs-sr-only">Sample: the will questionnaire with its five steps complete.</p>
+                <div aria-hidden><WillCard /></div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Grow */}
+        <section className="hl-section hl-grow" id="grow" aria-labelledby="hl-grow-title">
           <div className="hl-inner">
             <div className="hl-head">
-              <p className="hl-eyebrow">Why HelloMaal</p>
-              <h2 id="hl-why-title" className="hl-h2">Built for the person <em>whose money it is.</em></h2>
+              <span className="hl-soon">Coming soon</span>
+              <h2 id="hl-grow-title" className="hl-h2">Curated access to high-conviction wealth opportunities.</h2>
+              <p className="hl-lead">
+                A vetted ecosystem of in-house financial tools and partner-led investment products designed to put your idle
+                capital to work and grow your wealth.
+              </p>
             </div>
-            <div className="hl-grid4">
-              <div className="hl-why-item">
-                <h3 className="hl-h3s">No nudges into debt</h3>
-                <p>We’ll show you what the loans you already have are really costing you. We won’t steer you towards new ones.</p>
-              </div>
-              <div className="hl-why-item">
-                <h3 className="hl-h3s">Tax and super, kept current</h3>
-                <p>We check tax, super and HECS figures against the ATO every July, so your answers use this year’s numbers.</p>
-              </div>
-              <div className="hl-why-item">
-                <h3 className="hl-h3s">Secure and read-only</h3>
-                <p>When bank connections launch, they’ll be read-only and come through an accredited provider under the Consumer Data Right. HelloMaal can’t move your money, never sees your bank password and doesn’t sell your data.</p>
-              </div>
-              <div className="hl-why-item">
-                <h3 className="hl-h3s">Not a credit score</h3>
-                <p>A credit score tells lenders about you. The HelloMaal Score tells you about you, across everything you own and owe.</p>
-              </div>
+          </div>
+        </section>
+
+        {/* Coming next */}
+        <section className="hl-section hl-next" id="next" aria-labelledby="hl-next-title">
+          <div className="hl-inner">
+            <div className="hl-head">
+              <h2 id="hl-next-title" className="hl-h2">What we’re building right now.</h2>
+              <p className="hl-lead">
+                Direct, read-only Open Banking feeds are next. Tax-time automation, 1:1 licensed financial planner sessions, and
+                live credit score monitoring are on the way.
+              </p>
             </div>
+            <ul className="hl-grid4" aria-hidden>
+              {NEXT.map((n) => <li key={n.label} className="hl-next-item"><span className="hc-tile"><n.icon size={18} strokeWidth={1.75} /></span>{n.label}</li>)}
+            </ul>
           </div>
         </section>
 
@@ -242,7 +298,6 @@ function Index() {
         <section className="hl-section hl-alt hl-pricing" id="pricing" aria-labelledby="hl-pricing-title">
           <div className="hl-inner">
             <div className="hl-head">
-              <p className="hl-eyebrow">Pricing</p>
               <h2 id="hl-pricing-title" className="hl-h2">One membership. <em>Try it free for 14 days.</em></h2>
             </div>
             <div className="hl-plan">
@@ -255,10 +310,10 @@ function Index() {
               {gated && <p className="hl-muted">Opening to everyone in February 2027. Until then, we let people in from the waitlist.</p>}
               <ul className="hl-includes">
                 {[
-                  "Ask HelloMaal, the AI that answers from your own numbers",
-                  "Your HelloMaal Score, plan and net worth in one place",
-                  "Tax and super tools and retirement projections",
-                  "Investment options from our partners (coming soon, general information only)",
+                  "Net worth, cash flow, portfolio and equity in one dashboard",
+                  "Forecasting, goals and your Financial Health Score",
+                  "HelloMaal AI, grounded in your actual numbers",
+                  "Encrypted Document Vault and Guided Will Builder (Beta)",
                 ].map((item) => (
                   <li key={item}><span className="hl-check" aria-hidden><Check size={13} strokeWidth={2.25} /></span>{item}</li>
                 ))}
@@ -273,10 +328,17 @@ function Index() {
           <div className="hl-band hs-forest">
             <div className="hl-guilloche" aria-hidden />
             <div className="hl-band-copy">
-              <h2 id="hl-close-title" className="hl-h2">Where you stand, <em>in two minutes.</em></h2>
-              <p>Five answers and you have your first HelloMaal Score. No bank login, no card.</p>
+              <h2 id="hl-close-title" className="hl-h2">Build clarity from day one.</h2>
+              <p>
+                {gated
+                  ? "Join the waitlist for full platform access, or unlock your free HelloMaal Score while you wait."
+                  : "Start your free trial for full platform access, or unlock your free HelloMaal Score."}
+              </p>
             </div>
-            <a href="/score" className="hs-btn hs-btn-light">Get your free HelloMaal Score</a>
+            <div className="hl-band-ctas">
+              <a href={trial.href} className="hs-btn hs-btn-light">{trial.label}</a>
+              <a href="/score" className="hs-btn hs-btn-glass">Get your free HelloMaal Score</a>
+            </div>
           </div>
         </section>
       </main>

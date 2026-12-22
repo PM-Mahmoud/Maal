@@ -197,6 +197,7 @@
 }
 .ab-who .pp-eyebrow { padding-top: 6px; }
 .hm-site .ab-who p { font-size: 17px; line-height: 26px; color: var(--hs-ink); }
+.ab-who p { grid-column: -2 / -1; }
 .ab-card { min-height: 236px; }
 .ab-track { padding-bottom: 40px; }
 .ab-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

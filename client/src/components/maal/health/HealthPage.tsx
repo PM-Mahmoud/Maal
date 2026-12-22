@@ -74,7 +74,7 @@ export function HealthPage({ view, part, stepId, tab }: { view: HealthView; part
     : { label: "Ask about my health", q: "Can you explain my HelloMaal Score and what would lift it the most?" };
   const header = (
     <div className="fh-head">
-      <p className="fh-lede">{view === "steps" ? "Action plan · Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your HelloMaal Score, Smart Score, steps to consider and financial profile, in one place."}</p>
+      <p className="fh-lede">{view === "steps" ? "Action plan · Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your HelloMaal Score and a prioritised action roadmap, with your Smart Score and financial profile."}</p>
       <div className="fh-head-actions">
         <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
         <button type="button" className="hp-btn" onClick={() => void refreshPlan()} disabled={refreshing || !data} aria-busy={refreshing || undefined}>
