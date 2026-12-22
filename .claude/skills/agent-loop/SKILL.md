@@ -33,17 +33,14 @@ deleting branches. If the guard blocks you, that is the design: do not route aro
 ## 2. Tend before you build
 
 For each open loop PR, oldest first:
-- CI failing or CodeRabbit findings open: fix on the same branch, push, re-run only what
-  failed. After 3 failed attempts on one PR, stop on it: label the issue `needs-Mahmoud`
-  and comment what fails and what you tried.
-- `main` moved and the PR conflicts: rebase onto `origin/main`; rebuild `public/app`
-  instead of hand-merging bundle files.
-- Draft PRs get only the Guards check (secret scan, migration guard); CI (tests,
-  PostgreSQL, route smoke) runs once the PR is ready for review. So when local
-  verification passes, mark it ready to get CI, then treat CI as the grade.
-- Green, reviewed, and nothing left: mark it ready for review
-  (`gh api -X POST repos/PM-Mahmoud/Maal/pulls/<n>/ccr/ready_for_review`), move the issue
-  to **In Review**, comment the verification. Then leave it. Do not merge.
+- CI failing or review findings open: check each finding against the code, fix the real
+  ones on the same branch, push, re-run only what failed. After 3 failed attempts on one
+  PR, stop on it: label the issue `needs-Mahmoud` and comment what fails and what you tried.
+- `main` moved and the PR conflicts: merge `origin/main` into the branch (a rebase would
+  need a force push); rebuild `public/app` instead of hand-merging bundle files.
+- Still a draft: finish step 5 for it.
+- Green, reviewed, and nothing left: move the issue to **In Review** and comment the
+  verification. Then leave it, and don't re-run its checks. Do not merge.
 
 ## 3. Pick at most one new issue
 
@@ -63,9 +60,10 @@ claiming; if someone else moved it in the meantime, drop it.
   go into the `npm test` chain).
 - Never alter `users`, `linked_accounts`, `transactions` or `session`. A new migration
   is allowed only as an additive side table, and the PR says it needs human review.
-- Run `npm test`, `node scripts/render-test.js`, `npx tsc --noEmit -p client`. Client
-  change: rebuild `public/app` in a separate commit. At most one open loop PR may
-  rebuild the bundle; if one already does, pick a server-only issue instead.
+- Test as `CLAUDE.md` says: the tests for what you changed, once, then
+  `bash scripts/check.sh` once at the end. Client change: rebuild `public/app` in a
+  separate commit. At most one open loop PR may rebuild the bundle; if one already does,
+  pick a server-only issue instead.
 - Keep the diff small. If the issue is bigger than one reviewable PR, split it into
   child issues in Linear (labelled `agent-ready`) and build only the first.
 
@@ -73,10 +71,14 @@ claiming; if someone else moved it in the meantime, drop it.
 
 Draft PR into `main`. Body starts with `<!-- agent-loop -->`, then `Fixes HEL-<n>`, what
 changed, how it was verified, and a **Needs Mahmoud** section (migrations, copy,
-constants, anything at a gate). You do not grade your own work: CI and CodeRabbit do.
-CI skips drafts to save Actions minutes: once `npm test`, `node scripts/render-test.js`
-and `npx tsc --noEmit -p client` pass locally, mark the PR ready for review so CI runs,
-and watch its checks; fixes happen in the next run's Tend step if not this one.
+constants, anything at a gate).
+
+You do not grade your own work. CodeRabbit does not review this repository automatically,
+so once `scripts/check.sh` passes, have a fresh subagent review the diff against
+`REVIEW.md` (`CLAUDE.md`, "Review with a clean context"), two rounds at most. Then mark
+the PR ready (`gh api -X POST repos/PM-Mahmoud/Maal/pulls/<n>/ccr/ready_for_review`):
+CI skips drafts, so this is what starts it. Watch its checks; fixes happen in the next
+run's Tend step if not this one.
 
 ## 6. Escalate instead of guessing
 
