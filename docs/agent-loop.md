@@ -68,7 +68,9 @@ Each run starts with no memory and rebuilds its picture from these. Parallel ses
 | Deleting branches | Guard in loop mode |
 
 Loop mode is on when `MAAL_AGENT_LOOP=1` is set or `.claude/loop-mode` exists (the file
-is git-ignored). The playbook creates it at the start of a run. Interactive sessions are
+is git-ignored). The playbook creates it at the start of a run, then checks that the guard
+refuses a harmless probe. In cloud threads the guard comes from the `maal-guard` plugin
+([tools/maal-guard-plugin](../tools/maal-guard-plugin/README.md)). Interactive sessions are
 unaffected and keep asking Mahmoud before they merge. Tests: `test/agent-guard.test.js`.
 
 ## Limits
