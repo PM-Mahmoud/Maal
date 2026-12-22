@@ -1,20 +1,11 @@
 /* Shared page frame for standalone app pages (HEL-196, 2026-12-03).
    Goals, Vault and Plan & usage use it so they read like the
-   redesigned surfaces: a sticky Lora title bar (same as the section tabs and
-   Coming soon pages), white 16px cards on the #F8F9F6 page, ink-green
-   primary buttons with 10px corners. Colours come from the --mh-* tokens set by .mh-shell (home.css),
+   redesigned surfaces: white 16px cards on the #F8F9F6 page, ink-green
+   primary pill buttons. Colours come from the --mh-* tokens set by .mh-shell (home.css),
    so light and dark both follow the shell. */
 .mp { color: var(--mh-ink); font-family: var(--mh-sans); }
 .mp :focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 .mp ::selection { background: var(--mh-badge); color: var(--mh-ink); }
-
-.mp-head { padding-bottom: 14px; }
-/* Pages that use the shared tab header keep its own spacing (nav.css), whatever order the CSS chunks load in. */
-.mn-tabs.mp-head { padding-bottom: 0; }
-.mn-tabs-title.mp-title { margin-bottom: 8px; }
-.mp-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.mp-title { margin: 0; font-weight: 400; line-height: 1.2; }
-.mp-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .mp-body {
   max-width: var(--mh-max, 1600px); box-sizing: border-box;

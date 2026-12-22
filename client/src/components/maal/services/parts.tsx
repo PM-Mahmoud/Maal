@@ -2,9 +2,10 @@
 // planning sessions Coming soon). Figma pages 29 (418:30) and 30 (421:30).
 import { useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { ChevronDown, X, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/maal/page/PageHeader";
+import { Notices } from "@/components/maal/app/Notice";
 import "@/components/maal/goals/goals.css";
 import "./services.css";
 
@@ -14,12 +15,9 @@ export function say(text: string, icon?: ReactNode) {
   toast(text, { toasterId: TOASTER, icon, duration: 5000 });
 }
 
-/** Dark toasts, bottom centre, same look as every app page. */
+/** Notices for this page, top right (app/Notice.tsx). */
 export function ServicesToaster() {
-  return (
-    <Toaster id={TOASTER} position="bottom-center" closeButton
-      toastOptions={{ unstyled: true, classNames: { toast: "mh gl-toast", actionButton: "gl-toast-action", closeButton: "gl-toast-close", icon: "gl-toast-icon" } }} />
-  );
+  return <Notices id={TOASTER} />;
 }
 
 /** Page frame: title bar, lede, two columns, page note above the app disclaimer. */

@@ -155,7 +155,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
                       <div className="ct-rule-confirm">
                         <span className="sp-small">Delete this rule? Past categories stay as they are.</span>
                         <span className="ct-rule-actions">
-                          <button type="button" className="sp-btn sp-btn--sm sp-btn--line" onClick={() => setConfirmId(null)}>Cancel</button>
+                          <button type="button" className="sp-btn sp-btn--sm" onClick={() => setConfirmId(null)}>Cancel</button>
                           <button type="button" className="sp-btn sp-btn--sm sp-btn--primary" disabled={busy === `rule-${r.id}`} onClick={() => void remove(r.id)}>
                             {busy === `rule-${r.id}` ? "Deleting…" : "Delete"}
                           </button>
@@ -187,7 +187,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
       </div>
       <CreateRuleDialog open={ruleOpen} onClose={() => onRule(false)}
         onCreated={(m) => { setToast({ title: "Rule created", text: m }); refreshRules(); onSettingsChanged(); }} />
-      {toast && <div className="bd-page-toast"><Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} /></div>}
+      {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
     </div>
   );
 }

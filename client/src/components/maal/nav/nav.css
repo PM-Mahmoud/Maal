@@ -1,19 +1,14 @@
-/* Section tabs + service pages (Track / Services nav, 2026-11-15). Uses the
-   Home tokens (--mh-*) defined in home/home.css, which AppShell loads. */
-/* Stage 3: the desktop top bar (68px) carries the area title, so the tabs row
-   shows its own title on phones only, under the 64px mobile top bar. */
-.mn-tabs { position: sticky; top: 64px; z-index: 20; background: var(--mh-bg, #F8F9F6); border-bottom: 1px solid var(--mh-line, #E4E5E2); padding: 8px var(--mh-gutter, 16px) 0; }
-@media (min-width: 768px) { .mn-tabs { top: 68px; padding-top: 0; } .mn-tabs-title { display: none !important; } }
-/* Sticky section tabs turn glass once stuck under the top bar (scroll). */
-html:has(.as-topbar[data-scrolled="true"]) .mn-tabs,
-html:has(.as-mtop[data-scrolled="true"]) .mn-tabs {
-  background: var(--mh-glass); -webkit-backdrop-filter: blur(var(--mh-glass-blur)); backdrop-filter: blur(var(--mh-glass-blur));
+/* Section tabs: pills in the floating header capsule (app/PageTop.tsx). The
+   active tab is a solid sage pill, so it reads on any page behind the glass.
+   Uses the Home tokens (--mh-*) defined in home/home.css, which AppShell loads. */
+.mn-tabs { position: relative; display: flex; min-width: 0; padding: 4px; overflow-x: auto; scrollbar-width: none; border-radius: inherit; }
+.mn-tabs::-webkit-scrollbar { display: none; }
+.mn-tab {
+  flex: 0 0 auto; display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: var(--mh-radius-control);
+  color: var(--mh-ink); font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
-.mn-tabs-title { display: block; font-family: var(--mh-serif, Lora, serif); font-size: 22px; color: var(--mh-ink, #192C26); margin-bottom: 8px; }
-.mn-tabs-row { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; }
-.mn-tabs-row::-webkit-scrollbar { display: none; }
-.mn-tab { flex: 0 0 auto; padding: 8px 12px 10px; font-size: 15px; color: var(--mh-muted, #5F6B65); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; transition: color var(--mh-dur-fast, .15s) var(--mh-ease-in, ease-out), border-color var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out); }
-.mn-tab:hover { color: var(--mh-ink, #192C26); }
-.mn-tab[data-active="true"] { color: var(--mh-ink, #192C26); border-bottom-color: var(--mh-ink, #192C26); font-weight: 500; }
-
-/* Empty placeholder pages (awaiting final Figma designs, 2026-11-15). */
+.mn-tab:hover { background: color-mix(in srgb, var(--mh-ink) 7%, transparent); }
+.mn-tab[data-active="true"] { background: var(--mh-tab-on); }
+.mn-tab:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
+@media (max-width: 767.98px) { .mn-tab { padding: 0 14px; } }

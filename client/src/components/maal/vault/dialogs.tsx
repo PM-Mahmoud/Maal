@@ -32,7 +32,7 @@ export function NameDialog({ open, eyebrow, title, label, initial, suffix, submi
   return (
     <GlDialog open={open} onOpenChange={(v) => !v && onClose()} size="sm" eyebrow={eyebrow.toUpperCase()} title={title}
       footer={<>
-        <button type="button" className="hp-btn hp-btn--muted" onClick={onClose}>Cancel</button>
+        <button type="button" className="hp-btn" onClick={onClose}>Cancel</button>
         <button type="button" className="hp-btn hp-btn--ink" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : submit}</button>
       </>}>
       <form className="gl-form" onSubmit={save}>
@@ -72,7 +72,7 @@ export function MoveDialog({ file, folders, onClose, onMove }: {
   return (
     <GlDialog open={!!file} onOpenChange={(v) => !v && onClose()} size="sm" eyebrow="MOVE TO FOLDER" title={`Move ${file?.filename ?? "file"}`}
       footer={<>
-        <button type="button" className="hp-btn hp-btn--muted" onClick={onClose}>Cancel</button>
+        <button type="button" className="hp-btn" onClick={onClose}>Cancel</button>
         <button type="button" className="hp-btn hp-btn--ink" onClick={() => void go()} disabled={busy || pick === current}>{busy ? "Moving…" : "Move here"}</button>
       </>}>
       <div className="vt-pick" role="radiogroup" aria-label="Folder">
@@ -99,7 +99,7 @@ export function ConfirmDialog({ open, eyebrow, title, body, action, onClose, onC
   return (
     <GlDialog open={open} onOpenChange={(v) => !v && onClose()} size="sm" eyebrow={eyebrow} title={title} sub={body}
       footer={<>
-        <button type="button" className="hp-btn hp-btn--muted" onClick={onClose}>Cancel</button>
+        <button type="button" className="hp-btn" onClick={onClose}>Cancel</button>
         <button type="button" className="hp-btn gl-btn-danger" disabled={busy}
           onClick={async () => { setBusy(true); setError(null); try { await onConfirm(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); setBusy(false); } }}>
           {busy ? "Deleting…" : action}
@@ -123,7 +123,7 @@ export function FiguresDialog({ file, folder, fields, onClose, onApply }: {
   return (
     <GlDialog open={!!file} onOpenChange={(v) => !v && onClose()} size="sm" eyebrow="READ FIGURES" title="Figures HelloMaal AI read from this document"
       footer={<>
-        <button type="button" className="hp-btn hp-btn--muted" onClick={onClose}>Not now</button>
+        <button type="button" className="hp-btn" onClick={onClose}>Not now</button>
         <button type="button" className="hp-btn hp-btn--ink" disabled={busy || chosen.length === 0}
           onClick={async () => { setBusy(true); setError(null); try { await onApply(chosen); } catch (e) { setError(e instanceof Error ? e.message : "We couldn’t apply those figures."); setBusy(false); } }}>
           {busy ? "Applying…" : `Apply ${chosen.length} figure${chosen.length === 1 ? "" : "s"}`}
@@ -177,7 +177,7 @@ export function DocDrawer({ doc, showUpdated, onClose, onDownload }: {
                 <span className="vt-readonly">Read-only</span>
                 {doc.draft && <span className="vt-chip vt-chip--plain">Draft · pending legal review</span>}
               </div>
-              <button type="button" className="hp-btn hp-btn--muted vt-drawer-dl" onClick={() => onDownload(doc)}><Download aria-hidden />Download PDF</button>
+              <button type="button" className="hp-btn vt-drawer-dl" onClick={() => onDownload(doc)}><Download aria-hidden />Download PDF</button>
             </div>
             <div className="vt-drawer-body">
               {doc.clauses.map((c, i) => (

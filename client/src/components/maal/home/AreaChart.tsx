@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { audTick, aud, shortDate } from "./format";
 import { usePrivacy } from "./prefs";
-import { ChartTip } from "./ChartTip";
+import { ChartBead } from "./ChartTip";
 
 type Point = { date: string; value: number };
 
@@ -12,7 +12,8 @@ const AXIS_PX = 60;      // fixed pixel column for the right-hand axis labels
  * Responsive area chart in the Home style: soft blue fill, 2px line, dashed
  * gridlines, a dot on the latest value and compact AUD labels on the right.
  * With fewer than two points it draws a faint placeholder and an overlay message.
- * Hover or touch shows a hairline and a read-out with the date and value.
+ * Hover or touch shows a hairline and a small glass bead on the line, with the
+ * date and value under the plot.
  */
 export function AreaChart({
   points,
@@ -129,11 +130,7 @@ export function AreaChart({
       </svg>
       {geo && (
         <>
-          {hp ? (
-            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(hf), top: geo.y(hp.value) }} />
-          ) : privacy ? null : (
-            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: geo.lastY }} />
-          )}
+          {!hp && !privacy && <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: geo.lastY }} />}
           {axis && geo.ticks.map((t) => (
             <span key={t.y} aria-hidden className="mh-amount" style={{
               position: "absolute", right: 0, width: GUTTER_PX - 10, top: t.y, transform: "translateY(-50%)",
@@ -142,10 +139,7 @@ export function AreaChart({
           ))}
         </>
       )}
-      {hp && (
-        <ChartTip left={plotLeft(hf)} fraction={hf} date={hp.date}
-          rows={[{ key: "value", label, value: aud(hp.value), amount: true }]} />
-      )}
+      {geo && hp && <ChartBead left={plotLeft(hf)} fraction={hf} top={geo.y(hp.value)} date={hp.date} value={aud(hp.value)} />}
       {!geo && emptyMessage && <div className="mh-chart-empty">{emptyMessage}</div>}
     </div>
   );

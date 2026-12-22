@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, Check, Minus, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
 import type { CustomCategory } from "./api";
 import { categoryLook } from "./icons";
 import { catVars } from "../categoryColour";
+import { Notice } from "@/components/maal/app/Notice";
 
 // The 18 built-in groups (lib/transaction-categories.js order). Money that only
 // moves between the user's own accounts, and income, aren't expense categories.
@@ -98,21 +99,12 @@ export function Gauge({ pct }: { pct: number }) {
 }
 
 /** Self-dismissing confirmation toast. */
-export function Toast({ title, text, onClose }: { title: string; text?: string; onClose: () => void }) {
+export function Toast({ title, text, onClose, inPanel }: { title: string; text?: string; onClose: () => void; inPanel?: boolean }) {
   useEffect(() => {
     const t = setTimeout(onClose, 5000);
     return () => clearTimeout(t);
   }, [onClose]);
-  return (
-    <div className="bd-toast" role="status" aria-live="polite">
-      <Check className="bd-toast-icon" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="bd-toast-title">{title}</span>
-        {text && <span className="bd-toast-text">{text}</span>}
-      </span>
-      <button type="button" className="ss-iconbtn" onClick={onClose} aria-label="Dismiss"><X aria-hidden /></button>
-    </div>
-  );
+  return <Notice title={title} text={text} onClose={onClose} inPanel={inPanel} />;
 }
 
 export function ErrorLine({ children }: { children: ReactNode }) {

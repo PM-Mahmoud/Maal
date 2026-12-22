@@ -1,11 +1,12 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, PanelLeft, Sparkles } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { SIDEBAR, itemActive, type NavItem } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
+import { GlassBar } from "./GlassBar";
 
 const COLLAPSE_KEY = "maal.sidebar.collapsed";
 function readCollapsed() {
@@ -31,6 +32,7 @@ export function NavRow({ item, path, onNavigate }: { item: NavItem; path: string
       to={item.to}
       search={item.search as never}
       onClick={onNavigate}
+      activeOptions={{ exact: true }}
       className="as-item"
       data-active={active}
       aria-current={active ? "page" : undefined}
@@ -46,7 +48,6 @@ export function AskBar() {
   const [q, setQ] = useState("");
   return (
     <form
-      className="as-ask"
       role="search"
       aria-label="Ask HelloMaal"
       onSubmit={(e) => {
@@ -56,17 +57,19 @@ export function AskBar() {
         setQ("");
       }}
     >
-      <Sparkles aria-hidden />
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Ask HelloMaal"
-        aria-label="Ask HelloMaal a question"
-        maxLength={500}
-      />
-      <button type="submit" className="as-ask-send" aria-label="Send to HelloMaal AI">
-        <ArrowUp aria-hidden />
-      </button>
+      <GlassBar className="as-ask">
+        <Sparkles aria-hidden />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Ask HelloMaal"
+          aria-label="Ask HelloMaal a question"
+          maxLength={500}
+        />
+        <button type="submit" className="as-ask-send" aria-label="Send to HelloMaal AI">
+          <ArrowUp aria-hidden />
+        </button>
+      </GlassBar>
     </form>
   );
 }
@@ -75,6 +78,15 @@ export function AskBar() {
 export function Sidebar({ showAsk }: { showAsk: boolean }) {
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const nav = useRef<HTMLElement>(null);
+  // The Ask bar floats over the end of the list, so bring the current page's row clear of it.
+  useEffect(() => {
+    const list = nav.current;
+    const row = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !row) return;
+    const over = row.getBoundingClientRect().bottom - (list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom));
+    if (over > 0) list.scrollTop += over;
+  }, [pathname]);
   function toggle() {
     setCollapsed((c) => {
       try { localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1"); } catch { /* storage unavailable */ }
@@ -99,7 +111,7 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
           <PanelLeft aria-hidden />
         </button>
       </div>
-      <nav aria-label="Main navigation" className="as-nav">
+      <nav ref={nav} aria-label="Main navigation" className="as-nav">
         {SIDEBAR.map((group, i) => (
           <div key={i}>
             {i > 0 && <hr className="as-divider" />}

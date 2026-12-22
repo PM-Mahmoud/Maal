@@ -23,7 +23,6 @@ export function AiPage({ threadId, isNew }: { threadId: string | null; isNew: bo
   return (
     <div className="mh ai ai-page" data-view={view}>
       <h1 className="sr-only">HelloMaal AI</h1>
-      <p className="ai-kicker ai-page-kicker" aria-hidden>HelloMaal AI</p>
       <div className="ai-page-list">
         <ChatList activeId={threadId} onNew={goNew} onOpen={open} onDeleted={(id) => { if (id === threadId) goList(); }} />
       </div>

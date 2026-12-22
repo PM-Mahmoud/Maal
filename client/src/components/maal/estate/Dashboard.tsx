@@ -34,9 +34,9 @@ export function EstateDashboard({ will, tab, onChange }: { will: SavedWill; tab:
   const shared = { will, edit, openUpload, setDialog };
   return (
     <>
-      <nav className="ep-tabs" aria-label="Estate planning">
+      <nav className="mn-tabs ep-tabs" aria-label="Estate planning">
         {DASH_TABS.map((t) => (
-          <Link key={t.key} to="/app/services/estate-planning" search={{ tab: t.key }} className="ep-tab" aria-selected={tab === t.key} aria-current={tab === t.key ? "page" : undefined}>{t.label}</Link>
+          <Link key={t.key} to="/app/services/estate-planning" search={{ tab: t.key }} className="mn-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined}>{t.label}</Link>
         ))}
       </nav>
       {will.changedSinceCreated && (

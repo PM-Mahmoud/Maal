@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, X } from "lucide-react";
 import { COMING_SOON, type ComingSoonFeature, type ComingSoonKey, type Faq, type Preview } from "./features";
 import { hasNotified, registerServiceInterest, rememberNotified } from "./interest";
-import "../nav/nav.css";
 import "./coming-soon.css";
 
 /**
@@ -18,9 +17,7 @@ export function ComingSoonPage({ feature }: { feature: ComingSoonKey }) {
   const interest = useInterest(f);
   return (
     <div className="cs-root">
-      <header className="mn-tabs cs-head">
-        <h1 className="mn-tabs-title cs-title">{f.title}</h1>
-      </header>
+      <h1 className="sr-only">{f.title}</h1>
       <div className="cs-body">
         <Hero f={f} interest={interest} />
         <Benefits f={f} />

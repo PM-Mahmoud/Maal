@@ -7,9 +7,9 @@ import { TrainingNotice } from "@/components/maal/app/TrainingNotice";
 import { initPrivacy } from "@/components/maal/home/prefs";
 import "@/components/maal/home/home.css";
 import "./shell.css";
-import { SectionTabs } from "@/components/maal/nav/SectionTabs";
 import { Sidebar } from "./Sidebar";
-import { DesktopTopBar, MobileTabBar, MobileTopBar } from "./TopBar";
+import { PageTop } from "./PageTop";
+import { CONNECT_PATH, MobileTabBar, MobileTopBar } from "./TopBar";
 import { AddAccountHost } from "@/components/maal/accounts/AddAccountDialog";
 import { OPEN_FEEDBACK_EVENT, OPEN_SUPPORT_EVENT } from "./SettingsMenu";
 import { ShellPanels } from "./ShellPanels";
@@ -20,18 +20,18 @@ export { SUPPORT_EMAIL } from "./ShellPanels";
 
 /**
  * Signed-in app shell, Stage 3 (Figma page 18 "App shell", signed off 6 Dec):
- * desktop sidebar with the Ask HelloMaal bar, top bar (area title, privacy
- * eye, refer friends, avatar, add account, HelloMaal AI, settings menu),
- * section tabs, page, disclaimer footer; on phones a mobile top bar and the
- * floating bottom tab bar with its More sheet. Home draws its own greeting
- * row with the same actions (TopBarActions), so the desktop top bar is hidden
+ * desktop sidebar with the Ask HelloMaal bar, page title, floating header
+ * (section tabs and actions, see PageTop), page, disclaimer footer; on phones a
+ * mobile top bar and the floating bottom tab bar with its More sheet. Home
+ * draws its own greeting above the same floating header, so PageTop is hidden
  * there. Account items moved from the sidebar into the settings menu.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   // Full-screen pages without the shell (Personalise your answers, Figma 380:6494).
   const bare = location.pathname === "/app/advisor/personalise";
-  const isHome = location.pathname === "/app" || location.pathname === "/app/";
+  // Add account opens over Home, which has its own header.
+  const isHome = ["/app", CONNECT_PATH].includes(location.pathname.replace(/\/+$/, ""));
 
   useEffect(() => { initPrivacy(); }, []);
 
@@ -48,11 +48,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="mh-shell min-h-screen flex">
       <Sidebar showAsk />
       <div className="as-shell-body flex-1 min-w-0 flex flex-col">
-        {!isHome && <DesktopTopBar showAi />}
         <MobileTopBar />
+        {!isHome && <PageTop />}
         <main className="mh-main flex-1 min-w-0">
           {/* Paywall once the trial ends unpaid (Figma 505:4288); Settings stays open. */}
-          <MembershipGate><SectionTabs /><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></MembershipGate>
+          <MembershipGate><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></MembershipGate>
         </main>
         <AiHost />
         <footer className="mh-app-footer mh-gutter-x border-t border-[var(--mh-line)] py-4">

@@ -2,7 +2,7 @@
    HelloMaal Home (dashboard) + app shell.
    Design system from the signed-off Figma (DESIGN.md): Lora headings
    and figures, Inter body, #F8F9F6 page, white 16px cards on a #E4E5E2
-   hairline, ink-green #192C26 buttons, sage badges, 10px controls.
+   hairline, ink-green #192C26 pill buttons, sage badges.
    Scoped to .mh / .mh-shell so nothing else on the site changes.
    Light by default; html.dark flips the tokens.
    ============================================================ */
@@ -39,22 +39,11 @@
   --mh-focus: #0B6B4C;           /* border/focus */
   --mh-heat-1: #E6ECE7; --mh-heat-2: #CFDAD2; --mh-heat-3: #9FB3A6; --mh-heat-4: #5F7A6A;
   --mh-on-heat: #FFFFFF;         /* text/on heat strong */
-  /* Liquid glass: floating layers only (DESIGN.md section 6). */
-  --mh-glass: rgba(255, 255, 255, .90);
-  --mh-glass-elevated: rgba(255, 255, 255, .96);
-  --mh-glass-inverse: rgba(25, 44, 38, .86);
-  --mh-glass-line: rgba(255, 255, 255, .90);
-  --mh-glass-blur: 20px;
-  --mh-glass-shadow: 0 8px 28px rgba(25, 44, 38, .12);
   --mh-shadow-card: 0 1px 2px rgba(25, 44, 38, .04), 0 8px 24px -4px rgba(25, 44, 38, .05);
   --mh-shadow-float: 0 12px 32px -8px rgba(25, 44, 38, .08);
   --mh-serif: 'Lora', Georgia, 'Times New Roman', serif;
   --mh-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Radius scale: cards 16, small cards 12, every control 10, nested 8. */
-  --mh-radius: 16px;
-  --mh-radius-sm: 12px;
-  --mh-radius-control: 10px;
-  --mh-radius-nested: 8px;
+  --mh-radius: 16px;             /* cards; every other corner and the glass sit in src/glass.css */
   /* Motion (rules board 763:287): nothing runs longer than 0.3s. */
   --mh-dur-fast: .15s;
   --mh-dur-base: .2s;
@@ -112,15 +101,6 @@
 .mh-main > div[class*="px-"]:not([class*="max-w-"]):not([class*="mx-"]) { max-width: var(--mh-max); }
 .mh-greeting { font-family: var(--mh-serif); font-weight: 400; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; margin: 0; }
 @media (min-width: 768px) { .mh-greeting { font-size: 32px; } }
-/* Underline tabs (Section tabs 93:237): 1px rule under the row, active tab
-   has a 2px ink rule and Body/M Strong; inactive text/secondary. */
-.mh-tabs { display: flex; gap: 4px; margin-top: 18px; border-bottom: 1px solid var(--mh-line); }
-.mh-tab {
-  padding: 10px 12px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 15px;
-  color: var(--mh-muted); text-decoration: none; transition: color var(--mh-dur-fast) var(--mh-ease-in), border-color var(--mh-dur-base) var(--mh-ease-in);
-}
-.mh-tab:hover { color: var(--mh-ink); }
-.mh-tab[data-active="true"] { color: var(--mh-ink); border-bottom-color: var(--mh-ink); font-weight: 500; }
 .mh-iconbtn {
   display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--mh-radius-control);
   background: var(--mh-chip); color: var(--mh-ink); border: 0; cursor: pointer; text-decoration: none;
@@ -168,10 +148,10 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 
 .mh-btn-outline {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 12px;
-  border: 1px solid var(--mh-btn-line); border-radius: var(--mh-radius-control); background: var(--mh-card); color: var(--mh-ink);
+  border: 1px solid transparent; border-radius: var(--mh-radius-control); background: var(--mh-soft); color: var(--mh-ink);
   font-size: 15px; text-decoration: none; cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
-.mh-btn-outline:hover { background: var(--mh-chip); }
+.mh-btn-outline:hover { background: var(--mh-soft-hover); }
 .mh-btn-outline svg { width: 13px; height: 13px; }
 .mh-btn-wide { width: 100%; height: 50px; font-size: 17px; }
 .mh-btn-ink {
@@ -187,12 +167,29 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-chart { position: relative; height: 170px; margin: 18px 0 0; }
 .mh-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .mh-chart[data-interactive="true"] { touch-action: pan-y; cursor: crosshair; }
-.mh-chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 10px; background: var(--mh-chart); box-shadow: 0 0 0 3px var(--mh-card); pointer-events: none; }
-/* Chart read-out, shared by the Home and Invest charts (ChartTip.tsx). */
+.mh-chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: var(--mh-radius-control); background: var(--mh-chart); box-shadow: 0 0 0 3px var(--mh-card); pointer-events: none; }
+/* Tracker (ChartBead): a 20px glass bead on the line; date and amount sit in
+   the 30px under the plot, so nothing covers the graph. */
+.mh-chart[data-interactive="true"] { margin-bottom: 30px; }
+.mh-bead {
+  position: absolute; z-index: 4; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; pointer-events: none;
+  background: rgba(255, 255, 255, .42); -webkit-backdrop-filter: blur(2px) saturate(1.6); backdrop-filter: blur(2px) saturate(1.6);
+  box-shadow: inset 0 0 0 .75px rgba(25, 44, 38, .22), inset 0 1.5px 1px #fff, inset 0 -1px 1px rgba(255, 255, 255, .8), 0 2px 6px rgba(25, 44, 38, .18);
+}
+.mh-bead::after { content: ""; position: absolute; inset: 6.5px; border-radius: 50%; background: var(--mh-chart); }
+:root.dark .mh-bead {
+  background: rgba(255, 255, 255, .14);
+  box-shadow: inset 0 0 0 .75px rgba(255, 255, 255, .4), inset 0 1.5px 1px rgba(255, 255, 255, .5), 0 2px 8px rgba(0, 0, 0, .5);
+}
+.mh-bead-read {
+  position: absolute; z-index: 5; top: calc(100% + 2px); display: flex; gap: 8px; align-items: baseline; padding: 3px 10px; border-radius: 999px;
+  background: var(--mh-btn); color: var(--mh-btn-ink); font: 400 12px/18px var(--mh-sans); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+}
+.mh-bead-read b { font-weight: 600; }
+/* Read-out for charts with several lines (ChartTip). */
 .mh-tip {
-  position: absolute; top: 8px; transform: translateX(12px); min-width: 170px; padding: 10px 12px; border-radius: var(--mh-radius-control); pointer-events: none;
-  background: var(--mh-glass-elevated); border: 1px solid var(--mh-glass-line); box-shadow: var(--mh-glass-shadow);
-  -webkit-backdrop-filter: blur(var(--mh-glass-blur)); backdrop-filter: blur(var(--mh-glass-blur)); font-size: 13px; z-index: 3;
+  position: absolute; top: 8px; transform: translateX(12px); min-width: 170px; padding: 10px 12px; border-radius: var(--mh-radius-field); pointer-events: none;
+  background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); border: 0; box-shadow: var(--mh-glass-menu-edge); font-size: 13px; z-index: 3;
 }
 .mh-tip[data-flip="true"] { transform: translateX(calc(-100% - 12px)); }
 .mh-tip p { margin: 0; }
@@ -202,18 +199,17 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-tip-row b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 .mh-chart-empty {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 300px; text-align: center;
-  background: var(--mh-card); border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); padding: 12px 16px;
+  background: var(--mh-card); border: 1px solid var(--mh-line); border-radius: var(--mh-radius-field); padding: 12px 16px;
   font-size: 13px; color: var(--mh-muted); box-shadow: 0 2px 8px rgba(0,0,0,.04);
 }
 
 /* ---------- Menus / popovers ---------- */
 .mh-menu {
-  z-index: 60; min-width: 250px; padding: 10px; border-radius: var(--mh-radius-control); background: var(--mh-glass-elevated);
-  border: 1px solid var(--mh-glass-line); box-shadow: var(--mh-glass-shadow); font-family: var(--mh-sans); color: var(--mh-ink);
-  -webkit-backdrop-filter: blur(var(--mh-glass-blur)); backdrop-filter: blur(var(--mh-glass-blur));
+  z-index: 60; min-width: 250px; padding: 10px; border-radius: var(--mh-radius-menu); background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter);
+  border: 0; box-shadow: var(--mh-glass-menu-edge); font-family: var(--mh-sans); color: var(--mh-ink);
 }
 .mh-menu-item {
-  display: flex; align-items: center; gap: 16px; padding: 10px 12px; border-radius: var(--mh-radius-nested); font-size: 17px;
+  display: flex; align-items: center; gap: 16px; padding: 10px 12px; border-radius: var(--mh-radius-item); font-size: 17px;
   cursor: pointer; outline: none; user-select: none;
 }
 .mh-menu-item[data-highlighted], .mh-menu-item:hover { background: var(--mh-chip); }
@@ -221,7 +217,7 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-filter { width: min(420px, calc(100vw - 32px)); padding: 0; }
 .mh-filter-head { display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 12px; color: var(--mh-muted); font-size: 16px; }
 .mh-filter-list { max-height: 320px; overflow-y: auto; padding: 4px 8px; }
-.mh-filter-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--mh-radius-nested); cursor: pointer; }
+.mh-filter-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--mh-radius-item); cursor: pointer; }
 .mh-filter-row:hover { background: var(--mh-chip); }
 .mh-filter-row .mh-filter-name { font-size: 15px; }
 .mh-filter-row .mh-filter-sub { font-size: 12px; color: var(--mh-muted); }
@@ -260,14 +256,14 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 
 /* ---------- Right-column cards ---------- */
 /* Forest promo card (Background / Forest 15:213): dark in both modes. */
-.mh-bar { height: 10px; border-radius: 10px; background: var(--mh-chip); overflow: hidden; }
-.mh-bar > i { display: block; height: 100%; border-radius: 10px; background: var(--mh-accent); }
+.mh-bar { height: 10px; border-radius: var(--mh-radius-control); background: var(--mh-chip); overflow: hidden; }
+.mh-bar > i { display: block; height: 100%; border-radius: var(--mh-radius-control); background: var(--mh-accent); }
 
 /* Ask Maal band */
 
 /* Empty / skeleton */
 .mh-empty { text-align: center; padding: 18px 8px; color: var(--mh-muted); font-size: 14px; }
-.mh-skel { border-radius: var(--mh-radius-nested); background: linear-gradient(90deg, var(--mh-chip), var(--mh-hover), var(--mh-chip)); background-size: 200% 100%; animation: mh-shimmer 1.4s infinite; }
+.mh-skel { border-radius: 8px; background: linear-gradient(90deg, var(--mh-chip), var(--mh-hover), var(--mh-chip)); background-size: 200% 100%; animation: mh-shimmer 1.4s infinite; }
 @keyframes mh-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .mh-skel { animation: none; } }
 

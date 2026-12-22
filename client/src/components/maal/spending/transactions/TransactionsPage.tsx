@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import {
-  ArrowLeft, Check, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, RotateCcw, Scale, Search,
-  SlidersHorizontal, Upload, X,
-} from "lucide-react";
+import { ArrowLeft, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, Scale, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import { getSubscriptions, setTransactionCategory } from "@/lib/transactions-depth.functions";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { signedCents } from "@/components/maal/home/format";
@@ -28,6 +25,7 @@ import { longDate, TransactionsTable } from "./TransactionsTable";
 import { StatementImportDialog } from "./StatementImportDialog";
 import { describeAccount, useTransactionsData, type Txn } from "./useTransactionsData";
 import { LockedState } from "../ui";
+import { Notice } from "@/components/maal/app/Notice";
 import "@/components/maal/home/home.css";
 import "../spending.css";
 import "./transactions.css";
@@ -72,6 +70,12 @@ export function TransactionsPage() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(statementRequested);
   const [toast, setToast] = useState<Toast>(null);
+  // Longer when there is something to read or undo.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.onUndo || toast.addedId || toast.tone === "error" ? 8000 : 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [version, setVersion] = useState(0);
   // HEL-206 multi-select: ids of selected rows; only rows still on screen count.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -260,14 +264,8 @@ export function TransactionsPage() {
 
         {bankSyncRunId && <BankSyncNotice key={bankSyncRunId} runId={bankSyncRunId} onComplete={refresh} />}
         {toast && (
-          <div className="tx-toast" data-tone={toast.tone} role={toast.tone === "error" ? "alert" : "status"}>
-            {toast.tone === "ok" && <Check aria-hidden className="tx-toast-icon" />}
-            <span className="flex-1">{toast.text}{toast.addedId && <BudgetMove key={toast.addedId} id={toast.addedId} />}</span>
-            {toast.onUndo && (
-              <button type="button" className="tx-toast-undo" onClick={toast.onUndo}><RotateCcw aria-hidden /> Undo</button>
-            )}
-            <button type="button" className="tx-iconbtn" onClick={() => setToast(null)} aria-label="Dismiss"><X aria-hidden /></button>
-          </div>
+          <Notice title={toast.text} text={toast.addedId && <BudgetMove key={toast.addedId} id={toast.addedId} />} tone={toast.tone}
+            onClose={() => setToast(null)} action={toast.onUndo && { label: "Undo", onClick: toast.onUndo }} />
         )}
 
         {empty && view === "list" ? (

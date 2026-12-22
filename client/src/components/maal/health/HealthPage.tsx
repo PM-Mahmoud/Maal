@@ -76,8 +76,8 @@ export function HealthPage({ view, part, stepId, tab }: { view: HealthView; part
     <div className="fh-head">
       <p className="fh-lede">{view === "steps" ? "Action plan · Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your HelloMaal Score, Smart Score, steps to consider and financial profile, in one place."}</p>
       <div className="fh-head-actions">
-        <button type="button" className="hp-btn hp-btn--muted" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
-        <button type="button" className="hp-btn hp-btn--muted" onClick={() => void refreshPlan()} disabled={refreshing || !data} aria-busy={refreshing || undefined}>
+        <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
+        <button type="button" className="hp-btn" onClick={() => void refreshPlan()} disabled={refreshing || !data} aria-busy={refreshing || undefined}>
           {refreshing ? "Refreshing…" : "Refresh plan"}
         </button>
       </div>
@@ -133,7 +133,7 @@ function Locked() {
       <h2 id="fh-locked-h" className="fh-serif">Add an account to see your financial health</h2>
       <p className="fh-muted">Your HelloMaal Score and steps to consider are built from your accounts and financial profile. Add your accounts or your details to get started.</p>
       <div className="fh-row-btns">
-        <Link to="/app/settings/financial-profile" className="hp-btn hp-btn--muted">Add my details</Link>
+        <Link to="/app/settings/financial-profile" className="hp-btn">Add my details</Link>
         <button type="button" className="hp-btn hp-btn--ink" onClick={() => openAddAccount()}>Add an account</button>
       </div>
     </section>

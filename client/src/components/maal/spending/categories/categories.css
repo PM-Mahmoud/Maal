@@ -18,7 +18,7 @@ html.dark .sp .bd-pbar { fill: var(--mh-heat-3); }
 .sp .bd-pbase { stroke: var(--mh-heat-2); stroke-width: 2; }
 .sp .bd-plabel { font-size: 13px; }
 .sp .bd-pstrip .ss-iconbtn { width: 28px; height: 28px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card); }
-.sp .bd-ptip { background: var(--mh-glass-elevated); border-color: var(--mh-line); backdrop-filter: blur(var(--mh-glass-blur)); -webkit-backdrop-filter: blur(var(--mh-glass-blur)); border-radius: var(--mh-radius-control); }
+.sp .bd-ptip { background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); border-color: var(--mh-line); border-radius: var(--mh-radius-field); box-shadow: var(--mh-glass-menu-edge); }
 .sp .mh-card.bd-period { overflow: visible; }
 
 /* Category breakdown */
@@ -36,7 +36,7 @@ html.dark .sp .bd-pbar { fill: var(--mh-heat-3); }
   .ct-col-pct { display: none; }
   .ct-table th, .ct-table td { padding-left: 10px; padding-right: 10px; }
 }
-.sp .bd-icon { display: inline-grid; place-items: center; flex: none; border-radius: 8px; }
+.sp .bd-icon { display: inline-grid; place-items: center; flex: none; border-radius: var(--mh-radius-tile); }
 .sp .bd-icon svg { width: 16px; height: 16px; }
 
 /* Change pill in tables: 7% tint, 10px radius; spending up is bad. */
@@ -81,12 +81,3 @@ html.dark .sp .bd-pbar { fill: var(--mh-heat-3); }
 .ct-apply-btn { display: block; margin: 12px auto 0; }
 .ct-apply-btn:disabled { color: var(--mh-muted); cursor: default; text-decoration: none; }
 
-/* Toasts on glass inverse (DESIGN: toasts = bg/glass inverse). */
-.sp .bd-toast, .sp-toast {
-  background: var(--mh-glass-inverse); color: #fff; border: 0; border-radius: var(--mh-radius-control);
-  backdrop-filter: blur(var(--mh-glass-blur)); -webkit-backdrop-filter: blur(var(--mh-glass-blur)); box-shadow: var(--mh-glass-shadow);
-}
-html.dark .sp .bd-toast, html.dark .sp-toast { color: #0F1A16; }
-.sp .bd-toast-icon { border-color: currentColor; color: inherit; }
-.sp .bd-toast-text { color: inherit; opacity: .86; }
-.sp .bd-toast .ss-iconbtn { color: inherit; background: transparent; }

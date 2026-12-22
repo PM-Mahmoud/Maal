@@ -238,8 +238,8 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
           <SourceLine goal={goal} data={data} />
         </div>
         <div className="gl-full-actions">
-          <button type="button" className="hp-btn hp-btn--muted" onClick={() => openAdvisorPopup({ question: `How is my ${goal.name} goal tracking, and what affects it?` })}>Ask HelloMaal AI</button>
-          <button type="button" className="hp-btn hp-btn--muted" onClick={() => onAction(goal, "edit")}>Edit goal</button>
+          <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: `How is my ${goal.name} goal tracking, and what affects it?` })}>Ask HelloMaal AI</button>
+          <button type="button" className="hp-btn" onClick={() => onAction(goal, "edit")}>Edit goal</button>
           <GoalMenu label={goal.name} showOpen={false} reached={goal.reached} archived={goal.archived}
             canForecast={goal.show_in_forecast && !!goal.target_date} onAction={(a) => onAction(goal, a)} triggerClass="gl-iconbtn gl-iconbtn--line" />
         </div>

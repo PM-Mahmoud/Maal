@@ -97,7 +97,7 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
             if (el?.isConnected) { event.preventDefault(); el.focus(); }
           }} />
       )}
-      {toast && <div className="bd-page-toast"><Toast title={toast} onClose={() => setToast(null)} /></div>}
+      {toast && <Toast title={toast} onClose={() => setToast(null)} />}
       <TransactionDetailMount onChanged={() => void data.reload()} />
     </>
   );
@@ -374,7 +374,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
           )}
           {addable.length > 0 && (
             <DropdownMenu.Root modal={false}>
-              <DropdownMenu.Trigger className="sp-btn sp-btn--line sp-btn--sm bg-add"><Plus aria-hidden />Add a category budget</DropdownMenu.Trigger>
+              <DropdownMenu.Trigger className="sp-btn sp-btn--sm bg-add"><Plus aria-hidden />Add a category budget</DropdownMenu.Trigger>
               <DropdownMenu.Portal>
                 <DropdownMenu.Content className="mh mh-shell mh-menu hp-menu bg-add-menu" align="start" sideOffset={6}>
                   {addable.map((c) => (
@@ -412,7 +412,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
 function FilterMenu<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void }) {
   return (
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="sp-btn sp-btn--line sp-btn--sm" aria-label={`${label}: ${options[value]}`}>{label}<ChevronDown aria-hidden /></DropdownMenu.Trigger>
+      <DropdownMenu.Trigger className="sp-btn sp-btn--sm" aria-label={`${label}: ${options[value]}`}>{label}<ChevronDown aria-hidden /></DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="mh mh-shell mh-menu hp-menu" align="start" sideOffset={6}>
           <DropdownMenu.RadioGroup value={value} onValueChange={(v) => onChange(v as T)}>

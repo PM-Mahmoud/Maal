@@ -52,7 +52,7 @@ export function GoalCard({ goal, ctx, names, today, onOpen, onAction, onArchive,
       </div>
       {goal.reached && !goal.archived && (
         <div className="gl-card-actions">
-          <button type="button" className="hp-btn hp-btn--muted" onClick={onArchive}>Archive</button>
+          <button type="button" className="hp-btn" onClick={onArchive}>Archive</button>
           <button type="button" className="hp-btn hp-btn--ink" onClick={onNewTarget}>Set a new target</button>
         </div>
       )}

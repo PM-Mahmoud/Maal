@@ -21,6 +21,7 @@ import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { dismissCard, useCardDismissed, usePrivacy } from "./prefs";
 import type { HomeGoal } from "./useHomeData";
+import guilloche from "./guilloche.svg";
 
 const orderStyle = (order?: number) => (order ? ({ "--o": order } as CSSProperties) : undefined);
 const monthName = () => new Date().toLocaleDateString("en-AU", { month: "long" });
@@ -143,12 +144,12 @@ export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
   return (
     <>
       <HomeCard label={item.label} icon={Newspaper} labelId={`hp-brief-label${only ? `-${only}` : ""}`} order={order}
-        actions={<button type="button" className="hp-iconbtn hp-close" onClick={dismiss} aria-label={`Hide ${item.id === "market" ? "today’s market brief" : "this week’s recap"}`}><X aria-hidden /></button>}>
+        actions={<button type="button" className="hp-iconbtn" onClick={dismiss} aria-label={`Hide ${item.id === "market" ? "today’s market brief" : "this week’s recap"}`}><X aria-hidden /></button>}>
         <p className="hp-brief-title">{item.title}</p>
         <p className="hp-brief-text">{item.text}</p>
         <div className="hp-brief-foot">
           {items.length > 1 && <button type="button" className="hp-link hp-link--u" onClick={() => setIndex((i) => i + 1)}>Next</button>}
-          <button type="button" className="hp-btn hp-btn--muted" aria-haspopup="dialog" onClick={() => setOpen(item.id)}>{item.cta}</button>
+          <button type="button" className="hp-btn" aria-haspopup="dialog" onClick={() => setOpen(item.id)}>{item.cta}</button>
         </div>
       </HomeCard>
       {story}
@@ -163,6 +164,7 @@ export function ScorePromoCard({ order }: { order?: number }) {
   if (dismissed) return null;
   return (
     <section className="mh-card hp-forest" aria-labelledby="hp-promo-title" style={orderStyle(order)}>
+      <img src={guilloche} alt="" aria-hidden className="hp-guilloche" />
       <div className="mh-card-head">
         <span className="mh-card-label"><Gauge className="hp-label-icon" aria-hidden strokeWidth={1.75} />HelloMaal Score</span>
         <span className="hp-spacer" />

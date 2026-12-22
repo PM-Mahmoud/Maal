@@ -8,7 +8,7 @@
 .mw-search { position: relative; }
 .mw-search-box {
   display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border: 1px solid var(--mh-line);
-  border-radius: var(--mh-radius-control); background: var(--mh-card); box-shadow: var(--mh-shadow-card);
+  border-radius: var(--mh-radius-field); background: var(--mh-card); box-shadow: var(--mh-shadow-card);
 }
 .mw-search-box:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .mw-search-box svg { width: 18px; height: 18px; color: var(--mh-muted); flex: none; }
@@ -17,11 +17,11 @@
 .mw-search-box input::-webkit-search-cancel-button { display: none; }
 .mw-results {
   position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none;
-  border-radius: var(--mh-radius-control); background: var(--mh-elevated); box-shadow: var(--mh-shadow-float), 0 0 0 1px var(--mh-line);
+  border-radius: var(--mh-radius-menu); background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); box-shadow: var(--mh-glass-menu-edge);
   max-height: 360px; overflow-y: auto;
 }
 .mw-result {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 0 10px; border: 0; border-radius: 8px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 0 10px; border: 0; border-radius: var(--mh-radius-item);
   background: none; color: var(--mh-ink); font: 14px/20px var(--mh-sans); text-align: left; cursor: pointer;
 }
 .mw-result[data-active="true"], .mw-result:hover { background: var(--mh-chip); }
@@ -95,7 +95,7 @@ a.mw-row-link:hover b { text-decoration: underline; text-underline-offset: 3px; 
 .mw-cal-week + .mw-cal-week { margin-top: 6px; }
 .mw-cal-cell {
   display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 92px; padding: 10px 4px; border: 1px solid var(--mh-line);
-  border-radius: var(--mh-radius-control); background: var(--mh-card); min-width: 0;
+  border-radius: 10px; background: var(--mh-card); min-width: 0;
 }
 .mw-cal-cell[data-empty="true"] { background: var(--mh-chip); border-color: var(--mh-chip); }
 .mw-cal-cell[data-today="true"] { border-color: var(--mh-ink); box-shadow: inset 0 0 0 1px var(--mh-ink); }

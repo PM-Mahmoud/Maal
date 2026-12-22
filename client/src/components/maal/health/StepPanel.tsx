@@ -155,7 +155,7 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
                       <p>{step.user_context}</p>
                     </div>
                   )}
-                  {!closed && <button type="button" className="hp-btn hp-btn--muted hp-btn--block" onClick={() => actions.personalise(step)}>Personalise details</button>}
+                  {!closed && <button type="button" className="hp-btn hp-btn--block" onClick={() => actions.personalise(step)}>Personalise details</button>}
                   {step.link && (
                     step.link.action === "add-account"
                       ? <button type="button" className="hp-link" onClick={() => openAddAccount()}>{step.link.label}</button>
@@ -177,12 +177,12 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
               </div>
               <div className="fh-drawer-foot">
                 {closed ? (
-                  <button type="button" className="hp-btn hp-btn--muted hp-btn--block" onClick={() => void actions.restore(step)}>Move back to To do</button>
+                  <button type="button" className="hp-btn hp-btn--block" onClick={() => void actions.restore(step)}>Move back to To do</button>
                 ) : (
                   <div className="fh-foot-btns">
                     {(ticked ?? step.status) === "pending"
-                      ? <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.start(step)}>Mark in progress</button>
-                      : <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.restore(step)}>Move to To do</button>}
+                      ? <button type="button" className="hp-btn" onClick={() => void actions.start(step)}>Mark in progress</button>
+                      : <button type="button" className="hp-btn" onClick={() => void actions.restore(step)}>Move to To do</button>}
                     <button type="button" className="hp-btn hp-btn--ink" onClick={() => void finish(step)}>{ticked ? <><DrawnTick />Done</> : "Mark done"}</button>
                   </div>
                 )}
@@ -244,7 +244,7 @@ function PersonaliseDialog({ step, onClose, onContext, onNotApplicable, onDone }
                   placeholder="For example: my employer pays 15% super, or we plan to buy a home in two years." />
                 <p className="fh-full-note fh-left">{500 - text.length} characters left. Don’t include account numbers.</p>
                 <div className="fh-full-actions">
-                  <button type="button" className="hp-btn hp-btn--muted" onClick={() => setScreen("options")}>Back</button>
+                  <button type="button" className="hp-btn" onClick={() => setScreen("options")}>Back</button>
                   <button type="submit" className="hp-btn hp-btn--ink">Save context</button>
                 </div>
               </form>
@@ -254,7 +254,7 @@ function PersonaliseDialog({ step, onClose, onContext, onNotApplicable, onDone }
                 <Dialog.Title className="fh-full-title">This step doesn’t apply to me</Dialog.Title>
                 <p className="fh-full-sub">We’ll move “{step.title}” to Dismissed and stop showing it in your plan. You can move it back at any time.</p>
                 <div className="fh-full-actions">
-                  <button type="button" className="hp-btn hp-btn--muted" onClick={() => setScreen("options")}>Back</button>
+                  <button type="button" className="hp-btn" onClick={() => setScreen("options")}>Back</button>
                   <button type="button" className="hp-btn hp-btn--ink" onClick={onNotApplicable}><CircleSlash aria-hidden />Dismiss this step</button>
                 </div>
               </>

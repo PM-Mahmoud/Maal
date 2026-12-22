@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import {
   Archive, ChevronDown, ChevronRight, CircleCheck, FolderOpen, FolderPlus, Info, Plus, Search, Trash2, Upload,
 } from "lucide-react";
@@ -24,18 +24,16 @@ import {
   AskCard, FileRow, FolderMenu, FolderTile, HmDocRow, NewFolderTile, PrivateCard, UploadCard, type FileAction, type FolderAction,
   type UploadItem,
 } from "./parts";
+import { Notices } from "@/components/maal/app/Notice";
 
 const TOASTER = "vault";
 const RECENT = 6;
 const say = (text: string, icon: ReactNode, extra: Record<string, unknown> = {}) =>
   toast(text, { toasterId: TOASTER, icon, duration: 5000, ...extra });
 
-/** Dark toasts, bottom centre (Figma 404:5598), same look as every app page. */
+/** Notices for this page, top right (app/Notice.tsx). */
 function VaultToaster() {
-  return (
-    <Toaster id={TOASTER} position="bottom-center" closeButton
-      toastOptions={{ unstyled: true, classNames: { toast: "mh gl-toast", actionButton: "gl-toast-action", closeButton: "gl-toast-close", icon: "gl-toast-icon" } }} />
-  );
+  return <Notices id={TOASTER} />;
 }
 
 export function VaultFootnote() {
@@ -324,7 +322,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
         <div className="vt-head">
           <p className="vt-lede">Your documents and the ones HelloMaal gives you, kept private in one place.</p>
           <div className="vt-head-actions">
-            <button type="button" className="hp-btn hp-btn--muted" onClick={() => setNewFolder(true)}><FolderPlus aria-hidden className="vt-phone-only" />New folder</button>
+            <button type="button" className="hp-btn" onClick={() => setNewFolder(true)}><FolderPlus aria-hidden className="vt-phone-only" />New folder</button>
             <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden className="vt-phone-only" />Upload files</button>
           </div>
         </div>

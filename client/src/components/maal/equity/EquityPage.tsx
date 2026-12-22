@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { CircleCheck, X } from "lucide-react";
+import { X } from "lucide-react";
 import { AddEquityDialog, type AddMode } from "./AddEquityDialog";
 import { deleteGrant, getEquity, updateGrant, type EquityData, type Grant } from "./api";
 import { EditCompanyDialog } from "./EditCompanyDialog";
 import { EquityEmpty } from "./EquityEmpty";
 import { EquityOverview } from "./EquityOverview";
 import { EquityPortfolio } from "./EquityPortfolio";
+import { Notice } from "@/components/maal/app/Notice";
 import "@/components/maal/home/home.css";
 import "./equity.css";
 
@@ -130,12 +131,7 @@ export function EquityPage({ tab }: { tab: "overview" | "portfolio" }) {
         </DialogPrimitive.Root>
       )}
       {toast && (
-        <div className="mh-shell eq-toast" role="status" aria-live="polite" data-error={toast.error || undefined}>
-          <CircleCheck className="eq-toast-icon" aria-hidden />
-          <div className="eq-toast-msg"><p className="eq-toast-title">{toast.title}</p>{toast.text && <p className="eq-toast-text">{toast.text}</p>}</div>
-          <button type="button" className="eq-iconbtn" aria-label="Dismiss" onClick={() => setToast(null)}><X aria-hidden /></button>
-          <span className="eq-toast-bar" aria-hidden />
-        </div>
+        <Notice title={toast.title} text={toast.text} tone={toast.error ? "error" : "ok"} onClose={() => setToast(null)} />
       )}
     </div>
   );

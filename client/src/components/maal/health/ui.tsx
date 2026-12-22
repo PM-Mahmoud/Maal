@@ -4,22 +4,19 @@
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Toaster } from "sonner";
 import {
   CalendarDays, ChartLine, ChartPie, ChevronRight, CircleUserRound, Gauge, GraduationCap, HandCoins, Hourglass, MoreVertical, PiggyBank,
   RotateCcw, Scale, ScrollText, SlidersHorizontal, Sparkles, Sprout, TrendingUp, Umbrella, X, type LucideIcon,
 } from "lucide-react";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 import { dueLabel, dueSoon, effortLabel, impactLabel } from "./api";
+import { Notices } from "@/components/maal/app/Notice";
 
 export const FH_TOASTER = "fh";
 
-/** Dark toasts, bottom centre (same look as Goals, Figma toasts 329:1909). */
+/** Notices for this page, top right (app/Notice.tsx). */
 export function HealthToaster() {
-  return (
-    <Toaster id={FH_TOASTER} position="bottom-center" closeButton
-      toastOptions={{ unstyled: true, classNames: { toast: "mh fh-toast", actionButton: "fh-toast-action", closeButton: "fh-toast-close", icon: "fh-toast-icon" } }} />
-  );
+  return <Notices id={FH_TOASTER} />;
 }
 
 export const PART_ICONS: Record<string, LucideIcon> = {
@@ -106,7 +103,7 @@ export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChi
           {step.description && <p>{maskMoney(step.description)}</p>}
           <div className="fh-step-foot">
             {doneLine ? <p className="fh-done-line">{doneLine}</p> : <StepChips step={step} compact={compactChips} />}
-            <button type="button" className={`hp-btn ${top && step.status === "pending" ? "hp-btn--ink" : "hp-btn--muted"} fh-step-cta`}
+            <button type="button" className={`hp-btn${top && step.status === "pending" ? " hp-btn--ink" : ""} fh-step-cta`}
               onClick={step.status === "pending" ? onStart : onOpen}>{cta}</button>
           </div>
         </div>
