@@ -7,7 +7,7 @@ keywords: security privacy two-step two factor 2fa mfa code encryption activity 
 ---
 ## How we protect your data
 
-- **Encrypted everywhere.** Your data is encrypted in transit and at rest, including statements and documents you upload to Vault.
+- **Encrypted everywhere.** Your data is encrypted in transit and at rest, including statements and documents you upload to the Encrypted Document Vault.
 - **Restricted access.** Your data is linked to your account only. Access is limited to authorised systems and what’s needed to run HelloMaal.
 - **No selling.** We never sell your data or use it for advertising.
 

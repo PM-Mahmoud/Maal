@@ -60,9 +60,9 @@ export function HeroFilm() {
         <button type="button" onClick={sound} aria-label="Film sound" aria-pressed={!muted}>{muted ? <VolumeX strokeWidth={1.75} aria-hidden /> : <Volume2 strokeWidth={1.75} aria-hidden />}</button>
       </div>
       <figcaption className="hs-sr-only">
-        The film has music and no speech. Savings of $43,210, super of $79,228, investments of $80,082 and a HECS-HELP debt
-        of $18,200 add up to a net worth of $184,320. The HelloMaal Score fills to 72 out of 100. The question “How is my
-        net worth tracking?” is answered: up $2,140 this month, most of it from saving.
+        The film has music and no speech. Cash of $43,210, super of $79,228, investments of $80,082 and a HECS-HELP debt
+        of $18,200 add up to a net worth of $184,320. The HelloMaal Score fills to 72 out of 100. The question “How fast
+        can I clear my HECS?” is answered: in about 5 years, or about 3 with an extra $200 a month.
       </figcaption>
     </figure>
   );

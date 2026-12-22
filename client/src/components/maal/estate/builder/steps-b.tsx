@@ -292,7 +292,7 @@ Review.Side = function ReviewSide({ will }: StepProps) {
     <section className="mp-card ep-card" aria-labelledby="ep-prev">
       <div className="ep-row ep-row--between">
         <h2 id="ep-prev" className="ep-h3">Preview</h2>
-        <span className="ep-badge ep-badge--quiet">Draft</span>
+        <span className="ep-badge ep-badge--quiet">Beta</span>
       </div>
       <div className="ep-preview" style={{ marginTop: 12 }}>
         <h4>Last Will and Testament</h4>

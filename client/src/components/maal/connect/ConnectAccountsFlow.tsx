@@ -105,8 +105,8 @@ function Dialog({
 
 /* ---------------- The flow ---------------- */
 
-const COMING_SOON = "Bank connections are coming soon";
-const COMING_SOON_SUB = "Add accounts manually for now.";
+const COMING_SOON = "Read-only Open Banking is coming soon";
+const COMING_SOON_SUB = "Connect manually for now.";
 
 export function ConnectAccountsFlow({
   mode, onDone, onBack, onSkip, onClose, chrome = true, initialStep,
@@ -124,7 +124,7 @@ export function ConnectAccountsFlow({
   const intro = (
     <div className="cx-intro-col">
       <h1 className="cx-h1">{COMING_SOON}</h1>
-      <p className="cx-sub">{COMING_SOON_SUB} You can also import a bank statement or .csv file.</p>
+      <p className="cx-sub">{COMING_SOON_SUB} You can also upload a bank statement (.csv).</p>
       <button type="button" className="cx-btn cx-btn-light cx-btn-block cx-intro-cta" onClick={() => setStep("manual")}>
         Add an account manually
       </button>
@@ -139,7 +139,7 @@ export function ConnectAccountsFlow({
         <div className="cx-manual-grid">
           <a className="cx-mtile is-wide" href="/app/transactions?import=statement" style={{ textDecoration: "none" }}>
             <span className="cx-micon"><FileUp className="size-[18px]" strokeWidth={1.5} /></span>
-            <span className="cx-mtile-title">Import from a bank statement or .csv</span>
+            <span className="cx-mtile-title">Upload a bank statement (.csv)</span>
           </a>
           {MANUAL_TILES.map((t) => (
             <button key={t.kind} type="button" className="cx-mtile" onClick={() => { setManualKind(t.kind); setStep("manual-form"); }} aria-label={t.label}>
@@ -176,7 +176,7 @@ export function ConnectAccountsFlow({
         {!openedOnManual && (
           <div className="cx-done" style={{ margin: "48px auto", maxWidth: 520, textAlign: "center" }}>
             <h1 className="cx-h1">{COMING_SOON}</h1>
-            <p className="cx-sub">{COMING_SOON_SUB} You can also import a bank statement or .csv file.</p>
+            <p className="cx-sub">{COMING_SOON_SUB} You can also upload a bank statement (.csv).</p>
             <div className="cx-done-actions">
               <button type="button" className="cx-btn cx-btn-ink cx-btn-block" onClick={() => setStep("manual")}>Add an account manually</button>
             </div>

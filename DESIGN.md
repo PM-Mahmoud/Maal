@@ -238,10 +238,11 @@ There is no reduced-transparency fallback, so the glass itself must pass:
 - Menus and notices travel 8px or less; sheets and drawers slide from their own edge. Prefer fades over movement.
 - No looping or decorative motion. The skeleton shimmer and the turning banknote pattern in HelloMaal AI run only while something loads. Charts appear without drawing in.
 - **Signature motions** are the only exceptions to the 0.3s limit (Mahmoud, 22 Dec 2026). Each plays once, in under 3 seconds (the film runs 15; Goal reached holds its last frame a moment longer), and marks something that happened. Use `motion/usePlayOnce.ts` for the clock and `shared/motion.mjs` for the figures, so a count always ends on the exact number. Don't add another without sign-off:
-  - *Accounts add up*: homepage, "Every account, in one view".
-  - *A question answered*: homepage, "An AI that knows your numbers".
+  - *Accounts add up*: homepage, "All-in-One Net Worth".
+  - *A question answered*: homepage, the HECS answer in the Ask section.
   - *Score reveal*: the free score result, and the first time a browser shows the score on Financial health.
   - *Goal reached*: a goal's own card on Goals, when it goes from open to 100%.
+  - *Homepage product cards* (Mahmoud, 22 Dec 2026): one per product line, in `landing/HomeCards.tsx` and `landing/FeatureCards.tsx`. Spending sorts into categories, the allocation ring draws, RSUs vest, the forecast draws, goals fill, the score fills, zakat adds up, documents file, and the will questionnaire ticks off. Figures come from `shared/home-sample.mjs`, checked in `test/home-sample.test.js`.
   - *Homepage film*: 15 seconds, starts muted when it is on screen, plays once and rests on the logo. It always has pause and sound buttons.
 - **Small confirmations** (Mahmoud, 22 Dec 2026) may take up to 0.6s: step done, document filed, the budget bar after adding a transaction, and the waitlist button. The marks live in `motion/Marks.tsx`. The privacy eye closes in 0.2s with the blur.
 - `prefers-reduced-motion: reduce` makes everything change instantly: no slides, scaling, parallax, shimmer or smooth scrolling, and the privacy blur switches without a fade.

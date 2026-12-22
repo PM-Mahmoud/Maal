@@ -1,7 +1,8 @@
 import {
   ChevronRight, Clock, EllipsisVertical, Flag, HeartPulse, HousePlus, Info, Shield, Sparkles, TrendingUp,
 } from "lucide-react";
-import { easeOut, runningTotal } from "../../../../../shared/motion.mjs";
+import { easeBoth, easeOut, runningTotal } from "../../../../../shared/motion.mjs";
+import { HOME_SAMPLE } from "../../../../../shared/home-sample.mjs";
 import { usePlayOnce } from "../motion/usePlayOnce";
 
 // Homepage previews of real app cards (Figma "App card / …" components, used
@@ -13,7 +14,11 @@ import { usePlayOnce } from "../motion/usePlayOnce";
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 
-function Header({ label, chevron = true, children }: { label: string; chevron?: boolean; children?: React.ReactNode }) {
+export const money = (n: number) => `$${n.toLocaleString("en-AU")}`;
+/** Fades and settles an element in as its moment arrives. */
+export const arrive = (q: number, from = 10) => (q < 1 ? { opacity: q, transform: `translateY(${from * (1 - q)}px)` } : undefined);
+
+export function Header({ label, chevron = true, children }: { label: string; chevron?: boolean; children?: React.ReactNode }) {
   return (
     <div className="hc-head">
       <span className="hc-label">{label}</span>
@@ -109,15 +114,17 @@ const GOALS = [
   { name: "Japan trip", icon: Flag, saved: "$2,400", target: "$6,000", pct: 40 },
 ];
 
+/** Goal Trajectory: each goal's bar fills to where it is today. */
 export function GoalsCard() {
+  const [ref, t] = usePlayOnce<HTMLDivElement>(1.6);
   return (
-    <div className="hc-card hc-pad hc-gap14 hc-r14 hc-goals">
+    <div className="hc-card hc-pad hc-gap14 hc-r14 hc-goals" ref={ref}>
       <div className="hc-row">
         <span className="hc-title">Goals</span>
         <span className="hc-spacer" />
         <span className="hc-link">See all <ChevronRight size={16} {...ICON} /></span>
       </div>
-      {GOALS.map((g) => (
+      {GOALS.map((g, i) => (
         <div className="hc-goal" key={g.name}>
           <span className="hc-tile"><g.icon size={18} {...ICON} /></span>
           <div className="hc-goal-main">
@@ -125,7 +132,7 @@ export function GoalsCard() {
               {g.name}
               {g.behind && <span className="hc-behind"><Clock size={14} {...ICON} />Behind</span>}
             </span>
-            <div className="hc-bar hc-bar6"><span style={{ width: `${g.pct}%` }} /></div>
+            <div className="hc-bar hc-bar6"><span style={{ width: `${g.pct * easeBoth(t, 0.1 + i * 0.25, 1 + i * 0.25)}%` }} /></div>
             <span className="hc-small hc-faint">{g.saved} of {g.target}</span>
           </div>
         </div>
@@ -134,13 +141,18 @@ export function GoalsCard() {
   );
 }
 
-const PILLARS: [string, number][] = [["Savings", 80], ["Debt", 74], ["Super", 62], ["Wealth trajectory", 70], ["Protection", 68]];
+const PILLARS: [string, number][] = [
+  ["Liquidity", 80], ["Debt-to-income", 74], ["Super adequacy", 62], ["Wealth accumulation", 70], ["Risk protection", 68],
+];
 // 270° gauge: r 80, stroke 14, gap at the bottom (Figma Gauge 112:1977).
 const ARC = 2 * Math.PI * 80 * 0.75;
 
+/** Financial Health Score: the ring fills, then each part. */
 export function ScoreCard() {
+  const [ref, t] = usePlayOnce<HTMLDivElement>(2);
+  const q = easeBoth(t, 0.1, 1.2);
   return (
-    <div className="hc-card hc-score">
+    <div className="hc-card hc-score" ref={ref}>
       <Header label="HelloMaal Score">
         <IconBtn><Info size={16} {...ICON} /></IconBtn>
       </Header>
@@ -151,16 +163,16 @@ export function ScoreCard() {
               <circle cx="90" cy="90" r="80" fill="none" className="hc-gauge-track" strokeWidth="14"
                 strokeDasharray={`${ARC} 999`} transform="rotate(135 90 90)" />
               <circle cx="90" cy="90" r="80" fill="none" stroke="currentColor" strokeWidth="14"
-                strokeDasharray={`${ARC * 0.72} 999`} transform="rotate(135 90 90)" />
+                strokeDasharray={`${ARC * 0.72 * q} 999`} transform="rotate(135 90 90)" />
             </svg>
-            <span className="hc-num-xl">72</span>
+            <span className="hc-num-xl">{Math.round(72 * q)}</span>
             <span className="hc-small hc-muted hc-gauge-sub">out of 100</span>
           </div>
           <div className="hc-pillars">
-            {PILLARS.map(([name, v]) => (
+            {PILLARS.map(([name, v], i) => (
               <div key={name} className="hc-pillar">
                 <div className="hc-row hc-small"><span>{name}</span><span className="hc-spacer" /><span className="hc-muted">{v}</span></div>
-                <div className="hc-bar hc-bar6"><span style={{ width: `${v}%` }} /></div>
+                <div className="hc-bar hc-bar6"><span style={{ width: `${v * easeOut(t, 0.7 + i * 0.15, 1.2 + i * 0.15)}%` }} /></div>
               </div>
             ))}
           </div>
@@ -175,33 +187,37 @@ export function ScoreCard() {
   );
 }
 
-const money = (n: number) => `$${n.toLocaleString("en-AU")}`;
-/** Fades and settles an element in as its moment arrives. */
-const arrive = (q: number, from = 10) => (q < 1 ? { opacity: q, transform: `translateY(${from * (1 - q)}px)` } : undefined);
 
-// "A question answered": the parts arrive one by one and add up to the answer.
-const ANSWER_AT = [0.55, 0.85, 1.15];
+// "A question answered": the answer arrives, then the two ways to clear the
+// debt grow as bars. The years are worked out in test/home-sample.test.js.
+const { hecs } = HOME_SAMPLE;
+const WAYS = [
+  { label: "Compulsory repayments only", years: hecs.years },
+  { label: `Adding ${money(hecs.extraMonthly)} a month`, years: hecs.yearsWithExtra },
+];
 
 export function AiAnswer() {
   const [ref, t] = usePlayOnce<HTMLDivElement>(2.1);
-  const line = (i: number) => arrive(easeOut(t, ANSWER_AT[i], ANSWER_AT[i] + 0.35));
   return (
     <div className="hc-ai" ref={ref}>
-      <div className="hc-ai-q" style={arrive(easeOut(t, 0, 0.3))}><span>How is my net worth tracking, and what’s driving it?</span></div>
+      <div className="hc-ai-q" style={arrive(easeOut(t, 0, 0.3))}><span>How fast can I clear my HECS?</span></div>
       <div className="hc-ai-a">
         <p style={arrive(easeOut(t, 0.35, 0.65))}>
-          Your net worth is <b>$184,320</b> as of 8 December, up{" "}
-          <b><span className="hs-sr-only">$2,140</span><span aria-hidden className="hc-tab">{money(runningTotal([1200, 720, 220], t, ANSWER_AT))}</span> (1.2%)</b>{" "}
-          since 1 November. Most of the rise came from saving, not market moves.
+          In about <b>{hecs.years} years</b>. On your {money(hecs.income)} income you repay <b>{money(hecs.yearly)}</b> a year
+          through tax, against a balance of <b>{money(hecs.balance)}</b>.
         </p>
-        <ul>
-          <li style={line(0)}><b>Cash: $43,210</b> across 3 accounts, up $1,200 from saving</li>
-          <li style={line(1)}><b>Super: $79,228</b>, up $720 from contributions</li>
-          <li style={line(2)}><b>Investments: $80,082</b>, up $220 with market moves</li>
-          <li style={arrive(easeOut(t, 1.45, 1.8))}><b>HECS-HELP: −$18,200</b>, unchanged until indexation on 1 June</li>
-        </ul>
-        <p style={arrive(easeOut(t, 1.7, 2.1))}>Would you like to see how your super is tracking against your retirement goal?</p>
+        {WAYS.map((w, i) => {
+          const at = 0.75 + i * 0.4;
+          return (
+            <div key={w.label} className="hc-pillar" style={arrive(easeOut(t, at, at + 0.35))}>
+              <div className="hc-row hc-small"><span>{w.label}</span><span className="hc-spacer" /><b>{w.years} years</b></div>
+              <div className="hc-bar hc-bar8"><span style={{ width: `${(w.years / hecs.years) * 100 * easeBoth(t, at + 0.1, at + 0.7)}%` }} /></div>
+            </div>
+          );
+        })}
+        <p style={arrive(easeOut(t, 1.6, 2))}>This assumes your income stays the same and 2.8% indexation each June. Would you like to see it in your forecast?</p>
       </div>
+      <p className="hc-small hc-faint">Sample figures.</p>
     </div>
   );
 }

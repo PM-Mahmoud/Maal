@@ -39,7 +39,7 @@ type Work = { stages: AdvisorStage[]; seconds: number; calculations: string[] };
 /** Try asking (Figma 370:4440). Australian, profit-based starters. */
 export const TRY_ASKING = [
   "How is my net worth tracking?",
-  "Should I salary sacrifice into super?",
+  "How fast can I clear my HECS?",
   "How does First Home Super Saver work?",
 ];
 

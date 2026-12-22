@@ -29,7 +29,7 @@ const COST = { q: "What will it cost?", a: "We’ll share pricing before launch.
 export const SOON: Record<WaitlistKey, Config> = {
   tax: {
     key: "tax", title: "Tax", short: "Tax", icon: Receipt,
-    lede: "Tax help is coming to HelloMaal. Here’s what it will do, and how to hear first.",
+    lede: "Tax-time automation is coming soon to HelloMaal. Here’s what it will do, and how to hear first.",
     headline: "Simplify tax time",
     text: "Keep your income, deductions and records together through the year, so you know where you stand before 30 June.",
     benefits: [
@@ -48,18 +48,18 @@ export const SOON: Record<WaitlistKey, Config> = {
   },
   "financial-planner": {
     key: "financial-planner", title: "Financial planning sessions", short: "Financial planning sessions", icon: NotebookPen,
-    lede: "One-on-one time with a qualified financial planner is coming to HelloMaal. Here’s how it will work.",
+    lede: "1:1 sessions with a licensed financial planner are coming soon to HelloMaal. Here’s how it will work.",
     headline: "Plan the years ahead",
-    text: "Pick a topic and book time with a qualified financial planner, to shape a plan around your goals.",
+    text: "Pick a topic and book time with a licensed financial planner, to shape a plan around your goals.",
     benefits: [
       { icon: Target, title: "Built on your goals", text: "Start from what matters to you, with your HelloMaal numbers ready to share." },
-      { icon: MessageSquare, title: "One-on-one time", text: "Talk things through with a qualified planner, just the two of you." },
+      { icon: MessageSquare, title: "One-on-one time", text: "Talk things through with a licensed planner, just the two of you." },
       { icon: ListChecks, title: "Clear next steps", text: "Leave with steps you can track in Financial health." },
     ],
     faqs: [
       READY,
       { q: "Will HelloMaal tell me what to do?", a: "No. HelloMaal doesn’t give personal recommendations. Anything personal would come from the planner you meet, under their own licence." },
-      { q: "Who are the planners?", a: "Qualified financial planners. We’ll share who they are and how they’re licensed before sessions open." },
+      { q: "Who are the planners?", a: "Licensed financial planners. We’ll share who they are and how they’re licensed before sessions open." },
       COST,
       { q: "What do I share with the planner?", a: "Only the HelloMaal figures you pick. Nothing would be shared unless you choose it, and you’d see exactly what goes to your planner first." },
     ],

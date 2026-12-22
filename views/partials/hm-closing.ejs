@@ -3,9 +3,12 @@
   <div class="hl-band hs-forest">
     <div class="hl-guilloche" aria-hidden="true"></div>
     <div class="hl-band-copy">
-      <h2 id="<%= locals.id || 'pp-close' %>" class="hl-h2">Where you stand, <em>in two minutes.</em></h2>
-      <p>Five answers and you have your first HelloMaal Score. No bank login, no card.</p>
+      <h2 id="<%= locals.id || 'pp-close' %>" class="hl-h2">Build clarity from day one.</h2>
+      <p><% if (locals.waitlistGated !== false) { %>Join the waitlist for full platform access, or unlock your free HelloMaal Score while you wait.<% } else { %>Start your free trial for full platform access, or unlock your free HelloMaal Score.<% } %></p>
     </div>
-    <a href="/score" class="hs-btn hs-btn-light">Get my free HelloMaal Score</a>
+    <div class="hl-band-ctas">
+      <% if (locals.waitlistGated !== false) { %><a href="/waitlist" class="hs-btn hs-btn-light">Join waitlist</a><% } else { %><a href="/signup" class="hs-btn hs-btn-light">Start your free trial</a><% } %>
+      <a href="/score" class="hs-btn hs-btn-glass">Get your free HelloMaal Score</a>
+    </div>
   </div>
 </section>

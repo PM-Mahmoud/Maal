@@ -13,10 +13,10 @@ Your trial includes everything in membership:
 
 - Net worth, spending, budgets and goals in one place
 - Forecast, financial health and your [HelloMaal Score](/hellomaal-score/)
-- Vault for your documents
-- Ask HelloMaal, which answers questions using your own accounts and goals
+- The Encrypted Document Vault
+- HelloMaal AI, which answers questions using your own accounts and goals
 
-Your trial includes **25 Ask HelloMaal messages**. If you use them all, become a member to keep asking.
+Your trial includes **25 HelloMaal AI messages**. If you use them all, become a member to keep asking.
 
 ## See how many days you have left
 
@@ -24,4 +24,4 @@ Go to **Settings › Membership**. It shows when your trial started and how many
 
 ## When your trial ends
 
-You won’t be charged, because there’s no card on file. Your accounts and data stay safe in HelloMaal, but membership features and Ask HelloMaal pause until you choose a membership. See [Membership, pricing and billing](/membership-and-billing/) for the prices.
+You won’t be charged, because there’s no card on file. Your accounts and data stay safe in HelloMaal, but membership features and HelloMaal AI pause until you choose a membership. See [Membership, pricing and billing](/membership-and-billing/) for the prices.
