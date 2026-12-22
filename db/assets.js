@@ -394,6 +394,10 @@ async function listProviderAccountsForQuality(userId) {
 // Internal metadata prevents an explicitly excluded account from reappearing
 // through legacy profile fallbacks. A symbol leaves the API component keys intact.
 const excludedTotals = Symbol('excluded totals');
+// Debt types, rates and owners the HelloMaal Score needs (lib/score-inputs.js).
+// Hidden, so it never reaches JSON or the parity checks on the totals.
+const scoreDetail = Symbol('score detail');
+const withScoreDetail = (summary, value) => Object.defineProperty(summary, scoreDetail, { value });
 
 function summarizeAssets({ cashAccounts = [], investments = [], properties = [], debts = [], superAccounts = [], incomes = [], otherAssets = [] } = {}) {
   const excluded = new Set();
@@ -458,6 +462,7 @@ function mergeAssetSummaryIntoProfile(profile, assetSummary) {
     // which floors the savings, debt and trajectory pillars at once.
     annual_income: s.incomeTotal > 0 ? s.incomeTotal : (Number(p.annual_income) || 0),
     // hecs_balance intentionally untouched — stays a flat column, see the plan
+    ...(s[scoreDetail] ? { score_detail: s[scoreDetail] } : {}),
   };
 }
 
@@ -481,7 +486,9 @@ async function getLegacyAssetSummary(userId) {
     ).join(' UNION ALL '),
     [userId]
   );
-  return summarizeAssets(Object.fromEntries(rows.map(({ key, accounts }) => [key, accounts])));
+  const accounts = Object.fromEntries(rows.map((row) => [row.key, row.accounts]));
+  const summary = summarizeAssets(accounts);
+  return withScoreDetail(summary, require('../lib/score-inputs').accountDetail(accounts));
 }
 
 function canonicalSummaryMatchesLegacy(canonical, legacy) {
@@ -518,7 +525,7 @@ async function getRegisterAssetSummary(userId) {
     // The canonical holdings inventory keeps all assets. Its totals do not
     // carry the legacy register's user-selected display exclusions.
     if (legacy[excludedTotals] || !snapshot.valuations.length || !canonicalSummaryMatchesLegacy(snapshot.summary, legacy)) return legacy;
-    return {
+    return withScoreDetail({
       cashTotal: snapshot.summary.cashTotal,
       investmentsTotal: snapshot.summary.investmentsTotal,
       propertyTotal: snapshot.summary.propertyTotal,
@@ -527,7 +534,7 @@ async function getRegisterAssetSummary(userId) {
       superTotal: snapshot.summary.superTotal,
       incomeTotal: legacy.incomeTotal,
       otherAssetsTotal: snapshot.summary.otherAssetsTotal,
-    };
+    }, legacy[scoreDetail]);
   } catch (error) {
     // Deployment-order safety for processes started before the migration has
     // created the canonical tables. Other database failures remain visible.

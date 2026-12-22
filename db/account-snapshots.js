@@ -46,4 +46,31 @@ async function listAccountSnapshotSeries(userId, accountKeys, days) {
   return rows.map(({ date, value }) => ({ date, value: Number(value) }));
 }
 
-module.exports = { captureAccountSnapshots, listAccountSnapshotSeries };
+/**
+ * Net worth now and about a year ago, but only when the same accounts were
+ * recorded on both days. Adding or removing an account changes the total
+ * without the member's money changing, so those years return null.
+ */
+async function yearOnYearNetWorth(userId) {
+  const { rows } = await pool.query(
+    `WITH latest AS (
+       SELECT MAX(snap_date) AS day FROM account_net_worth_snapshots WHERE user_id = $1
+     ), base AS (
+       SELECT MAX(s.snap_date) AS day
+         FROM account_net_worth_snapshots s, latest
+        WHERE s.user_id = $1 AND s.snap_date BETWEEN latest.day - 400 AND latest.day - 345
+     )
+     SELECT (s.snap_date = latest.day) AS is_latest,
+            SUM(s.net_worth) AS total, ARRAY_AGG(s.account_key ORDER BY s.account_key) AS account_keys
+       FROM account_net_worth_snapshots s, latest, base
+      WHERE s.user_id = $1 AND s.snap_date IN (latest.day, base.day)
+      GROUP BY s.snap_date, latest.day`,
+    [userId]
+  );
+  const now = rows.find((r) => r.is_latest);
+  const then = rows.find((r) => !r.is_latest);
+  if (!now || !then || now.account_keys.join('|') !== then.account_keys.join('|')) return null;
+  return { now: Number(now.total), then: Number(then.total) };
+}
+
+module.exports = { captureAccountSnapshots, listAccountSnapshotSeries, yearOnYearNetWorth };

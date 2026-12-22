@@ -140,6 +140,7 @@
 .sc-track { flex: 1; height: 8px; border-radius: 4px; background: var(--hs-muted); overflow: hidden; }
 .sc-track span { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--hs-accent); transition: width 1.2s var(--hs-ease-in); }
 .sc-prow-v { width: 32px; flex: none; text-align: right; }
+.sc-prow-out { flex: 1; text-align: right; font-size: 13px; line-height: 18px; color: var(--hs-ink-2); }
 .sc-step { display: flex; align-items: center; gap: 14px; color: var(--hs-ink); }
 .sc-step-n {
   width: 28px; height: 28px; flex: none; border-radius: 8px; background: var(--hs-highlight);
@@ -297,6 +298,7 @@
   .sc-prow-name { width: auto; flex: 1; }
   .sc-prow-w { order: 2; width: auto; }
   .sc-prow-v { order: 3; }
+  .sc-prow-out { order: 4; flex: 1 0 100%; text-align: left; }
   .sc-track { order: 4; flex: 1 0 100%; }
   .sc-email { padding: 24px 20px; }
   .sc-email-row { flex-direction: column; align-items: stretch; }

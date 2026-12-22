@@ -56,14 +56,14 @@ export function FinancialHealthCard({ score, error, order }: { score: MaalScore 
             {score?.hasData ? (
               <>
                 <span className="hp-num-l">{Math.round(score.score)}</span>
-                <span className="hp-tile-sub">out of 100{delta ? ` · ${delta > 0 ? "up" : "down"} ${Math.abs(delta)}` : ""}</span>
+                <span className="hp-tile-sub">{score.measured < score.total ? `${score.measured} of ${score.total} parts` : "out of 100"}{delta ? ` · ${delta > 0 ? "up" : "down"} ${Math.abs(delta)}` : ""}</span>
               </>
             ) : error ? (
               <span className="hp-tile-sub">Couldn’t load right now</span>
             ) : score ? (
               <>
                 <span className="hp-num-l">—</span>
-                <span className="hp-tile-sub">Add your details</span>
+                <span className="hp-tile-sub">See what’s missing</span>
               </>
             ) : <div className="mh-skel" style={{ height: 40 }} />}
           </div>

@@ -16,14 +16,14 @@ const TODAY = new Date(2026, 11, 14); // 14 Dec 2026, FY 2026–27
 function alex(over = {}) {
   const fp = {
     sg_rate: 12, salary_sacrifice: 0, life_cover: true, income_protection: false, tpd: false, private_hospital: true,
-    will: false, epoa: false, ...(over.fp || {}),
+    will: false, epoa: false, credit_card: false, bnpl: false, car_loan: false, ...(over.fp || {}),
   };
   const profile = {
     annual_income: 95000, super_balance: 62000, investment_portfolio: 80082, property_value: 0, hecs_balance: 18200,
     total_debt: 0, cash_savings: 43210, monthly_expenses: 3500, retirement_age: 67, completed_onboarding: true,
     age: 34, onboarding_data: { employment_status: 'full_time', financial_profile: fp }, ...(over.profile || {}),
   };
-  const score = computeMaalScore(profile);
+  const score = computeMaalScore(profile, { today: TODAY });
   return {
     profile, score, today: TODAY, constants: getConstants(TODAY), hecsRepayment: computeHecsRepayment,
     risk: over.risk === undefined ? { profile: 'balanced', label: 'Balanced' } : over.risk,
@@ -62,7 +62,11 @@ test('super cap step uses the FY cap, the SG rate and salary sacrifice', () => {
   assert.match(s.description, /\$19,100/);
   assert.equal(s.due, '2027-06-30');
   assert.equal(s.part, 'super');
-  assert.equal(s.lift, partLift(ctx.score, 'super'));
+  // This member's super is already on track, so more contributions add no points.
+  assert.equal(s.lift, null);
+  const behind = alex({ profile: { age: 55, super_balance: 80000 } });
+  const lift = buildSteps(behind).steps.find((x) => x.key === 'super-cap').lift;
+  assert.ok(lift > 0 && lift <= partLift(behind.score, 'super'));
   assert.equal(s.rows.find((r) => r.label === 'Room left').value, 19100);
 });
 
@@ -99,7 +103,9 @@ test('protection and estate steps follow the Financial profile answers', () => {
   assert.ok(keys(r).includes('income-protection'));
   assert.ok(keys(r).includes('estate-will'));
   assert.ok(keys(r).includes('estate-epoa'));
-  r = buildSteps(alex({ fp: { income_protection: true, epoa: true }, will: { status: 'created' } }));
+  // A will only counts once it's signed.
+  assert.ok(keys(buildSteps(alex({ will: { status: 'created' } }))).includes('estate-will'));
+  r = buildSteps(alex({ fp: { income_protection: true, epoa: true }, will: { status: 'signed' } }));
   assert.ok(!keys(r).includes('income-protection'));
   assert.ok(!keys(r).includes('estate-will'));
   assert.ok(r.resolved.includes('step:income-protection'));
@@ -119,41 +125,54 @@ test('missing data becomes data steps, and missing data never resolves a step', 
   assert.ok(!r.resolved.includes('step:super-projection'));
 });
 
-test('steps are ranked and every lift is the part headroom times its weight', () => {
+test('steps are ranked, and each lift is what reaching its target alone would add', () => {
   const ctx = alex();
   const r = buildSteps(ctx);
   for (let i = 1; i < r.steps.length; i++) assert.ok(r.steps[i - 1].rank_score >= r.steps[i].rank_score);
-  for (const p of ctx.score.pillars) {
-    assert.equal(partLift(ctx.score, p.key), Math.round((100 - p.score) * p.weight) || null);
-  }
+  for (const p of ctx.score.pillars) assert.equal(partLift(ctx.score, p.key), Math.round((100 - p.score) * p.share) || null);
   for (const s of r.steps) assert.ok(s.source_key.startsWith('step:'));
+  // Taking up income protection really does move the score by the points shown.
+  const step = r.steps.find((s) => s.key === 'income-protection');
+  assert.equal(step.lift, alex({ fp: { income_protection: true } }).score.score - ctx.score.score);
+  // A HECS-HELP plan is useful but changes nothing the score measures.
+  assert.equal(r.steps.find((s) => s.key === 'hecs-plan').lift, null);
 });
 
 test('parts carry checks for every score part', () => {
   const parts = buildParts(alex());
   assert.deepEqual(parts.map((p) => p.key), ['savings', 'debt', 'super', 'wealth', 'protection']);
-  const protection = parts.find((p) => p.key === 'protection');
-  assert.equal(protection.checks.find((c) => c.key === 'health').state, 'on_track');
-  assert.equal(protection.checks.find((c) => c.key === 'cover').state, 'attention');
-  const debt = buildParts(alex({ profile: { hecs_balance: 0 } })).find((p) => p.key === 'debt');
-  assert.equal(debt.checks.find((c) => c.key === 'hecs').state, 'not_applicable');
+  const check = (part, key) => parts.find((p) => p.key === part).checks.find((c) => c.key === key).state;
+  assert.equal(check('protection', 'life'), 'on_track');
+  assert.equal(check('protection', 'cover'), 'attention');
+  assert.equal(check('protection', 'will'), 'attention');
+  assert.equal(check('savings', 'expenses'), 'on_track');
+  const missing = buildParts(alex({ profile: { monthly_expenses: 0 } })).find((p) => p.key === 'savings');
+  assert.equal(missing.score, null);
+  assert.equal(missing.lift, null);
+  assert.equal(missing.checks.find((c) => c.key === 'expenses').state, 'to_complete');
 });
 
 test('score change compares with the earliest point in the last month', () => {
   const history = [{ value: 60, at: '2026-10-01' }, { value: 64, at: '2026-11-20' }, { value: 70, at: '2026-12-10' }];
   assert.deepEqual(scoreDelta(history, 72, TODAY), { delta: 8, since: '2026-11-20' });
+  assert.equal(scoreDelta([{ value: 64, at: new Date(2026, 10, 20) }], 72, TODAY).since, '2026-11-20');
   assert.equal(scoreDelta([], 72, TODAY), null);
+  assert.equal(scoreDelta(history, null, TODAY), null);
+  // With the parts stored, it also says which part moved the score most.
+  const pillars = [{ key: 'savings', label: 'Liquidity', score: 80, share: 0.6 }, { key: 'debt', label: 'Debt-to-income', score: 60, share: 0.4 }];
+  const why = (parts) => scoreDelta([{ value: 64, at: '2026-11-20', parts }], 72, TODAY, 31, pillars).why;
+  assert.deepEqual(why({ savings: 60, debt: 62 }), { key: 'savings', label: 'Liquidity', added: false, removed: false, delta: 20 });
+  assert.equal(why({ savings: null, debt: 60 }).added, true);
 });
 
-test('financial profile insurance answers now count in the Protection part', () => {
-  const base = { annual_income: 90000, completed_onboarding: true, retirement_age: 67 };
-  const none = computeMaalScore(base).pillars.find((p) => p.key === 'protection').score;
-  const told = computeMaalScore({ ...base, onboarding_data: { financial_profile: { income_protection: true, life_cover: true, private_hospital: true } } })
-    .pillars.find((p) => p.key === 'protection').score;
-  assert.equal(none, 30);
-  assert.equal(told, 100);
-  const partial = computeMaalScore({ ...base, onboarding_data: { financial_profile: { life_cover: true } } }).pillars.find((p) => p.key === 'protection').score;
-  assert.equal(partial, 55);
+test('Financial profile answers count in the Protection part only once they are all given', () => {
+  const protection = (fp, profile) => alex({ fp, profile }).score.pillars.find((p) => p.key === 'protection').score;
+  assert.equal(protection({ income_protection: undefined, will: undefined }), null);
+  // Income 45 and life 25 of 100.
+  assert.equal(protection({ income_protection: true }), 70);
+  assert.equal(protection({ income_protection: true, will: true, epoa: true }), 100);
+  // Private health and set-up are no longer part of it.
+  assert.equal(protection({ private_hospital: false }, { completed_onboarding: false }), protection({}));
 });
 
 // ─── Service ───────────────────────────────────────────────────────────────
@@ -189,7 +208,7 @@ test('marking done needs no measurable outcome, but records one when it can', as
   const ctx = alex();
   const rows = [
     { id: 1, status: 'in_progress', source_key: 'step:estate-will', detail: {} },
-    { id: 2, status: 'pending', source_key: 'step:debt-load', detail: { metric: 'debt' }, baseline: { value: 50, unit: 'percent' }, target: { operator: '<=', value: 35 } },
+    { id: 2, status: 'pending', source_key: 'step:debt-load', detail: { metric: 'debt' }, baseline: { value: 50, unit: 'percent' }, target: { operator: '<=', value: 30 } },
   ];
   const db = stubDb(rows);
   const svc = createFinancialHealthService({ db, context: async () => ctx, now: () => TODAY });

@@ -6,7 +6,7 @@ import {
   CalendarDays, ChartPie, Check, ChevronRight, HandCoins, Info, ListChecks, MoreVertical, PiggyBank, Sparkles,
   Sprout, TrendingUp, Umbrella, X,
 } from "lucide-react";
-import type { MaalScore } from "@/lib/maalScore";
+import type { MaalPillar, MaalScore } from "@/lib/maalScore";
 import {
   listRecommendationActions, refreshRecommendationActions, updateRecommendationAction, type RecommendationAction,
 } from "@/lib/recommendation-actions.functions";
@@ -17,11 +17,13 @@ const ARC = 2 * Math.PI * 80 * 0.75; // 270° gauge (Figma Gauge 112:1977)
 
 /** Plain-English summary from the pillar scores (no model, no made-up facts). */
 export function scoreSummary(score: MaalScore): string {
-  const pillars = [...score.pillars].filter((p) => Number.isFinite(Number(p.score)));
+  const pillars = score.pillars.filter((p) => p.score !== null && Number.isFinite(Number(p.score)));
   if (!pillars.length) return "";
   pillars.sort((a, b) => Number(b.score) - Number(a.score));
   const best = pillars[0];
-  const low = pillars.slice(-2).reverse().filter((p) => p.key !== best.key);
+  // The parts whose gap is worth the most points, not just the lowest ones.
+  const room = (p: MaalPillar) => (100 - Number(p.score)) * p.weight;
+  const low = pillars.filter((p) => p.key !== best.key && Number(p.score) < 100).sort((a, b) => room(b) - room(a)).slice(0, 2);
   const lows = low.map((p) => p.label.toLowerCase());
   const tail = lows.length === 2 ? `${lows[0]} and ${lows[1]}` : lows[0];
   return `Your strongest area is ${best.label.toLowerCase()}, at ${Math.round(Number(best.score))} out of 100.${tail ? ` Improving ${tail} would lift your score the most.` : ""}`;
@@ -38,8 +40,8 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content align="end" sideOffset={8} className="mh mh-menu hp-info">
-              <p>One score out of 100 across five areas: savings 25%, debt 25%, super 20%, wealth trajectory 15% and protection 15%.</p>
-              <p>It’s for education only and uses the details you’ve added to HelloMaal.</p>
+              <p>One score out of 100 across five parts: liquidity 30%, debt-to-income 20%, super adequacy 20%, wealth accumulation 15% and risk protection 15%.</p>
+              <p>A part with missing details is left out, not guessed. It’s for education only.</p>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
@@ -51,8 +53,8 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
       ) : !score.hasData ? (
         <div className="hp-empty">
           <p className="hp-title">Get your HelloMaal Score</p>
-          <p>Add your income, super and balances for a score out of 100 and steps to lift it.</p>
-          <Link to="/app/financial-health" className="hp-btn hp-btn--ink">Add my details</Link>
+          <p>It needs your cash, monthly expenses, income and what you owe, plus one of super, wealth or protection.</p>
+          <Link to="/app/financial-health" className="hp-btn hp-btn--ink">See what’s missing</Link>
         </div>
       ) : (
         <div className="hp-stack hp-gap16">
@@ -69,6 +71,14 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
             </div>
             <ul className="hp-pillars">
               {score.pillars.slice(0, 5).map((p) => {
+                if (p.score === null) {
+                  return (
+                    <li key={p.key}>
+                      <span className="hp-row"><span>{p.label}</span><span className="hp-spacer" /><span className="hp-muted">Not included yet</span></span>
+                      <span className="hp-bar hp-bar--6" aria-hidden><i style={{ width: 0 }} /></span>
+                    </li>
+                  );
+                }
                 const v = Math.max(0, Math.min(100, Math.round(Number(p.score) || 0)));
                 return (
                   <li key={p.key ?? p.label}>

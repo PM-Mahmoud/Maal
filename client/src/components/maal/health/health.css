@@ -53,7 +53,7 @@
 .fh-tile--lg svg { width: 22px; height: 22px; }
 .fh-tile--sm { width: 30px; height: 30px; }
 .fh-tile--sm svg { width: 15px; height: 15px; }
-.fh-tile--xs { width: 26px; height: 26px; border-radius: 9px; }
+.fh-tile--xs, .mh .fh-tile--xs { width: 26px; height: 26px; border-radius: 9px; }
 .fh-tile--xs svg { width: 14px; height: 14px; }
 .fh-tile--done { background: var(--mh-badge); }
 .fh-iconbtn, .mh .fh-iconbtn {
@@ -118,6 +118,14 @@
 .fh-part-num { font-weight: 500; font-variant-numeric: tabular-nums; min-width: 22px; text-align: right; }
 .fh-chev { width: 16px; height: 16px; color: var(--mh-muted); }
 .fh-part-bar { grid-column: 2 / 6; }
+.fh-part-out { grid-column: 3 / 5; text-align: right; color: var(--mh-muted); font-size: 12.5px; font-weight: 400; white-space: nowrap; }
+/* Before there's a score: each part says what to add, so the text can wrap. */
+.fh-notyet > .fh-muted { margin-top: 6px; }
+.fh-notyet .fh-parts, .fh-notyet .fh-row-btns { margin-top: 16px; }
+.fh-notyet .fh-parts button { grid-template-columns: 28px minmax(0, 1fr) auto 16px; }
+.fh-notyet .fh-part-weight { grid-column: 2 / 4; grid-row: 2; white-space: normal; text-align: left; }
+.fh-notyet .fh-part-num { grid-column: 3; grid-row: 1; }
+.fh-notyet .fh-chev { grid-column: 4; grid-row: 1; }
 @container fh (min-width: 560px) {
   .fh-score { grid-template-columns: minmax(200px, .8fr) minmax(0, 1.2fr); gap: 28px; }
 }

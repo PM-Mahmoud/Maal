@@ -1,15 +1,17 @@
 # Maal Financial Health Score — Algorithm Specification v2
 
+> **This document describes the retired calculator in `lib/score-engine.js`, which
+> no route uses since 22 December 2026.** The HelloMaal Score members see is described
+> in [score-method.md](score-method.md).
+
 ## Machine-readable transparency contract
 
-The authenticated Maal Score uses methodology version `maal-health-rules-v1`.
-Alongside the composite and five pillar scores, `GET /api/v1/score` returns one
-rule per pillar with the source inputs, disclosed assumptions, formula, observed
-value, target threshold, outcome status, and plain-language explanation. A
-fallback used to keep scoring available is never represented as a user-provided
-fact: the rule is marked `needs_data` and reports the fallback separately under
-`assumptions`. The same rule evidence is recorded in Maal Score calculation
-lineage version 2.
+The signed-in HelloMaal Score uses methodology version `maal-health-rules-v2`.
+Alongside the score and its five parts, `GET /api/v1/score` returns one rule per
+part with the inputs, assumptions, formula, observed value, target, outcome status
+and plain-language explanation. Nothing is filled in for a missing figure: the
+rule is marked `needs_data`, the part's score is `null`, and `needs` lists what to
+add. The same evidence is recorded in calculation lineage version 3.
 
 > Version: 2.0 (2026-05-23)
 > Owned by: HelloMaal

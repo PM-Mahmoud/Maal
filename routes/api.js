@@ -374,8 +374,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // uses: merged effective profile, Maal Score, Vault docs, 30d transactions,
     // 90d net-worth snapshots, goals, cash runway. Without this the React Ask Maal
     // had no access to the user's financial data (advisor.complete = raw model).
-    const { getProfileByUserId } = require('../db/profiles');
-    const assetsDb = require('../db/assets');
+    const { effectiveProfile } = require('../services/financial-health');
     const { computeMaalScore } = require('../lib/maal-score');
     const vaultDb = require('../db/vault');
     const { getCashFlowTransactions } = require('../db/transactions');
@@ -436,12 +435,9 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       knowledge.catch(() => {});
     }
 
-    const [rawProfileRow, assetSummary] = await Promise.all([
-      getProfileByUserId(userId),
-      assetsDb.getAssetSummary(userId),
-    ]);
+    // The same profile as the Financial health page, so the chat quotes the same score.
+    const { effective: profile } = await effectiveProfile(userId);
     signal?.throwIfAborted();
-    const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfileRow || {}, assetSummary);
     const maal = computeMaalScore(profile);
 
     if (question !== null) {
@@ -584,15 +580,12 @@ router.get('/v1/advisor/status', (req, res) => {
 // user's current financial data (same context as the advisor), so a saved chart
 // stays fresh and never shows a stale snapshot.
 async function buildWidgetContext(userId) {
-  const { getProfileByUserId } = require('../db/profiles');
-  const assetsDb = require('../db/assets');
+  const { effectiveProfile } = require('../services/financial-health');
   const { computeMaalScore } = require('../lib/maal-score');
   const { getCashFlowTransactions } = require('../db/transactions');
   const { getSnapshots } = require('../db/snapshots');
   const goalsDb = require('../db/goals');
-  const rawProfile = (await getProfileByUserId(userId)) || {};
-  const assetSummary = await assetsDb.getAssetSummary(userId);
-  const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
+  const { effective: profile } = await effectiveProfile(userId);
   const maal = computeMaalScore(profile);
   const [transactions, snapshots, goals] = await Promise.all([
     getCashFlowTransactions(userId, 30).catch(() => []),

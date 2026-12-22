@@ -23,6 +23,8 @@ this file is the short view agents read before they start.
 - Final homepage wording across the site, app, help centre and legal pages, with a moving card per product and a new film. Live 22 Dec 2026 (#446)
 - HEL-352: unsubscribe link for waitlist emails, and the confirm, score and invite emails on the shared template. PR awaiting Mahmoud. Update emails to the whole waitlist are not built yet
 
+- New HelloMaal Score: one formula everywhere, missing details left out, points only for real changes (docs/score-method.md). PR awaiting Mahmoud
+
 ## Blocked
 
 _none_

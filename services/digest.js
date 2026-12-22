@@ -7,8 +7,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const { usersWithDigestOptIn } = require('../db/users');
-const { getProfileByUserId } = require('../db/profiles');
-const assetsDb = require('../db/assets');
+const { effectiveProfile } = require('./financial-health');
 const { computeMaalScore } = require('../lib/maal-score');
 const { snapshotValuesFromProfile, getSnapshots } = require('../db/snapshots');
 const { buildDigestModel } = require('../lib/digest');
@@ -26,9 +25,7 @@ async function runDailyDigest() {
     let failed = 0;
     for (const u of users) {
       try {
-        const rawProfile = (await getProfileByUserId(u.id)) || {};
-        const assetSummary = await assetsDb.getAssetSummary(u.id);
-        const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
+        const { effective: profile } = await effectiveProfile(u.id);
         const snap = snapshotValuesFromProfile(profile);
         const maal = computeMaalScore(profile);
         const [snapshots, transactions] = await Promise.all([

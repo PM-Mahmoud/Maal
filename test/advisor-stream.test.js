@@ -434,9 +434,10 @@ test('a chat turn starts its data, memory and knowledge lookups together, not on
   try {
     const pending = ask();
     const deadline = Date.now() + 2000;
-    while (started.length < patched.length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+    while (new Set(started).size < patched.length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
     // Every lookup is in flight before any of them has returned.
-    assert.deepEqual([...started].sort(), patched.map(([, name]) => name).sort());
+    // (Transactions are read twice: 60 days for the chat, 90 for the score.)
+    assert.deepEqual([...new Set(started)].sort(), patched.map(([, name]) => name).sort());
     release();
     const events = packets(await (await pending).text());
     assert.deepEqual(events.at(-2), ['final', { reply: 'Overlapped.', widgets: [], followUps: [], citations: [] }]);

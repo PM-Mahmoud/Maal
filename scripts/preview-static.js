@@ -128,7 +128,9 @@ app.get('/score', (req, res, next) => {
     result: null, formData: null, error: null,
   }).then(html => res.send(html)).catch(next);
 });
-app.get('/score/quick-score.js', (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', 'quick-score.js')));
+for (const file of ['score-formula.js', 'quick-score.js']) {
+  app.get(`/score/${file}`, (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', file)));
+}
 // Mock of POST /score/save — no email is sent and nothing is stored in preview.
 app.post('/score/save', express.json(), (req, res) => {
   const { computeQuickScore } = require('../lib/quick-score');
@@ -245,13 +247,13 @@ app.get('/api/v1/profile', (_req, res) => res.json({
 }));
 
 app.get('/api/v1/score', (_req, res) => res.json({
-  score: 68, band: 'Strong', hasData: true,
+  score: 68, band: 'Strong', hasData: true, measured: 4, total: 5,
   pillars: [
-    { key: 'savings', label: 'Savings rate', score: 62, weight: 25, note: 'Saving ~14% of income' },
-    { key: 'debt', label: 'Debt load', score: 58, weight: 25, note: 'HECS + car loan within healthy range' },
-    { key: 'super', label: 'Super trajectory', score: 74, weight: 20, note: 'On track vs ASFA benchmark' },
-    { key: 'trajectory', label: 'Wealth trajectory', score: 71, weight: 15, note: 'Net worth growing steadily' },
-    { key: 'protection', label: 'Protection', score: 64, weight: 15, note: 'Cash buffer of ~6 months' },
+    { key: 'savings', label: 'Liquidity', score: 72, weight: 0.3, note: '4 months of expenses covered' },
+    { key: 'debt', label: 'Debt-to-income', score: 58, weight: 0.2, note: 'Repayments take 18% of income' },
+    { key: 'super', label: 'Super adequacy', score: 74, weight: 0.2, note: 'On track for 74% of a comfortable balance' },
+    { key: 'wealth', label: 'Wealth accumulation', score: 65, weight: 0.15, note: 'At or above the middle for your age' },
+    { key: 'protection', label: 'Risk protection', score: null, weight: 0.15, note: 'Not included yet' },
   ],
   history: [
     { value: 55, at: iso(150) }, { value: 59, at: iso(120) }, { value: 61, at: iso(90) },

@@ -2,7 +2,9 @@
 // Static-preview mocks for Financial health (Stage 3, Figma page 26), kept in
 // memory. Steps and parts run through the REAL pure builders
 // (lib/health-steps.js, lib/maal-score.js) on the canonical sample member
-// Alex Morgan. Referer ?fh=locked shows the no-data state.
+// Alex Morgan. Referer ?fh=locked shows the no-data
+// state, ?fh=partial a member without a score yet and ?fh=short one without the
+// protection answers.
 const express = require('express');
 const { computeMaalScore } = require('../../lib/maal-score');
 const { getConstants, computeHecsRepayment } = require('../../lib/au-constants');
@@ -14,16 +16,17 @@ const PROFILE = {
   onboarding_data: {
     employment_status: 'full_time', partner: { name: 'Sam Morgan' }, address: { suburb: 'Surry Hills', state: 'NSW' },
     financial_profile: { sg_rate: 12, life_cover: true, income_protection: false, tpd: false, private_hospital: true, will: false, epoa: false,
+      credit_card: false, bnpl: false, car_loan: false,
       completed: { income_tax: '2026-12-01', super_savings: '2026-12-01', insurance: '2026-12-01', dependants: '2026-12-01' } },
   },
 };
 const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
 
 let rows = null;
-function ctx() {
+function ctx(profile = PROFILE) {
   const today = new Date();
-  const score = computeMaalScore(PROFILE);
-  return { profile: PROFILE, row: PROFILE, score, today, constants: getConstants(today), hecsRepayment: computeHecsRepayment,
+  const score = computeMaalScore(profile);
+  return { profile, row: profile, score, today, constants: getConstants(today), hecsRepayment: computeHecsRepayment,
     risk: { profile: 'balanced', label: 'Balanced' }, investments: [{ kind: 'stock', value: 73700 }, { kind: 'etf', value: 6382 }], will: null };
 }
 function steps() {
@@ -41,17 +44,26 @@ function steps() {
   );
   return rows;
 }
-const locked = (req) => /[?&]fh=locked/.test(req.headers.referer || '');
+const mode = (req) => (/[?&]fh=(\w+)/.exec(req.headers.referer || '') || [])[1];
+function profileFor(req) {
+  const od = PROFILE.onboarding_data;
+  const fp = { ...od.financial_profile };
+  if (mode(req) === 'locked') return {};
+  if (mode(req) === 'short') { delete fp.income_protection; delete fp.will; }
+  if (mode(req) === 'partial') return { ...PROFILE, monthly_expenses: 0, onboarding_data: { ...od, financial_profile: { ...fp, car_loan: undefined, will: undefined } } };
+  return { ...PROFILE, onboarding_data: { ...od, financial_profile: fp } };
+}
 
 module.exports = function registerHealthMocks(app) {
   app.get('/api/v1/financial-health', (req, res) => {
-    const c = ctx();
-    const history = [64, 66, 68, 69, c.score.score].map((v, i) => ({ value: v, at: ago((4 - i) * 7) }));
+    const c = ctx(profileFor(req));
+    const parts = Object.fromEntries(c.score.pillars.map((p) => [p.key, p.score]));
+    const history = c.score.score === null ? [] : [-8, -6, -4, -3, 0].map((d, i) => ({ value: c.score.score + d, at: ago((4 - i) * 7), parts: { ...parts, savings: (parts.savings || 0) + d * 3 } }));
     res.json({
       updated_at: new Date().toISOString(),
-      score: { ...c.score, hasData: !locked(req), history, change: scoreDelta(history, c.score.score, c.today) },
+      score: { ...c.score, history, change: scoreDelta(history, c.score.score, c.today, 31, c.score.pillars), previous: mode(req) === 'locked' ? null : { score: 64, at: ago(29) } },
       parts: buildParts(c), steps: steps(),
-      profile: { completed: 4, total: 7, missing: ['risk', 'debt_credit', 'estate'], partner: 'Sam Morgan', suburb: 'Surry Hills NSW', retirement_age: 67 },
+      profile: { completed: 4, total: 7, missing: ['risk', 'debt_credit', 'estate'], partner: 'Sam Morgan', suburb: 'Surry Hills NSW', retirement_age: 67, expenses: Number(c.profile.monthly_expenses) || null },
       smart_score: { status: 'coming_soon' },
     });
   });

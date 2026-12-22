@@ -22,21 +22,32 @@ console.log('\nquick score (free /score calculator)');
 const DEFAULTS = { age: 35, income: 95000, assets: 250000, debts: 80000, superBalance: 90000 };
 
 test('default answers: worked example', () => {
-  // savings: 170k / (95k × 35/5 = 665k) = 25.6 · debt: 1 − 80/250 = 68
-  // super: 90k / 119k (on track for ASFA comfortable @35) = 75.6 · trajectory: 250k / 285k = 87.7 · protection 55
-  // total = 6.39 + 17 + 15.13 + 13.16 + 8.25 = 59.93 → 60
+  // Net worth 250k + 90k super − 80k = 260k. The 80k is covered by assets, so it
+  // is treated as a home loan: $6,185 a year = 6.5% of income → about 97 with no
+  // other debt. Super is on track for more than ASFA's $630k by 67 → 100.
+  // Wealth: 260k against a median of about $153k for 35 → 80.
+  // (97 × 20 + 100 × 20 + 80 × 15) / 55 = 93
   const r = computeQuickScore(DEFAULTS);
-  assert.strictEqual(r.total, 60);
-  assert.strictEqual(r.band, 'Steady');
-  assert.strictEqual(r.netWorth, 170000);
-  assert.deepStrictEqual(r.pillars.map((p) => p.score), [26, 68, 76, 88, 55]);
-  assert.deepStrictEqual(r.helping, [
-    'Wealth Trajectory is growing faster than your income alone would suggest.',
-    'Superannuation is tracking well against the ASFA benchmark for your age.',
-  ]);
-  assert.strictEqual(r.holdingBack.length, 2);
-  assert.ok(r.holdingBack[0].startsWith('Savings & Net Worth'));
+  assert.strictEqual(r.total, 93);
+  assert.strictEqual(r.band, 'Excellent');
+  assert.strictEqual(r.estimate, true);
+  assert.strictEqual(r.measured, 3);
+  assert.strictEqual(r.netWorth, 260000);
+  assert.deepStrictEqual(r.pillars.map((p) => p.score), [null, 97, 100, 80, null]);
+  assert.deepStrictEqual(r.pillars.map((p) => p.weight), [30, 20, 20, 15, 15]);
   assert.strictEqual(r.nextSteps.length, 3);
+});
+
+test('liquidity and protection are left out, not guessed', () => {
+  const r = computeQuickScore(DEFAULTS);
+  assert.deepStrictEqual(r.pillars.filter((p) => !p.included).map((p) => p.key), ['savings', 'protection']);
+});
+
+test('the free score uses the same formula as the app', () => {
+  const F = require('../lib/score-formula');
+  assert.deepStrictEqual(computeQuickScore(DEFAULTS).pillars.map((p) => p.label), F.PART_KEYS.map((k) => F.LABELS[k]));
+  const parts = F.scoreParts({ age: 35, income: 95000, working: true, superBalance: 90000 });
+  assert.strictEqual(computeQuickScore(DEFAULTS).pillars[2].score, Math.round(parts.super.score));
 });
 
 test('super targets: ASFA on-track table scaled to the current comfortable lump sum', () => {
@@ -64,13 +75,13 @@ test('super targets: ASFA on-track table scaled to the current comfortable lump 
   }
 });
 
-test('pillars are clamped to 0–100 and protection is a fixed estimate', () => {
-  const rich = computeQuickScore({ age: 30, income: 100000, assets: 5e6, debts: 0, superBalance: 1e6 });
-  rich.pillars.forEach((p) => assert.ok(p.score >= 0 && p.score <= 100, p.key));
-  assert.strictEqual(rich.pillars.find((p) => p.key === 'protection').score, 55);
+test('pillars stay between 0 and 100 at both extremes', () => {
+  const inRange = (r) => r.pillars.filter((p) => p.included).forEach((p) => assert.ok(p.score >= 0 && p.score <= 100, p.key));
+  inRange(computeQuickScore({ age: 30, income: 100000, assets: 5e6, debts: 0, superBalance: 1e6 }));
   const broke = computeQuickScore({ age: 40, income: 60000, assets: 10000, debts: 90000, superBalance: 0 });
-  broke.pillars.forEach((p) => assert.ok(p.score >= 0 && p.score <= 100, p.key));
+  inRange(broke);
   assert.ok(broke.netWorth < 0);
+  assert.ok(broke.total < 35);
 });
 
 test('garbage input is sanitised, never NaN', () => {
@@ -93,13 +104,16 @@ test('score bands', () => {
 test('the browser runs the same file (no mirrored formula to drift)', () => {
   // lib/quick-score.js is served as-is to the /score page (routes/score.js).
   const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'quick-score.js'), 'utf8');
+  const formula = fs.readFileSync(path.join(__dirname, '..', 'lib', 'score-formula.js'), 'utf8');
   const win = {};
+  vm.runInNewContext(formula, { self: win });
   vm.runInNewContext(src, { self: win });
   assert.ok(win.HMQuickScore, 'quick-score.js must set self.HMQuickScore without module/require');
   const c = { age: 52, income: 180000, assets: 1400000, debts: 400000, superBalance: 610000 };
   assert.strictEqual(win.HMQuickScore.computeQuickScore(c).total, computeQuickScore(c).total);
   const page = fs.readFileSync(path.join(__dirname, '..', 'views', 'score.ejs'), 'utf8');
-  assert.ok(page.includes('/score/quick-score.js'), 'views/score.ejs must load /score/quick-score.js');
+  const at = ['/score/score-formula.js', '/score/quick-score.js'].map((f) => page.indexOf(f));
+  assert.ok(at[0] > 0 && at[1] > at[0], 'views/score.ejs must load the formula, then quick-score.js');
   assert.ok(!/function computeScore\(/.test(page), 'views/score.ejs must not carry its own copy of the formula');
 });
 
