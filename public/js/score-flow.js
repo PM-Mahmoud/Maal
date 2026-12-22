@@ -1,7 +1,7 @@
 'use strict';
 // Free HelloMaal Score: the four steps and the result (Figma page 03).
-// The maths comes from /score/quick-score.js (lib/quick-score.js), the same
-// file the server uses before it emails a score. ?kiosk=1 is the event-tablet
+// The maths comes from /score/score-formula.js and /score/quick-score.js, the
+// same files the server uses before it emails a score. ?kiosk=1 is the event-tablet
 // mode: it resets between people and never keeps one person's answers.
 (() => {
   const QS = window.HMQuickScore;
@@ -26,7 +26,7 @@
       { key: 'assets', label: 'Total assets', prefix: '$', hint: 'Home, investments, savings: everything you own.' },
     ] },
     { title: 'Debt', question: 'And what do you owe?', fields: [
-      { key: 'debts', label: 'Total debts', prefix: '$', hint: 'Mortgage, HECS, car, credit cards.' },
+      { key: 'debts', label: 'Total debts', prefix: '$', hint: 'Mortgage, car, credit cards. Leave out HECS-HELP.' },
     ] },
     { title: 'Super', question: 'What’s your current super balance?', fields: [
       { key: 'superBalance', label: 'Super balance', prefix: '$', hint: 'Combined across all your funds.' },
@@ -139,9 +139,15 @@
     const res = QS.computeQuickScore(inputs);
     const insight = (parts, down) => parts.map((p) => `<p><b>${esc(p.label)}</b>${esc(p.text)}</p>`).join('');
     const pillars = res.pillars.map((p) => {
-      const est = p.key === 'protection';
+      if (!p.included) {
+        return `<div class="sc-prow sc-prow--out">
+        <span class="sc-prow-name">${esc(p.label)}</span>
+        <span class="sc-prow-w">${p.weight}%</span>
+        <span class="sc-prow-out">Not included yet</span>
+      </div>`;
+      }
       return `<div class="sc-prow">
-        <span class="sc-prow-name">${esc(p.label)}${est ? ' *' : ''}</span>
+        <span class="sc-prow-name">${esc(p.label)}</span>
         <span class="sc-prow-w">${p.weight}%</span>
         <span class="sc-track" aria-hidden="true"><span data-w="${p.score}"${reduceMotion() ? ` style="width:${p.score}%"` : ''}></span></span>
         <span class="sc-prow-v pp-num"><span class="hs-sr-only">${esc(p.label)}: </span>${p.score}</span>
@@ -154,19 +160,19 @@
         ${ring(res.total)}
         <div class="sc-summary-copy">
           <p class="pp-eyebrow">Your result</p>
-          <h1 id="sc-res-title" class="pp-h1 pp-h1-sm">Your HelloMaal Score is in.</h1>
+          <h1 id="sc-res-title" class="pp-h1 pp-h1-sm">Your estimated HelloMaal Score is in.</h1>
           <span class="pp-badge">${esc(res.band)}</span>
-          <p>Based on what you told us, your net worth is <b class="pp-strong">${fmtAUD(res.netWorth)}</b>. Here’s what’s helping, what’s holding you back, and three things worth understanding next.</p>
+          <p>Based on what you told us, your net worth is <b class="pp-strong">${fmtAUD(res.netWorth)}</b>, super included. Here’s what’s helping, what’s holding you back, and three things worth understanding next.</p>
         </div>
       </div>
       <div class="sc-insights">
-        <div class="pp-card sc-insight"><div class="sc-insight-head">${ICON.check}What’s helping</div>${insight(res.helpingParts)}</div>
+        ${res.helpingParts.length ? `<div class="pp-card sc-insight"><div class="sc-insight-head">${ICON.check}What’s helping</div>${insight(res.helpingParts)}</div>` : ''}
         ${res.holdingBackParts.length ? `<div class="pp-card sc-insight sc-insight-down"><div class="sc-insight-head">${ICON.alert}What’s holding you back</div>${insight(res.holdingBackParts)}</div>` : ''}
       </div>
       <div class="pp-card sc-pillars">
-        <h2 class="pp-h3">Your five pillars</h2>
+        <h2 class="pp-h3">Your five parts</h2>
         ${pillars}
-        <p class="pp-small">* Estimated, because this quick calculator doesn’t ask about insurance or retirement planning yet.</p>
+        <p class="pp-small">This is an estimate from ${res.measured} of the 5 parts. We don’t ask about your cash, spending or cover here, so Liquidity and Risk protection are left out instead of guessed. Debt covered by what you own is treated like a home loan and judged on its repayments.</p>
       </div>
       <div class="pp-card sc-next">
         <h2 class="pp-h3">Your next 3 things to understand</h2>

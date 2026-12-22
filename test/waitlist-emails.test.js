@@ -38,7 +38,8 @@ test('only the invite has an unsubscribe link, in both parts', () => {
 
 test('the score email shows every part and the confirm link only when needed', () => {
   assert.match(mails.score.html, new RegExp(`Alex, your HelloMaal Score is ${report.total} out of 100`));
-  for (const p of report.pillars) assert.ok(mails.score.text.includes(`${p.label}`) && mails.score.text.includes(`: ${p.score}`));
+  for (const p of report.pillars) assert.ok(mails.score.text.includes(p.label) && mails.score.text.includes(p.included ? `: ${p.score}` : 'Not included yet'), p.label);
+  assert.doesNotMatch(mails.score.text + mails.score.html, /null|undefined/);
   assert.ok(mails.scoreJoining.html.includes(confirmUrl) && mails.scoreJoining.text.includes(confirmUrl));
   assert.ok(!mails.score.html.includes('/waitlist/confirm'));
   assert.match(mails.scoreListed.text, /already on the HelloMaal waitlist/);

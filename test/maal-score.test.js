@@ -10,8 +10,9 @@
 // field, this test catches it.
 
 const assert = require('assert');
-const { computeMaalScore } = require('../lib/maal-score');
+const { computeMaalScore, pointsFrom } = require('../lib/maal-score');
 const { summarizeAssets } = require('../db/assets');
+const { accountDetail } = require('../lib/score-inputs');
 
 let passed = 0;
 let failed = 0;
@@ -28,69 +29,91 @@ function test(name, fn) {
   }
 }
 
+const EMPTY_PARTS = { credit_card: false, bnpl: false, car_loan: false };
+// The least a member needs for a score: liquidity, debt and super.
+const MINIMUM = {
+  age: 40, annual_income: 120000, monthly_expenses: 4000, cash_savings: 12000, super_balance: 100000,
+  onboarding_data: { employment_status: 'full_time', financial_profile: { ...EMPTY_PARTS } },
+};
+const pillar = (r, key) => r.pillars.find((x) => x.key === key);
+
 // ─── computeMaalScore sanity checks ───
 console.log('\ncomputeMaalScore');
 
-test('null/empty profile returns hasData: false and a low-but-valid score', () => {
+test('no data gives no score and says what to add', () => {
   const r = computeMaalScore(null);
   assert.strictEqual(r.hasData, false);
-  assert.ok(r.score >= 0 && r.score <= 100);
+  assert.strictEqual(r.score, null);
+  assert.strictEqual(r.band, null);
+  assert.strictEqual(r.started, false);
   assert.strictEqual(r.pillars.length, 5);
+  assert.ok(r.pillars.every((p) => p.score === null && p.share === 0));
+  assert.deepStrictEqual(r.needs.map((n) => n.key), ['savings', 'debt', 'super', 'wealth', 'protection']);
+  assert.ok(r.needs.every((n) => n.add.length));
 });
 
-test('score is always between 0 and 100', () => {
-  const r = computeMaalScore({ annual_income: 95000, super_balance: 150000, investment_portfolio: 50000, property_value: 800000, hecs_balance: 15000, total_debt: 5000 });
-  assert.ok(r.score >= 0 && r.score <= 100, `score ${r.score} out of range`);
+test('finishing set-up or answering unrelated questions earns nothing', () => {
+  const r = computeMaalScore({ completed_onboarding: true, retirement_age: 67, has_private_health: true });
+  assert.strictEqual(r.score, null);
+  assert.strictEqual(computeMaalScore({ ...MINIMUM, completed_onboarding: true, retirement_age: 60, has_private_health: true }).score, computeMaalScore(MINIMUM).score);
+});
+
+test('a score needs liquidity, debt and one other part', () => {
+  const full = computeMaalScore(MINIMUM);
+  assert.strictEqual(full.hasData, true);
+  assert.strictEqual(full.measured, 4);
+  assert.strictEqual(full.total, 5);
+  assert.strictEqual(pillar(full, 'protection').score, null);
+  const noExpenses = computeMaalScore({ ...MINIMUM, monthly_expenses: 0 });
+  assert.strictEqual(noExpenses.score, null);
+  assert.strictEqual(noExpenses.started, true);
+  assert.ok(noExpenses.needs.some((n) => n.key === 'savings'));
+  assert.strictEqual(computeMaalScore({ ...MINIMUM, onboarding_data: {} }).score, null, 'debt must be confirmed, not assumed');
+});
+
+test('the shares of the parts that count add up to 1', () => {
+  const r = computeMaalScore(MINIMUM);
+  assert.ok(Math.abs(r.pillars.reduce((a, p) => a + p.share, 0) - 1) < 0.001);
 });
 
 test('every pillar exposes the rule, inputs, threshold, and outcome behind its score', () => {
-  const result = computeMaalScore({
-    annual_income: 120000,
-    monthly_expenses: 4000,
-    cash_savings: 12000,
-    total_debt: 60000,
-    hecs_balance: 20000,
-    super_balance: 100000,
-    age: 40,
-    insurance_cover: 'partial',
-  });
-
-  assert.strictEqual(result.methodology_version, 'maal-health-rules-v1');
+  const result = computeMaalScore(MINIMUM);
+  assert.strictEqual(result.methodology_version, 'maal-health-rules-v2');
   assert.strictEqual(result.rules.length, 5);
   const savings = result.rules.find((rule) => rule.key === 'savings');
-  assert.deepStrictEqual(savings.inputs, { cash_savings: 12000, monthly_expenses: 4000 });
+  assert.strictEqual(savings.inputs.cash_savings, 12000);
+  assert.strictEqual(savings.inputs.monthly_expenses, 4000);
   assert.strictEqual(savings.observed.value, 3);
   assert.deepStrictEqual(savings.target, { operator: '>=', value: 6, unit: 'months' });
+  assert.strictEqual(pillar(result, 'savings').score, 80);
   assert.strictEqual(savings.status, 'attention');
   assert.match(savings.explanation, /3 months/);
   assert.ok(result.rules.every((rule) => rule.formula && rule.pillar_weight > 0));
 });
 
-test('rules identify missing inputs instead of presenting fallback assumptions as user facts', () => {
+test('rules identify missing inputs and never fill them in', () => {
   const result = computeMaalScore({ cash_savings: 5000 });
   const savings = result.rules.find((rule) => rule.key === 'savings');
-  const superRule = result.rules.find((rule) => rule.key === 'super');
   assert.strictEqual(savings.status, 'needs_data');
   assert.strictEqual(savings.inputs.monthly_expenses, null);
-  assert.strictEqual(savings.assumptions.monthly_expenses, 3500);
-  assert.strictEqual(superRule.status, 'needs_data');
-  assert.strictEqual(result.rules.find((rule) => rule.key === 'debt').status, 'needs_data');
+  for (const key of ['super', 'debt', 'wealth', 'protection']) assert.strictEqual(result.rules.find((rule) => rule.key === key).status, 'needs_data');
 });
 
 test('higher assets with the same income never produce a lower score', () => {
-  const base = { annual_income: 95000, super_balance: 50000, investment_portfolio: 10000, property_value: 0, hecs_balance: 0, total_debt: 0 };
-  const richer = { ...base, super_balance: 300000, investment_portfolio: 200000 };
-  const rBase = computeMaalScore(base);
-  const rRicher = computeMaalScore(richer);
-  assert.ok(rRicher.score >= rBase.score, `richer profile (${rRicher.score}) scored below base (${rBase.score})`);
+  const richer = { ...MINIMUM, super_balance: 300000, investment_portfolio: 200000 };
+  assert.ok(computeMaalScore(richer).score >= computeMaalScore(MINIMUM).score);
 });
 
 test('more debt at the same income never produces a higher score', () => {
-  const base = { annual_income: 95000, super_balance: 50000, investment_portfolio: 20000, total_debt: 0 };
-  const indebted = { ...base, total_debt: 80000 };
-  const rBase = computeMaalScore(base);
-  const rIndebted = computeMaalScore(indebted);
-  assert.ok(rIndebted.score <= rBase.score, `indebted profile (${rIndebted.score}) scored above base (${rBase.score})`);
+  const r = computeMaalScore({ ...MINIMUM, total_debt: 80000 });
+  assert.ok(r.score < computeMaalScore(MINIMUM).score);
+});
+
+test('pointsFrom shows what a real change is worth', () => {
+  const cash = pointsFrom(MINIMUM, { cash: 24000 });
+  assert.strictEqual(cash, computeMaalScore({ ...MINIMUM, cash_savings: 24000 }).score - computeMaalScore(MINIMUM).score);
+  assert.ok(cash > 0);
+  assert.strictEqual(pointsFrom({}, { cash: 24000 }), null);
 });
 
 // ─── parity: flat profile vs. asset-summary-derived profile ───
@@ -172,33 +195,21 @@ test('parity holds with multiple rows per type too (e.g. two properties, two deb
 
 // ─── The score must respond to what the user actually enters ─────────────────
 // Regression origin: users reported that editing their profile never moved the
-// score. Three inputs were being ignored entirely — cash_savings and
-// monthly_expenses were never read, and income lived in a table the score's
-// merge didn't consult.
+// score, because some inputs were never read.
 console.log('\nprofile inputs actually move the score');
 
 const { mergeAssetSummaryIntoProfile } = require('../db/assets');
 
-test('entering real cash on hand raises the savings pillar', () => {
-  const base = { annual_income: 120000, monthly_expenses: 4000 };
-  const withCash = { ...base, cash_savings: 48000 }; // 12 months of buffer
-  const pillar = (r) => r.pillars.find((x) => x.key === 'savings').score;
-  assert.ok(pillar(computeMaalScore(withCash)) > pillar(computeMaalScore(base)),
-    'cash on hand must improve the savings buffer pillar');
-});
-
-test('stated monthly expenses are used instead of the income heuristic', () => {
-  const lean = { annual_income: 120000, cash_savings: 30000, monthly_expenses: 2000 };
-  const heavy = { annual_income: 120000, cash_savings: 30000, monthly_expenses: 9000 };
-  const pillar = (r) => r.pillars.find((x) => x.key === 'savings').score;
-  assert.ok(pillar(computeMaalScore(lean)) > pillar(computeMaalScore(heavy)),
-    'the same cash must last longer, and score higher, at a lower burn rate');
+test('more cash, or lower expenses, raises liquidity', () => {
+  const liquidity = (over) => pillar(computeMaalScore({ ...MINIMUM, ...over }), 'savings').score;
+  assert.ok(liquidity({ cash_savings: 20000 }) > liquidity({}));
+  assert.ok(liquidity({ monthly_expenses: 9000 }) < liquidity({}));
 });
 
 test('income recorded only in the incomes table reaches the score', () => {
-  // A React-onboarded user: income lives in `incomes`, not the flat column.
-  const summary = summarizeAssets({ incomes: [{ annual_amount: '150000' }] });
-  const merged = mergeAssetSummaryIntoProfile({}, summary);
+  const merged = mergeAssetSummaryIntoProfile({ ...MINIMUM, annual_income: 0 }, summarizeAssets({
+    incomes: [{ annual_amount: '150000' }], cashAccounts: [{ balance: '12000' }], superAccounts: [{ balance: '100000' }],
+  }));
   assert.strictEqual(merged.annual_income, 150000, 'income must be merged, not dropped');
   assert.strictEqual(computeMaalScore(merged).hasData, true);
 });
@@ -208,23 +219,25 @@ test('flat annual_income still wins when no income rows exist (no regression)', 
   assert.strictEqual(merged.annual_income, 90000);
 });
 
-test('age comes from the chosen age band, not the legacy years_in_practice proxy', () => {
-  // Same finances, different ages: a 60-year-old with this super balance is
-  // behind the benchmark, a 27-year-old is comfortably ahead of it.
-  const money = { annual_income: 120000, super_balance: 90000, cash_savings: 20000 };
-  const young = computeMaalScore({ ...money, onboarding_data: { age_band: 'under-30' } });
-  const older = computeMaalScore({ ...money, onboarding_data: { age_band: '60+' } });
-  const superPillar = (r) => r.pillars.find((x) => x.key === 'super').score;
-  assert.ok(superPillar(young) > superPillar(older),
-    'the same balance must score better for a younger saver');
+test('the same home loan scores the same on the property or added as a debt', () => {
+  const summary = (properties, debts) => {
+    const rows = { properties, debts, cashAccounts: [{ balance: '12000' }], superAccounts: [{ balance: '100000' }] };
+    // db/assets.js adds score_detail when it reads the rows.
+    return { ...mergeAssetSummaryIntoProfile(MINIMUM, summarizeAssets(rows)), score_detail: accountDetail(rows) };
+  };
+  const onProperty = computeMaalScore(summary([{ value: '800000', mortgage_balance: '400000' }], []));
+  const asDebt = computeMaalScore(summary([{ value: '800000', mortgage_balance: '0' }], [{ kind: 'mortgage', balance: '400000' }]));
+  assert.ok(pillar(onProperty, 'debt').score > 0);
+  assert.strictEqual(asDebt.score, onProperty.score);
+  assert.deepStrictEqual(asDebt.pillars.map((p) => p.score), onProperty.pillars.map((p) => p.score));
 });
 
-test('a numeric age on the normalised profile is honoured too', () => {
-  const money = { annual_income: 120000, super_balance: 90000 };
-  assert.notStrictEqual(
-    computeMaalScore({ ...money, age: 27 }).score,
-    computeMaalScore({ ...money, age: 62 }).score,
-  );
+test('age comes from the date of birth or the chosen age band, and is never guessed', () => {
+  const at = (over) => computeMaalScore({ ...MINIMUM, age: undefined, super_balance: 60000, ...over });
+  const fp = MINIMUM.onboarding_data;
+  assert.ok(pillar(at({ onboarding_data: { ...fp, age_band: 'under-30' } }), 'super').score > pillar(at({ onboarding_data: { ...fp, age_band: '60+' } }), 'super').score);
+  assert.ok(pillar(at({ age: 27 }), 'super').score > pillar(at({ age: 62 }), 'super').score);
+  assert.strictEqual(pillar(at({ years_in_practice: 8 }), 'super').score, null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

@@ -24,6 +24,8 @@ this file is the short view agents read before they start.
 - HEL-352: unsubscribe link for waitlist emails, and the confirm, score and invite emails on the shared template. Live 22 Dec 2026 (#447)
 - HEL-356: admin page to preview, test and send the update, reminder and opening emails to the whole waitlist. PR awaiting Mahmoud; its migration needs his review
 
+- New HelloMaal Score: one formula everywhere, missing details left out, points only for real changes (docs/score-method.md). PR awaiting Mahmoud
+
 ## Blocked
 
 _none_

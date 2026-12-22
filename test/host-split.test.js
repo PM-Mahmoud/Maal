@@ -35,7 +35,7 @@ test('MARKETING_HOST defaults to APP_HOST without its first label', () => {
 
 test('paths are sorted into public, app and shared', () => {
   for (const p of ['/', '/pricing', '/terms', '/api/waitlist', '/api/waitlist/status', '/waitlist/confirm', '/robots.txt',
-    '/llms.txt', '/score', '/score/calculate', '/score/quick-score.js', '/guides/net-worth-australia']) {
+    '/llms.txt', '/score', '/score/calculate', '/score/quick-score.js', '/score/score-formula.js', '/guides/net-worth-australia']) {
     assert.equal(classifyPath(p), 'marketing', p);
   }
   for (const p of ['/app', '/app/home', '/login', '/signup', '/auth/google/callback', '/api/v1/me', '/billing/checkout', '/scores', '/guides', '/r/abc', '/admin', '/subscribe', '/welcome']) {

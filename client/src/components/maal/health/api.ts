@@ -7,19 +7,29 @@ import type { MaalPillar } from "@/lib/maalScore";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 
 export type CheckState = "on_track" | "to_complete" | "attention" | "not_applicable";
-export type PartCheck = { key: string; title: string; state: CheckState; body: string };
-export type Part = { key: string; label: string; score: number; weight: number; lift: number | null; summary: string; checks: PartCheck[] };
+/** `add_at` names the Settings section that holds what is missing ("profile" is the Profile tab). */
+export type PartCheck = { key: string; title: string; state: CheckState; body: string; add_at?: string };
+/** `score` is null when the part can't be measured yet; it is then left out of the score. */
+export type Part = { key: string; label: string; score: number | null; weight: number; lift: number | null; summary: string; checks: PartCheck[] };
 
 export type HealthData = {
   updated_at: string;
   score: {
-    score: number; band: string; hasData: boolean; pillars: MaalPillar[]; methodology_version: string;
+    score: number | null; band: string | null; hasData: boolean; pillars: MaalPillar[]; methodology_version: string;
     history: Array<{ value: number; at: string }>;
-    change: { delta: number; since: string } | null;
+    change: { delta: number; since: string; why?: { key: string; label: string; added: boolean; removed: boolean; delta: number | null } | null } | null;
+    measured: number; total: number;
+    /** Held at 64 while under two weeks of expenses are within reach. */
+    capped: boolean;
+    /** Something is recorded, even if there isn't enough for a score. */
+    started: boolean;
+    needs: Array<{ key: string; label: string; add: string[] }>;
+    /** The last score from the earlier formula, for 60 days after the change. */
+    previous: { score: number; at: string } | null;
   };
   parts: Part[];
   steps: RecommendationAction[];
-  profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null };
+  profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null; expenses: number | null; expenses_source: "transactions" | "stated" | "budget" | null };
   smart_score: { status: "coming_soon" };
 };
 

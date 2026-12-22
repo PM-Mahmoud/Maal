@@ -9,8 +9,9 @@ import { handleUnauthenticated } from "@/integrations/api";
 export type MaalPillar = {
   key: string;
   label: string;
-  score: number; // 0–100
+  score: number | null; // 0–100, or null when there isn't enough data for this part
   weight: number;
+  lift: number | null; // points the score would gain with this part at 100
   note: string;
 };
 
@@ -22,19 +23,22 @@ export type FinancialHealthRule = {
   assumptions: Record<string, string | number | null>;
   formula: string;
   observed: { value: number | null; unit: string };
-  target: { operator: string; value: number; unit: string };
+  target: { operator: string; value: number | null; unit: string };
   status: "healthy" | "attention" | "needs_data";
   explanation: string;
   warnings?: string[];
 };
 
 export type MaalScore = {
-  score: number; // 0–100 composite
-  band: string; // Excellent | Strong | Fair | …
+  score: number; // 0–100; only meaningful when hasData is true
+  band: string; // Excellent | Strong | Steady | Stretched | At Risk
   pillars: MaalPillar[];
   rules: FinancialHealthRule[];
   methodologyVersion: string;
-  hasData: boolean;
+  hasData: boolean; // liquidity, debt and one other part can be measured
+  measured: number; // parts included, out of `total`
+  total: number;
+  capped: boolean; // held at 64 while under two weeks of expenses are within reach
   history: Array<{ value: number; at: string }>; // oldest-first
 };
 
@@ -52,6 +56,9 @@ export async function fetchMaalScore(): Promise<MaalScore> {
       rules: Array.isArray(j.rules) ? j.rules : [],
       methodologyVersion: typeof j.methodology_version === "string" ? j.methodology_version : "",
       hasData: !!j.hasData,
+      measured: Number(j.measured) || 0,
+      total: Number(j.total) || 5,
+      capped: !!j.capped,
       history: Array.isArray(j.history) ? j.history : [],
     };
   } catch (error) {

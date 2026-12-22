@@ -21,32 +21,55 @@ const DISMISS_REASONS = new Set(['not_applicable', 'dismissed']);
 const CONTEXT_MAX = 500;
 
 /**
- * The profile the score reads: user_profiles merged with the asset tables,
- * plus the age from a saved date of birth (Settings → Profile), which the
- * raw row doesn't carry.
+ * The profile the score reads: user_profiles merged with the asset tables, the
+ * age from a saved date of birth (Settings → Profile), and what the score
+ * needs from transactions, budgets, history and the will builder. Every
+ * surface that shows the score uses this, so they always agree.
  */
-async function effectiveProfile(userId) {
+async function effectiveProfile(userId, today = new Date()) {
   const { getProfileByUserId } = require('../db/profiles');
   const assetsDb = require('../db/assets');
   const { ageFromDob } = require('../lib/profile-details');
-  const [row, summary] = await Promise.all([getProfileByUserId(userId), assetsDb.getAssetSummary(userId)]);
+  const { spendingFacts, chooseExpenses, profileFacts, yearGrowth } = require('../lib/score-inputs');
+  const { netWorthOf } = require('../lib/score-formula');
+  // An extra source that can't be read is left out of the score, never guessed.
+  const optional = (label, promise) => promise.catch((e) => { console.error(`score ${label}:`, safeError(e)); return null; });
+  const [row, summary, transactions, budgets, year, will] = await Promise.all([
+    getProfileByUserId(userId),
+    assetsDb.getAssetSummary(userId),
+    optional('transactions', require('../db/transactions').getCashFlowTransactions(userId, 90)),
+    optional('budgets', require('../db/budgets').listBudgets(userId)),
+    optional('history', require('../db/account-snapshots').yearOnYearNetWorth(userId)),
+    optional('will', require('../db/estate-will').getWill(userId)),
+  ]);
   const merged = assetsDb.mergeAssetSummaryIntoProfile(row || {}, summary);
   const od = merged.onboarding_data && typeof merged.onboarding_data === 'object' ? merged.onboarding_data : {};
   const age = ageFromDob(od.date_of_birth);
-  return { row: row || {}, effective: age != null && !(Number(merged.age) > 0) ? { ...merged, age } : merged };
+  const spending = spendingFacts(transactions, { today, income: merged.annual_income });
+  const { expenses, source } = chooseExpenses({ spending, stated: merged.monthly_expenses, budgets });
+  const effective = {
+    ...merged,
+    ...(age != null && !(Number(merged.age) > 0) ? { age } : {}),
+    score_inputs: {
+      expenses, expensesSource: source, spendShare: spending.share,
+      netWorthGrowth: yearGrowth(year, netWorthOf(profileFacts(merged))),
+      // A will only counts once it's signed; null when none was made here.
+      willSigned: will ? will.status === 'signed' : null,
+    },
+  };
+  return { row: row || {}, effective, will };
 }
 
 async function defaultContext(userId, today) {
   const { computeMaalScore } = require('../lib/maal-score');
   const au = require('../lib/au-constants');
-  const [{ row, effective }, risk, investments, will] = await Promise.all([
-    effectiveProfile(userId),
+  const [{ row, effective, will }, risk, investments] = await Promise.all([
+    effectiveProfile(userId, today),
     require('../db/risk-profile').getRiskProfile(userId).then((r) => require('../lib/risk-profile').toClient(r && r.riskProfile)).catch(() => null),
     require('../db/assets').listInvestments(userId).catch(() => []),
-    require('../db/estate-will').getWill(userId).catch(() => null),
   ]);
   return {
-    row, profile: effective, score: computeMaalScore(effective), risk, investments, will,
+    row, profile: effective, score: computeMaalScore(effective, { today }), risk, investments, will,
     constants: au.getConstants(today), hecsRepayment: au.computeHecsRepayment, today,
   };
 }
@@ -57,7 +80,8 @@ const defaultDeps = {
   history: async (userId, score) => {
     const snaps = require('../db/score-snapshots');
     if (score.hasData) await snaps.recordScoreSnapshot(userId, score).catch((e) => console.error('financial-health snapshot:', safeError(e)));
-    return snaps.shapeScoreSnapshotHistory(await snaps.getScoreSnapshots(userId, 366));
+    const rows = await snaps.getScoreSnapshots(userId, 366);
+    return { history: snaps.shapeScoreSnapshotHistory(rows), previous: snaps.previousMethodScore(rows) };
   },
 };
 
@@ -110,16 +134,16 @@ function createFinancialHealthService(deps = {}) {
       const o = row && outcomeFor(row, ctx.score.rules, at);
       if (o) outcomes[key] = o;
     }
-    await db.syncSteps(userId, built.steps, built.resolved, at, outcomes);
+    await db.syncSteps(userId, built.steps, built.resolved, at, outcomes, built.cleared);
     return (await db.listRecommendations(userId)).map(shapeStep);
   }
 
   async function overview(userId) {
     const today = now();
     const ctx = await d.context(userId, today);
-    const [list, history] = await Promise.all([
+    const [list, { history, previous }] = await Promise.all([
       sync(userId, ctx),
-      d.history(userId, ctx.score).catch((e) => { console.error('financial-health history:', safeError(e)); return []; }),
+      d.history(userId, ctx.score).catch((e) => { console.error('financial-health history:', safeError(e)); return { history: [], previous: null }; }),
     ]);
     const fpLib = require('../lib/financial-profile');
     const model = fpLib.readModel(ctx.row, { riskDone: !!(ctx.risk && ctx.risk.profile), riskLabel: ctx.risk ? ctx.risk.label : null });
@@ -130,7 +154,8 @@ function createFinancialHealthService(deps = {}) {
       score: {
         score: ctx.score.score, band: ctx.score.band, hasData: !!ctx.score.hasData, pillars: ctx.score.pillars,
         methodology_version: ctx.score.methodology_version, history,
-        change: steps.scoreDelta(history, ctx.score.score, today),
+        measured: ctx.score.measured, total: ctx.score.total, capped: ctx.score.capped, needs: ctx.score.needs, started: ctx.score.started, previous,
+        change: steps.scoreDelta(history, ctx.score.score, today, 31, ctx.score.pillars),
       },
       parts: steps.buildParts(ctx),
       steps: list,
@@ -140,6 +165,8 @@ function createFinancialHealthService(deps = {}) {
         partner: details.partner ? details.partner.name : null,
         suburb: details.address && details.address.suburb ? `${details.address.suburb}${details.address.state ? ' ' + details.address.state : ''}` : null,
         retirement_age: Number(ctx.row.retirement_age) || null,
+        expenses: (ctx.profile.score_inputs && ctx.profile.score_inputs.expenses) || Number(ctx.profile.monthly_expenses) || null,
+        expenses_source: (ctx.profile.score_inputs && ctx.profile.score_inputs.expensesSource) || null,
       },
       // Smart Score: not built yet (sandbox integration pending). The page
       // shows it as Coming soon; it never names its provider.

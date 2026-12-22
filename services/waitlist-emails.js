@@ -32,11 +32,11 @@ function confirmEmail({ confirmUrl }) {
 function scoreEmail({ name, report, waitlisted, confirmUrl }) {
   const first = firstName(name);
   const heading = `${first ? `${first}, your` : 'Your'} HelloMaal Score is ${report.total} out of 100`;
-  const body = `That puts you in the “${report.band}” band. It’s a quick estimate from the answers you gave.`;
-  const partName = (p) => `${p.label}${p.key === 'protection' ? ' (estimate)' : ''}`;
+  const body = `That puts you in the “${report.band}” band. It’s an estimate from five answers, which cover ${report.measured} of the 5 parts. The others are left out instead of guessed.`;
+  const partScore = (p) => (p.included ? p.score : 'Not included yet');
   const parts = report.pillars.map((p, i) => `<tr>
-              <td class="hm-ink hm-line" style="padding:10px 16px;font-family:${SANS};font-size:15px;line-height:20px;color:${BRAND.ink};${i ? `border-top:1px solid ${BRAND.line};` : ''}">${esc(partName(p))}</td>
-              <td class="hm-ink hm-line" align="right" style="padding:10px 16px;font-family:${SANS};font-size:15px;line-height:20px;font-weight:600;color:${BRAND.ink};${i ? `border-top:1px solid ${BRAND.line};` : ''}">${esc(p.score)}</td></tr>`).join('');
+              <td class="hm-ink hm-line" style="padding:10px 16px;font-family:${SANS};font-size:15px;line-height:20px;color:${BRAND.ink};${i ? `border-top:1px solid ${BRAND.line};` : ''}">${esc(p.label)}</td>
+              <td class="hm-ink hm-line" align="right" style="padding:10px 16px;font-family:${SANS};font-size:15px;line-height:20px;font-weight:600;color:${BRAND.ink};${i ? `border-top:1px solid ${BRAND.line};` : ''}">${esc(partScore(p))}</td></tr>`).join('');
   const sections = [
     ['What’s helping', 'ul', report.helping],
     ['What’s holding you back', 'ul', report.holdingBack],
@@ -56,7 +56,7 @@ function scoreEmail({ name, report, waitlisted, confirmUrl }) {
     }),
     text: textVersion([
       `${heading}.`, body, '',
-      ...report.pillars.map((p) => `${partName(p)}: ${p.score}`),
+      ...report.pillars.map((p) => `${p.label}: ${partScore(p)}`),
       ...sections.flatMap(([title, tag, items]) => ['', `${title}:`, ...items.map((t, i) => (tag === 'ol' ? `${i + 1}. ${t}` : `- ${t}`))]),
       ...(waitlistNote ? ['', confirmUrl ? waitlistNote.replace('the button above', 'this link') : waitlistNote, confirmUrl] : []),
       '', ASKED,

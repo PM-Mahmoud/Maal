@@ -88,13 +88,13 @@ const WIDGET_SOURCES = {
     cite: 'Your HelloMaal Score',
     compute(ctx) {
       const maal = ctx.maal || {};
-      const pillars = (maal.pillars || []).map((p) => ({ Pillar: p.label, Score: p.score + '/100' }));
+      const pillars = (maal.pillars || []).map((p) => ({ Pillar: p.label, Score: p.score == null ? 'Not included yet' : p.score + '/100' }));
       return {
         type: 'table',
         data: {
           columns: ['Pillar', 'Score'],
           rows: pillars,
-          caption: maal.hasData ? 'Overall ' + maal.score + '/100 (' + maal.band + ')' : undefined,
+          caption: maal.hasData ? 'Overall ' + maal.score + '/100 (' + maal.band + ')' + (maal.measured < maal.total ? ', from ' + maal.measured + ' of ' + maal.total + ' parts' : '') : undefined,
         },
       };
     },

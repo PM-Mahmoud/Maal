@@ -6,7 +6,7 @@
 </head>
 <%# Free HelloMaal Score (Figma page 03: intro 26:50, steps 26:89–26:227, result 27:148; mobile 27:269–27:356).
     The intro is server-rendered; public/js/score-flow.js runs the four steps and the result with the
-    shared formula from /score/quick-score.js. ?kiosk=1 is the event-tablet mode (no site chrome). %>
+    shared formula from /score/score-formula.js and /score/quick-score.js. ?kiosk=1 is the event-tablet mode (no site chrome). %>
 <body class="hm-site<%= locals.kiosk ? ' sc-kiosk' : '' %>" data-kiosk="<%= locals.kiosk ? '1' : '0' %>">
   <% if (locals.kiosk) { %>
     <div class="sc-kiosk-brand"><%- include('partials/v2-logo', { height: 32 }) %><span class="pp-small">Free HelloMaal Score · 2 minutes</span></div>
@@ -33,15 +33,15 @@
       <section class="sc-how" aria-labelledby="sc-how-title">
         <div class="pp-inner">
           <p class="pp-eyebrow">How your score works</p>
-          <h2 id="sc-how-title" class="pp-h2">Five pillars, one number.</h2>
-          <p class="pp-lead">Each pillar scores 0–100. Your HelloMaal Score is the weighted sum, so you can always see what’s driving it.</p>
+          <h2 id="sc-how-title" class="pp-h2">Five parts, one number.</h2>
+          <p class="pp-lead">Each part scores 0–100. Your HelloMaal Score is their weighted average, so you can always see what’s driving it.</p>
           <div class="pp-grid3">
             <% [
-              ['wallet', '25%', 'Savings buffer', 'How many months of expenses your liquid savings and investments would cover. Six or more months scores full marks.'],
-              ['scale', '25%', 'Debt health', 'Your debt relative to income. HECS-HELP is weighted lightly, since it’s income-contingent and indexed rather than commercial debt.'],
-              ['sunrise', '20%', 'Super adequacy', 'Your projected super balance at retirement, measured against the ASFA comfortable standard for your age.'],
-              ['trending-up', '15%', 'Wealth trajectory', 'Your net worth as a multiple of income, benchmarked against people your age.'],
-              ['shield-check', '15%', 'Protection', 'Insurance cover, private health cover, and whether you have a retirement plan in place.'],
+              ['wallet', '30%', 'Liquidity', 'How many months of expenses you could cover, and how much of what comes in gets spent. Six or more months in cash scores full marks for the first.'],
+              ['scale', '20%', 'Debt-to-income', 'What you owe and repay compared with what you earn. A home loan counts through its repayments, not its size, and HECS-HELP is left out.'],
+              ['sunrise', '20%', 'Super adequacy', 'Where your super is heading by 67, measured against the ASFA comfortable standard in today’s dollars.'],
+              ['trending-up', '15%', 'Wealth accumulation', 'Your net worth compared with other Australians your age, using Bureau of Statistics figures, and whether it’s growing.'],
+              ['shield-check', '15%', 'Risk protection', 'Income protection, life or disability cover when someone relies on you, a signed will and an enduring power of attorney.'],
             ].forEach(([icon, weight, name, body]) => { %>
             <div class="pp-card sc-pillar">
               <div class="pp-card-top"><span class="pp-tile"><%- include('partials/hm-icon', { name: icon, size: 24 }) %></span><span class="pp-num"><%= weight %></span></div>
@@ -56,7 +56,7 @@
             <div class="sc-band"><span><%= range %></span><span><%= band %></span></div>
             <% }) %>
           </div>
-          <p class="pp-small">The free score is a quick estimate from five answers. Inside HelloMaal, your score uses your real accounts, spending, super and cover.</p>
+          <p class="pp-small">The free score is an estimate from five answers. They cover three of the five parts: debt, super and wealth. Inside HelloMaal, your accounts and answers add liquidity and protection. If we don’t have a figure, we leave that part out rather than guess.</p>
         </div>
       </section>
 
@@ -104,6 +104,7 @@
   <footer class="sc-kiosk-foot"><p>HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p></footer>
   <% } %>
 
+  <script src="/score/score-formula.js" nonce="<%= locals.cspNonce || '' %>"></script>
   <script src="/score/quick-score.js" nonce="<%= locals.cspNonce || '' %>"></script>
   <script src="/js/score-flow.js" nonce="<%= locals.cspNonce || '' %>"></script>
 </body>
