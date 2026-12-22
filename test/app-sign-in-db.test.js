@@ -101,22 +101,26 @@ test('iPhone app log-ins in PostgreSQL', {
     assert.equal(await issue(1, { sessionId: 'browser-2' }), false);
 
     // A code being issued while the change is sweeping: the sweep waits for the
-    // session row, so it finds the code and removes it.
-    await db.removeAll(1);
+    // session row issueCode holds, so it finds the code and removes it. Holding
+    // the member's code row in another connection stalls issueCode part-way.
+    await issue(1);
     let swept = false;
+    let issuing;
     let sweep;
     const busy = await pool.connect();
     try {
       await busy.query('BEGIN');
-      await busy.query("SELECT 1 FROM session WHERE sid = 'browser-1' FOR SHARE");
+      await busy.query('SELECT 1 FROM app_sign_in_codes WHERE user_id = 1 FOR UPDATE');
+      issuing = issue(1);
+      await new Promise((r) => setTimeout(r, 150));
       sweep = require('../db/sessions').destroyUserSessions(1).then(() => { swept = true; return db.removeAll(1); });
       await new Promise((r) => setTimeout(r, 150));
       assert.equal(swept, false, 'the sweep waits');
-      await busy.query("INSERT INTO app_sign_in_codes VALUES (1, 'code', 'c', 0, false, NOW() + INTERVAL '1 minute')");
       await busy.query('COMMIT');
     } finally {
       busy.release(true);
     }
+    assert.equal(await issuing, true);
     await sweep;
     assert.equal(await redeem(), null);
     assert.equal(await issue(1), false, 'the browser was signed out');
