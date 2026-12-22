@@ -14,7 +14,7 @@ const EXAMPLES = ["I’m saving for a home deposit", "Explain terms simply", "I 
 /**
  * Personalise your answers (Figma 380:6494): custom instructions applied to
  * every answer, and what HelloMaal AI remembers from chats (edit, forget).
- * A full-screen page reached from Settings → Financial profile.
+ * A full-screen page reached from Financial health → Financial profile.
  */
 export function PersonalisePage() {
   const [state, setState] = useState<"loading" | "failed" | "ready">("loading");
@@ -62,7 +62,7 @@ export function PersonalisePage() {
   return (
     <div className="mh ai ai-pz">
       <header className="ai-pz-top">
-        <Link to="/app/settings/financial-profile" className="ai-pz-back"><ChevronLeft aria-hidden />Back to Financial profile</Link>
+        <Link to="/app/financial-health" search={{ view: "profile" }} className="ai-pz-back"><ChevronLeft aria-hidden />Back to Financial profile</Link>
         <Link to="/app" className="ai-pz-logo" aria-label="HelloMaal home"><MaalLogo height={28} /></Link>
         <span />
       </header>

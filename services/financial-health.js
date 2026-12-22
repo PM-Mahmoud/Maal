@@ -46,12 +46,12 @@ async function effectiveProfile(userId, today = new Date()) {
   const od = merged.onboarding_data && typeof merged.onboarding_data === 'object' ? merged.onboarding_data : {};
   const age = ageFromDob(od.date_of_birth);
   const spending = spendingFacts(transactions, { today, income: merged.annual_income });
-  const { expenses, source } = chooseExpenses({ spending, stated: merged.monthly_expenses, budgets });
+  const { expenses, source, partial } = chooseExpenses({ spending, stated: merged.monthly_expenses, budgets });
   const effective = {
     ...merged,
     ...(age != null && !(Number(merged.age) > 0) ? { age } : {}),
     score_inputs: {
-      expenses, expensesSource: source, spendShare: spending.share,
+      expenses, expensesSource: source, expensesPartial: !!partial, spendShare: spending.share,
       netWorthGrowth: yearGrowth(year, netWorthOf(profileFacts(merged))),
       // A will only counts once it's signed; null when none was made here.
       willSigned: will ? will.status === 'signed' : null,
@@ -146,7 +146,7 @@ function createFinancialHealthService(deps = {}) {
       d.history(userId, ctx.score).catch((e) => { console.error('financial-health history:', safeError(e)); return { history: [], previous: null }; }),
     ]);
     const fpLib = require('../lib/financial-profile');
-    const model = fpLib.readModel(ctx.row, { riskDone: !!(ctx.risk && ctx.risk.profile), riskLabel: ctx.risk ? ctx.risk.label : null });
+    const model = fpLib.readModel(ctx.row, { riskDone: !!(ctx.risk && ctx.risk.profile), riskLabel: ctx.risk ? ctx.risk.label : null, effective: ctx.profile, will: ctx.will });
     const od = ctx.row.onboarding_data && typeof ctx.row.onboarding_data === 'object' ? ctx.row.onboarding_data : {};
     const details = require('../lib/profile-details').detailsFromOnboardingData(od);
     return {
@@ -159,6 +159,7 @@ function createFinancialHealthService(deps = {}) {
       },
       parts: steps.buildParts(ctx),
       steps: list,
+      details: model,
       profile: {
         completed: model.completedCount, total: model.total,
         missing: model.sections.filter((s) => !model.done[s]),

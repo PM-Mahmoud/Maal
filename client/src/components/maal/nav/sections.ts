@@ -205,5 +205,4 @@ export const SETTINGS_TABS = [
   { to: "/app/settings/refer", label: "Refer friends" },
   { to: "/app/settings/security", label: "Privacy & Security" },
   { to: "/app/settings/membership", label: "Membership" },
-  { to: "/app/settings/financial-profile", label: "Financial profile" },
 ] as const;

@@ -25,7 +25,7 @@ export function ChatList({ activeId, onNew, onOpen, onDeleted }: {
           <button type="button" className="ai-row ai-row--link" onClick={onNew}>
             <Plus aria-hidden /><span>New chat</span><ChevronRight aria-hidden className="ai-row-end" />
           </button>
-          <Link to="/app/settings/financial-profile" className="ai-row ai-row--link">
+          <Link to="/app/financial-health" search={{ view: "profile" }} className="ai-row ai-row--link">
             <ScanFace aria-hidden /><span>Financial profile</span><ChevronRight aria-hidden className="ai-row-end" />
           </Link>
         </div>

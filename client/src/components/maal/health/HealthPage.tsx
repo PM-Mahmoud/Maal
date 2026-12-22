@@ -1,6 +1,6 @@
 // Financial health (/app/financial-health, Figma page 26 "Financial health"):
 // overview 333:4557 (HelloMaal Score, Smart Score, Action plan, Financial
-// profile), Score factors 334:5357 (?part=), all steps 325:31 with tabs
+// profile, whose details are edited here: ?view=profile, ?edit=<section|all>), Score factors 334:5357 (?part=), all steps 325:31 with tabs
 // (?view=steps&tab=), step panel 328:711 (?step=), How the score works
 // 337:5662, locked 339:6591, Smart Score states 339:8735; mobile frames
 // 554:72633 and 583:224660… (same components, one column).
@@ -20,12 +20,18 @@ import "@/components/maal/home/home.css";
 import "@/components/maal/home/home-page.css";
 import "./health.css";
 import {
-  SECTION_LABELS, doneSteps, historyPoints, openSteps, shortDate, updatedLabel, useHealth, type HealthData, type Part, type PartCheck,
+  doneSteps, historyPoints, openSteps, shortDate, updatedLabel, useHealth, type HealthData, type Part, type PartCheck,
 } from "./api";
+import type { SectionKey } from "@/components/maal/settings/api";
+import { DetailsDrawer } from "./details/DetailsDrawer";
+import { DetailsFlow, questions } from "./details/DetailsFlow";
+import { DetailsSection } from "./details/DetailsSection";
 import { askAboutStep, StepPanel, useStepActions, type StepActions } from "./StepPanel";
 import { FH_TOASTER, FhDialog, HealthToaster, PART_ICONS, SegBar, StepCard, maskMoney } from "./ui";
 
-export type HealthView = "overview" | "steps";
+export type HealthView = "overview" | "steps" | "profile";
+/** One section's edit panel, or "all" for the guided flow. */
+export type EditTarget = SectionKey | "all";
 export type StepTab = "todo" | "progress" | "done" | "dismissed";
 const TABS: { key: StepTab; label: string }[] = [
   { key: "todo", label: "To do" }, { key: "progress", label: "In progress" }, { key: "done", label: "Done" }, { key: "dismissed", label: "Dismissed" },
@@ -35,7 +41,7 @@ const REVEAL_KEY = "maal.score.revealed";
 const BANNER_KEY = "maal.health.profileBanner";
 
 type PartKey = "savings" | "debt" | "super" | "wealth" | "protection";
-type Search = { view?: "steps"; part?: PartKey; step?: string; tab?: StepTab };
+type Search = { view?: "steps" | "profile"; part?: PartKey; step?: string; tab?: StepTab; edit?: EditTarget };
 
 export function HealthFootnote({ steps }: { steps?: boolean }) {
   return (
@@ -47,12 +53,21 @@ export function HealthFootnote({ steps }: { steps?: boolean }) {
   );
 }
 
-export function HealthPage({ view, part, stepId, tab }: { view: HealthView; part?: string; stepId?: string; tab: StepTab }) {
+export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView; part?: string; stepId?: string; tab: StepTab; edit?: EditTarget }) {
   const { data, error, busy, reload, patchStep } = useHealth();
   const navigate = useNavigate();
   const go = (s: Search, replace = false) => navigate({ to: "/app/financial-health", search: s, replace });
-  const here: Search = { ...(view === "steps" ? { view: "steps" as const, tab } : {}), ...(part ? { part: part as PartKey } : {}) };
+  const here: Search = { ...(view === "steps" ? { view, tab } : view === "profile" ? { view } : {}), ...(part ? { part: part as PartKey } : {}) };
   const openStep = (id: string | undefined) => go({ ...here, ...(id ? { step: id } : {}) }, true);
+  const onEdit = (target: EditTarget | undefined) => go({ ...here, ...(target ? { edit: target } : {}) }, true);
+  /** After an edit panel saves: read the score again and say what it did. */
+  async function detailsSaved() {
+    const before = data?.score.score ?? null;
+    onEdit(undefined);
+    const after = (await reload())?.score.score ?? null;
+    const message = after === null || after === before ? "Saved" : before === null ? `Your HelloMaal Score is ready: ${after}` : `Saved. Your score moved from ${before} to ${after}`;
+    toast(message, { toasterId: FH_TOASTER, icon: <CircleCheck aria-hidden /> });
+  }
   const actions = useStepActions({ onChange: patchStep, onReload: () => void reload() });
   const [refreshing, setRefreshing] = useState(false);
 
@@ -74,7 +89,7 @@ export function HealthPage({ view, part, stepId, tab }: { view: HealthView; part
     : { label: "Ask about my health", q: "Can you explain my HelloMaal Score and what would lift it the most?" };
   const header = (
     <div className="fh-head">
-      <p className="fh-lede">{view === "steps" ? "Action plan · Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your HelloMaal Score and a prioritised action roadmap, with your Smart Score and financial profile."}</p>
+      <p className="fh-lede">{view === "profile" ? "Financial profile · The details your score, your steps and HelloMaal AI all use." : view === "steps" ? "Action plan · Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your HelloMaal Score and a prioritised action roadmap, with your Smart Score and financial profile."}</p>
       <div className="fh-head-actions">
         <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
         <button type="button" className="hp-btn" onClick={() => void refreshPlan()} disabled={refreshing || !data} aria-busy={refreshing || undefined}>
@@ -89,16 +104,18 @@ export function HealthPage({ view, part, stepId, tab }: { view: HealthView; part
     body = <div className="mh-card fh-pad"><p className="fh-muted">{error} <button type="button" className="hp-link hp-link--u" onClick={() => void reload()}>Try again</button></p></div>;
   } else if (!data) {
     body = <Calculating />;
+  } else if (view === "profile") {
+    body = <ProfileView data={data} onEdit={onEdit} onBack={() => go({})} />;
   } else if (!data.score.started) {
-    body = <Locked />;
+    body = <Locked onEdit={onEdit} />;
   } else if (!data.score.hasData && !part && view !== "steps") {
-    body = <NotYet data={data} onPart={(p) => go({ part: p as PartKey })} onSteps={() => go({ view: "steps" })} />;
+    body = <NotYet data={data} onEdit={onEdit} onPart={(p) => go({ part: p as PartKey })} onSteps={() => go({ view: "steps" })} />;
   } else if (view === "steps") {
     body = <StepsView data={data} tab={tab} onTab={(t) => go({ view: "steps", tab: t }, true)} onOpen={openStep} onStart={start} actions={actions} />;
   } else if (part) {
-    body = <FactorsView data={data} part={part} onPart={(p) => go({ part: p as PartKey }, true)} onBack={() => go({})} onOpen={openStep} actions={actions} onSaved={() => void reload()} />;
+    body = <FactorsView data={data} part={part} onPart={(p) => go({ part: p as PartKey }, true)} onBack={() => go({})} onOpen={openStep} actions={actions} onEdit={onEdit} />;
   } else {
-    body = <Overview data={data} onPart={(p) => go({ part: p as PartKey })} onOpen={openStep} onStart={start} actions={actions} />;
+    body = <Overview data={data} onEdit={onEdit} onPart={(p) => go({ part: p as PartKey })} onOpen={openStep} onStart={start} actions={actions} />;
   }
 
   return (
@@ -109,7 +126,10 @@ export function HealthPage({ view, part, stepId, tab }: { view: HealthView; part
         {body}
         <HealthFootnote steps={view === "steps"} />
       </div>
-      {data && <StepPanel step={step} updatedAt={data.updated_at} onClose={() => openStep(undefined)} actions={actions} />}
+      {data && <StepPanel step={step} updatedAt={data.updated_at} onClose={() => openStep(undefined)} actions={actions} onEdit={onEdit} />}
+      {data && edit && (edit === "all"
+        ? <DetailsFlow data={data} onReload={reload} onClose={() => onEdit(undefined)} />
+        : <DetailsDrawer fp={data.details} section={edit} onClose={() => onEdit(undefined)} onSaved={() => void detailsSaved()} />)}
       {actions.dialog}
       <HealthToaster />
     </div>
@@ -131,22 +151,22 @@ function Calculating() {
   );
 }
 
-function Locked() {
+function Locked({ onEdit }: { onEdit: (t: EditTarget) => void }) {
   return (
     <section className="mh-card fh-locked" aria-labelledby="fh-locked-h">
       <span className="fh-tile fh-tile--lg"><Landmark aria-hidden /></span>
-      <h2 id="fh-locked-h" className="fh-serif">Add an account to see your financial health</h2>
-      <p className="fh-muted">Your HelloMaal Score and steps to consider are built from your accounts and financial profile. Add your accounts or your details to get started.</p>
+      <h2 id="fh-locked-h" className="fh-serif">Answer a few questions to see your financial health</h2>
+      <p className="fh-muted">Your HelloMaal Score and steps to consider come from your details and your accounts. Rough figures are fine to start, and an account you add later takes over from them.</p>
       <div className="fh-row-btns">
-        <Link to="/app/settings/financial-profile" className="hp-btn">Add my details</Link>
-        <button type="button" className="hp-btn hp-btn--ink" onClick={() => openAddAccount()}>Add an account</button>
+        <button type="button" className="hp-btn" onClick={() => openAddAccount()}>Add an account</button>
+        <button type="button" className="hp-btn hp-btn--ink" onClick={() => onEdit("all")}>Add my details</button>
       </div>
     </section>
   );
 }
 
 /** Some details are in, but not enough for a score: say exactly what's missing. */
-function NotYet({ data, onPart, onSteps }: { data: HealthData; onPart: (p: string) => void; onSteps: () => void }) {
+function NotYet({ data, onEdit, onPart, onSteps }: { data: HealthData; onEdit: (t: EditTarget) => void; onPart: (p: string) => void; onSteps: () => void }) {
   const need = new Map(data.score.needs.map((n) => [n.key, n.add]));
   return (
     <div className="fh-stack fh-gap-lg">
@@ -173,9 +193,12 @@ function NotYet({ data, onPart, onSteps }: { data: HealthData; onPart: (p: strin
       </ul>
       <div className="fh-row-btns fh-mt">
         <button type="button" className="hp-btn" onClick={onSteps}>See my steps</button>
-        <button type="button" className="hp-btn hp-btn--ink" onClick={() => openAddAccount()}>Add an account</button>
+        {data.details.missingCount > 0
+          ? <button type="button" className="hp-btn hp-btn--ink" onClick={() => onEdit("all")}>Answer {questions(data.details.missingCount)}</button>
+          : <button type="button" className="hp-btn hp-btn--ink" onClick={() => openAddAccount()}>Add an account</button>}
       </div>
     </section>
+    <ProfileSection data={data} onEdit={onEdit} />
     </div>
   );
 }
@@ -207,13 +230,14 @@ function SectionHead({ title, sub, action }: { title: string; sub: string; actio
   );
 }
 
-function Overview({ data, onPart, onOpen, onStart, actions }: {
-  data: HealthData; onPart: (p: string) => void; onOpen: (id: string) => void; onStart: (s: RecommendationAction) => void; actions: StepActions;
+function Overview({ data, onEdit, onPart, onOpen, onStart, actions }: {
+  data: HealthData; onEdit: (t: EditTarget) => void; onPart: (p: string) => void; onOpen: (id: string) => void; onStart: (s: RecommendationAction) => void; actions: StepActions;
 }) {
   const open = openSteps(data.steps);
   return (
     <div className="fh-stack fh-gap-lg">
       <PreviousNote data={data} />
+      <OpenQuestions data={data} onEdit={onEdit} />
       <section aria-labelledby="fh-score-h">
         <SectionHead title="HelloMaal Score" sub="Five parts of your finances, weighted into one score out of 100." />
         <span id="fh-score-h" className="sr-only">HelloMaal Score</span>
@@ -246,11 +270,41 @@ function Overview({ data, onPart, onOpen, onStart, actions }: {
           </div>
         </div>
       </section>
-      <section aria-labelledby="fh-profile-h">
-        <SectionHead title="Financial profile" sub="What your score and steps are based on." />
-        <h2 id="fh-profile-h" className="sr-only">Financial profile</h2>
-        <ProfileCards data={data} />
-      </section>
+      <ProfileSection data={data} onEdit={onEdit} />
+    </div>
+  );
+}
+
+function ProfileSection({ data, onEdit }: { data: HealthData; onEdit: (t: EditTarget) => void }) {
+  return (
+    <section aria-label="Financial profile">
+      <SectionHead title="Financial profile" sub="The details your score, your steps and HelloMaal AI all use." />
+      <DetailsSection data={data} onEdit={onEdit} />
+    </section>
+  );
+}
+
+/** ?view=profile: the details on their own, for links from Settings, Home and HelloMaal AI. */
+function ProfileView({ data, onEdit, onBack }: { data: HealthData; onEdit: (t: EditTarget) => void; onBack: () => void }) {
+  return (
+    <div className="fh-stack">
+      <button type="button" className="hp-link fd-back" onClick={onBack}><ArrowLeft aria-hidden />Back to my score</button>
+      <DetailsSection data={data} onEdit={onEdit} />
+    </div>
+  );
+}
+
+/** Points to the questions still open, until it's hidden or they're answered. */
+function OpenQuestions({ data, onEdit }: { data: HealthData; onEdit: (t: EditTarget) => void }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(BANNER_KEY) !== "off"; } catch { return true; } });
+  const n = data.details.missingCount;
+  if (!open || !n) return null;
+  return (
+    <div className="fh-banner" role="status">
+      <CircleUserRound aria-hidden />
+      <div><b>{questions(n)} left</b><small>Your answers go straight into your score and steps.</small></div>
+      <button type="button" className="hp-link" onClick={() => onEdit("all")}>Answer {n === 1 ? "it" : "them"} now <ChevronRight aria-hidden /></button>
+      <button type="button" className="fh-iconbtn" aria-label="Hide this message" onClick={() => { setOpen(false); try { localStorage.setItem(BANNER_KEY, "off"); } catch { /* ignore */ } }}><X aria-hidden /></button>
     </div>
   );
 }
@@ -421,50 +475,6 @@ function HowRanked() {
   );
 }
 
-function ProfileCards({ data }: { data: HealthData }) {
-  const [acc, setAcc] = useState<{ count: number; names: string[] } | null>(null);
-  const [name, setName] = useState<string>("");
-  useEffect(() => {
-    let live = true;
-    import("@/components/maal/home/useHomeData").then((m) => m.loadAccounts()).then((r) => {
-      if (!live) return;
-      // Banks, super funds and lenders by name; investments as one group.
-      const names = [...new Set(r.accounts.filter((a) => a.kind !== "investment" && a.kind !== "other" && a.kind !== "property")
-        .map((a) => a.institution || a.name).filter(Boolean) as string[])];
-      if (r.accounts.some((a) => a.kind === "investment")) names.push("your investments");
-      setAcc({ count: r.accounts.length, names });
-    }).catch(() => live && setAcc({ count: 0, names: [] }));
-    fetch("/api/v1/profile", { credentials: "include" }).then((r) => r.json()).then((p) => live && setName(p.legal_name || p.display_name || "")).catch(() => {});
-    return () => { live = false; };
-  }, []);
-  const p = data.profile;
-  const missing = p.missing.map((k) => SECTION_LABELS[k] ?? k);
-  const list = acc ? (acc.names.length > 3 ? `${acc.names.slice(0, 3).join(", ")} and ${acc.names.length - 3} more` : acc.names.join(", ")) : "";
-  return (
-    <div className="fh-pgrid">
-      <section className="mh-card fh-pad fh-pcard2">
-        <h3 className="fh-h3 fh-iconhead"><span className="fh-tile fh-tile--sm"><Landmark aria-hidden /></span>Accounts</h3>
-        {acc ? <><p className="fh-pbig">{acc.count} {acc.count === 1 ? "account" : "accounts"} added</p><p className="fh-muted">{list || "Add your bank, super and other accounts."}</p></>
-          : <div className="mh-skel" style={{ height: 40 }} />}
-        <Link to="/app/accounts" className="hp-link fh-push">Manage accounts <ChevronRight aria-hidden /></Link>
-      </section>
-      <section className="mh-card fh-pad fh-pcard2">
-        <h3 className="fh-h3 fh-iconhead"><span className="fh-tile fh-tile--sm"><ListChecks aria-hidden /></span>Profile completeness</h3>
-        <p className="fh-pbig">{p.completed} of {p.total} sections</p>
-        <p className="fh-muted">{missing.length ? `${missing.length > 2 ? `${missing.slice(0, 2).join(", ")} and ${missing.length - 2} more` : missing.join(" and ")} left to fill in` : "Every section is filled in"}</p>
-        <span className="hp-bar fh-mt" role="img" aria-label={`${p.completed} of ${p.total} sections complete`}><i style={{ width: `${(p.completed / Math.max(1, p.total)) * 100}%` }} /></span>
-        <Link to="/app/settings/financial-profile" className="hp-link fh-push">{missing.length ? "Complete your details" : "Review your details"} <ChevronRight aria-hidden /></Link>
-      </section>
-      <section className="mh-card fh-pad fh-pcard2">
-        <h3 className="fh-h3 fh-iconhead"><span className="fh-tile fh-tile--sm"><UserRound aria-hidden /></span>Personal details</h3>
-        <p className="fh-pbig">{name || "Add your name"}</p>
-        <p className="fh-muted">{[p.partner ? `Partner ${p.partner}` : null, p.suburb].filter(Boolean).join(" · ") || "Add your partner and address"}</p>
-        <Link to="/app/settings/profile" className="hp-link fh-push">Edit details <ChevronRight aria-hidden /></Link>
-      </section>
-    </div>
-  );
-}
-
 /** How your HelloMaal Score works (Figma 337:5662), worded to match lib/score-formula.js. */
 function HowScoreWorks({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const rows = [
@@ -559,24 +569,15 @@ function WhereFrom({ data }: { data: HealthData }) {
 
 /* ───────────────────────── Score factors ───────────────────────── */
 
-function FactorsView({ data, part, onPart, onBack, onOpen, actions, onSaved }: {
-  data: HealthData; part: string; onPart: (p: string) => void; onBack: () => void; onOpen: (id: string) => void; actions: StepActions; onSaved: () => void;
+function FactorsView({ data, part, onPart, onBack, onOpen, actions, onEdit }: {
+  data: HealthData; part: string; onPart: (p: string) => void; onBack: () => void; onOpen: (id: string) => void; actions: StepActions; onEdit: (t: EditTarget) => void;
 }) {
   const [how, setHow] = useState(false);
-  const [banner, setBanner] = useState(() => { try { return localStorage.getItem(BANNER_KEY) !== "off"; } catch { return true; } });
   const current = data.parts.find((p) => p.key === part) ?? data.parts[0];
-  const p = data.profile;
   const stepsFor = (key: string) => openSteps(data.steps).filter((s) => s.part === key);
   return (
     <div className="fh-stack">
-      {banner && p.completed < p.total && (
-        <div className="fh-banner" role="status">
-          <CircleUserRound aria-hidden />
-          <div><small>Profile in progress · {p.completed} of {p.total} sections</small><b>Complete your profile so your score and steps fit your situation</b></div>
-          <Link to="/app/settings/financial-profile" className="hp-link">Complete profile <ChevronRight aria-hidden /></Link>
-          <button type="button" className="fh-iconbtn" aria-label="Hide this message" onClick={() => { setBanner(false); try { localStorage.setItem(BANNER_KEY, "off"); } catch { /* ignore */ } }}><X aria-hidden /></button>
-        </div>
-      )}
+      <OpenQuestions data={data} onEdit={onEdit} />
       <div className="fh-grid fh-grid--even">
         <section className="mh-card fh-pad" aria-labelledby="fh-factors-h">
           <div className="fh-card-top">
@@ -602,7 +603,7 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onSaved }: {
           </ul>
           <p className="fh-fine">Each part is weighted into your score. A part with missing details is left out. Select a part to see what we check.</p>
         </section>
-        <PartDetail part={current} steps={stepsFor(current.key)} onHow={() => setHow(true)} onOpen={onOpen} actions={actions} expenses={p.expenses} canEditExpenses={p.expenses_source === "stated"} onSaved={onSaved} />
+        <PartDetail part={current} steps={stepsFor(current.key)} onHow={() => setHow(true)} onOpen={onOpen} actions={actions} canEditExpenses={data.profile.expenses_source !== "transactions"} onEdit={onEdit} />
       </div>
       <HowScoreWorks open={how} onOpenChange={setHow} />
     </div>
@@ -610,8 +611,8 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onSaved }: {
 }
 
 const ARC = 2 * Math.PI * 80 * 0.75;
-function PartDetail({ part, steps, onHow, onOpen, actions, expenses, canEditExpenses, onSaved }: {
-  part: Part; steps: RecommendationAction[]; onHow: () => void; onOpen: (id: string) => void; actions: StepActions; expenses: number | null; canEditExpenses: boolean; onSaved: () => void;
+function PartDetail({ part, steps, onHow, onOpen, actions, canEditExpenses, onEdit }: {
+  part: Part; steps: RecommendationAction[]; onHow: () => void; onOpen: (id: string) => void; actions: StepActions; canEditExpenses: boolean; onEdit: (t: EditTarget) => void;
 }) {
   const Icon = PART_ICONS[part.key] ?? Gauge;
   const groups: { state: PartCheck["state"][]; title: string }[] = [
@@ -652,7 +653,7 @@ function PartDetail({ part, steps, onHow, onOpen, actions, expenses, canEditExpe
           <div key={g.title}>
             <p className="fh-label fh-mt">{g.title}</p>
             <ul className="fh-checks">
-              {items.map((c) => <CheckRow key={c.key} check={c} part={part.key} expenses={expenses} canEditExpenses={canEditExpenses} onSaved={onSaved} />)}
+              {items.map((c) => <CheckRow key={c.key} check={c} part={part.key} canEditExpenses={canEditExpenses} onEdit={onEdit} />)}
             </ul>
           </div>
         );
@@ -663,31 +664,26 @@ function PartDetail({ part, steps, onHow, onOpen, actions, expenses, canEditExpe
 }
 
 const CHECK_ICON = { on_track: CircleCheck, to_complete: CircleDashed, attention: Info, not_applicable: Ban } as const;
-const CHECK_LINK: Record<string, { to: string; search?: Record<string, string>; label: string }> = {
-  "savings:cash": { to: "/app/accounts", label: "Add accounts" },
-  "savings:spending": { to: "/app/spending/budget", label: "Open Budget" },
-  "debt:income": { to: "/app/settings/financial-profile", search: { section: "income_tax" }, label: "Add income" },
-  "debt:owed": { to: "/app/settings/financial-profile", search: { section: "debt_credit" }, label: "Answer in Financial profile" },
-  "super:sg": { to: "/app/settings/financial-profile", search: { section: "super_savings" }, label: "Add super details" },
-  "protection:cover": { to: "/app/settings/financial-profile", search: { section: "insurance" }, label: "Update insurance" },
-  "protection:life": { to: "/app/settings/financial-profile", search: { section: "insurance" }, label: "Update insurance" },
-  "protection:will": { to: "/app/settings/financial-profile", search: { section: "estate" }, label: "Update estate details" },
-  "protection:attorney": { to: "/app/settings/financial-profile", search: { section: "estate" }, label: "Update estate details" },
+/** The Financial profile section behind each check, and what its button says. */
+const CHECK_EDIT: Record<string, { section: SectionKey; label: string }> = {
+  "savings:cash": { section: "cash_spending", label: "Add my cash" },
+  "savings:expenses": { section: "cash_spending", label: "Add my expenses" },
+  "debt:income": { section: "income_tax", label: "Add my income" },
+  "debt:owed": { section: "debt_credit", label: "Add what I owe" },
+  "super:sg": { section: "super_savings", label: "Add super details" },
+  "protection:cover": { section: "insurance", label: "Update insurance" },
+  "protection:life": { section: "insurance", label: "Update insurance" },
+  "protection:will": { section: "estate", label: "Update estate details" },
+  "protection:attorney": { section: "estate", label: "Update estate details" },
 };
 
-/** Where a check that needs something sends the member. */
-function checkLink(part: string, check: PartCheck) {
-  if (check.state !== "to_complete" && check.state !== "attention") return undefined;
-  if (!check.add_at) return CHECK_LINK[`${part}:${check.key}`];
-  if (check.add_at === "profile") return { to: "/app/settings/profile", search: undefined, label: "Add date of birth" };
-  return { to: "/app/settings/financial-profile", search: { section: check.add_at }, label: "Add details" };
-}
-
-function CheckRow({ check, part, expenses, canEditExpenses, onSaved }: { check: PartCheck; part: string; expenses: number | null; canEditExpenses: boolean; onSaved: () => void }) {
+function CheckRow({ check, part, canEditExpenses, onEdit }: { check: PartCheck; part: string; canEditExpenses: boolean; onEdit: (t: EditTarget) => void }) {
   const [open, setOpen] = useState(check.state === "to_complete");
   const Icon = CHECK_ICON[check.state];
-  const link = checkLink(part, check);
-  const askExpenses = part === "savings" && check.key === "expenses" && (check.state === "to_complete" || canEditExpenses);
+  const id = `${part}:${check.key}`;
+  const needs = check.state === "to_complete" || check.state === "attention";
+  const edit = needs ? (check.add_at ? { section: check.add_at, label: "Add details" } : CHECK_EDIT[id])
+    : id === "savings:expenses" && canEditExpenses ? { section: "cash_spending" as const, label: "Change my expenses" } : undefined;
   return (
     <li className="fh-check" data-state={check.state}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -696,42 +692,11 @@ function CheckRow({ check, part, expenses, canEditExpenses, onSaved }: { check: 
       {open && (
         <div className="fh-check-body">
           {check.body && <p>{maskMoney(check.body)}</p>}
-          {askExpenses && <ExpensesForm initial={expenses} onSaved={onSaved} />}
-          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-          {link && <Link to={link.to} search={link.search as any} className="hp-link">{link.label} <ChevronRight aria-hidden /></Link>}
+          {edit && <button type="button" className="hp-link" onClick={() => onEdit(edit.section)}>{edit.label} <ChevronRight aria-hidden /></button>}
+          {needs && id === "savings:spending" && <Link to="/app/spending/budget" className="hp-link">Open Budget <ChevronRight aria-hidden /></Link>}
         </div>
       )}
     </li>
-  );
-}
-
-/** Monthly spending, for members without transactions or a budget to work it out from. */
-function ExpensesForm({ initial, onSaved }: { initial: number | null; onSaved: () => void }) {
-  const [amount, setAmount] = useState(initial ? String(Math.round(initial)) : "");
-  const [err, setErr] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    const n = Number(amount);
-    if (!Number.isInteger(n) || n < 100 || n > 200000) { setErr("Enter an amount from $100 to $200,000 a month."); return; }
-    setSaving(true);
-    try {
-      const r = await fetch("/api/v1/profile", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ monthly_expenses: n }) });
-      if (!r.ok) throw new Error();
-      toast("Monthly expenses saved", { toasterId: FH_TOASTER, icon: <CircleCheck aria-hidden /> });
-      onSaved();
-    } catch { setErr("We couldn’t save that. Try again."); }
-    finally { setSaving(false); }
-  }
-  return (
-    <form className="fh-inline-form" onSubmit={save} noValidate>
-      <label htmlFor="fh-expenses">Monthly expenses ($)</label>
-      <div>
-        <input id="fh-expenses" className="fh-input" inputMode="numeric" placeholder="4,500" value={amount ? Number(amount).toLocaleString("en-AU") : ""} onChange={(e) => { setAmount(e.target.value.replace(/[^\d]/g, "").slice(0, 7)); setErr(null); }} aria-invalid={err ? true : undefined} aria-describedby={err ? "fh-expenses-err" : undefined} />
-        <button type="submit" className="hp-btn hp-btn--ink" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
-      </div>
-      {err && <small id="fh-expenses-err" className="fh-err">{err}</small>}
-    </form>
   );
 }
 

@@ -1,19 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { FinancialProfileTab } from "@/components/maal/settings/FinancialProfileTab";
-import type { SectionKey } from "@/components/maal/settings/api";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-const SECTIONS: SectionKey[] = ["dependants", "income_tax", "super_savings", "risk", "debt_credit", "insurance", "estate"];
+const SECTIONS = ["dependants", "income_tax", "super_savings", "risk", "debt_credit", "insurance", "estate"] as const;
 
+// The Financial profile lives in Financial health now. Old links keep the section they opened.
 export const Route = createFileRoute("/_authenticated/app/settings/financial-profile")({
-  head: () => ({ meta: [{ title: "Financial profile · Settings · HelloMaal" }] }),
-  // ?section=risk opens that section's drawer (old Risk profile links land here).
-  validateSearch: (search: Record<string, unknown>): { section?: SectionKey } => ({
-    section: SECTIONS.includes(search.section as SectionKey) ? (search.section as SectionKey) : undefined,
-  }),
-  component: FinancialProfilePage,
+  beforeLoad: ({ search }) => {
+    const edit = SECTIONS.find((s) => s === (search as Record<string, unknown>).section);
+    throw redirect({ to: "/app/financial-health", search: { view: "profile", ...(edit ? { edit } : {}) }, replace: true });
+  },
 });
-
-function FinancialProfilePage() {
-  const { section } = Route.useSearch();
-  return <FinancialProfileTab initialSection={section} />;
-}

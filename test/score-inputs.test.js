@@ -131,8 +131,8 @@ test('monthly expenses: three months of transactions, then stated, then the budg
   assert.deepEqual(chooseExpenses({ spending: long, stated: 3000, budgets }), { expenses: 5000, source: 'transactions' });
   assert.deepEqual(chooseExpenses({ spending: short, stated: '3000', budgets }), { expenses: 3000, source: 'stated' });
   assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets }), { expenses: 4200, source: 'budget' });
-  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: budgets.slice(1) }), { expenses: 5000, source: 'transactions' }); // one category isn't the total
-  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: null }), { expenses: 5000, source: 'transactions' });
+  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: budgets.slice(1) }), { expenses: 5000, source: 'transactions', partial: true }); // one category isn't the total
+  assert.deepEqual(chooseExpenses({ spending: short, stated: 0, budgets: null }), { expenses: 5000, source: 'transactions', partial: true });
   assert.deepEqual(chooseExpenses({ spending: null, stated: 0, budgets: [] }), { expenses: null, source: null });
 });
 
@@ -195,4 +195,28 @@ test('protection answers stay unanswered until given, and only a signed will cou
   // Cover recorded at the old sign-up still counts.
   assert.equal(profileFacts({ insurance_cover: 'full' }).incomeProtection, true);
   assert.equal(profileFacts({ insurance_cover: 'partial' }).lifeCover, true);
+});
+
+test('typed amounts fill gaps, and an account beats them', () => {
+  const typed = { cash_estimate: 9000, housing: 'mortgage', home_value: 800000, home_loan: 400000, credit_card: true, bnpl: false, car_loan: true, debt_estimate: 12000 };
+  const alone = fp(typed);
+  assert.deepEqual([alone.cash, alone.property, alone.homeLoan, alone.debt, alone.homeRepayments, alone.debtRepayments], [9000, 800000, 400000, 12000, null, null]);
+  const detail = accountDetail({
+    cashAccounts: [{ balance: 3000 }], properties: [{ value: 750000, mortgage_balance: 380000 }], debts: [{ kind: 'car', balance: 7000, min_payment: 300 }, { kind: 'hecs', balance: 15000 }],
+  });
+  const both = fp(typed, { cash_savings: 3000, property_value: 750000, property_mortgage_balance: 380000, total_debt: 22000, hecs_balance: 18000, score_detail: detail });
+  assert.deepEqual([both.cash, both.property, both.homeLoan, both.debt, both.debtRepayments, both.hecs], [3000, 750000, 380000, 7000, 3600, 15000]);
+});
+
+test('typed home and loan amounts stop counting when the answer above them changes', () => {
+  const f = fp({ housing: 'rent', home_value: 800000, home_loan: 400000, credit_card: false, bnpl: false, car_loan: false, debt_estimate: 12000 });
+  assert.deepEqual([f.property, f.homeLoan, f.debt], [0, 0, 0]);
+});
+
+test('$0 counts when it is an answer', () => {
+  assert.equal(fp({ cash_estimate: 0 }).cash, 0);
+  assert.equal(fp({ no_super: true }).superBalance, 0);
+  assert.equal(fp({}).superBalance, null);
+  assert.equal(fp({ credit_card: true, bnpl: false, car_loan: false, debt_estimate: 0 }).debt, 0);
+  assert.equal(fp({ credit_card: false, bnpl: false, car_loan: true, debt_estimate: 0 }).debt, null); // a car loan has a balance
 });

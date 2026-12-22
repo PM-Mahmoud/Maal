@@ -3,18 +3,25 @@
 // memory. Steps and parts run through the REAL pure builders
 // (lib/health-steps.js, lib/maal-score.js) on the canonical sample member
 // Alex Morgan. Referer ?fh=locked shows the no-data
-// state, ?fh=partial a member without a score yet and ?fh=short one without the
-// protection answers.
+// state, ?fh=partial a member without a score yet, ?fh=short one without the
+// protection answers, ?fh=typed one with no accounts, only typed answers, and
+// ?fh=full goes back to Alex. A state stays until the next ?fh=, and saving the
+// Financial profile changes it, so the guided questions can be walked through.
 const express = require('express');
 const { computeMaalScore } = require('../../lib/maal-score');
 const { getConstants, computeHecsRepayment } = require('../../lib/au-constants');
+const { readModel, validateSection, mergeSection } = require('../../lib/financial-profile');
+const risk = require('../../lib/risk-profile');
 const { buildSteps, buildParts, scoreDelta } = require('../../lib/health-steps');
 
 const PROFILE = {
   annual_income: 95000, super_balance: 79228, investment_portfolio: 80082, property_value: 0, hecs_balance: 18200,
-  total_debt: 0, cash_savings: 43210, monthly_expenses: 3500, retirement_age: 67, completed_onboarding: true, age: 34,
+  total_debt: 0, cash_savings: 43210,
+  score_detail: { homeLoan: 0, homeRepayments: 0, cards: 0, hecs: 18200, debt: 0, debtRepayments: 0, rent: 0, cardRows: [], partnerDebts: false, householdMoney: false,
+    cashRecorded: true, superRecorded: true, debtsRecorded: true, propertyRecorded: false, anyRecorded: true },
+  monthly_expenses: 3500, retirement_age: 67, completed_onboarding: true, age: 34,
   onboarding_data: {
-    employment_status: 'full_time', partner: { name: 'Sam Morgan' }, address: { suburb: 'Surry Hills', state: 'NSW' },
+    employment_status: 'full_time', date_of_birth: '1992-03-14', partner: { name: 'Sam Morgan' }, address: { suburb: 'Surry Hills', state: 'NSW' },
     financial_profile: { sg_rate: 12, life_cover: true, income_protection: false, tpd: false, private_hospital: true, will: false, epoa: false,
       credit_card: false, bnpl: false, car_loan: false,
       completed: { income_tax: '2026-12-01', super_savings: '2026-12-01', insurance: '2026-12-01', dependants: '2026-12-01' } },
@@ -27,7 +34,7 @@ function ctx(profile = PROFILE) {
   const today = new Date();
   const score = computeMaalScore(profile);
   return { profile, row: profile, score, today, constants: getConstants(today), hecsRepayment: computeHecsRepayment,
-    risk: { profile: 'balanced', label: 'Balanced' }, investments: [{ kind: 'stock', value: 73700 }, { kind: 'etf', value: 6382 }], will: null };
+    risk: riskResult, investments: [{ kind: 'stock', value: 73700 }, { kind: 'etf', value: 6382 }], will: null };
 }
 function steps() {
   if (rows) return rows;
@@ -44,26 +51,57 @@ function steps() {
   );
   return rows;
 }
-const mode = (req) => (/[?&]fh=(\w+)/.exec(req.headers.referer || '') || [])[1];
-function profileFor(req) {
+let riskResult = null;
+let current = 'full';
+const saved = {};
+/** The member for the last ?fh= state asked for, with anything saved since. */
+function member(req) {
+  const asked = (/[?&]fh=(\w+)/.exec(req.headers.referer || '') || [])[1];
+  if (asked) current = asked;
+  if (!saved[current]) saved[current] = seed(current);
+  return saved[current];
+}
+function seed(kind) {
   const od = PROFILE.onboarding_data;
   const fp = { ...od.financial_profile };
-  if (mode(req) === 'locked') return {};
-  if (mode(req) === 'short') { delete fp.income_protection; delete fp.will; }
-  if (mode(req) === 'partial') return { ...PROFILE, monthly_expenses: 0, onboarding_data: { ...od, financial_profile: { ...fp, car_loan: undefined, will: undefined } } };
+  if (kind.startsWith('locked')) return { onboarding_data: {} };
+  if (kind === 'typed') return { annual_income: 95000, monthly_expenses: 3500, onboarding_data: { employment_status: 'full_time', date_of_birth: '1992-03-14', financial_profile: { has_partner: false, cash_estimate: 12000 } } };
+  if (kind === 'short') { delete fp.income_protection; delete fp.will; }
+  if (kind === 'partial') return { ...PROFILE, monthly_expenses: 0, onboarding_data: { ...od, financial_profile: { ...fp, car_loan: undefined, will: undefined } } };
   return { ...PROFILE, onboarding_data: { ...od, financial_profile: fp } };
 }
+const ageOf = (p) => require('../../lib/profile-details').ageFromDob(p.onboarding_data.date_of_birth);
+const withAge = (p) => ({ ...p, age: ageOf(p) || p.age });
+const details = (p) => readModel(p, { riskDone: !!riskResult, riskLabel: riskResult && riskResult.label, effective: withAge(p), will: null });
 
 module.exports = function registerHealthMocks(app) {
+  app.put('/api/v1/financial-profile/:section', express.json(), (req, res) => {
+    const p = member(req);
+    const v = validateSection(req.params.section, req.body || {});
+    if (v.errors.section) return res.status(404).json({ error: 'Unknown section.' });
+    if (Object.keys(v.errors).length) return res.status(400).json({ error: 'Check the highlighted fields.', fields: v.errors });
+    const od = { ...p.onboarding_data, ...v.top };
+    od.financial_profile = mergeSection(od.financial_profile, req.params.section, v.fp, new Date().toISOString());
+    saved[current] = { ...p, ...v.cols, onboarding_data: od };
+    res.json(details(saved[current]));
+  });
+  app.get('/api/v1/risk-profile', (_req, res) => res.json({ questions: risk.publicQuestions(), result: riskResult, ageBand: null }));
+  app.post('/api/v1/risk-profile', express.json(), (req, res) => {
+    riskResult = risk.toClient(risk.buildRecord(req.body.answers, new Date()));
+    res.json({ result: riskResult });
+  });
   app.get('/api/v1/financial-health', (req, res) => {
-    const c = ctx(profileFor(req));
+    const p = member(req);
+    const c = ctx(withAge(p));
+    const model = details(p);
     const parts = Object.fromEntries(c.score.pillars.map((p) => [p.key, p.score]));
     const history = c.score.score === null ? [] : [-8, -6, -4, -3, 0].map((d, i) => ({ value: c.score.score + d, at: ago((4 - i) * 7), parts: { ...parts, savings: (parts.savings || 0) + d * 3 } }));
     res.json({
       updated_at: new Date().toISOString(),
-      score: { ...c.score, history, change: scoreDelta(history, c.score.score, c.today, 31, c.score.pillars), previous: mode(req) === 'locked' ? null : { score: 64, at: ago(29) } },
+      score: { ...c.score, history, change: scoreDelta(history, c.score.score, c.today, 31, c.score.pillars), previous: current !== 'full' ? null : { score: 64, at: ago(29) } },
       parts: buildParts(c), steps: steps(),
-      profile: { completed: 4, total: 7, missing: ['risk', 'debt_credit', 'estate'], partner: 'Sam Morgan', suburb: 'Surry Hills NSW', retirement_age: 67, expenses: Number(c.profile.monthly_expenses) || null, expenses_source: Number(c.profile.monthly_expenses) ? 'stated' : null },
+      details: model,
+      profile: { completed: model.completedCount, total: model.total, missing: model.sections.filter((s) => !model.done[s]), partner: model.partner && model.partner.name, suburb: p.annual_income ? 'Surry Hills NSW' : null, retirement_age: 67, expenses: Number(c.profile.monthly_expenses) || null, expenses_source: Number(c.profile.monthly_expenses) ? 'stated' : null },
       smart_score: { status: 'coming_soon' },
     });
   });

@@ -19,10 +19,11 @@ type FieldProps = {
   readOnly?: boolean;
   maxLength?: number;
   className?: string;
+  inputClassName?: string;
 };
 
 export function TextField({
-  label, value, onChange, error, hint, type = "text", inputMode, autoComplete, placeholder, readOnly, maxLength, className,
+  label, value, onChange, error, hint, type = "text", inputMode, autoComplete, placeholder, readOnly, maxLength, className, inputClassName,
 }: FieldProps) {
   const id = useId();
   const msgId = `${id}-msg`;
@@ -31,7 +32,7 @@ export function TextField({
       <div className="st-field" data-invalid={!!error} data-readonly={!!readOnly}>
         <label className="st-flabel" htmlFor={id}>{label}</label>
         <input
-          id={id} className="st-input" type={type} value={value}
+          id={id} className={`st-input${inputClassName ? ` ${inputClassName}` : ""}`} type={type} value={value}
           onChange={(e) => onChange(e.target.value)}
           inputMode={inputMode} autoComplete={autoComplete} placeholder={placeholder} readOnly={readOnly} maxLength={maxLength}
           aria-invalid={!!error} aria-describedby={error || hint ? msgId : undefined}

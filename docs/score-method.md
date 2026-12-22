@@ -36,6 +36,15 @@ public copy. The points marked "our judgement" are ours to change after testing.
    parts, and the chart shows one method only. For 60 days the page says what the
    last score under the earlier method was.
 
+## Typed amounts
+
+The Financial profile (in Financial health) asks for rough totals: cash, what a
+home is worth, the home loan, and what is owed on cards and loans. Each one is
+used only while no account records the same thing. An account balance always
+wins, and a typed $0 is an answer. Repayments on typed amounts aren't known, so
+the formula estimates them. A figure applied from a Vault document replaces the
+typed one.
+
 ## Where monthly expenses come from
 
 In order: about three months of transactions, what the member typed in, their

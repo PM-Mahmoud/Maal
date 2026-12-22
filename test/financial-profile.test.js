@@ -32,7 +32,7 @@ test('dependants: yes needs a count and at most one age each', () => {
   const no = fp.validateSection('dependants', { has_dependants: false, count: 5 });
   assert.strictEqual(no.top.dependants, 0);
   assert.deepStrictEqual(no.fp.dependant_ages, []);
-  assert.ok(fp.validateSection('dependants', {}).errors.has_dependants);
+  assert.deepStrictEqual(fp.validateSection('dependants', {}).errors, {}, 'answers save one at a time');
   assert.ok(fp.validateSection('dependants', { has_dependants: true, count: 0 }).errors.count);
   assert.ok(fp.validateSection('dependants', { has_dependants: true, count: 1, ages: '4, 7' }).errors.ages);
   assert.ok(fp.validateSection('dependants', { has_dependants: true, count: 2, ages: '4, x' }).errors.ages);
@@ -41,23 +41,23 @@ test('dependants: yes needs a count and at most one age each', () => {
 test('income and tax map to columns, existing keys and the new object', () => {
   const r = fp.validateSection('income_tax', {
     employment_status: 'full_time', partner_employment_status: 'part_time', annual_income: '$95,000',
-    partner_annual_income: '52000', tax_residency: 'resident', private_hospital: true, has_hecs: true, hecs_balance: '18,200',
+    partner_annual_income: '52000', tax_residency: 'resident', has_hecs: true, hecs_balance: '18,200',
   });
   assert.deepStrictEqual(r.errors, {});
   assert.deepStrictEqual(r.cols, { annual_income: 95000, hecs_balance: 18200 });
   assert.deepStrictEqual(r.top, { employment_status: 'full_time', tax_residency: 'resident' });
-  assert.deepStrictEqual(r.fp, { partner_employment_status: 'part_time', partner_annual_income: 52000, private_hospital: true, has_hecs: true });
+  assert.deepStrictEqual(r.fp, { partner_employment_status: 'part_time', partner_annual_income: 52000, has_hecs: true });
   const noHecs = fp.validateSection('income_tax', { has_hecs: false, hecs_balance: '999' });
   assert.strictEqual(noHecs.cols.hecs_balance, 0, 'No HECS clears the balance');
-  const bad = fp.validateSection('income_tax', { employment_status: 'astronaut', tax_residency: 'mars', private_hospital: 'maybe' });
-  assert.ok(bad.errors.employment_status && bad.errors.tax_residency && bad.errors.private_hospital);
+  const bad = fp.validateSection('income_tax', { employment_status: 'astronaut', tax_residency: 'mars', has_hecs: 'maybe' });
+  assert.ok(bad.errors.employment_status && bad.errors.tax_residency && bad.errors.has_hecs);
 });
 
 test('super, debt, insurance and estate validate their own fields only', () => {
   const s = fp.validateSection('super_savings', { super_balance: '64,300', sg_rate: '12%', salary_sacrifice: '0', fhss: false, smsf: 'no', extra: 1 });
   assert.deepStrictEqual(s.errors, {});
   assert.deepStrictEqual(s.cols, { super_balance: 64300 });
-  assert.deepStrictEqual(s.fp, { sg_rate: 12, salary_sacrifice: 0, fhss: false, smsf: false });
+  assert.deepStrictEqual(s.fp, { no_super: false, sg_rate: 12, salary_sacrifice: 0, fhss: false, smsf: false });
   assert.ok(fp.validateSection('super_savings', { sg_rate: 45 }).errors.sg_rate);
   assert.ok(fp.validateSection('debt_credit', { housing: 'castle' }).errors.housing);
   assert.deepStrictEqual(fp.validateSection('debt_credit', { housing: 'rent', bnpl: true }).fp, { housing: 'rent', bnpl: true });
@@ -80,17 +80,80 @@ test('readModel counts Done sections, including the risk questionnaire', () => {
     onboarding_data: { dependants: 2, partner: { name: 'Sam' }, financial_profile: { dependant_ages: [4, 7], has_dependants: true, completed: { dependants: 'x' } } },
   };
   const m = fp.readModel(row, { riskDone: true, riskLabel: 'Growth' });
-  assert.strictEqual(m.completedCount, 2);
-  assert.strictEqual(m.total, 7);
+  assert.deepStrictEqual(fp.SECTIONS.filter((s) => m.done[s]), ['super_savings', 'risk'], 'pressing Save isn’t enough: the date of birth is missing');
+  assert.strictEqual(m.total, 8);
   assert.strictEqual(m.done.income_tax, false);
   assert.strictEqual(m.values.income_tax.annual_income, 95000, 'BIGINT strings become numbers');
   assert.strictEqual(m.values.income_tax.has_hecs, true, 'a HECS balance implies Yes');
-  assert.deepStrictEqual(m.values.dependants, { has_dependants: true, count: 2, ages: [4, 7] });
+  assert.deepStrictEqual(m.values.dependants, { date_of_birth: null, has_partner: true, has_dependants: true, count: 2, ages: [4, 7] });
   assert.deepStrictEqual(m.partner, { name: 'Sam' });
   assert.strictEqual(m.values.risk.label, 'Growth');
   const empty = fp.readModel(null);
   assert.strictEqual(empty.completedCount, 0);
   assert.strictEqual(empty.partner, null);
+});
+
+const od = (financial_profile, over = {}) => ({ onboarding_data: { financial_profile, ...over } });
+
+test('a figure from accounts is shown, not asked for', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const effective = {
+    cash_savings: 5000, super_balance: 90000, property_value: 0,
+    score_detail: accountDetail({ cashAccounts: [{ balance: 5000 }], superAccounts: [{ balance: 90000 }], debts: [{ kind: 'car', balance: 8000 }, { kind: 'hecs', balance: 15000 }] }),
+    score_inputs: { expenses: 4100, expensesSource: 'transactions', willSigned: true },
+  };
+  const m = fp.readModel({}, { effective, will: { status: 'signed' } });
+  assert.deepStrictEqual(m.known, {
+    cash_estimate: { value: 5000, from: 'accounts' }, super_balance: { value: 90000, from: 'accounts' }, debt_estimate: { value: 8000, from: 'accounts' },
+    hecs_balance: { value: 15000, from: 'accounts' }, monthly_expenses: { value: 4100, from: 'transactions' }, will: { value: true, from: 'will' },
+  });
+  assert.deepStrictEqual([m.done.cash_spending, m.done.super_savings], [true, true]);
+  assert.deepStrictEqual(m.missing.debt_credit, ['housing']);
+  assert.deepStrictEqual(m.missing.estate, ['epoa']);
+  assert.ok(!m.missing.income_tax.includes('has_hecs'));
+});
+
+test('missing lists follow-up questions only once they apply', () => {
+  const debt = (answers) => fp.readModel(od(answers)).missing.debt_credit;
+  assert.deepStrictEqual(debt({ housing: 'rent', credit_card: false, bnpl: false, car_loan: false }), []);
+  assert.deepStrictEqual(debt({ housing: 'mortgage', credit_card: true, bnpl: false, car_loan: false }), ['home_value', 'home_loan', 'debt_estimate']);
+  assert.deepStrictEqual(debt({ housing: 'mortgage', home_value: 900000, home_loan: 500000, credit_card: true, bnpl: false, car_loan: false, debt_estimate: 0 }), []);
+  const cover = (over) => fp.readModel(od({}, over)).missing.insurance;
+  assert.deepStrictEqual(cover({ employment_status: 'retired' }), [], 'nobody relies on them and they have no wage to protect');
+  assert.deepStrictEqual(cover({ employment_status: 'full_time', partner: { name: 'Sam' } }), ['income_protection', 'life_cover']);
+});
+
+test('a finished profile gives a full score with no accounts at all', () => {
+  const { computeMaalScore } = require('../lib/maal-score');
+  const sections = {
+    dependants: { date_of_birth: '1990-05-01', has_partner: false, has_dependants: false },
+    income_tax: { employment_status: 'full_time', annual_income: '$110,000', has_hecs: false },
+    cash_spending: { cash_estimate: '20000', monthly_expenses: '4000' },
+    super_savings: { super_balance: '$0', sg_rate: '12' },
+    debt_credit: { housing: 'mortgage', home_value: '900000', home_loan: '500000', credit_card: true, bnpl: false, car_loan: false, debt_estimate: '1000' },
+    insurance: { income_protection: true, life_cover: false },
+    estate: { will: true, epoa: false },
+  };
+  let row = { onboarding_data: {} };
+  for (const [name, input] of Object.entries(sections)) {
+    const r = fp.validateSection(name, input);
+    assert.deepStrictEqual(r.errors, {}, name);
+    row = { ...row, ...r.cols, onboarding_data: { ...row.onboarding_data, ...r.top, financial_profile: fp.mergeSection(row.onboarding_data.financial_profile, name, r.fp, 'now') } };
+  }
+  const m = fp.readModel({ ...row, age: 36 }, { riskDone: true });
+  assert.strictEqual(m.missingCount, 0);
+  assert.strictEqual(m.values.super_savings.super_balance, 0, '$0 is kept as an answer');
+  const score = computeMaalScore({ ...row, age: 36 });
+  assert.deepStrictEqual([score.measured, score.needs], [5, []]);
+});
+
+test('partner, loan and cleared figures are checked before saving', () => {
+  assert.ok(fp.validateSection('dependants', { has_partner: true, partner_name: ' ' }).errors.partner_name);
+  assert.strictEqual(fp.validateSection('dependants', { has_partner: true, partner_name: 'Sam' }).top.partner.name, 'Sam');
+  assert.ok(fp.validateSection('dependants', { date_of_birth: '2099-01-01' }).errors.date_of_birth);
+  assert.ok(fp.validateSection('debt_credit', { housing: 'mortgage', home_loan: '400000', home_value: '' }).errors.home_value);
+  assert.ok(fp.validateSection('debt_credit', { car_loan: true, debt_estimate: '0' }).errors.debt_estimate);
+  assert.deepStrictEqual(fp.validateSection('income_tax', { annual_income: '' }).cols, { annual_income: 0 }, 'clearing a figure clears it');
 });
 
 test('promptLines only states what the member answered', () => {
@@ -112,6 +175,19 @@ test('promptLines adds the questionnaire risk profile band, never a stale or inv
   assert.ok(fp.promptLines({ risk_profile: { profile: 'growth', answers: {} } }).some((l) => /Risk profile .*: Growth$/.test(l)));
   assert.deepStrictEqual(fp.promptLines({ risk_profile: { profile: 'yolo' } }), []);
   assert.deepStrictEqual(fp.promptLines({ risk_profile: 'growth' }), []);
+});
+test('a figure applied from a Vault document replaces the typed estimate', () => {
+  const stored = { cash_estimate: 5000, home_value: 700000, housing: 'rent' };
+  assert.deepStrictEqual(fp.replaceEstimates(stored, { cash_savings: 8200 }), { cash_estimate: null, home_value: 700000, housing: 'rent' });
+  assert.strictEqual(fp.replaceEstimates(stored, { monthly_expenses: 3000 }), null);
+  assert.strictEqual(fp.replaceEstimates(undefined, { cash_savings: 8200 }), null);
+});
+test('a budget or a few weeks of transactions stands in for spending until a figure is typed', () => {
+  const known = (score_inputs) => fp.knownElsewhere({ score_inputs }, null).monthly_expenses;
+  assert.deepStrictEqual(known({ expenses: 3000, expensesSource: 'budget' }), { value: 3000, from: 'budget', editable: true });
+  assert.deepStrictEqual(known({ expenses: 3000, expensesSource: 'transactions', expensesPartial: true }), { value: 3000, from: 'transactions', editable: true });
+  assert.deepStrictEqual(known({ expenses: 3000, expensesSource: 'transactions' }), { value: 3000, from: 'transactions' });
+  assert.strictEqual(known({ expenses: 3000, expensesSource: 'stated' }), undefined);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
