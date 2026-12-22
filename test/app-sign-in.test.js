@@ -63,6 +63,10 @@ app.use(createAppSignInRouter({ db, limiter: pass }));
 app.use('/api', createAppSignInApiRouter({ db, limiter: pass, securityEvents: { record: (_req, type, d) => events.push([type, d.userId, d.method]) } }));
 const whoami = (req, res) => res.json({ userId: (req.session && req.session.userId) || null });
 app.all(['/api/v1/whoami', '/admin', '/billing/x', '/api/auth/login', '/api/v1/api-tokens', '/api/v1/security/2fa/start'], whoami);
+// Mounted like server.js does it: Express then also matches '/api//v1/…'.
+const mounted = express.Router();
+mounted.post(['/v1/api-tokens', '/v1/webhooks', '/v1/security/2fa/start', '/auth/login'], whoami);
+app.use('/api', mounted);
 app.post('/api/v1/leave', (req, res) => req.session.destroy(() => res.json({ left: req.session === undefined })));
 
 const server = app.listen(0);
@@ -189,6 +193,10 @@ test('a key does nothing outside /api and cannot mint credentials', async () => 
   }
   for (const url of ['/api/auth/login', '/api/AUTH/login', '/api/v1/api-tokens', '/api/v1/api-tokens/', '/api/v1/security/2fa/start']) {
     assert.equal((await post(url, {}, bearer(key))).status, 403, url);
+  }
+  for (const url of ['/api//v1/api-tokens', '/api//v1/webhooks', '/api//v1/security/2fa/start', '/api//auth/login', '/api/v1//api-tokens', '/API//v1/api-tokens']) {
+    const r = await post(url, {}, bearer(key));
+    assert.ok(r.status >= 400, `${url} ${r.status}`);
   }
   assert.equal((await fetch(`${base()}/api/v1/api-tokens`, { headers: bearer(key) })).status, 200);
 });
