@@ -18,6 +18,7 @@ import { GoalCard } from "./GoalCard";
 import { GoalDrawer } from "./GoalDetail";
 import { goalIcon, kindOf, type GoalKind } from "./meta";
 import { InfoTip } from "./ui";
+import { useCelebrations } from "./useCelebrations";
 import { MoreText } from "../MoreText";
 
 type Sort = "date" | "progress" | "newest" | "name";
@@ -72,6 +73,8 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
   const live = all.filter((g) => !g.archived);
   const archived = all.filter((g) => g.archived);
   const open = goalId ? all.find((g) => g.id === goalId) ?? null : null;
+
+  const celebrations = useCelebrations(data.goals, !!open);
 
   const plan = useMemo(() => monthlyPlan(live, data.savings), [live, data.savings]);
   const summary = useMemo(() => goalsSummary(live, data.today), [live, data.today]);
@@ -169,7 +172,8 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
                 {shown.map((g) => (
                   <GoalCard key={g.id} goal={g} ctx={data.ctx} names={data.names} today={data.today}
                     onOpen={() => setGoalParam(g.id)} onAction={(a) => actions.handle(g, a)}
-                    onArchive={() => actions.handle(g, "archive")} onNewTarget={() => actions.openEdit(g, { newTarget: true })} />
+                    onArchive={() => actions.handle(g, "archive")} onNewTarget={() => actions.openEdit(g, { newTarget: true })}
+                    celebrate={celebrations.playing.includes(g.id)} onCelebrated={() => celebrations.done(g.id)} />
                 ))}
               </ul>
             )}

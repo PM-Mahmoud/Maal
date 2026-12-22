@@ -132,7 +132,7 @@ Figma node IDs are given so you can inspect the source.
 | **Section tabs** (`93:237`) | A glass capsule under the page title. Chosen tab: `--mh-tab-on` pill, Body/M Strong. The title scrolls away and the capsule sticks 12px from the top. On phones it sits under the title, scrolls sideways and brings the chosen tab into view |
 | **Sidebar** (`93:31`) | 256px, solid, four groups separated by dividers, no group labels. Active item: `--mh-soft` pill, `text/primary` Body/M Strong. The app-wide Beta badge sits beside the logo |
 | **Header** (`93:207`) | Page title in Lora, then two capsules: section tabs left, actions right (privacy eye, gift, +, sparkles for HelloMaal AI, gear, avatar last). The page scrolls under the capsules; there is no full-width bar. Phones show the logo and a short action capsule. Render it with `PageTop`; pages never draw their own |
-| **Privacy button** (`763:11196`) | In the action capsule on every page, desktop and mobile. Off: eye icon. On: eye-off icon on `bg/brand-tint`. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
+| **Privacy button** (`763:11196`) | In the action capsule on every page, desktop and mobile. Off: open eye. On: the eye closes and the button fills. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
 | **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px glass pill, placeholder in `text/secondary` |
 | **Bottom tab bar** (`93:238`) | Mobile only. Floating glass pill inset 12px, five tabs ending in More (which opens every other area). The chosen tab has a sage fill |
 | **Card** (`3:43`) | `bg/card`, 1px `border/default`, `Elevation/Card` soft lift in light mode, padding 20px (16px on phones). App cards 16px radius; public marketing cards 20px. Header row on `bg/muted` where a card has one |
@@ -232,11 +232,18 @@ There is no reduced-transparency fallback, so the glass itself must pass:
 |---|---|---|
 | Fast | 0.15s | Hover, press, toggles, tooltips, and exits of menus and notices |
 | Base | 0.2s | Menus and popovers opening, chosen tab or segment sliding, notices in, privacy blur |
-| Max | 0.3s | Sheets, drawers and dialogs. Nothing runs longer |
+| Max | 0.3s | Sheets, drawers and dialogs. Nothing runs longer, except the signature motions below |
 
 - Enter with ease-out `cubic-bezier(0.2, 0, 0, 1)`; leave with ease-in `cubic-bezier(0.4, 0, 1, 1)`, one step faster than the entrance.
 - Menus and notices travel 8px or less; sheets and drawers slide from their own edge. Prefer fades over movement.
-- No looping or decorative motion. The skeleton shimmer runs only while data loads. Charts appear without drawing in.
+- No looping or decorative motion. The skeleton shimmer and the turning banknote pattern in HelloMaal AI run only while something loads. Charts appear without drawing in.
+- **Signature motions** are the only exceptions to the 0.3s limit (Mahmoud, 22 Dec 2026). Each plays once, in under 3 seconds (the film runs 15; Goal reached holds its last frame a moment longer), and marks something that happened. Use `motion/usePlayOnce.ts` for the clock and `shared/motion.mjs` for the figures, so a count always ends on the exact number. Don't add another without sign-off:
+  - *Accounts add up*: homepage, "Every account, in one view".
+  - *A question answered*: homepage, "An AI that knows your numbers".
+  - *Score reveal*: the free score result, and the first time a browser shows the score on Financial health.
+  - *Goal reached*: a goal's own card on Goals, when it goes from open to 100%.
+  - *Homepage film*: 15 seconds, starts muted when it is on screen, plays once and rests on the logo. It always has pause and sound buttons.
+- **Small confirmations** (Mahmoud, 22 Dec 2026) may take up to 0.6s: step done, document filed, the budget bar after adding a transaction, and the waitlist button. The marks live in `motion/Marks.tsx`. The privacy eye closes in 0.2s with the blur.
 - `prefers-reduced-motion: reduce` makes everything change instantly: no slides, scaling, parallax, shimmer or smooth scrolling, and the privacy blur switches without a fade.
 
 ## 9. Do and don't

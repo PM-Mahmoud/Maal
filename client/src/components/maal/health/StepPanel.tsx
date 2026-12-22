@@ -1,7 +1,7 @@
 // Step panel (Figma 328:711, ⋯ 328:1500), Personalise this step (329:1782,
 // add context 329:1837, doesn't apply 329:1873) and every step action with
 // its toast (329:1909). Drawer on desktop, bottom sheet on phones.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import {
   ArrowLeft, ArrowUp, BadgeCheck, CircleCheck, CircleSlash, Clock3, EyeOff, Landmark, Lightbulb, MessageSquareText, Play, RotateCcw,
   Sparkles, X,
 } from "lucide-react";
+import { DrawnTick } from "@/components/maal/motion/Marks";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { saveStepContext, updateRecommendationAction, type RecommendationAction, type StepStatus } from "@/lib/recommendation-actions.functions";
@@ -103,7 +104,19 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
   const [q, setQ] = useState("");
   const cat = step ? categoryOf(step) : null;
   const Icon = cat?.icon;
-  const closed = step?.status === "completed" || step?.status === "dismissed";
+  // Marking a step done ticks the button and crosses the title off, then closes the panel.
+  // Holds the step's status from before the tick, so the other button doesn't change under it.
+  const [ticked, setTicked] = useState<StepStatus | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stepId = step?.id;
+  useEffect(() => () => { clearTimeout(timer.current); setTicked(null); }, [stepId]);
+  const finish = async (s: RecommendationAction) => {
+    if (ticked || !(await actions.done(s))) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { onClose(); return; }
+    setTicked(s.status);
+    timer.current = setTimeout(onClose, 800);
+  };
+  const closed = !ticked && (step?.status === "completed" || step?.status === "dismissed");
   const updated = new Date(step?.updated_at || updatedAt);
   return (
     <Dialog.Root open={!!step} onOpenChange={(v) => !v && onClose()}>
@@ -123,7 +136,7 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
               <div className="fh-drawer-body">
                 <section className="fh-pcard" aria-labelledby="fh-about-h">
                   <p className="fh-label" id="fh-about-h">About this step</p>
-                  <Dialog.Title className="fh-ptitle">{step.title}</Dialog.Title>
+                  <Dialog.Title className="fh-ptitle"><span className={ticked ? "mo-crossed" : undefined}>{step.title}</span></Dialog.Title>
                   <p className="fh-ptext">{maskMoney(step.about || step.description)}</p>
                   {step.rows.length > 0 && (
                     <dl className="fh-rows">
@@ -167,10 +180,10 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
                   <button type="button" className="hp-btn hp-btn--muted hp-btn--block" onClick={() => void actions.restore(step)}>Move back to To do</button>
                 ) : (
                   <div className="fh-foot-btns">
-                    {step.status === "pending"
+                    {(ticked ?? step.status) === "pending"
                       ? <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.start(step)}>Mark in progress</button>
                       : <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.restore(step)}>Move to To do</button>}
-                    <button type="button" className="hp-btn hp-btn--ink" onClick={async () => { if (await actions.done(step)) onClose(); }}>Mark done</button>
+                    <button type="button" className="hp-btn hp-btn--ink" onClick={() => void finish(step)}>{ticked ? <><DrawnTick />Done</> : "Mark done"}</button>
                   </div>
                 )}
                 <form className="fh-ask" onSubmit={(e) => { e.preventDefault(); askAboutStep(step, q.trim() || undefined); setQ(""); }}>

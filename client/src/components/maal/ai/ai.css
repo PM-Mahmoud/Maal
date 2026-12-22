@@ -133,6 +133,7 @@
 .ai-working-head:disabled { cursor: default; }
 .ai-working-head > span { flex: 1; }
 .ai-working-head svg { width: 18px; height: 18px; stroke-width: 1.75; color: var(--mh-ink); flex-shrink: 0; }
+.ai-working-head svg.mo-thinking { width: 28px; height: 28px; margin-left: -6px; }
 .ai-steps { list-style: none; margin: 0; padding: 0 0 10px; display: flex; flex-direction: column; gap: 10px; }
 .ai-steps li { display: grid; grid-template-columns: 16px 1fr; column-gap: 10px; row-gap: 2px; align-items: start; }
 .ai-steps svg { width: 16px; height: 16px; stroke-width: 1.75; color: var(--mh-accent); grid-row: span 2; margin-top: 1px; }

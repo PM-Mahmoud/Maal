@@ -147,6 +147,18 @@
 .gl-monthly { flex: none; color: var(--mh-ink); font-weight: 500; font-size: 14.5px; }
 .gl-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
 
+/* "Goal reached" plays once over the card (DESIGN.md section 8). */
+.gl-card > .gl-reached:not(.gl-card-hit) {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 12px; border-radius: inherit; background: var(--mh-card); overflow: hidden;
+}
+.gl-reached svg { flex: 0 1 auto; min-height: 0; width: 100%; max-height: calc(100% - 52px); }
+.gl-reached p { display: flex; flex-direction: column; align-items: center; margin: 0; text-align: center; font-size: 13.5px; line-height: 18px; color: var(--mh-muted); }
+.gl-reached strong { font: 400 20px/26px var(--mh-serif); color: var(--mh-ink); }
+.gl-reached-rosette { fill: none; stroke: var(--mh-accent); stroke-width: .7; }
+.gl-reached-bar { fill: var(--mh-btn); }
+.gl-reached-tick { fill: none; stroke: var(--mh-btn-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
 /* ---------- Monthly plan ---------- */
 .gl-plan-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .gl-plan-total { display: flex; align-items: baseline; gap: 6px; margin: 14px 0 10px; }
@@ -425,6 +437,7 @@ select.gl-input { appearance: auto; padding-right: 8px; }
 
 /* ---------- Privacy mode (page 35): own money blurred, text keeps colour ---------- */
 html[data-privacy="on"] .gl .gl-of .mh-amount,
+html[data-privacy="on"] .gl .gl-reached .mh-amount,
 html[data-privacy="on"] .gl .gl-monthly .mh-amount,
 html[data-privacy="on"] .gl .gl-stat small .mh-amount,
 html[data-privacy="on"] .gl .gl-source .mh-amount,

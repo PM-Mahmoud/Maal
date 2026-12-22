@@ -1,0 +1,24 @@
+/* Small motions (DESIGN.md section 8). Each plays once in 0.6s or less, except
+   Thinking, which turns only while an answer is loading. */
+.mo-thinking { animation: mo-turn 6s linear infinite; }
+.mo-thinking path { fill: none; stroke: var(--mh-accent); stroke-width: 1.1; }
+@keyframes mo-turn { to { transform: rotate(360deg); } }
+
+.mo-tick path, .mo-filed-tick { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: mo-draw .25s var(--mh-ease-in) both; }
+@keyframes mo-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+
+.mo-filed-back { fill: color-mix(in srgb, var(--mh-btn) 45%, var(--mh-card)); }
+.mo-filed-front { fill: var(--mh-btn); }
+.mo-filed-page { opacity: 0; animation: mo-drop .35s var(--mh-ease-in) both; }
+.mo-filed-page rect { fill: var(--mh-card); stroke: var(--mh-muted); stroke-width: 1.5; }
+.mo-filed-page path { stroke: var(--mh-muted); stroke-width: 1.5; stroke-linecap: round; }
+@keyframes mo-drop { from { transform: translateY(-4px); opacity: 1; } 95% { opacity: 1; } to { transform: translateY(15px); opacity: 0; } }
+.mo-filed-tick { stroke: var(--mh-card); stroke-width: 2.75; animation-delay: .35s; }
+
+/* A step crossed off: the line runs through every line of the title. */
+.mo-crossed { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 2px; animation: mo-cross .3s var(--mh-ease-in) .1s both; }
+@keyframes mo-cross { from { background-size: 0 2px; } to { background-size: 100% 2px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-thinking, .mo-tick path, .mo-filed-tick, .mo-filed-page, .mo-crossed { animation: none; }
+}

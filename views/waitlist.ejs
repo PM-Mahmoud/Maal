@@ -101,10 +101,17 @@
         body: JSON.stringify({ email: email, name: name, consent: consent, source: src })
       }).then(function (r) { return r.json(); }).then(function (data) {
         if (data.ok) {
-          form.hidden = true;
-          successEl.hidden = false;
-          successEl.focus && successEl.setAttribute('tabindex', '-1');
-          successEl.focus();
+          var show = function () {
+            form.hidden = true;
+            successEl.hidden = false;
+            successEl.setAttribute('tabindex', '-1');
+            successEl.focus();
+          };
+          if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return show();
+          // The button confirms first. It says "check", not "joined": the place is theirs once they click the email link.
+          btn.classList.add('wl-sent');
+          btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg>Check your inbox';
+          setTimeout(show, 900);
         } else {
           fail(data.error || 'Something went wrong. Please try again.');
         }
