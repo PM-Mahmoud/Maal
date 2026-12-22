@@ -78,7 +78,7 @@ test('the shares of the parts that count add up to 1', () => {
 
 test('every pillar exposes the rule, inputs, threshold, and outcome behind its score', () => {
   const result = computeMaalScore(MINIMUM);
-  assert.strictEqual(result.methodology_version, 'maal-health-rules-v2');
+  assert.strictEqual(result.methodology_version, 'maal-health-rules-v3');
   assert.strictEqual(result.rules.length, 5);
   const savings = result.rules.find((rule) => rule.key === 'savings');
   assert.strictEqual(savings.inputs.cash_savings, 12000);

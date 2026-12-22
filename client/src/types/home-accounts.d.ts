@@ -24,9 +24,10 @@ declare module "*home-accounts.mjs" {
   export type ChangeTone = "good" | "bad" | "flat";
   type Row = Record<string, unknown>;
 
+  export const TYPED_HECS_ID: string;
   export const RANGES: HomeRange[];
   export function buildHomeAccounts(rows: {
-    cash?: Row[]; investments?: Row[]; super?: Row[]; properties?: Row[]; debts?: Row[]; other?: Row[];
+    cash?: Row[]; investments?: Row[]; super?: Row[]; properties?: Row[]; debts?: Row[]; other?: Row[]; profileHecs?: number | string | null;
   }, opts?: { hidden?: boolean }): HomeAccount[];
   export function filteredTotals(accounts: HomeAccount[], selectedIds?: string[] | null): HomeTotals;
   export function isPartialSelection(accounts: HomeAccount[], selectedIds: string[] | null): boolean;

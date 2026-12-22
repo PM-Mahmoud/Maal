@@ -100,6 +100,9 @@ export function NetWorthCard({
     : effectiveMode === "debt" ? totals.debts
     : totals.netWorth - (dropInvestments ? totals.investments : 0);
 
+  // Debt shows as money owed; net worth is below zero when debts outweigh assets.
+  const minus = headline < 0 || (effectiveMode === "debt" && headline > 0) ? "−" : "";
+
   const series = useMemo(() => {
     let s: SeriesPoint[];
     if (effectiveMode === "assets") s = snapshots.map((x) => ({ date: x.date, value: Number(x.assets) || 0 }));
@@ -181,7 +184,7 @@ export function NetWorthCard({
                 question={`Explain how my ${modeLabel.toLowerCase()} has changed recently and what's driving it.`}
                 context={hasAccounts ? {
                   label: modeLabel,
-                  value: `${effectiveMode === "debt" && headline > 0 ? "−" : ""}${aud(Math.abs(headline))}`,
+                  value: `${minus}${aud(Math.abs(headline))}`,
                   note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range)}` : undefined,
                 } : undefined} />
             </div>
@@ -225,7 +228,7 @@ export function NetWorthCard({
               // Privacy mode blurs the figure AND its change; both carry .mh-amount.
               <>
                 <p className="hp-num-l mh-amount" aria-live="polite">
-                  {effectiveMode === "debt" && headline > 0 ? "−" : ""}{aud(Math.abs(headline))}
+                  {minus}{aud(Math.abs(headline))}
                 </p>
                 {visible.length > 1 ? (
                   <p className="hp-change m-0" data-tone={tone}>

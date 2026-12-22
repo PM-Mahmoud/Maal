@@ -28,6 +28,7 @@ test('the figures built in for the browser match the reviewed constants', () => 
   const c = getConstants(new Date(2026, 11, 22));
   assert.deepEqual(F.DEFAULTS, {
     asfaSingle: c.asfa.comfortableSingle, asfaCouple: c.asfa.comfortableCouple, sgRate: c.super.sgRate, concessionalCap: c.super.concessionalCap,
+    hecs: (({ minThreshold, band1To, band1Rate, band2Rate, tenPercentAbove, topRate }) => ({ minThreshold, band1To, band1Rate, band2Rate, tenPercentAbove, topRate }))(c.hecs),
   });
 });
 
@@ -81,9 +82,42 @@ test('carried card debt weighs more than other debt', () => {
   assert.ok(part('debt', { homeLoan: 0, debt: 12000, cardCarried: 12000 }) < part('debt', { homeLoan: 0, debt: 12000, cardCarried: 0 }));
 });
 
-test('HECS-HELP lowers net worth, not the debt part', () => {
-  assert.equal(part('debt', { hecs: 50000 }), part('debt'));
+test('HECS-HELP: the balance comes off net worth, the yearly repayment joins the debt part', () => {
   assert.equal(score({ hecs: 50000 }).parts.wealth.netWorth, 560000);
+  // $120,000 a year: 15% of what is over $69,528 = $7,571.
+  const r = score({ hecs: 50000 }).parts.debt;
+  assert.equal(r.hecsRepayments, 7571);
+  near(r.repaymentShare - score().parts.debt.repaymentShare, 7571 / 120000, 0.0001);
+  assert.ok(r.score < part('debt'));
+  // A bigger balance on the same income changes nothing here.
+  assert.equal(part('debt', { hecs: 200000 }), r.score);
+  assert.equal(r.load, score().parts.debt.load);
+  // The last of the balance is all that can be repaid.
+  assert.equal(score({ hecs: 1000 }).parts.debt.hecsRepayments, 1000);
+  // Under the threshold, or not working, nothing is due.
+  assert.equal(part('debt', { hecs: 50000, income: 69528 }), part('debt', { income: 69528 }));
+  assert.equal(F.scoreParts({ age: 30, income: 0, noIncome: true, debt: 0, hecs: 50000 }).debt.score, 100);
+});
+
+test('a partner’s HECS-HELP is repaid from the partner’s income', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const d = accountDetail({ debts: [{ kind: 'hecs', balance: 50000, owner: 'partner' }, { kind: 'hecs', balance: 9000, owner: 'me' }] });
+  assert.deepEqual([d.hecs, d.partnerHecs], [59000, 50000]);
+  const paid = (over) => score({ hecs: 50000, partnerHecs: 50000, ...over }).parts.debt.hecsRepayments;
+  assert.equal(paid({ partnerIncome: 50000 }), 0);
+  assert.equal(paid({ income: 40000, partnerIncome: 120000 }), 7571);
+  assert.equal(paid({ hecs: 59000, partnerIncome: 120000 }), 7571 * 2);
+});
+
+test('HECS-HELP repayments match the reviewed calculator', () => {
+  const { computeHecsRepayment } = require('../lib/au-constants');
+  const on = new Date(2026, 11, 22);
+  for (let income = 0; income <= 260000; income += 1777) {
+    for (const balance of [0, 900, 18200, 200000]) {
+      assert.equal(F.hecsRepayment(income, balance, F.DEFAULTS.hecs), computeHecsRepayment(income, balance, on).annualRepayment, `${income} ${balance}`);
+    }
+  }
+  assert.equal(F.hecsRepayment(86380, 200000, F.DEFAULTS.hecs), 2528);
 });
 
 test('super: today’s dollars, close to ASFA’s own on-track balances', () => {

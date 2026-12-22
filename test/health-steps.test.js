@@ -210,13 +210,24 @@ test('debt steps promise only what reaching their target adds', () => {
     return alex({ profile: { total_debt: debts.reduce((a, d) => a + d.balance, 0), score_detail: detail } });
   };
   const liftOf = (ctx, key) => buildSteps(ctx).steps.find((s) => s.key === key).lift;
-  // Repayments of $32,000 are 33.7% of $95,000; the target is 30% ($28,500).
+  // $32,000 on the car and $3,821 of HECS-HELP are 37.7% of $95,000. The target
+  // is 30% ($28,500), and HECS-HELP stays, so the car has to come down to $24,679.
   const car = withDebts([{ kind: 'car', balance: 32000, min_payment: 32000 / 12 }]);
-  const paid = withDebts([{ kind: 'car', balance: 28500, min_payment: 28500 / 12 }]);
+  const paid = withDebts([{ kind: 'car', balance: 24679, min_payment: 24679 / 12 }]);
   assert.equal(liftOf(car, 'debt-load') || 0, paid.score.score - car.score.score);
   // A card of $12,000 against $3,500 of monthly spending: $8,500 looks carried.
   const card = withDebts([{ kind: 'credit_card', balance: 12000 }]);
   assert.equal(liftOf(card, 'card-balance'), withDebts([{ kind: 'credit_card', balance: 3500 }]).score.score - card.score.score);
+});
+
+test('the HECS-HELP repayment shows whether or not the debt part can be measured', () => {
+  const row = (over) => buildParts(alex(over)).find((p) => p.key === 'debt').inputs.find((i) => i.key === 'hecs_repayments');
+  const unanswered = { onboarding_data: { employment_status: 'full_time' }, hecs_balance: 200000 };
+  assert.equal(buildParts(alex({ profile: { ...unanswered, annual_income: 120000 } })).find((p) => p.key === 'debt').score, null);
+  assert.equal(row({ profile: { ...unanswered, annual_income: 120000 } }).value, 7571);
+  assert.equal(row({ profile: { ...unanswered, annual_income: 60000 } }).text, 'None');
+  // No income given: unknown, not "None".
+  assert.equal(row({ profile: { ...unanswered, annual_income: 0 } }).text, null);
 });
 
 test('no points are promised while the two-week limit holds the score', () => {

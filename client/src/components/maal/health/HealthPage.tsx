@@ -218,7 +218,7 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
   );
 }
 
-const METHOD_NOTE_KEY = "maal_fh_method_v2";
+const METHOD_NOTE_KEY = "maal_fh_method_v3";
 /** Explains a score that moved because the way it's worked out changed. */
 function PreviousNote({ data }: { data: HealthData }) {
   const { previous, score } = data.score;
@@ -469,7 +469,7 @@ function HowScoreWorks({ open, onOpenChange }: { open: boolean; onOpenChange: (v
         {rows.map((r) => { const Icon = PART_ICONS[r.k]; return <li key={r.k}><Icon aria-hidden /><span>{r.t}</span><b>{r.w}</b></li>; })}
       </ul>
       <p className="fh-dsub">Each part scores 0 to 100 from your own figures. If a figure is missing, that part is left out and the others count for more, so missing details never earn or cost you points. With under two weeks of expenses within reach, your score can’t go above 64.</p>
-      <p className="fh-dsub">A home loan counts through its repayments, not its size. HECS-HELP only comes off your net worth. Ticking off a step doesn’t change your score, but changing the figures behind it does. It’s for education only.</p>
+      <p className="fh-dsub">A home loan counts through its repayments, not its size. A HECS-HELP balance comes off your net worth, and its yearly repayment counts with your other repayments. Ticking off a step doesn’t change your score, but changing the figures behind it does. It’s for education only.</p>
     </FhDialog>
   );
 }
