@@ -1,1 +1,0 @@
-import{j as a}from"./index-B_rA0sZ4.js";function s({title:e}){return a.jsxDEV("h1",{className:"sr-only",children:e},void 0,!1,{fileName:"/private/tmp/claude-501/s/442897632040/scratchpad/web-pr/client/src/components/maal/page/PageHeader.tsx",lineNumber:5,columnNumber:10},this)}export{s as P};

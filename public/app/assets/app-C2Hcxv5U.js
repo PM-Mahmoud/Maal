@@ -1,1 +1,0 @@
-import{j as t,y as e}from"./index-B_rA0sZ4.js";const o=()=>t.jsxDEV(e,{signedIn:!0},void 0,!1,{fileName:"/private/tmp/claude-501/s/442897632040/scratchpad/web-pr/client/src/routes/_authenticated/app.tsx?tsr-split=notFoundComponent",lineNumber:2,columnNumber:38},void 0);export{o as notFoundComponent};
