@@ -20,7 +20,8 @@ this file is the short view agents read before they start.
 - HEL-283: app on a least-privilege database role. Code was already in main; follow-up PR closes the erasure_log write gap and rewrites the DEPLOY.md runbook. Waiting on Mahmoud to create the `maal_app` role in Neon and set the host variables (before or at the DigitalOcean move)
 - HEL-350: refined liquid glass look across the signed-in app (`client/src/glass.css`, floating header, notices top right). PR awaiting Mahmoud
 - HEL-345: three findings from the 22 Dec security test (proxy trust, admin 404, cookie check). PR awaiting Mahmoud
-- Final homepage wording across the site, app, help centre and legal pages, with a moving card per product and a new film. PR awaiting Mahmoud
+- Final homepage wording across the site, app, help centre and legal pages, with a moving card per product and a new film. Live 22 Dec 2026 (#446)
+- HEL-352: unsubscribe link for waitlist emails, and the confirm, score and invite emails on the shared template. PR awaiting Mahmoud. Update emails to the whole waitlist are not built yet
 
 ## Blocked
 

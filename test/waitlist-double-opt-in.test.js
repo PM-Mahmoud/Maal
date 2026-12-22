@@ -40,7 +40,7 @@ pool.query = async (sql, params = []) => {
     if (/consent_contact = TRUE/.test(sql)) { row.consent_contact = true; row.consent_at = row.consent_at || new Date(); }
     row.confirm_token_hash = null;
     row.confirm_expires_at = null;
-    return { rows: [{ id: 1 }] };
+    return { rows: [{ id: 1, status: row.status || 'pending' }] };
   }
   return { rows: [] };
 };
@@ -306,5 +306,16 @@ test('a public signup never records consent; confirming the emailed link does', 
     assert.equal(confirmed.locals.success, true);
     assert.equal(row.consent_contact, true, path);
     assert.ok(row.consent_at instanceof Date);
+  }
+});
+
+test('confirming again after an earlier invite sends the person to sign up, not to wait', async () => {
+  for (const [status, invited] of [['pending', false], ['invited', true]]) {
+    await call(handler(waitlistRouter, 'post', '/'), { body: { email: `again-${status}@example.com`, consent: true } });
+    await flush();
+    rows.at(-1).status = status;
+    const r = await call(handler(confirmRouter, 'post', '/'), { body: { token: tokenFromUrl(sent.confirm.at(-1).confirmUrl) } });
+    assert.equal(r.locals.success, true);
+    assert.equal(r.locals.invited, invited, status);
   }
 });

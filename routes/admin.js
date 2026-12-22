@@ -175,7 +175,7 @@ page('/admin/waitlist', async (req) => {
       <td><span class="badge ${badge[r.status] || 'creds'}">${esc(r.status)}</span></td>
       <td><a class="muted" href="/admin/waitlist${qs({ status, source: r.source })}">${esc(r.source)}</a></td>
       <td>${r.consent_contact ? '✓' : '<span class="muted">no</span>'}</td>
-      <td>${r.confirmed_at ? '✓' : '<span class="muted">unconfirmed</span>'}</td>
+      <td>${r.confirmed_at ? '✓' : `<span class="muted">${r.unsubscribed_at ? 'unsubscribed' : 'unconfirmed'}</span>`}</td>
       <td>${r.score == null ? '<span class="muted">—</span>' : esc(r.score)}</td>
       <td class="muted">${ui.date(r.created_at)}</td>
       <td class="muted">${ui.date(r.invited_at)}</td>
@@ -226,7 +226,7 @@ router.post('/admin/waitlist/invite', requireAdmin, async (req, res) => {
   const { sendWaitlistInvite } = require('../services/email');
   let failed = 0;
   for (const row of invited) {
-    try { await sendWaitlistInvite(row.email, row.name); }
+    try { await sendWaitlistInvite(row.email, { name: row.name, unsubscribeToken: row.unsubscribe_token }); }
     catch (e) { failed++; console.error('[admin] Invite email failed:', safeError(e)); }
   }
   res.redirect(`/admin/waitlist?status=invited&invited=${invited.length}&failed=${failed}`);
