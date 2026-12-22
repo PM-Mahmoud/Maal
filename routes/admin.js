@@ -250,9 +250,10 @@ const EMAIL_FLASH = {
 page(EMAILS_PATH, async (req) => {
   const run = campaigns.current();
   if (run?.running) req.res.set('Refresh', `5; url=${EMAILS_PATH}`);
+  const members = await waitlistSends.memberIds();
   const list = await Promise.all(Object.entries(campaigns.CAMPAIGNS).map(async ([id, c]) => ({
     id, title: c.title, who: c.who, subject: c.build({ unsubscribeUrl: '' }).subject, blocked: c.blocked(),
-    counts: await waitlistSends.counts(id), run: run?.id === id ? run : null,
+    counts: await waitlistSends.counts(id, members), run: run?.id === id ? run : null,
   })));
   const flash = Object.hasOwn(EMAIL_FLASH, String(req.query.result)) ? EMAIL_FLASH[req.query.result] : '';
   return {
@@ -296,7 +297,7 @@ router.post(`${EMAILS_PATH}/:id/send`, requireAdmin, withCampaign, async (req, r
     const { id } = req.params;
     if (campaigns.campaign(id).blocked()) return backToEmails(res, 'blocked');
     const typed = String(req.body.count || '').trim();
-    const { waiting } = await waitlistSends.counts(id);
+    const { waiting } = await waitlistSends.counts(id, await waitlistSends.memberIds());
     if (!/^[1-9]\d{0,6}$/.test(typed) || Number(typed) > waiting) return backToEmails(res, 'count');
     const { started } = await campaigns.start(id, Number(typed));
     if (!started) return backToEmails(res, 'busy');

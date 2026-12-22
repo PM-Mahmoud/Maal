@@ -18,6 +18,7 @@ function fake(t, people, answer = () => ({ id: 'ok' })) {
   const log = { mails: [], sent: [], failed: [] };
   const queue = people.map(person);
   t.mock.method(sends, 'now', async () => new Date());
+  t.mock.method(sends, 'memberIds', async () => []);
   t.mock.method(sends, 'claimNext', async () => queue.shift() || null);
   t.mock.method(sends, 'markSent', async (_c, id) => { log.sent.push(id); });
   t.mock.method(sends, 'markFailed', async (_c, id, o = {}) => { log.failed.push([id, o.countTry !== false]); });
@@ -71,6 +72,15 @@ test('the daily limit stops the run and doesn’t use up that person’s tries',
   const run = await runAll(3);
   assert.deepEqual([log.sent, log.failed, log.mails.length], [[1], [[2, false]], 2]);
   assert.match(run.note, /daily limit/);
+});
+
+test('a member who joined the list with another form of their address is found', async (t) => {
+  t.mock.method(require('../db/pool'), 'query', async (sql, params) => ({
+    rows: /FROM users/.test(sql)
+      ? ['johnsmith@gmail.com'].filter((e) => params[0].includes(e)).map((e) => ({ email: e }))
+      : [{ id: 1, email: 'John.Smith@gmail.com' }, { id: 2, email: 'other@example.com' }],
+  }));
+  assert.deepEqual(await sends.memberIds(), [1]);
 });
 
 test('email not set up is never counted as sent', async (t) => {

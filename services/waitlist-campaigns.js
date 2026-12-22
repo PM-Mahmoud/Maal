@@ -62,11 +62,11 @@ function stopReason(e) {
 
 async function sendAll(state, { gapMs }) {
   const { id } = state;
-  const startedAt = await sends.now();
+  const [startedAt, members] = await Promise.all([sends.now(), sends.memberIds()]);
   let inARow = 0;
   while (state.sent + state.failed < state.limit) {
     if (state.stop) return 'Stopped.';
-    const person = await sends.claimNext(id, startedAt);
+    const person = await sends.claimNext(id, members, startedAt);
     if (!person) return null;
     try {
       const result = await email.sendEmail({ ...message(id, person), idempotencyKey: `waitlist-${id}-${person.id}` });
