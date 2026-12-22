@@ -1,6 +1,6 @@
 ---
 title: Open Banking and bank connections
-summary: Automated, read-only Open Banking is coming soon. Here’s how they will work when they launch.
+summary: Automated, read-only Open Banking is coming soon. Here’s how it will work when it launches.
 collection: data
 order: 1
 keywords: bank connection open banking cdr consumer data right connect sync read only
