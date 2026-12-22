@@ -26,7 +26,8 @@ this file is the short view agents read before they start.
 
 - New HelloMaal Score: one formula everywhere, missing details left out, points only for real changes (docs/score-method.md). PR awaiting Mahmoud
 
-- Financial profile moved into Financial health, with one guided flow (`health/details/`). PR awaiting Mahmoud, stacked on #454 (current super and ASFA figures)
+- Financial profile moved into Financial health, with one guided flow (`health/details/`). Live 22 Dec 2026 (#454, #455)
+- Financial health decluttered: every score part lists the figures behind it and each one opens to edit. PR awaiting Mahmoud
 
 ## Blocked
 

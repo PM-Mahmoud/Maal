@@ -30,7 +30,9 @@ public copy. The points marked "our judgement" are ours to change after testing.
 3. **Outcomes only.** Marking a step done, finishing set-up or using a HelloMaal
    product adds nothing by itself. Income fund money counts like any investment.
 4. **A home loan counts once**, whether it is on the property or added as a debt.
-   It comes off net worth and is judged on repayments, not size.
+   It comes off net worth and is judged on repayments, not size. If the home's
+   value isn't known, wealth accumulation is left out until it is, because
+   counting the loan alone would show a false loss.
 5. **A will counts once it is signed.**
 6. **History is never mixed.** Each daily snapshot stores the method with its
    parts, and the chart shows one method only. For 60 days the page says what the
