@@ -119,3 +119,16 @@ test('accountDetail notes a HECS-HELP account even when it is hidden', () => {
   assert.equal(accountDetail({ debts: [account({ include_in_net_worth: false })] }).hecsRecorded, true);
   assert.equal(accountDetail({ debts: [] }).hecsRecorded, false);
 });
+
+test('the names members give a HECS-HELP debt are recognised, and lookalikes are not', async () => {
+  const { debtKind, typedHecs } = await import('../shared/debt-kind.mjs');
+  for (const label of ['HECS', 'HECS-HELP', 'Study loan', 'Student loan', 'Uni debt', 'FEE-HELP', 'HELP debt', 'HELP', 'SFSS loan']) {
+    assert.equal(debtKind({ kind: 'other', label }), 'hecs', label);
+    assert.equal(typedHecs([{ kind: 'other', label }], 200000), 0, label);
+  }
+  assert.equal(debtKind({ kind: 'personal', label: 'HECS debt' }), 'hecs');
+  assert.equal(debtKind({ kind: 'other', label: 'Loan to help Mum' }), 'loans');
+  assert.equal(debtKind({ kind: 'credit_card', label: 'Everyday' }), 'creditCards');
+  assert.equal(debtKind({ kind: 'personal', label: 'Mortgage top-up' }), 'loans');
+  assert.equal(typedHecs([{ kind: 'other', label: 'Loan to help Mum' }], 200000), 200000);
+});

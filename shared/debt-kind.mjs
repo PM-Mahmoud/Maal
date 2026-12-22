@@ -4,19 +4,26 @@
  * way everywhere. Covered by test/typed-hecs.test.js.
  */
 
+// The add form saves every debt as "other", so the name has to be enough. A bare
+// "help" is not: "Loan to help Mum" is no student loan.
+const HECS_NAME = /hecs|sfss|\b(fee|vet|os|sa|startup|start-up)[- ]?help\b|\bhelp[- ](debt|loan|balance)\b|^help$|\bstud(y|ent)[- ](loan|debt)\b|\buni(versity)?[- ](loan|debt)\b/;
+
 export function debtBucket(kind, label) {
-  const k = `${kind || ''} ${label || ''}`.toLowerCase();
+  const type = String(kind || '').trim().toLowerCase();
+  const name = String(label || '').trim().toLowerCase();
+  const k = `${type} ${name}`;
+  if (/^(hecs|help|student)/.test(type) || HECS_NAME.test(name)) return 'hecs';
   if (/mortgage|home.?loan/.test(k)) return 'mortgage';
   if (/credit|card/.test(k)) return 'creditCards';
-  if (/hecs|help|student/.test(k)) return 'hecs';
   if (/loan|car|personal|vehicle/.test(k)) return 'loans';
   return 'otherDebts';
 }
 
-/** The debt's type. The type the member chose wins; its name only helps with "Other". */
+/** The debt's type. The type the member chose wins; its name only helps with "Other" or when it says HECS-HELP. */
 export function debtKind(debt) {
   const chosen = debtBucket(debt.kind, '');
-  return chosen === 'otherDebts' ? debtBucket('', debt.label) : chosen;
+  const named = debtBucket('', debt.label);
+  return chosen === 'otherDebts' || named === 'hecs' ? named : chosen;
 }
 
 /**
