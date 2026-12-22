@@ -14,8 +14,8 @@ import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
 import { audCents } from "@/components/maal/home/format";
 import {
-  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, OPEN_ADD_ACCOUNT_EVENT, manualPayload, parseDollars, saveManual,
-  type AccountDetail, type BankAccountType, type ManualKind, type Owner,
+  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, PROPERTY_TYPES, OPEN_ADD_ACCOUNT_EVENT, manualPayload, parseDollars, saveManual,
+  type AccountDetail, type BankAccountType, type ManualKind, type Owner, type PropertyType,
 } from "./api";
 import "./accounts.css";
 
@@ -261,6 +261,7 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
   const copy = FORM_COPY[kind];
   const names = useOwnerNames();
   const [accountType, setAccountType] = useState<BankAccountType>("transaction");
+  const [propertyType, setPropertyType] = useState<PropertyType>("ppor");
   const [owner, setOwner] = useState<Owner>("me");
   const [detail, setDetail] = useState<AccountDetail>("");
   const [name, setName] = useState(institution ? `${institution} account` : "");
@@ -286,7 +287,7 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
     if (!name.trim()) { setErr("Add a name for this account."); return; }
     setBusy(true);
     setErr(null);
-    const input = { kind, accountType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
+    const input = { kind, accountType, propertyType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
     try {
       await saveManual(input);
       const saved = String(manualPayload(input).body.label ?? manualPayload(input).body.name ?? name);
@@ -308,6 +309,10 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
       {kind === "bank" && (
         <SelectField label="Account type" value={accountType} onChange={(v) => setAccountType((v || "transaction") as BankAccountType)}
           options={BANK_TYPES} placeholder="Choose a type" />
+      )}
+      {kind === "property" && (
+        <SelectField label="Type" value={propertyType} onChange={(v) => setPropertyType((v || "ppor") as PropertyType)}
+          options={PROPERTY_TYPES} placeholder="Choose a type" />
       )}
       {kind === "bank" && (
         <SelectField label="Account owner" value={owner} onChange={(v) => setOwner((v || "me") as Owner)} options={owners} placeholder="Choose an owner"

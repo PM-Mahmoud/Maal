@@ -30,6 +30,7 @@ export function DetailsFlow({ data, onReload, onClose, onDone, onRisk }: {
   const [finishing, setFinishing] = useState(!seen.length);
   const before = useRef(data.score.score);
   const savedAny = useRef(false);
+  const closed = useRef(false);
   const step = finishing ? null : seen[at];
   const waiting = (model: FinancialProfile) => open(model).filter((s) => !seen.some((x) => x.section === s));
 
@@ -47,8 +48,14 @@ export function DetailsFlow({ data, onReload, onClose, onDone, onRisk }: {
     setSeen([...seen, { section, ask: model.missing[section] }]);
     setAt(at + 1);
   }
+  function saved(model: FinancialProfile) {
+    savedAny.current = true;
+    // Closed while this was saving: the page still needs the new figures.
+    if (closed.current) void onReload(); else next(model);
+  }
   /** Closing part way still picks up what was saved. */
   function close() {
+    closed.current = true;
     if (!finishing && savedAny.current) void onReload();
     onClose();
   }
@@ -70,7 +77,7 @@ export function DetailsFlow({ data, onReload, onClose, onDone, onRisk }: {
                 <div className="st-stepper-bars" aria-hidden>{Array.from({ length: total }, (_, n) => <span key={n} data-on={n <= at} />)}</div>
               </div>
               <SectionStep key={step.section} fp={fp} section={step.section} ask={step.ask}
-                onBack={at ? () => setAt(at - 1) : undefined} onSkip={() => next(fp)} onSaved={(model) => { savedAny.current = true; next(model); }} />
+                onBack={at ? () => setAt(at - 1) : undefined} onSkip={() => next(fp)} onSaved={saved} />
             </>
           ) : <Finished before={before.current} added={savedAny.current} result={result} onDone={onDone} onRisk={onRisk} />}
           <div className="st-flow-foot"><Disclaimer variant="inline" /></div>

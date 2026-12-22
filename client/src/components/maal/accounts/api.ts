@@ -28,6 +28,11 @@ export const ACCOUNT_DETAILS: { value: AccountDetail; label: string }[] = [
   { value: "term_deposit", label: "Term deposit" },
 ];
 
+export type PropertyType = "ppor" | "investment";
+export const PROPERTY_TYPES: { value: PropertyType; label: string }[] = [
+  { value: "ppor", label: "Home" }, { value: "investment", label: "Investment property" },
+];
+
 export interface ManualInput {
   kind: ManualKind;
   name: string;
@@ -35,6 +40,7 @@ export interface ManualInput {
   startDate: string;
   includeInNetWorth: boolean;
   accountType?: BankAccountType;
+  propertyType?: PropertyType;
   owner?: Owner;
   detail?: AccountDetail;
   institution?: string;
@@ -66,7 +72,7 @@ export function manualPayload(input: ManualInput): { table: string; body: Record
     case "super":
       return { table: "super_accounts", body: { ...base, label: label || "Super fund", fund_name: label || null, balance: amount, source: "manual" } };
     case "property":
-      return { table: "properties", body: { ...base, label: label || "Property", property_type: "ppor", value: amount, source: "manual" } };
+      return { table: "properties", body: { ...base, label: label || "Property", property_type: input.propertyType || "ppor", value: amount, source: "manual" } };
     case "shares":
       return { table: "investments", body: { ...base, name: label || "Shares and ETFs", kind: "etf", value: amount, cost_basis: amount, source: "manual" } };
     case "crypto":

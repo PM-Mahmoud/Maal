@@ -209,6 +209,27 @@ test('an investment property is added to the typed home, with each loan counted 
   const home = profileFacts(withProperty({ property_type: 'ppor', value: 950000, mortgage_balance: 580000 }));
   assert.deepStrictEqual([home.property, home.homeLoan], [950000, 580000]);
 });
+test('rent on a home, and a loan recorded beside an investment, are counted once', () => {
+  const { accountDetail, profileFacts } = require('../lib/score-inputs');
+  const answers = { housing: 'mortgage', home_value: 900000, home_loan: 600000 };
+  const facts = (accounts, value) => profileFacts({ ...od(answers), property_value: value, score_detail: accountDetail(accounts) });
+  const room = facts({ properties: [{ property_type: 'ppor', value: 900000, mortgage_balance: 600000, rental_income: 10000 }] }, 900000);
+  assert.deepStrictEqual([room.property, room.homeLoan], [900000, 600000]);
+  const beside = facts({ properties: [{ property_type: 'investment', value: 500000 }], debts: [{ kind: 'mortgage', balance: 300000 }] }, 500000);
+  assert.deepStrictEqual([beside.property, beside.homeLoan], [1400000, 600000]);
+});
+test('a card account alone leaves car loan and buy now, pay later open', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const row = (answers, debts) => ({ ...od({ housing: 'rent', ...answers }), score_detail: accountDetail({ debts }) });
+  const missing = (r) => fp.readModel(r, { effective: r }).missing.debt_credit;
+  const card = [{ kind: 'credit_card', balance: 200 }];
+  assert.deepStrictEqual(missing(row({}, card)), ['bnpl', 'car_loan']);
+  assert.deepStrictEqual(missing(row({ bnpl: false, car_loan: false }, card)), []);
+  assert.deepStrictEqual(missing(row({}, [...card, { kind: 'car', balance: 9000 }])), []);
+});
+test('a $0 home value replaces an older figure', () => {
+  assert.strictEqual(fp.validateSection('debt_credit', { housing: 'own_outright', home_value: '0' }).cols.property_value, 0);
+});
 test('"No" to every debt clears an older figure, and a newer Vault figure reopens it', () => {
   const { profileFacts } = require('../lib/score-inputs');
   const no = { credit_card: false, bnpl: false, car_loan: false };
