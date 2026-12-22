@@ -6,6 +6,7 @@ import { PublicFooter } from "../components/maal/site/PublicFooter";
 import {
   AiAnswer, BudgetCard, FinancialHealthCard, GoalsCard, NetWorthCard, ScoreCard, WhereItSitsCard,
 } from "../components/maal/landing/HomeCards";
+import { HeroFilm } from "../components/maal/landing/HeroFilm";
 import { useWaitlistGated } from "../lib/waitlist";
 import "../components/maal/site/site.css";
 import "../components/maal/landing/landing.css";
@@ -79,7 +80,6 @@ function Index() {
         <section className="hl-hero hs-forest" aria-labelledby="hl-title">
           <div className="hl-guilloche" aria-hidden />
           <div className="hl-hero-copy">
-            <p className="hl-badge">Australian tax and super rules, built in</p>
             <h1 id="hl-title" className="hl-h1">Ask anything about your money. <em>Get answers from your own numbers.</em></h1>
             <p className="hl-sub">
               Your super, HECS, mortgage and savings in one place, scored out of 100. Ask a question and HelloMaal answers from
@@ -105,6 +105,7 @@ function Index() {
               <p className="hl-ask-note">HelloMaal keeps your question until you’ve signed up.</p>
             </div>
           </div>
+          <HeroFilm />
 
           <figure className="hl-preview" aria-label="Example HelloMaal Home screen with sample figures">
             <figcaption className="hs-sr-only">
@@ -163,7 +164,7 @@ function Index() {
                 <div className="hl-feature-top"><p className="hl-eyebrow">Accounts</p></div>
                 <h3>Every account, in one view.</h3>
                 <p>Bank accounts, super, shares, property, cash and debts, HECS included. Add them by hand now. Read-only bank connections are coming.</p>
-                <p className="hs-sr-only">Sample: assets $202,520 (super $79,228, investments $80,082, cash $43,210); debts $18,200 HECS-HELP.</p>
+                <p className="hs-sr-only">Sample: net worth $184,320; assets $202,520 (super $79,228, investments $80,082, cash $43,210); debts $18,200 HECS-HELP.</p>
                 <div aria-hidden><WhereItSitsCard /></div>
               </article>
               <article className="hl-feature">

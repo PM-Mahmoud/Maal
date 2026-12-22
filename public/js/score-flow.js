@@ -106,16 +106,33 @@
   }
 
   function ring(total) {
-    const r = 80; const c = 2 * Math.PI * r;
-    const off = c * (1 - Math.max(0, Math.min(100, total)) / 100);
+    // 100 marks, one per point. revealScore() fills them in; with reduced motion they start filled.
+    const still = reduceMotion();
+    const marks = Array.from({ length: 100 }, (_, n) => {
+      const a = (n / 100) * 2 * Math.PI - Math.PI / 2;
+      const at = (r) => `${(90 + r * Math.cos(a)).toFixed(2)} ${(90 + r * Math.sin(a)).toFixed(2)}`;
+      return `<path class="sc-mark${still && n < total ? ' on' : ''}" d="M${at(66)}L${at(84)}"/>`;
+    }).join('');
     return `<div class="sc-ring" role="img" aria-label="HelloMaal Score ${total} out of 100">
-      <svg width="180" height="180" viewBox="0 0 180 180" aria-hidden="true">
-        <circle class="sc-ring-track" cx="90" cy="90" r="${r}" fill="none" stroke-width="14"/>
-        <circle class="sc-ring-arc" cx="90" cy="90" r="${r}" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"
-          stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(reduceMotion() ? off : c).toFixed(2)}" data-off="${off.toFixed(2)}" transform="rotate(-90 90 90)"/>
-      </svg>
-      <div class="sc-ring-num" aria-hidden="true"><b>${total}</b><span>/ 100</span></div>
+      <svg width="180" height="180" viewBox="0 0 180 180" aria-hidden="true">${marks}</svg>
+      <div class="sc-ring-num" aria-hidden="true"><b>${still ? total : 0}</b><span>/ 100</span></div>
     </div>`;
+  }
+
+  // Score reveal (DESIGN.md section 8): the number and its marks fill together over 1.4s, once.
+  function revealScore(total) {
+    const num = flow.querySelector('.sc-ring-num b');
+    const marks = flow.querySelectorAll('.sc-mark');
+    const start = performance.now();
+    const tick = (now) => {
+      if (!num.isConnected) return;
+      const x = Math.min(1, Math.max(0, (now - start) / 1400));
+      const n = Math.round(total * (1 - (1 - x) ** 4));
+      num.textContent = String(n);
+      marks.forEach((m, i) => m.classList.toggle('on', i < n));
+      if (x < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   function renderResult() {
@@ -179,9 +196,11 @@
 
     if (!reduceMotion()) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        const arc = flow.querySelector('.sc-ring-arc');
-        if (arc) arc.style.strokeDashoffset = arc.dataset.off;
-        flow.querySelectorAll('.sc-track span').forEach((el) => { el.style.width = el.dataset.w + '%'; });
+        revealScore(res.total);
+        flow.querySelectorAll('.sc-track span').forEach((el, i) => {
+          el.style.transitionDelay = `${0.4 + i * 0.12}s`;
+          el.style.width = el.dataset.w + '%';
+        });
       }));
     }
 

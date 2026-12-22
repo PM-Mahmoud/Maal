@@ -21,6 +21,9 @@ declare module "*spending-overview.mjs" {
   export function shiftMonth(year: number, month: number, offset: number): { year: number; month: number };
   export function budgetUsage(input: { spent: number; budget: number | string | null | undefined; upcoming?: number; includeUpcoming?: boolean }): BudgetUsage | null;
   export function categoryBreakdown(txns: Txn[], year: number, month: number, excluded: string[] | undefined): CategoryRow[];
+  export function budgetMove(
+    txns: unknown[], budgets: { category_group: string | null; monthly_amount: number | string }[], id: string | number, today: Date, excluded?: string[], upcoming?: number,
+  ): { group: string | null; budget: number; before: number; after: number } | null;
   export function budgetRows(breakdown: CategoryRow[], budgets: Array<{ category_group: string | null; monthly_amount: number | string }>): BudgetRow[];
   export function projectRecurring(recurring: Txn[], from: string, to: string, kinds?: string[]): ProjectedPayment[];
   export function upcomingThisMonth(recurring: Txn[], today?: Date): number;

@@ -16,6 +16,7 @@ import { financialYearLabel } from "../../../../../shared/ai-chats.mjs";
 import {
   aiToast, markLimitReached, startChat, takeAutosend, threads, useAiLimit, type AiContext,
 } from "./api";
+import { Thinking } from "@/components/maal/motion/Marks";
 import { AnswerText, Money } from "./Markdown";
 import { AiWidget } from "./Widget";
 
@@ -63,7 +64,7 @@ function Working({ progress, insight }: { progress: Progress; insight: boolean }
   return (
     <div className="ai-working" aria-live="polite">
       <button type="button" className="ai-working-head" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={!steps.length}>
-        <LoaderCircle className="ai-spin" aria-hidden />
+        <Thinking />
         <span>{insight ? "Generating insight" : "Working on your answer"}</span>
         {steps.length > 0 && (open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />)}
       </button>

@@ -124,7 +124,7 @@ test('the crawler text says the same as the React homepage (no cloaking)', () =>
   const { HOME } = require('../lib/home-static');
   const tsx = fs.readFileSync(path.join(__dirname, '../client/src/routes/index.tsx'), 'utf8').replace(/\s+/g, ' ');
   const shell = fs.readFileSync(path.join(__dirname, '../client/index.html'), 'utf8');
-  const strings = [HOME.badge, HOME.h1, HOME.h1Em, HOME.sub, HOME.scoreCta, HOME.closing, ...HOME.askExamples];
+  const strings = [HOME.h1, HOME.h1Em, HOME.sub, HOME.scoreCta, HOME.closing, ...HOME.askExamples];
   for (const s of HOME.sections) {
     strings.push(s.eyebrow, s.h2, s.h2Em);
     if (s.lead) strings.push(s.lead);

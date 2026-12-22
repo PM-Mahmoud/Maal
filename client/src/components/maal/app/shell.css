@@ -119,6 +119,11 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-btn::after { content: ""; position: absolute; inset: -2px; }
 .as-btn:hover { background: var(--mh-hover); border-color: var(--mh-line-strong); }
 .as-btn svg { width: 20px; height: 20px; stroke-width: 1.75; }
+.as-eye g, .as-eye-shut { transition: transform .2s var(--mh-ease-in), opacity .2s var(--mh-ease-in); }
+.as-eye-open { transform-origin: 12px 13px; }
+.as-eye-shut { opacity: 0; transform: translateY(-3px); }
+.as-eye[data-shut] .as-eye-open { transform: scaleY(.1); opacity: 0; }
+.as-eye[data-shut] .as-eye-shut { opacity: 1; transform: none; }
 .as-btn--accent { color: var(--mh-accent); }
 .as-btn[aria-pressed="true"], .as-btn[data-state="open"] { background: var(--mh-chip); }
 .as-avatar {
@@ -208,7 +213,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-dialog[data-state="closed"] { animation: as-fade-out var(--mh-dur-fast) var(--mh-ease-out); }
 @media (prefers-reduced-motion: reduce) {
   .as-scrim, .as-menu, .as-sheet, .as-dialog { animation: none !important; }
-  .as-side, .as-topbar, .as-mtop, .as-item, .as-btn, .as-tab { transition: none !important; }
+  .as-side, .as-topbar, .as-mtop, .as-item, .as-btn, .as-tab, .as-eye g, .as-eye-shut { transition: none !important; }
 }
 
 /* ---------- Settings menu (102:1119) ---------- */

@@ -109,19 +109,19 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
     });
     setUploads((u) => [...items, ...u.filter((x) => x.status !== "done")]);
     const patch = (key: string, p: Partial<UploadItem>) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
+    const where = summaries.find((s) => s.id === folderId)?.name ?? MY_DOCUMENTS;
     let ok = 0;
     for (let i = 0; i < arr.length; i++) {
       if (items[i].status === "error") continue;
       try {
         await uploadFile(arr[i], folderId, (pct) => patch(items[i].key, { pct }));
-        patch(items[i].key, { status: "done", pct: 100 }); ok++;
+        patch(items[i].key, { status: "done", pct: 100, where }); ok++;
       } catch (e) {
         patch(items[i].key, { status: "error", error: e instanceof Error ? e.message : "Upload failed" });
       }
     }
     if (ok > 0) {
       notifyUploaded();
-      const where = summaries.find((s) => s.id === folderId)?.name ?? MY_DOCUMENTS;
       say(`${ok === 1 ? "1 file" : `${ok} files`} uploaded to ${where}`, <CircleCheck aria-hidden />);
       setTimeout(() => setUploads((u) => u.filter((x) => !(x.status === "done" && items.some((it) => it.key === x.key)))), 4000);
     }
