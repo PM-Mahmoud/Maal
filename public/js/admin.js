@@ -70,6 +70,13 @@
     });
   }
 
+  document.querySelectorAll('form.send-email').forEach((form) => {
+    form.addEventListener('submit', (e) => {
+      const n = Number(form.elements.count.value);
+      if (!confirm(`Send “${form.dataset.subject}” to ${n} ${n === 1 ? 'person' : 'people'}?`)) e.preventDefault();
+    });
+  });
+
   const invite = document.getElementById('invite-form');
   if (invite) {
     invite.addEventListener('submit', (e) => { if (!confirm('Send invite emails to the selected people?')) e.preventDefault(); });
