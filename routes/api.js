@@ -976,19 +976,18 @@ router.patch('/v1/profile', async (req, res) => {
   }
 });
 
-// ─── Settings → Financial profile (Figma page 20) ─────────────────────────
-// Seven sections that personalise HelloMaal AI's answers. Pure rules in
+// ─── Financial profile, inside Financial health ───────────────────────────
+// Sections the score, the steps and HelloMaal AI all read. Pure rules in
 // lib/financial-profile.js; storage is existing user_profiles columns plus
 // onboarding_data (no schema change). Scoped to the session user.
 async function financialProfileState(userId) {
   const fpLib = require('../lib/financial-profile');
-  const { getProfileByUserId } = require('../db/profiles');
-  const [row, risk] = await Promise.all([
-    getProfileByUserId(userId),
+  const [{ row, effective, will }, risk] = await Promise.all([
+    require('../services/financial-health').effectiveProfile(userId),
     require('../db/risk-profile').getRiskProfile(userId).catch(() => ({ riskProfile: null })),
   ]);
   const result = require('../lib/risk-profile').toClient(risk && risk.riskProfile);
-  return fpLib.readModel(row, { riskDone: !!result, riskLabel: result ? result.label : null });
+  return fpLib.readModel(row, { riskDone: !!result, riskLabel: result ? result.label : null, effective, will });
 }
 
 router.get('/v1/financial-profile', async (req, res) => {
@@ -1012,6 +1011,8 @@ router.put('/v1/financial-profile/:section', async (req, res) => {
     const { getProfileByUserId, patchProfile } = require('../db/profiles');
     const current = await getProfileByUserId(req.session.userId);
     const od = current && current.onboarding_data && typeof current.onboarding_data === 'object' ? current.onboarding_data : {};
+    // A partner's other details live in Settings → Profile, so never replace one.
+    if (od.partner && od.partner.name) delete top.partner;
     const merged = fpLib.mergeSection(od.financial_profile, section, fp, new Date().toISOString());
     await patchProfile(req.session.userId, { ...cols, ...top }, { financialProfile: merged });
     res.json(await financialProfileState(req.session.userId));

@@ -28,7 +28,7 @@ Automated, read-only Open Banking is coming soon. For now you add accounts and a
 
 ## Tell HelloMaal about you
 
-Fill in **Settings › Financial profile** with your income, age and a few other details. HelloMaal uses them to work out your [HelloMaal Score](/hellomaal-score/) and to give more relevant answers when you ask a question.
+Open **Financial health** and choose **Add my details**. It asks a few questions about your income, savings, super and debts, and rough figures are fine. HelloMaal uses your answers to work out your [HelloMaal Score](/hellomaal-score/) and to give more relevant answers when you ask a question.
 
 ## HelloMaal AI
 

@@ -59,8 +59,15 @@ test('someone without their own income sees household wording, and isn’t asked
 test('missing super and wealth details link to the section that holds them', () => {
   const addAt = (profile) => buildParts(alex({ profile })).flatMap((p) => p.checks.filter((c) => c.key === 'inputs').map((c) => c.add_at));
   assert.deepEqual(addAt({ super_balance: 0 }), ['super_savings', 'super_savings']);
-  assert.deepEqual(addAt({ age: null }), ['profile', 'profile']);
+  assert.deepEqual(addAt({ age: null }), ['dependants', 'dependants']);
   assert.deepEqual(addAt({}), [undefined, undefined]);
+});
+
+test('every step and check that needs a detail opens it on this page', () => {
+  const fresh = alex({ profile: { annual_income: 0, age: null, cash_savings: 0, monthly_expenses: 0, super_balance: 0, onboarding_data: {} } });
+  const links = buildSteps(fresh).steps.map((s) => s.link).filter((l) => l && l.to);
+  assert.ok(links.filter((l) => l.to === '/app/financial-health').every((l) => l.search && l.search.edit));
+  assert.ok(!links.some((l) => l.to.startsWith('/app/settings')), 'nothing sends the member to Settings');
 });
 
 test('financial year dates for super and HECS-HELP', () => {
@@ -255,6 +262,7 @@ test('service syncs steps, closes resolved ones with outcomes and shapes the pag
   assert.equal(page.smart_score.status, 'coming_soon');
   assert.equal(page.parts.length, 5);
   assert.equal(page.profile.total, 7);
+  assert.equal(page.details.total, 7); // the profile the page edits, from the same read
   assert.equal(page.steps[0].id, '3');
 });
 

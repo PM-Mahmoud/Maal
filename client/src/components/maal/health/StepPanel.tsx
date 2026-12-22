@@ -13,6 +13,7 @@ import { DrawnTick } from "@/components/maal/motion/Marks";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { saveStepContext, updateRecommendationAction, type RecommendationAction, type StepStatus } from "@/lib/recommendation-actions.functions";
+import type { SectionKey } from "@/components/maal/settings/api";
 import { FH_TOASTER, StepMenu, categoryOf, maskMoney, money, type StepMenuAction } from "./ui";
 
 const opts = (icon: ReactNode) => ({ toasterId: FH_TOASTER, icon, duration: 5000 });
@@ -98,8 +99,8 @@ export function useStepActions({ onChange, onReload }: { onChange: (s: Recommend
 export type StepActions = ReturnType<typeof useStepActions>;
 
 /** Right-hand step panel; a bottom sheet under 768px. */
-export function StepPanel({ step, updatedAt, onClose, actions }: {
-  step: RecommendationAction | null; updatedAt: string; onClose: () => void; actions: StepActions;
+export function StepPanel({ step, updatedAt, onClose, actions, onEdit }: {
+  step: RecommendationAction | null; updatedAt: string; onClose: () => void; actions: StepActions; onEdit: (section: SectionKey) => void;
 }) {
   const [q, setQ] = useState("");
   const cat = step ? categoryOf(step) : null;
@@ -159,6 +160,8 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
                   {step.link && (
                     step.link.action === "add-account"
                       ? <button type="button" className="hp-link" onClick={() => openAddAccount()}>{step.link.label}</button>
+                      : step.link.search?.edit
+                      ? <button type="button" className="hp-link" onClick={() => onEdit(step.link?.search?.edit as SectionKey)}>{step.link.label}</button>
                       // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       : step.link.to && <Link to={step.link.to} search={step.link.search as any} className="hp-link">{step.link.label}</Link>
                   )}

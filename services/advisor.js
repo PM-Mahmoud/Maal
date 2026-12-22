@@ -483,7 +483,7 @@ async function extractFigures(text) {
     'their profile. Respond with ONLY a JSON object, no prose. Keys MUST come from ' +
     'this exact list (omit any you cannot find): ' + keys + '. Values are plain AUD ' +
     'numbers — no $ signs, no commas, no text. Only include a figure the document ' +
-    'clearly states. If nothing is found, return {}.';
+    'clearly states. total_debt leaves out home loans and HECS-HELP. If nothing is found, return {}.';
   let raw = '';
   try {
     raw = await complete(

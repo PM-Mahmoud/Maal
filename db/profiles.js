@@ -120,7 +120,7 @@ function normalizeProfile(row, user) {
     monthly_expenses: num(r.monthly_expenses),
     retirement_age: num(r.retirement_age) || 67,
     // Read-only here: the MLS check on the Tax page prefills from it (HEL-211).
-    has_private_health: r.has_private_health === true,
+    has_private_health: typeof od.financial_profile?.private_hospital === 'boolean' ? od.financial_profile.private_hospital : r.has_private_health === true,
     completed_onboarding: !!r.completed_onboarding,
     onboarded: !!r.completed_onboarding, // React alias
     created_at: (user && user.created_at) || null, // account-creation date (dashboard "All" range floor)
@@ -181,6 +181,11 @@ async function patchProfile(userId, patch, { financialProfile } = {}) {
     ...cols,
     onboarding_data: { ...currentOd, ...onboarding_data },
   };
+  // A figure read from a Vault document is newer than the member's typed estimate.
+  if (financialProfile === undefined) {
+    const fp = require('../lib/financial-profile').replaceEstimates(currentOd.financial_profile, cols);
+    if (fp) merged.onboarding_data.financial_profile = fp;
+  }
   return upsertProfile(userId, merged);
 }
 

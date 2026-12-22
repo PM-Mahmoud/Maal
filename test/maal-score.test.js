@@ -105,7 +105,8 @@ test('higher assets with the same income never produce a lower score', () => {
 });
 
 test('more debt at the same income never produces a higher score', () => {
-  const r = computeMaalScore({ ...MINIMUM, total_debt: 80000 });
+  const borrows = { ...MINIMUM.onboarding_data, financial_profile: { ...EMPTY_PARTS, credit_card: true } };
+  const r = computeMaalScore({ ...MINIMUM, total_debt: 80000, onboarding_data: borrows });
   assert.ok(r.score < computeMaalScore(MINIMUM).score);
 });
 

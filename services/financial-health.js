@@ -146,7 +146,7 @@ function createFinancialHealthService(deps = {}) {
       d.history(userId, ctx.score).catch((e) => { console.error('financial-health history:', safeError(e)); return { history: [], previous: null }; }),
     ]);
     const fpLib = require('../lib/financial-profile');
-    const model = fpLib.readModel(ctx.row, { riskDone: !!(ctx.risk && ctx.risk.profile), riskLabel: ctx.risk ? ctx.risk.label : null });
+    const model = fpLib.readModel(ctx.row, { riskDone: !!(ctx.risk && ctx.risk.profile), riskLabel: ctx.risk ? ctx.risk.label : null, effective: ctx.profile, will: ctx.will });
     const od = ctx.row.onboarding_data && typeof ctx.row.onboarding_data === 'object' ? ctx.row.onboarding_data : {};
     const details = require('../lib/profile-details').detailsFromOnboardingData(od);
     return {
@@ -159,6 +159,7 @@ function createFinancialHealthService(deps = {}) {
       },
       parts: steps.buildParts(ctx),
       steps: list,
+      details: model,
       profile: {
         completed: model.completedCount, total: model.total,
         missing: model.sections.filter((s) => !model.done[s]),
