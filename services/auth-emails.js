@@ -13,6 +13,7 @@ const BRAND = {
   ink: '#192C26', ink2: '#5F6B65', ink3: '#667069', accent: '#07583F',
 };
 const DISCLAIMER = 'HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.';
+const { LINE: COMPANY_LINE } = require('../lib/company');
 const SAFETY = 'HelloMaal will never ask for your password or code by phone, text or email.';
 
 function baseUrl() {
@@ -110,7 +111,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
         <p class="hm-ink2" style="margin:0 0 10px;font-size:13px;line-height:18px;color:${BRAND.ink2};">${footerLinks.join(' &nbsp;·&nbsp; ')}</p>
         <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">You’re receiving this security email because of activity on your HelloMaal account.</p>
         <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">${esc(DISCLAIMER)}</p>
-        <p class="hm-ink3" style="margin:0;font-size:12px;line-height:18px;color:${BRAND.ink3};">© ${new Date().getFullYear()} HelloMaal Pty Ltd · ABN to be confirmed</p>
+        <p class="hm-ink3" style="margin:0;font-size:12px;line-height:18px;color:${BRAND.ink3};">© ${new Date().getFullYear()} ${COMPANY_LINE}</p>
       </td></tr>
     </table>
   </td></tr>
@@ -120,7 +121,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
 }
 
 function textVersion(lines) {
-  return [...lines.filter(Boolean), '', SAFETY, '', DISCLAIMER].join('\n');
+  return [...lines.filter(Boolean), '', SAFETY, '', DISCLAIMER, '', COMPANY_LINE].join('\n');
 }
 
 function firstName(name) {

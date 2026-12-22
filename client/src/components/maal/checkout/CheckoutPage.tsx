@@ -3,6 +3,7 @@ import {
   ArrowLeft, CalendarDays, Check, CircleAlert, CircleCheck, Clock, Info, LoaderCircle, Lock, MessageCircle, ShieldCheck, Wallet,
 } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
+import { COMPANY_LINE } from "@/lib/company";
 import { getUsage, type Usage } from "@/lib/usage.functions";
 import { aud, priceFor, useOffer, usePaymentPolling, type Interval, type Offer } from "./offer";
 import "@/components/maal/site/site.css";
@@ -115,7 +116,7 @@ export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }
         <footer className="co-legal">
           <p>{DISCLAIMER}</p>
           <p>
-            © {new Date().getFullYear()} HelloMaal Pty Ltd
+            © {new Date().getFullYear()} {COMPANY_LINE}
             {offer.termsUrl && <> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></>}
             {" · "}<a href="/security">Security</a>
           </p>

@@ -144,3 +144,26 @@ test('llms.txt describes HelloMaal and links the public pages', () => {
   for (const p of seo.PUBLIC_PATHS.filter((x) => x !== '/waitlist')) assert.ok(txt.includes(`(${seo.canonicalUrl(p)})`), p);
   assert.ok(txt.includes('https://help.hellomaal.com/'));
 });
+
+test('the ACN and ABN are the registered ones, and every copy matches lib/company.js', () => {
+  const company = require('../lib/company');
+  const { termsClauses, PRIVACY_CLAUSES } = require('../lib/hellomaal-docs');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+  // The ATO's ABN check: take 1 from the first digit, weight, divide by 89.
+  const digits = company.ABN.replace(/ /g, '').split('').map(Number);
+  digits[0] -= 1;
+  const weights = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
+  assert.strictEqual(digits.reduce((sum, d, i) => sum + d * weights[i], 0) % 89, 0);
+  assert.ok(company.ABN.endsWith(company.ACN), 'a company ABN ends with its ACN');
+
+  assert.ok(read('client/src/lib/company.ts').includes(`"${company.NUMBERS}"`));
+  assert.ok(read('client/src/lib/company.ts').includes(`"${company.LINE}"`));
+  assert.ok(read('views/partials/hm-footer.ejs').includes(`(${company.NUMBERS})`));
+  assert.ok(read('help-site/build.js').includes(company.LINE));
+  assert.ok(termsClauses({})[0].html.includes(company.NUMBERS));
+  assert.ok(PRIVACY_CLAUSES[0].html.includes(company.NUMBERS));
+
+  const mail = require('../services/auth-emails').accountDeletedEmail();
+  assert.ok(mail.html.includes(company.LINE) && mail.text.includes(company.LINE));
+});
