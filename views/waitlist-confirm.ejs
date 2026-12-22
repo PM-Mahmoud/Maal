@@ -20,6 +20,11 @@
           <input type="hidden" name="token" value="<%= locals.token %>">
           <button type="submit" class="hs-btn hs-btn-primary">Confirm my email</button>
         </form>
+      <% } else if (locals.success && locals.invited) { %>
+        <span class="pp-tile ct-sent-tile"><%- include('partials/hm-icon', { name: 'check', size: 26 }) %></span>
+        <h1>Your spot is ready.</h1>
+        <p class="hs-er-lead">Thanks, your email is confirmed. You’ve already been invited, so you can create your account now with this email address.</p>
+        <div class="hs-er-actions"><a href="/signup" class="hs-btn hs-btn-primary">Create my account</a></div>
       <% } else if (locals.success) { %>
         <span class="pp-tile ct-sent-tile"><%- include('partials/hm-icon', { name: 'check', size: 26 }) %></span>
         <h1>You’re on the waitlist.</h1>

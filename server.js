@@ -274,6 +274,7 @@ app.use('/onboarding', require('./routes/onboarding-redirect'));
 app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));
 app.use('/waitlist/confirm', require('./routes/waitlist-confirm'));
+app.use('/waitlist/unsubscribe', require('./routes/waitlist-unsubscribe'));
 app.use(require('./routes/referrals'));
 
 // Public pages
