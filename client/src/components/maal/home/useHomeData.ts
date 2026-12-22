@@ -79,12 +79,13 @@ async function fetchVisibleEquity(): Promise<Array<Record<string, any>>> {
 }
 
 export async function loadAccounts() {
-  const [results, equity] = await Promise.all([
+  const [results, equity, profile] = await Promise.all([
     Promise.all(TABLES.map(([, table]) => supabase.from(table).select("*"))) as Promise<TableResult[]>,
     fetchVisibleEquity(),
+    fetchProfile(),
   ]);
   const rows: Record<string, Array<Record<string, any>>> = {};
-  let failed = false;
+  let failed = !profile; // HECS-HELP typed in Financial health comes from the profile
   results.forEach((res, i) => {
     if (res.error) failed = true;
     rows[TABLES[i][0]] = Array.isArray(res.data) ? (res.data as Array<Record<string, any>>) : [];
@@ -92,7 +93,7 @@ export async function loadAccounts() {
   // Equity rows already carry an "equity:" id, so they never collide with other_assets ids.
   rows.other = [...rows.other, ...equity];
   return {
-    accounts: buildHomeAccounts(rows),
+    accounts: buildHomeAccounts({ ...rows, profileHecs: profile?.hecs_balance }),
     hiddenAccounts: buildHomeAccounts(rows, { hidden: true }),
     hasAssetOrLiabilityRows: Object.values(rows).some((table) => table.length > 0),
     investmentRows: rows.investments,

@@ -72,7 +72,9 @@ function snapshotValuesFromProfile(profile, options = {}) {
   const investBalance = value('investment_portfolio');
   const propertyValue = value('property_value');
   const cashBalance = value('cash_savings');
-  const debtsTotal = value('hecs_balance') + value('total_debt') + value('property_mortgage_balance');
+  // A merged profile says how much HECS-HELP isn't already in total_debt.
+  const hecs = p.typed_hecs === undefined ? value('hecs_balance') : value('typed_hecs');
+  const debtsTotal = hecs + value('total_debt') + value('property_mortgage_balance');
   const assetsTotal = superBalance + investBalance + propertyValue + cashBalance + value('other_assets_total');
   return {
     netWorth: Math.round((assetsTotal - debtsTotal) * 100) / 100,

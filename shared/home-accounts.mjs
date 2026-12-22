@@ -17,12 +17,17 @@
  * num() before arithmetic.
  */
 
+import { typedHecs } from "./debt-kind.mjs";
+
 const CATEGORIES = ["cash", "investments", "super", "other", "debts"];
 
 function num(v) {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 }
+
+/** Id of the debt that stands for HECS-HELP typed in Financial health. */
+export const TYPED_HECS_ID = "profile:hecs";
 
 function emptyCategories() {
   return { cash: 0, investments: 0, super: 0, other: 0, debts: 0 };
@@ -33,7 +38,9 @@ function emptyCategories() {
  * it contributes to each snapshot category; `balance` is its net contribution
  * to net worth (debts negative, property = value - mortgage).
  *
- * @param {{cash?:object[], investments?:object[], super?:object[], properties?:object[], debts?:object[], other?:object[]}} rows
+ * @param {{cash?:object[], investments?:object[], super?:object[], properties?:object[], debts?:object[], other?:object[], profileHecs?:number|string|null}} rows
+ *   profileHecs: the HECS-HELP balance typed in Financial health. It shows as a
+ *   debt until the member adds a HECS-HELP account.
  */
 export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   const out = [];
@@ -71,6 +78,10 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   }
   for (const r of rows.debts || []) {
     push(r, `debt:${r.id}`, "debt", r.label || "Debt", r.lender || r.institution || r.label, { debts: num(r.balance) });
+  }
+  const hecs = typedHecs(rows.debts, rows.profileHecs);
+  if (hecs > 0) {
+    push({ kind: "hecs", source: "profile" }, TYPED_HECS_ID, "debt", "HECS-HELP", null, { debts: hecs });
   }
   for (const r of rows.other || []) {
     push(r, `other:${r.id}`, "other", r.label || "Other asset", null, { other: num(r.value) });
