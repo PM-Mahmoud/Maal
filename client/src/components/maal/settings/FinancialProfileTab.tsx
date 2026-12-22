@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { getConstants } from "@/lib/au-constants";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { RISK_EDUCATION, RiskAssessmentDialog } from "./risk/RiskAssessmentDialog";
@@ -35,6 +36,9 @@ const META: Record<SectionKey, { label: string; icon: LucideIcon; eyebrow: strin
 
 type Draft = Record<string, unknown>;
 
+/** The super guarantee rate in force today, as a percentage (shared/au-constants.json). */
+const sgPercent = () => Math.round(getConstants().super.sgRate * 1000) / 10;
+
 /** Section values → editable strings/booleans for the form. */
 function draftFor(fp: FinancialProfile, s: SectionKey): Draft {
   const v = fp.values;
@@ -48,7 +52,7 @@ function draftFor(fp: FinancialProfile, s: SectionKey): Draft {
     };
     case "super_savings": return {
       ...v.super_savings, super_balance: num(v.super_savings.super_balance), salary_sacrifice: num(v.super_savings.salary_sacrifice),
-      personal_contributions: num(v.super_savings.personal_contributions), sg_rate: v.super_savings.sg_rate === null ? "12" : String(v.super_savings.sg_rate),
+      personal_contributions: num(v.super_savings.personal_contributions), sg_rate: v.super_savings.sg_rate === null ? String(sgPercent()) : String(v.super_savings.sg_rate),
     };
     case "debt_credit": return { ...v.debt_credit, housing: v.debt_credit.housing ?? "" };
     case "insurance": return { ...v.insurance };
@@ -111,7 +115,7 @@ function SectionFields({ section, draft, set, errors, partner, risk, onRisk }: {
       return (
         <>
           <TextField label="Super balance" inputMode="numeric" value={str("super_balance")} onChange={(v) => set("super_balance", moneyInput(v))} error={errors.super_balance} />
-          <TextField label="Employer super guarantee (% of salary)" inputMode="decimal" value={str("sg_rate")} onChange={(v) => set("sg_rate", v.replace(/[^\d.]/g, "").slice(0, 5))} error={errors.sg_rate} hint="The legal minimum is 12% from 1 July 2025." />
+          <TextField label="Employer super guarantee (% of salary)" inputMode="decimal" value={str("sg_rate")} onChange={(v) => set("sg_rate", v.replace(/[^\d.]/g, "").slice(0, 5))} error={errors.sg_rate} hint={`The legal minimum is ${sgPercent()}%.`} />
           <TextField label="Salary sacrifice per year" inputMode="numeric" value={str("salary_sacrifice")} onChange={(v) => set("salary_sacrifice", moneyInput(v))} error={errors.salary_sacrifice} />
           <TextField label="Personal (after-tax) contributions per year" inputMode="numeric" value={str("personal_contributions")} onChange={(v) => set("personal_contributions", moneyInput(v))} error={errors.personal_contributions} />
           <YesNoField label="Are you saving with the First Home Super Saver scheme?" value={yn("fhss")} onChange={(v) => set("fhss", v)} />
