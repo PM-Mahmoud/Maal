@@ -39,10 +39,10 @@ export const HOME_SAMPLE = Object.freeze({
   // The HelloMaal Score for this member, from lib/score-formula.js. "change" is
   // what signing the will added.
   score: {
-    total: 85, change: 3,
+    total: 84, change: 3,
     parts: [
       { name: "Liquidity", points: 100 },
-      { name: "Debt-to-income", points: 100 },
+      { name: "Debt-to-income", points: 98 },
       { name: "Super adequacy", points: 100 },
       { name: "Wealth accumulation", points: 77 },
       { name: "Risk protection", points: 20 },

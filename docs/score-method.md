@@ -2,8 +2,8 @@
 
 One formula, `lib/score-formula.js`, sits behind the score in the app, AI chat,
 weekly email and the free score at `/score`. `lib/score-inputs.js` turns a
-member's records into the facts it reads. Method version: `maal-health-rules-v2`
-(22 December 2026).
+member's records into the facts it reads. Method version: `maal-health-rules-v3`
+(23 December 2026; v2 left HECS-HELP repayments out).
 
 The parts rest on published research. The combined score has **not** been tested
 against how members rate their own finances, so never call it "validated" in
@@ -14,7 +14,7 @@ public copy. The points marked "our judgement" are ours to change after testing.
 | Part | Weight | How it's scored | Basis |
 | --- | --- | --- | --- |
 | Liquidity | 30 | Two thirds: months of expenses covered (half a month 30, one month 45, three 80, six 100). Shares count at half value, up to three months. One third: spending as a share of money coming in (80% or less 100, 100% 50, 125% 0), only with about three months of transactions and visible pay. | RBA 2022, Melbourne Institute and CommBank, Vanguard. The points are our judgement. |
-| Debt-to-income | 20 | Half: debts other than the home loan and HECS-HELP against income, with card balances carried month to month counted 1.6 times. Half: all repayments, home loan included, against household income (20% scores 80, 30% scores 60, 50% scores 0). | RBA 2018 for the 30% line, Melbourne Institute 2020 for cards. |
+| Debt-to-income | 20 | Half: debts other than the home loan and HECS-HELP against income, with card balances carried month to month counted 1.6 times. Half: all repayments, home loan and compulsory HECS-HELP repayments included, against household income (20% scores 80, 30% scores 60, 50% scores 0). | RBA 2018 for the 30% line, Melbourne Institute 2020 for cards. |
 | Super adequacy | 20 | Super projected to 67 in today's dollars against ASFA's comfortable lump sum. From 67, the balance against what should be left at that age, drawing down to 92. | ASFA |
 | Wealth accumulation | 15 | Half: net worth against the ABS median for the member's age (median 65, 2.4 times the median 100). Half: change in net worth over a year against income, while working and under 67. | ABS for the median. The points are our judgement. |
 | Risk protection | 15 | Income protection 45, life or TPD cover 25, signed will 15, enduring power of attorney 15. Checks that don't apply are left out. | Included in tested measures. The points are our judgement, and this part has the weakest evidence. |
@@ -33,8 +33,14 @@ public copy. The points marked "our judgement" are ours to change after testing.
    It comes off net worth and is judged on repayments, not size. If the home's
    value isn't known, wealth accumulation is left out until it is, because
    counting the loan alone would show a false loss.
-5. **A will counts once it is signed.**
-6. **History is never mixed.** Each daily snapshot stores the method with its
+5. **A HECS-HELP balance comes off net worth, never into debt against income.**
+   The year's compulsory repayment does count with the other repayments, because
+   it cuts take-home pay. It is worked out from income and the ATO thresholds in
+   `lib/au-constants.js`, is nothing below the threshold and never more than the
+   balance. Repayments follow income, so losing a job stops them. A loan marked as
+   the partner's is worked out from the partner's income.
+6. **A will counts once it is signed.**
+7. **History is never mixed.** Each daily snapshot stores the method with its
    parts, and the chart shows one method only. For 60 days the page says what the
    last score under the earlier method was.
 

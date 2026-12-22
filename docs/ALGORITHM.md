@@ -6,7 +6,7 @@
 
 ## Machine-readable transparency contract
 
-The signed-in HelloMaal Score uses methodology version `maal-health-rules-v2`.
+The signed-in HelloMaal Score uses methodology version `maal-health-rules-v3`.
 Alongside the score and its five parts, `GET /api/v1/score` returns one rule per
 part with the inputs, assumptions, formula, observed value, target, outcome status
 and plain-language explanation. Nothing is filled in for a missing figure: the

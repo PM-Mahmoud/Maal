@@ -32,7 +32,7 @@ function confirmEmail({ confirmUrl }) {
 function scoreEmail({ name, report, waitlisted, confirmUrl }) {
   const first = firstName(name);
   const heading = `${first ? `${first}, your` : 'Your'} HelloMaal Score is ${report.total} out of 100`;
-  const body = `That puts you in the “${report.band}” band. It’s an estimate from five answers, which cover ${report.measured} of the 5 parts. The others are left out instead of guessed.`;
+  const body = `That puts you in the “${report.band}” band. It’s an estimate from six answers, which cover ${report.measured} of the 5 parts. The others are left out instead of guessed.`;
   const partScore = (p) => (p.included ? p.score : 'Not included yet');
   const parts = report.pillars.map((p, i) => `<tr>
               <td class="hm-ink hm-line" style="padding:10px 16px;font-family:${SANS};font-size:15px;line-height:20px;color:${BRAND.ink};${i ? `border-top:1px solid ${BRAND.line};` : ''}">${esc(p.label)}</td>
