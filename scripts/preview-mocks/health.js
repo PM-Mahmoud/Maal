@@ -4,7 +4,7 @@
 // (lib/health-steps.js, lib/maal-score.js) on the canonical sample member
 // Alex Morgan. Referer ?fh=locked shows the no-data
 // state, ?fh=partial a member without a score yet, ?fh=short one without the
-// protection answers, ?fh=typed one with no accounts, only typed answers, and
+// protection answers, ?fh=novalue one with a home loan but no home value, ?fh=typed one with no accounts, only typed answers, and
 // ?fh=full goes back to Alex. A state stays until the next ?fh=, and saving the
 // Financial profile changes it, so the guided questions can be walked through.
 const express = require('express');
@@ -66,6 +66,8 @@ function seed(kind) {
   const fp = { ...od.financial_profile };
   if (kind.startsWith('locked')) return { onboarding_data: {} };
   if (kind === 'typed') return { annual_income: 95000, monthly_expenses: 3500, onboarding_data: { employment_status: 'full_time', date_of_birth: '1992-03-14', financial_profile: { has_partner: false, cash_estimate: 12000 } } };
+  // A home loan with no home value: wealth waits for it.
+  if (kind === 'novalue') return { ...PROFILE, onboarding_data: { ...od, financial_profile: { ...fp, housing: 'mortgage', home_loan: 420000 } } };
   if (kind === 'short') { delete fp.income_protection; delete fp.will; }
   if (kind === 'partial') return { ...PROFILE, monthly_expenses: 0, onboarding_data: { ...od, financial_profile: { ...fp, car_loan: undefined, will: undefined } } };
   return { ...PROFILE, onboarding_data: { ...od, financial_profile: fp } };

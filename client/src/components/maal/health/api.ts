@@ -7,11 +7,11 @@ import type { MaalPillar } from "@/lib/maalScore";
 import type { FinancialProfile, SectionKey } from "@/components/maal/settings/api";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 
-export type CheckState = "on_track" | "to_complete" | "attention" | "not_applicable";
-/** `add_at` names the Financial profile section that holds what is missing. */
-export type PartCheck = { key: string; title: string; state: CheckState; body: string; add_at?: SectionKey };
+export type PartCheck = { key: string; title: string; state: "on_track" | "attention"; body: string };
+/** A figure or answer behind a part. `edit` is where it changes, `needed` that the part is left out without it, `minus` that it's taken off. */
+export type PartInput = { key: string; label: string; edit: SectionKey | "accounts"; value: number | null; text: string | null; note: string | null; needed: boolean; minus?: boolean };
 /** `score` is null when the part can't be measured yet; it is then left out of the score. */
-export type Part = { key: string; label: string; score: number | null; weight: number; lift: number | null; summary: string; checks: PartCheck[] };
+export type Part = { key: string; label: string; score: number | null; weight: number; lift: number | null; summary: string; checks: PartCheck[]; inputs: PartInput[] };
 
 export type HealthData = {
   updated_at: string;
