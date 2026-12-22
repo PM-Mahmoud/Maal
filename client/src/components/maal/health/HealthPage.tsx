@@ -213,7 +213,7 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
           : <button type="button" className="hp-btn hp-btn--ink" onClick={() => openAddAccount()}>Add an account</button>}
       </div>
     </section>
-    <MoreCard data={data} onProfile={onProfile} />
+    <MoreCard onProfile={onProfile} />
     </div>
   );
 }
@@ -265,20 +265,19 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
           </ol>
         ) : <AllDone data={data} />}
       </section>
-      <MoreCard data={data} onProfile={onProfile} />
+      <MoreCard onProfile={onProfile} />
     </div>
   );
 }
 
 /** The rest of the page in two rows: the full Financial profile, and Smart Score until it's built. */
-function MoreCard({ data, onProfile }: { data: HealthData; onProfile: () => void }) {
-  const d = data.details;
+function MoreCard({ onProfile }: { onProfile: () => void }) {
   return (
     <ul className="mh-card fh-more">
       <li>
         <button type="button" onClick={onProfile}>
           <span className="fh-tile fh-tile--sm"><CircleUserRound aria-hidden /></span>
-          <span className="fh-more-text"><b>Financial profile</b><small>{d.missingCount ? `${questions(d.missingCount)} left. See or change all your details.` : "See or change all your details."}</small></span>
+          <span className="fh-more-text"><b>Financial profile</b><small>See or change all your details.</small></span>
           <ChevronRight aria-hidden className="fh-chev" />
         </button>
       </li>
@@ -571,7 +570,7 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onEdit }: {
             {data.parts.map((x) => {
               const Icon = PART_ICONS[x.key] ?? Gauge;
               const n = stepsFor(x.key).length;
-              const status = x.score === null ? "Add details" : n ? `${n} ${n === 1 ? "step" : "steps"}` : x.lift ? "" : "On track";
+              const status = x.score === null ? "Add details" : n ? `${n} ${n === 1 ? "step" : "steps"}` : x.lift ? `Up to +${x.lift}` : "On track";
               return (
                 <li key={x.key}>
                   <button type="button" aria-pressed={x.key === current.key} onClick={() => onPart(x.key)}>

@@ -80,6 +80,25 @@ test('a home loan without the home’s value leaves wealth out instead of scorin
   assert.equal(typeof wealth({ housing: 'rent' }).score, 'number');
 });
 
+test('each figure opens the place that holds it, and only a real gap is marked', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const no = { credit_card: false, bnpl: false, car_loan: false };
+  const input = (part, key, { fp = {}, od = {}, accounts = null, ...profile }) => buildParts(alex({ profile: {
+    ...profile, ...(accounts ? { score_detail: accountDetail(accounts) } : {}), onboarding_data: { employment_status: 'full_time', ...od, financial_profile: { ...no, ...fp } },
+  } })).find((p) => p.key === part).inputs.find((i) => i.key === key);
+  const rental = { accounts: { properties: [{ property_type: 'investment', value: 600000, mortgage_balance: 400000 }] }, property_value: 600000 };
+  assert.equal(input('wealth', 'property', { ...rental, fp: { housing: 'rent' } }).edit, 'accounts');
+  assert.equal(input('wealth', 'home_loan', { ...rental, fp: { housing: 'rent' } }).edit, 'accounts');
+  assert.equal(input('wealth', 'property', { ...rental, fp: { housing: 'mortgage', home_value: 900000, home_loan: 1 } }).edit, 'debt_credit');
+  const noBalance = { property_value: 0, fp: { housing: 'mortgage', home_value: 900000 } };
+  assert.equal(input('debt', 'home_loan', noBalance).needed, true);
+  assert.deepEqual([input('debt', 'owed', noBalance).value, input('debt', 'owed', noBalance).needed], [0, false]);
+  assert.equal(input('debt', 'income', { annual_income: 0, od: { employment_status: 'retired' }, fp: { car_loan: true, debt_estimate: 9000 } }).needed, true);
+  // A home recorded at $0 with a loan isn't covered by another property's value.
+  const mixed = { property_value: 600000, accounts: { properties: [{ property_type: 'ppor', value: 0, mortgage_balance: 300000 }, { property_type: 'investment', value: 600000 }] } };
+  assert.equal(input('wealth', 'property', mixed).needed, true);
+});
+
 test('every step and check that needs a detail opens it on this page', () => {
   const fresh = alex({ profile: { annual_income: 0, age: null, cash_savings: 0, monthly_expenses: 0, super_balance: 0, onboarding_data: {} } });
   const links = buildSteps(fresh).steps.map((s) => s.link).filter((l) => l && l.to);
