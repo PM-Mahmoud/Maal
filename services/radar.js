@@ -74,6 +74,7 @@ async function evaluateRadar(radar, user, profile) {
   return { alerted, summary };
 }
 
+const { LINE: COMPANY_LINE } = require('../lib/company');
 async function notify(radar, user, summary) {
   const subject = '📡 HelloMaal Radar alert';
   const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;">
@@ -81,9 +82,9 @@ async function notify(radar, user, summary) {
     <p style="color:#444;font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;">Watching: ${escapeHtml(radar.prompt)}</p>
     <p style="font-size:0.95rem;line-height:1.6;color:#111;">${escapeHtml(summary)}</p>
     <p style="margin-top:1.5rem;"><a href="${BASE_URL}/dashboard/radar" style="background:#115832;color:#fff;padding:0.6rem 1.2rem;border-radius:999px;text-decoration:none;">Open Radar</a></p>
-    <p style="font-size:0.72rem;color:#888;margin-top:1.5rem;">Education only — not financial advice.</p>
+    <p style="font-size:0.72rem;color:#888;margin-top:1.5rem;">Education only — not financial advice.<br>${COMPANY_LINE}</p>
   </div>`;
-  const text = `HelloMaal Radar alert\nWatching: ${radar.prompt}\n\n${summary}\n\n${BASE_URL}/dashboard/radar`;
+  const text = `HelloMaal Radar alert\nWatching: ${radar.prompt}\n\n${summary}\n\n${BASE_URL}/dashboard/radar\n\n${COMPANY_LINE}`;
 
   if (radar.notify_email && user.email) {
     await sendEmail({ to: user.email, subject, html, text }).catch((e) => console.error('Radar email failed:', safeError(e)));
