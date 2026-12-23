@@ -11,7 +11,7 @@ const { debtKind } = require('../shared/debt-kind.cjs');
 const { getMetalPrices } = require('./metal-prices');
 const { superName } = require('../shared/super-name.cjs');
 
-const METHODOLOGY_VERSION = 'hellomaal-zakat-1.1 (crypto full value, super 25% estimate; approved 14 Dec 2026)';
+const METHODOLOGY_VERSION = 'hellomaal-zakat-1.2 (crypto full value, super 25% estimate; own share of joint accounts, partner accounts left out)';
 const zakatLib = () => import('../shared/zakat.mjs');
 
 function uid(req, res) {
@@ -37,18 +37,23 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).slice(0, 10);
 const sourceNote = (src) => (src && src !== 'manual' ? 'Linked · today' : 'Added by you');
 
-// Zakat starts from every account, so say why a line can differ from net worth.
-const lineNote = (note, a) => [note, a.owner === 'shared' && 'Shared account, counted in full', a.owner === 'partner' && 'Your partner’s account, counted in full',
-  a.include_in_net_worth === false && 'Not in your net worth'].filter(Boolean).join(' · ');
+// Zakat falls on what each person owns: a joint account starts at half, and a
+// partner's own accounts and debts are left out (they work out their own zakat).
+const JOINT_SHARE_PERCENT = 50; // same as shared/zakat.mjs; checked in test/zakat-api.test.js
+const joint = (a) => (a.owner === 'shared' ? { share: JOINT_SHARE_PERCENT } : {});
+// An account hidden from net worth is still owned, so it counts and says so.
+const lineNote = (note, a) => [note, a.owner === 'shared' && 'Shared account',
+  a.include_in_net_worth === false && 'Not in your net worth, still counted'].filter(Boolean).join(' · ');
 
 /** Pure: turn the member's accounts into calculator lines (exported for tests). */
 function buildPrefill({ cash = [], investments = [], superAccounts = [], debts = [] }) {
-  const out = { cash: [], shares: [], crypto: [], super: [], debts: [], left: [], noRepayment: [] };
+  const out = { cash: [], shares: [], crypto: [], super: [], debts: [], left: [], noRepayment: [], partner: [] };
   for (const a of cash) {
     const amount = num(a.balance);
     if (amount <= 0) continue;
     const label = [a.institution, a.label].filter(Boolean).join(' ') || 'Bank account';
-    out.cash.push({ key: `cash:${a.id}`, label, sub: lineNote(sourceNote(a.source), a), amount });
+    if (a.owner === 'partner') { out.partner.push(label); continue; }
+    out.cash.push({ key: `cash:${a.id}`, label, sub: lineNote(sourceNote(a.source), a), amount, ...joint(a) });
   }
   for (const i of investments) {
     const kind = String(i.kind || 'other').toLowerCase();
@@ -71,14 +76,15 @@ function buildPrefill({ cash = [], investments = [], superAccounts = [], debts =
     const kind = debtKind(d); // the add form can save any debt as "other", so its name counts too
     const balance = num(d.balance);
     if (balance <= 0 || kind === 'hecs') continue; // HECS-HELP is repaid through tax, not due now
+    if (d.owner === 'partner') { out.partner.push(d.label || 'Debt'); continue; }
     if (kind === 'creditCards' || String(d.kind).toLowerCase() === 'bnpl') {
-      out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Credit card', sub: lineNote('Balance due now', d), amount: balance });
+      out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Credit card', sub: lineNote('Balance due now', d), amount: balance, ...joint(d) });
       continue;
     }
     const monthly = num(d.min_payment);
     // Without a repayment we can't tell what is due, so name the loan instead.
     if (monthly <= 0) { out.noRepayment.push(d.label || 'Loan'); continue; }
-    out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Loan', sub: lineNote('Next 12 months of repayments', d), amount: Math.min(balance, monthly * 12) });
+    out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Loan', sub: lineNote('Next 12 months of repayments', d), amount: Math.min(balance, monthly * 12), ...joint(d) });
   }
   return out;
 }
@@ -116,6 +122,7 @@ async function saveHandler(req, res) {
     }
     const result = z.calculateZakat(input);
     if (result.status === 'empty') return res.status(400).json({ error: 'Add what you own first.' });
+    if (result.warnings.includes('invalid_share')) return res.status(400).json({ error: 'Enter your share of each joint account, from 0 to 100%.' });
     if (result.warnings.includes('needs_shares_percent')) return res.status(400).json({ error: 'Add the % of your shares that counts.' });
     if (result.status === 'needs_price') return res.status(400).json({ error: 'Add the gold and silver prices so everything you own is counted.' });
     const nextDate = z.nextZakatDate(input.zakatDate, result.yearBasis);

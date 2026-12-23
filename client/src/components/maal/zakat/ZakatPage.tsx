@@ -6,7 +6,7 @@ import {
   HandCoins, Info, Landmark, Link2, Lock, PiggyBank, RefreshCw, Scale, Sparkles, Wallet,
 } from "lucide-react";
 import {
-  calculateZakat, daysUntil, EARLIEST_ZAKAT_DATE, fillFromAccounts, GOLD_KARATS, isInvalidAmount, nextZakatDate, NISAB_GRAMS, nisabRatioLabel, SILVER_PURITIES, SUPER_ESTIMATE_PERCENT, SUPER_PRESERVATION_AGE, toNumber, zakatDateError,
+  calculateZakat, daysUntil, EARLIEST_ZAKAT_DATE, fillFromAccounts, GOLD_KARATS, isInvalidAmount, itemCents, nextZakatDate, NISAB_GRAMS, nisabRatioLabel, SILVER_PURITIES, SUPER_ESTIMATE_PERCENT, SUPER_PRESERVATION_AGE, toNumber, zakatDateError,
   type ZakatInput, type ZakatItem, type ZakatResult,
 } from "../../../../../shared/zakat.mjs";
 import { PageHeader } from "@/components/maal/page/PageHeader";
@@ -129,6 +129,9 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
   const toggleItem = (g: "cash" | "shares" | "crypto" | "super" | "debts", key: string) =>
     setS((cur) => ({ ...cur, [g]: { ...cur[g], items: cur[g].items.map((i) => (i.key === key ? { ...i, included: i.included === false } : i)) } }));
 
+  const setShare = (g: "cash" | "shares" | "crypto" | "super" | "debts", key: string, share: string) =>
+    setS((cur) => ({ ...cur, [g]: { ...cur[g], items: cur[g].items.map((i) => (i.key === key ? { ...i, share } : i)) } }));
+
   const goldLine = line("gold"), silverLine = line("silver"), sharesLine = line("shares"), cryptoLine = line("crypto"), superLine = line("super");
   const sectionRight = (cents: number | null | undefined, entered: boolean) =>
     !entered ? "Add" : cents === null ? "Needs a price" : audWhole(cents ?? 0);
@@ -191,8 +194,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 right={checkOr([s.cash.extra], sectionRight(line("cash").cents, line("cash").entered))} rightTone={tone(line("cash").entered)}
                 open={!!open.cash} onToggle={() => toggle("cash")}>
                 {s.cash.items.map((i) => (
-                  <ItemRow key={i.key} icon={Landmark} label={i.label} sub={i.sub || ""} amount={aud(Math.round(Number(i.amount) * 100))}
-                    included={i.included !== false} onToggle={() => toggleItem("cash", i.key)} />
+                  <ItemRow key={i.key} icon={Landmark} item={i} onToggle={() => toggleItem("cash", i.key)} onShare={(v) => setShare("cash", i.key, v)} />
                 ))}
                 <Field label={s.cash.items.length ? "Cash at home and in e-wallets" : "Cash, bank and savings"} prefix="A$"
                   value={s.cash.extra} onChange={(v) => set("cash", { ...s.cash, extra: v })}
@@ -254,8 +256,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 right={checkOr([s.shares.extra], sharesLine.entered && sharesLine.cents === null ? "Needs a %" : sectionRight(sharesLine.cents, sharesLine.entered))} rightTone={tone(sharesLine.entered)}
                 open={!!open.shares} onToggle={() => toggle("shares")}>
                 {s.shares.items.map((i) => (
-                  <ItemRow key={i.key} icon={ChartLine} label={i.label} sub={i.sub || ""} amount={aud(Math.round(Number(i.amount) * 100))}
-                    included={i.included !== false} onToggle={() => toggleItem("shares", i.key)} />
+                  <ItemRow key={i.key} icon={ChartLine} item={i} onToggle={() => toggleItem("shares", i.key)} onShare={(v) => setShare("shares", i.key, v)} />
                 ))}
                 <Field label={s.shares.items.length ? "Other shares and funds" : "Value of your shares and funds"} prefix="A$"
                   value={s.shares.extra} onChange={(v) => set("shares", { ...s.shares, extra: v })} />
@@ -285,8 +286,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 right={checkOr([s.crypto.extra], sectionRight(cryptoLine.cents, cryptoLine.entered))} rightTone={tone(cryptoLine.entered)}
                 open={!!open.crypto} onToggle={() => toggle("crypto")}>
                 {s.crypto.items.map((i) => (
-                  <ItemRow key={i.key} icon={Bitcoin} label={i.label} sub={i.sub || ""} amount={aud(Math.round(Number(i.amount) * 100))}
-                    included={i.included !== false} onToggle={() => toggleItem("crypto", i.key)} />
+                  <ItemRow key={i.key} icon={Bitcoin} item={i} onToggle={() => toggleItem("crypto", i.key)} onShare={(v) => setShare("crypto", i.key, v)} />
                 ))}
                 <Field label={s.crypto.items.length ? "Other crypto" : "Market value of your crypto"} prefix="A$"
                   value={s.crypto.extra} onChange={(v) => set("crypto", { ...s.crypto, extra: v })}
@@ -299,8 +299,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 rightTone={superLine.entered ? "value" : "add"}
                 open={!!open.super} onToggle={() => toggle("super")}>
                 {s.super.items.map((i) => (
-                  <ItemRow key={i.key} icon={PiggyBank} label={i.label} sub={i.sub || ""} amount={aud(Math.round(Number(i.amount) * 100))}
-                    included={i.included !== false} onToggle={() => toggleItem("super", i.key)} />
+                  <ItemRow key={i.key} icon={PiggyBank} item={i} onToggle={() => toggleItem("super", i.key)} onShare={(v) => setShare("super", i.key, v)} />
                 ))}
                 <Field label={s.super.items.length ? "Other super" : "Super balance"} prefix="A$" value={s.super.extra} onChange={(v) => set("super", { ...s.super, extra: v })} />
                 <RadioCards label="How should we count your super?" value={s.super.method} onChange={(v) => set("super", { ...s.super, method: v })}
@@ -337,8 +336,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
             <div className="mp-card zk-group">
               <p className="zk-eyebrow zk-eyebrow--muted">What you owe now</p>
               {s.debts.items.map((i) => (
-                <ItemRow key={i.key} icon={CreditCard} label={i.label} sub={i.sub || ""} amount={aud(Math.round(Number(i.amount) * 100))}
-                  included={i.included !== false} onToggle={() => toggleItem("debts", i.key)} />
+                <ItemRow key={i.key} icon={CreditCard} item={i} onToggle={() => toggleItem("debts", i.key)} onShare={(v) => setShare("debts", i.key, v)} />
               ))}
               <Field label={s.debts.items.length ? "Other debts and bills due" : "Debts and bills due"} prefix="A$"
                 value={s.debts.extra} onChange={(v) => set("debts", { ...s.debts, extra: v })} />
@@ -421,6 +419,7 @@ function missingText(r: ZakatResult): string[] {
   const has = (w: string) => r.warnings.includes(w);
   return [
     has("invalid_amount") && "One of your amounts isn’t a number we can read. Check it to see your zakat.",
+    has("invalid_share") && "Enter your share of each joint account, from 0 to 100%.",
     has("needs_gold_price") && "Add the gold price to count your gold.",
     has("needs_silver_price") && "Add the silver price to count your silver.",
     has("needs_shares_percent") && "Add the % of your shares that counts.",
@@ -564,7 +563,7 @@ function PrefillDialog({ typed, askedForDebts, open, onClose, onApply }: { typed
     setP(null); setErr(null);
     getPrefill().then(setP).catch((e: Error) => setErr(e.message));
   }, [open]);
-  const sum = (l: { amount: number }[]) => Math.round(l.reduce((a, b) => a + b.amount, 0) * 100);
+  const sum = (l: Prefill["cash"]) => l.reduce((a, b) => a + itemCents(b), 0);
   const groups = p ? ([
     { k: "cash", icon: Wallet, title: "Cash and bank", sub: `${p.cash.length} account${p.cash.length === 1 ? "" : "s"}`, list: p.cash },
     { k: "shares", icon: ChartLine, title: "Shares and ETFs", sub: `${p.shares.length} holding${p.shares.length === 1 ? "" : "s"}`, list: p.shares },
@@ -599,6 +598,8 @@ function PrefillDialog({ typed, askedForDebts, open, onClose, onApply }: { typed
         </div>
       )}
       {replaced.length > 0 && <p className="zk-hint">This replaces the amounts you typed for {listNames(replaced)}, so nothing counts twice.</p>}
+      {[...(p?.cash ?? []), ...(p?.debts ?? [])].some((i) => i.share !== undefined) && <p className="zk-hint">Zakat is on what you own yourself, so joint accounts count at half. You can change your share next.</p>}
+      {!!p?.partner?.length && <p className="zk-hint">{listNames(p.partner)} {p.partner.length === 1 ? "belongs" : "belong"} to your partner, so {p.partner.length === 1 ? "it isn’t" : "they aren’t"} included. They work out their own zakat.</p>}
       {!!p?.noRepayment?.length && <p className="zk-hint">{listNames(p.noRepayment)} {p.noRepayment.length === 1 ? "has" : "have"} no monthly repayment saved, so {p.noRepayment.length === 1 ? "it isn’t" : "they aren’t"} included. Add what’s due yourself.</p>}
       <p className="zk-hint">Gold, silver, business assets and money owed to you aren’t in your accounts, so you add those yourself.{p?.left.length ? ` Property doesn’t count unless you bought it to sell, so it isn’t included.` : ""}</p>
     </ZkDialog>
