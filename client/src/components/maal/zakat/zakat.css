@@ -96,6 +96,8 @@
   flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: inherit;
   font: inherit; font-size: 15px; font-variant-numeric: tabular-nums;
 }
+.zk-input[data-bad] { border-color: var(--mh-bad); }
+.zk-field-err { margin: 0; font-size: 13px; line-height: 18px; color: var(--mh-bad); }
 .zk-input input::placeholder { color: var(--mh-faint); }
 .zk-input--select select { appearance: auto; cursor: pointer; }
 .zk-input--date input { color-scheme: light; }
@@ -298,6 +300,9 @@
 .zk-table th { padding: 8px 8px 10px 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--mh-muted); border-bottom: 1px solid var(--mh-line); }
 .zk-table td { padding: 12px 8px 12px 0; border-bottom: 1px solid var(--mh-line); }
 .zk-table tr:last-child td { border-bottom: 0; }
+.zk-datebtn { padding: 0; border: 0; background: none; font: inherit; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.zk-inline-link { color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; }
+.zk-switch:disabled { opacity: .5; cursor: not-allowed; }
 .zk-td-menu { width: 40px; text-align: right; }
 .zk-menu { z-index: 60; min-width: 200px; padding: 6px; border-radius: var(--mh-radius-menu); border: 0; background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); box-shadow: var(--mh-glass-menu-edge); }
 .zk-menu-item { display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--mh-radius-item); font-size: 14px; color: var(--mh-ink); cursor: pointer; outline: none; }
@@ -313,6 +318,8 @@
   .zk-table tr:last-child { border-bottom: 0; }
   .zk-table td { display: flex; justify-content: space-between; padding: 3px 0; border: 0; }
   .zk-table td::before { content: attr(data-label); color: var(--mh-muted); font-size: 13px; }
+  .zk-item-icon { display: none; } /* leaves room for the full account name */
+  .zk-item-label { white-space: normal; overflow-wrap: break-word; }
   .zk-td-menu { position: absolute; top: 6px; right: 0; width: auto !important; }
   .zk-td-menu::before { content: none !important; }
   .zk-table td:first-child { padding-right: 44px; font-weight: 600; }

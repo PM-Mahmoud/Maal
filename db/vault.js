@@ -162,6 +162,12 @@ async function getReadableDocs(userId) {
   return r.rows;
 }
 
+/** Which of these files the member still has, as a Set of string ids. */
+async function existingIds(userId, ids) {
+  const r = await pool.query('SELECT id FROM vault_files WHERE user_id = $1 AND id = ANY($2::bigint[])', [userId, ids]);
+  return new Set(r.rows.map((x) => String(x.id)));
+}
+
 async function deleteFile(id, userId) {
   // Delete the row first (ownership-scoped), then remove the object-storage blob
   // only if that row actually existed and had a key. A failed blob delete is
@@ -268,4 +274,4 @@ async function usedBytes(userId) {
   return Number(r.rows[0].used) || 0;
 }
 
-module.exports = { listFolders, createFolder, renameFolder, deleteFolder, updateFile, usedBytes, VaultFolderNameTaken, addFile, listFiles, getFile, readContent, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };
+module.exports = { existingIds, listFolders, createFolder, renameFolder, deleteFolder, updateFile, usedBytes, VaultFolderNameTaken, addFile, listFiles, getFile, readContent, getTextById, getReadableDocs, deleteFile, VaultQuotaError, vaultQuotaBytes };
