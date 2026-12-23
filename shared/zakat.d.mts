@@ -47,7 +47,7 @@ export const SUPER_ESTIMATE_PERCENT: number;
 export const SUPER_METHODS: readonly ZakatSuperMethod[];
 export function toNumber(value: unknown): number | null;
 export function isInvalidAmount(value: unknown): boolean;
-export function fillFromAccounts<G extends { items: ZakatItem[]; extra: string }>(group: G, lines: { key: string; label: string; sub: string; amount: number }[]): G;
+export function fillFromAccounts<G extends { items: ZakatItem[]; extra: string }>(group: G, lines: { key: string; label: string; sub: string; amount: number }[], keepTyped?: boolean): G;
 export function toCents(value: unknown): number;
 export function pureGrams(grams: unknown, fraction: number): number | null;
 export function calculateZakat(input?: ZakatInput): ZakatResult;

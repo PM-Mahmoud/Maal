@@ -7,6 +7,7 @@
 const { safeError } = require('../lib/safe-log');
 const assets = require('../db/assets');
 const records = require('../db/zakat');
+const { debtKind } = require('../shared/debt-kind.cjs');
 const { getMetalPrices } = require('./metal-prices');
 
 const METHODOLOGY_VERSION = 'hellomaal-zakat-1.1 (crypto full value, super 25% estimate; approved 14 Dec 2026)';
@@ -36,7 +37,8 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydn
 const sourceNote = (src) => (src && src !== 'manual' ? 'Linked · today' : 'Added by you');
 
 // Zakat starts from every account, so say why a line can differ from net worth.
-const cashNote = (a) => [sourceNote(a.source), a.owner === 'shared' && 'Shared account, counted in full', a.include_in_net_worth === false && 'Not in your net worth'].filter(Boolean).join(' · ');
+const lineNote = (note, a) => [note, a.owner === 'shared' && 'Shared account, counted in full', a.owner === 'partner' && 'Your partner’s account, counted in full',
+  a.include_in_net_worth === false && 'Not in your net worth'].filter(Boolean).join(' · ');
 
 /** Pure: turn the member's accounts into calculator lines (exported for tests). */
 function buildPrefill({ cash = [], investments = [], superAccounts = [], debts = [] }) {
@@ -45,7 +47,7 @@ function buildPrefill({ cash = [], investments = [], superAccounts = [], debts =
     const amount = num(a.balance);
     if (amount <= 0) continue;
     const label = [a.institution, a.label].filter(Boolean).join(' ') || 'Bank account';
-    out.cash.push({ key: `cash:${a.id}`, label, sub: cashNote(a), amount });
+    out.cash.push({ key: `cash:${a.id}`, label, sub: lineNote(sourceNote(a.source), a), amount });
   }
   for (const i of investments) {
     const kind = String(i.kind || 'other').toLowerCase();
@@ -54,28 +56,28 @@ function buildPrefill({ cash = [], investments = [], superAccounts = [], debts =
     if (kind === 'property') { out.left.push(i.name || 'Investment'); continue; }
     if (kind === 'crypto') {
       // Exchange cryptocurrencies count at their full market value.
-      out.crypto.push({ key: `inv:${i.id}`, label: i.ticker ? `${i.name} (${i.ticker})` : (i.name || 'Crypto'), sub: sourceNote(i.source), amount });
+      out.crypto.push({ key: `inv:${i.id}`, label: i.ticker ? `${i.name} (${i.ticker})` : (i.name || 'Crypto'), sub: lineNote(sourceNote(i.source), i), amount });
       continue;
     }
-    out.shares.push({ key: `inv:${i.id}`, label: i.ticker ? `${i.name} (${i.ticker})` : (i.name || 'Investment'), sub: sourceNote(i.source), amount });
+    out.shares.push({ key: `inv:${i.id}`, label: i.ticker ? `${i.name} (${i.ticker})` : (i.name || 'Investment'), sub: lineNote(sourceNote(i.source), i), amount });
   }
   for (const s of superAccounts) {
     const amount = num(s.balance);
     if (amount <= 0) continue;
-    out.super.push({ key: `super:${s.id}`, label: s.fund_name || s.label || 'Super', sub: `${sourceNote(s.source) === 'Added by you' ? 'Added by you' : 'Linked fund'} · balance today`, amount });
+    out.super.push({ key: `super:${s.id}`, label: s.fund_name || s.label || 'Super', sub: lineNote(`${sourceNote(s.source) === 'Added by you' ? 'Added by you' : 'Linked fund'} · balance today`, s), amount });
   }
   for (const d of debts) {
-    const kind = String(d.kind || 'other').toLowerCase();
+    const kind = debtKind(d); // the add form can save any debt as "other", so its name counts too
     const balance = num(d.balance);
     if (balance <= 0 || kind === 'hecs') continue; // HECS-HELP is repaid through tax, not due now
-    if (kind === 'credit' || kind === 'credit_card' || kind === 'bnpl') {
-      out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Credit card', sub: 'Balance due now', amount: balance });
+    if (kind === 'creditCards' || String(d.kind).toLowerCase() === 'bnpl') {
+      out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Credit card', sub: lineNote('Balance due now', d), amount: balance });
       continue;
     }
     const monthly = num(d.min_payment);
     // Without a repayment we can't tell what is due, so name the loan instead.
     if (monthly <= 0) { out.noRepayment.push(d.label || 'Loan'); continue; }
-    out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Loan', sub: 'Next 12 months of repayments', amount: Math.min(balance, monthly * 12) });
+    out.debts.push({ key: `debt:${d.id}`, label: d.label || 'Loan', sub: lineNote('Next 12 months of repayments', d), amount: Math.min(balance, monthly * 12) });
   }
   return out;
 }
@@ -139,8 +141,12 @@ async function updateHandler(req, res) {
       const z = await zakatLib();
       const dateError = z.zakatDateError(req.body.zakatDate, today());
       if (dateError) return res.status(400).json({ error: dateError });
-      const current = await records.getRecord(userId, req.params.id);
+      const all = await records.listRecords(userId);
+      const current = all.find((r) => String(r.id) === String(req.params.id));
       if (!current) return res.status(404).json({ error: 'Not found' });
+      // The latest year sets the next date and its reminder, so it has to stay the latest.
+      const later = all.find((r) => r !== current && r.zakat_date > req.body.zakatDate);
+      if (later) return res.status(400).json({ error: `You have a year saved for ${niceDate(later.zakat_date)}. Pick a date after that.` });
       change.dates = {
         zakatDate: req.body.zakatDate, nextZakatDate: z.nextZakatDate(req.body.zakatDate, current.year_basis),
         remindOn: z.reminderDate(req.body.zakatDate, current.year_basis),

@@ -118,7 +118,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
       shares: pick.shares ? fillFromAccounts(cur.shares, p.shares) : cur.shares,
       crypto: pick.crypto && p.crypto?.length ? fillFromAccounts(cur.crypto, p.crypto) : cur.crypto,
       super: pick.super ? fillFromAccounts(cur.super, p.super) : cur.super,
-      debts: pick.debts ? fillFromAccounts(cur.debts, p.debts) : cur.debts,
+      debts: pick.debts ? fillFromAccounts(cur.debts, p.debts, cur.debts.items.length > 0 || cur.noRepayment.length > 0) : cur.debts,
       noRepayment: pick.debts ? p.noRepayment ?? [] : cur.noRepayment,
       filledAt: todayIso(),
     }));
@@ -393,7 +393,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
         <button type="button" className="mh-btn-outline zk-btn zk-btn--outline" onClick={() => setDialog("sheet")}>Breakdown</button>
       </div>
 
-      <PrefillDialog typed={{ cash: s.cash, shares: s.shares, crypto: s.crypto, super: s.super, debts: s.debts }} open={dialog === "prefill"} onClose={() => setDialog(null)} onApply={applyPrefill} />
+      <PrefillDialog askedForDebts={s.noRepayment.length > 0} typed={{ cash: s.cash, shares: s.shares, crypto: s.crypto, super: s.super, debts: s.debts }} open={dialog === "prefill"} onClose={() => setDialog(null)} onApply={applyPrefill} />
       <SilverDialog open={dialog === "silver"} onClose={() => setDialog(null)} goldPrice={goldPriceN} silverPrice={silverPriceN} />
       <HowDialog open={dialog === "how"} onClose={() => setDialog(null)} r={r} />
       <SaveDialog open={dialog === "save"} onClose={() => setDialog(null)} r={r} s={s} live={!s.goldEdited && !s.silverEdited && pricesState === "ok"} />
@@ -555,7 +555,7 @@ function AskCard() {
 
 /* ---------- Dialogs ---------- */
 
-function PrefillDialog({ typed, open, onClose, onApply }: { typed: Record<string, Group>; open: boolean; onClose: () => void; onApply: (p: Prefill, pick: Record<string, boolean>) => void }) {
+function PrefillDialog({ typed, askedForDebts, open, onClose, onApply }: { typed: Record<string, Group>; askedForDebts: boolean; open: boolean; onClose: () => void; onApply: (p: Prefill, pick: Record<string, boolean>) => void }) {
   const [p, setP] = useState<Prefill | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pick, setPick] = useState<Record<string, boolean>>({ cash: true, shares: true, crypto: true, super: true, debts: true });
@@ -572,7 +572,7 @@ function PrefillDialog({ typed, open, onClose, onApply }: { typed: Record<string
     { k: "super", icon: PiggyBank, title: "Super", sub: `${p.super.length} fund${p.super.length === 1 ? "" : "s"} · you choose how it counts`, list: p.super },
     { k: "debts", icon: CreditCard, title: "Debts due now", sub: p.debts.map((d) => d.label).join(", ") || "None", list: p.debts },
   ] as const).filter((g) => g.list.length) : [];
-  const replaced = groups.filter((g) => pick[g.k] && typed[g.k].extra.trim() && !typed[g.k].items.length).map((g) => g.title.toLowerCase());
+  const replaced = groups.filter((g) => pick[g.k] && typed[g.k].extra.trim() && !typed[g.k].items.length && !(g.k === "debts" && askedForDebts)).map((g) => g.title.toLowerCase());
   return (
     <ZkDialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} icon={Link2} title="Fill this in from your accounts?"
       description="We can add today’s balances from your accounts in HelloMaal. You can untick any line that doesn’t count."
@@ -648,7 +648,8 @@ function HowDialog({ open, onClose, r }: { open: boolean; onClose: () => void; r
         <p className="zk-muted">(what you own − debts due now) × {pct(r.ratePercent)} = zakat</p>
         {r.status === "above" || r.status === "below" ? (
           <p className="zk-box-strong mh-amount">({aud(r.ownCents)} − {aud(r.debtsCents)}) × {pct(r.ratePercent)} = {aud(r.rawDueCents)}{r.status === "below" ? ", but you’re below the nisab, so none is due" : ""}</p>
-        ) : <p className="zk-box-strong">Add what you own to see your numbers.</p>}
+        ) : r.status === "needs_price" ? missingText(r).map((t) => <p key={t} className="zk-box-strong">{t}</p>)
+          : <p className="zk-box-strong">Add what you own to see your numbers.</p>}
       </div>
       <p className="zk-hint">Based on AAOIFI Shariah Standard No. 35 (Zakah). The people who can receive zakat are named in the Qur’an (9:60). Crypto counts at full market value. Long-term shares and super invested in shares count at 25%. Ask a qualified scholar about your situation.</p>
     </ZkDialog>
@@ -660,21 +661,22 @@ function SaveDialog({ open, onClose, r, s, live }: { open: boolean; onClose: () 
   const [remind, setRemind] = useState(true);
   const [busy, setBusy] = useState(false);
   // The year already saved for this date, "none", or null while checking.
-  const [existing, setExisting] = useState<ZakatRecord | "none" | "unknown" | null>(null);
+  const [existing, setExisting] = useState<ZakatRecord | "none" | null>(null);
   const next = s.zakatDate ? nextZakatDate(s.zakatDate, r.yearBasis) : null;
   const wait = next ? daysUntil(next, todayIso()) : null;
   const passed = wait !== null && wait < 0;
+  const findSaved = async () => (await listRecords()).records.find((x) => x.zakat_date === s.zakatDate);
+  const show = (found?: ZakatRecord) => {
+    setExisting(found ?? "none");
+    if (found) { setPaid(!!found.paid_at); setRemind(found.reminder_on); }
+  };
   // Start fresh each time it opens: a tick from another year must not carry over.
   useEffect(() => {
     if (!open) return;
     let live = true;
     setPaid(false); setRemind(true); setExisting(null);
-    listRecords().then(({ records }) => {
-      if (!live) return;
-      const found = records.find((x) => x.zakat_date === s.zakatDate);
-      setExisting(found ?? "none");
-      if (found) { setPaid(!!found.paid_at); setRemind(found.reminder_on); }
-    }).catch(() => { if (live) setExisting("none"); }); // the server still checks before replacing
+    findSaved().then((found) => { if (live) show(found); })
+      .catch(() => { if (live) setExisting("none"); }); // the server still checks before replacing
     return () => { live = false; };
   }, [open, s.zakatDate]);
   const replacing = existing !== null && existing !== "none";
@@ -685,8 +687,9 @@ function SaveDialog({ open, onClose, r, s, live }: { open: boolean; onClose: () 
       toast.success("Saved. You’ll find it in Past years.");
       onClose();
     } catch (e) {
-      if (e instanceof ApiError && e.code === "date_exists") setExisting("unknown");
-      else toast.error((e as Error).message);
+      toast.error((e as Error).message);
+      // Show the saved year, with its paid status, before offering to replace it.
+      if (e instanceof ApiError && e.code === "date_exists") await findSaved().then(show).catch(() => {});
     }
     finally { setBusy(false); }
   };
@@ -697,7 +700,7 @@ function SaveDialog({ open, onClose, r, s, live }: { open: boolean; onClose: () 
         <button type="button" className="mh-btn-ink zk-btn zk-btn--primary" onClick={save} disabled={busy || existing === null}>{busy ? "Saving…" : replacing ? "Replace" : "Save"}</button>
       </>}>
       {replacing && (
-        <Note icon={Info}>You already saved zakat for {niceDate(s.zakatDate)}{existing !== "unknown" && <> (<span className="mh-amount">{aud(Number(existing.due_cents))}</span>{existing.paid_at ? ", paid" : ""})</>}. Saving now replaces it.</Note>
+        <Note icon={Info}>You already saved zakat for {niceDate(s.zakatDate)} (<span className="mh-amount">{aud(Number(existing.due_cents))}</span>{existing.paid_at ? ", paid" : ""}). Saving now replaces it.</Note>
       )}
       <div className="zk-box">
         <div className="zk-box-row"><span className="zk-muted">Zakat date</span><strong>{niceDate(s.zakatDate)}</strong></div>

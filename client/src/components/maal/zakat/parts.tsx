@@ -6,7 +6,7 @@ import { audWhole, grams } from "./format";
 
 /** Accordion section card (Figma "Zakat / Section"). */
 export function Section({ id, icon: Icon, title, sub, right, rightTone, open, onToggle, children }: {
-  id: string; icon: LucideIcon; title: string; sub: string; right: ReactNode; rightTone?: "add" | "value" | "muted";
+  id: string; icon: LucideIcon; title: string; sub: string; right: string; rightTone?: "add" | "value" | "muted";
   open: boolean; onToggle: () => void; children: ReactNode;
 }) {
   const bodyId = `${id}-body`;
@@ -18,7 +18,8 @@ export function Section({ id, icon: Icon, title, sub, right, rightTone, open, on
           <span className="zk-sec-title">{title}</span>
           <span className="zk-sec-sub">{sub}</span>
         </span>
-        <span className={`zk-sec-right mh-amount`} data-tone={rightTone || "value"}>{right}</span>
+        {/* Only figures are hidden: "Check amount" has to stay readable. */}
+        <span className={`zk-sec-right${/\d/.test(right) ? " mh-amount" : ""}`} data-tone={rightTone || "value"}>{right}</span>
         <ChevronDown className="zk-chev" aria-hidden />
       </button>
       {open && <div id={bodyId} className="zk-sec-body">{children}</div>}

@@ -58,7 +58,7 @@ const MAX_DOLLARS = 1e11;
 /** A non-negative dollar figure, or null when blank or invalid. */
 export function toNumber(value) {
   if (value === null || value === undefined) return null;
-  const s = typeof value === "string" ? value.replace(/[$,\s]/g, "").replace(/^A/, "") : value;
+  const s = typeof value === "string" ? value.replace(/[$,\s]/g, "").replace(/^(aud|a)/i, "").replace(/(aud|%|g)$/i, "") : value;
   if (s === "") return null;
   if (typeof s === "string" && !/^\d*\.?\d*$/.test(s)) return null; // no minus signs, exponents or words
   const n = Number(s);
@@ -89,16 +89,17 @@ function amountsInUse(input) {
  * Put account lines into a section. The first time, the box holds everything
  * the member owns of that kind, so the account lines replace it instead of
  * counting twice. After that it holds only what isn't in their accounts, so it
- * stays, and so does any line they unticked.
+ * stays, and so does any line they unticked. `keepTyped` overrides that guess.
  */
-export function fillFromAccounts(group, lines) {
+export function fillFromAccounts(group, lines, keepTyped) {
   const before = Array.isArray(group?.items) ? group.items : [];
+  const keep = keepTyped ?? before.length > 0;
   if (!lines.length) return { ...group, items: [] };
   const off = new Set(before.filter((i) => i.included === false).map((i) => i.key));
   return {
     ...group,
     items: lines.map((l) => ({ key: l.key, label: l.label, sub: l.sub, amount: l.amount, included: !off.has(l.key) })),
-    extra: before.length ? group.extra : "",
+    extra: keep ? group.extra : "",
   };
 }
 

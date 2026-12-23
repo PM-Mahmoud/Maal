@@ -76,10 +76,12 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
   await t('prefill names loans without a repayment and explains cash lines', async () => {
     const out = buildPrefill({
       cash: [{ id: 1, label: 'Joint', balance: 1250, owner: 'shared', include_in_net_worth: false }],
-      debts: [{ id: 2, label: 'Personal loan', kind: 'other', balance: 9000, min_payment: 0 }, { id: 3, label: 'Car loan', kind: 'car', balance: 15000, min_payment: 400 }],
+      debts: [{ id: 2, label: 'Personal loan', kind: 'other', balance: 9000, min_payment: 0 },
+        { id: 4, label: 'HECS-HELP', kind: 'other', balance: 30000 }, { id: 5, label: 'Visa card', kind: 'other', balance: 700, owner: 'partner' }, { id: 3, label: 'Car loan', kind: 'car', balance: 15000, min_payment: 400 }],
     });
     assert.deepStrictEqual(out.noRepayment, ['Personal loan']);
-    assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Car loan', 4800]]);
+    assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Visa card', 700], ['Car loan', 4800]]);
+    assert.strictEqual(out.debts[0].sub, 'Balance due now · Your partner’s account, counted in full');
     assert.strictEqual(out.cash[0].sub, 'Added by you · Shared account, counted in full · Not in your net worth');
   });
 
@@ -117,7 +119,7 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     const records = require('../db/zakat');
     const orig = { ...records };
     let change = null;
-    records.getRecord = async (u, id) => (u === 7 && id === '5' ? { id: 5, year_basis: 'lunar' } : null);
+    records.listRecords = async (u) => (u === 7 ? [{ id: 5, zakat_date: '2026-03-01', year_basis: 'lunar' }, { id: 4, zakat_date: '2025-12-01', year_basis: 'lunar' }] : []);
     records.updateRecord = async (u, id, c) => { change = c; if (c.dates.zakatDate === '2026-02-02') throw Object.assign(new Error('dup'), { code: '23505' }); return { id }; };
     const patch = async (userId, zakatDate) => {
       const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
@@ -127,6 +129,7 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     try {
       assert.strictEqual(await patch(8, '2026-01-10'), 404); // another member's year
       assert.strictEqual(await patch(7, '2999-01-10'), 400);
+      assert.strictEqual(await patch(7, '2025-11-20'), 400); // would stop being the latest year
       assert.strictEqual(change, null);
       assert.strictEqual(await patch(7, '2026-01-10'), 200);
       assert.deepStrictEqual(change.dates, { zakatDate: '2026-01-10', nextZakatDate: '2026-12-30', remindOn: '2026-12-23' });

@@ -145,6 +145,7 @@ const assert = require('assert');
   });
 
   t('amounts it cannot read block a result instead of changing', () => {
+    assert.strictEqual(z.toNumber('25%'), 25);
     for (const bad of ['-500', '5e3', '1.2.3', 'abc', -1]) {
       assert.strictEqual(z.isInvalidAmount(bad), true, String(bad));
       const r = z.calculateZakat({ cash: { extra: bad }, gold: { by: 'value', value: 90000 }, silverPrice: 2 });
@@ -152,7 +153,7 @@ const assert = require('assert');
       assert.strictEqual(r.status, 'needs_price');
       assert.strictEqual(r.dueCents, 0);
     }
-    for (const ok of ['', null, undefined, ' ', '0', '1,500', '$1,250.50', '.5', 12]) assert.strictEqual(z.isInvalidAmount(ok), false, String(ok));
+    for (const ok of ['', null, undefined, ' ', '0', '1,500', '$1,250.50', '.5', 12, '25%', '10 g', '1,500 AUD', 'A$20']) assert.strictEqual(z.isInvalidAmount(ok), false, String(ok));
     // An amount hidden by another choice doesn't block the result.
     const hidden = z.calculateZakat({ cash: { extra: 90000 }, gold: { by: 'value', value: 100, grams: '1.2.3' }, silverPrice: 2 });
     assert.strictEqual(hidden.status, 'above');
@@ -179,6 +180,7 @@ const assert = require('assert');
     const again = z.fillFromAccounts({ ...first, extra: '1000', items: first.items.map((i, n) => ({ ...i, included: n === 0 })) }, lines);
     assert.strictEqual(again.extra, '1000');
     assert.deepStrictEqual(again.items.map((i) => i.included), [true, false]);
+    assert.strictEqual(z.fillFromAccounts({ items: [], extra: '2000' }, lines, true).extra, '2000');
     // No accounts of that kind: what was typed stays.
     assert.strictEqual(z.fillFromAccounts({ items: [], extra: '700' }, []).extra, '700');
   });

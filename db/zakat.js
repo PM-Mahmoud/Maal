@@ -33,11 +33,6 @@ async function insertRecord(userId, r, onConflict) {
   return rows[0] || null;
 }
 
-async function getRecord(userId, id) {
-  const { rows } = await pool.query(`SELECT ${COLS} FROM zakat_records WHERE id = $1 AND user_id = $2`, [id, userId]);
-  return rows[0] || null;
-}
-
 async function listRecords(userId) {
   const { rows } = await pool.query(
     `SELECT ${COLS} FROM zakat_records WHERE user_id = $1 ORDER BY zakat_date DESC LIMIT 100`, [userId]);
@@ -96,4 +91,4 @@ async function releaseReminder(userId, id) {
   await pool.query('UPDATE zakat_records SET reminder_sent_at = NULL WHERE id = $1 AND user_id = $2', [id, userId]);
 }
 
-module.exports = { saveRecord, createRecord, getRecord, listRecords, updateRecord, deleteRecord, dueReminders, markReminderSent, claimReminder, releaseReminder };
+module.exports = { saveRecord, createRecord, listRecords, updateRecord, deleteRecord, dueReminders, markReminderSent, claimReminder, releaseReminder };
