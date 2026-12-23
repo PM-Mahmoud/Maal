@@ -20,6 +20,7 @@ import {
   accountSubtitle, accountTypeLabel, balanceChange, closedOnLabel, closureFor, isManual, ownerLabel, parseAccountParam,
   spendingKey,
 } from "../../../../../shared/account-detail.mjs";
+import { debtKind } from "../../../../../shared/debt-kind.mjs";
 import {
   ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, closeAccount, deleteAccountRow, getClosures, reopenAccount, type AccountClosure, getAccountHistory, getAccountRow, getAccountTransactions,
   getSpendingExclusions, setPreference, setSpendingInclusion, type AccountRow, type AccountTxn, type SeriesPoint,
@@ -164,7 +165,7 @@ export function AccountDetailPage({ param }: { param: string }) {
   const inSpending = txnKey ? !(excluded ?? []).includes(txnKey) : null;
   const ownerText = ownerLabel(account.owner, names ? { me: names.meFull, partner: names.partnerFull } : undefined);
   const detailLabel = ACCOUNT_DETAILS.find((d) => d.value === row.account_detail)?.label;
-  const isHecs = debt && ["hecs", "help"].includes(String(row.kind));
+  const isHecs = debt && debtKind({ kind: row.kind, label: row.label }) === "hecs";
 
   const saveName = async (value: string) => {
     const name = value.replace(/\s+/g, " ").trim();
@@ -306,7 +307,7 @@ export function AccountDetailPage({ param }: { param: string }) {
                     </DropdownMenu.Root>
                   </div>
                 </div>
-                <p className="ac-big mh-amount" aria-live="polite">{debt && live > 0 ? "−" : ""}{audCents(Math.abs(live))}</p>
+                <p className="ac-big mh-amount" aria-live="polite">{account.balance < 0 ? "−" : ""}{audCents(Math.abs(live))}</p>
                 <p className="hp-change m-0 ac-change" data-tone={points.length > 1 ? tone : "flat"}>
                   {points.length > 1 && (
                     <>

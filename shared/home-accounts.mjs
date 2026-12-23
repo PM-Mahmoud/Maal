@@ -50,7 +50,7 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
     // the member left out of it (Home Accounts tab, "Hidden from net worth").
     if ((row.include_in_net_worth === false) !== hidden) return;
     extra = {
-      subtype: row.account_type || row.kind || null, source: row.source || null, updatedAt: row.updated_at || row.created_at || null,
+      subtype: row.account_type || row.kind || row.property_type || null, source: row.source || null, updatedAt: row.updated_at || row.created_at || null,
       owner: row.owner || null, accountReference: row.account_reference ? String(row.account_reference) : null, ...extra,
     };
     const c = { ...emptyCategories(), ...categories };

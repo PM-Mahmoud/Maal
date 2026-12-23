@@ -102,7 +102,7 @@ const shortDay = (iso?: string) => {
 export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
   const [open, setOpen] = useState<BriefId | null>(null);
   const [index, setIndex] = useState(0);
-  const [, bump] = useState(0);
+  const [dismissals, bump] = useState(0);
   const market = useQuery({ queryKey: briefKeys.market, queryFn: getMarketBrief, staleTime: 30 * 60 * 1000 });
   const recap = useQuery({ queryKey: briefKeys.recap, queryFn: getWeeklyRecap, staleTime: 10 * 60 * 1000 });
 
@@ -118,7 +118,8 @@ export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
       });
     }
     const r = recap.data;
-    if (only !== "market" && r?.period?.start && !briefDismissed("recap", r.period.start)) {
+    const hasRecap = !!r && [r.netWorth, r.spending, r.cashFlow, r.goals].some((part) => part?.hasData);
+    if (only !== "market" && hasRecap && r.period?.start && !briefDismissed("recap", r.period.start)) {
       out.push({
         id: "recap", period: r.period.start, label: `Weekly recap · ${r.period.label}`,
         title: "Your weekly recap is ready.",
@@ -127,8 +128,8 @@ export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
       });
     }
     return out;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [market.data, recap.data, index, only]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- dismissals re-reads what was hidden
+  }, [market.data, recap.data, dismissals, only]);
 
   const item = items.length ? items[index % items.length] : null;
   const story = open === "market" ? <MarketBriefStory onClose={() => setOpen(null)} />

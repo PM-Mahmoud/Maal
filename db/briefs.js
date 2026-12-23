@@ -5,6 +5,8 @@
 
 const { pool } = require('./auth');
 const { getEffectiveTransactions } = require('./transaction-detail');
+const { ACCOUNT_REF_SQL } = require('./transactions');
+const { spendingExclusionSql } = require('../lib/account-settings');
 
 // The user's net-worth snapshots from `fromDate` (YYYY-MM-DD) onwards.
 async function getSnapshotsFrom(userId, fromDate) {
@@ -18,14 +20,18 @@ async function getSnapshotsFrom(userId, fromDate) {
   return r.rows;
 }
 
-// The user's transactions in [fromDate, toDate] with any assigned category.
+// The user's transactions in [fromDate, toDate] with any assigned category,
+// without the accounts they left out of spending (the same rule as Spending).
 // Read-only against the protected transactions table.
 async function getTransactionsBetween(userId, fromDate, toDate) {
   const r = await pool.query(
     `SELECT t.id, t.description, t.amount, t.post_date::text AS post_date
        FROM transactions t
+       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
+       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
       WHERE t.user_id = $1
         AND t.post_date >= $2::date AND t.post_date <= $3::date
+        ${spendingExclusionSql(ACCOUNT_REF_SQL)}
       ORDER BY t.post_date ASC, t.id ASC
       LIMIT 2000`,
     [userId, fromDate, toDate]

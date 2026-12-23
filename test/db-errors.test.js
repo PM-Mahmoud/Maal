@@ -3,7 +3,7 @@
 // used by POST /api/v1/:table in routes/api.js.
 
 const assert = require('assert');
-const { unknownColumnMessage } = require('../lib/db-errors');
+const { unknownColumnMessage, outOfRangeMessage } = require('../lib/db-errors');
 
 let passed = 0;
 let failed = 0;
@@ -32,6 +32,12 @@ test('other errors are not client errors', () => {
 test('never echoes unsafe text from the error', () => {
   const err = { code: '42703', message: 'column "a;drop" of relation "x" does not exist' };
   assert.strictEqual(unknownColumnMessage(err, 'bad table'), 'Unknown field');
+});
+
+test('an amount too big for its column is a client error', () => {
+  assert.strictEqual(outOfRangeMessage({ code: '22003', message: 'value "9e30" is out of range for type bigint' }), 'That amount is too large to save.');
+  assert.strictEqual(outOfRangeMessage({ code: '23505' }), null);
+  assert.strictEqual(outOfRangeMessage(null), null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

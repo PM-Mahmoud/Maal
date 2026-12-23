@@ -9,6 +9,7 @@
  * Covered by test/account-detail.test.js. ESM so Vite bundles it; the CommonJS
  * tests load it with import(). BIGINT columns arrive as strings: num() first.
  */
+import { debtKind } from "./debt-kind.mjs";
 import { seriesChange, sliceSeries } from "./home-accounts.mjs";
 
 export const KIND_TABLES = {
@@ -53,6 +54,8 @@ const KIND_LABEL = {
 export function accountTypeLabel(account) {
   if (!account) return "Account";
   if (account.kind === "super") return "Super fund";
+  // A HECS-HELP loan saved as "Other" is still known by its name.
+  if (account.kind === "debt" && debtKind({ kind: account.subtype, label: account.name }) === "hecs") return SUBTYPE.hecs;
   return (account.subtype && SUBTYPE[account.subtype]) || KIND_LABEL[account.kind] || "Account";
 }
 

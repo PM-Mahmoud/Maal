@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Drawer, SelectField, TextField } from "@/components/maal/settings/ui";
-import { ACCOUNT_DETAILS, parseDollars, updateAccountRow, type AccountRow } from "./api";
+import { checkMoney } from "../../../../../shared/typed-money.mjs";
+import { ACCOUNT_DETAILS, DEBT_TYPES, updateAccountRow, type AccountRow } from "./api";
 
 // "Edit details" for a manual account (Accounts › account detail). One form
 // per table; replaces the old per-type wealth pages (Cash, Super, Property,
@@ -8,7 +9,8 @@ import { ACCOUNT_DETAILS, parseDollars, updateAccountRow, type AccountRow } from
 
 type Field =
   | { key: string; label: string; type: "text" | "date"; required?: boolean; placeholder?: string }
-  | { key: string; label: string; type: "money" | "rate" }
+  | { key: string; label: string; type: "money"; required?: boolean }
+  | { key: string; label: string; type: "rate" }
   | { key: string; label: string; type: "select"; options: { value: string; label: string }[] };
 
 const OWNER = [{ value: "me", label: "Me" }, { value: "partner", label: "My partner" }, { value: "shared", label: "Shared" }];
@@ -23,24 +25,21 @@ export const FIELDS: Record<string, Field[]> = {
     ] },
     { key: "account_detail", label: "Account detail", type: "select", options: ACCOUNT_DETAILS.filter((d) => d.value) },
     { key: "owner", label: "Account owner", type: "select", options: OWNER },
-    { key: "balance", label: "Current balance", type: "money" },
+    { key: "balance", label: "Current balance", type: "money", required: true },
   ],
   debts: [
     { key: "label", label: "Name", type: "text", required: true },
     { key: "institution", label: "Lender", type: "text", placeholder: "e.g. ANZ" },
-    { key: "kind", label: "Type", type: "select", options: [
-      { value: "credit_card", label: "Credit card" }, { value: "hecs", label: "Study loan (HECS-HELP)" }, { value: "mortgage", label: "Home loan" },
-      { value: "personal", label: "Personal loan" }, { value: "car", label: "Car loan" }, { value: "other", label: "Other" },
-    ] },
+    { key: "kind", label: "Type", type: "select", options: DEBT_TYPES },
     { key: "owner", label: "Owner", type: "select", options: OWNER },
-    { key: "balance", label: "Amount owing", type: "money" },
+    { key: "balance", label: "Amount owing", type: "money", required: true },
     { key: "interest_rate", label: "Interest rate (% a year)", type: "rate" },
     { key: "min_payment", label: "Minimum repayment (monthly)", type: "money" },
   ],
   super_accounts: [
     { key: "label", label: "Name", type: "text", required: true },
     { key: "fund_name", label: "Fund", type: "text", placeholder: "e.g. AustralianSuper" },
-    { key: "balance", label: "Current balance", type: "money" },
+    { key: "balance", label: "Current balance", type: "money", required: true },
     { key: "employer_contrib", label: "Employer contributions (a year)", type: "money" },
   ],
   investments: [
@@ -50,7 +49,7 @@ export const FIELDS: Record<string, Field[]> = {
       { value: "etf", label: "ETF" }, { value: "stock", label: "Shares" }, { value: "managed_fund", label: "Managed fund" },
       { value: "crypto", label: "Crypto" }, { value: "other", label: "Other" },
     ] },
-    { key: "value", label: "Current value", type: "money" },
+    { key: "value", label: "Current value", type: "money", required: true },
     { key: "cost_basis", label: "What you paid (cost base)", type: "money" },
   ],
   properties: [
@@ -59,7 +58,7 @@ export const FIELDS: Record<string, Field[]> = {
     { key: "property_type", label: "Type", type: "select", options: [
       { value: "ppor", label: "Home" }, { value: "investment", label: "Investment property" }, { value: "commercial", label: "Commercial" },
     ] },
-    { key: "value", label: "Estimated value", type: "money" },
+    { key: "value", label: "Estimated value", type: "money", required: true },
     { key: "mortgage_balance", label: "Home loan owing", type: "money" },
     { key: "mortgage_rate", label: "Home loan rate (% a year)", type: "rate" },
     { key: "rental_income", label: "Rent received (a year)", type: "money" },
@@ -70,7 +69,7 @@ export const FIELDS: Record<string, Field[]> = {
       { value: "vehicle", label: "Vehicle" }, { value: "collectible", label: "Valuables" }, { value: "metal", label: "Precious metals" },
       { value: "insurance", label: "Insurance" }, { value: "private_investment", label: "Private investment" }, { value: "other", label: "Other" },
     ] },
-    { key: "value", label: "Estimated value", type: "money" },
+    { key: "value", label: "Estimated value", type: "money", required: true },
     { key: "purchase_price", label: "Purchase price", type: "money" },
     { key: "purchase_date", label: "Purchase date", type: "date" },
     { key: "description", label: "Notes", type: "text" },
@@ -79,10 +78,14 @@ export const FIELDS: Record<string, Field[]> = {
 
 const asText = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
-/** Form values from a row: dates trimmed to YYYY-MM-DD, numbers as text. */
+/** Form values from a row: dates trimmed to YYYY-MM-DD, numbers as text. An optional amount at 0 was never given, so it shows blank. */
 function initial(fields: Field[], row: AccountRow) {
   const out: Record<string, string> = {};
-  for (const f of fields) out[f.key] = f.type === "date" ? asText(row[f.key]).slice(0, 10) : asText(row[f.key]);
+  for (const f of fields) {
+    const text = asText(row[f.key]);
+    if (f.type === "date") out[f.key] = text.slice(0, 10);
+    else out[f.key] = f.type === "money" && !f.required && Number(text) === 0 ? "" : text;
+  }
   return out;
 }
 
@@ -101,9 +104,14 @@ export function EditAccountDrawer({ open, onOpenChange, table, row, onSaved }: {
     const patch: Record<string, unknown> = {};
     for (const f of fields) {
       const raw = (values[f.key] ?? "").trim();
-      if (f.type === "text" && "required" in f && f.required && !raw) { setErr(`Add a ${f.label.toLowerCase()}.`); return; }
-      if (f.type === "money") patch[f.key] = parseDollars(raw);
-      else if (f.type === "rate") {
+      if (f.type === "text" && "required" in f && f.required && !raw) { setErr(`${f.label} is blank. Enter a name.`); return; }
+      if (f.type === "money") {
+        const { value, error } = checkMoney(raw, {
+          label: f.label, required: !!f.required, allowNegative: table === "cash_accounts",
+        });
+        if (error) { setErr(error); return; }
+        patch[f.key] = value ?? 0;
+      } else if (f.type === "rate") {
         const n = raw === "" ? 0 : Number(raw.replace(/%/g, ""));
         if (!Number.isFinite(n) || n < 0 || n > 100) { setErr(`${f.label} must be between 0 and 100.`); return; }
         patch[f.key] = Math.round(n * 100) / 100;
