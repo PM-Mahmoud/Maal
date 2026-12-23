@@ -144,5 +144,56 @@ const assert = require('assert');
     assert.strictEqual(z.toNumber('A$1,250.50'), 1250.5);
   });
 
+  t('amounts it cannot read block a result instead of changing', () => {
+    assert.strictEqual(z.toNumber('25%'), 25);
+    for (const bad of ['-500', '5e3', '1.2.3', 'abc', -1]) {
+      assert.strictEqual(z.isInvalidAmount(bad), true, String(bad));
+      const r = z.calculateZakat({ cash: { extra: bad }, gold: { by: 'value', value: 90000 }, silverPrice: 2 });
+      assert.ok(r.warnings.includes('invalid_amount'), String(bad));
+      assert.strictEqual(r.status, 'needs_price');
+      assert.strictEqual(r.dueCents, 0);
+    }
+    for (const ok of ['', null, undefined, ' ', '0', '1,500', '$1,250.50', '.5', 12, '25%', '10 g', '1,500 AUD', 'A$20']) assert.strictEqual(z.isInvalidAmount(ok), false, String(ok));
+    // An amount hidden by another choice doesn't block the result.
+    const hidden = z.calculateZakat({ cash: { extra: 90000 }, gold: { by: 'value', value: 100, grams: '1.2.3' }, silverPrice: 2 });
+    assert.strictEqual(hidden.status, 'above');
+  });
+
+  t('a missing price or percentage gives no result, even when the rest is above nisab', () => {
+    const base = { cash: { extra: 90000 }, silverPrice: 2, nisabMetal: 'silver' };
+    const gold = z.calculateZakat({ ...base, gold: { by: 'weight', grams: 10, karat: 24 } });
+    assert.strictEqual(gold.status, 'needs_price');
+    assert.strictEqual(gold.dueCents, 0);
+    assert.strictEqual(z.calculateZakat({ ...base, shares: { extra: 1000, proxy: 'known' } }).status, 'needs_price');
+    // Zero grams needs no price.
+    const none = z.calculateZakat({ ...base, gold: { by: 'weight', grams: 0, karat: 24 } });
+    assert.deepStrictEqual([none.status, none.warnings], ['above', []]);
+  });
+
+  t('filling in from accounts replaces a typed total and never counts it twice', () => {
+    const lines = [{ key: 'super:1', label: 'Fund A', sub: '', amount: 30000 }, { key: 'super:2', label: 'Fund B', sub: '', amount: 20000 }];
+    const first = z.fillFromAccounts({ items: [], extra: '50000', method: 'full' }, lines);
+    assert.strictEqual(first.extra, '');
+    assert.strictEqual(first.method, 'full');
+    assert.strictEqual(z.calculateZakat({ super: first, silverPrice: 2 }).ownCents, 5000000);
+    // Afterwards the box holds what isn't in the accounts, and unticked lines stay unticked.
+    const again = z.fillFromAccounts({ ...first, extra: '1000', items: first.items.map((i, n) => ({ ...i, included: n === 0 })) }, lines);
+    assert.strictEqual(again.extra, '1000');
+    assert.deepStrictEqual(again.items.map((i) => i.included), [true, false]);
+    assert.strictEqual(z.fillFromAccounts({ items: [], extra: '2000' }, lines, true).extra, '2000');
+    // No accounts of that kind: what was typed stays.
+    assert.strictEqual(z.fillFromAccounts({ items: [], extra: '700' }, []).extra, '700');
+  });
+
+  t('zakat dates must be real, not in the future and from 2000 on', () => {
+    assert.strictEqual(z.zakatDateError('2026-12-24', '2026-12-24'), null);
+    assert.strictEqual(z.zakatDateError('2000-01-01', '2026-12-24'), null);
+    for (const bad of ['2026-12-25', '1999-12-31', '2026-02-30', '0026-12-01', '', null]) assert.ok(z.zakatDateError(bad, '2026-12-24'), String(bad));
+    assert.strictEqual(z.daysUntil('2026-12-31', '2026-12-24'), 7);
+    assert.strictEqual(z.daysUntil('2026-12-23', '2026-12-24'), -1);
+    // 11pm on 23 Dec in UTC is already 24 Dec in Sydney.
+    assert.strictEqual(z.sydneyToday(new Date('2026-12-23T23:00:00Z')), '2026-12-24');
+  });
+
   console.log(`zakat-calculator: ${passed} tests passed`);
 })().catch((e) => { console.error(e); process.exit(1); });
