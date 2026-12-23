@@ -13,14 +13,22 @@ const { snapshotValuesFromProfile, getSnapshots } = require('../db/snapshots');
 const { buildDigestModel } = require('../lib/digest');
 const { getCashFlowTransactions } = require('../db/transactions');
 const { sendPortfolioDigest } = require('./email');
+const membership = require('../lib/membership');
 
 let _running = false;
+
+// The summary comes with a trial or a membership, like the pages it links to.
+// Reads the trial without starting one: no trial yet means it hasn't ended.
+function hasAccess(user, now) {
+  if (!user.trial_ends_at || membership.isPaywallExempt(user.email, process.env.PAYWALL_EXEMPT_EMAILS)) return true;
+  return !membership.accessFor(user.plan, { ends_at: user.trial_ends_at }, now).paywalled;
+}
 
 async function runDailyDigest() {
   if (_running) return { sent: 0, skipped: true };
   _running = true;
   try {
-    const users = await usersWithDigestOptIn();
+    const users = (await usersWithDigestOptIn()).filter((u) => hasAccess(u));
     let sent = 0;
     let failed = 0;
     for (const u of users) {
@@ -46,4 +54,4 @@ async function runDailyDigest() {
   }
 }
 
-module.exports = { runDailyDigest };
+module.exports = { runDailyDigest, hasAccess };

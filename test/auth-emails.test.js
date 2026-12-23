@@ -16,6 +16,8 @@ const cases = {
   existing: emails.existingAccountEmail(),
   notInvited: emails.notInvitedEmail(),
   twoFactorNotice: emails.twoFactorPasswordNoticeEmail(),
+  passwordChanged: emails.passwordChangedEmail(),
+  twoFactorOff: emails.twoFactorChangedEmail({ enabled: false }),
 };
 
 test('subjects match the signed-off designs', () => {

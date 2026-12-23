@@ -22,6 +22,7 @@
 const { safeError } = require('../lib/safe-log');
 const express = require('express');
 const crypto = require('crypto');
+const { sendSecurityNotice } = require('../services/security-notice');
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 
@@ -58,6 +59,7 @@ function createAccountSecurityRouter({
   sessions = { destroyUserSessions: (...a) => require('../db/sessions').destroyUserSessions(...a) },
   appSignIns = { removeAll: (...a) => require('../db/app-sign-in').removeAll(...a) },
   passwordRules = require('../lib/password-rules'),
+  createNotification = (...a) => require('../db/extensibility').createNotification(...a),
 } = {}) {
   const router = express.Router();
 
@@ -89,6 +91,15 @@ function createAccountSecurityRouter({
     // iPhones too, including one that made the change.
     try { await appSignIns.removeAll(userId); }
     catch (e) { console.error('[account-security] iPhone sign-out failed:', safeError(e)); }
+  }
+
+  // Tell the member by email and in their inbox. Like the sweep above, a fault
+  // here is logged and never reported as a failed change.
+  async function announce(change, userId) {
+    let user = null;
+    try { user = await users.findUserById(userId); }
+    catch (e) { console.error('[account-security] notice lookup failed:', safeError(e)); }
+    await sendSecurityNotice(change, { userId, email: user && user.email }, { sendEmail, createNotification });
   }
 
   function lockedUntil(status) {
@@ -171,6 +182,7 @@ function createAccountSecurityRouter({
       securityEvents.record(req, enable ? 'two_factor_enabled' : 'two_factor_disabled', { userId });
       delete req.session.twoFactorSetup;
       await signOutOthers(req, userId);
+      await announce(enable ? 'two_factor_enabled' : 'two_factor_disabled', userId);
       res.json({ ok: true, enabled: enable });
     } catch (e) { fail(res, 'confirm', e); }
   });
@@ -205,6 +217,7 @@ function createAccountSecurityRouter({
       securityEvents.record(req, 'two_factor_disabled', { userId });
       delete req.session.twoFactorSetup;
       await signOutOthers(req, userId);
+      await announce('two_factor_disabled', userId);
       res.json({ ok: true, enabled: false });
     } catch (e) { fail(res, 'disable', e); }
   });
@@ -261,6 +274,7 @@ function createAccountSecurityRouter({
       req.session.credentialVersion = newVersion;
       securityEvents.record(req, 'password_changed', { userId });
       await signOutOthers(req, userId);
+      await announce('password_changed', userId);
       res.json({ ok: true });
     } catch (e) { fail(res, 'password', e); }
   });

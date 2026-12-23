@@ -1,0 +1,1 @@
+import{j as t,r as o,h as a}from"./index-DzuMs0rC.js";const r="app-footer-note";function l(){return t.jsx("span",{id:r})}function u({children:s}){const[e,n]=o.useState(null);return o.useEffect(()=>{n(document.getElementById(r))},[]),e?a.createPortal(t.jsxs(t.Fragment,{children:[" ",s]}),e):null}export{l as F,u as a};
