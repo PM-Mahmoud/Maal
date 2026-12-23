@@ -162,6 +162,12 @@ const svc = createInvestService({
   assert.equal(updated.pop().figures.price, 4);
   assert.ok((await svc.updateManualHolding(42, '10', { units: 1e12, unit_cost: 1e9 })).errors.units);
   rows.pop();
+  // A total saved on Accounts with no units is spread over the units entered
+  rows.push({ id: 12, name: 'Telstra', kind: 'stock', ticker: 'TLS.AX', units: '0', value: '5000', cost_basis: '5000', currency: 'AUD', source: 'manual' });
+  assert.equal((await svc.updateManualHolding(42, '12', { units: 10, unit_cost: 300 })).value, 5000);
+  assert.deepEqual([updated[updated.length - 1].figures.price, updated.pop().figures.cost_whole], [500, 3000]);
+  assert.equal((await svc.updateManualHolding(42, '12', { units: 3 })).value, 5000);
+  updated.pop(); rows.pop();
   // No price paid and no stored value: cannot value it
   rows.push({ id: 11, name: 'Old form', kind: 'stock', ticker: 'OLD', units: '1', value: '0', cost_basis: '0', currency: 'AUD', source: 'manual' });
   assert.ok((await svc.updateManualHolding(42, '11', { units: 1 })).errors.unit_cost);

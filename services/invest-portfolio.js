@@ -158,7 +158,7 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     }, todayIso(now()), { requireSymbol: false });
     if (checked.errors) return { errors: checked.errors };
     const h = checked.value;
-    const edit = H.editFigures(row, h.unit_cost);
+    const edit = H.editFigures(row, h.unit_cost, h.units);
     h.unit_cost = edit.unit_cost;
     const figures = H.manualHoldingFigures(h, edit.price);
     const bad = H.figuresError(figures);
