@@ -6,6 +6,9 @@
 
 const multer = require('multer');
 const { safeError } = require('../lib/safe-log');
+const { sydneyDate } = require('../lib/market-brief');
+const { dispositionFor } = require('../lib/vault-names');
+const { superName } = require('../shared/super-name.cjs');
 
 const willLib = () => import('../shared/estate-will.mjs');
 const willsDb = () => require('../db/estate-will');
@@ -22,7 +25,19 @@ const upload = multer({
 });
 const MAX_BODY_BYTES = 200 * 1024;
 
-const today = () => new Date().toISOString().slice(0, 10);
+// Members are in Australia, where the UTC date is still yesterday each morning.
+const today = () => sydneyDate();
+
+/**
+ * The day a signed will is uploaded: the date on the member's own device when
+ * it is a date Australia is on right now (Perth can be a day behind Sydney),
+ * otherwise Sydney's.
+ */
+function uploadDate(raw, now = new Date()) {
+  const sydney = sydneyDate(now);
+  return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    && raw <= sydney && raw >= now.toISOString().slice(0, 10) ? raw : sydney;
+}
 function uid(req, res) {
   if (!req.session?.userId) { res.status(401).json({ error: 'Not authenticated' }); return null; }
   return req.session.userId;
@@ -127,7 +142,7 @@ function buildAssets({ cash = [], investments = [], properties = [], superAccoun
     out.push({ id: `other-${o.id}`, kind, label: o.label || 'Other asset', note: kind === 'vehicle' ? 'Vehicle' : 'Other', linked: true, joint: false, inWill: true });
   }
   for (const s of superAccounts) {
-    out.push({ id: `super-${s.id}`, kind: 'super', label: s.fund_name || s.label || 'Superannuation', note: 'Super fund · connected', linked: true, joint: false, inWill: false });
+    out.push({ id: `super-${s.id}`, kind: 'super', label: superName(s) || 'Superannuation', note: 'Super fund · connected', linked: true, joint: false, inWill: false });
   }
   return out;
 }
@@ -157,16 +172,16 @@ async function documentHandler(req, res) {
     if (!L.documentsFor(data).some((d) => d.key === key)) return res.status(404).json({ error: 'Document not found' });
     const bytes = await pdf().renderDocument(key, data, {});
     const names = { will: 'Will', attorney: 'Enduring power of attorney', guardian: 'Enduring guardian', shares: 'Shares summary', scholar: 'Scholar review pack' };
-    const file = `${names[key]} - ${data.basics.legalName || 'HelloMaal'}.pdf`.replace(/[^\w .()-]/g, '_');
+    const file = `${names[key]} - ${data.basics.legalName || 'HelloMaal'}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${file}"`);
+    res.setHeader('Content-Disposition', dispositionFor(req.query.download ? 'attachment' : 'inline', file));
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(Buffer.from(bytes));
   } catch (e) { fail(res, 'document', e); }
 }
 
-// POST /api/v1/estate/documents/:key/signed (multipart "file") — the scan goes to the Vault.
+// POST /api/v1/estate/documents/:key/signed?on=YYYY-MM-DD (multipart "file") — the scan goes to the Vault.
 const signedUploadHandlers = [
   (req, res, next) => (req.session?.userId ? next() : res.status(401).json({ error: 'Not authenticated' })),
   (req, res, next) => upload.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Upload a file under 10 MB.' : 'Upload failed.' }) : next())),
@@ -189,7 +204,10 @@ const signedUploadHandlers = [
       const filename = `Signed ${doc.name.toLowerCase()} - ${data.basics.legalName || 'HelloMaal'}${ext}`.slice(0, 200);
       const vaultFileId = await vaultDb().addFile(userId, { kind: 'vault', filename, mime: f.mimetype, size: f.size, content: f.buffer });
       let updated = await db.setSignedCopy(userId, key, { vaultFileId: String(vaultFileId), uploadedAt: new Date().toISOString() });
-      if (key === 'will' && updated.status === 'created') updated = await db.markSigned(userId, today(), L.nextReviewDate(today()));
+      if (key === 'will' && updated.status === 'created') {
+        const on = uploadDate(req.query.on);
+        updated = await db.markSigned(userId, on, L.nextReviewDate(on));
+      }
       res.json({ will: await present(updated) });
     } catch (e) {
       if (e && e.code === 'VAULT_QUOTA') return res.status(413).json({ error: e.message });
@@ -265,4 +283,4 @@ function mount(router) {
   router.post('/v1/estate/documents/:key/signed', ...signedUploadHandlers);
 }
 
-module.exports = { mount, signedUploadHandlers, tidyHandler, TIDY_SYSTEM, buildAssets, present, getHandler, saveHandler, createHandler, signedHandler, deleteHandler, documentHandler };
+module.exports = { mount, uploadDate, signedUploadHandlers, tidyHandler, TIDY_SYSTEM, buildAssets, present, getHandler, saveHandler, createHandler, signedHandler, deleteHandler, documentHandler };

@@ -19,6 +19,7 @@ const VAULT_FILE_BYTES = 10 * 1024 * 1024;
 const VAULT_BODY_BYTES = VAULT_FILE_BYTES + 64 * 1024;
 const parseVaultUpload = multer({
   storage: multer.memoryStorage(),
+  defParamCharset: 'utf8', // browsers send file names as UTF-8; multer assumes latin1
   limits: {
     fileSize: VAULT_FILE_BYTES,
     files: 1,
@@ -1276,9 +1277,8 @@ router.get('/v1/vault/:id', async (req, res) => {
     const vaultDb = require('../db/vault');
     const f = await vaultDb.getFile(req.params.id, req.session.userId);
     if (!f) return res.status(404).json({ error: 'File not found' });
-    const safeFilename = (f.filename || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('Content-Disposition', vaultNames.dispositionFor('attachment', f.filename));
     // HEL-311: member documents never sit in a shared or browser cache.
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(f.content);

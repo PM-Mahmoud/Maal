@@ -53,6 +53,7 @@ module.exports = function registerVaultMocks(app) {
   // sparse arrays from field names like a[99999999], or hold several files.
   const parseUpload = multer({
     storage: multer.memoryStorage(),
+    defParamCharset: 'utf8',
     limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 1, parts: 2, fieldSize: 18, fieldNameSize: 'folderId'.length, fieldNestingDepth: 0, headerPairs: 20 },
   }).single('file');
   const upload = (req, res, next) => parseUpload(req, res, (err) => {
@@ -115,7 +116,7 @@ module.exports = function registerVaultMocks(app) {
   app.get('/api/v1/vault/:id', (req, res) => {
     const file = state.files.find((x) => x.id === req.params.id);
     if (!file) return res.status(404).end();
-    res.set('Content-Disposition', `attachment; filename="${file.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}"`).type('application/octet-stream').send('Preview file');
+    res.set('Content-Disposition', names.dispositionFor('attachment', file.filename)).type('application/octet-stream').send('Preview file');
   });
   app.patch('/api/v1/vault/:id', express.json(), (req, res) => {
     const file = state.files.find((x) => x.id === req.params.id);

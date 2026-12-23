@@ -18,6 +18,7 @@
  */
 
 import { typedHecs } from "./debt-kind.mjs";
+import { superName } from "./super-name.mjs";
 
 const CATEGORIES = ["cash", "investments", "super", "other", "debts"];
 
@@ -71,7 +72,7 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
     });
   }
   for (const r of rows.super || []) {
-    push(r, `super:${r.id}`, "super", r.fund_name || r.label || "Super account", r.fund_name || r.label, { super: num(r.balance) });
+    push(r, `super:${r.id}`, "super", superName(r) || "Super account", r.fund_name || r.label, { super: num(r.balance) });
   }
   for (const r of rows.properties || []) {
     push(r, `property:${r.id}`, "property", r.label || "Property", null, { other: num(r.value), debts: num(r.mortgage_balance) });

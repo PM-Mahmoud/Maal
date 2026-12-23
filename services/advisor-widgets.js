@@ -14,7 +14,9 @@
 // re-run from the DB when the dashboard loads). Each source also carries an
 // INTERNAL citation label (we cite the user's own app data, never web/RAG).
 
-const aud = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
+const { isoDate } = require('../lib/invest-holdings');
+
+const aud = (n) =>'$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
 
 // Whitelist of widget sources. Each compute(ctx) returns a chart-ready spec
 // { type, data } from ctx (already assembled by the caller). `cite` is the
@@ -54,7 +56,7 @@ const WIDGET_SOURCES = {
         type: 'line',
         data: {
           points: snaps.map((s) => Number(s.net_worth) || 0),
-          labels: snaps.map((s) => String(s.snapshot_date || s.created_at || '').slice(0, 10)),
+          labels: snaps.map((s) => isoDate(s.snap_date) || ''),
           format: 'currency',
         },
       };
