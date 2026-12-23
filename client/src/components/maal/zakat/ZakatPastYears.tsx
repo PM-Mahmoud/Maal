@@ -5,8 +5,10 @@ import { toast } from "sonner";
 import { Bell, BellOff, CalendarDays, ChevronLeft, EllipsisVertical, Lock, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/maal/page/PageHeader";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { daysUntil, EARLIEST_ZAKAT_DATE, nextZakatDate, zakatDateError } from "../../../../../shared/zakat.mjs";
 import { deleteRecord, listRecords, updateRecord, type ZakatRecord } from "./api";
-import { aud, niceDate } from "./format";
+import { aud, niceDate, pct, todayIso } from "./format";
+import { lineNote, noteShowsMoney, Row, ZkDialog } from "./parts";
 import "./zakat.css";
 
 const cents = (v: string | number | null) => (v === null ? 0 : Number(v));
@@ -17,7 +19,11 @@ export function ZakatPastYears() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { listRecords().then((d) => setRecords(d.records)).catch((e: Error) => setError(e.message)); }, []);
 
+  const [viewing, setViewing] = useState<ZakatRecord | null>(null);
+  const [moving, setMoving] = useState<ZakatRecord | null>(null);
   const latest = records?.[0] || null;
+  // Once the next date has gone by there is nothing to remind about.
+  const passed = !!latest?.next_zakat_date && (daysUntil(latest.next_zakat_date, todayIso()) ?? 0) < 0;
   const paidTotal = useMemo(() => (records || []).filter((r) => r.paid_at).reduce((a, r) => a + cents(r.due_cents), 0), [records]);
   const paidYears = (records || []).filter((r) => r.paid_at).length;
 
@@ -61,14 +67,16 @@ export function ZakatPastYears() {
             <div className="zk-main">
               <div className="mp-card zk-next">
                 <div>
-                  <p className="zk-eyebrow">Next zakat date</p>
+                  <p className="zk-eyebrow">{passed ? "Zakat date passed" : "Next zakat date"}</p>
                   <p className="zk-date-big">{niceDate(latest.next_zakat_date)}</p>
-                  <p className="zk-sum-text">One {latest.year_basis === "lunar" ? "lunar" : "Gregorian"} year after {niceDate(latest.zakat_date)}.{latest.reminder_on ? " We’ll email you 7 days before." : ""}</p>
-                  <button type="button" className="zk-textlink" onClick={() => patch(latest, { reminder: !latest.reminder_on })} aria-pressed={latest.reminder_on}>
+                  <p className="zk-sum-text">One {latest.year_basis === "lunar" ? "lunar" : "Gregorian"} year after {niceDate(latest.zakat_date)}.{passed ? " Save this year’s zakat to set your next date." : latest.reminder_on ? " We’ll email you 7 days before." : ""}</p>
+                  {!passed && <button type="button" className="zk-textlink" onClick={() => patch(latest, { reminder: !latest.reminder_on })} aria-pressed={latest.reminder_on}>
                     {latest.reminder_on ? <><Bell aria-hidden />Reminder on</> : <><BellOff aria-hidden />Reminder off · turn on</>}
-                  </button>
+                  </button>}
                 </div>
-                <Link to="/app/services/zakat" className="mh-btn-outline zk-btn zk-btn--outline"><CalendarDays aria-hidden />Change date</Link>
+                {passed
+                  ? <Link to="/app/services/zakat" className="mh-btn-outline zk-btn zk-btn--outline"><CalendarDays aria-hidden />Work out this year</Link>
+                  : <button type="button" className="mh-btn-outline zk-btn zk-btn--outline" onClick={() => setMoving(latest)}><CalendarDays aria-hidden />Change date</button>}
               </div>
 
               <div className="mp-card zk-chart-card">
@@ -83,7 +91,7 @@ export function ZakatPastYears() {
                   <tbody>
                     {records.map((r) => (
                       <tr key={r.id}>
-                        <td data-label="Zakat date">{niceDate(r.zakat_date)}</td>
+                        <td data-label="Zakat date"><button type="button" className="zk-datebtn" aria-label={`See how ${niceDate(r.zakat_date)} was worked out`} onClick={() => setViewing(r)}>{niceDate(r.zakat_date)}</button></td>
                         <td data-label="Zakatable wealth" className="mh-amount">{aud(cents(r.zakatable_cents))}</td>
                         <td data-label="Nisab and year">{basis(r)}</td>
                         <td data-label="Zakat"><strong className="mh-amount">{aud(cents(r.due_cents))}</strong></td>
@@ -93,8 +101,9 @@ export function ZakatPastYears() {
                             <DropdownMenu.Trigger className="zk-iconbtn" aria-label={`Options for ${niceDate(r.zakat_date)}`}><EllipsisVertical aria-hidden /></DropdownMenu.Trigger>
                             <DropdownMenu.Portal>
                               <DropdownMenu.Content className="mh zk zk-menu" align="end" sideOffset={6}>
+                                <DropdownMenu.Item className="zk-menu-item" onSelect={() => setViewing(r)}>View details</DropdownMenu.Item>
                                 <DropdownMenu.Item className="zk-menu-item" onSelect={() => patch(r, { paid: !r.paid_at })}>{r.paid_at ? "Mark as not paid" : "Mark as paid"}</DropdownMenu.Item>
-                                <DropdownMenu.Item className="zk-menu-item" onSelect={() => patch(r, { reminder: !r.reminder_on })}>{r.reminder_on ? "Turn reminder off" : "Turn reminder on"}</DropdownMenu.Item>
+                                {r === latest && !passed && <DropdownMenu.Item className="zk-menu-item" onSelect={() => patch(r, { reminder: !r.reminder_on })}>{r.reminder_on ? "Turn reminder off" : "Turn reminder on"}</DropdownMenu.Item>}
                                 <DropdownMenu.Item className="zk-menu-item zk-menu-item--bad" onSelect={() => remove(r)}>Delete</DropdownMenu.Item>
                               </DropdownMenu.Content>
                             </DropdownMenu.Portal>
@@ -123,7 +132,68 @@ export function ZakatPastYears() {
         )}
         <p className="zk-fine">Zakat estimates use the values you confirm and the metal prices on the day. They are general information only and not a religious ruling (fatwa). Scholars differ on some assets, so ask a qualified scholar about your situation.</p>
       </div>
+      {viewing && <RecordDialog r={viewing} onClose={() => setViewing(null)} />}
+      {moving && <ChangeDateDialog r={moving} onClose={() => setMoving(null)} onSaved={(rec) => {
+        setRecords((list) => (list || []).map((x) => (x.id === rec.id ? rec : x)).sort((a, b) => b.zakat_date.localeCompare(a.zakat_date)));
+        setMoving(null);
+        toast.success("Zakat date changed.");
+      }} />}
     </div>
+  );
+}
+
+/** A saved year with the values, nisab, prices and rate it used. */
+function RecordDialog({ r, onClose }: { r: ZakatRecord; onClose: () => void }) {
+  const z = r.result;
+  const price = r.nisab_metal === "silver" ? r.input.silverPrice : r.input.goldPrice;
+  return (
+    <ZkDialog open onOpenChange={(o) => { if (!o) onClose(); }} icon={CalendarDays} title={`Zakat for ${niceDate(r.zakat_date)}`}
+      footer={<button type="button" className="mh-btn-ink zk-btn zk-btn--primary" onClick={onClose}>Close</button>}>
+      <dl className="zk-breakdown">
+        {(z.lines || []).filter((l) => l.entered).map((l, i) => (
+          <Row key={l.key} sign={i === 0 ? undefined : "+"} label={l.label} note={lineNote(l)} noteMoney={noteShowsMoney(l)}
+            value={l.cents === null || (l.key === "super" && l.method === "leave_out") ? "—" : aud(l.cents)} />
+        ))}
+        <Row sign="−" label="Debts due now" value={aud(z.debtsCents)} />
+        <Row sign="=" label="Zakatable wealth" value={aud(cents(r.zakatable_cents))} strong />
+        <Row label={r.nisab_metal === "silver" ? "Silver nisab" : "Gold nisab"} note={price != null ? `${z.nisabGrams} g × A$${price}` : null} value={aud(cents(r.nisab_cents))} plain />
+        <Row sign="×" label="Zakat rate" note={r.year_basis === "lunar" ? "Lunar year" : "Gregorian year"} value={pct(z.ratePercent)} plain />
+        <Row sign="=" label="Zakat due" note={cents(r.due_cents) === 0 ? "Below nisab, not due" : null} value={aud(cents(r.due_cents))} strong />
+      </dl>
+    </ZkDialog>
+  );
+}
+
+/** Move the latest saved year to another date; its values stay as saved. */
+function ChangeDateDialog({ r, onClose, onSaved }: { r: ZakatRecord; onClose: () => void; onSaved: (r: ZakatRecord) => void }) {
+  const [date, setDate] = useState(r.zakat_date);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const problem = zakatDateError(date, todayIso());
+  const next = problem ? null : nextZakatDate(date, r.year_basis);
+  const save = async () => {
+    setBusy(true); setError(null);
+    try { onSaved((await updateRecord(r.id, { zakatDate: date })).record); }
+    catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+  return (
+    <ZkDialog open onOpenChange={(o) => { if (!o) onClose(); }} icon={CalendarDays} title="Change your zakat date"
+      description="This moves your latest saved year to another date. The amounts stay as you saved them."
+      footer={<>
+        <button type="button" className="zk-btn zk-btn--ghost" onClick={onClose}>Cancel</button>
+        <button type="button" className="mh-btn-ink zk-btn zk-btn--primary" onClick={save} disabled={busy || !!problem || date === r.zakat_date}>{busy ? "Saving…" : "Save"}</button>
+      </>}>
+      <div className="zk-field">
+        <label htmlFor="zk-move-date" className="zk-label">Zakat date</label>
+        <div className="zk-input zk-input--date">
+          <CalendarDays aria-hidden className="zk-affix-icon" />
+          <input id="zk-move-date" type="date" min={EARLIEST_ZAKAT_DATE} max={todayIso()} value={date} onChange={(e) => { setDate(e.target.value); setError(null); }}
+            aria-describedby="zk-move-hint" />
+        </div>
+        {(problem || error) && <p className="zk-field-err" role="alert">{error || problem}</p>}
+        <p id="zk-move-hint" className="zk-hint">{next ? `Your next zakat date will be ${niceDate(next)}.` : "Your next zakat date follows from this one."}</p>
+      </div>
+    </ZkDialog>
   );
 }
 

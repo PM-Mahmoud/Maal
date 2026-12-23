@@ -5,7 +5,7 @@
 
 const assert = require('assert');
 const { getMetalPrices, _resetCache, GRAMS_PER_TROY_OUNCE } = require('../services/metal-prices');
-const { buildPrefill, reminderEmail } = require('../services/zakat-api');
+const { buildPrefill, reminderEmail, saveHandler, updateHandler } = require('../services/zakat-api');
 
 const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, json: async () => body });
 
@@ -71,6 +71,75 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     assert.deepStrictEqual(out.crypto, [{ key: 'inv:4', label: 'Bitcoin', sub: 'Added by you', amount: 900 }]);
     assert.strictEqual(out.super[0].amount, 96400);
     assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Visa', 1200], ['Car loan', 1800], ['Home loan', 36000]]);
+  });
+
+  await t('prefill names loans without a repayment and explains cash lines', async () => {
+    const out = buildPrefill({
+      cash: [{ id: 1, label: 'Joint', balance: 1250, owner: 'shared', include_in_net_worth: false }],
+      debts: [{ id: 2, label: 'Personal loan', kind: 'other', balance: 9000, min_payment: 0 }, { id: 3, label: 'Car loan', kind: 'car', balance: 15000, min_payment: 400 }],
+    });
+    assert.deepStrictEqual(out.noRepayment, ['Personal loan']);
+    assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Car loan', 4800]]);
+    assert.strictEqual(out.cash[0].sub, 'Added by you · Shared account, counted in full · Not in your net worth');
+  });
+
+  await t('saving refuses a result with something missing and asks before replacing', async () => {
+    const records = require('../db/zakat');
+    const orig = { ...records };
+    const calls = [];
+    records.saveRecord = async (u, r) => { calls.push(['replace', u, r]); return { id: 1 }; };
+    records.createRecord = async (u, r) => { calls.push(['create', u, r]); return r.zakatDate === '2025-06-01' ? null : { id: 2 }; };
+    const post = async (body, userId = 7) => {
+      const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+      await saveHandler({ session: { userId }, body }, res);
+      return res;
+    };
+    const input = { zakatDate: '2026-06-01', cash: { extra: 90000 }, silverPrice: 3 };
+    try {
+      assert.strictEqual((await post({ input }, null)).code, 401);
+      for (const bad of [{ zakatDate: '2999-01-01' }, { zakatDate: '1999-01-01' }, { cash: { extra: '-500' } },
+        { gold: { by: 'weight', grams: 10 } }, { shares: { extra: 100, proxy: 'known' } }]) {
+        assert.strictEqual((await post({ input: { ...input, ...bad } })).code, 400, JSON.stringify(bad));
+      }
+      assert.strictEqual(calls.length, 0);
+      assert.strictEqual((await post({ input })).code, 201);
+      assert.strictEqual((await post({ input, ifExists: 'ask' })).code, 201);
+      const clash = await post({ input: { ...input, zakatDate: '2025-06-01' }, ifExists: 'ask' });
+      assert.deepStrictEqual([clash.code, clash.body.code], [409, 'date_exists']);
+      assert.deepStrictEqual(calls.map((c) => [c[0], c[1]]), [['replace', 7], ['create', 7], ['create', 7]]);
+      // The next date from long ago has passed, so no reminder is kept.
+      await post({ input: { ...input, zakatDate: '2020-01-01' }, reminder: true });
+      assert.strictEqual(calls[3][2].reminderOn, false);
+    } finally { Object.assign(records, orig); }
+  });
+
+  await t('changing the date moves the next date and reminder with it', async () => {
+    const records = require('../db/zakat');
+    const orig = { ...records };
+    let change = null;
+    records.getRecord = async (u, id) => (u === 7 && id === '5' ? { id: 5, year_basis: 'lunar' } : null);
+    records.updateRecord = async (u, id, c) => { change = c; if (c.dates.zakatDate === '2026-02-02') throw Object.assign(new Error('dup'), { code: '23505' }); return { id }; };
+    const patch = async (userId, zakatDate) => {
+      const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+      await updateHandler({ session: { userId }, params: { id: '5' }, body: { zakatDate } }, res);
+      return res.code;
+    };
+    try {
+      assert.strictEqual(await patch(8, '2026-01-10'), 404); // another member's year
+      assert.strictEqual(await patch(7, '2999-01-10'), 400);
+      assert.strictEqual(change, null);
+      assert.strictEqual(await patch(7, '2026-01-10'), 200);
+      assert.deepStrictEqual(change.dates, { zakatDate: '2026-01-10', nextZakatDate: '2026-12-30', remindOn: '2026-12-23' });
+      assert.strictEqual(await patch(7, '2026-02-02'), 409);
+    } finally { Object.assign(records, orig); }
+  });
+
+  await t('reminder email says how far away the date really is', async () => {
+    const line = (from) => reminderEmail({ name: 'Alex', nextZakatDate: '2027-11-29', from }).text;
+    assert.ok(line('2027-11-22').includes('one week from today'));
+    assert.ok(line('2027-11-26').includes('3 days from today'));
+    assert.ok(line('2027-11-28').includes('tomorrow'));
+    assert.ok(line('2027-11-29').includes('29 Nov 2027, today'));
   });
 
   await t('reminder email names the date and carries the disclaimer', async () => {

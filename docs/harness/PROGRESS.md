@@ -31,6 +31,7 @@ this file is the short view agents read before they start.
 - Financial health decluttered: every score part lists the figures behind it and each one opens to edit. PR awaiting Mahmoud
 - HECS-HELP typed in Financial health now counts in net worth on Home, the daily history, the shared summary and Forecast, once (`shared/debt-kind.mjs`). PR awaiting Mahmoud
 - HEL-359: HECS-HELP repayments count in the score's debt part, and the free score asks about HECS-HELP. PR awaiting Mahmoud, after HEL-358
+- HEL-361: 15 faults from the 23 Dec Zakat and services test fixed (drafts per member, super counted once, no result with a price missing, reminders, replace check, credit score waitlist on the server). PR awaiting Mahmoud
 
 ## Blocked
 

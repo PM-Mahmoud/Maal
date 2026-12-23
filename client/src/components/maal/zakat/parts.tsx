@@ -1,6 +1,8 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
+import { isInvalidAmount, type ZakatLine } from "../../../../../shared/zakat.mjs";
+import { audWhole, grams } from "./format";
 
 /** Accordion section card (Figma "Zakat / Section"). */
 export function Section({ id, icon: Icon, title, sub, right, rightTone, open, onToggle, children }: {
@@ -32,19 +34,24 @@ export function Field({ label, value, onChange, prefix, suffix, hint, placeholde
   const auto = useId();
   const fid = id || auto;
   const hintId = hint ? `${fid}-hint` : undefined;
+  // Say so once they leave the box, not while they are still typing.
+  const [typing, setTyping] = useState(false);
+  const bad = !typing && isInvalidAmount(value);
   return (
     <div className="zk-field">
       <label htmlFor={fid} className="zk-label">{label}</label>
-      <div className="zk-input">
+      <div className="zk-input" data-bad={bad || undefined}>
         {prefix && <span className="zk-affix" aria-hidden>{prefix}</span>}
         <input
           id={fid} value={value} placeholder={placeholder} inputMode={inputMode} autoComplete="off" autoFocus={autoFocus}
           className={money ? "mh-amount" : undefined}
-          aria-describedby={[hintId, describedBy].filter(Boolean).join(" ") || undefined}
-          onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
+          aria-describedby={[bad && `${fid}-err`, hintId, describedBy].filter(Boolean).join(" ") || undefined}
+          aria-invalid={bad || undefined} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
+          onChange={(e) => onChange(e.target.value)}
         />
         {suffix && <span className="zk-affix zk-affix--end" aria-hidden>{suffix}</span>}
       </div>
+      {bad && <p id={`${fid}-err`} className="zk-field-err" role="alert">Enter a number, like 1,500 or 1500.50.</p>}
       {hint && <p id={hintId} className="zk-hint">{hint}</p>}
     </div>
   );
@@ -146,5 +153,28 @@ export function ZkDialog({ open, onOpenChange, icon: Icon, title, description, c
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+export function lineNote(l: ZakatLine): string | null {
+  if (l.key === "gold" || l.key === "silver") return l.by === "value" ? "Resale value" : l.pureGrams != null ? `${grams(l.pureGrams)} pure` : null;
+  if (l.key === "shares") return l.percent === null ? "Needs a %" : `${audWhole(l.totalCents ?? 0)} × ${l.percent}%`;
+  if (l.key === "crypto") return "Full market value";
+  if (l.key === "super") return l.method === "leave_out" ? "Left out until preservation age"
+    : l.method === "withdrawable" ? "What you can withdraw now"
+    : `${audWhole(l.balanceCents ?? 0)} × ${l.percent}%`;
+  return null;
+}
+
+/** Notes that show a balance or weight, so hiding amounts hides them too. */
+export const noteShowsMoney = (l: ZakatLine) => l.pureGrams != null || l.key === "shares" || (l.key === "super" && l.percent != null);
+
+/** One line of the breakdown. `noteMoney` hides the note with the amounts. */
+export function Row({ sign, label, note, noteMoney, value, strong, struck, plain }: { sign?: string; label: string; note?: string | null; noteMoney?: boolean; value: string; strong?: boolean; struck?: boolean; plain?: boolean }) {
+  return (
+    <div className="zk-brow" data-strong={strong || undefined} data-struck={struck || undefined}>
+      <dt><span className="zk-sign" aria-hidden>{sign || ""}</span><span><span className="zk-brow-label">{label}</span>{note && <span className={`zk-brow-note${noteMoney ? " mh-amount" : ""}`}>{note}</span>}</span></dt>
+      <dd className={plain ? undefined : "mh-amount"}>{value}</dd>
+    </div>
   );
 }
