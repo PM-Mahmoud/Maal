@@ -9,6 +9,7 @@ const assets = require('../db/assets');
 const records = require('../db/zakat');
 const { debtKind } = require('../shared/debt-kind.cjs');
 const { getMetalPrices } = require('./metal-prices');
+const { superName } = require('../shared/super-name.cjs');
 
 const METHODOLOGY_VERSION = 'hellomaal-zakat-1.1 (crypto full value, super 25% estimate; approved 14 Dec 2026)';
 const zakatLib = () => import('../shared/zakat.mjs');
@@ -64,7 +65,7 @@ function buildPrefill({ cash = [], investments = [], superAccounts = [], debts =
   for (const s of superAccounts) {
     const amount = num(s.balance);
     if (amount <= 0) continue;
-    out.super.push({ key: `super:${s.id}`, label: s.fund_name || s.label || 'Super', sub: lineNote(`${sourceNote(s.source) === 'Added by you' ? 'Added by you' : 'Linked fund'} · balance today`, s), amount });
+    out.super.push({ key: `super:${s.id}`, label: superName(s) || 'Super', sub: lineNote(`${sourceNote(s.source) === 'Added by you' ? 'Added by you' : 'Linked fund'} · balance today`, s), amount });
   }
   for (const d of debts) {
     const kind = debtKind(d); // the add form can save any debt as "other", so its name counts too

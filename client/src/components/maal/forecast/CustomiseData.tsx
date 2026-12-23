@@ -50,7 +50,7 @@ export function CustomiseList({ settings, setup, onEdit, onSettings }: {
         <Row label="Location" value={settings.state ? `${settings.state}${settings.postcode ? ` ${settings.postcode}` : ""}` : "Not set"} onEdit={() => onEdit("location")} />
         <Row label="Relationship status" value={settings.partner ? "Partnered" : "Single"} onEdit={() => onEdit("relationship")} />
         <Row label="Private hospital cover" value={settings.privateHospitalCover ? "Yes" : "No"} onEdit={() => onEdit("hospital")} />
-        <Row label="Dependants" value={settings.dependantsDob?.length ?? settings.dependants ?? 0} onEdit={() => onEdit("dependants")} />
+        <Row label="Dependants" value={settings.dependants ?? 0} onEdit={() => onEdit("dependants")} />
         <Row label="Net worth target" value={settings.legacy ? <span className="mh-amount">{aud(settings.legacyAmount)}</span> : "$0"} onEdit={() => onEdit("target")} />
       </ul>
       <p className="fc-sub">Display</p>
@@ -145,7 +145,10 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
         </>
       );
     case "dependants": {
-      const list = draft.dependantsDob ?? [];
+      // Setup asks only how many, so some may have no date of birth yet. Blank rows
+      // stay in place while someone types; the server drops the blanks.
+      const dates = draft.dependantsDob ?? [];
+      const list = [...dates, ...Array<string>(Math.max(0, (draft.dependants ?? 0) - dates.length)).fill("")];
       const put = (next: string[]) => setDraft({ ...draft, dependantsDob: next, dependants: next.length });
       return (
         <>

@@ -23,16 +23,23 @@ function num(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
 function money(v) { return Math.round(Math.max(0, num(v)) * 100) / 100; }
 
 // Net total moved into each named spending category: money out counts up,
-// money back counts down (transactions are signed, spending negative).
+// money back counts down (transactions are signed, spending negative). A split
+// transaction counts by its parts (always stored positive), each in its own
+// category, and the category on the transaction itself no longer applies.
 async function categoryTotals(userId, names) {
   const list = [...new Set((names || []).filter(Boolean).map(String))];
   if (!list.length) return {};
   const r = await pool.query(
-    `SELECT c.category_group AS name, COALESCE(SUM(-t.amount), 0) AS total
+    `SELECT p.name, COALESCE(SUM(-p.amount), 0) AS total
        FROM transactions t
-       JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
-      WHERE t.user_id = $1 AND c.category_group = ANY($2::text[])
-      GROUP BY c.category_group`,
+       LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
+       LEFT JOIN transaction_splits s ON s.transaction_id = t.id AND s.user_id = $1
+      CROSS JOIN LATERAL (
+        SELECT CASE WHEN s.id IS NULL THEN c.category_group ELSE s.category_group END AS name,
+               CASE WHEN s.id IS NULL THEN t.amount ELSE SIGN(t.amount) * s.amount END AS amount
+      ) p
+      WHERE t.user_id = $1 AND p.name = ANY($2::text[])
+      GROUP BY p.name`,
     [userId, list]
   );
   const out = {};

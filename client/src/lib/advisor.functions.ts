@@ -2,6 +2,7 @@
 // comes from /api/v1/advisor/stream, with /message as a compatibility fallback,
 // after which the turn is persisted to the chat.
 import type { WidgetSpec } from "@/lib/widgets.functions";
+import { isChatLimit, usageLimitError } from "@/lib/usage-limit.mjs";
 import { advisorDraftKey, handleUnauthenticated } from "@/integrations/api";
 
 export type Thread = { id: string; title: string; is_favourite: boolean; created_at?: string; updated_at: string };
@@ -207,10 +208,13 @@ export async function sendAdvisorMessage(
       answer = await readAdvisorStream(response, opts?.onProgress, opts?.onDraft);
     } else {
       const json = await response.json().catch(() => null);
-      if (response.status === 402 && json?.code === "usage_limit") {
+      if (isChatLimit(response.status, json)) {
         return { reply: String(json.error || ""), limited: true, trialEnded: !!json.trialEnded };
       }
-      if (response.ok && (legacy || json?.live === false) && typeof json?.reply === "string") answer = json;
+      // Another limit, such as watches: show why in the chat, which stays open.
+      const otherLimit = usageLimitError(response.status, json);
+      if (otherLimit) answer = { reply: otherLimit.message };
+      else if (response.ok && (legacy || json?.live === false) && typeof json?.reply === "string") answer = json;
       else return { reply: "", failed: true };
     }
 
