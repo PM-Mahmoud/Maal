@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { CircleCheck } from "lucide-react";
+import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import {
-  emptyWill, ISLAMIC_PARTS, screensFor, screenDone, STEPS, WILL_TYPES, type Screen, type Will, type WillType,
+  emptyWill, ISLAMIC_PARTS, screensFor, screenDone, STEPS, WILL_TYPES, withCounted, type Screen, type Will, type WillType,
 } from "../../../../../../shared/estate-will.mjs";
 import { PageHeader } from "@/components/maal/page/PageHeader";
 import { getWill, saveWill, todayIso, type SavedWill } from "../api";
 import { EstateFoot } from "../EstatePage";
-import { Note } from "../parts";
+import { EpDialog, Note } from "../parts";
 import { SCREENS } from "./steps";
 import "../estate.css";
 
@@ -81,7 +81,7 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
       if (!live) return;
       if (!s && !type) { void navigate({ to: "/app/services/estate-planning", replace: true }); return; }
       setSaved(s);
-      let w = s ? s.data : emptyWill(type);
+      let w = s ? withCounted(s.data) : emptyWill(type);
       if (type && w.willType !== type) {
         w = { ...w, willType: type, acknowledged: false };
         pending.current = w;
@@ -96,14 +96,19 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
 
   useEffect(() => () => { void flush(); }, [flush]);
 
-  // Answers that couldn’t be saved: try again when back online, and warn before the page closes.
+  // Leaving the builder saves first, and asks when that fails.
+  const leaving = useBlocker({
+    shouldBlockFn: async ({ current: from, next: to }) => from.pathname !== to.pathname && !!pending.current && !(await flush()),
+    enableBeforeUnload: () => !!pending.current,
+    withResolver: true,
+  });
+
+  // Answers that couldn’t be saved: try again when back online.
   useEffect(() => {
     if (saving !== "error") return;
     const retry = () => { void flush(); };
-    const warn = (e: BeforeUnloadEvent) => { if (pending.current) e.preventDefault(); };
     window.addEventListener("online", retry);
-    window.addEventListener("beforeunload", warn);
-    return () => { window.removeEventListener("online", retry); window.removeEventListener("beforeunload", warn); };
+    return () => window.removeEventListener("online", retry);
   }, [saving, flush]);
 
   const update = useCallback((fn: (w: Will) => Will) => {
@@ -141,7 +146,7 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
     window.scrollTo({ top: 0 });
   };
   const next = () => go(screens[Math.min(idx + 1, screens.length - 1)]);
-  const back = () => (idx === 0 ? void flush().then((ok) => { if (ok) void navigate({ to: "/app/services/estate-planning" }); }) : go(screens[idx - 1]));
+  const back = () => (idx === 0 ? void navigate({ to: "/app/services/estate-planning" }) : go(screens[idx - 1]));
   const st = stepOf(current);
   const Step = SCREENS[current];
   const props: StepProps = { will, update, go, next, back, today, saved, flush };
@@ -174,6 +179,11 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
           </aside>
         </div>
         <EstateFoot />
+        <EpDialog open={leaving.status === "blocked"} onOpenChange={(o) => { if (!o) leaving.reset?.(); }} icon={TriangleAlert} title="Leave without saving?"
+          footer={<><button type="button" className="ep-btn ep-btn--ghost" onClick={() => { pending.current = null; leaving.proceed?.(); }}>Leave</button>
+            <button type="button" className="ep-btn ep-btn--primary" onClick={() => leaving.reset?.()}>Stay</button></>}>
+          <p className="ep-text">We couldn’t save your latest answers, so they’ll be lost if you leave now. Check your connection and try again.</p>
+        </EpDialog>
       </div>
     </div>
   );

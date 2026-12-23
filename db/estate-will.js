@@ -12,6 +12,9 @@ async function getWill(userId) {
   return rows[0] || null;
 }
 
+// The version a scan or a signing date is for. JavaScript dates stop at milliseconds.
+const SAME_VERSION = "date_trunc('milliseconds', created_doc_at) = $4";
+
 /** Save the builder's answers. A created will is marked changed while they differ from the ones it was created from. */
 async function saveDraft(userId, willType, data) {
   const { rows } = await pool.query(
@@ -41,20 +44,22 @@ async function markCreated(userId, nextReview, { read, data, copies }) {
   return rows[0] || null;
 }
 
-async function markSigned(userId, signedOn, nextReview) {
+/** Null when the will was created again since `version` (its created_doc_at). */
+async function markSigned(userId, signedOn, nextReview, version) {
   const { rows } = await pool.query(
     `UPDATE estate_wills SET status = 'signed', signed_on = $2, next_review = $3, updated_at = NOW()
-     WHERE user_id = $1 AND status <> 'draft' RETURNING ${COLS}`,
-    [userId, signedOn, nextReview],
+     WHERE user_id = $1 AND status <> 'draft' AND ${SAME_VERSION} RETURNING ${COLS}`,
+    [userId, signedOn, nextReview, version],
   );
   return rows[0] || null;
 }
 
-async function setSignedCopy(userId, docKey, entry) {
+/** Null when the will was created again since `version`. */
+async function setSignedCopy(userId, docKey, entry, version) {
   const { rows } = await pool.query(
     `UPDATE estate_wills SET signed_copies = signed_copies || jsonb_build_object($2::text, $3::jsonb), updated_at = NOW()
-     WHERE user_id = $1 RETURNING ${COLS}`,
-    [userId, docKey, JSON.stringify(entry)],
+     WHERE user_id = $1 AND ${SAME_VERSION} RETURNING ${COLS}`,
+    [userId, docKey, JSON.stringify(entry), version],
   );
   return rows[0] || null;
 }

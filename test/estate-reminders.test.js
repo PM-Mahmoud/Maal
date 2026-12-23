@@ -26,6 +26,7 @@ test('a due review is emailed once, then moves to next year', async () => {
   assert.deepEqual(await run('2027-12-23'), { sent: 1, failed: 0 });
   assert.deepEqual(await run('2027-12-23'), { sent: 0, failed: 0 });
   assert.equal(sent[0].to, 'alex@example.com');
+  assert.equal(sent[0].idempotencyKey, 'will-review-42-2027-12-23');
   assert.deepEqual(db.moves, [[42, '2027-12-23', '2028-12-23']]);
 });
 

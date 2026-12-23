@@ -264,6 +264,22 @@ export function relativesChanged(w) {
 }
 
 /**
+ * A will recorded before `counted` was saved, ready to be edited: note who the
+ * numbers cover now, so removing one of them is noticed too.
+ */
+export function withCounted(w) {
+  if (w.islamic.counted || !w.islamic.recordedAt) return w;
+  const missing = uncountedRelatives(w);
+  return { ...w, islamic: { ...w.islamic, counted: heirTags(w, w.people.filter((p) => !missing.includes(p))) } };
+}
+
+/** Do the answers differ in anything the member entered? */
+export function answersChanged(a, b) {
+  const entered = (w) => JSON.stringify({ ...w, islamic: { ...w.islamic, counted: null } });
+  return entered(a) !== entered(b);
+}
+
+/**
  * Bring the numbers up to date with the people added by name: a new daughter
  * adds one, a removed son takes one away. Numbers the member set themselves are
  * otherwise left alone. The relatives then need checking again.
@@ -271,9 +287,7 @@ export function relativesChanged(w) {
 export function syncRelatives(w) {
   const now = heirTags(w);
   const first = !w.islamic.counted && !w.islamic.recordedAt && !Object.values(w.islamic.counts).some((n) => n > 0);
-  // Wills from before `counted` was saved: everyone the numbers have room for.
-  const missing = uncountedRelatives(w);
-  const before = first ? [] : w.islamic.counted || heirTags(w, w.people.filter((p) => !missing.includes(p)));
+  const before = first ? [] : withCounted(w).islamic.counted || now;
   const counts = { ...w.islamic.counts };
   const add = (tag, n) => {
     const h = HEIRS.find((x) => x.key === tag.split(":")[1]);
@@ -341,7 +355,8 @@ export function screenErrors(w, screen, today) {
     if (needsPowers(w) && !personById(w, w.executors.attorney)) e.attorney = "Choose your enduring attorney.";
     if (needsPowers(w) && !personById(w, w.executors.enduringGuardian)) e.enduringGuardian = "Choose your enduring guardian.";
     for (const [role, pid] of Object.entries(w.executors)) {
-      const problem = e[role] ? "" : nameProblem([personById(w, pid)]);
+      const p = personById(w, pid);
+      const problem = e[role] ? "" : nameProblem([p]) || textProblem(p?.email);
       if (problem) e[role] = problem;
     }
   }
@@ -364,7 +379,7 @@ export function screenErrors(w, screen, today) {
       const problem = sharesProblem(w, w.inherits.shares);
       if (problem) e.shares = problem;
     }
-    if (w.inherits.gifts.some((g) => !g.item.trim() || !personById(w, g.personId))) e.gifts = "Say what each gift is and who it’s for, or remove it.";
+    if (w.inherits.gifts.some((g) => !pdfText(g.item).trim() || !personById(w, g.personId))) e.gifts = "Say what each gift is and who it’s for, or remove it.";
     else {
       const problem = textProblem(w.inherits.gifts.map((g) => g.item).join(" ")) || nameProblem(w.inherits.gifts.map((g) => personById(w, g.personId)));
       if (problem) e.gifts = problem;

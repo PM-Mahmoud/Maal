@@ -17,6 +17,7 @@ const vaultDb = () => require('../db/vault');
 const pdf = () => require('../lib/estate-will-pdf');
 
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic'], ['image/heif', '.heic']]);
+const CREATED_AGAIN = 'You created your will again while this was happening. Sign the new version first.';
 /** iPhone photos arrive as image/heic, image/heif or with no type at all, depending on the browser. */
 const signedExtension = (f) => SIGNED_TYPES.get(f.mimetype)
   || (f.mimetype === 'application/octet-stream' && /\.hei[cf]$/i.test(f.originalname || '') ? '.heic' : null);
@@ -70,7 +71,7 @@ async function present(row) {
     data,
     created,
     createdAt: row.created_doc_at,
-    changedSinceCreated: !!row.changed_since_created,
+    changedSinceCreated: created ? L.answersChanged(created, data) : !!row.changed_since_created,
     signedOn: row.signed_on || null,
     nextReview: row.next_review || null,
     updatedAt: row.updated_at,
@@ -130,8 +131,8 @@ async function signedHandler(req, res) {
     // Perth's date, the earliest day it can have been for a member in Australia.
     const createdOn = new Date(current.created_doc_at).toLocaleDateString('en-CA', { timeZone: 'Australia/Perth' });
     if (on < createdOn) return res.status(400).json({ error: 'That’s before you created this will. Enter the date you signed this version.' });
-    const row = await willsDb().markSigned(userId, on, L.nextReviewDate(on));
-    if (!row) return res.status(404).json({ error: 'Create your will first.' });
+    const row = await willsDb().markSigned(userId, on, L.nextReviewDate(on), current.created_doc_at);
+    if (!row) return res.status(409).json({ error: CREATED_AGAIN });
     res.json({ will: await present(row) });
   } catch (e) { fail(res, 'signed', e); }
 }
@@ -232,10 +233,12 @@ const signedUploadHandlers = [
         kind: 'vault', filename, mime: ext === '.heic' ? 'image/heic' : f.mimetype, size: f.size, content: f.buffer,
         extractedText: await require('./extract').extractText(f.buffer, f.mimetype, filename),
       });
-      let updated = await db.setSignedCopy(userId, key, { vaultFileId: String(vaultFileId), uploadedAt: new Date().toISOString() });
+      let updated = await db.setSignedCopy(userId, key, { vaultFileId: String(vaultFileId), uploadedAt: new Date().toISOString() }, row.created_doc_at);
+      if (!updated) return res.status(409).json({ error: CREATED_AGAIN });
       if (key === 'will' && updated.status === 'created') {
         const on = uploadDate(req.query.on);
-        updated = await db.markSigned(userId, on, L.nextReviewDate(on));
+        updated = await db.markSigned(userId, on, L.nextReviewDate(on), row.created_doc_at);
+        if (!updated) return res.status(409).json({ error: CREATED_AGAIN });
       }
       res.json({ will: await present(updated) });
     } catch (e) {

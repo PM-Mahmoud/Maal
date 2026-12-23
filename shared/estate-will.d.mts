@@ -46,6 +46,8 @@ export function recordedHeirs(w: Will): [Heir, number][];
 export function uncountedRelatives(w: Will): Person[];
 export function relativesChanged(w: Will): boolean;
 export function syncRelatives(w: Will): Will;
+export function withCounted(w: Will): Will;
+export function answersChanged(a: Will, b: Will): boolean;
 export function backupTo(w: Will): "children" | "people";
 export function keptCopies<T>(before: Will | null, after: Will, copies?: Record<string, T>): Record<string, T>;
 export function screensFor(type: WillType): Screen[];

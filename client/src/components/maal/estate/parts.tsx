@@ -145,7 +145,7 @@ export function PersonDialog({ open, onOpenChange, person, onSave, islamic, rela
   const errors = {
     firstName: !p.firstName.trim() ? (charity ? "Enter the charity’s name." : "Enter a first name.") : charity ? (unprintable(p.firstName) ? "Use English letters, so the name prints on your will." : "") : !printsAsName(p.firstName) ? "Use English letters, as on their ID." : "",
     lastName: !charity && !p.lastName.trim() ? "Enter a last name." : !charity && !printsAsName(p.lastName) ? "Use English letters, as on their ID." : "",
-    email: p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) ? "Enter a valid email address." : "",
+    email: p.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) || unprintable(p.email)) ? "Enter a valid email address." : "",
     mobile: p.mobile && !isAuMobile(p.mobile) ? "Enter an Australian mobile number, like 0412 345 678." : "",
   };
   const ok = !Object.values(errors).some(Boolean);

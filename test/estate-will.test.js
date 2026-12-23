@@ -245,3 +245,28 @@ test('mobiles can start with +61, and dates must exist', async () => {
   assert.ok(!isoDate('2026-02-31'));
   assert.ok(isoDate('2028-02-29'));
 });
+
+test('an older will notices a relative who is removed', async () => {
+  const { sanitiseWill, withCounted, relativesChanged, syncRelatives } = await load();
+  const w = withCounted(sanitiseWill(sample()));
+  assert.equal(relativesChanged(w), false);
+  const less = { ...w, people: w.people.filter((p) => p.id !== 'p2') };
+  assert.equal(relativesChanged(less), true);
+  assert.equal(syncRelatives(less).islamic.counts.son, 0);
+});
+
+test('an emoji-only gift and an email that can’t print are asked about', async () => {
+  const { sanitiseWill, screenErrors } = await load();
+  const s = sample('full');
+  s.inherits = { mode: 'shares', shares: [{ personId: 'p1', bps: 10000 }], gifts: [{ id: 'g1', item: '🎸', personId: 'p5' }] };
+  s.people[0].email = 'имя@example.com';
+  assert.ok(screenErrors(sanitiseWill(s), 'inherits', TODAY).gifts);
+  assert.match(screenErrors(sanitiseWill(s), 'executors', TODAY).attorney, /English letters/);
+});
+
+test('bookkeeping alone doesn’t count as changed answers', async () => {
+  const { sanitiseWill, withCounted, answersChanged } = await load();
+  const w = sanitiseWill(sample());
+  assert.equal(answersChanged(w, withCounted(w)), false);
+  assert.equal(answersChanged(w, { ...w, wishes: { ...w.wishes, other: 'New' } }), true);
+});

@@ -29,6 +29,7 @@ function reviewEmail({ name, signedOn }) {
 
 /** Send every review that is due. Each member's next one is a year from today. */
 async function sendDueReviews({ send = require('./email').sendEmail, db = require('../db/estate-will'), today = sydneyDate() } = {}) {
+  if (process.env.WILL_REVIEW_REMINDERS === 'off') return { sent: 0, failed: 0 };
   const { nextReviewDate } = await import('../shared/estate-will.mjs');
   const next = nextReviewDate(today);
   let sent = 0, failed = 0;
@@ -36,7 +37,9 @@ async function sendDueReviews({ send = require('./email').sendEmail, db = requir
     try {
       if (!(await db.moveReview(w.user_id, w.next_review, next))) continue;
       try {
-        await send({ to: w.email, ...reviewEmail({ name: w.name, signedOn: w.signed_on }) });
+        await send({ to: w.email, ...reviewEmail({ name: w.name, signedOn: w.signed_on }),
+          // A send that timed out may still have gone out: the retry has the same key, so it isn't sent twice.
+          idempotencyKey: `will-review-${w.user_id}-${w.next_review}` });
         sent++;
       } catch (e) {
         await db.moveReview(w.user_id, next, w.next_review); // try again next sweep
