@@ -88,6 +88,11 @@ test('other debts are kept beside the typed balance', async (t) => {
   assert.equal(r.forecast.otherDebts, 0);
 });
 
+test('a card in credit counts the same in the daily history as on Home', async (t) => {
+  const { figures } = await everywhere(t, { debts: [{ id: 5, kind: 'credit_card', balance: '-300' }, { id: 6, kind: 'car', balance: '5000' }] });
+  assert.deepEqual([figures.home, figures.summary, figures.history], [45300, 45300, 45300]);
+});
+
 test('no typed balance, or $0, adds nothing', async (t) => {
   for (const typed of [null, 0, '0', '']) {
     const r = await everywhere(t, { typed });

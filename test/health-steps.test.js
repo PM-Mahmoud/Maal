@@ -256,6 +256,8 @@ test('the HECS-HELP step is done when the account reaches $0, and only cleared w
   assert.ok(of({ balance: 0 }).resolved.includes('step:hecs-plan'));
   const hidden = of({ balance: 18200, include_in_net_worth: false });
   assert.ok(hidden.cleared.includes('step:hecs-plan') && !hidden.resolved.includes('step:hecs-plan'));
+  // The account was deleted and nothing is typed.
+  assert.ok(buildSteps(alex({ profile: { hecs_balance: 0 } })).cleared.includes('step:hecs-plan'));
 });
 
 test('steps that stop applying are cleared, not left open or marked done', () => {

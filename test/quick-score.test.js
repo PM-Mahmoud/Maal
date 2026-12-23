@@ -54,7 +54,7 @@ test('answers are read as typed, and anything unclear is asked again', () => {
   assert.strictEqual(value('1.2m'), 1200000);
   assert.strictEqual(value('90000.50'), 90000.5);
   assert.strictEqual(value('0'), 0);
-  for (const raw of ['', '  ', null, undefined, '-5000', '$-5000', '\u22125000', 'abc', '90kk', '1.2.3', '9e9', '2000m', NaN]) {
+  for (const raw of ['', '  ', null, undefined, '-5000', '$-5000', '\u22125000', 'abc', '90kk', '1.2.3', '9e9', '2000m', NaN, [90000], {}, true, '1' + ' '.repeat(50000) + 'x']) {
     assert.ok(readAnswer('income', raw).error, String(raw));
     assert.strictEqual(value(raw), undefined, String(raw));
   }

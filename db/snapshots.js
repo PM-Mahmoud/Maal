@@ -79,10 +79,11 @@ function snapshotValuesFromProfile(profile, options = {}) {
   // the way they do in the score, so every page shows the same net worth.
   if (p.score_detail) {
     const { cash, property, typed } = require('../lib/score-inputs').profileFacts(p);
-    const { homeLoan, debt, hecs: recordedHecs } = p.score_detail;
     cashBalance = Math.round((cash || 0) * 100) / 100;
     propertyValue = property;
-    debtsTotal = homeLoan + debt + recordedHecs + typed.homeLoan + typed.debt + typed.hecs;
+    // The recorded total as it stands, so a card in credit counts as it does on Home.
+    const recorded = p.score_detail.debtsRecorded ? value('total_debt') : 0;
+    debtsTotal = recorded + value('property_mortgage_balance') + typed.homeLoan + typed.debt + typed.hecs;
   }
   const assetsTotal = superBalance + investBalance + propertyValue + cashBalance + value('other_assets_total');
   return {
