@@ -53,7 +53,7 @@ for (const year of years) {
   });
 }
 
-// HEL-181: the Home tile (estimateTax) and the Tax page and advisor
+// HEL-181: the Home tile (estimateTax) and the advisor and forecast
 // (computeIncomeTax) must show the same tax. Totals worked out by hand:
 //   2025-26, no standard deduction
 //   $30,000:  16% x 11,800 = 1,888 - 700 offset + Medicare 10% x 1,989 = 198.90 -> 1,387
@@ -70,12 +70,12 @@ for (const [date, totals] of [
   test(`estimateTax and computeIncomeTax agree on ${date}`, () => {
     for (const [income, total] of Object.entries(totals)) {
       const home = estimateTax({ annual_income: income }, date);
-      const page = computeIncomeTax(income, date);
+      const advisor = computeIncomeTax(income, date);
       assert.equal(home.total, total, `estimateTax at $${income}`);
-      assert.equal(page.totalTax, total, `computeIncomeTax at $${income}`);
-      assert.equal(home.incomeTax, page.incomeTax);
-      assert.equal(home.takeHome, page.netIncome);
-      assert.equal(home.effectiveRate, page.effectiveRate);
+      assert.equal(advisor.totalTax, total, `computeIncomeTax at $${income}`);
+      assert.equal(home.incomeTax, advisor.incomeTax);
+      assert.equal(home.takeHome, advisor.netIncome);
+      assert.equal(home.effectiveRate, advisor.effectiveRate);
     }
   });
 }
