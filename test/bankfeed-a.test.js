@@ -99,7 +99,7 @@ function stub(routes) {
   const consent = (id, extra = {}) => ({ arrangement_id: id, end_user_id: 'eu_1', active: true, ...extra });
 
   await test('every request names the API version', async () => {
-    const calls = stub({ 'GET /v1/banking/accounts': () => json({ accounts: [] }) });
+    const calls = stub({ 'GET /v1/banking/accounts': () => json({ accounts: [] }), 'GET /v1/consent': () => json({ consents: [consent('c')] }) });
     await load().getAccounts(connection);
     assert.equal(calls[0].headers['X-Fiskil-Version'], 'v3');
   });
@@ -206,20 +206,26 @@ function stub(routes) {
   await test('getAccounts follows cursors and sends end_user_id', async () => {
     const calls = stub({
       'GET /v1/banking/accounts': (u) => (u.searchParams.get('page[after]') === 'c2'
-        ? json({ accounts: [{ account_id: 'b' }], links: {} })
-        : json({ accounts: [{ account_id: 'a' }], links: { next: 'https://feed-a.test/v1/banking/accounts?page[after]=c2' } })),
+        ? json({ accounts: [{ account_id: 'b' }, { account_id: 'no_longer_shared' }], links: {} })
+        : json({ accounts: [{ account_id: 'a' }], links: { next: 'https://feed-a.test/v1/banking/accounts?page%5Bafter%5D=c2' } })),
+      'GET /v1/consent': () => json({ consents: [{ arrangement_id: 'x', end_user_id: 'eu_1', active: true, institution_name: 'Test Bank', account_ids: ['a', 'b'] }] }),
     });
     const accounts = await load().getAccounts(connection);
-    assert.deepStrictEqual(accounts.map((a) => a.account_id), ['a', 'b']);
+    assert.deepStrictEqual(accounts, [{ account_id: 'a', institution_name: 'Test Bank' }, { account_id: 'b', institution_name: 'Test Bank' }]);
     assert.equal(calls[0].url.searchParams.get('end_user_id'), 'eu_1');
-    assert.equal(calls.length, 2);
+    assert.equal(calls.filter((c) => c.url.pathname === '/v1/banking/accounts').length, 2);
+  });
+
+  await test('an import after consent has ended asks the member to reconnect', async () => {
+    stub({ 'GET /v1/banking/accounts': () => json({ accounts: [{ account_id: 'a' }] }), 'GET /v1/consent': () => json({ consents: [] }) });
+    await assert.rejects(() => load().getAccounts(connection), /reauthorization/);
   });
 
   await test('pagination stops on a repeated cursor', async () => {
     const calls = stub({ 'GET /v1/banking/transactions': () => json({ transactions: [{ transaction_id: 'x' }], links: { next: 'same' } }) });
     const rows = await load().getTransactions(connection, 'a', { from: '2026-01-01' });
     assert.equal(rows.length, 2);
-    assert.equal(calls[0].url.searchParams.get('from'), '2026-01-01T00:00:00Z');
+    assert.equal(calls[0].url.searchParams.get('from'), '2025-12-31T13:00:00.000Z', 'starts at Sydney midnight');
   });
 
   await test('malformed responses throw', async () => {
@@ -239,13 +245,13 @@ function stub(routes) {
   });
 
   await test('mapping: sign, rounding, merchant, Sydney date, missing fields', () => {
-    const tx = mapping.mapTransaction({ transaction_id: 't1', amount: '-12.345', posted_datetime: '2026-03-01T14:30:00Z', merchant_name: 'Shop', description: 'POS 1', status: 'POSTED', secondary_category: { name: 'Groceries' } }, 'a1');
+    const tx = mapping.mapTransaction({ transaction_id: 't1', amount: '-12.345', posting_date_time: '2026-03-01T14:30:00Z', merchant_name: 'Shop', description: 'POS 1', status: 'POSTED', category: { primary_category: 'FOOD_AND_DRINK', secondary_category: 'FOOD_AND_DRINK_GROCERIES', confidence_level: 'HIGH' } }, 'a1');
     assert.equal(tx.provider_id, 'bankfeed-a:t1');
     assert.equal(tx.account_reference, 'bankfeed-a:a1');
     assert.equal(tx.amount, -12.35);
     assert.equal(tx.post_date, '2026-03-02'); // 14:30Z is already the next day in Sydney
     assert.equal(tx.description, 'Shop — POS 1');
-    assert.equal(tx.category, 'Groceries');
+    assert.equal(tx.category, 'FOOD_AND_DRINK_GROCERIES');
     const debit = mapping.mapTransaction({ id: 't2', amount: '5', direction: 'debit', status: 'PENDING' }, 'a1');
     assert.equal(debit.amount, -5);
     assert.equal(debit.status, 'pending');
@@ -253,6 +259,29 @@ function stub(routes) {
     assert.equal(debit.merchant, null);
     assert.equal(mapping.mapTransaction({ amount: '1' }, 'a1'), null);
     assert.equal(mapping.mapTransaction({ id: 't3', amount: 'abc' }, 'a1').amount, 0);
+  });
+
+  await test('mapping: real sandbox shapes (values are the sandbox\'s made-up data)', () => {
+    const offset = mapping.mapAccount(
+      { account_id: 'o1', display_name: 'Mortgage Offset Account', product_name: '100% Offset Account', product_category: 'TRANS_AND_SAVINGS_ACCOUNTS', open_status: 'OPEN', institution_name: 'Banking Sandbox Data Holder' },
+      { account_id: 'o1', current_balance: '68551.77', available_balance: '69060.52', credit_limit: '0.00', currency: 'AUD' });
+    assert.equal(offset.account_type, 'cash', 'an offset account is savings');
+    assert.equal(offset.balance, 68551.77);
+    assert.equal(offset.institution_name, 'Banking Sandbox Data Holder');
+    assert.equal(offset.label, 'Mortgage Offset Account');
+    for (const [product_category, current_balance, type] of [
+      ['RESIDENTIAL_MORTGAGES', '-522912.48', 'liability'], ['BUY_NOW_PAY_LATER', '-60.00', 'liability'],
+      ['BUY_NOW_PAY_LATER', '0.00', 'liability'], ['TRANS_AND_SAVINGS_ACCOUNTS', '-12.00', 'liability'],
+    ]) {
+      const account = mapping.mapAccount({ account_id: 'm', display_name: 'EasyPay', product_category }, { current_balance });
+      assert.equal(account.account_type, type, product_category);
+      assert.equal(account.balance, Number(current_balance));
+    }
+    const pending = mapping.mapTransaction({ transaction_id: 'p1', amount: '-7.00', status: 'PENDING', value_date_time: '2026-12-21T11:04:00.000Z', description: 'Tap' }, 'o1');
+    assert.equal(pending.post_date, '2026-12-21');
+    assert.equal(pending.status, 'pending');
+    assert.equal(pending.category, null);
+    assert.equal(mapping.mapTransaction({ transaction_id: 'c1', amount: '54.00' }, 'o1').amount, 54);
   });
 
   await test('mapping: accounts, balances and classification', () => {

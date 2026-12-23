@@ -231,17 +231,32 @@ function listAll(path, key, connection, query, label) {
   });
 }
 
-function getAccounts(connection) {
-  return listAll('/v1/banking/accounts', 'accounts', connection, {}, 'accounts');
+/**
+ * Accounts the member is sharing now, each with its bank's name. Accounts only
+ * carry an institution id: the name is on the consent. An account outside every
+ * active consent is dropped, because the member no longer shares it.
+ */
+async function getAccounts(connection) {
+  const accounts = await listAll('/v1/banking/accounts', 'accounts', connection, {}, 'accounts');
+  const consents = await listActiveConsents(connection.access_token, connection.provider_user_id);
+  if (!consents.length) throw providerError(PROVIDER, 'bank feed A consent has ended and needs reauthorization');
+  return accounts.flatMap((account) => {
+    const consent = consents.find((row) => (row.account_ids || []).includes(account.account_id));
+    return consent ? [{ ...account, institution_name: consent.institution_name }] : [];
+  });
 }
 
 function getTransactions(connection, accountId, options = {}) {
-  const toRfc3339 = (value, endOfDay) => (value && /^\d{4}-\d{2}-\d{2}$/.test(String(value))
-    ? `${value}T${endOfDay ? '23:59:59' : '00:00:00'}Z` : value);
+  // Dates are Sydney days and the provider filters on UTC times. Start at the
+  // earliest Sydney midnight (UTC+11): starting at midnight UTC would miss that
+  // morning's transactions, and the import would then delete them as stale.
+  const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
+  const from = isDay(options.from) ? new Date(`${options.from}T00:00:00+11:00`).toISOString() : options.from;
+  const to = isDay(options.to) ? `${options.to}T23:59:59Z` : options.to;
   return listAll('/v1/banking/transactions', 'transactions', connection, {
     account_id: accountId,
-    from: toRfc3339(options.from, false),
-    to: toRfc3339(options.to, true),
+    from,
+    to,
   }, 'transactions');
 }
 
