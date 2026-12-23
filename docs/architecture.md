@@ -54,14 +54,15 @@ What stays, ready for the next adapters:
 
 1. **Connect:** `routes/bank-feeds.js` creates the member's provider user (or reuses their own) and sends
    them to the hosted consent page. The provider keys its users by email, so an existing one is reused only
-   when no other member is connected to it, after any consents left on it are withdrawn.
+   when it belongs to no other member, after any consents left on it are withdrawn. The id is saved in
+   `provider_end_users` before the member leaves, so an abandoned consent can still be withdrawn.
 2. **Callback:** nothing is stored until the provider confirms an active consent. Then an import is queued.
 3. **New data:** a signed webhook (`POST /bank-feeds/bankfeed-a/webhook`) queues an import, with its message
    id as the idempotency key. `services/bankfeed-refresh-scheduler.js` also asks for a refresh and queues an
    import about once a day, so a lost webhook delays data by a day at most.
 4. **Consent ended at the bank:** the webhook marks the connection `reauthorization_required`.
 5. **Leaving:** Disconnect, Reset all my data and Delete account withdraw the consents at the provider first
-   (`services/bankfeed-consents.js`). If that fails, nothing is deleted, because our row is the only handle to
+   (`services/bankfeed-consents.js`); Delete account also deletes the provider's record of them. If that fails, nothing is deleted, because our row is the only handle to
    a consent that is still live.
 
 Imports run in `scripts/background-worker.js`, so nothing is imported where that worker isn't running.

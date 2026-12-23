@@ -16,13 +16,12 @@ function sweepDeps(extra = {}) {
   return {
     queued,
     refreshed,
-    connectionStore: { listDueForRefresh: async (provider) => (provider === 'bankfeed-a'
-      ? [{ user_id: 7, provider_user_id: 'eu_7', email: 'a@b.test' }, { user_id: 8, provider_user_id: 'eu_8', email: 'no@b.test' }] : []) },
+    connectionStore: { listDueForRefresh: async (provider, emails) => { assert.deepStrictEqual(emails, ['a@b.test']); return [{ user_id: 7, provider_user_id: 'eu_7' }]; } },
     imports: { enqueueImportRun: async (userId, options) => { queued.push([userId, options]); return { run: {} }; } },
     adapterFor: (provider) => (provider === 'bankfeed-a'
       ? { isConfigured: () => true, requestRefresh: async (c) => { refreshed.push(c.provider_user_id); return true; } } : {}),
     isEnabled: () => true,
-    isAllowlisted: (email) => email === 'a@b.test',
+    testEmails: () => ['a@b.test'],
     now: () => new Date('2026-12-23T17:00:00Z'),
     ...extra,
   };
@@ -55,11 +54,13 @@ function sweepDeps(extra = {}) {
   const revoked = [];
   const consentDeps = {
     log: quiet,
-    connectionStore: { listConnections: async (userId) => { assert.equal(userId, 7); return [{ provider: 'bankfeed-a', provider_user_id: 'eu_7' }, { provider: 'bankfeed-b', provider_user_id: 'x' }]; } },
-    adapterFor: (p) => (p === 'bankfeed-a' ? { revokeConsent: async (c) => { revoked.push(c.provider_user_id); return 2; } } : {}),
+    connectionStore: { listProviderUsers: async (userId) => { assert.equal(userId, 7); return [{ provider: 'bankfeed-a', provider_user_id: 'eu_7' }, { provider: 'bankfeed-b', provider_user_id: 'x' }]; } },
+    adapterFor: (p) => (p === 'bankfeed-a' ? { revokeConsent: async (c) => { revoked.push(c.provider_user_id); return 2; }, deleteEndUser: async (c) => { revoked.push(`forget ${c.provider_user_id}`); } } : {}),
   };
   assert.equal(await revokeAllConsents(7, consentDeps), 2);
-  assert.deepStrictEqual(revoked, ['eu_7']);
+  assert.deepStrictEqual(revoked, ['eu_7'], 'a reset keeps the provider record');
+  await revokeAllConsents(7, { ...consentDeps, forget: true });
+  assert.deepStrictEqual(revoked, ['eu_7', 'eu_7', 'forget eu_7']);
   const failing = () => revokeAllConsents(7, { ...consentDeps, adapterFor: () => ({ revokeConsent: async () => { throw new Error('down'); } }) });
   await assert.rejects(failing, (e) => e.code === 'bank_consent_failed');
 
@@ -69,6 +70,8 @@ function sweepDeps(extra = {}) {
     query: async (sql) => { statements.push(sql); return { rows: /stripe_customer_id/.test(sql) ? [{ stripe_customer_id: null }] : [] }; },
     connect: async () => { throw new Error('must not start erasing'); },
   };
+  // The membership is still there too.
+  await assert.rejects(() => deleteAccount(7, { pool: { query: async () => ({ rows: [{ stripe_customer_id: 'cus' }] }) }, stripe: { subscriptions: { list: async () => { throw new Error('billing touched'); } } }, revokeBankConsents: failing, log: quiet }), (e) => e.code === 'bank_consent_failed');
   await assert.rejects(() => deleteAccount(7, { pool, stripe: null, storage: null, revokeBankConsents: failing, log: quiet }), (e) => e.code === 'bank_consent_failed');
   await assert.rejects(() => resetUserData(7, { pool, storage: null, revokeBankConsents: failing, log: quiet }), (e) => e.code === 'bank_consent_failed');
   assert.ok(!statements.some((sql) => /DELETE/.test(sql)));

@@ -26,7 +26,9 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
 
       async function refreshConnection() {
         const refreshed = await adapter.refreshTokens(connection);
-        await connectionStore.upsertConnection(userId, providerId, refreshed);
+        if (!await connectionStore.updateTokens(userId, providerId, refreshed)) {
+          throw new Error(`No ${providerId} provider connection`);
+        }
         connection = {
           ...connection,
           access_token: refreshed.access_token,

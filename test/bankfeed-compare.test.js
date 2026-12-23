@@ -41,7 +41,7 @@ const mapping = require('../lib/bankfeed-a-mapping');
       getTransactions: async () => [{ transaction_id: 't1', amount: '-3', posting_date_time: '2026-03-01T00:00:00Z' }, { amount: '1' }],
     },
     store: { replaceAccounts: async (u, a) => { saved.accounts = [u, a.length]; }, upsertTransactions: async (u, t, o) => { saved.tx = [u, t.length]; saved.refs = o.accountReferences; } },
-    connectionStore: { getConnection: async (u, p) => { assert.equal(p, 'bankfeed-a'); return { access_token: 'old', provider_user_id: 'eu' }; }, upsertConnection: async (u, p, t) => upserts.push([u, p, t.access_token]) },
+    connectionStore: { getConnection: async (u, p) => { assert.equal(p, 'bankfeed-a'); return { access_token: 'old', provider_user_id: 'eu' }; }, updateTokens: async (u, p, t) => upserts.push([u, p, t.access_token]) },
   });
   const summary = await sync(5);
   assert.deepStrictEqual(summary, { accounts: 1, transactions: 1 });
@@ -49,6 +49,13 @@ const mapping = require('../lib/bankfeed-a-mapping');
   assert.deepStrictEqual(saved, { accounts: [5, 1], tx: [5, 1], refs: [] });
   assert.deepStrictEqual(upserts, [[5, 'bankfeed-a', 'new']]);
   assert.equal(calls, 2);
+
+  // the member disconnected while the import was running: stop, don't bring the connection back
+  await assert.rejects(() => createBankfeedSync({
+    providerId: 'bankfeed-a', mapping, store: {},
+    adapter: { refreshTokens: async () => ({ access_token: 'new' }) },
+    connectionStore: { getConnection: async () => ({ access_token: 'old', token_expires_at: new Date(0) }), updateTokens: async () => false },
+  })(5), /No bankfeed-a provider connection/);
 
   // every transaction maps: the account is eligible for stale-row cleanup
   const complete = {};

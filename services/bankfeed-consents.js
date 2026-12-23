@@ -9,13 +9,18 @@ const connections = require('../db/provider-connections');
 const registry = require('../lib/bank-feed-registry');
 const { safeError } = require('../lib/safe-log');
 
-async function revokeAllConsents(userId, { connectionStore = connections, adapterFor = registry.adapterFor, log = console } = {}) {
+/**
+ * `forget` also deletes the provider's own record of the member (their email and
+ * name), for an account that is being deleted.
+ */
+async function revokeAllConsents(userId, { forget = false, connectionStore = connections, adapterFor = registry.adapterFor, log = console } = {}) {
   let revoked = 0;
-  for (const connection of await connectionStore.listConnections(userId)) {
+  for (const connection of await connectionStore.listProviderUsers(userId)) {
     const adapter = adapterFor(connection.provider);
     if (!adapter?.revokeConsent) continue;
     try {
       revoked += await adapter.revokeConsent(connection);
+      if (forget) await adapter.deleteEndUser?.(connection);
     } catch (error) {
       log.error('[bank-feeds] consent withdrawal failed; nothing erased:', connection.provider, safeError(error));
       const failure = new Error('Bank consent could not be withdrawn');

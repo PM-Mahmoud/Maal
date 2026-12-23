@@ -26,6 +26,8 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     connectionStore: {
       upsertConnection: async (u, p, t) => { queries.push(['upsert', u, p]); return t; },
       getConnectionMetadata: async (u, p) => { queries.push(['meta', u, p]); return { connected_at: '2026-01-01T00:00:00Z', provider_user_id: 'eu_1' }; },
+      getProviderUserId: async () => 'eu_1',
+      saveProviderUserId: async (u, p, id) => { queries.push(['save', u, p, id]); },
       findUserIdByProviderUser: async (p, id) => { queries.push(['owner', p, id]); return owner; },
       isLinkedToAnotherUser: async (u, p, id) => { queries.push(['linked', u, p, id]); return false; },
       deleteConnection: async (u, p) => { queries.push(['delete', u, p]); return { id: 1 }; },
@@ -165,6 +167,7 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     await h.get('/bank-feeds/bankfeed-a/connect');
     assert.equal(args.endUserId, 'eu_1');
     assert.deepStrictEqual(h.queries.find((q) => q[0] === 'linked'), ['linked', 7, 'bankfeed-a', 'eu_5']);
+    assert.deepStrictEqual(h.queries.find((q) => q[0] === 'save'), ['save', 7, 'bankfeed-a', 'eu_1'], 'kept before the member leaves for the consent page');
     h.close();
   });
 
@@ -220,7 +223,11 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
   await test('webhook: new data queues one import for the linked member, without a session', async () => {
     let h = await harness({ session: {}, adapter: hookAdapter('sync') });
     assert.equal((await hook(h)).status, 200);
-    assert.deepStrictEqual(h.queries, [['owner', 'bankfeed-a', 'eu_1'], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
+    assert.deepStrictEqual(h.queries, [['owner', 'bankfeed-a', 'eu_1'], ['user', 7], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
+    h.close();
+    h = await harness({ session: {}, adapter: hookAdapter('sync'), userEmail: 'removed@example.test' });
+    assert.equal((await hook(h)).status, 200);
+    assert.ok(!h.queries.some((q) => q[0] === 'enqueue'), 'no imports for someone off the test list');
     h.close();
     h = await harness({ session: {}, adapter: hookAdapter('sync'), owner: null });
     assert.equal((await hook(h)).status, 200);

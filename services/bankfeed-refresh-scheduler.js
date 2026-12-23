@@ -19,7 +19,7 @@ let running = false;
 
 async function sweep({
   connectionStore = connections, imports = importRuns, adapterFor = registry.adapterFor,
-  isEnabled = registry.isEnabled, isAllowlisted = registry.isAllowlisted, now = () => new Date(),
+  isEnabled = registry.isEnabled, testEmails = registry.testEmails, now = () => new Date(),
 } = {}) {
   if (running) return null;
   running = true;
@@ -28,8 +28,7 @@ async function sweep({
     for (const [provider, definition] of Object.entries(registry.DEFINITIONS)) {
       const adapter = adapterFor(provider);
       if (!isEnabled(provider) || !adapter.requestRefresh || !adapter.isConfigured()) continue;
-      for (const connection of await connectionStore.listDueForRefresh(provider)) {
-        if (!isAllowlisted(connection.email)) continue;
+      for (const connection of await connectionStore.listDueForRefresh(provider, testEmails())) {
         try {
           if (await adapter.requestRefresh(connection)) result.refreshed += 1;
         } catch (error) {

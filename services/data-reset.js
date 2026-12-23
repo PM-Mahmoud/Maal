@@ -29,20 +29,19 @@ async function resetUserData(userId, deps) {
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid user id');
 
-  if (revokeBankConsents) await revokeBankConsents(id);
-
   // ── 1. Vault files in object storage, before their rows go ────────────────
   const { rows: fileRows } = await pool.query(
     'SELECT storage_key FROM vault_files WHERE user_id = $1 AND storage_key IS NOT NULL', [id]
   );
+  if (fileRows.length && !storage) {
+    log.error(`[data-reset] ${fileRows.length} stored file(s) but object storage is unavailable; nothing reset`);
+    const err = new Error('Stored documents could not be removed');
+    err.code = 'storage_delete_failed';
+    throw err;
+  }
+  if (revokeBankConsents) await revokeBankConsents(id);
   let filesRemoved = 0;
   if (fileRows.length) {
-    if (!storage) {
-      log.error(`[data-reset] ${fileRows.length} stored file(s) but object storage is unavailable; nothing reset`);
-      const err = new Error('Stored documents could not be removed');
-      err.code = 'storage_delete_failed';
-      throw err;
-    }
     let failed = 0;
     for (const { storage_key: key } of fileRows) {
       try { await storage.deleteObject(key); filesRemoved += 1; } catch { failed += 1; }

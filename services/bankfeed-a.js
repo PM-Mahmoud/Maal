@@ -21,6 +21,8 @@ const HISTORY_DAYS = 365;
 const SYNC_EVENTS = new Set([
   'banking.transactions.recent.sync.completed',
   'banking.transactions.sync.completed',
+  'banking.accounts.sync.completed',
+  'banking.balances.sync.completed',
   'consent.updated',
 ]);
 const manifest = Object.freeze({
@@ -68,7 +70,15 @@ async function call(path, { method = 'GET', token, body, query, label } = {}) {
 
 async function fetchToken() {
   const { clientId, clientSecret } = requireConfig();
-  const json = await call('/v1/token', { method: 'POST', body: { client_id: clientId, client_secret: clientSecret }, label: 'token' });
+  let json;
+  try {
+    json = await call('/v1/token', { method: 'POST', body: { client_id: clientId, client_secret: clientSecret }, label: 'token' });
+  } catch (error) {
+    // Our own keys were refused. Drop the 401, which would read as the member
+    // having to reconnect.
+    if (error.status === 401) throw providerError(PROVIDER, 'bank feed A refused our client credentials');
+    throw error;
+  }
   const token = pick(json, ['token', 'access_token']);
   if (!token) throw providerError(PROVIDER, 'bank feed A token response had no token');
   const lifetime = Number(json.expires_in);
@@ -114,6 +124,9 @@ async function reuseEndUser(token, { email, isLinkedToAnotherMember }) {
 async function startConsent({ redirectUri, cancelUri, email, name, state, endUserId, isLinkedToAnotherMember }) {
   const token = await fetchServerToken();
   let userId = endUserId;
+  // Adding a bank: remember what is already shared, so the callback can tell
+  // the new consent from the old ones.
+  const knownConsents = userId ? (await listActiveConsents(token, userId)).map(consentKey) : [];
   if (!userId) {
     try {
       userId = await createEndUser(token, { email, name });
@@ -128,15 +141,26 @@ async function startConsent({ redirectUri, cancelUri, email, name, state, endUse
   });
   const url = pick(session, ['auth_url', 'url']);
   if (!url) throw providerError(PROVIDER, 'bank feed A auth session had no auth_url');
-  return { url: String(url), endUserId: String(userId), sessionId: pick(session, ['session_id', 'id']) || null };
+  return { url: String(url), endUserId: String(userId), sessionId: pick(session, ['session_id', 'id']) || null, knownConsents };
 }
 
 async function getAuthorizationUrl(args) {
   return (await startConsent(args)).url;
 }
 
+// Changes when the member consents again, also under the same arrangement.
+function consentKey(consent) {
+  return `${consent.arrangement_id}:${consent.last_consent || ''}`;
+}
+
 async function listActiveConsents(token, endUserId) {
-  const consents = await listPages('/v1/consent', 'consents', { token, query: { end_user_id: endUserId, active: true }, label: 'consent' });
+  let consents;
+  try {
+    consents = await listPages('/v1/consent', 'consents', { token, query: { end_user_id: endUserId, active: true }, label: 'consent' });
+  } catch (error) {
+    if (error.status === 404) return []; // the provider no longer knows this end user
+    throw error;
+  }
   // Check again here: a filter the provider ignored must not make an ended consent look live.
   return consents.filter((consent) => consent && consent.active === true
     && String(consent.end_user_id) === String(endUserId));
@@ -161,6 +185,16 @@ async function revokeConsent(connection) {
   return revokeActiveConsents(await fetchServerToken(), connection.provider_user_id);
 }
 
+/** Deletes the provider's record of the member, which holds their email and name. */
+async function deleteEndUser(connection) {
+  const token = await fetchServerToken();
+  try {
+    await call(`/v1/end-users/${encodeURIComponent(connection.provider_user_id)}`, { method: 'DELETE', token, label: 'end-users' });
+  } catch (error) {
+    if (error.status !== 404) throw error; // already gone
+  }
+}
+
 async function hasActiveConsent(connection) {
   if (!connection?.provider_user_id) return false;
   return (await listActiveConsents(await fetchServerToken(), connection.provider_user_id)).length > 0;
@@ -169,16 +203,16 @@ async function hasActiveConsent(connection) {
 // No code step: the redirect carries nothing we can verify, so ask the provider
 // for an active consent before calling the bank connected. It can lag the
 // redirect by a moment, hence the short retries.
-async function exchangeAuthorizationCode({ endUserId, retryDelaysMs = [1000, 2000] }) {
+async function exchangeAuthorizationCode({ endUserId, knownConsents = [], retryDelaysMs = [1000, 2000] }) {
   if (!endUserId) throw providerError(PROVIDER, 'bank feed A callback is missing the end user');
   const { token, expiresIn } = await fetchToken();
   for (const delay of [...retryDelaysMs, null]) {
-    if ((await listActiveConsents(token, endUserId)).length) {
+    if ((await listActiveConsents(token, endUserId)).some((consent) => !knownConsents.includes(consentKey(consent)))) {
       return { access_token: token, expires_in: expiresIn, provider_user_id: String(endUserId), scope: manifest.scopes.join(' ') };
     }
     if (delay !== null) await new Promise((resolve) => setTimeout(resolve, delay));
   }
-  const error = providerError(PROVIDER, 'bank feed A has no active consent');
+  const error = providerError(PROVIDER, 'bank feed A has no new active consent');
   error.code = 'no_active_consent';
   throw error;
 }
@@ -240,10 +274,14 @@ async function getAccounts(connection) {
   const accounts = await listAll('/v1/banking/accounts', 'accounts', connection, {}, 'accounts');
   const consents = await listActiveConsents(connection.access_token, connection.provider_user_id);
   if (!consents.length) throw providerError(PROVIDER, 'bank feed A consent has ended and needs reauthorization');
-  return accounts.flatMap((account) => {
+  const shared = accounts.flatMap((account) => {
     const consent = consents.find((row) => (row.account_ids || []).includes(account.account_id));
     return consent ? [{ ...account, institution_name: consent.institution_name }] : [];
   });
+  // A live consent always covers an account. An empty list means the provider is
+  // still loading, and importing it would remove the member's stored accounts.
+  if (!shared.length) throw providerError(PROVIDER, 'bank feed A accounts are not ready yet');
+  return shared;
 }
 
 function getTransactions(connection, accountId, options = {}) {
@@ -262,7 +300,10 @@ function getTransactions(connection, accountId, options = {}) {
 
 async function getBalance(connection, accountId) {
   const balances = await listAll('/v1/banking/balances', 'balances', connection, { account_id: accountId }, 'balances');
-  return balances.find((row) => [row.account_id, row.accountId].includes(accountId)) || balances[0] || {};
+  const balance = balances.find((row) => row.account_id === accountId);
+  // Without this the account would be saved with a balance of $0.
+  if (!balance) throw providerError(PROVIDER, 'bank feed A balance is not ready yet');
+  return balance;
 }
 
 /**
@@ -334,6 +375,7 @@ module.exports = {
   getBalance,
   getDataFreshness,
   revokeConsent,
+  deleteEndUser,
   hasActiveConsent,
   requestRefresh,
   webhookConfigured,

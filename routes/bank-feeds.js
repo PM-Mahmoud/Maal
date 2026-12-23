@@ -80,13 +80,17 @@ function createRouter(dependencies = {}) {
         redirectUri, cancelUri: `${publicBase()}${result(id, 'cancelled')}`,
         email: req.bankfeedUser.email, name: req.bankfeedUser.name || undefined, state,
         // A member adding a second bank keeps the same provider user.
-        endUserId: (await connectionStore.getConnectionMetadata(req.session.userId, id))?.provider_user_id || undefined,
+        endUserId: await connectionStore.getProviderUserId(req.session.userId, id) || undefined,
         isLinkedToAnotherMember: (endUserId) => connectionStore.isLinkedToAnotherUser(req.session.userId, id, endUserId),
       };
       const started = req.adapter.startConsent
         ? await req.adapter.startConsent(args)
         : { url: await req.adapter.getAuthorizationUrl(args) };
-      req.session.bankfeed = { provider: id, state, endUserId: started.endUserId || null, at: Date.now() };
+      // Saved before they leave, so a consent they give and then abandon can still be withdrawn.
+      if (started.endUserId) await connectionStore.saveProviderUserId(req.session.userId, id, started.endUserId);
+      req.session.bankfeed = {
+        provider: id, state, endUserId: started.endUserId || null, knownConsents: started.knownConsents || [], at: Date.now(),
+      };
       return res.redirect(started.url);
     } catch (error) {
       console.error('Bank feed connect error:', id, safeError(error));
@@ -109,6 +113,7 @@ function createRouter(dependencies = {}) {
         code: req.query.code ? String(req.query.code) : undefined,
         redirectUri: `${publicBase()}/bank-feeds/${id}/callback`,
         endUserId: pending.endUserId || undefined,
+        knownConsents: pending.knownConsents || [],
       });
       await connectionStore.upsertConnection(userId, id, tokens);
       await connectionStore.recordEvent?.(userId, id, 'connected', { scopes: tokens.scope || null });
@@ -163,9 +168,10 @@ function createRouter(dependencies = {}) {
       const existing = await connectionStore.getConnectionMetadata(userId, id);
       // Withdraw at the provider first. If that fails we keep the connection:
       // deleting it would lose the only handle to a consent that is still live.
-      if (existing && req.adapter.revokeConsent) {
+      const providerUserId = await connectionStore.getProviderUserId(userId, id);
+      if (providerUserId && req.adapter.revokeConsent) {
         try {
-          await req.adapter.revokeConsent(existing);
+          await req.adapter.revokeConsent({ provider_user_id: providerUserId });
         } catch (error) {
           console.error('Bank feed consent withdrawal error:', id, safeError(error));
           return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has changed. Please try again." });
@@ -212,6 +218,8 @@ function createRouter(dependencies = {}) {
         }
         return res.json({ received: true });
       }
+      const member = await userStore.findUserById(userId);
+      if (!member || !allowlisted(member.email)) return res.json({ received: true });
       // The message id is the import's idempotency key, so a repeat delivery
       // does not start a second import.
       const requestKey = `webhook:${event.id}`;

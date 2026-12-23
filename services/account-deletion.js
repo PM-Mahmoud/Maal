@@ -10,14 +10,15 @@
 // test/financial-integrity-db.test.js). This service adds what the bare
 // `DELETE FROM users` used to miss:
 //
-//   1. Active Stripe subscriptions are cancelled FIRST. If that fails we stop
+//   1. Bank consents are withdrawn, and the person's record at the bank-feed
+//      provider deleted, BEFORE the cascade drops the only handle to them. If
+//      that fails we stop and delete nothing.
+//   2. Active Stripe subscriptions are cancelled. If that fails we stop
 //      and delete nothing — erasing the account while billing carries on would
 //      leave the person paying for an account they can no longer reach.
-//   2. Vault files held in object storage (R2/S3) are removed BEFORE the
+//   3. Vault files held in object storage (R2/S3) are removed BEFORE the
 //      cascade (which only drops the vault_files rows). If any cannot be
 //      removed we stop and delete nothing, so no document is orphaned.
-//   3. Bank consents are withdrawn at the provider BEFORE the cascade, which
-//      drops the only handle to them. If that fails we stop and delete nothing.
 //   4. Every other signed-in session for the user (other devices) is purged
 //      from the session store, not just the current one.
 //
@@ -60,6 +61,10 @@ async function deleteAccount(userId, deps) {
   if (!userRows.length) return { deleted: false, reason: 'not_found' };
   const customerId = userRows[0].stripe_customer_id;
 
+  // Bank consents go first: if this stops the deletion, the person still has
+  // their membership and documents.
+  if (revokeBankConsents) await revokeBankConsents(id, { forget: true });
+
   let subscriptionsCancelled = 0;
   if (customerId) {
     // Fail closed: with a Stripe customer on record we must be able to cancel,
@@ -83,10 +88,7 @@ async function deleteAccount(userId, deps) {
     }
   }
 
-  // ── 2. Withdraw bank consents while we still hold the handle to them ──────
-  if (revokeBankConsents) await revokeBankConsents(id);
-
-  // ── 3. Remove Vault files from object storage BEFORE the cascade ───────────
+  // ── 2. Remove Vault files from object storage BEFORE the cascade ───────────
   // Once the rows are gone the keys are unrecoverable and the documents
   // (statements, payslips — PII) would be orphaned in the bucket. So a bucket
   // failure refuses the deletion; the person retries and nothing is lost.
@@ -113,10 +115,10 @@ async function deleteAccount(userId, deps) {
     }
   }
 
-  // ── 4. Delete the user (cascades to every per-user table) ─────────────────
+  // ── 3. Delete the user (cascades to every per-user table) ─────────────────
   await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
-  // ── 5. Sign out every other device ────────────────────────────────────────
+  // ── 4. Sign out every other device ────────────────────────────────────────
   let sessionsPurged = 0;
   try {
     const r = await pool.query(

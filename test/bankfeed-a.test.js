@@ -60,7 +60,7 @@ function stub(routes) {
       'POST /v1/auth/session': () => json({ auth_url: 'https://hosted.test/?sess_id=1', session_id: 'sess_1' }),
     });
     const out = await load().startConsent({ redirectUri: 'https://app.test/bank-feeds/bankfeed-a/callback', cancelUri: 'https://app.test/cancel', email: 'a@b.test', state: 'STATE1' });
-    assert.deepStrictEqual(out, { url: 'https://hosted.test/?sess_id=1', endUserId: 'eu_9', sessionId: 'sess_1' });
+    assert.deepStrictEqual(out, { url: 'https://hosted.test/?sess_id=1', endUserId: 'eu_9', sessionId: 'sess_1', knownConsents: [] });
     const session = calls.find((c) => c.url.pathname === '/v1/auth/session');
     assert.equal(session.headers.Authorization, 'Bearer server-token');
     const body = JSON.parse(session.body);
@@ -74,9 +74,11 @@ function stub(routes) {
     const calls = stub({
       'POST /v1/token': () => json({ token: 't' }),
       'POST /v1/auth/session': () => json({ auth_url: 'https://hosted.test/x' }),
+      'GET /v1/consent': () => json({ consents: [{ arrangement_id: 'bank1', end_user_id: 'eu_2', active: true, last_consent: 'T1' }] }),
     });
     const out = await load().startConsent({ redirectUri: 'https://app.test/cb', state: 's', endUserId: 'eu_2' });
     assert.equal(out.endUserId, 'eu_2');
+    assert.deepStrictEqual(out.knownConsents, ['bank1:T1']);
     assert.ok(!calls.some((c) => c.url.pathname === '/v1/end-users'));
   });
 
@@ -99,7 +101,7 @@ function stub(routes) {
   const consent = (id, extra = {}) => ({ arrangement_id: id, end_user_id: 'eu_1', active: true, ...extra });
 
   await test('every request names the API version', async () => {
-    const calls = stub({ 'GET /v1/banking/accounts': () => json({ accounts: [] }), 'GET /v1/consent': () => json({ consents: [consent('c')] }) });
+    const calls = stub({ 'GET /v1/banking/accounts': () => json({ accounts: [{ account_id: 'a' }] }), 'GET /v1/consent': () => json({ consents: [consent('c', { account_ids: ['a'] })] }) });
     await load().getAccounts(connection);
     assert.equal(calls[0].headers['X-Fiskil-Version'], 'v3');
   });
@@ -112,6 +114,39 @@ function stub(routes) {
     listed = 0;
     stub({ ...token, 'GET /v1/consent': () => json({ consents: ++listed > 1 ? [consent('arr_1')] : [] }) });
     assert.equal((await load().exchangeAuthorizationCode({ endUserId: 'eu_1', retryDelaysMs: [1] })).provider_user_id, 'eu_1');
+  });
+
+  await test('adding a bank needs a new consent, not the one already there', async () => {
+    const first = consent('bank1', { last_consent: 'T1' });
+    const args = { endUserId: 'eu_1', knownConsents: ['bank1:T1'], retryDelaysMs: [] };
+    for (const [consents, ok] of [[[first], false], [[first, consent('bank2')], true], [[{ ...first, last_consent: 'T2' }], true]]) {
+      stub({ ...token, 'GET /v1/consent': () => json({ consents }) });
+      if (ok) await load().exchangeAuthorizationCode(args);
+      else await assert.rejects(() => load().exchangeAuthorizationCode(args), (e) => e.code === 'no_active_consent');
+    }
+  });
+
+  await test('refused client credentials do not read as the member having to reconnect', async () => {
+    stub({ 'POST /v1/token': () => json({}, 401) });
+    await assert.rejects(() => load().refreshTokens(connection), (e) => !e.status && !/reauthor|revoked|401/i.test(e.message));
+  });
+
+  await test('accounts or balances that are not ready stop the import instead of clearing or zeroing data', async () => {
+    const shared = { 'GET /v1/consent': () => json({ consents: [consent('c', { account_ids: [] })] }) };
+    for (const accounts of [[], [{ account_id: 'a' }]]) {
+      stub({ ...shared, 'GET /v1/banking/accounts': () => json({ accounts }) });
+      await assert.rejects(() => load().getAccounts(connection), /not ready/);
+    }
+    stub({ 'GET /v1/banking/balances': () => json({ balances: [{ account_id: 'other', current_balance: '5' }] }) });
+    await assert.rejects(() => load().getBalance(connection, 'a'), /not ready/);
+  });
+
+  await test('an end user the provider no longer knows counts as withdrawn and forgotten', async () => {
+    stub(token);
+    assert.equal(await load().revokeConsent(connection), 0);
+    await load().deleteEndUser(connection);
+    stub({ ...token, 'DELETE /v1/end-users/eu_1': () => json({}, 500) });
+    await assert.rejects(() => load().deleteEndUser(connection), (e) => e.status === 500);
   });
 
   await test('an email the provider already knows reuses that end user after withdrawing old consents', async () => {
