@@ -12,8 +12,9 @@ import {
   confirmTwoFactor, disableTwoFactorWithPassword, fetchAppSignIns, fetchSecurityEvents, fetchTwoFactor, signOutIphone, startTwoFactor,
   type AppSignIn, type SecurityEvent, type TwoFactorStatus,
 } from "./security/api";
+import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications.functions";
 import { openSupport } from "@/components/maal/app/ShellPanels";
-import { ApiError, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, getSettingsProfile, resetAllData } from "./api";
+import { ApiError, DATA_RESET_KEY, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, getSettingsProfile, resetAllData } from "./api";
 import { Card, ConfirmDialog, LoadError, TextField } from "./ui";
 
 // The rules sign-up lists (lib/password-rules.js), in the Figma order. The server
@@ -70,6 +71,7 @@ function PasswordCard({ status }: { status: TwoFactorStatus | null }) {
     try {
       await changePassword(current, next, confirm);
       setCurrent(""); setNext(""); setConfirm("");
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
       toast.success("Password changed. You’ve been logged out on your other devices.");
     } catch (e) {
       if (e instanceof ApiError && e.fields) setErrors(e.fields);
@@ -122,12 +124,12 @@ function TwoStepCard({ status, onChanged }: { status: TwoFactorStatus | null; on
         <span id="st-2fa-label">Email me a code when I log in</span>
       </div>
       <p className="st-lede" style={{ margin: 0 }}>
-        We’ll email a 6-digit code each time you log in on a new device. Changing this setting signs you out on your other devices.
+        We’ll email a 6-digit code each time you log in with your password. Changing this setting signs you out on your other devices.
       </p>
       {status && dialog && (
         <TwoStepDialog mode={dialog} status={status}
           onClose={() => { setDialog(null); requestAnimationFrame(() => switchRef.current?.focus()); }}
-          onChanged={(on) => { onChanged(on); toast.success(on ? "Two-step verification is on." : "Two-step verification is off."); }} />
+          onChanged={(on) => { onChanged(on); window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT)); toast.success(on ? "Two-step verification is on." : "Two-step verification is off."); }} />
       )}
     </Card>
   );
@@ -342,9 +344,9 @@ function ResetCard() {
     setBusy(true); setError(null);
     try {
       await resetAllData(phrase);
-      // Everything the pages had loaded is gone: reload into onboarding.
-      try { sessionStorage.setItem("hm-data-reset", "1"); } catch { /* storage off */ }
-      window.location.assign("/app");
+      // Everything the pages had loaded is gone: reload into the set-up steps.
+      try { sessionStorage.setItem(DATA_RESET_KEY, "1"); } catch { /* storage off */ }
+      window.location.assign("/welcome");
       return;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Your data could not be reset. Please try again.");

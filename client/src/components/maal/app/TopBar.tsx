@@ -88,7 +88,7 @@ export function MobileTopBar() {
   return (
     <header className="as-mtop">
       <div className="flex items-center gap-2 min-w-0">
-        <Link to="/app" aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
+        <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
         <BetaBadge />
       </div>
       <GlassBar className="as-dock-actions">
