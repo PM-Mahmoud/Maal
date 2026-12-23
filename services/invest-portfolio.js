@@ -60,8 +60,11 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
       if (Object.keys(byDate).length) {
         // Snapshots hold whole dollars, so compare them with whole dollars unless a live price is in use.
         const wholeValue = Object.fromEntries(inputs.rows.map((r) => [String(r.id), Number(r.value) || 0]));
+        // Snapshots leave out holdings kept out of net worth, so leave them out today too.
+        const inSnapshots = Object.fromEntries(inputs.rows.map((r) => [String(r.id), r.include_in_net_worth !== false]));
         byDate[today] = {};
         for (const h of holdings) {
+          if (!inSnapshots[h.id]) continue;
           byDate[today][keys[h.id]] = (byDate[today][keys[h.id]] || 0) + (h.live ? h.value : wholeValue[h.id]);
         }
       }
@@ -140,7 +143,7 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
    * Edit a hand-entered holding (Holdings › Edit holdings): units, price paid,
    * purchase date and account. The listing itself (symbol, name, type) stays.
    * Holdings saved by the earlier manual asset forms are included; one without
-   * a ticker keeps none. Value uses the stored market price, else the price paid (H.priceForEdit).
+   * a ticker keeps none. Value uses the stored market price, else the price paid (H.editFigures).
    */
   async function updateManualHolding(userId, id, body) {
     const rows = await db.listHoldingRows(userId);
@@ -155,7 +158,9 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     }, todayIso(now()), { requireSymbol: false });
     if (checked.errors) return { errors: checked.errors };
     const h = checked.value;
-    const figures = H.manualHoldingFigures(h, H.priceForEdit(row, h.unit_cost));
+    const edit = H.editFigures(row, h.unit_cost);
+    h.unit_cost = edit.unit_cost;
+    const figures = H.manualHoldingFigures(h, edit.price);
     const bad = H.figuresError(figures);
     if (bad) return { errors: bad };
     const ok = await db.updateManualHolding(userId, id, h, figures);

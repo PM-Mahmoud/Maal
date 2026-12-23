@@ -86,6 +86,15 @@ const svc = createInvestService({
   assert.deepEqual((await added.overview(42, { range: '1M' })).change, { amount: 200, pct: 25, holdings_changed: true });
   assert.equal((await added.overview(42, { range: '1M', live: true })).change.amount, 300);
   assert.equal((await added.benchmarks(42, { range: '1M' })).series[0].change_pct, 25);
+  // A holding kept out of net worth is never in the snapshots: not a change
+  const hidden = createInvestService({
+    db: {
+      ...db,
+      listHoldingRows: async () => rows.map((r) => ({ ...r, include_in_net_worth: r.id !== 8 })),
+      listInvestAccountSeries: async () => ({ '2026-11-01': { 'investment:7': 800 }, '2026-11-29': { 'investment:7': 1000 } }),
+    }, market, now: () => NOW,
+  });
+  assert.deepEqual((await hidden.overview(42, { range: '1M' })).change, { amount: 200, pct: 25, holdings_changed: false });
   assert.ok(seen.every((s) => s[1] === 42));
 
   // Bad range falls back to 1M; empty user → not connected, no fabricated point
@@ -141,11 +150,11 @@ const svc = createInvestService({
   const upFuture = await svc.updateManualHolding(42, '7', { units: 1, purchase_date: '2027-01-01' });
   assert.ok(upFuture.errors.purchase_date);
   // A holding from the earlier manual form (no side row) can be edited: its
-  // ticker is kept and it is valued at the price paid.
+  // ticker is kept, and so is its known value ($1,500 for 0.01).
   const legacy = await svc.updateManualHolding(42, '8', { units: 0.02, unit_cost: 90000, account_name: 'Wallet' });
-  assert.deepEqual(legacy, { id: '8', symbol: 'BTC', value: 1800 });
+  assert.deepEqual(legacy, { id: '8', symbol: 'BTC', value: 3000 });
   assert.equal(updated[1].h.account_name, 'Wallet');
-  assert.equal(updated[1].figures.price, 90000);
+  assert.equal(updated[1].figures.price, 150000);
   // Correcting the price paid on a holding with no market price corrects its value
   rows.push({ id: 10, name: 'Telstra', kind: 'stock', ticker: 'TLS.AX', units: '10', value: '4000', cost_basis: '4000', currency: 'AUD', source: 'manual',
     manual_id: 10, manual_symbol: 'TLS.AX', manual_unit_cost: '400', manual_last_price: '400' });
@@ -153,8 +162,10 @@ const svc = createInvestService({
   assert.equal(updated.pop().figures.price, 4);
   assert.ok((await svc.updateManualHolding(42, '10', { units: 1e12, unit_cost: 1e9 })).errors.units);
   rows.pop();
-  // No price paid and no stored price: cannot value it
-  assert.ok((await svc.updateManualHolding(42, '8', { units: 1 })).errors.unit_cost);
+  // No price paid and no stored value: cannot value it
+  rows.push({ id: 11, name: 'Old form', kind: 'stock', ticker: 'OLD', units: '1', value: '0', cost_basis: '0', currency: 'AUD', source: 'manual' });
+  assert.ok((await svc.updateManualHolding(42, '11', { units: 1 })).errors.unit_cost);
+  rows.pop();
   // Bank-feed rows and unknown ids cannot be edited
   rows.push({ id: 9, name: 'Old feed portfolio', kind: 'other', ticker: null, units: '0', value: '500', cost_basis: '0', currency: 'AUD', source: 'basiq', account_reference: 'basiq:1' });
   assert.equal(await svc.updateManualHolding(42, '9', { units: 1, unit_cost: 1 }), null);

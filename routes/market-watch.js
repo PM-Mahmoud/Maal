@@ -269,7 +269,8 @@ function createMarketWatchRouter() {
         sources.getQuote(symbol),
         sources.getMetrics(symbol),
         marketdata.getCompanyNews(symbol, 7).catch(() => []),
-        db().listPositionRows(userId, positionTickers(mw.normaliseTicker(symbol))).catch(() => []),
+        // A full pair such as BINANCE:BTCUSDT can't be mistaken for a fund, so its coin rows count.
+        db().listPositionRows(userId, positionTickers(mw.normaliseTicker(symbol)), { crypto: symbol.includes(':') ? null : false }).catch(() => []),
         db().listWatchlist(userId).catch(() => []),
       ]);
       res.json({

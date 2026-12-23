@@ -44,14 +44,14 @@ async function listHeldTickers(userId) {
   return rows.map((r) => r.ticker);
 }
 
-/** investments rows whose ticker matches one of `tickers` (exact, case-insensitive): coins only, or everything else. */
+/** investments rows whose ticker matches one of `tickers` (exact, case-insensitive): coins only, everything else, or both (crypto: null). */
 async function listPositionRows(userId, tickers, { crypto = false } = {}) {
   const list = (tickers || []).map((t) => String(t).toUpperCase()).filter(Boolean);
   if (!list.length) return [];
   const { rows } = await pool.query(
     `SELECT units, value, cost_basis, currency FROM investments
       WHERE user_id = $1 AND UPPER(TRIM(ticker)) = ANY($2::text[])
-        AND (LOWER(COALESCE(kind, '')) = 'crypto') = $3`,
+        AND (LOWER(COALESCE(kind, '')) = 'crypto') = COALESCE($3::boolean, LOWER(COALESCE(kind, '')) = 'crypto')`,
     [userId, list, crypto]
   );
   return rows;

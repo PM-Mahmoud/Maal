@@ -208,7 +208,7 @@ test('today is the Sydney day, whatever the server time zone', () => {
 
 test('typed prices: $ and commas are read, anything else is refused', async () => {
   const { readPrice, priceText } = await import('../client/src/components/maal/equity/price-input.mjs');
-  const cases = [['$2.0525', 2.0525], ['1,234.50', 1234.5], ['A$ 3', 3], [' 0.045 ', 0.045], ['.5', 0.5], ['0', 0],
+  const cases = [['$2.0525', 2.0525], ['1,234.50', 1234.5], ['A$ 3', 3], [' 0.045 ', 0.045], ['.5', 0.5], ['0', 0], ['0.00004', null],
     ['', null], ['$', null], ['.', null], ['abc', null], ['1,23', null], ['-1', null], ['2.05 USD', null], ['1e3', null]];
   for (const [text, want] of cases) assert.equal(readPrice(text), want, text);
   assert.deepEqual(['0.0450', '2.0525', '4', 1234.5, 0].map(priceText), ['0.045', '2.0525', '4.00', '1234.50', '0.00']);
