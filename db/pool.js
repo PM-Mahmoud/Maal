@@ -14,7 +14,7 @@ if (!global.__maalPool) {
     // plus its own queries; at max 5 they queued for 20s+ (measured 2026-09-29).
     // 10 keeps memory modest.
     max: 10,
-    // A new connection costs 4 to 6 round trips to the database (TCP, TLS,
+    // A new connection costs about 6 round trips to the database (TCP, TLS,
     // sign-in), so keep idle ones for 5 minutes (HEL-172). Probes start after
     // 30s; without a delay here Linux would wait 2 hours to send the first.
     idleTimeoutMillis: 5 * 60 * 1000,
