@@ -96,7 +96,7 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
   return (
     <aside className="as-side hidden md:flex shrink-0 flex-col sticky top-0 h-screen" data-collapsed={collapsed}>
       <div className="as-brand">
-        <Link to="/app" aria-label="HelloMaal home">
+        <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home">
           {collapsed ? <MaalMark size={28} /> : <MaalLogo height={26} />}
         </Link>
         {!collapsed && <BetaBadge />}

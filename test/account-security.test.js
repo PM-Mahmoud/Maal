@@ -75,6 +75,7 @@ async function withServer(router, userId, fn) {
 
 function build(users, extra = {}) {
   const sent = [];
+  const inbox = [];
   const swept = [];
   const iphonesOut = [];
   const router = sec.createAccountSecurityRouter({
@@ -83,9 +84,11 @@ function build(users, extra = {}) {
     sessions: { destroyUserSessions: async (id, keep) => { swept.push([id, keep]); return 1; } },
     appSignIns: { removeAll: async (id) => { iphonesOut.push(id); return 1; } },
     sendEmail: async (m) => { sent.push(m); },
+    createNotification: async (id, type, title) => { inbox.push([id, type, title]); },
     generateCode: () => '123456',
     ...extra,
   });
+  router.inbox = inbox;
   router.swept = swept;
   router.iphonesOut = iphonesOut;
   return { router, sent };
@@ -143,6 +146,9 @@ test('enable: code emailed, wrong code rejected, right code turns 2FA on for the
     assert.strictEqual(users.state.two_factor_enabled, true);
     assert.strictEqual(users.state.otp, null, 'code is single-use');
     assert.strictEqual(users.state.attempts, 0);
+    assert.strictEqual(sent.length, 2);
+    assert.match(sent[1].subject, /verification is on/);
+    assert.deepStrictEqual(router.inbox, [[7, 'security', 'Two-step verification is on']]);
     // Replay of the same code fails (pending request cleared).
     assert.strictEqual((await post('/confirm', { code: '123456' })).status, 400);
   });
@@ -252,12 +258,14 @@ test('change password: 401 signed out; rules, match and current password checked
 
 test('change password: success re-hashes, resets attempts and signs out other devices', async () => {
   const users = fakeUsers();
-  const { router } = build(users);
+  const { router, sent } = build(users);
   const ok = await postPassword(router, 7, { current: 'pw', password: 'NewPass-123', confirm: 'NewPass-123' });
   assert.strictEqual(ok.status, 200);
   assert.strictEqual(users.state.password_hash, 'hash:NewPass-123');
   assert.deepStrictEqual(router.swept.map((s) => s[0]), [7]);
   assert.deepStrictEqual(router.iphonesOut, [7]);
+  assert.deepStrictEqual(sent.map((m) => [m.to, m.subject]), [['mahmoud@example.com', 'Your HelloMaal password was changed']]);
+  assert.deepStrictEqual(router.inbox, [[7, 'security', 'Your password was changed']]);
   assert.strictEqual(ok.session.credentialVersion, 9, 'this browser keeps its session at the new credential version');
   assert.ok(users.state.calls.some((c) => c.name === 'withSecurityAttempt' && c.args[0] === 7));
 });
@@ -271,6 +279,7 @@ test('change password: a reset that lands during the change wins, and this sessi
   assert.strictEqual(r.json.code, 'credentials_changed');
   assert.strictEqual(users.state.password_hash, 'hash:pw', 'the stale change is not written');
   assert.strictEqual(r.session.credentialVersion, undefined, 'the stale session is not moved to the new version');
+  assert.deepStrictEqual(router.inbox, [], 'and no notice says it did');
   assert.deepStrictEqual(router.swept, [], 'no other devices are signed out by a change that did not happen');
   assert.strictEqual(users.state.attempts, 0, 'not counted as a wrong attempt');
 });

@@ -52,7 +52,9 @@ test('the waitlist form is rate limited', () => {
 test('the contact form is rate limited and caps field lengths', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /app\.post\('\/contact', require\('\.\/lib\/rate-limiters'\)\.formLimiter/);
-  assert.match(server, /clip\(req\.body\.message, 5000\)/);
+  const { readContactForm } = require('../lib/contact-form');
+  const sent = readContactForm({ name: 'n'.repeat(200), email: 'a@example.com', message: 'm'.repeat(9000) });
+  assert.deepEqual([sent.name.length, sent.message.length, sent.error], [100, 5000, null]);
 });
 
 test('/health caches its database ping', () => {

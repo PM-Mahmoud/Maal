@@ -1,25 +1,18 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, Gift, House, Info, Landmark, Pencil, Plus, Sparkles, Trash2, Umbrella, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 import {
-  ageOn, ASSET_KINDS, AU_STATES, bpsText, childrenOf, childNames, equalSplit, fullName, FUNERAL_OPTIONS, hasMinorChildren, MAX_ASSETS, MAX_GIFTS, MAX_PEOPLE,
-  needsPowers, ORGAN_OPTIONS, partnerOf, personById, relLabel, RELATIONSHIP_STATUSES, RELATIONSHIPS, screenErrors, sharesTotal, TEXT_MAX, TOTAL_BPS, TRUST_AGES,
+  ageOn, ASSET_KINDS, AU_STATES, backupTo, childrenOf, equalSplit, fullName, FUNERAL_OPTIONS, hasMinorChildren, MAX_ASSETS, MAX_GIFTS, minorNames,
+  needsPowers, ORGAN_OPTIONS, partnerOf, relLabel, RELATIONSHIP_STATUSES, RELATIONSHIPS, TEXT_MAX, TRUST_AGES,
   type Asset, type Person, type Will,
 } from "../../../../../../shared/estate-will.mjs";
+import { pdfText, unprintable } from "../../../../../../shared/pdf-text.mjs";
 import { getAssets, newId, tidyWishes } from "../api";
 import { AreaField, Avatar, Chips, EpDialog, Note, PersonDialog, SelectField, TextField, Tip } from "../parts";
-import { AllocBar, PctInput, Sec, StepCard } from "./common";
+import { Sec, StepCard, useTry } from "./common";
+import { addPerson, EditPeople, PersonRow, removePerson, ShareList } from "./people";
 import type { StepProps } from "./WillBuilder";
 
 const errOf = (tried: boolean, e: Record<string, string>, k: string) => (tried ? e[k] : undefined);
-const addPerson = (w: Will, p: Person): Will => ({ ...w, people: w.people.some((x) => x.id === p.id) ? w.people.map((x) => (x.id === p.id ? p : x)) : [...w.people, p].slice(0, MAX_PEOPLE) });
-
-function useTry(will: Will, screen: Parameters<typeof screenErrors>[1], today: string, next: () => void) {
-  const [tried, setTried] = useState(false);
-  const errors = screenErrors(will, screen, today);
-  const ok = Object.keys(errors).length === 0;
-  const go = () => { if (ok) next(); else { setTried(true); requestAnimationFrame(() => document.querySelector<HTMLElement>(".ep-err")?.scrollIntoView({ block: "center", behavior: "smooth" })); } };
-  return { tried, errors, go };
-}
 
 // ── 1 Basics ──────────────────────────────────────────────────────────────
 export function Basics({ will, update, next, back, today }: StepProps) {
@@ -50,7 +43,8 @@ export function Basics({ will, update, next, back, today }: StepProps) {
 
       <Sec title="Your family" count={`${(partner ? 1 : 0) + kids.length} added`} none={!partner && !kids.length}>
         <ul className="ep-list">
-          {partner && <PersonRow p={partner} sub={relLabel(partner.relationship)} onEdit={() => setDialog({ rel: ["wife", "husband", "partner"], person: partner, title: "Edit partner" })} />}
+          {partner && <PersonRow p={partner} sub={relLabel(partner.relationship)} onEdit={() => setDialog({ rel: ["wife", "husband", "partner"], person: partner, title: "Edit partner" })}
+            onRemove={() => update((w) => removePerson(w, partner.id))} />}
           {kids.map((k) => {
             const age = ageOn(k.dob, today);
             return <PersonRow key={k.id} p={k} sub={`${relLabel(k.relationship)}${age !== null ? ` · ${age}` : ""}${age !== null && age < 18 ? " · under 18" : ""}`}
@@ -58,6 +52,10 @@ export function Basics({ will, update, next, back, today }: StepProps) {
               onRemove={() => update((w) => removePerson(w, k.id))} />;
           })}
         </ul>
+        {partner && !withPartner && b.relationship && b.relationship !== "separated" && (
+          <Note tone="warn">{partner.firstName} is still listed as your {relLabel(partner.relationship).toLowerCase()}. Remove them if they shouldn’t be in your will.</Note>
+        )}
+        {tried && errors.family && <p className="ep-err">{errors.family}</p>}
         <div className="ep-row ep-row--wrap">
           {withPartner && !partner && <button type="button" className="ep-btn ep-btn--secondary" onClick={() => setDialog({ rel: ["wife", "husband", "partner"], person: null, title: "Add your partner" })}><UserPlus aria-hidden />Add your partner</button>}
           <button type="button" className="ep-btn ep-btn--secondary" onClick={() => setDialog({ rel: ["son", "daughter"], person: null, title: "Add a child" })}><Plus aria-hidden />Add a child</button>
@@ -67,31 +65,6 @@ export function Basics({ will, update, next, back, today }: StepProps) {
       <PersonDialog open={!!dialog} onOpenChange={(o) => !o && setDialog(null)} person={dialog?.person} relationships={dialog?.rel} title={dialog?.title}
         islamic={will.willType === "islamic"} onSave={(p) => update((w) => addPerson(w, p))} />
     </StepCard>
-  );
-}
-
-function removePerson(w: Will, id: string): Will {
-  const clear = (v: string | null) => (v === id ? null : v);
-  return {
-    ...w,
-    people: w.people.filter((p) => p.id !== id),
-    executors: { executor: clear(w.executors.executor), backup: clear(w.executors.backup), guardian: clear(w.executors.guardian), attorney: clear(w.executors.attorney), enduringGuardian: clear(w.executors.enduringGuardian) },
-    inherits: { ...w.inherits, shares: w.inherits.shares.filter((s) => s.personId !== id), gifts: w.inherits.gifts.filter((g) => g.personId !== id) },
-    islamic: { ...w.islamic, bequests: w.islamic.bequests.filter((q) => q.personId !== id) },
-  };
-}
-
-function PersonRow({ p, sub, onEdit, onRemove, end }: { p: Person; sub: string; onEdit?: () => void; onRemove?: () => void; end?: React.ReactNode }) {
-  return (
-    <li className="ep-item">
-      <Avatar p={p} />
-      <span className="ep-item-text"><span className="ep-item-title">{fullName(p)}</span><span className="ep-item-sub">{sub}</span></span>
-      <span className="ep-item-end">
-        {end}
-        {onEdit && <button type="button" className="ep-iconbtn" aria-label={`Edit ${fullName(p)}`} onClick={onEdit}><Pencil aria-hidden /></button>}
-        {onRemove && <button type="button" className="ep-iconbtn" aria-label={`Remove ${fullName(p)}`} onClick={onRemove}><Trash2 aria-hidden /></button>}
-      </span>
-    </li>
   );
 }
 
@@ -131,9 +104,10 @@ export function Executors({ will, update, next, back, today }: StepProps) {
     <StepCard screen="executors" title="Who carries out your wishes?" lead="Your executor deals with your estate after you die: they pay debts, collect assets and pass things on. Choose someone you trust who is 18 or over." onBack={back} onNext={go}>
       {picker("executor", "Executor", "The main person in charge of your estate.")}
       {picker("backup", "Backup executor", "Takes over if your executor can’t or won’t act. Optional, but a good idea.", true, will.executors.executor)}
-      {childrenOf(will).length > 0 && minors && picker("guardian", `Guardian for ${childNames(will)}`, "Looks after your children under 18 if neither parent can.")}
+      {childrenOf(will).length > 0 && minors && picker("guardian", `Guardian for ${minorNames(will, today)}`, "Looks after your children under 18 if neither parent can.")}
       {needsPowers(will) && picker("attorney", "Enduring attorney", "Makes money and property decisions for you if you lose capacity.")}
       {needsPowers(will) && picker("enduringGuardian", "Enduring guardian", "Makes health and lifestyle decisions for you if you lose capacity.")}
+      <EditPeople will={will} update={update} />
       <Tip>Ask each person before you name them. Many people choose a partner as executor and an adult child or close friend as backup.</Tip>
       <PersonDialog open={!!adding} onOpenChange={(o) => !o && setAdding(null)} islamic={will.willType === "islamic"}
         relationships={Object.keys(RELATIONSHIPS).filter((r) => r !== "charity")} defaultRel="friend"
@@ -191,15 +165,18 @@ function AssetDialog({ asset, open, onOpenChange, onSave, onDelete }: { asset: A
   const [a, setA] = useState<Asset>(asset || blank());
   const [tried, setTried] = useState(false);
   useEffect(() => { if (open) { setA(asset || blank()); setTried(false); } }, [open, asset]);
-  const err = !a.label.trim() ? "Give it a name, like “Home in Parramatta”." : "";
-  const save = () => { setTried(true); if (!err) { onSave({ ...a, label: a.label.trim(), inWill: a.kind === "super" ? false : a.joint ? false : a.inWill }); onOpenChange(false); } };
+  const letters = "Use English letters, so it prints on your asset list.";
+  const err = !a.label.trim() ? "Give it a name, like “Home in Parramatta”." : unprintable(a.label) || !pdfText(a.label).trim() ? letters : "";
+  const noteErr = unprintable(a.note) ? letters : "";
+  const joint = a.kind !== "super" && a.joint;
+  const save = () => { setTried(true); if (!err && !noteErr) { onSave({ ...a, label: a.label.trim(), joint, inWill: a.kind !== "super" && !joint }); onOpenChange(false); } };
   return (
     <EpDialog open={open} onOpenChange={onOpenChange} icon={Wallet} title={asset ? "Edit asset" : "Add an asset"}
       footer={<>{asset ? <button type="button" className="ep-btn ep-btn--danger" onClick={() => { onDelete(a.id); onOpenChange(false); }}>Remove</button> : <button type="button" className="ep-btn ep-btn--ghost" onClick={() => onOpenChange(false)}>Cancel</button>}
         <button type="button" className="ep-btn ep-btn--primary" onClick={save}>Save</button></>}>
       <SelectField label="Type" value={a.kind} onChange={(v) => setA({ ...a, kind: v })} options={Object.entries(ASSET_KINDS).map(([value, label]) => ({ value, label }))} />
       <TextField label="Name" value={a.label} onChange={(v) => setA({ ...a, label: v })} error={tried ? err : ""} />
-      <TextField label="Details (optional)" value={a.note} onChange={(v) => setA({ ...a, note: v })} hint="Where it is or how to find it. Don’t add account numbers." />
+      <TextField label="Details (optional)" value={a.note} onChange={(v) => setA({ ...a, note: v })} error={tried ? noteErr : ""} hint="Where it is or how to find it. Don’t add account numbers." />
       {a.kind !== "super" && <Chips label="Do you own it with someone else?" value={a.joint ? "yes" : "no"} onChange={(v) => setA({ ...a, joint: v === "yes" })}
         options={[{ value: "no", label: "Just me" }, { value: "yes", label: "Jointly" }]} hint={a.joint ? "Joint assets usually pass to the other owner, so they stay out of your will." : undefined} />}
       {a.kind === "super" && <Note icon={Umbrella}>Super stays out of your will. Your fund decides who receives it unless you make a binding nomination.</Note>}
@@ -210,44 +187,39 @@ function AssetDialog({ asset, open, onOpenChange, onSave, onDelete }: { asset: A
 // ── 4 Who inherits (Basic and Full) ───────────────────────────────────────
 export function Inherits({ will, update, next, back, today }: StepProps) {
   const { tried, errors, go } = useTry(will, "inherits", today, next);
-  const [adding, setAdding] = useState<"share" | "gift" | null>(null);
+  const [adding, setAdding] = useState<"shares" | "backup" | "gift" | null>(null);
   const partner = partnerOf(will);
   const inh = will.inherits;
   const setI = (patch: Partial<Will["inherits"]>) => update((w) => ({ ...w, inherits: { ...w.inherits, ...patch } }));
-  const total = sharesTotal(will);
-  const candidates = will.people.filter((p) => !inh.shares.some((s) => s.personId === p.id));
+  const kids = childrenOf(will);
+  const toPartner = inh.mode === "partner" && partner;
+  const backup = backupTo(will);
   return (
     <StepCard screen="inherits" title="Who inherits your estate?" lead="Your estate is what’s left after debts and costs, not counting joint assets or super. Choose who receives it." onBack={back} onNext={go}>
       <Chips value={inh.mode} onChange={(v) => setI({ mode: v })} error={tried ? errors.mode : undefined}
         options={[...(partner ? [{ value: "partner" as const, label: `Leave everything to ${partner.firstName}` }] : []), { value: "shares" as const, label: "Split it in shares" }]} />
       {inh.mode === "shares" && (
-        <Sec title="Beneficiaries" count={`${bpsText(total)} shared`} none={total !== TOTAL_BPS}
-          action={inh.shares.length > 1 ? <button type="button" className="ep-link" onClick={() => setI({ shares: equalSplit(inh.shares.map((s) => s.personId)) })}>Split equally</button> : undefined}>
-          <AllocBar parts={inh.shares.map((s) => s.bps)} free={Math.max(0, TOTAL_BPS - total)} label={`${bpsText(total)} of your estate shared`} />
-          <ul className="ep-list">
-            {inh.shares.map((s) => {
-              const p = personById(will, s.personId);
-              if (!p) return null;
-              return <PersonRow key={s.personId} p={p} sub={relLabel(p.relationship)}
-                end={<PctInput label={`Share for ${fullName(p)}`} bps={s.bps} onChange={(b) => setI({ shares: inh.shares.map((x) => (x.personId === s.personId ? { ...x, bps: b } : x)) })} />}
-                onRemove={() => setI({ shares: inh.shares.filter((x) => x.personId !== s.personId) })} />;
-            })}
-          </ul>
-          <div className="ep-row ep-row--wrap">
-            {candidates.length > 0 && (
-              <SelectField label="Add someone you’ve already named" value="" placeholder="Choose a person…" onChange={(id) => id && setI({ shares: equalSplit([...inh.shares.map((s) => s.personId), id]) })}
-                options={candidates.map((p) => ({ value: p.id, label: `${fullName(p)} · ${relLabel(p.relationship)}` }))} />
-            )}
-          </div>
-          <button type="button" className="ep-link" onClick={() => setAdding("share")}><UserPlus aria-hidden />Add a person or charity</button>
-          {tried && errors.shares && <p className="ep-err">{errors.shares}</p>}
+        <ShareList will={will} title="Beneficiaries" shares={inh.shares} onChange={(shares) => setI({ shares })} people={will.people}
+          onAdd={() => setAdding("shares")} error={errOf(tried, errors, "shares")} />
+      )}
+      {toPartner && (
+        <Sec title={`If ${partner.firstName} dies before you`}>
+          <p className="ep-small" style={{ marginTop: -4 }}>Choose who inherits instead. Without this, the law decides who gets your estate.</p>
+          {kids.length > 0 && (
+            <Chips value={backup} onChange={(v) => setI({ backupTo: v })}
+              options={[{ value: "children", label: kids.length > 1 ? "My children, equally" : `My child, ${kids[0].firstName}` }, { value: "people", label: "Choose people" }]} />
+          )}
         </Sec>
       )}
-      <Sec title="If someone dies before you">
-        <div className="ep-list" role="radiogroup" aria-label="If someone dies before you">
+      {toPartner && backup === "people" && (
+        <ShareList will={will} title="Backup beneficiaries" shares={inh.backup} onChange={(list) => setI({ backup: list })} people={will.people.filter((p) => p.id !== partner.id)}
+          onAdd={() => setAdding("backup")} error={errOf(tried, errors, "backup")} />
+      )}
+      <Sec title={toPartner ? "If a backup dies before you" : "If someone dies before you"}>
+        <div className="ep-list" role="radiogroup" aria-label={toPartner ? "If a backup dies before you" : "If someone dies before you"}>
           {([
             ["children", "Their children take their share", "If they have no children, it’s shared among the others."],
-            ["others", "Share it among the others", "Their share goes to the other people you’ve named."],
+            ["others", "Share it among the others", "Their share goes to the others who inherit."],
           ] as const).map(([v, t, s]) => (
             <button key={v} type="button" role="radio" aria-checked={inh.ifPredeceased === v} className="ep-radio ep-radio--tall" onClick={() => setI({ ifPredeceased: v })}>
               <span className="ep-dot" aria-hidden /><span className="ep-radio-text">{t}<small>{s}</small></span>
@@ -276,41 +248,44 @@ export function Inherits({ will, update, next, back, today }: StepProps) {
           ))}
         </ul>
         <button type="button" className="ep-link" disabled={inh.gifts.length >= MAX_GIFTS}
-          onClick={() => (will.people.length ? setI({ gifts: [...inh.gifts, { id: newId(), item: "", personId: will.people[0].id }] }) : setAdding("gift"))}>
+          onClick={() => (will.people.length ? setI({ gifts: [...inh.gifts, { id: newId(), item: "", personId: "" }] }) : setAdding("gift"))}>
           <Plus aria-hidden />Add a gift
         </button>
+        {tried && errors.gifts && <p className="ep-err">{errors.gifts}</p>}
       </Sec>
+      <EditPeople will={will} update={update} charities />
       <PersonDialog open={!!adding} onOpenChange={(o) => !o && setAdding(null)} islamic={false} defaultRel="friend"
         onSave={(p) => update((w) => {
           const n = addPerson(w, p);
-          return adding === "share"
-            ? { ...n, inherits: { ...n.inherits, mode: "shares", shares: equalSplit([...n.inherits.shares.map((s) => s.personId), p.id]) } }
-            : { ...n, inherits: { ...n.inherits, gifts: [...n.inherits.gifts, { id: newId(), item: "", personId: p.id }] } };
+          if (adding === "gift") return { ...n, inherits: { ...n.inherits, gifts: [...n.inherits.gifts, { id: newId(), item: "", personId: p.id }] } };
+          const list = adding === "backup" ? "backup" : "shares";
+          return { ...n, inherits: { ...n.inherits, [list]: equalSplit([...n.inherits[list].map((s) => s.personId), p.id]) } };
         })} />
     </StepCard>
   );
 }
 
 // ── 5 Special instructions ────────────────────────────────────────────────
-export function Instructions({ will, update, next, back }: StepProps) {
+export function Instructions({ will, update, next, back, today }: StepProps) {
+  const { tried, errors, go } = useTry(will, "instructions", today, next);
   const ws = will.wishes;
   const set = (patch: Partial<Will["wishes"]>) => update((w) => ({ ...w, wishes: { ...w.wishes, ...patch } }));
   const funeral = will.willType === "islamic" ? FUNERAL_OPTIONS : Object.fromEntries(Object.entries(FUNERAL_OPTIONS).filter(([k]) => k !== "islamic_burial"));
   return (
-    <StepCard screen="instructions" title="Anything else?" lead="Your executor reads these wishes. They guide your executor, but aren’t always binding." onBack={back} onNext={next} nextLabel="Review my will">
+    <StepCard screen="instructions" title="Anything else?" lead="Your executor reads these wishes. They guide your executor, but aren’t always binding." onBack={back} onNext={go} nextLabel="Review my will">
       <Chips label="Funeral" value={ws.funeral} onChange={(v) => set({ funeral: v })} options={Object.entries(funeral).map(([value, label]) => ({ value, label }))} />
-      <TidyArea label="Funeral wishes (optional)" value={ws.funeralText} onChange={(v) => set({ funeralText: v })}
+      <TidyArea label="Funeral wishes (optional)" value={ws.funeralText} onChange={(v) => set({ funeralText: v })} error={errOf(tried, errors, "funeralText")}
         hint={will.willType === "islamic" ? "For example: wash and shroud me according to Islamic practice and bury me as soon as possible." : "For example: where you’d like to be buried, or music you’d like played."} />
       <Chips label="Organ donation" value={ws.organ} onChange={(v) => set({ organ: v })} options={Object.entries(ORGAN_OPTIONS).map(([value, label]) => ({ value: value as Will["wishes"]["organ"], label }))}
         hint="To be a donor, also register with the Australian Organ Donor Register and tell your family." />
-      <TidyArea label="Other wishes (optional)" value={ws.other} onChange={(v) => set({ other: v })} hint="For example: care of a pet, or where you keep important papers." />
+      <TidyArea label="Other wishes (optional)" value={ws.other} onChange={(v) => set({ other: v })} error={errOf(tried, errors, "other")} hint="For example: care of a pet, or where you keep important papers." />
       <Note icon={Users}>Don’t use this to change who inherits. Do that in the Who inherits step, so your will stays clear.</Note>
     </StepCard>
   );
 }
 
 /** Wishes text box with an optional "Tidy my wording" suggestion (one HelloMaal AI message). */
-function TidyArea({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+function TidyArea({ label, value, onChange, hint, error: problem }: { label: string; value: string; onChange: (v: string) => void; hint?: string; error?: string }) {
   const [busy, setBusy] = useState(false);
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -321,7 +296,7 @@ function TidyArea({ label, value, onChange, hint }: { label: string; value: stri
   };
   return (
     <div className="ep-stack" style={{ gap: 8 }}>
-      <AreaField label={label} value={value} onChange={(v) => { onChange(v); setSuggestion(null); }} max={TEXT_MAX} hint={hint} />
+      <AreaField label={label} value={value} onChange={(v) => { onChange(v); setSuggestion(null); }} max={TEXT_MAX} hint={hint} error={problem} />
       {value.trim().length >= 10 && !suggestion && (
         <button type="button" className="ep-link" style={{ alignSelf: "flex-start" }} onClick={tidy} disabled={busy}><Sparkles aria-hidden />{busy ? "Tidying…" : "Tidy my wording"}</button>
       )}

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, X } from "lucide-react";
 import { COMING_SOON, type ComingSoonFeature, type ComingSoonKey, type Faq, type Preview } from "./features";
-import { hasNotified, registerServiceInterest, rememberNotified } from "./interest";
+import { useWaitlist } from "@/components/maal/services/api";
 import "./coming-soon.css";
 
 /**
@@ -40,25 +40,22 @@ export function ComingSoonPage({ feature }: { feature: ComingSoonKey }) {
   );
 }
 
-type Interest = { state: "idle" | "sending" | "done"; notify: () => void };
+type Interest = { state: "loading" | "idle" | "sending" | "done"; notify: () => void };
 
+/** The waitlist is kept on the server per member, so it follows them between
+ * browsers and never shows someone else's answer. */
 function useInterest(f: ComingSoonFeature): Interest {
-  const [state, setState] = useState<Interest["state"]>("idle");
-  // Read after mount so the first render and storage-less browsers agree.
-  useEffect(() => { setState(hasNotified(f.key) ? "done" : "idle"); }, [f.key]);
-  const notify = useCallback(async () => {
+  const list = useWaitlist(f.key);
+  const state = list.joined === undefined ? "loading" : list.joined ? "done" : list.busy ? "sending" : "idle";
+  const notify = async () => {
     if (state !== "idle") return;
-    setState("sending");
     try {
-      await registerServiceInterest(f.key);
-      rememberNotified(f.key);
-      setState("done");
+      await list.join();
       toast.success(`Thanks. We'll let you know when ${f.title} is ready.`);
     } catch (e) {
-      setState("idle");
       toast.error(e instanceof Error ? e.message : "Couldn't save that. Please try again.");
     }
-  }, [f.key, f.title, state]);
+  };
   return { state, notify };
 }
 

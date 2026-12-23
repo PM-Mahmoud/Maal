@@ -11,6 +11,10 @@ import { supabase } from "@/integrations/api";
 
 export const SIGNED_OUT_URL = "/login?signed_out=1";
 
+// Once logged out the member is leaving, so a page's "unsaved changes" prompt must not hold them there.
+let loggedOut = false;
+export const hasLoggedOut = () => loggedOut;
+
 export function useLogout() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +28,7 @@ export function useLogout() {
       setError("We couldn't log you out. Check your connection and try again.");
       return;
     }
+    loggedOut = true;
     window.location.assign(SIGNED_OUT_URL);
   }
   return { logout, pending, error };
