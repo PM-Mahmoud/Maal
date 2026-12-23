@@ -37,14 +37,14 @@ export type SavedWill = {
 export const getWill = () => request<{ will: SavedWill | null }>("/api/v1/estate/will");
 export const saveWill = (data: Will) => request<{ will: SavedWill }>("/api/v1/estate/will", { method: "PUT", body: JSON.stringify({ data }) });
 export const createWill = () => request<{ will: SavedWill }>("/api/v1/estate/will/create", { method: "POST", body: "{}" });
-export const markSigned = (signedOn: string) => request<{ will: SavedWill }>("/api/v1/estate/will/signed", { method: "POST", body: JSON.stringify({ signedOn }) });
+export const markSigned = (signedOn: string, version: string | null) => request<{ will: SavedWill }>("/api/v1/estate/will/signed", { method: "POST", body: JSON.stringify({ signedOn, version }) });
 export const deleteWill = () => request<{ ok: true }>("/api/v1/estate/will", { method: "DELETE" });
 export const getAssets = () => request<{ assets: Asset[] }>("/api/v1/estate/assets");
 export const docUrl = (key: string, download = false) => `/api/v1/estate/documents/${encodeURIComponent(key)}.pdf${download ? "?download=1" : ""}`;
-export function uploadSigned(key: string, file: File) {
+export function uploadSigned(key: string, file: File, version: string | null) {
   const fd = new FormData();
   fd.append("file", file);
-  return request<{ will: SavedWill }>(`/api/v1/estate/documents/${encodeURIComponent(key)}/signed?on=${todayIso()}`, { method: "POST", body: fd });
+  return request<{ will: SavedWill }>(`/api/v1/estate/documents/${encodeURIComponent(key)}/signed?on=${todayIso()}&version=${encodeURIComponent(version || "")}`, { method: "POST", body: fd });
 }
 
 const localIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

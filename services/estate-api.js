@@ -17,7 +17,9 @@ const vaultDb = () => require('../db/vault');
 const pdf = () => require('../lib/estate-will-pdf');
 
 const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic'], ['image/heif', '.heic']]);
-const CREATED_AGAIN = 'You created your will again while this was happening. Sign the new version first.';
+const CREATED_AGAIN = 'You’ve created your will again since you opened this page. Reload it, then sign the new version.';
+/** Has the will been created again since the page was opened? `version` is the createdAt it showed. */
+const isOlder = (version, row) => !!version && new Date(row.created_doc_at).toISOString() !== String(version);
 /** iPhone photos arrive as image/heic, image/heif or with no type at all, depending on the browser. */
 const signedExtension = (f) => SIGNED_TYPES.get(f.mimetype)
   || (f.mimetype === 'application/octet-stream' && /\.hei[cf]$/i.test(f.originalname || '') ? '.heic' : null);
@@ -128,6 +130,7 @@ async function signedHandler(req, res) {
     if (!L.isoDate(on) || on > today()) return res.status(400).json({ error: 'Enter the date you signed.' });
     const current = await willsDb().getWill(userId);
     if (!current || current.status === 'draft') return res.status(404).json({ error: 'Create your will first.' });
+    if (isOlder(req.body?.version, current)) return res.status(409).json({ error: CREATED_AGAIN });
     // Perth's date, the earliest day it can have been for a member in Australia.
     const createdOn = new Date(current.created_doc_at).toLocaleDateString('en-CA', { timeZone: 'Australia/Perth' });
     if (on < createdOn) return res.status(400).json({ error: 'That’s before you created this will. Enter the date you signed this version.' });
@@ -225,6 +228,7 @@ const signedUploadHandlers = [
       const db = willsDb();
       const row = await db.getWill(userId);
       if (!row || row.status === 'draft') return res.status(404).json({ error: 'Create your will first.' });
+      if (isOlder(req.query.version, row)) return res.status(409).json({ error: CREATED_AGAIN });
       const data = createdFrom(L, row) || L.sanitiseWill({ ...row.data, willType: row.will_type });
       const doc = L.documentsFor(data).find((d) => d.key === key);
       if (!doc || !doc.sign) return res.status(404).json({ error: 'Document not found' });

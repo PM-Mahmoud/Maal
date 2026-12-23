@@ -51,8 +51,8 @@ export function EstateDashboard({ will, tab, onChange }: { will: SavedWill; tab:
       {tab === "people" && <PeopleTab {...shared} />}
       {tab === "documents" && <DocumentsTab {...shared} />}
 
-      <SignedDialog open={dialog === "signed"} onOpenChange={(o) => setDialog(o ? "signed" : null)} onDone={(w) => { onChange(w); setDialog(null); toast.success("Marked as signed. We’ll remind you to review it in a year."); }} />
-      <UploadDialog open={dialog === "upload"} onOpenChange={(o) => setDialog(o ? "upload" : null)} docs={will.documents.filter((d) => d.sign)} initial={uploadKey}
+      <SignedDialog version={will.createdAt} open={dialog === "signed"} onOpenChange={(o) => setDialog(o ? "signed" : null)} onDone={(w) => { onChange(w); setDialog(null); toast.success("Marked as signed. We’ll remind you to review it in a year."); }} />
+      <UploadDialog version={will.createdAt} open={dialog === "upload"} onOpenChange={(o) => setDialog(o ? "upload" : null)} docs={will.documents.filter((d) => d.sign)} initial={uploadKey}
         onDone={(w) => { onChange(w); setDialog(null); toast.success("Signed copy saved to your Vault."); }} />
       <DeleteDialog open={dialog === "delete"} onOpenChange={(o) => setDialog(o ? "delete" : null)} onDone={() => { onChange(null); setDialog(null); toast.success("Your will was deleted."); }} />
       <SuperDialog open={dialog === "super"} onOpenChange={(o) => setDialog(o ? "super" : null)} />
@@ -330,13 +330,13 @@ function DocumentsTab({ will, edit, openUpload, setDialog }: TabProps) {
   );
 }
 
-function SignedDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: (w: SavedWill) => void }) {
+function SignedDialog({ version, open, onOpenChange, onDone }: { version: string | null; open: boolean; onOpenChange: (o: boolean) => void; onDone: (w: SavedWill) => void }) {
   const [on, setOn] = useState(todayIso());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async () => {
     setBusy(true); setError("");
-    try { const r = await markSigned(on); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { const r = await markSigned(on, version); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <EpDialog open={open} onOpenChange={onOpenChange} icon={CircleCheck} title="Mark as signed"
@@ -349,7 +349,7 @@ function SignedDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenCha
   );
 }
 
-function UploadDialog({ open, onOpenChange, docs, initial, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; docs: WillDoc[]; initial: string; onDone: (w: SavedWill) => void }) {
+function UploadDialog({ version, open, onOpenChange, docs, initial, onDone }: { version: string | null; open: boolean; onOpenChange: (o: boolean) => void; docs: WillDoc[]; initial: string; onDone: (w: SavedWill) => void }) {
   const [key, setKey] = useState(initial);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -359,7 +359,7 @@ function UploadDialog({ open, onOpenChange, docs, initial, onDone }: { open: boo
   const submit = async () => {
     if (!file) { setError("Choose the file to upload."); return; }
     setBusy(true); setError("");
-    try { const r = await uploadSigned(key, file); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { const r = await uploadSigned(key, file, version); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <EpDialog open={open} onOpenChange={onOpenChange} icon={Upload} title="Upload signed copy"

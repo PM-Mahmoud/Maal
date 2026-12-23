@@ -108,7 +108,10 @@ test('mark as signed rejects dates that can’t be right', async (t) => {
   assert.equal(r.code, 400, 'before the will was created');
   assert.match(r.body.error, /before you created this will/);
   r = res();
-  await api.signedHandler(req({ signedOn: '2026-12-16' }), r);
+  await api.signedHandler(req({ signedOn: '2026-12-16', version: '2026-12-10T00:00:00.000Z' }), r);
+  assert.equal(r.code, 409, 'a page still showing the earlier version');
+  r = res();
+  await api.signedHandler(req({ signedOn: '2026-12-16', version: '2026-12-15T00:00:00.000Z' }), r);
   assert.equal(r.body.will.status, 'signed');
   assert.equal(r.body.will.documents[0].status, 'signed');
   assert.equal(r.body.will.nextReview, '2027-12-16');

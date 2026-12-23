@@ -356,7 +356,7 @@ export function screenErrors(w, screen, today) {
     if (needsPowers(w) && !personById(w, w.executors.enduringGuardian)) e.enduringGuardian = "Choose your enduring guardian.";
     for (const [role, pid] of Object.entries(w.executors)) {
       const p = personById(w, pid);
-      const problem = e[role] ? "" : nameProblem([p]) || textProblem(p?.email);
+      const problem = e[role] ? "" : nameProblem([p]) || (p && pdfText(p.email) !== p.email ? `${fullName(p)}’s email has letters your documents can’t print. Edit it to continue.` : "");
       if (problem) e[role] = problem;
     }
   }

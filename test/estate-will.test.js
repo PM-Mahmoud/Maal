@@ -261,7 +261,9 @@ test('an emoji-only gift and an email that can’t print are asked about', async
   s.inherits = { mode: 'shares', shares: [{ personId: 'p1', bps: 10000 }], gifts: [{ id: 'g1', item: '🎸', personId: 'p5' }] };
   s.people[0].email = 'имя@example.com';
   assert.ok(screenErrors(sanitiseWill(s), 'inherits', TODAY).gifts);
-  assert.match(screenErrors(sanitiseWill(s), 'executors', TODAY).attorney, /English letters/);
+  assert.match(screenErrors(sanitiseWill(s), 'executors', TODAY).attorney, /email has letters/);
+  s.people[0].email = 'jo😀@example.com';
+  assert.ok(screenErrors(sanitiseWill(s), 'executors', TODAY).attorney, 'a dropped emoji would print another address');
 });
 
 test('bookkeeping alone doesn’t count as changed answers', async () => {
