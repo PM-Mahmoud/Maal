@@ -92,6 +92,13 @@ function fakeStorage({ failKeys = [] } = {}) {
     assert.strictEqual(r.deleted, true);
   });
 
+  await test('a customer Stripe no longer has does not block the deletion', async () => {
+    const stripe = fakeStripe([]);
+    stripe.checkout.sessions.list = async () => { throw Object.assign(new Error('No such customer'), { code: 'resource_missing', param: 'customer' }); };
+    const r = await deleteAccount(7, { pool: fakePool({ customerId: 'cus_1' }), stripe, storage: null, log: quietLog });
+    assert.strictEqual(r.deleted, true);
+  });
+
   await test('a Stripe failure aborts the deletion — nothing is deleted', async () => {
     const pool = fakePool({ customerId: 'cus_123' });
     const stripe = fakeStripe([{ id: 'sub_active', status: 'active' }], { failOn: 'sub_active' });

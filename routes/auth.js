@@ -70,7 +70,9 @@ const LOGIN_ERRORS = {
 // Where to go after signing in: ?next= (or the legacy ?redirect=), carried
 // through the forms as a hidden field. Only same-site paths survive.
 function requestedNext(req) {
-  const raw = (req.body && req.body.next) || req.query.next || req.query.redirect;
+  // The Google link screen has no ?next= of its own; routes/oauth.js kept it.
+  const link = req.body && req.body.from === 'google-link' && req.session.pendingGoogleLink;
+  const raw = (link && link.next) || (req.body && req.body.next) || req.query.next || req.query.redirect;
   const safe = safeRedirectPath(raw, '');
   return safe || '';
 }
@@ -423,6 +425,8 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     const resendingSignupCode = req.session.otpPurpose === 'signup' &&
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
+    // The same browser finishing that signup with a log-in code instead.
+    const finishingSignup = resendingLoginCode && !!user && !user.email_verified && !!signupBindingHash(req.session, email);
     // HEL-230: a 2FA account only gets a code after its password step.
     const twoFactorBlocked = user && user.two_factor_enabled && !hasCurrentPasswordStep(req.session, user);
     // This browser passed the password step for this account, but that step has
@@ -444,7 +448,7 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
       if (user.two_factor_enabled && Number.isFinite(req.session.twoFactorApprovedAt)) {
         expiresAt = Math.min(expiresAt, req.session.twoFactorApprovedAt + OTP_TTL);
       }
-      await setOtp(user.id, otp, new Date(expiresAt), { keepPending: resendingSignupCode, resend: true, purpose: 'verify' });
+      await setOtp(user.id, otp, new Date(expiresAt), { keepPending: resendingSignupCode || finishingSignup, resend: true, purpose: 'verify' });
       // HEL-235: resending must not clear failed guesses, or a stranger could
       // reset the lock by requesting new codes. Only a correct code clears them.
       await sendOtpEmail(email, user.name, otp, resendingLoginCode ? 'login' : 'verify');

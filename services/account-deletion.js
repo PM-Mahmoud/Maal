@@ -25,7 +25,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const { listLiveSubscriptions, CANCELLABLE } = require('./stripe-subscriptions');
-const { closeOpenSessions } = require('./membership-checkout');
+const { closeOpenSessions, isMissingCustomer } = require('./membership-checkout');
 
 async function defaultDeps() {
   const pool = require('../db/pool');
@@ -76,10 +76,14 @@ async function deleteAccount(userId, deps) {
         subscriptionsCancelled += 1;
       }
     } catch (e) {
-      log.error('[account-deletion] Stripe cancellation failed; account NOT deleted:', safeError(e));
-      const err = new Error('Could not cancel the subscription');
-      err.code = 'billing_cancel_failed';
-      throw err;
+      // A customer Stripe doesn't have can't be charged, so nothing is left to
+      // cancel. Every other error still refuses the deletion.
+      if (!isMissingCustomer(e)) {
+        log.error('[account-deletion] Stripe cancellation failed; account NOT deleted:', safeError(e));
+        const err = new Error('Could not cancel the subscription');
+        err.code = 'billing_cancel_failed';
+        throw err;
+      }
     }
   }
 

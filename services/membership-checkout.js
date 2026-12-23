@@ -96,6 +96,7 @@ async function openForCustomer(stripe, customer, { buildParams, idempotencyKey }
   return { url: session.url };
 }
 
+/** Stripe has no such customer: deleted there, or saved under other keys. */
 const isMissingCustomer = (err) => !!err && err.code === 'resource_missing'
   && (err.param === 'customer' || /no such customer/i.test(String(err.message)));
 
@@ -115,4 +116,4 @@ async function openCheckout(stripe, { userId, email, buildParams, idempotencyKey
   }
 }
 
-module.exports = { openCheckout, closeOpenSessions };
+module.exports = { openCheckout, closeOpenSessions, isMissingCustomer };

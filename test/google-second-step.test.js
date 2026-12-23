@@ -137,6 +137,15 @@ test('a waiting Google link is finished after the code, not before', async () =>
   assert.equal(session.userId, unlinked.id);
 });
 
+test('after linking, the member lands on the page they first asked for', async (t) => {
+  mockGoogle(t, 'g-new', noPassword.email);
+  const session = newSession({ oauthNext: '/app/goals' });
+  assert.equal((await google(session)).location, '/auth/google/link-required');
+  const done = await call(handler(auth, 'post', '/login'), session, { body: { from: 'google-link', password: 'right-password' } });
+  assert.equal(done.location, '/app/goals');
+  assert.deepEqual(linked, [[noPassword.id, 'g-new', 0]]);
+});
+
 test('a waiting link for another address is never attached', async () => {
   const session = newSession({ pendingGoogleLink: { ...pendingGoogleLink, email: 'someone-else@example.invalid' } });
   await call(handler(auth, 'post', '/login'), session, { body: { email: unlinked.email, password: 'right-password' } });
@@ -172,4 +181,6 @@ test('in the browser that signed up, the chosen password is kept', async () => {
   const session = newSession({ signupBinding: { email: unverified.email, value: 'fixture-binding' } });
   await call(handler(auth, 'post', '/login/email-code'), session, { body: { email: unverified.email } });
   assert.equal(codes[0].keepPending, true);
+  await call(handler(auth, 'post', '/resend-otp'), session, { body: { email: unverified.email } });
+  assert.equal(codes[1].keepPending, true, 'and still is when the code is sent again');
 });

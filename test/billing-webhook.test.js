@@ -102,7 +102,7 @@ function fakeStripe() {
         if (!s) { const e = new Error('No such subscription'); e.statusCode = 404; throw e; }
         return s;
       },
-      list: async ({ customer, status }) => ({
+      list: async ({ customer, status }) => (customer === 'cus_gone' ? Promise.reject(new Error('No such customer')) : {
         data: [...subscriptions.values()].filter(s => s.customer === customer && (!status || status === 'all' || s.status === status)),
       }),
       update: async (id, params) => { subscriptionUpdates.push([id, params]); return subscriptions.get(id); },
@@ -386,6 +386,14 @@ async function test(name, fn) {
     assert.strictEqual(r.location, '/app/settings/membership?billing=already');
     assert.deepStrictEqual(checkoutCreates, []);
     assert.strictEqual(users.get(33).plan, 'member', 'and gets the plan they paid for');
+  });
+
+  await test('Settings still opens for an unpaid member when Stripe can’t find their customer', async () => {
+    users.set(35, { plan: 'free', stripe_customer_id: 'cus_gone' });
+    const r = await request(makeApp({ userId: 35 }), 'GET', '/billing/membership');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.paid, false);
+    assert.strictEqual(r.json.endedOn, null);
   });
 
   console.log('\nbilling switch: monthly and yearly');

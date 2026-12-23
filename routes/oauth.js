@@ -131,6 +131,7 @@ router.get('/auth/google/callback', async (req, res) => {
           googleId: profile.sub,
           email: profile.email,
           name: profile.displayName || profile.name,
+          next: oauthNext || null,
         };
         await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
         return res.redirect('/auth/google/link-required');

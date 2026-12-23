@@ -766,7 +766,9 @@ router.get('/membership', requireAuth, async (req, res) => {
     if (!membership.isPaidPlan(plan)) {
       // Opening Checkout saves a customer, so only a past subscription means
       // there is billing to manage and a membership that ended.
-      const { data } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 });
+      // Without an answer from Stripe the page still opens, so they can join.
+      const { data } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 })
+        .catch((err) => { console.error('[billing] past membership lookup failed:', safeError(err)); return { data: [] }; });
       return res.json(membershipSummary({ plan, hasCustomer: data.length > 0, past: data }));
     }
     const live = await listLiveSubscriptions(stripe, customerId);
