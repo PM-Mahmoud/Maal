@@ -150,10 +150,14 @@ const assert = require('assert');
 
   t('average expenses use full months only', () => {
     const rows = [{ key: '2026-08', expenses: 0 }, { key: '2026-09', expenses: 900 }, { key: '2026-10', expenses: 4000 }, { key: '2026-11', expenses: 4200 }, { key: '2026-12', expenses: 1500 }];
-    assert.strictEqual(m.averageFullMonths(rows, '2026-09-21', '2026-12'), 4100);
-    assert.strictEqual(m.averageFullMonths(rows, '2026-09-03', '2026-12'), 3033);
-    assert.strictEqual(m.averageFullMonths(rows.slice(4), '2026-12-05', '2026-12'), 1500); // nothing full yet
-    assert.strictEqual(m.averageFullMonths(rows, null), 0);
+    assert.strictEqual(m.averageFullMonths(rows, '2026-09-21', '2026-12-10', '2026-12'), 4100);
+    assert.strictEqual(m.averageFullMonths(rows, '2026-09-03', '2026-12-10', '2026-12'), 3033);
+    assert.strictEqual(m.averageFullMonths(rows.slice(4), '2026-12-05', '2026-12-10', '2026-12'), 1500); // nothing full yet
+    assert.strictEqual(m.averageFullMonths(rows, null, null), 0);
+    // Imports that stopped: the empty months since then don't pull it down.
+    const old = [900, 5000, 5000, 5000, 1000, 0, 0].map((expenses, i) => ({ key: `2026-0${i + 1}`, expenses }));
+    assert.strictEqual(m.averageFullMonths(old, '2026-01-20', '2026-05-09', '2026-12'), 5000);
+    assert.strictEqual(m.averageFullMonths(old, '2026-01-20', '2026-04-30', '2026-12'), 5000);
   });
 
   console.log(`goals-plan: ${passed} passed`);

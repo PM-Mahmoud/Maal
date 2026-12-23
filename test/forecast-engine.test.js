@@ -506,3 +506,32 @@ test('future dollars: the summary and the what-if impacts use them too', () => {
   const f = (1 + ctx.forecast.assumptions.inflation) ** 60;
   future.suggestions.forEach((s, i) => assert.equal(s.impact, Math.round(today.suggestions[i].impact * f)));
 });
+
+const oneDebt = (kind, balance, rate, minMonthly) => engine.project(base({
+  age: 40, balances: { cash: 50000, super: 200000, [kind]: balance },
+  debts: [{ key: 'd', kind, balance, rate, minMonthly }],
+  settings: { ...base().settings, monthlyExpenses: 7000, retirementAge: 67, lifestyle: 'same' },
+}), PLAIN);
+
+test('a debt cheaper than the assumed rate never takes spending below the expenses entered', () => {
+  for (const d of [['loans', 100000, 0.065, 900], ['mortgage', 500000, 0.05, 2450], ['mortgage', 500000, 0.05, null], ['loans', 100000, 0.065, null]]) {
+    const spend = oneDebt(...d).rows[1].cashflow.expenses;
+    // Repayments are fixed in dollars, so inflation trims them slightly in today's dollars.
+    assert.ok(spend > 82900 && spend <= 84000, `${d}: ${spend}`);
+  }
+  // Once the loan is cleared, only its recorded repayment leaves.
+  assert.equal(oneDebt('loans', 100000, 0.065, 900).rows[20].cashflow.expenses, 73200);
+});
+
+test('retiring on the same as today does not bring back cleared repayments', () => {
+  const p = oneDebt('mortgage', 300000, 0.06, 3300);
+  assert.equal(p.rows.find((r) => r.age === 68).cashflow.expenses, 44400);
+  assert.equal(p.summary.retirementSpendMonthly, 3700);
+  assert.match(p.milestones.find((m) => m.key === 'retirement').detail, /\$3,700 a month/);
+});
+
+test('employee shares already sold do not count again', () => {
+  const sale = (saleDate) => ({ id: 'q', type: 'equity', grants: [{ type: 'rsu', number: 1000, grantDate: '2020-01-01', vesting: 'all' }], saleDate, sharesToSell: 500, salePrice: 10 });
+  const plain = engine.project(base(), PLAIN);
+  for (const day of ['2024-05-01', '2026-11-29']) assert.deepEqual(engine.project(base({ events: [sale(day)] }), PLAIN).rows, plain.rows);
+});

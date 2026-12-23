@@ -94,8 +94,8 @@ sources and `needsHumanReview: true`.
   balance cap indexation and the CGT reform are not modelled.
 - Existing loan repayments are assumed to already sit inside monthly expenses. Each debt runs down at
   the member's own rate and minimum (assumed ones when missing) and its repayment leaves expenses
-  once it is cleared; repayments still owed in retirement are added to the chosen lifestyle, unless
-  that is "same as today".
+  once it is cleared, in retirement too ("same as today" means today's living costs plus whatever is
+  still owed). Year 1 is never below the expenses entered.
 - A shortfall shows as negative cash without a cost; surpluses and investments repay it first, and a
   purchase the member can't cover adds a warning.
 - Events dated this year count in the first forecast year.

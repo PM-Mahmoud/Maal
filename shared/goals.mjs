@@ -210,16 +210,19 @@ export function isPastDue(goal, today = new Date()) {
 
 /**
  * Average monthly expenses over full months only. `rows` are monthly totals
- * [{ key: "YYYY-MM", expenses }]; `firstDay` is the member's first transaction
- * ("YYYY-MM-DD"). Months before it hold no data, its own month is left out when
- * the records start after the first week, and so is `currentKey` (still
- * running). With no full month yet, it averages what there is.
+ * [{ key: "YYYY-MM", expenses }]; `firstDay` and `lastDay` are the member's first
+ * and last transactions ("YYYY-MM-DD"). Months outside them hold no data (an
+ * import that stopped in June says nothing about July). The first month is left
+ * out when the records start after its first week, the last when they stop
+ * before its last week or so, and so is `currentKey` (still running). With no
+ * full month yet, it averages what there is.
  */
-export function averageFullMonths(rows, firstDay, currentKey = null) {
-  if (!firstDay) return 0;
-  const from = String(firstDay).slice(0, 7);
-  const data = (Array.isArray(rows) ? rows : []).filter((r) => r.key >= from);
-  const full = data.filter((r) => r.key !== currentKey && (r.key !== from || Number(String(firstDay).slice(8, 10)) <= 7));
+export function averageFullMonths(rows, firstDay, lastDay, currentKey = null) {
+  if (!firstDay || !lastDay) return 0;
+  const from = String(firstDay).slice(0, 7), to = String(lastDay).slice(0, 7);
+  const day = (iso) => Number(String(iso).slice(8, 10));
+  const data = (Array.isArray(rows) ? rows : []).filter((r) => r.key >= from && r.key <= to);
+  const full = data.filter((r) => r.key !== currentKey && (r.key !== from || day(firstDay) <= 7) && (r.key !== to || day(lastDay) >= 22));
   const use = full.length ? full : data;
   return use.length ? Math.round(use.reduce((a, r) => a + num(r.expenses), 0) / use.length) : 0;
 }

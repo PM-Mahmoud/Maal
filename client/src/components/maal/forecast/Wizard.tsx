@@ -283,7 +283,7 @@ function Income({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<
 type Month = { key: string; expenses: number };
 
 function useMonthlyExpenses(asOf: string) {
-  const [state, setState] = useState<{ months: Month[]; firstDay: string | null; loading: boolean }>({ months: [], firstDay: null, loading: true });
+  const [state, setState] = useState<{ months: Month[]; firstDay: string | null; lastDay: string | null; loading: boolean }>({ months: [], firstDay: null, lastDay: null, loading: true });
   useEffect(() => {
     const end = new Date(`${asOf}T00:00:00Z`);
     const startD = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
@@ -292,10 +292,10 @@ function useMonthlyExpenses(asOf: string) {
     Promise.all([getReportTransactions(from, asOf), getSpendingSettings().catch(() => null)])
       .then(([{ transactions }, settings]) => {
         const rows = cashFlowByPeriod(effectiveTransactions(transactions), from, asOf, "month", settings?.excluded_groups) as Month[];
-        const firstDay = transactions.map(txnDay).filter((d): d is string => !!d).sort()[0] ?? null;
-        if (live) setState({ months: rows.map((r) => ({ key: r.key, expenses: r.expenses })), firstDay, loading: false });
+        const days = transactions.map(txnDay).filter((d): d is string => !!d).sort();
+        if (live) setState({ months: rows.map((r) => ({ key: r.key, expenses: r.expenses })), firstDay: days[0] ?? null, lastDay: days.at(-1) ?? null, loading: false });
       })
-      .catch(() => { if (live) setState({ months: [], firstDay: null, loading: false }); });
+      .catch(() => { if (live) setState({ months: [], firstDay: null, lastDay: null, loading: false }); });
     return () => { live = false; };
   }, [asOf]);
   return state;
@@ -304,10 +304,10 @@ function useMonthlyExpenses(asOf: string) {
 function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<ForecastSettings>) => void; onNext: () => void }) {
   const asOf = new Date().toISOString().slice(0, 10);
   const privacy = usePrivacy();
-  const { months, firstDay, loading } = useMonthlyExpenses(asOf);
+  const { months, firstDay, lastDay, loading } = useMonthlyExpenses(asOf);
   const withData = months.filter((m) => m.expenses > 0);
   const total = withData.reduce((a, m) => a + m.expenses, 0);
-  const avg = averageFullMonths(months.map((m) => ({ ...m, key: m.key.slice(0, 7) })), firstDay, asOf.slice(0, 7));
+  const avg = averageFullMonths(months.map((m) => ({ ...m, key: m.key.slice(0, 7) })), firstDay, lastDay, asOf.slice(0, 7));
   const max = Math.max(1, ...months.map((m) => m.expenses));
   useEffect(() => { if (!s.monthlyExpenses && avg) patch({ monthlyExpenses: avg }); }, [avg]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString("en-AU", { month: "short" });

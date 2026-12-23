@@ -65,6 +65,8 @@ export function cleanEvent(e: ForecastEvent): ForecastEvent {
 }
 
 const pos = (v: unknown) => Number(v) > 0;
+/** The member's own date, YYYY-MM-DD. */
+const today = () => new Date().toLocaleDateString("en-CA");
 
 export function validateEvent(e: ForecastEvent, thisYear: number): Record<string, string> {
   const err: Record<string, string> = {};
@@ -85,7 +87,7 @@ export function validateEvent(e: ForecastEvent, thisYear: number): Record<string
     case "equity":
       if (!String(e.company || "").trim()) err.company = "Enter the company name.";
       (e.grants ?? []).forEach((g, i) => { if (!pos(g.number)) err[`grants.${i}.number`] = "Enter how many were granted."; if (!g.grantDate) err[`grants.${i}.grantDate`] = "Enter the grant date."; });
-      if (!e.saleDate) err.saleDate = "Enter the sale date."; else if (Number(String(e.saleDate).slice(0, 4)) < thisYear) err.saleDate = "Choose a date from this year on.";
+      if (!e.saleDate) err.saleDate = "Enter the sale date."; else if (String(e.saleDate) < today()) err.saleDate = "Choose a date from today on. A sale you’ve already made is in your balances.";
       need("sharesToSell", "Enter how many shares to sell."); need("salePrice", "Enter an expected price.");
       if ((e.grants ?? []).some((g) => g.type === "options")) need("exercisePrice", "Enter the exercise price.");
       break;

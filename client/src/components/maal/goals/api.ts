@@ -137,8 +137,8 @@ export function useGoalsData() {
     const amount = overall ? Number(overall.monthly_amount) : 0;
     const prev = shiftMonth(today.getFullYear(), today.getMonth(), 1);
     const rows = monthlyCashFlow(spending.transactions, prev.year, prev.month, 3, spending.settings?.excluded_groups);
-    const firstDay = spending.transactions.reduce<string | null>((min, t) => { const d = txnDay(t); return d && (!min || d < min) ? d : min; }, null);
-    const expenses = averageFullMonths(rows, firstDay);
+    const days = spending.transactions.map(txnDay).filter((d): d is string => !!d).sort();
+    const expenses = averageFullMonths(rows, days[0] ?? null, days.at(-1) ?? null);
     return {
       set: !!overall,
       savings: overall ? savingsTarget(income, amount).savings : 0,

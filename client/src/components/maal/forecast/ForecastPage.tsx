@@ -157,12 +157,17 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
   useEffect(() => { if (draft && saved && changes.length === 0) setDraft(null); }, [changes.length, draft, saved]);
 
   // Leaving the page, or this scenario, with unsaved changes asks first.
-  // `leaving` lets through moves that already dealt with the draft.
+  // `leaving` lets through moves that already dealt with the draft. Moving to
+  // the scenario already on screen isn't leaving.
   const leaving = useRef(false);
   const unsaved = useRef(false);
   unsaved.current = changes.length > 0;
   const blocker = useBlocker({
-    shouldBlockFn: () => unsaved.current && !leaving.current,
+    shouldBlockFn: ({ current, next }) => {
+      const from = (current.search as { scenario?: number }).scenario, to = (next.search as { scenario?: number }).scenario;
+      const same = next.pathname === current.pathname && (to == null ? from == null : String(to) === scenario.id);
+      return unsaved.current && !leaving.current && !same;
+    },
     enableBeforeUnload: () => unsaved.current && !leaving.current,
     withResolver: true,
   });
@@ -380,8 +385,8 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
       <ReviewChangesDialog open={reviewOpen} onOpenChange={setReviewOpen} changes={changes} scenarioName={saved.scenario.name} saving={saving}
         onDiscard={() => { setDraft(null); setReviewOpen(false); toast.message("Changes discarded"); }} onSave={saveDraft} />
       <UnsavedDialog open={blocker.status === "blocked"} scenarioName={saved.scenario.name} saving={saving} onKeep={() => blocker.reset?.()}
-        onDiscard={() => { leaving.current = true; blocker.proceed?.(); }}
-        onSave={async () => { if (await saveDraft()) { leaving.current = true; blocker.proceed?.(); } else blocker.reset?.(); }} />
+        onDiscard={() => { setDraft(null); blocker.proceed?.(); }}
+        onSave={async () => { if (await saveDraft()) blocker.proceed?.(); else blocker.reset?.(); }} />
       {editing && (
         <EditScenarioDialog open onOpenChange={(o) => { if (!o) setEditing(null); }} scenario={editing} canDelete={data.scenarios.length > 1}
           onSave={(p) => saveScenario(editing, p)} onDelete={() => removeScenario(editing)} />
