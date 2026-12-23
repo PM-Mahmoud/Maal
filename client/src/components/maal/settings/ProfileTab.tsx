@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useBlocker } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { hasLoggedOut } from "@/components/maal/app/Logout";
 import {
   ApiError, AU_STATES, COLOURS, auToIso, formatAddress, getSettingsProfile, isoToAu, maskAuDate, patchSettingsProfile,
   PROFILE_UPDATED_EVENT, type AuAddress, type Partner, type ProfilePatch, type SettingsProfile,
@@ -74,7 +75,7 @@ export function ProfileTab() {
   const patch = useMemo(() => (form && base ? buildPatch(form, base) : {}), [form, base]);
   const dirty = Object.keys(patch).length > 0;
   // Leaving with unsaved changes asks first, in the app and when closing the tab.
-  const leaving = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: () => dirty, withResolver: true });
+  const leaving = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: () => dirty && !hasLoggedOut(), withResolver: true });
 
   const clearErr = (...keys: string[]) => setErrors((e) => {
     const next = { ...e };

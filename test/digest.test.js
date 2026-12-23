@@ -71,6 +71,14 @@ test('netWorthDaysAgo picks the closest snapshot to the target window', () => {
   assert.strictEqual(netWorthDaysAgo([], 7), null);
 });
 
+test('a few days of history is not a week: no weekly change is claimed', () => {
+  for (const days of [[0], [1, 0], [4, 0]]) {
+    const m = buildDigestModel({ snap, maal, snapshots: days.map((d) => ({ snap_date: day(d), net_worth: 200000 })), profile: {} });
+    assert.strictEqual(m.weekChangeAbs, null, `${days[0]} days`);
+  }
+  assert.strictEqual(netWorthDaysAgo([{ snap_date: day(5), net_worth: 1 }, { snap_date: day(0), net_worth: 2 }], 7), 1);
+});
+
 test('degrades to 0 on missing snap fields, never NaN', () => {
   const m = buildDigestModel({});
   assert.strictEqual(m.netWorth, 0);
