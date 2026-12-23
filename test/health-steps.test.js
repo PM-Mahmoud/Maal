@@ -46,7 +46,7 @@ test('ranking keeps its disclosed formula', () => {
 
 test('someone without their own income sees household wording, and isn’t asked for it twice', () => {
   const home = { annual_income: 0, property_value: 700000, property_mortgage_balance: 500000 };
-  const od = (fp) => ({ onboarding_data: { employment_status: 'not_working', financial_profile: { partner_annual_income: 80000, ...fp } } });
+  const od = (fp) => ({ onboarding_data: { employment_status: 'not_working', partner: { name: 'Sam' }, financial_profile: { partner_annual_income: 80000, ...fp } } });
   const step = buildSteps(alex({ profile: { ...home, ...od({ credit_card: false, bnpl: false, car_loan: false }) } })).steps.find((s) => s.key === 'debt-load');
   assert.match(step.description, /your household’s income/);
   assert.deepEqual(step.rows.find((r) => r.label === 'Household income').value, 80000);
@@ -144,7 +144,7 @@ test('over the cap shows a warning step instead, with no lift claim', () => {
 test('HECS-HELP step estimates the compulsory repayment from the constants', () => {
   const ctx = alex();
   const s = buildSteps(ctx).steps.find((x) => x.key === 'hecs-plan');
-  const expected = computeHecsRepayment(95000, 18200, TODAY).annualRepayment;
+  const expected = computeHecsRepayment(95000 - 1000, 18200, TODAY).annualRepayment;
   assert.equal(s.rows.find((r) => r.label === 'Estimated yearly repayment').value, expected);
   assert.equal(s.due, '2027-06-01');
   assert.ok(!keys(buildSteps(alex({ profile: { hecs_balance: 0 } }))).includes('hecs-plan'));
@@ -210,7 +210,7 @@ test('debt steps promise only what reaching their target adds', () => {
     return alex({ profile: { total_debt: debts.reduce((a, d) => a + d.balance, 0), score_detail: detail } });
   };
   const liftOf = (ctx, key) => buildSteps(ctx).steps.find((s) => s.key === key).lift;
-  // $32,000 on the car and $3,821 of HECS-HELP are 37.7% of $95,000. The target
+  // $32,000 on the car and $3,671 of HECS-HELP are 37.7% of $95,000. The target
   // is 30% ($28,500), and HECS-HELP stays, so the car has to come down to $24,679.
   const car = withDebts([{ kind: 'car', balance: 32000, min_payment: 32000 / 12 }]);
   const paid = withDebts([{ kind: 'car', balance: 24679, min_payment: 24679 / 12 }]);
@@ -224,7 +224,7 @@ test('the HECS-HELP repayment shows whether or not the debt part can be measured
   const row = (over) => buildParts(alex(over)).find((p) => p.key === 'debt').inputs.find((i) => i.key === 'hecs_repayments');
   const unanswered = { onboarding_data: { employment_status: 'full_time' }, hecs_balance: 200000 };
   assert.equal(buildParts(alex({ profile: { ...unanswered, annual_income: 120000 } })).find((p) => p.key === 'debt').score, null);
-  assert.equal(row({ profile: { ...unanswered, annual_income: 120000 } }).value, 7571);
+  assert.equal(row({ profile: { ...unanswered, annual_income: 120000 } }).value, 7421);
   assert.equal(row({ profile: { ...unanswered, annual_income: 60000 } }).text, 'None');
   // No income given: unknown, not "None".
   assert.equal(row({ profile: { ...unanswered, annual_income: 0 } }).text, null);
@@ -235,6 +235,27 @@ test('no points are promised while the two-week limit holds the score', () => {
   assert.equal(ctx.score.capped, true);
   assert.equal(partLift(ctx.score, 'super'), null);
   assert.ok(partLift(ctx.score, 'savings') > 0);
+});
+
+test('super cap steps close once the cap is used, not passed, or no longer matters', () => {
+  const of = (sacrifice, profile = {}) => buildSteps(alex({ fp: { salary_sacrifice: sacrifice }, profile }));
+  const cap = getConstants(TODAY).super.concessionalCap;
+  const room = cap - 11400; // 12% of $95,000 comes from the employer
+  const state = (r, key) => (keys(r).includes(key) ? 'open' : r.resolved.includes(`step:${key}`) ? 'done' : r.cleared.includes(`step:${key}`) ? 'cleared' : 'left');
+  assert.deepEqual([state(of(0), 'super-cap'), state(of(0), 'super-over-cap')], ['open', 'done']);
+  assert.deepEqual([state(of(room - 500), 'super-cap'), state(of(room - 500), 'super-over-cap')], ['done', 'done']);
+  assert.deepEqual([state(of(room + 5000), 'super-cap'), state(of(room + 5000), 'super-over-cap')], ['cleared', 'open']);
+  assert.deepEqual([state(of(0, { age: 76 }), 'super-cap'), state(of(0, { age: 76 }), 'super-over-cap')], ['cleared', 'cleared']);
+  // An income that has gone missing says nothing either way.
+  assert.equal(state(of(0, { annual_income: 0 }), 'super-cap'), 'left');
+});
+
+test('the HECS-HELP step is done when the account reaches $0, and only cleared when it is hidden', () => {
+  const { accountDetail } = require('../lib/score-inputs');
+  const of = (account) => buildSteps(alex({ profile: { hecs_balance: 0, score_detail: accountDetail({ debts: [{ kind: 'hecs', ...account }] }) } }));
+  assert.ok(of({ balance: 0 }).resolved.includes('step:hecs-plan'));
+  const hidden = of({ balance: 18200, include_in_net_worth: false });
+  assert.ok(hidden.cleared.includes('step:hecs-plan') && !hidden.resolved.includes('step:hecs-plan'));
 });
 
 test('steps that stop applying are cleared, not left open or marked done', () => {
