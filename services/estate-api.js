@@ -16,7 +16,10 @@ const assetsDb = () => require('../db/assets');
 const vaultDb = () => require('../db/vault');
 const pdf = () => require('../lib/estate-will-pdf');
 
-const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic']]);
+const SIGNED_TYPES = new Map([['application/pdf', '.pdf'], ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/heic', '.heic'], ['image/heif', '.heic']]);
+/** iPhone photos arrive as image/heic, image/heif or with no type at all, depending on the browser. */
+const signedExtension = (f) => SIGNED_TYPES.get(f.mimetype)
+  || (f.mimetype === 'application/octet-stream' && /\.hei[cf]$/i.test(f.originalname || '') ? '.heic' : null);
 // The page sends one part, "file", and nothing else. Refuse any other field
 // or part so a crafted request cannot make the parser buffer extra data.
 const upload = multer({
@@ -47,24 +50,33 @@ function fail(res, label, e) {
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 }
 
-/** Row → what the page reads. */
+/** The answers the member's documents were created from, or null when they weren't saved (see the migration). */
+const createdFrom = (L, row) => (row.created_data ? L.sanitiseWill(row.created_data) : null);
+
+/** Row → what the page reads. `data` is the latest answers; `created` is the version in the documents. */
 async function present(row) {
   if (!row) return null;
   const L = await willLib();
   const data = L.sanitiseWill({ ...(row.data || {}), willType: row.will_type });
+  const created = row.status === 'draft' ? null : createdFrom(L, row);
   const copies = row.signed_copies || {};
+  // A scan the member has since deleted from the Vault isn't kept there any more.
+  const ids = Object.values(copies).map((c) => String(c.vaultFileId));
+  const kept = ids.length ? await vaultDb().existingIds(row.user_id, ids) : new Set();
+  const signed = (d) => (d.key === 'will' ? row.status === 'signed' : !!copies[d.key]);
   return {
     status: row.status,
     willType: row.will_type,
     data,
+    created,
     createdAt: row.created_doc_at,
     changedSinceCreated: !!row.changed_since_created,
     signedOn: row.signed_on || null,
     nextReview: row.next_review || null,
     updatedAt: row.updated_at,
-    documents: row.status === 'draft' ? [] : L.documentsFor(data).map((d) => ({
-      ...d, status: copies[d.key] ? 'signed' : d.sign ? (row.status === 'signed' && d.key === 'will' ? 'signed' : 'to_sign') : 'ready',
-      signedCopy: copies[d.key] ? { uploadedAt: copies[d.key].uploadedAt, vaultFileId: String(copies[d.key].vaultFileId) } : null,
+    documents: row.status === 'draft' ? [] : L.documentsFor(created || data).map((d) => ({
+      ...d, status: !d.sign ? 'ready' : signed(d) ? 'signed' : 'to_sign',
+      signedCopy: copies[d.key] && kept.has(String(copies[d.key].vaultFileId)) ? { uploadedAt: copies[d.key].uploadedAt, vaultFileId: String(copies[d.key].vaultFileId) } : null,
     })),
   };
 }
@@ -98,7 +110,10 @@ async function createHandler(req, res) {
     const data = L.sanitiseWill({ ...row.data, willType: row.will_type });
     const problems = L.readiness(data, today());
     if (Object.keys(problems).length) return res.status(400).json({ error: 'Some steps still need answers.', problems });
-    const created = await db.markCreated(userId, L.nextReviewDate(today()));
+    const created = await db.markCreated(userId, L.nextReviewDate(today()), {
+      read: row.data, data, copies: L.keptCopies(createdFrom(L, row), data, row.signed_copies || {}),
+    });
+    if (!created) return res.status(409).json({ error: 'Your answers changed while we were creating your will. Check them and try again.' });
     res.json({ will: await present(created) });
   } catch (e) { fail(res, 'create', e); }
 }
@@ -109,7 +124,12 @@ async function signedHandler(req, res) {
   try {
     const L = await willLib();
     const on = typeof req.body?.signedOn === 'string' ? req.body.signedOn : today();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || on > today() || on < '2000-01-01') return res.status(400).json({ error: 'Enter the date you signed.' });
+    if (!L.isoDate(on) || on > today()) return res.status(400).json({ error: 'Enter the date you signed.' });
+    const current = await willsDb().getWill(userId);
+    if (!current || current.status === 'draft') return res.status(404).json({ error: 'Create your will first.' });
+    // Perth's date, the earliest day it can have been for a member in Australia.
+    const createdOn = new Date(current.created_doc_at).toLocaleDateString('en-CA', { timeZone: 'Australia/Perth' });
+    if (on < createdOn) return res.status(400).json({ error: 'That’s before you created this will. Enter the date you signed this version.' });
     const row = await willsDb().markSigned(userId, on, L.nextReviewDate(on));
     if (!row) return res.status(404).json({ error: 'Create your will first.' });
     res.json({ will: await present(row) });
@@ -168,10 +188,16 @@ async function documentHandler(req, res) {
     if (!L.DOC_KEYS.includes(key)) return res.status(404).json({ error: 'Document not found' });
     const row = await willsDb().getWill(userId);
     if (!row || row.status === 'draft') return res.status(404).json({ error: 'Create your will first.' });
-    const data = L.sanitiseWill({ ...row.data, willType: row.will_type });
+    let data = createdFrom(L, row);
+    if (!data) {
+      // Edited before HelloMaal kept the created version: only answers that pass
+      // every check make a document. Otherwise show the member what's missing.
+      data = L.sanitiseWill({ ...row.data, willType: row.will_type });
+      if (Object.keys(L.readiness(data, today())).length) return res.redirect(303, '/app/services/estate-planning/plan?step=review');
+    }
     if (!L.documentsFor(data).some((d) => d.key === key)) return res.status(404).json({ error: 'Document not found' });
     const bytes = await pdf().renderDocument(key, data, {});
-    const names = { will: 'Will', attorney: 'Enduring power of attorney', guardian: 'Enduring guardian', shares: 'Shares summary', scholar: 'Scholar review pack' };
+    const names = { will: 'Will', attorney: 'Enduring power of attorney', guardian: 'Enduring guardian', shares: 'Shares summary', scholar: 'Scholar review pack', assets: 'Asset list' };
     const file = `${names[key]} - ${data.basics.legalName || 'HelloMaal'}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', dispositionFor(req.query.download ? 'attachment' : 'inline', file));
@@ -193,16 +219,19 @@ const signedUploadHandlers = [
       if (!L.DOC_KEYS.includes(key)) return res.status(404).json({ error: 'Document not found' });
       const f = req.file;
       if (!f) return res.status(400).json({ error: 'Choose the file to upload.' });
-      const ext = SIGNED_TYPES.get(f.mimetype);
+      const ext = signedExtension(f);
       if (!ext) return res.status(400).json({ error: 'Upload a PDF, JPG, PNG or HEIC file.' });
       const db = willsDb();
       const row = await db.getWill(userId);
       if (!row || row.status === 'draft') return res.status(404).json({ error: 'Create your will first.' });
-      const data = L.sanitiseWill({ ...row.data, willType: row.will_type });
+      const data = createdFrom(L, row) || L.sanitiseWill({ ...row.data, willType: row.will_type });
       const doc = L.documentsFor(data).find((d) => d.key === key);
-      if (!doc) return res.status(404).json({ error: 'Document not found' });
+      if (!doc || !doc.sign) return res.status(404).json({ error: 'Document not found' });
       const filename = `Signed ${doc.name.toLowerCase()} - ${data.basics.legalName || 'HelloMaal'}${ext}`.slice(0, 200);
-      const vaultFileId = await vaultDb().addFile(userId, { kind: 'vault', filename, mime: f.mimetype, size: f.size, content: f.buffer });
+      const vaultFileId = await vaultDb().addFile(userId, {
+        kind: 'vault', filename, mime: ext === '.heic' ? 'image/heic' : f.mimetype, size: f.size, content: f.buffer,
+        extractedText: await require('./extract').extractText(f.buffer, f.mimetype, filename),
+      });
       let updated = await db.setSignedCopy(userId, key, { vaultFileId: String(vaultFileId), uploadedAt: new Date().toISOString() });
       if (key === 'will' && updated.status === 'created') {
         const on = uploadDate(req.query.on);

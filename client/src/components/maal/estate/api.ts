@@ -6,7 +6,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: "include", ...init,
     headers: isForm ? init?.headers : { "Content-Type": "application/json", ...(init?.headers || {}) },
-  });
+  }).catch(() => { throw new Error("We couldn’t reach HelloMaal. Check your connection, then try again."); });
   if (res.status === 401) handleUnauthenticated();
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -22,7 +22,10 @@ export type WillDoc = DocInfo & { status: DocStatus; signedCopy: { uploadedAt: s
 export type SavedWill = {
   status: "draft" | "created" | "signed";
   willType: WillType;
+  /** The latest answers. */
   data: Will;
+  /** The answers the documents were created from; null if they weren’t kept. */
+  created: Will | null;
   createdAt: string | null;
   changedSinceCreated: boolean;
   signedOn: string | null;

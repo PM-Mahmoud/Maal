@@ -2,7 +2,8 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Info, Lightbulb, UserPlus, X, type LucideIcon } from "lucide-react";
-import { isLatinName, RELATIONSHIPS, type Person } from "../../../../../shared/estate-will.mjs";
+import { isAuMobile, printsAsName, RELATIONSHIPS, type Person } from "../../../../../shared/estate-will.mjs";
+import { unprintable } from "../../../../../shared/pdf-text.mjs";
 import { newId } from "./api";
 
 /** Dialog on desktop, bottom sheet on phones (bg/elevated, 16px corners). */
@@ -83,13 +84,13 @@ export function SelectField({ label, value, onChange, options, error, hint, plac
   );
 }
 
-export function AreaField({ label, value, onChange, hint, max }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; max: number }) {
+export function AreaField({ label, value, onChange, hint, error, max }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; error?: string; max: number }) {
   const id = useId();
   return (
     <div className="ep-field">
       <label htmlFor={id} className="ep-label">{label}</label>
-      <div className="ep-input ep-input--area"><textarea id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} /></div>
-      {hint && <p id={`${id}-hint`} className="ep-small">{hint}</p>}
+      <div className="ep-input ep-input--area" data-error={error ? "" : undefined}><textarea id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-hint` : undefined} /></div>
+      {(error || hint) && <p id={`${id}-hint`} className={error ? "ep-err" : "ep-small"}>{error || hint}</p>}
     </div>
   );
 }
@@ -141,12 +142,11 @@ export function PersonDialog({ open, onOpenChange, person, onSave, islamic, rela
   const set = <K extends keyof Person>(k: K, v: Person[K]) => setP((cur) => ({ ...cur, [k]: v }));
   const charity = p.relationship === "charity";
   const child = !!RELATIONSHIPS[p.relationship]?.child;
-  const mobileDigits = p.mobile.replace(/\D/g, "");
   const errors = {
-    firstName: !p.firstName.trim() ? (charity ? "Enter the charity’s name." : "Enter a first name.") : !charity && !isLatinName(p.firstName) ? "Use English letters, as on their ID." : "",
-    lastName: !charity && !p.lastName.trim() ? "Enter a last name." : !charity && !isLatinName(p.lastName) ? "Use English letters, as on their ID." : "",
+    firstName: !p.firstName.trim() ? (charity ? "Enter the charity’s name." : "Enter a first name.") : charity ? (unprintable(p.firstName) ? "Use English letters, so the name prints on your will." : "") : !printsAsName(p.firstName) ? "Use English letters, as on their ID." : "",
+    lastName: !charity && !p.lastName.trim() ? "Enter a last name." : !charity && !printsAsName(p.lastName) ? "Use English letters, as on their ID." : "",
     email: p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) ? "Enter a valid email address." : "",
-    mobile: p.mobile && !(mobileDigits.length === 10 && mobileDigits.startsWith("04")) ? "Enter a 10-digit Australian mobile number." : "",
+    mobile: p.mobile && !isAuMobile(p.mobile) ? "Enter an Australian mobile number, like 0412 345 678." : "",
   };
   const ok = !Object.values(errors).some(Boolean);
   const save = () => { setTried(true); if (ok) { onSave({ ...p, firstName: p.firstName.trim(), lastName: charity ? "" : p.lastName.trim() }); onOpenChange(false); } };

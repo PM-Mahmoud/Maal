@@ -110,14 +110,14 @@ test('summaries, roles and documents match the design example', async () => {
   assert.match(sum.inherits, /Noah 47\.2%, Layla 23\.6%, Mariam 16\.7%, Sam 12\.5%\. Bequest of 10%\./);
   assert.match(sum.assets, /Family home \(joint\)/);
   assert.match(sum.assets, /Super handled by your fund/);
-  const roles = rolesFor(w);
+  const roles = rolesFor(w, TODAY);
   assert.deepEqual(roles.get('p1'), ['Executor', 'Enduring attorney', 'Heir 12.5%']);
   assert.deepEqual(roles.get('p5'), ['Backup executor', 'Bequest 5%']);
   assert.deepEqual(roles.get('p4'), ['Guardian for Noah and Layla', 'Enduring guardian']);
-  assert.deepEqual(documentsFor(w).map((d) => d.key), ['will', 'attorney', 'guardian', 'shares', 'scholar']);
+  assert.deepEqual(documentsFor(w).map((d) => d.key), ['will', 'attorney', 'guardian', 'shares', 'scholar', 'assets']);
   const named = namedHeirs(w, faraidFor(w));
   assert.equal(named.find((n) => n.line.key === 'fullSister').person.firstName, 'Rania');
-  assert.deepEqual(documentsFor(sanitiseWill(sample('basic'))).map((d) => d.key), ['will']);
+  assert.deepEqual(documentsFor(sanitiseWill(sample('basic'))).map((d) => d.key), ['will', 'assets']);
 });
 
 test('Help me choose recommends the right plan', async () => {
@@ -141,4 +141,107 @@ test('young beneficiaries age is one of the offered ages, default 25', async () 
   assert.equal(sanitiseWill({ willType: 'full', inherits: { trustAge: 21 } }).inherits.trustAge, 21);
   assert.equal(sanitiseWill({ willType: 'full', inherits: { trustAge: 99 } }).inherits.trustAge, 25);
   assert.deepEqual([...TRUST_AGES], [18, 21, 25, 30]);
+});
+
+test('percentages keep two decimals, so printed shares still add up', async () => {
+  const { bpsText, BEQUEST_LIMIT_BPS } = await load();
+  assert.deepEqual([1250, 3334, 3333, 10000, 5].map(bpsText), ['12.5%', '33.34%', '33.33%', '100%', '0.05%']);
+  assert.equal(bpsText(BEQUEST_LIMIT_BPS), '33.33%');
+});
+
+test('names and wording the PDFs can’t print stop the step', async () => {
+  const { sanitiseWill, screenErrors } = await load();
+  const s = sample('basic');
+  s.people[6].firstName = 'مسجد';
+  s.inherits.shares = [{ personId: 'p7', bps: 10000 }];
+  assert.match(screenErrors(sanitiseWill(s), 'inherits', TODAY).shares, /English letters/);
+  s.wishes.other = 'Look after 猫';
+  assert.match(screenErrors(sanitiseWill(s), 'instructions', TODAY).other, /猫/);
+  s.assets[1].label = 'بيت';
+  assert.match(screenErrors(sanitiseWill(s), 'assets', TODAY).assets, /English letters/);
+});
+
+test('leaving everything to a partner needs a backup', async () => {
+  const { sanitiseWill, screenErrors, backupTo, reviewSummary } = await load();
+  const s = sample('basic');
+  s.inherits = { mode: 'partner' };
+  let w = sanitiseWill(s);
+  assert.equal(backupTo(w), 'children');
+  assert.deepEqual(screenErrors(w, 'inherits', TODAY), {});
+  assert.match(reviewSummary(w, TODAY).inherits, /If Sam dies first: your children equally\./);
+
+  s.people = s.people.filter((p) => !['son', 'daughter'].includes(p.relationship));
+  w = sanitiseWill(s);
+  assert.match(screenErrors(w, 'inherits', TODAY).backup, /if Sam dies before you/);
+  s.inherits.backup = [{ personId: 'p1', bps: 5000 }, { personId: 'p5', bps: 5000 }];
+  w = sanitiseWill(s);
+  assert.deepEqual(w.inherits.backup.map((b) => b.personId), ['p5'], 'the partner can’t back themselves up');
+  assert.match(screenErrors(w, 'inherits', TODAY).backup, /add up to 50%/);
+  s.inherits.backup = [{ personId: 'p5', bps: 10000 }];
+  assert.deepEqual(screenErrors(sanitiseWill(s), 'inherits', TODAY), {});
+});
+
+test('half-filled gifts and empty shares are kept and asked about, not dropped', async () => {
+  const { sanitiseWill, screenErrors } = await load();
+  const s = sample('basic');
+  s.inherits = { mode: 'shares', shares: [{ personId: 'p1', bps: 10000 }, { personId: 'p5', bps: 0 }], gifts: [{ id: 'g1', item: 'My watch', personId: '' }] };
+  const e = screenErrors(sanitiseWill(s), 'inherits', TODAY);
+  assert.match(e.shares, /Enter a share for Jordan Lee/);
+  assert.ok(e.gifts);
+  const i = sample(); i.islamic.bequests = [{ personId: 'p7', bps: 0 }];
+  assert.match(screenErrors(sanitiseWill(i), 'bequest', TODAY).bequest, /Enter a share/);
+});
+
+test('a relative added later is noticed and counted', async () => {
+  const { sanitiseWill, syncRelatives, relativesChanged, screenErrors, screenDone, readiness } = await load();
+  const s = sample();
+  let w = syncRelatives(sanitiseWill(s));
+  w = { ...w, islamic: { ...w.islamic, recordedAt: TODAY } };
+  assert.deepEqual(w.islamic.counts, s.islamic.counts, 'numbers that already match stay');
+  assert.equal(relativesChanged(w), false);
+
+  w = { ...w, people: [...w.people, { ...w.people[2], id: 'p9', firstName: 'Huda' }] };
+  assert.equal(relativesChanged(w), true);
+  assert.ok(screenErrors(w, 'relatives', TODAY).relatives);
+  assert.equal(screenDone(w, 'shares', TODAY), false);
+  assert.ok(readiness(w, TODAY).relatives, 'the will can’t be created until they’re checked');
+  w = syncRelatives(w);
+  assert.equal(w.islamic.counts.daughter, 2);
+  assert.equal(w.islamic.recordedAt, null);
+
+  w = syncRelatives({ ...w, people: w.people.filter((p) => p.id !== 'p2') });
+  assert.equal(w.islamic.counts.son, 0);
+  assert.equal(w.islamic.counts.mother, 1);
+
+  // A will saved before this was tracked: someone the numbers leave out is the sign.
+  const old = sample(); old.islamic.counts.daughter = 0;
+  assert.equal(relativesChanged(sanitiseWill(old)), true);
+  assert.equal(syncRelatives(sanitiseWill(old)).islamic.counts.daughter, 1);
+  assert.equal(relativesChanged(sanitiseWill(sample())), false);
+});
+
+test('the guardian is named for children under 18 only', async () => {
+  const { sanitiseWill, minorNames, rolesFor } = await load();
+  const s = sample(); s.people[1].dob = '2000-01-01';
+  const w = sanitiseWill(s);
+  assert.equal(minorNames(w, TODAY), 'Layla');
+  assert.ok(rolesFor(w, TODAY).get('p4').includes('Guardian for Layla'));
+});
+
+test('a new will drops the old signed copy, and keeps unchanged enduring powers', async () => {
+  const { sanitiseWill, keptCopies } = await load();
+  const a = sanitiseWill(sample());
+  const copies = { will: { vaultFileId: 1 }, attorney: { vaultFileId: 2 }, guardian: { vaultFileId: 3 } };
+  assert.deepEqual(Object.keys(keptCopies(a, a, copies)), ['attorney', 'guardian']);
+  const s = sample(); s.executors.attorney = 'p5';
+  assert.deepEqual(Object.keys(keptCopies(a, sanitiseWill(s), copies)), ['guardian']);
+  assert.deepEqual(keptCopies(null, a, copies), {});
+});
+
+test('mobiles can start with +61, and dates must exist', async () => {
+  const { isAuMobile, isoDate } = await load();
+  for (const ok of ['0412 345 678', '+61 412 345 678', '+61 (0)412 345 678', '61412345678']) assert.ok(isAuMobile(ok), ok);
+  for (const bad of ['0212345678', '+44 7700 900123', '041234567', '']) assert.ok(!isAuMobile(bad), bad);
+  assert.ok(!isoDate('2026-02-31'));
+  assert.ok(isoDate('2028-02-29'));
 });

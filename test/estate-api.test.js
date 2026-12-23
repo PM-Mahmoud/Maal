@@ -13,10 +13,22 @@ require.cache[dbPath] = {
   exports: {
     getWill: async (userId) => { calls.push(['getWill', userId]); return stored; },
     saveDraft: async (userId, willType, data) => { calls.push(['saveDraft', userId, willType]); stored = { ...(stored || { status: 'draft', signed_copies: {} }), will_type: willType, data }; return stored; },
-    markCreated: async (userId, next) => { calls.push(['markCreated', userId, next]); stored = { ...stored, status: 'created', created_doc_at: '2026-12-15T00:00:00Z', next_review: next }; return stored; },
+    markCreated: async (userId, next, { read, data, copies }) => {
+      calls.push(['markCreated', userId, next]);
+      if (stored.data !== read) return null;
+      stored = { ...stored, status: 'created', data, created_data: data, signed_copies: copies, created_doc_at: '2026-12-15T00:00:00Z', signed_on: null, next_review: next };
+      return stored;
+    },
     markSigned: async (userId, on, next) => { calls.push(['markSigned', userId, on]); stored = stored && { ...stored, status: 'signed', signed_on: on, next_review: next }; return stored; },
     deleteWill: async (userId) => { calls.push(['deleteWill', userId]); stored = null; },
   },
+};
+
+const vaultPath = path.join(__dirname, '..', 'db', 'vault.js');
+let vaultIds = [];
+require.cache[vaultPath] = {
+  id: vaultPath, filename: vaultPath, loaded: true,
+  exports: { existingIds: async (userId, ids) => { calls.push(['existingIds', userId]); return new Set(ids.filter((i) => vaultIds.includes(i))); } },
 };
 
 const api = require('../services/estate-api');
@@ -45,7 +57,7 @@ function sample() {
     executors: { executor: 'p1', backup: 'p4', guardian: 'p4', attorney: 'p1', enduringGuardian: 'p4' },
     assets: [{ id: 'a1', kind: 'property', label: 'Family home', joint: true }, { id: 'a2', kind: 'bank', label: 'Everyday account' }],
     islamic: { counts: { wife: 1, son: 1, fullSister: 1 }, recordedAt: '2026-12-09', bequests: [{ personId: 'p7', bps: 1000 }] },
-    wishes: { funeral: 'islamic_burial', funeralText: 'Bury me as soon as possible. Café ö Ł 你好', organ: 'unstated', other: '' },
+    wishes: { funeral: 'islamic_burial', funeralText: 'Bury me as soon as possible. Café ö Ł', organ: 'unstated', other: '' },
     acknowledged: true,
   };
 }
@@ -79,19 +91,27 @@ test('a complete Islamic will is created with its documents', async () => {
   assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.equal(r.body.will.status, 'created');
   assert.deepEqual(r.body.will.documents.map((d) => [d.key, d.status]),
-    [['will', 'to_sign'], ['attorney', 'to_sign'], ['guardian', 'to_sign'], ['shares', 'ready'], ['scholar', 'ready']]);
+    [['will', 'to_sign'], ['attorney', 'to_sign'], ['guardian', 'to_sign'], ['shares', 'ready'], ['scholar', 'ready'], ['assets', 'ready']]);
   assert.ok(calls.every((c) => c[1] === 42), 'every query is for the signed-in member');
 });
 
-test('mark as signed rejects future dates', async () => {
+test('mark as signed rejects dates that can’t be right', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T22:00:00Z') });
   let r = res();
   await api.signedHandler(req({ signedOn: '2999-01-01' }), r);
   assert.equal(r.code, 400);
   r = res();
-  await api.signedHandler(req({ signedOn: '2026-12-10' }), r);
+  await api.signedHandler(req({ signedOn: '2027-02-31' }), r);
+  assert.equal(r.code, 400, 'a date that doesn’t exist');
+  r = res();
+  await api.signedHandler(req({ signedOn: '2026-12-14' }), r);
+  assert.equal(r.code, 400, 'before the will was created');
+  assert.match(r.body.error, /before you created this will/);
+  r = res();
+  await api.signedHandler(req({ signedOn: '2026-12-16' }), r);
   assert.equal(r.body.will.status, 'signed');
   assert.equal(r.body.will.documents[0].status, 'signed');
-  assert.equal(r.body.will.nextReview, '2027-12-10');
+  assert.equal(r.body.will.nextReview, '2027-12-16');
 });
 
 test('mark as signed accepts today in the Sydney morning, when UTC is still yesterday', async (t) => {
@@ -124,6 +144,74 @@ test('documents: unknown keys 404, known keys stream a PDF', async () => {
   assert.equal(r.headers['Content-Type'], 'application/pdf');
   assert.match(r.headers['Content-Disposition'], /^attachment; filename="Will - Alex Morgan\.pdf"; filename\*=UTF-8''Will%20-%20Alex%20Morgan\.pdf$/);
   assert.equal(Buffer.from(r.body).subarray(0, 5).toString(), '%PDF-');
+});
+
+test('edits stay out of the documents until the will is created again', async () => {
+  const signedCopy = { vaultFileId: '7', uploadedAt: '2026-12-16T00:00:00Z' };
+  stored = { ...stored, user_id: 42, status: 'signed', signed_copies: { will: signedCopy, attorney: signedCopy } };
+  vaultIds = ['7'];
+  const edited = sample();
+  edited.executors.executor = null;
+  edited.assets = [];
+  stored.data = edited;
+  let r = res();
+  await api.getHandler(req(), r);
+  const { will } = r.body;
+  assert.equal(will.data.executors.executor, null);
+  assert.equal(will.created.executors.executor, 'p1');
+  assert.ok(will.documents.some((d) => d.key === 'assets'), 'the list is of the created documents');
+  r = res();
+  await api.documentHandler(req({}, { params: { key: 'will.pdf' } }), r);
+  assert.equal(r.code, 200);
+  assert.equal(r.headers['Content-Type'], 'application/pdf');
+
+  // A scan deleted from the Vault: still signed, but not "kept in your Vault".
+  vaultIds = [];
+  r = res();
+  await api.getHandler(req(), r);
+  assert.deepEqual([r.body.will.documents[0].status, r.body.will.documents[0].signedCopy], ['signed', null]);
+});
+
+test('a will created again needs signing again, whatever was uploaded before', async () => {
+  vaultIds = ['7'];
+  stored.data = { ...sample(), willType: 'islamic', people: sample().people.map((p) => (p.id === 'p7' ? { ...p, firstName: 'Food bank' } : p)) };
+  const r = res();
+  await api.createHandler(req(), r);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal(r.body.will.status, 'created');
+  assert.deepEqual(r.body.will.documents.slice(0, 3).map((d) => [d.key, d.status]), [['will', 'to_sign'], ['attorney', 'signed'], ['guardian', 'to_sign']]);
+});
+
+test('create refuses when the answers change while it runs', async () => {
+  const db = require.cache[dbPath].exports;
+  const { getWill } = db;
+  db.getWill = async (id) => { const row = await getWill(id); return { ...row, data: { ...row.data } }; };
+  const r = res();
+  try { await api.createHandler(req(), r); } finally { db.getWill = getWill; }
+  assert.equal(r.code, 409);
+});
+
+test('with no created version kept, only complete answers make a document', async () => {
+  const before = stored;
+  const incomplete = sample(); incomplete.executors.executor = null;
+  stored = { ...stored, created_data: null, data: incomplete };
+  const r = res();
+  let to = '';
+  r.redirect = (code, url) => { r.code = code; to = url; return r; };
+  await api.documentHandler(req({}, { params: { key: 'will.pdf' } }), r);
+  assert.deepEqual([r.code, to], [303, '/app/services/estate-planning/plan?step=review']);
+  stored = before;
+});
+
+test('the will says who inherits if the partner dies first', async () => {
+  const L = await import('../shared/estate-will.mjs');
+  const flat = async (inherits, people = sample().people) => (await pagesOf('will', L.sanitiseWill({ ...sample(), willType: 'basic', people, inherits: { mode: 'partner', ...inherits } }))).join(' ').replace(/\s+/g, ' ');
+  const kids = await flat({ ifPredeceased: 'children' });
+  assert.match(kids, /to my wife, Sam Morgan, if Sam survives me by 30 days\. If Sam doesn’t survive me by 30 days, I give it to those of my children who survive me/);
+  assert.match(kids, /those children take the share their parent would have taken/);
+  assert.doesNotMatch(await flat({ ifPredeceased: 'others' }), /their parent would have taken/);
+  const others = await flat({ backup: [{ personId: 'p4', bps: 3334 }, { personId: 'p7', bps: 6666 }] }, sample().people.filter((p) => p.id !== 'p2'));
+  assert.match(others, /I give it to the following people and organisations, in these shares: • 33\.34% to my sister, Rania Morgan • 66\.66% to Local mosque building fund/);
 });
 
 test('every document renders for each will type', async () => {
