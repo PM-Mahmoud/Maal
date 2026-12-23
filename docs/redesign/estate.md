@@ -31,8 +31,8 @@ form, not the form itself. "Wills for you and your partner" (mirror wills) is no
 | `shared/faraid.mjs` | Faraid engine (BigInt fractions, 'awl, radd excluding spouse, Umariyyatain, Hanafi on grandfather/siblings and the shared case). `test/faraid.test.js` |
 | `shared/estate-will.mjs` | Will model: `sanitiseWill`, `screenErrors`/`readiness`, summaries, roles, documents. Used by page and server. `test/estate-will.test.js` |
 | `services/estate-api.js` | `/api/v1/estate/*` (will CRUD, create, signed, assets prefill, documents PDF, signed-copy upload to Vault). `test/estate-api.test.js` |
-| `db/estate-will.js` | `estate_wills` table (migration `1765600000000_estate_wills.js`), one row per member, every query by `user_id` |
-| `lib/estate-will-pdf.js` | pdf-lib documents: will (with cover page and signing steps), attorney, guardian, shares summary, scholar pack |
+| `db/estate-will.js` | `estate_wills` table (migrations `1765600000000_estate_wills.js`, `1767600000000_estate_will_versions.js`), one row per member, every query by `user_id` |
+| `lib/estate-will-pdf.js` | pdf-lib documents: will (with cover page and signing steps), attorney, guardian, shares summary, scholar pack, asset list |
 | `client/src/components/maal/estate/` | Page (`EstatePage`, `Overview`, `Dashboard`, `dialogs`, `parts`), builder under `builder/`, styles `estate.css` (prefix `ep-`) |
 
 The old tables from migration `1764600500000_estate_planning.js` stay in place (additive-only
@@ -49,7 +49,12 @@ Dropped on purpose: the partner hand-off (consents, submission, provider webhook
 ## Rules worth keeping
 
 - The server re-cleans and re-checks everything (`sanitiseWill`, `readiness`) before saving or creating.
-- Editing a created will sets `changed_since_created`; the dashboard asks the member to create it again.
-- Names on documents must use English (Latin) letters; the PDF fonts can't draw other scripts.
+- Creating a will saves a copy of the checked answers (`created_data`). The documents, the dashboard and signed uploads use that copy; the builder edits `data`. `changed_since_created` is true only while the two differ. With no copy (wills edited before the copy existed), a document is made only from answers that pass every check.
+- A will is signed only when the row says so, not because a scan exists. Creating again drops the will's signed copy; an enduring power keeps its copy while the person and the member's details are the same (`keptCopies`).
+- Leaving everything to a partner needs a backup: the children, or people with shares adding up to 100% (`backupTo`).
+- `islamic.counted` records which named relatives the numbers include. A change to the family blocks creating until the relatives are checked again (`relativesChanged`, `syncRelatives`).
+- The builder keeps answers that didn't save, tries again when back online, and won't create a will until they are saved.
+- Yearly review emails: `services/estate-reminders.js` (production only, `WILL_REVIEW_REMINDERS=off` turns them off). Members who turned off optional emails don't get one.
+- Names on documents must use English (Latin) letters; the PDF fonts can't draw other scripts. `shared/pdf-text.mjs` decides what prints; the same check covers charities, gifts, assets and wishes.
 - Faraid shares are estimates. Islamic wills need the scholar acknowledgement on the review step.
 - Never name partners, providers or the reference calculator publicly.
