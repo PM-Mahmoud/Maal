@@ -162,4 +162,4 @@ export function safeHttpsUrl(v) {
 }
 
 /** Waitlist services (Coming soon pages). */
-export const WAITLIST_SERVICES = Object.freeze(["tax", "financial-planner"]);
+export const WAITLIST_SERVICES = Object.freeze(["tax", "financial-planner", "credit-score"]);

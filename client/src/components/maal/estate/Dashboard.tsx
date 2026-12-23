@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { percentText } from "../../../../../shared/faraid.mjs";
 import {
-  bequestTotal, bpsText, fullName, namedHeirs, partnerOf, personById, relLabel, reviewSummary, rolesFor, WILL_TYPES, type Screen,
+  bequestTotal, bpsText, fullName, namedHeirs, partnerOf, personById, recordedHeirs, relLabel, reviewSummary, rolesFor, WILL_TYPES, type Screen,
 } from "../../../../../shared/estate-will.mjs";
 import { deleteWill, docUrl, markSigned, niceDate, todayIso, uploadSigned, type SavedWill, type WillDoc } from "./api";
 import { SuperDialog } from "./dialogs";
@@ -42,7 +42,7 @@ export function EstateDashboard({ will, tab, onChange }: { will: SavedWill; tab:
       {will.changedSinceCreated && (
         <div className="mp-card ep-card ep-banner" role="status">
           <span className="ep-row"><span className="ep-tile ep-tile--tint ep-tile--sm"><Pencil aria-hidden /></span>
-            <span className="ep-text" style={{ color: "var(--mh-ink)" }}>You’ve changed your answers since you created your will. Create it again to update your documents, then sign the new one.</span></span>
+            <span className="ep-text" style={{ color: "var(--mh-ink)" }}>You’ve changed your answers since you created your will. Your documents{will.created ? " and this page" : ""} still show the version you created. Create it again to update them, then sign the new one.</span></span>
           <button type="button" className="ep-btn ep-btn--primary" onClick={() => edit("review")}>Review and create</button>
         </div>
       )}
@@ -51,8 +51,8 @@ export function EstateDashboard({ will, tab, onChange }: { will: SavedWill; tab:
       {tab === "people" && <PeopleTab {...shared} />}
       {tab === "documents" && <DocumentsTab {...shared} />}
 
-      <SignedDialog open={dialog === "signed"} onOpenChange={(o) => setDialog(o ? "signed" : null)} onDone={(w) => { onChange(w); setDialog(null); toast.success("Marked as signed. We’ll remind you to review it in a year."); }} />
-      <UploadDialog open={dialog === "upload"} onOpenChange={(o) => setDialog(o ? "upload" : null)} docs={will.documents.filter((d) => d.sign)} initial={uploadKey}
+      <SignedDialog version={will.createdAt} open={dialog === "signed"} onOpenChange={(o) => setDialog(o ? "signed" : null)} onDone={(w) => { onChange(w); setDialog(null); toast.success("Marked as signed. We’ll remind you to review it in a year."); }} />
+      <UploadDialog version={will.createdAt} open={dialog === "upload"} onOpenChange={(o) => setDialog(o ? "upload" : null)} docs={will.documents.filter((d) => d.sign)} initial={uploadKey}
         onDone={(w) => { onChange(w); setDialog(null); toast.success("Signed copy saved to your Vault."); }} />
       <DeleteDialog open={dialog === "delete"} onOpenChange={(o) => setDialog(o ? "delete" : null)} onDone={() => { onChange(null); setDialog(null); toast.success("Your will was deleted."); }} />
       <SuperDialog open={dialog === "super"} onOpenChange={(o) => setDialog(o ? "super" : null)} />
@@ -63,7 +63,7 @@ export function EstateDashboard({ will, tab, onChange }: { will: SavedWill; tab:
 type TabProps = { will: SavedWill; edit: (s?: Screen) => void; openUpload: (key: string) => void; setDialog: (d: Dialog) => void };
 
 function OverviewTab({ will, edit, setDialog, openUpload }: TabProps) {
-  const w = will.data;
+  const w = will.created ?? will.data;
   const executor = personById(w, w.executors.executor);
   const signed = will.status === "signed";
   const islamic = w.willType === "islamic";
@@ -165,7 +165,7 @@ function DocsCard({ will }: { will: SavedWill }) {
 }
 
 function InheritsCard({ will }: { will: SavedWill }) {
-  const w = will.data;
+  const w = will.created ?? will.data;
   if (w.willType === "islamic") {
     const heirs = namedHeirs(w).filter((n) => n.line.inherits);
     const bq = bequestTotal(w);
@@ -201,8 +201,9 @@ function InheritsCard({ will }: { will: SavedWill }) {
 }
 
 function SummaryTab({ will, edit }: TabProps) {
-  const s = reviewSummary(will.data, todayIso());
-  const islamic = will.data.willType === "islamic";
+  const w = will.created ?? will.data;
+  const s = reviewSummary(w, todayIso());
+  const islamic = w.willType === "islamic";
   const rows: { title: string; text: string; step: Screen }[] = [
     { title: "About you", text: s.basics, step: "basics" },
     { title: "Executors", text: s.executors, step: "executors" },
@@ -215,7 +216,7 @@ function SummaryTab({ will, edit }: TabProps) {
       <div className="ep-main">
         <section className="mp-card ep-card" aria-labelledby="ep-sum">
           <div className="ep-row ep-row--between">
-            <h2 id="ep-sum" className="ep-h3">Your {WILL_TYPES[will.data.willType].name.toLowerCase()}</h2>
+            <h2 id="ep-sum" className="ep-h3">Your {WILL_TYPES[w.willType].name.toLowerCase()}</h2>
             <span className="ep-small">Created {niceDate(will.createdAt)}</span>
           </div>
           <div className="ep-stack" style={{ marginTop: 16 }}>
@@ -235,11 +236,11 @@ function SummaryTab({ will, edit }: TabProps) {
 }
 
 function PeopleTab({ will, edit }: TabProps) {
-  const w = will.data;
-  const roles = useMemo(() => rolesFor(w), [w]);
+  const w = will.created ?? will.data;
+  const roles = useMemo(() => rolesFor(w, todayIso()), [w]);
   const people = w.people.filter((p) => (roles.get(p.id) || []).length || p.relationship !== "charity");
   const islamic = w.willType === "islamic";
-  const recorded = Object.values(w.islamic.counts).reduce((s, n) => s + n, 0);
+  const recorded = recordedHeirs(w).reduce((s, [, n]) => s + n, 0);
   return (
     <div className="ep-grid">
       <div className="ep-main">
@@ -329,13 +330,13 @@ function DocumentsTab({ will, edit, openUpload, setDialog }: TabProps) {
   );
 }
 
-function SignedDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: (w: SavedWill) => void }) {
+function SignedDialog({ version, open, onOpenChange, onDone }: { version: string | null; open: boolean; onOpenChange: (o: boolean) => void; onDone: (w: SavedWill) => void }) {
   const [on, setOn] = useState(todayIso());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async () => {
     setBusy(true); setError("");
-    try { const r = await markSigned(on); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { const r = await markSigned(on, version); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <EpDialog open={open} onOpenChange={onOpenChange} icon={CircleCheck} title="Mark as signed"
@@ -348,26 +349,26 @@ function SignedDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenCha
   );
 }
 
-function UploadDialog({ open, onOpenChange, docs, initial, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; docs: WillDoc[]; initial: string; onDone: (w: SavedWill) => void }) {
+function UploadDialog({ version, open, onOpenChange, docs, initial, onDone }: { version: string | null; open: boolean; onOpenChange: (o: boolean) => void; docs: WillDoc[]; initial: string; onDone: (w: SavedWill) => void }) {
   const [key, setKey] = useState(initial);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const reset = (o: boolean) => { if (o) { setKey(initial); setFile(null); setError(""); } onOpenChange(o); };
+  useEffect(() => { if (open) { setKey(initial); setFile(null); setError(""); } }, [open, initial]);
   const submit = async () => {
     if (!file) { setError("Choose the file to upload."); return; }
     setBusy(true); setError("");
-    try { const r = await uploadSigned(key, file); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { const r = await uploadSigned(key, file, version); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <EpDialog open={open} onOpenChange={reset} icon={Upload} title="Upload signed copy"
+    <EpDialog open={open} onOpenChange={onOpenChange} icon={Upload} title="Upload signed copy"
       footer={<><button type="button" className="ep-btn ep-btn--ghost" onClick={() => onOpenChange(false)}>Cancel</button>
         <button type="button" className="ep-btn ep-btn--primary" onClick={submit} disabled={busy}>{busy ? "Uploading…" : "Upload"}</button></>}>
       <SelectField label="Document" value={key} onChange={setKey} options={docs.map((d) => ({ value: d.key, label: d.name }))} />
       <div className="ep-field">
         <span className="ep-label">File</span>
-        <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,.heic" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/heif,.heic,.heif" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
         <button type="button" className="ep-btn ep-btn--secondary" style={{ alignSelf: "flex-start" }} onClick={() => input.current?.click()}><Upload aria-hidden />{file ? file.name : "Choose a file"}</button>
         <p className={error ? "ep-err" : "ep-small"}>{error || "PDF, JPG, PNG or HEIC, up to 10 MB. Saved to your Vault."}</p>
       </div>

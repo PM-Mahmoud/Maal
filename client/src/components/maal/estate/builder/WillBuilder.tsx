@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { CircleCheck } from "lucide-react";
+import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import {
-  emptyWill, ISLAMIC_PARTS, screensFor, screenDone, STEPS, WILL_TYPES, type Screen, type Will, type WillType,
+  emptyWill, ISLAMIC_PARTS, screensFor, screenDone, STEPS, WILL_TYPES, withCounted, type Screen, type Will, type WillType,
 } from "../../../../../../shared/estate-will.mjs";
 import { PageHeader } from "@/components/maal/page/PageHeader";
 import { getWill, saveWill, todayIso, type SavedWill } from "../api";
 import { EstateFoot } from "../EstatePage";
+import { EpDialog, Note } from "../parts";
 import { SCREENS } from "./steps";
 import "../estate.css";
 
@@ -36,7 +37,8 @@ export type StepProps = {
   back: () => void;
   today: string;
   saved: SavedWill | null;
-  flush: () => Promise<void>;
+  /** Save what isn’t saved yet. False if it couldn’t be saved. */
+  flush: () => Promise<boolean>;
 };
 
 /** Will builder: one screen per step, side stepper, autosave (Figma 434:1590 onwards). */
@@ -44,38 +46,70 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
   const navigate = useNavigate();
   const [saved, setSaved] = useState<SavedWill | null>(null);
   const [will, setWill] = useState<Will | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const timer = useRef<number | null>(null);
   const pending = useRef<Will | null>(null);
+  const running = useRef<Promise<boolean> | null>(null);
+  const loaded = useRef(false);
+  // Where to open: the first unfinished step when the will loaded, not whichever is unfinished right now.
+  const start = useRef<Screen>("basics");
   const today = useMemo(() => todayIso(), []);
 
+  // One save at a time, newest answers last. Answers that didn’t save stay pending.
+  const flush = useCallback((): Promise<boolean> => {
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
+    if (running.current) return running.current.then(() => (pending.current ? flush() : true));
+    const w = pending.current;
+    if (!w) return Promise.resolve(true);
+    setSaving("saving");
+    running.current = saveWill(w).then((r) => {
+      if (pending.current === w) pending.current = null;
+      setSaved(r.will); setSaving("saved");
+      return true;
+    }).catch(() => { setSaving("error"); return false; }).finally(() => { running.current = null; });
+    return running.current;
+  }, []);
+
   useEffect(() => {
+    // The type leaves the address on the first step change; loading again would undo unsaved answers.
+    if (loaded.current) return;
     let live = true;
+    setFailed(false);
     getWill().then(({ will: s }) => {
       if (!live) return;
       if (!s && !type) { void navigate({ to: "/app/services/estate-planning", replace: true }); return; }
       setSaved(s);
-      let w = s ? s.data : emptyWill(type);
+      let w = s ? withCounted(s.data) : emptyWill(type);
       if (type && w.willType !== type) {
         w = { ...w, willType: type, acknowledged: false };
         pending.current = w;
-        void saveWill(w).then((r) => setSaved(r.will)).catch(() => setSaving("error"));
+        void flush();
       }
+      loaded.current = true;
+      start.current = screensFor(w.willType).find((x) => x !== "review" && !screenDone(w, x, today)) || "review";
       setWill(w);
-    }).catch(() => { if (live) setSaving("error"); });
+    }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [navigate, type]);
-
-  const flush = useCallback(async () => {
-    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
-    const w = pending.current;
-    if (!w) return;
-    pending.current = null;
-    setSaving("saving");
-    try { const r = await saveWill(w); setSaved(r.will); setSaving("saved"); } catch { setSaving("error"); }
-  }, []);
+  }, [navigate, type, attempt, flush, today]);
 
   useEffect(() => () => { void flush(); }, [flush]);
+
+  // Leaving the builder saves first, and asks when that fails.
+  const leaving = useBlocker({
+    shouldBlockFn: async ({ current: from, next: to }) => from.pathname !== to.pathname && !!pending.current && !(await flush()),
+    enableBeforeUnload: () => !!pending.current,
+    withResolver: true,
+  });
+
+  // Answers that couldn’t be saved: try again when back online.
+  useEffect(() => {
+    if (saving !== "error") return;
+    const retry = () => { void flush(); };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [saving, flush]);
 
   const update = useCallback((fn: (w: Will) => Will) => {
     setWill((cur) => {
@@ -92,13 +126,19 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
     return (
       <div className="mp ep">
         <PageHeader title="Estate planning" />
-        <div className="mp-body ep-body"><div className="mp-card ep-skel" role="status" aria-busy="true" aria-label="Loading your will" /></div>
+        <div className="mp-body ep-body">{failed ? (
+          <section className="mp-card ep-card" role="alert">
+            <h1 className="ep-h2">We couldn’t open your will</h1>
+            <p className="ep-lead">Your answers are safe. Check your connection, then try again.</p>
+            <button type="button" className="ep-btn ep-btn--primary" style={{ marginTop: 20 }} onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </section>
+        ) : <div className="mp-card ep-skel" role="status" aria-busy="true" aria-label="Loading your will" />}</div>
       </div>
     );
   }
 
   const screens = screensFor(will.willType);
-  const current: Screen = step && screens.includes(step) ? step : screens.find((s) => s !== "review" && !screenDone(will, s, today)) || "review";
+  const current: Screen = step && screens.includes(step) ? step : start.current;
   const idx = screens.indexOf(current);
   const go = (s: Screen) => {
     void flush();
@@ -106,7 +146,7 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
     window.scrollTo({ top: 0 });
   };
   const next = () => go(screens[Math.min(idx + 1, screens.length - 1)]);
-  const back = () => (idx === 0 ? (void flush(), void navigate({ to: "/app/services/estate-planning" })) : go(screens[idx - 1]));
+  const back = () => (idx === 0 ? void navigate({ to: "/app/services/estate-planning" }) : go(screens[idx - 1]));
   const st = stepOf(current);
   const Step = SCREENS[current];
   const props: StepProps = { will, update, go, next, back, today, saved, flush };
@@ -128,6 +168,9 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
         </div>
         <div className="ep-grid">
           <div className="ep-main">
+            {saving === "error" && (
+              <Note tone="warn" title="Your latest answers aren’t saved yet">Keep this page open and check your connection. <button type="button" className="ep-link" onClick={() => void flush()}>Try again</button></Note>
+            )}
             <Step {...props} />
           </div>
           <aside className="ep-side" aria-label="Your will">
@@ -136,6 +179,11 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
           </aside>
         </div>
         <EstateFoot />
+        <EpDialog open={leaving.status === "blocked"} onOpenChange={(o) => { if (!o) leaving.reset?.(); }} icon={TriangleAlert} title="Leave without saving?"
+          footer={<><button type="button" className="ep-btn ep-btn--ghost" onClick={() => { pending.current = null; leaving.proceed?.(); }}>Leave</button>
+            <button type="button" className="ep-btn ep-btn--primary" onClick={() => leaving.reset?.()}>Stay</button></>}>
+          <p className="ep-text">We couldn’t save your latest answers, so they’ll be lost if you leave now. Check your connection and try again.</p>
+        </EpDialog>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@
  * with calls to our Express/Neon backend.
  */
 
-import { advisorDraftKey, clearStoredKeys as clearKeys, AUTOSEND_PREFIX, DRAFT_PREFIX, LEGACY_DRAFT_PREFIX } from "@/lib/advisor-drafts.mjs";
+import { advisorDraftKey, clearStoredKeys as clearKeys, AUTOSEND_PREFIX, DRAFT_PREFIX, LEGACY_DRAFT_PREFIX, ZAKAT_DRAFT_PREFIX } from "@/lib/advisor-drafts.mjs";
 import { currentAppPath } from "@/lib/app-url";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -55,6 +55,7 @@ const clearStoredKeys = (...prefixes: string[]) => clearKeys(localStorage, ...pr
 
 export function clearLocalSession() {
   clearStoredKeys(LEGACY_DRAFT_PREFIX, DRAFT_PREFIX, AUTOSEND_PREFIX);
+  try { clearKeys(sessionStorage, ZAKAT_DRAFT_PREFIX); } catch { /* storage off */ }
   _session = null;
   notifyListeners("SIGNED_OUT");
 }

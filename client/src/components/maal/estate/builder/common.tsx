@@ -1,8 +1,17 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
-import { STEPS, type Screen } from "../../../../../../shared/estate-will.mjs";
+import { screenErrors, STEPS, type Screen, type Will } from "../../../../../../shared/estate-will.mjs";
 
 export const PARTS: Partial<Record<Screen, string>> = { relatives: "Surviving relatives", shares: "Shares", bequest: "Bequest" };
+
+/** A screen's problems, shown once Continue has been tried. */
+export function useTry(will: Will, screen: Parameters<typeof screenErrors>[1], today: string, next: () => void) {
+  const [tried, setTried] = useState(false);
+  const errors = screenErrors(will, screen, today);
+  const ok = Object.keys(errors).length === 0;
+  const go = () => { if (ok) next(); else { setTried(true); requestAnimationFrame(() => document.querySelector<HTMLElement>(".ep-err")?.scrollIntoView({ block: "center", behavior: "smooth" })); } };
+  return { tried, errors, go };
+}
 
 /** One builder screen: eyebrow, Lora title, lead, body, Back / Continue. */
 export function StepCard({ screen, title, lead, children, onBack, onNext, nextLabel = "Continue", nextDisabled, nextIcon }: {
@@ -37,15 +46,22 @@ export function Sec({ title, count, none, children, action }: { title: string; c
   );
 }
 
-/** Percentage input, stored as basis points. */
+const pctText = (bps: number) => (bps ? String(Math.round(bps) / 100) : "");
+const pctBps = (text: string) => Math.min(10000, Math.round((Number(text) || 0) * 100));
+
+/** Percentage input, stored as basis points. Keeps what is typed, so "12." can become "12.5". */
 export function PctInput({ label, bps, onChange }: { label: string; bps: number; onChange: (bps: number) => void }) {
-  const shown = bps ? String(Math.round(bps) / 100) : "";
+  const [text, setText] = useState(pctText(bps));
+  // Follow changes made elsewhere, like Split equally.
+  useEffect(() => { setText((cur) => (pctBps(cur) === bps ? cur : pctText(bps))); }, [bps]);
   return (
     <div className="ep-input ep-input--pct">
-      <input aria-label={label} inputMode="decimal" value={shown} placeholder="0"
+      <input aria-label={label} inputMode="decimal" value={text} placeholder="0" onBlur={() => setText(pctText(bps))}
         onChange={(e) => {
-          const n = Number(e.target.value.replace(/[^\d.]/g, ""));
-          onChange(Number.isFinite(n) ? Math.max(0, Math.min(10000, Math.round(n * 100))) : 0);
+          const typed = /^\d*(?:\.\d{0,2})?/.exec(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))?.[0] ?? "";
+          const next = pctBps(typed);
+          setText(Number(typed) > 100 ? "100" : typed);
+          onChange(next);
         }} />
       <span className="ep-affix">%</span>
     </div>
