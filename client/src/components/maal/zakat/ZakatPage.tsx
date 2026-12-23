@@ -15,7 +15,7 @@ import { supabaseAuth } from "@/integrations/api";
 import { zakatDraftKey } from "@/lib/advisor-drafts.mjs";
 import { ApiError, getMetalPrices, getPrefill, listRecords, saveRecord, type MetalPrices, type Prefill, type ZakatRecord } from "./api";
 import { aud, audWhole, grams, niceDate, pct, priceDate, todayIso } from "./format";
-import { Choice, Field, ItemRow, lineNote, Note, noteShowsMoney, RadioCards, Row, Section, ZkDialog } from "./parts";
+import { Choice, EmailOffText, Field, ItemRow, lineNote, Note, noteShowsMoney, RadioCards, Row, Section, useEmailOff, ZkDialog } from "./parts";
 import "./zakat.css";
 
 type Str = string;
@@ -660,6 +660,7 @@ function SaveDialog({ open, onClose, r, s, live }: { open: boolean; onClose: () 
   const [paid, setPaid] = useState(false);
   const [remind, setRemind] = useState(true);
   const [busy, setBusy] = useState(false);
+  const emailOff = useEmailOff(open);
   // The year already saved for this date, "none", or null while checking.
   const [existing, setExisting] = useState<ZakatRecord | "none" | null>(null);
   const next = s.zakatDate ? nextZakatDate(s.zakatDate, r.yearBasis) : null;
@@ -716,7 +717,8 @@ function SaveDialog({ open, onClose, r, s, live }: { open: boolean; onClose: () 
         <span><strong id="zk-remind-label">Remind me before my next zakat date</strong>
           <span className="zk-hint">{!next || wait === null ? "Pick your zakat date first."
             : passed ? `${niceDate(next)} has already passed, so there’s nothing to remind you about.`
-            : `${niceDate(next)}, one ${r.yearBasis === "lunar" ? "lunar" : "Gregorian"} year after this one. ${wait < 7 ? "That’s less than a week away, so we’ll email you in the next day." : "We’ll email you 7 days before."}`}</span></span>
+            : <>{niceDate(next)}, one {r.yearBasis === "lunar" ? "lunar" : "Gregorian"} year after this one. {emailOff ? <EmailOffText />
+              : wait < 7 ? "That’s less than a week away, so we’ll email you in the next day." : "We’ll email you 7 days before."}</>}</span></span>
         <button type="button" role="switch" aria-checked={remind && !passed} disabled={passed} aria-labelledby="zk-remind-label" className="zk-switch" onClick={() => setRemind(!remind)}><span /></button>
       </div>
       <p className="zk-lock"><Lock aria-hidden />Saved to your account. Only you can see it.</p>

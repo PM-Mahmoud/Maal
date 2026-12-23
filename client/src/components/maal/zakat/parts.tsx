@@ -1,7 +1,9 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
 import { isInvalidAmount, type ZakatLine } from "../../../../../shared/zakat.mjs";
+import { getNotificationPrefs } from "@/lib/notification-prefs.functions";
 import { audWhole, grams } from "./format";
 
 /** Accordion section card (Figma "Zakat / Section"). */
@@ -179,3 +181,18 @@ export function Row({ sign, label, note, noteMoney, value, strong, struck, plain
     </div>
   );
 }
+
+/** True when the member switched Email off in Settings, so no reminder is sent. */
+export function useEmailOff(check = true): boolean {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (!check) return;
+    let live = true;
+    getNotificationPrefs().then((p) => { if (live) setOff(!p.email_enabled); }).catch(() => {}); // on unless we know otherwise
+    return () => { live = false; };
+  }, [check]);
+  return off;
+}
+
+/** Said in place of "We'll email you" when Email is off. */
+export const EmailOffText = () => <>Email is off, so we won’t send a reminder. <Link to="/app/settings/notifications" className="zk-inline-link">Turn it on in Settings</Link>.</>;

@@ -8,7 +8,7 @@ import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { daysUntil, EARLIEST_ZAKAT_DATE, nextZakatDate, zakatDateError } from "../../../../../shared/zakat.mjs";
 import { deleteRecord, listRecords, updateRecord, type ZakatRecord } from "./api";
 import { aud, niceDate, pct, todayIso } from "./format";
-import { lineNote, noteShowsMoney, Row, ZkDialog } from "./parts";
+import { EmailOffText, lineNote, noteShowsMoney, Row, useEmailOff, ZkDialog } from "./parts";
 import "./zakat.css";
 
 const cents = (v: string | number | null) => (v === null ? 0 : Number(v));
@@ -25,6 +25,7 @@ export function ZakatPastYears() {
   // Once the next date has gone by there is nothing to remind about.
   const passed = !!latest?.next_zakat_date && (daysUntil(latest.next_zakat_date, todayIso()) ?? 0) < 0;
   const paidTotal = useMemo(() => (records || []).filter((r) => r.paid_at).reduce((a, r) => a + cents(r.due_cents), 0), [records]);
+  const emailOff = useEmailOff();
   const paidYears = (records || []).filter((r) => r.paid_at).length;
 
   const patch = async (r: ZakatRecord, body: { paid?: boolean; reminder?: boolean }) => {
@@ -69,7 +70,7 @@ export function ZakatPastYears() {
                 <div>
                   <p className="zk-eyebrow">{passed ? "Zakat date passed" : "Next zakat date"}</p>
                   <p className="zk-date-big">{niceDate(latest.next_zakat_date)}</p>
-                  <p className="zk-sum-text">One {latest.year_basis === "lunar" ? "lunar" : "Gregorian"} year after {niceDate(latest.zakat_date)}.{passed ? " Save this year’s zakat to set your next date." : latest.reminder_on ? " We’ll email you 7 days before." : ""}</p>
+                  <p className="zk-sum-text">One {latest.year_basis === "lunar" ? "lunar" : "Gregorian"} year after {niceDate(latest.zakat_date)}.{passed ? " Save this year’s zakat to set your next date." : !latest.reminder_on ? "" : emailOff ? <> <EmailOffText /></> : " We’ll email you 7 days before."}</p>
                   {!passed && <button type="button" className="zk-textlink" onClick={() => patch(latest, { reminder: !latest.reminder_on })} aria-pressed={latest.reminder_on}>
                     {latest.reminder_on ? <><Bell aria-hidden />Reminder on</> : <><BellOff aria-hidden />Reminder off · turn on</>}
                   </button>}

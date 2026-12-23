@@ -301,6 +301,7 @@
 .zk-table td { padding: 12px 8px 12px 0; border-bottom: 1px solid var(--mh-line); }
 .zk-table tr:last-child td { border-bottom: 0; }
 .zk-datebtn { padding: 0; border: 0; background: none; font: inherit; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.zk-inline-link { color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; }
 .zk-switch:disabled { opacity: .5; cursor: not-allowed; }
 .zk-td-menu { width: 40px; text-align: right; }
 .zk-menu { z-index: 60; min-width: 200px; padding: 6px; border-radius: var(--mh-radius-menu); border: 0; background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); box-shadow: var(--mh-glass-menu-edge); }
