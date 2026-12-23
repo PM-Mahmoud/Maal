@@ -80,7 +80,7 @@
 .pp-control-area { height: auto; align-items: stretch; padding: 14px 16px; }
 .pp-control-area textarea { min-height: 112px; resize: vertical; }
 .pp-hint { font-size: 13px; line-height: 18px; color: var(--hs-ink-2); }
-.pp-error { font-size: 13px; line-height: 18px; color: var(--hs-negative); }
+.pp-error, .pp-card .pp-error { font-size: 13px; line-height: 18px; color: var(--hs-negative); }
 .pp-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 18px; color: var(--hs-ink-2); cursor: pointer; }
 .pp-check input {
   appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0;

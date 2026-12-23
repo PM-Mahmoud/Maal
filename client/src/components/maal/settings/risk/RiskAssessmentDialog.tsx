@@ -95,7 +95,7 @@ export function RiskAssessmentDialog({ questionnaire, initialAnswers, onClose, o
   const multi = stepQuestions.length > 1;
 
   return (
-    <Shell onClose={onClose} label="Risk assessment" eyebrow={`Risk assessment · Question ${index + 1} of ${total}`}
+    <Shell onClose={onClose} label="Risk assessment" eyebrow={`Risk assessment · Step ${index + 1} of ${total}`}
       progress={{ at: index + 1, total }}
       footer={<>
         <button type="button" className="st-btn st-btn--secondary" onClick={back} disabled={saving}>Back</button>

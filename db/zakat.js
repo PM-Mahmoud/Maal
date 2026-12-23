@@ -68,6 +68,7 @@ async function dueReminders(today, limit = 200) {
   const { rows } = await pool.query(
     `SELECT z.id, z.user_id, z.next_zakat_date::text AS next_zakat_date, u.email, u.name
        FROM zakat_records z JOIN users u ON u.id = z.user_id
+        AND COALESCE(u.notification_prefs->>'email_enabled','true') <> 'false'
       WHERE z.reminder_on AND z.reminder_sent_at IS NULL AND z.remind_on <= $1
         AND z.next_zakat_date >= $1
         AND NOT EXISTS (SELECT 1 FROM zakat_records later WHERE later.user_id = z.user_id AND later.zakat_date > z.zakat_date)
