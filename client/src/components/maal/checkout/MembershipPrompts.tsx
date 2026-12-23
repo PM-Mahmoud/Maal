@@ -4,14 +4,14 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Clock, Lock, LogOut, X } from "lucide-react";
 import { useLogout } from "@/components/maal/app/Logout";
 import { MaalMark } from "@/components/maal/MaalMark";
-import { aud, isJoinOfferSnoozed, snoozeJoinOffer, useOffer, type Offer } from "./offer";
-import { dayCount, useMembership } from "./useMembership";
+import { aud, isJoinOfferSnoozed, joinOfferDue, snoozeJoinOffer, useOffer, type Offer } from "./offer";
+import { dayCount, useEndedLabel, useMembership } from "./useMembership";
 import "./membership.css";
 
 // In-app membership prompts (Figma page 34, 501:370):
 // - TrialBanner (Home trial banner 505:3292): Home only, while the trial runs.
 // - JoinPopup (Join pop-up 505:3790): Home, during the trial, at most every
-//   few days ("Maybe later" snoozes it; so does finishing /welcome).
+//   few days from day 3 ("Maybe later" snoozes it; so does finishing /welcome).
 // - MembershipGate (Paywall 505:4288, closed 505:4786): every app page once the
 //   trial has ended unpaid. The page blurs and can't be used; a locked bar
 //   keeps Join, Membership and Log out in reach so nobody is ever stuck.
@@ -58,8 +58,9 @@ export function JoinPopup() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (usage && !usage.paid && !usage.paywalled && usage.trial?.active && !isJoinOfferSnoozed()) setOpen(true);
-  }, [usage]);
+    if (usage && !usage.paid && !usage.paywalled && usage.trial?.active
+      && joinOfferDue(usage.trial.daysLeft, offer.trialDays) && !isJoinOfferSnoozed()) setOpen(true);
+  }, [usage, offer.trialDays]);
 
   const later = () => { snoozeJoinOffer(); setOpen(false); };
   if (!usage?.trial?.active) return null;
@@ -105,6 +106,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
   // Settings stays usable after the trial: Membership, delete account, support.
   const exempt = pathname.startsWith("/app/settings");
   const locked = !!usage?.paywalled && !exempt;
+  const endedLabel = useEndedLabel(locked);
   if (!locked) return <>{children}</>;
 
   const p = priceLine(offer);
@@ -113,7 +115,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
     <>
       <div className="mg mg-locked" role="region" aria-label="Membership">
         <Lock className="mg-locked-icon" aria-hidden="true" />
-        <p className="mg-locked-text"><strong>Your free trial has ended.</strong> <span>Your data is saved and waiting for you.</span></p>
+        <p className="mg-locked-text"><strong>{endedLabel}.</strong> <span>Your data is saved and waiting for you.</span></p>
         <div className="mg-locked-actions">
           <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>
           {!cardOpen && <button type="button" className="mg-btn mg-btn--sm mg-btn--secondary" onClick={() => setCardOpen(true)}>Show offer</button>}
@@ -134,7 +136,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
           <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-pay-body" onOpenAutoFocus={focusSelf}>
             <DialogPrimitive.Close className="mg-close" aria-label="Close"><X aria-hidden="true" /></DialogPrimitive.Close>
             <span className="mg-tile" aria-hidden="true"><Lock /></span>
-            <p className="mg-eyebrow">Free trial ended</p>
+            <p className="mg-eyebrow">{endedLabel}</p>
             <DialogPrimitive.Title className="mg-title">Join HelloMaal to keep going</DialogPrimitive.Title>
             <p id="mg-pay-body" className="mg-body">Your accounts, goals and chats are saved. Join to pick up right where you left off.</p>
             <Price p={p} />

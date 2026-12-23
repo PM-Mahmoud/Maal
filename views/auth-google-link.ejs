@@ -7,7 +7,7 @@
       <div class="ha-head">
         <span class="ha-tile"><%- include('partials/hm-google', { size: 20 }) %></span>
         <h1 class="ha-h1" id="ha-title">Link your Google account</h1>
-        <p class="ha-sub">You already have a HelloMaal account with <strong><%= locals.email || '' %></strong>. Enter its password once to link Google sign-in. After that, you can use either.</p>
+        <p class="ha-sub">You already have a HelloMaal account with <strong><%= locals.email || '' %></strong>. Enter its password once to link Google. After that, you can use either.</p>
       </div>
       <% if (locals.error) { %><div class="ha-notice is-error" role="alert"><%- include('partials/hm-icon', { name: 'circle-alert' }) %><div><p class="ha-notice-title"><%= error %></p></div></div><% } %>
       <form method="POST" action="/login" id="link-form" novalidate>
@@ -15,6 +15,11 @@
         <input type="hidden" name="from" value="google-link">
         <%- include('partials/hm-auth-password', { id: 'link-password', name: 'password', label: 'Password for ' + (locals.email || 'your account'), autocomplete: 'current-password', error: !!locals.error }) %>
         <button type="submit" class="hs-btn hs-btn-primary">Link and log in</button>
+      </form>
+      <form method="POST" action="/login/email-code">
+        <input type="hidden" name="email" value="<%= locals.email || '' %>">
+        <input type="hidden" name="from" value="google-link">
+        <p class="ha-small">No password? <button type="submit" class="ha-link">Email me a code instead</button></p>
       </form>
       <form method="POST" action="/auth/google/link-cancel"><button type="submit" class="hs-btn hs-btn-text">Cancel</button></form>
       <p class="ha-small">Forgot it? <a class="ha-link" href="/forgot-password">Reset your password</a></p>

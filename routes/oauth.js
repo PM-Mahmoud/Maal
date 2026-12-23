@@ -8,6 +8,8 @@ const https = require('https');
 const { findUserByEmail, findUserByProvider, recordLogin } = require('../db/users');
 const waitlist = require('../services/waitlist-access');
 const { clientIP } = require('../lib/origin-lock');
+const { safeRedirectPath } = require('../lib/auth-tokens');
+const { startSecondStep } = require('../services/second-step');
 
 // The OAuth redirect_uri must exactly match a URI registered in Google Console
 // AND the host the user's session cookie lives on. Production serves the site
@@ -84,6 +86,7 @@ router.get('/auth/google', (req, res) => {
   req.session.oauthState = state;
   req.session.oauthBase = requestBase(req);
   req.session.oauthFromSignup = req.query.from === 'signup';
+  req.session.oauthNext = safeRedirectPath(req.query.next, '') || null;
   req.session.save(() => res.redirect(googleAuthUrl(state, req.session.oauthBase)));
 });
 
@@ -93,7 +96,7 @@ router.get('/auth/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
 
   if (error || !code) return res.redirect('/login?error=google_denied');
-  const { oauthState, oauthBase } = req.session;
+  const { oauthState, oauthBase, oauthNext } = req.session;
   if (typeof state !== 'string' || !state ||
       typeof oauthState !== 'string' || !oauthState || state !== oauthState) {
     return res.redirect('/login?error=invalid_state');
@@ -104,6 +107,7 @@ router.get('/auth/google/callback', async (req, res) => {
     delete req.session.oauthState;
     delete req.session.oauthBase;
     delete req.session.oauthFromSignup;
+    delete req.session.oauthNext;
     await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
 
     // Token exchange must present the same redirect_uri used at kick-off.
@@ -155,6 +159,12 @@ router.get('/auth/google/callback', async (req, res) => {
       }
     }
 
+    // Two-step log-in: Google is the first step, the emailed code the second.
+    if (user.two_factor_enabled) {
+      await startSecondStep(req, user, { next: oauthNext, via: 'google' });
+      return res.redirect('/verify-email');
+    }
+
     await recordLogin(user.id, clientIP(req));
     require('../lib/security-events').record(req, 'sign_in', { userId: user.id, method: 'google' });
 
@@ -172,7 +182,7 @@ router.get('/auth/google/callback', async (req, res) => {
         if (err) console.error('[oauth] Session save error:', safeError(err));
         // New Google accounts go through the welcome flow; returning users
         // land straight on the React app.
-        res.redirect(appNext || (isNewUser ? '/welcome' : '/app'));
+        res.redirect(appNext || (isNewUser ? '/welcome' : oauthNext || '/app'));
       });
     });
   } catch (err) {

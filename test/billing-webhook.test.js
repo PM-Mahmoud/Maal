@@ -43,6 +43,10 @@ const poolStub = {
       const u = users.get(Number(params[0]));
       return { rows: u ? [{ plan: u.plan }] : [] };
     }
+    if (/SELECT stripe_customer_id FROM users WHERE id = \$1/.test(sql)) {
+      const u = users.get(Number(params[0]));
+      return { rows: u ? [{ stripe_customer_id: u.stripe_customer_id }] : [] };
+    }
     if (/UPDATE users SET stripe_customer_id/.test(sql)) {
       const u = users.get(Number(params[1]));
       if (u) u.stripe_customer_id = params[0];
@@ -81,6 +85,9 @@ const subscriptions = new Map(); // id → subscription object
 const sessions = new Map();      // id → checkout session object
 const checkoutCreates = [];
 const checkoutOptions = [];
+const customerCreates = [];
+const productCreates = [];
+const subscriptionUpdates = [];
 function fakeStripe() {
   return {
     webhooks: {
@@ -96,13 +103,20 @@ function fakeStripe() {
         return s;
       },
       list: async ({ customer, status }) => ({
-        data: [...subscriptions.values()].filter(s => s.customer === customer && (!status || s.status === status)),
+        data: [...subscriptions.values()].filter(s => s.customer === customer && (!status || status === 'all' || s.status === status)),
       }),
+      update: async (id, params) => { subscriptionUpdates.push([id, params]); return subscriptions.get(id); },
+    },
+    customers: { create: async (params) => { customerCreates.push(params); return { id: 'cus_new' }; } },
+    products: {
+      retrieve: async () => { throw Object.assign(new Error('No such product'), { statusCode: 404 }); },
+      create: async (params) => { productCreates.push(params); return params; },
     },
     checkout: {
       sessions: {
         create: async (params, options) => { checkoutCreates.push(params); checkoutOptions.push(options); return { id: 'cs_new', url: 'https://checkout.stripe.test/cs_new', customer: params.customer || null }; },
         retrieve: async (id) => sessions.get(id),
+        list: async () => ({ data: [{ id: 'cs_new', status: 'open' }] }),
       },
     },
     coupons: { retrieve: async (id) => ({ id }) },
@@ -175,6 +189,7 @@ function invoice(customer, subscriptionId, { legacy = false, billing_reason = 's
 function reset() {
   users.clear(); subscriptions.clear(); sessions.clear();
   planCalls.length = 0; checkoutCreates.length = 0; checkoutOptions.length = 0;
+  customerCreates.length = 0; productCreates.length = 0; subscriptionUpdates.length = 0;
   eventRows.clear(); eventStoreDown = false; failNextPlanWrite = false; renewalsCounted = 0;
 }
 
@@ -327,14 +342,15 @@ async function test(name, fn) {
     assert.deepStrictEqual(p.subscription_data.metadata, { userId: '30', plan: 'member' });
   });
 
-  await test('a new member checks out by email at the yearly price, no coupon', async () => {
+  await test('a new member gets a saved Stripe customer and the yearly price, no coupon', async () => {
     users.set(31, { plan: 'free', stripe_customer_id: null });
     await request(makeApp({ userId: 31, email: 'new@example.test' }), 'POST', '/billing/checkout', {
       body: 'plan=member', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });
     const p = checkoutCreates[0];
-    assert.strictEqual(p.customer, undefined);
-    assert.strictEqual(p.customer_email, 'new@example.test');
+    assert.deepStrictEqual(customerCreates, [{ email: 'new@example.test', metadata: { userId: '31' } }]);
+    assert.strictEqual(p.customer, 'cus_new');
+    assert.strictEqual(users.get(31).stripe_customer_id, 'cus_new');
     assert.strictEqual(p.discounts, undefined, 'no first-year price any more');
     assert.strictEqual(p.line_items[0].price_data.unit_amount, 14990);
     assert.deepStrictEqual(p.line_items[0].price_data.recurring, { interval: 'year' });
@@ -351,6 +367,56 @@ async function test(name, fn) {
     assert.deepStrictEqual(p.line_items[0].price_data.recurring, { interval: 'month' });
     assert.strictEqual(p.metadata.interval, 'month');
     assert.strictEqual(p.discounts, undefined);
+  });
+
+  await test('a member who already pays is sent to Settings, not to a second checkout', async () => {
+    users.set(33, { plan: 'free', stripe_customer_id: 'cus_33' }); // the webhook never arrived
+    subscriptions.set('sub_33', sub('sub_33', 'cus_33', 'active', { amount: 14990 }));
+    const r = await request(makeApp({ userId: 33, email: 'paid@example.test' }), 'POST', '/billing/checkout', {
+      body: 'plan=member&interval=month', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    assert.strictEqual(r.location, '/app/settings/membership?billing=already');
+    assert.deepStrictEqual(checkoutCreates, []);
+    assert.strictEqual(users.get(33).plan, 'member', 'and gets the plan they paid for');
+  });
+
+  console.log('\nbilling switch: monthly and yearly');
+
+  const switchTo = (interval, userId = 34) => request(makeApp({ userId }), 'POST', '/billing/switch', {
+    body: `interval=${interval}`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+  const monthly = (over = {}) => {
+    const s = { ...sub('sub_34', 'cus_34', 'active', { amount: 1499, interval: 'month' }), current_period_end: Math.floor(Date.now() / 1000) + 86400, ...over };
+    s.items.data[0].id = 'si_34';
+    users.set(34, { plan: 'member', stripe_customer_id: 'cus_34' });
+    subscriptions.set('sub_34', s);
+    return s;
+  };
+
+  await test('monthly to yearly starts at the renewal date, with nothing charged today', async () => {
+    const s = monthly();
+    assert.strictEqual((await switchTo('year')).status, 200);
+    assert.deepStrictEqual(productCreates.map((p) => p.id), ['hellomaal-membership']);
+    const [[id, params]] = subscriptionUpdates;
+    assert.strictEqual(id, 'sub_34');
+    assert.strictEqual(params.items[0].price_data.unit_amount, 14990);
+    assert.strictEqual(params.trial_end, s.current_period_end);
+    assert.strictEqual(params.proration_behavior, 'none');
+  });
+
+  await test('asking for the billing they already have changes nothing', async () => {
+    monthly();
+    assert.strictEqual((await switchTo('month')).status, 200);
+    assert.deepStrictEqual(subscriptionUpdates, []);
+  });
+
+  await test('switching is refused when signed out, for a made-up interval, or while cancelling', async () => {
+    monthly({ cancel_at: Math.floor(Date.now() / 1000) + 86400 });
+    assert.strictEqual((await switchTo('year')).status, 409);
+    assert.strictEqual((await switchTo('week')).status, 400);
+    assert.strictEqual((await switchTo('year', undefined)).status, 409);
+    assert.strictEqual((await request(makeApp({}), 'POST', '/billing/switch')).status, 401);
+    assert.deepStrictEqual(subscriptionUpdates, []);
   });
 
   console.log('\nbilling success/status: no replay of an old session (HEL-185)');

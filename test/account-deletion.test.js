@@ -36,6 +36,10 @@ function fakeStripe(subs, { failOn } = {}) {
   const events = [];
   return {
     events,
+    checkout: { sessions: {
+      async list() { return { data: [{ id: 'cs_open', status: 'open' }] }; },
+      async expire(id) { events.push(['expire', id]); },
+    } },
     subscriptions: {
       async list(args) { events.push(['list', args.customer]); return { data: subs }; },
       async cancel(id) {

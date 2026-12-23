@@ -25,6 +25,8 @@
 
 const { safeError } = require('../lib/safe-log');
 const { listLiveSubscriptions, CANCELLABLE } = require('./stripe-subscriptions');
+const { closeOpenSessions } = require('./membership-checkout');
+
 async function defaultDeps() {
   const pool = require('../db/pool');
   const storage = require('./storage');
@@ -67,6 +69,8 @@ async function deleteAccount(userId, deps) {
       throw err;
     }
     try {
+      // A Checkout page left open in another tab must not be payable afterwards.
+      await closeOpenSessions(stripe, customerId);
       for (const sub of await listLiveSubscriptions(stripe, customerId)) {
         await stripe.subscriptions.cancel(sub.id);
         subscriptionsCancelled += 1;

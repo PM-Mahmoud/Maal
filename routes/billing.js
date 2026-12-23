@@ -24,6 +24,10 @@ const pool = require('../db/pool');
 const membership = require('../lib/membership');
 const referrals = require('../services/referrals');
 const { listLiveSubscriptions } = require('../services/stripe-subscriptions');
+const { openCheckout } = require('../services/membership-checkout');
+const {
+  LIVE_STATUSES: LIVE_SUBSCRIPTION_STATUSES, isEnding, primarySubscription, switchTarget, switchUpdate, intervalOf,
+} = require('../lib/subscription-state');
 const stripeEvents = require('../db/stripe-events');
 const crypto = require('crypto');
 const PLANS = {
@@ -162,10 +166,6 @@ function planForSubscription(subscription) {
   }
   return null;
 }
-
-// Stripe subscription statuses that still pay for access. past_due is kept:
-// Stripe is still retrying the card, so the member keeps access meanwhile.
-const LIVE_SUBSCRIPTION_STATUSES = Object.freeze(['active', 'trialing', 'past_due']);
 
 // The subscription id on an invoice: newer API versions nest it under
 // parent.subscription_details, older ones put it at the top level.
@@ -425,16 +425,10 @@ router.post('/checkout', requireAuth, async (req, res) => {
 
   try {
     // Everyone pays the same price (new and re-joining members alike).
-    const { rows: priorRows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
-    const existingCustomer = (priorRows[0] && priorRows[0].stripe_customer_id) || null;
-    const params = {
+    const buildParams = (customer) => ({
       mode: 'subscription',
       payment_method_types: ['card'],
-      // Reuse the member's Stripe customer so webhook lookups by
-      // stripe_customer_id keep matching (Stripe rejects customer + email).
-      ...(existingCustomer
-        ? { customer: existingCustomer }
-        : { customer_email: req.session.email || undefined }),
+      customer,
       line_items: [{
         quantity: 1,
         price_data: {
@@ -451,14 +445,18 @@ router.post('/checkout', requireAuth, async (req, res) => {
       metadata: { userId: String(req.session.userId), plan: planKey, interval },
       // Carried on the subscription so renewal webhooks know the plan.
       subscription_data: { metadata: { userId: String(req.session.userId), plan: planKey } },
-    };
-    const session = await stripe.checkout.sessions.create(params, { idempotencyKey: checkoutIdempotencyKey(params) });
-    // Save Stripe customer ID for webhook lookups
-    if (session.customer) {
-      pool.query('UPDATE users SET stripe_customer_id = $1 WHERE id = $2', [session.customer, req.session.userId])
-        .catch(err => console.error('[billing] Failed to save stripe_customer_id:', safeError(err)));
+    });
+    const { url, existing } = await openCheckout(stripe, {
+      userId: req.session.userId, email: req.session.email, buildParams, idempotencyKey: checkoutIdempotencyKey,
+    });
+    if (existing) {
+      // Already paying: never sell a second membership. If a webhook went
+      // missing, this also gives them the plan they have paid for.
+      const paidPlan = planForSubscription(existing);
+      if (paidPlan) await setUserPlan(req.session.userId, paidPlan);
+      return res.redirect(303, '/app/settings/membership?billing=already');
     }
-    return res.redirect(303, session.url);
+    return res.redirect(303, url);
   } catch (err) {
     console.error('Stripe checkout error:', safeError(err));
     return res.redirect(returnTarget === 'subscribe' ? '/subscribe?status=error&reason=stripe' : '/app/settings/membership?billing=error_stripe');
@@ -589,7 +587,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     // allSettled so one failure doesn't hide the others; any failure => error
     // page, and a retry is safe (setting the flag again is idempotent).
     const results = await Promise.allSettled(live
-      .filter(sub => !sub.cancel_at_period_end)
+      .filter(sub => !isEnding(sub))
       .map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })));
     const failed = results.filter(r => r.status === 'rejected');
     if (failed.length) throw failed[0].reason;
@@ -643,7 +641,7 @@ router.post('/cancel', requireAuthJson, async (req, res) => {
       await setUserPlan(req.session.userId, 'free');
     } else {
       const results = await Promise.allSettled(live
-        .filter(sub => !sub.cancel_at_period_end)
+        .filter(sub => !isEnding(sub))
         .map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: true })));
       const failed = results.filter(r => r.status === 'rejected');
       if (failed.length) throw failed[0].reason;
@@ -662,14 +660,16 @@ router.post('/cancel', requireAuthJson, async (req, res) => {
 });
 
 // POST /billing/reactivate — "Changed your mind?" Undoes a scheduled
-// cancellation on every live subscription that is set to end.
+// cancellation on every live subscription that is set to end. Setting
+// cancel_at_period_end to false also clears a `cancel_at` date that Stripe's
+// billing page left (checked in the sandbox, 23 Dec 2026).
 router.post('/reactivate', requireAuthJson, async (req, res) => {
   const stripe = getStripe();
   if (!stripe) return res.status(400).json({ error: 'Payments aren’t set up here, so there’s nothing to reactivate.' });
   try {
     const customerId = await customerIdFor(req.session.userId);
     const live = customerId ? await listLiveSubscriptions(stripe, customerId) : [];
-    const ending = live.filter(sub => sub.cancel_at_period_end);
+    const ending = live.filter(isEnding);
     if (!ending.length) return res.status(409).json({ error: 'Your membership isn’t set to end, so there’s nothing to reactivate.' });
     const results = await Promise.allSettled(ending.map(sub => stripe.subscriptions.update(sub.id, { cancel_at_period_end: false })));
     const failed = results.filter(r => r.status === 'rejected');
@@ -678,6 +678,52 @@ router.post('/reactivate', requireAuthJson, async (req, res) => {
   } catch (err) {
     console.error('Reactivate membership error:', safeError(err));
     res.status(502).json({ error: 'We couldn’t reactivate your membership just now. Please try again.' });
+  }
+});
+
+const MEMBERSHIP_PRODUCT_ID = 'hellomaal-membership';
+
+// A new price on an existing subscription needs a product that is still in
+// use; the ones Checkout makes for itself may be archived.
+async function ensureMembershipProduct(stripe) {
+  try {
+    const product = await stripe.products.retrieve(MEMBERSHIP_PRODUCT_ID);
+    if (!product.active) await stripe.products.update(MEMBERSHIP_PRODUCT_ID, { active: true });
+  } catch (err) {
+    if (!err || (err.statusCode !== 404 && err.code !== 'resource_missing')) throw err;
+    await stripe.products.create(
+      { id: MEMBERSHIP_PRODUCT_ID, name: PLANS.member.name, description: PLANS.member.blurb },
+      { idempotencyKey: `product-${MEMBERSHIP_PRODUCT_ID}` }
+    );
+  }
+  return MEMBERSHIP_PRODUCT_ID;
+}
+
+// POST /billing/switch { interval } — move between monthly and yearly when the
+// time already paid for runs out (lib/subscription-state.js switchUpdate).
+// Nothing is charged today; asking for the interval they already pay for
+// undoes a waiting switch.
+router.post('/switch', requireAuthJson, async (req, res) => {
+  const to = req.body && req.body.interval;
+  if (!membership.MEMBERSHIP.intervals.includes(to)) return res.status(400).json({ error: 'Choose monthly or yearly.' });
+  const stripe = getStripe();
+  if (!stripe) return res.status(400).json({ error: 'Payments aren’t set up here, so there’s nothing to switch.' });
+  try {
+    const { rows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
+    const { plan, stripe_customer_id: customerId } = rows[0] || {};
+    const live = customerId ? await listLiveSubscriptions(stripe, customerId) : [];
+    const sub = primarySubscription(live);
+    if (sub && intervalOf(sub) === to) return res.json({ ok: true });
+    if (switchTarget(plan, sub) !== to) {
+      return res.status(409).json({ error: 'Your membership can’t be switched right now. Please contact support and we’ll help.' });
+    }
+    const update = switchUpdate(plan, sub, await ensureMembershipProduct(stripe));
+    if (!update) return res.status(409).json({ error: 'Your membership is about to renew. Please try again after it has.' });
+    await stripe.subscriptions.update(sub.id, update);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Switch membership error:', safeError(err));
+    res.status(502).json({ error: 'We couldn’t switch your membership just now. Nothing has changed. Please try again.' });
   }
 });
 
@@ -709,9 +755,15 @@ router.get('/membership', requireAuth, async (req, res) => {
     const customerId = rows[0] && rows[0].stripe_customer_id;
     const stripe = getStripe();
     const hasCustomer = !!(stripe && customerId);
-    if (!membership.isPaidPlan(plan) || !hasCustomer) return res.json(membershipSummary({ plan, hasCustomer }));
+    if (!hasCustomer) return res.json(membershipSummary({ plan }));
+    if (!membership.isPaidPlan(plan)) {
+      // Opening Checkout saves a customer, so only a past subscription means
+      // there is billing to manage and a membership that ended.
+      const { data } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 });
+      return res.json(membershipSummary({ plan, hasCustomer: data.length > 0, past: data }));
+    }
     const live = await listLiveSubscriptions(stripe, customerId);
-    let sub = live[0] || null;
+    let sub = primarySubscription(live);
     if (sub) sub = await stripe.subscriptions.retrieve(sub.id, { expand: ['default_payment_method'] });
     let customerPm = null;
     if (!sub || !sub.default_payment_method) {

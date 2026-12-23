@@ -3,35 +3,38 @@
 // (active 488:31, trial 488:393, trial ended 488:732, legacy Pro 488:1056,
 // cancelled + reactivate 489:1265), "This month" HelloMaal AI usage (a bar and
 // "Used N times", never the cap), What's included, the ⋯ menu, the two-step
-// cancel flow (489:1053 Before you cancel, 489:1163 confirm) and the banners
+// cancel flow (489:1053 Before you cancel, 489:1163 confirm), the switch between
+// monthly and yearly at the next renewal (not in Figma) and the banners
 // board (489:1589).
 //
 // Data: GET /billing/membership (Stripe, read-only), GET /api/v1/usage (plan,
 // trial, usage). Actions: POST /billing/cancel, /billing/reactivate,
-// /billing/portal (Stripe billing portal, new tab), PUT /api/v1/notification-prefs
+// /billing/switch, /billing/portal (Stripe billing portal, new tab), PUT /api/v1/notification-prefs
 // (renewal reminder). Prices come from lib/membership.js via the usage API.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
-  Archive, ChartSpline, CircleCheck, Clock, CreditCard, EllipsisVertical, Headphones, Hourglass, Info, Sparkles, Target, X,
+  Archive, CalendarSync, ChartSpline, CircleCheck, Clock, CreditCard, EllipsisVertical, Headphones, Hourglass, Info, Sparkles, Target, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { OPEN_SUPPORT_EVENT } from "@/components/maal/app/SettingsMenu";
 import { getUsage, type Usage } from "@/lib/usage.functions";
 import { getNotificationPrefs, saveNotificationPrefs } from "@/lib/notification-prefs.functions";
 import {
-  CANCEL_REASONS, cancelMembership, getMembership, openBillingPortal, reactivateMembership, type MembershipSummary,
+  CANCEL_REASONS, cancelMembership, getMembership, openBillingPortal, reactivateMembership, switchMembership,
+  type BillingInterval, type MembershipSummary,
 } from "./api";
 import { Card, Drawer, LoadError } from "./ui";
 
 export type BillingBanner =
-  | "success" | "demo" | "downgraded" | "cancel_scheduled" | "reactivated" | "cancel" | "error" | "error_config" | "error_stripe";
+  | "success" | "already" | "switched" | "switch_undone" | "demo" | "downgraded" | "cancel_scheduled" | "reactivated" | "cancel" | "error" | "error_config" | "error_stripe";
 
 const LONG = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" });
 const DAY_MONTH = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", timeZone: "UTC" });
 const TRIAL_DAYS = 14;
+const BILLING_NAME: Record<BillingInterval, string> = { month: "monthly", year: "yearly" };
 
 function longDate(iso: string | null | undefined) {
   if (!iso) return null;
@@ -66,6 +69,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   const [menuOpen, setMenuOpen] = useState(false);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [reactivating, setReactivating] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
   const phone = useIsPhone();
 
   const load = useCallback(async () => {
@@ -96,6 +100,9 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   const state: State = m.paid ? (m.endsOn ? "cancelled" : "active") : trial?.active ? "trial" : "ended";
   const ai = usage.features.advisor_messages;
   const renewsOn = m.renewsOn;
+  const endedOn = state === "ended" ? m.endedOn ?? null : null;
+  const canSwitch = state === "active" && !!m.switchTo && !!renewsOn;
+  const switchLabel = m.switchTo ? `${m.switchingTo ? "Keep" : "Switch to"} ${BILLING_NAME[m.switchTo]} billing` : "";
 
   const openSupport = () => { setMenuOpen(false); window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT)); };
   async function manageBilling() {
@@ -127,6 +134,9 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
     <>
       {m.hasBilling && <MenuItem inMenu={inMenu} icon={<CreditCard aria-hidden />} label="Manage billing" onSelect={() => void manageBilling()} />}
       <MenuItem inMenu={inMenu} icon={<Headphones aria-hidden />} label="Get support" onSelect={openSupport} />
+      {canSwitch && (
+        <MenuItem inMenu={inMenu} icon={<CalendarSync aria-hidden />} label={switchLabel} onSelect={() => { setMenuOpen(false); setSwitchOpen(true); }} />
+      )}
       {state === "active" && (
         <MenuItem inMenu={inMenu} danger icon={<X aria-hidden />} label="Cancel membership" onSelect={() => { setMenuOpen(false); setStep(1); }} />
       )}
@@ -161,7 +171,8 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
     : state === "ended"
       ? [
         { label: "Plan", value: "No active membership" },
-        ...(trial?.endsAt ? [{ label: "Trial ended", value: longDate(trial.endsAt)! }] : []),
+        ...(endedOn ? [{ label: "Membership ended", value: endedOn }]
+          : trial?.endsAt ? [{ label: "Trial ended", value: longDate(trial.endsAt)! }] : []),
         { label: "Your data", value: "Kept safe in HelloMaal" },
         { label: "Payment", value: m.paymentMethod ?? "None on file" },
       ]
@@ -177,7 +188,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   const badge = state === "active" ? { icon: <CircleCheck aria-hidden />, label: "Active", tone: "good" }
     : state === "cancelled" ? { icon: <X aria-hidden />, label: "Cancelled", tone: "quiet" }
       : state === "trial" ? { icon: <Clock aria-hidden />, label: `Trial · ${trial!.daysLeft} day${trial!.daysLeft === 1 ? "" : "s"} left`, tone: "good" }
-        : { icon: <Hourglass aria-hidden />, label: "Trial ended", tone: "quiet" };
+        : { icon: <Hourglass aria-hidden />, label: endedOn ? "Membership ended" : "Trial ended", tone: "quiet" };
 
   return (
     <div className="st-body" style={{ marginTop: 0 }}>
@@ -201,6 +212,12 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
         {m.legacy && (
           <p className="st-inline-note"><Info aria-hidden />{(m.plan ?? "This plan").replace(/^HelloMaal /, "").replace(/ ·.*$/, "")} is no longer sold. You keep it, with the same features, for as long as you stay subscribed.</p>
         )}
+        {state === "active" && m.switchingTo && (
+          <p className="st-inline-note"><CalendarSync aria-hidden />Your billing changes to {BILLING_NAME[m.switchingTo]} on {renewsOn}. Nothing is charged before then.</p>
+        )}
+        {canSwitch && (
+          <button type="button" className="st-btn st-btn--secondary" style={{ marginTop: 16 }} onClick={() => setSwitchOpen(true)}>{switchLabel}</button>
+        )}
       </Card>
 
       {state === "trial" && (
@@ -208,7 +225,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
           text={`A${usage.offer.month} a month, or A${usage.offer.year} a year billed annually (2 months free). Renews automatically, cancel any time.`} />
       )}
       {state === "ended" && (
-        <JoinCard title="Your free trial has ended"
+        <JoinCard title={endedOn ? "Your membership has ended" : "Your free trial has ended"}
           text={`Your accounts, goals and documents are still here. Join to pick up where you left off: A${usage.offer.month} a month, or A${usage.offer.year} a year billed annually.`} />
       )}
       {state === "cancelled" && (
@@ -251,6 +268,15 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
         </Drawer>
       )}
 
+      {switchOpen && canSwitch && (
+        <SwitchBilling to={m.switchTo!} undo={!!m.switchingTo} renewsOn={renewsOn!} offer={usage.offer} onClose={() => setSwitchOpen(false)}
+          onDone={async () => {
+            const undone = !!m.switchingTo;
+            await load();
+            setSwitchOpen(false);
+            setBanner(undone ? "switch_undone" : "switched");
+          }} />
+      )}
       {step === 1 && (
         <BeforeYouCancel renewsOn={renewsOn} monthly={m.interval === "month"} onClose={() => setStep(0)} onContinue={() => setStep(2)} />
       )}
@@ -296,6 +322,9 @@ function BillingBannerView({ kind, m, onDismiss }: { kind: BillingBanner; m: Mem
   const until = m.endsOn ?? m.renewsOn;
   const copy: Record<BillingBanner, { tone: "good" | "bad"; text: string }> = {
     success: { tone: "good", text: "Payment received. Welcome to HelloMaal, your membership is active." },
+    already: { tone: "good", text: "You already have a membership, so nothing was charged." },
+    switched: { tone: "good", text: m.switchingTo ? `Done. Your billing changes to ${BILLING_NAME[m.switchingTo]} on ${m.renewsOn}.` : "Done. Your billing changes at your next renewal." },
+    switch_undone: { tone: "good", text: "Done. Your billing stays as it was." },
     demo: { tone: "good", text: "Membership turned on for testing. No payment was taken." },
     reactivated: { tone: "good", text: m.renewsOn ? `Welcome back. Your membership will renew on ${m.renewsOn}.` : "Welcome back. Your membership will renew as before." },
     cancel_scheduled: { tone: "good", text: until ? `Your membership won’t renew. You keep full access until ${until}.` : "Your membership won’t renew. You keep full access until the end of the period you’ve paid for." },
@@ -324,6 +353,42 @@ function FlowDialog({ title, onClose, children, busy }: { title: string; onClose
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+/** Monthly to yearly or back, from the next renewal. Also undoes a switch that is still waiting. */
+function SwitchBilling({ to, undo, renewsOn, offer, onClose, onDone }: {
+  to: BillingInterval; undo: boolean; renewsOn: string; offer: Usage["offer"]; onClose: () => void; onDone: () => void | Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = BILLING_NAME[to];
+  const price = to === "year" ? `A${offer.year} a year` : `A${offer.month} a month`;
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await switchMembership(to);
+      await onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "We couldn’t switch your membership just now. Nothing has changed. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <FlowDialog title={undo ? `Keep ${name} billing?` : `Switch to ${name} billing?`} onClose={onClose} busy={busy}>
+      <p>
+        You won’t be charged today. {undo ? "Your membership renews" : "You’ve already paid up to your next renewal, so the change starts"} on {renewsOn} at {price}, and
+        then renews every {to} until you cancel.
+      </p>
+      {error && <p className="st-err" role="alert">{error}</p>}
+      <div className="st-dialog-foot">
+        <button type="button" className="st-btn st-btn--secondary" onClick={onClose} disabled={busy}>Not now</button>
+        <button type="button" className="st-btn" onClick={() => void confirm()} disabled={busy}>{busy ? "Saving…" : `${undo ? "Keep" : "Switch to"} ${name}`}</button>
+      </div>
+    </FlowDialog>
   );
 }
 

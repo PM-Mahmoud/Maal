@@ -35,12 +35,15 @@ function notifyListeners(event: string) {
 // _session goes stale: pages half-render and every API call surfaces a raw
 // "Not authenticated" error. Centralise 401 handling — drop the cache and send
 // the user to /login for a clean re-login instead.
+/** The log-in page, returning to `path` afterwards (checked by the server). */
+export const loginHref = (path: string) => (path === "/app" || path === "/app/" ? "/login" : `/login?next=${encodeURIComponent(path)}`);
+
 let _redirecting = false;
 export function handleUnauthenticated() {
   clearLocalSession();
   if (!_redirecting && currentAppPath().startsWith("/app")) {
     _redirecting = true;
-    window.location.assign("/login");
+    window.location.assign(loginHref(currentAppPath() + window.location.search));
   }
 }
 

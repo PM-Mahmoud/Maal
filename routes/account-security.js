@@ -5,10 +5,11 @@
 // Maal's 2FA is email-code based: users.two_factor_enabled makes sign-in email a
 // 6-digit code (routes/auth.js, reusing the OTP columns). This router lets a
 // signed-in user turn it on/off safely:
-//   GET  /api/v1/security/2fa          → { enabled, method, email (masked), hasPassword }
+//   GET  /api/v1/security/2fa          → { enabled, method, email (masked), hasPassword, google }
 //   POST /api/v1/security/2fa/start    → { purpose: 'enable'|'disable' } emails a code
 //   POST /api/v1/security/2fa/confirm  → { code } verifies the code, then applies the purpose
 //   POST /api/v1/security/2fa/disable  → { password } re-auth with password, then turns 2FA off
+//   POST /api/v1/security/password/setup → emails a link to set a first password
 //
 // Safety: enabling ALWAYS requires proving the inbox works (a fresh code);
 // disabling requires re-authentication (password, or an emailed code for
@@ -59,6 +60,7 @@ function createAccountSecurityRouter({
   sessions = { destroyUserSessions: (...a) => require('../db/sessions').destroyUserSessions(...a) },
   appSignIns = { removeAll: (...a) => require('../db/app-sign-in').removeAll(...a) },
   passwordRules = require('../lib/password-rules'),
+  sendResetLink = (...a) => require('../services/reset-link').sendResetLink(...a),
   createNotification = (...a) => require('../db/extensibility').createNotification(...a),
 } = {}) {
   const router = express.Router();
@@ -117,6 +119,7 @@ function createAccountSecurityRouter({
         method: 'email',
         email: maskEmail(u.user.email),
         hasPassword: u.hasPassword,
+        google: u.user.provider === 'google',
         pending: req.session.twoFactorSetup ? req.session.twoFactorSetup.purpose : null,
       });
     } catch (e) { fail(res, 'status', e); }
@@ -131,6 +134,10 @@ function createAccountSecurityRouter({
       const enabled = !!u.user.two_factor_enabled;
       if (purpose === 'enable' && enabled) return res.status(409).json({ error: 'Two-factor authentication is already on.' });
       if (purpose === 'disable' && !enabled) return res.status(409).json({ error: 'Two-factor authentication is already off.' });
+      // The code is a second step, so there has to be a first one.
+      if (purpose === 'enable' && !u.hasPassword && u.user.provider !== 'google') {
+        return res.status(409).json({ error: 'Set a password first. The emailed code is a second step after it.', code: 'password_needed' });
+      }
       // Password accounts turn 2FA off with their password (re-auth), not an inbox code.
       if (purpose === 'disable' && u.hasPassword) return res.status(400).json({ error: 'Confirm your password to turn this off.', code: 'password_required' });
       const lock = lockedUntil(await users.getOtpLockStatus(u.user.id));
@@ -252,7 +259,7 @@ function createAccountSecurityRouter({
       });
       if (outcome === 'missing') return res.status(401).json({ error: 'Not authenticated' });
       if (outcome === 'busy') return res.status(429).json({ error: 'Another change to your account is in progress. Try again in a moment.', code: 'busy' });
-      if (outcome === 'no_password') return res.status(400).json({ error: 'You sign in with Google, so there’s no HelloMaal password to change.', code: 'no_password' });
+      if (outcome === 'no_password') return res.status(400).json({ error: 'Your account doesn’t have a password yet.', code: 'no_password' });
       if (outcome === 'wrong' || outcome === 'newly_locked') {
         securityEvents.record(req, 'password_change_failed', { userId });
       }
@@ -277,6 +284,18 @@ function createAccountSecurityRouter({
       await announce('password_changed', userId);
       res.json({ ok: true });
     } catch (e) { fail(res, 'password', e); }
+  });
+
+  // For members who only ever used emailed codes: email the link that sets a
+  // password. It is the "Forgot your password?" link, so it proves the inbox.
+  router.post('/v1/security/password/setup', limiters.otpLimiter, requireAuth, async (req, res) => {
+    try {
+      const u = await loadUser(req);
+      if (!u) return res.status(401).json({ error: 'Not authenticated' });
+      if (u.hasPassword) return res.status(409).json({ error: 'Your account already has a password.' });
+      await sendResetLink(u.user.email);
+      res.json({ ok: true, sentTo: maskEmail(u.user.email) });
+    } catch (e) { fail(res, 'password setup', e); }
   });
 
   // The member's own recent security events (HEL-284).

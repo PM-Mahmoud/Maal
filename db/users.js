@@ -38,9 +38,22 @@ async function findUserById(id) {
   return result.rows[0] || null;
 }
 
+// Links a Google account to a member who has just proved the account is theirs.
+// A password or two-step change since then (a new credential version) wins and
+// nothing is linked. Returns whether it was linked.
+async function linkGoogle(userId, googleId, credentialVersion) {
+  const { rowCount } = await pool.query(
+    `UPDATE users SET provider_id = $2, provider = 'google', email_verified = true, updated_at = NOW()
+      WHERE id = $1
+        AND COALESCE((SELECT cv.version FROM credential_versions cv WHERE cv.user_id = users.id), 0) = $3`,
+    [userId, googleId, Number(credentialVersion) || 0]
+  );
+  return rowCount === 1;
+}
+
 async function findUserByProvider(provider, providerId) {
   const result = await pool.query(
-    `SELECT id, email, name, provider, email_verified, created_at,
+    `SELECT id, email, name, provider, email_verified, created_at, two_factor_enabled,
             COALESCE(cv.version, 0) AS credential_version
      FROM users LEFT JOIN credential_versions cv ON cv.user_id = users.id WHERE provider = $1 AND provider_id = $2`,
     [provider, providerId]
@@ -220,6 +233,7 @@ module.exports = {
   findUserByEmail,
   findUserById,
   findUserByProvider,
+  linkGoogle,
   findUserByVerifyToken,
   findUserByResetToken,
   consumeResetToken,
