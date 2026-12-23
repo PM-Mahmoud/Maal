@@ -4,7 +4,7 @@ const { safeError } = require('../lib/safe-log');
 const { clearSessionCookie } = require('../lib/session-cookie');
 const express = require('express');
 const router = express.Router();
-const { authLimiter, otpLimiter } = require('../lib/rate-limiters');
+const { authLimiter, otpLimiter, codeEntryLimiter } = require('../lib/rate-limiters');
 const { clientIP } = require('../lib/origin-lock');
 const crypto = require('crypto');
 const { body, validationResult } = require('express-validator');
@@ -329,10 +329,18 @@ router.get('/verify-email', (req, res) => {
 // A public failure must not reveal whether an account or its attempt limits exist.
 const OTP_VERIFICATION_ERROR = 'We couldn’t verify that code. Check your latest email or try again later.';
 
-router.post('/verify-email', otpLimiter, async (req, res) => {
-  const { email, code } = req.body;
+const verifyLimiter = codeEntryLimiter((req, res) => {
+  res.status(429);
+  renderOtp(req, res, {
+    email: typeof req.body.email === 'string' ? req.body.email : '',
+    error: 'There have been a lot of codes entered from your network. Please wait 10 minutes, then try again.',
+  });
+});
+
+router.post('/verify-email', verifyLimiter, async (req, res) => {
+  const [email, code] = [req.body.email, req.body.code].map((v) => (typeof v === 'string' ? v : ''));
   if (!email || !code) {
-    return renderOtp(req, res, { email: email || '', error: 'Please enter the 6-digit code.' });
+    return renderOtp(req, res, { email, error: 'Please enter the 6-digit code.' });
   }
 
   // HEL-235 brute-force lock: every guess is reserved per (account, network)

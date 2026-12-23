@@ -2,6 +2,7 @@
 // details, partner details and the partner invite band. Saved through
 // PATCH /api/v1/profile; validated server-side in lib/profile-details.js.
 import { useEffect, useMemo, useState } from "react";
+import { useBlocker } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   ApiError, AU_STATES, COLOURS, auToIso, formatAddress, getSettingsProfile, isoToAu, maskAuDate, patchSettingsProfile,
@@ -72,6 +73,8 @@ export function ProfileTab() {
 
   const patch = useMemo(() => (form && base ? buildPatch(form, base) : {}), [form, base]);
   const dirty = Object.keys(patch).length > 0;
+  // Leaving with unsaved changes asks first, in the app and when closing the tab.
+  const leaving = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: () => dirty, withResolver: true });
 
   const clearErr = (...keys: string[]) => setErrors((e) => {
     const next = { ...e };
@@ -219,6 +222,19 @@ export function ProfileTab() {
 
       <AddressDrawer open={addressOpen} onOpenChange={setAddressOpen} value={form.address}
         onDone={(a) => { set("address", a); setAddressOpen(false); }} />
+
+      <ConfirmDialog
+        open={leaving.status === "blocked"}
+        onOpenChange={(o) => { if (!o) leaving.reset?.(); }}
+        title="Leave without saving?"
+        description="The changes you made to your profile haven’t been saved."
+        actions={(
+          <>
+            <button type="button" className="st-btn st-btn--secondary" onClick={() => leaving.reset?.()}>Keep editing</button>
+            <button type="button" className="st-btn st-btn--danger-solid" onClick={() => leaving.proceed?.()}>Leave without saving</button>
+          </>
+        )}
+      />
 
       <ConfirmDialog
         open={removeOpen}
