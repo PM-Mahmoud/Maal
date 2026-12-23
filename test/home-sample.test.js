@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { computeHecsRepayment, HECS } = require('../lib/au-constants');
+const { computeHecsRepayment, standardDeduction, HECS } = require('../lib/au-constants');
 
 const formula = require('../lib/score-formula');
 
@@ -27,6 +27,9 @@ test('spending, portfolio and equity add up', async () => {
   assert.equal(s.equity.perQuarter * s.equity.vestedQuarters, 1500);
 });
 
+// Repayments go by taxable income, so a salary has the standard deduction taken off first, as in the app.
+const repaymentOn = (salary, balance) => computeHecsRepayment(salary - standardDeduction(salary), balance).annualRepayment;
+
 // Year by year: 1 June indexation, then the year's compulsory and extra repayments.
 function yearsToClear({ balance, income, extraMonthly = 0 }) {
   const rate = HECS.indexationRate ?? 0.028;
@@ -34,7 +37,7 @@ function yearsToClear({ balance, income, extraMonthly = 0 }) {
   let years = 0;
   while (left > 0 && years < 50) {
     left = left * (1 + rate);
-    left -= computeHecsRepayment(income, left).annualRepayment + extraMonthly * 12;
+    left -= repaymentOn(income, left) + extraMonthly * 12;
     years += 1;
   }
   return years;
@@ -42,7 +45,7 @@ function yearsToClear({ balance, income, extraMonthly = 0 }) {
 
 test('the HECS answer matches the repayment rules', async () => {
   const { hecs } = await load();
-  assert.equal(computeHecsRepayment(hecs.income, hecs.balance).annualRepayment, hecs.yearly);
+  assert.equal(repaymentOn(hecs.income, hecs.balance), hecs.yearly);
   assert.equal(yearsToClear(hecs.extraMonthly ? { ...hecs, extraMonthly: 0 } : hecs), hecs.years);
   assert.equal(yearsToClear(hecs), hecs.yearsWithExtra);
 });
