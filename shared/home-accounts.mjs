@@ -294,11 +294,13 @@ export function groupAccounts(accounts, mode = "institution") {
 
 /**
  * "Where it sits": assets split by category and debts by account, each with a
- * whole-number share. Shares are of total assets and of total debts.
+ * whole-number share. Shares are of total assets and of total debts. Cash that
+ * is overdrawn overall is money owed, so it is listed with the debts.
  */
 export function whereItSits(accounts) {
   const t = filteredTotals(accounts || [], null);
-  const assetsTotal = Math.round((t.cash + t.investments + t.super + t.other) * 100) / 100;
+  const positive = [t.cash, t.investments, t.super, t.other].filter((v) => v > 0);
+  const assetsTotal = Math.round(positive.reduce((s, v) => s + v, 0) * 100) / 100;
   const share = (v, total) => (total > 0 ? Math.round((v / total) * 100) : 0);
   const assets = [
     { key: "super", label: "Super", value: t.super },
@@ -308,6 +310,7 @@ export function whereItSits(accounts) {
   ].filter((a) => a.value > 0).map((a) => ({ ...a, pct: share(a.value, assetsTotal) }));
   const debtRows = (accounts || []).filter((a) => num(a.categories?.debts) > 0)
     .map((a) => ({ key: a.id, label: a.kind === "property" ? `${a.name} loan` : a.name, value: num(a.categories.debts) }))
+    .concat(t.cash < 0 ? [{ key: "overdrawn", label: "Overdrawn cash", value: -t.cash }] : [])
     .sort((x, y) => y.value - x.value);
   const debtsTotal = Math.round(debtRows.reduce((s, d) => s + d.value, 0) * 100) / 100;
   return {

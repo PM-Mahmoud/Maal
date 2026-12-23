@@ -44,17 +44,14 @@ export function checkMoney(raw, { label = "Amount", required = true, allowNegati
 }
 
 /**
- * Formats a money field as it is typed: "1234.5" becomes "$1,234.5" and "10k"
- * becomes "$10,000". Anything else stays as typed, so the form can refuse it.
+ * Formats a money field as it is typed: "1234.5" becomes "$1,234.5". Anything
+ * else stays as typed, so the server can read it ("10k") or refuse it ("-5").
  */
 export function maskMoney(text) {
   const typed = String(text ?? "");
-  if (/^[\s$,.\d]*$/.test(typed)) {
-    const [whole, ...rest] = typed.replace(/[\s$,]/g, "").split(".");
-    if (!whole && !rest.length) return "";
-    const cents = rest.length ? `.${rest.join("").slice(0, 2)}` : "";
-    return `$${Number(whole || 0).toLocaleString("en-AU")}${cents}`;
-  }
-  const n = /[km]\s*$/i.test(typed) ? readMoney(typed) : undefined;
-  return typeof n === "number" && n >= 0 ? maskMoney(String(n)) : typed;
+  if (!/^[\s$,.\d]*$/.test(typed)) return typed;
+  const [whole, ...rest] = typed.replace(/[\s$,]/g, "").split(".");
+  if (!whole && !rest.length) return "";
+  const cents = rest.length ? `.${rest.join("").slice(0, 2)}` : "";
+  return `$${Number(whole || 0).toLocaleString("en-AU")}${cents}`;
 }

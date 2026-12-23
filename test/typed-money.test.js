@@ -43,10 +43,10 @@ test('typing cents never multiplies the amount by 100', async () => {
   for (const key of '1234.56') shown = maskMoney(shown + key);
   assert.equal(shown, '$1,234.56');
   assert.equal(maskMoney('$1,234.567'), '$1,234.56');
-  assert.equal(maskMoney('$10k'), '$10,000');
   assert.equal(maskMoney(''), '');
   assert.equal(maskMoney('$'), '');
-  // Left as typed, so the server refuses it instead of saving another number.
+  // Left as typed, so the server reads or refuses it instead of saving another number.
+  assert.equal(maskMoney('$10k'), '$10k');
   assert.equal(maskMoney('-5'), '-5');
   assert.equal(maskMoney('abc'), 'abc');
 });
@@ -56,5 +56,7 @@ test('Financial health saves what the money field shows', async () => {
   const { parseMoney } = require('../lib/financial-profile');
   assert.equal(parseMoney(maskMoney('1234.56')), 1234.56);
   assert.equal(parseMoney(maskMoney('80000')), 80000);
-  assert.equal(parseMoney(maskMoney('-5')), undefined);
+  assert.equal(parseMoney(maskMoney('10k')), 10000);
+  assert.equal(parseMoney(maskMoney('$1.5m')), 1500000);
+  for (const text of ['-5', '1e5', '0x10', '2 million', '.']) assert.equal(parseMoney(maskMoney(text)), text === '.' ? 0 : undefined, text);
 });

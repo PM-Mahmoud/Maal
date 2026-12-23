@@ -6,6 +6,7 @@ import {
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { saveManual, type BankAccountType, type LinkedAccountSummary, type ManualKind } from "./api";
+import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
 import { checkMoney } from "../../../../../shared/typed-money.mjs";
 import "../../../v2-landing.css"; // Lora + Inter font import (styles there are scoped to .v2)
 import "./connect-accounts.css";
@@ -268,7 +269,7 @@ function ManualForm({
             <span className="cx-field-label">{amountLabel}</span>
             <span className="cx-money">
               <span>$</span>
-              <input className="mh-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={amountLabel} />
+              <input className="mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={amountLabel} />
             </span>
           </label>
           <label className="cx-field">

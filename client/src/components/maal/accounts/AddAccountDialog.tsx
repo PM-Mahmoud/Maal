@@ -13,6 +13,7 @@ import { TextField, SelectField } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
 import { aud } from "@/components/maal/home/format";
+import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
 import { checkMoney, readMoney } from "../../../../../shared/typed-money.mjs";
 import {
   ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, DEBT_TYPES, PROPERTY_TYPES, OPEN_ADD_ACCOUNT_EVENT, saveManual,
@@ -336,7 +337,8 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
         <label className="st-flabel" htmlFor="ac-amount">{amountLabel}</label>
         <span className="ac-money-row">
           <span aria-hidden>A$</span>
-          <input id="ac-amount" className="st-input mh-amount" inputMode="decimal" value={amount}
+          {/* The number pad on an iPhone has no minus sign, which an overdrawn account needs. */}
+          <input id="ac-amount" className="st-input mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount}
             onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
         </span>
       </div>

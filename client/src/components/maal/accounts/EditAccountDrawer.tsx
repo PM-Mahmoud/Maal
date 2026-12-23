@@ -98,6 +98,8 @@ export function EditAccountDrawer({ open, onOpenChange, table, row, onSaved }: {
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) { setValues(initial(fields, row)); setErr(null); } }, [open, row]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A bank account can be overdrawn; cash on hand can't.
+  const allowNegative = table === "cash_accounts" && values.account_type !== "cash";
   const set = (k: string) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
 
   const save = async () => {
@@ -107,7 +109,7 @@ export function EditAccountDrawer({ open, onOpenChange, table, row, onSaved }: {
       if (f.type === "text" && "required" in f && f.required && !raw) { setErr(`${f.label} is blank. Enter a name.`); return; }
       if (f.type === "money") {
         const { value, error } = checkMoney(raw, {
-          label: f.label, required: !!f.required, allowNegative: table === "cash_accounts",
+          label: f.label, required: !!f.required, allowNegative,
         });
         if (error) { setErr(error); return; }
         patch[f.key] = value ?? 0;
@@ -139,7 +141,7 @@ export function EditAccountDrawer({ open, onOpenChange, table, row, onSaved }: {
           return <SelectField key={f.key} label={f.label} value={values[f.key] ?? ""} onChange={set(f.key)} options={f.options} placeholder="None" />;
         }
         if (f.type === "money") {
-          return <TextField key={f.key} label={`${f.label} (A$)`} value={values[f.key] ?? ""} onChange={set(f.key)} inputMode="decimal" placeholder="0" />;
+          return <TextField key={f.key} label={`${f.label} (A$)`} value={values[f.key] ?? ""} onChange={set(f.key)} inputMode={allowNegative ? "text" : "decimal"} placeholder="0" />;
         }
         if (f.type === "rate") {
           return <TextField key={f.key} label={f.label} value={values[f.key] ?? ""} onChange={set(f.key)} inputMode="decimal" placeholder="0.00" />;
