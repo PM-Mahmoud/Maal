@@ -15,7 +15,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export type MetalQuote = { perGram: number; asOf: string | null } | null;
 export type MetalPrices = { gold: MetalQuote; silver: MetalQuote; fetchedAt: string };
-export type PrefillItem = { key: string; label: string; sub: string; amount: number; share?: number };
+export type PrefillItem = { key: string; label: string; sub: string; amount: number; share?: number | null };
 export type Prefill = { asOf: string; cash: PrefillItem[]; shares: PrefillItem[]; crypto?: PrefillItem[]; super: PrefillItem[]; debts: PrefillItem[]; left: string[]; noRepayment?: string[]; partner?: string[] };
 export type ZakatRecord = {
   id: string; zakat_date: string; nisab_metal: "silver" | "gold"; year_basis: "lunar" | "gregorian";

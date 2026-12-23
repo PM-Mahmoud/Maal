@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
-import { isInvalidAmount, itemCents, type ZakatItem, type ZakatLine } from "../../../../../shared/zakat.mjs";
+import { isInvalidAmount, itemCents, sharePercent, type ZakatItem, type ZakatLine } from "../../../../../shared/zakat.mjs";
 import { getNotificationPrefs } from "@/lib/notification-prefs.functions";
 import { aud, audWhole, grams } from "./format";
 
@@ -114,8 +114,8 @@ export function ItemRow({ icon: Icon, item, onToggle, onShare }: {
   const id = useId();
   const included = item.included !== false;
   const joint = item.share !== undefined;
-  const share = isInvalidAmount(item.share) || item.share === "" || item.share === null ? null : parseFloat(String(item.share));
-  const badShare = included && joint && (share === null || share > 100);
+  const noShare = sharePercent(item) === null;
+  const badShare = noShare && String(item.share ?? "").trim() !== ""; // blank is a question, not a mistake
   return (
     <div className="zk-item" data-off={!included || undefined}>
       <span className="zk-check">
@@ -128,13 +128,13 @@ export function ItemRow({ icon: Icon, item, onToggle, onShare }: {
         <span className="zk-item-sub">{item.sub}</span>
         {joint && <span className="zk-item-sub mh-amount">{aud(Math.round(Number(item.amount) * 100))} in total</span>}
       </label>
-      <span className="zk-item-amt mh-amount">{badShare ? "—" : aud(itemCents(item))}</span>
+      <span className="zk-item-amt mh-amount">{noShare ? "—" : aud(itemCents(item))}</span>
       {joint && included && (
         <div className="zk-item-share">
-          <label htmlFor={`${id}-share`}>Your share</label>
+          <label htmlFor={`${id}-share`}>How much of this is yours?</label>
           <div className="zk-input" data-bad={badShare || undefined}>
             <input id={`${id}-share`} value={String(item.share ?? "")} inputMode="decimal" autoComplete="off" aria-invalid={badShare || undefined}
-              aria-label={`Your share of ${item.label}, percent`} aria-describedby={badShare ? `${id}-share-err` : undefined} onChange={(e) => onShare?.(e.target.value)} />
+              aria-label={`How much of this is yours? ${item.label}, percent`} aria-describedby={badShare ? `${id}-share-err` : undefined} onChange={(e) => onShare?.(e.target.value)} />
             <span className="zk-affix zk-affix--end" aria-hidden>%</span>
           </div>
           {badShare && <p id={`${id}-share-err`} className="zk-field-err" role="alert">Enter 0 to 100.</p>}

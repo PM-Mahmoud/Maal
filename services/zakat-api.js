@@ -37,10 +37,10 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).slice(0, 10);
 const sourceNote = (src) => (src && src !== 'manual' ? 'Linked · today' : 'Added by you');
 
-// Zakat falls on what each person owns: a joint account starts at half, and a
-// partner's own accounts and debts are left out (they work out their own zakat).
-const JOINT_SHARE_PERCENT = 50; // same as shared/zakat.mjs; checked in test/zakat-api.test.js
-const joint = (a) => (a.owner === 'shared' ? { share: JOINT_SHARE_PERCENT } : {});
+// Zakat falls on what each person owns: the member enters their share
+// of a joint account (null until they do), and a partner's own accounts and debts
+// are left out (they work out their own zakat).
+const joint = (a) => (a.owner === 'shared' ? { share: null } : {});
 // An account hidden from net worth is still owned, so it counts and says so.
 const lineNote = (note, a) => [note, a.owner === 'shared' && 'Shared account',
   a.include_in_net_worth === false && 'Not in your net worth, still counted'].filter(Boolean).join(' · ');
@@ -122,7 +122,7 @@ async function saveHandler(req, res) {
     }
     const result = z.calculateZakat(input);
     if (result.status === 'empty') return res.status(400).json({ error: 'Add what you own first.' });
-    if (result.warnings.includes('invalid_share')) return res.status(400).json({ error: 'Enter your share of each joint account, from 0 to 100%.' });
+    if (result.warnings.includes('needs_share')) return res.status(400).json({ error: 'Enter your share of each joint account, from 0 to 100%.' });
     if (result.warnings.includes('needs_shares_percent')) return res.status(400).json({ error: 'Add the % of your shares that counts.' });
     if (result.status === 'needs_price') return res.status(400).json({ error: 'Add the gold and silver prices so everything you own is counted.' });
     const nextDate = z.nextZakatDate(input.zakatDate, result.yearBasis);

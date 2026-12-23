@@ -110,11 +110,9 @@ export function toCents(value) {
   return n === null ? 0 : Math.round(n * 100);
 }
 
-/** The part of a joint account that is the member's own when they haven't said (percent). */
-export const JOINT_SHARE_PERCENT = 50;
-
-/** The member's share of a line in percent: 100 unless it is a joint account, null when unreadable. */
-function sharePercent(item) {
+/** The member's share of a line in percent: 100 unless it is a joint account,
+ * null until they enter a share from 0 to 100. We ask instead of assuming half. */
+export function sharePercent(item) {
   if (item?.share === undefined) return 100;
   const n = toNumber(item.share);
   return n === null || n > 100 ? null : n;
@@ -123,6 +121,11 @@ function sharePercent(item) {
 /** What one account line counts for, in cents: the member's own share of it. */
 export function itemCents(item) {
   return Math.round((toCents(item?.amount) * (sharePercent(item) ?? 0)) / 100);
+}
+
+/** True when a counted joint account in this section has no readable share yet. */
+export function needsShare(group) {
+  return (Array.isArray(group?.items) ? group.items : []).some((i) => i && i.included !== false && sharePercent(i) === null);
 }
 
 function itemsTotal(group) {
@@ -178,13 +181,12 @@ export function calculateZakat(input = {}) {
   const silverPrice = toNumber(input.silverPrice);
   const warnings = [];
   if (amountsInUse(input).some(isInvalidAmount)) warnings.push("invalid_amount");
-  const groups = [input.cash, input.shares, input.crypto, input.super, input.debts];
-  if (groups.some((g) => (Array.isArray(g?.items) ? g.items : []).some((i) => i && i.included !== false && sharePercent(i) === null))) warnings.push("invalid_share");
+  if ([input.cash, input.shares, input.crypto, input.super, input.debts].some(needsShare)) warnings.push("needs_share");
   const lines = [];
 
   // Cash and bank
   const cashCents = itemsTotal(input.cash);
-  lines.push({ key: "cash", label: "Cash and bank", sign: "+", cents: cashCents, entered: hasAny(input.cash) });
+  lines.push({ key: "cash", label: "Cash and bank", sign: "+", cents: needsShare(input.cash) ? null : cashCents, entered: hasAny(input.cash) });
 
   // Gold and silver
   const gold = metalValue(input.gold, "gold", goldPrice);

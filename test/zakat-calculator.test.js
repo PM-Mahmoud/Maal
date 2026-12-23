@@ -202,18 +202,21 @@ const assert = require('assert');
     assert.strictEqual(at('70%').ownCents, 1000000 + 87501);
     assert.strictEqual(at(0).ownCents, 1000000);
     assert.strictEqual(z.itemCents({ amount: 1250, share: 50 }), 62500);
+    // An unticked joint account needs no share.
+    assert.strictEqual(z.calculateZakat({ cash: { extra: 10000, items: [{ amount: 5, share: null, included: false }] }, silverPrice: 2 }).status, 'above');
     // Half of a joint debt comes off too.
     assert.strictEqual(z.calculateZakat({ cash: { extra: 10000 }, debts: { items: [{ amount: 1000, share: 50 }] }, silverPrice: 2 }).zakatableCents, 950000);
     // The nisab is checked against the member's own share, not the whole account.
     assert.strictEqual(z.calculateZakat({ cash: { items: [{ amount: 2000, share: 50 }] }, silverPrice: 2 }).status, 'below');
-    for (const bad of ['', null, 'half', 101, '-5']) {
-      assert.deepStrictEqual([at(bad).status, at(bad).warnings, at(bad).dueCents], ['needs_price', ['invalid_share'], 0], String(bad));
+    for (const bad of ['', ' ', '.', null, 'half', 101, '33,5', '-5']) {
+      assert.deepStrictEqual([at(bad).status, at(bad).warnings, at(bad).dueCents], ['needs_price', ['needs_share'], 0], String(bad));
       const kept = z.sanitiseInput({ cash: { items: [{ amount: 1, share: bad }] } });
-      assert.ok(z.calculateZakat({ ...kept, silverPrice: 2 }).warnings.includes('invalid_share'), String(bad));
+      assert.ok(z.calculateZakat({ ...kept, silverPrice: 2 }).warnings.includes('needs_share'), String(bad));
     }
-    const lines = [{ key: 'a', label: 'Joint', sub: '', amount: 10, share: 50 }, { key: 'b', label: 'Mine', sub: '', amount: 5 }];
+    const lines = [{ key: 'a', label: 'Joint', sub: '', amount: 10, share: null }, { key: 'b', label: 'Mine', sub: '', amount: 5 }];
     const first = z.fillFromAccounts({ items: [], extra: '' }, lines);
-    assert.strictEqual(first.items[0].share, 50);
+    assert.strictEqual(first.items[0].share, null); // asked, never assumed
+    assert.strictEqual(z.needsShare(first), true);
     assert.ok(!('share' in first.items[1]));
     first.items[0].share = '30';
     assert.strictEqual(z.fillFromAccounts(first, lines).items[0].share, '30'); // a refresh keeps it

@@ -82,10 +82,10 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     assert.deepStrictEqual(out.noRepayment, ['Personal loan']);
     assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Visa card', 700], ['Car loan', 4800]]);
     assert.strictEqual(out.debts[0].sub, 'Balance due now · Shared account');
-    assert.strictEqual(out.debts[0].share, 50);
+    assert.strictEqual(out.debts[0].share, null);
     assert.ok(!('share' in out.debts[1]));
     assert.strictEqual(out.cash.length, 1);
-    assert.strictEqual(out.cash[0].share, (await import('../shared/zakat.mjs')).JOINT_SHARE_PERCENT);
+    assert.strictEqual(out.cash[0].share, null); // the member says how much is theirs
     assert.deepStrictEqual(out.partner, ['Theirs', 'Their card']);
     assert.strictEqual(out.cash[0].sub, 'Added by you · Shared account · Not in your net worth, still counted');
   });
