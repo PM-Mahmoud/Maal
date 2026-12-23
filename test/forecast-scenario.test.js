@@ -39,6 +39,8 @@ test('validateSettings keeps the number of dependants when dates of birth are mi
   assert.equal(count({ dependants: 3, dependantsDob: ['2018-01-01'] }), 3);
   assert.equal(count({ dependantsDob: ['2018-01-01', '2020-01-01'] }), 2);
   assert.equal(count({ dependants: 0, dependantsDob: [] }), 0);
+  const blank = s.validateSettings({ dependants: 2, dependantsDob: ['', '2018-01-01'] }, { asOf: AS_OF });
+  assert.deepEqual([blank.settings.dependants, blank.settings.dependantsDob, blank.errors], [2, ['2018-01-01'], {}]);
 });
 
 test('validateEvents normalises fields per type and rejects bad input', () => {

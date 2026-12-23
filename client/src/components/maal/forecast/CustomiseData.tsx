@@ -145,10 +145,11 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
         </>
       );
     case "dependants": {
-      // Setup asks only how many, so some may have no date of birth yet: those rows are blank.
+      // Setup asks only how many, so some may have no date of birth yet. Blank rows
+      // stay in place while someone types; the server drops the blanks.
       const dates = draft.dependantsDob ?? [];
       const list = [...dates, ...Array<string>(Math.max(0, (draft.dependants ?? 0) - dates.length)).fill("")];
-      const put = (next: string[]) => setDraft({ ...draft, dependantsDob: next.filter(Boolean), dependants: next.length });
+      const put = (next: string[]) => setDraft({ ...draft, dependantsDob: next, dependants: next.length });
       return (
         <>
           <p className="fc-lead">Children or others who rely on you. Use a Have a child or Education costs event to add their costs.</p>

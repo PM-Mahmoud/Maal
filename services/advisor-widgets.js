@@ -16,7 +16,7 @@
 
 const { isoDate } = require('../lib/invest-holdings');
 
-const aud = (n) =>'$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
+const aud = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
 
 // Whitelist of widget sources. Each compute(ctx) returns a chart-ready spec
 // { type, data } from ctx (already assembled by the caller). `cite` is the
