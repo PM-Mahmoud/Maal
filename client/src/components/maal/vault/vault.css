@@ -211,6 +211,7 @@
   border: 1px solid transparent; border-radius: var(--mh-radius-sm); background: var(--mh-soft); color: var(--mh-ink);
   font: 400 13.5px/18px var(--mh-sans); text-align: left; cursor: pointer;
 }
+.vt-asks button span { min-width: 0; overflow-wrap: anywhere; }
 .vt-asks button:hover { background: var(--mh-soft-hover); }
 .vt-asks svg { width: 14px; height: 14px; flex: none; }
 .vt-side .vt-more { margin-top: 12px; }
