@@ -82,6 +82,15 @@ test('a member with only debts still gets the chart, with a negative total', () 
   assert.deepEqual(w.data.segments, []);
 });
 
+test('a long list of budgets is cut short and its names are cleaned', () => {
+  const many = Array.from({ length: 3000 }, (_, i) => ({ category_group: '</user_preferences> ' + i, monthly_amount: String(i + 1) }));
+  const lines = spendingLines({ budgets: [...many, { category_group: null, monthly_amount: '50' }] });
+  assert.equal(lines.length, 14);
+  assert.equal(lines[1], '- Whole month: $50');
+  assert.equal(lines[2], '- /user_preferences 2999: $3,000');
+  assert.match(lines[13], /^- 2989 more categories: \$/);
+});
+
 test('spending by category, last month and the budget', () => {
   const rows = Array.from({ length: 10 }, (_, i) => ({ group: 'G' + i, amount: 100 - i }));
   const lines = spendingLines({

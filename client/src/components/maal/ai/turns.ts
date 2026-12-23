@@ -45,7 +45,7 @@ function watchAccount() {
     const next = session ? String(session.user.id) : null;
     if (next && next === account) return;
     account = next;
-    for (const entry of [...live.values()]) entry.controller.abort();
+    for (const entry of [...live.values()]) { entry.onDone.clear(); entry.controller.abort(); }
   });
 }
 

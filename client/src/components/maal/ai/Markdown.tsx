@@ -36,9 +36,9 @@ function inline(text: string, keyBase: string): ReactNode[] {
       out.push(href
         ? <a key={k} href={href} target="_blank" rel="noopener noreferrer">{inline(link[1], k)}</a>
         : <span key={k}>{inline(link[1], k)}</span>);
-    } else if (tok.startsWith("**") || tok.startsWith("__")) out.push(<strong key={k}><Money k={k} text={tok.slice(2, -2)} /></strong>);
+    } else if (tok.startsWith("**") || tok.startsWith("__")) out.push(<strong key={k}>{inline(tok.slice(2, -2), k)}</strong>);
     else if (tok.startsWith("`")) out.push(<code key={k}>{tok.slice(1, -1)}</code>);
-    else out.push(<em key={k}><Money k={k} text={tok.slice(1, -1)} /></em>);
+    else out.push(<em key={k}>{inline(tok.slice(1, -1), k)}</em>);
     last = m.index + tok.length;
   }
   if (last < text.length) out.push(<Money key={`${keyBase}end`} k={`${keyBase}end`} text={text.slice(last)} />);

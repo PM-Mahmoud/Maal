@@ -2,6 +2,7 @@
 // authored custom instructions. All queries scoped by user_id (IDOR rule).
 
 const pool = require('./pool');
+const { storable } = require('../lib/advisor-threads');
 const { getProfileByUserId, upsertProfile } = require('./profiles');
 
 // ─── Memory doc (inferred) ────────────────────────────────────────────────────
@@ -16,7 +17,7 @@ async function getMemory(userId) {
 
 /** Returns the text as it was stored. */
 async function saveMemory(userId, content) {
-  const text = String(content || '').slice(0, 6000);
+  const text = storable(String(content || '').slice(0, 6000));
   await pool.query(
     `INSERT INTO advisor_memory (user_id, content, last_merged_at, updated_at)
      VALUES ($1, $2, NOW(), NOW())
@@ -78,7 +79,7 @@ async function getCustomInstructions(userId) {
 async function setCustomInstructions(userId, text) {
   const current = (await getProfileByUserId(userId)) || {};
   const currentOd = (current.onboarding_data && typeof current.onboarding_data === 'object') ? current.onboarding_data : {};
-  const value = String(text || '').slice(0, 500);
+  const value = storable(String(text || '').slice(0, 500));
   // Merge over the FULL current row (like patchProfile) so upsertProfile doesn't
   // reset the profile's other columns to defaults.
   const merged = { ...current, onboarding_data: { ...currentOd, custom_instructions: value } };

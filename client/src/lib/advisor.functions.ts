@@ -196,7 +196,7 @@ export async function sendAdvisorMessage(
   const question: { role: "user"; content: string; meta?: unknown } = { role: "user", content };
   if (opts?.context?.label) question.meta = { context: opts.context };
   const questionSaved: Promise<boolean> = opts?.questionSaved ? Promise.resolve(true)
-    : persistTurn(threadId, [question], { keepalive: true })
+    : persistTurn(threadId, [question], { keepalive: true, signal: AbortSignal.timeout(15_000) })
       .then((r) => { opts?.onQuestionSaved?.(r.thread, r.messageIds?.[0]); return true; })
       .catch(() => false);
 
@@ -239,6 +239,10 @@ export async function sendAdvisorMessage(
   } catch (error) {
     if (opts?.signal?.aborted || (error instanceof Error && error.name === "AbortError")) return { reply: "", aborted: true };
     return { reply: "", failed: true };
+  } finally {
+    // However it ended, know whether the question was saved before it can be
+    // asked again, or it would be saved twice.
+    await questionSaved;
   }
 }
 

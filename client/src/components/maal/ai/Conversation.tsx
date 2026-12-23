@@ -338,7 +338,11 @@ export function Composer({
           maxLength={2000}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!locked) onSubmit(); }
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              // A held key sends once, and never what Stop just put back.
+              if (!locked && !e.repeat) onSubmit();
+            }
           }}
           placeholder={locked ? (limit.trialEnded ? "Join HelloMaal to keep asking" : `Available again on ${limit.resetLabel}`) : placeholder}
           aria-label="Ask HelloMaal AI a question about your money"
@@ -430,6 +434,8 @@ export function Conversation({
   const genRef = useRef(0);
   /** Stops this view listening for its answer; the answer itself goes on. */
   const detachRef = useRef<() => void>(() => {});
+  /** When an answer was last stopped: Send then sits where Stop was. */
+  const stoppedAt = useRef(-Infinity);
 
   const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const toEnd = (smooth = true) => requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: "end", behavior: smooth && !reduce ? "smooth" : "auto" }));
@@ -452,6 +458,7 @@ export function Conversation({
       if (genRef.current !== gen) return;
       if (session && draftKeyRef.current === advisorDraftKey(String(session.user.id), threadId)) return;
       // Signed out, or a different account signed in: drop everything in flight.
+      detachRef.current();
       genRef.current++; canCompose.current = false; draftKeyRef.current = null;
       setMessages([]); setInput(""); setComposerOpen(false); setLoaded(false);
     });
@@ -469,7 +476,7 @@ export function Conversation({
       const list = rows as Msg[];
       const running = getTurn(threadId);
       const last = list[list.length - 1];
-      const listed = !running || (last?.role === "user" && last.content === running.question);
+      const listed = !running || list.some((m) => m.id && m.id === running.questionId) || (last?.role === "user" && last.content === running.question);
       setMessages(listed ? list : [...list, { role: "user", content: running.question, context: running.context ?? undefined }]);
       if (running) detachRef.current = onTurnDone(threadId, finish);
       try { setInput(localStorage.getItem(key) || ""); } catch { /* storage unavailable */ }
@@ -557,9 +564,10 @@ export function Conversation({
         };
     setMessages((m) => {
       const asked = m.map((x, i) => (i === m.length - 1 && x.role === "user" && questionId ? { ...x, id: questionId } : x));
-      return answer ? [...asked, answer] : asked;
+      // A chat opened as its answer was saved already has it.
+      return answer && !(answer.id && m.some((x) => x.id === answer.id)) ? [...asked, answer] : asked;
     });
-    if (res.aborted) onInput(question);
+    if (res.aborted) { stoppedAt.current = performance.now(); onInput(question); }
     if (res.failed) {
       setFailure({ text: "Couldn’t finish your answer. Check your connection and try again.", retry: () => retryRef.current(question, context) });
     }
@@ -601,7 +609,7 @@ export function Conversation({
           <ErrorCard title="This question wasn’t answered" text="The answer didn’t finish. Your question is saved, so you can ask it again."
             onRetry={() => submit(unanswered.content, unanswered.context)} />
         )}
-        {limit.reached && loaded && <LimitCard questionSaved={!!unanswered} />}
+        {limit.reached && loaded && <LimitCard questionSaved={!!unanswered?.id} />}
         <div ref={endRef} />
       </div>
       <div className="ai-composer-dock">
@@ -609,7 +617,11 @@ export function Conversation({
         {composerOpen && <Composer
           value={input}
           onChange={onInput}
-          onSubmit={() => (threadId ? submit(input) : begin(input))}
+          onSubmit={() => {
+            // The second click of a double click on Stop lands on Send.
+            if (performance.now() - stoppedAt.current < 600) return;
+            if (threadId) submit(input); else begin(input);
+          }}
           busy={busy}
           onStop={threadId ? () => stopTurn(threadId) : undefined}
           placeholder={messages.length ? "Ask a follow-up…" : "Ask HelloMaal anything…"}

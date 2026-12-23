@@ -472,8 +472,8 @@ app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
   monitoring.captureRequestError(err, req); // skips 4xx errors such as bad JSON
   if (res.headersSent) return next(err);
-  // A body that isn't valid JSON, or is too large, is the caller's mistake.
-  if (err.expose && err.status >= 400 && err.status < 500 && req.path.startsWith('/api/')) {
+  // A body or address that can't be read, or is too large, is the caller's mistake.
+  if (err.status >= 400 && err.status < 500 && req.path.startsWith('/api/')) {
     return res.status(err.status).json({ error: err.status === 413 ? 'That is too much to send at once.' : 'That request could not be read.' });
   }
   res.status(500).render('error', { layout: false });
