@@ -1273,6 +1273,7 @@ router.post('/v1/vault',
 // GET /api/v1/vault/:id → download (forced attachment to avoid inline XSS).
 router.get('/v1/vault/:id', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!vaultNames.parseFolderId(req.params.id)) return res.status(404).json({ error: 'File not found.' });
   try {
     const vaultDb = require('../db/vault');
     const f = await vaultDb.getFile(req.params.id, req.session.userId);
@@ -1293,6 +1294,7 @@ router.get('/v1/vault/:id', async (req, res) => {
 // another member's file (or folder) is a 404.
 router.patch('/v1/vault/:id', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!vaultNames.parseFolderId(req.params.id)) return res.status(404).json({ error: 'File not found.' });
   const b = req.body || {};
   const allowed = new Set(['filename', 'folderId', 'figuresApplied']);
   if (Object.keys(b).some((k) => !allowed.has(k))) return res.status(400).json({ error: 'Unknown field.' });
@@ -1325,6 +1327,7 @@ router.patch('/v1/vault/:id', async (req, res) => {
 // DELETE /api/v1/vault/:id → ownership-scoped delete.
 router.delete('/v1/vault/:id', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!vaultNames.parseFolderId(req.params.id)) return res.status(404).json({ error: 'File not found.' });
   try {
     const vaultDb = require('../db/vault');
     await vaultDb.deleteFile(req.params.id, req.session.userId);
@@ -1338,6 +1341,7 @@ router.delete('/v1/vault/:id', async (req, res) => {
 // POST /api/v1/vault/:id/extract → propose profile figures from the doc text.
 router.post('/v1/vault/:id/extract', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  if (!vaultNames.parseFolderId(req.params.id)) return res.status(404).json({ error: 'File not found.' });
   try {
     const vaultDb = require('../db/vault');
     const advisor = require('../services/advisor');
