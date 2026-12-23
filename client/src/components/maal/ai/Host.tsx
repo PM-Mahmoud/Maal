@@ -7,11 +7,12 @@ import {
   Maximize2, Sparkles, X,
 } from "lucide-react";
 import {
-  OPEN_AI_EVENT, aiToast, startChat, threads, dismissAiToast, useAiToasts, useThreads, type AiContext, type OpenDetail,
+  OPEN_AI_EVENT, aiLimit, aiToast, keepQuestion, threads, dismissAiToast, useAiToasts, useThreads, type AiContext, type OpenDetail,
 } from "./api";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { ChatMenu } from "./menus";
+import { startChat } from "./turns";
 import { currentAppPath } from "@/lib/app-url";
 import { NoticeSpot } from "@/components/maal/app/Notice";
 import "./ai.css";
@@ -45,9 +46,12 @@ export function AiHost() {
     const onOpen = (e: Event) => {
       const d: OpenDetail = (e as CustomEvent<OpenDetail>).detail || {};
       if (isAiRoute(currentAppPath())) {
-        if (d.question?.trim()) {
+        if (d.question?.trim() && aiLimit().reached) {
+          keepQuestion(d.question.trim());
+          navigate({ to: "/app/advisor", search: { new: true } });
+        } else if (d.question?.trim()) {
           startChat(d.question.trim(), d.context)
-            .then((t) => navigate({ to: "/app/advisor/$threadId", params: { threadId: t.id } }))
+            .then((threadId) => navigate({ to: "/app/advisor/$threadId", params: { threadId } }))
             .catch(() => aiToast("Couldn’t start your chat. Check your connection and try again.", "error"));
         } else if (d.threadId) navigate({ to: "/app/advisor/$threadId", params: { threadId: d.threadId } });
         else navigate({ to: "/app/advisor" });

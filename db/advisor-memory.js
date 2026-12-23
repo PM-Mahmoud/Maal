@@ -14,14 +14,17 @@ async function getMemory(userId) {
   return rows[0] || { content: '', last_merged_at: null, updated_at: null };
 }
 
+/** Returns the text as it was stored. */
 async function saveMemory(userId, content) {
+  const text = String(content || '').slice(0, 6000);
   await pool.query(
     `INSERT INTO advisor_memory (user_id, content, last_merged_at, updated_at)
      VALUES ($1, $2, NOW(), NOW())
      ON CONFLICT (user_id)
      DO UPDATE SET content = EXCLUDED.content, last_merged_at = NOW(), updated_at = NOW()`,
-    [userId, String(content || '').slice(0, 6000)]
+    [userId, text]
   );
+  return text;
 }
 
 // Clearing leaves an EMPTY row rather than deleting it, so it bumps updated_at.

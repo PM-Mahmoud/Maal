@@ -20,6 +20,8 @@ const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-prov
 const { createDraftStream } = require('../lib/advisor-draft-stream');
 const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
 const { createCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
+const snapshot = require('../lib/advisor-snapshot');
+const { isoDate } = require('../lib/invest-holdings');
 
 function hasAdvisor() {
   return gateway.hasAnyProvider();
@@ -80,7 +82,7 @@ function buildDocsSection(docs, canary) {
 }
 
 function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
-  const { transactions = [], snapshots = [], goals = [], cashRunway = null, cashRunwayFromTransactions = false, isaacusGrounding = null, memory = '', answerStyle = '', customInstructions = '', canary = null } = extra;
+  const { transactions = [], snapshots = [], goals = [], cashRunway = null, cashRunwayFromTransactions = false, isaacusGrounding = null, memory = '', answerStyle = '', customInstructions = '', canary = null, spending = null, investments = [], context = null } = extra;
   const p = profile || {};
   const today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Sydney' });
   const lines = [
@@ -101,21 +103,15 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     '',
     `The user's name is ${user && user.name ? user.name.split(' ')[0] : 'there'}.`,
   ];
-  // PostgreSQL returns NUMERIC columns as strings, so an untouched default of
-  // "0" is truthy. Compare as numbers, or a member who never entered a HELP
-  // debt is told their balance is $0.
-  const has = (field) => Number(p[field]) > 0;
-  if (['annual_income', 'super_balance', 'investment_portfolio', 'property_value', 'hecs_balance', 'total_debt'].some(has)) {
-    lines.push('Their current financial snapshot (from their profile — use it to ground your answers):');
+  // A figure of 0 is left out (lib/advisor-snapshot.js), or a member who never
+  // entered a HELP debt is told their balance is $0.
+  const figures = snapshot.snapshotLines(p);
+  if (figures.length) {
     // Career-agnostic (2026-06-25 rebrand): do NOT surface occupation/profession or
     // years-in-practice — Maal is for all Australians and must not frame answers
     // around a specific career (this previously leaked e.g. "your medical studies").
-    if (has('annual_income')) lines.push('- Annual gross income: ' + aud(p.annual_income));
-    if (has('super_balance')) lines.push('- Super balance: ' + aud(p.super_balance));
-    if (has('investment_portfolio')) lines.push('- Investments (non-super): ' + aud(p.investment_portfolio));
-    if (has('property_value')) lines.push('- Property value: ' + aud(p.property_value));
-    if (has('hecs_balance')) lines.push('- HECS-HELP balance: ' + aud(p.hecs_balance));
-    if (has('total_debt')) lines.push('- Other debt: ' + aud(p.total_debt));
+    lines.push('Their current financial snapshot (from their accounts and profile — use it to ground your answers):');
+    lines.push(...figures);
   } else {
     lines.push('They have not added financial data yet — answer generally and suggest adding assets & liabilities in the app for personalised education.');
   }
@@ -144,6 +140,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push('They have no HelloMaal Score yet. It needs liquidity, debt and one other part. Still to add: ' +
       maal.needs.map(function(n) { return n.label + ' (' + n.add.join(', ') + ')'; }).join('; ') + '. Never estimate a score for them.');
   }
+  lines.push(...snapshot.holdingLines(investments));
   // Goals section
   if (goals.length > 0) {
     lines.push('');
@@ -167,14 +164,15 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push('');
     lines.push('Recent cashflow (last 30 days): ' + aud(inflow) + ' in, ' + aud(Math.abs(outflow)) + ' out.');
   }
+  lines.push(...snapshot.spendingLines(spending || {}));
   // Net worth trend
   if (snapshots.length >= 2) {
     var first = snapshots[0];
     var last = snapshots[snapshots.length - 1];
     var delta = Number(last.net_worth || 0) - Number(first.net_worth || 0);
-    var sign = delta >= 0 ? '+' : '';
-    lines.push('Net worth trend (' + snapshots.length + ' days): ' + sign + aud(delta) + ' change.');
+    lines.push('Net worth change since ' + (isoDate(first.snap_date) || 'their first record') + ': ' + (delta >= 0 ? '+' : '-') + aud(Math.abs(delta)) + '.');
   }
+  lines.push(...snapshot.cardLines(context));
   // Isaacus legal/tax extraction — a specialist tool pulled this text directly
   // out of the user's own uploaded document in response to their question.
   if (isaacusGrounding && isaacusGrounding.text) {
