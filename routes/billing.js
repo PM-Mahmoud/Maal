@@ -188,6 +188,14 @@ async function sessionSubscriptionActive(stripe, stripeSession) {
   return !!subscription && ['active', 'trialing'].includes(subscription.status);
 }
 
+// Whether the customer has another subscription that still pays for access
+// (re-joined before the old one lapsed). Includes one that is past due or
+// waiting for a monthly/yearly switch.
+async function hasOtherMembership(stripe, subscription) {
+  const live = await listLiveSubscriptions(stripe, subscription.customer);
+  return live.some(s => s.id !== subscription.id && LIVE_SUBSCRIPTION_STATUSES.includes(s.status));
+}
+
 async function userIdForCustomer(customerId) {
   if (!customerId) return null;
   const { rows } = await pool.query('SELECT id FROM users WHERE stripe_customer_id = $1', [customerId]);
@@ -288,9 +296,8 @@ router.post('/webhook',
           const subscription = event.data.object;
           const userId = await userIdForCustomer(subscription.customer);
           if (userId) {
-            const live = await stripe.subscriptions.list({ customer: subscription.customer, status: 'active', limit: 10 });
-            if (live.data.some(s => s.id !== subscription.id)) {
-              console.log('[billing] Subscription ended but another is active — plan unchanged');
+            if (await hasOtherMembership(stripe, subscription)) {
+              console.log('[billing] Subscription ended but another is live — plan unchanged');
             } else {
               await setUserPlan(userId, 'free');
               console.log('[billing] Downgraded to free via webhook (customer.subscription.deleted)');
@@ -304,7 +311,7 @@ router.post('/webhook',
           const subscription = event.data.object;
           if (['unpaid', 'canceled'].includes(subscription.status)) {
             const userId = await userIdForCustomer(subscription.customer);
-            if (userId) {
+            if (userId && !(await hasOtherMembership(stripe, subscription))) {
               await setUserPlan(userId, 'free');
               console.log(`[billing] Downgraded to free via webhook (subscription ${subscription.status})`);
             }

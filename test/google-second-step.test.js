@@ -119,6 +119,13 @@ test('the page to return to must be on this site', async () => {
   } finally { delete process.env.GOOGLE_CLIENT_ID; }
 });
 
+test('a signed-out visitor is sent to log in and back to the page they asked for', () => {
+  const { loginPath } = require('../lib/auth-tokens');
+  assert.equal(loginPath('/app/goals?tab=2'), '/login?next=%2Fapp%2Fgoals%3Ftab%3D2');
+  assert.equal(loginPath('/app'), '/login');
+  assert.equal(loginPath('//evil.example'), '/login');
+});
+
 const pendingGoogleLink = { googleId: 'g-new', email: unlinked.email, name: 'Fixture' };
 
 test('a waiting Google link is finished after the code, not before', async () => {

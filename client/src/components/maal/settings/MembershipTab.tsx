@@ -174,7 +174,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
         ...(endedOn ? [{ label: "Membership ended", value: endedOn }]
           : trial?.endsAt ? [{ label: "Trial ended", value: longDate(trial.endsAt)! }] : []),
         { label: "Your data", value: "Kept safe in HelloMaal" },
-        { label: "Payment", value: m.paymentMethod ?? "None on file" },
+        ...(endedOn ? [] : [{ label: "Payment", value: m.paymentMethod ?? "None on file" }]),
       ]
       : [
         { label: "Plan", value: m.plan ?? "HelloMaal Membership · Annual" },
@@ -188,7 +188,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   const badge = state === "active" ? { icon: <CircleCheck aria-hidden />, label: "Active", tone: "good" }
     : state === "cancelled" ? { icon: <X aria-hidden />, label: "Cancelled", tone: "quiet" }
       : state === "trial" ? { icon: <Clock aria-hidden />, label: `Trial · ${trial!.daysLeft} day${trial!.daysLeft === 1 ? "" : "s"} left`, tone: "good" }
-        : { icon: <Hourglass aria-hidden />, label: endedOn ? "Membership ended" : "Trial ended", tone: "quiet" };
+        : { icon: <Hourglass aria-hidden />, label: endedOn ? "Ended" : "Trial ended", tone: "quiet" };
 
   return (
     <div className="st-body" style={{ marginTop: 0 }}>

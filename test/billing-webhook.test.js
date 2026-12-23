@@ -283,6 +283,14 @@ async function test(name, fn) {
     assert.strictEqual(users.get(11).plan, 'member');
   });
 
+  await test('a membership waiting for a monthly/yearly switch (trialing) also keeps the plan', async () => {
+    users.set(14, { plan: 'member', stripe_customer_id: 'cus_14' });
+    subscriptions.set('sub_14b', sub('sub_14b', 'cus_14', 'trialing'));
+    await sendEvent(app, { id: 'evt_14a', type: 'customer.subscription.deleted', data: { object: sub('sub_14a', 'cus_14', 'canceled') } });
+    await sendEvent(app, { id: 'evt_14b', type: 'customer.subscription.updated', data: { object: sub('sub_14a', 'cus_14', 'unpaid') } });
+    assert.strictEqual(users.get(14).plan, 'member');
+  });
+
   await test('subscription.updated to unpaid or canceled moves to free; past_due does not', async () => {
     users.set(12, { plan: 'member', stripe_customer_id: 'cus_12' });
     await sendEvent(app, { id: 'evt_12a', type: 'customer.subscription.updated', data: { object: sub('sub_12', 'cus_12', 'past_due') } });
