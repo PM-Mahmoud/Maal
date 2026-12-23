@@ -3,7 +3,8 @@ import { getSpendingSettings } from "../settings/api";
 import type { SpendTxn } from "../overview/useSpendingData";
 import { getReportTransactions, listViews, type SavedView } from "./api";
 
-type TxnState = { loading: boolean; error: string | null; transactions: SpendTxn[]; truncated: boolean };
+/** firstDay: the member's first ever transaction, which can be before the range. */
+type TxnState = { loading: boolean; error: string | null; transactions: SpendTxn[]; truncated: boolean; firstDay: string | null };
 
 /**
  * Transactions for [from, to] from the date-ranged reports endpoint. Results
@@ -11,12 +12,12 @@ type TxnState = { loading: boolean; error: string | null; transactions: SpendTxn
  * doesn't refetch; a failure is surfaced (never shown as $0).
  */
 export function useReportTransactions(from: string | null, to: string | null) {
-  const cache = useRef(new Map<string, { transactions: SpendTxn[]; truncated: boolean }>());
-  const [state, setState] = useState<TxnState>({ loading: true, error: null, transactions: [], truncated: false });
+  const cache = useRef(new Map<string, Omit<TxnState, "loading" | "error">>());
+  const [state, setState] = useState<TxnState>({ loading: true, error: null, transactions: [], truncated: false, firstDay: null });
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
-    if (!from || !to) { setState({ loading: false, error: null, transactions: [], truncated: false }); return; }
+    if (!from || !to) { setState({ loading: false, error: null, transactions: [], truncated: false, firstDay: null }); return; }
     const key = `${from}|${to}`;
     const hit = cache.current.get(key);
     if (hit) { setState({ loading: false, error: null, ...hit }); return; }
@@ -29,7 +30,7 @@ export function useReportTransactions(from: string | null, to: string | null) {
       })
       .catch((e: unknown) => {
         if (ctrl.signal.aborted) return;
-        setState({ loading: false, error: e instanceof Error ? e.message : "Couldn't load transactions.", transactions: [], truncated: false });
+        setState({ loading: false, error: e instanceof Error ? e.message : "Couldn't load transactions.", transactions: [], truncated: false, firstDay: null });
       });
     return () => ctrl.abort();
   }, [from, to, nonce]);

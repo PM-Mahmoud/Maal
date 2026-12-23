@@ -35,11 +35,11 @@ const send = (method: string, body?: unknown): RequestInit => ({
 });
 
 /** `allAccounts` keeps accounts with "Include in spending" off, marked account_excluded. */
-export async function getReportTransactions(from: string, to: string, signal?: AbortSignal, allAccounts = false): Promise<{ transactions: SpendTxn[]; truncated: boolean }> {
+export async function getReportTransactions(from: string, to: string, signal?: AbortSignal, allAccounts = false): Promise<{ transactions: SpendTxn[]; truncated: boolean; firstDay: string | null }> {
   const q = new URLSearchParams({ from, to, ...(allAccounts && { scope: "all" }) });
   const r = await fetch(`/api/v1/reports/transactions?${q}`, { credentials: "include", signal });
-  const j = await json<{ transactions?: SpendTxn[]; truncated?: boolean }>(r, "Couldn't load transactions for this report.");
-  return { transactions: Array.isArray(j.transactions) ? j.transactions : [], truncated: !!j.truncated };
+  const j = await json<{ transactions?: SpendTxn[]; truncated?: boolean; first_day?: string | null }>(r, "Couldn't load transactions for this report.");
+  return { transactions: Array.isArray(j.transactions) ? j.transactions : [], truncated: !!j.truncated, firstDay: j.first_day ?? null };
 }
 
 export async function listViews(): Promise<SavedView[]> {

@@ -91,8 +91,8 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   const filtered = useMemo(() => applyFilters(effective, config.filters, range.from, range.to),
     [effective, config.filters, range.from, range.to]);
   const filterCount = activeFilterCount(config.filters);
-  const averageOver = useMemo(() => periodsWithHistory(periods(range.from, range.to, config.interval), data.transactions),
-    [range.from, range.to, config.interval, data.transactions]);
+  const averageOver = useMemo(() => periodsWithHistory(periods(range.from, range.to, config.interval), data.firstDay),
+    [range.from, range.to, config.interval, data.firstDay]);
   const isCash = config.tab === "cashflow";
   const kind = isCash ? null : KIND[config.tab as Exclude<ReportTab, "cashflow">];
   const noun = isCash ? "cash flow" : NOUN[config.tab as Exclude<ReportTab, "cashflow">];

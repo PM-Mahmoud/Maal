@@ -31,7 +31,7 @@ declare module "*spending-reports.mjs" {
   export function activeFilterCount(filters: ReportFilters | null | undefined): number;
   export function applyFilters<T extends Txn>(txns: T[], filters: ReportFilters | null | undefined, from: string | null, to: string | null): T[];
   export function cashFlowByPeriod(txns: Txn[], from: string, to: string, interval: Interval, excluded: string[] | undefined): CashFlowPeriod[];
-  export function periodsWithHistory(list: Array<{ end: string }>, txns: unknown[]): number;
+  export function periodsWithHistory(list: Array<{ end: string }>, first: string | null): number;
   export function cashFlowTotals(rows: CashFlowPeriod[], count?: number): { income: number; expenses: number; net: number; avgPerPeriod: number };
   export function breakdown(txns: Txn[], kind: Kind, by?: ViewBy, excluded?: string[] | undefined, top?: number): { total: number; rows: BreakdownRow[] };
   export function stackedByPeriod(txns: Txn[], kind: Kind, from: string, to: string, interval: Interval, by?: ViewBy, excluded?: string[] | undefined, top?: number): { labels: string[]; rows: StackedPeriod[] };

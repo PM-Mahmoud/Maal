@@ -105,4 +105,20 @@ async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRo
   return { rows: newestFirst.reverse(), truncated };
 }
 
-module.exports = { listViews, countViews, createView, updateView, deleteView, getTransactionsInRange };
+/** The day ("YYYY-MM-DD") of the member's first transaction that counts in Spending, or null. */
+async function getFirstTransactionDay(userId) {
+  const { spendingExclusionSql } = require('../lib/account-settings');
+  const r = await pool.query(
+    `SELECT to_char(MIN(t.post_date), 'YYYY-MM-DD') AS day
+       FROM transactions t
+       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
+       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
+      WHERE t.user_id = $1
+        ${spendingExclusionSql("COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)")}`,
+    [userId]
+  );
+  return r.rows[0]?.day || null;
+}
+
+module.exports = {
+  getFirstTransactionDay, listViews, countViews, createView, updateView, deleteView, getTransactionsInRange };

@@ -199,16 +199,10 @@ export function cashFlowByPeriod(txns, from, to, interval, excluded) {
 
 /**
  * How many of `list`'s periods to average over: those from the member's first
- * transaction in the range on, so months before their history starts don't pull
- * the average down. `txns` is every transaction in the range, before filters
- * (a month with no spending in one category still counts).
+ * ever transaction (`first`, "YYYY-MM-DD") on, so months before their history
+ * starts don't pull the average down. A quiet month after that still counts.
  */
-export function periodsWithHistory(list, txns) {
-  let first = null;
-  for (const t of txns || []) {
-    const d = txnDay(t);
-    if (d && (!first || d < first)) first = d;
-  }
+export function periodsWithHistory(list, first) {
   return first ? (list || []).filter((p) => p.end >= first).length : 0;
 }
 

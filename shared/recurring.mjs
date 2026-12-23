@@ -278,6 +278,9 @@ export function manualToRecurring(row, today = new Date()) {
     lastDate: null,
     nextEstimate: rollForward(next, row.frequency, today) || next,
     startDate: isNew ? next : null,
+    // As saved, for putting a removed item back exactly as it was.
+    savedDate: next,
+    transaction_id: row.transaction_id ? String(row.transaction_id) : null,
     anchorDay: Number(next.slice(8, 10)) || null,
     category_group: row.category_group || null,
     source: "manual",

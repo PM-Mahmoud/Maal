@@ -1705,6 +1705,9 @@ router.patch('/v1/transactions/:id', async (req, res) => {
 
 // Most rows one ?from= request returns (the same cap as the reports endpoint).
 const MAX_TXN_ROWS = 20000;
+// Days loaded before a requested start, so a refund or transfer still finds the
+// payment it belongs to (services/transaction-relationships.js looks back 90 days).
+const RELATIONSHIP_DAYS = 90;
 
 router.get('/v1/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -1729,9 +1732,7 @@ router.get('/v1/transactions', async (req, res) => {
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
     const scope = account ? { account } : { spendingOnly: true };
     const [loaded, preferences] = await Promise.all([
-      // A few days more than asked, so a transfer whose other leg landed just
-      // before the start is still recognised.
-      from ? txnDb.getTransactionsWithCategory(req.session.userId, MAX_TXN_ROWS, { ...scope, from: addDays(from, -3) })
+      from ? txnDb.getTransactionsWithCategory(req.session.userId, MAX_TXN_ROWS, { ...scope, from: addDays(from, -RELATIONSHIP_DAYS) })
         : txnDb.getTransactionsWithCategory(req.session.userId, 500, scope),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
     ]);
@@ -1779,15 +1780,19 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
       loadRecurring(userId), require('../db/transactions').getPaymentsOut(userId),
     ]);
     const idsByMerchant = new Map();
+    const keyById = new Map();
     for (const p of payments) {
       const key = normaliseMerchantIdentity(p.description);
+      keyById.set(String(p.id), key);
+      if (!key) continue; // too generic to name a merchant ("EFTPOS 99")
       if (!idsByMerchant.has(key)) idsByMerchant.set(key, []);
       idsByMerchant.get(key).push(String(p.id));
     }
     res.json({ subscriptions: recurring.filter((r) => r.kind === 'subscription').map((r) => ({
       merchant: r.merchant, amount: r.averageAmount, cadence: r.cadence, occurrences: r.occurrences,
       lastDate: r.lastDate, nextEstimate: r.nextEstimate,
-      transaction_ids: idsByMerchant.get(r.merchant_key || normaliseMerchantIdentity(r.merchant)) || [],
+      transaction_ids: idsByMerchant.get(r.merchant_key || keyById.get(String(r.transaction_id)) || normaliseMerchantIdentity(r.merchant))
+        || (keyById.has(String(r.transaction_id)) ? [String(r.transaction_id)] : []),
     })) });
   } catch (e) {
     console.error('/api/v1/transactions/subscriptions error:', safeError(e));
@@ -2517,16 +2522,21 @@ router.get('/v1/reports/transactions', async (req, res) => {
     const { autoCategorize } = require('../lib/transaction-categories');
     const { computeLearnedSuggestions } = require('../services/transaction-rules');
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
-    const [{ rows, truncated }, preferences] = await Promise.all([
-      reportsDb.getTransactionsInRange(req.session.userId, v.from, v.to, { includeExcluded: req.query.scope === 'all' }),
+    const { addDays } = await import('../shared/transactions-list.mjs');
+    const [loaded, firstDay, preferences] = await Promise.all([
+      reportsDb.getTransactionsInRange(req.session.userId, addDays(v.from, -RELATIONSHIP_DAYS), v.to, { includeExcluded: req.query.scope === 'all' }),
+      reportsDb.getFirstTransactionDay(req.session.userId),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
     ]);
+    const relationships = indexRelationships(detectTransactionRelationships(loaded.rows));
+    const rows = loaded.rows.filter((r) => r.post_date >= v.from);
+    // Rows dropped from the days before the range are no loss to the member.
+    const truncated = loaded.truncated && loaded.rows[0].post_date >= v.from;
     // Same annotation as GET /v1/transactions: own-account transfer legs,
     // then learned, then keyword categories for rows without a stored one.
     const learned = new Map(computeLearnedSuggestions(
       preferences, rows.filter((row) => !row.category_group)
     ).map((s) => [String(s.transaction_id), s]));
-    const relationships = indexRelationships(detectTransactionRelationships(rows));
     const transactions = rows.map((r) => {
       const rel = relationships.get(String(r.id));
       const a = rel ? { ...r, relationship_type: rel.type, relationship_confidence: rel.confidence } : r;
@@ -2541,7 +2551,7 @@ router.get('/v1/reports/transactions', async (req, res) => {
     // so the client can run shared/transaction-splits.mjs effectiveTransactions().
     const detailDb = require('../db/transaction-detail');
     const extras = await detailDb.getExtras(req.session.userId, transactions.map((r) => r.id));
-    res.json({ from: v.from, to: v.to, transactions: detailDb.attachExtras(transactions, extras), truncated });
+    res.json({ from: v.from, to: v.to, transactions: detailDb.attachExtras(transactions, extras), truncated, first_day: firstDay });
   } catch (e) {
     console.error('/api/v1/reports/transactions error:', safeError(e));
     res.status(500).json({ error: 'Could not load transactions for this report' });

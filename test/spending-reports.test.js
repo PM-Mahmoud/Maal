@@ -153,9 +153,9 @@ async function test(name, fn) {
 
   await test('periodsWithHistory counts periods from the first transaction on', () => {
     const list = m.periods('2026-06-01', '2026-11-22', 'month');
-    assert.strictEqual(m.periodsWithHistory(list, [{ post_date: '2026-10-20', amount: -1 }, { post_date: '2026-09-30', amount: 5 }]), 3);
-    assert.strictEqual(m.periodsWithHistory(list, [{ post_date: '2026-06-01', amount: -1 }]), 6);
-    assert.strictEqual(m.periodsWithHistory(list, []), 0);
+    assert.strictEqual(m.periodsWithHistory(list, '2026-09-30'), 3);
+    assert.strictEqual(m.periodsWithHistory(list, '2026-01-10'), 6, 'older history: every month counts, quiet or not');
+    assert.strictEqual(m.periodsWithHistory(list, null), 0);
   });
 
   await test('applyFilters: date window, category groups, merchant text', () => {

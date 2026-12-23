@@ -277,6 +277,7 @@ const ROWS = [
       { post_date: '2026-11-04', amount: -40, splits: [{ amount: 25, category_group: 'Shopping' }, { amount: 15, hidden: true }] },
     ];
     const s = m.summarise(rows);
+    assert.deepStrictEqual([...m.dayTotals(rows)], [['2026-11-01', -10], ['2026-11-04', -25]]);
     assert.deepStrictEqual([s.count, s.moneyOut, s.moneyIn, s.from, s.to], [4, -35, 0, '2026-11-01', '2026-11-04']);
   });
 

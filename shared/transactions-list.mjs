@@ -215,12 +215,13 @@ export function dayLabel(day, currentYear = null) {
 /**
  * Each day's net (money in minus money out, in dollars, cent-exact) across
  * `rows`, keyed by "YYYY-MM-DD" (rows without a date under ""). Counts what
- * spending counts: hidden transactions are left out and a split transaction
+ * spending counts: hidden transactions and accounts left out of Spending are skipped and a split transaction
  * contributes only its visible parts (shared/transaction-splits.mjs).
  */
 export function dayTotals(rows) {
   const cents = new Map();
   for (const e of effectiveTransactions(rows || [])) {
+    if (isAccountExcluded(e)) continue;
     const k = dayOf(e) || "";
     cents.set(k, (cents.get(k) || 0) + toCents(amountOf(e)));
   }
