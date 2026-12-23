@@ -21,6 +21,10 @@ module.exports = {
         PRIMARY KEY (user_id, provider),
         UNIQUE (provider, provider_user_id)
       );
+      INSERT INTO provider_end_users (user_id, provider, provider_user_id)
+        SELECT user_id, provider, provider_user_id FROM provider_connections
+         WHERE provider = 'bankfeed-a' AND provider_user_id IS NOT NULL
+        ON CONFLICT DO NOTHING;
     `);
   },
 };

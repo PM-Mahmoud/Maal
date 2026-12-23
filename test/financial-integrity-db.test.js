@@ -113,6 +113,11 @@ async function checkBankfeedTransactionImport(pool) {
 
   // Stale cleanup removes only posted rows inside the window, for the accounts read in full.
   const window = { windowStart: '2026-07-01', accountReferences: ['bankfeed-a:acc-1'] };
+  // An account's own later start protects the rows before it ('gone' is dated 10 July).
+  assert.deepEqual(
+    await store.upsertTransactions(member, [transaction('keep')], { ...window, accountWindowStarts: { 'bankfeed-a:acc-1': '2026-07-11' } }),
+    { saved: 1, stale_removed: 0 }
+  );
   assert.deepEqual(
     await store.upsertTransactions(member, [transaction('keep', { amount: -3 })], window),
     { saved: 1, stale_removed: 1 }

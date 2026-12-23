@@ -241,9 +241,9 @@ function stub(routes) {
   await test('getAccounts follows cursors and sends end_user_id', async () => {
     const calls = stub({
       'GET /v1/banking/accounts': (u) => (u.searchParams.get('page[after]') === 'c2'
-        ? json({ accounts: [{ account_id: 'b' }, { account_id: 'no_longer_shared' }], links: {} })
+        ? json({ accounts: [{ account_id: 'b' }, { account_id: 'shut', open_status: 'CLOSED' }, { account_id: 'no_longer_shared' }], links: {} })
         : json({ accounts: [{ account_id: 'a' }], links: { next: 'https://feed-a.test/v1/banking/accounts?page%5Bafter%5D=c2' } })),
-      'GET /v1/consent': () => json({ consents: [{ arrangement_id: 'x', end_user_id: 'eu_1', active: true, institution_name: 'Test Bank', account_ids: ['a', 'b'] }] }),
+      'GET /v1/consent': () => json({ consents: [{ arrangement_id: 'x', end_user_id: 'eu_1', active: true, institution_name: 'Test Bank', account_ids: ['a', 'b', 'shut'] }] }),
     });
     const accounts = await load().getAccounts(connection);
     assert.deepStrictEqual(accounts, [{ account_id: 'a', institution_name: 'Test Bank' }, { account_id: 'b', institution_name: 'Test Bank' }]);

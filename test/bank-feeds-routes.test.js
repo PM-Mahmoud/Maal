@@ -19,13 +19,13 @@ function fakeAdapter(extra = {}) {
   };
 }
 
-async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, run = { id: 'run1' }, health = { status: 'healthy' } } = {}) {
+async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' } } = {}) {
   const queries = [];
   const events = [];
   const deps = {
     connectionStore: {
       upsertConnection: async (u, p, t) => { queries.push(['upsert', u, p]); return t; },
-      getConnectionMetadata: async (u, p) => { queries.push(['meta', u, p]); return { connected_at: '2026-01-01T00:00:00Z', provider_user_id: 'eu_1' }; },
+      getConnectionMetadata: async (u, p) => { queries.push(['meta', u, p]); return !connected ? null : { connected_at: '2026-01-01T00:00:00Z', provider_user_id: 'eu_1' }; },
       getProviderUserId: async () => 'eu_1',
       saveProviderUserId: async (u, p, id) => { queries.push(['save', u, p, id]); },
       findUserIdByProviderUser: async (p, id) => { queries.push(['owner', p, id]); return owner; },
@@ -223,7 +223,7 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
   await test('webhook: new data queues one import for the linked member, without a session', async () => {
     let h = await harness({ session: {}, adapter: hookAdapter('sync') });
     assert.equal((await hook(h)).status, 200);
-    assert.deepStrictEqual(h.queries, [['owner', 'bankfeed-a', 'eu_1'], ['user', 7], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
+    assert.deepStrictEqual(h.queries, [['owner', 'bankfeed-a', 'eu_1'], ['meta', 7, 'bankfeed-a'], ['user', 7], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
     h.close();
     h = await harness({ session: {}, adapter: hookAdapter('sync'), userEmail: 'removed@example.test' });
     assert.equal((await hook(h)).status, 200);
@@ -233,6 +233,17 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     assert.equal((await hook(h)).status, 200);
     assert.ok(!h.queries.some((q) => q[0] === 'enqueue'));
     h.close();
+  });
+
+  await test('webhook: finishes a connection the member approved but never came back from, only with a live consent', async () => {
+    const live = async ({ endUserId }) => ({ access_token: 't', provider_user_id: endUserId });
+    const none = async () => { throw Object.assign(new Error('x'), { code: 'no_active_consent' }); };
+    for (const [exchangeAuthorizationCode, expected] of [[live, ['upsert', 'enqueue']], [none, []]]) {
+      const h = await harness({ session: {}, connected: false, adapter: hookAdapter('sync', { exchangeAuthorizationCode }) });
+      assert.equal((await hook(h)).status, 200);
+      assert.deepStrictEqual(h.queries.map((q) => q[0]).filter((q) => ['upsert', 'enqueue'].includes(q)), expected);
+      h.close();
+    }
   });
 
   await test('webhook: asks for a retry while an earlier import is running, not while one is queued', async () => {

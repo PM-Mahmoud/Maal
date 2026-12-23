@@ -13,6 +13,20 @@ function transactionWindowStart(now = new Date(), days = 120) {
   return start.toISOString().slice(0, 10);
 }
 
+/**
+ * Where each account's stale-row cleanup may start, when the provider loads
+ * history in stages: after the oldest transaction it returned. Anything older
+ * may only be missing because it has not loaded yet, and deleting it would take
+ * the member's categories and notes with it. Null for an account with none.
+ */
+function stagedWindowStart(transactions) {
+  const oldest = transactions.map((row) => row.post_date).filter(Boolean).sort()[0];
+  if (!oldest) return null;
+  const next = new Date(`${oldest}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
 function createBankfeedSync({ providerId, adapter, mapping, store, connectionStore = connections, now = () => new Date() }) {
   const activeUsers = new Set();
 
@@ -74,14 +88,17 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
 
       const accounts = groups.map((group) => group.account);
       const transactions = groups.flatMap((group) => group.transactions);
+      const complete = groups.filter((group) => group.transactionsComplete
+        && (!adapter.loadsHistoryInStages || stagedWindowStart(group.transactions)));
       const withFence = options.withFence || (async (mutation) => mutation());
       await withFence(() => store.replaceAccounts(userId, accounts));
       await options.onProgress?.('accounts', { imported: accounts.length });
       await withFence(() => store.upsertTransactions(userId, transactions, {
         windowStart,
-        accountReferences: groups
-          .filter((group) => group.transactionsComplete)
-          .map((group) => group.account.account_reference),
+        accountReferences: complete.map((group) => group.account.account_reference),
+        ...(adapter.loadsHistoryInStages ? {
+          accountWindowStarts: Object.fromEntries(complete.map((group) => [group.account.account_reference, stagedWindowStart(group.transactions)])),
+        } : {}),
       }));
       await options.onProgress?.('transactions', { imported: transactions.length });
       return { accounts: accounts.length, transactions: transactions.length };

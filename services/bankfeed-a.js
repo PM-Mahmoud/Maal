@@ -268,7 +268,8 @@ function listAll(path, key, connection, query, label) {
 /**
  * Accounts the member is sharing now, each with its bank's name. Accounts only
  * carry an institution id: the name is on the consent. An account outside every
- * active consent is dropped, because the member no longer shares it.
+ * active consent is dropped, because the member no longer shares it, and so is
+ * a closed one, which has no balance to read.
  */
 async function getAccounts(connection) {
   const accounts = await listAll('/v1/banking/accounts', 'accounts', connection, {}, 'accounts');
@@ -281,7 +282,7 @@ async function getAccounts(connection) {
   // A live consent always covers an account. An empty list means the provider is
   // still loading, and importing it would remove the member's stored accounts.
   if (!shared.length) throw providerError(PROVIDER, 'bank feed A accounts are not ready yet');
-  return shared;
+  return shared.filter((account) => account.open_status !== 'CLOSED');
 }
 
 function getTransactions(connection, accountId, options = {}) {
@@ -364,6 +365,8 @@ module.exports = {
   manifest,
   callbackRequiresCode: false,
   historyDays: HISTORY_DAYS,
+  // The first pull after consent held 6 months; the rest came minutes later.
+  loadsHistoryInStages: true,
   webhookSignatureHeader: 'x-fiskil-signature',
   isConfigured,
   startConsent,

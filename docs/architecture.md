@@ -59,7 +59,8 @@ What stays, ready for the next adapters:
 2. **Callback:** nothing is stored until the provider confirms an active consent. Then an import is queued.
 3. **New data:** a signed webhook (`POST /bank-feeds/bankfeed-a/webhook`) queues an import, with its message
    id as the idempotency key. `services/bankfeed-refresh-scheduler.js` also asks for a refresh and queues an
-   import about once a day, so a lost webhook delays data by a day at most.
+   import about once a day, so a lost webhook delays data by a day at most. History loads in stages (6 months first in the sandbox),
+   so an import never deletes rows older than the oldest one the provider returned.
 4. **Consent ended at the bank:** the webhook marks the connection `reauthorization_required`.
 5. **Leaving:** Disconnect, Reset all my data and Delete account withdraw the consents at the provider first
    (`services/bankfeed-consents.js`); Delete account also deletes the provider's record of them. If that fails, nothing is deleted, because our row is the only handle to

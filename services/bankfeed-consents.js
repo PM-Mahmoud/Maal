@@ -9,26 +9,38 @@ const connections = require('../db/provider-connections');
 const registry = require('../lib/bank-feed-registry');
 const { safeError } = require('../lib/safe-log');
 
-/**
- * `forget` also deletes the provider's own record of the member (their email and
- * name), for an account that is being deleted.
- */
-async function revokeAllConsents(userId, { forget = false, connectionStore = connections, adapterFor = registry.adapterFor, log = console } = {}) {
+function withdrawalFailed(provider, error, log) {
+  log.error('[bank-feeds] withdrawal at the provider failed; nothing erased:', provider, safeError(error));
+  const failure = new Error('Bank consent could not be withdrawn');
+  failure.code = 'bank_consent_failed';
+  return failure;
+}
+
+/** Withdraws every consent and removes our connection, so the app shows the bank as disconnected. */
+async function revokeAllConsents(userId, { connectionStore = connections, adapterFor = registry.adapterFor, log = console } = {}) {
   let revoked = 0;
-  for (const connection of await connectionStore.listProviderUsers(userId)) {
-    const adapter = adapterFor(connection.provider);
+  for (const user of await connectionStore.listProviderUsers(userId)) {
+    const adapter = adapterFor(user.provider);
     if (!adapter?.revokeConsent) continue;
     try {
-      revoked += await adapter.revokeConsent(connection);
-      if (forget) await adapter.deleteEndUser?.(connection);
+      revoked += await adapter.revokeConsent(user);
     } catch (error) {
-      log.error('[bank-feeds] consent withdrawal failed; nothing erased:', connection.provider, safeError(error));
-      const failure = new Error('Bank consent could not be withdrawn');
-      failure.code = 'bank_consent_failed';
-      throw failure;
+      throw withdrawalFailed(user.provider, error, log);
     }
+    await connectionStore.deleteConnection(userId, user.provider);
   }
   return revoked;
 }
 
-module.exports = { revokeAllConsents };
+/** Deletes the provider's own record of a member whose account is being deleted: their email and name. */
+async function forgetMember(userId, { connectionStore = connections, adapterFor = registry.adapterFor, log = console } = {}) {
+  for (const user of await connectionStore.listProviderUsers(userId)) {
+    try {
+      await adapterFor(user.provider)?.deleteEndUser?.(user);
+    } catch (error) {
+      throw withdrawalFailed(user.provider, error, log);
+    }
+  }
+}
+
+module.exports = { revokeAllConsents, forgetMember };

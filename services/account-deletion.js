@@ -10,9 +10,9 @@
 // test/financial-integrity-db.test.js). This service adds what the bare
 // `DELETE FROM users` used to miss:
 //
-//   1. Bank consents are withdrawn, and the person's record at the bank-feed
-//      provider deleted, BEFORE the cascade drops the only handle to them. If
-//      that fails we stop and delete nothing.
+//   1. Bank consents are withdrawn, and at the end the person's record at the
+//      bank-feed provider is deleted, BEFORE the cascade drops the only handle
+//      to them. If either fails we stop and keep the account.
 //   2. Active Stripe subscriptions are cancelled. If that fails we stop
 //      and delete nothing — erasing the account while billing carries on would
 //      leave the person paying for an account they can no longer reach.
@@ -35,8 +35,8 @@ async function defaultDeps() {
   if (process.env.STRIPE_SECRET_KEY) {
     try { stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); } catch { stripe = null; }
   }
-  const { revokeAllConsents } = require('./bankfeed-consents');
-  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents };
+  const { revokeAllConsents, forgetMember } = require('./bankfeed-consents');
+  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember };
 }
 
 /**
@@ -50,7 +50,7 @@ async function defaultDeps() {
  * All are safe to retry (each step is idempotent).
  */
 async function deleteAccount(userId, deps) {
-  const { pool, stripe, storage, revokeBankConsents, log = console } = deps || (await defaultDeps());
+  const { pool, stripe, storage, revokeBankConsents, forgetBankMember, log = console } = deps || (await defaultDeps());
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid user id');
 
@@ -63,7 +63,7 @@ async function deleteAccount(userId, deps) {
 
   // Bank consents go first: if this stops the deletion, the person still has
   // their membership and documents.
-  if (revokeBankConsents) await revokeBankConsents(id, { forget: true });
+  if (revokeBankConsents) await revokeBankConsents(id);
 
   let subscriptionsCancelled = 0;
   if (customerId) {
@@ -116,6 +116,8 @@ async function deleteAccount(userId, deps) {
   }
 
   // ── 3. Delete the user (cascades to every per-user table) ─────────────────
+  // Last, because a kept account needs its record at the provider to connect again.
+  if (forgetBankMember) await forgetBankMember(id);
   await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
   // ── 4. Sign out every other device ────────────────────────────────────────

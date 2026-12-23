@@ -89,7 +89,9 @@ function createRouter(dependencies = {}) {
       // Saved before they leave, so a consent they give and then abandon can still be withdrawn.
       if (started.endUserId) await connectionStore.saveProviderUserId(req.session.userId, id, started.endUserId);
       req.session.bankfeed = {
-        provider: id, state, endUserId: started.endUserId || null, knownConsents: started.knownConsents || [], at: Date.now(),
+        provider: id, state, endUserId: started.endUserId || null, at: Date.now(),
+        // Only someone already connected has to bring a new consent. For anyone else, a live one is theirs to use.
+        knownConsents: (await connectionStore.getConnectionMetadata(req.session.userId, id)) ? started.knownConsents || [] : [],
       };
       return res.redirect(started.url);
     } catch (error) {
@@ -206,8 +208,9 @@ function createRouter(dependencies = {}) {
     if (event.action === 'ignore') return res.json({ received: true });
     try {
       const userId = await connectionStore.findUserIdByProviderUser(id, event.endUserId);
-      // Not connected yet (the callback queues its own import) or already disconnected.
       if (!userId) return res.json({ received: true });
+      const connected = await connectionStore.getConnectionMetadata(userId, id);
+      if (!connected && event.action === 'consent_ended') return res.json({ received: true });
       if (event.action === 'consent_ended' && !await adapter.hasActiveConsent({ provider_user_id: event.endUserId })) {
         const health = await healthStore.getHealth(userId, id);
         if (health?.status !== 'reauthorization_required') {
@@ -220,6 +223,20 @@ function createRouter(dependencies = {}) {
       }
       const member = await userStore.findUserById(userId);
       if (!member || !allowlisted(member.email)) return res.json({ received: true });
+      if (!connected) {
+        // They approved sharing but never got back to the app (closed the tab, or
+        // the consent was slow). Without a live consent this is a late event for
+        // someone who has disconnected.
+        let tokens;
+        try {
+          tokens = await adapter.exchangeAuthorizationCode({ endUserId: event.endUserId, retryDelaysMs: [] });
+        } catch (error) {
+          if (error.code === 'no_active_consent') return res.json({ received: true });
+          throw error;
+        }
+        await connectionStore.upsertConnection(userId, id, tokens);
+        await connectionStore.recordEvent(userId, id, 'connected', { scopes: tokens.scope || null });
+      }
       // The message id is the import's idempotency key, so a repeat delivery
       // does not start a second import.
       const requestKey = `webhook:${event.id}`;

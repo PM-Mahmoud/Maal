@@ -71,5 +71,24 @@ const mapping = require('../lib/bankfeed-a-mapping');
     connectionStore: { getConnection: async () => ({ access_token: 'ok', provider_user_id: 'eu' }), upsertConnection: async () => {} },
   })(5);
   assert.equal(complete.refs.length, 1);
+  // history that loads in stages: clean up only after the oldest row returned, never for an empty account
+  const staged = {};
+  await createBankfeedSync({
+    providerId: 'bankfeed-a', mapping,
+    adapter: {
+      loadsHistoryInStages: true,
+      getAccounts: async () => [{ account_id: 'a1' }, { account_id: 'empty' }],
+      getBalance: async () => ({ current_balance: '10' }),
+      getTransactions: async (c, id) => (id === 'a1' ? [
+        { transaction_id: 't2', amount: '-3', posting_date_time: '2026-07-10T00:00:00Z' },
+        { transaction_id: 't1', amount: '-3', posting_date_time: '2026-06-30T00:00:00Z' },
+      ] : []),
+    },
+    store: { replaceAccounts: async () => {}, upsertTransactions: async (u, t, o) => Object.assign(staged, o) },
+    connectionStore: { getConnection: async () => ({ access_token: 'ok' }) },
+  })(5);
+  assert.deepStrictEqual(staged.accountReferences, ['bankfeed-a:a1']);
+  assert.deepStrictEqual(staged.accountWindowStarts, { 'bankfeed-a:a1': '2026-07-01' });
+
   console.log('✓ comparison summary and generic sync');
 })().catch((e) => { console.error(e); process.exit(1); });

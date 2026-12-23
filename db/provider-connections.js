@@ -57,13 +57,13 @@ async function getConnectionMetadata(userId, provider) {
   return rows[0] || null;
 }
 
-/** The member linked to a provider's own user id, or null when nobody or more than one is. */
+/** The member a provider knows by this id, connected or not, or null. */
 async function findUserIdByProviderUser(provider, providerUserId) {
   const { rows } = await pool.query(
-    `SELECT user_id FROM provider_connections WHERE provider = $1 AND provider_user_id = $2 LIMIT 2`,
+    `SELECT user_id FROM provider_end_users WHERE provider = $1 AND provider_user_id = $2`,
     [provider, providerUserId]
   );
-  return rows.length === 1 ? Number(rows[0].user_id) : null;
+  return rows.length ? Number(rows[0].user_id) : null;
 }
 
 /** The id the provider knows this member by, or null before their first bank. */
