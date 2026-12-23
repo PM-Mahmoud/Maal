@@ -37,6 +37,7 @@ export function isoDate(d) {
 export function dayOf(t) {
   const raw = t && (t.post_date || t.occurred_on || t.date);
   if (!raw) return null;
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : isoDate(raw);
   const s = String(raw).slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 }
@@ -50,6 +51,11 @@ export function groupOf(t) {
 export function accountKey(t) {
   const ref = t && t.account_reference ? String(t.account_reference).trim() : "";
   return ref || "manual";
+}
+
+/** From an account with "Include in spending" off: listed, but left out of totals. */
+export function isAccountExcluded(t) {
+  return t?.account_excluded === true;
 }
 
 /** Hidden from spending (set by the Transaction detail part, if present). */
@@ -245,17 +251,22 @@ export function groupByDay(rows, allRows = rows) {
 
 /**
  * Summary strip for the rows on screen: count, first/last day and the money
- * in / money out totals (cent-exact). Empty input gives nulls for the range.
+ * in / money out totals (cent-exact). The totals leave out hidden transactions
+ * and hidden split parts, and accounts the member left out of Spending; the
+ * count and dates cover every row listed. Empty input gives nulls for the range.
  */
 export function summarise(rows) {
   let inC = 0;
   let outC = 0;
   let first = null;
   let last = null;
-  for (const t of rows || []) {
-    const c = toCents(amountOf(t));
+  for (const e of effectiveTransactions(rows || [])) {
+    if (isAccountExcluded(e)) continue;
+    const c = toCents(amountOf(e));
     if (c > 0) inC += c;
     else outC += c;
+  }
+  for (const t of rows || []) {
     const d = dayOf(t);
     if (d) {
       if (!first || d < first) first = d;
@@ -427,16 +438,36 @@ export function parseCsv(text, { rejectUnclosedQuotes = false } = {}) {
   return rows;
 }
 
-/** YYYY-MM-DD or AU-style DD/MM/YYYY → normalised YYYY-MM-DD; impossible dates → null. */
+const MONTH_PREFIXES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "dec", "Dec" or "December" → 12; anything else → 0. */
+function monthNumber(word) {
+  const w = word.toLowerCase();
+  const i = MONTH_PREFIXES.indexOf(w.slice(0, 3));
+  return i >= 0 && (w.length === 3 || w === "sept" || w === MONTHS[i].toLowerCase()) ? i + 1 : 0;
+}
+
+/** Two-digit years are 20YY: bank exports only hold recent years. */
+const fullYear = (y) => (y.length === 2 ? 2000 + Number(y) : Number(y));
+
+/**
+ * A date cell → normalised YYYY-MM-DD; impossible dates → null. Reads
+ * YYYY-MM-DD, day-first DD/MM/YYYY or DD/MM/YY, and "12 Dec 2026" / "12-Dec-26".
+ */
 export function parseDateCell(raw) {
   const s = String(raw ?? "").trim();
   let y = 0, m = 0, d = 0;
   let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
   if (match) { y = Number(match[1]); m = Number(match[2]); d = Number(match[3]); }
   else {
-    match = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/.exec(s);
-    if (!match) return null;
-    d = Number(match[1]); m = Number(match[2]); y = Number(match[3]);
+    match = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4}|\d{2})$/.exec(s);
+    if (match) m = Number(match[2]);
+    else {
+      match = /^(\d{1,2})[\s\-/]+([a-z]{3,9})\.?,?[\s\-/]+(\d{4}|\d{2})$/i.exec(s);
+      if (!match) return null;
+      m = monthNumber(match[2]);
+    }
+    d = Number(match[1]); y = fullYear(match[3]);
   }
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
   const dt = new Date(Date.UTC(y, m - 1, d));
@@ -482,7 +513,7 @@ export function parseStatementCsv(text) {
   return { rows: out };
 }
 
-/** Fingerprint used to skip rows already imported from this browser. */
+/** Fingerprint used to recognise a row the member already has. */
 export function rowFingerprint(r) {
   return `${r.occurred_on}|${String(r.description).trim().toLowerCase()}|${Number(r.amount).toFixed(2)}`;
 }
@@ -513,7 +544,10 @@ function statementAmount(raw) {
   return open || sign === "-" || direction?.toUpperCase() === "DR" ? -amount : amount;
 }
 
-export function parseMappedStatement(cells, { hasHeader, columns, split }) {
+/** "Opening balance", "Closing balance", "Balance brought forward": a statement line, not a transaction. */
+const BALANCE_LINE = /^(?:(?:opening|closing) balance|balance (?:brought|carried) forward)\b/i;
+
+export function parseMappedStatement(cells, { hasHeader, columns, split, today = new Date() }) {
   const amountColumns = split ? [columns.debit, columns.credit] : [columns.amount];
   const required = [columns.date, columns.description, ...amountColumns];
   if (required.some((column) => !Number.isInteger(column) || column < 0) || new Set(required).size !== required.length) {
@@ -523,9 +557,11 @@ export function parseMappedStatement(cells, { hasHeader, columns, split }) {
   for (let index = hasHeader ? 1 : 0; index < cells.length; index++) {
     const row = cells[index];
     if (!row.some((cell) => cell.trim())) continue;
-    if (row.length === 1 && /^(?:opening|closing) balance\b/i.test(row[0].trim())) continue;
+    if (row.length === 1 ? BALANCE_LINE.test(row[0].trim())
+      : row.some((cell) => BALANCE_LINE.test(cell.trim()) && cell.trim().replace(BALANCE_LINE, "") === "")) continue;
     const date = parseDateCell(row[columns.date]);
-    if (!date) return { error: `Row ${index + 1}: enter a date in DD/MM/YYYY or YYYY-MM-DD format.` };
+    if (!date) return { error: `Row ${index + 1}: couldn’t read the date. Use a day-first date like 24/11/2026 or 24 Nov 2026.` };
+    if (date > isoDate(today)) return { error: `Row ${index + 1}: the date ${date.split("-").reverse().join("/")} is in the future. Check that the day comes before the month.` };
     const description = row[columns.description]?.trim();
     if (!description) return { error: `Row ${index + 1}: add a description.` };
     let amount;
@@ -547,15 +583,21 @@ export function parseMappedStatement(cells, { hasHeader, columns, split }) {
   return rows.length ? { rows } : { error: "The statement has no transaction rows." };
 }
 
-/** Keep the first row per fingerprint, excluding rows already imported in this browser. */
-export function previewStatementRows(rows, priorKeys = []) {
-  const seen = new Set(priorKeys);
+/**
+ * The rows of a statement the member doesn't have yet. `existingKeys` holds one
+ * fingerprint per transaction they already have, so each one accounts for a
+ * single row: two identical coffees on one day both import the first time, and
+ * neither does the second.
+ */
+export function previewStatementRows(rows, existingKeys = []) {
+  const have = new Map();
+  for (const key of existingKeys) have.set(key, (have.get(key) || 0) + 1);
   const newRows = [];
   for (const row of rows) {
     const key = rowFingerprint(row);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    newRows.push(row);
+    const left = have.get(key) || 0;
+    if (left > 0) have.set(key, left - 1);
+    else newRows.push(row);
   }
   return { rows: newRows, skipped: rows.length - newRows.length };
 }

@@ -12,13 +12,13 @@
 // "Counts as spending" mirrors lib/spending-settings.js countsAsSpending():
 // a debit whose category group is not in the user's excluded groups.
 
+import { stepDate } from "./recurring.mjs";
+
 /** Same defaults as lib/spending-settings.js DEFAULT_EXCLUDED_GROUPS. */
 export const DEFAULT_EXCLUDED_GROUPS = Object.freeze(["Income", "Credit Card Payments", "Transfers"]);
 
 /** Groups that only move money between the user's own accounts. */
 const MOVEMENT_GROUPS = ["Transfers", "Credit Card Payments"];
-
-const CADENCE_DAYS = { weekly: 7, fortnightly: 14, monthly: 30, yearly: 365 };
 
 const num = (v) => {
   const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/[$,\s]/g, ""));
@@ -32,10 +32,14 @@ export function isoDay(d) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-/** The transaction's calendar day as "YYYY-MM-DD", or null. */
+/**
+ * The transaction's calendar day as "YYYY-MM-DD", or null. Database rows carry
+ * post_date as a Date at local midnight, so its local parts are the day.
+ */
 export function txnDay(t) {
   const raw = t && (t.post_date || t.date || t.transaction_date);
   if (!raw) return null;
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : isoDay(raw);
   const s = String(raw).slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 }
@@ -148,7 +152,8 @@ export function categoryBreakdown(txns, year, month, excluded) {
  * Per-category budget progress rows. Budgets with a category_group get their
  * own row; when an overall budget (category_group null) exists, the spend in
  * every category without its own budget is shown as "Everything else" against
- * whatever is left of the overall budget after the category budgets.
+ * whatever is left of the overall budget after the category budgets. With
+ * nothing left, any spend there is over budget (pct 100).
  */
 export function budgetRows(breakdown, budgets) {
   const list = Array.isArray(budgets) ? budgets : [];
@@ -171,7 +176,7 @@ export function budgetRows(breakdown, budgets) {
     const restSpent = round2((breakdown || []).filter((r) => !budgeted.has(r.group)).reduce((a, r) => a + r.amount, 0));
     rows.push({
       group: "Everything else", spent: restSpent, budget: restBudget,
-      pct: restBudget > 0 ? round2((restSpent / restBudget) * 100) : 0, rest: true,
+      pct: restBudget > 0 ? round2((restSpent / restBudget) * 100) : restSpent > 0 ? 100 : 0, rest: true,
     });
   }
   return rows;
@@ -200,7 +205,8 @@ export function budgetMove(txns, budgets, id, today, excluded, upcoming = 0) {
 /**
  * Project recurring payments (GET /v1/transactions/recurring rows) onto the
  * days between `from` and `to` inclusive ("YYYY-MM-DD"). Each recurring row
- * repeats from its nextEstimate by its cadence. Returns [{ date, merchant,
+ * repeats from its nextEstimate by its cadence, on its anchorDay (31 for a
+ * month-end bill) when that is known. Returns [{ date, merchant,
  * amount, kind }] sorted by date; amount is positive (the expected size).
  */
 export function projectRecurring(recurring, from, to, kinds = ["bill", "subscription"]) {
@@ -209,17 +215,15 @@ export function projectRecurring(recurring, from, to, kinds = ["bill", "subscrip
   const start = new Date(`${from}T00:00:00`);
   for (const r of recurring || []) {
     if (!kinds.includes(r.kind || "bill")) continue;
-    const step = CADENCE_DAYS[r.cadence];
-    if (!step || !r.nextEstimate) continue;
+    if (!r.nextEstimate) continue;
     let d = new Date(`${String(r.nextEstimate).slice(0, 10)}T00:00:00`);
     if (Number.isNaN(d.getTime())) continue;
+    const anchor = r.anchorDay || d.getDate();
+    if (!stepDate(d, r.cadence, anchor)) continue; // unknown cadence
     const amount = round2(Math.abs(num(r.averageAmount ?? r.amount)));
-    for (let guard = 0; d <= end && guard < 60; guard++) {
+    for (let guard = 0; d && d <= end && guard < 60; guard++) {
       if (d >= start) out.push({ date: isoDay(d), merchant: r.merchant || "Recurring payment", amount, kind: r.kind || "bill" });
-      // Monthly/yearly step by calendar months so the day of month holds.
-      if (r.cadence === "monthly") d = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
-      else if (r.cadence === "yearly") d = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
-      else d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step);
+      d = stepDate(d, r.cadence, anchor);
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
@@ -272,17 +276,21 @@ export function monthlyCashFlow(txns, endYear, endMonth, months, excluded) {
   }));
 }
 
-/** Totals strip for a monthlyCashFlow() result. */
-export function cashFlowSummary(rows) {
+/**
+ * Totals strip for a monthlyCashFlow() result. The monthly average starts at
+ * `firstKey` ("YYYY-MM", the member's first month of data) when given.
+ */
+export function cashFlowSummary(rows, firstKey) {
   const list = rows || [];
   const inC = list.reduce((a, r) => a + Math.round(r.income * 100), 0);
   const outC = list.reduce((a, r) => a + Math.round(r.expenses * 100), 0);
   const net = inC - outC;
+  const count = list.filter((r) => !firstKey || r.key >= firstKey).length;
   return {
     income: inC / 100,
     expenses: outC / 100,
     net: net / 100,
-    avgPerMonth: list.length ? round2(net / 100 / list.length) : 0,
+    avgPerMonth: count ? round2(net / 100 / count) : 0,
   };
 }
 

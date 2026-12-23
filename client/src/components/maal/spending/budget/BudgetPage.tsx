@@ -9,7 +9,7 @@ import {
 import { budgetUsage, categoryBreakdown, monthlyCashFlow, shiftMonth, budgetRows, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
 import { averageMonthlyIncome, firstDataKey, monthKey, savingsTarget } from "../../../../../../shared/spending-breakdown.mjs";
 import { budgetPace, cashOutlook, goalSplit } from "../../../../../../shared/spending-budget.mjs";
-import { aud } from "@/components/maal/home/format";
+import { aud, audTick } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { supabase } from "@/integrations/api";
 import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
@@ -210,6 +210,8 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
     shown.sort((a, b) => sort === "name" ? a.group.localeCompare(b.group) : sort === "budget" ? b.budget - a.budget || a.group.localeCompare(b.group) : b.pct - a.pct || a.group.localeCompare(b.group));
     return { cats: shown, rest: all.find((r) => r.rest) || null };
   }, [breakdown, data.budgets, sort, view]);
+  // Category budgets that together promise more than the monthly budget.
+  const allocatedOver = budget > 0 ? Math.round(data.budgets.reduce((a, b) => a + (b.category_group ? Number(b.monthly_amount) : 0), 0) * 100 - budget * 100) / 100 : 0;
   const addable = expenseCategories(data.custom, excluded).filter((c) => !data.budgets.some((b) => b.category_group === c));
 
   const prev = shiftMonth(year, month, 1);
@@ -319,7 +321,9 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
                       ? <>No goals with a target date yet, so all <span className="mh-amount">{aud(split.unassigned)}</span> is unassigned.</>
                       : <>
                           {split.parts.map((p) => <span key={String(p.id)}>{p.name} <span className="mh-amount">{aud(p.amount)}</span> · </span>)}
-                          <span className="mh-amount">{aud(split.unassigned)}</span> unassigned
+                          {split.over > 0
+                            ? <span className="bg-over"><span className="mh-amount">{aud(split.over)}</span> over your savings target</span>
+                            : <><span className="mh-amount">{aud(split.unassigned)}</span> unassigned</>}
                         </>}
                   </p>
                   </dd>
@@ -372,7 +376,13 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
               <span className="sp-tile" aria-hidden><LayoutGrid aria-hidden /></span>
               <span className="bg-rest-name">Everything else</span>
               <span className="bg-rest-amt"><span className="mh-amount">{aud(rows.rest.spent)}</span> of <span className="mh-amount">{aud(rows.rest.budget)}</span></span>
+              {rows.rest.spent > rows.rest.budget && (
+                <span className="bg-row-sub" data-tone="bad"><span className="mh-amount">{aud(rows.rest.spent - rows.rest.budget)}</span> over budget</span>
+              )}
             </div>
+          )}
+          {allocatedOver > 0 && (
+            <p className="bg-row-sub bg-overset" data-tone="bad">Your category budgets add up to <span className="mh-amount">{aud(allocatedOver)}</span> more than your monthly budget.</p>
           )}
           {addable.length > 0 && (
             <DropdownMenu.Root modal={false}>
@@ -503,7 +513,7 @@ function OutlookCard({ transactions, excluded, today, cash, budget, onEdit }: {
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="bg-grid" />
-                <text x={0} y={y(v) + 4} className="bg-tick">{privacy ? "" : `$${Math.round(v / 1000)}k`}</text>
+                <text x={0} y={y(v) + 4} className="bg-tick">{privacy ? "" : audTick(v, top - bottom)}</text>
               </g>
             ))}
             {o.months.map((x, i) => (

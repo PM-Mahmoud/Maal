@@ -49,7 +49,7 @@ export function useSpendingData() {
 
   const load = useCallback(async () => {
     const [txn, set, bud, rec] = await Promise.allSettled([
-      listTransactions(), getSpendingSettings(), getBudgets(), listRecurring(),
+      listTransactions({ months: 7 }), getSpendingSettings(), getBudgets(), listRecurring(),
     ]);
     setData({
       transactions: txn.status === "fulfilled" ? (txn.value as SpendTxn[]) : [],

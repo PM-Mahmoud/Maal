@@ -47,11 +47,13 @@ declare module "*home-accounts.mjs" {
     year: number,
     month: number,
     today?: Date,
+    excluded?: string[],
   ): { total: number; byDay: Array<number | null> };
   export function spendingHeat(amount: unknown): 0 | 1 | 2 | 3 | 4;
   export function monthToDateComparison(
     transactions: Array<Record<string, unknown>>,
     today?: Date,
+    excluded?: string[],
   ): { current: number; previous: number; difference: number; previousMonth: number; previousYear: number; hasPrevious: boolean };
   export type AccountGroup = { key: string; kind: "institution" | HomeAccountKind; name: string; accounts: HomeAccount[]; total: number };
   export function groupAccounts(accounts: HomeAccount[], mode?: "institution" | "type"): AccountGroup[];

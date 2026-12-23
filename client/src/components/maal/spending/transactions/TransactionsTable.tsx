@@ -4,7 +4,7 @@ import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { signedCents } from "@/components/maal/home/format";
 import type { CategoryGroup } from "@/lib/transactions-depth.functions";
 import { countsAsSpend, isIncome } from "../../../../../../shared/spending-overview.mjs";
-import { accountKey, amountOf, dayOf, groupOf, isHidden, isReviewed, type SortKey } from "../../../../../../shared/transactions-list.mjs";
+import { accountKey, amountOf, dayOf, groupOf, isAccountExcluded, isHidden, isReviewed, type SortKey } from "../../../../../../shared/transactions-list.mjs";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
 import { iconForGroup } from "../overview/categoryIcons";
 import { AssetLogo } from "@/components/maal/AssetLogo";
@@ -102,7 +102,7 @@ export function TransactionsTable({
             const amt = amountOf(t);
             const group = groupOf(t);
             const hidden = isHidden(t);
-            const counted = !hidden && (countsAsSpend(t, undefined) || isIncome(t));
+            const counted = !hidden && !isAccountExcluded(t) && (countsAsSpend(t, undefined) || isIncome(t));
             const acct = describeAccount(accountKey(t), accounts);
             const Icon = iconForGroup(group);
             const name = t.merchant || t.description || "Transaction";

@@ -142,7 +142,9 @@ async function test(name, fn) {
     // Category budgets that exceed the overall budget leave $0 for the rest.
     const over = m.budgetRows(breakdown, [{ category_group: null, monthly_amount: 100 }, { category_group: 'Shopping', monthly_amount: 150 }]);
     assert.strictEqual(over[1].budget, 0);
-    assert.strictEqual(over[1].pct, 0);
+    assert.strictEqual(over[1].pct, 100, 'spending with nothing left for it is over budget');
+    const none = m.budgetRows([{ group: 'Shopping', amount: 100 }], [{ category_group: null, monthly_amount: 100 }, { category_group: 'Shopping', monthly_amount: 150 }]);
+    assert.strictEqual(none[1].pct, 0);
   });
 
   const recurring = [
@@ -162,6 +164,26 @@ async function test(name, fn) {
     // Monthly keeps the day of month.
     const long = m.projectRecurring([recurring[0]], '2026-11-01', '2027-01-31');
     assert.deepStrictEqual(long.map((x) => x.date), ['2026-11-12', '2026-12-12', '2027-01-12']);
+  });
+
+  await test('a bill due on the 1st comes once a month, and the 31st keeps its day', () => {
+    const rent = { kind: 'bill', merchant: 'Rent', cadence: 'monthly', averageAmount: 1950, nextEstimate: '2026-12-01', anchorDay: 1 };
+    assert.deepStrictEqual(m.projectRecurring([rent], '2026-12-01', '2027-03-31').map((x) => x.date),
+      ['2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01']);
+    const late = { ...rent, nextEstimate: '2027-02-28', anchorDay: 31 };
+    assert.deepStrictEqual(m.projectRecurring([late], '2027-02-01', '2027-04-30').map((x) => x.date),
+      ['2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+
+  await test('txnDay reads the Date objects the database returns', () => {
+    assert.strictEqual(m.txnDay({ post_date: new Date(2026, 10, 3) }), '2026-11-03');
+    assert.strictEqual(m.txnDay({ post_date: new Date('nope') }), null);
+  });
+
+  await test('cashFlowSummary averages from the first month with data', () => {
+    const rows = [{ key: '2026-09', income: 0, expenses: 0 }, { key: '2026-10', income: 300, expenses: 100 }, { key: '2026-11', income: 100, expenses: 0 }];
+    assert.strictEqual(m.cashFlowSummary(rows).avgPerMonth, 100);
+    assert.strictEqual(m.cashFlowSummary(rows, '2026-10').avgPerMonth, 150);
   });
 
   await test('upcomingThisMonth sums bills due after today this month', () => {

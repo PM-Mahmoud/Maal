@@ -147,6 +147,15 @@ async function test(name, fn) {
     assert.deepStrictEqual(m.periodChanges([100, 50, 0, 80]), [null, -50, -100, null]);
     assert.deepStrictEqual(m.periodChanges([]), []);
     assert.deepStrictEqual(m.totalsOf([0.1, 0.2, 100]), { total: 100.3, avgPerPeriod: 33.43 });
+    assert.strictEqual(m.totalsOf([0, 100], 1).avgPerPeriod, 100);
+    assert.strictEqual(m.totalsOf([], 0).avgPerPeriod, 0);
+  });
+
+  await test('periodsWithHistory counts periods from the first transaction on', () => {
+    const list = m.periods('2026-06-01', '2026-11-22', 'month');
+    assert.strictEqual(m.periodsWithHistory(list, [{ post_date: '2026-10-20', amount: -1 }, { post_date: '2026-09-30', amount: 5 }]), 3);
+    assert.strictEqual(m.periodsWithHistory(list, [{ post_date: '2026-06-01', amount: -1 }]), 6);
+    assert.strictEqual(m.periodsWithHistory(list, []), 0);
   });
 
   await test('applyFilters: date window, category groups, merchant text', () => {

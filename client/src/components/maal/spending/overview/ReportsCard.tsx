@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { cashFlowSummary, monthlyCashFlow } from "../../../../../../shared/spending-overview.mjs";
+import { firstDataKey } from "../../../../../../shared/spending-breakdown.mjs";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud } from "@/components/maal/home/format";
 import { Stats } from "../ui";
@@ -28,7 +29,7 @@ export function ReportsCard({ transactions, excluded, loading, error, today }: {
     () => monthlyCashFlow(transactions, today.getFullYear(), today.getMonth(), MONTHS, excluded) as Row[],
     [transactions, excluded, today],
   );
-  const sum = cashFlowSummary(rows);
+  const sum = cashFlowSummary(rows, firstDataKey(transactions));
   const first = rows[0];
   const rangeText = first
     ? `${new Date(first.year, first.month, 1).toLocaleDateString("en-AU", { day: "numeric", month: "long" })} – ${today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}`
