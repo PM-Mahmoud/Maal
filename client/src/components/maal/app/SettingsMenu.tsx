@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { useTheme, type ThemePref } from "@/lib/theme";
+import { useUnread } from "@/components/maal/notifications/useUnread";
 
 /** Shell-wide events so any menu row can open the feedback / support dialogs. */
 export const OPEN_SUPPORT_EVENT = "maal:open-support";
@@ -15,6 +16,8 @@ export const OPEN_FEEDBACK_EVENT = "maal:open-feedback";
 /** Notifications drawer (detail: { tab: "inbox" | "settings" }) and the Log out confirm (Figma page 33). */
 export const OPEN_NOTIFICATIONS_EVENT = "maal:open-notifications";
 export const OPEN_LOGOUT_EVENT = "maal:open-logout";
+
+const countText = (n: number) => (n > 9 ? "9+" : String(n));
 
 type Row = { label: string; icon: LucideIcon; to?: string; hash?: string; search?: Record<string, string>; event?: string };
 
@@ -38,11 +41,13 @@ const THEMES: { pref: ThemePref; label: string; icon: LucideIcon }[] = [
   { pref: "system", label: "Device", icon: Monitor },
 ];
 
-function MenuRow({ row, close }: { row: Row; close: () => void }) {
+function MenuRow({ row, close, unread = 0 }: { row: Row; close: () => void; unread?: number }) {
   const Icon = row.icon;
   const inner = (
     <>
-      <Icon aria-hidden /><span>{row.label}</span><ChevronRight className="as-chev" aria-hidden />
+      <Icon aria-hidden /><span>{row.label}</span>
+      {unread > 0 && <span className="as-count">{countText(unread)}<span className="sr-only"> unread</span></span>}
+      <ChevronRight className="as-chev" aria-hidden />
     </>
   );
   if (row.event) {
@@ -60,7 +65,7 @@ function MenuRow({ row, close }: { row: Row; close: () => void }) {
 }
 
 /** The gear menu content (Figma Settings menu 102:1119), shared by the desktop popover and the phone sheet. */
-function SettingsMenuBody({ close }: { close: () => void }) {
+function SettingsMenuBody({ close, unread }: { close: () => void; unread: number }) {
   const { pref, setPref } = useTheme();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   return (
@@ -73,7 +78,7 @@ function SettingsMenuBody({ close }: { close: () => void }) {
       </section>
       <section className="as-mgroup" aria-labelledby="as-m-account">
         <h3 id="as-m-account" className="as-mlabel">Account</h3>
-        <div className="as-mlist">{ACCOUNT.map((r) => <MenuRow key={r.label} row={r} close={close} />)}</div>
+        <div className="as-mlist">{ACCOUNT.map((r) => <MenuRow key={r.label} row={r} close={close} unread={r.event === OPEN_NOTIFICATIONS_EVENT ? unread : 0} />)}</div>
       </section>
       <section className="as-mgroup" aria-labelledby="as-m-prefs">
         <h3 id="as-m-prefs" className="as-mlabel">Preferences</h3>
@@ -111,10 +116,12 @@ function SettingsMenuBody({ close }: { close: () => void }) {
   );
 }
 
-function GearButton(props: React.ComponentPropsWithoutRef<"button">) {
+function GearButton({ unread, ...props }: React.ComponentPropsWithoutRef<"button"> & { unread: number }) {
+  const label = unread ? `Settings, ${unread} unread notification${unread === 1 ? "" : "s"}` : "Settings";
   return (
-    <button type="button" className="as-btn" aria-label="Settings" title="Settings" {...props}>
+    <button type="button" className="as-btn" aria-label={label} title="Settings" {...props}>
       <Settings aria-hidden />
+      {unread > 0 && <span className="as-count as-count--on" aria-hidden>{countText(unread)}</span>}
     </button>
   );
 }
@@ -123,21 +130,22 @@ function GearButton(props: React.ComponentPropsWithoutRef<"button">) {
 export function SettingsMenu({ variant }: { variant: "popover" | "sheet" }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const unread = useUnread();
   if (variant === "popover") {
     return (
       <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
-        <PopoverPrimitive.Trigger asChild><GearButton /></PopoverPrimitive.Trigger>
+        <PopoverPrimitive.Trigger asChild><GearButton unread={unread} /></PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal>
           <PopoverPrimitive.Content align="end" sideOffset={12} collisionPadding={16} className="mh as-menu" aria-label="Settings menu">
-            <SettingsMenuBody close={close} />
+            <SettingsMenuBody close={close} unread={unread} />
           </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
       </PopoverPrimitive.Root>
     );
   }
   return (
-    <Sheet open={open} onOpenChange={setOpen} title="Settings" trigger={<GearButton />}>
-      <SettingsMenuBody close={close} />
+    <Sheet open={open} onOpenChange={setOpen} title="Settings" trigger={<GearButton unread={unread} />}>
+      <SettingsMenuBody close={close} unread={unread} />
     </Sheet>
   );
 }

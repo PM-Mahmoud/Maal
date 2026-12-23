@@ -164,6 +164,32 @@ function securityCodeEmail({ code, purpose = 'enable' }) {
   };
 }
 
+// Same template: a password or two-step change that has already happened.
+function changedEmail({ subject, heading, body, icon }) {
+  const url = `${baseUrl()}/forgot-password`;
+  const note = 'Wasn’t you? Reset your password straight away, then email hello@hellomaal.com.';
+  return {
+    subject,
+    html: renderEmail({ preheader: body, icon, heading, body, button: { label: 'Reset password', url }, notes: ['Was this you? There’s nothing to do.', note] }),
+    text: textVersion([body, '', 'Was this you? There’s nothing to do.', note, url]),
+  };
+}
+
+function passwordChangedEmail() {
+  return changedEmail({
+    subject: 'Your HelloMaal password was changed', heading: 'Your password was changed', icon: 'key',
+    body: 'The password for your HelloMaal account was just changed, and your other devices were logged out.',
+  });
+}
+
+function twoFactorChangedEmail({ enabled }) {
+  const state = enabled ? 'on' : 'off';
+  return changedEmail({
+    subject: `Two-step verification is ${state} for your HelloMaal account`, heading: `Two-step verification is ${state}`, icon: 'shield',
+    body: `Two-step verification was just turned ${state} for your HelloMaal account, and your other devices were logged out.`,
+  });
+}
+
 // 4. Reset password
 function resetPasswordEmail({ url }) {
   const body = 'Choose a new password with the button below. The link works once and expires in 1 hour.';
@@ -239,6 +265,6 @@ function twoFactorPasswordNoticeEmail() {
 }
 
 module.exports = {
-  BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, resetPasswordEmail,
+  BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, passwordChangedEmail, twoFactorChangedEmail, resetPasswordEmail,
   unlockAccountEmail, accountDeletedEmail, existingAccountEmail, notInvitedEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
 };

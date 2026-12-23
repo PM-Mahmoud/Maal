@@ -243,7 +243,10 @@ app.get('/internal/digest/run', async (req, res) => {
     // Membership renewal reminders members asked for (Settings › Membership).
     const renewalReminders = await require('./services/renewal-reminders').sendDueRenewalReminders()
       .catch((e) => { console.error('renewal reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
-    res.json({ ok: true, ...result, zakatReminders, renewalReminders });
+    // Yearly will reviews (Services › Estate planning).
+    const willReviews = await require('./services/estate-reminders').sendDueReviews()
+      .catch((e) => { console.error('will review sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
+    res.json({ ok: true, ...result, zakatReminders, renewalReminders, willReviews });
   } catch (e) {
     console.error('digest sweep error:', safeError(e));
     res.status(500).json({ error: 'digest sweep failed' });
@@ -279,6 +282,7 @@ app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));
 app.use('/waitlist/confirm', require('./routes/waitlist-confirm'));
 app.use('/waitlist/unsubscribe', require('./routes/waitlist-unsubscribe'));
+app.use('/unsubscribe/daily-summary', require('./routes/digest-unsubscribe'));
 app.use(require('./routes/referrals'));
 
 // Public pages
@@ -356,18 +360,12 @@ app.get('/contact', (req, res) => {
 
 app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res) => {
   const { addFeedback } = require('./db/feedback');
-  // Cap field lengths so one submission can't store or email a huge message.
-  const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-  const name = clip(req.body.name, 100);
-  const email = clip(req.body.email, 254);
-  const message = clip(req.body.message, 5000);
+  const { name, email, message, error } = require('./lib/contact-form').readContactForm(req.body);
   const renderArgs = { layout: false,
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
-    success: false, name: name || '', email: email || '', message: message || '',
+    success: false, name, email, message,
   };
-  if (!name || !email || !message) {
-    return res.render('contact', renderArgs);
-  }
+  if (error) return res.status(400).render('contact', { ...renderArgs, error });
   try {
     const userId = req.session && req.session.userId ? req.session.userId : null;
     await addFeedback(userId, `Name: ${name}\nEmail: ${email}\n\n${message}`, 'contact');
@@ -484,6 +482,8 @@ const server = app.listen(port, () => {
   memoryWatchdog.start();
   // Zakat date reminders: an in-process sweep every 6 hours (production only).
   require('./services/zakat-reminder-scheduler').start();
+  // Yearly will reviews: the same kind of sweep (production only).
+  require('./services/estate-reminders').start();
   // Daily net-worth snapshots: an in-process sweep every 3 hours (production
   // only), so balance history does not depend on an external cron.
   require('./services/snapshot-scheduler').start();

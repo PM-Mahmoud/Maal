@@ -6,9 +6,10 @@
 // Percentages are basis points (1% = 100 bps) so splits are exact integers.
 
 import { calculateFaraid, HEIRS, percentText } from "./faraid.mjs";
+import { pdfText, unprintable } from "./pdf-text.mjs";
 
 export const TOTAL_BPS = 10000;
-export const BEQUEST_LIMIT_BPS = 3333; // one third, shown as 33.3%
+export const BEQUEST_LIMIT_BPS = 3333; // one third, shown as 33.33%
 export const MAX_PEOPLE = 40;
 export const MAX_ASSETS = 60;
 export const MAX_GIFTS = 30;
@@ -85,7 +86,7 @@ const text = (v, max = TEXT_MAX) => (typeof v === "string" ? v.replace(/[\u0000-
 const pick = (v, obj, dflt) => (typeof v === "string" && Object.prototype.hasOwnProperty.call(obj, v) ? v : dflt);
 const id = (v) => (typeof v === "string" && /^[a-z0-9_-]{1,40}$/i.test(v) ? v : null);
 const bps = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, TOTAL_BPS) : 0; };
-const isoDate = (v) => {
+export const isoDate = (v) => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
   const d = new Date(`${v}T00:00:00Z`);
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? null : v;
@@ -93,6 +94,11 @@ const isoDate = (v) => {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Names on legal documents use English (Latin) letters, as on Australian ID. */
 export const isLatinName = (v) => /^[\p{Script=Latin}\p{M}\s'’.,&()-]*$/u.test(String(v || ""));
+
+/** Will print on the documents: Latin letters the PDF fonts can draw. */
+export const printsAsName = (v) => isLatinName(v) && !unprintable(v);
+/** An Australian mobile, typed as 04… or +61 4…. */
+export const isAuMobile = (v) => /^(?:0|61|610|0061)4\d{8}$/.test(String(v || "").replace(/\D/g, ""));
 
 export const fullName = (p) => (p ? [p.firstName, p.lastName].filter(Boolean).join(" ") : "");
 export const initials = (p) => {
@@ -109,7 +115,8 @@ export function ageOn(dob, today) {
   if (tm < m || (tm === m && td < d)) age -= 1;
   return age;
 }
-export const bpsText = (b) => percentText(b / 100);
+/** Basis points as a percentage with no rounding, so printed shares always add up to 100%. */
+export const bpsText = (b) => `${Number((b / 100).toFixed(2))}%`;
 
 /** A blank will for a type. */
 export function emptyWill(type = "basic") {
@@ -119,8 +126,8 @@ export function emptyWill(type = "basic") {
     people: [],
     executors: { executor: null, backup: null, guardian: null, attorney: null, enduringGuardian: null },
     assets: [], assetsSeeded: false,
-    inherits: { mode: "shares", shares: [], ifPredeceased: "children", gifts: [], trustAge: DEFAULT_TRUST_AGE },
-    islamic: { counts: {}, expected: false, recordedAt: null, bequests: [] },
+    inherits: { mode: "shares", shares: [], ifPredeceased: "children", gifts: [], trustAge: DEFAULT_TRUST_AGE, backupTo: "", backup: [] },
+    islamic: { counts: {}, counted: null, expected: false, recordedAt: null, bequests: [] },
     wishes: { funeral: "", funeralText: "", organ: "unstated", other: "" },
     acknowledged: false,
   };
@@ -168,30 +175,37 @@ export function sanitiseWill(raw = {}) {
     aseen.add(aid);
     w.assets.push({
       id: aid, kind, label, note: str(a.note, 120), joint: !!a.joint,
-      inWill: kind === "super" ? false : a.inWill !== false && !a.joint, linked: !!a.linked,
+      inWill: kind !== "super" && !a.joint, linked: !!a.linked,
     });
   }
   w.assetsSeeded = !!raw?.assetsSeeded;
 
   const i = raw?.inherits || {};
   const shareSeen = new Set();
+  const backupSeen = new Set([partnerOf(w)?.id]);
   w.inherits = {
     mode: i.mode === "partner" ? "partner" : "shares",
     shares: (Array.isArray(i.shares) ? i.shares : []).map((s) => ({ personId: known(s?.personId), bps: bps(s?.bps) }))
       .filter((s) => s.personId && !shareSeen.has(s.personId) && shareSeen.add(s.personId)),
     ifPredeceased: i.ifPredeceased === "others" ? "others" : "children",
     trustAge: TRUST_AGES.includes(Number(i.trustAge)) ? Number(i.trustAge) : DEFAULT_TRUST_AGE,
-    gifts: (Array.isArray(i.gifts) ? i.gifts.slice(0, MAX_GIFTS) : []).map((g) => ({ id: id(g?.id), item: str(g?.item, 120), personId: known(g?.personId) }))
-      .filter((g) => g.id && g.item && g.personId),
+    // Who inherits if the partner who gets everything dies first.
+    backupTo: i.backupTo === "children" || i.backupTo === "people" ? i.backupTo : "",
+    backup: (Array.isArray(i.backup) ? i.backup : []).map((s) => ({ personId: known(s?.personId), bps: bps(s?.bps) }))
+      .filter((s) => s.personId && !backupSeen.has(s.personId) && backupSeen.add(s.personId)),
+    // A half-filled gift is kept, so the builder can ask for the rest of it.
+    gifts: (Array.isArray(i.gifts) ? i.gifts.slice(0, MAX_GIFTS) : []).map((g) => ({ id: id(g?.id), item: str(g?.item, 120), personId: known(g?.personId) || "" }))
+      .filter((g) => g.id),
   };
   const is = raw?.islamic || {};
   const bqSeen = new Set();
   w.islamic = {
     counts: Object.fromEntries(HEIRS.map((h) => [h.key, Math.max(0, Math.min(h.max, Math.floor(Number(is.counts?.[h.key]) || 0)))]).filter(([, v]) => v > 0)),
+    counted: Array.isArray(is.counted) ? is.counted.filter((c) => typeof c === "string" && /^[a-z0-9_-]{1,40}:[a-zA-Z]{1,30}$/i.test(c)).slice(0, MAX_PEOPLE) : null,
     expected: !!is.expected,
     recordedAt: isoDate(is.recordedAt) || null,
     bequests: (Array.isArray(is.bequests) ? is.bequests : []).map((q) => ({ personId: known(q?.personId), bps: bps(q?.bps) }))
-      .filter((q) => q.personId && q.bps && !bqSeen.has(q.personId) && bqSeen.add(q.personId)),
+      .filter((q) => q.personId && !bqSeen.has(q.personId) && bqSeen.add(q.personId)),
   };
   const ws = raw?.wishes || {};
   w.wishes = {
@@ -205,19 +219,85 @@ export function sanitiseWill(raw = {}) {
 export const personById = (w, pid) => w.people.find((p) => p.id === pid) || null;
 export const partnerOf = (w) => w.people.find((p) => RELATIONSHIPS[p.relationship]?.partner) || null;
 export const childrenOf = (w) => w.people.filter((p) => RELATIONSHIPS[p.relationship]?.child);
-export const childNames = (w) => listText(childrenOf(w).map((p) => p.firstName));
+const isMinor = (p, today) => { const a = ageOn(p.dob, today); return a === null || a < 18; };
+/** The children a guardian is for: under 18, or with no date of birth. */
+export const minorNames = (w, today) => listText(childrenOf(w).filter((c) => isMinor(c, today)).map((p) => p.firstName));
 export function listText(items) {
   const xs = items.filter(Boolean);
   if (xs.length <= 1) return xs[0] || "";
   return `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 }
-export const hasMinorChildren = (w, today) => childrenOf(w).some((c) => { const a = ageOn(c.dob, today); return a === null || a < 18; });
+export const hasMinorChildren = (w, today) => childrenOf(w).some((c) => isMinor(c, today));
 export const needsPowers = (w) => w.willType === "full" || w.willType === "islamic";
 
 /** Faraid for an Islamic will, using the recorded relatives. */
 export function faraidFor(w) {
   return calculateFaraid(w.islamic?.counts || {}, { sex: w.basics?.sex === "f" ? "f" : "m" });
 }
+/** Does this heir apply to this will-maker (a man has no husband, a woman no wives)? */
+export const heirFits = (h, sex) => !h.only || !sex || (h.only === "man") === (sex === "m");
+/** The relatives recorded that apply to this will-maker, as [heir, number]. */
+export const recordedHeirs = (w) => HEIRS.filter((h) => w.islamic.counts[h.key] > 0 && heirFits(h, w.basics.sex)).map((h) => [h, w.islamic.counts[h.key]]);
+
+// The people added by name who may be heirs, as "personId:heir". Saving which
+// ones the numbers already include shows when the family has changed since.
+const heirOf = (p) => (p.muslim === "no" ? null : HEIRS.find((h) => h.key === RELATIONSHIPS[p.relationship]?.heir) || null);
+const heirTags = (w, people = w.people) => people.filter((p) => heirOf(p)).map((p) => `${p.id}:${heirOf(p).key}`);
+
+/** People added by name whom the recorded numbers leave out. */
+export function uncountedRelatives(w) {
+  const left = { ...w.islamic.counts };
+  return w.people.filter((p) => {
+    const h = heirOf(p);
+    if (!h || !heirFits(h, w.basics.sex)) return false;
+    left[h.key] = (left[h.key] || 0) - 1;
+    return left[h.key] < 0;
+  });
+}
+
+/** Has the family changed since the relatives were recorded? */
+export function relativesChanged(w) {
+  // Wills from before `counted` was saved: a person left out is the only sign.
+  if (!w.islamic.counted) return !!w.islamic.recordedAt && uncountedRelatives(w).length > 0;
+  const now = heirTags(w);
+  return now.length !== w.islamic.counted.length || now.some((t) => !w.islamic.counted.includes(t));
+}
+
+/**
+ * A will recorded before `counted` was saved, ready to be edited: note who the
+ * numbers cover now, so removing one of them is noticed too.
+ */
+export function withCounted(w) {
+  if (w.islamic.counted || !w.islamic.recordedAt) return w;
+  const missing = uncountedRelatives(w);
+  return { ...w, islamic: { ...w.islamic, counted: heirTags(w, w.people.filter((p) => !missing.includes(p))) } };
+}
+
+/** Do the answers differ in anything the member entered? */
+export function answersChanged(a, b) {
+  const entered = (w) => JSON.stringify({ ...w, islamic: { ...w.islamic, counted: null } });
+  return entered(a) !== entered(b);
+}
+
+/**
+ * Bring the numbers up to date with the people added by name: a new daughter
+ * adds one, a removed son takes one away. Numbers the member set themselves are
+ * otherwise left alone. The relatives then need checking again.
+ */
+export function syncRelatives(w) {
+  const now = heirTags(w);
+  const first = !w.islamic.counted && !w.islamic.recordedAt && !Object.values(w.islamic.counts).some((n) => n > 0);
+  const before = first ? [] : withCounted(w).islamic.counted || now;
+  const counts = { ...w.islamic.counts };
+  const add = (tag, n) => {
+    const h = HEIRS.find((x) => x.key === tag.split(":")[1]);
+    if (h) counts[h.key] = Math.max(0, Math.min(h.max, (counts[h.key] || 0) + n));
+  };
+  before.filter((t) => !now.includes(t)).forEach((t) => add(t, -1));
+  now.filter((t) => !before.includes(t)).forEach((t) => add(t, 1));
+  return { ...w, islamic: { ...w.islamic, counts, counted: now, recordedAt: null } };
+}
+
 export const bequestTotal = (w) => (w.islamic?.bequests || []).reduce((s, q) => s + q.bps, 0);
 export const sharesTotal = (w) => (w.inherits?.shares || []).reduce((s, q) => s + q.bps, 0);
 
@@ -229,6 +309,24 @@ export function equalSplit(ids) {
   return ids.map((pid) => ({ personId: pid, bps: base + (spare-- > 0 ? 1 : 0) }));
 }
 
+const NAME_LETTERS = "Use English letters, so it prints on your documents";
+const nameProblem = (people) => {
+  const p = people.find((x) => x && (unprintable(fullName(x)) || !pdfText(fullName(x)).trim()));
+  return p ? `${NAME_LETTERS}: ${fullName(p)}. Edit the name to continue.` : "";
+};
+const textProblem = (t) => { const bad = unprintable(t); return bad ? `Your documents can only print English letters. Rewrite “${bad.slice(0, 40)}”.` : ""; };
+/** The problem with a list of shares that should add up to 100%, or "". */
+function sharesProblem(w, list) {
+  if (!list.length) return "Add at least one person or charity.";
+  const empty = list.find((s) => !s.bps);
+  if (empty) return `Enter a share for ${fullName(personById(w, empty.personId))}, or remove them.`;
+  const total = list.reduce((sum, s) => sum + s.bps, 0);
+  if (total !== TOTAL_BPS) return `Shares add up to ${bpsText(total)}. They need to add up to 100%.`;
+  return nameProblem(list.map((s) => personById(w, s.personId)));
+}
+/** Who inherits if the partner dies first: the member's choice, or the children when there are some. */
+export const backupTo = (w) => (childrenOf(w).length ? w.inherits.backupTo || "children" : "people");
+
 /**
  * Field-level problems per screen. An empty object means the screen is done.
  * `today` is an ISO date (so tests are deterministic).
@@ -236,13 +334,15 @@ export function equalSplit(ids) {
 export function screenErrors(w, screen, today) {
   const e = {};
   if (screen === "basics") {
-    if (!w.basics.legalName || w.basics.legalName.split(" ").length < 2) e.legalName = "Enter your full legal name, as it appears on your ID.";
-    else if (!isLatinName(w.basics.legalName)) e.legalName = "Use English letters, as on your Australian ID.";
+    if (!w.basics.legalName || w.basics.legalName.trim().split(/\s+/).length < 2) e.legalName = "Enter your full legal name, as it appears on your ID.";
+    else if (!printsAsName(w.basics.legalName)) e.legalName = "Use English letters, as on your Australian ID.";
     const age = ageOn(w.basics.dob, today);
     if (!w.basics.dob) e.dob = "Enter your date of birth.";
     else if (age === null || age < 18 || age > 120) e.dob = "You need to be 18 or over to make a will here.";
     if (!w.basics.state) e.state = "Choose the state or territory you live in.";
     if (!w.basics.relationship) e.relationship = "Choose your relationship status.";
+    const family = nameProblem([partnerOf(w), ...childrenOf(w)]);
+    if (family) e.family = family;
   }
   if (screen === "executors") {
     const ex = personById(w, w.executors.executor);
@@ -254,21 +354,59 @@ export function screenErrors(w, screen, today) {
     if (hasMinorChildren(w, today) && !personById(w, w.executors.guardian)) e.guardian = "Choose a guardian for your children.";
     if (needsPowers(w) && !personById(w, w.executors.attorney)) e.attorney = "Choose your enduring attorney.";
     if (needsPowers(w) && !personById(w, w.executors.enduringGuardian)) e.enduringGuardian = "Choose your enduring guardian.";
+    for (const [role, pid] of Object.entries(w.executors)) {
+      const p = personById(w, pid);
+      const problem = e[role] ? "" : nameProblem([p]) || (p && pdfText(p.email) !== p.email ? `${fullName(p)}’s email has letters your documents can’t print. Edit it to continue.` : "");
+      if (problem) e[role] = problem;
+    }
   }
   if (screen === "assets") {
     if (!w.assets.length) e.assets = "Add at least one thing you own.";
+    else {
+      const bad = w.assets.find((a) => unprintable(`${a.label} ${a.note}`) || !pdfText(a.label).trim());
+      if (bad) e.assets = `${NAME_LETTERS}: ${bad.label}. Edit it to continue.`;
+    }
   }
   if (screen === "inherits") {
-    if (w.inherits.mode === "partner") { if (!partnerOf(w)) e.mode = "Add your partner in Basics first, or split it in shares."; }
-    else if (!w.inherits.shares.length) e.shares = "Add at least one person or charity.";
-    else if (sharesTotal(w) !== TOTAL_BPS) e.shares = `Shares add up to ${bpsText(sharesTotal(w))}. They need to add up to 100%.`;
+    const partner = partnerOf(w);
+    if (w.inherits.mode === "partner") {
+      if (!partner) e.mode = "Add your partner in Basics first, or split it in shares.";
+      else if (backupTo(w) === "people") {
+        const problem = sharesProblem(w, w.inherits.backup);
+        if (problem) e.backup = w.inherits.backup.length ? problem : `Choose who inherits if ${partner.firstName} dies before you.`;
+      }
+    } else {
+      const problem = sharesProblem(w, w.inherits.shares);
+      if (problem) e.shares = problem;
+    }
+    if (w.inherits.gifts.some((g) => !pdfText(g.item).trim() || !personById(w, g.personId))) e.gifts = "Say what each gift is and who it’s for, or remove it.";
+    else {
+      const problem = textProblem(w.inherits.gifts.map((g) => g.item).join(" ")) || nameProblem(w.inherits.gifts.map((g) => personById(w, g.personId)));
+      if (problem) e.gifts = problem;
+    }
   }
   if (screen === "relatives") {
     if (!w.basics.sex) e.sex = "Choose whether you are a man or a woman.";
     if (!w.islamic.recordedAt) e.relatives = "Check your surviving relatives, then continue.";
+    else if (relativesChanged(w)) e.relatives = "Your family has changed since you recorded your relatives. Check them again.";
+    else {
+      const problem = nameProblem(w.people.filter((p) => heirOf(p)));
+      if (problem) e.relatives = problem;
+    }
   }
   if (screen === "bequest") {
     if (bequestTotal(w) > BEQUEST_LIMIT_BPS) e.bequest = "Your bequest can’t be more than one third of your estate.";
+    else {
+      const empty = w.islamic.bequests.find((q) => !q.bps);
+      const problem = empty ? `Enter a share for ${fullName(personById(w, empty.personId))}, or remove them.` : nameProblem(w.islamic.bequests.map((q) => personById(w, q.personId)));
+      if (problem) e.bequest = problem;
+    }
+  }
+  if (screen === "instructions") {
+    const funeralText = textProblem(w.wishes.funeralText);
+    const other = textProblem(w.wishes.other);
+    if (funeralText) e.funeralText = funeralText;
+    if (other) e.other = other;
   }
   if (screen === "review") {
     if (w.willType === "islamic" && !w.acknowledged) e.acknowledged = "Tick the box to confirm you’ve read this.";
@@ -278,8 +416,8 @@ export function screenErrors(w, screen, today) {
 
 /** Done state for the stepper. */
 export function screenDone(w, screen, today) {
-  if (screen === "shares") return !!w.islamic.recordedAt;
-  if (screen === "instructions") return !!(w.wishes.funeral || w.wishes.funeralText || w.wishes.other || w.wishes.organ !== "unstated");
+  if (screen === "shares") return !!w.islamic.recordedAt && !relativesChanged(w);
+  if (screen === "instructions") return !Object.keys(screenErrors(w, screen, today)).length && !!(w.wishes.funeral || w.wishes.funeralText || w.wishes.other || w.wishes.organ !== "unstated");
   return Object.keys(screenErrors(w, screen, today)).length === 0;
 }
 
@@ -294,18 +432,19 @@ export function readiness(w, today) {
 }
 
 /** Who each person is in the will (People tab). */
-export function rolesFor(w, result = w.willType === "islamic" ? faraidFor(w) : null) {
+export function rolesFor(w, today, result = w.willType === "islamic" ? faraidFor(w) : null) {
   const roles = new Map(w.people.map((p) => [p.id, []]));
   const add = (pid, r) => { if (roles.has(pid)) roles.get(pid).push(r); };
   add(w.executors.executor, "Executor");
   add(w.executors.backup, "Backup executor");
-  if (w.executors.guardian && childrenOf(w).length) add(w.executors.guardian, `Guardian for ${childNames(w)}`);
+  if (w.executors.guardian && hasMinorChildren(w, today)) add(w.executors.guardian, `Guardian for ${minorNames(w, today)}`);
   if (needsPowers(w)) { add(w.executors.attorney, "Enduring attorney"); add(w.executors.enduringGuardian, "Enduring guardian"); }
   if (w.willType === "islamic") {
     for (const named of namedHeirs(w, result)) if (named.person && named.line.inherits) add(named.person.id, `Heir ${percentText(named.line.perPersonPercent)}`);
     for (const q of w.islamic.bequests) add(q.personId, `Bequest ${bpsText(q.bps)}`);
   } else if (w.inherits.mode === "partner") {
     const p = partnerOf(w); if (p) add(p.id, "Inherits everything");
+    if (backupTo(w) === "people") for (const s of w.inherits.backup) add(s.personId, `Backup ${bpsText(s.bps)}`);
   } else for (const s of w.inherits.shares) add(s.personId, `Inherits ${bpsText(s.bps)}`);
   for (const g of w.willType === "islamic" ? [] : w.inherits.gifts) add(g.personId, `Gift: ${g.item}`);
   return roles;
@@ -342,9 +481,27 @@ export function documentsFor(w) {
     docs.push({ key: "shares", name: "Shares summary", sub: `Faraid shares for ${heirs} heir${heirs === 1 ? "" : "s"}`, sign: false });
     docs.push({ key: "scholar", name: "Scholar review pack", sub: "Relatives, shares and bequest", sign: false });
   }
+  if (w.assets.length) docs.push({ key: "assets", name: "Asset list", sub: "What you own and where to look, for your executor", sign: false });
   return docs;
 }
-export const DOC_KEYS = Object.freeze(["will", "attorney", "guardian", "shares", "scholar"]);
+export const DOC_KEYS = Object.freeze(["will", "attorney", "guardian", "shares", "scholar", "assets"]);
+
+/**
+ * Signed copies that still match after the will is created again. A new will
+ * always needs signing. An enduring power keeps its signed copy while the
+ * member's details and the person appointed are the same.
+ */
+export function keptCopies(before, after, copies = {}) {
+  if (!before) return {};
+  const same = (role) => {
+    const details = (w) => { const p = personById(w, w.executors[role]); return JSON.stringify([w.basics.legalName, w.basics.dob, w.basics.state, p && [p.id, p.firstName, p.lastName, p.relationship, p.email, p.mobile]]); };
+    return needsPowers(before) && needsPowers(after) && details(before) === details(after);
+  };
+  const out = {};
+  if (copies.attorney && same("attorney")) out.attorney = copies.attorney;
+  if (copies.guardian && same("enduringGuardian")) out.guardian = copies.guardian;
+  return out;
+}
 
 /** One-line summaries for the Review step and the Summary tab. */
 export function reviewSummary(w, today) {
@@ -363,7 +520,7 @@ export function reviewSummary(w, today) {
   const at = personById(w, w.executors.attorney);
   const eg = personById(w, w.executors.enduringGuardian);
   let executors = ex ? `${fullName(ex)}${bk ? `, with ${fullName(bk)} as backup` : ""}.` : "Not chosen yet.";
-  if (gd && kids.length && hasMinorChildren(w, today)) executors += ` ${fullName(gd)} as guardian for ${childNames(w)}.`;
+  if (gd && kids.length && hasMinorChildren(w, today)) executors += ` ${fullName(gd)} as guardian for ${minorNames(w, today)}.`;
   if (needsPowers(w) && (at || eg)) executors += ` ${[at && `${fullName(at)} as enduring attorney`, eg && `${fullName(eg)} as enduring guardian`].filter(Boolean).join(", ")}.`;
 
   const inWill = w.assets.filter((a) => a.inWill);
@@ -388,7 +545,8 @@ export function reviewSummary(w, today) {
     const bt = bequestTotal(w);
     if (bt) inherits += ` Bequest of ${bpsText(bt)}.`;
   } else if (w.inherits.mode === "partner" && partner) {
-    inherits = `Everything to ${fullName(partner)}.`;
+    const backup = backupTo(w) === "children" ? "your children equally" : w.inherits.backup.map((s) => `${personById(w, s.personId)?.firstName || "Someone"} ${bpsText(s.bps)}`).join(", ");
+    inherits = `Everything to ${fullName(partner)}.${backup ? ` If ${partner.firstName} dies first: ${backup}.` : ""}`;
   } else {
     inherits = w.inherits.shares.length
       ? `${w.inherits.shares.map((s) => `${personById(w, s.personId)?.firstName || "Someone"} ${bpsText(s.bps)}`).join(", ")}.`
