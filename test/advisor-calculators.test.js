@@ -14,6 +14,7 @@ test('tax uses the enacted financial-year brackets and existing estimate', async
   assert.equal(result.fy, '2026-27');
   assert.deepEqual(result.brackets[1], { above: 18_200, upTo: 45_000, rate: 0.15 });
   assert.equal(result.estimate.hasData, true);
+  assert.match(widget.data.caption, /includes the low income tax offset/);
   assert.equal(widget.type, 'table');
   assert.equal(widget.canSave, false);
 });
