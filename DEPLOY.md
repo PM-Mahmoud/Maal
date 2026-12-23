@@ -383,6 +383,7 @@ and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
 `[daily-sweep] finished` in the web service's log for the counts. It is safe to
 call again the same day: a member gets the daily summary once per Sydney day.
 If a deploy or restart interrupts a sweep, call it again to reach the rest.
+Only a member whose email was going out at that moment can miss that day's.
 
 Send the secret as a header: `Authorization: Bearer <secret>`. The old `?token=`
 query form is refused. `CRON_ALLOW_QUERY_TOKEN=true` re-enables it temporarily

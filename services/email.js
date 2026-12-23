@@ -64,6 +64,8 @@ async function sendEmail({ to, subject, html, text, attachments, replyTo, header
       },
     }, (res) => {
       let body = '';
+      // A connection lost mid-answer fires no 'end' and no request error.
+      res.on('error', reject);
       res.on('data', chunk => body += chunk);
       res.on('end', () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {

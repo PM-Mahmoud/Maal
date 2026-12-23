@@ -53,11 +53,14 @@ async function runDailyDigest({
     for (const u of users) {
       let claimed = false;
       try {
+        // Built before the claim: a restart between claim and send loses that
+        // member's email for the day, so keep the gap to the send itself.
+        const model = await modelFor(u.id);
         claimed = await db.claimDigest(u.id, today);
         if (!claimed) { alreadySent++; continue; }
         // The key covers a send that timed out here but reached the provider:
         // the claim is released, and the provider refuses the second copy.
-        await send(u, await modelFor(u.id), { idempotencyKey: `daily-digest-${u.id}-${today}` });
+        await send(u, model, { idempotencyKey: `daily-digest-${u.id}-${today}` });
         sent++;
       } catch (e) {
         failed++;
