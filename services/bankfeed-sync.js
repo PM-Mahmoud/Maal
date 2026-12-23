@@ -38,7 +38,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         await refreshConnection();
       }
 
-      const windowStart = transactionWindowStart(now());
+      const windowStart = transactionWindowStart(now(), adapter.historyDays);
       async function load() {
         const rawAccounts = await adapter.getAccounts(connection);
         const groups = [];

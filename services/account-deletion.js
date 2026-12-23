@@ -16,7 +16,9 @@
 //   2. Vault files held in object storage (R2/S3) are removed BEFORE the
 //      cascade (which only drops the vault_files rows). If any cannot be
 //      removed we stop and delete nothing, so no document is orphaned.
-//   3. Every other signed-in session for the user (other devices) is purged
+//   3. Bank consents are withdrawn at the provider BEFORE the cascade, which
+//      drops the only handle to them. If that fails we stop and delete nothing.
+//   4. Every other signed-in session for the user (other devices) is purged
 //      from the session store, not just the current one.
 //
 // Dependencies are injected so test/account-deletion.test.js can prove the
@@ -32,7 +34,8 @@ async function defaultDeps() {
   if (process.env.STRIPE_SECRET_KEY) {
     try { stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); } catch { stripe = null; }
   }
-  return { pool, stripe, storage: storage.isConfigured() ? storage : null };
+  const { revokeAllConsents } = require('./bankfeed-consents');
+  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents };
 }
 
 /**
@@ -41,11 +44,12 @@ async function defaultDeps() {
  *   - err.code = 'billing_cancel_failed': the user has a Stripe customer but
  *     Stripe is unavailable/unconfigured, or a subscription could not be cancelled;
  *   - err.code = 'storage_delete_failed': Vault files sit in object storage and
- *     object storage is unavailable or a file could not be removed.
- * Both are safe to retry (Stripe cancel and object delete are idempotent).
+ *     object storage is unavailable or a file could not be removed;
+ *   - err.code = 'bank_consent_failed': a bank consent could not be withdrawn.
+ * All are safe to retry (each step is idempotent).
  */
 async function deleteAccount(userId, deps) {
-  const { pool, stripe, storage, log = console } = deps || (await defaultDeps());
+  const { pool, stripe, storage, revokeBankConsents, log = console } = deps || (await defaultDeps());
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid user id');
 
@@ -79,7 +83,10 @@ async function deleteAccount(userId, deps) {
     }
   }
 
-  // ── 2. Remove Vault files from object storage BEFORE the cascade ───────────
+  // ── 2. Withdraw bank consents while we still hold the handle to them ──────
+  if (revokeBankConsents) await revokeBankConsents(id);
+
+  // ── 3. Remove Vault files from object storage BEFORE the cascade ───────────
   // Once the rows are gone the keys are unrecoverable and the documents
   // (statements, payslips — PII) would be orphaned in the bucket. So a bucket
   // failure refuses the deletion; the person retries and nothing is lost.
@@ -106,10 +113,10 @@ async function deleteAccount(userId, deps) {
     }
   }
 
-  // ── 3. Delete the user (cascades to every per-user table) ─────────────────
+  // ── 4. Delete the user (cascades to every per-user table) ─────────────────
   await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
-  // ── 4. Sign out every other device ────────────────────────────────────────
+  // ── 5. Sign out every other device ────────────────────────────────────────
   let sessionsPurged = 0;
   try {
     const r = await pool.query(

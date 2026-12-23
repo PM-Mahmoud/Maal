@@ -57,6 +57,56 @@ async function getConnectionMetadata(userId, provider) {
   return rows[0] || null;
 }
 
+/** The member linked to a provider's own user id, or null when nobody or more than one is. */
+async function findUserIdByProviderUser(provider, providerUserId) {
+  const { rows } = await pool.query(
+    `SELECT user_id FROM provider_connections WHERE provider = $1 AND provider_user_id = $2 LIMIT 2`,
+    [provider, providerUserId]
+  );
+  return rows.length === 1 ? Number(rows[0].user_id) : null;
+}
+
+/** Whether another member's connection already uses this provider user id. */
+async function isLinkedToAnotherUser(userId, provider, providerUserId) {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM provider_connections WHERE provider = $1 AND provider_user_id = $2 AND user_id <> $3 LIMIT 1`,
+    [provider, providerUserId, userId]
+  );
+  return rows.length > 0;
+}
+
+/** Connections for the user, with the provider's own user id, to withdraw consents before erasure. */
+async function listConnections(userId) {
+  const { rows } = await pool.query(
+    `SELECT provider, provider_user_id FROM provider_connections WHERE user_id = $1`,
+    [userId]
+  );
+  return rows;
+}
+
+/**
+ * Live connections with no import queued in the last `hours`, oldest first.
+ * System use only (the daily refresh): it spans members on purpose.
+ */
+async function listDueForRefresh(provider, { hours = 20, limit = 100 } = {}) {
+  const { rows } = await pool.query(
+    `SELECT c.user_id, c.provider_user_id, u.email
+       FROM provider_connections c
+       JOIN users u ON u.id = c.user_id
+       LEFT JOIN provider_connection_health h ON h.user_id = c.user_id AND h.provider = c.provider
+      WHERE c.provider = $1 AND c.provider_user_id IS NOT NULL
+        AND COALESCE(h.status, 'unknown') <> 'reauthorization_required'
+        AND NOT EXISTS (
+          SELECT 1 FROM import_runs r
+           WHERE r.user_id = c.user_id AND r.provider = c.provider
+             AND r.created_at > NOW() - make_interval(hours => $2))
+      ORDER BY c.updated_at
+      LIMIT $3`,
+    [provider, hours, limit]
+  );
+  return rows.map((row) => ({ ...row, user_id: Number(row.user_id) }));
+}
+
 async function recordEvent(userId, provider, eventType, options = {}) {
   const { rows } = await pool.query(
     `INSERT INTO provider_connection_events
@@ -75,4 +125,7 @@ async function deleteConnection(userId, provider) {
   return rows[0] || null;
 }
 
-module.exports = { upsertConnection, getConnection, getConnectionMetadata, recordEvent, deleteConnection };
+module.exports = {
+  upsertConnection, getConnection, getConnectionMetadata, findUserIdByProviderUser,
+  isLinkedToAnotherUser, listConnections, listDueForRefresh, recordEvent, deleteConnection,
+};

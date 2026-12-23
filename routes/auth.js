@@ -506,6 +506,9 @@ router.post('/api/account/reset', async (req, res) => {
     securityEvents.record(req, 'data_reset', { userId: req.session.userId });
     res.json({ ok: true });
   } catch (err) {
+    if (err.code === 'bank_consent_failed') {
+      return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has been reset. Please try again, or contact support." });
+    }
     if (err.code === 'storage_delete_failed') {
       return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been reset. Please try again, or contact support." });
     }
@@ -538,6 +541,9 @@ router.post('/api/account/delete', async (req, res) => {
   } catch (err) {
     if (err.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
+    }
+    if (err.code === 'bank_consent_failed') {
+      return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has been deleted. Please try again, or contact support." });
     }
     if (err.code === 'storage_delete_failed') {
       return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });

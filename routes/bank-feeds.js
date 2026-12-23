@@ -79,6 +79,9 @@ function createRouter(dependencies = {}) {
       const args = {
         redirectUri, cancelUri: `${publicBase()}${result(id, 'cancelled')}`,
         email: req.bankfeedUser.email, name: req.bankfeedUser.name || undefined, state,
+        // A member adding a second bank keeps the same provider user.
+        endUserId: (await connectionStore.getConnectionMetadata(req.session.userId, id))?.provider_user_id || undefined,
+        isLinkedToAnotherMember: (endUserId) => connectionStore.isLinkedToAnotherUser(req.session.userId, id, endUserId),
       };
       const started = req.adapter.startConsent
         ? await req.adapter.startConsent(args)
@@ -116,6 +119,7 @@ function createRouter(dependencies = {}) {
       await connectionStore.recordEvent?.(userId, id, 'sync_started', { importRunId: run.id });
       return res.redirect(result(id, 'connected'));
     } catch (error) {
+      if (error.code === 'no_active_consent') return res.redirect(result(id, 'no_consent'));
       console.error('Bank feed callback error:', id, safeError(error));
       return res.redirect(result(id, 'error'));
     }
@@ -157,6 +161,16 @@ function createRouter(dependencies = {}) {
     const userId = req.session.userId;
     try {
       const existing = await connectionStore.getConnectionMetadata(userId, id);
+      // Withdraw at the provider first. If that fails we keep the connection:
+      // deleting it would lose the only handle to a consent that is still live.
+      if (existing && req.adapter.revokeConsent) {
+        try {
+          await req.adapter.revokeConsent(existing);
+        } catch (error) {
+          console.error('Bank feed consent withdrawal error:', id, safeError(error));
+          return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has changed. Please try again." });
+        }
+      }
       await connectionStore.deleteConnection(userId, id);
       if (existing) await connectionStore.recordEvent?.(userId, id, 'revoked', { details: { revoked_by_user: true } });
       if (existing) require('../lib/security-events').record(req, 'bank_connection_removed', { userId });
@@ -167,6 +181,52 @@ function createRouter(dependencies = {}) {
     } catch (error) {
       console.error('Bank feed disconnect error:', id, safeError(error));
       return res.status(500).json({ error: 'Could not disconnect.' });
+    }
+  });
+
+  // The provider's own server calls this, so there is no session: the signature
+  // over the raw body is the only proof of who sent it (server.js skips body
+  // parsing for this path). A non-2xx answer makes the provider try again.
+  router.post('/bank-feeds/:provider/webhook', flagOn, express.raw({ type: () => true, limit: '100kb' }), async (req, res) => {
+    const id = req.providerId;
+    const adapter = req.adapter;
+    if (!adapter.verifyWebhook) return res.status(404).json({ error: 'Not found' });
+    if (!adapter.webhookConfigured()) return res.status(503).json({ error: 'Webhook not configured' });
+    if (!adapter.verifyWebhook(req.body, req.get(adapter.webhookSignatureHeader))) {
+      return res.status(401).json({ error: 'Invalid signature' });
+    }
+    const event = adapter.parseWebhook(req.body);
+    if (!event) return res.status(400).json({ error: 'Invalid webhook' });
+    if (event.action === 'ignore') return res.json({ received: true });
+    try {
+      const userId = await connectionStore.findUserIdByProviderUser(id, event.endUserId);
+      // Not connected yet (the callback queues its own import) or already disconnected.
+      if (!userId) return res.json({ received: true });
+      if (event.action === 'consent_ended' && !await adapter.hasActiveConsent({ provider_user_id: event.endUserId })) {
+        const health = await healthStore.getHealth(userId, id);
+        if (health?.status !== 'reauthorization_required') {
+          await healthStore.upsertHealth(userId, id, {
+            status: 'reauthorization_required', consecutiveFailures: 0, lastError: null, details: { consent_ended: true },
+          });
+          await connectionStore.recordEvent(userId, id, 'revoked', { details: { revoked_by_user: false } });
+        }
+        return res.json({ received: true });
+      }
+      // The message id is the import's idempotency key, so a repeat delivery
+      // does not start a second import.
+      const requestKey = `webhook:${event.id}`;
+      const { run } = await imports.enqueueImportRun(userId, {
+        provider: id, requestKey, jobType: registry.definition(id).jobType,
+      });
+      // An import already under way may have read the old data. Ask for the
+      // event again; a queued one will read the new data.
+      if (run.request_key !== requestKey && run.status !== 'queued') {
+        return res.status(503).set('Retry-After', '60').json({ error: 'Import in progress' });
+      }
+      return res.json({ received: true });
+    } catch (error) {
+      console.error('Bank feed webhook error:', id, safeError(error));
+      return res.status(500).json({ error: 'Could not process webhook.' });
     }
   });
 

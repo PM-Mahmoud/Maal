@@ -38,6 +38,7 @@ The build runs pending database migrations and builds the React client and its r
 | `FEEDBACK_EMAIL` | Team inbox for in-app feedback and support notifications. Set this to the team feedback alias. If unset, the app saves submissions to the database and skips the notification email |
 | `LOGO_DEV_PUBLISHABLE_KEY` | Optional. logo.dev **publishable** key (`pk_`; its image service does not accept the secret `sk_` key). The server fetches each logo once, stores it in `logo_cache` and serves it from `/api/v1/logos`, so browsers never call logo.dev. Unset = no logos, screens show category icons. Leave the key's domain restriction off: requests come from the server, not a browser. Optional `LOGO_DEV_DAILY_CAP` (default 1000) caps calls per UTC day; the daily count is in `logo_api_usage` |
 | `BANKFEED_A_ENABLED`, `BANKFEED_A_BASE_URL`, `BANKFEED_A_CLIENT_ID`, `BANKFEED_A_CLIENT_SECRET` | Sandbox bank feed A. Off unless `BANKFEED_A_ENABLED` is exactly `true`. Set on both the web service and import worker. No defaults: every URL comes from env |
+| `BANKFEED_A_WEBHOOK_SECRET` | The Base64 signing secret the provider shows when you register the webhook `<app host>/bank-feeds/bankfeed-a/webhook`. Unset = webhooks are answered 503 and only the daily refresh imports new data. Web service only |
 | `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_AUTH_URL`, `BANKFEED_B_TOKEN_URL`, `BANKFEED_B_CLIENT_ID`, `BANKFEED_B_CLIENT_SECRET`, `BANKFEED_B_SCOPE` | Sandbox bank feed B (scope optional). Off unless `BANKFEED_B_ENABLED` is exactly `true`. Set on both the web service and import worker |
 | `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use either bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
@@ -88,7 +89,7 @@ For an authorised release, commit the verified source and any generated client b
 
 `lib/host-split.js` lists which paths are public (the homepage, pricing, legal
 pages, the waitlist) and which belong to the app (everything else).
-`/internal/*` and `/billing/webhook` answer on every host, so cron-job.org and
+`/internal/*`, `/billing/webhook` and `/bank-feeds/bankfeed-a/webhook` answer on every host, so cron-job.org and
 Stripe keep working during the move. `/health` answers 404 on the public
 hostnames (app, apex, www) once `APP_HOST` is set; the platform's own probe
 reaches the service on its internal or `*.onrender.com` / `*.ondigitalocean.app`

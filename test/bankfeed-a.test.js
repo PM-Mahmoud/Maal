@@ -81,14 +81,121 @@ function stub(routes) {
   });
 
   await test('token exchange and refresh use client credentials and keep the end user id', async () => {
-    stub({ 'POST /v1/token': (_u, o) => { assert.deepStrictEqual(JSON.parse(o.body), { client_id: 'cid', client_secret: 'secret' }); return json({ token: 'fresh' }); } });
+    stub({
+      'POST /v1/token': (_u, o) => { assert.deepStrictEqual(JSON.parse(o.body), { client_id: 'cid', client_secret: 'secret' }); return json({ token: 'fresh' }); },
+      'GET /v1/consent': () => json({ consents: [{ arrangement_id: 'arr_1', end_user_id: 'eu_1', active: true }] }),
+    });
     const a = load();
     const exchanged = await a.exchangeAuthorizationCode({ endUserId: 'eu_1' });
     assert.equal(exchanged.access_token, 'fresh');
+    assert.equal(exchanged.expires_in, 900, 'a token with no stated lifetime is treated as 15 minutes');
     assert.equal(exchanged.provider_user_id, 'eu_1');
     const refreshed = await a.refreshTokens(connection);
     assert.deepStrictEqual({ t: refreshed.access_token, u: refreshed.provider_user_id }, { t: 'fresh', u: 'eu_1' });
     await assert.rejects(() => a.exchangeAuthorizationCode({}), /missing the end user/);
+  });
+
+  const token = { 'POST /v1/token': () => json({ token: 't' }) };
+  const consent = (id, extra = {}) => ({ arrangement_id: id, end_user_id: 'eu_1', active: true, ...extra });
+
+  await test('every request names the API version', async () => {
+    const calls = stub({ 'GET /v1/banking/accounts': () => json({ accounts: [] }) });
+    await load().getAccounts(connection);
+    assert.equal(calls[0].headers['X-Fiskil-Version'], 'v3');
+  });
+
+  await test('callback is refused without an active consent, and waits for a slow one', async () => {
+    let listed = 0;
+    stub({ ...token, 'GET /v1/consent': () => { listed++; return json({ consents: [consent('old', { active: false }), consent('other', { end_user_id: 'eu_2' })] }); } });
+    await assert.rejects(() => load().exchangeAuthorizationCode({ endUserId: 'eu_1', retryDelaysMs: [1] }), (e) => e.code === 'no_active_consent');
+    assert.equal(listed, 2);
+    listed = 0;
+    stub({ ...token, 'GET /v1/consent': () => json({ consents: ++listed > 1 ? [consent('arr_1')] : [] }) });
+    assert.equal((await load().exchangeAuthorizationCode({ endUserId: 'eu_1', retryDelaysMs: [1] })).provider_user_id, 'eu_1');
+  });
+
+  await test('an email the provider already knows reuses that end user after withdrawing old consents', async () => {
+    const calls = stub({
+      ...token,
+      'POST /v1/end-users': () => json({ name: 'end_user_already_exists', message: 'a@b.test exists' }, 400),
+      'GET /v1/end-users': () => json({ end_users: [{ end_user_id: 'eu_0', email: 'other@b.test' }, { end_user_id: 'eu_1', email: 'A@b.test' }] }),
+      'GET /v1/consent': () => json({ consents: [consent('left_over')] }),
+      'DELETE /v1/consent/left_over': () => ({ ok: true, status: 204, text: async () => '' }),
+      'POST /v1/auth/session': () => json({ auth_url: 'https://hosted.test/x' }),
+    });
+    const out = await load().startConsent({ redirectUri: 'https://app.test/cb', email: 'a@b.test', state: 's', isLinkedToAnotherMember: async () => false });
+    assert.equal(out.endUserId, 'eu_1');
+    const order = calls.map((c) => `${c.method} ${c.url.pathname}`);
+    assert.ok(order.indexOf('DELETE /v1/consent/left_over') < order.indexOf('POST /v1/auth/session'));
+  });
+
+  await test('an end user linked to another member is never reused', async () => {
+    const calls = stub({
+      ...token,
+      'POST /v1/end-users': () => json({ name: 'end_user_already_exists' }, 400),
+      'GET /v1/end-users': () => json({ end_users: [{ end_user_id: 'eu_1', email: 'a@b.test' }] }),
+    });
+    for (const isLinkedToAnotherMember of [async () => true, undefined]) {
+      await assert.rejects(() => load().startConsent({ redirectUri: 'https://app.test/cb', email: 'a@b.test', state: 's', isLinkedToAnotherMember }), /another member/);
+    }
+    assert.ok(!calls.some((c) => c.method === 'DELETE' || c.url.pathname === '/v1/auth/session'));
+  });
+
+  await test('revokeConsent withdraws every active consent, tolerates one already gone and fails otherwise', async () => {
+    const gone = [];
+    const routes = {
+      ...token,
+      'GET /v1/consent': () => json({ consents: [consent('a1'), consent('a2'), consent('ended', { active: false })] }),
+      'DELETE /v1/consent/a1': () => { gone.push('a1'); return { ok: true, status: 204, text: async () => '' }; },
+      'DELETE /v1/consent/a2': () => { gone.push('a2'); return json({}, 404); },
+    };
+    stub(routes);
+    assert.equal(await load().revokeConsent(connection), 2);
+    assert.deepStrictEqual(gone, ['a1', 'a2']);
+    stub({ ...routes, 'DELETE /v1/consent/a2': () => json({}, 500) });
+    await assert.rejects(() => load().revokeConsent(connection), (e) => e.status === 500);
+  });
+
+  await test('requestRefresh reports a used-up limit instead of failing', async () => {
+    stub({ ...token, 'POST /v1/banking/transactions/refresh': () => json({ refresh_id: 'r' }, 202) });
+    assert.equal(await load().requestRefresh(connection), true);
+    stub({ ...token, 'POST /v1/banking/transactions/refresh': () => json({}, 429) });
+    assert.equal(await load().requestRefresh(connection), false);
+  });
+
+  await test('webhook signature: exact bytes and key only', () => {
+    const crypto = require('crypto');
+    const a = load();
+    const secret = Buffer.alloc(32, 7);
+    const raw = Buffer.from('{"message_id":"m1"}');
+    const sign = (key, body) => crypto.createHmac('sha256', key).update(body).digest('base64');
+    delete process.env.BANKFEED_A_WEBHOOK_SECRET;
+    assert.equal(a.webhookConfigured(), false);
+    assert.equal(a.verifyWebhook(raw, sign(Buffer.alloc(0), raw)), false, 'an unset secret accepts nothing');
+    process.env.BANKFEED_A_WEBHOOK_SECRET = secret.toString('base64');
+    assert.equal(a.verifyWebhook(raw, sign(secret, raw)), true);
+    assert.equal(a.verifyWebhook(Buffer.from('{"message_id":"m2"}'), sign(secret, raw)), false);
+    assert.equal(a.verifyWebhook(raw, sign(Buffer.alloc(32, 8), raw)), false);
+    for (const bad of [undefined, '', 'x', ['a']]) assert.equal(a.verifyWebhook(raw, bad), false);
+    delete process.env.BANKFEED_A_WEBHOOK_SECRET;
+  });
+
+  await test('webhook parsing keeps only the id, end user and what to do', () => {
+    const a = load();
+    const parse = (body) => a.parseWebhook(Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)));
+    const body = (event, extra = {}) => ({ message_id: 'm1', data: { event, end_user_id: 'eu_1', ...extra } });
+    assert.deepStrictEqual(parse(body('banking.transactions.sync.completed')), { id: 'm1', endUserId: 'eu_1', action: 'sync' });
+    assert.equal(parse(body('consent.revoked')).action, 'consent_ended');
+    assert.equal(parse(body('energy.accounts.sync.completed')).action, 'ignore');
+    for (const bad of ['nope', 'null', '[]', {}, { message_id: 5 }, body('consent.revoked', { end_user_id: {} }), { ...body('consent.revoked'), message_id: 'x'.repeat(201) }]) {
+      assert.equal(parse(bad), null);
+    }
+  });
+
+  await test('a list with endless pages throws instead of being cut off', async () => {
+    let n = 0;
+    stub({ 'GET /v1/banking/transactions': () => json({ transactions: [], links: { next: `c${n++}` } }) });
+    await assert.rejects(() => load().getTransactions(connection, 'a'), /too many pages/);
   });
 
   await test('token response without a token throws', async () => {
