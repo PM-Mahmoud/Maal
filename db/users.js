@@ -557,12 +557,14 @@ async function findUserByPhone(phone) {
 
 // Users who opted into the daily portfolio digest (notification_prefs.daily_digest = true)
 // and haven't switched optional email off (Settings › Notifications › Email).
+// plan and trial_ends_at let services/digest.js leave out members whose access ended.
 async function usersWithDigestOptIn() {
   const { rows } = await pool.query(
-    `SELECT id, email, name FROM users
-      WHERE COALESCE(notification_prefs->>'daily_digest','false') = 'true'
-        AND COALESCE(notification_prefs->>'email_enabled','true') <> 'false'
-        AND email IS NOT NULL`
+    `SELECT u.id, u.email, u.name, u.plan, t.ends_at AS trial_ends_at
+       FROM users u LEFT JOIN user_trials t ON t.user_id = u.id
+      WHERE COALESCE(u.notification_prefs->>'daily_digest','false') = 'true'
+        AND COALESCE(u.notification_prefs->>'email_enabled','true') <> 'false'
+        AND u.email IS NOT NULL`
   );
   return rows;
 }

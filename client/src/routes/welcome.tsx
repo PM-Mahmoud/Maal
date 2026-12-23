@@ -3,6 +3,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft, Check, CircleCheck, CircleHelp, Copy, CreditCard, Eye, Gauge, Gift, Landmark, MessageCircle, Share, ShieldCheck, Sprout, Unlink, Wallet,
 } from "lucide-react";
+import { Notice } from "@/components/maal/app/Notice";
+import { DATA_RESET_KEY } from "@/components/maal/settings/api";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ConnectAccountsFlow } from "@/components/maal/connect/ConnectAccountsFlow";
@@ -74,6 +76,7 @@ function Welcome() {
   const [goals, setGoals] = useState<string[]>([]);
   const [heard, setHeard] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [wasReset, setWasReset] = useState(false);
 
   useEffect(() => {
     fetch("/api/v1/profile", { credentials: "include" })
@@ -84,6 +87,15 @@ function Welcome() {
       .then((r) => (r.ok ? r.json() : null))
       .then((u) => { if (u?.name) setFirstName((f) => f || String(u.name).split(" ")[0]); })
       .catch(() => {});
+  }, []);
+
+  // Settings › Reset all your data lands here; say that it worked.
+  useEffect(() => {
+    try {
+      if (!sessionStorage.getItem(DATA_RESET_KEY)) return;
+      sessionStorage.removeItem(DATA_RESET_KEY);
+      setWasReset(true);
+    } catch { /* storage off */ }
   }, []);
 
   const index = ORDER.indexOf(step);
@@ -100,6 +112,7 @@ function Welcome() {
 
   return (
     <div className="hm-site wc">
+      {wasReset && <Notice title="Your data has been reset" text="Let’s set things up again." onClose={() => setWasReset(false)} />}
       <header className="wc-top">
         {index > 0
           ? <button type="button" className="wc-chip" onClick={back}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />Back</button>

@@ -18,6 +18,7 @@ const { safeError } = require('../lib/safe-log');
 const https = require('https');
 const waitlistEmails = require('./waitlist-emails');
 const { unsubscribeUrl, unsubscribeHeaders } = require('../lib/waitlist-unsubscribe');
+const { digestUnsubscribeUrl } = require('../lib/digest-unsubscribe');
 
 // attachments: optional [{ filename, content }] where content is base64 (Resend's
 // attachment shape). Used by the AI-generated-files feature (PR 11).
@@ -144,30 +145,40 @@ const AUD = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 // Daily portfolio-summary digest. `model` comes from lib/digest.buildDigestModel.
+function portfolioDigestEmail(m, { unsubscribeUrl: stopUrl }) {
+  const { BRAND, SANS, renderEmail, textVersion, baseUrl } = require('./auth-emails');
+  const money = (n) => (Math.round(Number(n) || 0) < 0 ? '-' : '') + AUD(Math.abs(Number(n) || 0));
+  const pct = m.weekChangePct == null ? '' : ` (${m.weekChangePct > 0 ? '+' : ''}${m.weekChangePct}%)`;
+  const change = m.weekChangeAbs == null ? 'There isn’t enough history yet to show a weekly change.'
+    : m.direction === 'flat' ? 'That’s the same as a week ago.'
+      : `That’s ${m.direction} ${AUD(Math.abs(m.weekChangeAbs))}${pct} over the past week.`;
+  const body = `Your net worth is ${money(m.netWorth)}. ${change}`;
+  const rows = [
+    ['Cash', money(m.cash)], ['Investments', money(m.investments)], ['Super', money(m.superBalance)], ['Debts', money(m.debts)],
+    m.score != null && ['HelloMaal Score', `${m.score}/100 (${m.band})`],
+    m.runwayMonths != null && ['Cash runway', `${m.runwayMonths} months`],
+  ].filter(Boolean);
+  const cell = `padding:12px 0;border-bottom:1px solid ${BRAND.line};font-family:${SANS};font-size:15px;line-height:22px;`;
+  const detail = `
+          <tr><td style="padding:0 40px 20px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map(([label, value]) => `
+              <tr><td class="hm-ink2 hm-line" style="${cell}color:${BRAND.ink2};padding-left:0 !important;">${esc(label)}</td><td align="right" class="hm-ink hm-line" style="${cell}font-weight:500;color:${BRAND.ink};padding-right:0 !important;">${esc(value)}</td></tr>`).join('')}
+            </table>
+          </td></tr>`;
+  const notes = m.runwayMonths != null && m.runwayFromTransactions ? ['Cash runway is estimated from the spending we could see over the past 30 days.'] : [];
+  const reason = 'You’re receiving this because you turned on the daily portfolio summary in Settings.';
+  const url = `${baseUrl()}/app`;
+  return {
+    subject: 'Your HelloMaal daily snapshot',
+    html: renderEmail({ preheader: body, icon: 'mail', heading: 'Your daily snapshot', body, detail, button: { label: 'Open HelloMaal', url }, notes, reason, unsubscribeUrl: stopUrl }),
+    text: textVersion([body, '', ...rows.map(([label, value]) => `${label}: ${value}`), '', url, '', ...notes, reason, `Unsubscribe: ${stopUrl}`]),
+  };
+}
+
 async function sendPortfolioDigest(user, model) {
   if (!user || !user.email || !model) return;
-  const m = model;
-  const arrow = m.direction === 'up' ? '▲' : (m.direction === 'down' ? '▼' : '–');
-  const changeLine = m.weekChangeAbs == null
-    ? 'Not enough history yet to show a weekly change.'
-    : `${arrow} ${AUD(Math.abs(m.weekChangeAbs))} (${m.weekChangePct == null ? '' : (m.weekChangePct > 0 ? '+' : '') + m.weekChangePct + '%'}) over the past week`;
-  const scoreLine = m.score == null ? '' : `<p style="margin:0 0 6px;color:#6B6F76;font-size:0.85rem;">HelloMaal Score: <b>${m.score}/100</b> (${esc(m.band)})</p>`;
-  const runwayBasis = m.runwayFromTransactions ? ' (estimated from visible spending over the past 30 days)' : '';
-  const runwayLine = m.runwayMonths == null ? '' : `<p style="margin:0;color:#6B6F76;font-size:0.85rem;">Cash runway: <b>${m.runwayMonths} months</b>${runwayBasis}</p>`;
-
-  const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;">
-    <p style="font-size:1.2rem;font-weight:700;color:#12B5A6;margin:0 0 4px;"><img src="https://hellomaal.com/images/apple-touch-icon.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:-6px;border-radius:6px;margin-right:6px;">HelloMaal</p>
-    <h1 style="font-size:1.25rem;font-weight:700;color:#0E0E10;margin:0 0 14px;">Your daily snapshot</h1>
-    <p style="margin:0 0 4px;color:#6B6F76;font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em;">Net worth</p>
-    <p style="margin:0 0 4px;font-size:1.8rem;font-weight:700;color:#0E0E10;">${AUD(m.netWorth)}</p>
-    <p style="margin:0 0 16px;color:${m.direction === 'down' ? '#C0392B' : '#12B5A6'};font-size:0.9rem;">${esc(changeLine)}</p>
-    <p style="margin:0 0 6px;color:#6B6F76;font-size:0.85rem;">Cash ${AUD(m.cash)} · Investments ${AUD(m.investments)} · Super ${AUD(m.superBalance)} · Debts ${AUD(m.debts)}</p>
-    ${scoreLine}${runwayLine}
-    <p style="margin:20px 0;"><a href="${BASE_URL}/app" style="background:#0E0E10;color:#fff;padding:0.6rem 1.2rem;border-radius:8px;text-decoration:none;font-size:0.9rem;">Open HelloMaal</a></p>
-    <p style="font-size:0.72rem;color:#888;">Education only — not financial advice. You can turn off this digest in Settings.<br>${COMPANY_LINE}</p>
-  </div>`;
-  const text = `HelloMaal — your daily snapshot\nNet worth: ${AUD(m.netWorth)}\n${changeLine}\nCash ${AUD(m.cash)} · Investments ${AUD(m.investments)} · Super ${AUD(m.superBalance)} · Debts ${AUD(m.debts)}\n${BASE_URL}/app\n\nEducation only — not financial advice.\n${COMPANY_LINE}`;
-  return sendEmail({ to: user.email, subject: 'Your HelloMaal daily snapshot', html, text });
+  const url = digestUnsubscribeUrl(user.id);
+  return sendEmail({ to: user.email, headers: unsubscribeHeaders(url), ...portfolioDigestEmail(model, { unsubscribeUrl: url }) });
 }
 
 // Research-complete notification — a report finished rendering.
@@ -238,4 +249,4 @@ async function sendTeamNotification({ kind, message, from, page, replyTo }) {
   return sendEmail({ to: inbox, subject: `[HelloMaal ${kind}] from ${from}`, html, text, replyTo });
 }
 
-module.exports = { sendEmail, sendWaitlistConfirmation, sendWaitlistInvite, sendScoreReport, sendPortfolioDigest, sendResearchComplete, sendGeneratedFile, sendTeamNotification };
+module.exports = { sendEmail, sendWaitlistConfirmation, sendWaitlistInvite, sendScoreReport, portfolioDigestEmail, sendPortfolioDigest, sendResearchComplete, sendGeneratedFile, sendTeamNotification };
