@@ -50,7 +50,9 @@ async function extractText(buffer, mime, filename) {
   try {
     if (type === 'application/pdf' || name.endsWith('.pdf')) {
       const pdfParse = require('pdf-parse');
-      const data = await pdfParse(buffer);
+      // A plain Uint8Array: the parser misreads a small Buffer, which shares its
+      // memory with other data, and small PDFs came back as unreadable.
+      const data = await pdfParse(new Uint8Array(buffer));
       return clean(data && data.text);
     }
     if (type.indexOf('wordprocessingml') !== -1 || name.endsWith('.docx')) {

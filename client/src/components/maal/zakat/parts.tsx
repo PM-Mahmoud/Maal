@@ -1,10 +1,14 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
+import { isInvalidAmount, type ZakatLine } from "../../../../../shared/zakat.mjs";
+import { getNotificationPrefs } from "@/lib/notification-prefs.functions";
+import { audWhole, grams } from "./format";
 
 /** Accordion section card (Figma "Zakat / Section"). */
 export function Section({ id, icon: Icon, title, sub, right, rightTone, open, onToggle, children }: {
-  id: string; icon: LucideIcon; title: string; sub: string; right: ReactNode; rightTone?: "add" | "value" | "muted";
+  id: string; icon: LucideIcon; title: string; sub: string; right: string; rightTone?: "add" | "value" | "muted";
   open: boolean; onToggle: () => void; children: ReactNode;
 }) {
   const bodyId = `${id}-body`;
@@ -16,7 +20,8 @@ export function Section({ id, icon: Icon, title, sub, right, rightTone, open, on
           <span className="zk-sec-title">{title}</span>
           <span className="zk-sec-sub">{sub}</span>
         </span>
-        <span className={`zk-sec-right mh-amount`} data-tone={rightTone || "value"}>{right}</span>
+        {/* Only figures are hidden: "Check amount" has to stay readable. */}
+        <span className={`zk-sec-right${/\d/.test(right) ? " mh-amount" : ""}`} data-tone={rightTone || "value"}>{right}</span>
         <ChevronDown className="zk-chev" aria-hidden />
       </button>
       {open && <div id={bodyId} className="zk-sec-body">{children}</div>}
@@ -32,19 +37,24 @@ export function Field({ label, value, onChange, prefix, suffix, hint, placeholde
   const auto = useId();
   const fid = id || auto;
   const hintId = hint ? `${fid}-hint` : undefined;
+  // Say so once they leave the box, not while they are still typing.
+  const [typing, setTyping] = useState(false);
+  const bad = !typing && isInvalidAmount(value);
   return (
     <div className="zk-field">
       <label htmlFor={fid} className="zk-label">{label}</label>
-      <div className="zk-input">
+      <div className="zk-input" data-bad={bad || undefined}>
         {prefix && <span className="zk-affix" aria-hidden>{prefix}</span>}
         <input
           id={fid} value={value} placeholder={placeholder} inputMode={inputMode} autoComplete="off" autoFocus={autoFocus}
           className={money ? "mh-amount" : undefined}
-          aria-describedby={[hintId, describedBy].filter(Boolean).join(" ") || undefined}
-          onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
+          aria-describedby={[bad && `${fid}-err`, hintId, describedBy].filter(Boolean).join(" ") || undefined}
+          aria-invalid={bad || undefined} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
+          onChange={(e) => onChange(e.target.value)}
         />
         {suffix && <span className="zk-affix zk-affix--end" aria-hidden>{suffix}</span>}
       </div>
+      {bad && <p id={`${fid}-err`} className="zk-field-err" role="alert">Enter a number, like 1,500 or 1500.50.</p>}
       {hint && <p id={hintId} className="zk-hint">{hint}</p>}
     </div>
   );
@@ -148,3 +158,41 @@ export function ZkDialog({ open, onOpenChange, icon: Icon, title, description, c
     </DialogPrimitive.Root>
   );
 }
+
+export function lineNote(l: ZakatLine): string | null {
+  if (l.key === "gold" || l.key === "silver") return l.by === "value" ? "Resale value" : l.pureGrams != null ? `${grams(l.pureGrams)} pure` : null;
+  if (l.key === "shares") return l.percent === null ? "Needs a %" : `${audWhole(l.totalCents ?? 0)} × ${l.percent}%`;
+  if (l.key === "crypto") return "Full market value";
+  if (l.key === "super") return l.method === "leave_out" ? "Left out until preservation age"
+    : l.method === "withdrawable" ? "What you can withdraw now"
+    : `${audWhole(l.balanceCents ?? 0)} × ${l.percent}%`;
+  return null;
+}
+
+/** Notes that show a balance or weight, so hiding amounts hides them too. */
+export const noteShowsMoney = (l: ZakatLine) => l.pureGrams != null || l.key === "shares" || (l.key === "super" && l.percent != null);
+
+/** One line of the breakdown. `noteMoney` hides the note with the amounts. */
+export function Row({ sign, label, note, noteMoney, value, strong, struck, plain }: { sign?: string; label: string; note?: string | null; noteMoney?: boolean; value: string; strong?: boolean; struck?: boolean; plain?: boolean }) {
+  return (
+    <div className="zk-brow" data-strong={strong || undefined} data-struck={struck || undefined}>
+      <dt><span className="zk-sign" aria-hidden>{sign || ""}</span><span><span className="zk-brow-label">{label}</span>{note && <span className={`zk-brow-note${noteMoney ? " mh-amount" : ""}`}>{note}</span>}</span></dt>
+      <dd className={plain ? undefined : "mh-amount"}>{value}</dd>
+    </div>
+  );
+}
+
+/** True when the member switched Email off in Settings, so no reminder is sent. */
+export function useEmailOff(check = true): boolean {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (!check) return;
+    let live = true;
+    getNotificationPrefs().then((p) => { if (live) setOff(!p.email_enabled); }).catch(() => {}); // on unless we know otherwise
+    return () => { live = false; };
+  }, [check]);
+  return off;
+}
+
+/** Said in place of "We'll email you" when Email is off. */
+export const EmailOffText = () => <>Email is off, so we won’t send a reminder. <Link to="/app/settings/notifications" className="zk-inline-link">Turn it on in Settings</Link>.</>;

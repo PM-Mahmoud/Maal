@@ -243,7 +243,10 @@ app.get('/internal/digest/run', async (req, res) => {
     // Membership renewal reminders members asked for (Settings › Membership).
     const renewalReminders = await require('./services/renewal-reminders').sendDueRenewalReminders()
       .catch((e) => { console.error('renewal reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
-    res.json({ ok: true, ...result, zakatReminders, renewalReminders });
+    // Yearly will reviews (Services › Estate planning).
+    const willReviews = await require('./services/estate-reminders').sendDueReviews()
+      .catch((e) => { console.error('will review sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
+    res.json({ ok: true, ...result, zakatReminders, renewalReminders, willReviews });
   } catch (e) {
     console.error('digest sweep error:', safeError(e));
     res.status(500).json({ error: 'digest sweep failed' });
@@ -479,6 +482,8 @@ const server = app.listen(port, () => {
   memoryWatchdog.start();
   // Zakat date reminders: an in-process sweep every 6 hours (production only).
   require('./services/zakat-reminder-scheduler').start();
+  // Yearly will reviews: the same kind of sweep (production only).
+  require('./services/estate-reminders').start();
   // Daily net-worth snapshots: an in-process sweep every 3 hours (production
   // only), so balance history does not depend on an external cron.
   require('./services/snapshot-scheduler').start();

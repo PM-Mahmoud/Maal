@@ -13,8 +13,11 @@ import {
 import { createFolder, listFiles, listFolders } from "@/components/maal/vault/api";
 import { fileCount } from "../../../../../shared/vault.mjs";
 import { longDate, sydneyDate } from "../../../../../shared/income-fund.mjs";
-import { useWaitlist, type WaitlistKey } from "./api";
+import { useWaitlist, type WaitlistKey as AnyWaitlistKey } from "./api";
 import { Badge, CardHead, Faq, Rows, ServicePage, Steps, Tile, say } from "./parts";
+
+/** The services this template covers; Credit score has its own page. */
+type WaitlistKey = Exclude<AnyWaitlistKey, "credit-score">;
 
 type Config = {
   key: WaitlistKey; title: string; short: string; icon: LucideIcon; lede: string; headline: string; text: string;

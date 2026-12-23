@@ -29,4 +29,4 @@ export type HoldingSummary = {
 export function summariseHolding(holding: RawHolding | null | undefined): HoldingSummary | null;
 export function chartScale(values: number[], steps?: number): { min: number; max: number; step: number };
 export function safeHttpsUrl(v: unknown): string | null;
-export const WAITLIST_SERVICES: readonly ("tax" | "financial-planner")[];
+export const WAITLIST_SERVICES: readonly ("tax" | "financial-planner" | "credit-score")[];
