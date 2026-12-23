@@ -25,11 +25,13 @@ export function EstateFoot() {
 export function EstatePage({ tab }: { tab: DashTab }) {
   const [will, setWill] = useState<SavedWill | null | undefined>(undefined);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    getWill().then((r) => { if (live) setWill(r.will); }).catch((e: Error) => { if (live) { setError(e.message); setWill(null); } });
+    setError("");
+    getWill().then((r) => { if (live) setWill(r.will); }).catch((e: Error) => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, []);
+  }, [attempt]);
   const made = will && will.status !== "draft";
   return (
     <div className="mp ep">
@@ -37,8 +39,13 @@ export function EstatePage({ tab }: { tab: DashTab }) {
       <div className="mp-body ep-body">
         <h1 className="ep-page-title">Estate planning</h1>
         <p className="mp-lede">{made ? "Your will, your documents and the people in them, in one place." : "Write your will, choose who looks after your family, and keep your documents in one place."}</p>
-        {error && <div className="ep-note ep-note--warn" role="alert">{error}</div>}
-        {will === undefined ? (
+        {error ? (
+          <section className="mp-card ep-card" role="alert">
+            <h2 className="ep-h3">We couldn’t load your will</h2>
+            <p className="ep-text" style={{ marginTop: 8 }}>{error}</p>
+            <button type="button" className="ep-btn ep-btn--secondary" style={{ marginTop: 16 }} onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </section>
+        ) : will === undefined ? (
           <div className="mp-card ep-skel" role="status" aria-busy="true" aria-label="Loading your will" />
         ) : made ? (
           <EstateDashboard will={will} tab={tab} onChange={setWill} />

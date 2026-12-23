@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Baby, Check, ChevronDown, Moon, Pencil, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
-import { HEIR_GROUPS, HEIRS, percentText, type Heir } from "../../../../../../shared/faraid.mjs";
+import { HEIR_GROUPS, HEIRS, percentText } from "../../../../../../shared/faraid.mjs";
 import {
-  AU_STATES, BEQUEST_LIMIT_BPS, bequestTotal, bpsText, faraidFor, fullName, namedHeirs, personById, readiness, relLabel, reviewSummary,
-  RELATIONSHIPS, WILL_TYPES, type Screen, type Will,
+  AU_STATES, BEQUEST_LIMIT_BPS, bequestTotal, bpsText, faraidFor, fullName, heirFits, namedHeirs, personById, readiness, recordedHeirs, relativesChanged,
+  relLabel, reviewSummary, syncRelatives, uncountedRelatives, WILL_TYPES, type Screen, type Will,
 } from "../../../../../../shared/estate-will.mjs";
 import { createWill } from "../api";
 import { Avatar, Chips, InfoTip, Note, PersonDialog } from "../parts";
-import { AllocBar, PaidFirst, PctInput, Sec, StepCard } from "./common";
+import { AllocBar, PaidFirst, PctInput, Sec, StepCard, useTry } from "./common";
+import { addPerson, EditPeople } from "./people";
 import type { StepProps } from "./WillBuilder";
 
-const fits = (h: Heir, sex: Will["basics"]["sex"]) => !h.only || !sex || (h.only === "man") === (sex === "m");
 const HEIR_TIPS: Record<string, string> = {
   spouse: "Only a spouse you’re legally married to under Islamic law. A divorced wife counts while her iddah is still running.",
   children: "Your own children, alive today. Grandchildren through a son count only if no son is alive, in most cases.",
@@ -23,23 +23,25 @@ const HEIR_TIPS: Record<string, string> = {
 // ── 4a Surviving relatives (Islamic) ──────────────────────────────────────
 export function Relatives({ will, update, next, back, today }: StepProps) {
   const [tried, setTried] = useState(false);
+  const [updated, setUpdated] = useState(false);
+  const synced = useRef(false);
   const sex = will.basics.sex;
   const counts = will.islamic.counts;
-  // First visit: count the Muslim relatives already added.
+  const missing = uncountedRelatives(will);
+  // Count the Muslim relatives added by name, now and whenever the family has changed since.
   useEffect(() => {
-    if (will.islamic.recordedAt || Object.values(counts).some((n) => n > 0)) return;
-    const c: Record<string, number> = {};
-    for (const p of will.people) {
-      const key = RELATIONSHIPS[p.relationship]?.heir;
-      if (key && p.muslim !== "no") c[key] = (c[key] || 0) + 1;
-    }
-    if (Object.keys(c).length) update((w) => ({ ...w, islamic: { ...w.islamic, counts: c } }));
+    if (synced.current || (will.islamic.counted && !relativesChanged(will))) return;
+    synced.current = true;
+    const next = syncRelatives(will);
+    const had = recordedHeirs(will).length > 0;
+    setUpdated(had && JSON.stringify(recordedHeirs(next)) !== JSON.stringify(recordedHeirs(will)));
+    if (had || recordedHeirs(next).length) update(syncRelatives);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const setCount = (k: string, n: number) => update((w) => ({ ...w, islamic: { ...w.islamic, counts: { ...w.islamic.counts, [k]: n } } }));
   const go = () => {
     if (!sex) { setTried(true); return; }
-    update((w) => ({ ...w, islamic: { ...w.islamic, recordedAt: today } }));
+    update((w) => ({ ...w, islamic: { ...syncRelatives(w).islamic, recordedAt: today } }));
     next();
   };
   return (
@@ -48,8 +50,9 @@ export function Relatives({ will, update, next, back, today }: StepProps) {
       <Chips label="You are" value={sex === "m" ? "m" : sex === "f" ? "f" : ""} onChange={(v) => update((w) => ({ ...w, basics: { ...w.basics, sex: v } }))}
         options={[{ value: "m", label: "A man" }, { value: "f", label: "A woman" }]} error={tried && !sex ? "Choose whether you are a man or a woman." : undefined}
         hint="This decides whether we ask about a husband or wives." />
+      {updated && <Note tone="tint" title="We updated your numbers">The people in your will have changed since you last recorded your relatives. Check the numbers below.</Note>}
       {HEIR_GROUPS.map((g) => {
-        const heirs = HEIRS.filter((h) => h.group === g.key && fits(h, sex));
+        const heirs = HEIRS.filter((h) => h.group === g.key && heirFits(h, sex));
         const recorded = heirs.reduce((s, h) => s + (counts[h.key] || 0), 0);
         return (
           <Sec key={g.key} title={g.label} count={recorded ? `${recorded} recorded` : "None recorded"} none={!recorded}>
@@ -83,6 +86,9 @@ export function Relatives({ will, update, next, back, today }: StepProps) {
           </Sec>
         );
       })}
+      {missing.length > 0 && (
+        <Note tone="warn" title="Check your numbers">You’ve added {missing.map((p) => `${fullName(p)} (${relLabel(p.relationship).toLowerCase()})`).join(", ")}, but the numbers above don’t include them. Add them, unless they aren’t Muslim or have died.</Note>
+      )}
       <Note>Relatives not listed here, like aunts, a daughter’s children or a sister’s children, aren’t standard heirs under faraid. You can still leave them a bequest.</Note>
     </StepCard>
   );
@@ -130,6 +136,7 @@ export function Shares({ will, next, back, go }: StepProps) {
         <span className="ep-badge ep-badge--quiet">Estimate</span>
         <p className="ep-small">Worked out from the relatives you recorded, following the Hanafi school. A qualified scholar should confirm the shares before you sign.</p>
       </div>
+      {relativesChanged(will) && <Note tone="warn" title="Your family has changed">These shares are out of date. Check your relatives again before you create your will.</Note>}
       {named.length === 0 ? (
         <Note tone="warn" title="No heirs recorded">Go back and record your surviving relatives to see their shares.</Note>
       ) : (
@@ -172,7 +179,8 @@ export function Shares({ will, next, back, go }: StepProps) {
 Shares.Side = () => <PaidFirst />;
 
 // ── 4c Bequest (Islamic) ──────────────────────────────────────────────────
-export function Bequest({ will, update, next, back }: StepProps) {
+export function Bequest({ will, update, next, back, today }: StepProps) {
+  const { tried, errors, go } = useTry(will, "bequest", today, next);
   const [adding, setAdding] = useState(false);
   const result = useMemo(() => faraidFor(will), [will]);
   const heirIds = new Set(namedHeirs(will, result).filter((n) => n.person && n.line.inherits).map((n) => n.person!.id));
@@ -183,10 +191,10 @@ export function Bequest({ will, update, next, back }: StepProps) {
   const candidates = will.people.filter((p) => !list.some((q) => q.personId === p.id) && !heirIds.has(p.id));
   const heirsInList = list.filter((q) => heirIds.has(q.personId)).map((q) => personById(will, q.personId)?.firstName).filter(Boolean);
   return (
-    <StepCard screen="bequest" title="Your bequest" onBack={back} onNext={() => !over && next()} nextDisabled={over}
+    <StepCard screen="bequest" title="Your bequest" onBack={back} onNext={go}
       lead="You can leave up to one third of your estate to people who don’t inherit a fixed share, or to charity. It’s paid before the fixed shares. This step is optional.">
-      <Sec title="Bequest" count={`${bpsText(used)} of 33.3%`} none={!used}>
-        <AllocBar parts={list.map((q) => q.bps)} room={Math.max(0, BEQUEST_LIMIT_BPS - used)} free={TOTAL_REST - Math.max(used, BEQUEST_LIMIT_BPS)} label={`${bpsText(used)} used of a 33.3% limit`} />
+      <Sec title="Bequest" count={`${bpsText(used)} of ${bpsText(BEQUEST_LIMIT_BPS)}`} none={!used}>
+        <AllocBar parts={list.map((q) => q.bps)} room={Math.max(0, BEQUEST_LIMIT_BPS - used)} free={TOTAL_REST - Math.max(used, BEQUEST_LIMIT_BPS)} label={`${bpsText(used)} used of a ${bpsText(BEQUEST_LIMIT_BPS)} limit`} />
         <p className={over ? "ep-err" : "ep-small"}>
           {over ? "Your bequest can’t be more than one third of your estate. Lower a share to continue." : `${bpsText(Math.max(0, BEQUEST_LIMIT_BPS - used))} still available. The rest goes to your heirs as fixed shares.`}
         </p>
@@ -214,14 +222,16 @@ export function Bequest({ will, update, next, back }: StepProps) {
           </div>
         )}
         <button type="button" className="ep-link" style={{ alignSelf: "flex-start" }} onClick={() => setAdding(true)}><UserPlus aria-hidden />Add a bequest</button>
+        {tried && !over && errors.bequest && <p className="ep-err">{errors.bequest}</p>}
       </Sec>
       {heirsInList.length > 0 && (
         <Note tone="warn" title="A bequest to an heir">{heirsInList.join(" and ")} already inherit a fixed share. A bequest to an heir only takes effect if your other heirs agree after you die.</Note>
       )}
       <Note title="Not for heirs">People who inherit a fixed share can’t also receive a bequest, unless your other heirs agree.</Note>
       <Note title="A way to include others">Use it for relatives who aren’t heirs, like a stepchild, a daughter’s children or relatives who aren’t Muslim, or for charity.</Note>
+      <EditPeople will={will} update={update} charities />
       <PersonDialog open={adding} onOpenChange={setAdding} islamic defaultRel="charity"
-        onSave={(p) => update((w) => ({ ...w, people: [...w.people, p], islamic: { ...w.islamic, bequests: [...w.islamic.bequests, { personId: p.id, bps: Math.min(1000, Math.max(0, BEQUEST_LIMIT_BPS - used)) }] } }))} />
+        onSave={(p) => update((w) => ({ ...addPerson(w, p), islamic: { ...w.islamic, bequests: [...w.islamic.bequests, { personId: p.id, bps: Math.min(1000, Math.max(0, BEQUEST_LIMIT_BPS - used)) }] } }))} />
     </StepCard>
   );
 }
@@ -251,7 +261,7 @@ export function Review({ will, update, back, go, today, flush }: StepProps) {
     if (Object.keys(problems).length) return;
     setBusy(true); setError("");
     try {
-      await flush();
+      if (!(await flush())) { setError("We couldn’t save your latest answers, so your will wasn’t created. Check your connection and try again."); setBusy(false); return; }
       await createWill();
       void navigate({ to: "/app/services/estate-planning", search: { tab: "overview" } });
     } catch (e) { setError((e as Error).message); setBusy(false); }
@@ -260,7 +270,7 @@ export function Review({ will, update, back, go, today, flush }: StepProps) {
     <StepCard screen="review" title="Check your will" onBack={back} onNext={create} nextLabel={busy ? "Creating…" : "Create my will"} nextDisabled={busy}
       lead="Make sure everything is right. You can change any step now, or later and create your will again.">
       {rows.map((r) => {
-        const bad = r.key === "inherits" ? (problems.inherits || problems.relatives || problems.bequest) : problems[r.key as Screen];
+        const bad = r.key === "inherits" ? (problems.inherits || problems.relatives || problems.shares || problems.bequest) : problems[r.key as Screen];
         return (
           <div key={r.key} className="ep-review">
             <span className="ep-item-text">

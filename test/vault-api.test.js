@@ -186,3 +186,10 @@ test('From HelloMaal: list with the Updated flag, PDF download, unknown key', as
   assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
   assert.equal((await fetch(`${base}/hellomaal-docs/nope/pdf`)).status, 404);
 });
+
+test('a file id that isn’t a number is not found, instead of an error', async () => {
+  for (const [method, url] of [['GET', '/abc'], ['DELETE', '/abc'], ['PATCH', '/1.5'], ['POST', '/abc/extract']]) {
+    const r = await fetch(`${base}${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'PATCH' ? '{"filename":"a.pdf"}' : undefined });
+    assert.equal(r.status, 404, `${method} ${url}`);
+  }
+});
