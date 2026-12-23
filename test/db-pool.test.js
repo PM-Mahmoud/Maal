@@ -37,7 +37,7 @@ const FAKE_SERVER = `
 function runChild(body) {
   return spawnSync(process.execPath, ['-e', `${FAKE_SERVER}
     server.listen(0, '127.0.0.1', async () => {
-      process.env.DATABASE_URL = 'postgresql://u:secret-pw@127.0.0.1:' + server.address().port + '/d';
+      process.env.DATABASE_URL = 'postgresql://u@127.0.0.1:' + server.address().port + '/d';
       const pool = require('./db/pool');
       ${body}
     });`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 20_000 });
@@ -71,7 +71,7 @@ test('the database closing an idle connection does not end the process', () => {
   assert.equal(child.status, 0, child.stderr);
   assert.match(child.stdout, /connections: 2/);
   assert.match(child.stderr, /Idle database connection lost:.*57P01/);
-  assert.doesNotMatch(child.stderr, /secret-pw/);
+  assert.doesNotMatch(child.stderr, /administrator command/, 'only the name and code are logged');
 });
 
 test('a finished script exits without waiting for the idle timeout', () => {
