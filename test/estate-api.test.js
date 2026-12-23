@@ -122,6 +122,59 @@ test('PDF text encoding keeps Latin text and drops what the font cannot draw', (
   assert.equal(enc('Zoë Nguyễn'), 'Zoë Nguyen');
 });
 
+// The text of each page, with lines separated by newlines.
+async function pagesOf(key, will) {
+  const pages = [];
+  await require('pdf-parse')(await renderDocument(key, will, {}), {
+    pagerender: async (page) => {
+      const { items } = await page.getTextContent();
+      pages.push(items.map((i) => i.str).join('\n'));
+      return '';
+    },
+  });
+  return pages;
+}
+
+test('PDF line breaks stay, so words on either side never join', async () => {
+  const L = await import('../shared/estate-will.mjs');
+  const w = L.sanitiseWill(sample());
+  for (const key of ['shares', 'scholar']) {
+    const text = (await pagesOf(key, w)).join('\n');
+    assert.ok(text.includes('Noah Morgan\nSon'), `${key} puts the relationship on its own line`);
+    assert.ok(!text.includes('MorganSon'), `${key} keeps the name and relationship apart`);
+  }
+  for (const br of ['\n', '\r\n', '\r']) {
+    const wishes = { ...w, wishes: { ...w.wishes, funeralText: `No flowers${br}A short service` } };
+    const text = (await pagesOf('will', wishes)).join('\n');
+    assert.ok(text.includes('No flowers\nA short service'), `kept ${JSON.stringify(br)}`);
+  }
+  // A long run of blank lines adds no near-empty pages.
+  const gappy = { ...w, wishes: { ...w.wishes, other: `First${'\n \n'.repeat(600)}Last` } };
+  assert.equal((await pagesOf('will', gappy)).length, (await pagesOf('will', w)).length);
+});
+
+test('PDF "Prepared on" date is the day in Sydney, not UTC', async (t) => {
+  const L = await import('../shared/estate-will.mjs');
+  const w = L.sanitiseWill(sample());
+  // 8 am on 23 December in Sydney is still 22 December in UTC.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-22T21:00:00Z') });
+  for (const key of ['will', 'attorney']) assert.match((await pagesOf(key, w))[0], /on 23 December 2026/);
+});
+
+test('the will counts its own pages, leaving out the cover that is not printed', async () => {
+  const L = await import('../shared/estate-will.mjs');
+  const [cover, ...will] = await pagesOf('will', L.sanitiseWill(sample()));
+  assert.match(cover, /Don’t print this\s+cover page/);
+  assert.doesNotMatch(cover, /Page \d|Initials:/);
+  assert.ok(will.length >= 1);
+  will.forEach((text, i) => {
+    assert.ok(text.includes(`Page ${i + 1} of ${will.length}`));
+    assert.match(text, /Initials:/);
+  });
+  // Documents without a cover still count every page.
+  assert.ok((await pagesOf('shares', L.sanitiseWill(sample())))[0].includes('Page 1 of 1'));
+});
+
 test('buildAssets turns accounts into will assets; super stays out of the will', () => {
   const out = api.buildAssets({
     cash: [{ id: 1, label: 'Everyday', institution: 'CommBank', account_type: 'transaction' }, { id: 2, label: 'Saver', account_type: 'savings' }],
