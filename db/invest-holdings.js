@@ -42,6 +42,23 @@ function createInvestDb(pool = require('./pool')) {
     }));
   }
 
+  /**
+   * Daily value of each investment: { date: { key: value } }. Keys are the
+   * net-worth snapshot keys: `investment:<id>`, or the account reference for a
+   * linked account (`references`).
+   */
+  async function listInvestAccountSeries(userId, references, days) {
+    const { rows } = await pool.query(
+      `SELECT snap_date::text AS date, account_key, net_worth FROM account_net_worth_snapshots
+        WHERE user_id = $1 AND (account_key LIKE 'investment:%' OR account_key = ANY($2::text[]))
+          AND snap_date >= CURRENT_DATE - $3::int`,
+      [userId, references, days]
+    );
+    const byDate = {};
+    for (const r of rows) (byDate[r.date] ||= {})[r.account_key] = Number(r.net_worth) || 0;
+    return byDate;
+  }
+
   /** Create a manual holding: compatibility investments row + side-table detail, atomically. */
   async function createManualHolding(userId, h, figures) {
     const client = await pool.connect();
@@ -105,8 +122,8 @@ function createInvestDb(pool = require('./pool')) {
            (investment_id, user_id, symbol, account_name, unit_cost, purchase_date, last_price)
          VALUES ($2, $1, $3, $4, $5, $6, $7)
          ON CONFLICT (investment_id) DO UPDATE
-           SET account_name = EXCLUDED.account_name, unit_cost = EXCLUDED.unit_cost,
-               purchase_date = EXCLUDED.purchase_date, updated_at = NOW()
+           SET symbol = EXCLUDED.symbol, account_name = EXCLUDED.account_name, unit_cost = EXCLUDED.unit_cost,
+               purchase_date = EXCLUDED.purchase_date, last_price = EXCLUDED.last_price, updated_at = NOW()
          WHERE invest_manual_holdings.user_id = $1`,
         [userId, id, h.symbol, h.account_name, h.unit_cost, h.purchase_date, figures.price || null]
       );
@@ -129,7 +146,7 @@ function createInvestDb(pool = require('./pool')) {
     return rows.map((r) => r.account_name);
   }
 
-  return { listHoldingRows, listInvestSeries, createManualHolding, updateManualHolding, deleteManualHolding, listManualAccountNames };
+  return { listHoldingRows, listInvestSeries, listInvestAccountSeries, createManualHolding, updateManualHolding, deleteManualHolding, listManualAccountNames };
 }
 
 module.exports = createInvestDb();

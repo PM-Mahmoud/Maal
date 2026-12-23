@@ -75,7 +75,7 @@ function createEquityRouter({ db = equityDb, profileDb = profiles, now = () => n
     const id = idOf(req.params.id);
     const company = id && await db.getCompany(userId, id);
     if (!company) return res.status(404).json({ error: 'Company not found.' });
-    const r = eq.validateGrant(req.body, { companyType: company.company_type });
+    const r = eq.validateGrant(req.body, { companyType: company.company_type, asOf: now() });
     if (r.error) return res.status(400).json({ error: r.error });
     const grant = await db.createGrant(userId, id, r.value);
     if (!grant) return res.status(404).json({ error: 'Company not found.' });
@@ -87,7 +87,7 @@ function createEquityRouter({ db = equityDb, profileDb = profiles, now = () => n
     const existing = id && await db.getGrant(userId, id);
     if (!existing) return res.status(404).json({ error: 'Grant not found.' });
     const company = await db.getCompany(userId, existing.company_id);
-    const r = eq.validateGrant(req.body, { partial: true, existing, companyType: company ? company.company_type : 'private' });
+    const r = eq.validateGrant(req.body, { partial: true, existing, companyType: company ? company.company_type : 'private', asOf: now() });
     if (r.error) return res.status(400).json({ error: r.error });
     const grant = await db.updateGrant(userId, id, r.value);
     if (!grant) return res.status(404).json({ error: 'Grant not found.' });

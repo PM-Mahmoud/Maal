@@ -83,7 +83,7 @@ assert.equal(live[0].live, true);
 assert.equal(live[0].price, 104);
 
 // The unit price is the one entered or quoted, not the cent-rounded value divided back
-const odd = { ...rows[0], units: '12.345', manual_last_price: '70.25' };
+const odd = { ...rows[0], units: '12.345', value: '867', manual_last_price: '70.25' };
 assert.equal(h.buildHoldings([odd], {})[0].value, 867.24);
 assert.equal(h.buildHoldings([odd], {})[0].price, 70.25);
 assert.equal(h.buildHoldings([odd], { quotes: { 'VAS.AX': { price: 71.35, currency: 'AUD' } }, live: true })[0].price, 71.35);
@@ -104,5 +104,32 @@ assert.equal(h.isoDate('Sat Mar 01 2025'), null);
 assert.equal(h.isoDate(new Date('nope')), null);
 const dated = h.buildHoldings([{ ...rows[0], manual_purchase_date: new Date(2024, 11, 31) }], {});
 assert.equal(dated[0].purchase_date, '2024-12-31');
+
+// A total changed on Accounts (main row only) wins, so both pages agree
+const vgs = { ...rows[0], units: '140', value: '19449', cost_basis: '15736', manual_unit_cost: '112.4', manual_last_price: '138.92' };
+assert.deepEqual(h.storedFigures(vgs), { units: 140, value: 19448.8, price: 138.92, cost_basis: 15736 });
+const [edited] = h.buildHoldings([{ ...vgs, value: '25000', cost_basis: '16000', ticker: 'VGS.AX' }]);
+assert.equal(edited.value, 25000);
+assert.equal(edited.cost_basis, 16000);
+assert.equal(edited.price, 178.5714);
+assert.equal(edited.symbol, 'VGS.AX');
+assert.equal(h.buildHoldings([{ ...vgs, value: '19448' }])[0].value, 19448); // even a $1 correction
+// A stored cost of 0 means "not given": no return, never 0 % or the old cost
+const [noCost] = h.buildHoldings([{ ...vgs, cost_basis: '0' }]);
+assert.deepEqual([noCost.cost_basis, noCost.avg_cost, noCost.return_amount, noCost.return_pct], [null, null, null, null]);
+
+// Correcting the price paid: follows when there is no market price, keeps a real one
+const tls = { units: '10', value: '4000', cost_basis: '4000', manual_unit_cost: '400', manual_last_price: '400' };
+assert.equal(h.priceForEdit(tls, 4), null);
+assert.equal(h.priceForEdit(tls, null), 400); // price paid cleared: the last value stays
+assert.equal(h.priceForEdit({ ...tls, value: '41', manual_last_price: '4.1' }, 4), 4.1);
+assert.equal(h.priceForEdit({ ...tls, value: '5000' }, 4), 500); // total set on Accounts
+assert.equal(h.priceForEdit({ units: '1', value: '900', cost_basis: '0' }, 4), null);
+
+// Two-digit years and totals too large to record are field errors
+assert.match(h.validateManualHolding({ symbol: 'BHP.AX', units: 1, purchase_date: '0024-05-01' }, '2026-11-30').errors.purchase_date, /four digits/);
+assert.equal(h.figuresError(h.manualHoldingFigures({ units: 10, unit_cost: 5 }, null)), null);
+assert.ok(h.figuresError(h.manualHoldingFigures({ units: 1e12, unit_cost: 1e9 }, null)).units);
+assert.ok(h.figuresError(h.manualHoldingFigures({ units: 1, unit_cost: null }, null)).unit_cost);
 
 console.log('invest-holdings tests passed');

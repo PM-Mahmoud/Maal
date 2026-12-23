@@ -57,7 +57,7 @@ const svc = createInvestService({
   assert.equal(o.total, 2500);
   assert.deepEqual(o.series.map((p) => p.date), ['2026-11-01', '2026-11-29', '2026-11-30']);
   assert.equal(o.series[o.series.length - 1].value, 2500); // ends on the headline total
-  assert.deepEqual(o.change, { amount: 500, pct: 25 });
+  assert.deepEqual(o.change, { amount: 500, pct: 25, holdings_changed: false });
   assert.deepEqual(o.allocation.map((a) => [a.key, a.pct]), [['crypto', 60], ['etf', 40]]);
   assert.deepEqual(o.top_movers.map((m) => m.symbol), ['VAS.AX']);
   assert.deepEqual(o.largest.map((m) => m.id), ['8', '7']);
@@ -70,6 +70,23 @@ const svc = createInvestService({
   assert.equal(l.total, 2600);
   assert.equal(l.stored_total, 2500);
   assert.equal(l.live, true);
+
+  // Holding 8 was added on 29 Nov: only holding 7's move is growth. VAS live
+  // at $1,100 is up $100 on the day; a linked account keeps its own key.
+  const added = createInvestService({
+    db: {
+      ...db,
+      listInvestAccountSeries: async (userId, references, n) => {
+        seen.push(['by-account', userId, n]);
+        assert.deepEqual(references, []);
+        return { '2026-11-01': { 'investment:7': 800 }, '2026-11-29': { 'investment:7': 1000, 'investment:8': 1500 } };
+      },
+    }, market, now: () => NOW,
+  });
+  assert.deepEqual((await added.overview(42, { range: '1M' })).change, { amount: 200, pct: 25, holdings_changed: true });
+  assert.equal((await added.overview(42, { range: '1M', live: true })).change.amount, 300);
+  assert.equal((await added.benchmarks(42, { range: '1M' })).series[0].change_pct, 25);
+  assert.ok(seen.every((s) => s[1] === 42));
 
   // Bad range falls back to 1M; empty user → not connected, no fabricated point
   const emptySvc = createInvestService({ db: { ...db, listHoldingRows: async () => [], listInvestSeries: async () => [] }, market, now: () => NOW });
@@ -129,6 +146,13 @@ const svc = createInvestService({
   assert.deepEqual(legacy, { id: '8', symbol: 'BTC', value: 1800 });
   assert.equal(updated[1].h.account_name, 'Wallet');
   assert.equal(updated[1].figures.price, 90000);
+  // Correcting the price paid on a holding with no market price corrects its value
+  rows.push({ id: 10, name: 'Telstra', kind: 'stock', ticker: 'TLS.AX', units: '10', value: '4000', cost_basis: '4000', currency: 'AUD', source: 'manual',
+    manual_id: 10, manual_symbol: 'TLS.AX', manual_unit_cost: '400', manual_last_price: '400' });
+  assert.equal((await svc.updateManualHolding(42, '10', { units: 10, unit_cost: 4 })).value, 40);
+  assert.equal(updated.pop().figures.price, 4);
+  assert.ok((await svc.updateManualHolding(42, '10', { units: 1e12, unit_cost: 1e9 })).errors.units);
+  rows.pop();
   // No price paid and no stored price: cannot value it
   assert.ok((await svc.updateManualHolding(42, '8', { units: 1 })).errors.unit_cost);
   // Bank-feed rows and unknown ids cannot be edited
