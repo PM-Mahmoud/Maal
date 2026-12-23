@@ -82,6 +82,7 @@ async function run() {
         const r = await get(p);
         assert.strictEqual(r.status, 404, `${p} → ${r.status}`);
         assert.ok(!r.body.startsWith('SPA:'), `${p} reached the SPA`);
+        assert.strictEqual(r.cache, 'no-store', `${p}: a kept 404 outlives the deploy that caused it`);
       }
     }],
     ['self-hosted woff2 fonts are cached for a year; fonts.css and licences are not', async () => {

@@ -68,6 +68,24 @@ async function main() {
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
 
+    // While a deploy re-applies the grants, the running app keeps its access:
+    // a second connection checks after every statement (Sentry MAAL-6).
+    const watcher = new Pool({ connectionString: url.toString(), max: 1 });
+    try {
+      let checks = 0;
+      const watched = {
+        query: async (...args) => {
+          const result = await pool.query(...args);
+          const { rows } = await watcher.query("SELECT has_table_privilege($1, 'role_contract_before', 'SELECT, INSERT') AS ok", [ROLE]);
+          assert.strictEqual(rows[0].ok, true, `the app role lost access after: ${args[0]}`);
+          checks += 1;
+          return result;
+        },
+      };
+      await dbRole.applyGrants(watched, { env: { DB_APP_ROLE: ROLE }, log() {} });
+      assert.ok(checks > dbRole.grantStatements(ROLE).length);
+    } finally { await watcher.end(); }
+
     // A table created by a later migration is covered by the default privileges.
     await pool.query('CREATE TABLE role_contract_after (id BIGSERIAL PRIMARY KEY, note TEXT)');
 
