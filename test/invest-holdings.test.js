@@ -82,6 +82,12 @@ assert.equal(live[0].value, 1300);
 assert.equal(live[0].live, true);
 assert.equal(live[0].price, 104);
 
+// The unit price is the one entered or quoted, not the cent-rounded value divided back
+const odd = { ...rows[0], units: '12.345', manual_last_price: '70.25' };
+assert.equal(h.buildHoldings([odd], {})[0].value, 867.24);
+assert.equal(h.buildHoldings([odd], {})[0].price, 70.25);
+assert.equal(h.buildHoldings([odd], { quotes: { 'VAS.AX': { price: 71.35, currency: 'AUD' } }, live: true })[0].price, 71.35);
+
 // Accounts rail
 const accounts = h.summariseAccounts(holdings);
 assert.deepEqual(accounts.map((a) => [a.key, a.value, a.return_pct]), [

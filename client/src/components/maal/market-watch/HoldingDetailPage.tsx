@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { AreaChart } from "@/components/maal/AreaChart";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, signedCents } from "@/components/maal/home/format";
-import { RANGES, ago, day, getHistory, getHolding, mwKeys, pct, price, tone, type Range } from "./api";
+import { RANGES, ago, currencyPrefix, day, getHistory, getHolding, mwKeys, pct, price, tone, type Range } from "./api";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { Skel, StarButton } from "./parts";
 import { useWatchlist } from "./useWatchlist";
@@ -19,7 +19,7 @@ const RANGE_LABEL: Record<Range, string> = { "1W": "past week", "1M": "past mont
 
 function marketCap(millions: number | null | undefined, currency: string) {
   if (millions == null || !Number.isFinite(millions)) return "—";
-  const unit = currency === "AUD" ? "$" : "US$";
+  const unit = currencyPrefix(currency);
   if (millions >= 1_000_000) return `${unit}${(millions / 1_000_000).toFixed(2)}T`;
   if (millions >= 1_000) return `${unit}${(millions / 1_000).toFixed(1)}B`;
   return `${unit}${Math.round(millions)}M`;

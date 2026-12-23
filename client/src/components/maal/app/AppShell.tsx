@@ -9,6 +9,7 @@ import "@/components/maal/home/home.css";
 import "./shell.css";
 import { FooterNoteSlot } from "./FooterNote";
 import { Sidebar } from "./Sidebar";
+import { TabTitle } from "./TabTitle";
 import { PageTop } from "./PageTop";
 import { CONNECT_PATH, MobileTabBar, MobileTopBar } from "./TopBar";
 import { AddAccountHost } from "@/components/maal/accounts/AddAccountDialog";
@@ -39,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (bare) {
     return (
       <div className="mh-shell min-h-screen">
+        <TabTitle />
         <TrainingConsentProvider>{children}</TrainingConsentProvider>
         <AiHost />
       </div>
@@ -47,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mh-shell min-h-screen flex">
+      <TabTitle />
       <Sidebar showAsk />
       <div className="as-shell-body flex-1 min-w-0 flex flex-col">
         <MobileTopBar />

@@ -151,6 +151,8 @@ export async function deleteAccount(confirmation: string) {
 // Same phrase as Delete account (lib/data-reset.js); case does not matter.
 export const RESET_CONFIRMATION = DELETE_CONFIRMATION;
 /** Settings › Reset all my data (POST /api/account/reset): login and membership stay. */
+/** Set just before the reload that follows a reset, so the first set-up step can confirm it. */
+export const DATA_RESET_KEY = "hm-data-reset";
 export const resetAllData = (confirmation: string) => call<{ ok: true }>("/api/account/reset", "POST", { confirmation });
 
 // Membership (Figma pages 20 + 33). Server: routes/billing.js.

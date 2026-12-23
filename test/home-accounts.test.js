@@ -44,6 +44,14 @@ async function test(name, fn) {
     assert.strictEqual(byId['debt:6'].balance, -20000);
   });
 
+  await test('a renamed super account shows its new name, a stock name shows the fund', () => {
+    const name = (label, fund_name) => m.buildHomeAccounts({ super: [{ id: 1, label, fund_name, balance: '1' }] })[0].name;
+    assert.strictEqual(name('My retirement', 'AustralianSuper'), 'My retirement');
+    for (const stock of ['Super', 'super fund', 'Super account', 'Superannuation', '', null]) assert.strictEqual(name(stock, 'AustralianSuper'), 'AustralianSuper');
+    assert.strictEqual(name('Super fund', null), 'Super fund');
+    assert.strictEqual(name(null, null), 'Super account');
+  });
+
   await test('excluded rows never enter the Home net-worth selection or totals', () => {
     const accounts = m.buildHomeAccounts({
       cash: [{ id: 1, balance: '500', include_in_net_worth: false }],

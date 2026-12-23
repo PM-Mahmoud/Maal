@@ -86,15 +86,23 @@ export const mwKeys = {
 };
 
 // ── Display helpers (no arithmetic beyond formatting) ─────────────────────
-const usd = new Intl.NumberFormat("en-AU", { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const audFmt = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const audSmall = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
-/** Price in its listing currency: "US$177.19" for USD, "$54.12" for AUD. */
+/** What goes in front of an amount: "$" for AUD, "US$" for USD, "NZ$", "£", or the code ("CHF ") when there is no symbol. */
+export function currencyPrefix(currency: string) {
+  if (currency === "AUD") return "$";
+  if (currency === "USD") return "US$";
+  // Codes such as "GBX" or "GBp" (pence) must not be shown as pounds.
+  if (!/^[A-Z]{3}$/.test(currency)) return `${currency} `;
+  const symbol = new Intl.NumberFormat("en-US", { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
+  return symbol === currency ? `${currency} ` : symbol;
+}
+/** Price in its listing currency: "US$177.19" for USD, "$54.12" for AUD, "£12.30" for GBP. */
 export function price(n: number | null | undefined, currency = "USD") {
   if (n == null || !Number.isFinite(n)) return "—";
   if (currency === "AUD") return audFmt.format(n);
-  return `US${usd.format(n)}`;
+  return `${n < 0 ? "-" : ""}${currencyPrefix(currency)}${Math.abs(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 export function audPrice(n: number | null | undefined) {
   if (n == null || !Number.isFinite(n)) return "—";

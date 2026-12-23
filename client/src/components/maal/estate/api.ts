@@ -41,17 +41,17 @@ export const docUrl = (key: string, download = false) => `/api/v1/estate/documen
 export function uploadSigned(key: string, file: File) {
   const fd = new FormData();
   fd.append("file", file);
-  return request<{ will: SavedWill }>(`/api/v1/estate/documents/${encodeURIComponent(key)}/signed`, { method: "POST", body: fd });
+  return request<{ will: SavedWill }>(`/api/v1/estate/documents/${encodeURIComponent(key)}/signed?on=${todayIso()}`, { method: "POST", body: fd });
 }
 
-export const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+const localIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const todayIso = () => localIso(new Date());
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const niceDate = (iso: string | null | undefined) => {
   if (!iso) return "";
-  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  // A timestamp is UTC: show the day it was here, not the UTC day.
+  const day = iso.length > 10 ? localIso(new Date(iso)) : iso;
+  const [y, m, d] = day.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
 };
 export const newId = () => Math.random().toString(36).slice(2, 10);
