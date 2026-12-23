@@ -33,10 +33,14 @@ export function useGoalActions(data: GoalsData, { onGone }: { onGone?: (id: stri
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const pending = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
-  useEffect(() => () => {
-    // Leaving the page: finish any delete still waiting for its Undo window.
-    for (const [id, timer] of pending.current) { clearTimeout(timer); void deleteGoal(id).catch(() => {}); }
-    pending.current.clear();
+  // Leaving the page, or closing the tab: finish any delete still waiting for its Undo window.
+  useEffect(() => {
+    const flush = () => {
+      for (const [id, timer] of pending.current) { clearTimeout(timer); void deleteGoal(id, { keepalive: true }).catch(() => {}); }
+      pending.current.clear();
+    };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
   }, []);
 
   const openNew = useCallback((preset?: { kind?: GoalKind; target?: number; tracking?: "manual" }) => setWizard({ kind: "new", preset }), []);

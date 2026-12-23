@@ -110,14 +110,18 @@ export function neededMonthly(goal, today = new Date()) {
 /**
  * Status chip on a goal card.
  * key: "reached" | "on_track" | "behind" | "no_date" | "tracking" (market goals, see isMarketGoal)
+ *   | "missing" (the account it follows was removed)
+ * A goal whose target date has passed is behind, whatever its rate.
  * projected: Date | null (expected month at its rate)
  * need: monthly amount to reach it by the target date, or null
  */
 export function goalStatus(goal, today = new Date()) {
   const need = neededMonthly(goal, today);
   if (goal?.reached || (num(goal?.target_amount) > 0 && leftToGo(goal) <= 0)) return { key: "reached", projected: null, need: null };
+  if (goal?.source_missing) return { key: "missing", projected: null, need: null };
   const projected = projectedDate(goal, today);
   const due = toDate(goal?.target_date);
+  if (isPastDue(goal, today)) return { key: "behind", projected, need: null };
   if (!projected && isMarketGoal(goal)) return { key: "tracking", projected: null, need };
   if (!due) return { key: projected ? "on_track" : "no_date", projected, need: null };
   if (projected) {
@@ -158,14 +162,66 @@ export function goalsSummary(goals, today = new Date()) {
   let active = 0, onTrack = 0, behind = 0, saved = 0, planned = 0;
   for (const g of Array.isArray(goals) ? goals : []) {
     if (g.archived) continue;
-    if (isSavingsGoal(g)) saved += cents(g.current_amount);
     if (g.reached) continue;
     active++;
     const s = goalStatus(g, today).key;
     if (s === "behind") behind++; else if (s === "on_track") onTrack++;
     planned += cents(g.monthly_amount);
   }
+  saved = savedOnce(goals);
   return { active, onTrack, behind, saved: saved / 100, planned: planned / 100 };
+}
+
+/**
+ * Cents saved across savings goals, counting each balance once. Goals on the
+ * same account share one balance, and a goal on total cash already holds every
+ * bank account.
+ */
+function savedOnce(goals) {
+  const accounts = new Map();
+  let cash = null, other = 0;
+  for (const g of Array.isArray(goals) ? goals : []) {
+    if (g.archived || !isSavingsGoal(g)) continue;
+    const c = cents(g.current_amount);
+    if (g.source_type === "account") accounts.set(g.source_ref, c);
+    else if (g.source_type === "cash") cash = c;
+    else other += c;
+  }
+  return other + (cash ?? [...accounts.values()].reduce((a, c) => a + c, 0));
+}
+
+/** Active goals that already count this account's balance (`exceptId` = the goal being edited). */
+export function goalsOnAccount(goals, key, exceptId = null) {
+  return (Array.isArray(goals) ? goals : [])
+    .filter((g) => isActive(g) && g.source_type === "account" && g.source_ref === key && String(g.id) !== String(exceptId));
+}
+
+/** The account a new goal starts on: the first no other active goal follows, else the first. */
+export function defaultAccount(accounts, goals) {
+  const list = Array.isArray(accounts) ? accounts : [];
+  return list.find((a) => !goalsOnAccount(goals, a.key).length) ?? list[0] ?? null;
+}
+
+/** True once a goal's target date has gone by (the day itself still counts). */
+export function isPastDue(goal, today = new Date()) {
+  const due = toDate(goal?.target_date);
+  return !!due && due < new Date(today.getFullYear(), today.getMonth(), today.getDate());
+}
+
+/**
+ * Average monthly expenses over full months only. `rows` are monthly totals
+ * [{ key: "YYYY-MM", expenses }]; `firstDay` is the member's first transaction
+ * ("YYYY-MM-DD"). Months before it hold no data, its own month is left out when
+ * the records start after the first week, and so is `currentKey` (still
+ * running). With no full month yet, it averages what there is.
+ */
+export function averageFullMonths(rows, firstDay, currentKey = null) {
+  if (!firstDay) return 0;
+  const from = String(firstDay).slice(0, 7);
+  const data = (Array.isArray(rows) ? rows : []).filter((r) => r.key >= from);
+  const full = data.filter((r) => r.key !== currentKey && (r.key !== from || Number(String(firstDay).slice(8, 10)) <= 7));
+  const use = full.length ? full : data;
+  return use.length ? Math.round(use.reduce((a, r) => a + num(r.expenses), 0) / use.length) : 0;
 }
 
 /** 25 / 50 / 75 / 100% milestones with whether each is reached and its expected month. */

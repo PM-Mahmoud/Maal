@@ -7,10 +7,13 @@ import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { getSpendingSettings } from "@/components/maal/spending/settings/api";
 import { getReportTransactions } from "@/components/maal/spending/reports/api";
+import { averageFullMonths } from "../../../../../shared/goals.mjs";
+import { txnDay } from "../../../../../shared/spending-overview.mjs";
 import { cashFlowByPeriod } from "../../../../../shared/spending-reports.mjs";
 import { effectiveTransactions } from "../../../../../shared/transaction-splits.mjs";
 import { createScenario, getForecast, type ForecastSettings, type Lifestyle, type Setup } from "./api";
-import { aud } from "./format";
+import { useTypedNumber } from "@/lib/useTypedNumber";
+import { aud, ageOn } from "./format";
 import "@/components/maal/home/home.css";
 import "./forecast.css";
 import "./wizard.css";
@@ -30,15 +33,6 @@ const PANEL: Partial<Record<Step, { icon: LucideIcon; caption: string }>> = {
   planning: { icon: Flag, caption: "How long your plan needs to last." },
 };
 const PANEL_STEPS: Step[] = ["about", "accounts", "income", "expenses", "liabilities", "retirement", "planning"];
-
-function ageOn(dob: string | null, asOf: string) {
-  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
-  const [by, bm, bd] = dob.split("-").map(Number);
-  const [y, m, d] = asOf.split("-").map(Number);
-  let a = y - by;
-  if (m < bm || (m === bm && d < bd)) a--;
-  return a;
-}
 
 /** /app/forecast/new — "Create a forecast" (HEL-151), full screen above the app shell. */
 export function ForecastWizard() {
@@ -134,16 +128,17 @@ function Continue({ onClick, disabled, label = "Continue" }: { onClick: () => vo
   return <button type="button" className="mh-btn-ink fw-continue" onClick={onClick} disabled={disabled}>{label}</button>;
 }
 
-function Money({ id, label, value, onChange, hint, suffix }: { id: string; label: string; value: number | null; onChange: (v: number) => void; hint?: ReactNode; suffix?: string }) {
+function Money({ id, label, value, onChange, hint, suffix, error }: { id: string; label: string; value: number | null; onChange: (v: number) => void; hint?: ReactNode; suffix?: string; error?: string }) {
+  const field = useTypedNumber({ value, onChange: (v) => onChange(Number(v) || 0), group: !suffix });
   return (
-    <div className="fc-field">
+    <div className="fc-field" data-error={error ? "true" : undefined}>
       <label htmlFor={id}>{label}</label>
       <div className="fc-input">
         {!suffix && <span aria-hidden>$</span>}
-        <input id={id} className={suffix ? undefined : "mh-amount"} inputMode="decimal" value={value == null ? "" : String(value)} onChange={(e) => onChange(Number(e.target.value.replace(/[^\d.]/g, "")) || 0)} />
+        <input id={id} className={suffix ? undefined : "mh-amount"} {...field} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-note` : undefined} />
         {suffix && <span aria-hidden>{suffix}</span>}
       </div>
-      {hint && <small>{hint}</small>}
+      {error ? <small id={`${id}-note`} className="fc-err">{error}</small> : hint ? <small id={`${id}-note`}>{hint}</small> : null}
     </div>
   );
 }
@@ -259,6 +254,9 @@ function Accounts({ setup, onNext }: { setup: Setup; onNext: () => void }) {
 function Income({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<ForecastSettings>) => void; onNext: () => void }) {
   const [growth, setGrowth] = useState(s.incomeGrowthPct !== 0);
   const [extra, setExtra] = useState(s.additionalIncome > 0);
+  const [asked, setAsked] = useState(false);
+  const growthError = growth && s.incomeGrowthPct > 20 ? "Enter a growth rate of 20% or less." : undefined;
+  const noIncome = !(s.annualIncome > 0) && !(s.additionalIncome > 0);
   return (
     <>
       <Title lead="The total you earn in a year before tax, including salary, bonuses and other regular income. It sets your tax, super and savings each year.">Review your income</Title>
@@ -269,14 +267,15 @@ function Income({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<
           <div><span className="fc-toggle-label">Increasing income</span><small>Expected growth from raises or promotions. Around 3% a year is common, but it varies.</small></div>
           <Switch label="Increasing income" checked={growth} onChange={(v) => { setGrowth(v); patch({ incomeGrowthPct: v ? 3 : 0 }); }} />
         </div>
-        {growth && <Money id="fw-growth" label="Income growth per year" suffix="%" value={s.incomeGrowthPct} onChange={(v) => patch({ incomeGrowthPct: Math.min(20, v) })} />}
+        {growth && <Money id="fw-growth" label="Income growth per year" suffix="%" value={s.incomeGrowthPct} onChange={(v) => patch({ incomeGrowthPct: v })} error={growthError} />}
         <div className="fc-toggle-row">
           <div><span className="fc-toggle-label">Additional income</span><small>Money from a side business or other work, until you retire.</small></div>
           <Switch label="Additional income" checked={extra} onChange={(v) => { setExtra(v); if (!v) patch({ additionalIncome: 0 }); }} />
         </div>
         {extra && <Money id="fw-extra" label="Additional income per year (before tax)" value={s.additionalIncome} onChange={(v) => patch({ additionalIncome: v })} />}
       </div>
-      <Continue onClick={onNext} />
+      {noIncome && asked && <div className="fw-note" role="alert"><Info aria-hidden /><span><strong>Your income is $0.</strong> The forecast will show no pay and no employer super, so your savings may run out early. Enter your income above, or continue if that’s right.</span></div>}
+      <Continue onClick={() => (noIncome && !asked ? setAsked(true) : onNext())} disabled={!!growthError} label={noIncome && asked ? "Continue with no income" : undefined} />
     </>
   );
 }
@@ -284,7 +283,7 @@ function Income({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<
 type Month = { key: string; expenses: number };
 
 function useMonthlyExpenses(asOf: string) {
-  const [state, setState] = useState<{ months: Month[]; loading: boolean }>({ months: [], loading: true });
+  const [state, setState] = useState<{ months: Month[]; firstDay: string | null; loading: boolean }>({ months: [], firstDay: null, loading: true });
   useEffect(() => {
     const end = new Date(`${asOf}T00:00:00Z`);
     const startD = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
@@ -293,9 +292,10 @@ function useMonthlyExpenses(asOf: string) {
     Promise.all([getReportTransactions(from, asOf), getSpendingSettings().catch(() => null)])
       .then(([{ transactions }, settings]) => {
         const rows = cashFlowByPeriod(effectiveTransactions(transactions), from, asOf, "month", settings?.excluded_groups) as Month[];
-        if (live) setState({ months: rows.map((r) => ({ key: r.key, expenses: r.expenses })), loading: false });
+        const firstDay = transactions.map(txnDay).filter((d): d is string => !!d).sort()[0] ?? null;
+        if (live) setState({ months: rows.map((r) => ({ key: r.key, expenses: r.expenses })), firstDay, loading: false });
       })
-      .catch(() => { if (live) setState({ months: [], loading: false }); });
+      .catch(() => { if (live) setState({ months: [], firstDay: null, loading: false }); });
     return () => { live = false; };
   }, [asOf]);
   return state;
@@ -304,10 +304,10 @@ function useMonthlyExpenses(asOf: string) {
 function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<ForecastSettings>) => void; onNext: () => void }) {
   const asOf = new Date().toISOString().slice(0, 10);
   const privacy = usePrivacy();
-  const { months, loading } = useMonthlyExpenses(asOf);
+  const { months, firstDay, loading } = useMonthlyExpenses(asOf);
   const withData = months.filter((m) => m.expenses > 0);
   const total = withData.reduce((a, m) => a + m.expenses, 0);
-  const avg = withData.length ? Math.round(total / withData.length) : 0;
+  const avg = averageFullMonths(months.map((m) => ({ ...m, key: m.key.slice(0, 7) })), firstDay, asOf.slice(0, 7));
   const max = Math.max(1, ...months.map((m) => m.expenses));
   useEffect(() => { if (!s.monthlyExpenses && avg) patch({ monthlyExpenses: avg }); }, [avg]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString("en-AU", { month: "short" });
@@ -326,7 +326,7 @@ function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partia
                 <div key={m.key} className="fw-bar"><span style={{ height: `${Math.max(2, (m.expenses / max) * 100)}%` }} title={privacy ? label(m.key) : `${label(m.key)}: ${aud(m.expenses)}`} /><small>{label(m.key).slice(0, 1)}</small></div>
               ))}
             </div>
-            <dl className="fw-totals"><div><dt>Total expenses</dt><dd className="mh-amount">{aud(total)}</dd></div><div><dt>Average per month</dt><dd className="mh-amount">{aud(avg)}</dd></div></dl>
+            <dl className="fw-totals"><div><dt>Total expenses</dt><dd className="mh-amount">{aud(total)}</dd></div><div><dt>Average per full month</dt><dd className="mh-amount">{aud(avg)}</dd></div></dl>
           </>
         )}
       </section>
@@ -342,7 +342,7 @@ const DEBT_LABEL: Record<string, string> = { mortgage: "Mortgage", loans: "Loan"
 function Liabilities({ setup, onNext }: { setup: Setup; onNext: () => void }) {
   return (
     <>
-      <Title lead="What you owe today shapes your future cash flow. Review and update your debts any time from Invest → Debts.">Review your liabilities</Title>
+      <Title lead="What you owe today shapes your future cash flow. Review and update your debts any time from Accounts.">Review your liabilities</Title>
       {setup.liabilities.length ? (
         <ul className="fw-debts">
           {setup.liabilities.map((d, k) => (
@@ -350,7 +350,7 @@ function Liabilities({ setup, onNext }: { setup: Setup; onNext: () => void }) {
           ))}
         </ul>
       ) : (
-        <div className="fw-note"><Info aria-hidden /><span><strong>No liabilities found.</strong> We couldn’t find any debts linked to your account. Continue if you don’t have any, or add them from Invest → Debts.</span></div>
+        <div className="fw-note"><Info aria-hidden /><span><strong>No liabilities found.</strong> We couldn’t find any debts linked to your account. Continue if you don’t have any, or add them from Accounts.</span></div>
       )}
       <div className="fw-actions">
         <Link to="/app" search={{ tab: "accounts" }} className="mh-btn-outline"><Plus aria-hidden /> Manage debts</Link>

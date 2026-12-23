@@ -154,8 +154,8 @@ test('events: windfall adds, home purchase adds property and a mortgage, disable
   assert.equal(y.assets.property, 800000);
   assert.ok(y.liabilities.mortgage > 600000 && y.liabilities.mortgage < 720000);
   assert.ok(home.milestones.some((m) => m.key === 'event:h' && m.year === 2028 && m.label === 'Buy a home'));
-  assert.equal(home.warnings.length, 2, 'LMI and stamp duty warnings');
-  const paid = engine.project(base({ events: [{ id: 'h', type: 'buy_home', year: 2028, price: 800000, paymentType: 'loan', depositPct: 25, purchaseCosts: 30000 }] }), opts);
+  assert.equal(home.warnings.length, 3, 'LMI, stamp duty and not enough money warnings');
+  const paid = engine.project(base({ events: [{ id: 'h', type: 'buy_home', year: 2028, price: 800000, paymentType: 'loan', depositPct: 25, purchaseCosts: 30000 }], balances: { cash: 300000 } }), opts);
   assert.equal(paid.warnings.length, 0);
 });
 
@@ -399,4 +399,110 @@ test('the forecast table splits retired super into pension and accumulation, in 
   const f = 1 + ctx.forecast.assumptions.inflation;
   assert.ok(Math.abs(future.superRetirementPhase - real.superRetirementPhase * f) <= 1,
     `future ${future.superRetirementPhase} vs real ${real.superRetirementPhase}`);
+});
+
+// ─── Faults found in the 23 December 2026 end-to-end test ────────────────────
+
+const PLAIN = { monteCarlo: false, suggestions: false };
+const DEBTS = [
+  { key: 'car', label: 'Car loan', kind: 'loans', balance: 20000, rate: 0.12 },
+  { key: 'card', label: 'Card', kind: 'creditCards', balance: 5000, rate: 0.2 },
+];
+const withDebts = (o = {}) => base({ balances: { cash: 60000, investments: 0, super: 50000, loans: 20000, creditCards: 5000 }, debts: DEBTS, ...o });
+
+test('repayments leave expenses once a debt is cleared', () => {
+  const debts = [{ key: 'car', label: 'Car loan', kind: 'loans', balance: 12000, rate: 0.12, minMonthly: 600 }];
+  const p = engine.project(base({ balances: { cash: 60000, loans: 12000 }, debts }), PLAIN);
+  const infl = 1 + ctx.forecast.assumptions.inflation;
+  // $3,200 a month holds the $600 repayment: living costs are $31,200 a year.
+  assert.equal(p.rows[1].cashflow.expenses, Math.round(31200 + 7200 / infl));
+  // 12,000 at 1% a month and $600 a month is cleared during month 23.
+  assert.ok(p.rows[1].liabilities.loans > 0);
+  assert.equal(p.rows[2].liabilities.loans, 0);
+  assert.equal(p.rows[3].cashflow.expenses, 31200);
+});
+
+test('paying debts down faster than the money would earn leaves the member better off', () => {
+  const plan = { id: 'd', type: 'pay_down_debt', year: 2026, extraMonthly: 500, strategy: 'avalanche', include: ['car', 'card'] };
+  const plain = engine.project(withDebts(), PLAIN);
+  const faster = engine.project(withDebts({ events: [plan] }), PLAIN);
+  assert.ok(faster.eventDetails.d.interestSaved > 0);
+  assert.ok(faster.future.netWorth > plain.future.netWorth, `${faster.future.netWorth} > ${plain.future.netWorth}`);
+  // Once both runs are debt free, living costs match.
+  assert.equal(faster.rows[8].cashflow.expenses, plain.rows[8].cashflow.expenses);
+});
+
+test('the rate on a debt changes the forecast without a Pay down debt event', () => {
+  const at = (rate) => engine.project(withDebts({ debts: DEBTS.map((d) => ({ ...d, rate })) }), PLAIN).future.netWorth;
+  const worth = [0.02, 0.06, 0.12, 0.25, 0.4].map(at);
+  worth.slice(1).forEach((w, i) => assert.ok(w < worth[i], `a higher rate leaves less: ${worth}`));
+  // No records behind a balance: the assumed rate and term still clear it.
+  assert.equal(engine.project(base(), PLAIN).rows[ctx.forecast.assumptions.otherDebtYears].liabilities.loans, 0);
+});
+
+test('repayments never lift expenses above what was entered, and are paid on top of a retirement lifestyle', () => {
+  const small = engine.project(base({ balances: { cash: 500000, mortgage: 900000 }, settings: { ...base().settings, monthlyExpenses: 2000 } }), PLAIN);
+  assert.ok(small.rows[1].cashflow.expenses <= 24000);
+  const near = { ...base().settings, retirementAge: 60, lifestyle: 'custom', retirementSpendMonthly: 4000, monthlyExpenses: 5000 };
+  const debts = [{ key: 'm', label: 'Mortgage', kind: 'mortgage', balance: 200000, rate: 0.06, minMonthly: 2000 }];
+  const p = engine.project(base({ age: 58, balances: { cash: 100000, super: 900000, mortgage: 200000 }, debts, settings: near }), PLAIN);
+  const row = p.rows.find((r) => r.age === 61);
+  assert.equal(row.cashflow.expenses, Math.round(48000 + 24000 / (1 + ctx.forecast.assumptions.inflation) ** 3));
+  assert.equal(p.rows.at(-1).cashflow.expenses, 48000);
+});
+
+test('selling the existing home with its loan ends the mortgage repayments', () => {
+  const debts = [{ key: 'm', label: 'Mortgage', kind: 'mortgage', balance: 300000, rate: 0.06, minMonthly: 2000 }];
+  const p = engine.project(base({ balances: { cash: 50000, property: 700000, mortgage: 300000 }, debts, settings: { ...base().settings, monthlyExpenses: 4000 },
+    events: [{ id: 's', type: 'sell_home', year: 2030, property: 'existing', payOffLoan: true }] }), PLAIN);
+  const y = (year) => p.rows.find((r) => r.year === year);
+  assert.ok(y(2029).cashflow.expenses > 40000);
+  assert.equal(y(2030).cashflow.expenses, 24000);
+  assert.equal(y(2030).liabilities.mortgage, 0);
+});
+
+test('selling a home bought in the forecast brings rent back and ends its costs', () => {
+  const buy = { id: 'h', type: 'buy_home', year: 2028, price: 600000, paymentType: 'cash', region: 'NSW', payingRent: true, currentRent: 2600, councilRates: 2000, homeInsurance: 3000 };
+  const sell = { id: 's', type: 'sell_home', year: 2035, property: 'h' };
+  const p = engine.project(base({ balances: { cash: 900000 }, settings: { ...base().settings, monthlyExpenses: 5200 }, events: [buy, sell] }), PLAIN);
+  const spend = (year) => p.rows.find((r) => r.year === year).cashflow.expenses;
+  assert.equal(spend(2027), 62400);
+  assert.equal(spend(2030), 62400 - 31200 + 5000);
+  assert.equal(spend(2035), 62400);
+  assert.equal(spend(2040), 62400);
+});
+
+test('an unaffordable purchase is flagged, and later surpluses repay the shortfall first', () => {
+  const p = engine.project(base({ balances: { cash: 100000 }, events: [{ id: 'h', type: 'buy_home', title: 'First home', year: 2028, price: 600000, paymentType: 'cash', region: 'NSW' }] }), PLAIN);
+  const at = (year) => p.rows.find((r) => r.year === year);
+  assert.ok(at(2028).assets.cash < 0);
+  assert.equal(p.eventDetails.h.shortfall, -at(2028).assets.cash);
+  assert.ok(p.eventDetails.h.upfront > 0, 'the form figures are still there');
+  assert.ok(p.warnings.some((w) => w.startsWith('First home in 2028 costs about $')));
+  assert.ok(at(2030).assets.cash > at(2028).assets.cash);
+  for (const r of p.rows) assert.ok(r.assets.cash >= 0 || r.assets.investments === 0, `no investments while cash is negative (${r.year})`);
+});
+
+test('employee shares sold this year count, like every event this year', () => {
+  const e = { id: 'q', type: 'equity', grants: [{ type: 'rsu', number: 1000, grantDate: '2020-01-01', vesting: 'all' }], saleDate: '2026-12-15', sharesToSell: 500, salePrice: 10 };
+  const plain = engine.project(base(), PLAIN);
+  const p = engine.project(base({ events: [e] }), PLAIN);
+  assert.ok(p.rows[1].cashflow.income > plain.rows[1].cashflow.income + 2500);
+});
+
+test('a sale with nothing to sell says so', () => {
+  const p = engine.project(base({ events: [{ id: 's', type: 'sell_home', title: 'Sell a property', year: 2030 }] }), PLAIN);
+  assert.equal(p.eventDetails.s.notSold, true);
+  assert.ok(p.warnings.some((w) => w.startsWith('Sell a property in 2030 has no effect')));
+});
+
+test('future dollars: the summary and the what-if impacts use them too', () => {
+  const { engineSummary, summaryFacts } = require('../lib/forecast-summary');
+  const today = engine.project(base(), { monteCarlo: false });
+  const future = engine.project(base({ settings: { ...base().settings, realDollars: false } }), { monteCarlo: false });
+  assert.match(engineSummary(today), /at age 92 in today's dollars/);
+  assert.match(engineSummary(future), /at age 92 in future dollars/);
+  assert.match(summaryFacts(future)[1], /\(future dollars\)/);
+  const f = (1 + ctx.forecast.assumptions.inflation) ** 60;
+  future.suggestions.forEach((s, i) => assert.equal(s.impact, Math.round(today.suggestions[i].impact * f)));
 });

@@ -5,6 +5,7 @@ import { useId, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowLeft, ChevronDown, Info, X } from "lucide-react";
+import { useTypedNumber } from "@/lib/useTypedNumber";
 
 export function FcDialog({ open, onOpenChange, label, onBack, children, footer, size = "md", describedBy }: {
   open: boolean; onOpenChange: (open: boolean) => void; label: string; onBack?: () => void;
@@ -82,18 +83,32 @@ export function TextField({ value, onChange, maxLength = 60, ...rest }: FieldPro
   );
 }
 
-/** Numbers typed as text so a field can be blank; prefix $ or suffix %, "a year" etc. */
-export function NumberField({ value, onChange, prefix, suffix, money, decimals = false, ...rest }: FieldProps & {
-  value: number | string | null | undefined; onChange: (v: string) => void; prefix?: string; suffix?: string; money?: boolean; decimals?: boolean;
+/**
+ * Numbers typed as text so a field can be blank; prefix $ or suffix %, "a year"
+ * etc. Money takes cents, `decimals` allows finer amounts (rates, share prices)
+ * and anything else is a whole number.
+ */
+export function NumberField({ value, onChange, prefix, suffix, money, decimals = false, negative, ...rest }: FieldProps & {
+  value: number | string | null | undefined; onChange: (v: string) => void; prefix?: string; suffix?: string; money?: boolean; decimals?: boolean; negative?: boolean;
 }) {
   const id = useId();
-  const shown = value == null ? "" : money && value !== "" && Number.isFinite(Number(value)) ? Number(value).toLocaleString("en-AU", { maximumFractionDigits: 2 }) : String(value);
+  const field = useTypedNumber({ value, onChange, group: money, decimals: decimals ? 4 : money ? 2 : 0, negative });
   return (
     <Shell id={id} {...rest} trailing={suffix ? <span className="fc-fl-unit">{suffix}</span> : undefined}>
       {prefix && <span className="fc-fl-unit">{prefix}</span>}
-      <input id={id} inputMode="decimal" value={shown} disabled={rest.disabled} className={money ? "mh-amount" : undefined}
-        aria-invalid={!!rest.error} aria-describedby={rest.error || rest.hint ? `${id}-note` : undefined}
-        onChange={(e) => onChange(e.target.value.replace(decimals ? /[^\d.]/g : /[^\d]/g, ""))} />
+      <input id={id} {...field} disabled={rest.disabled} className={money ? "mh-amount" : undefined}
+        aria-invalid={!!rest.error} aria-describedby={rest.error || rest.hint ? `${id}-note` : undefined} />
+    </Shell>
+  );
+}
+
+/** Four digits kept as text, because NT postcodes start with 0. */
+export function PostcodeField({ value, onChange, ...rest }: FieldProps & { value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <Shell id={id} {...rest}>
+      <input id={id} inputMode="numeric" value={value} maxLength={4} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))}
+        aria-invalid={!!rest.error} aria-describedby={rest.error || rest.hint ? `${id}-note` : undefined} />
     </Shell>
   );
 }

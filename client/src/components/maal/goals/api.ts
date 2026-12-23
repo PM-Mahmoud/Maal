@@ -7,8 +7,9 @@
 // maths (status, plan, milestones) is shared/goals.mjs (tested).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSettingsProfile } from "@/components/maal/settings/api";
-import { averageMonthlyIncome, firstDataKey, savingsTarget } from "../../../../../shared/spending-breakdown.mjs";
-import { monthlyCashFlow, shiftMonth } from "../../../../../shared/spending-overview.mjs";
+import { averageMonthlyIncome, savingsTarget } from "../../../../../shared/spending-breakdown.mjs";
+import { averageFullMonths } from "../../../../../shared/goals.mjs";
+import { monthlyCashFlow, shiftMonth, txnDay } from "../../../../../shared/spending-overview.mjs";
 import { useBreakdownData } from "../spending/breakdown/useBreakdownData";
 
 export type Owner = "me" | "partner" | "shared";
@@ -33,6 +34,8 @@ export type Goal = {
   reached: boolean;
   reached_at: string | null;
   progress_pct: number;
+  /** The account this goal follows has been removed. */
+  source_missing?: boolean;
   created_at: string;
 };
 
@@ -85,8 +88,9 @@ export async function updateGoal(id: string, input: GoalInput): Promise<Goal> {
   return { ...g, id: String(g.id) };
 }
 
-export async function deleteGoal(id: string): Promise<void> {
-  await read(await fetch(`/api/v1/goals/${encodeURIComponent(id)}`, send("DELETE")), "We couldn’t delete that goal.");
+/** `keepalive` lets the request finish while the page is closing. */
+export async function deleteGoal(id: string, { keepalive = false } = {}): Promise<void> {
+  await read(await fetch(`/api/v1/goals/${encodeURIComponent(id)}`, { ...send("DELETE"), keepalive }), "We couldn’t delete that goal.");
   changed();
 }
 
@@ -132,10 +136,9 @@ export function useGoalsData() {
     const income = averageMonthlyIncome(spending.transactions, today, 3);
     const amount = overall ? Number(overall.monthly_amount) : 0;
     const prev = shiftMonth(today.getFullYear(), today.getMonth(), 1);
-    const from = firstDataKey(spending.transactions);
-    const rows = monthlyCashFlow(spending.transactions, prev.year, prev.month, 3, spending.settings?.excluded_groups)
-      .filter((r) => from && r.key >= from);
-    const expenses = rows.length ? Math.round(rows.reduce((a, r) => a + r.expenses, 0) / rows.length) : 0;
+    const rows = monthlyCashFlow(spending.transactions, prev.year, prev.month, 3, spending.settings?.excluded_groups);
+    const firstDay = spending.transactions.reduce<string | null>((min, t) => { const d = txnDay(t); return d && (!min || d < min) ? d : min; }, null);
+    const expenses = averageFullMonths(rows, firstDay);
     return {
       set: !!overall,
       savings: overall ? savingsTarget(income, amount).savings : 0,

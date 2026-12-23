@@ -7,7 +7,7 @@ import { ChevronRight, Palmtree } from "lucide-react";
 import type { EventType, ForecastEvent, ForecastSettings, Setup } from "./api";
 import { EVENT_LABELS, LIFESTYLE_NAMES, eventDetail } from "./format";
 import { blankEvent, cleanEvent, EmployeeShares, equityStepErrors, EVENT_ICONS, EVENT_ORDER, EventIntro, FORMS, useErrors, useEventPreview } from "./EventForms";
-import { CustomiseEdit, CustomiseList, customTitle, RetirementEdit, type CustomKey } from "./CustomiseData";
+import { customError, CustomiseEdit, CustomiseList, customTitle, RetirementEdit, retirementError, type CustomKey } from "./CustomiseData";
 import { DialogHead, Switch } from "./ui";
 
 type View =
@@ -115,11 +115,11 @@ export function EventsModal({ open, onOpenChange, settings, events, newIds, setu
           {view.kind === "retirement" && (
             <>
               <div className="fc-dbody" ref={bodyRef}>
-                <RetirementEdit draft={local} setDraft={setLocal} setup={setup} onSuper={() => setView({ kind: "custom", key: "super", back: "retirement" })} />
+                <RetirementEdit draft={local} saved={settings} setDraft={setLocal} setup={setup} onSuper={() => setView({ kind: "custom", key: "super", back: "retirement" })} />
               </div>
               <div className="fc-dfoot">
                 <button type="button" className="fc-btn fc-btn--secondary" disabled={!dirty} onClick={() => setLocal(settings)}>Discard changes</button>
-                <button type="button" className="fc-btn" disabled={!dirty || local.retirementAge < 40 || local.retirementAge > 85} onClick={saveLocal}>Save</button>
+                <button type="button" className="fc-btn" disabled={!dirty || !!retirementError(local, settings, setup.asOf)} onClick={saveLocal}>Save</button>
               </div>
             </>
           )}
@@ -132,7 +132,7 @@ export function EventsModal({ open, onOpenChange, settings, events, newIds, setu
               {view.key !== "liabilities" && (
                 <div className="fc-dfoot">
                   <button type="button" className="fc-btn fc-btn--secondary" disabled={!dirty} onClick={() => setLocal(settings)}>Discard changes</button>
-                  <button type="button" className="fc-btn" disabled={view.back !== "retirement" && !dirty} onClick={() => (view.back === "retirement" ? setView({ kind: "retirement" }) : saveLocal())}>
+                  <button type="button" className="fc-btn" disabled={(view.back !== "retirement" && !dirty) || !!customError(view.key, local)} onClick={() => (view.back === "retirement" ? setView({ kind: "retirement" }) : saveLocal())}>
                     {view.back === "retirement" ? "Done" : "Save"}
                   </button>
                 </div>
@@ -160,6 +160,7 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, bodyRef,
   const ctx = { e, set, err: (k: string) => (touched ? errors[k] : undefined), thisYear, setup, settings, events, detail };
   const noDebts = e.type === "pay_down_debt" && !setup.liabilities.some((l) => l.balance > 0);
   const equity = e.type === "equity";
+  const nothingToSell = e.type === "sell_home" && !!detail?.notSold;
   const Form = equity ? null : FORMS[e.type as Exclude<EventType, "equity">];
 
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [step, bodyRef]);
@@ -185,7 +186,7 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, bodyRef,
         ) : !isNew ? (
           <button type="button" className="fc-btn fc-btn--danger" onClick={onDelete}>Delete event</button>
         ) : <span />}
-        <button type="submit" className="fc-btn" disabled={noDebts}>{equity && step < 3 ? "Continue" : isNew ? "Save event" : "Save"}</button>
+        <button type="submit" className="fc-btn" disabled={noDebts || nothingToSell}>{equity && step < 3 ? "Continue" : isNew ? "Save event" : "Save"}</button>
       </div>
     </form>
   );
