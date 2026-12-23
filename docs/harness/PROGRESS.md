@@ -31,6 +31,7 @@ this file is the short view agents read before they start.
 - Financial health decluttered: every score part lists the figures behind it and each one opens to edit. PR awaiting Mahmoud
 - HECS-HELP typed in Financial health now counts in net worth on Home, the daily history, the shared summary and Forecast, once (`shared/debt-kind.mjs`). PR awaiting Mahmoud
 - HEL-359: HECS-HELP repayments count in the score's debt part, and the free score asks about HECS-HELP. PR awaiting Mahmoud, after HEL-358
+- Website faults found while matching the iPhone app: Vault file names, signed-will dates, goals and split purchases, forecast dependants, chart dates, unit prices, super names, currencies, watch limit. PR awaiting Mahmoud
 
 ## Blocked
 

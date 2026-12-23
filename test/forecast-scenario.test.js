@@ -32,6 +32,17 @@ test('validateSettings keeps known fields, applies defaults and reports errors',
   assert.ok(s.validateSettings({ retirementAge: 80, lifeExpectancy: 75 }, { asOf: AS_OF }).errors.retirementAge);
 });
 
+test('validateSettings keeps the number of dependants when dates of birth are missing', () => {
+  const count = (x) => s.validateSettings(x, { asOf: AS_OF }).settings.dependants;
+  assert.equal(count({ dependants: 2, dependantsDob: [] }), 2);
+  assert.equal(count({ dependants: 2 }), 2);
+  assert.equal(count({ dependants: 3, dependantsDob: ['2018-01-01'] }), 3);
+  assert.equal(count({ dependantsDob: ['2018-01-01', '2020-01-01'] }), 2);
+  assert.equal(count({ dependants: 0, dependantsDob: [] }), 0);
+  const blank = s.validateSettings({ dependants: 2, dependantsDob: ['', '2018-01-01'] }, { asOf: AS_OF });
+  assert.deepEqual([blank.settings.dependants, blank.settings.dependantsDob, blank.errors], [2, ['2018-01-01'], {}]);
+});
+
 test('validateEvents normalises fields per type and rejects bad input', () => {
   const { events, errors } = s.validateEvents([
     { id: 'home-1', type: 'buy_home', year: 2028, price: '750000', depositPct: 10, loanTermYears: 30, interestRate: 6.2, paymentType: 'loan', region: 'VIC', payingRent: true, currentRent: 2200 },

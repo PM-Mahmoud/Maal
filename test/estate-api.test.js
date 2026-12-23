@@ -94,6 +94,27 @@ test('mark as signed rejects future dates', async () => {
   assert.equal(r.body.will.nextReview, '2027-12-10');
 });
 
+test('mark as signed accepts today in the Sydney morning, when UTC is still yesterday', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T22:00:00Z') }); // 9 am, 23 Dec
+  let r = res();
+  await api.signedHandler(req({ signedOn: '2026-12-23' }), r);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal(r.body.will.signedOn, '2026-12-23');
+  r = res();
+  await api.signedHandler(req({ signedOn: '2026-12-24' }), r);
+  assert.equal(r.code, 400);
+});
+
+test('a signed upload is dated the day it is in Australia', () => {
+  const morning = new Date('2026-12-22T22:00:00Z'); // 9 am 23 Dec in Sydney, 6 am in Perth
+  assert.equal(api.uploadDate(undefined, morning), '2026-12-23');
+  assert.equal(api.uploadDate('2026-12-23', morning), '2026-12-23');
+  const late = new Date('2026-12-23T14:30:00Z'); // 1:30 am 24 Dec in Sydney, 10:30 pm 23 Dec in Perth
+  assert.equal(api.uploadDate('2026-12-23', late), '2026-12-23', 'Perth keeps its own evening');
+  assert.equal(api.uploadDate(undefined, late), '2026-12-24');
+  for (const bad of ['2026-12-25', '2026-12-01', 'soon', ['2026-12-23']]) assert.equal(api.uploadDate(bad, late), '2026-12-24');
+});
+
 test('documents: unknown keys 404, known keys stream a PDF', async () => {
   let r = res();
   await api.documentHandler(req({}, { params: { key: 'secret' } }), r);
@@ -101,7 +122,7 @@ test('documents: unknown keys 404, known keys stream a PDF', async () => {
   r = res();
   await api.documentHandler(req({}, { params: { key: 'will.pdf' }, query: { download: '1' } }), r);
   assert.equal(r.headers['Content-Type'], 'application/pdf');
-  assert.match(r.headers['Content-Disposition'], /^attachment; filename="Will - Alex Morgan\.pdf"$/);
+  assert.match(r.headers['Content-Disposition'], /^attachment; filename="Will - Alex Morgan\.pdf"; filename\*=UTF-8''Will%20-%20Alex%20Morgan\.pdf$/);
   assert.equal(Buffer.from(r.body).subarray(0, 5).toString(), '%PDF-');
 });
 
