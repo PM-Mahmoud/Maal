@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, Check, CircleCheck, CircleHelp, Copy, CreditCard, Eye, Gauge, Gift, Landmark, MessageCircle, Share, ShieldCheck, Sprout, Unlink, Wallet,
 } from "lucide-react";
@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ConnectAccountsFlow } from "@/components/maal/connect/ConnectAccountsFlow";
 import { DetailsStep } from "@/components/maal/welcome/DetailsStep";
+import { inOrder } from "@/components/maal/welcome/inOrder";
 import { useCopyLink } from "@/components/maal/onboarding/useCopyLink";
 import { FALLBACK_OFFER, snoozeJoinOffer } from "@/components/maal/checkout/offer";
 import { getReferrals, type ReferralSummary } from "@/lib/referrals.functions";
@@ -62,17 +63,18 @@ const SAFETY = [
 ];
 
 /** False when the answer didn't save, so the step can say so. */
-async function saveProfile(patch: Record<string, unknown>): Promise<boolean> {
+const saveProfile = (patch: Record<string, unknown>): Promise<boolean> => inOrder(async () => {
   try {
     const r = await fetch("/api/v1/profile", {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
+      signal: AbortSignal.timeout(15000),
     });
     return r.ok;
   } catch { return false; }
-}
+});
 
 function Welcome() {
   const [step, setStep] = useState<Step>("goals");
@@ -109,6 +111,15 @@ function Welcome() {
     } catch { /* storage off */ }
   }, []);
 
+  // Each new step is announced, and the keyboard starts from its heading.
+  const current = useRef(step);
+  useEffect(() => {
+    if (current.current === step) return;
+    current.current = step;
+    const heading = document.querySelector<HTMLElement>(".wc-h1");
+    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+  }, [step]);
+
   const index = ORDER.indexOf(step);
   const go = (s: Step) => { setStep(s); setAdding(false); setSaveFailed(false); window.scrollTo(0, 0); };
   const next = () => { const n = ORDER[index + 1]; if (n) go(n); };
@@ -118,10 +129,11 @@ function Welcome() {
     setSaving(true);
     const ok = await saveProfile(patch);
     setSaving(false);
+    if (current.current !== step) return; // they skipped or went back while it saved
     if (ok) then(); else setSaveFailed(true);
   };
   const finish = () => saveThen({ heard_from: heard, welcome_completed: true }, () => go("refer"));
-  const skipHeard = async () => { await saveProfile({ welcome_completed: true }); go("refer"); };
+  const skipHeard = () => { void saveProfile({ welcome_completed: true }); go("refer"); };
   // Leaving for Home: don't greet a brand-new member with the Join pop-up.
   const allSet = () => { snoozeJoinOffer(); go("done"); };
   const showSkip = step !== "heard" && step !== "done";
@@ -210,7 +222,7 @@ function Welcome() {
               </div>
               {saveError}
               <button type="button" className="hs-btn hs-btn-primary hs-btn-block" disabled={!heard || saving} onClick={finish}>Next</button>
-              <button type="button" className="wc-skip" disabled={saving} onClick={skipHeard}>Skip this question</button>
+              <button type="button" className="wc-skip" onClick={skipHeard}>Skip this question</button>
             </>
           )}
 

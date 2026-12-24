@@ -16,6 +16,7 @@
 .wc-progress span.on { background: var(--hs-accent); }
 .wc-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-ink-3); }
 .hm-site .wc-h1 { font: 400 44px/50px var(--hs-serif); letter-spacing: -0.02em; color: var(--hs-ink); }
+.wc-h1:focus { outline: none; }
 .hm-site .wc-h1-sm { font-size: 40px; line-height: 50px; }
 .wc-sub { font: 400 17px/26px var(--hs-sans); color: var(--hs-ink-2); }
 

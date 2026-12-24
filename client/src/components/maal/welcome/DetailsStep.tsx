@@ -2,9 +2,10 @@
 // questions, checks and storage as the Financial profile in Financial health,
 // so nothing answered here is asked again there. Which ones: WELCOME_STEPS in
 // shared/profile-fields.mjs.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getFinancialProfile, type FinancialProfile } from "@/components/maal/settings/api";
 import { DetailFields, useSectionForm } from "@/components/maal/health/details/fields";
+import { inOrder } from "./inOrder";
 import { askedFields, WELCOME_STEPS } from "../../../../../shared/profile-fields.mjs";
 
 export type DetailsStepKey = keyof typeof WELCOME_STEPS;
@@ -21,7 +22,7 @@ export function DetailsStep({ step, onNext }: { step: DetailsStepKey; onNext: ()
   useEffect(() => {
     let live = true;
     setFailed(false);
-    getFinancialProfile().then((d) => { if (live) setFp(d); }).catch(() => { if (live) setFailed(true); });
+    inOrder(getFinancialProfile).then((d) => { if (live) setFp(d); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [tries]);
 
@@ -41,6 +42,9 @@ export function DetailsStep({ step, onNext }: { step: DetailsStepKey; onNext: ()
 
 function Questions({ fp, step, onNext }: { fp: FinancialProfile; step: DetailsStepKey; onNext: () => void }) {
   const [saving, setSaving] = useState(false);
+  // Skip or Back during a slow save: it still saves, but no longer moves the page.
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   // The list is fixed while this screen is mounted, so the hooks keep their order.
   const parts = WELCOME_STEPS[step].map(({ section, ask }) => {
     const form = useSectionForm(fp, section); // eslint-disable-line react-hooks/rules-of-hooks
@@ -48,16 +52,15 @@ function Questions({ fp, step, onNext }: { fp: FinancialProfile; step: DetailsSt
   });
   const formError = parts.map((p) => p.form.errors.form).find(Boolean);
 
-  // One request at a time: each save reads the profile and writes it back.
   async function submit() {
     if (saving) return;
     setSaving(true);
     let ok = true;
     for (const p of parts) {
-      if (p.form.dirty && !(await p.form.save(p.fields))) ok = false;
+      if (p.form.dirty && !(await inOrder(() => p.form.save(p.fields)))) ok = false;
     }
     setSaving(false);
-    if (ok) onNext();
+    if (ok && here.current) onNext();
   }
 
   return (
