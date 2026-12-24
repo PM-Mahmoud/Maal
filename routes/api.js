@@ -2342,6 +2342,14 @@ const GOAL_POST_FIELDS = new Set([
   'source_ref', 'owner', 'monthly_amount', 'show_in_forecast', 'archived', 'reached',
 ]);
 
+/** YYYY-MM-DD that exists in the calendar (31 February doesn't). */
+function isRealDate(v) {
+  const s = String(v);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
 // Field checks shared by POST and PATCH. Returns an error message or null.
 // An account source must be one of the member's own accounts.
 async function goalInputError(userId, body) {
@@ -2352,7 +2360,9 @@ async function goalInputError(userId, body) {
     const n = Number(b[k]);
     if (!Number.isFinite(n) || n < 0 || n > 1e10) return 'Enter an amount of $0 or more.';
   }
-  if (b.target_date && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.target_date))) return 'Enter a valid date.';
+  if (b.target_date && !isRealDate(b.target_date)) return 'Enter a valid date.';
+  // A pay-off goal may leave the target out (the whole debt); a $0 target is never one.
+  if (b.target_amount !== undefined && b.target_amount !== null && b.target_kind !== 'percent' && !(Number(b.target_amount) > 0)) return 'Enter a target amount.';
   if (b.source_type === 'account') {
     const goalsDb = require('../db/goals');
     if (!goalsDb.ACCOUNT_REF.test(String(b.source_ref || ''))) return 'Choose an account.';

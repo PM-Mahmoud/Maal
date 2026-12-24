@@ -12,7 +12,7 @@ const { pool } = require('./auth');
 const assetsDb = require('./assets');
 const { getProfileByUserId } = require('./profiles');
 const { snapshotValuesFromProfile } = require('./snapshots');
-const { deriveGoalProgress, defaultSourceForCategory } = require('../lib/goal-progress');
+const { deriveGoalProgress, defaultSourceForCategory, isSourceMissing } = require('../lib/goal-progress');
 
 const SOURCE_TYPES = new Set(['manual', 'net_worth', 'cash', 'super', 'investments', 'debts', 'account', 'category']);
 const TARGET_KINDS = new Set(['amount', 'percent']);
@@ -81,9 +81,9 @@ async function getLiveFinancials(userId, { categories = [], accounts = null } = 
   const assetSummary = await assetsDb.getAssetSummary(userId);
   const effective = assetsDb.mergeAssetSummaryIntoProfile(profile, assetSummary);
   const v = snapshotValuesFromProfile(effective);
-  const accountRows = accounts || await listGoalAccounts(userId).catch(() => []);
-  const byKey = {};
-  for (const a of accountRows) byKey[a.key] = a.balance;
+  // null = the accounts couldn't load, so no goal is told its account is gone.
+  const accountRows = accounts || await listGoalAccounts(userId).catch(() => null);
+  const byKey = accountRows && Object.fromEntries(accountRows.map((a) => [a.key, a.balance]));
   return {
     netWorth: v.netWorth,
     cash: v.cashBalance,
@@ -189,6 +189,8 @@ function withProgress(row, financials) {
     reached: derived.reached || Boolean(row.reached_at),
     archived: Boolean(row.archived_at),
     auto_tracked: autoTracked,
+    // The account this goal follows has been removed.
+    source_missing: isSourceMissing(row, financials),
     // Legacy aliases for older readers (target/current/type).
     target: derived.target_amount,
     current: derived.current_amount,

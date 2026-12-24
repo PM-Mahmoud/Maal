@@ -109,6 +109,8 @@ export type EventDetail = {
   // pay_down_debt
   strategy?: "avalanche" | "snowball"; debts?: PaydownDebt[]; debtFreeYear?: number | null; minimumsDebtFreeYear?: number | null;
   interestSaved?: number; sameOrderBothStrategies?: boolean;
+  // buy_home the money can't cover; sell_home with nothing to sell
+  shortfall?: number; notSold?: boolean;
   // equity
   sold?: number; vested?: number; exerciseCost?: number; gain?: number;
 };

@@ -8,6 +8,7 @@ import * as Popover from "@radix-ui/react-popover";
 import {
   Archive, ArrowUpRight, ChartLine, CircleCheck, CircleDollarSign, Info, MoreHorizontal, Pencil, RotateCcw, Trash2, X,
 } from "lucide-react";
+import { useTypedNumber } from "@/lib/useTypedNumber";
 
 export function GlDialog({ open, onOpenChange, eyebrow, title, sub, steps, step, children, footer, size = "md" }: {
   open: boolean; onOpenChange: (v: boolean) => void; eyebrow?: string; title: string; sub?: ReactNode;
@@ -55,15 +56,14 @@ export function Field({ label, hint, error, info, children, id }: {
   );
 }
 
-/** Whole-dollar input shown as "$25,200"; blank allowed. Blurred in privacy mode until focus. */
+/** Dollar input shown as "$25,200" or "$2,450.75"; blank allowed. Blurred in privacy mode until focus. */
 export function MoneyInput({ id, value, onChange, describedBy, placeholder = "$0", invalid }: {
   id: string; value: string; onChange: (v: string) => void; describedBy?: string; placeholder?: string; invalid?: boolean;
 }) {
-  const shown = value === "" ? "" : `$${Number(value).toLocaleString("en-AU")}`;
+  const field = useTypedNumber({ value, onChange, group: true, prefix: "$" });
   return (
-    <input id={id} className="gl-input mh-amount gl-money" inputMode="numeric" value={shown} placeholder={placeholder}
-      aria-describedby={describedBy} aria-invalid={invalid || undefined}
-      onChange={(e) => { const d = e.target.value.replace(/[^\d]/g, "").slice(0, 10); onChange(d === "" ? "" : String(Number(d))); }} />
+    <input id={id} className="gl-input mh-amount gl-money" {...field} placeholder={placeholder}
+      aria-describedby={describedBy} aria-invalid={invalid || undefined} />
   );
 }
 

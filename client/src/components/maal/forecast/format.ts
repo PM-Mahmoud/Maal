@@ -110,3 +110,13 @@ export function eventDetail(e: ForecastEvent): string {
 export function newEventId() {
   return `ev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
+
+/** Age in whole years on `asOf` (both YYYY-MM-DD), counting the birthday. */
+export function ageOn(dob: string | null, asOf: string) {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
+  const [by, bm, bd] = dob.split("-").map(Number);
+  const [y, m, d] = asOf.split("-").map(Number);
+  let a = y - by;
+  if (m < bm || (m === bm && d < bd)) a--;
+  return a;
+}

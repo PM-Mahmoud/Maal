@@ -16,7 +16,7 @@ import { briefKeys, getMarketBrief, getWeeklyRecap } from "../briefs/api";
 import { WeeklyRecapStory } from "../briefs/WeeklyRecapStory";
 import { MarketBriefStory } from "../briefs/MarketBriefStory";
 import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
-import { goalStatus } from "../../../../../shared/goals.mjs";
+import { goalStatus, isPastDue } from "../../../../../shared/goals.mjs";
 import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { dismissCard, useCardDismissed, usePrivacy } from "./prefs";
@@ -356,7 +356,8 @@ export function GoalsCard({ goals, error, order }: { goals: HomeGoal[] | null; e
                 <span className="hp-goal-name">
                   <span>{g.name}</span>
                   {pace.reached ? <span className="hp-behind"><CircleCheck aria-hidden />Reached</span>
-                    : pace.behind ? <span className="hp-behind"><Clock aria-hidden />Behind</span> : null}
+                    : pace.behind ? <span className="hp-behind"><Clock aria-hidden />{isPastDue(g) ? "Overdue" : "Behind"}</span>
+                    : status.key === "missing" ? <span className="hp-behind">Account removed</span> : null}
                 </span>
                 <span className="hp-bar hp-bar--6" aria-hidden><i style={{ width: `${pace.pct}%` }} /></span>
                 <span className="hp-small hp-muted">
