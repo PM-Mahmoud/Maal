@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, CircleCheck, EyeOff, Pencil } from "lucide-react";
+import { deleteOwnTransactions, updateOwnTransaction } from "@/lib/transactions.functions";
 import { audCents, signedCents } from "@/components/maal/home/format";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { iconForGroup } from "../overview/categoryIcons";
@@ -10,6 +11,7 @@ import {
   getCategoryGroups, getTransactionDetail, listTags, patchMeta, setCategory, setTags,
   type CategoryGroup, type Tag, type TxnDetail,
 } from "./api";
+import { OwnEntryEditor } from "./OwnEntryEditor";
 import { CategoryEditor, EditFlow, TextEditor, type EditableRow, type View as EditView } from "./EditFlow";
 import { CreateTagDialog, TagList } from "./pickers";
 import { ManageTagsDialog } from "./ManageTagsDialog";
@@ -18,7 +20,7 @@ import { ErrorNote, PanelHeader, Switch, TagChip, Toast, longDate, type ToastSta
 import "@/components/maal/home/home.css";
 import "./transaction-detail.css";
 
-type Panel = "detail" | "category" | "merchant" | "note" | "split" | "edit";
+type Panel = "detail" | "entry" | "category" | "merchant" | "note" | "split" | "edit";
 
 /** Shared Radix shell: scrim + right-hand drawer (full-screen sheet on phones). */
 function DrawerShell({ onClose, label, children }: { onClose: () => void; label: string; children: ReactNode }) {
@@ -85,6 +87,12 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
     finally { setBusy(false); }
   }
 
+  async function remove() {
+    setBusy(true); setError(null);
+    try { await deleteOwnTransactions([id]); onChanged?.(); onClose(); }
+    catch (e) { setError((e as Error).message); setBusy(false); }
+  }
+
   const merchant = txn ? (txn.merchant_name || txn.description || "Transaction") : "Transaction";
 
   if (!txn) {
@@ -115,12 +123,22 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
       <Toast toast={toast} onClose={() => setToast(null)} />
       {panel === "detail" && (
         <DetailPanel txn={txn} merchant={merchant} tags={tags} tagsError={tagsError} busy={busy} error={error}
-          onDismissError={() => setError(null)} onOpen={setPanel}
+          onDismissError={() => setError(null)} onOpen={setPanel} onDelete={() => void remove()}
           onToggleHidden={(v) => void write(() => patchMeta(txn.id, { hidden: v }), v ? "Hidden from your spending" : "Shown in your spending")}
           onToggleReviewed={() => void write(() => patchMeta(txn.id, { reviewed: !txn.reviewed }), txn.reviewed ? "Marked as unreviewed" : "Marked as reviewed")}
           onTagsChanged={(next) => { setTagList(next); void load(); onChanged?.(); }}
           onSaveTags={(ids) => write(() => setTags(txn.id, ids), "Tags saved")}
           onTagCreated={(t) => setTagList((l) => [...(l || []), t].sort((a, b) => a.name.localeCompare(b.name)))} />
+      )}
+      {panel === "entry" && (
+        <>
+          <PanelHeader title={merchant} onBack={back} backLabel="Back to transaction" />
+          <div className="td-body">
+            <ErrorNote message={error} onDismiss={() => setError(null)} />
+            <OwnEntryEditor amount={Number(txn.amount)} day={String(txn.post_date ?? "").slice(0, 10)} saving={busy}
+              onSave={(patch) => void write(() => updateOwnTransaction(txn.id, patch), "Transaction updated")} />
+          </div>
+        </>
       )}
       {panel === "category" && (
         <>
@@ -177,9 +195,9 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
   );
 }
 
-function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissError, onOpen, onToggleHidden, onToggleReviewed, onSaveTags, onTagCreated, onTagsChanged }: {
+function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissError, onOpen, onDelete, onToggleHidden, onToggleReviewed, onSaveTags, onTagCreated, onTagsChanged }: {
   txn: TxnDetail; merchant: string; tags: Tag[] | null; tagsError: string | null; busy: boolean; error: string | null;
-  onDismissError: () => void; onOpen: (p: Panel) => void; onToggleHidden: (v: boolean) => void; onToggleReviewed: () => void;
+  onDismissError: () => void; onOpen: (p: Panel) => void; onDelete: () => void; onToggleHidden: (v: boolean) => void; onToggleReviewed: () => void;
   onSaveTags: (ids: string[]) => Promise<boolean>; onTagCreated: (t: Tag) => void; onTagsChanged: (tags: Tag[]) => void;
 }) {
   const amount = Number(txn.amount) || 0;
@@ -188,6 +206,7 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
   const [sel, setSel] = useState<string[]>(txn.tags.map((t) => t.id));
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => { setSel(txn.tags.map((t) => t.id)); }, [txn.tags]);
   const split = txn.splits.length >= 2;
 
@@ -215,10 +234,17 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
         </div>
 
         <div className="td-card">
-          <div className="td-row td-row-static">
-            <span className="td-row-label">Date</span>
-            <span className="td-row-value">{longDate(txn.post_date) || "Unknown"}</span>
-          </div>
+          {txn.own_entry ? (
+            <button type="button" className="td-row" onClick={() => onOpen("entry")}>
+              <span className="td-row-label">Date and amount</span>
+              <span className="td-row-value">{longDate(txn.post_date) || "Unknown"}<ChevronRight className="td-chev" aria-hidden /></span>
+            </button>
+          ) : (
+            <div className="td-row td-row-static">
+              <span className="td-row-label">Date</span>
+              <span className="td-row-value">{longDate(txn.post_date) || "Unknown"}</span>
+            </div>
+          )}
           <button type="button" className="td-row" onClick={() => onOpen("merchant")}>
             <span className="td-row-label">Merchant</span>
             <span className="td-row-value">{merchant}<ChevronRight className="td-chev" aria-hidden /></span>
@@ -294,6 +320,25 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
             </button>
           </div>
         </div>
+
+        {txn.own_entry && (
+          <div className="td-card">
+            <div className="td-row td-row-static">
+              <span className="td-row-label td-row-stack">
+                {confirming ? "Delete this transaction?" : "Added by you"}
+                <span className="td-row-sub">{confirming ? "This can’t be undone." : "You can change or delete it."}</span>
+              </span>
+              {confirming ? (
+                <span className="td-actions">
+                  <button type="button" className="td-btn-sm" onClick={() => setConfirming(false)} disabled={busy}>Keep</button>
+                  <button type="button" className="td-btn-sm td-btn-ink" onClick={onDelete} disabled={busy}>{busy ? "Deleting…" : "Delete"}</button>
+                </span>
+              ) : (
+                <button type="button" className="td-btn-sm" onClick={() => setConfirming(true)}>Delete</button>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="td-source">
           {txn.manual_account_label ? (

@@ -1,8 +1,12 @@
-/** Home uses the same spending categories and budget rows as Breakdown. */
-import { budgetRows, categoryBreakdown, isoDay, txnDay } from './spending-overview.mjs';
+/**
+ * The Home budget card. Uses the same spending categories and budget rows as the
+ * Budget page and, like it, counts bills still due this month (`recurring`) when
+ * the member has "Include upcoming bills" on.
+ */
+import { budgetRows, categoryBreakdown, isoDay, txnDay, upcomingThisMonth } from './spending-overview.mjs';
 import { effectiveTransactions } from './transaction-splits.mjs';
 
-export function homeBudgetSummary({ transactions, budgets, total, excluded, today = new Date() }) {
+export function homeBudgetSummary({ transactions, budgets, total, excluded, recurring = [], includeUpcoming = false, today = new Date() }) {
   const budget = Number(total);
   if (!Number.isFinite(budget) || budget <= 0) return null;
 
@@ -19,5 +23,7 @@ export function homeBudgetSummary({ transactions, budgets, total, excluded, toda
     .sort((a, b) => b.over - a.over || a.group.localeCompare(b.group))
     .slice(0, 3);
 
-  return { budget, spent, overBudget };
+  const upcoming = includeUpcoming ? upcomingThisMonth(recurring, today) : 0;
+  const used = Math.round((spent + upcoming) * 100) / 100;
+  return { budget, spent, upcoming, used, overBudget };
 }

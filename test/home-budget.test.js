@@ -30,6 +30,8 @@ test('Home shows month-to-date spend and ranks the three largest category overru
   assert.deepEqual(homeBudgetSummary({ transactions, budgets, total: 200, excluded: ['Exclude this'], today }), {
     budget: 200,
     spent: 249,
+    upcoming: 0,
+    used: 249,
     overBudget: [
       { group: 'Housing', over: 50 },
       { group: 'Groceries', over: 30.75 },
@@ -42,6 +44,18 @@ test('Home distinguishes no configured budget from a configured budget with no s
   const { homeBudgetSummary } = await import('../shared/home-budget.mjs');
   assert.equal(homeBudgetSummary({ transactions: [], budgets: [], total: 0 }), null);
   assert.deepEqual(homeBudgetSummary({ transactions: [], budgets: [], total: 250 }), {
-    budget: 250, spent: 0, overBudget: [],
+    budget: 250, spent: 0, upcoming: 0, used: 0, overBudget: [],
   });
+});
+
+test('Home counts bills still due this month only when the member asks for them', async () => {
+  const { homeBudgetSummary } = await import('../shared/home-budget.mjs');
+  const input = {
+    transactions: [{ post_date: '2026-11-02', amount: -100, category_group: 'Shopping' }],
+    budgets: [{ category_group: null, monthly_amount: 250 }], total: 250, today: new Date(2026, 10, 18),
+    recurring: [{ kind: 'bill', merchant: 'Power', cadence: 'monthly', averageAmount: 180.5, nextEstimate: '2026-11-25' }],
+  };
+  const on = homeBudgetSummary({ ...input, includeUpcoming: true });
+  assert.deepEqual([on.spent, on.upcoming, on.used], [100, 180.5, 280.5]);
+  assert.equal(homeBudgetSummary(input).used, 100);
 });

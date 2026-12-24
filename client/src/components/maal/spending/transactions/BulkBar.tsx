@@ -4,15 +4,17 @@ import { EyeOff, FolderInput, Tag, Trash2, X } from "lucide-react";
  * The floating bulk-edit bar (HEL-206): shows while one or more transactions
  * are selected. Categorise and Tag open the "Editing N transactions" drawer on
  * that editor; Exclude hides the rows from spending straight away (with Undo
- * in the page toast). Delete stays disabled: bank transactions can't be
- * deleted, only excluded.
+ * in the page toast). Delete works on transactions the member added or
+ * imported (`deletable` of them); bank transactions can only be excluded.
  */
-export function BulkBar({ count, busy, onCategorise, onTag, onExclude, onClear }: {
+export function BulkBar({ count, deletable, busy, onCategorise, onTag, onExclude, onDelete, onClear }: {
   count: number;
+  deletable: number;
   busy?: boolean;
   onCategorise: () => void;
   onTag: () => void;
   onExclude: () => void;
+  onDelete: () => void;
   onClear: () => void;
 }) {
   if (count === 0) return null;
@@ -29,12 +31,20 @@ export function BulkBar({ count, busy, onCategorise, onTag, onExclude, onClear }
       <button type="button" className="tx-bulk-btn" onClick={onExclude} disabled={busy}>
         <EyeOff aria-hidden /><span>{busy ? "Excluding…" : "Exclude"}</span>
       </button>
-      <span className="tx-bulk-tip" title="Bank transactions can’t be deleted. Exclude them to leave them out of your spending.">
-        <button type="button" className="tx-bulk-btn" disabled aria-describedby="tx-bulk-delete-why">
+      {deletable > 0 ? (
+        <button type="button" className="tx-bulk-btn" onClick={onDelete} disabled={busy}>
           <Trash2 aria-hidden /><span>Delete</span>
         </button>
-      </span>
-      <span id="tx-bulk-delete-why" className="sr-only">Bank transactions can’t be deleted. Exclude them to leave them out of your spending.</span>
+      ) : (
+        <>
+          <span className="tx-bulk-tip" title="Bank transactions can’t be deleted. Exclude them to leave them out of your spending.">
+            <button type="button" className="tx-bulk-btn" disabled aria-describedby="tx-bulk-delete-why">
+              <Trash2 aria-hidden /><span>Delete</span>
+            </button>
+          </span>
+          <span id="tx-bulk-delete-why" className="sr-only">Bank transactions can’t be deleted. Exclude them to leave them out of your spending.</span>
+        </>
+      )}
       <button type="button" className="tx-bulk-close" onClick={onClear} aria-label="Clear selection (Esc)">
         <X aria-hidden />
       </button>

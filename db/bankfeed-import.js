@@ -5,6 +5,8 @@
 // prefix, always filtered by user_id.
 
 const pool = require('./pool');
+const { applyRulesToNewTransactions } = require('./transactions');
+const { safeError } = require('../lib/safe-log');
 
 // Rows per multi-row statement. The columns travel as arrays, so this bounds
 // the size of one statement, not its parameter count.
@@ -16,7 +18,7 @@ function lastRowPerProviderId(transactions) {
   return [...new Map(transactions.map((row) => [row.provider_id, row])).values()];
 }
 
-// Expects each provider_id at most once.
+// Expects each provider_id at most once. Returns the ids of the new rows.
 async function upsertChunk(client, userId, chunk) {
   const column = (name) => chunk.map((row) => row[name]);
   // Ordered, so new rows get their ids in the order the provider sent them.
@@ -29,7 +31,7 @@ async function upsertChunk(client, userId, chunk) {
      ON CONFLICT (user_id, basiq_id) WHERE basiq_id IS NOT NULL DO UPDATE
        SET description = EXCLUDED.description, amount = EXCLUDED.amount,
            status = EXCLUDED.status, post_date = EXCLUDED.post_date
-     RETURNING id, basiq_id`,
+     RETURNING id, basiq_id, (xmax = 0) AS inserted`,
     [userId, column('provider_id'), column('description'), column('amount'), column('status'), column('post_date')]
   );
   const accountReferences = new Map(chunk.map((row) => [row.provider_id, row.account_reference]));
@@ -42,6 +44,7 @@ async function upsertChunk(client, userId, chunk) {
        SET account_reference = EXCLUDED.account_reference, observed_at = NOW()`,
     [userId, saved.map((row) => row.id), saved.map((row) => accountReferences.get(row.basiq_id))]
   );
+  return saved.filter((row) => row.inserted).map((row) => row.id);
 }
 
 function createStore(providerId) {
@@ -86,8 +89,9 @@ function createStore(providerId) {
         [userId, likePrefix]
       );
       const rows = lastRowPerProviderId(transactions);
+      const newIds = [];
       for (let start = 0; start < rows.length; start += UPSERT_CHUNK_ROWS) {
-        await upsertChunk(client, userId, rows.slice(start, start + UPSERT_CHUNK_ROWS));
+        newIds.push(...await upsertChunk(client, userId, rows.slice(start, start + UPSERT_CHUNK_ROWS)));
       }
       let staleRemoved = 0;
       const accountReferences = (options.accountReferences || []).filter(Boolean);
@@ -106,6 +110,12 @@ function createStore(providerId) {
         staleRemoved = removed.rowCount;
       }
       await client.query('COMMIT');
+      // The import has saved; a rules failure must not undo or fail it.
+      try {
+        await applyRulesToNewTransactions(userId, newIds);
+      } catch (error) {
+        console.error('Categorisation rules after bank import failed:', safeError(error));
+      }
       return { saved: transactions.length, stale_removed: staleRemoved };
     } catch (error) {
       await client.query('ROLLBACK');

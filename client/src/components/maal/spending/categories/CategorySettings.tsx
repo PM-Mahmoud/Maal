@@ -144,7 +144,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
         <aside className="sp-col" aria-label="Rules">
           <section className="mh-card ct-rules" aria-labelledby="ct-rules-h">
             <h2 className="sp-eyebrow" id="ct-rules-h">Rules</h2>
-            <p className="sp-small sp-muted ct-rules-intro">Rules sort a merchant the same way every time, including future transactions.</p>
+            <p className="sp-small sp-muted ct-rules-intro">Rules sort a merchant the same way every time, including future transactions. If two rules match, the newer one is used.</p>
             {rules === null ? <div className="mh-skel" style={{ height: 64 }} /> : rules.length === 0 ? (
               <p className="sp-small sp-muted m-0">No rules yet.</p>
             ) : (

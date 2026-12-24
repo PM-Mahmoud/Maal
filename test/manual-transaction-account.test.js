@@ -25,6 +25,8 @@ function transactionPool(t, { ownsAccount = true } = {}) {
   const queries = [];
   const qualityCheck = t.mock.method(quality, 'runDataQualityChecks', async () => {});
   let released = false;
+  // Categorisation rules read after the commit.
+  const ruleReads = t.mock.method(pool, 'query', async () => ({ rows: [] }));
   const connect = t.mock.method(pool, 'connect', async () => ({
     async query(sql, params) {
       queries.push({ sql, params });
@@ -41,7 +43,7 @@ function transactionPool(t, { ownsAccount = true } = {}) {
     },
     release() { released = true; },
   }));
-  return { connect, queries, qualityCheck, released: () => released };
+  return { connect, queries, qualityCheck, ruleReads, released: () => released };
 }
 
 test('POST validates account ID before starting a transaction', async (t) => {
@@ -62,6 +64,7 @@ test('POST links an owned cash account atomically without creating provider obse
   assert.equal(db.queries[4].sql, 'COMMIT');
   assert.equal(db.queries.some(({ sql }) => sql.includes('transaction_provider_details')), false);
   assert.equal(db.qualityCheck.mock.callCount(), 1);
+  assert.match(db.ruleReads.mock.calls[0].arguments[0], /FROM transaction_rules WHERE user_id = \$1/);
   assert.equal(db.released(), true);
 });
 

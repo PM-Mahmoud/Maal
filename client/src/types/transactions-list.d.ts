@@ -30,6 +30,7 @@ declare module "*transactions-list.mjs" {
   export function dayOf(t: Txn): string | null;
   export function groupOf(t: Txn): string;
   export function accountKey(t: Txn): string;
+  export function isAccountExcluded(t: Txn): boolean;
   export function isHidden(t: Txn): boolean;
   export function isReviewed(t: Txn): boolean;
   export function detailFlags(rows: Txn[]): { hidden: boolean; reviewed: boolean };
@@ -66,9 +67,9 @@ declare module "*transactions-list.mjs" {
   export type StatementColumns = Record<"date" | "description" | "amount" | "debit" | "credit", number>;
   export function parseCsv(text: string, options?: { rejectUnclosedQuotes?: boolean }): string[][];
   export function statementColumns(cells: string[] | undefined, hasHeader: boolean): StatementColumns;
-  export function parseMappedStatement(cells: string[][], mapping: { hasHeader: boolean; columns: StatementColumns; split: boolean }):
+  export function parseMappedStatement(cells: string[][], mapping: { hasHeader: boolean; columns: StatementColumns; split: boolean; today?: Date }):
     { rows: ImportRow[]; error?: undefined } | { error: string; rows?: undefined };
-  export function previewStatementRows(rows: ImportRow[], priorKeys?: Iterable<string>): { rows: ImportRow[]; skipped: number };
+  export function previewStatementRows(rows: ImportRow[], existingKeys?: Iterable<string>): { rows: ImportRow[]; skipped: number };
   export function rowFingerprint(r: ImportRow): string;
   export function buildManualTransaction(form: ManualForm, today?: Date): ManualResult;
 }
