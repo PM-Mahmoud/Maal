@@ -103,16 +103,16 @@ async function claimNextJob({ workerId, queues = ['default'], leaseSeconds = 60 
   }
 }
 
-// How long until something in these queues could be claimed: a wait before a
-// retry, or the lease of a worker that may have died. Null when nothing is left.
-async function msUntilNextJob(queues) {
+/** When the next job in these queues can be claimed, or null when there is none. */
+async function nextDueAt(queues) {
   const { rows } = await pool.query(
-    `SELECT EXTRACT(EPOCH FROM MIN(CASE status WHEN 'queued' THEN run_at ELSE lease_expires_at END) - NOW()) * 1000 AS ms
+    `SELECT MIN(CASE WHEN status = 'queued' THEN run_at ELSE lease_expires_at END) AS due_at
        FROM background_jobs
-      WHERE queue = ANY($1::text[]) AND status IN ('queued', 'running')`,
+      WHERE queue = ANY($1::text[]) AND status IN ('queued', 'running')
+        AND (status = 'running' OR attempts < max_attempts)`,
     [queues]
   );
-  return rows[0].ms === null ? null : Math.max(0, Math.ceil(Number(rows[0].ms)));
+  return rows[0].due_at;
 }
 
 async function heartbeatJob(jobId, workerId, leaseSeconds = 60) {
@@ -180,7 +180,7 @@ module.exports = {
   JobLeaseLostError,
   enqueueJob,
   claimNextJob,
-  msUntilNextJob,
+  nextDueAt,
   heartbeatJob,
   completeJob,
   failJob,

@@ -106,7 +106,7 @@ function jobTable() {
       return { ...row };
     },
     claimNextJob: async () => { const r = rows.find((x) => x.status === 'queued' && x.due <= Date.now()); if (!r) return null; r.status = 'running'; r.attempts++; return { ...r }; },
-    msUntilNextJob: async () => { const open = rows.filter((r) => r.status === 'queued'); return open.length ? Math.max(0, Math.min(...open.map((r) => r.due)) - Date.now()) : null; },
+    nextDueAt: async () => { const open = rows.filter((r) => r.status === 'queued'); return open.length ? new Date(Math.min(...open.map((r) => r.due))) : null; },
     heartbeatJob: async () => true,
     completeJob: async (id, _w, result) => Object.assign(find(id), { status: 'succeeded', result }),
     failJob: async (id) => { const r = find(id); r.status = r.attempts >= r.max_attempts ? 'dead' : 'queued'; return r; },
@@ -193,10 +193,10 @@ test('a job saved while an empty look is finishing still runs', async () => {
   const jobs = jobTable();
   let ran = 0;
   const s = createDailySweep({ jobs, steps: [['one', async () => { ran++; }]] });
-  const { msUntilNextJob } = jobs;
+  const { nextDueAt } = jobs;
   let requested = null;
-  jobs.msUntilNextJob = async () => {
-    const answer = await msUntilNextJob();
+  jobs.nextDueAt = async () => {
+    const answer = await nextDueAt();
     if (!requested) { requested = s.request('2026-12-24'); await requested; }
     return answer;
   };

@@ -1,8 +1,8 @@
 // services/daily-sweep.js — the daily jobs behind GET /internal/digest/run:
-// net-worth snapshots, the daily summary email, then the zakat, renewal and
-// will reminders. The route saves one job a day in background_jobs and answers
-// straight away; this runs it in the web process, because the import worker is
-// not switched on in production.
+// net-worth snapshots, the daily summary email, then the zakat, renewal, bank
+// permission and will reminders. The route saves one job a day in background_jobs and answers
+// straight away; this runs it in the web process, because production has
+// no separate worker (services/import-runner.js runs only bank imports).
 //
 // The saved job is what survives a deploy or a crash. A stopping server hands
 // it back; a crashed one leaves a lease that runs out after a minute. Either
@@ -32,6 +32,7 @@ const STEPS = [
   ['digest', (options) => require('./digest').runDailyDigest(options)],
   ['zakat', (options) => require('./zakat-api').sendDueReminders(options)],
   ['renewals', () => require('./renewal-reminders').sendDueRenewalReminders()],
+  ['bank-renewals', () => require('./bank-consent-reminders').sendDueBankReminders()],
   ['will-reviews', (options) => require('./estate-reminders').sendDueReviews(options)],
 ];
 
@@ -102,21 +103,21 @@ function createDailySweep({ jobs = require('../db/background-jobs'), steps = STE
 
   async function runDue() {
     clearTimeout(nextLook);
-    let wait = null;
+    let due = null;
     try {
       do {
         lookAgain = false;
         while (!stopping && (await worker.runOnce()).status !== 'idle');
         // A job waiting out a retry, or still leased to a server that may have
         // died, has to be looked for again when that wait ends.
-        if (!stopping) wait = await jobs.msUntilNextJob([QUEUE]);
+        if (!stopping) due = await jobs.nextDueAt([QUEUE]);
       } while (lookAgain && !stopping);
     } catch (e) {
       console.error('[daily-sweep] could not run:', safeError(e));
       monitoring.captureException(e, { tags: { sweep_step: 'job' } });
-      wait = retryMs;
+      due = Date.now() + retryMs;
     }
-    if (wait !== null && !stopping) nextLook = timer(Math.max(1000, wait));
+    if (due && !stopping) nextLook = timer(Math.max(1000, new Date(due).getTime() - Date.now()));
   }
 
   /** Run whatever is due. One at a time in this process; never rejects. */

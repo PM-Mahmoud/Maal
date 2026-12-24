@@ -490,6 +490,9 @@ const server = app.listen(port, () => {
   require('./services/bankfeed-refresh-scheduler').start();
   // Daily summary emails: finish a run that a deploy or crash cut short.
   require('./services/daily-sweep').dailySweep.start();
+  // Bank feeds: run the queued imports here (production has no separate worker).
+  // Does nothing while every feed's flag is off.
+  require('./services/import-runner').start();
   // AU library: weekly refresh of the official pages the advisor searches, plus
   // 1 July / 20 March / 20 September (production with embeddings only).
   require('./services/au-library-scheduler').start();
@@ -516,6 +519,7 @@ process.on('SIGTERM', () => {
   // Starts now, not once connections close: it needs the database to hand back
   // a half-done daily sweep for the next server.
   const swept = require('./services/daily-sweep').dailySweep.stop();
+  require('./services/import-runner').stop();
   server.close(() => {
     Promise.allSettled([require('./services/advisor-analytics').shutdown(), swept])
       .then(() => pool.end(() => process.exit(0)));

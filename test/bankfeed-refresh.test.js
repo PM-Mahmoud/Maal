@@ -14,6 +14,7 @@ function sweepDeps(extra = {}) {
   const queued = [];
   const refreshed = [];
   return {
+    wakeImports: () => {},
     queued,
     refreshed,
     connectionStore: { listDueForRefresh: async (provider, emails) => { assert.deepStrictEqual(emails, ['a@b.test']); return [{ user_id: 7, provider_user_id: 'eu_7' }]; } },

@@ -44,4 +44,31 @@ async function getHealth(userId, provider) {
   return rows[0] || null;
 }
 
-module.exports = { upsertHealth, getHealth };
+/** Adds to a health row's details without touching its status. */
+async function mergeDetails(userId, provider, details) {
+  await pool.query(
+    `UPDATE provider_connection_health SET details = details || $3::jsonb, updated_at = NOW()
+      WHERE user_id = $1 AND provider = $2`,
+    [userId, provider, JSON.stringify(details)]
+  );
+}
+
+/**
+ * Connected members with a bank permission ending by `until`, who take email.
+ * System use only (the daily renewal reminder): it spans members on purpose.
+ */
+async function listExpiringConsents(provider, until) {
+  const { rows } = await pool.query(
+    `SELECT h.user_id, u.email, h.details
+       FROM provider_connection_health h
+       JOIN provider_connections c ON c.user_id = h.user_id AND c.provider = h.provider
+       JOIN users u ON u.id = h.user_id
+      WHERE h.provider = $1 AND h.consent_expires_at <= $2
+        AND h.status <> 'reauthorization_required'
+        AND COALESCE(u.notification_prefs->>'email_enabled', 'true') <> 'false'`,
+    [provider, until]
+  );
+  return rows.map((row) => ({ ...row, user_id: Number(row.user_id) }));
+}
+
+module.exports = { upsertHealth, getHealth, mergeDetails, listExpiringConsents };

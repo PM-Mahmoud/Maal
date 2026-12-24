@@ -25,6 +25,17 @@ const { createProviderImportHandler } = require('../services/provider-import-job
   assert.deepStrictEqual(result, { import_run_id: 8, accounts: 2, transactions: 5 });
   assert.deepStrictEqual(events, ['heartbeat', 'progress', 'complete', 'fake-bank:healthy', 'sync_succeeded']);
 
+  // A newer import took over: this one ends quietly and leaves the connection's health to it.
+  const quiet = [];
+  const superseded = createProviderImportHandler({
+    provider: 'fake-bank', sync: async () => { throw Object.assign(new Error('newer'), { code: 'IMPORT_SUPERSEDED' }); },
+    imports: { startImportRun: async () => ({ status: 'running' }), completeImportRun: async (_r, _u, _a, summary) => quiet.push(summary), failImportRun: async () => quiet.push('fail') },
+    healthStore: { upsertHealth: async () => quiet.push('health'), getHealth: async () => null },
+    eventStore: { recordEvent: async () => quiet.push('event') },
+  });
+  await superseded({ id: 3, attempts: 1, max_attempts: 3, locked_by: 'worker', payload: { import_run_id: 9, user_id: 42 } });
+  assert.deepStrictEqual(quiet, [{ superseded: true }]);
+
   let failureHealth;
   const failing = createProviderImportHandler({
     provider: 'fake-bank', sync: async () => { const error = new Error('token revoked'); error.status = 401; throw error; },

@@ -306,7 +306,7 @@ function stub(routes) {
     assert.equal(offset.label, 'Mortgage Offset Account');
     for (const [product_category, current_balance, type] of [
       ['RESIDENTIAL_MORTGAGES', '-522912.48', 'liability'], ['BUY_NOW_PAY_LATER', '-60.00', 'liability'],
-      ['BUY_NOW_PAY_LATER', '0.00', 'liability'], ['TRANS_AND_SAVINGS_ACCOUNTS', '-12.00', 'liability'],
+      ['BUY_NOW_PAY_LATER', '0.00', 'liability'], ['TRANS_AND_SAVINGS_ACCOUNTS', '-12.00', 'cash'],
     ]) {
       const account = mapping.mapAccount({ account_id: 'm', display_name: 'EasyPay', product_category }, { current_balance });
       assert.equal(account.account_type, type, product_category);

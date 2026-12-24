@@ -11,6 +11,7 @@ const importRuns = require('../db/import-runs');
 const registry = require('../lib/bank-feed-registry');
 const { toSydneyDate } = require('../lib/bankfeed-shared');
 const { safeError } = require('../lib/safe-log');
+const importRunner = require('./import-runner');
 
 const FIRST_RUN_MS = 5 * 60 * 1000;
 const EVERY_MS = 3 * 60 * 60 * 1000;
@@ -20,6 +21,7 @@ let running = false;
 async function sweep({
   connectionStore = connections, imports = importRuns, adapterFor = registry.adapterFor,
   isEnabled = registry.isEnabled, testEmails = registry.testEmails, now = () => new Date(),
+  wakeImports = importRunner.wake,
 } = {}) {
   if (running) return null;
   running = true;
@@ -39,6 +41,7 @@ async function sweep({
             provider, requestKey: `daily:${toSydneyDate(now().toISOString())}`, jobType: definition.jobType,
           });
           result.queued += 1;
+          wakeImports();
         } catch (error) {
           result.failed += 1;
           console.error('[bank-feeds] daily import could not be queued:', provider, safeError(error));

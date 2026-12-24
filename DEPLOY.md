@@ -1,6 +1,6 @@
 # Maal deployment guide
 
-Render runs the Node.js web service and import worker against PostgreSQL. `render.yaml` declares the build commands and process entry points. Use Node 24 as specified in `package.json` and `.nvmrc` (Render reads `.nvmrc`; DigitalOcean reads `engines`).
+Render runs the Node.js web service against PostgreSQL. In production the web service also runs the bank imports, while a bank feed is switched on. `render.yaml` declares the build commands and process entry points. Use Node 24 as specified in `package.json` and `.nvmrc` (Render reads `.nvmrc`; DigitalOcean reads `engines`).
 
 ## Render services
 
@@ -12,7 +12,7 @@ Configure the web service from this repository with `main` as its deploy branch.
 | Start command | `npm start` |
 | Health check | `/health` |
 
-The build runs pending database migrations and builds the React client and its route manifest. The import worker and backup jobs have their own commands and environment settings in `render.yaml`.
+The build runs pending database migrations and builds the React client and its route manifest. Backup jobs have their own commands and environment settings in `render.yaml`. The separate import worker (`npm run worker`) is optional: use it if imports ever need their own machine. It can run beside the web service.
 
 ## Web service environment
 
@@ -37,9 +37,9 @@ The build runs pending database migrations and builds the React client and its r
 | `EMAIL_FROM` | Verified sender address for signup, password reset and other transactional email |
 | `FEEDBACK_EMAIL` | Team inbox for in-app feedback and support notifications. Set this to the team feedback alias. If unset, the app saves submissions to the database and skips the notification email |
 | `LOGO_DEV_PUBLISHABLE_KEY` | Optional. logo.dev **publishable** key (`pk_`; its image service does not accept the secret `sk_` key). The server fetches each logo once, stores it in `logo_cache` and serves it from `/api/v1/logos`, so browsers never call logo.dev. Unset = no logos, screens show category icons. Leave the key's domain restriction off: requests come from the server, not a browser. Optional `LOGO_DEV_DAILY_CAP` (default 1000) caps calls per UTC day; the daily count is in `logo_api_usage` |
-| `BANKFEED_A_ENABLED`, `BANKFEED_A_BASE_URL`, `BANKFEED_A_CLIENT_ID`, `BANKFEED_A_CLIENT_SECRET` | Sandbox bank feed A. Off unless `BANKFEED_A_ENABLED` is exactly `true`. Set on both the web service and import worker. No defaults: every URL comes from env. Before removing the keys, disconnect every connected member: without them consents can't be withdrawn, so Disconnect, Reset and Delete account stop with an error |
+| `BANKFEED_A_ENABLED`, `BANKFEED_A_BASE_URL`, `BANKFEED_A_CLIENT_ID`, `BANKFEED_A_CLIENT_SECRET` | Sandbox bank feed A. Off unless `BANKFEED_A_ENABLED` is exactly `true`. Set on the web service, and on the import worker if you run one. No defaults: every URL comes from env. Before removing the keys, disconnect every connected member: without them consents can't be withdrawn, so Disconnect, Reset and Delete account stop with an error |
 | `BANKFEED_A_WEBHOOK_SECRET` | The Base64 signing secret the provider shows when you register the webhook `<app host>/bank-feeds/bankfeed-a/webhook`. Unset = webhooks are answered 503 and only the daily refresh imports new data. Web service only |
-| `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_AUTH_URL`, `BANKFEED_B_TOKEN_URL`, `BANKFEED_B_CLIENT_ID`, `BANKFEED_B_CLIENT_SECRET`, `BANKFEED_B_SCOPE` | Sandbox bank feed B (scope optional). Off unless `BANKFEED_B_ENABLED` is exactly `true`. Set on both the web service and import worker |
+| `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_AUTH_URL`, `BANKFEED_B_TOKEN_URL`, `BANKFEED_B_CLIENT_ID`, `BANKFEED_B_CLIENT_SECRET`, `BANKFEED_B_SCOPE` | Sandbox bank feed B (scope optional). Off unless `BANKFEED_B_ENABLED` is exactly `true`. Set on the web service, and on the import worker if you run one |
 | `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use either bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
 | `AI_UNLIMITED_EMAILS` | Optional. Comma-separated account emails with no monthly Ask HelloMaal message cap. Use is still counted, and plan, paywall, other feature limits and request rate limits don't change. Keep real emails out of the repo |

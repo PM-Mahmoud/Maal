@@ -234,6 +234,23 @@ function renewalReminderEmail({ renewsOn, price } = {}) {
   };
 }
 
+// Same template: a bank's permission is about to run out (services/bank-consent-reminders.js).
+// banks: [{ name, endsOn }], endsOn a display date ("14 November 2027").
+function bankRenewalEmail({ banks }) {
+  const one = banks.length === 1;
+  const list = banks.map((bank) => `${bank.name} on ${bank.endsOn}`).join(', ');
+  const body = one
+    ? `Your permission for ${banks[0].name} to share your accounts with HelloMaal ends on ${banks[0].endsOn}. After that your balances and transactions stop updating. To keep them current, renew it in Accounts. If you’d rather stop, you don’t need to do anything.`
+    : `Your permission for these banks to share your accounts with HelloMaal ends soon: ${list}. After that your balances and transactions stop updating. To keep them current, renew each one in Accounts. If you’d rather stop, you don’t need to do anything.`;
+  const url = `${baseUrl()}/app/accounts`;
+  const note = 'HelloMaal never asks for your bank password. You approve sharing with your bank, not with us.';
+  return {
+    subject: one ? `Your ${banks[0].name} connection ends soon` : 'Your bank connections end soon',
+    html: renderEmail({ preheader: `Sharing ends ${one ? `on ${banks[0].endsOn}` : 'soon'}.`, icon: 'mail', heading: one ? 'Your bank connection ends soon' : 'Your bank connections end soon', body, button: { label: 'Open Accounts', url }, notes: [note], reason: 'You’re receiving this email because you connected a bank to HelloMaal.' }),
+    text: textVersion([body, '', url, '', note]),
+  };
+}
+
 // Same template, no Figma frame of its own: sign-up for an address that already has an account.
 function existingAccountEmail() {
   const body = 'This address already has a HelloMaal account. Log in, or reset your password from the log-in page.';
@@ -266,6 +283,7 @@ function twoFactorPasswordNoticeEmail() {
 }
 
 module.exports = {
+  bankRenewalEmail,
   BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, passwordChangedEmail, twoFactorChangedEmail, resetPasswordEmail,
   unlockAccountEmail, accountDeletedEmail, existingAccountEmail, notInvitedEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
 };
