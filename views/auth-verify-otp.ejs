@@ -12,7 +12,7 @@
   const masked = locals.maskedEmail || email;
   const COPY = {
     verify: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
-    signup: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
+    signup: { icon: 'mail', back: ['Back', locals.gated ? '/signup?invited=1' : '/signup'], heading: 'Check your email', submit: 'Verify email' },
     login: { icon: 'key-round', back: ['Back to log in', '/login'], heading: 'Check your email', submit: 'Log in' },
     twofactor: { icon: 'shield-check', back: ['Use a different account', '/login'], heading: 'Confirm it’s you', submit: 'Log in' },
   };
@@ -58,6 +58,7 @@
       </p>
       <% } %>
       <% if (purpose === 'verify' || purpose === 'signup') { %>
+      <% if (purpose === 'signup' && locals.gated) { %><p class="ha-small">Not invited yet? You won’t get a code. <a class="ha-link" href="/waitlist?src=signup">Join the waitlist</a></p><% } %>
       <p class="ha-fine">Can’t find it? Check your spam or promotions folder. The code comes from HelloMaal.</p>
       <% } else { %>
       <p class="ha-fine">HelloMaal will never ask for this code by phone or text.</p>
