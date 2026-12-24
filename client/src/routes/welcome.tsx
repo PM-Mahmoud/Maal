@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, Check, CircleCheck, CircleHelp, Copy, CreditCard, Eye, Gauge, Gift, Landmark, MessageCircle, Share, ShieldCheck, Sprout, Unlink, Wallet,
 } from "lucide-react";
@@ -8,6 +8,8 @@ import { DATA_RESET_KEY } from "@/components/maal/settings/api";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ConnectAccountsFlow } from "@/components/maal/connect/ConnectAccountsFlow";
+import { DetailsStep } from "@/components/maal/welcome/DetailsStep";
+import { inOrder } from "@/components/maal/welcome/inOrder";
 import { useCopyLink } from "@/components/maal/onboarding/useCopyLink";
 import { FALLBACK_OFFER, snoozeJoinOffer } from "@/components/maal/checkout/offer";
 import { getReferrals, type ReferralSummary } from "@/lib/referrals.functions";
@@ -18,7 +20,8 @@ import "@/components/maal/welcome/welcome.css";
 // /welcome — first-run steps after sign-up (Figma page 17: Goals 78:310,
 // Connect accounts 78:628, How you heard 78:1106; page 34: Refer friends
 // 501:371 / m 501:463 and You're all set 501:555 / m 501:647). Full screen,
-// no app sidebar. Every step can be skipped. Refer friends is an unnumbered
+// no app sidebar. Every step can be skipped. "About you" and "Your money" ask
+// the first Financial profile questions (welcome/DetailsStep.tsx). Refer friends is an unnumbered
 // "One more thing" step; its reward copy stays generic until HEL-212.
 // "You're all set" ends on Home with the trial running (not on /subscribe).
 // Goal / heard-from ids must match lib/welcome.js (server sanitises).
@@ -34,9 +37,9 @@ export const Route = createFileRoute("/welcome")({
   component: Welcome,
 });
 
-type Step = "goals" | "connect" | "heard" | "refer" | "done";
-const ORDER: Step[] = ["goals", "connect", "heard", "refer", "done"];
-const NUMBERED = 3; // goals, connect, heard
+type Step = "goals" | "about" | "money" | "connect" | "heard" | "refer" | "done";
+const ORDER: Step[] = ["goals", "about", "money", "connect", "heard", "refer", "done"];
+const NUMBERED = 5; // goals, about, money, connect, heard
 
 const GOALS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "understand", label: "Understand my money", icon: <Gauge size={18} strokeWidth={1.75} /> },
@@ -59,16 +62,19 @@ const SAFETY = [
   { icon: <Unlink size={20} strokeWidth={1.75} />, title: "You stay in control", body: "You’ll be able to remove a connection at any time, and we’ll stop collecting its data." },
 ];
 
-async function saveProfile(patch: Record<string, unknown>) {
+/** False when the answer didn't save, so the step can say so. */
+const saveProfile = (patch: Record<string, unknown>): Promise<boolean> => inOrder(async () => {
   try {
-    await fetch("/api/v1/profile", {
+    const r = await fetch("/api/v1/profile", {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
+      signal: AbortSignal.timeout(15000),
     });
-  } catch { /* answers are optional; never block the flow */ }
-}
+    return r.ok;
+  } catch { return false; }
+});
 
 function Welcome() {
   const [step, setStep] = useState<Step>("goals");
@@ -76,12 +82,19 @@ function Welcome() {
   const [goals, setGoals] = useState<string[]>([]);
   const [heard, setHeard] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [wasReset, setWasReset] = useState(false);
 
   useEffect(() => {
     fetch("/api/v1/profile", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((p) => { if (p?.display_name) setFirstName(String(p.display_name).split(" ")[0]); })
+      .then((p) => { 
+        if (p?.display_name) setFirstName(String(p.display_name).split(" ")[0]);
+        // Answers from an earlier visit, unless they have already picked again.
+        if (Array.isArray(p?.goals)) setGoals((cur) => (cur.length ? cur : p.goals));
+        if (p?.heard_from) setHeard((cur) => cur ?? p.heard_from);
+      })
       .catch(() => {});
     fetch("/api/me", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
@@ -98,17 +111,33 @@ function Welcome() {
     } catch { /* storage off */ }
   }, []);
 
+  // Each new step is announced, and the keyboard starts from its heading.
+  const current = useRef(step);
+  useEffect(() => {
+    if (current.current === step) return;
+    current.current = step;
+    const heading = document.querySelector<HTMLElement>(".wc-h1");
+    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+  }, [step]);
+
   const index = ORDER.indexOf(step);
-  const go = (s: Step) => { setStep(s); setAdding(false); window.scrollTo(0, 0); };
+  const go = (s: Step) => { setStep(s); setAdding(false); setSaveFailed(false); window.scrollTo(0, 0); };
   const next = () => { const n = ORDER[index + 1]; if (n) go(n); };
   const back = () => { const p = ORDER[index - 1]; if (p) go(p); };
-  const finish = async () => {
-    await saveProfile({ heard_from: heard, welcome_completed: true });
-    go("refer");
+  // An answer that didn't save keeps the step open; Skip always moves on.
+  const saveThen = async (patch: Record<string, unknown>, then: () => void) => {
+    setSaving(true);
+    const ok = await saveProfile(patch);
+    setSaving(false);
+    if (current.current !== step) return; // they skipped or went back while it saved
+    if (ok) then(); else setSaveFailed(true);
   };
+  const finish = () => saveThen({ heard_from: heard, welcome_completed: true }, () => go("refer"));
+  const skipHeard = () => { void saveProfile({ welcome_completed: true }); go("refer"); };
   // Leaving for Home: don't greet a brand-new member with the Join pop-up.
   const allSet = () => { snoozeJoinOffer(); go("done"); };
-  const showSkip = step === "goals" || step === "connect" || step === "refer";
+  const showSkip = step !== "heard" && step !== "done";
+  const saveError = saveFailed && <p className="st-err" role="alert">We couldn’t save your answer. Try again, or skip this for now.</p>;
 
   return (
     <div className="hm-site wc">
@@ -124,7 +153,7 @@ function Welcome() {
       </header>
 
       <main className="wc-main">
-        <div className="wc-col">
+        <div className="wc-col mh">
           {step !== "done" && (
             <>
               <div className="wc-progress" aria-hidden="true">
@@ -137,7 +166,7 @@ function Welcome() {
           {step === "goals" && (
             <>
               <h1 className="wc-h1">Welcome to HelloMaal{firstName ? `, ${firstName}` : ""}. Where would you like to start?</h1>
-              <p className="wc-sub">Choose what matters most to you right now. You can pick more than one and change it later.</p>
+              <p className="wc-sub">Choose what matters most to you right now. You can pick more than one. HelloMaal AI starts from these when you ask where to begin.</p>
               <div className="wc-goals" role="group" aria-label="Your goals">
                 {GOALS.map((g) => {
                   const on = goals.includes(g.id);
@@ -151,10 +180,13 @@ function Welcome() {
                   );
                 })}
               </div>
-              <button type="button" className="hs-btn hs-btn-primary hs-btn-block" disabled={!goals.length}
-                onClick={async () => { await saveProfile({ goals }); next(); }}>Next</button>
+              {saveError}
+              <button type="button" className="hs-btn hs-btn-primary hs-btn-block" disabled={!goals.length || saving}
+                onClick={() => saveThen({ goals }, next)}>Next</button>
             </>
           )}
+
+          {(step === "about" || step === "money") && <DetailsStep key={step} step={step} onNext={next} />}
 
           {step === "connect" && (
             <>
@@ -188,8 +220,9 @@ function Welcome() {
                   </button>
                 ))}
               </div>
-              <button type="button" className="hs-btn hs-btn-primary hs-btn-block" disabled={!heard} onClick={finish}>Next</button>
-              <button type="button" className="wc-skip" onClick={finish}>Skip this question</button>
+              {saveError}
+              <button type="button" className="hs-btn hs-btn-primary hs-btn-block" disabled={!heard || saving} onClick={finish}>Next</button>
+              <button type="button" className="wc-skip" onClick={skipHeard}>Skip this question</button>
             </>
           )}
 

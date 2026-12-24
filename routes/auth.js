@@ -191,7 +191,12 @@ router.get('/signup', withTurnstile, (req, res) => {
     : req.query.blocked === 'disposable' ? DISPOSABLE_MESSAGE : null;
   // Arrived through a friend's referral link: no invite-only notice.
   const referred = !!req.session.referralCode;
-  res.render('auth-signup', { layout: false, error, notInvited: req.query.invite === 'required', gated: isGateOn() && !referred, referred, email: '', name: '' });
+  const gated = isGateOn() && !referred;
+  // While the gate is on, say so before asking for any details. Every address
+  // gets this same page, so it shows nothing about who is invited (HEL-347).
+  // INVITED_SIGNUP_PATH (invite emails, "I have an invite") opens the form.
+  const closed = gated && !error && req.query.invited !== '1';
+  res.render('auth-signup', { layout: false, error, notInvited: req.query.invite === 'required', closed, gated, referred, email: '', name: '' });
 });
 
 router.post('/signup', authLimiter, withTurnstile,

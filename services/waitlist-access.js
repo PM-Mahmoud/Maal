@@ -12,7 +12,7 @@ const referrals = require('./referrals');
 const referralDb = require('../db/referrals');
 
 const NOT_INVITED_MESSAGE =
-  'HelloMaal is invite-only for now, and this email hasn’t been invited yet. Join the waitlist and we’ll email you when your spot opens.';
+  'We’re letting people in from a waitlist for now, and this email hasn’t been invited yet. Join the waitlist and we’ll email you when your spot opens.';
 
 // Matches across address forms (e.g. Gmail dots), see lib/waitlist-gate.js.
 async function findEntry(email) {
