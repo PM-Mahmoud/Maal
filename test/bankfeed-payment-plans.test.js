@@ -55,7 +55,21 @@ test('names never carry account, card or biller numbers', () => {
   assert.equal(nameOf({ domestic: { account: { account_name: 'J Citizen', bsb: '062000', account_number: '12345678' } } }), 'J Citizen');
   assert.equal(nameOf({ biller: { biller_name: 'City Council', crn: '998877665544' } }), 'City Council');
   assert.equal(nameOf({ domestic: { card: { card_number: 'xxxx1234' } } }), 'Scheduled payment');
-  assert.equal(mapOne(scheduled({ nickname: 'Transfer 062-000 1234 5678' })).name, 'Transfer');
+  const cleaned = (nickname) => mapOne(scheduled({ nickname })).name;
+  assert.equal(cleaned('Transfer 062-000  1234  5678'), 'Transfer');
+  assert.equal(cleaned('Card 4111.1111.1111.1111'), 'Card');
+  assert.equal(cleaned('Visa 1234/5678/9012 gym'), 'Visa gym');
+  assert.equal(cleaned('Unit 12 rent 2027'), 'Unit 12 rent 2027');
+  assert.equal(cleaned(`a\u0000b${'😀'.repeat(200)}`), `a b${'😀'.repeat(117)}`, 'no control characters, and no half emoji');
+});
+
+test('odd values from the bank become unknown, never a row the database refuses', () => {
+  const odd = mapOne(scheduled({
+    payment_set: [null, { amount: '9999999999999' }],
+    recurrence: { next_payment_date: '2027-02-30', interval_schedule: { intervals: [null], final_payment_date: 'soon' } },
+  }));
+  assert.deepEqual([odd.amount, odd.next_date, odd.final_date, odd.frequency], [null, null, null, 'other']);
+  assert.deepEqual(mapPaymentPlans({ scheduled: [null, {}], direct_debit: [null, {}] }), { scheduled: [], direct_debit: [] });
 });
 
 test('direct debits: company, last amount and the Sydney day it was taken', () => {
@@ -86,7 +100,7 @@ test('the page leaves out finished payments and never shows a past date as the n
   assert.deepEqual(out.direct_debits.map((r) => r.id), ['8', '7', '9']);
 });
 
-test('an import saves them only for accounts still shared, and keeps saved rows when a list fails', async () => {
+test('an import saves them for the accounts still shared, and never fails because of them', async (t) => {
   const saved = [];
   const runImport = (getPaymentPlans) => createBankfeedSync({
     providerId: 'bankfeed-a',
@@ -101,13 +115,17 @@ test('an import saves them only for accounts still shared, and keeps saved rows 
     store: {
       replaceAccounts: async () => {},
       upsertTransactions: async () => {},
-      replacePaymentPlans: async (...args) => { saved.push(args); },
+      replacePaymentPlans: async (...args) => { saved.push(args); if (args[1].scheduled.length === 0) throw new Error('refused'); },
     },
   })(9);
-  await runImport(async () => ({ scheduled: [scheduled(), scheduled({ from: { account_id: 'gone' } })], direct_debit: null }));
+  await runImport(async () => ({ scheduled: [scheduled()], direct_debit: null }));
   assert.equal(saved.length, 1);
   const [userId, plans, options] = saved[0];
-  assert.deepEqual([userId, plans.scheduled.length, plans.direct_debit, options], [9, 1, null, { connectionId: 4 }]);
+  assert.deepEqual([userId, plans.scheduled.length, plans.direct_debit, options], [9, 1, null, { connectionId: 4, accountReferences: ['bankfeed-a:a1'] }]);
   await runImport(null);
   assert.equal(saved.length, 1, 'a provider without these is left alone');
+  const logged = t.mock.method(console, 'error', () => {});
+  const fails = [async () => { throw new Error('no answer'); }, async () => ({ scheduled: [], direct_debit: [] })];
+  for (const fail of fails) assert.equal((await runImport(fail)).accounts, 1);
+  assert.equal(logged.mock.callCount(), 2);
 });

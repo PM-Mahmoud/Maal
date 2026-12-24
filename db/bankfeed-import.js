@@ -15,6 +15,9 @@ const { reapplyAccountPreferences } = require('./account-preferences');
 // the size of one statement, not its parameter count.
 const UPSERT_CHUNK_ROWS = 1000;
 
+// Far more payments than anyone has set up, so a faulty answer can't fill the table.
+const MAX_PLAN_ROWS = 500;
+
 // A provider can send the same id twice in one import. One INSERT cannot update
 // the same row twice, so keep the last, across the whole import and not per chunk.
 function lastRowPerProviderId(transactions) {
@@ -189,15 +192,21 @@ function createStore(providerId) {
   /**
    * Replaces what the bank says is set up to leave the member's accounts, by
    * kind: { scheduled, direct_debit }. A kind that is null couldn't be read, so
-   * its saved rows stay.
+   * its saved rows stay. Only accounts in `accountReferences` (those still
+   * shared) keep any.
    */
-  async function replacePaymentPlans(userId, plans, { connectionId } = {}) {
+  async function replacePaymentPlans(userId, plans, { connectionId, accountReferences = [] } = {}) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       await requireConnection(client, userId, connectionId);
-      for (const [kind, rows] of Object.entries(plans)) {
-        if (!rows) continue;
+      await client.query(
+        'DELETE FROM bank_payment_plans WHERE user_id = $1 AND provider = $2 AND NOT (account_reference = ANY($3::text[]))',
+        [userId, providerId, accountReferences]
+      );
+      for (const [kind, list] of Object.entries(plans)) {
+        if (!list) continue;
+        const rows = list.filter((row) => accountReferences.includes(row.account_reference)).slice(0, MAX_PLAN_ROWS);
         await client.query('DELETE FROM bank_payment_plans WHERE user_id = $1 AND provider = $2 AND kind = $3', [userId, providerId, kind]);
         await client.query(
           `INSERT INTO bank_payment_plans

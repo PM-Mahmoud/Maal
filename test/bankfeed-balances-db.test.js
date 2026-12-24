@@ -83,12 +83,17 @@ async function main() {
     // Payments set up at the bank: each import replaces a list, and one that couldn't be read stays.
     const { listPaymentPlans } = require('../db/bank-payment-plans');
     const plan = (name, extra = {}) => ({ account_reference: everyday.account_reference, name, amount: 12.34, currency: 'AUD', next_date: '2027-01-05', last_date: null, final_date: null, frequency: 'monthly', skip_next: false, ...extra });
-    const savePlans = (userId, plans, connectionId = connectionOf.get(userId)) => base.replacePaymentPlans(userId, plans, { connectionId });
+    const savePlans = (userId, plans, accountReferences = [everyday.account_reference, 'bankfeed-a:theirs'], connectionId = connectionOf.get(userId)) => base.replacePaymentPlans(userId, plans, { connectionId, accountReferences });
     await savePlans(me, { scheduled: [plan('Old rent')], direct_debit: [plan('AGL', { amount: null, next_date: null })] });
     await savePlans(me, { scheduled: [plan('Rent')], direct_debit: null });
     await savePlans(other, { scheduled: [plan('Theirs', { account_reference: 'bankfeed-a:theirs' })], direct_debit: [] });
     assert.deepEqual((await listPaymentPlans(me)).map((row) => [row.kind, row.name, row.amount, row.next_date, row.account_label]).sort(),
       [['direct_debit', 'AGL', null, null, 'Bills'], ['scheduled', 'Rent', '12.34', '2027-01-05', 'Bills']]);
+    // An account that is no longer shared loses its rows even when neither list could be read.
+    await savePlans(me, { scheduled: null, direct_debit: null }, []);
+    assert.equal((await rowsOf('bank_payment_plans', me)).length, 0);
+    await savePlans(me, { scheduled: [plan('Rent'), plan('Not shared', { account_reference: 'bankfeed-a:gone' })], direct_debit: [] });
+    assert.equal((await rowsOf('bank_payment_plans', me)).length, 1);
 
     // Another member's reference is refused, and nothing is half saved.
     await assert.rejects(() => store.replaceAccounts(me, [everyday, account('theirs', 'cash', 'savings', 1)]), /another member/);

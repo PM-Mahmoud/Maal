@@ -6,6 +6,7 @@
 // holdings are not read.
 
 const connections = require('../db/provider-connections');
+const { safeError } = require('../lib/safe-log');
 
 function transactionWindowStart(now = new Date(), days = 120) {
   const start = new Date(now);
@@ -29,6 +30,20 @@ function stagedWindowStart(transactions) {
 
 function createBankfeedSync({ providerId, adapter, mapping, store, connectionStore = connections, now = () => new Date() }) {
   const activeUsers = new Set();
+
+  // An extra beside the balances and transactions, which are already saved:
+  // whatever goes wrong here must not fail the import.
+  async function savePaymentPlans(userId, connection, accounts) {
+    if (!adapter.getPaymentPlans) return;
+    try {
+      const plans = mapping.mapPaymentPlans(await adapter.getPaymentPlans(connection));
+      await store.replacePaymentPlans(userId, plans, {
+        connectionId: connection.id, accountReferences: accounts.map((account) => account.account_reference),
+      });
+    } catch (error) {
+      console.error('Bank payment plans could not be saved:', providerId, safeError(error));
+    }
+  }
 
   return async function syncBankfeed(userId, options = {}) {
     const key = `${providerId}:${userId}`;
@@ -76,12 +91,10 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         }
         // Read with the accounts, so what we say is shared matches what was read.
         banks = await adapter.listBanks?.(connection);
-        plans = adapter.getPaymentPlans ? mapping.mapPaymentPlans(await adapter.getPaymentPlans(connection)) : null;
         return groups.filter((group) => group.account);
       }
 
       let banks;
-      let plans;
       let groups;
       try {
         groups = await load();
@@ -107,13 +120,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         } : {}),
       }));
       await options.onProgress?.('transactions', { imported: transactions.length });
-      if (plans) {
-        const shared = new Set(accounts.map((account) => account.account_reference));
-        const own = (rows) => rows && rows.filter((row) => shared.has(row.account_reference));
-        await withFence(() => store.replacePaymentPlans(userId, {
-          scheduled: own(plans.scheduled), direct_debit: own(plans.direct_debit),
-        }, { connectionId: connection.id }));
-      }
+      await withFence(() => savePaymentPlans(userId, connection, accounts));
       return { accounts: accounts.length, transactions: transactions.length, ...(banks ? { banks } : {}) };
     } finally {
       activeUsers.delete(key);

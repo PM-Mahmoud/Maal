@@ -20,12 +20,12 @@ const day = (iso: string | null) => {
 const money = (amount: number, currency: string) => (currency === "AUD" ? audCents(amount) : `${currency} ${amount.toFixed(2)}`);
 
 function scheduledSub(p: ScheduledPayment) {
+  if (p.frequency === "once") return [`Once${p.next_date ? `, ${day(p.next_date)}` : ""}`];
   const when = p.skip_next ? "next one skipped" : p.next_date ? `next ${day(p.next_date)}` : "";
-  const ends = p.final_date ? `ends ${day(p.final_date)}` : "";
-  return p.frequency === "once" ? `Once${p.next_date ? `, ${day(p.next_date)}` : ""}` : [FREQUENCY[p.frequency] || FREQUENCY.other, when, ends].filter(Boolean).join(" · ");
+  return [[FREQUENCY[p.frequency] || FREQUENCY.other, when].filter(Boolean).join(", "), ...(p.final_date ? [`Ends ${day(p.final_date)}`] : [])];
 }
 
-const debitSub = (d: DirectDebit) => (d.last_date ? `Last taken ${day(d.last_date)}` : "Not taken yet");
+const debitSub = (d: DirectDebit) => [d.last_date ? `Last taken ${day(d.last_date)}` : "No payments seen yet"];
 
 /**
  * What the member's connected banks say is set up to leave their accounts.
@@ -39,11 +39,11 @@ export function BankPayments({ data, error }: { data: Payments; error?: boolean 
       <div className="mh-card-body">
         {error ? <p className="sp-muted m-0" role="alert">Payments set up at your bank couldn’t load right now. Try again shortly.</p> : (
           <>
-            <p className="sp-muted sp-small rc-bank-lede">Your bank told us about these. They aren’t added to the totals above, because some are already counted there.</p>
+            <p className="sp-muted sp-small rc-bank-lede">Payments your bank has on file. Some of them already count in the totals above, so we don’t add them again.</p>
             <div className="rc-bank-cols">
-              <Group title="Scheduled payments" empty="You have no payments scheduled." note="To change one, use your banking app."
+              <Group title="Scheduled payments" intro="Payments you set up to go out on a date." empty="You have no payments scheduled." note="To change one, use your banking app."
                 rows={data.scheduled.map((p) => ({ ...p, sub: scheduledSub(p) }))} />
-              <Group title="Direct debits" empty="No companies are set up to take direct debits." note="To stop one, tell your bank or the company."
+              <Group title="Direct debits" intro="Companies you’ve allowed to take money from your account." empty="No companies are set up to take direct debits." note="To stop one, tell your bank or the company."
                 rows={data.direct_debits.map((d) => ({ ...d, sub: debitSub(d) }))} />
             </div>
           </>
@@ -53,13 +53,17 @@ export function BankPayments({ data, error }: { data: Payments; error?: boolean 
   );
 }
 
-type Row = { id: string; name: string; account: string | null; amount: number | null; currency: string; sub: string; last_date?: string | null };
+type Row = { id: string; name: string; account: string | null; amount: number | null; currency: string; sub: string[]; last_date?: string | null };
 
-function Group({ title, empty, note, rows }: { title: string; empty: string; note: string; rows: Row[] }) {
+function Group({ title, intro, empty, note, rows }: { title: string; intro: string; empty: string; note: string; rows: Row[] }) {
   const [all, setAll] = useState(false);
+  // One account for them all is said once, not on every row.
+  const accounts = new Set(rows.map((r) => r.account));
+  const only = accounts.size === 1 ? rows[0].account : null;
   return (
     <section className="sp-inset rc-panel">
-      <h3 className="sp-eyebrow">{title}</h3>
+      <div><h3 className="sp-eyebrow">{title}</h3>
+        <p className="sp-muted sp-small rc-bank-intro">{intro}{only && ` All from ${only}.`}</p></div>
       {rows.length === 0 ? <p className="sp-muted sp-small rc-panel-empty">{empty}</p> : (
         <>
           <ul className="rc-mini">
@@ -67,10 +71,12 @@ function Group({ title, empty, note, rows }: { title: string; empty: string; not
               <li key={r.id}>
                 <KindBadge kind="bill" merchant={r.name} tone="plain" />
                 <span className="rc-mini-main"><span className="rc-mini-name" title={r.name}>{r.name}</span>
-                  <span className="rc-mini-sub">{r.sub}</span>
-                  {r.account && <span className="rc-mini-sub">From {r.account}</span>}</span>
-                {r.amount !== null ? <span className="rc-mini-amt mh-amount">{money(r.amount, r.currency)}</span>
-                  : r.last_date === undefined && <span className="rc-mini-sub">Amount varies</span>}
+                  {r.sub.map((line) => <span key={line} className="rc-mini-sub">{line}</span>)}
+                  {!only && r.account && <span className="rc-mini-sub">From {r.account}</span>}</span>
+                {r.amount !== null ? (
+                  <span className="rc-bank-amt"><span className="rc-mini-amt mh-amount">{money(r.amount, r.currency)}</span>
+                    {r.last_date !== undefined && <span className="rc-mini-sub">Last amount</span>}</span>
+                ) : r.last_date === undefined && <span className="rc-mini-sub">No set amount</span>}
               </li>
             ))}
           </ul>
