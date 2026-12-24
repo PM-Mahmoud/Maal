@@ -3,13 +3,13 @@
 // Keeps connected members' bank data current: about once a day it asks the
 // provider for new transactions and queues an import. When the refresh finishes
 // the provider's webhook queues a second import with the new data; the import
-// queued here still runs if that webhook never arrives. Runs in the web server
-// like services/snapshot-scheduler.js. Does nothing while the feed is off.
+// queued here still runs if that webhook never arrives. An import that failed for
+// good is queued again at the next sweep. Runs in the web server like
+// services/snapshot-scheduler.js. Does nothing while the feed is off.
 
 const connections = require('../db/provider-connections');
 const importRuns = require('../db/import-runs');
 const registry = require('../lib/bank-feed-registry');
-const { toSydneyDate } = require('../lib/bankfeed-shared');
 const { safeError } = require('../lib/safe-log');
 const importRunner = require('./import-runner');
 
@@ -38,7 +38,7 @@ async function sweep({
         }
         try {
           await imports.enqueueImportRun(connection.user_id, {
-            provider, requestKey: `daily:${toSydneyDate(now().toISOString())}`, jobType: definition.jobType,
+            provider, requestKey: `daily:${now().toISOString().slice(0, 13)}`, jobType: definition.jobType,
           });
           result.queued += 1;
           wakeImports();

@@ -175,10 +175,8 @@ test('leaving everything to a partner needs a backup', async () => {
   assert.match(screenErrors(w, 'inherits', TODAY).backup, /if Sam dies before you/);
   s.inherits.backup = [{ personId: 'p1', bps: 5000 }, { personId: 'p5', bps: 5000 }];
   w = sanitiseWill(s);
-  assert.deepEqual(w.inherits.backup.map((b) => b.personId), ['p5'], 'the partner can’t back themselves up');
-  assert.match(screenErrors(w, 'inherits', TODAY).backup, /add up to 50%/);
-  s.inherits.backup = [{ personId: 'p5', bps: 10000 }];
-  assert.deepEqual(screenErrors(sanitiseWill(s), 'inherits', TODAY), {});
+  assert.deepEqual(w.inherits.backup, [{ personId: 'p5', bps: 10000 }], 'the partner can’t back themselves up, so the other person gets it all');
+  assert.deepEqual(screenErrors(w, 'inherits', TODAY), {});
 });
 
 test('half-filled gifts and empty shares are kept and asked about, not dropped', async () => {
@@ -271,4 +269,37 @@ test('bookkeeping alone doesn’t count as changed answers', async () => {
   const w = sanitiseWill(sample());
   assert.equal(answersChanged(w, withCounted(w)), false);
   assert.equal(answersChanged(w, { ...w, wishes: { ...w.wishes, other: 'New' } }), true);
+});
+
+test('shares nobody typed take what’s left, so the total stays at 100%', async () => {
+  const { setShare, addShare, removeShare, topUpShares, sanitiseWill } = await load();
+  const of = (list) => list.map((s) => s.bps);
+  let l = addShare([], 'p1');
+  assert.deepEqual(of(l), [10000]);
+  l = setShare(l, 'p1', 1250);
+  l = addShare(l, 'p5');
+  assert.deepEqual(of(l), [1250, 8750], 'the new person gets the rest');
+  assert.deepEqual(of(setShare(l, 'p5', 6000)), [4000, 6000], 'and between two people, changing one changes the other');
+  l = addShare(l, 'p6');
+  assert.deepEqual(of(l), [1250, 4375, 4375]);
+  l = setShare(l, 'p5', 5000);
+  assert.deepEqual(of(l), [1250, 5000, 3750], 'typed shares stay put');
+  assert.deepEqual(of(removeShare(l, 'p5')), [1250, 8750]);
+  assert.deepEqual(of(removeShare(removeShare(l, 'p5'), 'p6')), [10000]);
+
+  // All three typed: nothing is changed behind the member's back.
+  const all = setShare(l, 'p6', 1000);
+  assert.deepEqual(of(all), [1250, 5000, 1000]);
+  assert.equal(of(topUpShares(all)).reduce((a, b) => a + b), 10000);
+  assert.deepEqual(of(setShare(l, 'p1', 9000)), [9000, 5000, 0], 'over 100% leaves nothing, never a negative');
+
+  // Someone the server takes off, like a backup who became the partner, leaves their share to the others.
+  const w = sanitiseWill({ ...sample('basic'), inherits: { mode: 'partner', backupTo: 'people', backup: [{ personId: 'p5', bps: 4000, typed: true }, { personId: 'p6', bps: 3000 }, { personId: 'p1', bps: 3000 }] } });
+  assert.deepEqual(of(w.inherits.backup), [4000, 6000]);
+
+  // Kept through a save. Older uneven shares count as typed, an older equal split doesn't.
+  const save = (shares) => sanitiseWill({ ...sample('basic'), inherits: { mode: 'shares', shares } }).inherits.shares;
+  assert.deepEqual(save(l), l);
+  assert.deepEqual(save([{ personId: 'p1', bps: 6000 }, { personId: 'p5', bps: 4000 }]).map((s) => !!s.typed), [true, true]);
+  assert.deepEqual(save([{ personId: 'p1', bps: 5000 }, { personId: 'p5', bps: 5000 }]).map((s) => !!s.typed), [false, false]);
 });
