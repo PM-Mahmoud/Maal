@@ -103,6 +103,18 @@ async function claimNextJob({ workerId, queues = ['default'], leaseSeconds = 60 
   }
 }
 
+// How long until something in these queues could be claimed: a wait before a
+// retry, or the lease of a worker that may have died. Null when nothing is left.
+async function msUntilNextJob(queues) {
+  const { rows } = await pool.query(
+    `SELECT EXTRACT(EPOCH FROM MIN(CASE status WHEN 'queued' THEN run_at ELSE lease_expires_at END) - NOW()) * 1000 AS ms
+       FROM background_jobs
+      WHERE queue = ANY($1::text[]) AND status IN ('queued', 'running')`,
+    [queues]
+  );
+  return rows[0].ms === null ? null : Math.max(0, Math.ceil(Number(rows[0].ms)));
+}
+
 async function heartbeatJob(jobId, workerId, leaseSeconds = 60) {
   const result = await pool.query(
     `UPDATE background_jobs
@@ -168,6 +180,7 @@ module.exports = {
   JobLeaseLostError,
   enqueueJob,
   claimNextJob,
+  msUntilNextJob,
   heartbeatJob,
   completeJob,
   failJob,

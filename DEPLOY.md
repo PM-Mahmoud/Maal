@@ -380,13 +380,14 @@ External schedulers (not `render.yaml`) call `/internal/radar/run`,
 and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
 
 `/internal/digest/run` answers `202` straight away and works in the background.
-`{"started":false}` means a sweep was already running. Look for
+`{"started":false}` means one was already running or waiting to try again. Look for
 `[daily-sweep] finished` in the web service's log for the counts. It is safe to
 call again the same day: a member gets the daily summary once per Sydney day.
 A sweep that a deploy or crash cuts short carries on by itself 2 to 10 minutes
 after the next server starts, and one with failures tries again. After eight
-tries the job (`daily_sweep` in `background_jobs`) is marked `dead`, which the
-admin dashboard counts.
+tries (about an hour) a few addresses that still fail are reported to Sentry and
+the day ends. If nobody could be reached, the job (`daily_sweep` in
+`background_jobs`) is marked `dead`, which the admin dashboard counts.
 
 Send the secret as a header: `Authorization: Bearer <secret>`. The old `?token=`
 query form is refused. `CRON_ALLOW_QUERY_TOKEN=true` re-enables it temporarily

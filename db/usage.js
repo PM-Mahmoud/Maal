@@ -98,7 +98,7 @@ async function markDigestSent(userId, day) {
 // Undo a claim whose email was not sent, so a later sweep that day tries again.
 async function releaseDigest(userId, day) {
   await pool.query(
-    `DELETE FROM usage_counters WHERE user_id = $1 AND feature = 'daily_digest' AND period = $2`,
+    `DELETE FROM usage_counters WHERE user_id = $1 AND feature = 'daily_digest' AND period = $2 AND used = 0`,
     [userId, day]
   );
 }

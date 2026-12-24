@@ -1026,12 +1026,15 @@ async function main() {
     await oldServer.drain();
     await stopped;
     assert.deepEqual(await sweepRow(), [{ status: 'queued', attempts: 1 }]);
+    const wait = await require('../db/background-jobs').msUntilNextJob(['daily-sweep']);
+    assert.ok(wait > 20000 && wait <= 30000, `waits out the retry, got ${wait}`);
     await pool.query(`UPDATE background_jobs SET run_at = NOW() WHERE queue = 'daily-sweep'`);
     const newServer = createDailySweep({ steps: [['two', async ({ today }) => { done.push(`new two ${today}`); }]] });
     await newServer.drain();
     assert.deepEqual(done, ['old one', 'new two 2026-12-24']);
     assert.deepEqual(await sweepRow(), [{ status: 'succeeded', attempts: 2 }]);
     await newServer.stop();
+    assert.equal(await require('../db/background-jobs').msUntilNextJob(['daily-sweep']), null);
 
     console.log('✓ financial-integrity PostgreSQL contract passed');
   } finally {

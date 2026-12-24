@@ -213,7 +213,8 @@ async function sendDueReminders({ send } = {}) {
       if (!(await records.claimReminder(r.user_id, r.id))) continue;
       claimed = r;
       const msg = reminderEmail({ name: r.name, nextZakatDate: r.next_zakat_date });
-      await sendEmail({ to: r.email, subject: msg.subject, html: msg.html, text: msg.text });
+      await sendEmail({ to: r.email, subject: msg.subject, html: msg.html, text: msg.text,
+        idempotencyKey: `zakat-reminder-${r.id}-${today()}` });
       claimed = null;
       sent++;
     } catch (e) {

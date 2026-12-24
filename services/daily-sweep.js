@@ -22,10 +22,10 @@ const MAX_ATTEMPTS = 8;
 // After start-up: past the old server's shutdown and its one-minute lease. The
 // second look covers a slow handover.
 const START_CHECKS_MS = [2 * 60 * 1000, 10 * 60 * 1000];
-// After a failure, look again this often. db/background-jobs.js failJob waits
-// longer each time, up to 32 minutes before the last attempt, so nine looks.
+// When the database can't be asked what is due next.
 const RETRY_CHECK_MS = 5 * 60 * 1000;
-const RETRY_LOOKS = 9;
+// Yesterday's figures are not worth an email next to today's.
+const TOO_OLD_MS = 12 * 60 * 60 * 1000;
 
 const STEPS = [
   ['snapshots', () => require('./daily-snapshots').captureDailySnapshots()],
@@ -37,16 +37,27 @@ const STEPS = [
 
 /**
  * Run every step once. A failed step never stops the next, but the job is tried
- * again if one threw, or if a summary email failed and attempts are left.
+ * again if one threw or a summary email failed. Every email a step sends carries
+ * a provider key or a claim of its own, so repeating a step repeats no email.
  */
 async function runSteps(job, { steps = STEPS, shouldStop = () => false } = {}) {
+  if (Date.now() - new Date(job.created_at).getTime() > TOO_OLD_MS) {
+    console.error('[daily-sweep] gave up on a sweep more than 12 hours old');
+    monitoring.captureException(new Error('Daily sweep abandoned: more than 12 hours old'));
+    return { abandoned: true };
+  }
   const results = {};
   let retry = false;
   for (const [name, step] of steps) {
     if (shouldStop()) break;
     try {
       results[name] = await step({ today: job.payload.day, shouldStop });
-      if (name === 'digest' && results[name]?.failed && job.attempts < job.max_attempts) retry = true;
+      const { sent, alreadySent, failed } = results[name] || {};
+      if (name === 'digest' && failed) {
+        // Out of tries: a few bad addresses end the day, nobody reached is a failure.
+        if (job.attempts < job.max_attempts || !(sent + alreadySent)) retry = true;
+        if (job.attempts >= job.max_attempts) monitoring.captureException(new Error(`Daily summary not sent to ${failed} member(s)`), { tags: { sweep_step: name } });
+      }
     } catch (e) {
       retry = true;
       results[name] = { error: true };
@@ -65,9 +76,10 @@ async function runSteps(job, { steps = STEPS, shouldStop = () => false } = {}) {
 
 function createDailySweep({ jobs = require('../db/background-jobs'), steps = STEPS, leaseSeconds = 60, retryMs = RETRY_CHECK_MS } = {}) {
   let draining = null;
+  let lookAgain = false;
   let stopping = false;
-  let looksLeft = 0;
-  let timers = [];
+  let startChecks = [];
+  let nextLook = null;
 
   const worker = createBackgroundWorker({
     jobs,
@@ -79,33 +91,36 @@ function createDailySweep({ jobs = require('../db/background-jobs'), steps = STE
     },
   });
 
-  function later(ms) {
-    if (stopping) return;
-    const timer = setTimeout(() => { timers = timers.filter((t) => t !== timer); drain(); }, ms);
-    timer.unref?.();
-    timers.push(timer);
-  }
+  const timer = (ms) => {
+    const t = setTimeout(drain, ms);
+    t.unref?.();
+    return t;
+  };
 
   async function runDue() {
+    clearTimeout(nextLook);
+    let wait = null;
     try {
-      while (!stopping) {
-        const { status } = await worker.runOnce();
-        if (status === 'idle') {
-          if (looksLeft > 0) { looksLeft--; later(retryMs); }
-          return;
-        }
-        looksLeft = status === 'succeeded' || status === 'dead' ? 0 : RETRY_LOOKS;
-      }
+      do {
+        lookAgain = false;
+        while (!stopping && (await worker.runOnce()).status !== 'idle');
+        // A job waiting out a retry, or still leased to a server that may have
+        // died, has to be looked for again when that wait ends.
+        if (!stopping) wait = await jobs.msUntilNextJob([QUEUE]);
+      } while (lookAgain && !stopping);
     } catch (e) {
       console.error('[daily-sweep] could not run:', safeError(e));
       monitoring.captureException(e, { tags: { sweep_step: 'job' } });
-      later(retryMs);
+      wait = retryMs;
     }
+    if (wait !== null && !stopping) nextLook = timer(Math.max(1000, wait));
   }
 
   /** Run whatever is due. One at a time in this process; never rejects. */
   function drain() {
-    if (!draining) draining = runDue().finally(() => { draining = null; });
+    // A job saved after the current look went past it still gets one.
+    if (draining) lookAgain = true;
+    else draining = runDue().finally(() => { draining = null; });
     return draining;
   }
 
@@ -121,7 +136,7 @@ function createDailySweep({ jobs = require('../db/background-jobs'), steps = STE
       job = await jobs.enqueueJob({ queue: QUEUE, jobType: JOB_TYPE, idempotencyKey: key, payload: { day }, maxAttempts: MAX_ATTEMPTS });
       key = `${day}:after-${job.id}`;
     } while (['succeeded', 'dead', 'cancelled'].includes(job.status));
-    const started = job.status === 'queued';
+    const started = job.status === 'queued' && job.attempts === 0;
     drain();
     return { started };
   }
@@ -129,15 +144,14 @@ function createDailySweep({ jobs = require('../db/background-jobs'), steps = STE
   /** Look for an interrupted job after start-up (production only). */
   function start({ env = process.env } = {}) {
     if (env.NODE_ENV !== 'production' && env.DAILY_SWEEP !== 'on') return false;
-    START_CHECKS_MS.forEach(later);
+    startChecks = START_CHECKS_MS.map(timer);
     return true;
   }
 
   /** Finish the email in hand, hand the job back, and resolve. */
   async function stop() {
     stopping = true;
-    timers.forEach(clearTimeout);
-    timers = [];
+    [...startChecks, nextLook].forEach((t) => clearTimeout(t));
     await draining;
   }
 

@@ -102,10 +102,11 @@ function jobTable() {
     rows,
     enqueueJob: async ({ jobType, idempotencyKey, payload, maxAttempts }) => {
       let row = rows.find((r) => r.key === idempotencyKey);
-      if (!row) { row = { id: rows.length + 1, key: idempotencyKey, job_type: jobType, payload, status: 'queued', attempts: 0, max_attempts: maxAttempts }; rows.push(row); }
+      if (!row) { row = { id: rows.length + 1, key: idempotencyKey, job_type: jobType, payload, status: 'queued', attempts: 0, max_attempts: maxAttempts, created_at: new Date(), due: 0 }; rows.push(row); }
       return { ...row };
     },
-    claimNextJob: async () => { const r = rows.find((x) => x.status === 'queued'); if (!r) return null; r.status = 'running'; r.attempts++; return { ...r }; },
+    claimNextJob: async () => { const r = rows.find((x) => x.status === 'queued' && x.due <= Date.now()); if (!r) return null; r.status = 'running'; r.attempts++; return { ...r }; },
+    msUntilNextJob: async () => { const open = rows.filter((r) => r.status === 'queued'); return open.length ? Math.max(0, Math.min(...open.map((r) => r.due)) - Date.now()) : null; },
     heartbeatJob: async () => true,
     completeJob: async (id, _w, result) => Object.assign(find(id), { status: 'succeeded', result }),
     failJob: async (id) => { const r = find(id); r.status = r.attempts >= r.max_attempts ? 'dead' : 'queued'; return r; },
@@ -150,24 +151,59 @@ test('one failed step does not stop the rest, and the job is tried again until i
 
 test('an address that always fails is tried a fixed number of times, then the day ends', async () => {
   const jobs = jobTable();
-  const s = createDailySweep({ jobs, steps: [['digest', async () => ({ sent: 2, failed: 1 })]] });
+  const s = createDailySweep({ jobs, steps: [['digest', async () => ({ sent: 0, alreadySent: 2, failed: 1 })]] });
   await quietly(async () => { await s.request('2026-12-24'); await s.drain(); });
   assert.deepEqual([jobs.rows[0].status, jobs.rows[0].attempts], ['succeeded', 8]);
   await s.stop();
 });
 
-test('a retry that is not due yet is looked for again', async () => {
+test('when nobody can be reached, the job ends dead rather than succeeded', async () => {
   const jobs = jobTable();
-  const { claimNextJob } = jobs;
-  let looks = 0;
-  jobs.claimNextJob = async () => { looks++; return looks === 2 || looks === 3 ? null : claimNextJob(); };
-  let tries = 0;
-  const s = createDailySweep({ jobs, retryMs: 5, steps: [['flaky', async () => { if (++tries === 1) throw new Error('nope'); }]] });
+  const s = createDailySweep({ jobs, steps: [['digest', async () => ({ sent: 0, alreadySent: 0, failed: 3 })]] });
+  await quietly(async () => { await s.request('2026-12-24'); await s.drain(); });
+  assert.deepEqual([jobs.rows[0].status, jobs.rows[0].attempts], ['dead', 8]);
+  await s.stop();
+});
+
+test('a new server that finds a job waiting out a retry comes back when it is due', async () => {
+  const jobs = jobTable();
+  await jobs.enqueueJob({ jobType: 'daily_sweep', idempotencyKey: '2026-12-24', payload: { day: '2026-12-24' }, maxAttempts: 8 });
+  Object.assign(jobs.rows[0], { attempts: 6, due: Date.now() + 300 });
+  let ran = 0;
+  const s = createDailySweep({ jobs, steps: [['one', async () => { ran++; }]] });
   await quietly(async () => {
-    await s.request('2026-12-24');
-    for (let i = 0; i < 200 && jobs.rows[0].status !== 'succeeded'; i++) await new Promise((r) => { setTimeout(r, 5); });
+    await s.drain(); // the look after start-up: too early
+    assert.equal(ran, 0);
+    for (let i = 0; i < 60 && jobs.rows[0].status !== 'succeeded'; i++) await new Promise((r) => { setTimeout(r, 50); });
   });
-  assert.equal(jobs.rows[0].status, 'succeeded');
+  assert.equal(ran, 1);
+  await s.stop();
+});
+
+test('a job saved while an empty look is finishing still runs', async () => {
+  const jobs = jobTable();
+  let ran = 0;
+  const s = createDailySweep({ jobs, steps: [['one', async () => { ran++; }]] });
+  const { msUntilNextJob } = jobs;
+  let requested = null;
+  jobs.msUntilNextJob = async () => {
+    const answer = await msUntilNextJob();
+    if (!requested) { requested = s.request('2026-12-24'); await requested; }
+    return answer;
+  };
+  await quietly(() => s.drain());
+  assert.deepEqual(await requested, { started: true });
+  assert.equal(ran, 1);
+  await s.stop();
+});
+
+test('a sweep more than 12 hours old is dropped, not emailed late', async () => {
+  const jobs = jobTable();
+  await jobs.enqueueJob({ jobType: 'daily_sweep', idempotencyKey: '2026-12-23', payload: { day: '2026-12-23' }, maxAttempts: 8 });
+  jobs.rows[0].created_at = new Date(Date.now() - 13 * 3600 * 1000);
+  const s = createDailySweep({ jobs, steps: [['one', async () => assert.fail('must not run')]] });
+  await quietly(() => s.drain());
+  assert.deepEqual(jobs.rows[0].result, { abandoned: true });
   await s.stop();
 });
 
