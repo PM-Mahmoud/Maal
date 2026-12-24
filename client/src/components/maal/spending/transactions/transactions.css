@@ -55,8 +55,8 @@
 /* Phone: search takes the full second row; Add collapses to an icon. */
 @media (max-width: 767.98px) {
   .tx-head { padding: 14px 16px; }
-  .tx-tools { width: 100%; margin-left: 0; gap: 8px; }
-  .tx-search { flex: 1; width: auto; min-width: 0; }
+  .tx-tools { flex-wrap: wrap; width: 100%; margin-left: 0; gap: 8px; }
+  .tx-search { flex: 1 1 100%; order: 1; width: auto; min-width: 0; }
   .tx-add-btn { width: 40px; padding: 0; justify-content: center; }
   .tx-add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }

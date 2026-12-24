@@ -149,7 +149,7 @@ async function test(name, fn) {
       { post_date: '2026-11-02T10:00:00Z', amount: -20.5 },
       { post_date: '2026-11-03', amount: '2500' },                      // income
       { post_date: '2026-11-04', amount: -300, category: 'Transfers' },  // transfer
-      { post_date: '2026-11-05', amount: -40, category_group: 'transfers' }, // transfer group
+      { post_date: '2026-11-05', amount: -40, category_group: 'Transfers' }, // transfer group
       { post_date: '2026-11-06', amount: -60, relationship_type: 'internal_transfer' },
       { post_date: '2026-10-31', amount: -999 },                         // last month
       { amount: -5 },                                                    // no date
@@ -161,6 +161,20 @@ async function test(name, fn) {
     assert.strictEqual(r.byDay[0], 0);
     assert.strictEqual(r.byDay[14], 0);   // today
     assert.strictEqual(r.byDay[15], null); // future day
+  });
+
+  await test('monthSpending follows the Spending pages: hidden, split, excluded and future rows', () => {
+    const txns = [
+      { post_date: '2026-11-02', amount: -100, category_group: 'Shopping' },
+      { post_date: '2026-11-03', amount: -50, hidden: true },
+      { post_date: '2026-11-04', amount: -80, splits: [{ amount: 60, category_group: 'Shopping' }, { amount: 20, hidden: true }] },
+      { post_date: '2026-11-05', amount: -500, category_group: 'Taxes' },
+      { post_date: '2026-11-20', amount: -7, category_group: 'Shopping' }, // after today
+    ];
+    const now = new Date(2026, 10, 15);
+    assert.strictEqual(m.monthSpending(txns, 2026, 10, now, ['Taxes']).total, 160);
+    assert.strictEqual(m.monthSpending(txns, 2026, 10, now, []).total, 660);
+    assert.strictEqual(m.monthToDateComparison([...txns, { post_date: '2026-10-05', amount: -200, category_group: 'Taxes' }], now, ['Taxes']).difference, 160);
   });
 
   await test('monthSpending: past month has no future days', () => {
@@ -267,6 +281,14 @@ async function test(name, fn) {
     assert.deepStrictEqual(w.debts.map((d) => [d.label, d.pct]), [['HECS-HELP', 100]]);
     const prop = m.whereItSits(accounts);
     assert.ok(prop.debts.some((d) => d.label === 'Home loan' && d.value === 450000));
+  });
+
+  await test('whereItSits lists overdrawn cash as money owed, so shares never pass 100%', () => {
+    const w = m.whereItSits(m.buildHomeAccounts({ cash: [{ id: 1, balance: '-250' }], super: [{ id: 2, balance: '1000' }] }));
+    assert.strictEqual(w.assetsTotal, 1000);
+    assert.deepStrictEqual(w.assets.map((a) => [a.key, a.pct]), [['super', 100]]);
+    assert.deepStrictEqual(w.debts.map((d) => [d.label, d.value, d.pct]), [['Overdrawn cash', 250, 100]]);
+    assert.strictEqual(w.assetsTotal - w.debtsTotal, 750);
   });
 
 

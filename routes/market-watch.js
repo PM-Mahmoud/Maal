@@ -7,7 +7,7 @@
 //   GET    /v1/market-watch/status                 ASX open/closed (Sydney time)
 //   GET    /v1/market-watch/sectors                GICS sectors (US sector ETF proxies)
 //   GET    /v1/market-watch/crypto                 BTC/ETH/SOL in AUD
-//   GET    /v1/market-watch/search?q=              stock/ETF symbol search
+//   GET    /v1/market-watch/search?q=              share, ETF and coin search
 //   GET    /v1/market-watch/watchlist              starred items + suggestions
 //   POST   /v1/market-watch/watchlist              { symbol, name? }
 //   DELETE /v1/market-watch/watchlist/:symbol
@@ -39,12 +39,7 @@ const SECTORS = [
   { code: '60', name: 'Real Estate', symbol: 'XLRE' },
 ];
 
-const COINS = [
-  { symbol: 'BTC', name: 'Bitcoin', pair: 'BINANCE:BTCUSDT' },
-  { symbol: 'ETH', name: 'Ethereum', pair: 'BINANCE:ETHUSDT' },
-  { symbol: 'XRP', name: 'XRP', pair: 'BINANCE:XRPUSDT' },
-  { symbol: 'SOL', name: 'Solana', pair: 'BINANCE:SOLUSDT' },
-];
+const { COINS } = mw;
 
 // Suggested watchlist names (quotable on the free tier). BHP is its NYSE listing.
 const SUGGESTIONS = [
@@ -64,7 +59,31 @@ function positionTickers(sym) {
   return [sym, `${sym}.AX`, `ASX:${sym}`];
 }
 
+/** AUD to USD reference rate (USD per A$1), cached an hour; null when unavailable. */
+async function audUsdRate() {
+  const { getAudUsd } = require('../services/market-brief');
+  const fx = await sources.cached('mw:audusd', 60 * 60 * 1000, () => getAudUsd()).catch(() => null);
+  return fx ? fx.rate : null;
+}
+
+/** A coin's quote in AUD, or null when there is no price or exchange rate. */
+async function coinQuote(coin) {
+  if (!coin.pair) return null;
+  const [q, rate] = await Promise.all([sources.getQuote(coin.pair), audUsdRate()]);
+  const aud = (v) => mw.usdToAud(v, rate);
+  if (!q || aud(q.price) === null) return null;
+  return { price: aud(q.price), change: aud(q.change), percent: q.percent, high: aud(q.high), low: aud(q.low), prevClose: aud(q.prevClose) };
+}
+
 async function quoteRow(symbol, name, starred) {
+  const coin = mw.coinSymbol(symbol);
+  if (coin) {
+    const q = await coinQuote(coin);
+    return {
+      symbol, name: coin.name, exchange: null, currency: 'AUD',
+      price: q ? q.price : null, change: q ? q.change : null, changePercent: q ? q.percent : null, starred,
+    };
+  }
   const [q, p] = await Promise.all([sources.getQuote(symbol), sources.getProfile(symbol)]);
   return {
     symbol,
@@ -110,12 +129,7 @@ function createMarketWatchRouter() {
 
   router.get('/v1/market-watch/crypto', async (_req, res) => {
     try {
-      const { getAudUsd } = require('../services/market-brief');
-      const [fx, ...quotes] = await Promise.all([
-        sources.cached('mw:audusd', 60 * 60 * 1000, () => getAudUsd()).catch(() => null),
-        ...COINS.map((c) => sources.getQuote(c.pair)),
-      ]);
-      const rate = fx ? fx.rate : null;
+      const [rate, ...quotes] = await Promise.all([audUsdRate(), ...COINS.map((c) => sources.getQuote(c.pair))]);
       const coins = COINS.map((c, i) => ({
         symbol: c.symbol,
         name: c.name,
@@ -132,7 +146,7 @@ function createMarketWatchRouter() {
   router.get('/v1/market-watch/search', async (req, res) => {
     const q = String(req.query.q || '').trim();
     if (q.length < 1) return res.json({ results: [] });
-    res.json({ results: await sources.search(q) });
+    res.json({ results: [...mw.searchCoins(q), ...await sources.search(q)] });
   });
 
   router.get('/v1/market-watch/watchlist', async (req, res) => {
@@ -225,6 +239,29 @@ function createMarketWatchRouter() {
     const symbol = mw.cleanSymbol(req.params.symbol);
     if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
     const userId = req.session.userId;
+    const coin = mw.coinSymbol(symbol);
+    if (coin) {
+      try {
+        const [quote, positionRows, saved] = await Promise.all([
+          coinQuote(coin),
+          db().listPositionRows(userId, [coin.symbol, symbol], { crypto: true }).catch(() => []),
+          db().listWatchlist(userId).catch(() => []),
+        ]);
+        return res.json({
+          symbol,
+          available: !!quote,
+          profile: { name: coin.name, exchange: null, industry: null, country: null, currency: 'AUD', marketCap: null, weburl: null, ipo: null },
+          quote,
+          metrics: null,
+          news: [],
+          position: mw.positionSummary(positionRows),
+          watchlisted: saved.some((r) => r.symbol === symbol),
+        });
+      } catch (e) {
+        console.error('[market-watch] coin failed:', safeError(e));
+        return res.status(500).json({ error: 'Could not load this holding.' });
+      }
+    }
     try {
       const marketdata = require('../services/marketdata');
       const [profile, quote, metrics, news, positionRows, saved] = await Promise.all([
@@ -232,7 +269,8 @@ function createMarketWatchRouter() {
         sources.getQuote(symbol),
         sources.getMetrics(symbol),
         marketdata.getCompanyNews(symbol, 7).catch(() => []),
-        db().listPositionRows(userId, positionTickers(mw.normaliseTicker(symbol))).catch(() => []),
+        // A full pair such as BINANCE:BTCUSDT can't be mistaken for a fund, so its coin rows count.
+        db().listPositionRows(userId, positionTickers(mw.normaliseTicker(symbol)), { crypto: symbol.includes(':') ? null : false }).catch(() => []),
         db().listWatchlist(userId).catch(() => []),
       ]);
       res.json({
@@ -255,6 +293,8 @@ function createMarketWatchRouter() {
     const symbol = mw.cleanSymbol(req.params.symbol);
     const range = mw.RANGES.includes(req.query.range) ? req.query.range : '1M';
     if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
+    // No coin price history yet: say so rather than chart the fund with the same ticker.
+    if (mw.coinSymbol(symbol)) return res.json({ symbol, range, points: [], change: null, changePercent: null });
     try {
       const today = mw.sydneyParts(new Date()).date;
       const from = mw.rangeStart(range, today);

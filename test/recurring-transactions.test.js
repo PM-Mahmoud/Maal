@@ -14,7 +14,12 @@ const recurring = detectRecurringTransactions([
 ], { now: '2026-08-06' });
 assert.deepStrictEqual(recurring.map((item) => item.kind).sort(), ['bill', 'income', 'subscription']);
 assert.equal(recurring.find((item) => item.kind === 'bill').averageAmount, 193.33);
-assert.equal(recurring.find((item) => item.kind === 'income').nextEstimate, '2026-07-31');
+assert.equal(recurring.find((item) => item.kind === 'income').nextEstimate, '2026-08-01', 'monthly bills keep their day of the month');
+const monthly = (days, now) => detectRecurringTransactions(days.map((post_date) => ({ description: 'RENT CO', amount: -1950, post_date })), { now })[0];
+assert.deepStrictEqual((({ nextEstimate, anchorDay }) => ({ nextEstimate, anchorDay }))(monthly(['2026-12-31', '2027-01-31', '2027-02-28'], '2027-03-05')),
+  { nextEstimate: '2027-03-31', anchorDay: 31 });
+assert.equal(monthly([new Date(2026, 9, 1), new Date(2026, 10, 1), new Date(2026, 11, 1)], '2026-12-10').nextEstimate, '2027-01-01', 'Date objects from the database');
+assert.ok(monthly(['2026-10-05', '2026-11-05', '2026-12-05'], '2026-12-04T14:00:00Z'), 'a payment dated today in Australia is not in the future');
 assert.equal(detectRecurringTransactions([
   { description: 'RANDOM', amount: -10, post_date: '2026-01-01' },
   { description: 'RANDOM', amount: -100, post_date: '2026-02-01' },

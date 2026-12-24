@@ -186,7 +186,13 @@ html.dark .hp-day[data-heat="3"] { color: #F2F5F3; }
 .hp-table tbody tr:first-child td { border-top: 0; }
 .hp-table .num { text-align: right; white-space: nowrap; }
 .hp-table td:first-child { font-weight: 500; }
-@container (max-width: 520px) { .hp-table .wide { display: none; } }
+@container (max-width: 520px) {
+  .hp-table .wide { display: none; }
+  .hp-table th, .hp-table td { padding-inline: 8px; }
+  .hp-sym { white-space: nowrap; }
+  .hp-table td { font-size: 14px; }
+  .hp-table td:nth-child(2) { overflow-wrap: anywhere; }
+}
 
 /* ---------- Market watch ---------- */
 .hp-mkt-sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mh-muted); margin-bottom: 14px; }

@@ -57,9 +57,14 @@ async function deleteView(id, userId) {
  * When the range holds more than `maxRows`, the NEWEST `maxRows` are kept (the
  * oldest part is dropped) and `truncated` is set so the client can say so.
  * Same columns as db/transactions.getTransactionsWithCategory, except
+ * Accounts with "Include in spending" off are left out unless includeExcluded,
+ * which keeps their rows marked account_excluded. own_entry marks rows the
+ * member entered or imported, which they may edit and delete.
  * post_date is returned as "YYYY-MM-DD" text (no timezone shift).
  */
-async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRows = 20000 } = {}) {
+async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRows = 20000, includeExcluded = false } = {}) {
+  const ref = "COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)";
+  const { spendingExclusionSql } = require('../lib/account-settings');
   const newestFirst = [];
   let before = null; // [post_date text, id] of the oldest row read so far
   let truncated = false;
@@ -73,7 +78,10 @@ async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRo
     }
     const r = await pool.query(
       `SELECT t.id, t.description, t.amount, t.status, to_char(t.post_date, 'YYYY-MM-DD') AS post_date,
-              COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text) AS account_reference,
+              ${ref} AS account_reference,
+              (t.basiq_id IS NULL AND pd.transaction_id IS NULL) AS own_entry,
+              EXISTS (SELECT 1 FROM account_spending_exclusions off
+                       WHERE off.user_id = $1 AND off.account_key = ${ref}) AS account_excluded,
               c.category_group, c.category, c.source AS category_source
          FROM transactions t
          LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
@@ -81,7 +89,7 @@ async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRo
          LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
         WHERE t.user_id = $1
           AND t.post_date >= $2::date AND t.post_date <= $3::date
-          ${require('../lib/account-settings').spendingExclusionSql("COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)")}
+          ${includeExcluded ? '' : spendingExclusionSql(ref)}
           ${keyset}
         ORDER BY t.post_date DESC, t.id DESC
         LIMIT $4`,
@@ -97,4 +105,20 @@ async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRo
   return { rows: newestFirst.reverse(), truncated };
 }
 
-module.exports = { listViews, countViews, createView, updateView, deleteView, getTransactionsInRange };
+/** The day ("YYYY-MM-DD") of the member's first transaction that counts in Spending, or null. */
+async function getFirstTransactionDay(userId) {
+  const { spendingExclusionSql } = require('../lib/account-settings');
+  const r = await pool.query(
+    `SELECT to_char(MIN(t.post_date), 'YYYY-MM-DD') AS day
+       FROM transactions t
+       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
+       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
+      WHERE t.user_id = $1
+        ${spendingExclusionSql("COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)")}`,
+    [userId]
+  );
+  return r.rows[0]?.day || null;
+}
+
+module.exports = {
+  getFirstTransactionDay, listViews, countViews, createView, updateView, deleteView, getTransactionsInRange };

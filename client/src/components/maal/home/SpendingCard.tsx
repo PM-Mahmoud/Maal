@@ -15,8 +15,9 @@ const monthLong = (m: number, y: number) => new Date(y, m, 1).toLocaleDateString
  * the same days last month, and a Sunday-first calendar whose days are shaded
  * by heat level (DESIGN.md section 7).
  */
-export function SpendingCard({ transactions, loading, error, order }: {
+export function SpendingCard({ transactions, excluded, loading, error, order }: {
   transactions: Txn[];
+  excluded: string[] | undefined;
   loading: boolean;
   error?: boolean;
   order?: number;
@@ -27,11 +28,11 @@ export function SpendingCard({ transactions, loading, error, order }: {
   const month = now.getMonth();
   const monthName = monthLong(month, year);
   const rows = transactions as Array<Record<string, unknown>>;
-  const { total, byDay } = useMemo(() => monthSpending(rows, year, month, now),
+  const { total, byDay } = useMemo(() => monthSpending(rows, year, month, now, excluded),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transactions]);
+    [transactions, excluded]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const cmp = useMemo(() => monthToDateComparison(rows, now), [transactions]);
+  const cmp = useMemo(() => monthToDateComparison(rows, now, excluded), [transactions, excluded]);
   const blanks = new Date(year, month, 1).getDay();
   const today = now.getDate();
   const empty = !loading && !error && transactions.length === 0;

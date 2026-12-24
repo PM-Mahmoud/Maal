@@ -141,6 +141,8 @@ export const saveFinancialSection = (section: SectionKey, body: Record<string, u
 // Security
 export const changePassword = (current: string, password: string, confirm: string) =>
   call<{ ok: true }>("/api/v1/security/password", "POST", { current, password, confirm });
+/** Emails a link that sets a first password (accounts that only used emailed codes). */
+export const emailPasswordLink = () => call<{ ok: true; sentTo: string }>("/api/v1/security/password/setup", "POST", {});
 export const DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
 export async function deleteAccount(confirmation: string) {
   const result = await call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
@@ -161,7 +163,12 @@ export type MembershipSummary = {
   endsOn: string | null; paymentMethod: string | null; pastDue: boolean; hasBilling: boolean;
   /** What the subscription costs, e.g. "$14.99", and how often ("month" | "year"). */
   price?: string | null; interval?: string | null;
+  /** The day a past membership ended; null for someone who has never paid. */
+  endedOn?: string | null;
+  /** The billing they can move to at the next renewal, and one already waiting for it. */
+  switchTo?: BillingInterval | null; switchingTo?: BillingInterval | null;
 };
+export type BillingInterval = "month" | "year";
 export const getMembership = () => call<MembershipSummary>("/billing/membership");
 export const CANCEL_REASONS: { value: string; label: string }[] = [
   { value: "too_expensive", label: "Too expensive" },
@@ -174,6 +181,7 @@ export const CANCEL_REASONS: { value: string; label: string }[] = [
 export const cancelMembership = (reason: string | null, details: string) =>
   call<{ ok: true; outcome: "cancel_scheduled" | "downgraded" }>("/billing/cancel", "POST", { reason, details });
 export const reactivateMembership = () => call<{ ok: true }>("/billing/reactivate", "POST", {});
+export const switchMembership = (interval: BillingInterval) => call<{ ok: true }>("/billing/switch", "POST", { interval });
 export const openBillingPortal = () => call<{ url: string }>("/billing/portal", "POST", {});
 
 /** "1994-03-14" → "14/03/1994" and back (DD/MM/YYYY as typed in Australia). */

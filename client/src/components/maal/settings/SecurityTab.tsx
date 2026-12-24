@@ -14,7 +14,7 @@ import {
 } from "./security/api";
 import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications.functions";
 import { openSupport } from "@/components/maal/app/ShellPanels";
-import { ApiError, DATA_RESET_KEY, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, getSettingsProfile, resetAllData } from "./api";
+import { ApiError, DATA_RESET_KEY, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, emailPasswordLink, getSettingsProfile, resetAllData } from "./api";
 import { Card, ConfirmDialog, LoadError, TextField } from "./ui";
 
 // The rules sign-up lists (lib/password-rules.js), in the Figma order. The server
@@ -59,9 +59,10 @@ function PasswordCard({ status }: { status: TwoFactorStatus | null }) {
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const google = status ? !status.hasPassword : false;
+  const google = !!status && !status.hasPassword && status.google;
+  const noPassword = !!status && !status.hasPassword && !status.google;
   const passes = RULES.map((r) => r.test(next));
-  const ready = !!current && passes.every(Boolean) && !!confirm && !saving && !google;
+  const ready = !!current && passes.every(Boolean) && !!confirm && !saving && !google && !noPassword;
 
   async function submit() {
     if (!ready) return;
@@ -81,6 +82,7 @@ function PasswordCard({ status }: { status: TwoFactorStatus | null }) {
     }
   }
 
+  if (noPassword) return <SetPasswordCard />;
   return (
     <Card label="Change password" labelId="st-password">
       {google ? (
@@ -112,19 +114,46 @@ function PasswordCard({ status }: { status: TwoFactorStatus | null }) {
   );
 }
 
+/** For members who have only ever logged in with an emailed code. */
+function SetPasswordCard() {
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function send() {
+    setBusy(true); setError(null);
+    try { setSentTo((await emailPasswordLink()).sentTo); }
+    catch (e) { setError(e instanceof Error ? e.message : "We couldn’t send the email. Please try again."); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Card label="Password" labelId="st-password">
+      <p className="st-lede">You log in with a code we email you, so your account has no password. You can add one with a link we’ll email you.</p>
+      {error && <p className="st-err" role="alert" style={{ marginBottom: 12 }}>{error}</p>}
+      {sentTo && <p className="st-inline-note" role="status" style={{ margin: "0 0 16px" }}><CircleCheck aria-hidden />We’ve emailed a link to {sentTo}. It works for one hour.</p>}
+      <button type="button" className="st-btn st-btn--lg" onClick={() => void send()} disabled={busy}>
+        {busy ? "Sending…" : sentTo ? "Send another link" : "Set a password"}
+      </button>
+    </Card>
+  );
+}
+
 function TwoStepCard({ status, onChanged }: { status: TwoFactorStatus | null; onChanged: (on: boolean) => void }) {
   const [dialog, setDialog] = useState<"enable" | "disable" | null>(null);
   const switchRef = useRef<HTMLButtonElement>(null);
   const enabled = !!status?.enabled;
+  // The code is a second step, so there has to be a first one.
+  const needsPassword = !!status && !enabled && !status.hasPassword && !status.google;
   return (
     <Card label="Two-step verification" labelId="st-2fa">
       <div className="st-switch-row">
-        <button ref={switchRef} type="button" role="switch" className="st-switch" aria-checked={enabled} disabled={!status}
+        <button ref={switchRef} type="button" role="switch" className="st-switch" aria-checked={enabled} disabled={!status || needsPassword}
           aria-labelledby="st-2fa-label" aria-haspopup="dialog" onClick={() => setDialog(enabled ? "disable" : "enable")} />
         <span id="st-2fa-label">Email me a code when I log in</span>
       </div>
       <p className="st-lede" style={{ margin: 0 }}>
-        We’ll email a 6-digit code each time you log in with your password. Changing this setting signs you out on your other devices.
+        {needsPassword
+          ? "Set a password first. The code we email is a second step after it."
+          : "We’ll email a 6-digit code each time you log in, with your password or Google. Changing this setting signs you out on your other devices."}
       </p>
       {status && dialog && (
         <TwoStepDialog mode={dialog} status={status}

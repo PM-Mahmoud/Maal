@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, X } from "lucide-react";
 import type { Company } from "./api";
 import { Tip } from "./AddEquityDialog";
-import { COST_STYLE, TAX_STYLE, aud, audCents, n, plural } from "./format";
+import { COST_STYLE, TAX_STYLE, aud, audCents, n, plural, sharePrice } from "./format";
 import { VestingChart } from "./VestingChart";
 
 export function CompanySelect({ companies, value, onChange }: { companies: Company[]; value: string; onChange: (id: string) => void }) {
@@ -21,9 +21,9 @@ export function CompanySelect({ companies, value, onChange }: { companies: Compa
 export function PriceFacts({ company, withEmployment }: { company: Company; withEmployment?: boolean }) {
   return (
     <dl className="eq-facts">
-      <div><dt>Latest share price:</dt><dd>{audCents(company.latest_share_price)}
+      <div><dt>Latest share price:</dt><dd>{sharePrice(company.latest_share_price)}
         <Tip text="The most recent price per share. HelloMaal uses it to value your grants." /></dd></div>
-      <div><dt>Market value:</dt><dd>{audCents(company.market_value)}
+      <div><dt>Market value:</dt><dd>{sharePrice(company.market_value)}
         <Tip text="Market value per share, used to estimate the taxable discount on your grants." /></dd></div>
       {withEmployment && (
         <div><dt>Employment status:</dt><dd>{company.employment_status === "left" ? "No longer employed" : "Employed"}

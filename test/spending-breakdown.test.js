@@ -21,6 +21,17 @@ async function test(name, fn) {
 const t = (post_date, amount, category_group, extra = {}) => ({ post_date, amount, category_group, description: extra.description || category_group, ...extra });
 
 (async () => {
+  await test('suggestBudget works on the Date objects the database returns', async () => {
+    const { suggestBudget } = await import('../shared/spending-breakdown.mjs');
+    const text = [];
+    for (const mo of ['08', '09', '10']) text.push(t(`2026-${mo}-05`, -400, 'Shopping'), t(`2026-${mo}-15`, -300, 'Food & Dining'), t(`2026-${mo}-20`, 4000, 'Income'));
+    const dates = text.map((x) => ({ ...x, post_date: new Date(`${x.post_date}T00:00:00`) }));
+    const now = new Date(2026, 10, 20);
+    const fromText = suggestBudget(text, now);
+    assert.ok(fromText && !fromText.error && fromText.budget !== null);
+    assert.deepStrictEqual(suggestBudget(dates, now), fromText);
+  });
+
   const m = await import('../shared/spending-breakdown.mjs');
   const cats = require('../lib/spending-categories');
   const words = require('../lib/budget-wording');

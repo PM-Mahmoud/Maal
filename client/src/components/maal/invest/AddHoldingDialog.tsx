@@ -141,7 +141,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
               </label>
               <ul className="ac-results" aria-live="polite" aria-busy={searching}>
                 {results.map((r) => (
-                  <li key={r.symbol}>
+                  <li key={`${r.kind}:${r.symbol}`}>
                     <button type="button" className="ac-option" onClick={() => pick(r)}>
                       <AssetLogo symbol={r.symbol} kind={r.kind} exchange={r.exchange} size={32} />
                       <span className="ac-option-text"><span className="ac-option-title">{displaySymbol(r.symbol)}</span><span className="ac-option-sub">{r.name}</span></span>
