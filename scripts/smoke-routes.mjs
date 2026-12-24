@@ -142,6 +142,13 @@ async function checkPaywall(origin) {
     await page.locator('.mg-locked').waitFor({ timeout: 30_000 });
     await page.waitForLoadState('networkidle', { timeout: 30_000 });
     if (await page.evaluate(() => window.__shownUnlocked)) failures.push('the page showed before it was locked');
+    // Leaving for Settings must not open the locked page while Settings loads
+    // (it would ask for its data, which the request check above reports).
+    await page.keyboard.press('Escape');
+    await page.locator('a[aria-label="Refer friends"]').click();
+    await page.locator('.mg-locked').waitFor({ state: 'detached', timeout: 30_000 });
+    await page.waitForLoadState('networkidle', { timeout: 30_000 });
+    if (!page.url().includes('/settings/refer')) failures.push('Settings did not open');
   } catch (error) {
     failures.push(error.message);
   } finally {
