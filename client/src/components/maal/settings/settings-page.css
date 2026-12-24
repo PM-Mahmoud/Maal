@@ -233,6 +233,7 @@ select.st-input option { color: #192C26; background: #fff; }
   position: fixed; z-index: 51; display: flex; flex-direction: column; background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter); color: var(--mh-ink);
   top: 0; right: 0; bottom: 0; width: min(440px, 100vw); box-shadow: var(--mh-glass-panel-edge); outline: none;
 }
+.st-drawer:focus { outline: none; } /* it takes focus itself when it opens (focusPanel) */
 .st-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 12px; }
 .st-drawer-title { margin: 0; font: 600 19px/24px var(--mh-sans); letter-spacing: -.006em; color: var(--mh-ink); }
 .st-drawer-desc { margin: 0; padding: 0 24px 8px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }

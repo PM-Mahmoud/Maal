@@ -32,10 +32,11 @@ public copy. The points marked "our judgement" are ours to change after testing.
 4. **A home loan counts once**, whether it is on the property or added as a debt.
    It comes off net worth and is judged on repayments, not size. If the home's
    value isn't known, wealth accumulation is left out until it is, because
-   counting the loan alone would show a false loss.
+   counting the loan alone would show a false loss. Unknown cash leaves it out too.
 5. **A HECS-HELP balance comes off net worth, never into debt against income.**
    The year's compulsory repayment does count with the other repayments, because
-   it cuts take-home pay. It is worked out from income and the ATO thresholds in
+   it cuts take-home pay. It is worked out from income after the
+   standard deduction (as tax on Home is) and the ATO thresholds in
    `lib/au-constants.js`, is nothing below the threshold and never more than the
    balance. Repayments follow income, so losing a job stops them. A loan marked as
    the partner's is worked out from the partner's income.
