@@ -1,4 +1,4 @@
-export type ZakatItem = { key: string; label: string; sub?: string; amount: number | string | null; included?: boolean };
+export type ZakatItem = { key: string; label: string; sub?: string; amount: number | string | null; included?: boolean; /** Percent that is the member's own, on a joint account. */ share?: number | string | null };
 export type ZakatGroup = { items?: ZakatItem[]; extra?: number | string | null };
 export type ZakatMetal = { by: "weight" | "value"; grams?: number | string | null; value?: number | string | null; karat?: number; purity?: number };
 export type ZakatSuperMethod = "estimate" | "full" | "withdrawable" | "leave_out";
@@ -47,7 +47,10 @@ export const SUPER_ESTIMATE_PERCENT: number;
 export const SUPER_METHODS: readonly ZakatSuperMethod[];
 export function toNumber(value: unknown): number | null;
 export function isInvalidAmount(value: unknown): boolean;
-export function fillFromAccounts<G extends { items: ZakatItem[]; extra: string }>(group: G, lines: { key: string; label: string; sub: string; amount: number }[], keepTyped?: boolean): G;
+export function fillFromAccounts<G extends { items: ZakatItem[]; extra: string }>(group: G, lines: { key: string; label: string; sub: string; amount: number; share?: number | null }[], keepTyped?: boolean): G;
+export function sharePercent(item: ZakatItem): number | null;
+export function needsShare(group: ZakatGroup): boolean;
+export function itemCents(item: ZakatItem): number;
 export function toCents(value: unknown): number;
 export function pureGrams(grams: unknown, fraction: number): number | null;
 export function calculateZakat(input?: ZakatInput): ZakatResult;

@@ -35,6 +35,7 @@ this file is the short view agents read before they start.
 - HEL-361: 15 faults from the 23 Dec Zakat and services test fixed (drafts per member, super counted once, no result with a price missing, reminders, replace check, credit score waitlist on the server). PR awaiting Mahmoud
 - Website faults found while matching the iPhone app: Vault file names, signed-will dates, goals and split purchases, forecast dependants, chart dates, unit prices, super names, currencies, watch limit. PR awaiting Mahmoud
 - HEL-363: 13 faults from the 23 Dec Settings and notifications test fixed (log-in code limit, security emails, email opt-outs, inbox, reset, unsaved changes, daily summary email). PR awaiting Mahmoud
+- HEL-365: Zakat asks for the member's share of each joint account and leaves out a partner's. PR awaiting Mahmoud
 - Financial health and score faults from the 23 Dec test: one net worth on every page, removed partner's income, super cap and HECS-HELP steps, free score answers and smaller ones. PR awaiting Mahmoud
 
 ## Blocked
