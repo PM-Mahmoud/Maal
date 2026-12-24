@@ -8,7 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { computeQuickScore, sanitiseInputs, scoreBand, superTargetForAge, ASFA_ON_TRACK, ASFA_ON_TRACK_SOURCE } = require('../lib/quick-score');
+const { computeQuickScore, readAnswer, readAnswers, sanitiseInputs, scoreBand, superTargetForAge, ASFA_ON_TRACK, ASFA_ON_TRACK_SOURCE } = require('../lib/quick-score');
 
 let passed = 0;
 let failed = 0;
@@ -41,11 +41,31 @@ test('default answers: worked example', () => {
 test('HECS-HELP comes off net worth and adds its yearly repayment', () => {
   const r = computeQuickScore({ ...DEFAULTS, hecs: '200000' });
   assert.strictEqual(r.netWorth, 60000);
-  // ($6,185 home loan + $3,821 HECS-HELP) / $95,000 = 10.5% → 89.5, halved with 100
+  // ($6,185 home loan + $3,671 HECS-HELP) / $95,000 = 10.4% → 89.6, halved with 100
   assert.strictEqual(r.pillars[1].score, 95);
   assert.ok(r.pillars[3].score < 80);
   // Not answering is the same as having none.
   assert.deepStrictEqual(computeQuickScore({ ...DEFAULTS, hecs: 0 }), computeQuickScore(DEFAULTS));
+});
+
+test('answers are read as typed, and anything unclear is asked again', () => {
+  const value = (raw, key = 'income') => readAnswer(key, raw).value;
+  for (const raw of ['90000', '90,000', '$90,000', ' $ 90 000 ', '90k', '90K', '$90k', '0.09m', 90000]) assert.strictEqual(value(raw), 90000, String(raw));
+  assert.strictEqual(value('1.2m'), 1200000);
+  assert.strictEqual(value('90000.50'), 90000.5);
+  assert.strictEqual(value('0'), 0);
+  for (const raw of ['', '  ', null, undefined, '-5000', '$-5000', '\u22125000', 'abc', '90kk', '1.2.3', '9e9', '2000m', NaN, [90000], {}, true, '1' + ' '.repeat(50000) + 'x']) {
+    assert.ok(readAnswer('income', raw).error, String(raw));
+    assert.strictEqual(value(raw), undefined, String(raw));
+  }
+  for (const age of ['16', 35, '100']) assert.strictEqual(value(age, 'age'), Number(age));
+  for (const age of ['', '15', '101', '-35', '35.5', '35k', 'old']) assert.ok(readAnswer('age', age).error, age);
+});
+
+test('a score needs every answer, except HECS-HELP', () => {
+  assert.deepStrictEqual(Object.keys(readAnswers({}).errors), ['age', 'income', 'assets', 'debts', 'superBalance']);
+  assert.deepStrictEqual(readAnswers(DEFAULTS), { inputs: { ...DEFAULTS, hecs: 0 }, errors: {} });
+  assert.deepStrictEqual(Object.keys(readAnswers({ ...DEFAULTS, hecs: '-1' }).errors), ['hecs']);
 });
 
 test('liquidity and protection are left out, not guessed', () => {

@@ -70,11 +70,21 @@ function snapshotValuesFromProfile(profile, options = {}) {
   };
   const superBalance = value('super_balance');
   const investBalance = value('investment_portfolio');
-  const propertyValue = value('property_value');
-  const cashBalance = value('cash_savings');
+  let propertyValue = value('property_value');
+  let cashBalance = value('cash_savings');
   // A merged profile says how much HECS-HELP isn't already in total_debt.
   const hecs = p.typed_hecs === undefined ? value('hecs_balance') : value('typed_hecs');
-  const debtsTotal = hecs + value('total_debt') + value('property_mortgage_balance');
+  let debtsTotal = hecs + value('total_debt') + value('property_mortgage_balance');
+  // With the accounts at hand, amounts typed in Financial health fill the gaps
+  // the way they do in the score, so every page shows the same net worth.
+  if (p.score_detail) {
+    const { cash, property, typed } = require('../lib/score-inputs').profileFacts(p);
+    cashBalance = Math.round((cash || 0) * 100) / 100;
+    propertyValue = property;
+    // The recorded total as it stands, so a card in credit counts as it does on Home.
+    const recorded = p.score_detail.debtsRecorded ? value('total_debt') : 0;
+    debtsTotal = recorded + value('property_mortgage_balance') + typed.homeLoan + typed.debt + typed.hecs;
+  }
   const assetsTotal = superBalance + investBalance + propertyValue + cashBalance + value('other_assets_total');
   return {
     netWorth: Math.round((assetsTotal - debtsTotal) * 100) / 100,

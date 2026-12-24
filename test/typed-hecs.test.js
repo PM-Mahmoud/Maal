@@ -60,8 +60,8 @@ test('a HECS-HELP account beats the typed balance, so it counts once', async (t)
   const r = await everywhere(t, { typed: '200000', debts: [account()] });
   assert.deepEqual(r.figures, all(-130000));
   assert.deepEqual(r.list.map((a) => a.id), ['cash:1', 'debt:9']);
-  // Tax and HelloMaal AI still read the typed figure.
-  assert.equal(r.merged.hecs_balance, '200000');
+  // Tax and HelloMaal AI read the account too.
+  assert.equal(r.merged.hecs_balance, 180000);
 });
 
 test('an account named HECS under "Other" is recognised too', async (t) => {
@@ -86,6 +86,11 @@ test('other debts are kept beside the typed balance', async (t) => {
   assert.equal(r.forecast.loans, 12000);
   assert.equal(r.forecast.hecs, 200000);
   assert.equal(r.forecast.otherDebts, 0);
+});
+
+test('a card in credit counts the same in the daily history as on Home', async (t) => {
+  const { figures } = await everywhere(t, { debts: [{ id: 5, kind: 'credit_card', balance: '-300' }, { id: 6, kind: 'car', balance: '5000' }] });
+  assert.deepEqual([figures.home, figures.summary, figures.history], [45300, 45300, 45300]);
 });
 
 test('no typed balance, or $0, adds nothing', async (t) => {
@@ -131,4 +136,41 @@ test('the names members give a HECS-HELP debt are recognised, and lookalikes are
   assert.equal(debtKind({ kind: 'credit_card', label: 'Everyday' }), 'creditCards');
   assert.equal(debtKind({ kind: 'personal', label: 'Mortgage top-up' }), 'loans');
   assert.equal(typedHecs([{ kind: 'other', label: 'Loan to help Mum' }], 200000), 200000);
+});
+
+test('every typed amount counts once on every page, until an account answers', async (t) => {
+  const { buildHomeAccounts, filteredTotals } = await import('../shared/home-accounts.mjs');
+  const fp = { cash_estimate: 15000, housing: 'mortgage', home_value: 700000, home_loan: 400000, credit_card: true, debt_estimate: 5000 };
+  const row = { super_balance: '60000', hecs_balance: '40000', onboarding_data: { financial_profile: fp } };
+  const figures = async (accounts) => {
+    t.mock.method(canonical, 'getCanonicalSnapshot', async () => { throw Object.assign(new Error('missing'), { code: '42P01' }); });
+    t.mock.method(pool, 'query', async (sql, params) => {
+      assert.equal(params[0], 42);
+      if (/FROM equity_/.test(sql)) return { rows: [] };
+      if (/FROM user_profiles/.test(sql)) return { rows: [row] };
+      if (/'cashAccounts'/.test(sql)) return { rows: Object.entries(accounts).map(([key, list]) => ({ key, accounts: list })) };
+      return { rows: [] };
+    });
+    const summary = await assets.getAssetSummary(42);
+    const merged = assets.mergeAssetSummaryIntoProfile(row, summary);
+    const list = buildHomeAccounts({ cash: accounts.cashAccounts, super: accounts.superAccounts, debts: accounts.debts, typed: summary.typed });
+    const b = balancesFromRecords({
+      summary, debts: [...(accounts.debts || []),
+        ...['homeLoan', 'debt', 'hecs'].filter((k) => summary.typed[k] > 0).map((k) => ({ kind: { homeLoan: 'mortgage', debt: 'other', hecs: 'hecs' }[k], balance: summary.typed[k] }))],
+    });
+    return {
+      home: filteredTotals(list).netWorth,
+      history: snapshotValuesFromProfile(merged).netWorth,
+      summary: assets.wealthTotalsFromSummary(summary).netWorth,
+      score: netWorthOf(profileFacts(merged)),
+      forecast: b.cash + b.super + b.property + b.investments - b.mortgage - b.hecs - b.loans - b.creditCards - b.otherDebts,
+    };
+  };
+  assert.deepEqual(await figures({}), all(15000 + 60000 + 700000 - 400000 - 5000 - 40000));
+  // Each account replaces what was typed for it, even at $0.
+  assert.deepEqual(await figures({ cashAccounts: [{ id: 1, balance: '100' }], superAccounts: [{ id: 2, balance: '0' }] }), all(100 + 0 + 700000 - 400000 - 5000 - 40000));
+  // An overdrawn account takes its balance off.
+  const typedHome = 700000 - 400000 - 5000 - 40000;
+  assert.deepEqual(await figures({ cashAccounts: [{ id: 1, balance: '-250' }], superAccounts: [{ id: 2, balance: '1000' }] }), all(750 + typedHome));
+  assert.deepEqual(await figures({ debts: [{ id: 3, kind: 'hecs', balance: '38000' }] }), all(15000 + 60000 + 700000 - 400000 - 38000 - 5000));
 });
