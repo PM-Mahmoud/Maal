@@ -120,13 +120,24 @@ async function reuseEndUser(token, { email, isLinkedToAnotherMember }) {
   return String(id);
 }
 
-/** Creates (or reuses) the end user, opens an auth session and returns the hosted consent URL. */
-async function startConsent({ redirectUri, cancelUri, email, name, state, endUserId, isLinkedToAnotherMember }) {
+/**
+ * Creates (or reuses) the end user, opens an auth session and returns the hosted
+ * consent URL. `renewBank` is the name of a bank already being shared: its
+ * permission is extended. Without the arrangement id the provider would open a
+ * second, unrelated one, and the bank's accounts could come through twice.
+ */
+async function startConsent({ redirectUri, cancelUri, email, name, state, endUserId, isLinkedToAnotherMember, renewBank }) {
   const token = await fetchServerToken();
   let userId = endUserId;
   // Adding a bank: remember what is already shared, so the callback can tell
   // the new consent from the old ones.
-  const knownConsents = userId ? (await listActiveConsents(token, userId)).map(consentKey) : [];
+  const active = userId ? await listActiveConsents(token, userId) : [];
+  const knownConsents = active.map(consentKey);
+  const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const renewing = renewBank
+    ? active.filter((consent) => consent.arrangement_id && sameName(consent.institution_name, renewBank))
+      .sort((a, b) => String(a.expires_at || '').localeCompare(String(b.expires_at || '')))[0]
+    : null;
   if (!userId) {
     try {
       userId = await createEndUser(token, { email, name });
@@ -137,7 +148,11 @@ async function startConsent({ redirectUri, cancelUri, email, name, state, endUse
   }
   const session = await call('/v1/auth/session', {
     method: 'POST', token, label: 'auth/session',
-    body: { end_user_id: userId, redirect_uri: withState(redirectUri, state), cancel_uri: cancelUri || withState(redirectUri, state) },
+    body: {
+      end_user_id: userId, redirect_uri: withState(redirectUri, state), cancel_uri: cancelUri || withState(redirectUri, state),
+      ...(renewing ? { arrangement_id: renewing.arrangement_id } : {}),
+      ...(renewing?.institution_id ? { institution_id: String(renewing.institution_id) } : {}),
+    },
   });
   const url = pick(session, ['auth_url', 'url']);
   if (!url) throw providerError(PROVIDER, 'bank feed A auth session had no auth_url');
@@ -150,7 +165,7 @@ async function getAuthorizationUrl(args) {
 
 // Changes when the member consents again, also under the same arrangement.
 function consentKey(consent) {
-  return `${consent.arrangement_id}:${consent.last_consent || ''}`;
+  return `${consent.arrangement_id}:${consent.last_consent || ''}:${consent.expires_at || ''}`;
 }
 
 async function listActiveConsents(token, endUserId) {
@@ -229,16 +244,16 @@ async function refreshTokens(connection) {
   return { access_token: token, expires_in: expiresIn, ...(endUserId ? { provider_user_id: String(endUserId) } : {}) };
 }
 
-// TODO(sandbox): confirm the pagination links shape; both a next URL/cursor and
-// an "after" cursor are handled.
+// The provider's docs show `links.next` as a path ("/v1/consent?...&page[after]=x").
+// A full URL and a bare cursor are handled too.
 function nextCursor(json) {
   const links = json && json.links;
   if (!links || typeof links !== 'object') return null;
   let next = links.next ?? links.after ?? links.next_cursor ?? null;
   if (next && typeof next === 'object') next = next.href || next.cursor || null;
   if (!next) return null;
-  if (/^https?:\/\//.test(String(next))) {
-    try { return new URL(next).searchParams.get('page[after]'); } catch (_) { return null; }
+  if (/^(https?:\/\/|\/|\?)/.test(String(next))) {
+    try { return new URL(next, 'https://provider.invalid').searchParams.get('page[after]'); } catch (_) { return null; }
   }
   return String(next);
 }

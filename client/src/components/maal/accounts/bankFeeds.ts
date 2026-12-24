@@ -40,9 +40,9 @@ export function useBankFeeds(active = true) {
   return feeds;
 }
 
-/** Leaves the app for the provider's page, where the member picks a bank and approves sharing. */
-export function goToBank(provider: string) {
-  window.location.assign(`/bank-feeds/${encodeURIComponent(provider)}/connect`);
+/** Leaves the app for the provider's page, where the member picks a bank and approves sharing, or renews the one named. */
+export function goToBank(provider: string, renew?: string) {
+  window.location.assign(`/bank-feeds/${encodeURIComponent(provider)}/connect${renew ? `?renew=${encodeURIComponent(renew)}` : ""}`);
 }
 
 export async function disconnectBanks(provider: string) {

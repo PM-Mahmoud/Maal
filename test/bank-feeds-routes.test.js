@@ -201,7 +201,10 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
   await test('connect reuses the member\'s own provider user and checks ownership for this member', async () => {
     let args;
     const h = await harness({ adapter: fakeAdapter({ startConsent: async (a) => { args = a; await a.isLinkedToAnotherMember('eu_5'); return { url: 'https://hosted.test/c', endUserId: 'eu_1' }; } }) });
+    await h.get('/bank-feeds/bankfeed-a/connect?renew=ING');
+    assert.equal(args.renewBank, 'ING');
     await h.get('/bank-feeds/bankfeed-a/connect');
+    assert.equal(args.renewBank, undefined);
     assert.equal(args.endUserId, 'eu_1');
     assert.deepStrictEqual(h.queries.find((q) => q[0] === 'linked'), ['linked', 7, 'bankfeed-a', 'eu_5']);
     assert.deepStrictEqual(h.queries.find((q) => q[0] === 'save'), ['save', 7, 'bankfeed-a', 'eu_1'], 'kept before the member leaves for the consent page');
