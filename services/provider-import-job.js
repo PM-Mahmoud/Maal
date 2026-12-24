@@ -3,6 +3,7 @@
 const importRuns = require('../db/import-runs');
 const health = require('../db/connection-health');
 const providerConnections = require('../db/provider-connections');
+const { trackBanks, earliestExpiry } = require('../lib/bank-consents');
 
 function createProviderImportHandler({ provider, sync, imports = importRuns, healthStore = health, eventStore = providerConnections }) {
   if (!provider) throw new Error('Provider import handler requires provider id');
@@ -13,7 +14,7 @@ function createProviderImportHandler({ provider, sync, imports = importRuns, hea
     const run = await imports.startImportRun(runId, userId, attempt);
     if (run.status === 'succeeded') return { import_run_id: runId, ...(run.summary || {}) };
     try {
-      const summary = await sync(userId, {
+      const { banks: live, ...summary } = await sync(userId, {
         signal: context.signal,
         withFence: async (mutation) => {
           await context.heartbeat?.();
@@ -25,13 +26,20 @@ function createProviderImportHandler({ provider, sync, imports = importRuns, hea
         },
       });
       await imports.completeImportRun(runId, userId, attempt, summary);
+      const tracked = live ? trackBanks((await healthStore.getHealth(userId, provider))?.details, live) : null;
       await healthStore.upsertHealth(userId, provider, {
         status: 'healthy', successAt: new Date(), consecutiveFailures: 0, lastError: null,
-        details: { last_import_run_id: runId },
+        details: { last_import_run_id: runId, ...tracked },
+        ...(tracked ? { consentExpiresAt: earliestExpiry(tracked.banks), replaceConsent: true } : {}),
       });
       await eventStore.recordEvent?.(userId, provider, 'sync_succeeded', { importRunId: runId, details: summary });
       return { import_run_id: runId, ...summary };
     } catch (error) {
+      if (error.code === 'IMPORT_SUPERSEDED') {
+        // The newer import brings in everything and records the banks.
+        await imports.completeImportRun(runId, userId, attempt, { superseded: true });
+        return { import_run_id: runId, superseded: true };
+      }
       const willRetry = Number(job.attempts) < Number(job.max_attempts);
       await imports.failImportRun(runId, userId, attempt, error, willRetry);
       const current = await healthStore.getHealth(userId, provider);

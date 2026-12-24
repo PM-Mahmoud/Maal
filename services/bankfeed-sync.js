@@ -1,9 +1,9 @@
 'use strict';
 
-// Generic sandbox sync: read accounts, balances and transactions through a
-// provider adapter, map them, and persist through the provider's own store.
-// Canonical-account promotion and holdings are intentionally not wired up for
-// sandbox comparison.
+// Generic sync: read accounts, balances and transactions through a provider
+// adapter, map them, and persist through the provider's own store, which also
+// copies the balances to where net worth and the score read them. Investment
+// holdings are not read.
 
 const connections = require('../db/provider-connections');
 
@@ -40,7 +40,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
 
       async function refreshConnection() {
         const refreshed = await adapter.refreshTokens(connection);
-        if (!await connectionStore.updateTokens(userId, providerId, refreshed)) {
+        if (!await connectionStore.updateTokens(userId, providerId, refreshed, connection.id)) {
           throw new Error(`No ${providerId} provider connection`);
         }
         connection = {
@@ -74,9 +74,12 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
             transactionsComplete: mappedTransactions.every(Boolean),
           });
         }
+        // Read with the accounts, so what we say is shared matches what was read.
+        banks = await adapter.listBanks?.(connection);
         return groups.filter((group) => group.account);
       }
 
+      let banks;
       let groups;
       try {
         groups = await load();
@@ -91,9 +94,10 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
       const complete = groups.filter((group) => group.transactionsComplete
         && (!adapter.loadsHistoryInStages || stagedWindowStart(group.transactions)));
       const withFence = options.withFence || (async (mutation) => mutation());
-      await withFence(() => store.replaceAccounts(userId, accounts));
+      await withFence(() => store.replaceAccounts(userId, accounts, { connectionId: connection.id }));
       await options.onProgress?.('accounts', { imported: accounts.length });
       await withFence(() => store.upsertTransactions(userId, transactions, {
+        connectionId: connection.id,
         windowStart,
         accountReferences: complete.map((group) => group.account.account_reference),
         ...(adapter.loadsHistoryInStages ? {
@@ -101,7 +105,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         } : {}),
       }));
       await options.onProgress?.('transactions', { imported: transactions.length });
-      return { accounts: accounts.length, transactions: transactions.length };
+      return { accounts: accounts.length, transactions: transactions.length, ...(banks ? { banks } : {}) };
     } finally {
       activeUsers.delete(key);
     }

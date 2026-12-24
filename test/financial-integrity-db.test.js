@@ -12,6 +12,7 @@ const reconciliationMigration = require('../migrations/1754100000000_account_rec
 const lineageMigration = require('../migrations/1754200000000_calculation_lineage');
 const jobsMigration = require('../migrations/1754300000000_background_jobs');
 const importRunsMigration = require('../migrations/1754400000000_import_runs');
+const providerConnectionsMigration = require('../migrations/1755400000000_provider_connections');
 const connectionHealthMigration = require('../migrations/1754500000000_connection_health');
 const resilienceMigration = require('../migrations/1754600000000_operational_resilience');
 const incrementalTransactionsMigration = require('../migrations/1754700000000_incremental_transactions');
@@ -43,7 +44,12 @@ async function checkBankfeedTransactionImport(pool) {
   const [member, otherMember] = (await pool.query(
     'INSERT INTO users SELECT FROM generate_series(1, 2) RETURNING id'
   )).rows.map((row) => row.id);
-  const store = require('../db/bankfeed-import').createStore('bankfeed-a');
+  const connections = new Map((await pool.query(
+    `INSERT INTO provider_connections (user_id, provider, access_token_encrypted) VALUES ($1, 'bankfeed-a', 'x'), ($2, 'bankfeed-a', 'x') RETURNING id, user_id`,
+    [member, otherMember]
+  )).rows.map((row) => [row.user_id, row.id]));
+  const base = require('../db/bankfeed-import').createStore('bankfeed-a');
+  const store = { upsertTransactions: (userId, rows, options) => base.upsertTransactions(userId, rows, { ...options, connectionId: connections.get(userId) }) };
   const transaction = (id, fields = {}) => ({
     provider_id: `bankfeed-a:${id}`, account_reference: 'bankfeed-a:acc-1',
     description: `Row ${id}`, amount: -1.25, status: 'posted', post_date: '2026-07-10', ...fields,
@@ -195,6 +201,7 @@ async function main() {
     await jobsMigration.up(pool);
     await importRunsMigration.up(pool);
     await connectionHealthMigration.up(pool);
+    await providerConnectionsMigration.up(pool);
     await resilienceMigration.up(pool);
     await incrementalTransactionsMigration.up(pool);
     await categoryLearningMigration.up(pool);

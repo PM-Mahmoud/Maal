@@ -1,6 +1,6 @@
 'use strict';
 
-// Sandbox bank-feed providers (codenames bankfeed-a / bankfeed-b). Each is off
+// Bank-feed providers (codenames bankfeed-a / bankfeed-b). Each is off
 // unless its BANKFEED_*_ENABLED flag is 'true', and then only for emails in
 // BANKFEED_TEST_EMAILS. Every query filters by the session user id.
 
@@ -16,9 +16,11 @@ const importRuns = require('../db/import-runs');
 const connectionHealth = require('../db/connection-health');
 const providerTokenCrypto = require('../services/provider-token-crypto');
 const { createStore } = require('../db/bankfeed-import');
+const importRunner = require('../services/import-runner');
 
 const STATE_TTL_MS = 15 * 60 * 1000;
-const RESULT_PATH = '/app/assets';
+// Opens Add account on the step that says how it went (AddAccountDialog.tsx).
+const RESULT_PATH = '/app/accounts/connect';
 
 function publicBase() {
   return (process.env.BANKFEED_REDIRECT_BASE_URL || process.env.BASE_URL || 'http://localhost:3000').trim().replace(/\/+$/, '');
@@ -40,6 +42,8 @@ function createRouter(dependencies = {}) {
   const enabled = dependencies.isEnabled || registry.isEnabled;
   const allowlisted = dependencies.isAllowlisted || registry.isAllowlisted;
   const knownProvider = dependencies.definition || registry.definition;
+  const providerIds = Object.keys(registry.DEFINITIONS);
+  const wakeImports = dependencies.wakeImports || importRunner.wake;
 
   // Unknown provider -> 404 before anything else.
   router.param('provider', (req, res, next, id) => {
@@ -48,6 +52,18 @@ function createRouter(dependencies = {}) {
     req.adapter = adapterFor(id);
     return next();
   });
+
+  // A first connection starts clean: an import that was finishing as the member
+  // disconnected can leave the old banks' names behind.
+  async function saveConnection(userId, id, tokens, isNew) {
+    await connectionStore.upsertConnection(userId, id, tokens);
+    if (isNew) {
+      await healthStore.upsertHealth(userId, id, {
+        status: 'unknown', consecutiveFailures: 0, lastError: null, replaceConsent: true,
+        details: { banks: [], ended: [], reminded: {}, revoked_by_user: false, consent_ended: false },
+      });
+    }
+  }
 
   const flagOn = (req, res, next) => (enabled(req.providerId) ? next() : res.status(404).json({ error: 'Not found' }));
 
@@ -117,18 +133,66 @@ function createRouter(dependencies = {}) {
         endUserId: pending.endUserId || undefined,
         knownConsents: pending.knownConsents || [],
       });
-      await connectionStore.upsertConnection(userId, id, tokens);
+      await saveConnection(userId, id, tokens, !await connectionStore.getConnectionMetadata(userId, id));
       await connectionStore.recordEvent?.(userId, id, 'connected', { scopes: tokens.scope || null });
       require('../lib/security-events').record(req, 'bank_connection_added', { userId });
       const { run } = await imports.enqueueImportRun(userId, {
-        provider: id, requestKey: crypto.randomUUID(), jobType: registry.definition(id).jobType,
+        provider: id, requestKey: crypto.randomUUID(), jobType: registry.definition(id).jobType, startAfterNow: true,
       });
+      wakeImports();
       await connectionStore.recordEvent?.(userId, id, 'sync_started', { importRunId: run.id });
       return res.redirect(result(id, 'connected'));
     } catch (error) {
       if (error.code === 'no_active_consent') return res.redirect(result(id, 'no_consent'));
       console.error('Bank feed callback error:', id, safeError(error));
       return res.redirect(result(id, 'error'));
+    }
+  });
+
+  // What the Accounts screens need: whether this member can connect a bank, and
+  // the connection they have. Never an error for members without access: they
+  // get available: false and the app shows its "coming soon" wording.
+  router.get('/api/v1/bank-feeds', requireSession('api'), async (req, res) => {
+    const userId = req.session.userId;
+    try {
+      const user = await userStore.findUserById(userId);
+      // The screens promise an end date with a reminder, and that disconnecting
+      // stops the sharing, so a provider needs both before it is offered.
+      const keepsPromises = (adapter) => !!adapter.listBanks && !!adapter.revokeConsent;
+      const open = (id) => !!user && allowlisted(user.email) && enabled(id) && keepsPromises(adapterFor(id))
+        && adapterFor(id).isConfigured() && tokenProtection.isConfigured();
+      let connected = null;
+      for (const id of providerIds) {
+        const connection = await connectionStore.getConnectionMetadata(userId, id);
+        if (connection) { connected = { id, connection }; break; }
+      }
+      // Someone already connected stays with that provider.
+      const id = connected?.id || providerIds.find(open) || null;
+      if (!connected) return res.json({ available: !!id, provider: id, connection: null });
+      const store = storeFor(id);
+      const [health, last, banks] = await Promise.all([
+        healthStore.getHealth(userId, id), store.getLastImport(userId), store.listBanks(userId),
+      ]);
+      const importing = !!last && ['queued', 'running', 'retrying'].includes(last.status);
+      const shared = health?.details?.banks || [];
+      const expiryOf = (name) => shared.find((bank) => bank.name === name)?.expires_at || null;
+      return res.json({
+        available: open(id),
+        provider: id,
+        connection: {
+          // reconnect: sharing has ended. importing: an import is on its way.
+          // delayed: the last one failed. connected: all well.
+          state: health?.status === 'reauthorization_required' && !importing ? 'reconnect'
+            : importing ? 'importing' : health?.status === 'degraded' || last?.status === 'dead' ? 'delayed' : 'connected',
+          connected_at: connected.connection.connected_at || null,
+          updated_at: health?.last_success_at || null,
+          banks: banks.map((bank) => ({ name: bank.name, accounts: Number(bank.accounts), expires_at: expiryOf(bank.name) })),
+          ended: (health?.details?.ended || []).map((bank) => ({ name: bank.name, ended_at: bank.ended_at })),
+        },
+      });
+    } catch (error) {
+      console.error('Bank feed overview error:', safeError(error));
+      return res.status(500).json({ error: 'We couldn’t load your bank connections.' });
     }
   });
 
@@ -179,11 +243,12 @@ function createRouter(dependencies = {}) {
           return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has changed. Please try again." });
         }
       }
-      await connectionStore.deleteConnection(userId, id);
+      // The permission is gone, so the data that came with it goes too.
+      await storeFor(id).removeConnection(userId);
       if (existing) await connectionStore.recordEvent?.(userId, id, 'revoked', { details: { revoked_by_user: true } });
       if (existing) require('../lib/security-events').record(req, 'bank_connection_removed', { userId });
       await healthStore.upsertHealth?.(userId, id, {
-        status: 'reauthorization_required', consecutiveFailures: 0, lastError: null, details: { revoked_by_user: true },
+        status: 'reauthorization_required', consecutiveFailures: 0, lastError: null, details: { revoked_by_user: true, banks: [], ended: [], reminded: {} },
       });
       return res.json({ ok: true, connected: false });
     } catch (error) {
@@ -234,7 +299,7 @@ function createRouter(dependencies = {}) {
           if (error.code === 'no_active_consent') return res.json({ received: true });
           throw error;
         }
-        await connectionStore.upsertConnection(userId, id, tokens);
+        await saveConnection(userId, id, tokens, true);
         await connectionStore.recordEvent(userId, id, 'connected', { scopes: tokens.scope || null });
       }
       // The message id is the import's idempotency key, so a repeat delivery
@@ -243,6 +308,7 @@ function createRouter(dependencies = {}) {
       const { run } = await imports.enqueueImportRun(userId, {
         provider: id, requestKey, jobType: registry.definition(id).jobType,
       });
+      wakeImports();
       // An import already under way may have read the old data. Ask for the
       // event again; a queued one will read the new data.
       if (run.request_key !== requestKey && run.status !== 'queued') {

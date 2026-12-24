@@ -66,7 +66,21 @@ What stays, ready for the next adapters:
    (`services/bankfeed-consents.js`); Delete account also deletes the provider's record of them. If that fails, nothing is deleted, because our row is the only handle to
    a consent that is still live.
 
-Imports run in `scripts/background-worker.js`, so nothing is imported where that worker isn't running.
+6. **Balances:** each import copies the shared accounts into `cash_accounts`, `debts`, `super_accounts` and
+   `investments` with `source = 'connected'` (`lib/bankfeed-balances.js`), which is what net worth and the score
+   read. Accounts no longer shared are removed, and the member's own choices (hidden, joint) are kept. Accounts
+   in another currency start hidden from net worth, because nothing converts them.
+7. **End dates:** the banks and when each stops sharing are kept in `provider_connection_health.details`
+   (`lib/bank-consents.js`). The daily sweep emails 14 days before (`services/bank-consent-reminders.js`).
+8. **Disconnecting** deletes the accounts and transactions the bank shared. Consent that simply ends keeps them
+   until the member reconnects or deletes them.
+
+Imports run inside the web service in production (`services/import-runner.js`): it wakes when one is queued and
+otherwise checks every 30 minutes, so an idle database can sleep. `scripts/background-worker.js` does the same
+job as a separate process. Each write checks that the connection the import started with is still there and that
+no newer import has started.
+
+A provider is offered to members only if its adapter has `listBanks` (names and end dates) and `revokeConsent`.
 
 A new adapter must keep every per-user query filtered by `user_id`, treat provider data as
 PII until it has passed the mapping layer, and ship a deterministic mapping test.

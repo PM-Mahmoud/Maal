@@ -99,9 +99,9 @@ services:
     # fail). The app reads the visitor's hostname from Cloudflare's X-Maal-Host
     # header (DEPLOY.md, "Enable Cloudflare origin enforcement").
 
-# The import worker only runs the sandbox bank-feed imports, and Render does not
-# run it today. It polls the database every second, which keeps Neon awake, so
-# add it back only when the TaleFin/Fiskil sandbox testing starts:
+# The web service runs the bank-feed imports itself (services/import-runner.js),
+# so this worker isn't needed. It polls the database every second, which keeps
+# Neon awake: add it only if imports ever need their own machine.
 # workers:
 #   - name: import-worker
 #     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }

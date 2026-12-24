@@ -15,7 +15,8 @@ function handlerFor(providerId) {
   return createProviderImportHandler({ provider: providerId, sync });
 }
 
-module.exports = {
-  bankfeedAImportHandler: handlerFor('bankfeed-a'),
-  bankfeedBImportHandler: handlerFor('bankfeed-b'),
-};
+const importHandlers = Object.fromEntries(
+  Object.entries(registry.DEFINITIONS).map(([id, definition]) => [definition.jobType, handlerFor(id)])
+);
+
+module.exports = { importHandlers };
