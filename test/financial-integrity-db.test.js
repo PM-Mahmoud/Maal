@@ -996,6 +996,15 @@ async function main() {
     assert.equal((await usage.getCounts(secondUser, '2026-12')).market_briefs, 1);
     assert.equal((await usage.getCounts(firstUser, '2026-11')).market_briefs, undefined);
 
+    // HEL-182: two sweeps at once, one sender; a released claim can be retaken.
+    const digestClaims = await Promise.all([1, 2, 3].map(() => usage.claimDigest(secondUser, '2026-12-24')));
+    assert.equal(digestClaims.filter(Boolean).length, 1);
+    assert.equal(await usage.claimDigest(eraseUser, '2026-12-24'), true);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-25'), true);
+    await usage.releaseDigest(secondUser, '2026-12-24');
+    assert.equal(await usage.claimDigest(eraseUser, '2026-12-24'), false);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), true);
+
     console.log('✓ financial-integrity PostgreSQL contract passed');
   } finally {
     const authPool = global.__authPool;

@@ -214,7 +214,7 @@ The domain doesn't change, so most integrations need nothing. Verify anyway:
 |---|---|---|
 | Google sign-in | Google Cloud Console → Credentials | Redirect URI `https://hellomaal.com/auth/google/callback` still listed |
 | Stripe | Dashboard → Developers → Webhooks | Endpoint `https://hellomaal.com/billing/webhook`; **send a test event** and confirm 200 |
-| cron-job.org | job list | Radar / digest / constants-drift URLs use hellomaal.com; next runs return 200 |
+| cron-job.org | job list | Radar / digest / constants-drift URLs use hellomaal.com; next runs return 200 (202 for the digest) |
 
 ## Step 8 — Final checks and clean-up
 

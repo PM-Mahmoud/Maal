@@ -64,6 +64,8 @@ async function sendEmail({ to, subject, html, text, attachments, replyTo, header
       },
     }, (res) => {
       let body = '';
+      // A connection lost mid-answer fires no 'end' and no request error.
+      res.on('error', reject);
       res.on('data', chunk => body += chunk);
       res.on('end', () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -175,10 +177,10 @@ function portfolioDigestEmail(m, { unsubscribeUrl: stopUrl }) {
   };
 }
 
-async function sendPortfolioDigest(user, model) {
+async function sendPortfolioDigest(user, model, { idempotencyKey } = {}) {
   if (!user || !user.email || !model) return;
   const url = digestUnsubscribeUrl(user.id);
-  return sendEmail({ to: user.email, headers: unsubscribeHeaders(url), ...portfolioDigestEmail(model, { unsubscribeUrl: url }) });
+  return sendEmail({ to: user.email, idempotencyKey, headers: unsubscribeHeaders(url), ...portfolioDigestEmail(model, { unsubscribeUrl: url }) });
 }
 
 // Research-complete notification — a report finished rendering.

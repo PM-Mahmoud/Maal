@@ -231,27 +231,13 @@ app.get('/internal/ingest-knowledge', (req, res) => {
 // ─── Daily portfolio digest sweep (PR 10) ─────────────────────────────────
 // Hit once a day by an external scheduler (same shared-secret pattern as the
 // radar sweep): GET /internal/digest/run with Authorization: Bearer
-// <RADAR_CRON_SECRET>. Emails a snapshot to every user who opted into the digest.
-app.get('/internal/digest/run', async (req, res) => {
+// <RADAR_CRON_SECRET>. Emails a snapshot to every user who opted into the
+// digest, along with the other daily jobs in services/daily-sweep.js. Answers
+// 202 straight away, so the scheduler never times out; results go to the log.
+app.get('/internal/digest/run', (req, res) => {
   if (!checkCronSecret(req, 'RADAR_CRON_SECRET')) return res.status(403).json({ error: 'forbidden' });
-  try {
-    const { runDailyDigest } = require('./services/digest');
-    await require('./services/daily-snapshots').captureDailySnapshots();
-    const result = await runDailyDigest();
-    // Zakat date reminders ride on the same daily sweep (best-effort).
-    const zakatReminders = await require('./services/zakat-api').sendDueReminders()
-      .catch((e) => { console.error('zakat reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
-    // Membership renewal reminders members asked for (Settings › Membership).
-    const renewalReminders = await require('./services/renewal-reminders').sendDueRenewalReminders()
-      .catch((e) => { console.error('renewal reminder sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
-    // Yearly will reviews (Services › Estate planning).
-    const willReviews = await require('./services/estate-reminders').sendDueReviews()
-      .catch((e) => { console.error('will review sweep error:', safeError(e)); return { sent: 0, failed: 0 }; });
-    res.json({ ok: true, ...result, zakatReminders, renewalReminders, willReviews });
-  } catch (e) {
-    console.error('digest sweep error:', safeError(e));
-    res.status(500).json({ error: 'digest sweep failed' });
-  }
+  const started = !!require('./services/daily-sweep').startDailySweep();
+  res.status(202).json({ ok: true, started });
 });
 
 // (Static assets are served earlier, before the session middleware — see above.)

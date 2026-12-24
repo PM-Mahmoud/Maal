@@ -379,6 +379,13 @@ External schedulers (not `render.yaml`) call `/internal/radar/run`,
 `/internal/digest/run`, `/internal/constants/drift` (secret `RADAR_CRON_SECRET`)
 and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
 
+`/internal/digest/run` answers `202` straight away and works in the background.
+`{"started":false}` means a sweep was already running. Look for
+`[daily-sweep] finished` in the web service's log for the counts. It is safe to
+call again the same day: a member gets the daily summary once per Sydney day.
+If a deploy or restart interrupts a sweep, call it again to reach the rest.
+Only a member whose email was going out at that moment can miss that day's.
+
 Send the secret as a header: `Authorization: Bearer <secret>`. The old `?token=`
 query form is refused. `CRON_ALLOW_QUERY_TOKEN=true` re-enables it temporarily
 for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`

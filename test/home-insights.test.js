@@ -25,8 +25,8 @@ test('Home runway uses only the visible split amounts and excludes transfer legs
   });
   assert.deepEqual(report, {
     cashRunwayMonths: 4,
-    // $45,000 less the $1,000 standard deduction: $3,870 tax + $880 Medicare.
-    taxImpact: { fiscalYear: '2026-27', total: 4750, standardDeduction: 1000 },
+    // $45,000 less the $1,000 standard deduction: $3,870 tax - $375 low income offset + $880 Medicare.
+    taxImpact: { fiscalYear: '2026-27', total: 4375, standardDeduction: 1000 },
   });
 });
 
@@ -45,8 +45,8 @@ test('Home estimates switch financial years at Australian midnight', () => {
   const request = { profile: { annual_income: 45000 }, hasCash: false, transactions: [] };
   const before = buildHomeInsights({ ...request, date: new Date('2026-06-30T13:59:00Z') });
   const after = buildHomeInsights({ ...request, date: new Date('2026-06-30T14:00:00Z') });
-  assert.deepEqual(before.taxImpact, { fiscalYear: '2025-26', total: 5188, standardDeduction: 0 });
-  assert.deepEqual(after.taxImpact, { fiscalYear: '2026-27', total: 4750, standardDeduction: 1000 });
+  assert.deepEqual(before.taxImpact, { fiscalYear: '2025-26', total: 4863, standardDeduction: 0 });
+  assert.deepEqual(after.taxImpact, { fiscalYear: '2026-27', total: 4375, standardDeduction: 1000 });
 });
 
 test('Home insights rejects unsigned requests and scopes every lookup to the session owner', async (t) => {
