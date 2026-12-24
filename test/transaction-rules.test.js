@@ -149,6 +149,16 @@ test('infers cadence from median gap', () => {
   assert.strictEqual(inferCadence(irregular), null);
 });
 
+test('rules accept the member’s own categories, without a sub-category', () => {
+  const { normaliseRuleInput } = require('../services/transaction-rules');
+  const input = { match_text: 'vet', category_group: 'Pets', conditions: { categories: ['Pets'] } };
+  assert.strictEqual(normaliseRuleInput(input).ok, false);
+  const r = normaliseRuleInput(input, { customGroups: ['Pets'] });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.rule.category_group, 'Pets');
+  assert.strictEqual(normaliseRuleInput({ ...input, category: 'Food' }, { customGroups: ['Pets'] }).ok, false);
+});
+
 test('detects a monthly subscription and estimates the next charge', () => {
   const txns = [
     { id: 1, description: 'NETFLIX.COM SYDNEY', amount: -18.99, post_date: '2026-04-05' },

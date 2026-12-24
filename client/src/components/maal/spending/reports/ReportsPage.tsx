@@ -3,7 +3,7 @@ import { AssetLogo } from "@/components/maal/AssetLogo";
 import { toast } from "sonner";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, Filter, GitFork, PieChart, Printer, SquareSplitVertical } from "lucide-react";
 import {
-  activeFilterCount, applyFilters, breakdown, cashFlowByPeriod, cashFlowTotals, emptyFilters, periodChanges,
+  activeFilterCount, applyFilters, breakdown, cashFlowByPeriod, cashFlowTotals, emptyFilters, periodChanges, periods, periodsWithHistory,
   presetLabel, resolveRange, sameConfig, stackedByPeriod, suggestViewName, totalsOf, transfersByPeriod,
 } from "../../../../../../shared/spending-reports.mjs";
 import type { Kind, ReportTab, ViewBy } from "../../../../../../shared/spending-reports.mjs";
@@ -91,6 +91,8 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   const filtered = useMemo(() => applyFilters(effective, config.filters, range.from, range.to),
     [effective, config.filters, range.from, range.to]);
   const filterCount = activeFilterCount(config.filters);
+  const averageOver = useMemo(() => periodsWithHistory(periods(range.from, range.to, config.interval), data.firstDay),
+    [range.from, range.to, config.interval, data.firstDay]);
   const isCash = config.tab === "cashflow";
   const kind = isCash ? null : KIND[config.tab as Exclude<ReportTab, "cashflow">];
   const noun = isCash ? "cash flow" : NOUN[config.tab as Exclude<ReportTab, "cashflow">];
@@ -230,14 +232,14 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   // ---------- Strip ----------
   let strip: Array<[string, string]> = [];
   if (isCash) {
-    const s = cashFlowTotals(cash);
+    const s = cashFlowTotals(cash, averageOver);
     strip = [["Total income", aud(s.income)], ["Total expenses", aud(s.expenses)], ["Net cash flow", signedAud(s.net)], [`Avg cash flow / ${PER[config.interval]}`, signedAud(s.avgPerPeriod)]];
   } else if (config.tab === "transfers") {
     const out = transfers.reduce((a, r) => a + Math.round(r.moneyOut * 100), 0) / 100;
     const inn = transfers.reduce((a, r) => a + Math.round(r.moneyIn * 100), 0) / 100;
     strip = [["Moved out", aud(out)], ["Moved in", aud(inn)]];
   } else if (stacked) {
-    const t = totalsOf(stacked.rows.map((r) => r.total));
+    const t = totalsOf(stacked.rows.map((r) => r.total), averageOver);
     strip = [[`Total ${noun}`, aud(t.total)], [`Avg ${noun} / ${PER[config.interval]}`, aud(t.avgPerPeriod)]];
   }
 
@@ -317,7 +319,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
 
   const locked = !data.loading && !data.error && !hasAny && range.preset === "6m" && filterCount === 0;
   const others = TABS.map((t) => t.tab).filter((t) => t !== config.tab);
-  const sumCommon = { txns: filtered, from: range.from, to: range.to, interval: config.interval, excluded, rangeText: rText, onOpen: (t: ReportTab) => { setTab(t); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+  const sumCommon = { txns: filtered, from: range.from, to: range.to, interval: config.interval, excluded, averageOver, rangeText: rText, onOpen: (t: ReportTab) => { setTab(t); window.scrollTo({ top: 0, behavior: "smooth" }); } };
 
   return (
     <SpendingPage title="Spending reports" className="so rp">

@@ -197,8 +197,17 @@ export function cashFlowByPeriod(txns, from, to, interval, excluded) {
   }));
 }
 
-/** Totals strip for cashFlowByPeriod(): income, expenses, net, average net per period. */
-export function cashFlowTotals(rows) {
+/**
+ * How many of `list`'s periods to average over: those from the member's first
+ * ever transaction (`first`, "YYYY-MM-DD") on, so months before their history
+ * starts don't pull the average down. A quiet month after that still counts.
+ */
+export function periodsWithHistory(list, first) {
+  return first ? (list || []).filter((p) => p.end >= first).length : 0;
+}
+
+/** Totals strip for cashFlowByPeriod(): income, expenses, net, average net over `count` periods. */
+export function cashFlowTotals(rows, count = (rows || []).length) {
   const list = rows || [];
   const inC = list.reduce((a, r) => a + cents(r.income), 0);
   const outC = list.reduce((a, r) => a + cents(r.expenses), 0);
@@ -206,7 +215,7 @@ export function cashFlowTotals(rows) {
     income: inC / 100,
     expenses: outC / 100,
     net: (inC - outC) / 100,
-    avgPerPeriod: list.length ? round2((inC - outC) / 100 / list.length) : 0,
+    avgPerPeriod: count ? round2((inC - outC) / 100 / count) : 0,
   };
 }
 
@@ -323,11 +332,11 @@ export function periodChanges(totals) {
   });
 }
 
-/** Total and average per period of a list of period totals. */
-export function totalsOf(values) {
+/** Total of a list of period totals, and the average over `count` periods. */
+export function totalsOf(values, count = (values || []).length) {
   const list = values || [];
   const c = list.reduce((a, v) => a + cents(v), 0);
-  return { total: c / 100, avgPerPeriod: list.length ? round2(c / 100 / list.length) : 0 };
+  return { total: c / 100, avgPerPeriod: count ? round2(c / 100 / count) : 0 };
 }
 
 const TAB_TITLES = { cashflow: "Cash flow", expenses: "Expenses", income: "Income", transfers: "Transfers" };

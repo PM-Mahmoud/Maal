@@ -30,12 +30,34 @@ const assert = require('assert');
     assert.deepStrictEqual(occ.map((o) => o.date), ['2027-02-28']);
   });
 
-  t('monthNet splits so far and expected', () => {
+  t('monthNet splits so far and expected; a payment due today is still to come', () => {
     const occ = r.monthOccurrences(items, 2026, 11);
     const n = r.monthNet(occ, '2026-12-10');
-    assert.deepStrictEqual(n.income, { soFar: 3650, expected: 7300 });
+    assert.deepStrictEqual(n.income, { soFar: 0, expected: 7300 });
+    assert.strictEqual(r.monthNet(occ, '2026-12-11').income.soFar, 3650);
     assert.deepStrictEqual(n.expenses, { soFar: 2560, expected: 2590 });
     assert.strictEqual(n.net, 4710);
+  });
+
+  t('an item that starts later has nothing before its start', () => {
+    const item = { id: 'x', averageAmount: 5, cadence: 'weekly', kind: 'bill', nextEstimate: '2026-12-16', startDate: '2026-12-16' };
+    assert.deepStrictEqual(r.monthOccurrences([item], 2026, 11).map((o) => o.date), ['2026-12-16', '2026-12-23', '2026-12-30']);
+    assert.deepStrictEqual(r.monthOccurrences([item], 2026, 10), []);
+  });
+
+  t('changing only the amount keeps the payments already made this month', () => {
+    const row = { id: 1, name: 'Bill', amount: 100, frequency: 'monthly', kind: 'bill', next_date: '2026-10-15', status: 'active' };
+    const today = new Date(2026, 11, 23);
+    const { item } = r.validateRecurringInput({ amount: 120 }, { partial: true });
+    assert.deepStrictEqual(item, { amount: 120 }, 'an update without a date leaves the saved one alone');
+    const edited = r.manualToRecurring({ ...row, ...item }, today);
+    assert.deepStrictEqual([edited.nextEstimate, edited.savedDate], ['2027-01-15', '2026-10-15']);
+    assert.deepStrictEqual(r.monthNet(r.monthOccurrences([edited], 2026, 11), '2026-12-23').expenses, { soFar: 120, expected: 120 });
+  });
+
+  t('a bill due on the 31st goes back to the 31st after February', () => {
+    const item = { id: 'x', averageAmount: 5, cadence: 'monthly', kind: 'bill', nextEstimate: '2027-02-28', anchorDay: 31 };
+    assert.deepStrictEqual(r.monthOccurrences([item], 2027, 2).map((o) => o.date), ['2027-03-31']);
   });
 
   console.log(`recurring-month: ${passed} passed`);
