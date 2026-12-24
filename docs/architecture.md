@@ -72,6 +72,8 @@ What stays, ready for the next adapters:
    in another currency start hidden from net worth, because nothing converts them.
 7. **End dates:** the banks and when each stops sharing are kept in `provider_connection_health.details`
    (`lib/bank-consents.js`). The daily sweep emails 14 days before (`services/bank-consent-reminders.js`).
+   Renew sends the bank's existing arrangement id, which extends that permission. Without it the provider opens
+   a second one, and the accounts could be counted twice.
 8. **Disconnecting** deletes the accounts and transactions the bank shared. Consent that simply ends keeps them
    until the member reconnects or deletes them.
 
