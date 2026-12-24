@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listTransactions } from "@/lib/transactions.functions";
-import { listRecurring, type CancelledItem, type RecurringItem } from "./api";
+import { listBankPayments, listRecurring, type BankPayments, type CancelledItem, type RecurringItem } from "./api";
 
 export type RecurringTxn = {
   id?: string | number;
@@ -19,25 +19,30 @@ export type RecurringData = {
   /** Items the member marked cancelled (no longer counted). */
   cancelled: CancelledItem[];
   transactions: RecurringTxn[];
+  bankPayments: BankPayments;
   loading: boolean;
   /** Sections that failed (shown as errors, never as $0). */
-  errors: { recurring?: boolean; transactions?: boolean; manual?: boolean };
+  errors: { recurring?: boolean; transactions?: boolean; manual?: boolean; bankPayments?: boolean };
 };
+
+const NO_BANK_PAYMENTS: BankPayments = { scheduled: [], direct_debits: [] };
 
 /** Recurring page data: merged recurring items + transactions (for the add picker and card repayments). */
 export function useRecurringData() {
-  const [data, setData] = useState<RecurringData>({ items: [], cancelled: [], transactions: [], loading: true, errors: {} });
+  const [data, setData] = useState<RecurringData>({ items: [], cancelled: [], transactions: [], bankPayments: NO_BANK_PAYMENTS, loading: true, errors: {} });
 
   const load = useCallback(async () => {
-    const [rec, txn] = await Promise.allSettled([listRecurring(), listTransactions({ months: 12 })]);
+    const [rec, txn, bank] = await Promise.allSettled([listRecurring(), listTransactions({ months: 12 }), listBankPayments()]);
     setData({
       items: rec.status === "fulfilled" ? rec.value.items : [],
       cancelled: rec.status === "fulfilled" ? rec.value.cancelled : [],
       transactions: txn.status === "fulfilled" ? (txn.value as RecurringTxn[]) : [],
+      bankPayments: bank.status === "fulfilled" ? bank.value : NO_BANK_PAYMENTS,
       loading: false,
       errors: {
         recurring: rec.status === "rejected",
         transactions: txn.status === "rejected",
+        bankPayments: bank.status === "rejected",
         manual: rec.status === "fulfilled" && rec.value.manualError,
       },
     });

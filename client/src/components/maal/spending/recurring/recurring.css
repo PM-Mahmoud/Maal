@@ -220,3 +220,11 @@ html[data-privacy="on"] .rc-due-amt.mh-amount { filter: blur(6px); }
 .rc-guide-ask { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .rc-guide-ask svg { width: 15px; height: 15px; }
 @media (max-width: 640px) { .rc-guide { width: 100vw; } }
+
+/* ---------- Scheduled payments and direct debits from the bank ---------- */
+.rc-bank { margin-top: 20px; }
+.rc-bank-lede { margin: 0 0 14px; }
+.rc-bank-intro { margin: 4px 0 0; }
+.rc-bank-amt { display: flex; flex-direction: column; align-items: flex-end; }
+.rc-bank .rc-mini-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.rc-bank-cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }

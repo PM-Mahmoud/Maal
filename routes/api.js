@@ -1854,6 +1854,22 @@ router.get('/v1/transactions/recurring', async (req, res) => {
   }
 });
 
+// GET /v1/transactions/bank-payments — scheduled payments and direct debits the
+// member's own banks report. Shown beside the recurring items, never added to
+// their totals: the detector already counts most of them from transactions.
+router.get('/v1/transactions/bank-payments', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const { presentPlans } = require('../lib/bankfeed-payment-plans');
+    const { toSydneyDate } = require('../lib/bankfeed-shared');
+    const rows = await require('../db/bank-payment-plans').listPaymentPlans(req.session.userId);
+    res.json(presentPlans(rows, toSydneyDate(new Date().toISOString())));
+  } catch (error) {
+    console.error('/api/v1/transactions/bank-payments error:', safeError(error));
+    res.status(500).json({ error: 'Could not load payments from your bank' });
+  }
+});
+
 // Serialise a recurring_items row for the client.
 async function recurringItemOut(row) {
   const { manualToRecurring } = await import('../shared/recurring.mjs');
