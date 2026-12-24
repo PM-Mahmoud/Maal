@@ -4,7 +4,8 @@ export type WillType = "basic" | "full" | "islamic";
 export type Screen = "basics" | "executors" | "assets" | "inherits" | "relatives" | "shares" | "bequest" | "instructions" | "review";
 export type Person = { id: string; relationship: string; firstName: string; lastName: string; email: string; mobile: string; dob: string; muslim: "yes" | "no" | "unsure" };
 export type Asset = { id: string; kind: string; label: string; note: string; joint: boolean; inWill: boolean; linked: boolean };
-export type Share = { personId: string; bps: number };
+/** `typed`: the member typed this share. The others split what’s left. */
+export type Share = { personId: string; bps: number; typed?: boolean };
 export type Will = {
   willType: WillType;
   basics: { legalName: string; dob: string; state: string; relationship: string; sex: "" | "m" | "f" };
@@ -68,7 +69,11 @@ export function needsPowers(w: Will): boolean;
 export function faraidFor(w: Will): FaraidResult;
 export function bequestTotal(w: Will): number;
 export function sharesTotal(w: Will): number;
-export function equalSplit(ids: string[]): { personId: string; bps: number }[];
+export function equalSplit(ids: string[]): Share[];
+export function setShare(list: Share[], personId: string, bps: number): Share[];
+export function addShare(list: Share[], personId: string): Share[];
+export function removeShare(list: Share[], personId: string): Share[];
+export function topUpShares(list: Share[]): Share[];
 export function screenErrors(w: Will, screen: Screen, today: string): Record<string, string>;
 export function screenDone(w: Will, screen: Screen, today: string): boolean;
 export function readiness(w: Will, today: string): Partial<Record<Screen, Record<string, string>>>;
