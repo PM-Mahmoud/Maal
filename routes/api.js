@@ -623,8 +623,8 @@ router.post('/v1/widgets', async (req, res) => {
     const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
     const source = String(d.source || '');
     if (!isKnownSource(source)) return res.status(400).json({ error: 'Unknown widget source.' });
-    const id = await widgetsDb.addWidget(req.session.userId, source, d.title);
-    res.json({ ok: true, id });
+    const { id, existed } = await widgetsDb.addWidget(req.session.userId, source, d.title);
+    res.json({ ok: true, id, existed });
   } catch (e) {
     console.error('/api/v1/widgets POST error:', safeError(e));
     res.status(500).json({ error: 'Could not save widget' });

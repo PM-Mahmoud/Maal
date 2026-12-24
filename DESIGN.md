@@ -188,6 +188,7 @@ Figma node IDs are given so you can inspect the source.
 - **Menu:** menus, popovers, the ⌘/ quick-ask palette, and the Zakat total and Forecast compare bars. The transaction selection bar is solid ink.
 - **Panel:** side panels, sheets, dialogs and notices.
 - **Chart tracker:** the small bead on the line while a finger or pointer is on the chart.
+- **Added to Home:** the drop that lands on a chart in HelloMaal AI when it is added to Home (`GlassBar`). It goes after 2.6 seconds.
 - **One button** on the green Forest card.
 
 The page, cards, resting buttons, inputs, tables and the sidebar are **never** glass, and never put glass inside glass. The public site's floating nav and mobile menu keep the earlier recipe (`--hs-*`: 20px blur, white hairline).
@@ -244,7 +245,7 @@ There is no reduced-transparency fallback, so the glass itself must pass:
   - *Goal reached*: a goal's own card on Goals, when it goes from open to 100%.
   - *Homepage product cards* (Mahmoud, 22 Dec 2026): one per product line, in `landing/HomeCards.tsx`, `landing/FeatureCards.tsx` and `landing/HomeScenes.tsx`. Spending sorts into categories, the allocation ring draws, RSUs vest, the forecast draws (then moves in 0.3s as each decision is switched), goals fill, the score's five rings fill, zakat adds up, documents file, and the will questionnaire ticks off. Figures come from `shared/home-sample.mjs`, checked in `test/home-sample.test.js`.
   - *Homepage film*: three questions typed into Ask HelloMaal and answered, in 26 seconds. One movement at a time, and the picture stops still on each answer so it can be read. Starts muted when it is on screen, plays once and rests on the logo. It always has pause and sound buttons.
-- **Small confirmations** (Mahmoud, 22 Dec 2026) may take up to 0.6s: step done, document filed, the budget bar after adding a transaction, and the waitlist button. The marks live in `motion/Marks.tsx`. The privacy eye closes in 0.2s with the blur.
+- **Small confirmations** (Mahmoud, 22 Dec 2026) may take up to 0.6s: step done, document filed, chart added to Home, the budget bar after adding a transaction, and the waitlist button. The marks live in `motion/Marks.tsx`. The privacy eye closes in 0.2s with the blur.
 - `prefers-reduced-motion: reduce` makes everything change instantly: no slides, scaling, parallax, shimmer or smooth scrolling, and the privacy blur switches without a fade.
 
 ## 9. Do and don't

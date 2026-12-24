@@ -41,7 +41,7 @@ export function SavedWidgets({ ready }: { ready: boolean }) {
     heading.current?.focus({ preventScroll: true });
   }, [hash, ready, shown]);
 
-  async function onRemove(id?: number) {
+  async function onRemove({ id, source }: WidgetSpec) {
     if (!id) return;
     // Optimistic remove; restore (at the original position) if the server
     // delete fails so the UI never claims a widget is gone when it isn't.
@@ -49,7 +49,7 @@ export function SavedWidgets({ ready }: { ready: boolean }) {
     const removed = idx >= 0 ? widgets[idx] : undefined;
     setWidgets((ws) => ws.filter((w) => w.id !== id));
     try {
-      await removeWidget(id);
+      await removeWidget(id, source);
     } catch {
       if (removed) setWidgets((ws) => {
         const next = [...ws];
@@ -75,7 +75,7 @@ export function SavedWidgets({ ready }: { ready: boolean }) {
             key={w.id}
             widget={w}
             action={
-              <button onClick={() => onRemove(w.id)} aria-label="Remove widget" className="mh-close">
+              <button onClick={() => onRemove(w)} aria-label="Remove widget" className="mh-close">
                 <X className="size-3.5" />
               </button>
             }
