@@ -32,6 +32,10 @@
 .wc-goal-label { flex: 1; }
 .wc-tick { flex: none; color: var(--hs-accent); }
 
+.wc-form { display: flex; flex-direction: column; gap: 16px; }
+.wc-form .hs-btn { margin-top: 8px; }
+.wc-form .wc-fine { margin-top: 0; }
+
 .wc-safety { list-style: none; margin: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px; border-radius: 16px; background: var(--hs-card); border: 1px solid var(--hs-line); }
 .wc-safety li { display: flex; gap: 12px; align-items: flex-start; }
 .wc-safety-icon { flex: none; display: inline-flex; padding: 10px; border-radius: var(--mh-radius-tile); background: var(--hs-muted); color: var(--hs-accent); }

@@ -186,9 +186,21 @@ const FEATURES = [
   ['Forecasts', 'forecast_scenarios'], ['Zakat', 'zakat_records'], ['Equity grants', 'equity_grants'],
   ['Wills', 'estate_wills'], ['Watchlist', 'market_watchlist'], ['Radars', 'radars'],
 ];
+// Answers from the /welcome questions, counted per option. Their figures are never read here.
+const WELCOME_GOALS = `
+  SELECT g.id, COUNT(*)::int AS n
+    FROM user_profiles p
+   CROSS JOIN LATERAL jsonb_array_elements_text(
+     CASE WHEN jsonb_typeof(p.onboarding_data->'goals') = 'array' THEN p.onboarding_data->'goals' ELSE '[]'::jsonb END) AS g(id)
+   GROUP BY 1`;
+const WELCOME_HEARD = `
+  SELECT onboarding_data->>'heard_from' AS id, COUNT(*)::int AS n
+    FROM user_profiles WHERE onboarding_data->>'heard_from' IS NOT NULL GROUP BY 1`;
 const features = async (db) => {
   const read = await readAll({
     total: ['SELECT COUNT(*)::int AS n FROM users', [], (rows) => rows[0].n],
+    goals: [WELCOME_GOALS],
+    heardFrom: [WELCOME_HEARD],
     interest: [`
       SELECT substring(message from 20) AS key, COUNT(DISTINCT COALESCE(user_id, -id))::int AS n
         FROM feedback WHERE message LIKE '[service-interest] %' GROUP BY 1 ORDER BY n DESC, 1 LIMIT 20`],
@@ -200,6 +212,8 @@ const features = async (db) => {
   return {
     total: read.total,
     interest: read.interest,
+    goals: read.goals,
+    heardFrom: read.heardFrom,
     adoption: FEATURES.map(([label, table]) => ({ label, n: read[`t_${table}`] })),
   };
 };
