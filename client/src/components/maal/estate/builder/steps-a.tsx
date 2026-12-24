@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, Gift, House, Info, Landmark, Pencil, Plus, Sparkles, Trash2, Umbrella, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 import {
-  ageOn, ASSET_KINDS, AU_STATES, backupTo, childrenOf, equalSplit, fullName, FUNERAL_OPTIONS, hasMinorChildren, MAX_ASSETS, MAX_GIFTS, minorNames,
+  addShare, ageOn, ASSET_KINDS, AU_STATES, backupTo, childrenOf, fullName, FUNERAL_OPTIONS, hasMinorChildren, MAX_ASSETS, MAX_GIFTS, minorNames,
   needsPowers, ORGAN_OPTIONS, partnerOf, relLabel, RELATIONSHIP_STATUSES, RELATIONSHIPS, TEXT_MAX, TRUST_AGES,
   type Asset, type Person, type Will,
 } from "../../../../../../shared/estate-will.mjs";
@@ -259,7 +259,7 @@ export function Inherits({ will, update, next, back, today }: StepProps) {
           const n = addPerson(w, p);
           if (adding === "gift") return { ...n, inherits: { ...n.inherits, gifts: [...n.inherits.gifts, { id: newId(), item: "", personId: p.id }] } };
           const list = adding === "backup" ? "backup" : "shares";
-          return { ...n, inherits: { ...n.inherits, [list]: equalSplit([...n.inherits[list].map((s) => s.personId), p.id]) } };
+          return { ...n, inherits: { ...n.inherits, [list]: addShare(n.inherits[list], p.id) } };
         })} />
     </StepCard>
   );

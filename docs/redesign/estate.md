@@ -52,6 +52,7 @@ Dropped on purpose: the partner hand-off (consents, submission, provider webhook
 - Creating a will saves a copy of the checked answers (`created_data`). The documents, the dashboard and signed uploads use that copy; the builder edits `data`. `changed_since_created` is true only while the two differ. With no copy (wills edited before the copy existed), a document is made only from answers that pass every check.
 - A will is signed only when the row says so, not because a scan exists. Creating again drops the will's signed copy; an enduring power keeps its copy while the person and the member's details are the same (`keptCopies`).
 - Leaving everything to a partner needs a backup: the children, or people with shares adding up to 100% (`backupTo`).
+- Shares keep themselves at 100% (`setShare`, `addShare`, `removeShare`): a share the member typed is marked `typed` and stays; the others split what's left. Between two people, changing one changes the other.
 - `islamic.counted` records which named relatives the numbers include. A change to the family blocks creating until the relatives are checked again (`relativesChanged`, `syncRelatives`).
 - The builder keeps answers that didn't save, tries again when back online, and won't create a will until they are saved.
 - Yearly review emails: `services/estate-reminders.js` (production only, `WILL_REVIEW_REMINDERS=off` turns them off). Members who turned off optional emails don't get one.
