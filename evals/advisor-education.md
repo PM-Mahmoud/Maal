@@ -89,6 +89,18 @@ fields fix this:
   uses it to say HelloMaal is the app, not a partner, after the judge failed a
   reply that only mentioned HelloMaal support.
 
+## Saved profile against the question (HEL-375)
+
+The six `profile-clash-*` cases use the `clashing-profile` fixture: a saved
+profile and memory (aged 34, partnered, renting, self-employed, net worth down)
+that differ from what the question says. The question must win, without the
+advisor asking which is right or raising saved facts that change nothing. The
+judge is told which facts are the saved ones. The wording is ours, written from
+the benchmark questions named in the issue. Where a wrong answer could still
+pass, the note also gives the official fact. `own-figures-from-app-data` checks
+the other side: asked for their own net worth, the member gets the app's figure,
+not the one they remember.
+
 ## Repeat runs, pass rates and cost (HEL-238)
 
 The advisor answers at temperature 0.6, so one run says little: a case that

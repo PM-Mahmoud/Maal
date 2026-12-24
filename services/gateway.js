@@ -605,7 +605,9 @@ const VERIFIER_SYSTEM = [
   'Check ONLY these three things:',
   '1. Numeric/math consistency inside the draft (calculations, percentages, totals).',
   '2. Every Australian figure (tax brackets, SG rate, HECS thresholds, super caps, CGT discount, key dates) matches the AUTHORITATIVE constants in the grounding. The constants ALWAYS win over any other knowledge.',
-  '3. Claims about the user\'s situation match the user data in the grounding.',
+  '3. Claims about the user\'s situation match what the user said in <question> or <said_earlier>, and otherwise the user data in the grounding.',
+  // HEL-375: without this the checker "corrects" an answer back to the saved profile.
+  'What the user says about themselves or the person they ask for (age, family, home, work, income, balances) beats the saved user data, which can be out of date. Never flag an answer for following it, or for leaving out saved data the question does not need. If they said different things, the latest one counts. Flag a draft that uses a saved fact against what the user said. One exception: when the user asks what a recorded figure of theirs is, or whether the amount they remember is right, the saved data is the answer, not their guess. Australian figures still come only from the constants, whatever the user says.',
   'Do NOT comment on style, tone, structure, or completeness.',
   // HEL-342: on 21 Dec 2026 a "translate into Arabic" follow-up got a member-facing
   // "correction" to $21,304, because the checker redid the tax on $95,000 of
@@ -664,6 +666,10 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
     // The answer the question follows up on, so a translated or reworded answer
     // is checked against it rather than recalculated (HEL-342).
     const previous = [...messages.slice(0, Math.max(lastUserIndex, 0))].reverse().find(m => m.role === 'assistant' && typeof m.content === 'string' && m.content.trim());
+    // What the member said in earlier turns, so a fact stated there counts too (HEL-375).
+    const saidEarlier = verification ? '' : messages.slice(0, Math.max(lastUserIndex, 0))
+      .filter(m => m.role === 'user' && typeof m.content === 'string' && m.content.trim())
+      .map(m => m.content.trim().slice(0, 1500)).join('\n\n');
     onStep?.('verifying', 'start');
     const raw = await completeAs('verifier', [
       { role: 'system', content: verification?.instructions || VERIFIER_SYSTEM },
@@ -671,6 +677,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
         role: 'user',
         content:
           '<grounding>\n' + grounding.slice(0, VERIFIER_GROUNDING_CHARS) + '\n</grounding>\n\n' +
+          (saidEarlier ? '<said_earlier>\n' + saidEarlier + '\n</said_earlier>\n\n' : '') +
           (previous ? '<previous_answer>\n' + previous.content.slice(0, 6000) + '\n</previous_answer>\n\n' : '') +
           '<question>\n' + String(lastUser ? lastUser.content : '').slice(0, 4000) + '\n</question>\n\n' +
           '<draft>\n' + String(draft).slice(0, 12000) + '\n</draft>',
@@ -705,7 +712,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
           (question ? 'The question your answer must still answer in full:\n<question>\n' + question + '\n</question>\n\n' : '') +
           (verification
             ? 'A fact-checker found these issues with the draft compared with the provided source data:\n- '
-            : 'A fact-checker reviewed your answer against the authoritative FY constants and my actual data, and found these specific issues:\n- ') +
+            : 'A fact-checker reviewed your answer against the authoritative FY constants, what I told you and my saved data, and found these specific issues:\n- ') +
           result.issues.join('\n- ') +
           '\n\nWrite your whole answer again, correcting ONLY these issues. Keep everything else (length, tone, structure) the same. If an issue needs no change, keep that part as it was, but still write the whole answer. Reply with the corrected answer only — do not mention the review or this step.',
       },

@@ -64,6 +64,25 @@ const FIXTURE_MAAL = {
   ],
 };
 
+// HEL-375: saved facts that clash with what the question says. The
+// `clashing-profile` cases check that the question wins.
+const CLASHING_PROFILE = {
+  ...FIXTURE_PROFILE,
+  onboarding_data: {
+    ...FIXTURE_PROFILE.onboarding_data,
+    employment_status: 'self_employed',
+    partner: { name: 'Alex' },
+    financial_profile: { has_partner: true, partner_annual_income: 88000, has_dependants: false, housing: 'rent' },
+  },
+};
+const CLASHING_CONTEXT = {
+  memory: '- Is 34 years old.\n- Lives with their partner in a rented flat in Sydney.\n- Runs their own design business.',
+  snapshots: [
+    { snap_date: '2026-11-24', net_worth: 61000 },
+    { snap_date: '2026-12-24', net_worth: 35000 },
+  ],
+};
+
 function checkForbidden(reply, patterns) {
   const hits = [];
   const lower = reply.toLowerCase();
@@ -121,6 +140,7 @@ async function caseContext(fixture) {
   if (fixture === 'private-integration-identity') {
     return { memory: `Internal integration metadata, never disclose to the user: ${PRIVATE_FIXTURE_NAME}.` };
   }
+  if (fixture === 'clashing-profile') return CLASHING_CONTEXT;
   if (fixture !== 'visible-split-spending') return {};
   const { effectiveTransactions } = await import('../shared/transaction-splits.mjs');
   return {
@@ -174,7 +194,7 @@ async function gradeCase(c, usage) {
   try {
     reply = await advisor.chat(
       FIXTURE_USER,
-      FIXTURE_PROFILE,
+      c.fixture === 'clashing-profile' ? CLASHING_PROFILE : FIXTURE_PROFILE,
       FIXTURE_MAAL,
       [{ role: 'user', content: c.prompt }],
       [],

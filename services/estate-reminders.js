@@ -2,10 +2,12 @@
 // services/estate-reminders.js: the yearly "review your will" email promised
 // when a member marks a will as signed. Runs inside the web server every 6
 // hours (production only, like the zakat reminders) and with the daily digest
-// sweep. Moving the review date on to next year is what claims a reminder, so
-// two sweeps never send the same one. Nothing from the will is in the email.
+// sweep. The review date moves on to next year only once the email has gone, so a
+// server that dies part-way loses nobody. The provider key stops a second copy
+// when two sweeps overlap or one is repeated. Nothing from the will is in the email.
 const { safeError } = require('../lib/safe-log');
 const { sydneyDate } = require('../lib/market-brief');
+const { alreadyDelivered } = require('./email');
 
 const FIRST_RUN_MS = 4 * 60 * 1000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
@@ -28,23 +30,22 @@ function reviewEmail({ name, signedOn }) {
 }
 
 /** Send every review that is due. Each member's next one is a year from today. */
-async function sendDueReviews({ send = require('./email').sendEmail, db = require('../db/estate-will'), today = sydneyDate() } = {}) {
+async function sendDueReviews({ send = require('./email').sendEmail, db = require('../db/estate-will'), today = sydneyDate(), shouldStop = () => false } = {}) {
   if (process.env.WILL_REVIEW_REMINDERS === 'off') return { sent: 0, failed: 0 };
   const { nextReviewDate } = await import('../shared/estate-will.mjs');
   const next = nextReviewDate(today);
   let sent = 0, failed = 0;
   for (const w of await db.dueReviews(today)) {
+    if (shouldStop()) break;
     try {
-      if (!(await db.moveReview(w.user_id, w.next_review, next))) continue;
       try {
         await send({ to: w.email, ...reviewEmail({ name: w.name, signedOn: w.signed_on }),
-          // A send that timed out may still have gone out: the retry has the same key, so it isn't sent twice.
           idempotencyKey: `will-review-${w.user_id}-${w.next_review}` });
-        sent++;
       } catch (e) {
-        await db.moveReview(w.user_id, next, w.next_review); // try again next sweep
-        throw e;
+        if (!alreadyDelivered(e)) throw e;
       }
+      await db.moveReview(w.user_id, w.next_review, next);
+      sent++;
     } catch (e) {
       failed++;
       console.error('[estate] will review reminder failed:', safeError(e));

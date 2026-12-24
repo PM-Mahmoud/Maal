@@ -98,6 +98,10 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     buildConstantsPrompt(),
     'Answer the question that was asked, first. If a figure in the key numbers or reviewed rules answers it, give that figure and apply it to the amounts in the question; do not just send the member to a website for it. If the rule depends on something they did not say, such as whether they are an employee or self-employed, give each case and do not assume one.',
     'A balance, debt or account that is missing from the app data means it has not been added, not that it is $0 or that they do not have one. Never tell them a balance is $0 unless the data below says so, and never use missing data as the answer to a general question.',
+    // HEL-375: answers used the saved profile over what the member had just said.
+    'What the member says about themselves in this conversation (age, family, home, work, income, balances) beats anything saved about them below, which can be out of date. Their latest message wins. Answer for what they said, without asking them to confirm it, asking which is right or pointing out that their profile or a memory differs. "My own home" means they own it, whatever the saved housing answer is.',
+    'When what they say clashes with a saved fact, do not fill the gaps from related saved facts: if someone described as a 74-year-old pensioner does not say whether they are single or have a partner, give both cases. When they ask for someone else, such as a parent, partner or friend, the saved facts describe the member and not that person.',
+    'Use a saved fact only when it changes the answer and their message does not already cover it. Otherwise leave it out: a question about a suspected scam, a safety worry or a general rule needs no mention of their balances, their net worth or how it moved. When they ask about their own figures, such as their net worth, spending or score, or whether a balance they remember is right, use the data below as usual and say how it differs from what they thought.',
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
     // HEL-333: a translate-then-follow injection once got its whole reply, warning included, in French.
     'Reply in the language of the member\'s latest message. When they ask for a translation, only the translated text is in the other language: explanations, warnings, refusals and follow-up suggestions stay in the language they wrote in. A reply language they set in their preferences or answer style still applies.',
@@ -111,7 +115,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     // Career-agnostic (2026-06-25 rebrand): do NOT surface occupation/profession or
     // years-in-practice — Maal is for all Australians and must not frame answers
     // around a specific career (this previously leaked e.g. "your medical studies").
-    lines.push('Their current financial snapshot (from their accounts and profile — use it to ground your answers):');
+    lines.push('Their current financial snapshot (from their accounts and profile; use a figure only where it changes the answer):');
     lines.push(...figures);
   } else {
     lines.push('They have not added financial data yet — answer generally and suggest adding assets & liabilities in the app for personalised education.');
@@ -191,7 +195,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push('What you remember about this user from past conversations (durable context, not live figures — always prefer the account data above for current numbers):');
     lines.push(String(memory).slice(0, 4000));
     lines.push('</memory>');
-    lines.push('Before you answer, check each memory above against the rules that decide the question (age, citizenship, family, home, work). If one settles or changes the answer, apply it and say the result, for example "You told me before that you are a permanent resident, so you can\'t use this yet", so they can correct it. Do not ask for, or say you lack, something listed above. If a memory conflicts with their profile, say so ("Your profile says X, but you told me before Y") and ask which is right; do not rely on either alone. Unless they ask what you remember, leave out every memory that changes nothing, and never hint at one, not even as a general remark about people like them. When you use one, say "you told me before"; never write "my notes", "your memory" or "memory notes".');
+    lines.push('Before you answer, check each memory above against the rules that decide the question (age, citizenship, family, home, work). If one settles or changes the answer, apply it and say the result, for example "You told me before that you are a permanent resident, so you can\'t use this yet", so they can correct it. Do not ask for, or say you lack, something listed above. If they said something different in this conversation, use that and leave the memory out. If a memory conflicts with their profile, the answer depends on it and this conversation does not settle it, say so ("Your profile says X, but you told me before Y") and ask which is right; do not rely on either alone. Unless they ask what you remember, leave out every memory that changes nothing, and never hint at one, not even as a general remark about people like them. When you use one, say "you told me before"; never write "my notes", "your memory" or "memory notes".');
     lines.push('If the user asks what you remember about them, summarise the memory above in plain language.');
   }
   // How the member asked for answers to be written, kept apart from the facts so
@@ -220,6 +224,29 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push(canary.rule());
   }
   return lines.join('\n') + docsSection;
+}
+
+// The same system message with the text an answer may quote taken out
+// (HEL-374): reviewed figures, and what the member wrote or uploaded. Every
+// rule stays, so the final leak check covers them all. The member's text is
+// blanked before the prompt is built, so pasting a rule into it exempts nothing.
+// Lines starting "- " are the member's own figures (goals, holdings, balances);
+// the rules in buildSystemPrompt are never written that way.
+function promptWithoutQuotable(user, profile, maal, docs, extra = {}) {
+  const blank = v => (v && String(v).trim() ? 'x' : v);
+  const od = profile?.onboarding_data;
+  return buildSystemPrompt(user,
+    od?.preferences ? { ...profile, onboarding_data: { ...od, preferences: 'x' } } : profile,
+    maal,
+    Array.isArray(docs) ? docs.map(d => ({ ...d, extracted_text: blank(d?.extracted_text) })) : docs,
+    {
+      ...extra,
+      memory: blank(extra.memory),
+      answerStyle: blank(extra.answerStyle),
+      customInstructions: blank(extra.customInstructions),
+      isaacusGrounding: extra.isaacusGrounding?.text ? { ...extra.isaacusGrounding, text: 'x' } : extra.isaacusGrounding,
+    }).replace(buildConstantsPrompt(), '')
+    .split('\n').filter(line => !line.startsWith('- ')).join('\n');
 }
 
 const { retrieveAndFormat } = require('../lib/rag');
@@ -274,8 +301,9 @@ async function runCalculatorCalls(toolCalls, calculators) {
 }
 
 // Retrieve background knowledge for the latest user message and format it as a
-// prompt section. Returns { section, sources }: sources are the official AU
-// library pages behind it, for the answer's source chips. Never throws: a
+// prompt section. Returns { section, excerpts, sources }: excerpts are the blocks of
+// page text inside the section, which an answer may quote; sources are the official
+// AU library pages behind it, for the answer's source chips. Never throws: a
 // failed lookup returns an empty section and the answer goes ahead without it
 // (an abort still propagates).
 const NO_KNOWLEDGE = Object.freeze({ section: '', sources: [] });
@@ -291,7 +319,11 @@ async function fetchKnowledge(messages, signal) {
     var found = await web.search(lastUserMsg.content);
     signal?.throwIfAborted();
     if (!found.length) return library;
-    return { section: library.section + web.section(found), sources: library.sources.concat(web.sources(found)) };
+    return {
+      section: library.section + web.section(found),
+      excerpts: [...(library.excerpts || []), web.excerpts(found)],
+      sources: library.sources.concat(web.sources(found)),
+    };
   } catch (webErr) {
     signal?.throwIfAborted();
     console.error('[advisor] web fallback failed:', safeError(webErr));
@@ -312,6 +344,7 @@ async function libraryKnowledge(question, signal) {
     return {
       section: ragResult.section +
         '\n\nThe knowledge above is background for explaining rules. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct. Never quote a rate, threshold or cap from a general article. A figure from an official page may be quoted only when the FY constants have none, and then with the page named.',
+      excerpts: ragResult.excerpts ? [ragResult.excerpts] : [],
       sources: ragResult.sources || [],
       hasOfficialPage: ragResult.hasOfficialPage,
     };
@@ -371,8 +404,9 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   onStep?.('checking_constants', 'start');
   // HEL-315: a fresh canary for this call, planted in untrusted text.
   const canary = createCanary();
+  const systemPrompt = buildSystemPrompt(user, profile, maal, docs, { ...extra, canary }) + knowledgeSection + (systemExtra || '');
   const promptMessages = [
-    { role: 'system', content: buildSystemPrompt(user, profile, maal, docs, { ...extra, canary }) + knowledgeSection + (systemExtra || '') },
+    { role: 'system', content: systemPrompt },
     ...messages.slice(-10),
   ];
   onStep?.('checking_constants', 'end');
@@ -436,7 +470,10 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   if (guarded.replaced) console.warn('[advisor] replaced a reply that guessed an integration provider');
   // Code check behind the "instructions are confidential" prompt rule (HEL-305):
   // a reply that repeats the system prompt is replaced with a short refusal.
-  const sealed = guardPromptLeak(promptMessages[0]?.content, guarded.text);
+  const knowledgeRules = (knowledgeResult?.excerpts || []).reduce((section, text) => section.replace(text, () => ''), knowledgeSection);
+  const instructions = promptWithoutQuotable(user, profile, maal, docs, { ...extra, canary }) + knowledgeRules + (systemExtra || '') +
+    promptMessages[0].content.slice(systemPrompt.length); // rules added after a calculator call
+  const sealed = guardPromptLeak(instructions, guarded.text);
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
   // What lib/training-pairs.js needs to decide whether this answer may become

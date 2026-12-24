@@ -233,11 +233,17 @@ app.get('/internal/ingest-knowledge', (req, res) => {
 // radar sweep): GET /internal/digest/run with Authorization: Bearer
 // <RADAR_CRON_SECRET>. Emails a snapshot to every user who opted into the
 // digest, along with the other daily jobs in services/daily-sweep.js. Answers
-// 202 straight away, so the scheduler never times out; results go to the log.
-app.get('/internal/digest/run', (req, res) => {
+// 202 once the job is saved, so the scheduler never times out; results go to
+// the log.
+app.get('/internal/digest/run', async (req, res) => {
   if (!checkCronSecret(req, 'RADAR_CRON_SECRET')) return res.status(403).json({ error: 'forbidden' });
-  const started = !!require('./services/daily-sweep').startDailySweep();
-  res.status(202).json({ ok: true, started });
+  try {
+    res.status(202).json({ ok: true, ...await require('./services/daily-sweep').dailySweep.request() });
+  } catch (e) {
+    console.error('digest sweep error:', safeError(e));
+    monitoring.captureException(e, { tags: { sweep_step: 'request' } });
+    res.status(500).json({ error: 'digest sweep failed' });
+  }
 });
 
 // (Static assets are served earlier, before the session middleware — see above.)
@@ -482,6 +488,8 @@ const server = app.listen(port, () => {
   // Bank feeds: a daily refresh and import for each connected member. Does
   // nothing while the feed's flag is off.
   require('./services/bankfeed-refresh-scheduler').start();
+  // Daily summary emails: finish a run that a deploy or crash cut short.
+  require('./services/daily-sweep').dailySweep.start();
   // Bank feeds: run the queued imports here (production has no separate worker).
   // Does nothing while every feed's flag is off.
   require('./services/import-runner').start();
@@ -508,9 +516,13 @@ const server = app.listen(port, () => {
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
   const pool = require('./db/pool');
+  // Starts now, not once connections close: it needs the database to hand back
+  // a half-done daily sweep for the next server.
+  const swept = require('./services/daily-sweep').dailySweep.stop();
   require('./services/import-runner').stop();
   server.close(() => {
-    require('./services/advisor-analytics').shutdown().finally(() => pool.end(() => process.exit(0)));
+    Promise.allSettled([require('./services/advisor-analytics').shutdown(), swept])
+      .then(() => pool.end(() => process.exit(0)));
   });
   setTimeout(() => process.exit(1), 10000);
 });
