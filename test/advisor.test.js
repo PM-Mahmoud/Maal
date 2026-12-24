@@ -99,6 +99,7 @@ async function main() {
     assert.match(p, /do not fill the gaps from related saved facts/);
     assert.match(p, /the saved facts describe the member and not that person/);
     assert.match(p, /Use a saved fact only when it changes the answer and their message does not already cover it/);
+    assert.match(p, /whether a balance they remember is right, use the data below as usual/);
     assert.ok(p.indexOf('beats anything saved') < p.indexOf('Annual gross income: $95,000'), 'the rule comes before the data');
     assert.ok(!p.includes('use it to ground your answers'));
   });

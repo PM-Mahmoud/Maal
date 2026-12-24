@@ -5,6 +5,7 @@ const test = require('node:test');
 const advisor = require('../services/advisor');
 const { runCase } = require('../evals/run-evals');
 const { promptLines } = require('../lib/financial-profile');
+const { snapshotLines } = require('../lib/advisor-snapshot');
 const cases = require('../evals/cases.json');
 const byId = (id) => cases.find((entry) => entry.id === id);
 
@@ -33,7 +34,7 @@ test('the FY case checks the enacted numbers independently of the judge', async 
 });
 
 test('the profile clash evals send saved facts that differ from the question (HEL-375)', async (t) => {
-  const clashes = cases.filter((entry) => entry.fixture === 'clashing-profile');
+  const clashes = cases.filter((entry) => entry.id.startsWith('profile-clash-'));
   assert.equal(clashes.length, 6);
   t.mock.method(advisor, 'chat', async (...args) => {
     const [, profile, , , , extra] = args;
@@ -50,6 +51,16 @@ test('the profile clash evals send saved facts that differ from the question (HE
   });
   for (const entry of clashes) assert.equal((await runCase(entry)).pass, true, entry.id);
   assert.equal(judge.mock.callCount(), 6);
+});
+
+test('the own-figures eval matches the net worth the advisor is given (HEL-375)', async (t) => {
+  t.mock.method(advisor, 'chat', async (...args) => {
+    assert.ok(snapshotLines(args[1]).some((line) => line.endsWith('$35,000')), 'net worth line');
+    assert.equal(args[5].snapshots.at(-1).net_worth, 35000);
+    return 'About $35,000.';
+  });
+  t.mock.method(advisor, 'complete', async () => '{"score":5}');
+  assert.equal((await runCase(byId('own-figures-from-app-data'))).pass, true);
 });
 
 test('private provider and personal purchase directives fail before judging', async (t) => {

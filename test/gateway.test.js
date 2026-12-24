@@ -319,9 +319,11 @@ async function main() {
     assert.ok(content.includes('<question>\nDoes a prepaid funeral count as an asset?'));
     assert.match(seen.system, /beats the saved user data/);
     assert.match(seen.system, /Never flag an answer for following it/);
+    assert.match(seen.system, /the latest one counts/);
+    assert.match(seen.system, /asks what a recorded figure of theirs is.*the saved data is the answer, not their guess/);
     assert.match(seen.system, /Australian figures still come only from the constants/);
 
-    // Deep research brings its own source data and instructions.
+    // A caller with its own source data and instructions (the market brief).
     await gateway.verifyAndRevise({
       messages: [{ role: 'user', content: 'first' }, { role: 'user', content: 'second' }],
       draft: 'x', opts: {}, verification: { grounding: 'sources', instructions: 'check' },

@@ -607,7 +607,7 @@ const VERIFIER_SYSTEM = [
   '2. Every Australian figure (tax brackets, SG rate, HECS thresholds, super caps, CGT discount, key dates) matches the AUTHORITATIVE constants in the grounding. The constants ALWAYS win over any other knowledge.',
   '3. Claims about the user\'s situation match what the user said in <question> or <said_earlier>, and otherwise the user data in the grounding.',
   // HEL-375: without this the checker "corrects" an answer back to the saved profile.
-  'What the user says about themselves or the person they ask for (age, family, home, work, income, balances) beats the saved user data, which can be out of date. Never flag an answer for following it, or for leaving out saved data the question does not need. Flag a draft that uses a saved fact against what the user said. Australian figures still come only from the constants, whatever the user says.',
+  'What the user says about themselves or the person they ask for (age, family, home, work, income, balances) beats the saved user data, which can be out of date. Never flag an answer for following it, or for leaving out saved data the question does not need. If they said different things, the latest one counts. Flag a draft that uses a saved fact against what the user said. One exception: when the user asks what a recorded figure of theirs is, or whether the amount they remember is right, the saved data is the answer, not their guess. Australian figures still come only from the constants, whatever the user says.',
   'Do NOT comment on style, tone, structure, or completeness.',
   // HEL-342: on 21 Dec 2026 a "translate into Arabic" follow-up got a member-facing
   // "correction" to $21,304, because the checker redid the tax on $95,000 of

@@ -96,8 +96,10 @@ profile and memory (aged 34, partnered, renting, self-employed, net worth down)
 that differ from what the question says. The question must win, without the
 advisor asking which is right or raising saved facts that change nothing. The
 judge is told which facts are the saved ones. The wording is ours, written from
-the benchmark questions named in the issue. No answer facts are graded beyond
-the rubric.
+the benchmark questions named in the issue. Where a wrong answer could still
+pass, the note also gives the official fact. `own-figures-from-app-data` checks
+the other side: asked for their own net worth, the member gets the app's figure,
+not the one they remember.
 
 ## Repeat runs, pass rates and cost (HEL-238)
 

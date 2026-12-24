@@ -47,7 +47,7 @@ this file is the short view agents read before they start.
 - Financial health and score faults from the 23 Dec test: one net worth on every page, removed partner's income, super cap and HECS-HELP steps, free score answers and smaller ones. PR awaiting Mahmoud
 - HEL-370: faults from the 23 Dec HelloMaal AI test fixed (Stop, lost questions, figures given to the AI, net worth chart, monthly limit, phone question box, tables and links). PR awaiting Mahmoud
 - HEL-373: forecast events dated 2026 keep working after 1 January 2027. PR awaiting Mahmoud, best merged before New Year
-- HEL-375: HelloMaal AI and its fact-check go by what the member says over the saved profile and memory; six eval cases with a clashing profile. PR awaiting Mahmoud
+- HEL-375: HelloMaal AI and its fact-check go by what the member says over the saved profile and memory; seven eval cases. PR awaiting Mahmoud
 
 ## Blocked
 

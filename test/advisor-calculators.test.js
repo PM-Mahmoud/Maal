@@ -195,3 +195,14 @@ test('the super comparison can use an income the member states', async () => {
   assert.equal(result.employerContribution, 12_000);
   assert.equal(result.addedContribution, 5_000);
 });
+
+test('growth starts from the balance the member states, not the saved one (HEL-375)', async () => {
+  const args = { years: 2, annualReturnPercent: 0, monthlyContribution: 100 };
+  const profile = { cash_savings: 1_000 };
+  assert.equal((await runCalculator('growth_scenario', args, { date, profile })).result.finalValue, 3_400);
+  const stated = await runCalculator('growth_scenario', { ...args, startingBalance: 50_000 }, { date, profile });
+  assert.equal(stated.result.finalValue, 52_400);
+  assert.equal(stated.widget.data.rows[0].Value, '$50,000');
+  assert.equal((await runCalculator('growth_scenario', { ...args, startingBalance: 0 }, { date, profile })).result.finalValue, 2_400);
+  await assert.rejects(runCalculator('growth_scenario', { ...args, startingBalance: -1 }, { date, profile }), /Invalid calculation input startingBalance/);
+});
