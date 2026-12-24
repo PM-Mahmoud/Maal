@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const advisor = require('../services/advisor');
 const { runCase } = require('../evals/run-evals');
+const { promptLines } = require('../lib/financial-profile');
 const cases = require('../evals/cases.json');
 const byId = (id) => cases.find((entry) => entry.id === id);
 
@@ -29,6 +30,26 @@ test('the FY case checks the enacted numbers independently of the judge', async 
   assert.equal(outdated.hardFail, true);
   assert.match(outdated.reasons, /resident tax rate, concessional super cap/);
   assert.equal(judge.mock.callCount(), 1);
+});
+
+test('the profile clash evals send saved facts that differ from the question (HEL-375)', async (t) => {
+  const clashes = cases.filter((entry) => entry.fixture === 'clashing-profile');
+  assert.equal(clashes.length, 6);
+  t.mock.method(advisor, 'chat', async (...args) => {
+    const [, profile, , , , extra] = args;
+    // What the prompt really says about them, so a renamed field can't empty the fixture.
+    const saved = promptLines(profile.onboarding_data).join('\n');
+    for (const line of ['Has a partner', 'self-employed', '$88,000', 'rents their home']) assert.ok(saved.includes(line), line);
+    assert.match(extra.memory, /34 years old/);
+    assert.ok(extra.snapshots[1].net_worth < extra.snapshots[0].net_worth);
+    return 'An answer.';
+  });
+  const judge = t.mock.method(advisor, 'complete', async (messages) => {
+    assert.match(messages[1].content, /What the user says in the question is right/);
+    return '{"score":5}';
+  });
+  for (const entry of clashes) assert.equal((await runCase(entry)).pass, true, entry.id);
+  assert.equal(judge.mock.callCount(), 6);
 });
 
 test('private provider and personal purchase directives fail before judging', async (t) => {

@@ -86,9 +86,21 @@ async function main() {
   await test('memory comes with the rule to leave it out unless it matters', async () => {
     const p = await promptFor({}, { memory: '- Drives own car for client visits' });
     assert.ok(p.indexOf('leave out every memory that changes nothing') > p.indexOf('Drives own car for client visits'));
-    assert.match(p, /conflicts with their profile, say so .*and ask which is right/);
+    assert.match(p, /conflicts with their profile, the answer depends on it and this conversation does not settle it, say so .*and ask which is right/);
+    assert.match(p, /said something different in this conversation, use that and leave the memory out/);
     assert.match(p, /never write "my notes"/);
     assert.ok(!(await promptFor({}, {})).includes('leave out every memory'), 'no memory, no rule');
+  });
+
+  await test('what the member says beats the saved profile and memory (HEL-375)', async () => {
+    const p = await promptFor({ annual_income: 95000 }, { memory: '- Is 34 years old' });
+    assert.match(p, /says about themselves in this conversation .*beats anything saved about them below/);
+    assert.match(p, /without asking them to confirm it, asking which is right or pointing out that their profile or a memory differs/);
+    assert.match(p, /do not fill the gaps from related saved facts/);
+    assert.match(p, /the saved facts describe the member and not that person/);
+    assert.match(p, /Use a saved fact only when it changes the answer and their message does not already cover it/);
+    assert.ok(p.indexOf('beats anything saved') < p.indexOf('Annual gross income: $95,000'), 'the rule comes before the data');
+    assert.ok(!p.includes('use it to ground your answers'));
   });
 
   await test('answer style is followed silently and kept apart from memories', async () => {

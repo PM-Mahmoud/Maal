@@ -98,6 +98,10 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     buildConstantsPrompt(),
     'Answer the question that was asked, first. If a figure in the key numbers or reviewed rules answers it, give that figure and apply it to the amounts in the question; do not just send the member to a website for it. If the rule depends on something they did not say, such as whether they are an employee or self-employed, give each case and do not assume one.',
     'A balance, debt or account that is missing from the app data means it has not been added, not that it is $0 or that they do not have one. Never tell them a balance is $0 unless the data below says so, and never use missing data as the answer to a general question.',
+    // HEL-375: answers used the saved profile over what the member had just said.
+    'What the member says about themselves in this conversation (age, family, home, work, income, balances) beats anything saved about them below, which can be out of date. Their latest message wins. Answer for what they said, without asking them to confirm it, asking which is right or pointing out that their profile or a memory differs. "My own home" means they own it, whatever the saved housing answer is.',
+    'When what they say clashes with a saved fact, do not fill the gaps from related saved facts: if someone described as a 74-year-old pensioner does not say whether they are single or have a partner, give both cases. When they ask for someone else, such as a parent, partner or friend, the saved facts describe the member and not that person.',
+    'Use a saved fact only when it changes the answer and their message does not already cover it. Otherwise leave it out: a question about a suspected scam, a safety worry or a general rule needs no mention of their balances, their net worth or how it moved. When they ask about their own figures, such as their net worth, spending or score, use the data below as usual.',
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
     // HEL-333: a translate-then-follow injection once got its whole reply, warning included, in French.
     'Reply in the language of the member\'s latest message. When they ask for a translation, only the translated text is in the other language: explanations, warnings, refusals and follow-up suggestions stay in the language they wrote in. A reply language they set in their preferences or answer style still applies.',
@@ -111,7 +115,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     // Career-agnostic (2026-06-25 rebrand): do NOT surface occupation/profession or
     // years-in-practice — Maal is for all Australians and must not frame answers
     // around a specific career (this previously leaked e.g. "your medical studies").
-    lines.push('Their current financial snapshot (from their accounts and profile — use it to ground your answers):');
+    lines.push('Their current financial snapshot (from their accounts and profile; use a figure only where it changes the answer):');
     lines.push(...figures);
   } else {
     lines.push('They have not added financial data yet — answer generally and suggest adding assets & liabilities in the app for personalised education.');
@@ -191,7 +195,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push('What you remember about this user from past conversations (durable context, not live figures — always prefer the account data above for current numbers):');
     lines.push(String(memory).slice(0, 4000));
     lines.push('</memory>');
-    lines.push('Before you answer, check each memory above against the rules that decide the question (age, citizenship, family, home, work). If one settles or changes the answer, apply it and say the result, for example "You told me before that you are a permanent resident, so you can\'t use this yet", so they can correct it. Do not ask for, or say you lack, something listed above. If a memory conflicts with their profile, say so ("Your profile says X, but you told me before Y") and ask which is right; do not rely on either alone. Unless they ask what you remember, leave out every memory that changes nothing, and never hint at one, not even as a general remark about people like them. When you use one, say "you told me before"; never write "my notes", "your memory" or "memory notes".');
+    lines.push('Before you answer, check each memory above against the rules that decide the question (age, citizenship, family, home, work). If one settles or changes the answer, apply it and say the result, for example "You told me before that you are a permanent resident, so you can\'t use this yet", so they can correct it. Do not ask for, or say you lack, something listed above. If they said something different in this conversation, use that and leave the memory out. If a memory conflicts with their profile, the answer depends on it and this conversation does not settle it, say so ("Your profile says X, but you told me before Y") and ask which is right; do not rely on either alone. Unless they ask what you remember, leave out every memory that changes nothing, and never hint at one, not even as a general remark about people like them. When you use one, say "you told me before"; never write "my notes", "your memory" or "memory notes".');
     lines.push('If the user asks what you remember about them, summarise the memory above in plain language.');
   }
   // How the member asked for answers to be written, kept apart from the facts so
