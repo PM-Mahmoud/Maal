@@ -996,7 +996,8 @@ async function main() {
     assert.equal((await usage.getCounts(secondUser, '2026-12')).market_briefs, 1);
     assert.equal((await usage.getCounts(firstUser, '2026-11')).market_briefs, undefined);
 
-    // HEL-182: two sweeps at once, one sender; a released claim can be retaken.
+    // HEL-182: two sweeps at once, one sender; a released claim can be retaken,
+    // and so can one left by a server that died before its email went out.
     const digestClaims = await Promise.all([1, 2, 3].map(() => usage.claimDigest(secondUser, '2026-12-24')));
     assert.equal(digestClaims.filter(Boolean).length, 1);
     assert.equal(await usage.claimDigest(eraseUser, '2026-12-24'), true);
@@ -1004,6 +1005,33 @@ async function main() {
     await usage.releaseDigest(secondUser, '2026-12-24');
     assert.equal(await usage.claimDigest(eraseUser, '2026-12-24'), false);
     assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), true);
+    const age = (id) => pool.query(`UPDATE usage_counters SET updated_at = NOW() - INTERVAL '1 minute' WHERE user_id = $1 AND feature = 'daily_digest'`, [id]);
+    await age(secondUser);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), true);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), false);
+    await usage.markDigestSent(secondUser, '2026-12-24');
+    await age(secondUser);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), false);
+
+    // A sweep handed back by a stopping server is finished by the next one.
+    const { createDailySweep } = require('../services/daily-sweep');
+    const sweepRow = async () => (await pool.query(`SELECT status, attempts FROM background_jobs WHERE queue = 'daily-sweep'`)).rows;
+    const done = [];
+    let stopped;
+    const oldServer = createDailySweep({ steps: [
+      ['one', async () => { done.push('old one'); stopped = oldServer.stop(); }],
+      ['two', async () => { done.push('old two'); }],
+    ] });
+    assert.deepEqual(await oldServer.request('2026-12-24'), { started: true });
+    await oldServer.drain();
+    await stopped;
+    assert.deepEqual(await sweepRow(), [{ status: 'queued', attempts: 1 }]);
+    await pool.query(`UPDATE background_jobs SET run_at = NOW() WHERE queue = 'daily-sweep'`);
+    const newServer = createDailySweep({ steps: [['two', async ({ today }) => { done.push(`new two ${today}`); }]] });
+    await newServer.drain();
+    assert.deepEqual(done, ['old one', 'new two 2026-12-24']);
+    assert.deepEqual(await sweepRow(), [{ status: 'succeeded', attempts: 2 }]);
+    await newServer.stop();
 
     console.log('✓ financial-integrity PostgreSQL contract passed');
   } finally {
