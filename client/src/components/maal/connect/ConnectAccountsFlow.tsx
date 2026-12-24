@@ -5,7 +5,9 @@ import {
 } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
-import { manualPayload, parseDollars, saveManual, type BankAccountType, type LinkedAccountSummary, type ManualKind } from "./api";
+import { saveManual, type BankAccountType, type LinkedAccountSummary, type ManualKind } from "./api";
+import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
+import { checkMoney } from "../../../../../shared/typed-money.mjs";
 import "../../../v2-landing.css"; // Lora + Inter font import (styles there are scoped to .v2)
 import "./connect-accounts.css";
 
@@ -225,7 +227,8 @@ function ManualForm({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const isLiability = kind === "debt" || (kind === "bank" && accountType === "credit_card");
-  const total = parseDollars(amount);
+  const total = checkMoney(amount, { required: false, allowNegative: true });
+  const amountLabel = isLiability ? "Amount owing" : copy.amount;
   const label = kind === "bank" && accountType === "credit_card" ? "Credit cards" : copy.label;
 
   const submit = async (e: FormEvent) => {
@@ -234,8 +237,7 @@ function ManualForm({
     setErr(null);
     try {
       const input = { kind, accountType, name, amount, startDate, includeInNetWorth };
-      await saveManual(input);
-      onSaved(String(manualPayload(input).body.label), isLiability ? "debt" : kind);
+      onSaved(await saveManual(input, amountLabel), isLiability ? "debt" : kind);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "We couldn’t save that. Please try again.");
     } finally {
@@ -264,10 +266,10 @@ function ManualForm({
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={copy.placeholder} maxLength={120} required autoFocus />
           </label>
           <label className="cx-field">
-            <span className="cx-field-label">{isLiability ? "Amount owing" : copy.amount}</span>
+            <span className="cx-field-label">{amountLabel}</span>
             <span className="cx-money">
               <span>$</span>
-              <input className="mh-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={copy.amount} />
+              <input className="mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={amountLabel} />
             </span>
           </label>
           <label className="cx-field">
@@ -277,7 +279,7 @@ function ManualForm({
           <div className="cx-summary">
             <div className="cx-summary-top">
               <span>Total amount</span>
-              <span className="cx-summary-total mh-amount">{aud(total)}</span>
+              <span className="cx-summary-total mh-amount">{total.error ? "—" : aud(total.value ?? 0)}</span>
             </div>
             <div className="cx-summary-foot">
               <label className="cx-check cx-net-worth-check">

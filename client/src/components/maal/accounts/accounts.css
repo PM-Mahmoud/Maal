@@ -238,6 +238,7 @@ html[data-privacy="on"] .ac-group-total.mh-amount { filter: blur(6px); }
 .ac-total { padding: 12px 14px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); }
 :root.dark .ac-total { background: var(--mh-hover); }
 .ac-total-row { display: flex; justify-content: space-between; gap: 12px; font: 500 15px/22px var(--mh-sans); font-variant-numeric: tabular-nums; }
+.ac-total-note { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ac-total-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--mh-line); }
 .ac-form-foot { display: flex; justify-content: flex-end; margin-top: 6px; }
 
