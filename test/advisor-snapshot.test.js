@@ -62,6 +62,30 @@ test('the parts always add up to the shared net worth total', () => {
   }
 });
 
+test('amounts typed in Financial health are split like the shared total, whatever is recorded', () => {
+  const detail = (over) => ({ homeLoan: 0, ownHomeLoan: 0, unplacedLoan: 0, debt: 0, hecs: 0, cards: 0, ...over });
+  const typed = { housing: 'mortgage', home_value: 900000, home_loan: 600000, cash_estimate: 15000, car_loan: true, debt_estimate: 20000 };
+  const base = { hecs_balance: 30000, onboarding_data: { financial_profile: typed } };
+  const values = (rows) => Object.fromEntries(rows.map((r) => [r.key, r.value]));
+
+  const none = netWorthParts({ ...base, score_detail: detail() });
+  assert.deepEqual(values(none.debts), { home: 600000, hecs: 30000, other: 20000 });
+  assert.deepEqual(values(none.assets), { cash: 15000, property: 900000 });
+  assert.equal(none.netWorth, 265000);
+
+  // The HECS-HELP account is already in total_debt, so it is counted once.
+  const account = netWorthParts({ ...base, typed_hecs: 0, total_debt: '28000', score_detail: detail({ hecs: 28000, hecsRecorded: true, debtsRecorded: true, anyRecorded: true }) });
+  assert.deepEqual(values(account.debts), { home: 600000, hecs: 28000, other: 20000 });
+});
+
+test('a typed home loan without a home value is still told to the AI, outside net worth', () => {
+  const p = { score_detail: { homeLoan: 0, ownHomeLoan: 0, debt: 0, hecs: 0, cards: 0 }, onboarding_data: { financial_profile: { housing: 'mortgage', home_loan: 500000, cash_estimate: 10000 } } };
+  assert.deepEqual(snapshotLines(p), [
+    '- Cash and savings: $10,000', '- Net worth (all of the above): $10,000',
+    "- Home loan not in net worth until they add the home's value: $500,000",
+  ]);
+});
+
 test('monthly expenses say where the figure comes from; nothing added gives no lines', () => {
   assert.deepEqual(snapshotLines({ score_inputs: { expenses: 3200, expensesSource: 'transactions' } }), ['- Monthly expenses: $3,200 (worked out from their transactions)']);
   assert.deepEqual(snapshotLines({ monthly_expenses: '2500' }), ['- Monthly expenses: $2,500 (the figure they gave us)']);
