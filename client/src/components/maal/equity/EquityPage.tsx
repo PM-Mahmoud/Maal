@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { AddEquityDialog, type AddMode } from "./AddEquityDialog";
-import { deleteGrant, getEquity, updateGrant, type EquityData, type Grant } from "./api";
+import { deleteCompany, deleteGrant, getEquity, updateGrant, type Company, type EquityData, type Grant } from "./api";
 import { EditCompanyDialog } from "./EditCompanyDialog";
 import { EquityEmpty } from "./EquityEmpty";
 import { EquityOverview } from "./EquityOverview";
 import { EquityPortfolio } from "./EquityPortfolio";
+import { plural } from "./format";
 import { Notice } from "@/components/maal/app/Notice";
 import "@/components/maal/home/home.css";
 import "./equity.css";
@@ -27,7 +28,7 @@ export function EquityPage({ tab }: { tab: "overview" | "portfolio" }) {
   const [selected, setSelected] = useState<string | null>(() => readKey());
   const [add, setAdd] = useState<AddMode | null>(null);
   const [editInfo, setEditInfo] = useState(false);
-  const [confirm, setConfirm] = useState<Grant | null>(null);
+  const [confirm, setConfirm] = useState<{ grant: Grant } | { company: Company } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
 
@@ -67,6 +68,12 @@ export function EquityPage({ tab }: { tab: "overview" | "portfolio" }) {
     finally { setBusyId(null); }
   }
 
+  async function removeCompany(c: Company) {
+    setConfirm(null);
+    try { await deleteCompany(c.id); setToast({ title: "Company deleted", text: `${c.name} and its grants have been removed` }); await load(); }
+    catch (e) { setToast({ title: e instanceof Error ? e.message : "Couldn't delete this company.", error: true }); }
+  }
+
   let body;
   if (!data && !loadError) body = <div className="eq-loading" aria-busy="true"><div className="mh-skel eq-skel" /><div className="mh-skel eq-skel eq-skel--tall" /></div>;
   else if (!data) body = (
@@ -83,7 +90,7 @@ export function EquityPage({ tab }: { tab: "overview" | "portfolio" }) {
       addGrant: () => setAdd({ mode: "grant", company }),
       addCompany: () => setAdd({ mode: "new" }),
       editGrant: (grant) => setAdd({ mode: "edit", company, grant }),
-      removeGrant: (grant) => setConfirm(grant),
+      removeGrant: (grant) => setConfirm({ grant }),
       toggleNetWorth: (grant) => void toggleNetWorth(grant),
     }} />
   );
@@ -104,11 +111,11 @@ export function EquityPage({ tab }: { tab: "overview" | "portfolio" }) {
         }} />
       )}
       {editInfo && company && (
-        <EditCompanyDialog company={company} onClose={() => setEditInfo(false)} onSaved={(msg) => {
+        <EditCompanyDialog company={company} onClose={() => setEditInfo(false)} onSaved={() => {
           setEditInfo(false);
-          setToast({ title: msg, text: "You've updated the latest share price and market value" });
+          setToast({ title: "Company details updated" });
           void load();
-        }} />
+        }} onDelete={() => { setEditInfo(false); setConfirm({ company }); }} />
       )}
       {confirm && (
         <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) setConfirm(null); }}>
@@ -116,14 +123,18 @@ export function EquityPage({ tab }: { tab: "overview" | "portfolio" }) {
             <DialogPrimitive.Overlay className="eq-scrim" />
             <DialogPrimitive.Content className="mh-shell eq-dialog eq-dialog--sm" aria-describedby="eq-del-text">
               <header className="eq-dialog-head">
-                <DialogPrimitive.Title className="eq-eyebrow">Delete grant</DialogPrimitive.Title>
+                <DialogPrimitive.Title className="eq-eyebrow">{"grant" in confirm ? "Delete grant" : "Delete company"}</DialogPrimitive.Title>
                 <DialogPrimitive.Close className="eq-iconbtn" aria-label="Close"><X aria-hidden /></DialogPrimitive.Close>
               </header>
-              <div className="eq-form-body"><p id="eq-del-text" className="eq-lead">Delete {confirm.grant_ref}? This removes the grant and its vesting from HelloMaal. It can't be undone.</p></div>
+              <div className="eq-form-body"><p id="eq-del-text" className="eq-lead">
+                {"grant" in confirm
+                  ? `Delete ${confirm.grant.grant_ref}? This removes the grant and its vesting from HelloMaal. It can't be undone.`
+                  : `Delete ${confirm.company.name}? This removes the company${confirm.company.grants.length ? ` and its ${plural(confirm.company.grants.length, "grant")}` : ""} from HelloMaal. It can't be undone.`}
+              </p></div>
               <footer className="eq-dialog-foot eq-dialog-foot--end">
                 <div className="eq-foot-btns">
                   <button type="button" className="mh-btn-outline" onClick={() => setConfirm(null)}>Cancel</button>
-                  <button type="button" className="mh-btn-ink eq-btn-danger" onClick={() => void removeGrant(confirm)}>Delete</button>
+                  <button type="button" className="mh-btn-ink eq-btn-danger" onClick={() => void ("grant" in confirm ? removeGrant(confirm.grant) : removeCompany(confirm.company))}>Delete</button>
                 </div>
               </footer>
             </DialogPrimitive.Content>

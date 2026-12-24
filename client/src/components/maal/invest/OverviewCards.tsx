@@ -4,7 +4,7 @@ import { Bitcoin, Building2, ChartPie, ChevronRight, Gauge, Landmark, Layers, Sh
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { PctPill } from "./ui";
-import { aud, audCents, auDate, displaySymbol, signedCents, tone, unitPrice } from "./format";
+import { aud, audCents, auDate, displaySymbol, holdingSymbol, signedCents, tone, unitPrice } from "./format";
 import type { Holding, Overview, SlimHolding } from "./api";
 
 function NameCell({ h }: { h: SlimHolding }) {
@@ -13,7 +13,7 @@ function NameCell({ h }: { h: SlimHolding }) {
     <span className="iv-hname">
       <AssetLogo symbol={h.symbol} kind={h.kind} size={26} />
       {h.symbol ? (
-        <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-sym">{sym}</Link>
+        <Link to="/app/invest/holding/$symbol" params={{ symbol: holdingSymbol(h) }} className="iv-sym">{sym}</Link>
       ) : <span className="iv-sym">{h.name}</span>}
     </span>
   );

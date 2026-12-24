@@ -81,7 +81,7 @@ module.exports = function register(app) {
     const results = Object.entries(NAMES)
       .filter(([s, [n]]) => q && (s.startsWith(q) || n.toUpperCase().includes(q)))
       .slice(0, 8).map(([symbol, [name]]) => ({ symbol, name, type: 'Stock' }));
-    res.json({ results });
+    res.json({ results: [...mw.searchCoins(q), ...results] });
   });
 
   app.get('/api/v1/market-watch/watchlist', (_req, res) => res.json({

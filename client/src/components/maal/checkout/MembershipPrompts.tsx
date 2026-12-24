@@ -56,11 +56,13 @@ export function JoinPopup() {
   const usage = useMembership();
   const offer = useOffer();
   const [open, setOpen] = useState(false);
+  // The Add account dialog is open on this address: one dialog at a time.
+  const addingAccount = useLocation().pathname === "/app/accounts/connect";
 
   useEffect(() => {
-    if (usage && !usage.paid && !usage.paywalled && usage.trial?.active
+    if (!addingAccount && usage && !usage.paid && !usage.paywalled && usage.trial?.active
       && joinOfferDue(usage.trial.daysLeft, offer.trialDays) && !isJoinOfferSnoozed()) setOpen(true);
-  }, [usage, offer.trialDays]);
+  }, [usage, offer.trialDays, addingAccount]);
 
   const later = () => { snoozeJoinOffer(); setOpen(false); };
   if (!usage?.trial?.active) return null;
