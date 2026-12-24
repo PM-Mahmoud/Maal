@@ -70,6 +70,27 @@ async function recordMarketBriefDelivery(userId, briefDate) {
   );
 }
 
+// The daily summary email goes out once per member per Sydney day. True for the
+// one caller that may send it; a repeated or overlapping sweep gets false.
+async function claimDigest(userId, day) {
+  const r = await pool.query(
+    `INSERT INTO usage_counters (user_id, feature, period, used)
+     VALUES ($1, 'daily_digest', $2, 1)
+     ON CONFLICT (user_id, feature, period) DO NOTHING
+     RETURNING user_id`,
+    [userId, day]
+  );
+  return r.rows.length === 1;
+}
+
+// Undo a claim whose email was not sent, so a later sweep that day tries again.
+async function releaseDigest(userId, day) {
+  await pool.query(
+    `DELETE FROM usage_counters WHERE user_id = $1 AND feature = 'daily_digest' AND period = $2`,
+    [userId, day]
+  );
+}
+
 // Concurrent limit input: how many radars are active right now.
 async function countActiveRadars(userId) {
   const r = await pool.query(
@@ -79,4 +100,4 @@ async function countActiveRadars(userId) {
   return r.rows[0].n;
 }
 
-module.exports = { getCounts, increment, incrementIfUnder, recordMarketBriefDelivery, countActiveRadars };
+module.exports = { getCounts, increment, incrementIfUnder, recordMarketBriefDelivery, claimDigest, releaseDigest, countActiveRadars };
