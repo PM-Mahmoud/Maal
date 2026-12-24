@@ -10,7 +10,7 @@ const { safeError } = require('../lib/safe-log');
 const express = require('express');
 const router = express.Router();
 const { saveScoreSubmission } = require('../db/score');
-const { computeQuickScore } = require('../lib/quick-score');
+const { computeQuickScore, readAnswers } = require('../lib/quick-score');
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendScoreReport } = require('../services/email');
 const gate = require('../lib/waitlist-gate');
@@ -59,9 +59,14 @@ router.post('/save', authLimiter, publicEmailLimiter, async (req, res) => {
   const email = gate.normaliseEmail(body.email);
   if (!email) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
 
+  // The page asks again on a blank or odd answer, so never score a guess here.
+  const { inputs, errors } = readAnswers(body);
+  const [problem] = Object.values(errors);
+  if (problem) return res.status(400).json({ ok: false, error: problem });
+
   const consent = gate.parseConsent(body.consent);
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 100) || null : null;
-  const report = computeQuickScore(body);
+  const report = computeQuickScore(inputs);
 
   // Anonymous analytics row (no email/name stored here).
   saveScoreSubmission({

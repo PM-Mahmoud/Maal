@@ -73,7 +73,8 @@ export function doneSteps(steps: RecommendationAction[]) {
 }
 
 const LEVEL = (n: number) => (n >= 4 ? "High" : n >= 3 ? "Medium" : "Low");
-export const impactLabel = (s: RecommendationAction) => `${LEVEL(s.impact_score)} impact`;
+/** By the points it could add when we know them: +4 or more is high, +2 or +3 medium. */
+export const impactLabel = (s: RecommendationAction) => `${s.lift ? (s.lift >= 4 ? "High" : s.lift >= 2 ? "Medium" : "Low") : LEVEL(s.impact_score)} impact`;
 export const effortLabel = (s: RecommendationAction) => `${LEVEL(s.effort_score)} effort`;
 
 /** "30 June" from "2027-06-30". */

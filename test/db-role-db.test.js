@@ -5,7 +5,7 @@
 // one role and two tables with a fixed prefix and removes them afterwards.
 // The app role is exercised with SET ROLE, so it needs no password.
 const assert = require('assert');
-const { Pool } = require('pg');
+const { Client, Pool } = require('pg');
 
 const ROLE = 'maal_app_contract';
 
@@ -67,6 +67,30 @@ async function main() {
     await assert.rejects(() => dbRole.applyGrants(pool, { env: { DB_APP_ROLE: 'maal_no_such_role' }, log() {} }), /does not exist/);
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
+
+    // Each release runs the grants while the app is serving members, so the app
+    // must keep its access at every step, and keep it if a step fails.
+    // A Client, because a pool drops its connection (and the role) after an error.
+    const appConn = new Client({ connectionString: url.toString() });
+    await appConn.connect();
+    try {
+      await appConn.query(`SET ROLE "${ROLE}"`);
+      const appStillWorks = async (when) => {
+        await appConn.query('SELECT 1 FROM role_contract_before').catch((e) => assert.fail(`${when}: ${e.message}`));
+        await assert.rejects(() => appConn.query('INSERT INTO erasure_log (txid, target_user) VALUES (txid_current(), NULL)'), /permission denied/, when);
+      };
+      const during = (failOn) => ({
+        query: async (sql, params) => {
+          if (failOn && failOn.test(sql)) throw new Error('step failed');
+          const result = await pool.query(sql, params);
+          await appStillWorks(`after "${sql.trim().slice(0, 60)}"`);
+          return result;
+        },
+      });
+      await dbRole.applyGrants(during(), { env: { DB_APP_ROLE: ROLE }, log() {} });
+      await assert.rejects(() => dbRole.applyGrants(during(/^GRANT SELECT, INSERT/), { env: { DB_APP_ROLE: ROLE }, log() {} }), /step failed/);
+      await appStillWorks('after a failed run');
+    } finally { await appConn.end(); }
 
     // A table created by a later migration is covered by the default privileges.
     await pool.query('CREATE TABLE role_contract_after (id BIGSERIAL PRIMARY KEY, note TEXT)');

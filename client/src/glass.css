@@ -142,9 +142,10 @@ html .mh-toast {
 }
 .mh-toast-spot > *, .mh-toast[data-in-panel] { animation: mh-toast-in var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out); }
 .mh-toast[data-in-panel] { position: absolute; z-index: 3; top: 84px; right: 12px; max-width: calc(100% - 24px); }
-/* Clear of the buttons in HelloMaal AI's header, and of a sonner notice. */
+/* Clear of the buttons in the headers of HelloMaal AI and the step panel (its phone sheet sits below a notice), and of a sonner notice. */
 html:has(.ai-drawer) .mh-toast-spot { top: 84px; }
 html:has(.ai-drawer) [data-sonner-toaster] { top: 84px; }
+@media (min-width: 768px) { html:has(.fh-drawer) [data-sonner-toaster] { top: 84px; } }
 html:has([data-sonner-toast]) .mh-toast-spot { top: 88px; }
 .mh-toast-spot > * { pointer-events: auto; }
 @keyframes mh-toast-in { from { opacity: 0; transform: translateY(-8px); } }
