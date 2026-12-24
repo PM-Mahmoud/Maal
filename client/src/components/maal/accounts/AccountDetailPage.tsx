@@ -254,7 +254,7 @@ export function AccountDetailPage({ param }: { param: string }) {
       ? [["Value", aud(Number(row.value))], ["Home loan", aud(Number(row.mortgage_balance))]] as [string, string][] : []),
     ...(debt && Number(row.interest_rate) > 0 ? [["Interest rate", `${Number(row.interest_rate)}% a year`] as [string, string]] : []),
     [manual ? "Added" : "Connected", longDate(row.created_at)],
-    ["Connection", manual ? "Added manually. You keep the balance up to date." : "Read-only history from an earlier bank connection"],
+    ["Connection", manual ? "Added manually. You keep the balance up to date." : "Read-only, from your bank"],
     ["Last updated", stamp(row.updated_at || row.created_at)],
   ];
 
@@ -408,7 +408,7 @@ export function AccountDetailPage({ param }: { param: string }) {
                     </button>
                   </>
                 ) : (
-                  <p className="ac-muted">This account came from an earlier bank connection, so its balance can’t be edited here. You can still rename it or hide it.</p>
+                  <p className="ac-muted">Your bank sets this balance, so it can’t be edited here. You can still rename the account or hide it.</p>
                 )}
               </div>
             </section>

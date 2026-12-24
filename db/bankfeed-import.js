@@ -1,12 +1,15 @@
 'use strict';
 
-// Additive persistence for the sandbox bank-feed providers. Writes only to
-// linked_accounts / transactions rows that carry the provider's own reference
-// prefix, always filtered by user_id.
+// Persistence for the bank-feed providers. Writes only to rows that carry the
+// provider's own reference prefix, always filtered by user_id: linked_accounts,
+// transactions, and the account tables net worth and the score read.
 
 const pool = require('./pool');
 const { applyRulesToNewTransactions } = require('./transactions');
 const { safeError } = require('../lib/safe-log');
+const { assetRow } = require('../lib/bankfeed-balances');
+const { PROVIDER_MIRROR_TABLES } = require('../lib/account-preferences');
+const { reapplyAccountPreferences } = require('./account-preferences');
 
 // Rows per multi-row statement. The columns travel as arrays, so this bounds
 // the size of one statement, not its parameter count.
@@ -47,13 +50,65 @@ async function upsertChunk(client, userId, chunk) {
   return saved.filter((row) => row.inserted).map((row) => row.id);
 }
 
+// What a later import may overwrite. The rest stays as the member set it.
+const BANK_COLUMNS = {
+  cash_accounts: ['label', 'institution', 'account_type', 'currency', 'balance'],
+  debts: ['label', 'institution', 'kind', 'balance'],
+  super_accounts: ['label', 'fund_name', 'balance'],
+  investments: ['name', 'kind', 'currency', 'value'],
+};
+
+/**
+ * Copies the bank's balances into the account tables. Rows are updated in place,
+ * so ids that goals and closures point to stay the same, and accounts that are
+ * no longer shared are removed.
+ */
+async function mirrorBalances(client, userId, likePrefix, accounts) {
+  const rows = accounts.map(assetRow).filter(Boolean);
+  for (const table of PROVIDER_MIRROR_TABLES) {
+    const own = rows.filter((entry) => entry.table === table).map((entry) => entry.row);
+    await client.query(
+      `DELETE FROM ${table}
+        WHERE user_id = $1 AND source = 'connected' AND account_reference LIKE $2
+          AND NOT (account_reference = ANY($3::text[]))`,
+      [userId, likePrefix, own.map((row) => row.account_reference)]
+    );
+    const columns = BANK_COLUMNS[table];
+    for (const row of own) {
+      const { rowCount } = await client.query(
+        `INSERT INTO ${table} AS saved (user_id, source, account_reference, include_in_net_worth, ${columns.join(', ')})
+         VALUES ($1, 'connected', $2, $3, ${columns.map((_, index) => `$${index + 4}`).join(', ')})
+         ON CONFLICT (account_reference) WHERE account_reference IS NOT NULL DO UPDATE
+           SET ${columns.map((name) => `${name} = EXCLUDED.${name}`).join(', ')}, updated_at = NOW()
+         WHERE saved.user_id = EXCLUDED.user_id`,
+        [userId, row.account_reference, row.include_in_net_worth, ...columns.map((name) => row[name])]
+      );
+      // Never leave a balance out silently, and never touch another member's row.
+      if (!rowCount) throw new Error('A bank account reference belongs to another member');
+    }
+  }
+  await reapplyAccountPreferences(client, userId);
+}
+
 function createStore(providerId) {
   const likePrefix = `${providerId}:%`;
+
+  // Holds the connection row until this write commits. Disconnecting deletes
+  // that row first and the data second, so an import still running when a member
+  // disconnects either finishes before the clean-up or stops here.
+  async function requireConnection(client, userId) {
+    const { rowCount } = await client.query(
+      'SELECT 1 FROM provider_connections WHERE user_id = $1 AND provider = $2 FOR SHARE',
+      [userId, providerId]
+    );
+    if (!rowCount) throw new Error(`No ${providerId} provider connection`);
+  }
 
   async function replaceAccounts(userId, accounts) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      await requireConnection(client, userId);
       await client.query(
         `DELETE FROM linked_accounts WHERE user_id = $1 AND account_reference LIKE $2`,
         [userId, likePrefix]
@@ -70,6 +125,7 @@ function createStore(providerId) {
           ]
         );
       }
+      await mirrorBalances(client, userId, likePrefix, accounts);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -83,6 +139,7 @@ function createStore(providerId) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      await requireConnection(client, userId);
       await client.query(
         `DELETE FROM transactions
           WHERE user_id = $1 AND status = 'pending' AND basiq_id LIKE $2`,
@@ -137,7 +194,46 @@ function createStore(providerId) {
     return rows[0] || null;
   }
 
-  return { replaceAccounts, upsertTransactions, getLastImport };
+  /** How many accounts each bank shares, biggest first. */
+  async function listBanks(userId) {
+    const { rows } = await pool.query(
+      `SELECT institution_name AS name, COUNT(*)::int AS accounts FROM linked_accounts
+        WHERE user_id = $1 AND account_reference LIKE $2
+        GROUP BY institution_name ORDER BY accounts DESC, name`,
+      [userId, likePrefix]
+    );
+    return rows;
+  }
+
+  /**
+   * Removes the connection and everything it brought in: accounts, balances,
+   * their daily history, transactions (with their categories, notes and splits)
+   * and saved choices. All or nothing, so a member can try again if it fails.
+   * The connection goes first, which stops a running import (requireConnection).
+   * Daily net worth totals stay: they belong to the member, not to one bank.
+   */
+  async function removeConnection(userId) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM provider_connections WHERE user_id = $1 AND provider = $2', [userId, providerId]);
+      await client.query('DELETE FROM transactions WHERE user_id = $1 AND basiq_id LIKE $2', [userId, likePrefix]);
+      for (const table of ['linked_accounts', ...PROVIDER_MIRROR_TABLES, 'account_reconciliations']) {
+        await client.query(`DELETE FROM ${table} WHERE user_id = $1 AND account_reference LIKE $2`, [userId, likePrefix]);
+      }
+      for (const table of ['account_preferences', 'account_closures', 'account_spending_exclusions', 'account_net_worth_snapshots']) {
+        await client.query(`DELETE FROM ${table} WHERE user_id = $1 AND account_key LIKE $2`, [userId, likePrefix]);
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  return { replaceAccounts, upsertTransactions, getLastImport, listBanks, removeConnection };
 }
 
 module.exports = { createStore };

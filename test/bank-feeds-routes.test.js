@@ -19,7 +19,7 @@ function fakeAdapter(extra = {}) {
   };
 }
 
-async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' } } = {}) {
+async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' }, lastStatus = 'succeeded' } = {}) {
   const queries = [];
   const events = [];
   const deps = {
@@ -30,7 +30,6 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
       saveProviderUserId: async (u, p, id) => { queries.push(['save', u, p, id]); },
       findUserIdByProviderUser: async (p, id) => { queries.push(['owner', p, id]); return owner; },
       isLinkedToAnotherUser: async (u, p, id) => { queries.push(['linked', u, p, id]); return false; },
-      deleteConnection: async (u, p) => { queries.push(['delete', u, p]); return { id: 1 }; },
       recordEvent: async (u, p, type) => { events.push([u, p, type]); },
     },
     userStore: { findUserById: async (id) => { queries.push(['user', id]); return { id, email: userEmail }; } },
@@ -38,7 +37,8 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     healthStore: { getHealth: async (u, p) => { queries.push(['health', u, p]); return health; }, upsertHealth: async (u, p) => { queries.push(['upsertHealth', u, p]); } },
     tokenProtection: { isConfigured: () => true },
     adapterFor: () => adapter,
-    storeFor: (p) => ({ getLastImport: async (u) => { queries.push(['lastImport', u, p]); return { status: 'succeeded', summary: { accounts: 2, transactions: 30 }, completed_at: 'T' }; } }),
+    storeFor: (p) => ({ removeConnection: async (u) => { queries.push(['delete', u, p]); }, listBanks: async (u) => { queries.push(['banks', u, p]); return [{ name: 'NAB', accounts: 2 }]; }, getLastImport: async (u) => { queries.push(['lastImport', u, p]); return { status: lastStatus, summary: { accounts: 2, transactions: 30 }, completed_at: 'T' }; } }),
+    wakeImports: () => { queries.push(['wake']); },
     isEnabled: (p) => flags.includes(p),
     isAllowlisted: (email) => allow.includes(email),
   };
@@ -127,7 +127,41 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     assert.match(res.headers.get('location'), /bankfeed=connected/);
     assert.deepStrictEqual(h.queries.filter((q) => ['upsert', 'enqueue'].includes(q[0])), [['upsert', 7, 'bankfeed-a'], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
     assert.deepStrictEqual(h.events.map((e) => e[2]), ['connected', 'sync_started']);
+    assert.ok(h.queries.some((q) => q[0] === 'wake'), 'the import runner is told');
     h.close();
+  });
+
+  await test('overview says whether a member can connect a bank, without an error for those who cannot', async () => {
+    const overview = async (options) => {
+      const h = await harness(options);
+      const res = await h.get('/api/v1/bank-feeds');
+      h.close();
+      return { status: res.status, body: await res.json(), queries: h.queries };
+    };
+    assert.equal((await overview({ session: {} })).status, 401);
+    assert.deepStrictEqual((await overview({ connected: false })).body, { available: true, provider: 'bankfeed-a', connection: null });
+    for (const options of [{ connected: false, flags: [] }, { connected: false, userEmail: 'other@example.test' }, { connected: false, adapter: fakeAdapter({ isConfigured: () => false }) }]) {
+      assert.deepStrictEqual((await overview(options)).body, { available: false, provider: null, connection: null });
+    }
+    const health = {
+      status: 'healthy', last_success_at: 'S',
+      details: { banks: [{ name: 'NAB', expires_at: '2027-12-01T00:00:00.000Z' }], ended: [{ name: 'ANZ', ended_at: '2026-12-01T00:00:00.000Z' }], last_import_run_id: 4 },
+    };
+    const live = await overview({ health });
+    assert.deepStrictEqual(live.body.connection, {
+      state: 'connected', connected_at: '2026-01-01T00:00:00Z', updated_at: 'S',
+      banks: [{ name: 'NAB', accounts: 2, expires_at: '2027-12-01T00:00:00.000Z' }], ended: [{ name: 'ANZ', ended_at: '2026-12-01T00:00:00.000Z' }],
+    });
+    assert.ok(live.queries.filter((q) => q.length > 2).every((q) => q[1] === 7), 'every read is for the session user');
+    // Still shown with the feed switched off, so it can be disconnected.
+    const off = await overview({ health, flags: [] });
+    assert.equal(off.body.available, false);
+    assert.equal(off.body.connection.state, 'connected');
+    const state = async (options) => (await overview(options)).body.connection.state;
+    assert.equal(await state({ health: { status: 'reauthorization_required' } }), 'reconnect');
+    assert.equal(await state({ health: { status: 'reauthorization_required' }, lastStatus: 'queued' }), 'importing', 'reconnected, waiting for the import');
+    assert.equal(await state({ health: { status: 'degraded' } }), 'delayed');
+    assert.equal(await state({ health: null, lastStatus: 'running' }), 'importing');
   });
 
   await test('callback requires a code unless the adapter has no code step', async () => {
@@ -223,7 +257,7 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
   await test('webhook: new data queues one import for the linked member, without a session', async () => {
     let h = await harness({ session: {}, adapter: hookAdapter('sync') });
     assert.equal((await hook(h)).status, 200);
-    assert.deepStrictEqual(h.queries, [['owner', 'bankfeed-a', 'eu_1'], ['meta', 7, 'bankfeed-a'], ['user', 7], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
+    assert.deepStrictEqual(h.queries, [['owner', 'bankfeed-a', 'eu_1'], ['meta', 7, 'bankfeed-a'], ['user', 7], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import'], ['wake']]);
     h.close();
     h = await harness({ session: {}, adapter: hookAdapter('sync'), userEmail: 'removed@example.test' });
     assert.equal((await hook(h)).status, 200);

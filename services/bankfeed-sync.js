@@ -1,9 +1,9 @@
 'use strict';
 
-// Generic sandbox sync: read accounts, balances and transactions through a
-// provider adapter, map them, and persist through the provider's own store.
-// Canonical-account promotion and holdings are intentionally not wired up for
-// sandbox comparison.
+// Generic sync: read accounts, balances and transactions through a provider
+// adapter, map them, and persist through the provider's own store, which also
+// copies the balances to where net worth and the score read them. Investment
+// holdings are not read.
 
 const connections = require('../db/provider-connections');
 
@@ -74,9 +74,12 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
             transactionsComplete: mappedTransactions.every(Boolean),
           });
         }
+        // Read with the accounts, so what we say is shared matches what was read.
+        banks = await adapter.listBanks?.(connection);
         return groups.filter((group) => group.account);
       }
 
+      let banks;
       let groups;
       try {
         groups = await load();
@@ -101,7 +104,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         } : {}),
       }));
       await options.onProgress?.('transactions', { imported: transactions.length });
-      return { accounts: accounts.length, transactions: transactions.length };
+      return { accounts: accounts.length, transactions: transactions.length, ...(banks ? { banks } : {}) };
     } finally {
       activeUsers.delete(key);
     }

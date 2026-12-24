@@ -3,6 +3,7 @@
 const importRuns = require('../db/import-runs');
 const health = require('../db/connection-health');
 const providerConnections = require('../db/provider-connections');
+const { trackBanks, earliestExpiry } = require('../lib/bank-consents');
 
 function createProviderImportHandler({ provider, sync, imports = importRuns, healthStore = health, eventStore = providerConnections }) {
   if (!provider) throw new Error('Provider import handler requires provider id');
@@ -13,7 +14,7 @@ function createProviderImportHandler({ provider, sync, imports = importRuns, hea
     const run = await imports.startImportRun(runId, userId, attempt);
     if (run.status === 'succeeded') return { import_run_id: runId, ...(run.summary || {}) };
     try {
-      const summary = await sync(userId, {
+      const { banks: live, ...summary } = await sync(userId, {
         signal: context.signal,
         withFence: async (mutation) => {
           await context.heartbeat?.();
@@ -25,9 +26,11 @@ function createProviderImportHandler({ provider, sync, imports = importRuns, hea
         },
       });
       await imports.completeImportRun(runId, userId, attempt, summary);
+      const tracked = live ? trackBanks((await healthStore.getHealth(userId, provider))?.details, live) : null;
       await healthStore.upsertHealth(userId, provider, {
         status: 'healthy', successAt: new Date(), consecutiveFailures: 0, lastError: null,
-        details: { last_import_run_id: runId },
+        details: { last_import_run_id: runId, ...tracked },
+        ...(tracked ? { consentExpiresAt: earliestExpiry(tracked.banks), replaceConsent: true } : {}),
       });
       await eventStore.recordEvent?.(userId, provider, 'sync_succeeded', { importRunId: runId, details: summary });
       return { import_run_id: runId, ...summary };

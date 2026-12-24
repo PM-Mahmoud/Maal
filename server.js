@@ -482,6 +482,9 @@ const server = app.listen(port, () => {
   // Bank feeds: a daily refresh and import for each connected member. Does
   // nothing while the feed's flag is off.
   require('./services/bankfeed-refresh-scheduler').start();
+  // Bank feeds: run the queued imports here (production has no separate worker).
+  // Does nothing while every feed's flag is off.
+  require('./services/import-runner').start();
   // AU library: weekly refresh of the official pages the advisor searches, plus
   // 1 July / 20 March / 20 September (production with embeddings only).
   require('./services/au-library-scheduler').start();
@@ -505,6 +508,7 @@ const server = app.listen(port, () => {
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
   const pool = require('./db/pool');
+  require('./services/import-runner').stop();
   server.close(() => {
     require('./services/advisor-analytics').shutdown().finally(() => pool.end(() => process.exit(0)));
   });

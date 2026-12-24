@@ -195,6 +195,12 @@ async function deleteEndUser(connection) {
   }
 }
 
+/** Each bank the member is sharing and when that permission ends, one entry per consent. */
+async function listBanks(connection) {
+  return (await listActiveConsents(connection.access_token, connection.provider_user_id))
+    .map((consent) => ({ name: consent.institution_name, expires_at: consent.expires_at || null }));
+}
+
 async function hasActiveConsent(connection) {
   if (!connection?.provider_user_id) return false;
   return (await listActiveConsents(await fetchServerToken(), connection.provider_user_id)).length > 0;
@@ -379,6 +385,7 @@ module.exports = {
   getDataFreshness,
   revokeConsent,
   deleteEndUser,
+  listBanks,
   hasActiveConsent,
   requestRefresh,
   webhookConfigured,

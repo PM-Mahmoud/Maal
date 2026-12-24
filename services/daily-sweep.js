@@ -1,8 +1,8 @@
 // services/daily-sweep.js — the daily jobs behind GET /internal/digest/run:
-// net-worth snapshots, the daily summary email, then the zakat, renewal and
-// will reminders. They take longer as members join, so the route answers
-// straight away and this runs after it, in the web process: the import worker
-// is not switched on in production, so a queued job would never be picked up.
+// net-worth snapshots, the daily summary email, then the zakat, renewal, bank
+// permission and will reminders. They take longer as members join, so the route answers
+// straight away and this runs after it, in the web process: the job queue only
+// runs there while a bank feed is on, so a queued job might never be picked up.
 //
 // Safe to call twice. A call while a sweep is running starts nothing, and a
 // later one the same day skips members already emailed (db/usage.js claimDigest).
@@ -14,6 +14,7 @@ const STEPS = [
   ['digest', () => require('./digest').runDailyDigest()],
   ['zakat', () => require('./zakat-api').sendDueReminders()],
   ['renewals', () => require('./renewal-reminders').sendDueRenewalReminders()],
+  ['bank-renewals', () => require('./bank-consent-reminders').sendDueBankReminders()],
   ['will-reviews', () => require('./estate-reminders').sendDueReviews()],
 ];
 

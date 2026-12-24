@@ -1,0 +1,120 @@
+'use strict';
+// Opt-in PostgreSQL contract test for db/bankfeed-import.js: bank balances reach
+// the tables net worth and the score read, a member's own choices survive an
+// import, and disconnecting removes it all. Writes two throwaway members and
+// removes them. CI runs it after the migrations.
+const assert = require('assert');
+
+async function main() {
+  if (!process.env.DATABASE_URL) {
+    console.log('↷ Bank balances PostgreSQL contract skipped: set DATABASE_URL to a migrated local *_test database');
+    return;
+  }
+  const url = new URL(process.env.DATABASE_URL);
+  if (!new Set(['localhost', '127.0.0.1', '::1']).has(url.hostname) || !url.pathname.endsWith('_test')) {
+    throw new Error('Refusing to run: DATABASE_URL must target a local database ending in _test');
+  }
+  const pool = require('../db/pool');
+  const store = require('../db/bankfeed-import').createStore('bankfeed-a');
+  const jobs = require('../db/background-jobs');
+  const health = require('../db/connection-health');
+  const { setAccountPreference } = require('../db/account-preferences');
+  const { getAssetSummary } = require('../db/assets');
+  const users = [];
+  const addUser = async (n) => {
+    const { rows } = await pool.query(`INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING id`, [`bank-db-${n}@example.test`]);
+    users.push(Number(rows[0].id));
+    await pool.query(`INSERT INTO provider_connections (user_id, provider, access_token_encrypted) VALUES ($1, 'bankfeed-a', 'x')`, [rows[0].id]);
+    return Number(rows[0].id);
+  };
+  const account = (id, account_type, account_kind, balance, extra = {}) => ({
+    account_reference: `bankfeed-a:${id}`, institution_name: 'NAB', institution_type: 'bank', account_type, account_kind,
+    label: `Bank ${id}`, balance, currency: 'AUD', status: 'active', ...extra,
+  });
+  const rowsOf = async (table, userId) => (await pool.query(`SELECT * FROM ${table} WHERE user_id = $1 ORDER BY 1`, [userId])).rows;
+  try {
+    const me = await addUser(1);
+    const other = await addUser(2);
+    await pool.query(`INSERT INTO cash_accounts (user_id, label, balance, source) VALUES ($1, 'Typed in', 100, 'manual')`, [me]);
+    const everyday = account('every-day_1', 'cash', 'transaction', 1200.6);
+    const loan = account('loan', 'liability', 'mortgage', -500000);
+    const usd = account('usd', 'cash', 'transaction', 999, { currency: 'USD' });
+    await store.replaceAccounts(other, [account('theirs', 'cash', 'savings', 77)]);
+    await store.replaceAccounts(me, [everyday, loan, usd, account('super', 'super', null, 40000), account('shares', 'brokerage', null, 3000)]);
+
+    // The same reader net worth and the score use. The US dollar account waits for the member.
+    const totals = await getAssetSummary(me);
+    const typed = JSON.stringify(totals);
+    const [cash] = (await rowsOf('cash_accounts', me)).filter((row) => row.account_reference === everyday.account_reference);
+    assert.equal(Number(cash.balance), 1201);
+    assert.equal(cash.source, 'connected');
+    const [debt] = await rowsOf('debts', me);
+    assert.deepEqual([Number(debt.balance), debt.kind], [500000, 'mortgage']);
+    assert.equal(Number((await rowsOf('super_accounts', me))[0].balance), 40000);
+    assert.equal(Number((await rowsOf('investments', me))[0].value), 3000);
+    assert.match(typed, /1301/, `cash of 100 + 1,201 is in the summary: ${typed}`);
+    assert.match(typed, /500000/);
+    assert.doesNotMatch(typed, /2300/, 'US dollars are not added to Australian ones');
+
+    // The member renames it, hides it and fills in the loan's rate. The next import keeps all of that.
+    await setAccountPreference(me, 'cash_accounts', cash.id, { displayName: 'Bills', include: false });
+    await pool.query('UPDATE debts SET interest_rate = 6.1, min_payment = 3000 WHERE id = $1', [debt.id]);
+    await store.replaceAccounts(me, [{ ...everyday, balance: 50, label: 'New bank name' }, { ...loan, balance: -499000 }]);
+    const [after] = (await rowsOf('cash_accounts', me)).filter((row) => row.account_reference);
+    assert.deepEqual([after.id, after.label, Number(after.balance), after.include_in_net_worth], [cash.id, 'Bills', 50, false]);
+    const [loanAfter] = await rowsOf('debts', me);
+    assert.deepEqual([loanAfter.id, Number(loanAfter.balance), Number(loanAfter.interest_rate), Number(loanAfter.min_payment)], [debt.id, 499000, 6.1, 3000]);
+    // Accounts no longer shared go. The typed-in one and the other member's stay.
+    assert.deepEqual((await rowsOf('cash_accounts', me)).map((row) => row.label), ['Typed in', 'Bills']);
+    assert.equal((await rowsOf('super_accounts', me)).length + (await rowsOf('investments', me)).length, 0);
+    assert.equal(Number((await rowsOf('cash_accounts', other))[0].balance), 77);
+
+    // Another member's reference is refused, and nothing is half saved.
+    await assert.rejects(() => store.replaceAccounts(me, [everyday, account('theirs', 'cash', 'savings', 1)]), /another member/);
+    assert.equal(Number((await rowsOf('cash_accounts', other))[0].balance), 77);
+    assert.equal(Number((await rowsOf('cash_accounts', me))[1].balance), 50);
+
+    // The renewal reminder finds a connected member whose permission ends soon.
+    const until = new Date(Date.now() + 14 * 86400000);
+    await health.upsertHealth(me, 'bankfeed-a', { status: 'healthy', consentExpiresAt: new Date(Date.now() + 86400000), details: { banks: [{ name: 'NAB' }] } });
+    await health.upsertHealth(other, 'bankfeed-a', { status: 'healthy', consentExpiresAt: new Date(Date.now() + 90 * 86400000) });
+    await health.mergeDetails(me, 'bankfeed-a', { reminded: { nab: 'x' } });
+    const due = (await health.listExpiringConsents('bankfeed-a', until)).filter((row) => users.includes(row.user_id));
+    assert.deepEqual(due.map((row) => [row.user_id, row.details]), [[me, { banks: [{ name: 'NAB' }], reminded: { nab: 'x' } }]]);
+
+    // The runner sleeps until the next job in its queues.
+    const queue = `bank-db-${me}`;
+    assert.equal(await jobs.nextDueAt([queue]), null);
+    const runAt = new Date(Date.now() + 60000);
+    await jobs.enqueueJob({ userId: me, queue, jobType: 't', runAt });
+    assert.equal(new Date(await jobs.nextDueAt([queue])).getTime(), runAt.getTime());
+
+    // Disconnecting removes the connection and all it brought in, for this member only.
+    const transaction = (id) => ({ provider_id: `bankfeed-a:${id}`, account_reference: everyday.account_reference, description: 'Shop', amount: -5, status: 'posted', post_date: '2026-12-01' });
+    await store.upsertTransactions(me, [transaction('t1')]);
+    await store.upsertTransactions(other, [transaction('t2')]);
+    await pool.query(`INSERT INTO transactions (user_id, description, amount, post_date) VALUES ($1, 'Typed in', -9, '2026-12-01')`, [me]);
+    await pool.query(`INSERT INTO account_net_worth_snapshots (user_id, account_key, snap_date, net_worth) VALUES ($1, $2, '2026-12-01', 5), ($1, 'cash:1', '2026-12-01', 5)`, [me, everyday.account_reference]);
+    assert.deepEqual(await store.listBanks(me), [{ name: 'NAB', accounts: 2 }]);
+    await store.removeConnection(me);
+    assert.deepEqual((await rowsOf('cash_accounts', me)).map((row) => row.label), ['Typed in']);
+    assert.deepEqual((await rowsOf('transactions', me)).map((row) => row.description), ['Typed in']);
+    for (const table of ['debts', 'linked_accounts', 'account_preferences', 'provider_connections']) {
+      assert.equal((await rowsOf(table, me)).length, 0, table);
+    }
+    const history = await pool.query('SELECT account_key FROM account_net_worth_snapshots WHERE user_id = $1', [me]);
+    assert.deepEqual(history.rows.map((row) => row.account_key), ['cash:1']);
+    assert.equal((await rowsOf('transactions', other)).length, 1);
+    assert.equal((await rowsOf('cash_accounts', other)).length, 1);
+    // An import that was still running cannot bring anything back.
+    await assert.rejects(() => store.replaceAccounts(me, [everyday]), /provider connection/);
+    await assert.rejects(() => store.upsertTransactions(me, [transaction('t3')]), /provider connection/);
+    assert.equal((await rowsOf('linked_accounts', me)).length, 0);
+    console.log('✓ bank balances reach net worth, keep the member\'s choices, and go on disconnect');
+  } finally {
+    await pool.query('DELETE FROM users WHERE id = ANY($1::bigint[])', [users]);
+    await pool.end();
+  }
+}
+
+main().catch((error) => { console.error(error); process.exit(1); });
