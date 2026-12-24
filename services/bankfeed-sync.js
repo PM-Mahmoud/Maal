@@ -47,6 +47,16 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
     }
   }
 
+  /** Raw transactions by account id, in one request where the provider allows it. */
+  async function readTransactions(connection, shared, from) {
+    if (!adapter.getAllTransactions) {
+      const lists = new Map();
+      for (const { accountId } of shared) lists.set(accountId, await adapter.getTransactions(connection, accountId, { from }));
+      return lists;
+    }
+    return Map.groupBy(await adapter.getAllTransactions(connection, { from }), (row) => row.account_id);
+  }
+
   return async function syncBankfeed(userId, options = {}) {
     const key = `${providerId}:${userId}`;
     if (activeUsers.has(key)) throw new Error(`${providerId} sync already in progress`);
@@ -71,48 +81,52 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         await refreshConnection();
       }
 
-      const windowStart = transactionWindowStart(now(), adapter.historyDays);
-      async function load() {
-        const rawAccounts = await adapter.getAccounts(connection);
-        const groups = [];
-        for (const account of rawAccounts) {
+      // A token can end early. Get a new one and ask again, once.
+      let renewed = false;
+      async function read(request) {
+        try {
+          return await request();
+        } catch (error) {
+          if (error.status !== 401 || renewed) throw error;
+          renewed = true;
+          await refreshConnection();
+          return request();
+        }
+      }
+      const withFence = options.withFence || (async (mutation) => mutation());
+
+      // Accounts and balances answer quickly, so save them before asking for
+      // transactions, which can take minutes on a new connection.
+      const { shared, banks } = await read(async () => {
+        const rows = [];
+        for (const account of await adapter.getAccounts(connection)) {
           const accountId = account.account_id ?? account.accountId ?? account.id;
           if (accountId === undefined) continue;
-          const [balance, transactions] = await Promise.all([
-            adapter.getBalance(connection, accountId),
-            adapter.getTransactions(connection, accountId, { from: windowStart }),
-          ]);
-          const mappedTransactions = transactions.map((row) => mapping.mapTransaction(row, accountId));
-          groups.push({
-            account: mapping.mapAccount(account, balance),
-            transactions: mappedTransactions.filter(Boolean),
-            // Any record that fails mapping makes this account's window incomplete,
-            // so stale-row cleanup must not run for it.
-            transactionsComplete: mappedTransactions.every(Boolean),
-          });
+          const mapped = mapping.mapAccount(account, await adapter.getBalance(connection, accountId));
+          if (mapped) rows.push({ accountId, account: mapped });
         }
         // Read with the accounts, so what we say is shared matches what was read.
-        banks = await adapter.listBanks?.(connection);
-        return groups.filter((group) => group.account);
-      }
+        return { shared: rows, banks: await adapter.listBanks?.(connection) };
+      });
+      const accounts = shared.map((row) => row.account);
+      await withFence(() => store.replaceAccounts(userId, accounts, { connectionId: connection.id }));
+      await options.onProgress?.('accounts', { imported: accounts.length });
 
-      let banks;
-      let groups;
-      try {
-        groups = await load();
-      } catch (error) {
-        if (error.status !== 401) throw error;
-        await refreshConnection();
-        groups = await load();
-      }
-
-      const accounts = groups.map((group) => group.account);
+      const windowStart = transactionWindowStart(now(), adapter.historyDays);
+      const rowsByAccount = await read(() => readTransactions(connection, shared, windowStart));
+      const groups = shared.map(({ accountId, account }) => {
+        const mapped = (rowsByAccount.get(accountId) || []).map((row) => mapping.mapTransaction(row, accountId));
+        return {
+          account,
+          transactions: mapped.filter(Boolean),
+          // Any record that fails mapping makes this account's window incomplete, and
+          // one with no account makes them all so. Then stale rows must not be cleaned up.
+          transactionsComplete: mapped.every(Boolean) && !rowsByAccount.has(undefined),
+        };
+      });
       const transactions = groups.flatMap((group) => group.transactions);
       const complete = groups.filter((group) => group.transactionsComplete
         && (!adapter.loadsHistoryInStages || stagedWindowStart(group.transactions)));
-      const withFence = options.withFence || (async (mutation) => mutation());
-      await withFence(() => store.replaceAccounts(userId, accounts, { connectionId: connection.id }));
-      await options.onProgress?.('accounts', { imported: accounts.length });
       await withFence(() => store.upsertTransactions(userId, transactions, {
         connectionId: connection.id,
         windowStart,
