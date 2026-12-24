@@ -535,3 +535,71 @@ test('employee shares already sold do not count again', () => {
   const plain = engine.project(base(), PLAIN);
   for (const day of ['2024-05-01', '2026-11-29']) assert.deepEqual(engine.project(base({ events: [sale(day)] }), PLAIN).rows, plain.rows);
 });
+
+// ─── Events from an earlier year (HEL-373) ───────────────────────────────────
+
+const NEW_YEAR = '2027-01-05';
+const in2027 = (events, o = {}) => engine.project(base({ asOf: NEW_YEAR, ...o, events }), PLAIN);
+
+test('finished events from last year no longer count', () => {
+  const plain = in2027([]);
+  const done = [
+    { id: 'buy', type: 'buy_home', year: 2026, price: 700000, paymentType: 'loan', depositPct: 10, region: 'NSW' },
+    { id: 'sell', type: 'sell_home', year: 2026 },
+    { id: 'gift', type: 'windfall', year: 2026, amount: 50000, destination: 'cash' },
+    { id: 'lump', type: 'education_savings', mode: 'lump', year: 2026, amount: 9000 },
+    { id: 'school', type: 'education_savings', mode: 'school', year: 2026, endYear: 2026, feesPerYear: 9000 },
+    { id: 'uni', type: 'education_savings', mode: 'university', payUpfront: true, year: 2026, courseYears: 1, feesPerYear: 9000 },
+    { id: 'once', type: 'additional_income', frequency: 'one_off', year: 2026, amount: 9000 },
+    { id: 'ended', type: 'additional_income', frequency: 'yearly', year: 2026, endYear: 2026, amount: 9000 },
+    { id: 'trip', type: 'custom', direction: 'expense', frequency: 'one_off', year: 2026, amount: 9000 },
+    { id: 'repeat', type: 'custom', direction: 'expense', year: 2026, repeatYears: 1, amount: 9000 },
+    { id: 'old', type: 'equity', year: 2026, amount: 9000 },
+    { id: 'shares', type: 'equity', year: 2026, grants: [{ type: 'rsu', number: 1000, grantDate: '2020-01-01', vesting: 'all' }], saleDate: '2026-12-20', sharesToSell: 500, salePrice: 10 },
+  ];
+  for (const e of done) {
+    const p = in2027([e]);
+    assert.deepEqual(p.rows, plain.rows, e.id);
+    assert.deepEqual(p.eventDetails, { [e.id]: { type: e.type, past: true } }, e.id);
+    assert.ok(!p.milestones.some((m) => m.key.startsWith('event:')), e.id);
+    assert.deepEqual(p.warnings, plain.warnings, e.id);
+  }
+});
+
+test('events still running keep their remaining years only', () => {
+  // Row 2028 is the first forecast year and stands for 2027, so 18 years from 2026 leaves 17 rows.
+  // No HECS-HELP: extra income would clear it sooner and change later take-home pay.
+  const input = { balances: { cash: 21000 }, settings: { ...base().settings, monthlyExpenses: 3000 } };
+  const plain = in2027([], input);
+  const years = (e, key = 'expenses') => in2027([e], input).rows
+    .filter((r, i) => r.cashflow[key] !== plain.rows[i].cashflow[key]).map((r) => r.year);
+  const span = (e, key) => { const y = years(e, key); return [y[0], y.at(-1), y.length]; };
+  assert.deepEqual(span({ id: 'k', type: 'have_kid', year: 2026, costPerYear: 18000, years: 18 }), [2028, 2044, 17]);
+  assert.deepEqual(span({ id: 's', type: 'education_savings', mode: 'school', year: 2026, endYear: 2030, feesPerYear: 9000 }), [2028, 2030, 3]);
+  assert.deepEqual(span({ id: 'u', type: 'education_savings', mode: 'university', payUpfront: true, year: 2026, courseYears: 4, feesPerYear: 9000 }), [2028, 2030, 3]);
+  assert.deepEqual(span({ id: 'c', type: 'custom', direction: 'expense', year: 2026, repeatYears: 5, amount: 5000 }), [2028, 2031, 4]);
+  // Ends this year: counts once, like any event dated this year.
+  assert.deepEqual(span({ id: 'e', type: 'custom', direction: 'expense', frequency: 'monthly', year: 2026, endYear: 2027, amount: 500 }), [2028, 2028, 1]);
+  assert.deepEqual(span({ id: 'r', type: 'additional_income', frequency: 'monthly', year: 2026, endYear: 2032, amount: 2000 }, 'income'), [2028, 2032, 5]);
+  assert.equal(years({ id: 'o', type: 'additional_income', frequency: 'monthly', year: 2026, amount: 2000 }, 'income').at(-1), plain.rows.at(-1).year);
+});
+
+test('selling a home bought in an earlier year sells the property in the accounts', () => {
+  const buy = { id: 'h', type: 'buy_home', year: 2026, price: 600000, paymentType: 'cash' };
+  const sell = { id: 's', type: 'sell_home', year: 2030, property: 'h' };
+  const p = in2027([buy, sell], { balances: { cash: 20000, property: 620000 } });
+  assert.ok(p.eventDetails.s.salePrice > 600000);
+  assert.equal(p.rows.find((r) => r.year === 2030).assets.property, 0);
+  const soldAll = (balances, b = buy) => in2027([b, sell], { balances }).warnings.some((w) => w.includes('sells all the property in your accounts'));
+  assert.equal(soldAll({ cash: 20000, property: 620000 }), false);
+  assert.equal(soldAll({ cash: 20000, property: 1500000 }), true);
+  // Switching the finished purchase off doesn't break the link, and it still reads as past.
+  const off = in2027([{ ...buy, enabled: false }, sell], { balances: { cash: 20000, property: 620000 } });
+  assert.ok(off.eventDetails.s.salePrice > 600000);
+  assert.deepEqual(off.eventDetails.h, { type: 'buy_home', past: true });
+});
+
+test('a debt plan started last year keeps running', () => {
+  const plan = (year) => engine.project(withDebts({ asOf: NEW_YEAR, events: [{ id: 'd', type: 'pay_down_debt', year, extraMonthly: 500, strategy: 'avalanche', include: ['car', 'card'] }] }), PLAIN);
+  assert.deepEqual(plan(2026).rows, plan(2027).rows);
+});
