@@ -8,6 +8,7 @@ import {
 } from "./api";
 import { FREQUENCIES, GRANT_TYPES, TAX_TREATMENTS, grantType, n, tagStyle } from "./format";
 import { HowToFind } from "./EditCompanyDialog";
+import { priceText, readPrice } from "./price-input.mjs";
 
 export type AddMode =
   | { mode: "new" }
@@ -37,7 +38,7 @@ function fromGrant(g: Grant): Draft {
   return {
     ...blank,
     grant_type: g.grant_type, grant_ref: g.grant_ref, quantity: String(n(g.quantity)), grant_date: g.grant_date,
-    exercise_price: n(g.exercise_price).toFixed(2), exercised: String(n(g.exercised)), tax_treatment: g.tax_treatment,
+    exercise_price: priceText(g.exercise_price), exercised: String(n(g.exercised)), tax_treatment: g.tax_treatment,
     has_schedule: g.has_schedule, vesting_start: g.vesting_start ?? "", vesting_months: String(g.vesting_months ?? 48),
     cliff_months: String(g.cliff_months ?? 0), vesting_frequency: g.vesting_frequency ?? "monthly",
   };
@@ -73,7 +74,7 @@ export function AddEquityDialog({ state, onClose, onSaved }: {
     e.preventDefault();
     if (step === "company") {
       if (!draft.name.trim()) return setError("Add the company name.");
-      if (!(n(draft.market_value) > 0) || !(n(draft.latest_share_price) > 0)) return setError("Add the market value and latest share price (more than $0).");
+      if (!((readPrice(draft.market_value) ?? 0) > 0) || !((readPrice(draft.latest_share_price) ?? 0) > 0)) return setError("Add the market value and latest share price (more than $0).");
     }
     if (step === "grantType" && draft.grant_type === "right" && draft.exercise_price === "") set({ exercise_price: "0" });
     setError(null);
@@ -83,9 +84,12 @@ export function AddEquityDialog({ state, onClose, onSaved }: {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (draft.has_schedule === null) return setError("Say whether the grant has a vesting schedule.");
+    // A blank price is $0 (common for rights); text that isn't a price must not become $0.
+    const exercisePrice = draft.exercise_price.trim() === "" ? 0 : readPrice(draft.exercise_price);
+    if (exercisePrice === null) return setError(`Enter the ${draft.grant_type === "share" ? "purchase" : "exercise"} price as a dollar amount, for example 2.05.`);
     const input: GrantInput = {
       grant_type: draft.grant_type, grant_ref: draft.grant_ref.trim(), quantity: Number(draft.quantity),
-      grant_date: draft.grant_date, exercise_price: n(draft.exercise_price), tax_treatment: draft.tax_treatment,
+      grant_date: draft.grant_date, exercise_price: exercisePrice, tax_treatment: draft.tax_treatment,
       has_schedule: draft.has_schedule,
       ...(draft.has_schedule ? {
         vesting_start: draft.vesting_start || draft.grant_date, vesting_months: Number(draft.vesting_months),
@@ -104,7 +108,7 @@ export function AddEquityDialog({ state, onClose, onSaved }: {
       if (!companyId) {
         const c = await createCompany({
           name: draft.name.trim(), company_type: draft.company_type,
-          market_value: n(draft.market_value), latest_share_price: n(draft.latest_share_price),
+          market_value: readPrice(draft.market_value) ?? 0, latest_share_price: readPrice(draft.latest_share_price) ?? 0,
         });
         companyId = String(c.id);
         setCreatedId(companyId);
