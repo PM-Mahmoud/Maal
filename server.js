@@ -109,6 +109,8 @@ app.use(require('./lib/host-split').createHostSplit(process.env, {
 app.use(require('./lib/app-sign-in').createAttachAppSignIn());
 app.use(sessionMiddleware);
 app.use(require('./lib/session-credentials'));
+// A tab opened as one member can't load or save as the next one to sign in.
+app.use(require('./lib/account-switch'));
 
 // Make session available in all templates
 app.use((req, res, next) => {

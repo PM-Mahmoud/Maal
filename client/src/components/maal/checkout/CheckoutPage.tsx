@@ -1,3 +1,4 @@
+import { accountGuard } from "@/lib/account";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   ArrowLeft, CalendarDays, Check, CircleAlert, CircleCheck, Clock, Info, LoaderCircle, Lock, MessageCircle, ShieldCheck, Wallet,
@@ -231,6 +232,7 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
 
       <form method="post" action="/billing/checkout" onSubmit={() => setSubmitting(true)}>
         <input type="hidden" name="plan" value="member" />
+        <input type="hidden" name="hm_member" value={accountGuard.member() ?? ""} />
         <input type="hidden" name="interval" value={interval} />
         <input type="hidden" name="return_to" value="subscribe" />
         <button type="submit" className="hs-btn hs-btn-primary hs-btn-block" disabled={submitting}>

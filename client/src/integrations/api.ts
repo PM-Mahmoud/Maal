@@ -6,6 +6,7 @@
 
 import { advisorDraftKey, clearStoredKeys as clearKeys, AUTOSEND_PREFIX, DRAFT_PREFIX, LEGACY_DRAFT_PREFIX, ZAKAT_DRAFT_PREFIX } from "@/lib/advisor-drafts.mjs";
 import { currentAppPath } from "@/lib/app-url";
+import { accountGuard } from "@/lib/account";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -57,6 +58,7 @@ export function clearLocalSession() {
   clearStoredKeys(LEGACY_DRAFT_PREFIX, DRAFT_PREFIX, AUTOSEND_PREFIX);
   try { clearKeys(sessionStorage, ZAKAT_DRAFT_PREFIX); } catch { /* storage off */ }
   _session = null;
+  accountGuard.signedOut();
   notifyListeners("SIGNED_OUT");
 }
 
@@ -70,6 +72,7 @@ export const supabaseAuth = {
       if (!r.ok) { _session = null; return { data: { session: null } }; }
       const u: ApiUser = await r.json();
       _session = { user: u };
+      accountGuard.signedInAs(u.id);
       return { data: { session: _session } };
     } catch {
       return { data: { session: null } };
@@ -91,6 +94,7 @@ export const supabaseAuth = {
     const json = await r.json();
     if (!r.ok) return { data: { user: null, session: null }, error: { message: json.error || "Sign in failed" } };
     _session = { user: json.user };
+    accountGuard.signedInAs(json.user.id);
     notifyListeners("SIGNED_IN");
     return { data: { user: json.user, session: _session }, error: null };
   },
