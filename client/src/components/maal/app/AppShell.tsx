@@ -16,6 +16,7 @@ import { AddAccountHost } from "@/components/maal/accounts/AddAccountDialog";
 import { OPEN_FEEDBACK_EVENT, OPEN_SUPPORT_EVENT } from "./SettingsMenu";
 import { ShellPanels } from "./ShellPanels";
 import { MembershipGate } from "@/components/maal/checkout/MembershipPrompts";
+import { usePaywallLock } from "@/components/maal/checkout/useMembership";
 export { BetaBadge } from "./BetaBadge";
 export { OPEN_SUPPORT_EVENT, OPEN_FEEDBACK_EVENT };
 export { SUPPORT_EMAIL } from "./ShellPanels";
@@ -30,8 +31,10 @@ export { SUPPORT_EMAIL } from "./ShellPanels";
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
+  const locked = usePaywallLock();
   // Full-screen pages without the shell (Personalise your answers, Figma 380:6494).
-  const bare = location.pathname === "/app/advisor/personalise";
+  // Locked, they get the shell and its paywall like any other page.
+  const bare = !locked && location.pathname === "/app/advisor/personalise";
   // Add account opens over Home, which has its own header.
   const isHome = ["/app", CONNECT_PATH].includes(location.pathname.replace(/\/+$/, ""));
 
@@ -68,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
       <MobileTabBar />
-      <AddAccountHost />
+      {!locked && <AddAccountHost />}
       <ShellPanels />
     </div>
   );
