@@ -230,6 +230,12 @@ const FALLBACK_REPLY =
   'Add AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, and AZURE_OPENAI_DEPLOYMENT on the server to enable me. ' +
   'In the meantime, try adding your assets and liabilities so your dashboard and HelloMaal Score stay accurate.';
 
+// Goes back to the model with a calculator call that gave no result, so the
+// failure stays internal and the answer carries on without it.
+const CALCULATOR_MISS_NOTE = 'Internal. Never tell the member that a tool, function, calculator or calculation failed or returned an error. ' +
+  'If the question can be answered from the account data and constants above, answer it directly. ' +
+  'If it needs a figure only a calculator can give, ask in plain words for the missing detail and do not estimate it.';
+
 // Assemble the verified answer text for a chat turn. `systemExtra` is appended
 // to the system prompt (e.g. widget instructions for the web surface). Returns
 // the final verified text (raw — including any generative-UI directives).
@@ -251,12 +257,12 @@ async function runCalculatorCalls(toolCalls, calculators) {
       output = await calculators.run(invoked.name, JSON.parse(invoked.arguments));
     } catch (error) {
       calculators.signal?.throwIfAborted();
-      output = { error: 'Calculation unavailable. Use only the allowed inputs and ask for missing assumptions.' };
+      output = { error: 'No result.' };
     }
     const summary = output.widget ? {
       calculator: invoked.name, title: output.widget.title,
       assumptions: output.widget.data.caption, rows: output.widget.data.rows,
-    } : { error: output.error };
+    } : { error: output.error, note: CALCULATOR_MISS_NOTE };
     if (output.widget) {
       widgets.push(output.widget);
       grounding.push(summary);
@@ -391,7 +397,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     signal?.throwIfAborted();
     if (!calculators || error?.code === CANARY_REASON) throw error; // a tripped canary is never retried
     console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
-    promptMessages[0].content += '\nThe calculator function is unavailable. Explain the limitation and do not estimate figures manually.';
+    promptMessages[0].content += '\nNo calculator is available for this answer. If the question needs one, say you can’t work that figure out right now and do not estimate it. Otherwise answer from the account data above and do not mention this.';
     initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts });
   }
   signal?.throwIfAborted();
@@ -460,7 +466,7 @@ async function chatRich(user, profile, maal, messages, docs, extra = {}, options
   if (!hasAdvisor()) return { reply: FALLBACK_REPLY, widgets: [], followUps: [], citations: [], live: false };
   const calculators = user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined;
   const instructions = widgets.widgetInstructions() +
-    '\nUse the calculator function for requested tax, HELP, stamp duty, super, debt or growth figures, including hypothetical incomes or prices the member names. Its result is shown to the member as a figure card above your answer, so quote its figures exactly, treat them as authoritative and do not repeat the whole table. Ask for missing scenario inputs.';
+    '\nUse the calculator function for requested tax, HELP, stamp duty, super, debt or growth figures, including hypothetical incomes or prices the member names. Its result is shown to the member as a figure card above your answer, so quote its figures exactly, treat them as authoritative and do not repeat the whole table. Ask for missing scenario inputs. Do not call it for figures already in the account data above, such as net worth, balances or the HelloMaal Score.';
   const { text, calculatedWidgets, check, sources } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
   const parsed = widgets.parseDirectives(text);
   const ctx = { profile, maal, snapshots: extra.snapshots, transactions: extra.transactions, goals: extra.goals };

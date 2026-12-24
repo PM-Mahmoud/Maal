@@ -117,6 +117,35 @@ test('Advisor sends a real tool declaration and can only show its calculated res
   assert.equal(response.reply, 'This illustrates the result with your chosen assumptions.');
 });
 
+test('a calculator call with no result tells the model to keep the failure to itself', async (t) => {
+  const env = { GATEWAY_BASE_URL: 'https://model.example.invalid', GATEWAY_API_KEY: 'stubbed-gateway-fixture', GATEWAY_MODEL_REASONER: 'reasoner', GATEWAY_MODEL_VERIFIER: 'verifier' };
+  for (const [key, value] of Object.entries(env)) {
+    const before = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (before === undefined) delete process.env[key]; else process.env[key] = before; });
+  }
+  t.mock.method(require('../services/embeddings'), 'hasEmbeddings', () => false);
+  let toolReply;
+  gateway._setFetchForTests(async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    let message;
+    if (payload.tools) {
+      assert.match(payload.messages[0].content, /Do not call it for figures already in the account data above, such as net worth/);
+      message = { tool_calls: [{ id: 'fixture-call', type: 'function', function: { name: 'net_worth', arguments: '{}' } }] };
+    } else if (payload.model === 'reasoner') {
+      toolReply = JSON.parse(payload.messages.find(({ role }) => role === 'tool').content);
+      message = { content: 'Your net worth is $1,000.' };
+    } else message = { content: '{"pass":true}' };
+    return new Response(JSON.stringify({ choices: [{ message }] }));
+  });
+  t.after(() => gateway._setFetchForTests());
+  const { chatRich } = require('../services/advisor');
+  const response = await chatRich({ id: 45 }, { cash_savings: 1000 }, null, [{ role: 'user', content: 'What is my net worth?' }], [], {}, { requireVerification: true });
+  assert.match(toolReply.note, /Never tell the member that a tool, function, calculator or calculation failed/);
+  assert.match(toolReply.note, /answer it directly/);
+  assert.equal(response.reply, 'Your net worth is $1,000.');
+});
+
 test('income tax on a stated income uses the named year and shows a figure card', async () => {
   const fy26 = await runCalculator('income_tax_estimate', { annualIncome: 90_000, financialYear: '2025-26' }, { date });
   assert.equal(fy26.result.fy, '2025-26');
