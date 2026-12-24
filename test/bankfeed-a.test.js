@@ -257,6 +257,21 @@ function stub(routes) {
     }
   });
 
+  await test('waits a minute for transactions, which can be slow the first time, and 15 s for the rest', async () => {
+    const realTimeout = AbortSignal.timeout;
+    const waits = [];
+    AbortSignal.timeout = (ms) => { waits.push(ms); return realTimeout.call(AbortSignal, ms); };
+    try {
+      stub({
+        'GET /v1/banking/transactions': () => json({ transactions: [] }),
+        'GET /v1/banking/balances': () => json({ balances: [{ account_id: 'x' }] }),
+      });
+      await load().getTransactions(connection, 'x', { from: '2026-01-01' });
+      await load().getBalance(connection, 'x');
+      assert.deepStrictEqual(waits, [60_000, 15_000]);
+    } finally { AbortSignal.timeout = realTimeout; }
+  });
+
   await test('payment plans: not shared reads as none, a failure as unknown', async () => {
     const calls = stub({
       'GET /v1/banking/payments/scheduled': () => json({ scheduled_payments: [{ scheduled_payment_id: 's' }], links: {} }),
