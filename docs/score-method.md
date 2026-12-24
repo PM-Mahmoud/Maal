@@ -63,7 +63,7 @@ don't count, because they aren't the total. Transactions count only when spendin
 shows in three of every four weeks and comes to at least a fifth of income
 (never under $800 or over $3,000 a month), and they don't replace a typed figure they fall well short of (under 60%).
 They are averaged up to where
-the records stop, not to today. A few old rows must never make expenses look tiny and lift the score.
+the records stop, not to today. Accounts with "Include in spending" off don't count. A few old rows must never make expenses look tiny and lift the score.
 
 Someone with no income of their own is judged on a partner's income and rent.
 
