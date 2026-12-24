@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { searchSchema as makeSearchSchema, optEnum, optString } from "@/lib/search-params";
-import { supabase } from "@/integrations/api";
+import { loginHref, supabase } from "@/integrations/api";
 import { CheckoutPage } from "@/components/maal/checkout/CheckoutPage";
 import { snoozeJoinOffer } from "@/components/maal/checkout/offer";
 
@@ -22,9 +22,9 @@ const searchSchema = makeSearchSchema({
 export const Route = createFileRoute("/subscribe")({
   ssr: false,
   validateSearch: searchSchema,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ href: "/login" });
+    if (!data.user) throw redirect({ href: loginHref(location.pathname + location.searchStr) });
   },
   component: SubscribePage,
 });

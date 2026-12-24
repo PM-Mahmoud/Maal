@@ -295,7 +295,7 @@ function stubModule(rel, exports) {
       undefined: { data: [{ id: 's1', status: 'active' }, { id: 's2', status: 'canceled' }], has_more: true },
       s2: { data: [{ id: 's3', status: 'trialing' }, { id: 's4', status: 'past_due' }], has_more: false },
     };
-    const stripe = { subscriptions: {
+    const stripe = { checkout: { sessions: { list: async () => ({ data: [] }) } }, subscriptions: {
       list: async (a) => pages[a.starting_after],
       cancel: async (id) => { cancelled.push(id); },
     } };

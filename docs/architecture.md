@@ -134,6 +134,13 @@ by a key:
   handler; a delivery that overlaps one in flight gets 409 so Stripe retries.
 - Checkout: `checkoutIdempotencyKey()` in `routes/billing.js` sends Stripe a
   key built from the session parameters and the current minute.
+- One membership per member: `services/membership-checkout.js` saves the Stripe
+  customer before the first Checkout, refuses a second membership and closes the
+  member's older open Checkouts, so two tabs can't both be paid.
+
+Monthly/yearly switches (`POST /billing/switch`, `lib/subscription-state.js`)
+change the price at once but set `trial_end` to the renewal date, so nothing is
+charged until then. Treat a `trialing` subscription as a paying member.
 - Bank-feed imports: `Idempotency-Key` header → `import_runs.request_key`,
   `background_jobs.idempotency_key`, and transaction upserts on the provider id.
 

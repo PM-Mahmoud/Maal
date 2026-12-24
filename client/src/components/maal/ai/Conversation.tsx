@@ -274,7 +274,7 @@ export function LimitCard() {
       </p>
       <p>
         {limit.trialEnded
-          ? "Your free trial has ended. Your chats are saved and will be here when you join."
+          ? "Your chats are saved and will be here when you join."
           : `It resets on ${limit.resetLabel}. Everything else in HelloMaal keeps working as usual.`}
       </p>
       {limit.trialEnded

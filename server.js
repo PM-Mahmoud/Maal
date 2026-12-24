@@ -417,10 +417,11 @@ app.get('/auth', (req, res) => res.redirect(301, '/login'));
 // (data is still protected server-side by /api/v1 user_id scoping, but the shell
 // shouldn't render for logged-out users). Redirect unauthenticated /app/* to the
 // login — same target as the client guard (_authenticated/route.tsx → /login),
-// which sends the user on to /app after sign-in. Authenticated requests fall
+// which sends the user back to this page after sign-in. Authenticated requests fall
 // through to the SPA catch-all below.
+const { loginPath } = require('./lib/auth-tokens');
 app.get(/^\/app(\/.*)?$/, (req, res, next) => {
-  if (!req.session.userId) return res.redirect('/login');
+  if (!req.session.userId) return res.redirect(loginPath(req.url));
   next();
 });
 
