@@ -35,9 +35,12 @@ export const Route = createFileRoute("/welcome")({
     if (!data.user) throw redirect({ href: "/login" });
     // Once finished, it's closed: go Home. A data reset clears this and opens it
     // again. If the check fails, the steps open rather than block a new member.
-    const profile = await fetch("/api/v1/profile", { credentials: "include", signal: AbortSignal.timeout(5000) })
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (profile?.welcome_completed_at) throw redirect({ href: "/app", replace: true });
+    let finished = false;
+    try {
+      const r = await fetch("/api/v1/profile", { credentials: "include", signal: AbortSignal.timeout(5000) });
+      finished = r.ok && !!(await r.json())?.welcome_completed_at;
+    } catch { /* open the steps */ }
+    if (finished) throw redirect({ href: "/app", replace: true });
   },
   component: Welcome,
 });
