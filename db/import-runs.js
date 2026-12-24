@@ -91,6 +91,13 @@ class ImportAttemptLostError extends Error {
 // this transaction must not lock the background_jobs row: the worker's heartbeat
 // updates that row, and a blocked heartbeat lets the lease expire mid-import. The
 // advisory lock keeps a later attempt or run waiting until this write has ended.
+class ImportSupersededError extends Error {
+  constructor() {
+    super('A newer import has taken over');
+    this.code = 'IMPORT_SUPERSEDED';
+  }
+}
+
 async function withImportFence(runId, userId, attempt, mutation) {
   const client = await pool.connect();
   try {
@@ -117,6 +124,15 @@ async function withImportFence(runId, userId, attempt, mutation) {
       [runId, userId, attempt.token]
     );
     if (!fence.rows[0]) throw new ImportAttemptLostError();
+    // An import queued after a new consent can start on another server while this
+    // one still runs. What this one read is older, so it must not write last.
+    const newer = await client.query(
+      `SELECT 1 FROM import_runs mine
+         JOIN import_runs later ON later.user_id = mine.user_id AND later.provider = mine.provider AND later.id > mine.id
+        WHERE mine.id = $1 AND mine.user_id = $2 AND later.status <> 'queued' LIMIT 1`,
+      [runId, userId]
+    );
+    if (newer.rows[0]) throw new ImportSupersededError();
     const result = await mutation();
     await client.query('COMMIT');
     return result;
@@ -256,6 +272,7 @@ async function getImportRunForUser(runId, userId) {
 module.exports = {
   ImportAttemptLostError,
   withImportFence,
+  ImportSupersededError,
   enqueueImportRun,
   startImportRun,
   updateImportProgress,

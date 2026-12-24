@@ -258,6 +258,9 @@ test('an account added by hand is offered as a possible duplicate only for the s
   ], key);
   assert.deepStrictEqual(pairs.map((p) => [p.manual.id, p.connected.map((c) => c.id)]), [['cash:1', ['cash:9']], ['debt:1', ['debt:9']]]);
   assert.deepStrictEqual(possibleDuplicates([account('cash:1', 'manual', 'cash', 'CommBank')], key), []);
+  // A debt typed in has no bank, so its name stands in for one.
+  const typed = { ...account('debt:3', 'manual', 'debt', 'Our loan', 'mortgage'), name: 'Our loan' };
+  assert.deepStrictEqual(possibleDuplicates([loan, typed, { ...typed, id: 'debt:4', subtype: 'car_loan' }], key).map((p) => p.manual.id), ['debt:3']);
   // A home loan typed on a property, which has no bank of its own.
   const home = (id, debts) => ({ ...account(id, 'manual', 'property', null, 'ppor'), categories: { debts } });
   assert.deepStrictEqual(possibleDuplicates([loan, home('property:1', 500000), home('property:2', 0), home('profile:home', 9)], key).map((p) => p.manual.id), ['property:1']);

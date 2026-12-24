@@ -52,11 +52,15 @@ function DuplicateNotice({ manual, connected }: { manual: HomeAccount; connected
     try {
       const row = parseAccountParam(accountParam(manual.id));
       if (!row) throw new Error("We couldn’t update this account.");
-      if (property) await updateAccountRow(row.table, row.rowId, { mortgage_balance: 0 });
+      const setLoan = (amount: number) => updateAccountRow(row.table, row.rowId, { mortgage_balance: amount });
+      const undo = () => void setLoan(typed).then(changed, () => toast.error("We couldn’t put the loan back. Type it in on the property."));
+      if (property) await setLoan(0);
       else await setPreference(row.table, row.rowId, { include_in_net_worth: false });
       changed();
       toast.success(property ? `The loan you typed on ${manual.name} is removed` : `${manual.name} no longer counts in your net worth`,
-        { description: property ? "Your bank’s home loan still counts." : "It’s under Hidden from net worth if you want it back." });
+        property
+          ? { description: "Your bank’s home loan still counts. If you disconnect the bank, type the loan in again.", action: { label: "Undo", onClick: undo } }
+          : { description: "It’s under Hidden from net worth if you want it back." });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "We couldn’t update this account.");
       setBusy(false);

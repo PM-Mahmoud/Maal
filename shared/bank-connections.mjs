@@ -53,8 +53,9 @@ export function connectionNotice(connection, now = new Date()) {
 /**
  * Accounts added by hand that may be the same as one the bank now shares, so
  * the balance would count twice. We can't be sure, so the member decides.
- * Matches on kind and bank, and for debts on the kind of debt too. A home loan
- * typed on a property has no bank, so any connected home loan may be the same.
+ * Matches on kind and bank, and for debts on the kind of debt too. A debt typed
+ * in has no bank (its name stands in for one) and neither does a home loan typed
+ * on a property, so any connected debt of that kind may be the same.
  *
  * @param {object[]} accounts Home accounts that count in net worth
  * @param {(name: string|null) => string} bankKey one key per bank, however its name is written
@@ -65,11 +66,13 @@ export function possibleDuplicates(accounts, bankKey) {
   if (!connected.length) return [];
   const homeLoans = connected.filter((c) => c.kind === "debt" && c.subtype === "mortgage");
   const onProperty = homeLoans.length ? accounts.filter((a) => a.kind === "property" && /^property:/.test(a.id) && a.categories?.debts > 0) : [];
+  const noBank = (a) => a.kind === "debt" && (!a.institution || a.institution === a.name);
   return accounts
-    .filter((a) => a.source === "manual" && ["cash", "debt", "super"].includes(a.kind) && a.institution)
+    .filter((a) => a.source === "manual" && ["cash", "debt", "super"].includes(a.kind) && (a.institution || noBank(a)))
     .map((manual) => ({
       manual,
-      connected: connected.filter((c) => c.kind === manual.kind && c.institution && bankKey(c.institution) === bankKey(manual.institution)
+      connected: connected.filter((c) => c.kind === manual.kind
+        && (noBank(manual) || (c.institution && bankKey(c.institution) === bankKey(manual.institution)))
         && (c.kind !== "debt" || c.subtype === manual.subtype)),
     }))
     .filter((pair) => pair.connected.length)

@@ -139,6 +139,22 @@ async function main() {
     const second = (await queue2('four', true)).run;
     assert.notEqual(second.id, first.id);
     assert.equal((await store.getLastImport(me)).status, 'queued');
+
+    // Once the newer import starts, on another server say, the older one may not write over it.
+    const startRun = async (run) => {
+      const { rows: [job] } = await pool.query(`UPDATE background_jobs SET status = 'running', locked_by = 'w' || id, attempts = 1,
+        lease_expires_at = now() + interval '1 minute' WHERE id = $1 RETURNING *`, [run.background_job_id]);
+      const attempt = { token: `t${job.id}`, jobId: job.id, workerId: job.locked_by, attempts: 1 };
+      await runs.startImportRun(run.id, me, attempt);
+      return attempt;
+    };
+    await pool.query(`UPDATE import_runs SET status = 'queued' WHERE id = $1`, [first.id]);
+    const older = await startRun(first);
+    assert.equal(await runs.withImportFence(first.id, me, older, async () => 'ok'), 'ok');
+    const newer = await startRun(second);
+    await assert.rejects(() => runs.withImportFence(first.id, me, older, async () => 'ok'), { code: 'IMPORT_SUPERSEDED' });
+    assert.equal(await runs.withImportFence(second.id, me, newer, async () => 'ok'), 'ok');
+    await runs.completeImportRun(first.id, me, older, { superseded: true });
     // The server stopped during the last attempt: the run is over, not running.
     await pool.query(`UPDATE import_runs SET status = 'running' WHERE id = $1`, [second.id]);
     await pool.query(`UPDATE background_jobs SET status = 'dead' WHERE id = $1`, [second.background_job_id]);

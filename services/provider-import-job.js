@@ -35,6 +35,11 @@ function createProviderImportHandler({ provider, sync, imports = importRuns, hea
       await eventStore.recordEvent?.(userId, provider, 'sync_succeeded', { importRunId: runId, details: summary });
       return { import_run_id: runId, ...summary };
     } catch (error) {
+      if (error.code === 'IMPORT_SUPERSEDED') {
+        // The newer import brings in everything and records the banks.
+        await imports.completeImportRun(runId, userId, attempt, { superseded: true });
+        return { import_run_id: runId, superseded: true };
+      }
       const willRetry = Number(job.attempts) < Number(job.max_attempts);
       await imports.failImportRun(runId, userId, attempt, error, willRetry);
       const current = await healthStore.getHealth(userId, provider);
