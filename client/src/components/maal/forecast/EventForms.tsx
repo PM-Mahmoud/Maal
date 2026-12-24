@@ -68,10 +68,11 @@ const pos = (v: unknown) => Number(v) > 0;
 /** The member's own date, YYYY-MM-DD. */
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export function validateEvent(e: ForecastEvent, thisYear: number): Record<string, string> {
+/** `saved` is the event as it was opened: its own year or sale date may have passed since. */
+export function validateEvent(e: ForecastEvent, thisYear: number, saved?: ForecastEvent): Record<string, string> {
   const err: Record<string, string> = {};
   const y = Number(e.year);
-  if (e.type !== "equity" && (!Number.isInteger(y) || y < thisYear || y > thisYear + 80)) err.year = `Choose a year from ${thisYear} to ${thisYear + 80}.`;
+  if (e.type !== "equity" && (!Number.isInteger(y) || (y < thisYear && y !== saved?.year) || y > thisYear + 80)) err.year = `Choose a year from ${thisYear} to ${thisYear + 80}.`;
   if (!String(e.title || "").trim()) err.title = "Give the event a name.";
   const need = (k: string, msg = "Enter an amount.") => { if (!pos(e[k])) err[k] = msg; };
   switch (e.type) {
@@ -87,7 +88,7 @@ export function validateEvent(e: ForecastEvent, thisYear: number): Record<string
     case "equity":
       if (!String(e.company || "").trim()) err.company = "Enter the company name.";
       (e.grants ?? []).forEach((g, i) => { if (!pos(g.number)) err[`grants.${i}.number`] = "Enter how many were granted."; if (!g.grantDate) err[`grants.${i}.grantDate`] = "Enter the grant date."; });
-      if (!e.saleDate) err.saleDate = "Enter the sale date."; else if (String(e.saleDate) < today()) err.saleDate = "Choose a date from today on. A sale you’ve already made is in your balances.";
+      if (!e.saleDate) err.saleDate = "Enter the sale date."; else if (String(e.saleDate) < today() && e.saleDate !== saved?.saleDate) err.saleDate = "Choose a date from today on. A sale you’ve already made is in your balances.";
       need("sharesToSell", "Enter how many shares to sell."); need("salePrice", "Enter an expected price.");
       if ((e.grants ?? []).some((g) => g.type === "options")) need("exercisePrice", "Enter the exercise price.");
       break;
@@ -558,6 +559,6 @@ export function equityStepErrors(errors: Record<string, string>, step: number) {
   return keys;
 }
 
-export function useErrors(e: ForecastEvent, thisYear: number) {
-  return useMemo(() => validateEvent(e, thisYear), [e, thisYear]);
+export function useErrors(e: ForecastEvent, thisYear: number, saved?: ForecastEvent) {
+  return useMemo(() => validateEvent(e, thisYear, saved), [e, thisYear, saved]);
 }

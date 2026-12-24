@@ -15,6 +15,7 @@
 // INTERNAL citation label (we cite the user's own app data, never web/RAG).
 
 const { isoDate } = require('../lib/invest-holdings');
+const { moneyInAndOut } = require('../lib/spending-cashflow');
 const { netWorthParts } = require('../lib/advisor-snapshot');
 
 const aud = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
@@ -69,9 +70,7 @@ const WIDGET_SOURCES = {
     defaultTitle: 'Cashflow (last 30 days)',
     cite: 'Your transactions',
     compute(ctx) {
-      const txns = ctx.transactions || [];
-      const inflow = txns.filter((t) => Number(t.amount) > 0).reduce((s, t) => s + Number(t.amount), 0);
-      const outflow = txns.filter((t) => Number(t.amount) < 0).reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+      const { inflow, outflow } = moneyInAndOut(ctx.transactions);
       return {
         type: 'stat-cards',
         data: {
