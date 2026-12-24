@@ -145,7 +145,7 @@ export function BankConnectionsCard({ feeds }: { feeds: BankFeeds | null }) {
         <button type="button" className="ac-btn ac-btn--danger ac-btn--block" onClick={() => setConfirm(true)}>{action}</button>
       </div>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title={ended ? "Delete your bank data?" : names.length > 1 ? "Disconnect all your banks?" : `Disconnect ${names[0] || "your bank"}?`}
-        description={`${ended ? "HelloMaal deletes" : `HelloMaal stops collecting from ${nameList(names) || "your bank"} and deletes`} the accounts and transactions shared so far, with any categories and notes you added to them. Your past net worth totals and the accounts you added by hand stay, and any you hid stay hidden. You can’t undo this.`}
+        description={`${ended ? "HelloMaal deletes" : `HelloMaal stops collecting from ${nameList(names) || "your bank"} and deletes`} the accounts, transactions, scheduled payments and direct debits shared so far, with any categories and notes you added to them. Your past net worth totals and the accounts you added by hand stay, and any you hid stay hidden. You can’t undo this.`}
         actions={<>
           <button type="button" className="st-btn st-btn--secondary" onClick={() => setConfirm(false)}>Cancel</button>
           <button type="button" className="st-btn st-btn--danger-solid" disabled={busy} onClick={() => void disconnect()}>{busy ? (ended ? "Deleting…" : "Disconnecting…") : action}</button>

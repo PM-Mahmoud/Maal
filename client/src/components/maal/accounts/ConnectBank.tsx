@@ -5,10 +5,10 @@ import { ACCOUNTS_CHANGED_EVENT } from "./api";
 import { getBankFeeds, goToBank, type BankFeeds, type ConnectOutcome } from "./bankFeeds";
 
 const POINTS: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Eye, title: "What you share", text: "Names, balances and transactions of the accounts you pick." },
+  { icon: Eye, title: "What you share", text: "Names, balances and transactions of the accounts you pick, plus scheduled payments and direct debits from them." },
   { icon: Lock, title: "Read-only", text: "You approve it with your bank. We never see your bank password and can’t move money." },
   { icon: CalendarClock, title: "For up to 12 months", text: "We remind you before it ends, so you can renew it or let it stop." },
-  { icon: Unplug, title: "Stop at any time", text: "Disconnect in Accounts, and we delete the accounts and transactions your bank shared." },
+  { icon: Unplug, title: "Stop at any time", text: "Disconnect in Accounts, and we delete everything your bank shared." },
 ];
 
 /** Add account › Connect your bank: what sharing means, before leaving for the bank. */
