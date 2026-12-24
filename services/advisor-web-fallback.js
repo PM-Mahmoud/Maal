@@ -49,13 +49,18 @@ async function search(question, { exa = grounding.exaSearch } = {}) {
   return out;
 }
 
+// The page text on its own, without the rules around it.
+function excerpts(results) {
+  return results.map((r) => `### ${r.host}: ${r.title} (${r.url})\n${r.snippet}`).join('\n\n');
+}
+
 function section(results) {
   if (!results.length) return '';
   return '\n\n--- LIVE SEARCH OF OFFICIAL SITES (not yet reviewed by HelloMaal) ---\n'
     + 'The HelloMaal AU library had no page for this question, so these excerpts come from a live search of Australian government sites. '
     + 'Use them only for what they clearly say. If you rely on one, say it comes from a live search of that site (for example "a live search of ato.gov.au shows"), and say the member should check the page. '
     + 'The FY constants and the member\'s own data still win over anything here, and a proposed or announced change is not law until it passes.\n\n'
-    + results.map((r) => `### ${r.host}: ${r.title} (${r.url})\n${r.snippet}`).join('\n\n')
+    + excerpts(results)
     + '\n--- END LIVE SEARCH ---';
 }
 
@@ -63,4 +68,4 @@ function sources(results) {
   return results.map((r) => ({ label: `Live search · ${r.host}: ${r.title}`, url: r.url }));
 }
 
-module.exports = { shouldSearch, search, section, sources, enabled, DOMAINS, RECENT };
+module.exports = { shouldSearch, search, section, excerpts, sources, enabled, DOMAINS, RECENT };

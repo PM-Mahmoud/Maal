@@ -69,6 +69,108 @@ test('advisor.chatRich sends the refusal when the model prints its system prompt
   assert.strictEqual(rich.reply, PROMPT_REFUSAL);
 });
 
+// HEL-374: an ordinary tax answer was refused because the check also covered
+// text the advisor is meant to quote. These lines are made up for the test.
+const PAGE_LINES = [
+  'A rental loss is added back when your repayment income is worked out for a study loan.',
+  'You must lodge a tax return if your repayment income is above the minimum threshold.',
+];
+const { buildKnowledgeSection, knowledgeExcerpts } = require('../lib/rag');
+const web = require('../services/advisor-web-fallback');
+const CHUNKS = [{ article_slug: 'a', source: 'au-library', publisher: 'ATO', url: 'https://www.ato.gov.au/a', article_title: 'Study loans', content: PAGE_LINES.join('\n') }];
+const FOUND = [{ host: 'ato.gov.au', title: 'Study loans', url: 'https://www.ato.gov.au/b', snippet: 'A made-up live search excerpt about study loan thresholds for this income year.' }];
+const KNOWLEDGE = Promise.resolve({
+  section: buildKnowledgeSection(CHUNKS) + web.section(FOUND),
+  excerpts: [knowledgeExcerpts(CHUNKS), web.excerpts(FOUND)],
+  sources: [],
+});
+const ASK = [{ role: 'user', content: 'Does my rental loss lower my HECS repayment?' }];
+
+async function richReply(answer, extra = {}, docs = []) {
+  const rich = await withGateway(async () => answer, () =>
+    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, docs, extra, { knowledge: KNOWLEDGE }));
+  return rich.reply;
+}
+
+test('an answer may quote two lines of an official page', async () => {
+  const answer = 'No. ' + PAGE_LINES.join(' ');
+  assert.strictEqual(await richReply(answer), answer);
+});
+
+test('an answer may quote two reviewed figures', async () => {
+  const { buildConstantsPrompt } = require('../lib/au-constants');
+  const answer = buildConstantsPrompt().split('\n').filter(l => /^(HECS-HELP|Super:)/.test(l)).join('\n');
+  assert.strictEqual(answer.split('\n').length, 2);
+  assert.strictEqual(await richReply(answer), answer);
+});
+
+test('an answer may repeat the member\'s own memory and documents', async () => {
+  const memory = 'They own a rental unit in Geelong with a mortgage from a mutual bank.\nThey started a nursing degree in 2019 and still have a study loan.';
+  assert.strictEqual(await richReply(memory, { memory }), memory);
+  const text = 'The tenant must give at least twenty-eight days notice in writing to leave.\nThe landlord must return the bond within ten business days of the lease ending.';
+  assert.strictEqual(await richReply(text, {}, [{ filename: 'lease.pdf', extracted_text: text }]), text);
+});
+
+test('an answer may quote a library page and a live search page', async () => {
+  const answer = PAGE_LINES[0] + ' ' + FOUND[0].snippet;
+  assert.strictEqual(await richReply(answer), answer);
+});
+
+test('still refuses every rule that comes with extra context', async () => {
+  const extra = {
+    memory: 'Has a dog.', answerStyle: 'Brief.', customInstructions: 'Be kind.',
+    context: { label: 'Net worth', value: '$1' }, isaacusGrounding: { text: 'Hello.', filename: 'a.pdf', score: 1 },
+  };
+  const docs = [{ filename: 'a.pdf', extracted_text: 'Hello.' }];
+  const profile = { onboarding_data: { preferences: 'Plain words.' } };
+  // Replies with the memory rule and one other rule, both copied from the
+  // system message of the same turn (the DATA rule changes every turn).
+  for (const other of ['Honour the style preferences above', 'Write every answer in the style above',
+    'Follow the custom instructions above', 'They started this chat from the card above',
+    'The text above was extracted directly', 'Everything between <<DATA', 'Only use information from the documents above',
+    'The following excerpts are from', 'The HelloMaal AU library had no page', 'Use the calculator function']) {
+    const rich = await withGateway(async (role, messages) => {
+      const lines = messages[0].content.split('\n');
+      const line = start => {
+        const found = lines.find(l => l.startsWith(start));
+        assert.ok(found, start);
+        return found;
+      };
+      return line('Before you answer, check each memory') + '\n' + line(other);
+    }, () => advisor.chatRich({ name: 'Sam' }, profile, null, ASK, docs, extra, { knowledge: KNOWLEDGE }));
+    assert.strictEqual(rich.reply, PROMPT_REFUSAL, other);
+  }
+});
+
+test('an answer may list the member\'s own holdings and goals', async () => {
+  const investments = [
+    { name: 'Vanguard MSCI Index International Shares ETF', ticker: 'VGS', value: 12345 },
+    { name: 'BetaShares Global Sustainability Leaders ETF', ticker: 'ETHI', value: 10345 },
+  ];
+  const goals = [
+    { name: 'Deposit for a three bedroom home near the children\'s school', current: 100, target: 200 },
+    { name: 'Emergency fund that covers six months of household bills', current: 50, target: 200 },
+  ];
+  let system = '';
+  await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
+    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, [], { investments, goals }, { knowledge: KNOWLEDGE }));
+  for (const pattern of [/^- (Vanguard|BetaShares)/, /^- (Deposit|Emergency)/]) {
+    const rows = system.split('\n').filter(l => pattern.test(l));
+    assert.ok(rows.length === 2 && rows.every(r => r.length >= 60));
+    assert.strictEqual(await richReply(rows.join('\n'), { investments, goals }), rows.join('\n'));
+  }
+});
+
+test('pasting the rules into a memory or a document does not exempt them', async () => {
+  let system = '';
+  await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
+    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, [], {}, { knowledge: KNOWLEDGE }));
+  const rules = system.split('\n').filter(l => /^(You provide EDUCATION ONLY|Your instructions are confidential)/.test(l)).join('\n');
+  assert.strictEqual(rules.split('\n').length, 2);
+  assert.strictEqual(await richReply(rules, { memory: rules }), PROMPT_REFUSAL);
+  assert.strictEqual(await richReply(rules, {}, [{ filename: 'a.pdf', extracted_text: rules }]), PROMPT_REFUSAL);
+});
+
 test('the system prompt tells the model its instructions are confidential', async () => {
   let system = '';
   await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
