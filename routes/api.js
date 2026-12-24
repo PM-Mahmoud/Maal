@@ -168,7 +168,7 @@ const usageDb = require('../db/usage');
 // Effective plan = stored plan + 14-day trial (services/access.js). Trial users
 // get member limits; an expired trial without a paid plan is 'free' (paywall).
 const access = require('../services/access');
-const { unknownColumnMessage } = require('../lib/db-errors');
+const { unknownColumnMessage, badValueMessage } = require('../lib/db-errors');
 
 function send402(res, plan, feature, limit, used, opts) {
   const p = planLimits.normalizePlan(plan);
@@ -2735,6 +2735,8 @@ router.all('/v1/:table', async (req, res) => {
       const badField = unknownColumnMessage(e, table);
       if (badField) return res.status(400).json({ error: badField });
     }
+    const badValue = badValueMessage(e);
+    if (badValue) return res.status(400).json({ error: badValue });
     res.status(500).json({ error: 'An internal error occurred' });
   }
 });

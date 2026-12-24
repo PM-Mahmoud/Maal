@@ -12,6 +12,7 @@ import { institutions } from "../../../shared/institutions.json";
 export interface InstitutionInfo {
   slug: string;
   name: string;
+  category: "bank" | "super" | "investment";
   color: string;
   textOnColor?: string;
   logo?: string;
@@ -39,9 +40,9 @@ const BRAND_COLOURS: Record<string, { color: string; textOnColor?: string }> = {
 };
 
 export const INSTITUTIONS: Record<string, InstitutionInfo> = Object.fromEntries(
-  institutions.map(({ slug, name, logo, logoBackground }) => {
+  institutions.map(({ slug, name, category, logo, logoBackground }) => {
     const brand = BRAND_COLOURS[slug];
-    return [slug, { slug, name, logo, logoBackground, color: brand?.color ?? "#0E0E10", textOnColor: brand?.textOnColor }];
+    return [slug, { slug, name, category: category as InstitutionInfo["category"], logo, logoBackground, color: brand?.color ?? "#0E0E10", textOnColor: brand?.textOnColor }];
   }),
 );
 

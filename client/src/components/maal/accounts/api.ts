@@ -5,6 +5,7 @@
 //   GET /api/v1/transactions?account=<key>    one account's transactions
 //   GET/POST /api/v1/account-closures         Mark as closed / Reopen (HEL-193)
 import { supabase, handleUnauthenticated } from "@/integrations/api";
+import { manualEntry } from "../../../../../shared/manual-account.mjs";
 
 export type ManualKind =
   | "bank" | "property" | "super" | "shares" | "crypto" | "vehicle" | "insurance" | "valuables" | "cash" | "debt" | "other";
@@ -33,6 +34,12 @@ export const PROPERTY_TYPES: { value: PropertyType; label: string }[] = [
   { value: "ppor", label: "Home" }, { value: "investment", label: "Investment property" },
 ];
 
+export type DebtType = "credit_card" | "hecs" | "mortgage" | "personal" | "car" | "other";
+export const DEBT_TYPES: { value: DebtType; label: string }[] = [
+  { value: "credit_card", label: "Credit card" }, { value: "hecs", label: "Study loan (HECS-HELP)" }, { value: "mortgage", label: "Home loan" },
+  { value: "personal", label: "Personal loan" }, { value: "car", label: "Car loan" }, { value: "other", label: "Other" },
+];
+
 export interface ManualInput {
   kind: ManualKind;
   name: string;
@@ -41,53 +48,10 @@ export interface ManualInput {
   includeInNetWorth: boolean;
   accountType?: BankAccountType;
   propertyType?: PropertyType;
+  debtType?: DebtType;
   owner?: Owner;
   detail?: AccountDetail;
   institution?: string;
-}
-
-/** Whole dollars (the asset tables store BIGINT dollars). Strips $ and commas. */
-export function parseDollars(raw: string): number {
-  const n = Number(String(raw).replace(/[$A,\s]/g, ""));
-  if (!Number.isFinite(n)) return 0;
-  return Math.round(Math.abs(n));
-}
-
-/** The table and row a manual entry becomes. Pure: tested via the flow. */
-export function manualPayload(input: ManualInput): { table: string; body: Record<string, unknown> } {
-  const label = input.name.trim().slice(0, 120);
-  const amount = parseDollars(input.amount);
-  const base = { start_date: input.startDate || null, include_in_net_worth: input.includeInNetWorth };
-  const institution = input.institution?.trim() || null;
-  switch (input.kind) {
-    case "bank":
-      return input.accountType === "credit_card"
-        ? { table: "debts", body: { ...base, label: label || "Credit card", kind: "credit_card", balance: amount, owner: input.owner || null, institution, source: "manual" } }
-        : { table: "cash_accounts", body: {
-            ...base, label: label || "Bank account", account_type: input.accountType || "transaction", balance: amount,
-            owner: input.owner || null, account_detail: input.detail || null, institution, source: "manual",
-          } };
-    case "cash":
-      return { table: "cash_accounts", body: { ...base, label: label || "Cash", account_type: "cash", balance: amount, source: "manual" } };
-    case "super":
-      return { table: "super_accounts", body: { ...base, label: label || "Super fund", fund_name: label || null, balance: amount, source: "manual" } };
-    case "property":
-      return { table: "properties", body: { ...base, label: label || "Property", property_type: input.propertyType || "ppor", value: amount, source: "manual" } };
-    case "shares":
-      return { table: "investments", body: { ...base, name: label || "Shares and ETFs", kind: "etf", value: amount, cost_basis: amount, source: "manual" } };
-    case "crypto":
-      return { table: "investments", body: { ...base, name: label || "Crypto", kind: "crypto", value: amount, cost_basis: amount, source: "manual" } };
-    case "debt":
-      return { table: "debts", body: { ...base, label: label || "Debt", kind: "other", balance: amount, source: "manual" } };
-    case "vehicle":
-      return { table: "other_assets", body: { ...base, label: label || "Vehicle", kind: "vehicle", value: amount } };
-    case "insurance":
-      return { table: "other_assets", body: { ...base, label: label || "Insurance", kind: "insurance", value: amount } };
-    case "valuables":
-      return { table: "other_assets", body: { ...base, label: label || "Valuables", kind: "collectible", value: amount } };
-    case "other":
-      return { table: "other_assets", body: { ...base, label: label || "Asset", kind: "other", value: amount } };
-  }
 }
 
 async function readError(r: Response, fallback: string) {
@@ -96,15 +60,18 @@ async function readError(r: Response, fallback: string) {
   return new Error(fallback);
 }
 
-export async function saveManual(input: ManualInput) {
-  const { table, body } = manualPayload(input);
+/** Saves an account typed in by hand and returns its name. Throws the sentence to show when it can't. */
+export async function saveManual(input: ManualInput, amountLabel?: string): Promise<string> {
+  const entry = manualEntry(input, amountLabel);
+  if (entry.error !== undefined) throw new Error(entry.error);
+  const { table, body } = entry;
   const r = await fetch(`/api/v1/${table}`, {
     method: "POST", credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   if (!r.ok) throw await readError(r, "We couldn’t save that. Please try again.");
-  return r.json().catch(() => ({}));
+  return String(body.label ?? body.name);
 }
 
 export type AccountRow = Record<string, any>;
