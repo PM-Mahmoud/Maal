@@ -176,6 +176,13 @@ async function main() {
     await pool.query(`UPDATE import_runs SET status = 'running' WHERE id = $1`, [second.id]);
     await pool.query(`UPDATE background_jobs SET status = 'dead' WHERE id = $1`, [second.background_job_id]);
     assert.equal((await store.getLastImport(me)).status, 'dead');
+    // The next sweep tries a failed import again. A good one waits for the next day.
+    const { listDueForRefresh } = require('../db/provider-connections');
+    await pool.query(`UPDATE provider_connections SET provider_user_id = 'eu_' || user_id WHERE user_id = $1`, [me]);
+    const toRetry = async () => (await listDueForRefresh('bankfeed-a', ['bank-db-1@example.test'])).map((row) => row.user_id);
+    assert.deepStrictEqual(await toRetry(), [], 'the first import finished today');
+    await pool.query(`UPDATE import_runs SET status = 'dead' WHERE id = $1`, [first.id]);
+    assert.deepStrictEqual(await toRetry(), [me]);
     console.log('✓ bank balances reach net worth, keep the member\'s choices, and go on disconnect');
   } finally {
     await pool.query('DELETE FROM users WHERE id = ANY($1::bigint[])', [users]);
