@@ -41,6 +41,7 @@ this file is the short view agents read before they start.
 - HEL-367: faults from the 23 Dec Investments, Market watch and Equity test fixed (menu freeze, grant dates, typed prices, Accounts and Holdings agree, crypto pages, growth without added holdings, company rename and delete). PR awaiting Mahmoud
 - HEL-365: Zakat asks for the member's share of each joint account and leaves out a partner's. PR awaiting Mahmoud
 - Financial health and score faults from the 23 Dec test: one net worth on every page, removed partner's income, super cap and HECS-HELP steps, free score answers and smaller ones. PR awaiting Mahmoud
+- HEL-370: faults from the 23 Dec HelloMaal AI test fixed (Stop, lost questions, figures given to the AI, net worth chart, monthly limit, phone question box, tables and links). PR awaiting Mahmoud
 
 ## Blocked
 

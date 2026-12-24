@@ -86,3 +86,61 @@ export function insightTitle(label) {
   if (!s) return "";
   return (s.charAt(0).toUpperCase() + s.slice(1)).slice(0, 48) + " insights";
 }
+
+/**
+ * The chat so far, as sent with a new question: answered questions and their
+ * answers only. `repeat` is true when `question` is the one still waiting for
+ * an answer (Try again, or asked again after Stop), so it isn't added twice.
+ */
+export function askHistory(messages, question) {
+  const list = (messages || []).filter((m) => !m.stopped);
+  const last = list[list.length - 1];
+  return {
+    history: list
+      .filter((m, i) => m.role !== "user" || list[i + 1]?.role === "assistant")
+      .map((m) => ({ role: m.role, content: m.content })),
+    repeat: last?.role === "user" && last.content === question,
+  };
+}
+
+const LINK_HOSTS = ["gov.au", "hellomaal.com", "ndh.org.au", "lifeline.org.au"];
+
+/**
+ * The address of a link in an answer when it goes somewhere we trust: https, on
+ * an Australian government site, HelloMaal or the helplines the AI may name.
+ * Null for anything else, because a document the AI read could plant a link.
+ */
+export function answerLink(url) {
+  try {
+    const u = new URL(String(url));
+    const host = u.hostname.toLowerCase();
+    const known = LINK_HOSTS.some((h) => host === h || host.endsWith("." + h));
+    return u.protocol === "https:" && !u.username && !u.password && known ? u.toString() : null;
+  } catch { return null; }
+}
+
+/** The cells of one "| a | b |" row; "\\|" is a bar inside a cell. */
+function tableCells(line) {
+  return line.trim().replace(/^\|/, "").replace(/(^|[^\\])\|$/, "$1").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+}
+
+/**
+ * A markdown table starting at `lines[start]`, as { head, align, rows, next }
+ * where `next` is the first line after it, or null when there is no table.
+ * Rows are cut or padded to the header's width.
+ */
+export function parseTable(lines, start) {
+  const top = lines[start] ?? "";
+  const rule = (lines[start + 1] ?? "").trim();
+  if (!top.includes("|") || !rule.includes("-") || !/^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(rule)) return null;
+  const head = tableCells(top);
+  const marks = tableCells(rule);
+  if (marks.length !== head.length) return null;
+  const rows = [];
+  let next = start + 2;
+  for (; next < lines.length && lines[next].trim() && lines[next].includes("|"); next++) {
+    const cells = tableCells(lines[next]);
+    rows.push(head.map((_, i) => cells[i] ?? ""));
+  }
+  return { head, align: marks.map((m) => (m.endsWith(":") ? "end" : "start")), rows, next };
+}

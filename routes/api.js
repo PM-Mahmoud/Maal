@@ -286,12 +286,11 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   if (stream) res.once('close', disconnect);
   try {
     const advisor = require('../services/advisor');
-    const { message, history = [], threadId } = req.body || {};
-    if (stream && (typeof message !== 'string' || !message.trim() || !Array.isArray(history)
-      || history.slice(-10).some(turn => !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string'))) {
+    const { message, history = [], threadId, context } = req.body || {};
+    if (typeof message !== 'string' || !message.trim() || !Array.isArray(history)
+      || history.slice(-10).some(turn => !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string')) {
       return res.status(400).json({ error: 'Provide a valid message and history.' });
     }
-    if (!message) return res.status(400).json({ error: 'message required' });
     if (!advisor.hasAdvisor()) {
       if (stream) return res.status(503).json({ error: 'The advisor is temporarily unavailable.' });
       // Env-var names stay in the server log; members see a plain message
@@ -424,6 +423,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
             return [{ content: '', relevant: { facts: '', style: '' }, last_merged_at: null, updated_at: null }, ''];
           }),
         isaacusPromise,
+        require('../services/advisor-figures').loadFigures(userId),
       ]);
       knowledge = advisor.fetchKnowledge(clean, signal);
       // Mark as handled so an early exit (abort, profile error) can't raise an
@@ -449,13 +449,13 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       return res.json({ ok: true, reply, widgets, followUps, citations, live });
     }
 
-    const [docs, txns, snaps, goals, [memoryRow, customInstructions], isaacusGrounding] = await chatPrep;
+    const [docs, txns, snaps, goals, [memoryRow, customInstructions], isaacusGrounding, figures] = await chatPrep;
     signal?.throwIfAborted();
     const { calculateCashRunway } = require('../lib/spending-cashflow');
     const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
     const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
-    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions };
+    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions, ...figures, context: require('../lib/advisor-threads').sanitizeUserMeta({ context })?.context };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
@@ -546,9 +546,11 @@ router.put('/v1/advisor/memory', async (req, res) => {
     // they steer the advisor ("my budget is $500"), and redacting them would
     // break that without protecting anything the chat itself doesn't send.
     const { redactSensitive } = require('../services/advisor-memory');
-    if (typeof d.memory === 'string') await memoryDb.saveMemory(req.session.userId, redactSensitive(d.memory));
+    // Send back what was stored, so the page never shows text that was not kept.
+    let memory;
+    if (typeof d.memory === 'string') memory = await memoryDb.saveMemory(req.session.userId, redactSensitive(d.memory));
     if (typeof d.customInstructions === 'string') await memoryDb.setCustomInstructions(req.session.userId, d.customInstructions);
-    res.json({ ok: true });
+    res.json({ ok: true, ...(memory === undefined ? {} : { memory }) });
   } catch (e) {
     console.error('/api/v1/advisor/memory PUT error:', safeError(e));
     res.status(500).json({ error: 'Could not save' });
