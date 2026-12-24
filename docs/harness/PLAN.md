@@ -7,8 +7,7 @@ splits the work) edits it.
 ## Goal
 
 A working, secure, well-monitored HelloMaal app with a small attack surface,
-Stripe out of sandbox, and an open-banking provider chosen for Smart Score
-testing.
+Stripe out of sandbox, and open banking connected through Fiskil.
 
 ## Priorities (set by Mahmoud, 16 Dec 2026)
 

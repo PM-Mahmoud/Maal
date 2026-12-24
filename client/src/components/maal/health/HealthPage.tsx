@@ -1,8 +1,8 @@
 // Financial health (/app/financial-health, Figma page 26 "Financial health"):
-// overview 333:4557 (HelloMaal Score, Smart Score, Action plan, Financial
+// overview 333:4557 (HelloMaal Score, Action plan, Financial
 // profile, whose details are edited here: ?view=profile, ?edit=<section|all>), Score factors 334:5357 (?part=), all steps 325:31 with tabs
 // (?view=steps&tab=), step panel 328:711 (?step=), How the score works
-// 337:5662, locked 339:6591, Smart Score states 339:8735; mobile frames
+// 337:5662, locked 339:6591; mobile frames
 // 554:72633 and 583:224660… (same components, one column).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -270,7 +270,7 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
   );
 }
 
-/** The rest of the page in two rows: the full Financial profile, and Smart Score until it's built. */
+/** The last row of the page: the full Financial profile. */
 function MoreCard({ onProfile }: { onProfile: () => void }) {
   return (
     <ul className="mh-card fh-more">
@@ -280,13 +280,6 @@ function MoreCard({ onProfile }: { onProfile: () => void }) {
           <span className="fh-more-text"><b>Financial profile</b><small>See or change all your details.</small></span>
           <ChevronRight aria-hidden className="fh-chev" />
         </button>
-      </li>
-      <li>
-        <div>
-          <span className="fh-tile fh-tile--sm"><Gauge aria-hidden /></span>
-          <span className="fh-more-text"><b>Smart Score</b><small>A separate look at your cash flow, from your bank transactions. Not a credit score.</small></span>
-          <span className="hp-badge hp-badge--quiet">Coming soon</span>
-        </div>
       </li>
     </ul>
   );
