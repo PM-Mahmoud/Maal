@@ -269,6 +269,14 @@ async function test(name, fn) {
     assert.ok(prop.debts.some((d) => d.label === 'Home loan' && d.value === 450000));
   });
 
+  await test('whereItSits lists overdrawn cash as money owed, so shares never pass 100%', () => {
+    const w = m.whereItSits(m.buildHomeAccounts({ cash: [{ id: 1, balance: '-250' }], super: [{ id: 2, balance: '1000' }] }));
+    assert.strictEqual(w.assetsTotal, 1000);
+    assert.deepStrictEqual(w.assets.map((a) => [a.key, a.pct]), [['super', 100]]);
+    assert.deepStrictEqual(w.debts.map((d) => [d.label, d.value, d.pct]), [['Overdrawn cash', 250, 100]]);
+    assert.strictEqual(w.assetsTotal - w.debtsTotal, 750);
+  });
+
 
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed) process.exit(1);

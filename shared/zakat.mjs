@@ -89,16 +89,17 @@ function amountsInUse(input) {
  * Put account lines into a section. The first time, the box holds everything
  * the member owns of that kind, so the account lines replace it instead of
  * counting twice. After that it holds only what isn't in their accounts, so it
- * stays, and so does any line they unticked. `keepTyped` overrides that guess.
+ * stays, and so does any line they unticked and any share they set. `keepTyped` overrides that guess.
  */
 export function fillFromAccounts(group, lines, keepTyped) {
   const before = Array.isArray(group?.items) ? group.items : [];
   const keep = keepTyped ?? before.length > 0;
   if (!lines.length) return { ...group, items: [] };
-  const off = new Set(before.filter((i) => i.included === false).map((i) => i.key));
+  const old = new Map(before.map((i) => [i.key, i]));
   return {
     ...group,
-    items: lines.map((l) => ({ key: l.key, label: l.label, sub: l.sub, amount: l.amount, included: !off.has(l.key) })),
+    items: lines.map((l) => ({ key: l.key, label: l.label, sub: l.sub, amount: l.amount, included: old.get(l.key)?.included !== false,
+      ...(l.share === undefined ? {} : { share: old.get(l.key)?.share ?? l.share }) })),
     extra: keep ? group.extra : "",
   };
 }
@@ -109,10 +110,28 @@ export function toCents(value) {
   return n === null ? 0 : Math.round(n * 100);
 }
 
+/** The member's share of a line in percent: 100 unless it is a joint account,
+ * null until they enter a share from 0 to 100. We ask instead of assuming half. */
+export function sharePercent(item) {
+  if (item?.share === undefined) return 100;
+  const n = toNumber(item.share);
+  return n === null || n > 100 ? null : n;
+}
+
+/** What one account line counts for, in cents: the member's own share of it. */
+export function itemCents(item) {
+  return Math.round((toCents(item?.amount) * (sharePercent(item) ?? 0)) / 100);
+}
+
+/** True when a counted joint account in this section has no readable share yet. */
+export function needsShare(group) {
+  return (Array.isArray(group?.items) ? group.items : []).some((i) => i && i.included !== false && sharePercent(i) === null);
+}
+
 function itemsTotal(group) {
   const items = Array.isArray(group?.items) ? group.items : [];
   let cents = 0;
-  for (const it of items) if (it && it.included !== false) cents += toCents(it.amount);
+  for (const it of items) if (it && it.included !== false) cents += itemCents(it);
   return cents + toCents(group?.extra);
 }
 
@@ -162,11 +181,12 @@ export function calculateZakat(input = {}) {
   const silverPrice = toNumber(input.silverPrice);
   const warnings = [];
   if (amountsInUse(input).some(isInvalidAmount)) warnings.push("invalid_amount");
+  if ([input.cash, input.shares, input.crypto, input.super, input.debts].some(needsShare)) warnings.push("needs_share");
   const lines = [];
 
   // Cash and bank
   const cashCents = itemsTotal(input.cash);
-  lines.push({ key: "cash", label: "Cash and bank", sign: "+", cents: cashCents, entered: hasAny(input.cash) });
+  lines.push({ key: "cash", label: "Cash and bank", sign: "+", cents: needsShare(input.cash) ? null : cashCents, entered: hasAny(input.cash) });
 
   // Gold and silver
   const gold = metalValue(input.gold, "gold", goldPrice);
@@ -309,6 +329,7 @@ export function sanitiseInput(raw = {}) {
   const group = (g) => ({
     items: (Array.isArray(g?.items) ? g.items : []).slice(0, 50).map((it) => ({
       key: text(it?.key, 60), label: text(it?.label), sub: text(it?.sub), amount: num(it?.amount), included: it?.included !== false,
+      ...(it?.share === undefined ? {} : { share: num(it.share) }),
     })),
     extra: num(g?.extra),
   });

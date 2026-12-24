@@ -75,14 +75,19 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
 
   await t('prefill names loans without a repayment and explains cash lines', async () => {
     const out = buildPrefill({
-      cash: [{ id: 1, label: 'Joint', balance: 1250, owner: 'shared', include_in_net_worth: false }],
+      cash: [{ id: 1, label: 'Joint', balance: 1250, owner: 'shared', include_in_net_worth: false }, { id: 2, label: 'Theirs', balance: 40000, owner: 'partner' }],
       debts: [{ id: 2, label: 'Personal loan', kind: 'other', balance: 9000, min_payment: 0 },
-        { id: 4, label: 'HECS-HELP', kind: 'other', balance: 30000 }, { id: 5, label: 'Visa card', kind: 'other', balance: 700, owner: 'partner' }, { id: 3, label: 'Car loan', kind: 'car', balance: 15000, min_payment: 400 }],
+        { id: 4, label: 'HECS-HELP', kind: 'other', balance: 30000 }, { id: 5, label: 'Visa card', kind: 'other', balance: 700, owner: 'shared' }, { id: 6, label: 'Their card', kind: 'credit_card', balance: 90, owner: 'partner' }, { id: 3, label: 'Car loan', kind: 'car', balance: 15000, min_payment: 400 }],
     });
     assert.deepStrictEqual(out.noRepayment, ['Personal loan']);
     assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Visa card', 700], ['Car loan', 4800]]);
-    assert.strictEqual(out.debts[0].sub, 'Balance due now · Your partner’s account, counted in full');
-    assert.strictEqual(out.cash[0].sub, 'Added by you · Shared account, counted in full · Not in your net worth');
+    assert.strictEqual(out.debts[0].sub, 'Balance due now · Shared account');
+    assert.strictEqual(out.debts[0].share, null);
+    assert.ok(!('share' in out.debts[1]));
+    assert.strictEqual(out.cash.length, 1);
+    assert.strictEqual(out.cash[0].share, null); // the member says how much is theirs
+    assert.deepStrictEqual(out.partner, ['Theirs', 'Their card']);
+    assert.strictEqual(out.cash[0].sub, 'Added by you · Shared account · Not in your net worth, still counted');
   });
 
   await t('saving refuses a result with something missing and asks before replacing', async () => {
@@ -100,7 +105,8 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     try {
       assert.strictEqual((await post({ input }, null)).code, 401);
       for (const bad of [{ zakatDate: '2999-01-01' }, { zakatDate: '1999-01-01' }, { cash: { extra: '-500' } },
-        { gold: { by: 'weight', grams: 10 } }, { shares: { extra: 100, proxy: 'known' } }]) {
+        { gold: { by: 'weight', grams: 10 } }, { shares: { extra: 100, proxy: 'known' } },
+        { cash: { items: [{ amount: 90000, share: 'half' }] } }]) {
         assert.strictEqual((await post({ input: { ...input, ...bad } })).code, 400, JSON.stringify(bad));
       }
       assert.strictEqual(calls.length, 0);
