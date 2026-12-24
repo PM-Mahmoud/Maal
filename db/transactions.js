@@ -30,22 +30,28 @@ async function getTxnsSince(userId, days = 400, limit = 1000) {
   return result.rows;
 }
 
+// Money in and out over a window, for the score, cash runway, daily email and
+// HelloMaal AI. Accounts left out of spending don't count, as on Spending.
 async function getCashFlowTransactions(userId, days = 30) {
+  const { spendingExclusionSql } = require('../lib/account-settings');
   const result = await pool.query(
-    `SELECT t.id, t.post_date, t.amount, t.status, t.description, pd.account_reference,
-            t.post_date >= CURRENT_DATE - ($2::int - 1) AS in_window
+    `SELECT t.id, t.post_date, t.amount, t.status, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
+            (t.post_date >= CURRENT_DATE - ($2::int - 1)
+             ${spendingExclusionSql(ACCOUNT_REF_SQL)}) AS counted
        FROM transactions t
        LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
+       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
       WHERE t.user_id = $1
         AND t.post_date BETWEEN CURRENT_DATE - ($2::int + 2) AND CURRENT_DATE
       ORDER BY t.post_date ASC, t.id ASC`,
     [userId, days]
   );
   // Detect transfers from the original bank movements, before a split changes
-  // the amounts that must match across the two accounts. Three leading days
-  // allow a counterpart just outside the window to identify a transfer.
+  // the amounts that must match across the two accounts. Three leading days and
+  // the accounts left out of spending are read too, so a counterpart there
+  // still identifies a transfer; counted then drops those rows.
   const relationships = indexRelationships(detectTransactionRelationships(result.rows));
-  const rows = result.rows.filter((row) => row.in_window).map(({ in_window, ...row }) => ({
+  const rows = result.rows.filter((row) => row.counted).map(({ counted, ...row }) => ({
     ...row,
     relationship_type: relationships.get(String(row.id))?.type,
   }));
