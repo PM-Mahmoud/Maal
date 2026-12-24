@@ -93,22 +93,23 @@ async function mirrorBalances(client, userId, likePrefix, accounts) {
 function createStore(providerId) {
   const likePrefix = `${providerId}:%`;
 
-  // Holds the connection row until this write commits. Disconnecting deletes
-  // that row first and the data second, so an import still running when a member
-  // disconnects either finishes before the clean-up or stops here.
-  async function requireConnection(client, userId) {
+  // Holds the connection the import read with until this write commits.
+  // Disconnecting deletes that row first and the data second, so an import still
+  // running then either finishes before the clean-up or stops here. The id
+  // matters: connecting again makes a new row, which an old import must not use.
+  async function requireConnection(client, userId, connectionId) {
     const { rowCount } = await client.query(
-      'SELECT 1 FROM provider_connections WHERE user_id = $1 AND provider = $2 FOR SHARE',
-      [userId, providerId]
+      'SELECT 1 FROM provider_connections WHERE id = $3 AND user_id = $1 AND provider = $2 FOR SHARE',
+      [userId, providerId, connectionId ?? null]
     );
     if (!rowCount) throw new Error(`No ${providerId} provider connection`);
   }
 
-  async function replaceAccounts(userId, accounts) {
+  async function replaceAccounts(userId, accounts, { connectionId } = {}) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await requireConnection(client, userId);
+      await requireConnection(client, userId, connectionId);
       await client.query(
         `DELETE FROM linked_accounts WHERE user_id = $1 AND account_reference LIKE $2`,
         [userId, likePrefix]
@@ -139,7 +140,7 @@ function createStore(providerId) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await requireConnection(client, userId);
+      await requireConnection(client, userId, options.connectionId);
       await client.query(
         `DELETE FROM transactions
           WHERE user_id = $1 AND status = 'pending' AND basiq_id LIKE $2`,
@@ -187,8 +188,14 @@ function createStore(providerId) {
 
   async function getLastImport(userId) {
     const { rows } = await pool.query(
-      `SELECT status, summary, completed_at FROM import_runs
-        WHERE user_id = $1 AND provider = $2 ORDER BY created_at DESC LIMIT 1`,
+      // A server that stops during the last attempt leaves the run marked as
+      // running for good. Its job says whether anything is still coming.
+      `SELECT CASE WHEN run.status IN ('queued','running','retrying') AND job.status IS DISTINCT FROM 'queued'
+                    AND job.status IS DISTINCT FROM 'running' THEN 'dead' ELSE run.status END AS status,
+              run.summary, run.completed_at
+         FROM import_runs run
+         LEFT JOIN background_jobs job ON job.id = run.background_job_id AND job.user_id = run.user_id
+        WHERE run.user_id = $1 AND run.provider = $2 ORDER BY run.created_at DESC, run.id DESC LIMIT 1`,
       [userId, providerId]
     );
     return rows[0] || null;

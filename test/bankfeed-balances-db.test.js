@@ -15,7 +15,18 @@ async function main() {
     throw new Error('Refusing to run: DATABASE_URL must target a local database ending in _test');
   }
   const pool = require('../db/pool');
-  const store = require('../db/bankfeed-import').createStore('bankfeed-a');
+  const base = require('../db/bankfeed-import').createStore('bankfeed-a');
+  const connectionOf = new Map();
+  // Writes the way an import does: with the connection it started from.
+  const store = {
+    ...base,
+    replaceAccounts: (userId, accounts, connectionId = connectionOf.get(userId)) => base.replaceAccounts(userId, accounts, { connectionId }),
+    upsertTransactions: (userId, rows, connectionId = connectionOf.get(userId)) => base.upsertTransactions(userId, rows, { connectionId }),
+  };
+  const connect = async (userId) => {
+    const { rows } = await pool.query(`INSERT INTO provider_connections (user_id, provider, access_token_encrypted) VALUES ($1, 'bankfeed-a', 'x') RETURNING id`, [userId]);
+    connectionOf.set(userId, rows[0].id);
+  };
   const jobs = require('../db/background-jobs');
   const health = require('../db/connection-health');
   const { setAccountPreference } = require('../db/account-preferences');
@@ -24,7 +35,7 @@ async function main() {
   const addUser = async (n) => {
     const { rows } = await pool.query(`INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING id`, [`bank-db-${n}@example.test`]);
     users.push(Number(rows[0].id));
-    await pool.query(`INSERT INTO provider_connections (user_id, provider, access_token_encrypted) VALUES ($1, 'bankfeed-a', 'x')`, [rows[0].id]);
+    await connect(Number(rows[0].id));
     return Number(rows[0].id);
   };
   const account = (id, account_type, account_kind, balance, extra = {}) => ({
@@ -110,6 +121,28 @@ async function main() {
     await assert.rejects(() => store.replaceAccounts(me, [everyday]), /provider connection/);
     await assert.rejects(() => store.upsertTransactions(me, [transaction('t3')]), /provider connection/);
     assert.equal((await rowsOf('linked_accounts', me)).length, 0);
+    // Not even after they connect again: that is a new connection, and the old import isn't part of it.
+    const old = connectionOf.get(me);
+    await connect(me);
+    await assert.rejects(() => store.replaceAccounts(me, [everyday], old), /provider connection/);
+    await assert.rejects(() => store.upsertTransactions(me, [transaction('t3')], old), /provider connection/);
+    await store.replaceAccounts(me, [loan]);
+    assert.equal((await rowsOf('debts', me)).length, 1);
+
+    // A new consent isn't folded into an import that has already read the bank.
+    const runs = require('../db/import-runs');
+    const queue2 = (requestKey, startAfterNow) => runs.enqueueImportRun(me, { provider: 'bankfeed-a', requestKey, startAfterNow });
+    const first = (await queue2('one', true)).run;
+    assert.equal((await queue2('two', true)).run.id, first.id, 'one still waiting will read the new data');
+    await pool.query(`UPDATE import_runs SET status = 'running' WHERE id = $1`, [first.id]);
+    assert.equal((await queue2('three', false)).run.id, first.id);
+    const second = (await queue2('four', true)).run;
+    assert.notEqual(second.id, first.id);
+    assert.equal((await store.getLastImport(me)).status, 'queued');
+    // The server stopped during the last attempt: the run is over, not running.
+    await pool.query(`UPDATE import_runs SET status = 'running' WHERE id = $1`, [second.id]);
+    await pool.query(`UPDATE background_jobs SET status = 'dead' WHERE id = $1`, [second.background_job_id]);
+    assert.equal((await store.getLastImport(me)).status, 'dead');
     console.log('✓ bank balances reach net worth, keep the member\'s choices, and go on disconnect');
   } finally {
     await pool.query('DELETE FROM users WHERE id = ANY($1::bigint[])', [users]);

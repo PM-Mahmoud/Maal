@@ -5,6 +5,9 @@ async function enqueueImportRun(userId, {
   requestKey,
   maxAttempts = 3,
   jobType = `${provider}_import`,
+  // True when an import already under way isn't enough, because it may have read
+  // the provider before the change this one is for.
+  startAfterNow = false,
 }) {
   if (!provider) throw new Error('Import run requires provider');
   if (!requestKey) throw new Error('Import run requires requestKey');
@@ -22,10 +25,10 @@ async function enqueueImportRun(userId, {
         WHERE run.user_id=$1 AND run.provider=$2
           AND run.status IN ('queued','running','retrying')
           AND job.status IN ('queued','running')
-        ORDER BY run.created_at LIMIT 1`,
+        ORDER BY (run.status = 'queued') DESC, run.created_at LIMIT 1`,
       [userId, provider]
     );
-    if (active.rows[0]) {
+    if (active.rows[0] && (!startAfterNow || active.rows[0].status === 'queued')) {
       const job = (await client.query('SELECT * FROM background_jobs WHERE id = $1 AND user_id = $2', [active.rows[0].background_job_id, userId])).rows[0];
       await client.query('COMMIT');
       return { run: active.rows[0], job };

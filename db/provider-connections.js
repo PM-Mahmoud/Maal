@@ -106,15 +106,15 @@ async function listProviderUsers(userId) {
  * Saves refreshed tokens on an existing connection. False when it is gone, so
  * an import that was running while the member disconnected cannot bring it back.
  */
-async function updateTokens(userId, provider, tokens) {
+async function updateTokens(userId, provider, tokens, connectionId = null) {
   const expiresAt = tokens.expires_in ? new Date(Date.now() + Number(tokens.expires_in) * 1000) : null;
   const { rowCount } = await pool.query(
     `UPDATE provider_connections
         SET access_token_encrypted = $3,
             refresh_token_encrypted = COALESCE($4, refresh_token_encrypted),
             token_expires_at = $5, updated_at = NOW()
-      WHERE user_id = $1 AND provider = $2`,
-    [userId, provider, encryptToken(tokens.access_token), encryptToken(tokens.refresh_token), expiresAt]
+      WHERE user_id = $1 AND provider = $2 AND ($6::bigint IS NULL OR id = $6)`,
+    [userId, provider, encryptToken(tokens.access_token), encryptToken(tokens.refresh_token), expiresAt, connectionId]
   );
   return rowCount > 0;
 }

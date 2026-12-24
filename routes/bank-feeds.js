@@ -53,6 +53,18 @@ function createRouter(dependencies = {}) {
     return next();
   });
 
+  // A first connection starts clean: an import that was finishing as the member
+  // disconnected can leave the old banks' names behind.
+  async function saveConnection(userId, id, tokens, isNew) {
+    await connectionStore.upsertConnection(userId, id, tokens);
+    if (isNew) {
+      await healthStore.upsertHealth(userId, id, {
+        status: 'unknown', consecutiveFailures: 0, lastError: null, replaceConsent: true,
+        details: { banks: [], ended: [], reminded: {}, revoked_by_user: false, consent_ended: false },
+      });
+    }
+  }
+
   const flagOn = (req, res, next) => (enabled(req.providerId) ? next() : res.status(404).json({ error: 'Not found' }));
 
   function requireSession(kind) {
@@ -121,11 +133,11 @@ function createRouter(dependencies = {}) {
         endUserId: pending.endUserId || undefined,
         knownConsents: pending.knownConsents || [],
       });
-      await connectionStore.upsertConnection(userId, id, tokens);
+      await saveConnection(userId, id, tokens, !await connectionStore.getConnectionMetadata(userId, id));
       await connectionStore.recordEvent?.(userId, id, 'connected', { scopes: tokens.scope || null });
       require('../lib/security-events').record(req, 'bank_connection_added', { userId });
       const { run } = await imports.enqueueImportRun(userId, {
-        provider: id, requestKey: crypto.randomUUID(), jobType: registry.definition(id).jobType,
+        provider: id, requestKey: crypto.randomUUID(), jobType: registry.definition(id).jobType, startAfterNow: true,
       });
       wakeImports();
       await connectionStore.recordEvent?.(userId, id, 'sync_started', { importRunId: run.id });
@@ -144,7 +156,11 @@ function createRouter(dependencies = {}) {
     const userId = req.session.userId;
     try {
       const user = await userStore.findUserById(userId);
-      const open = (id) => !!user && allowlisted(user.email) && enabled(id) && adapterFor(id).isConfigured() && tokenProtection.isConfigured();
+      // The screens promise an end date with a reminder, and that disconnecting
+      // stops the sharing, so a provider needs both before it is offered.
+      const keepsPromises = (adapter) => !!adapter.listBanks && !!adapter.revokeConsent;
+      const open = (id) => !!user && allowlisted(user.email) && enabled(id) && keepsPromises(adapterFor(id))
+        && adapterFor(id).isConfigured() && tokenProtection.isConfigured();
       let connected = null;
       for (const id of providerIds) {
         const connection = await connectionStore.getConnectionMetadata(userId, id);
@@ -167,7 +183,7 @@ function createRouter(dependencies = {}) {
           // reconnect: sharing has ended. importing: an import is on its way.
           // delayed: the last one failed. connected: all well.
           state: health?.status === 'reauthorization_required' && !importing ? 'reconnect'
-            : importing ? 'importing' : health?.status === 'degraded' ? 'delayed' : 'connected',
+            : importing ? 'importing' : health?.status === 'degraded' || last?.status === 'dead' ? 'delayed' : 'connected',
           connected_at: connected.connection.connected_at || null,
           updated_at: health?.last_success_at || null,
           banks: banks.map((bank) => ({ name: bank.name, accounts: Number(bank.accounts), expires_at: expiryOf(bank.name) })),
@@ -283,7 +299,7 @@ function createRouter(dependencies = {}) {
           if (error.code === 'no_active_consent') return res.json({ received: true });
           throw error;
         }
-        await connectionStore.upsertConnection(userId, id, tokens);
+        await saveConnection(userId, id, tokens, true);
         await connectionStore.recordEvent(userId, id, 'connected', { scopes: tokens.scope || null });
       }
       // The message id is the import's idempotency key, so a repeat delivery

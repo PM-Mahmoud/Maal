@@ -15,6 +15,7 @@ function fakeAdapter(extra = {}) {
     isConfigured: () => true,
     getAuthorizationUrl: async ({ state }) => `https://hosted.test/consent?state=${state}`,
     exchangeAuthorizationCode: async () => ({ access_token: 'a', refresh_token: 'r' }),
+    listBanks: async () => [], revokeConsent: async () => 0,
     ...extra,
   };
 }
@@ -140,7 +141,8 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     };
     assert.equal((await overview({ session: {} })).status, 401);
     assert.deepStrictEqual((await overview({ connected: false })).body, { available: true, provider: 'bankfeed-a', connection: null });
-    for (const options of [{ connected: false, flags: [] }, { connected: false, userEmail: 'other@example.test' }, { connected: false, adapter: fakeAdapter({ isConfigured: () => false }) }]) {
+    for (const options of [{ connected: false, flags: [] }, { connected: false, userEmail: 'other@example.test' }, { connected: false, adapter: fakeAdapter({ isConfigured: () => false }) },
+      { connected: false, adapter: fakeAdapter({ revokeConsent: undefined }) }, { connected: false, adapter: fakeAdapter({ listBanks: undefined }) }]) {
       assert.deepStrictEqual((await overview(options)).body, { available: false, provider: null, connection: null });
     }
     const health = {
@@ -161,6 +163,7 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     assert.equal(await state({ health: { status: 'reauthorization_required' } }), 'reconnect');
     assert.equal(await state({ health: { status: 'reauthorization_required' }, lastStatus: 'queued' }), 'importing', 'reconnected, waiting for the import');
     assert.equal(await state({ health: { status: 'degraded' } }), 'delayed');
+    assert.equal(await state({ lastStatus: 'dead' }), 'delayed', 'the server stopped during the last attempt');
     assert.equal(await state({ health: null, lastStatus: 'running' }), 'importing');
   });
 

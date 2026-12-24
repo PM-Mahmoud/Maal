@@ -101,7 +101,7 @@ export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = 
   if (step.id === "manual") title = "Add manually";
   if (step.id === "soon") title = step.institution || (step.what === "bank" ? "Bank accounts" : step.what === "super" ? "Super" : "Investments");
   if (step.id === "connect") title = step.institution ? `Connect ${step.institution}` : "Connect your bank";
-  if (step.id === "result") title = "Connect your bank";
+  if (step.id === "result") title = "Bank connection";
   if (step.id === "form") title = FORM_COPY[step.kind].title;
 
   return (
@@ -194,11 +194,13 @@ function AddStep({ go, canConnectBank }: { go: (s: Step) => void; canConnectBank
             <button type="button" className="ac-option" onClick={() => pick("super")}>
               <span className="ac-lead"><span className="ac-lead-icon"><Sprout aria-hidden /></span></span>
               <span className="ac-option-title">Connect your super</span>
+              {canConnectBank && <span className="ac-soon-badge">Soon</span>}
               <ChevronRight aria-hidden />
             </button>
             <button type="button" className="ac-option" onClick={() => pick("investment")}>
               <span className="ac-lead"><span className="ac-lead-icon"><ChartLine aria-hidden /></span></span>
               <span className="ac-option-title">Connect investment accounts</span>
+              {canConnectBank && <span className="ac-soon-badge">Soon</span>}
               <ChevronRight aria-hidden />
             </button>
             <button type="button" className="ac-option" onClick={() => go({ id: "manual" })}>

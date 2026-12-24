@@ -11,7 +11,7 @@ import {
   accountParam, accountTypeLabel, closedOnLabel, isManual, ownerLabel, splitClosedAccounts,
 } from "../../../../../shared/account-detail.mjs";
 import { ACCOUNTS_CHANGED_EVENT, getClosures, type AccountClosure } from "@/components/maal/accounts/api";
-import { BankConnectionsCard, BankNotices } from "@/components/maal/accounts/BankConnections";
+import { BankConnectionsCard, BankNotice, DuplicateNotices } from "@/components/maal/accounts/BankConnections";
 import { useBankFeeds } from "@/components/maal/accounts/bankFeeds";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
@@ -168,7 +168,7 @@ function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
         <div className="sp-benefits-grid">
           <BenefitItem icon={ChartLine} title="Your net worth, live" text="Assets minus debts, updated as your balances change." />
           <BenefitItem icon={Landmark} title="Grouped by bank" text="See every account by institution or by type." />
-          <BenefitItem icon={ShieldCheck} title="Private and secure" text="HelloMaal never moves your money, and bank connections are read-only." />
+          <BenefitItem icon={ShieldCheck} title="Private and secure" text={canConnectBank ? "HelloMaal never moves your money, and bank connections are read-only." : "HelloMaal never moves your money. Open Banking, when it arrives, will be read-only."} />
         </div>
       </section>
     </div>
@@ -206,9 +206,10 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
   return (
     <>
       <div className="hp-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+        <BankNotice feeds={feeds} />
         <NetWorthCard variant="accounts" view={view} onViewChange={(v: AccountsView) => setAccountsView(v)}
           accounts={accounts} snapshots={snapshots} loading={loading} error={error} onRefresh={onRefresh} />
-        <BankNotices feeds={feeds} accounts={accounts} />
+        <DuplicateNotices feeds={feeds} accounts={accounts} />
       </div>
       <div className="hp-acc-grid">
         <div className="hp-acc-list">

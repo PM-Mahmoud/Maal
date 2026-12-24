@@ -8,7 +8,7 @@ const POINTS: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Eye, title: "What you share", text: "Names, balances and transactions of the accounts you pick." },
   { icon: Lock, title: "Read-only", text: "You approve it with your bank. We never see your bank password and can’t move money." },
   { icon: CalendarClock, title: "For up to 12 months", text: "We remind you before it ends, so you can renew it or let it stop." },
-  { icon: Unplug, title: "Stop at any time", text: "Disconnect in Accounts, and we delete what your bank shared." },
+  { icon: Unplug, title: "Stop at any time", text: "Disconnect in Accounts, and we delete the accounts and transactions your bank shared." },
 ];
 
 /** Add account › Connect your bank: what sharing means, before leaving for the bank. */
@@ -30,11 +30,11 @@ export function ConnectStep({ provider, institution, onManual }: { provider: str
           </li>
         ))}
       </ul>
-      <p className="ac-foot">
-        Next, you’ll go to the secure page of our accredited data recipient. {institution ? `Choose ${institution} there` : "Choose your bank there"}, then log in with your bank to pick the accounts.
+      <p className="ac-next">
+        Next, we’ll take you to a secure page run by the accredited company that collects your bank data for us. Choose {institution || "your bank"} there, then approve sharing with your bank.
       </p>
       <button type="button" className="ac-btn ac-btn--block" disabled={leaving} onClick={() => { setLeaving(true); goToBank(provider); }}>
-        {leaving ? "Opening…" : "Continue"}
+        {leaving ? "Opening…" : "Continue to secure page"}
       </button>
       <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={onManual}>
         {institution ? `Add ${institution} by hand instead` : "Add an account by hand instead"}
@@ -71,7 +71,7 @@ export function ConnectResult({ outcome, onRetry, onManual, onDone }: {
 
   if (outcome !== "connected") {
     const copy = outcome === "cancelled"
-      ? { title: "Your bank isn’t connected", text: "You left before you finished, so nothing was shared." }
+      ? { title: "No new bank was connected", text: "You left before you finished, so nothing new was shared." }
       : outcome === "no_consent"
         ? { title: "Your bank hasn’t confirmed yet", text: "If you approved sharing, your accounts can still arrive in the next few minutes. If you didn’t, you can try again." }
         : { title: "We couldn’t connect your bank", text: "Something went wrong on the way back from your bank. Please try again." };

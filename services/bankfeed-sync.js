@@ -40,7 +40,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
 
       async function refreshConnection() {
         const refreshed = await adapter.refreshTokens(connection);
-        if (!await connectionStore.updateTokens(userId, providerId, refreshed)) {
+        if (!await connectionStore.updateTokens(userId, providerId, refreshed, connection.id)) {
           throw new Error(`No ${providerId} provider connection`);
         }
         connection = {
@@ -94,9 +94,10 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
       const complete = groups.filter((group) => group.transactionsComplete
         && (!adapter.loadsHistoryInStages || stagedWindowStart(group.transactions)));
       const withFence = options.withFence || (async (mutation) => mutation());
-      await withFence(() => store.replaceAccounts(userId, accounts));
+      await withFence(() => store.replaceAccounts(userId, accounts, { connectionId: connection.id }));
       await options.onProgress?.('accounts', { imported: accounts.length });
       await withFence(() => store.upsertTransactions(userId, transactions, {
+        connectionId: connection.id,
         windowStart,
         accountReferences: complete.map((group) => group.account.account_reference),
         ...(adapter.loadsHistoryInStages ? {

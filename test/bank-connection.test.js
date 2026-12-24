@@ -52,6 +52,13 @@ test('savings, offset and term deposit accounts are told apart', () => {
   assert.strictEqual(type('TRANS_AND_SAVINGS_ACCOUNTS', 'Smart Access'), 'transaction');
 });
 
+test('an account id with other characters still makes a reference the app recognises', () => {
+  const { isProviderReference } = require('../lib/account-preferences');
+  assert.strictEqual(mapping.accountReference('acc_1-A'), 'bankfeed-a:acc_1-A');
+  for (const id of ['a.b/c+d==', 'x y']) assert.ok(isProviderReference(mapping.accountReference(id)), id);
+  assert.notStrictEqual(mapping.accountReference('a.b'), mapping.accountReference('a/b'));
+});
+
 test('foreign currency starts outside net worth, and a closed account is left out', () => {
   assert.strictEqual(row('TRAVEL_CARDS', '300', { currency: 'USD' }).include_in_net_worth, false);
   assert.strictEqual(row('TRANS_AND_SAVINGS_ACCOUNTS', '300', { open_status: 'CLOSED' }), null);
@@ -251,4 +258,8 @@ test('an account added by hand is offered as a possible duplicate only for the s
   ], key);
   assert.deepStrictEqual(pairs.map((p) => [p.manual.id, p.connected.map((c) => c.id)]), [['cash:1', ['cash:9']], ['debt:1', ['debt:9']]]);
   assert.deepStrictEqual(possibleDuplicates([account('cash:1', 'manual', 'cash', 'CommBank')], key), []);
+  // A home loan typed on a property, which has no bank of its own.
+  const home = (id, debts) => ({ ...account(id, 'manual', 'property', null, 'ppor'), categories: { debts } });
+  assert.deepStrictEqual(possibleDuplicates([loan, home('property:1', 500000), home('property:2', 0), home('profile:home', 9)], key).map((p) => p.manual.id), ['property:1']);
+  assert.deepStrictEqual(possibleDuplicates([bankAccount, home('property:1', 500000)], key), []);
 });

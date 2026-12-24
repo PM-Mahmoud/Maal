@@ -1,6 +1,7 @@
 import type { HomeAccount } from "./home-accounts.mjs";
 
 export type ConnectionNotice = { kind: "ended" | "ending"; title: string; text: string; action: string };
+export function nameList(names: string[]): string;
 export function sharingDate(iso: string | null | undefined): string;
 export function connectionNotice(
   connection: {

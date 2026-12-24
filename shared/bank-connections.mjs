@@ -8,7 +8,7 @@
 const DAY_MS = 86400000;
 const NOTICE_DAYS = 30;
 
-const nameList = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+export const nameList = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** "5 January 2027", as a day in Sydney. */
 export function sharingDate(iso) {
@@ -53,7 +53,8 @@ export function connectionNotice(connection, now = new Date()) {
 /**
  * Accounts added by hand that may be the same as one the bank now shares, so
  * the balance would count twice. We can't be sure, so the member decides.
- * Matches on kind and bank, and for debts on the kind of debt too.
+ * Matches on kind and bank, and for debts on the kind of debt too. A home loan
+ * typed on a property has no bank, so any connected home loan may be the same.
  *
  * @param {object[]} accounts Home accounts that count in net worth
  * @param {(name: string|null) => string} bankKey one key per bank, however its name is written
@@ -62,6 +63,8 @@ export function connectionNotice(connection, now = new Date()) {
 export function possibleDuplicates(accounts, bankKey) {
   const connected = (accounts || []).filter((a) => a.source === "connected");
   if (!connected.length) return [];
+  const homeLoans = connected.filter((c) => c.kind === "debt" && c.subtype === "mortgage");
+  const onProperty = homeLoans.length ? accounts.filter((a) => a.kind === "property" && /^property:/.test(a.id) && a.categories?.debts > 0) : [];
   return accounts
     .filter((a) => a.source === "manual" && ["cash", "debt", "super"].includes(a.kind) && a.institution)
     .map((manual) => ({
@@ -69,5 +72,6 @@ export function possibleDuplicates(accounts, bankKey) {
       connected: connected.filter((c) => c.kind === manual.kind && c.institution && bankKey(c.institution) === bankKey(manual.institution)
         && (c.kind !== "debt" || c.subtype === manual.subtype)),
     }))
-    .filter((pair) => pair.connected.length);
+    .filter((pair) => pair.connected.length)
+    .concat(onProperty.map((manual) => ({ manual, connected: homeLoans })));
 }

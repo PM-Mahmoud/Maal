@@ -50,6 +50,7 @@ module.exports = function registerBankFeedMocks(app) {
   const live = () => !['off', 'open'].includes(scenario) && !(scenario === 'importing' && Date.now() - since < 6000);
   app.get('/api/v1/cash_accounts', (_req, res, next) => {
     if (!live()) return next();
+    at.updated_at = inDays(scenario === 'reconnect' ? -3 : 0);
     res.json([
       { ...byHand, include_in_net_worth: !hiddenByHand.has('41') },
       { ...at, id: 51, label: 'Smart Access', institution: 'Commonwealth Bank', account_type: 'transaction', balance: 4382, account_reference: 'bankfeed-a:a1' },

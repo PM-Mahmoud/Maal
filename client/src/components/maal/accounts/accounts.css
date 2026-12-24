@@ -262,7 +262,7 @@ html[data-privacy="on"] .ac-group-total.mh-amount { filter: blur(6px); }
 
 /* ---------- Bank connections: connect step, result, notices, connected banks ---------- */
 .ac-connect, .ac-bank-actions { display: flex; flex-direction: column; gap: 10px; }
-.ac-connect .ac-foot { margin: 0 0 6px; }
+.ac-next { margin: 0 0 6px; font-size: 15px; line-height: 22px; color: var(--mh-ink); }
 .ac-points, .ac-banks { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .ac-points { gap: 16px; padding: 4px 0 8px; }
 .ac-points li { display: flex; align-items: flex-start; gap: 14px; }
