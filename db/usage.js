@@ -71,22 +71,34 @@ async function recordMarketBriefDelivery(userId, briefDate) {
 }
 
 // The daily summary email goes out once per member per Sydney day. True for the
-// one caller that may send it; a repeated or overlapping sweep gets false.
+// one caller that may send it; a repeated or overlapping sweep gets false. The
+// row says 0 until the email has gone. One still at 0 after 30 seconds (a send
+// gives up after 10) belongs to a server that died, and can be taken over.
 async function claimDigest(userId, day) {
   const r = await pool.query(
     `INSERT INTO usage_counters (user_id, feature, period, used)
-     VALUES ($1, 'daily_digest', $2, 1)
-     ON CONFLICT (user_id, feature, period) DO NOTHING
+     VALUES ($1, 'daily_digest', $2, 0)
+     ON CONFLICT (user_id, feature, period)
+     DO UPDATE SET updated_at = NOW()
+       WHERE usage_counters.used = 0 AND usage_counters.updated_at < NOW() - INTERVAL '30 seconds'
      RETURNING user_id`,
     [userId, day]
   );
   return r.rows.length === 1;
 }
 
+async function markDigestSent(userId, day) {
+  await pool.query(
+    `UPDATE usage_counters SET used = 1, updated_at = NOW()
+      WHERE user_id = $1 AND feature = 'daily_digest' AND period = $2`,
+    [userId, day]
+  );
+}
+
 // Undo a claim whose email was not sent, so a later sweep that day tries again.
 async function releaseDigest(userId, day) {
   await pool.query(
-    `DELETE FROM usage_counters WHERE user_id = $1 AND feature = 'daily_digest' AND period = $2`,
+    `DELETE FROM usage_counters WHERE user_id = $1 AND feature = 'daily_digest' AND period = $2 AND used = 0`,
     [userId, day]
   );
 }
@@ -100,4 +112,4 @@ async function countActiveRadars(userId) {
   return r.rows[0].n;
 }
 
-module.exports = { getCounts, increment, incrementIfUnder, recordMarketBriefDelivery, claimDigest, releaseDigest, countActiveRadars };
+module.exports = { getCounts, increment, incrementIfUnder, recordMarketBriefDelivery, claimDigest, markDigestSent, releaseDigest, countActiveRadars };

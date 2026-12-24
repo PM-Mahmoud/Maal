@@ -158,27 +158,26 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     assert.ok(m.text.includes('HelloMaal does not provide financial advice.'));
   });
 
-  await t('reminder sweep claims each reminder once and releases it when sending fails', async () => {
+  await t('a zakat reminder is marked as sent only once its email has gone', async () => {
     const records = require('../db/zakat');
     const orig = { ...records };
-    const claimed = new Set(); const released = [];
-    records.dueReminders = async () => [
-      { id: 1, user_id: 10, email: 'a@example.com', name: 'A', next_zakat_date: '2027-11-29' },
-      { id: 1, user_id: 10, email: 'a@example.com', name: 'A', next_zakat_date: '2027-11-29' }, // duplicate row
-      { id: 2, user_id: 11, email: 'b@example.com', name: 'B', next_zakat_date: '2027-11-29' },
-      { id: 3, user_id: 12, email: null, name: 'C', next_zakat_date: '2027-11-29' },
-    ];
-    records.claimReminder = async (u, id) => { const k = `${u}:${id}`; if (claimed.has(k)) return false; claimed.add(k); return true; };
-    records.releaseReminder = async (u, id) => { released.push(`${u}:${id}`); };
-    const sentTo = [];
-    const send = async ({ to }) => { if (to === 'b@example.com') throw new Error('mail down'); sentTo.push(to); };
+    const marked = []; const keys = {};
+    records.dueReminders = async () => ['a', 'b', null, 'd'].map((n, i) => (
+      { id: i + 1, user_id: i + 10, email: n && `${n}@example.com`, name: 'M', next_zakat_date: '2027-11-29' }));
+    records.markReminderSent = async (u, id) => { marked.push(`${u}:${id}`); };
+    const send = async ({ to, idempotencyKey }) => {
+      keys[to] = idempotencyKey;
+      assert.ok(!marked.includes('10:1') || to !== 'a@example.com'); // not marked before the send
+      if (to === 'b@example.com') throw new Error('mail down');
+      if (to === 'd@example.com') throw Object.assign(new Error('used'), { status: 409, providerError: 'invalid_idempotent_request' });
+    };
     const { sendDueReminders } = require('../services/zakat-api');
     const origErr = console.error; console.error = () => {};
     try {
-      const r = await sendDueReminders({ send });
-      assert.deepStrictEqual(r, { sent: 1, failed: 1 });
-      assert.deepStrictEqual(sentTo, ['a@example.com']);
-      assert.deepStrictEqual(released, ['11:2']);
+      assert.deepStrictEqual(await sendDueReminders({ send, shouldStop: () => true }), { sent: 0, failed: 0 });
+      assert.deepStrictEqual(await sendDueReminders({ send }), { sent: 2, failed: 1 });
+      assert.deepStrictEqual(marked, ['10:1', '13:4']); // 'd' had already gone out
+      assert.strictEqual(keys['a@example.com'], 'zakat-reminder-1-2027-11-29'); // the same on any day
     } finally { console.error = origErr; Object.assign(records, orig); }
   });
 

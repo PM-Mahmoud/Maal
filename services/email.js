@@ -251,4 +251,8 @@ async function sendTeamNotification({ kind, message, from, page, replyTo }) {
   return sendEmail({ to: inbox, subject: `[HelloMaal ${kind}] from ${from}`, html, text, replyTo });
 }
 
-module.exports = { sendEmail, sendWaitlistConfirmation, sendWaitlistInvite, sendScoreReport, portfolioDigestEmail, sendPortfolioDigest, sendResearchComplete, sendGeneratedFile, sendTeamNotification };
+// The provider has already accepted this key: the email went out, but the answer
+// never reached us, and its wording or figures have changed since.
+const alreadyDelivered = (e) => e.status === 409 && e.providerError === 'invalid_idempotent_request';
+
+module.exports = { sendEmail, alreadyDelivered, sendWaitlistConfirmation, sendWaitlistInvite, sendScoreReport, portfolioDigestEmail, sendPortfolioDigest, sendResearchComplete, sendGeneratedFile, sendTeamNotification };
