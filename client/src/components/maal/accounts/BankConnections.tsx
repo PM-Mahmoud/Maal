@@ -26,7 +26,7 @@ export function BankNotice({ feeds }: { feeds: BankFeeds | null }) {
       <span className="ac-option-text"><strong>{notice.title}</strong><span>{notice.text}</span></span>
       {feeds?.available && feeds.provider && (
         <span className="ac-notice-actions">
-          <button type="button" className="ac-btn" onClick={() => goToBank(feeds.provider as string)}>{notice.action}</button>
+          <button type="button" className="ac-btn" onClick={() => goToBank(feeds.provider as string, notice.bank)}>{notice.action}</button>
         </span>
       )}
     </section>

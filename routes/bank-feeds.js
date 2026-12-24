@@ -97,6 +97,8 @@ function createRouter(dependencies = {}) {
         email: req.bankfeedUser.email, name: req.bankfeedUser.name || undefined, state,
         // A member adding a second bank keeps the same provider user.
         endUserId: await connectionStore.getProviderUserId(req.session.userId, id) || undefined,
+        // The bank whose permission to extend. Only compared with the banks this member shares.
+        renewBank: typeof req.query.renew === 'string' ? req.query.renew.slice(0, 200) : undefined,
         isLinkedToAnotherMember: (endUserId) => connectionStore.isLinkedToAnotherUser(req.session.userId, id, endUserId),
       };
       const started = req.adapter.startConsent

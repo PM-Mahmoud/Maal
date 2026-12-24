@@ -43,7 +43,7 @@ export function connectionNotice(connection, now = new Date()) {
     .sort((a, b) => (a.expires_at < b.expires_at ? -1 : 1));
   if (soon.length) {
     return {
-      kind: "ending", title: `Sharing with ${soon[0].name} ends on ${sharingDate(soon[0].expires_at)}`, action: "Renew",
+      kind: "ending", title: `Sharing with ${soon[0].name} ends on ${sharingDate(soon[0].expires_at)}`, action: "Renew", bank: soon[0].name,
       text: "Renew it to keep your balances and transactions up to date.",
     };
   }
