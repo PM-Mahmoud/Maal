@@ -5,7 +5,7 @@ import { Check, Clock, Lock, LogOut, X } from "lucide-react";
 import { useLogout } from "@/components/maal/app/Logout";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { aud, isJoinOfferSnoozed, joinOfferDue, snoozeJoinOffer, useOffer, type Offer } from "./offer";
-import { dayCount, useEndedLabel, useMembership } from "./useMembership";
+import { dayCount, useEndedLabel, useMembership, usePaywallLock } from "./useMembership";
 import "./membership.css";
 
 // In-app membership prompts (Figma page 34, 501:370):
@@ -13,8 +13,8 @@ import "./membership.css";
 // - JoinPopup (Join pop-up 505:3790): Home, during the trial, at most every
 //   few days from day 3 ("Maybe later" snoozes it; so does finishing /welcome).
 // - MembershipGate (Paywall 505:4288, closed 505:4786): every app page once the
-//   trial has ended unpaid. The page blurs and can't be used; a locked bar
-//   keeps Join, Membership and Log out in reach so nobody is ever stuck.
+//   trial has ended unpaid. The page itself is never drawn and loads no
+//   data; blurred blank cards stand in for it. A locked bar keeps Join, Membership and Log out in reach so nobody is ever stuck.
 //   Settings stays open (manage or delete the account, see Membership).
 
 const JOIN_URL = "/subscribe?from=dashboard";
@@ -99,15 +99,11 @@ export function JoinPopup() {
 
 /* ── Paywall ──────────────────────────────────────────────────────── */
 export function MembershipGate({ children }: { children: ReactNode }) {
-  const usage = useMembership();
   const offer = useOffer();
-  const { pathname } = useLocation();
   const [cardOpen, setCardOpen] = useState(true);
   const { logout, pending: loggingOut } = useLogout();
 
-  // Settings stays usable after the trial: Membership, delete account, support.
-  const exempt = pathname.startsWith("/app/settings");
-  const locked = !!usage?.paywalled && !exempt;
+  const locked = usePaywallLock();
   const endedLabel = useEndedLabel(locked);
   if (!locked) return <>{children}</>;
 
@@ -128,8 +124,10 @@ export function MembershipGate({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      <div className="mg-blur" aria-hidden="true" inert>
-        {children}
+      <div className="mg-blur mh-gutter-x" aria-hidden="true">
+        {["lg", "sm", "sm", "lg"].map((size, i) => (
+          <div key={i} className={`mh-card mg-stand-in mg-stand-in--${size}`}><i /><i /><i /></div>
+        ))}
       </div>
 
       <DialogPrimitive.Root open={cardOpen} onOpenChange={setCardOpen}>

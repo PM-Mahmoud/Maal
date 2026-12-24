@@ -115,11 +115,55 @@ async function checkPage({ template, viewport }, origin) {
   return { template, width: viewport.width, failures: [...failures] };
 }
 
+// Once a trial has ended unpaid, a page is locked from its first paint: even
+// when the membership answer is slow, it never shows or asks for its data.
+async function checkPaywall(origin) {
+  const page = await browser.newPage({ viewport: viewports[0] });
+  const failures = [];
+  try {
+    await page.route('**/*', (route) => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+    await page.route('**/api/v1/usage', async (route) => {
+      await setTimeout(1_000);
+      await route.continue();
+    });
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/api\/v1\/(transactions|budgets)/.test(pathname)) failures.push(`asked for ${pathname}`);
+    });
+    await page.addInitScript(() => {
+      const look = () => {
+        const main = document.querySelector('main');
+        if (main && !main.querySelector('.mg-locked')) window.__shownUnlocked = true;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.goto(`${origin}/app/spending?state=ended`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    await page.locator('.mg-locked').waitFor({ timeout: 30_000 });
+    await page.waitForLoadState('networkidle', { timeout: 30_000 });
+    if (await page.evaluate(() => window.__shownUnlocked)) failures.push('the page showed before it was locked');
+    // Leaving for Settings must not open the locked page while Settings loads
+    // (it would ask for its data, which the request check above reports).
+    await page.keyboard.press('Escape');
+    await page.locator('a[aria-label="Refer friends"]').click();
+    await page.locator('.mg-locked').waitFor({ state: 'detached', timeout: 30_000 });
+    await page.waitForLoadState('networkidle', { timeout: 30_000 });
+    if (!page.url().includes('/settings/refer')) failures.push('Settings did not open');
+  } catch (error) {
+    failures.push(error.message);
+  } finally {
+    await page.close();
+  }
+  return failures;
+}
+
 try {
   const origin = await previewOrigin();
   browser = await chromium.launch({ executablePath: process.env.MAAL_CHROMIUM_PATH });
   const checks = manifest.paths.flatMap((template) => viewports.map((viewport) => ({ template, viewport })));
   let failed = 0;
+  const paywallFailures = await checkPaywall(origin);
+  for (const failure of paywallFailures) console.error(`paywall on /app/spending - ${failure}`);
   // Bounded parallelism keeps the runtime short without opening 100+ pages at once.
   for (let i = 0; i < checks.length; i += 2) {
     const results = await Promise.all(checks.slice(i, i + 2).map((check) => checkPage(check, origin)));
@@ -136,7 +180,7 @@ try {
     }
   }
   console.log(`Checked ${manifest.paths.length} routes at ${viewports.length} widths. ${failed} of ${checks.length} checks failed.`);
-  if (failed) process.exitCode = 1;
+  if (failed || paywallFailures.length) process.exitCode = 1;
 } finally {
   try {
     await browser?.close();
