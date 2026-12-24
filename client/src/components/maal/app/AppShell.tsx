@@ -16,7 +16,7 @@ import { AddAccountHost } from "@/components/maal/accounts/AddAccountDialog";
 import { OPEN_FEEDBACK_EVENT, OPEN_SUPPORT_EVENT } from "./SettingsMenu";
 import { ShellPanels } from "./ShellPanels";
 import { MembershipGate } from "@/components/maal/checkout/MembershipPrompts";
-import { usePaywallLock } from "@/components/maal/checkout/useMembership";
+import { useMembership, usePaywallLock } from "@/components/maal/checkout/useMembership";
 export { BetaBadge } from "./BetaBadge";
 export { OPEN_SUPPORT_EVENT, OPEN_FEEDBACK_EVENT };
 export { SUPPORT_EMAIL } from "./ShellPanels";
@@ -32,6 +32,8 @@ export { SUPPORT_EMAIL } from "./ShellPanels";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const locked = usePaywallLock();
+  // Locked in Settings too: MembershipGate answers requests for it with the offer.
+  const aiLocked = !!useMembership()?.paywalled;
   // Full-screen pages without the shell (Personalise your answers, Figma 380:6494).
   // Locked, they get the shell and its paywall like any other page.
   const bare = !locked && location.pathname === "/app/advisor/personalise";
@@ -61,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Paywall once the trial ends unpaid (Figma 505:4288); Settings stays open. */}
           <MembershipGate><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></MembershipGate>
         </main>
-        <AiHost />
+        {!aiLocked && <AiHost />}
         <footer className="mh-app-footer mh-gutter-x border-t border-[var(--mh-line)] py-4">
           <Disclaimer variant="inline"><FooterNoteSlot /></Disclaimer>
           {/* HEL-320: attribution the Logo.dev free plan asks for (logos are served via /api/v1/logos). */}
