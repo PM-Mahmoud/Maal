@@ -76,10 +76,12 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         }
         // Read with the accounts, so what we say is shared matches what was read.
         banks = await adapter.listBanks?.(connection);
+        plans = adapter.getPaymentPlans ? mapping.mapPaymentPlans(await adapter.getPaymentPlans(connection)) : null;
         return groups.filter((group) => group.account);
       }
 
       let banks;
+      let plans;
       let groups;
       try {
         groups = await load();
@@ -105,6 +107,13 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         } : {}),
       }));
       await options.onProgress?.('transactions', { imported: transactions.length });
+      if (plans) {
+        const shared = new Set(accounts.map((account) => account.account_reference));
+        const own = (rows) => rows && rows.filter((row) => shared.has(row.account_reference));
+        await withFence(() => store.replacePaymentPlans(userId, {
+          scheduled: own(plans.scheduled), direct_debit: own(plans.direct_debit),
+        }, { connectionId: connection.id }));
+      }
       return { accounts: accounts.length, transactions: transactions.length, ...(banks ? { banks } : {}) };
     } finally {
       activeUsers.delete(key);

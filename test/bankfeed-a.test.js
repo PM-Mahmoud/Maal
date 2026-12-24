@@ -249,11 +249,27 @@ function stub(routes) {
     const parse = (body) => a.parseWebhook(Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)));
     const body = (event, extra = {}) => ({ message_id: 'm1', data: { event, end_user_id: 'eu_1', ...extra } });
     assert.deepStrictEqual(parse(body('banking.transactions.sync.completed')), { id: 'm1', endUserId: 'eu_1', action: 'sync' });
+    for (const kind of ['directdebits', 'scheduledpayments']) assert.equal(parse(body(`banking.${kind}.sync.completed`)).action, 'sync');
     assert.equal(parse(body('consent.revoked')).action, 'consent_ended');
     assert.equal(parse(body('energy.accounts.sync.completed')).action, 'ignore');
     for (const bad of ['nope', 'null', '[]', {}, { message_id: 5 }, body('consent.revoked', { end_user_id: {} }), { ...body('consent.revoked'), message_id: 'x'.repeat(201) }]) {
       assert.equal(parse(bad), null);
     }
+  });
+
+  await test('payment plans: not shared reads as none, a failure as unknown', async () => {
+    const calls = stub({
+      'GET /v1/banking/payments/scheduled': () => json({ scheduled_payments: [{ scheduled_payment_id: 's' }], links: {} }),
+      'GET /v1/banking/accounts/direct-debits': () => json({ name: 'forbidden' }, 403),
+    });
+    assert.deepStrictEqual(await load().getPaymentPlans(connection), { scheduled: [{ scheduled_payment_id: 's' }], direct_debit: [] });
+    assert.ok(calls.every((c) => c.url.searchParams.get('end_user_id') === 'eu_1'));
+    stub({ 'GET /v1/banking/payments/scheduled': () => json({}, 500), 'GET /v1/banking/accounts/direct-debits': () => json({ direct_debits: [] }) });
+    const { error } = console;
+    console.error = () => {};
+    try {
+      assert.deepStrictEqual(await load().getPaymentPlans(connection), { scheduled: null, direct_debit: [] });
+    } finally { console.error = error; }
   });
 
   await test('a list with endless pages throws instead of being cut off', async () => {

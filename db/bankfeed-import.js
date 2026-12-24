@@ -186,6 +186,37 @@ function createStore(providerId) {
     }
   }
 
+  /**
+   * Replaces what the bank says is set up to leave the member's accounts, by
+   * kind: { scheduled, direct_debit }. A kind that is null couldn't be read, so
+   * its saved rows stay.
+   */
+  async function replacePaymentPlans(userId, plans, { connectionId } = {}) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await requireConnection(client, userId, connectionId);
+      for (const [kind, rows] of Object.entries(plans)) {
+        if (!rows) continue;
+        await client.query('DELETE FROM bank_payment_plans WHERE user_id = $1 AND provider = $2 AND kind = $3', [userId, providerId, kind]);
+        await client.query(
+          `INSERT INTO bank_payment_plans
+             (user_id, provider, kind, account_reference, name, amount, currency, next_date, last_date, final_date, frequency, skip_next)
+           SELECT $1, $2, $3, account_reference, name, amount, currency, next_date, last_date, final_date, frequency, skip_next
+             FROM jsonb_to_recordset($4::jsonb) AS plan(account_reference text, name text, amount numeric, currency text,
+               next_date date, last_date date, final_date date, frequency text, skip_next boolean)`,
+          [userId, providerId, kind, JSON.stringify(rows)]
+        );
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async function getLastImport(userId) {
     const { rows } = await pool.query(
       // A server that stops during the last attempt leaves the run marked as
@@ -214,7 +245,7 @@ function createStore(providerId) {
 
   /**
    * Removes the connection and everything it brought in: accounts, balances,
-   * their daily history, transactions (with their categories, notes and splits)
+   * their daily history, scheduled payments and direct debits, transactions (with their categories, notes and splits)
    * and saved choices. All or nothing, so a member can try again if it fails.
    * The connection goes first, which stops a running import (requireConnection).
    * Daily net worth totals stay: they belong to the member, not to one bank.
@@ -225,7 +256,7 @@ function createStore(providerId) {
       await client.query('BEGIN');
       await client.query('DELETE FROM provider_connections WHERE user_id = $1 AND provider = $2', [userId, providerId]);
       await client.query('DELETE FROM transactions WHERE user_id = $1 AND basiq_id LIKE $2', [userId, likePrefix]);
-      for (const table of ['linked_accounts', ...PROVIDER_MIRROR_TABLES, 'account_reconciliations']) {
+      for (const table of ['linked_accounts', ...PROVIDER_MIRROR_TABLES, 'account_reconciliations', 'bank_payment_plans']) {
         await client.query(`DELETE FROM ${table} WHERE user_id = $1 AND account_reference LIKE $2`, [userId, likePrefix]);
       }
       for (const table of ['account_preferences', 'account_closures', 'account_spending_exclusions', 'account_net_worth_snapshots']) {
@@ -240,7 +271,7 @@ function createStore(providerId) {
     }
   }
 
-  return { replaceAccounts, upsertTransactions, getLastImport, listBanks, removeConnection };
+  return { replaceAccounts, upsertTransactions, replacePaymentPlans, getLastImport, listBanks, removeConnection };
 }
 
 module.exports = { createStore };

@@ -80,6 +80,16 @@ async function main() {
     assert.equal((await rowsOf('super_accounts', me)).length + (await rowsOf('investments', me)).length, 0);
     assert.equal(Number((await rowsOf('cash_accounts', other))[0].balance), 77);
 
+    // Payments set up at the bank: each import replaces a list, and one that couldn't be read stays.
+    const { listPaymentPlans } = require('../db/bank-payment-plans');
+    const plan = (name, extra = {}) => ({ account_reference: everyday.account_reference, name, amount: 12.34, currency: 'AUD', next_date: '2027-01-05', last_date: null, final_date: null, frequency: 'monthly', skip_next: false, ...extra });
+    const savePlans = (userId, plans, connectionId = connectionOf.get(userId)) => base.replacePaymentPlans(userId, plans, { connectionId });
+    await savePlans(me, { scheduled: [plan('Old rent')], direct_debit: [plan('AGL', { amount: null, next_date: null })] });
+    await savePlans(me, { scheduled: [plan('Rent')], direct_debit: null });
+    await savePlans(other, { scheduled: [plan('Theirs', { account_reference: 'bankfeed-a:theirs' })], direct_debit: [] });
+    assert.deepEqual((await listPaymentPlans(me)).map((row) => [row.kind, row.name, row.amount, row.next_date, row.account_label]).sort(),
+      [['direct_debit', 'AGL', null, null, 'Bills'], ['scheduled', 'Rent', '12.34', '2027-01-05', 'Bills']]);
+
     // Another member's reference is refused, and nothing is half saved.
     await assert.rejects(() => store.replaceAccounts(me, [everyday, account('theirs', 'cash', 'savings', 1)]), /another member/);
     assert.equal(Number((await rowsOf('cash_accounts', other))[0].balance), 77);
@@ -110,14 +120,16 @@ async function main() {
     await store.removeConnection(me);
     assert.deepEqual((await rowsOf('cash_accounts', me)).map((row) => row.label), ['Typed in']);
     assert.deepEqual((await rowsOf('transactions', me)).map((row) => row.description), ['Typed in']);
-    for (const table of ['debts', 'linked_accounts', 'account_preferences', 'provider_connections']) {
+    for (const table of ['bank_payment_plans', 'debts', 'linked_accounts', 'account_preferences', 'provider_connections']) {
       assert.equal((await rowsOf(table, me)).length, 0, table);
     }
     const history = await pool.query('SELECT account_key FROM account_net_worth_snapshots WHERE user_id = $1', [me]);
     assert.deepEqual(history.rows.map((row) => row.account_key), ['cash:1']);
     assert.equal((await rowsOf('transactions', other)).length, 1);
     assert.equal((await rowsOf('cash_accounts', other)).length, 1);
+    assert.equal((await rowsOf('bank_payment_plans', other)).length, 1);
     // An import that was still running cannot bring anything back.
+    await assert.rejects(() => savePlans(me, { scheduled: [plan('Rent')], direct_debit: [] }), /provider connection/);
     await assert.rejects(() => store.replaceAccounts(me, [everyday]), /provider connection/);
     await assert.rejects(() => store.upsertTransactions(me, [transaction('t3')]), /provider connection/);
     assert.equal((await rowsOf('linked_accounts', me)).length, 0);

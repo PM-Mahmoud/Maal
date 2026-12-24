@@ -50,6 +50,7 @@ this file is the short view agents read before they start.
 - HEL-373: forecast events dated 2026 keep working after 1 January 2027. PR awaiting Mahmoud, best merged before New Year
 - Four faults from the 24 Dec signed-in check of the live site: HelloMaal AI mentioning a tool error, "$0" on Accounts while loading, the score notice, and "On track" on goals with nothing saved. PR awaiting Mahmoud
 - HEL-374: the advisor no longer refuses an answer that quotes official pages, reviewed figures or the member's own data. PR awaiting Mahmoud
+- HEL-75: scheduled payments and direct debits from the bank on Spending › Recurring. New table `bank_payment_plans` needs Mahmoud's review; not yet checked against real sandbox rows
 
 ## Blocked
 

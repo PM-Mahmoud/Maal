@@ -1,0 +1,113 @@
+'use strict';
+// Scheduled payments and direct debits from the bank: raw rows to stored rows,
+// stored rows to what the Recurring page shows, and what one import does with them.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { mapPaymentPlans } = require('../lib/bankfeed-a-mapping');
+const { presentPlans } = require('../lib/bankfeed-payment-plans');
+const { createBankfeedSync } = require('../services/bankfeed-sync');
+
+const scheduled = (extra = {}) => ({
+  scheduled_payment_id: 's1', nickname: 'Rent', status: 'ACTIVE', from: { account_id: 'a1' },
+  payment_set: [{ to: { to_u_type: 'domestic' }, amount: '1950.005' }],
+  recurrence: {
+    next_payment_date: '2027-01-05', recurrence_u_type: 'intervalSchedule',
+    interval_schedule: { intervals: [{ interval: 'P1M', day_in_interval: 'P5D' }], final_payment_date: '2027-06-05' },
+  },
+  ...extra,
+});
+const mapOne = (row) => mapPaymentPlans({ scheduled: [row], direct_debit: [] }).scheduled[0];
+
+test('a repeating payment keeps its amount, dates and how often', () => {
+  assert.deepEqual(mapOne(scheduled()), {
+    kind: 'scheduled', account_reference: 'bankfeed-a:a1', name: 'Rent', amount: 1950.01, currency: 'AUD',
+    next_date: '2027-01-05', last_date: null, final_date: '2027-06-05', frequency: 'monthly', skip_next: false,
+  });
+});
+
+test('how often: every interval the standard allows, or "other"', () => {
+  const every = (...list) => mapOne(scheduled({ recurrence: { interval_schedule: { intervals: list.map((interval) => ({ interval })) } } })).frequency;
+  assert.deepEqual(['P1W', 'P7D', 'P14D', 'P2W', 'P1M', 'P3M', 'P6M', 'P1Y', 'P12M', 'P5D'].map((i) => every(i)),
+    ['weekly', 'weekly', 'fortnightly', 'fortnightly', 'monthly', 'quarterly', 'half_yearly', 'yearly', 'yearly', 'other']);
+  assert.equal(every('P1M', 'P1M'), 'other', 'twice a month is not "monthly"');
+  const once = mapOne(scheduled({ recurrence: { once_off: { payment_date: '2027-02-01' } } }));
+  assert.deepEqual([once.frequency, once.next_date], ['once', '2027-02-01']);
+  assert.equal(mapOne(scheduled({ recurrence: { last_week_day: { interval: 'P1M', last_week_day: 'FRI' } } })).frequency, 'monthly');
+});
+
+test('an amount is shown only when it is known', () => {
+  const amount = (parts) => mapOne(scheduled({ payment_set: parts })).amount;
+  assert.equal(amount([{ amount: '0.10' }, { amount: '0.20' }]), 0.3);
+  assert.equal(amount([{ is_amount_calculated: true, amount: '10' }]), null);
+  assert.equal(amount([{ amount: '10' }, {}]), null);
+  assert.equal(amount([{ amount: '10', currency: 'USD' }, { amount: '10' }]), null);
+  assert.equal(amount(undefined), null);
+});
+
+test('a stopped payment is dropped and a skipped one is marked', () => {
+  assert.equal(mapOne(scheduled({ status: 'INACTIVE' })), undefined);
+  assert.equal(mapOne(scheduled({ from: {} })), undefined);
+  assert.equal(mapOne(scheduled({ status: 'SKIP' })).skip_next, true);
+});
+
+test('names never carry account, card or biller numbers', () => {
+  const nameOf = (to) => mapOne(scheduled({ nickname: '', payment_set: [{ to }] })).name;
+  assert.equal(nameOf({ domestic: { account: { account_name: 'J Citizen', bsb: '062000', account_number: '12345678' } } }), 'J Citizen');
+  assert.equal(nameOf({ biller: { biller_name: 'City Council', crn: '998877665544' } }), 'City Council');
+  assert.equal(nameOf({ domestic: { card: { card_number: 'xxxx1234' } } }), 'Scheduled payment');
+  assert.equal(mapOne(scheduled({ nickname: 'Transfer 062-000 1234 5678' })).name, 'Transfer');
+});
+
+test('direct debits: company, last amount and the Sydney day it was taken', () => {
+  const { direct_debit: rows, scheduled: none } = mapPaymentPlans({ scheduled: null, direct_debit: [
+    { account_id: 'a1', authorised_entity: { description: 'AGL Energy', abn: '1' }, last_debit_amount: '-132.55', last_debit_date_time: '2026-12-11T20:00:00Z' },
+    { account_id: 'a1', authorised_entity: { financial_institution: 'NAB' } },
+    { account_id: 'a1', authorised_entity: {} },
+  ] });
+  assert.deepEqual(rows.map((r) => [r.name, r.amount, r.last_date]), [['AGL Energy', 132.55, '2026-12-12'], ['NAB', null, null]]);
+  assert.equal(none, null, 'a list that could not be read is not an empty one');
+});
+
+test('the page leaves out finished payments and never shows a past date as the next one', () => {
+  const row = (id, extra) => ({ id, kind: 'scheduled', name: `p${id}`, amount: '10.50', currency: 'AUD', next_date: null, last_date: null, final_date: null, frequency: 'monthly', skip_next: false, ...extra });
+  const out = presentPlans([
+    row(1, { next_date: '2027-02-01' }),
+    row(2, { next_date: '2026-12-25' }),
+    row(3, { next_date: '2026-12-24' }),
+    row(4, { next_date: '2026-12-24', frequency: 'once' }),
+    row(5, { final_date: '2026-12-01' }),
+    row(6, { next_date: '2026-12-25', frequency: 'once', amount: null }),
+    row(7, { kind: 'direct_debit', last_date: '2026-11-01' }),
+    row(8, { kind: 'direct_debit', last_date: '2026-12-01' }),
+    row(9, { kind: 'direct_debit' }),
+  ], '2026-12-25');
+  assert.deepEqual(out.scheduled.map((r) => [r.id, r.next_date, r.amount]),
+    [['2', '2026-12-25', 10.5], ['6', '2026-12-25', null], ['1', '2027-02-01', 10.5], ['3', null, 10.5]]);
+  assert.deepEqual(out.direct_debits.map((r) => r.id), ['8', '7', '9']);
+});
+
+test('an import saves them only for accounts still shared, and keeps saved rows when a list fails', async () => {
+  const saved = [];
+  const runImport = (getPaymentPlans) => createBankfeedSync({
+    providerId: 'bankfeed-a',
+    mapping: require('../lib/bankfeed-a-mapping'),
+    connectionStore: { getConnection: async () => ({ id: 4, access_token: 't' }) },
+    adapter: {
+      getAccounts: async () => [{ account_id: 'a1' }],
+      getBalance: async () => ({ current_balance: '1' }),
+      getTransactions: async () => [],
+      ...(getPaymentPlans ? { getPaymentPlans } : {}),
+    },
+    store: {
+      replaceAccounts: async () => {},
+      upsertTransactions: async () => {},
+      replacePaymentPlans: async (...args) => { saved.push(args); },
+    },
+  })(9);
+  await runImport(async () => ({ scheduled: [scheduled(), scheduled({ from: { account_id: 'gone' } })], direct_debit: null }));
+  assert.equal(saved.length, 1);
+  const [userId, plans, options] = saved[0];
+  assert.deepEqual([userId, plans.scheduled.length, plans.direct_debit, options], [9, 1, null, { connectionId: 4 }]);
+  await runImport(null);
+  assert.equal(saved.length, 1, 'a provider without these is left alone');
+});
