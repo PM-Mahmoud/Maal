@@ -130,6 +130,13 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push('From their financial profile (what they chose to share):');
     lines.push(...fpLines);
   }
+  // What they picked in the first welcome step (lib/welcome.js).
+  const focus = require('../lib/welcome').goalFocus(od);
+  if (focus) {
+    lines.push('What they said they want to start with when they joined:');
+    lines.push('- ' + focus);
+    lines.push('When their question is open, such as where to start or what to look at next, begin with what they want to start with. On any other question leave it out. It may have changed, so what they say now wins, and it is never a reason to suggest a product or an investment.');
+  }
   if (od.preferences) {
     lines.push('');
     lines.push('<user_preferences>');

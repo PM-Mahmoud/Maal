@@ -166,7 +166,7 @@ function Welcome() {
           {step === "goals" && (
             <>
               <h1 className="wc-h1">Welcome to HelloMaal{firstName ? `, ${firstName}` : ""}. Where would you like to start?</h1>
-              <p className="wc-sub">Choose what matters most to you right now. You can pick more than one and change it later.</p>
+              <p className="wc-sub">Choose what matters most to you right now. You can pick more than one. HelloMaal AI starts from these when you ask where to begin.</p>
               <div className="wc-goals" role="group" aria-label="Your goals">
                 {GOALS.map((g) => {
                   const on = goals.includes(g.id);
