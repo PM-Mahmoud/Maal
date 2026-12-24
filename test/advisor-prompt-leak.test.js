@@ -75,8 +75,13 @@ const PAGE_LINES = [
   'A rental loss is added back when your repayment income is worked out for a study loan.',
   'You must lodge a tax return if your repayment income is above the minimum threshold.',
 ];
+const { buildKnowledgeSection, knowledgeExcerpts } = require('../lib/rag');
+const web = require('../services/advisor-web-fallback');
+const CHUNKS = [{ article_slug: 'a', source: 'au-library', publisher: 'ATO', url: 'https://www.ato.gov.au/a', article_title: 'Study loans', content: PAGE_LINES.join('\n') }];
+const FOUND = [{ host: 'ato.gov.au', title: 'Study loans', url: 'https://www.ato.gov.au/b', snippet: 'A made-up live search excerpt about study loan thresholds for this income year.' }];
 const KNOWLEDGE = Promise.resolve({
-  section: '\n\n--- KNOWLEDGE BASE ---\n### ATO: Study loans\n' + PAGE_LINES.join('\n') + '\n--- END KNOWLEDGE BASE ---',
+  section: buildKnowledgeSection(CHUNKS) + web.section(FOUND),
+  excerpts: knowledgeExcerpts(CHUNKS) + '\n' + web.excerpts(FOUND),
   sources: [],
 });
 const ASK = [{ role: 'user', content: 'Does my rental loss lower my HECS repayment?' }];
@@ -106,21 +111,34 @@ test('an answer may repeat the member\'s own memory and documents', async () => 
   assert.strictEqual(await richReply(text, {}, [{ filename: 'lease.pdf', extracted_text: text }]), text);
 });
 
-test('still refuses the rules that come with memory, documents and widgets', async () => {
-  let system = '';
-  const extra = { memory: 'Has a dog.', answerStyle: 'Brief.', customInstructions: 'Be kind.' };
-  const docs = [{ filename: 'a.pdf', extracted_text: 'Hello.' }];
-  await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
-    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, docs, extra, { knowledge: KNOWLEDGE }));
-  const line = start => {
-    const found = system.split('\n').find(l => l.startsWith(start));
-    assert.ok(found, start);
-    return found;
+test('an answer may quote a library page and a live search page', async () => {
+  const answer = PAGE_LINES[0] + ' ' + FOUND[0].snippet;
+  assert.strictEqual(await richReply(answer), answer);
+});
+
+test('still refuses every rule that comes with extra context', async () => {
+  const extra = {
+    memory: 'Has a dog.', answerStyle: 'Brief.', customInstructions: 'Be kind.',
+    context: { label: 'Net worth', value: '$1' }, isaacusGrounding: { text: 'Hello.', filename: 'a.pdf', score: 1 },
   };
-  const memoryRule = line('Before you answer, check each memory');
-  for (const other of ['Write every answer in the style above', 'Follow the custom instructions above',
-    'Only use information from the documents above', 'Use the calculator function']) {
-    assert.strictEqual(await richReply(memoryRule + '\n' + line(other), extra, docs), PROMPT_REFUSAL, other);
+  const docs = [{ filename: 'a.pdf', extracted_text: 'Hello.' }];
+  const profile = { onboarding_data: { preferences: 'Plain words.' } };
+  // Replies with the memory rule and one other rule, both copied from the
+  // system message of the same turn (the DATA rule changes every turn).
+  for (const other of ['Honour the style preferences above', 'Write every answer in the style above',
+    'Follow the custom instructions above', 'They started this chat from the card above',
+    'The text above was extracted directly', 'Everything between <<DATA', 'Only use information from the documents above',
+    'The following excerpts are from', 'The HelloMaal AU library had no page', 'Use the calculator function']) {
+    const rich = await withGateway(async (role, messages) => {
+      const lines = messages[0].content.split('\n');
+      const line = start => {
+        const found = lines.find(l => l.startsWith(start));
+        assert.ok(found, start);
+        return found;
+      };
+      return line('Before you answer, check each memory') + '\n' + line(other);
+    }, () => advisor.chatRich({ name: 'Sam' }, profile, null, ASK, docs, extra, { knowledge: KNOWLEDGE }));
+    assert.strictEqual(rich.reply, PROMPT_REFUSAL, other);
   }
 });
 

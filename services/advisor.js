@@ -222,16 +222,15 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   return lines.join('\n') + docsSection;
 }
 
-// The advisor's own instructions, for the final leak check (HEL-374). Leaves
-// out what an answer may quote: official pages, reviewed figures, and the
-// member's data and documents. The 'x' values switch on the rules that are
-// only sent alongside a memory, a document or a style setting.
-function confidentialInstructions(systemExtra) {
-  const x = 'x';
-  const prompt = buildSystemPrompt(null, { onboarding_data: { preferences: x } }, null,
-    [{ filename: x, extracted_text: x }],
-    { memory: x, answerStyle: x, customInstructions: x, isaacusGrounding: { text: x } });
-  return prompt.replace(buildConstantsPrompt(), () => '') + (systemExtra || '');
+// Text in the system message that an answer may repeat (HEL-374): reviewed
+// figures, official pages, and what the member wrote or uploaded. Everything
+// else in it is treated as an instruction by the final leak check.
+function quotableText(profile, docs, extra = {}, knowledge = '') {
+  return [
+    buildConstantsPrompt(), knowledge,
+    profile?.onboarding_data?.preferences, extra.memory, extra.answerStyle, extra.customInstructions,
+    extra.isaacusGrounding?.text, ...(Array.isArray(docs) ? docs : []).map(d => d?.extracted_text),
+  ].filter(Boolean).join('\n');
 }
 
 const { retrieveAndFormat } = require('../lib/rag');
@@ -280,8 +279,9 @@ async function runCalculatorCalls(toolCalls, calculators) {
 }
 
 // Retrieve background knowledge for the latest user message and format it as a
-// prompt section. Returns { section, sources }: sources are the official AU
-// library pages behind it, for the answer's source chips. Never throws: a
+// prompt section. Returns { section, excerpts, sources }: excerpts are the page
+// text inside the section, which an answer may quote; sources are the official
+// AU library pages behind it, for the answer's source chips. Never throws: a
 // failed lookup returns an empty section and the answer goes ahead without it
 // (an abort still propagates).
 const NO_KNOWLEDGE = Object.freeze({ section: '', sources: [] });
@@ -297,7 +297,11 @@ async function fetchKnowledge(messages, signal) {
     var found = await web.search(lastUserMsg.content);
     signal?.throwIfAborted();
     if (!found.length) return library;
-    return { section: library.section + web.section(found), sources: library.sources.concat(web.sources(found)) };
+    return {
+      section: library.section + web.section(found),
+      excerpts: [library.excerpts, web.excerpts(found)].filter(Boolean).join('\n'),
+      sources: library.sources.concat(web.sources(found)),
+    };
   } catch (webErr) {
     signal?.throwIfAborted();
     console.error('[advisor] web fallback failed:', safeError(webErr));
@@ -318,6 +322,7 @@ async function libraryKnowledge(question, signal) {
     return {
       section: ragResult.section +
         '\n\nThe knowledge above is background for explaining rules. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct. Never quote a rate, threshold or cap from a general article. A figure from an official page may be quoted only when the FY constants have none, and then with the page named.',
+      excerpts: ragResult.excerpts || '',
       sources: ragResult.sources || [],
       hasOfficialPage: ragResult.hasOfficialPage,
     };
@@ -442,7 +447,8 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   if (guarded.replaced) console.warn('[advisor] replaced a reply that guessed an integration provider');
   // Code check behind the "instructions are confidential" prompt rule (HEL-305):
   // a reply that repeats the system prompt is replaced with a short refusal.
-  const sealed = guardPromptLeak(confidentialInstructions(systemExtra), guarded.text);
+  const sealed = guardPromptLeak(promptMessages[0]?.content, guarded.text,
+    quotableText(profile, docs, extra, knowledgeResult?.excerpts));
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
   // What lib/training-pairs.js needs to decide whether this answer may become
