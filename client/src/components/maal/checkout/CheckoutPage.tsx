@@ -6,6 +6,7 @@ import { MaalLogo } from "@/components/maal/MaalLogo";
 import { COMPANY_LINE } from "@/lib/company";
 import { getUsage, type Usage } from "@/lib/usage.functions";
 import { aud, priceFor, useOffer, usePaymentPolling, type Interval, type Offer } from "./offer";
+import { useEndedLabel } from "./useMembership";
 import "@/components/maal/site/site.css";
 import "./checkout.css";
 
@@ -162,6 +163,9 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
   const planName = useId();
   const [interval, setInterval] = useState<Interval>(offer.defaultInterval);
 
+  const ended = !!usage?.paywalled;
+  const endedLabel = useEndedLabel(ended);
+
   // Back-forward cache: Stripe's back button returns here with the old state.
   useEffect(() => {
     const reset = (e: PageTransitionEvent) => { if (e.persisted) setSubmitting(false); };
@@ -184,9 +188,8 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
   }
 
   const trial = usage?.trial;
-  const ended = !!usage?.paywalled;
   const pill = ended
-    ? "Free trial ended"
+    ? endedLabel
     : trial?.active ? `Free trial · ${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left` : null;
   const n = note ? NOTES[note] : null;
   const chosen = priceFor(offer, interval);
@@ -216,7 +219,7 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
           title="Yearly" badge={`${offer.yearlyFreeMonths} months free`} amount={aud(offer.year)} per="a year" note="Billed yearly" />
         <PlanOption name={planName} value="month" checked={interval === "month"} onChange={setInterval}
           title="Monthly" amount={aud(offer.month)} per="a month" note="Billed monthly" />
-        <p className="co-then">Cancel anytime.</p>
+        <p className="co-then">You’ll pay {chosen.amount} today. Cancel anytime.</p>
       </fieldset>
 
       <div>

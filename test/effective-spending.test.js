@@ -60,6 +60,14 @@ test('advisor cashflow and runway use visible split amounts', async (t) => {
   assert.equal(digest.runwayFromTransactions, true);
 });
 
+test('weekly recap leaves out accounts the member took out of spending', async (t) => {
+  const query = t.mock.method(pool, 'query', async () => ({ rows: [] }));
+  await getTransactionsBetween(8, '2026-11-02', '2026-11-15');
+  const [sql, args] = query.mock.calls[0].arguments;
+  assert.match(sql, /NOT EXISTS \(SELECT 1 FROM account_spending_exclusions sx\s+WHERE sx\.user_id = \$1/);
+  assert.deepEqual(args, [8, '2026-11-02', '2026-11-15']);
+});
+
 test('weekly recap uses split categories and counts only visible spending parts', async (t) => {
   mockReads(t);
   const now = new Date('2026-11-18T23:00:00Z');

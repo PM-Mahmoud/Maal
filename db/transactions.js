@@ -340,6 +340,7 @@ async function hasAnyTransactions(userId) {
 }
 
 module.exports = {
+  ACCOUNT_REF_SQL,
   hasAnyTransactions,
   getRecentTransactions, getTxnsSince,
   getCashFlowTransactions,

@@ -76,6 +76,15 @@ const mixedCurrency = investmentLineage([
 ]);
 assert.equal(mixedCurrency.result.current_value, 100);
 assert.equal(mixedCurrency.result.coverage, 'incomplete');
+
+const unknownCost = investmentLineage([
+  { id: 1, value: 1200, cost_basis: 1000, currency: 'AUD' },
+  { id: 2, value: 5000, cost_basis: '0', currency: 'AUD' },
+]);
+assert.equal(unknownCost.result.current_value, 6200);
+assert.equal(unknownCost.result.unrealised_gain, 200);
+assert.equal(unknownCost.result.unrealised_return_pct, 20);
+assert.equal(unknownCost.result.coverage, 'incomplete');
 assert.deepStrictEqual(mixedCurrency.inputs.excluded_holdings, [{
   id: 2, currency: 'USD', reason: 'fx_rate_unavailable',
 }]);

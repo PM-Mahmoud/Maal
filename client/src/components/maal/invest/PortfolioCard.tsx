@@ -125,7 +125,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
                   {change && data && data.series.length > 1 && (
                     <p className="iv-delta" data-tone={t}>
                       <span className="mh-amount">{signedCents(change.amount)}{change.pct !== null ? ` (${pct(change.pct, true)})` : ""}</span>
-                      {" "}{rangeWords(range)}
+                      {" "}{rangeWords(range)}{change.holdings_changed ? ", not counting holdings added or removed" : ""}
                     </p>
                   )}
                 </div>

@@ -6,6 +6,7 @@ export interface TwoFactorStatus {
   method: "email";
   email: string; // masked, e.g. "ma•••••@example.com"
   hasPassword: boolean;
+  google: boolean; // Google is linked
   pending: "enable" | "disable" | null;
 }
 
