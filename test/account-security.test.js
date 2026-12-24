@@ -17,12 +17,12 @@ function test(name, fn) { queue.push({ name, fn }); }
 const noLimit = (_req, _res, next) => next();
 const limiters = { otpLimiter: noLimit, authLimiter: noLimit };
 
-function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmoud@example.com' } = {}) {
-  const state = { id: 7, email, two_factor_enabled: twoFactor, password_hash: passwordHash, credential_version: 8, otp: null, otpExp: 0, attempts: 0, lockedUntil: null, calls: [] };
+function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmoud@example.com', provider = 'credentials' } = {}) {
+  const state = { id: 7, provider, email, two_factor_enabled: twoFactor, password_hash: passwordHash, credential_version: 8, otp: null, otpExp: 0, attempts: 0, lockedUntil: null, calls: [] };
   const log = (name, args) => state.calls.push({ name, args });
   return {
     state,
-    findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled } : null; },
+    findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled, provider: state.provider } : null; },
     findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash, credential_version: state.credential_version } : null; },
     setOtp: async (id, code, exp) => { log('setOtp', [id]); state.otp = code; state.otpExp = exp.getTime(); },
     getOtpLockStatus: async (id) => { log('getOtpLockStatus', [id]); return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil }; },
@@ -291,6 +291,32 @@ test('change password: locked accounts and Google-only accounts are refused', as
   const google = fakeUsers({ passwordHash: null });
   const r = await postPassword(build(google).router, 7, { current: 'x', password: 'NewPass-123', confirm: 'NewPass-123' });
   assert.strictEqual(r.json.code, 'no_password');
+});
+
+test('no password and no Google: two-step can’t be turned on until a password is set', async () => {
+  const links = [];
+  const { router } = build(fakeUsers({ passwordHash: null }), { sendResetLink: async (to) => { links.push(to); } });
+  await withServer(router, 7, async ({ base, post }) => {
+    const status = await (await fetch(base)).json();
+    assert.deepStrictEqual([status.hasPassword, status.google], [false, false]);
+    const r = await post('/start', { purpose: 'enable' });
+    assert.strictEqual(r.status, 409);
+    assert.strictEqual((await r.json()).code, 'password_needed');
+    const setup = await fetch(base.replace('/2fa', '/password/setup'), { method: 'POST' });
+    assert.deepStrictEqual(await setup.json(), { ok: true, sentTo: 'ma•••••@example.com' });
+    assert.deepStrictEqual(links, ['mahmoud@example.com'], 'the link only goes to the session user’s own address');
+  });
+});
+
+test('the password link is refused for an account that has one; Google members can use two-step', async () => {
+  const { router } = build(fakeUsers(), { sendResetLink: async () => assert.fail('no link') });
+  await withServer(router, 7, async ({ base }) => {
+    assert.strictEqual((await fetch(base.replace('/2fa', '/password/setup'), { method: 'POST' })).status, 409);
+  });
+  const google = build(fakeUsers({ passwordHash: null, provider: 'google' }));
+  await withServer(google.router, 7, async ({ post }) => {
+    assert.strictEqual((await post('/start', { purpose: 'enable' })).status, 200);
+  });
 });
 
 test('withSecurityAttempt serialises per account with an advisory lock, not a users row lock', async () => {

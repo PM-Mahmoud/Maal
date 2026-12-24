@@ -317,7 +317,7 @@ function AllSetStep({ firstName }: { firstName: string }) {
     heading = `Your ${total}free trial has started${name}.`;
     body = `Everything in HelloMaal is open to you${ends ? ` until ${ends}` : ` for ${trial.daysLeft} more day${trial.daysLeft === 1 ? "" : "s"}`}. No card needed. You’ll see how many days are left on your Home page.`;
   } else if (usage?.paywalled) {
-    body = "Your free trial has ended. Your answers are saved. Join HelloMaal to keep using your dashboard.";
+    body = "Your answers are saved. Join HelloMaal to keep using your dashboard.";
   }
 
   return (

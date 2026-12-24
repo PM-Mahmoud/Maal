@@ -65,7 +65,8 @@ export type Overview = {
   stored_total: number;
   live: boolean;
   series: { date: string; value: number }[];
-  change: { amount: number; pct: number | null };
+  /** Growth over the range, without holdings added or removed in it. */
+  change: { amount: number; pct: number | null; holdings_changed: boolean };
   holdings: SlimHolding[];
   top_movers: SlimHolding[];
   largest: SlimHolding[];

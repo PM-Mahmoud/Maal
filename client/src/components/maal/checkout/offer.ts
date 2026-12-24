@@ -68,6 +68,11 @@ export function isJoinOfferSnoozed(): boolean {
   try { return Number(localStorage.getItem(OFFER_SNOOZE_KEY) || 0) > Date.now(); } catch { return false; }
 }
 
+/** The first day of the trial that the Join pop-up may show. */
+export const JOIN_OFFER_FROM_DAY = 3;
+/** daysLeft counts today, so day 1 of a 14-day trial has 14 left. */
+export const joinOfferDue = (daysLeft: number, trialDays: number) => trialDays - daysLeft + 1 >= JOIN_OFFER_FROM_DAY;
+
 export async function fetchOffer(): Promise<Offer> {
   try {
     const r = await fetch("/billing/offer", { credentials: "include" });
