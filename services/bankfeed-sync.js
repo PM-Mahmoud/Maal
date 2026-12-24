@@ -32,15 +32,17 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
   const activeUsers = new Set();
 
   // An extra beside the balances and transactions, which are already saved:
-  // whatever goes wrong here must not fail the import.
-  async function savePaymentPlans(userId, connection, accounts) {
+  // whatever goes wrong here must not fail the import, except when this import
+  // no longer owns the job. The bank is read before the fence, which holds a lock.
+  async function savePaymentPlans(userId, connection, accounts, withFence) {
     if (!adapter.getPaymentPlans) return;
     try {
       const plans = mapping.mapPaymentPlans(await adapter.getPaymentPlans(connection));
-      await store.replacePaymentPlans(userId, plans, {
+      await withFence(() => store.replacePaymentPlans(userId, plans, {
         connectionId: connection.id, accountReferences: accounts.map((account) => account.account_reference),
-      });
+      }));
     } catch (error) {
+      if (error.code === 'JOB_LEASE_LOST' || error.code === 'IMPORT_SUPERSEDED') throw error;
       console.error('Bank payment plans could not be saved:', providerId, safeError(error));
     }
   }
@@ -120,7 +122,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
         } : {}),
       }));
       await options.onProgress?.('transactions', { imported: transactions.length });
-      await withFence(() => savePaymentPlans(userId, connection, accounts));
+      await savePaymentPlans(userId, connection, accounts, withFence);
       return { accounts: accounts.length, transactions: transactions.length, ...(banks ? { banks } : {}) };
     } finally {
       activeUsers.delete(key);

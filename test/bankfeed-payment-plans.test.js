@@ -117,7 +117,7 @@ test('the page leaves out finished payments and never shows a past date as the n
 
 test('an import saves them for the accounts still shared, and never fails because of them', async (t) => {
   const saved = [];
-  const runImport = (getPaymentPlans) => createBankfeedSync({
+  const runImport = (getPaymentPlans, options) => createBankfeedSync({
     providerId: 'bankfeed-a',
     mapping: require('../lib/bankfeed-a-mapping'),
     connectionStore: { getConnection: async () => ({ id: 4, access_token: 't' }) },
@@ -132,7 +132,7 @@ test('an import saves them for the accounts still shared, and never fails becaus
       upsertTransactions: async () => {},
       replacePaymentPlans: async (...args) => { saved.push(args); if (args[1].scheduled.length === 0) throw new Error('refused'); },
     },
-  })(9);
+  })(9, options);
   await runImport(async () => ({ scheduled: [scheduled()], direct_debit: null }));
   assert.equal(saved.length, 1);
   const [userId, plans, options] = saved[0];
@@ -143,4 +143,21 @@ test('an import saves them for the accounts still shared, and never fails becaus
   const fails = [async () => { throw new Error('no answer'); }, async () => ({ scheduled: [], direct_debit: [] })];
   for (const fail of fails) assert.equal((await runImport(fail)).accounts, 1);
   assert.equal(logged.mock.callCount(), 2);
+
+  // The third write is this one. The bank is read outside the fence, a fence that
+  // can't be taken is not fatal, and an import that lost its job still stops.
+  let fenced = false;
+  const fence = (thirdError) => { let calls = 0; return { withFence: async (write) => {
+    calls += 1;
+    if (calls === 3 && thirdError) throw thirdError;
+    fenced = true;
+    try { return await write(); } finally { fenced = false; }
+  } }; };
+  const read = async () => { assert.equal(fenced, false); return { scheduled: [scheduled()], direct_debit: null }; };
+  await runImport(read, fence());
+  assert.equal(saved.length, 3);
+  assert.equal((await runImport(read, fence(new Error('lock timeout')))).accounts, 1);
+  for (const code of ['JOB_LEASE_LOST', 'IMPORT_SUPERSEDED']) {
+    await assert.rejects(runImport(read, fence(Object.assign(new Error(code), { code }))), { code });
+  }
 });
