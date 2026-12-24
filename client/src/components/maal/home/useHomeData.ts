@@ -6,7 +6,7 @@ import { listTransactions } from "@/lib/transactions.functions";
 import { fetchMaalScore, type MaalScore } from "@/lib/maalScore";
 import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { getBudgets, getSpendingSettings } from "../spending/settings/api";
-import { buildHomeAccounts, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
+import { buildHomeAccounts, type HomeAccount, type TypedAmounts } from "../../../../../shared/home-accounts.mjs";
 import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
 
@@ -78,14 +78,27 @@ async function fetchVisibleEquity(): Promise<Array<Record<string, any>>> {
   }
 }
 
+/** Amounts typed in Financial health that no account holds. Null when they can't be read. */
+async function fetchTypedAmounts(): Promise<TypedAmounts | null> {
+  try {
+    const response = await fetch("/api/v1/wealth-summary", { credentials: "include" });
+    if (response.status === 401) handleUnauthenticated();
+    if (!response.ok) return null;
+    const body = await response.json() as { components?: { typed?: TypedAmounts } } | null;
+    return body?.components?.typed ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadAccounts() {
-  const [results, equity, profile] = await Promise.all([
+  const [results, equity, typed] = await Promise.all([
     Promise.all(TABLES.map(([, table]) => supabase.from(table).select("*"))) as Promise<TableResult[]>,
     fetchVisibleEquity(),
-    fetchProfile(),
+    fetchTypedAmounts(),
   ]);
   const rows: Record<string, Array<Record<string, any>>> = {};
-  let failed = !profile; // HECS-HELP typed in Financial health comes from the profile
+  let failed = !typed;
   results.forEach((res, i) => {
     if (res.error) failed = true;
     rows[TABLES[i][0]] = Array.isArray(res.data) ? (res.data as Array<Record<string, any>>) : [];
@@ -93,7 +106,7 @@ export async function loadAccounts() {
   // Equity rows already carry an "equity:" id, so they never collide with other_assets ids.
   rows.other = [...rows.other, ...equity];
   return {
-    accounts: buildHomeAccounts({ ...rows, profileHecs: profile?.hecs_balance }),
+    accounts: buildHomeAccounts({ ...rows, typed }),
     hiddenAccounts: buildHomeAccounts(rows, { hidden: true }),
     hasAssetOrLiabilityRows: Object.values(rows).some((table) => table.length > 0),
     investmentRows: rows.investments,

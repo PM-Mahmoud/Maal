@@ -426,9 +426,12 @@ function summarizeAssets({ cashAccounts = [], investments = [], properties = [],
 // live on property rows rather than in debts, so both liability components are
 // subtracted exactly once.
 function wealthTotalsFromSummary(summary = {}) {
+  // Amounts typed in Financial health that no account holds (HECS-HELP is typedHecsTotal).
+  const typed = (key) => Number(summary.typed?.[key]) || 0;
   const assetTotal = ['cashTotal', 'investmentsTotal', 'propertyTotal', 'superTotal', 'otherAssetsTotal', 'equityTotal']
-    .reduce((total, field) => total + (Number(summary[field]) || 0), 0);
-  const liabilityTotal = (Number(summary.propertyMortgageTotal) || 0) + (Number(summary.debtsTotal) || 0) + (Number(summary.typedHecsTotal) || 0);
+    .reduce((total, field) => total + (Number(summary[field]) || 0), 0)
+    + typed('cash') + typed('investments') + typed('super') + typed('home');
+  const liabilityTotal = (Number(summary.propertyMortgageTotal) || 0) + (Number(summary.debtsTotal) || 0) + (Number(summary.typedHecsTotal) || 0) + typed('homeLoan') + typed('debt');
   return { assetTotal, liabilityTotal, netWorth: assetTotal - liabilityTotal };
 }
 
@@ -445,15 +448,17 @@ function wealthTotalsFromSummary(summary = {}) {
 function mergeAssetSummaryIntoProfile(profile, assetSummary) {
   const p = profile || {};
   const s = assetSummary || {};
-  const totalOrProfile = (field, profileField) =>
-    s[excludedTotals]?.has(field) || s[field] > 0 ? s[field] : (Number(p[profileField]) || 0);
+  const detail = s[scoreDetail];
+  // A recorded account answers even at $0, so an older figure can't come back.
+  const totalOrProfile = (field, profileField, recorded) =>
+    s[excludedTotals]?.has(field) || recorded || s[field] > 0 ? s[field] : (Number(p[profileField]) || 0);
   return {
     ...p,
-    cash_savings: totalOrProfile('cashTotal', 'cash_savings'),
-    super_balance: totalOrProfile('superTotal', 'super_balance'),
-    investment_portfolio: totalOrProfile('investmentsTotal', 'investment_portfolio'),
-    property_value: totalOrProfile('propertyTotal', 'property_value'),
-    total_debt: totalOrProfile('debtsTotal', 'total_debt'),
+    cash_savings: totalOrProfile('cashTotal', 'cash_savings', detail?.cashRecorded),
+    super_balance: totalOrProfile('superTotal', 'super_balance', detail?.superRecorded),
+    investment_portfolio: totalOrProfile('investmentsTotal', 'investment_portfolio', detail?.investmentsRecorded),
+    property_value: totalOrProfile('propertyTotal', 'property_value', detail?.anyProperty),
+    total_debt: totalOrProfile('debtsTotal', 'total_debt', detail?.debtsRecorded),
     property_mortgage_balance: s.propertyMortgageTotal ?? 0,
     // Visible vested equity (HEL-156) is an asset like other_assets for net worth.
     other_assets_total: (s.otherAssetsTotal ?? 0) + (Number(s.equityTotal) || 0),
@@ -461,11 +466,26 @@ function mergeAssetSummaryIntoProfile(profile, assetSummary) {
     // income lives only in the `incomes` table scored as if they earned $0 —
     // which floors the savings, debt and trajectory pillars at once.
     annual_income: s.incomeTotal > 0 ? s.incomeTotal : (Number(p.annual_income) || 0),
-    // hecs_balance stays the typed figure (tax and the advisor read it). When a
-    // HECS-HELP account exists it is already in total_debt, so net worth uses this.
-    typed_hecs: s[scoreDetail]?.hecsRecorded ? 0 : (Number(p.hecs_balance) || 0),
-    ...(s[scoreDetail] ? { score_detail: s[scoreDetail] } : {}),
+    // What the member owes in HECS-HELP (tax and the advisor read it): the
+    // account when there is one, else the typed figure. An account is already in
+    // total_debt, so net worth uses typed_hecs.
+    ...(detail?.hecsRecorded ? { hecs_balance: detail.ownHecs } : {}),
+    typed_hecs: detail?.hecsRecorded ? 0 : (Number(p.hecs_balance) || 0),
+    ...(detail ? { score_detail: detail } : {}),
   };
+}
+
+// The user_profiles columns that hold amounts a member can type.
+const TYPED_COLUMNS = 'cash_savings, super_balance, investment_portfolio, property_value, total_debt, hecs_balance, onboarding_data';
+
+/** Net worth amounts typed in Financial health that no account holds (lib/score-inputs.js). */
+function typedAmounts(profile, summary) {
+  return require('../lib/score-inputs').profileFacts(mergeAssetSummaryIntoProfile(profile, summary)).typed;
+}
+
+/** Totals for rows already read, with the detail the score needs. */
+function summarizeWithDetail(accounts) {
+  return withScoreDetail(summarizeAssets(accounts), require('../lib/score-inputs').accountDetail(accounts));
 }
 
 // Fetches all 7 tables for a user and summarizes them in one call. Thin
@@ -489,8 +509,7 @@ async function getLegacyAssetSummary(userId) {
     [userId]
   );
   const accounts = Object.fromEntries(rows.map((row) => [row.key, row.accounts]));
-  const summary = summarizeAssets(accounts);
-  return withScoreDetail(summary, require('../lib/score-inputs').accountDetail(accounts));
+  return summarizeWithDetail(accounts);
 }
 
 function canonicalSummaryMatchesLegacy(canonical, legacy) {
@@ -511,14 +530,15 @@ function withVisibleEquity(summary, equityTotal) {
 
 async function getAssetSummary(userId) {
   const equity = require('./equity').visibleEquityTotal(userId);
-  const typed = pool.query('SELECT hecs_balance FROM user_profiles WHERE user_id = $1', [userId]);
+  const typed = pool.query(`SELECT ${TYPED_COLUMNS} FROM user_profiles WHERE user_id = $1`, [userId]);
   // Awaited below; avoids an unhandled rejection meanwhile.
   equity.catch(() => {});
   typed.catch(() => {});
   const summary = withVisibleEquity(await getRegisterAssetSummary(userId), await equity);
-  // HECS-HELP typed in Financial health, when no account holds it.
+  // Amounts typed in Financial health, where no account holds them.
   const { rows } = await typed;
-  summary.typedHecsTotal = summary[scoreDetail]?.hecsRecorded ? 0 : Number(rows[0]?.hecs_balance) || 0;
+  summary.typed = typedAmounts(rows[0], summary);
+  summary.typedHecsTotal = summary.typed.hecs;
   return summary;
 }
 
@@ -561,6 +581,6 @@ module.exports = {
   listIncomes, getIncome, createIncome, updateIncome, deleteIncome,
   listOtherAssets, getOtherAsset, createOtherAsset, updateOtherAsset, deleteOtherAsset,
   listProviderAccountsForQuality,
-  summarizeAssets, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
+  summarizeAssets, summarizeWithDetail, typedAmounts, TYPED_COLUMNS, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
   getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile, withVisibleEquity,
 };
