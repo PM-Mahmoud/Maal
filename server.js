@@ -416,10 +416,11 @@ app.get('/auth', (req, res) => res.redirect(301, '/login'));
 // (data is still protected server-side by /api/v1 user_id scoping, but the shell
 // shouldn't render for logged-out users). Redirect unauthenticated /app/* to the
 // login — same target as the client guard (_authenticated/route.tsx → /login),
-// which sends the user on to /app after sign-in. Authenticated requests fall
+// which sends the user back to this page after sign-in. Authenticated requests fall
 // through to the SPA catch-all below.
+const { loginPath } = require('./lib/auth-tokens');
 app.get(/^\/app(\/.*)?$/, (req, res, next) => {
-  if (!req.session.userId) return res.redirect('/login');
+  if (!req.session.userId) return res.redirect(loginPath(req.url));
   next();
 });
 
@@ -472,6 +473,10 @@ app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
   monitoring.captureRequestError(err, req); // skips 4xx errors such as bad JSON
   if (res.headersSent) return next(err);
+  // A body or address that can't be read, or is too large, is the caller's mistake.
+  if (err.status >= 400 && err.status < 500 && req.path.startsWith('/api/')) {
+    return res.status(err.status).json({ error: err.status === 413 ? 'That is too much to send at once.' : 'That request could not be read.' });
+  }
   res.status(500).render('error', { layout: false });
 });
 

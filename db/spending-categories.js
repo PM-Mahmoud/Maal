@@ -64,6 +64,16 @@ async function updateCustomCategory(id, userId, patch) {
       await client.query(`UPDATE transaction_splits SET category_group = $3 WHERE user_id = $1 AND category_group = $2`, [userId, oldName, row.name]);
       await client.query(`UPDATE transaction_category_feedback SET category_group = $3, updated_at = NOW() WHERE user_id = $1 AND category_group = $2`, [userId, oldName, row.name]);
       await client.query(`UPDATE recurring_items SET category_group = $3, updated_at = NOW() WHERE user_id = $1 AND category_group = $2`, [userId, oldName, row.name]);
+      await client.query(
+        `UPDATE transaction_rules
+            SET category_group = CASE WHEN category_group = $2 THEN $3 ELSE category_group END,
+                conditions = CASE WHEN jsonb_typeof(conditions->'categories') = 'array' AND conditions->'categories' ? $2
+                  THEN jsonb_set(conditions, '{categories}', (conditions->'categories') - $2::text || to_jsonb($3::text))
+                  ELSE conditions END
+          WHERE user_id = $1 AND (category_group = $2
+             OR (jsonb_typeof(conditions->'categories') = 'array' AND conditions->'categories' ? $2))`,
+        [userId, oldName, row.name]
+      );
       await client.query(`UPDATE spending_category_group_members SET category_name = $3 WHERE user_id = $1 AND category_name = $2`, [userId, oldName, row.name]);
     }
     await client.query('COMMIT');
@@ -79,7 +89,8 @@ async function updateCustomCategory(id, userId, patch) {
 /**
  * Delete a custom category. Its budget and group membership go with it, and
  * transactions filed under it lose that stored category (they fall back to
- * auto-categorisation). Returns false when it isn't the user's.
+ * auto-categorisation), split parts move to Other, and rules that depend on it
+ * are removed, so nothing keeps a category that no longer exists. Returns false when it isn't the user's.
  */
 async function deleteCustomCategory(id, userId) {
   const client = await pool.connect();
@@ -93,6 +104,21 @@ async function deleteCustomCategory(id, userId) {
     const name = del.rows[0].name;
     await client.query(`DELETE FROM budgets WHERE user_id = $1 AND category_group = $2`, [userId, name]);
     await client.query(`DELETE FROM transaction_categories WHERE user_id = $1 AND category_group = $2`, [userId, name]);
+    await client.query(`DELETE FROM transaction_category_feedback WHERE user_id = $1 AND category_group = $2`, [userId, name]);
+    await client.query(`UPDATE transaction_splits SET category_group = 'Other', category = NULL WHERE user_id = $1 AND category_group = $2`, [userId, name]);
+    await client.query(`UPDATE recurring_items SET category_group = NULL, updated_at = NOW() WHERE user_id = $1 AND category_group = $2`, [userId, name]);
+    // A rule that moves transactions into it, or looks only for it, has nothing
+    // left to do. One that also looks for other categories keeps those.
+    await client.query(
+      `DELETE FROM transaction_rules
+        WHERE user_id = $1 AND (category_group = $2 OR conditions->'categories' = jsonb_build_array($2::text))`,
+      [userId, name]
+    );
+    await client.query(
+      `UPDATE transaction_rules SET conditions = jsonb_set(conditions, '{categories}', (conditions->'categories') - $2::text)
+        WHERE user_id = $1 AND jsonb_typeof(conditions->'categories') = 'array' AND conditions->'categories' ? $2`,
+      [userId, name]
+    );
     await client.query(`DELETE FROM spending_category_group_members WHERE user_id = $1 AND category_name = $2`, [userId, name]);
     await client.query('COMMIT');
     return true;

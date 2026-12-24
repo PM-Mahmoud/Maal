@@ -77,6 +77,7 @@ router.get('/me', async (req, res) => {
 const { authLimiter, aiLimiter, dataExportLimiter, attachTokenPrincipal, marketDataLimiter, importLimiter } = require('../lib/rate-limiters');
 const { resetFailedAttempts, recordLogin: _recordLogin, setOtp } = require('../db/users');
 const { sendOtpEmail } = require('../services/auth-otp-email');
+const { startSecondStep } = require('../services/second-step');
 const crypto = require('crypto');
 
 router.post('/auth/login', authLimiter, async (req, res) => {
@@ -93,24 +94,19 @@ router.post('/auth/login', authLimiter, async (req, res) => {
     // HEL-232: match the form login. An unverified address finishes signup
     // verification first; a 2FA account needs its emailed code. Either way the
     // code is sent now and /verify-email completes the sign-in.
-    if (!user.email_verified || user.two_factor_enabled) {
-      const verifying = !user.email_verified;
+    if (user.email_verified && user.two_factor_enabled) {
+      await startSecondStep(req, user);
+      return res.status(202).json({ ok: true, requires2fa: true, next: '/verify-email' });
+    }
+    if (!user.email_verified) {
       const otp = crypto.randomInt(100000, 1000000).toString();
-      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000), { purpose: verifying ? 'verify' : 'login' });
+      await setOtp(user.id, otp, new Date(Date.now() + 10 * 60 * 1000), { purpose: 'verify' });
       try { await sendOtpEmail(user.email, user.name, otp); }
       catch (e) { console.error('/api/auth/login code email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
-      req.session.otpPurpose = verifying ? 'verify' : 'login';
-      // HEL-230: /verify-email only accepts a 2FA user's code after this step.
-      if (!verifying) {
-        req.session.twoFactorPasswordUserId = user.id;
-        req.session.twoFactorCredentialVersion = user.credential_version;
-        req.session.twoFactorApprovedAt = Date.now();
-      }
+      req.session.otpPurpose = 'verify';
       await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
-      return res.status(202).json(verifying
-        ? { ok: true, requiresVerification: true, next: '/verify-email' }
-        : { ok: true, requires2fa: true, next: '/verify-email' });
+      return res.status(202).json({ ok: true, requiresVerification: true, next: '/verify-email' });
     }
     await resetFailedAttempts(user.id);
     await _recordLogin(user.id, clientIP(req));
@@ -290,12 +286,11 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   if (stream) res.once('close', disconnect);
   try {
     const advisor = require('../services/advisor');
-    const { message, history = [], threadId } = req.body || {};
-    if (stream && (typeof message !== 'string' || !message.trim() || !Array.isArray(history)
-      || history.slice(-10).some(turn => !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string'))) {
+    const { message, history = [], threadId, context } = req.body || {};
+    if (typeof message !== 'string' || !message.trim() || !Array.isArray(history)
+      || history.slice(-10).some(turn => !turn || !['user', 'assistant'].includes(turn.role) || typeof turn.content !== 'string')) {
       return res.status(400).json({ error: 'Provide a valid message and history.' });
     }
-    if (!message) return res.status(400).json({ error: 'message required' });
     if (!advisor.hasAdvisor()) {
       if (stream) return res.status(503).json({ error: 'The advisor is temporarily unavailable.' });
       // Env-var names stay in the server log; members see a plain message
@@ -428,6 +423,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
             return [{ content: '', relevant: { facts: '', style: '' }, last_merged_at: null, updated_at: null }, ''];
           }),
         isaacusPromise,
+        require('../services/advisor-figures').loadFigures(userId),
       ]);
       knowledge = advisor.fetchKnowledge(clean, signal);
       // Mark as handled so an early exit (abort, profile error) can't raise an
@@ -453,13 +449,13 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       return res.json({ ok: true, reply, widgets, followUps, citations, live });
     }
 
-    const [docs, txns, snaps, goals, [memoryRow, customInstructions], isaacusGrounding] = await chatPrep;
+    const [docs, txns, snaps, goals, [memoryRow, customInstructions], isaacusGrounding, figures] = await chatPrep;
     signal?.throwIfAborted();
     const { calculateCashRunway } = require('../lib/spending-cashflow');
     const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
     const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
-    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions };
+    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions, ...figures, context: require('../lib/advisor-threads').sanitizeUserMeta({ context })?.context };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
@@ -550,9 +546,11 @@ router.put('/v1/advisor/memory', async (req, res) => {
     // they steer the advisor ("my budget is $500"), and redacting them would
     // break that without protecting anything the chat itself doesn't send.
     const { redactSensitive } = require('../services/advisor-memory');
-    if (typeof d.memory === 'string') await memoryDb.saveMemory(req.session.userId, redactSensitive(d.memory));
+    // Send back what was stored, so the page never shows text that was not kept.
+    let memory;
+    if (typeof d.memory === 'string') memory = await memoryDb.saveMemory(req.session.userId, redactSensitive(d.memory));
     if (typeof d.customInstructions === 'string') await memoryDb.setCustomInstructions(req.session.userId, d.customInstructions);
-    res.json({ ok: true });
+    res.json({ ok: true, ...(memory === undefined ? {} : { memory }) });
   } catch (e) {
     console.error('/api/v1/advisor/memory PUT error:', safeError(e));
     res.status(500).json({ error: 'Could not save' });
@@ -1578,6 +1576,29 @@ router.get('/v1/transaction-categories', async (req, res) => {
   }
 });
 
+// Refresh the data-quality results after a member's own transactions change.
+// Never throws: the change itself is already saved.
+async function checkTransactionQuality(userId) {
+  try {
+    const quality = require('../services/data-quality');
+    await quality.runDataQualityChecks(userId, {
+      trigger: 'transaction_import',
+      coverage: { accounts: 'complete', transactions: 'complete' },
+    });
+  } catch (qualityError) {
+    console.error('Post-transaction-import quality check failed:', safeError(qualityError));
+    try {
+      await require('../services/data-quality').recordDataQualityFailure(userId, {
+        trigger: 'transaction_import',
+        coverage: { accounts: 'complete', transactions: 'failed' },
+        message: qualityError.message,
+      });
+    } catch (recordError) {
+      console.error('Could not record transaction-import quality failure:', safeError(recordError));
+    }
+  }
+}
+
 // GET /v1/transactions — transactions with their category. Rows without a stored
 // category get a best-effort auto-category for DISPLAY only (not persisted).
 // Registered before the generic GET /v1/:table so it wins for this table.
@@ -1624,24 +1645,13 @@ router.post('/v1/transactions', async (req, res) => {
     );
     await client.query('COMMIT');
 
+    // The transaction is saved; a rules failure must not report it as unsaved.
     try {
-      const quality = require('../services/data-quality');
-      await quality.runDataQualityChecks(req.session.userId, {
-        trigger: 'transaction_import',
-        coverage: { accounts: 'complete', transactions: 'complete' },
-      });
-    } catch (qualityError) {
-      console.error('Post-transaction-import quality check failed:', safeError(qualityError));
-      try {
-        await require('../services/data-quality').recordDataQualityFailure(req.session.userId, {
-          trigger: 'transaction_import',
-          coverage: { accounts: 'complete', transactions: 'failed' },
-          message: qualityError.message,
-        });
-      } catch (recordError) {
-        console.error('Could not record transaction-import quality failure:', safeError(recordError));
-      }
+      await require('../db/transactions').applyRulesToNewTransactions(req.session.userId, [inserted.rows[0].id]);
+    } catch (rulesError) {
+      console.error('Categorisation rules on a new transaction failed:', safeError(rulesError));
     }
+    await checkTransactionQuality(req.session.userId);
     return res.json(inserted.rows[0]);
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
@@ -1652,6 +1662,51 @@ router.post('/v1/transactions', async (req, res) => {
   }
 });
 
+// Delete and edit the member's own entries: rows they typed in or imported from
+// a CSV. Bank rows are never changed (OWN_ENTRY_SQL in db/transactions.js).
+// POST /v1/transactions/bulk-delete { ids } → { deleted }
+router.post('/v1/transactions/bulk-delete', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { toId, MAX_BULK_IDS } = require('../lib/transaction-detail');
+  const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(toId))] : [];
+  if (!ids.length || ids.includes(null)) return res.status(400).json({ error: 'Choose at least one transaction.' });
+  if (ids.length > MAX_BULK_IDS) return res.status(400).json({ error: `Delete at most ${MAX_BULK_IDS} transactions at once.` });
+  try {
+    const deleted = await require('../db/transactions').deleteOwnTransactions(req.session.userId, ids);
+    if (!deleted) return res.status(404).json({ error: 'Only transactions you added yourself can be deleted.' });
+    await checkTransactionQuality(req.session.userId);
+    res.json({ deleted });
+  } catch (e) {
+    console.error('/api/v1/transactions/bulk-delete error:', safeError(e));
+    res.status(500).json({ error: 'Could not delete those transactions.' });
+  }
+});
+
+// PATCH /v1/transactions/:id { amount?: signed dollars, post_date?: YYYY-MM-DD }
+router.patch('/v1/transactions/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const id = txnDetailId(req, res);
+  if (!id) return;
+  const v = require('../lib/transaction-import').validateManualEdit(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const r = await require('../db/transactions').updateOwnTransaction(req.session.userId, id, v.patch);
+    if (r.error === 'split') return res.status(409).json({ error: 'This transaction is split. Remove the split first, then change the amount.' });
+    if (r.error) return res.status(404).json({ error: 'Only transactions you added yourself can be changed.' });
+    await checkTransactionQuality(req.session.userId);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/v1/transactions/:id PATCH error:', safeError(e));
+    res.status(500).json({ error: 'Could not save that change.' });
+  }
+});
+
+// Most rows one ?from= request returns (the same cap as the reports endpoint).
+const MAX_TXN_ROWS = 20000;
+// Days loaded before a requested start, so a refund or transfer still finds the
+// payment it belongs to (services/transaction-relationships.js looks back 90 days).
+const RELATIONSHIP_DAYS = 90;
+
 router.get('/v1/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   // ?account=<key>: one account's transactions (Accounts page, Recent
@@ -1661,19 +1716,30 @@ router.get('/v1/transactions', async (req, res) => {
   if (account !== undefined && !require('../lib/account-settings').isSpendingKey(account)) {
     return res.status(400).json({ error: 'Choose an account.' });
   }
+  // ?from=YYYY-MM-DD: every transaction since that day, so monthly totals are
+  // whole. Without it, the latest 500.
+  const from = req.query.from;
+  if (from !== undefined && !require('../lib/data-quality').parsePostingDate(from)) {
+    return res.status(400).json({ error: 'Choose a valid start date.' });
+  }
   try {
+    const { addDays } = await import('../shared/transactions-list.mjs');
     const txnDb = require('../db/transactions');
     const { autoCategorize } = require('../lib/transaction-categories');
     const { computeLearnedSuggestions } = require('../services/transaction-rules');
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
-    const [rows, preferences] = await Promise.all([
-      txnDb.getTransactionsWithCategory(req.session.userId, 500, account ? { account } : { spendingOnly: true }),
+    const scope = account ? { account } : { spendingOnly: true };
+    const [loaded, preferences] = await Promise.all([
+      from ? txnDb.getTransactionsWithCategory(req.session.userId, MAX_TXN_ROWS, { ...scope, from: addDays(from, -RELATIONSHIP_DAYS) })
+        : txnDb.getTransactionsWithCategory(req.session.userId, 500, scope),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
     ]);
+    const relationships = indexRelationships(detectTransactionRelationships(loaded));
+    const { txnDay } = await import('../shared/spending-overview.mjs');
+    const rows = from ? loaded.filter((row) => txnDay(row) >= from) : loaded;
     const learned = new Map(computeLearnedSuggestions(
       preferences, rows.filter((row) => !row.category_group)
     ).map((suggestion) => [String(suggestion.transaction_id), suggestion]));
-    const relationships = indexRelationships(detectTransactionRelationships(rows));
     const out = rows.map((r) => {
       const relationship = relationships.get(String(r.id));
       const annotated = relationship ? { ...r, relationship_type: relationship.type, relationship_confidence: relationship.confidence } : r;
@@ -1700,16 +1766,32 @@ router.get('/v1/transactions', async (req, res) => {
   }
 });
 
-// GET /v1/transactions/subscriptions — detected recurring payments.
+// GET /v1/transactions/subscriptions — the subscriptions on the Recurring page,
+// each with the ids of its payments (transaction_ids) so the Transactions list
+// shows the same ones.
 router.get('/v1/transactions/subscriptions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const txnDb = require('../db/transactions');
-    const { detectSubscriptions } = require('../services/transaction-rules');
-    const { getEffectivePayments } = require('../db/transaction-detail');
+    const { normaliseMerchantIdentity } = require('../services/transaction-rules');
     const userId = req.session.userId;
-    const txns = await txnDb.getTxnsForSubscriptions(userId, 400);
-    res.json({ subscriptions: detectSubscriptions(await getEffectivePayments(userId, txns)) });
+    const [{ recurring }, payments] = await Promise.all([
+      loadRecurring(userId), require('../db/transactions').getPaymentsOut(userId),
+    ]);
+    const idsByMerchant = new Map();
+    const keyById = new Map();
+    for (const p of payments) {
+      const key = normaliseMerchantIdentity(p.description);
+      keyById.set(String(p.id), key);
+      if (!key) continue; // too generic to name a merchant ("EFTPOS 99")
+      if (!idsByMerchant.has(key)) idsByMerchant.set(key, []);
+      idsByMerchant.get(key).push(String(p.id));
+    }
+    res.json({ subscriptions: recurring.filter((r) => r.kind === 'subscription').map((r) => ({
+      merchant: r.merchant, amount: r.averageAmount, cadence: r.cadence, occurrences: r.occurrences,
+      lastDate: r.lastDate, nextEstimate: r.nextEstimate,
+      transaction_ids: idsByMerchant.get(r.merchant_key || keyById.get(String(r.transaction_id)) || normaliseMerchantIdentity(r.merchant))
+        || (keyById.has(String(r.transaction_id)) ? [String(r.transaction_id)] : []),
+    })) });
   } catch (e) {
     console.error('/api/v1/transactions/subscriptions error:', safeError(e));
     res.status(500).json({ error: 'Could not detect subscriptions' });
@@ -1725,45 +1807,47 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
 // detected rows, `confirmed`. Merge/projection maths: shared/recurring.mjs
 // (tested in test/recurring-items.test.js). All SQL is scoped to the session
 // user. Registered before the generic /v1/:table handler.
+async function loadRecurring(userId) {
+  const txnDb = require('../db/transactions');
+  const { detectRecurringTransactions } = require('../services/transaction-rules');
+  const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
+  const recurringDb = require('../db/recurring-items');
+  const manual = recurringDb.listRecurringItems(userId).then(
+    (rows) => ({ rows, failed: false }),
+    (e) => {
+      // Manual items are additive: still return detected rows, but flag it.
+      console.error('/api/v1/transactions/recurring manual items error:', safeError(e));
+      return { rows: [], failed: true };
+    }
+  );
+  // HEL-191 cancellations are additive in the same way.
+  const cancels = recurringDb.listCancellations(userId).then(
+    (rows) => ({ rows, failed: false }),
+    (e) => {
+      console.error('/api/v1/transactions/recurring cancellations error:', safeError(e));
+      return { rows: [], failed: true };
+    }
+  );
+  const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
+  const relationships = indexRelationships(detectTransactionRelationships(rows));
+  const ordinaryRows = rows.map((row) => relationships.has(String(row.id))
+    ? { ...row, relationship_type: relationships.get(String(row.id)).type }
+    : row);
+  const { getEffectivePayments } = require('../db/transaction-detail');
+  const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
+  const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
+  const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
+  // Cancelled items leave `recurring` (so they stop counting in upcoming
+  // bills) unless a charge came back after the cancel day.
+  const { active: recurring, cancelled } = applyCancellations(mergeRecurring(detected, manualRows), cancelRows, detected);
+  return { recurring, cancelled, incomplete: manualFailed || cancelFailed };
+}
+
 router.get('/v1/transactions/recurring', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const txnDb = require('../db/transactions');
-    const { detectRecurringTransactions } = require('../services/transaction-rules');
-    const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
-    const userId = req.session.userId;
-    const recurringDb = require('../db/recurring-items');
-    const manual = recurringDb.listRecurringItems(userId).then(
-      (rows) => ({ rows, failed: false }),
-      (e) => {
-        // Manual items are additive: still return detected rows, but flag it.
-        console.error('/api/v1/transactions/recurring manual items error:', safeError(e));
-        return { rows: [], failed: true };
-      }
-    );
-    // HEL-191 cancellations are additive in the same way.
-    const cancels = recurringDb.listCancellations(userId).then(
-      (rows) => ({ rows, failed: false }),
-      (e) => {
-        console.error('/api/v1/transactions/recurring cancellations error:', safeError(e));
-        return { rows: [], failed: true };
-      }
-    );
-    const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
-    const relationships = indexRelationships(detectTransactionRelationships(rows));
-    const ordinaryRows = rows.map((row) => relationships.has(String(row.id))
-      ? { ...row, relationship_type: relationships.get(String(row.id)).type }
-      : row);
-    const { getEffectivePayments } = require('../db/transaction-detail');
-    const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
-    const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
-    const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
-    // Cancelled items leave `recurring` (so they stop counting in upcoming
-    // bills) unless a charge came back after the cancel day.
-    const { active: recurring, cancelled } = applyCancellations(mergeRecurring(detected, manualRows), cancelRows, detected);
-    const body = { recurring, cancelled };
-    if (manualFailed || cancelFailed) body.manual_error = true;
-    res.json(body);
+    const { recurring, cancelled, incomplete } = await loadRecurring(req.session.userId);
+    res.json({ recurring, cancelled, ...(incomplete && { manual_error: true }) });
   } catch (error) {
     console.error('/api/v1/transactions/recurring error:', safeError(error));
     res.status(500).json({ error: 'Could not detect recurring transactions' });
@@ -2129,7 +2213,8 @@ router.post('/v1/transaction-rules', async (req, res) => {
     const { normaliseRuleInput } = require('../services/transaction-rules');
     const txnDb = require('../db/transactions');
     const d = (req.body && req.body.data && typeof req.body.data === 'object') ? req.body.data : (req.body || {});
-    const parsed = normaliseRuleInput(d, { requireCategory: true });
+    const customGroups = await spendCatsDb().customCategoryNames(req.session.userId);
+    const parsed = normaliseRuleInput(d, { requireCategory: true, customGroups });
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
     const id = await txnDb.createRule(req.session.userId, parsed.rule);
     res.json({ ok: true, id, rule: { id, ...parsed.rule } });
@@ -2185,7 +2270,8 @@ router.post('/v1/transaction-rules/preview', async (req, res) => {
     const { normaliseRuleInput, previewRuleMatches } = require('../services/transaction-rules');
     const body = req.body || {};
     const d = (body.data && typeof body.data === 'object') ? body.data : body;
-    const parsed = normaliseRuleInput(d, { requireCategory: false });
+    const customGroups = await spendCatsDb().customCategoryNames(req.session.userId);
+    const parsed = normaliseRuleInput(d, { requireCategory: false, customGroups });
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
     const rows = await txnDb.getTransactionsWithCategory(req.session.userId, 2000);
     res.json(previewRuleMatches(parsed.rule, rows, { limit: body.limit, offset: body.offset }));
@@ -2416,7 +2502,8 @@ function parseFilters(raw, firstIndex = 2) {
 //
 //   GET    /v1/reports/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD
 //            → { from, to, transactions, truncated }  (≤ 3-year range, paged
-//              server-side; GET /v1/transactions is unchanged)
+//              server-side; GET /v1/transactions is unchanged). ?scope=all
+//              adds the accounts left out of Spending, marked account_excluded.
 //   GET    /v1/report-views          → { views }
 //   POST   /v1/report-views          { name, config } → { view }
 //   PATCH  /v1/report-views/:id      { name?, config? } → { view }
@@ -2433,16 +2520,21 @@ router.get('/v1/reports/transactions', async (req, res) => {
     const { autoCategorize } = require('../lib/transaction-categories');
     const { computeLearnedSuggestions } = require('../services/transaction-rules');
     const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
-    const [{ rows, truncated }, preferences] = await Promise.all([
-      reportsDb.getTransactionsInRange(req.session.userId, v.from, v.to),
+    const { addDays } = await import('../shared/transactions-list.mjs');
+    const [loaded, firstDay, preferences] = await Promise.all([
+      reportsDb.getTransactionsInRange(req.session.userId, addDays(v.from, -RELATIONSHIP_DAYS), v.to, { includeExcluded: req.query.scope === 'all' }),
+      reportsDb.getFirstTransactionDay(req.session.userId),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
     ]);
+    const relationships = indexRelationships(detectTransactionRelationships(loaded.rows));
+    const rows = loaded.rows.filter((r) => r.post_date >= v.from);
+    // Rows dropped from the days before the range are no loss to the member.
+    const truncated = loaded.truncated && loaded.rows[0].post_date >= v.from;
     // Same annotation as GET /v1/transactions: own-account transfer legs,
     // then learned, then keyword categories for rows without a stored one.
     const learned = new Map(computeLearnedSuggestions(
       preferences, rows.filter((row) => !row.category_group)
     ).map((s) => [String(s.transaction_id), s]));
-    const relationships = indexRelationships(detectTransactionRelationships(rows));
     const transactions = rows.map((r) => {
       const rel = relationships.get(String(r.id));
       const a = rel ? { ...r, relationship_type: rel.type, relationship_confidence: rel.confidence } : r;
@@ -2457,7 +2549,7 @@ router.get('/v1/reports/transactions', async (req, res) => {
     // so the client can run shared/transaction-splits.mjs effectiveTransactions().
     const detailDb = require('../db/transaction-detail');
     const extras = await detailDb.getExtras(req.session.userId, transactions.map((r) => r.id));
-    res.json({ from: v.from, to: v.to, transactions: detailDb.attachExtras(transactions, extras), truncated });
+    res.json({ from: v.from, to: v.to, transactions: detailDb.attachExtras(transactions, extras), truncated, first_day: firstDay });
   } catch (e) {
     console.error('/api/v1/reports/transactions error:', safeError(e));
     res.status(500).json({ error: 'Could not load transactions for this report' });

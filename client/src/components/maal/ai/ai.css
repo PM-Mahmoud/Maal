@@ -119,6 +119,14 @@
 .ai-md h2, .ai-md h3, .ai-md h4 { margin: 16px 0 8px; font-family: var(--mh-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
 .ai-md code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: var(--mh-chip); }
 .ai-md hr { border: 0; border-top: 1px solid var(--mh-line); margin: 12px 0; }
+.ai-md a { color: var(--mh-ink); text-decoration: underline; text-underline-offset: 2px; }
+.ai-md a:focus-visible, .ai-md-table:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
+.ai-md-table { margin: 0 0 12px; overflow-x: auto; }
+.ai-md-table table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; overflow-wrap: normal; }
+.ai-md-table :is(th, td) { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--mh-line); text-align: start; vertical-align: top; }
+.ai-md-table th { font-weight: 600; }
+.ai-md-table [data-align="end"] { text-align: end; }
+.ai-md-table tr > :last-child { padding-inline-end: 0; }
 .ai-stopped { margin: 0; font-size: 14px; color: var(--mh-muted); }
 .ai-loading { display: flex; flex-direction: column; gap: 10px; }
 .ai-loading .mh-skel { display: block; height: 16px; }
@@ -207,7 +215,7 @@
   border: 0; outline: 0; background: transparent; color: var(--mh-ink); font: inherit; font-size: 15px; line-height: 22px;
 }
 .ai-composer textarea::placeholder { color: var(--mh-muted); opacity: 1; }
-.ai-composer textarea:disabled { cursor: not-allowed; }
+.ai-composer[data-locked="true"] textarea { color: var(--mh-muted); cursor: default; }
 .ai-composer-actions { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 8px; }
 .ai-send { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--mh-radius-control); background: var(--mh-btn); color: var(--mh-btn-ink); cursor: pointer; }
 .ai-send svg { width: 18px; height: 18px; stroke-width: 2; }
@@ -311,6 +319,14 @@
   .ai-page .ai-composer-dock { padding: 0 0 8px; }
   .ai-page .ai-fade { display: none; }
   .ai-page[data-view="new"] .ai-page-card { min-height: calc(100dvh - 260px); }
+  /* A notice above the chat can push the composer off the screen, so it stays in view. */
+  .ai-page[data-view="new"] .ai-composer-dock { position: sticky; bottom: 0; z-index: 1; background: var(--mh-bg); }
+}
+@media (max-width: 767.98px) {
+  /* Above the tab bar: the same space shell.css leaves for it. */
+  .ai-page[data-view="new"] .ai-composer-dock { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .ai-page[data-view="new"] .ai-composer textarea { height: 88px; min-height: 88px; }
+  .ai-page[data-view="new"] .ai-welcome-hero { padding-top: 0; }
 }
 
 /* ---------- Personalise your answers (380:6494) ---------- */

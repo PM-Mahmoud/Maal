@@ -20,6 +20,10 @@ export type Txn = {
   category_source?: "manual" | "rule" | "auto" | "learned" | string | null;
   category_confidence?: number | string | null;
   relationship_type?: string | null;
+  /** The member entered or imported it, so they may edit and delete it. */
+  own_entry?: boolean;
+  /** From an account with "Include in spending" off. */
+  account_excluded?: boolean;
   // Optional flags from the Transaction detail part (read defensively).
   hidden?: boolean;
   reviewed?: boolean;
@@ -98,7 +102,7 @@ export function useTransactionsData(from: string, to: string) {
     inflight.current = ac;
     const { from: f, to: t } = range.current;
     try {
-      const res = await getReportTransactions(f, t, ac.signal);
+      const res = await getReportTransactions(f, t, ac.signal, true);
       if (id !== seq.current) return;
       setData((d) => ({ ...d, rows: res.transactions as Txn[], truncated: res.truncated, loading: false, error: null }));
     } catch (err: any) {

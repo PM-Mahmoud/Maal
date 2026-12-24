@@ -101,7 +101,9 @@ async function searchSymbols(query) {
         .filter((x) => x.symbol)
         .sort((a, b) => (b.exchange === 'ASX') - (a.exchange === 'ASX'))
         .slice(0, 10);
-      if (mapped.length) return mapped;
+      // The provider's search lists no coins, only funds that share a ticker with one.
+      const coins = searchFallbackSymbols(q).filter((x) => x.kind === 'crypto');
+      if (mapped.length || coins.length) return [...coins, ...mapped].slice(0, 10);
     } catch (_) { /* fall back */ }
   }
   return searchFallbackSymbols(q);

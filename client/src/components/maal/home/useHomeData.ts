@@ -6,6 +6,7 @@ import { listTransactions } from "@/lib/transactions.functions";
 import { fetchMaalScore, type MaalScore } from "@/lib/maalScore";
 import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { getBudgets, getSpendingSettings } from "../spending/settings/api";
+import { listRecurring } from "../spending/overview/useSpendingData";
 import { buildHomeAccounts, type HomeAccount, type TypedAmounts } from "../../../../../shared/home-accounts.mjs";
 import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
@@ -46,6 +47,8 @@ export type HomeData = {
   investmentRows: Array<Record<string, any>>;
   snapshots: Snapshot[];
   transactions: Txn[];
+  /** Categories the member doesn't count as spending; undefined uses the defaults. */
+  excluded: string[] | undefined;
   score: MaalScore | null;
   estimates: HomeEstimates | null;
   budget: HomeBudgetSummary | null;
@@ -126,23 +129,24 @@ async function fetchHomeEstimates(): Promise<HomeEstimates> {
 /** Everything the Home page reads, from the existing endpoints. */
 export function useHomeData() {
   const [data, setData] = useState<HomeData>({
-    name: "", accounts: [], hiddenAccounts: [], goals: null, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], score: null, estimates: null, budget: null,
+    name: "", accounts: [], hiddenAccounts: [], goals: null, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], excluded: undefined, score: null, estimates: null, budget: null,
     errors: {}, loading: true, refreshedAt: null,
   });
 
   const load = useCallback(async () => {
     setData((d) => ({ ...d, loading: true }));
-    const [userRes, profRes, accRes, snapRes, txnRes, scoreRes, estimateRes, budgetRes, settingsRes, goalsRes] = await Promise.allSettled([
+    const [userRes, profRes, accRes, snapRes, txnRes, scoreRes, estimateRes, budgetRes, settingsRes, goalsRes, recurringRes] = await Promise.allSettled([
       supabase.auth.getUser(),
       fetchProfile(),
       loadAccounts(),
       fetchSnapshots(3660),
-      listTransactions(),
+      listTransactions({ months: 12 }),
       fetchMaalScore(),
       fetchHomeEstimates(),
       getBudgets(),
       getSpendingSettings(),
       listGoals(),
+      listRecurring(),
     ]);
     const prof = profRes.status === "fulfilled" ? profRes.value : null;
     const email = userRes.status === "fulfilled" ? userRes.value.data?.user?.email : "";
@@ -154,6 +158,8 @@ export function useHomeData() {
     const budget = hasBudgetData
       ? homeBudgetSummary({
           transactions, ...budgetRes.value, excluded: settingsRes.value.excluded_groups,
+          includeUpcoming: settingsRes.value.include_upcoming,
+          recurring: recurringRes.status === "fulfilled" ? recurringRes.value : [],
         })
       : null;
     setData({
@@ -165,6 +171,7 @@ export function useHomeData() {
       investmentRows: acc?.investmentRows ?? [],
       snapshots: snapRes.status === "fulfilled" ? snapRes.value : [],
       transactions,
+      excluded: settingsRes.status === "fulfilled" ? settingsRes.value.excluded_groups : undefined,
       budget,
       score: scoreRes.status === "fulfilled" ? scoreRes.value : null,
       estimates: estimateRes.status === "fulfilled" ? estimateRes.value : null,

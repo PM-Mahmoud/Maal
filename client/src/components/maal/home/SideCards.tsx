@@ -270,9 +270,9 @@ export function BudgetCard({ budget, loading, error, order }: {
   const now = new Date();
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const month = monthName();
-  const over = budget ? budget.spent > budget.budget : false;
-  const left = budget ? budget.budget - budget.spent : 0;
-  const pct = budget && budget.budget > 0 ? Math.min(100, (budget.spent / budget.budget) * 100) : 0;
+  const over = budget ? budget.used > budget.budget : false;
+  const left = budget ? budget.budget - budget.used : 0;
+  const pct = budget && budget.budget > 0 ? Math.min(100, (budget.used / budget.budget) * 100) : 0;
   return (
     <HomeCard label={`Budget in ${month}`} to="/app/spending/budget" labelId="hp-budget-label" order={order}
       actions={budget ? <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} /> : undefined}>
@@ -289,7 +289,7 @@ export function BudgetCard({ budget, loading, error, order }: {
           </div>
           <div className="hp-bar" data-over={over || undefined} aria-hidden><i style={{ width: `${pct}%` }} /></div>
           <div className="hp-row hp-small hp-muted">
-            <span>{privacy ? "Spent so far" : <>Spent <span className="mh-amount">{aud(budget.spent)}</span> of <span className="mh-amount">{aud(budget.budget)}</span></>}</span>
+            <span>{privacy ? (budget.upcoming > 0 ? "Spent and upcoming" : "Spent so far") : <>{budget.upcoming > 0 ? "Spent and upcoming" : "Spent"} <span className="mh-amount">{aud(budget.used)}</span> of <span className="mh-amount">{aud(budget.budget)}</span></>}</span>
             <span className="hp-spacer" />
             <span>{daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}</span>
           </div>

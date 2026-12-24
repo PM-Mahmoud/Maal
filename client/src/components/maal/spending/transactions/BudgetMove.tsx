@@ -19,7 +19,7 @@ export function BudgetMove({ id }: { id: string }) {
   const [move, setMove] = useState<Move | null>(null);
   useEffect(() => {
     let live = true;
-    Promise.all([listTransactions(), getSpendingSettings(), getBudgets(), listRecurring()]).then(([rows, settings, b, recurring]) => {
+    Promise.all([listTransactions({ months: 1 }), getSpendingSettings(), getBudgets(), listRecurring()]).then(([rows, settings, b, recurring]) => {
       const today = new Date();
       const upcoming = settings.include_upcoming ? upcomingThisMonth(recurring, today) : 0;
       if (live) setMove(budgetMove(effectiveTransactions(rows as SpendTxn[]), b.budgets, id, today, settings.excluded_groups, upcoming));

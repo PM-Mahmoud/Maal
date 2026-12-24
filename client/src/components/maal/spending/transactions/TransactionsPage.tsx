@@ -3,6 +3,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowLeft, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, Scale, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import { getSubscriptions, setTransactionCategory } from "@/lib/transactions-depth.functions";
+import { deleteOwnTransactions } from "@/lib/transactions.functions";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { signedCents } from "@/components/maal/home/format";
 import { RulesModal } from "@/components/maal/transactions/RulesModal";
@@ -19,6 +20,7 @@ import { BulkBar } from "./BulkBar";
 import { BankSyncNotice } from "./BankSyncNotice";
 import { AddTransactionDrawer } from "./AddTransactionDrawer";
 import { ExportDialog } from "./ExportDialog";
+import { TxDialog } from "./TxDrawer";
 import { FiltersDrawer } from "./FiltersDrawer";
 import { RecurringView, ReconcileView } from "./SecondaryViews";
 import { longDate, TransactionsTable } from "./TransactionsTable";
@@ -81,14 +83,18 @@ export function TransactionsPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkView, setBulkView] = useState<EditView | null>(null);
   const [excluding, setExcluding] = useState(false);
-  // Figma 140:651: All | Subscriptions. Subscriptions = rows from merchants the
-  // subscription detector found (GET /v1/transactions/subscriptions).
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Figma 140:651: All | Subscriptions. Subscriptions = the payments behind the
+  // subscriptions on the Recurring page (GET /v1/transactions/subscriptions).
   const [scope, setScope] = useState<"all" | "subs">("all");
-  const [subMerchants, setSubMerchants] = useState<Set<string> | null>(null);
+  const [subIds, setSubIds] = useState<Set<string> | null>(null);
   useEffect(() => {
-    if (scope !== "subs" || subMerchants) return;
-    getSubscriptions().then((list) => setSubMerchants(new Set(list.map((x) => x.merchant.toLowerCase()))));
-  }, [scope, subMerchants, version]);
+    if (scope !== "subs") return;
+    let live = true;
+    void getSubscriptions().then((list) => { if (live) setSubIds(new Set(list.flatMap((x) => x.transaction_ids))); });
+    return () => { live = false; };
+  }, [scope, version]);
   // Checkboxes only show in select mode (More › Select transactions).
   const [selecting, setSelecting] = useState(false);
   useEffect(() => {
@@ -117,12 +123,12 @@ export function TransactionsPage() {
   const filtered = useMemo(() => {
     const rows = filterTransactions(data.rows, filters);
     if (scope !== "subs") return rows;
-    const subs = subMerchants ?? new Set<string>();
-    return rows.filter((t) => subs.has(merchantOf(t).toLowerCase()));
-  }, [data.rows, filters, scope, subMerchants]);
+    return rows.filter((t) => subIds?.has(String(t.id)));
+  }, [data.rows, filters, scope, subIds]);
   const sorted = useMemo(() => sortTransactions(filtered, sort.key, sort.dir), [filtered, sort]);
   const summary = useMemo(() => summarise(filtered), [filtered]);
   const selectedRows = useMemo(() => sorted.filter((t) => selected.has(String(t.id))), [sorted, selected]);
+  const ownIds = useMemo(() => selectedRows.filter((t) => t.own_entry).map((t) => t.id), [selectedRows]);
   const nFilters = activeFilterCount(filters);
   const narrowing = nFilters > 0 || filters.query.trim() !== "";
 
@@ -213,6 +219,20 @@ export function TransactionsPage() {
       });
     } catch (e) { say("error", (e as Error).message); }
     finally { setExcluding(false); }
+  }
+
+  async function deleteSelected() {
+    setDeleting(true);
+    try {
+      const count = await deleteOwnTransactions(ownIds);
+      clearSelection();
+      say("ok", `Deleted ${plural(count)}.`);
+    } catch (e) { say("error", (e as Error).message); }
+    finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+      void refresh(); // an error part-way through still deleted some
+    }
   }
 
   function onSort(key: SortKey) {
@@ -353,7 +373,7 @@ export function TransactionsPage() {
                 </button>
                 <button type="button" className="tx-btn-line" onClick={() => setAddOpen(true)}><Plus aria-hidden /> Add transaction</button>
               </div>
-              <p className="tx-muted tx-small">CSV columns: Date, Description, Amount. Dates as DD/MM/YYYY or YYYY-MM-DD.</p>
+              <p className="tx-muted tx-small">CSV columns: Date, Description, Amount. Dates like 24/11/2026 or 24 Nov 2026.</p>
             </div>
           ) : (
             <>
@@ -378,7 +398,7 @@ export function TransactionsPage() {
               )}
               {sorted.length === 0 ? (
                 <div className="mh-empty tx-pad">
-                  <p className="m-0">{scope === "subs" && !narrowing ? (subMerchants ? "No subscriptions found in your transactions yet." : "Looking for subscriptions…") : <>No transactions match{filters.query ? ` “${filters.query}”` : ""}{nFilters ? " with these filters" : ""}.</>}</p>
+                  <p className="m-0">{scope === "subs" && !narrowing ? (subIds ? "No subscriptions found in your transactions yet." : "Looking for subscriptions…") : <>No transactions match{filters.query ? ` “${filters.query}”` : ""}{nFilters ? " with these filters" : ""}.</>}</p>
                   <button type="button" className="mh-btn-outline mt-4" onClick={() => setFilters(emptyFilters())}>Clear search and filters</button>
                 </div>
               ) : (
@@ -398,7 +418,7 @@ export function TransactionsPage() {
         onAdded={(text, addedId) => { setToast({ tone: "ok", text, addedId }); void refresh(); }} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} count={sorted.length} filtered={narrowing}
         onExport={doExport} onOpenFilters={() => { setExportOpen(false); setFiltersOpen(true); }} />
-      {importOpen && <StatementImportDialog onClose={closeImport} onImport={(result) => {
+      {importOpen && <StatementImportDialog accounts={data.accounts} onClose={closeImport} onImport={(result) => {
         closeImport();
         say(result.ok ? "ok" : "error", result.message);
         void refresh();
@@ -406,9 +426,18 @@ export function TransactionsPage() {
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} onApplied={() => void refresh()} />}
       <TransactionDetailMount onChanged={() => void refresh()} />
       {view === "list" && selecting && !bulkView && (
-        <BulkBar count={selectedRows.length} busy={excluding} onClear={() => { clearSelection(); setSelecting(false); }}
+        <BulkBar count={selectedRows.length} deletable={ownIds.length} busy={excluding || deleting} onDelete={() => setConfirmDelete(true)} onClear={() => { clearSelection(); setSelecting(false); }}
           onCategorise={() => setBulkView("category")} onTag={() => setBulkView("tags")} onExclude={() => void excludeSelected()} />
       )}
+      <TxDialog open={confirmDelete && ownIds.length > 0} onOpenChange={(open) => { if (!deleting) setConfirmDelete(open); }}
+        title={`Delete ${plural(ownIds.length)}?`}>
+        <p className="tx-dialog-text">
+          This can’t be undone. Their categories, splits, tags and notes go too.
+          {ownIds.length < selectedRows.length && ` ${plural(selectedRows.length - ownIds.length)} from your bank will stay, because bank transactions can only be excluded.`}
+        </p>
+        <button type="button" className="tx-btn-ink" onClick={() => void deleteSelected()} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</button>
+        <button type="button" className="tx-btn-line" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</button>
+      </TxDialog>
       {bulkView && selectedRows.length > 0 && (
         <TransactionEditDrawer key={bulkView} rows={asEditable(selectedRows)} initialView={bulkView}
           onClose={() => setBulkView(null)}

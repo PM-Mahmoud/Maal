@@ -30,13 +30,14 @@
         <h1 class="ha-h1" id="ha-title">Welcome back</h1>
         <p class="ha-sub">Log in to see where you stand.</p>
       </div>
-      <a href="/auth/google" class="ha-google"><%- include('partials/hm-google') %>Continue with Google</a>
+      <a href="/auth/google<%= next ? '?next=' + encodeURIComponent(next) : '' %>" class="ha-google"><%- include('partials/hm-google') %>Continue with Google</a>
       <p class="ha-divider">or use your email</p>
 
       <% if (locals.notice) { %><div class="ha-notice" role="status"><%- include('partials/hm-icon', { name: 'circle-check' }) %><div><p class="ha-notice-title"><%= notice %></p></div></div><% } %>
       <% if (locals.error) { %>
       <div class="ha-notice is-error" role="alert"><%- include('partials/hm-icon', { name: 'circle-alert' }) %><div>
         <% if (badLogin) { %><p class="ha-notice-title">That email and password don’t match</p><p class="ha-notice-body">After 5 wrong tries in a row, we pause sign-in and email you an unlock link.</p>
+        <p class="ha-notice-body">Didn’t finish signing up? Your password works once you’ve entered the code we emailed you. Choose “Email me a sign-in code” below to finish.</p>
         <% } else { %><p class="ha-notice-title"><%= error %></p><% } %>
       </div></div>
       <% } %>
