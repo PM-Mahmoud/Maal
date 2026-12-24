@@ -6,7 +6,7 @@ import {
 import type { Snapshot } from "@/lib/snapshots";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { BenefitItem } from "@/components/maal/spending/ui";
-import { TYPED_HECS_ID, groupAccounts, whereItSits, type AccountGroup, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
+import { TYPED_EDIT, groupAccounts, isTyped, whereItSits, type AccountGroup, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
 import {
   accountParam, accountTypeLabel, closedOnLabel, isManual, ownerLabel, splitClosedAccounts,
 } from "../../../../../shared/account-detail.mjs";
@@ -21,9 +21,12 @@ import "@/components/maal/accounts/accounts.css";
 const KIND_ICON = { cash: Wallet, super: Sprout, investment: ChartLine, property: House, other: Package, debt: HandCoins, institution: Landmark } as const;
 const signed = (v: number) => `${v < 0 ? "−" : ""}${aud(Math.abs(v))}`;
 
-/** Where an account row goes: its own page (Figma 152:888); equity grants open Equity and typed HECS-HELP opens where it was typed. */
+/** Where an account row goes: its own page (Figma 152:888); equity grants open Equity and typed amounts open where they were typed. */
 function rowLink(a: HomeAccount): { to: string; params?: Record<string, string>; search?: Record<string, string> } {
-  if (a.id === TYPED_HECS_ID) return { to: "/app/financial-health", search: { edit: "income_tax" } };
+  if (isTyped(a)) {
+    const edit = TYPED_EDIT[a.id];
+    return { to: "/app/financial-health", search: edit ? { edit } : { view: "profile" } };
+  }
   if (a.id.startsWith("equity:")) return { to: "/app/equity" };
   return { to: "/app/accounts/$accountId", params: { accountId: accountParam(a.id) } };
 }
@@ -40,7 +43,7 @@ function RowLead({ a }: { a: HomeAccount }) {
 function AccountRow({ a, hidden, closedOn }: { a: HomeAccount; hidden: boolean; closedOn?: string }) {
   const owner = a.owner === "shared" ? ownerLabel(a.owner) : null;
   const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter(Boolean).join(" · ");
-  const status = closedOn ? `Closed ${closedOnLabel(closedOn)}` : a.id === TYPED_HECS_ID ? "From Financial health" : isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
+  const status = closedOn ? `Closed ${closedOnLabel(closedOn)}` : isTyped(a) ? "From Financial health" : isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
   return (
     <Link {...rowLink(a)} className="hp-acc-row ac-row">
       <RowLead a={a} />
