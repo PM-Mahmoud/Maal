@@ -385,7 +385,7 @@ export function AccountDetailPage({ param }: { param: string }) {
                 </div>
                 {txnKey && (
                   <div className="ac-switch-row">
-                    <span><span className="ac-switch-title">Include in spending</span><span className="ac-switch-sub">Count this account’s transactions in Spending</span></span>
+                    <span><span className="ac-switch-title">Include in spending</span><span className="ac-switch-sub">Count this account’s transactions in Spending, your score and cash runway</span></span>
                     <Switch checked={inSpending ?? true} disabled={excluded === null} onChange={(v) => void toggleSpending(v)} label="Include in spending" />
                   </div>
                 )}

@@ -35,10 +35,10 @@ function mockReads(t, transactions = raw, spendingDetails = details) {
       assert.match(sql, /m\.user_id = \$1/);
       assert.match(sql, /c\.user_id = \$1/);
       assert.match(sql, /s\.user_id = \$1/);
-      assert.deepEqual(args[1], transactions.filter((row) => row.in_window !== false).map((row) => row.id));
+      assert.deepEqual(args[1], transactions.filter((row) => row.counted !== false).map((row) => row.id));
       return { rows: spendingDetails };
     }
-    return { rows: transactions.map((row) => ({ in_window: true, ...row })) };
+    return { rows: transactions.map((row) => ({ counted: true, ...row })) };
   });
 }
 
@@ -68,6 +68,20 @@ test('weekly recap leaves out accounts the member took out of spending', async (
   assert.deepEqual(args, [8, '2026-11-02', '2026-11-15']);
 });
 
+test('score, runway and daily email rows leave out accounts taken out of spending, and still see their side of a transfer', async (t) => {
+  const query = mockReads(t, [
+    { id: '1', amount: '-100', description: 'Groceries', account_reference: 'everyday', post_date },
+    { id: '2', amount: '-9000', description: 'TFR SAVER', account_reference: 'everyday', post_date },
+    { id: '3', amount: '9000', description: 'TFR SAVER', account_reference: 'left-out', post_date, counted: false },
+  ].map((row) => ({ category_group: 'Other', ...row })), [{ transaction_id: '1', id: null }, { transaction_id: '2', id: null }]);
+  const rows = await getCashFlowTransactions(8);
+  const [sql] = query.mock.calls[0].arguments;
+  // The rule decides which rows count, not which are read, or the transfer would look like spending.
+  assert.match(sql, /NOT EXISTS \(SELECT 1 FROM account_spending_exclusions sx\s+WHERE sx\.user_id = \$1[\s\S]*\) AS counted/);
+  assert.match(sql, /transaction_manual_accounts ma ON ma\.transaction_id = t\.id AND ma\.user_id = \$1/);
+  assert.deepEqual(rows.map(({ id, relationship_type }) => [id, relationship_type]), [['1', undefined], ['2', 'internal_transfer']]);
+});
+
 test('weekly recap uses split categories and counts only visible spending parts', async (t) => {
   mockReads(t);
   const now = new Date('2026-11-18T23:00:00Z');
@@ -93,7 +107,7 @@ test('runway matches a transfer outside the reporting window and uses current sp
   const rows = [
     { id: '1', amount: '-1000', description: 'Rent', category_group: 'Transfers', post_date },
     { id: '2', amount: '-9000', description: 'TFR SAVER', account_reference: 'everyday', post_date },
-    { id: '3', amount: '9000', description: 'TFR SAVER', account_reference: 'saver', post_date: '2026-11-08', in_window: false },
+    { id: '3', amount: '9000', description: 'TFR SAVER', account_reference: 'saver', post_date: '2026-11-08', counted: false },
   ];
   mockReads(t, rows, [
     { transaction_id: '1', id: null, transaction_group: 'Housing' },
