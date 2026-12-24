@@ -35,6 +35,21 @@ test('how often: every interval the standard allows, or "other"', () => {
   assert.equal(mapOne(scheduled({ recurrence: { last_week_day: { interval: 'P1M', last_week_day: 'FRI' } } })).frequency, 'monthly');
 });
 
+test('a row shaped like the sandbox sends it (24 Dec 2026, values made up)', () => {
+  assert.deepEqual(mapOne({
+    fiskil_id: 'bank_sp_0', institution_id: '1', arrangement_id: 'r1', scheduled_payment_id: 's1', status: 'ACTIVE',
+    from: { account_id: 'a1' }, nickname: 'Sam Example', payee_reference: 'Rent for Unit 2', payer_reference: 'Rent',
+    payment_set: [{
+      amount: '20000.00', currency: 'AUD',
+      to: { to_utype: 'domestic', nickname: 'Landlord', payee_reference: 'Rent', domestic: { payee_account_u_type: 'account', account: { account_name: 'Example Realty', bsb: '000000', account_number: '1234567890' } } },
+    }],
+    recurrence: { recurrence_utype: 'onceOff', next_payment_date: '2027-01-11T13:30:00Z', once_off: { payment_date: '2027-01-11T13:30:00Z' } },
+  }), {
+    kind: 'scheduled', account_reference: 'bankfeed-a:a1', name: 'Sam Example', amount: 20000, currency: 'AUD',
+    next_date: '2027-01-12', last_date: null, final_date: null, frequency: 'once', skip_next: false,
+  });
+});
+
 test('an amount is shown only when it is known', () => {
   const amount = (parts) => mapOne(scheduled({ payment_set: parts })).amount;
   assert.equal(amount([{ amount: '0.10' }, { amount: '0.20' }]), 0.3);
