@@ -232,6 +232,7 @@ app.get('/api/v1/wealth-summary', (_req, res) => {
   const components = {
     cashTotal: 21000, investmentsTotal: 20600, superTotal: 68500,
     propertyTotal: 0, propertyMortgageTotal: 0, debtsTotal: 34600, otherAssetsTotal: 0,
+    typed: { cash: 0, investments: 0, super: 0, home: 0, homeLoan: 0, debt: 0, hecs: 0 },
   };
   res.json({ ...wealthTotalsFromSummary(components), components });
 });
