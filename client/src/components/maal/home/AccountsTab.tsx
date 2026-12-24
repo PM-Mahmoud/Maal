@@ -229,7 +229,10 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
           )}
         </div>
         <div className="hp-acc-side">
-          <WhereItSitsCard accounts={accounts} />
+          {/* Balances still loading, or none could be read: never show $0 as if it were the member's. */}
+          {accounts.length > 0 || (!loading && !error)
+            ? <WhereItSitsCard accounts={accounts} />
+            : loading && <div className="mh-skel" style={{ height: 220, borderRadius: 16 }} />}
           <BankConnectionsCard feeds={feeds} />
         </div>
       </div>

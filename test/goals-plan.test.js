@@ -64,6 +64,16 @@ const assert = require('assert');
     assert.strictEqual(m.goalStatus({ ...g, current_amount: 480 }, today).key, 'on_track');
   });
 
+  t('goalStatus: a new goal with nothing saved and no monthly amount has not started', () => {
+    const g = { source_type: 'manual', target_amount: 2450.75, current_amount: 0, target_date: '2027-12-01', created_at: '2026-12-14' };
+    assert.strictEqual(m.goalStatus(g, today).key, 'not_started');
+    assert.deepStrictEqual(m.goalsSummary([g], today), { active: 1, onTrack: 0, behind: 0, saved: 0, planned: 0 });
+    assert.strictEqual(m.goalStatus({ ...g, created_at: null }, today).key, 'not_started');
+    assert.strictEqual(m.goalStatus({ ...g, monthly_amount: 300 }, today).key, 'on_track');
+    assert.strictEqual(m.goalStatus({ ...g, current_amount: 50 }, today).key, 'on_track');
+    assert.strictEqual(m.goalStatus({ ...g, created_at: '2026-06-14' }, today).key, 'behind');
+  });
+
   t('monthlyPlan splits the savings target by the amounts set', () => {
     const p = m.monthlyPlan([emergency, home, trip, hecs, { ...trip, id: 9, archived: true }], 3800);
     assert.deepStrictEqual(p.parts.map((x) => [x.name, x.amount]), [['Emergency fund', 900], ['Home deposit', 1600], ['Japan trip', 400]]);

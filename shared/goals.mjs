@@ -111,6 +111,7 @@ export function neededMonthly(goal, today = new Date()) {
  * Status chip on a goal card.
  * key: "reached" | "on_track" | "behind" | "no_date" | "tracking" (market goals, see isMarketGoal)
  *   | "missing" (the account it follows was removed)
+ *   | "not_started" (nothing saved and no monthly amount, so there is no plan to be on track with)
  * A goal whose target date has passed is behind, whatever its rate.
  * projected: Date | null (expected month at its rate)
  * need: monthly amount to reach it by the target date, or null
@@ -131,12 +132,13 @@ export function goalStatus(goal, today = new Date()) {
   // No rate yet: compare progress with the time used since the goal started.
   const start = toDate(goal?.created_at);
   const target = num(goal?.target_amount);
+  const early = num(goal?.current_amount) > 0 ? "on_track" : "not_started";
   if (start && due > start && target > 0) {
     const used = Math.max(0, Math.min(1, (today - start) / (due - start)));
     const done = num(goal?.current_amount) / target;
-    return { key: done < used - 0.05 ? "behind" : "on_track", projected: null, need };
+    return { key: done < used - 0.05 ? "behind" : early, projected: null, need };
   }
-  return { key: "on_track", projected: null, need };
+  return { key: early, projected: null, need };
 }
 
 /**

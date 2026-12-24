@@ -228,7 +228,7 @@ function PreviousNote({ data }: { data: HealthData }) {
   return (
     <div className="fh-banner" role="status">
       <Info aria-hidden />
-      <div><b>We’ve improved how your score works.{now}</b><small>Your money hasn’t changed, only how we measure it. Your score history starts again from here, so you compare like with like.</small></div>
+      <div><b>We’ve improved how your score works.{now}</b><small>A change can come from the new method, from your money, or both. Your score history starts again with the new method, so you compare like with like.</small></div>
       <button type="button" className="fh-iconbtn" aria-label="Hide this message" onClick={() => { setOpen(false); try { localStorage.setItem(METHOD_NOTE_KEY, "off"); } catch { /* ignore */ } }}><X aria-hidden /></button>
     </div>
   );

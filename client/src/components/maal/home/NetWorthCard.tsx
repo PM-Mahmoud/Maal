@@ -260,6 +260,8 @@ export function NetWorthCard({
               emptyMessage={
                 filtered && !selectedHistory ? "Loading account history…"
                   : selectedHistory?.failed ? "Couldn’t load account history."
+                  : loading && !hasAccounts ? "Loading your balances…"
+                  : error && !hasAccounts ? "Your graph shows once your balances load."
                   : hasAccounts ? "HelloMaal records your balances once a day. Your graph fills in over the next few days."
                   : "Add an account to start tracking your net worth here."
               }
