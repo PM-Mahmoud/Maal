@@ -36,6 +36,7 @@ this file is the short view agents read before they start.
 - Website faults found while matching the iPhone app: Vault file names, signed-will dates, goals and split purchases, forecast dependants, chart dates, unit prices, super names, currencies, watch limit. PR awaiting Mahmoud
 - HEL-363: 13 faults from the 23 Dec Settings and notifications test fixed (log-in code limit, security emails, email opt-outs, inbox, reset, unsaved changes, daily summary email). PR awaiting Mahmoud
 - 10 faults from the 23 December sign up and membership test: one membership per member, cancellations made on Stripe's page, monthly/yearly switch, two-step log-in with Google, unfinished sign-ups, members without a password. PR awaiting Mahmoud
+- Financial health and score faults from the 23 Dec test: one net worth on every page, removed partner's income, super cap and HECS-HELP steps, free score answers and smaller ones. PR awaiting Mahmoud
 
 ## Blocked
 

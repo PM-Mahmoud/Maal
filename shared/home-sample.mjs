@@ -25,8 +25,8 @@ export const HOME_SAMPLE = Object.freeze({
     { name: "Crypto", amount: 13615, pct: 17, shade: 0.3 },
   ],
   equity: { granted: 2400, perQuarter: 150, quarters: 16, vestedQuarters: 10 },
-  // HECS-HELP on a $100,000 salary: compulsory repayments only, then with $200 a month extra.
-  hecs: { balance: 18200, income: 100000, yearly: 4571, years: 5, extraMonthly: 200, yearsWithExtra: 3 },
+  // HECS-HELP on a $100,000 salary, less the $1,000 standard deduction: compulsory repayments only, then with $200 a month extra.
+  hecs: { balance: 18200, income: 100000, yearly: 4421, years: 5, extraMonthly: 200, yearsWithExtra: 3 },
   // Shares and ETFs held long term count at the calculator's 25% estimate.
   zakat: {
     lines: [
