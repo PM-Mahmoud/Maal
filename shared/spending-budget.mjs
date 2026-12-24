@@ -29,8 +29,10 @@ export function monthsUntil(date, today = new Date()) {
  * (target − saved) ÷ months left, rounded up to the next $10; when those
  * needs add up to more than what's left of the savings target, each gets the
  * same share of it (whole dollars, rounded down). Whatever is left is
- * "unassigned" (never below 0). Archived or reached goals get nothing.
- * Returns { parts: [{ id, name, amount, need }], unassigned, total }.
+ * "unassigned" (never below 0); when the amounts the member set add up to more
+ * than the savings target, `over` is the difference. Archived or reached goals
+ * get nothing.
+ * Returns { parts: [{ id, name, amount, need }], unassigned, over, total }.
  */
 export function goalSplit(goals, savings, today = new Date()) {
   const pool = Math.max(0, cents(savings));
@@ -60,7 +62,7 @@ export function goalSplit(goals, savings, today = new Date()) {
     return { id: w.id, name: w.name, amount: c / 100, need: w.need / 100 };
   })];
   const used = parts.reduce((a, p) => a + cents(p.amount), 0);
-  return { parts, unassigned: Math.max(0, pool - used) / 100, total: pool / 100 };
+  return { parts, unassigned: Math.max(0, pool - used) / 100, over: Math.max(0, used - pool) / 100, total: pool / 100 };
 }
 
 /** Share of the month gone on `today` (0–100, whole number). */

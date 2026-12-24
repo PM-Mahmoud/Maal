@@ -1,3 +1,5 @@
+import { sydneyToday } from "../../../../../shared/zakat.mjs";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** A$1,022.04 from cents. */
@@ -21,10 +23,7 @@ export function niceDate(iso: string | null | undefined): string {
 }
 
 /** Today in Sydney as YYYY-MM-DD. */
-export function todayIso(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  return parts.slice(0, 10);
-}
+export const todayIso = (): string => sydneyToday();
 
 /** Price date label from an ISO timestamp, in Sydney. */
 export function priceDate(iso: string | null | undefined): string {

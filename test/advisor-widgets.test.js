@@ -107,6 +107,13 @@ test('empty context yields no widgets (never an empty chart)', () => {
   assert.strictEqual(built.length, 0);
 });
 
+test('a member with no scored part gets no score table of "Not included yet" rows', () => {
+  const maal = { hasData: false, pillars: [{ label: 'Liquidity', score: null }, { label: 'Super', score: null }] };
+  assert.strictEqual(W.buildWidgets([{ source: 'score_breakdown' }], { maal }).length, 0);
+  maal.pillars[0].score = 0;
+  assert.strictEqual(W.buildWidgets([{ source: 'score_breakdown' }], { maal })[0].data.rows[1].Score, 'Not included yet');
+});
+
 console.log('\ninternalCitations (cite app data, never web/RAG)');
 
 test('citations come from the widgets used + vault doc, not external sources', () => {

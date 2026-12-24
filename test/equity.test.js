@@ -169,3 +169,47 @@ test('validateGrant', () => {
   assert.match(eq.validateGrant({ exercised: 9999 }, { partial: true, existing }).error, /more than the quantity/);
   assert.match(eq.validateGrant({ show_in_net_worth: 'yes' }, { partial: true, existing }).error, /true or false/);
 });
+
+test('two-digit years: refused, and rows already saved still load', () => {
+  const base = { grant_type: 'option', grant_ref: 'KR-001', quantity: 4800, grant_date: '0020-01-07', exercise_price: '1', has_schedule: false };
+  assert.match(eq.validateGrant(base).error, /year of the grant date/);
+  assert.match(eq.validateGrant({ ...base, grant_date: '2204-01-07' }).error, /year of the grant date/);
+  const sched = { has_schedule: true, vesting_months: 48, cliff_months: 12, vesting_frequency: 'monthly' };
+  assert.match(eq.validateGrant({ ...base, ...sched, grant_date: '2020-01-07', vesting_start: '0020-01-07' }).error, /year of the vesting start/);
+  for (const year of ['0001', '0020', '0024']) {
+    const bad = { ...option, grant_date: `${year}-01-01`, vesting_start: `${year}-01-01` };
+    const o = eq.equityOverview([{ ...company, grants: [bad] }], { asOf: ASOF });
+    assert.equal(o.companies[0].grants[0].view.vested, 4800);
+    assert.equal(o.companies[0].schedule[0].month, '1970-01');
+    assert.equal(o.companies[0].schedule.at(-1).month, '2026-11');
+    // It can still be hidden from net worth, and fixed.
+    assert.equal(eq.validateGrant({ show_in_net_worth: false }, { partial: true, existing: bad }).value.show_in_net_worth, false);
+    assert.equal(eq.validateGrant({ grant_date: '2020-01-07', vesting_start: '2020-01-07' }, { partial: true, existing: bad }).value.grant_date, '2020-01-07');
+  }
+});
+
+test('vesting chart reaches today for a grant from 1970', () => {
+  const old = { ...option, has_schedule: false, grant_date: '1970-06-01' };
+  assert.equal(eq.vestingSchedule([old], company, ASOF).at(-1).month, '2026-11');
+});
+
+test('exercised units: no more than have vested', () => {
+  const grant = { ...option, exercised: 0 };
+  const patch = (exercised) => eq.validateGrant({ exercised }, { partial: true, existing: grant, asOf: ASOF });
+  assert.equal(patch(3400).value.exercised, 3400);
+  assert.match(patch(4000).error, /3,400 units vested/);
+  assert.ok(eq.validateGrant({ show_in_net_worth: true }, { partial: true, existing: { ...grant, exercised: 4000 }, asOf: ASOF }).value);
+});
+
+test('today is the Sydney day, whatever the server time zone', () => {
+  assert.equal(eq.toDay(new Date('2026-12-14T20:00:00Z')), '2026-12-15'); // 7 am AEDT
+  assert.equal(eq.toDay(new Date('2026-06-14T13:59:00Z')), '2026-06-14'); // 11:59 pm AEST
+});
+
+test('typed prices: $ and commas are read, anything else is refused', async () => {
+  const { readPrice, priceText } = await import('../client/src/components/maal/equity/price-input.mjs');
+  const cases = [['$2.0525', 2.0525], ['1,234.50', 1234.5], ['A$ 3', 3], [' 0.045 ', 0.045], ['.5', 0.5], ['0', 0], ['0.00004', null],
+    ['', null], ['$', null], ['.', null], ['abc', null], ['1,23', null], ['-1', null], ['2.05 USD', null], ['1e3', null]];
+  for (const [text, want] of cases) assert.equal(readPrice(text), want, text);
+  assert.deepEqual(['0.0450', '2.0525', '4', 1234.5, 0].map(priceText), ['0.045', '2.0525', '4.00', '1234.50', '0.00']);
+});

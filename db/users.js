@@ -38,9 +38,22 @@ async function findUserById(id) {
   return result.rows[0] || null;
 }
 
+// Links a Google account to a member who has just proved the account is theirs.
+// A password or two-step change since then (a new credential version) wins and
+// nothing is linked. Returns whether it was linked.
+async function linkGoogle(userId, googleId, credentialVersion) {
+  const { rowCount } = await pool.query(
+    `UPDATE users SET provider_id = $2, provider = 'google', email_verified = true, updated_at = NOW()
+      WHERE id = $1
+        AND COALESCE((SELECT cv.version FROM credential_versions cv WHERE cv.user_id = users.id), 0) = $3`,
+    [userId, googleId, Number(credentialVersion) || 0]
+  );
+  return rowCount === 1;
+}
+
 async function findUserByProvider(provider, providerId) {
   const result = await pool.query(
-    `SELECT id, email, name, provider, email_verified, created_at,
+    `SELECT id, email, name, provider, email_verified, created_at, two_factor_enabled,
             COALESCE(cv.version, 0) AS credential_version
      FROM users LEFT JOIN credential_versions cv ON cv.user_id = users.id WHERE provider = $1 AND provider_id = $2`,
     [provider, providerId]
@@ -220,6 +233,7 @@ module.exports = {
   findUserByEmail,
   findUserById,
   findUserByProvider,
+  linkGoogle,
   findUserByVerifyToken,
   findUserByResetToken,
   consumeResetToken,
@@ -557,12 +571,14 @@ async function findUserByPhone(phone) {
 
 // Users who opted into the daily portfolio digest (notification_prefs.daily_digest = true)
 // and haven't switched optional email off (Settings › Notifications › Email).
+// plan and trial_ends_at let services/digest.js leave out members whose access ended.
 async function usersWithDigestOptIn() {
   const { rows } = await pool.query(
-    `SELECT id, email, name FROM users
-      WHERE COALESCE(notification_prefs->>'daily_digest','false') = 'true'
-        AND COALESCE(notification_prefs->>'email_enabled','true') <> 'false'
-        AND email IS NOT NULL`
+    `SELECT u.id, u.email, u.name, u.plan, t.ends_at AS trial_ends_at
+       FROM users u LEFT JOIN user_trials t ON t.user_id = u.id
+      WHERE COALESCE(u.notification_prefs->>'daily_digest','false') = 'true'
+        AND COALESCE(u.notification_prefs->>'email_enabled','true') <> 'false'
+        AND u.email IS NOT NULL`
   );
   return rows;
 }

@@ -24,10 +24,12 @@ declare module "*home-accounts.mjs" {
   export type ChangeTone = "good" | "bad" | "flat";
   type Row = Record<string, unknown>;
 
-  export const TYPED_HECS_ID: string;
+  export type TypedAmounts = { cash: number; investments: number; super: number; home: number; homeLoan: number; debt: number; hecs: number };
+  export const TYPED_EDIT: Record<string, string | null>;
+  export function isTyped(account: Pick<HomeAccount, "id">): boolean;
   export const RANGES: HomeRange[];
   export function buildHomeAccounts(rows: {
-    cash?: Row[]; investments?: Row[]; super?: Row[]; properties?: Row[]; debts?: Row[]; other?: Row[]; profileHecs?: number | string | null;
+    cash?: Row[]; investments?: Row[]; super?: Row[]; properties?: Row[]; debts?: Row[]; other?: Row[]; typed?: TypedAmounts | null; profileHecs?: number | string | null;
   }, opts?: { hidden?: boolean }): HomeAccount[];
   export function filteredTotals(accounts: HomeAccount[], selectedIds?: string[] | null): HomeTotals;
   export function isPartialSelection(accounts: HomeAccount[], selectedIds: string[] | null): boolean;
@@ -47,11 +49,13 @@ declare module "*home-accounts.mjs" {
     year: number,
     month: number,
     today?: Date,
+    excluded?: string[],
   ): { total: number; byDay: Array<number | null> };
   export function spendingHeat(amount: unknown): 0 | 1 | 2 | 3 | 4;
   export function monthToDateComparison(
     transactions: Array<Record<string, unknown>>,
     today?: Date,
+    excluded?: string[],
   ): { current: number; previous: number; difference: number; previousMonth: number; previousYear: number; hasPrevious: boolean };
   export type AccountGroup = { key: string; kind: "institution" | HomeAccountKind; name: string; accounts: HomeAccount[]; total: number };
   export function groupAccounts(accounts: HomeAccount[], mode?: "institution" | "type"): AccountGroup[];

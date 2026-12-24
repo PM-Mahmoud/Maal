@@ -6,6 +6,8 @@ const DONUT_SHADES = ["var(--foreground)", "#6B6F76", "#9CA0A6", "#C7CACE", "#E2
 
 export function Donut({ data }: { data: any }) {
   const segments: { label: string; value: number; valueLabel: string; pct: number }[] = data?.segments ?? [];
+  // What is owed isn't a slice of what is owned, so it is listed under the ring's key.
+  const owed: { label: string; valueLabel: string }[] = data?.owed ?? [];
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   const R = 52, C = 2 * Math.PI * R, cx = 70, cy = 70;
   let offset = 0;
@@ -27,7 +29,7 @@ export function Donut({ data }: { data: any }) {
         <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground mh-amount" style={{ fontSize: 13, fontWeight: 700 }}>
           {data?.totalLabel ?? ""}
         </text>
-        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: 8 }}>total</text>
+        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: 8 }}>{data?.totalName ?? "total"}</text>
       </svg>
       <ul className="space-y-1.5 text-[12px] min-w-[140px]">
         {segments.map((s, i) => (
@@ -35,6 +37,13 @@ export function Donut({ data }: { data: any }) {
             <span className="size-2.5 rounded-[3px] shrink-0" style={{ background: DONUT_SHADES[i % DONUT_SHADES.length] }} />
             <span className="flex-1 truncate">{s.label}</span>
             <span className="tabular-nums text-muted-foreground"><span className="mh-amount">{s.valueLabel}</span> · {s.pct}%</span>
+          </li>
+        ))}
+        {owed.map((s) => (
+          <li key={s.label} className="flex items-center gap-2">
+            <span className="size-2.5 shrink-0" aria-hidden />
+            <span className="flex-1 truncate">{s.label}</span>
+            <span className="tabular-nums text-muted-foreground mh-amount">{s.valueLabel}</span>
           </li>
         ))}
       </ul>

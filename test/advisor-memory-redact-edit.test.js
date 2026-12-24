@@ -14,7 +14,7 @@ const put = api.stack
 async function run(body, userId = 12) {
   const saved = {};
   const orig = { saveMemory: memoryDb.saveMemory, setCustomInstructions: memoryDb.setCustomInstructions };
-  memoryDb.saveMemory = async (uid, text) => { saved.memory = { uid, text }; };
+  memoryDb.saveMemory = async (uid, text) => { saved.memory = { uid, text }; return text; };
   memoryDb.setCustomInstructions = async (uid, text) => { saved.instructions = { uid, text }; };
   let status = 200; let data;
   try {
@@ -33,6 +33,7 @@ test('manual memory edit: account number, BSB and dollar balance are redacted be
   assert.ok(!/48,250/.test(t), t);
   assert.match(t, /Saving for a house/);
   assert.match(t, /Prefers brevity/);
+  assert.equal(r.data.memory, t, 'the page is told what was stored');
 });
 
 test('custom instructions are saved as typed, including the { data } body shape', async () => {

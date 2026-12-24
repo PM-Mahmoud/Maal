@@ -83,9 +83,12 @@ function isoDay(value) {
 // Validate + normalise rule input from the client. Create AND preview share
 // this, so a preview always runs against exactly what would be saved.
 // `requireCategory: false` is for previews (the update can be picked later).
+// `customGroups`: the member's own category names (lib/spending-categories.js),
+// which are top-level groups with no sub-category.
 // Returns { ok: true, rule } or { ok: false, error }. Pure.
 function normaliseRuleInput(input, opts = {}) {
   const { isKnownGroup, isValidCategory } = require('../lib/transaction-categories');
+  const customGroups = opts.customGroups || [];
   const d = (input && typeof input === 'object') ? input : {};
   const match_text = String(d.match_text || '').trim().slice(0, 120);
   const match_type = ['contains', 'equals', 'starts_with'].includes(d.match_type) ? d.match_type : 'contains';
@@ -101,7 +104,7 @@ function normaliseRuleInput(input, opts = {}) {
   }
   if (Array.isArray(raw.categories) && raw.categories.length) {
     const groups = [...new Set(raw.categories.map(String))];
-    if (!groups.every(isKnownGroup)) return { ok: false, error: 'Unknown category.' };
+    if (!groups.every((g) => isKnownGroup(g) || customGroups.includes(g))) return { ok: false, error: 'Unknown category.' };
     conditions.categories = groups;
   }
   if (raw.date && (raw.date.from || raw.date.to)) {
@@ -118,8 +121,9 @@ function normaliseRuleInput(input, opts = {}) {
   const category_group = d.category_group ? String(d.category_group) : '';
   const category = d.category ? String(d.category) : '';
   if (opts.requireCategory !== false || category_group) {
-    if (!isKnownGroup(category_group)) return { ok: false, error: 'Pick a category to update to.' };
-    if (!isValidCategory(category_group, category || undefined)) return { ok: false, error: 'Pick a valid category.' };
+    const custom = customGroups.includes(category_group);
+    if (!custom && !isKnownGroup(category_group)) return { ok: false, error: 'Pick a category to update to.' };
+    if (custom ? category : !isValidCategory(category_group, category || undefined)) return { ok: false, error: 'Pick a valid category.' };
   }
 
   return {
@@ -231,8 +235,8 @@ function detectSubscriptions(txns, opts) {
       amount: last.amount,
       cadence,
       occurrences: dated.length,
-      lastDate: toISO(last.date),
-      nextEstimate: toISO(addDays(new Date(last.date), CADENCE_DAYS[cadence])),
+      lastDate: isoDay(last.date),
+      nextEstimate: nextPayment(dated.map((d) => isoDay(d.date)), cadence).date,
     });
   }
   // Largest annualised spend first.
@@ -272,7 +276,9 @@ function detectRecurringTransactions(txns, options = {}) {
     if (spread > 0.35) continue;
     const latest = ordered.at(-1);
     const ageDays = (now - new Date(latest.post_date)) / 86400000;
-    if (ageDays < 0 || ageDays > cadenceDays * 2) continue;
+    // The server runs in UTC, so a payment dated today in Australia can look up
+    // to a day ahead.
+    if (ageDays < -1 || ageDays > cadenceDays * 2) continue;
     const text = ordered.map((item) => item.description || '').join(' ').toLowerCase();
     const income = Number(latest.amount) > 0;
     const subscription = !income && (latest.category_group === 'Recurring & Subscriptions'
@@ -281,17 +287,33 @@ function detectRecurringTransactions(txns, options = {}) {
     const confidence = Math.max(0.5, Math.min(0.99,
       0.65 + Math.min(ordered.length - minOccurrences, 3) * 0.05 + (spread <= 0.1 ? 0.15 : 0)
     ));
+    const next = nextPayment(ordered.map((item) => isoDay(item.post_date)), cadence);
     recurring.push({
       kind, merchant: cleanMerchantLabel(latest.description), merchant_key: normaliseMerchantIdentity(latest.description),
       averageAmount: Number(average.toFixed(2)), minAmount: Math.min(...amounts), maxAmount: Math.max(...amounts),
       cadence, confidence: Number(confidence.toFixed(2)), occurrences: ordered.length,
-      lastDate: toISO(latest.post_date), nextEstimate: toISO(addDays(new Date(latest.post_date), CADENCE_DAYS[cadence])),
+      lastDate: isoDay(latest.post_date), nextEstimate: next.date, anchorDay: next.anchorDay,
     });
   }
   return recurring.sort((a, b) => b.confidence - a.confidence || b.averageAmount - a.averageAmount);
 }
 
 const CADENCE_DAYS = { weekly: 7, fortnightly: 14, monthly: 30, yearly: 365 };
+
+// The payment after the last of `days` (ISO days, oldest first). Monthly and
+// yearly bills keep their day of the month: rent paid on 1 December is next due
+// on 1 January, where adding 30 days would give 31 December. `anchorDay` is the
+// real due day: a bill last paid on 28 February that has also been paid on the
+// 31st is due on the 31st.
+function nextPayment(days, cadence) {
+  const [y, m, d] = days.at(-1).split('-').map(Number);
+  const iso = (year, month, day) => new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
+  if (cadence === 'weekly' || cadence === 'fortnightly') return { date: iso(y, m - 1, d + CADENCE_DAYS[cadence]), anchorDay: null };
+  const lastOfMonth = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const anchorDay = d === lastOfMonth(y, m - 1) ? Math.max(...days.map((day) => Number(day.slice(8, 10)))) : d;
+  const month = m - 1 + (cadence === 'yearly' ? 12 : 1);
+  return { date: iso(y, month, Math.min(anchorDay, lastOfMonth(y, month))), anchorDay };
+}
 
 function annualised(sub) {
   return sub.amount * (365 / CADENCE_DAYS[sub.cadence]);
@@ -395,8 +417,6 @@ function cleanMerchantLabel(desc) {
   return s.length > 40 ? s.slice(0, 40) + '…' : s;
 }
 
-function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
-function toISO(d) { const x = new Date(d); return isNaN(x) ? null : x.toISOString().slice(0, 10); }
 
 module.exports = {
   matchRule, computeAssignments, computeLearnedSuggestions,

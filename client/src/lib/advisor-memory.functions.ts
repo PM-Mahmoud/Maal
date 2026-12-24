@@ -18,14 +18,15 @@ export async function getAdvisorMemory(): Promise<AdvisorMemory> {
   return { memory: j.memory ?? "", customInstructions: j.customInstructions ?? "", updatedAt: j.updatedAt ?? null };
 }
 
-export async function saveAdvisorMemory(patch: { memory?: string; customInstructions?: string }): Promise<boolean> {
+/** Null when it wasn't saved. `memory` is the text as the server stored it. */
+export async function saveAdvisorMemory(patch: { memory?: string; customInstructions?: string }): Promise<{ memory?: string } | null> {
   const r = await fetch("/api/v1/advisor/memory", {
     method: "PUT",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),
   });
-  return r.ok;
+  return r.ok ? r.json() : null;
 }
 
 export async function clearAdvisorMemory(): Promise<void> {

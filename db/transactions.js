@@ -30,22 +30,28 @@ async function getTxnsSince(userId, days = 400, limit = 1000) {
   return result.rows;
 }
 
+// Money in and out over a window, for the score, cash runway, daily email and
+// HelloMaal AI. Accounts left out of spending don't count, as on Spending.
 async function getCashFlowTransactions(userId, days = 30) {
+  const { spendingExclusionSql } = require('../lib/account-settings');
   const result = await pool.query(
-    `SELECT t.id, t.post_date, t.amount, t.status, t.description, pd.account_reference,
-            t.post_date >= CURRENT_DATE - ($2::int - 1) AS in_window
+    `SELECT t.id, t.post_date, t.amount, t.status, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
+            (t.post_date >= CURRENT_DATE - ($2::int - 1)
+             ${spendingExclusionSql(ACCOUNT_REF_SQL)}) AS counted
        FROM transactions t
        LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
+       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
       WHERE t.user_id = $1
         AND t.post_date BETWEEN CURRENT_DATE - ($2::int + 2) AND CURRENT_DATE
       ORDER BY t.post_date ASC, t.id ASC`,
     [userId, days]
   );
   // Detect transfers from the original bank movements, before a split changes
-  // the amounts that must match across the two accounts. Three leading days
-  // allow a counterpart just outside the window to identify a transfer.
+  // the amounts that must match across the two accounts. Three leading days and
+  // the accounts left out of spending are read too, so a counterpart there
+  // still identifies a transfer; counted then drops those rows.
   const relationships = indexRelationships(detectTransactionRelationships(result.rows));
-  const rows = result.rows.filter((row) => row.in_window).map(({ in_window, ...row }) => ({
+  const rows = result.rows.filter((row) => row.counted).map(({ counted, ...row }) => ({
     ...row,
     relationship_type: relationships.get(String(row.id))?.type,
   }));
@@ -88,13 +94,15 @@ async function linkManualCashAccount(client, userId, transactionId, cashAccountI
 // Options (Accounts page, Figma page 22):
 //   spendingOnly: leave out accounts the member turned "Include in spending" off for.
 //   account:      only this account's transactions (its key), excluded or not.
+//   from:         only transactions on or after this day (YYYY-MM-DD).
 const ACCOUNT_REF_SQL = "COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)";
-async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly = false, account = null } = {}) {
+async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly = false, account = null, from = null } = {}) {
   const { spendingExclusionSql } = require('../lib/account-settings');
   const params = [userId, limit];
   let filter = '';
   if (account) { params.push(account); filter = `AND ${ACCOUNT_REF_SQL} = $3`; }
   else if (spendingOnly) filter = spendingExclusionSql(ACCOUNT_REF_SQL);
+  if (from) { params.push(from); filter += ` AND t.post_date >= $${params.length}::date`; }
   const r = await pool.query(
     `SELECT t.id, t.description, t.amount, t.status, t.post_date,
             ${ACCOUNT_REF_SQL} AS account_reference,
@@ -112,25 +120,81 @@ async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly =
   return r.rows;
 }
 
-// Signed amounts + description for subscription detection over a window.
-async function getTxnsForSubscriptions(userId, days = 400, limit = 2000) {
+// Id and description of every payment out, to find the ones that belong to a
+// recurring merchant.
+async function getPaymentsOut(userId, limit = 20000) {
   const r = await pool.query(
-    `SELECT id, description, amount, post_date
-       FROM transactions
-      WHERE user_id = $1 AND post_date >= CURRENT_DATE - $2::int
-      ORDER BY post_date ASC
-      LIMIT $3`,
-    [userId, days, limit]
+    `SELECT id, description FROM transactions
+      WHERE user_id = $1 AND amount < 0
+      ORDER BY post_date DESC NULLS LAST, id DESC
+      LIMIT $2`,
+    [userId, limit]
   );
   return r.rows;
 }
 
+// A row the member entered or imported from a CSV. Bank rows carry the
+// provider's id (basiq_id) or its details, and must match the bank.
+const OWN_ENTRY_SQL = `t.basiq_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM transaction_provider_details own WHERE own.transaction_id = t.id AND own.user_id = t.user_id)`;
+
+// Delete transactions the member entered. Bank rows in `ids` are left alone.
+// Categories, splits, tags and notes go with the row (ON DELETE CASCADE); the
+// raw_financial_records copy saved when it was added stays.
+async function deleteOwnTransactions(userId, ids) {
+  const r = await pool.query(
+    `DELETE FROM transactions t
+      WHERE t.user_id = $1 AND t.id = ANY($2::bigint[]) AND ${OWN_ENTRY_SQL}`,
+    [userId, ids]
+  );
+  return r.rowCount;
+}
+
+// Change the amount or date of a transaction the member entered. Returns
+// { ok }, or { error: 'not_found' | 'split' }: a split must keep adding up to
+// the amount, so it has to be removed first.
+async function updateOwnTransaction(userId, id, patch) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [row] } = await client.query(
+      `SELECT t.amount FROM transactions t
+        WHERE t.id = $1 AND t.user_id = $2 AND ${OWN_ENTRY_SQL} FOR UPDATE`,
+      [id, userId]
+    );
+    if (!row) { await client.query('ROLLBACK'); return { error: 'not_found' }; }
+    if (patch.amount !== undefined && patch.amount !== Number(row.amount)) {
+      const split = await client.query(
+        'SELECT 1 FROM transaction_splits WHERE transaction_id = $1 AND user_id = $2 LIMIT 1', [id, userId]
+      );
+      if (split.rows.length) { await client.query('ROLLBACK'); return { error: 'split' }; }
+      // The learned category is kept per direction (money in or out).
+      await client.query(
+        'UPDATE transaction_category_feedback SET amount_direction = $3 WHERE transaction_id = $1 AND user_id = $2',
+        [id, userId, patch.amount < 0 ? 'debit' : 'credit']
+      );
+    }
+    await client.query(
+      `UPDATE transactions SET amount = COALESCE($3::numeric, amount), post_date = COALESCE($4::date, post_date)
+        WHERE id = $1 AND user_id = $2`,
+      [id, userId, patch.amount ?? null, patch.post_date ?? null]
+    );
+    await client.query('COMMIT');
+    return { ok: true };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}
+
+// The member's rules in the order they are tried: the first match wins, so a
+// new rule beats an older one that covers the same transactions.
 async function listRules(userId) {
   const r = await pool.query(
     `SELECT id, name, match_type, match_text, category_group, category,
             priority, amount_direction, conditions, created_at
        FROM transaction_rules WHERE user_id = $1
-       ORDER BY priority DESC, created_at ASC, id ASC`,
+       ORDER BY priority DESC, created_at DESC, id DESC`,
     [userId]
   );
   return r.rows;
@@ -238,7 +302,8 @@ async function getLearnedCategoryPreferences(userId) {
 // here (that check stays in the single-row setTransactionCategory helper).
 // Manual categories always win: the conditional upsert never overwrites a row
 // whose source is 'manual', even if the user edits it while a rule run is in
-// flight (the apply handler's read-then-write window).
+// flight (the apply handler's read-then-write window). Returns how many rows
+// changed: one already in the rule's category is left as it is.
 async function applyCategoryAssignments(userId, assignments) {
   if (!assignments.length) return 0;
   const ids = assignments.map((a) => a.transaction_id);
@@ -251,10 +316,26 @@ async function applyCategoryAssignments(userId, assignments) {
        JOIN transactions t ON t.id = x.tid AND t.user_id = $1
      ON CONFLICT (transaction_id)
      DO UPDATE SET category_group = EXCLUDED.category_group, category = EXCLUDED.category, source = 'rule', updated_at = NOW()
-       WHERE transaction_categories.source IS DISTINCT FROM 'manual'`,
+       WHERE transaction_categories.source IS DISTINCT FROM 'manual'
+         AND (transaction_categories.category_group, transaction_categories.category, transaction_categories.source)
+             IS DISTINCT FROM (EXCLUDED.category_group, EXCLUDED.category, EXCLUDED.source)`,
     [userId, ids, groups, cats]
   );
   return r.rowCount;
+}
+
+// Run the member's rules over transactions that were just added.
+async function applyRulesToNewTransactions(userId, ids) {
+  if (!ids.length) return 0;
+  const rules = await listRules(userId);
+  if (!rules.length) return 0;
+  const { computeAssignments, withEffectiveCategory } = require('../services/transaction-rules');
+  const { rows } = await pool.query(
+    `SELECT id, description, amount, post_date FROM transactions
+      WHERE user_id = $1 AND id = ANY($2::bigint[])`,
+    [userId, ids]
+  );
+  return applyCategoryAssignments(userId, computeAssignments(rules, withEffectiveCategory(rows)));
 }
 
 // True when the user has any transaction row (bank-imported or manual).
@@ -265,11 +346,13 @@ async function hasAnyTransactions(userId) {
 }
 
 module.exports = {
+  ACCOUNT_REF_SQL,
   hasAnyTransactions,
   getRecentTransactions, getTxnsSince,
   getCashFlowTransactions,
   getTransactionsForQuality,
-  getTransactionsWithCategory, getTxnsForSubscriptions, linkManualCashAccount,
+  getTransactionsWithCategory, getPaymentsOut, linkManualCashAccount,
+  deleteOwnTransactions, updateOwnTransaction, applyRulesToNewTransactions,
   listRules, getRule, createRule, deleteRule, setTransactionCategory,
   getLearnedCategoryPreferences, applyCategoryAssignments,
 };

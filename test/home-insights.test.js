@@ -56,8 +56,7 @@ test('Home insights rejects unsigned requests and scopes every lookup to the ses
   const { homeInsightsHandler } = require('../services/home-insights');
   const lookups = [
     [profiles, 'getProfileByUserId', { annual_income: 45000 }],
-    [assets, 'listCashAccounts', [{ balance: 6000 }]],
-    [assets, 'listIncomes', []],
+    [assets, 'getAssetSummary', assets.summarizeWithDetail({ cashAccounts: [{ balance: 6000 }] })],
     [transactions, 'getCashFlowTransactions', [{ amount: -1500, category_group: 'Housing' }]],
   ].map(([module, name, fixture]) => t.mock.method(module, name, async (id) => {
     assert.equal(id, 314);

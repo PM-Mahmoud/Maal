@@ -4,11 +4,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronRight, Palmtree } from "lucide-react";
-import type { EventType, ForecastEvent, ForecastSettings, Setup } from "./api";
+import type { EventDetail, EventType, ForecastEvent, ForecastSettings, Setup } from "./api";
 import { EVENT_LABELS, LIFESTYLE_NAMES, eventDetail } from "./format";
 import { blankEvent, cleanEvent, EmployeeShares, equityStepErrors, EVENT_ICONS, EVENT_ORDER, EventIntro, FORMS, useErrors, useEventPreview } from "./EventForms";
-import { CustomiseEdit, CustomiseList, customTitle, RetirementEdit, type CustomKey } from "./CustomiseData";
-import { DialogHead, Switch } from "./ui";
+import { customError, CustomiseEdit, CustomiseList, customTitle, RetirementEdit, retirementError, type CustomKey } from "./CustomiseData";
+import { DialogHead, Note, Switch } from "./ui";
 
 type View =
   | { kind: "list" }
@@ -16,9 +16,9 @@ type View =
   | { kind: "retirement" }
   | { kind: "custom"; key: CustomKey; back: "list" | "retirement" };
 
-export function EventsModal({ open, onOpenChange, settings, events, newIds, setup, onEvents, onSettings }: {
+export function EventsModal({ open, onOpenChange, settings, events, details, newIds, setup, onEvents, onSettings }: {
   open: boolean; onOpenChange: (open: boolean) => void;
-  settings: ForecastSettings; events: ForecastEvent[]; newIds: string[]; setup: Setup;
+  settings: ForecastSettings; events: ForecastEvent[]; details: Record<string, EventDetail>; newIds: string[]; setup: Setup;
   onEvents: (events: ForecastEvent[], added?: string) => void;
   onSettings: (settings: ForecastSettings) => void;
 }) {
@@ -72,7 +72,7 @@ export function EventsModal({ open, onOpenChange, settings, events, newIds, setu
                       return (
                         <li key={e.id}>
                           <span className="fc-tile"><Icon aria-hidden /></span>
-                          <span className="fc-evtext"><strong>{e.title}</strong><small className="mh-amount">{eventDetail(e)}</small></span>
+                          <span className="fc-evtext"><strong>{e.title}</strong><small className="mh-amount">{eventDetail(e)}{details[e.id]?.past ? " · Past, no longer counted" : ""}</small></span>
                           {newIds.includes(e.id) && <span className="fc-badge">New</span>}
                           <Switch label={`Include ${e.title}`} checked={e.enabled} onChange={(v) => onEvents(events.map((x) => (x.id === e.id ? { ...x, enabled: v } : x)))} />
                           <button type="button" className="fc-iconbtn" aria-label={`Edit ${e.title}`} onClick={() => setView({ kind: "event", event: { ...e }, isNew: false })}><ChevronRight aria-hidden /></button>
@@ -115,11 +115,11 @@ export function EventsModal({ open, onOpenChange, settings, events, newIds, setu
           {view.kind === "retirement" && (
             <>
               <div className="fc-dbody" ref={bodyRef}>
-                <RetirementEdit draft={local} setDraft={setLocal} setup={setup} onSuper={() => setView({ kind: "custom", key: "super", back: "retirement" })} />
+                <RetirementEdit draft={local} saved={settings} setDraft={setLocal} setup={setup} onSuper={() => setView({ kind: "custom", key: "super", back: "retirement" })} />
               </div>
               <div className="fc-dfoot">
                 <button type="button" className="fc-btn fc-btn--secondary" disabled={!dirty} onClick={() => setLocal(settings)}>Discard changes</button>
-                <button type="button" className="fc-btn" disabled={!dirty || local.retirementAge < 40 || local.retirementAge > 85} onClick={saveLocal}>Save</button>
+                <button type="button" className="fc-btn" disabled={!dirty || !!retirementError(local, settings, setup.asOf)} onClick={saveLocal}>Save</button>
               </div>
             </>
           )}
@@ -132,7 +132,7 @@ export function EventsModal({ open, onOpenChange, settings, events, newIds, setu
               {view.key !== "liabilities" && (
                 <div className="fc-dfoot">
                   <button type="button" className="fc-btn fc-btn--secondary" disabled={!dirty} onClick={() => setLocal(settings)}>Discard changes</button>
-                  <button type="button" className="fc-btn" disabled={view.back !== "retirement" && !dirty} onClick={() => (view.back === "retirement" ? setView({ kind: "retirement" }) : saveLocal())}>
+                  <button type="button" className="fc-btn" disabled={(view.back !== "retirement" && !dirty) || !!customError(view.key, local)} onClick={() => (view.back === "retirement" ? setView({ kind: "retirement" }) : saveLocal())}>
                     {view.back === "retirement" ? "Done" : "Save"}
                   </button>
                 </div>
@@ -153,13 +153,14 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, bodyRef,
   const [e, setE] = useState<ForecastEvent>(initial);
   const [touched, setTouched] = useState(false);
   const [step, setStep] = useState(1);
-  const errors = useErrors(e, thisYear);
+  const errors = useErrors(e, thisYear, isNew ? undefined : initial);
   const ready = useMemo(() => Object.keys(errors).length === 0 || (e.type === "buy_home" && Number(e.price) > 0), [errors, e]);
   const detail = useEventPreview(e, settings, events, ready && (e.type !== "equity" || step === 3));
   const set = (k: string, v: unknown) => setE((x) => ({ ...x, [k]: v as ForecastEvent[string] }));
-  const ctx = { e, set, err: (k: string) => (touched ? errors[k] : undefined), thisYear, setup, settings, events, detail };
+  const ctx = { e, set, err: (k: string) => (touched ? errors[k] : undefined), thisYear, setup, settings, events, detail: detail?.past ? null : detail };
   const noDebts = e.type === "pay_down_debt" && !setup.liabilities.some((l) => l.balance > 0);
   const equity = e.type === "equity";
+  const nothingToSell = e.type === "sell_home" && !!detail?.notSold;
   const Form = equity ? null : FORMS[e.type as Exclude<EventType, "equity">];
 
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [step, bodyRef]);
@@ -177,6 +178,7 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, bodyRef,
     <form className="fc-form" noValidate onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
       <div className="fc-dbody" ref={bodyRef}>
         <EventIntro type={e.type} title={EVENT_LABELS[e.type]} />
+        {detail?.past && <Note>This event is in the past, so your forecast no longer counts it. Choose a later date to count it again, or delete it.</Note>}
         {equity ? <EmployeeShares {...ctx} step={step} /> : Form ? <Form {...ctx} /> : null}
       </div>
       <div className="fc-dfoot">
@@ -185,7 +187,7 @@ function EventForm({ initial, isNew, thisYear, settings, events, setup, bodyRef,
         ) : !isNew ? (
           <button type="button" className="fc-btn fc-btn--danger" onClick={onDelete}>Delete event</button>
         ) : <span />}
-        <button type="submit" className="fc-btn" disabled={noDebts}>{equity && step < 3 ? "Continue" : isNew ? "Save event" : "Save"}</button>
+        <button type="submit" className="fc-btn" disabled={noDebts || nothingToSell}>{equity && step < 3 ? "Continue" : isNew ? "Save event" : "Save"}</button>
       </div>
     </form>
   );

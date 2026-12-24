@@ -16,7 +16,7 @@ import { briefKeys, getMarketBrief, getWeeklyRecap } from "../briefs/api";
 import { WeeklyRecapStory } from "../briefs/WeeklyRecapStory";
 import { MarketBriefStory } from "../briefs/MarketBriefStory";
 import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
-import { goalStatus } from "../../../../../shared/goals.mjs";
+import { goalStatus, isPastDue } from "../../../../../shared/goals.mjs";
 import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { dismissCard, useCardDismissed, usePrivacy } from "./prefs";
@@ -102,7 +102,7 @@ const shortDay = (iso?: string) => {
 export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
   const [open, setOpen] = useState<BriefId | null>(null);
   const [index, setIndex] = useState(0);
-  const [, bump] = useState(0);
+  const [dismissals, bump] = useState(0);
   const market = useQuery({ queryKey: briefKeys.market, queryFn: getMarketBrief, staleTime: 30 * 60 * 1000 });
   const recap = useQuery({ queryKey: briefKeys.recap, queryFn: getWeeklyRecap, staleTime: 10 * 60 * 1000 });
 
@@ -118,7 +118,8 @@ export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
       });
     }
     const r = recap.data;
-    if (only !== "market" && r?.period?.start && !briefDismissed("recap", r.period.start)) {
+    const hasRecap = !!r && [r.netWorth, r.spending, r.cashFlow, r.goals].some((part) => part?.hasData);
+    if (only !== "market" && hasRecap && r.period?.start && !briefDismissed("recap", r.period.start)) {
       out.push({
         id: "recap", period: r.period.start, label: `Weekly recap · ${r.period.label}`,
         title: "Your weekly recap is ready.",
@@ -127,8 +128,8 @@ export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
       });
     }
     return out;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [market.data, recap.data, index, only]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- dismissals re-reads what was hidden
+  }, [market.data, recap.data, dismissals, only]);
 
   const item = items.length ? items[index % items.length] : null;
   const story = open === "market" ? <MarketBriefStory onClose={() => setOpen(null)} />
@@ -269,9 +270,9 @@ export function BudgetCard({ budget, loading, error, order }: {
   const now = new Date();
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const month = monthName();
-  const over = budget ? budget.spent > budget.budget : false;
-  const left = budget ? budget.budget - budget.spent : 0;
-  const pct = budget && budget.budget > 0 ? Math.min(100, (budget.spent / budget.budget) * 100) : 0;
+  const over = budget ? budget.used > budget.budget : false;
+  const left = budget ? budget.budget - budget.used : 0;
+  const pct = budget && budget.budget > 0 ? Math.min(100, (budget.used / budget.budget) * 100) : 0;
   return (
     <HomeCard label={`Budget in ${month}`} to="/app/spending/budget" labelId="hp-budget-label" order={order}
       actions={budget ? <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} /> : undefined}>
@@ -288,7 +289,7 @@ export function BudgetCard({ budget, loading, error, order }: {
           </div>
           <div className="hp-bar" data-over={over || undefined} aria-hidden><i style={{ width: `${pct}%` }} /></div>
           <div className="hp-row hp-small hp-muted">
-            <span>{privacy ? "Spent so far" : <>Spent <span className="mh-amount">{aud(budget.spent)}</span> of <span className="mh-amount">{aud(budget.budget)}</span></>}</span>
+            <span>{privacy ? (budget.upcoming > 0 ? "Spent and upcoming" : "Spent so far") : <>{budget.upcoming > 0 ? "Spent and upcoming" : "Spent"} <span className="mh-amount">{aud(budget.used)}</span> of <span className="mh-amount">{aud(budget.budget)}</span></>}</span>
             <span className="hp-spacer" />
             <span>{daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}</span>
           </div>
@@ -355,7 +356,8 @@ export function GoalsCard({ goals, error, order }: { goals: HomeGoal[] | null; e
                 <span className="hp-goal-name">
                   <span>{g.name}</span>
                   {pace.reached ? <span className="hp-behind"><CircleCheck aria-hidden />Reached</span>
-                    : pace.behind ? <span className="hp-behind"><Clock aria-hidden />Behind</span> : null}
+                    : pace.behind ? <span className="hp-behind"><Clock aria-hidden />{isPastDue(g) ? "Overdue" : "Behind"}</span>
+                    : status.key === "missing" ? <span className="hp-behind">Account removed</span> : null}
                 </span>
                 <span className="hp-bar hp-bar--6" aria-hidden><i style={{ width: `${pace.pct}%` }} /></span>
                 <span className="hp-small hp-muted">

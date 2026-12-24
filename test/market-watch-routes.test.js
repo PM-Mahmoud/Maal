@@ -30,7 +30,7 @@ stub('db/market-watch', {
     return true;
   },
   async listHeldTickers(userId) { calls.push(['held', userId]); return userId === 7 ? ['BHP.AX'] : []; },
-  async listPositionRows(userId, tickers) { calls.push(['position', userId, tickers]); return userId === 7 ? [{ units: '10', value: '500', cost_basis: '400' }] : []; },
+  async listPositionRows(userId, tickers, opts) { calls.push(['position', userId, tickers, opts]); return userId === 7 ? [{ units: '10', value: '500', cost_basis: '400' }] : []; },
 });
 stub('lib/market-watch-sources', {
   hasKey: () => true,
@@ -42,6 +42,8 @@ stub('lib/market-watch-sources', {
   getQuote: async (s) => (s === 'NOPE' ? null : { price: 10, change: 1, percent: 11.11 }),
   enrich: async () => new Map(),
 });
+
+stub('services/market-brief', { getAudUsd: async () => ({ rate: 0.5 }) });
 
 const router = require('../routes/market-watch').createMarketWatchRouter();
 
@@ -114,6 +116,19 @@ async function req(s, method, url, body) {
     const pos = calls.filter((c) => c[0] === 'position');
     assert.deepStrictEqual(pos.map((c) => c[1]), [7, 8]);
     assert.deepStrictEqual(pos[0][2], ['BHP', 'BHP.AX', 'ASX:BHP']);
+  });
+
+  await test('a coin opens the coin, not the fund with the same ticker', async () => {
+    calls.length = 0;
+    const btc = (await req(u7, 'GET', '/api/v1/market-watch/holding/CRYPTO%3ABTC')).body;
+    assert.deepStrictEqual([btc.profile.name, btc.profile.currency, btc.quote.price], ['Bitcoin', 'AUD', 20]); // US$10 at 0.50
+    assert.deepStrictEqual(calls.find((c) => c[0] === 'position').slice(1), [7, ['BTC', 'CRYPTO:BTC'], { crypto: true }]);
+    assert.strictEqual((await req(u7, 'GET', '/api/v1/market-watch/holding/BTC')).body.profile.name, 'BTC Ltd');
+    assert.deepStrictEqual((await req(u7, 'GET', '/api/v1/market-watch/holding/CRYPTO%3ABTC/history')).body.points, []);
+    const other = (await req(u7, 'GET', '/api/v1/market-watch/holding/CRYPTO%3ADOGE')).body;
+    assert.deepStrictEqual([other.quote, other.available], [null, false]);
+    const found = (await req(u7, 'GET', '/api/v1/market-watch/search?q=bitcoin')).body.results;
+    assert.deepStrictEqual(found, [{ symbol: 'CRYPTO:BTC', name: 'Bitcoin', type: 'Crypto' }]);
   });
 
   await test('earnings marks the user\'s tickers first; day endpoint validates the date', async () => {

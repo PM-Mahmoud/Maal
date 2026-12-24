@@ -20,6 +20,7 @@ this file is the short view agents read before they start.
 - HEL-283: app on a least-privilege database role. Code was already in main; follow-up PR closes the erasure_log write gap and rewrites the DEPLOY.md runbook. Waiting on Mahmoud to create the `maal_app` role in Neon and set the host variables (before or at the DigitalOcean move)
 - HEL-350: refined liquid glass look across the signed-in app (`client/src/glass.css`, floating header, notices top right). PR awaiting Mahmoud
 - HEL-345: three findings from the 22 Dec security test (proxy trust, admin 404, cookie check). PR awaiting Mahmoud
+- Vault and Estate planning faults from the 23 December test: created version kept apart from edits, backup for a partner's share, relatives rechecked, English letters asked for, yearly review email. PR awaiting Mahmoud; its migration needs his review
 - Final homepage wording across the site, app, help centre and legal pages, with a moving card per product and a new film. Live 22 Dec 2026 (#446)
 - HEL-352: unsubscribe link for waitlist emails, and the confirm, score and invite emails on the shared template. Live 22 Dec 2026 (#447)
 - HEL-356: admin page to preview, test and send the update, reminder and opening emails to the whole waitlist. PR awaiting Mahmoud; its migration needs his review
@@ -31,7 +32,19 @@ this file is the short view agents read before they start.
 - Financial health decluttered: every score part lists the figures behind it and each one opens to edit. PR awaiting Mahmoud
 - HECS-HELP typed in Financial health now counts in net worth on Home, the daily history, the shared summary and Forecast, once (`shared/debt-kind.mjs`). PR awaiting Mahmoud
 - HEL-359: HECS-HELP repayments count in the score's debt part, and the free score asks about HECS-HELP. PR awaiting Mahmoud, after HEL-358
+- HEL-361: 15 faults from the 23 Dec Zakat and services test fixed (drafts per member, super counted once, no result with a price missing, reminders, replace check, credit score waitlist on the server). PR awaiting Mahmoud
 - Website faults found while matching the iPhone app: Vault file names, signed-will dates, goals and split purchases, forecast dependants, chart dates, unit prices, super names, currencies, watch limit. PR awaiting Mahmoud
+- Home and Accounts faults from the 23 Dec test: one reader for typed amounts (`shared/typed-money.mjs`), one place that builds hand-added accounts (`shared/manual-account.mjs`), weekly recap and phone fixes. Live 24 Dec 2026 (#472)
+- HEL-372: the score, cash runway, daily summary email and HelloMaal AI leave out accounts with "Include in spending" off, like Spending does. PR awaiting Mahmoud
+- HEL-363: 13 faults from the 23 Dec Settings and notifications test fixed (log-in code limit, security emails, email opt-outs, inbox, reset, unsaved changes, daily summary email). PR awaiting Mahmoud
+- Forecast and Goals: 26 faults from the 23 Dec end-to-end test (amount fields, debt paydown, home sales, unsaved changes, shared and removed accounts). PR awaiting Mahmoud
+- Spending test round: 28 faults in transactions, import, rules, budget, recurring, reports and the Home spending cards. PR awaiting Mahmoud
+- 10 faults from the 23 December sign up and membership test: one membership per member, cancellations made on Stripe's page, monthly/yearly switch, two-step log-in with Google, unfinished sign-ups, members without a password. PR awaiting Mahmoud
+- HEL-367: faults from the 23 Dec Investments, Market watch and Equity test fixed (menu freeze, grant dates, typed prices, Accounts and Holdings agree, crypto pages, growth without added holdings, company rename and delete). PR awaiting Mahmoud
+- HEL-365: Zakat asks for the member's share of each joint account and leaves out a partner's. PR awaiting Mahmoud
+- Financial health and score faults from the 23 Dec test: one net worth on every page, removed partner's income, super cap and HECS-HELP steps, free score answers and smaller ones. PR awaiting Mahmoud
+- HEL-370: faults from the 23 Dec HelloMaal AI test fixed (Stop, lost questions, figures given to the AI, net worth chart, monthly limit, phone question box, tables and links). PR awaiting Mahmoud
+- HEL-373: forecast events dated 2026 keep working after 1 January 2027. PR awaiting Mahmoud, best merged before New Year
 
 ## Blocked
 

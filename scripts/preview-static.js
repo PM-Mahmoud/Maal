@@ -232,6 +232,7 @@ app.get('/api/v1/wealth-summary', (_req, res) => {
   const components = {
     cashTotal: 21000, investmentsTotal: 20600, superTotal: 68500,
     propertyTotal: 0, propertyMortgageTotal: 0, debtsTotal: 34600, otherAssetsTotal: 0,
+    typed: { cash: 0, investments: 0, super: 0, home: 0, homeLoan: 0, debt: 0, hecs: 0 },
   };
   res.json({ ...wealthTotalsFromSummary(components), components });
 });
@@ -455,7 +456,7 @@ function previewTransactions() {
     // Like db/reports.js at its cap: keep the newest rows, drop the oldest (cap of 100 here).
     const truncated = /tx=truncated/.test(req.headers.referer || '') && rows.length > 100;
     if (truncated) rows = rows.slice(-100);
-    res.json({ from: v.from, to: v.to, transactions: rows, truncated });
+    res.json({ from: v.from, to: v.to, transactions: rows, truncated, first_day: rows[0]?.post_date ?? null });
   });
   app.post('/api/v1/transactions', express.json(), (req, res) => {
     const d = (req.body && req.body.data) || req.body || {};
@@ -845,7 +846,7 @@ app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) =
       .filter((t) => t.post_date >= v.from && t.post_date <= v.to)
       .map(decorate)
       .sort((a, b) => a.post_date.localeCompare(b.post_date));
-    res.json({ from: v.from, to: v.to, transactions: rows, truncated: false });
+    res.json({ from: v.from, to: v.to, transactions: rows, truncated: false, first_day: rows[0]?.post_date ?? null });
   });
   app.get('/api/v1/report-views', (_req, res) => res.json({ views: pvViews.map(rv.toView) }));
   app.post('/api/v1/report-views', express.json(), (req, res) => {

@@ -285,8 +285,8 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
             <div className="vt-thead">
               <span>Name</span>
               <SortMenu sort={sort} onSort={setSort} compact />
-              <span className="vt-col vt-col-date">Added</span>
-              <span className="vt-col vt-col-size">Size</span>
+              {!isAll && <span className="vt-col vt-col-date">Added</span>}
+              {!isAll && <span className="vt-col vt-col-size">Size</span>}
               <span className="vt-col-actions" />
             </div>
             {list.length

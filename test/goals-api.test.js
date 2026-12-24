@@ -115,3 +115,14 @@ test('normalize: new fields, baseline per source, archive and reached dates', ()
   assert.equal(moved.baseline_amount, 43210);
   assert.equal(moved.source_ref, null);
 });
+
+test('goals refuse dates that do not exist and a $0 target', async (t) => {
+  const create = t.mock.method(goalsDb, 'createGoal', async () => ({ id: 1 }));
+  const goal = { name: 'Trip', target_amount: 5000 };
+  for (const target_date of ['2027-02-31', '2027-13-01', '31/12/2027']) {
+    assert.deepEqual(await postGoal({ ...goal, target_date }), { status: 400, data: { error: 'Enter a valid date.' } });
+  }
+  assert.equal((await postGoal({ ...goal, target_amount: 0 })).status, 400);
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal((await postGoal({ ...goal, target_date: '2028-02-29' })).status, 200);
+});

@@ -131,3 +131,11 @@ test('AI summary guard rejects invented numbers and advice wording', () => {
   assert.equal(prompt[0].role, 'system');
   assert.ok(prompt[1].content.includes('$75,500'));
 });
+
+test('a saved event stays valid after its year has passed (HEL-373)', () => {
+  const at = (year, asOf) => s.validateEvents([{ id: 'w', type: 'windfall', year, amount: 5000 }], { asOf });
+  assert.deepEqual(at(2026, '2027-01-05').errors, {});
+  assert.equal(at(2026, '2027-01-05').events[0].year, 2026);
+  assert.match(at(2025, '2027-01-05').errors[0].year, /from 2027 to 2107/);
+  assert.ok(at(2025, '2026-12-24').errors[0].year);
+});

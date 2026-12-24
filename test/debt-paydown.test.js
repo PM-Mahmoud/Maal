@@ -12,7 +12,13 @@ const debts = dp.prepareDebts([
 
 test('minimums come from the assumed term when the record has none', () => {
   const car = debts.find((d) => d.key === 'car');
-  assert.equal(Math.round(car.min), Math.round(dp.amortised(12400, 0.079, 5)));
+  // Cheaper than the assumed rate: today's repayment is the typical one, so it clears sooner.
+  assert.equal(car.min, dp.amortised(12400, 0.12, 5));
+  assert.equal(car.usual, car.min);
+  // Dearer: the repayment has to rise to clear it in time.
+  const card = debts.find((d) => d.key === 'card');
+  assert.equal(card.min, dp.amortised(3000, 0.2, 5));
+  assert.ok(card.min > card.usual);
   assert.equal(debts.find((d) => d.key === 'hecs').min, 0);
   assert.equal(dp.prepareDebts([{ key: 'x', kind: 'loans', balance: 1000, rate: 0.1, minMonthly: 50 }])[0].min, 50);
 });
@@ -53,4 +59,16 @@ test('HECS-HELP is indexed each June and repaid through tax', () => {
   const paid = dp.schedule({ debts: only, include: ['h'], startCalendarMonth: 6, hecsIndexation: 0, hecsRepayment: () => 4000, maxMonths: 48 });
   assert.equal(Math.round(paid.years[0].balances.h), 6000);
   assert.equal(paid.debts[0].paidOffMonth, 35);
+});
+
+test('a recorded minimum that never clears the debt falls back to the assumed term', () => {
+  const [d] = dp.prepareDebts([{ key: 'c', kind: 'creditCards', balance: 20000, rate: 0.25, minMonthly: 300 }], { otherYears: 5 });
+  assert.ok(d.min > 20000 * 0.25 / 12);
+});
+
+test('each year records what was really paid, including the last part payment', () => {
+  const debts = dp.prepareDebts([{ key: 'c', kind: 'loans', balance: 1000, rate: 0.0001, minMonthly: 300 }]);
+  const s = dp.schedule({ debts });
+  assert.ok(Math.abs(s.years[0].paid.c - 1000) < 1);
+  assert.equal(s.years[0].balances.c, 0);
 });

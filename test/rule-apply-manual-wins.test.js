@@ -18,6 +18,12 @@ test('applyCategoryAssignments upsert is conditional on source not being manual'
   assert.equal(params[0], 7);
 });
 
+test('a row already in the rule’s category is not rewritten or counted', async () => {
+  calls.length = 0;
+  await txnDb.applyCategoryAssignments(7, [{ transaction_id: '1', category_group: 'Food & Dining', category: 'Groceries' }]);
+  assert.match(calls[0].sql, /IS DISTINCT FROM \(EXCLUDED\.category_group, EXCLUDED\.category, EXCLUDED\.source\)/);
+});
+
 test('empty assignment list does not query', async () => {
   calls.length = 0;
   assert.equal(await txnDb.applyCategoryAssignments(7, []), 0);

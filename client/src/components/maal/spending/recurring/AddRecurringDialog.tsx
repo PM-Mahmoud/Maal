@@ -228,7 +228,10 @@ function FormStep({ draft, setDraft, picked, editing, today, onSaved }: {
       const rowId = editing ? manualRowId(editing) : null;
       if (rowId) {
         const { name, amount, frequency, kind, next_date } = valid;
-        const item = await updateRecurringItem(rowId, { name, amount, frequency, kind, next_date });
+        // The form shows the next payment, not the saved first one. Sending it
+        // unchanged would drop the payments already made.
+        const dateChanged = next_date !== editing?.nextEstimate;
+        const item = await updateRecurringItem(rowId, { name, amount, frequency, kind, ...(dateChanged && { next_date }) });
         onSaved("Recurring transaction updated.", item);
       } else {
         const item = await createRecurringItem(valid as Parameters<typeof createRecurringItem>[0]);

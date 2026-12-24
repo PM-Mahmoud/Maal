@@ -7,12 +7,21 @@
 const express = require('express');
 const equityDb = require('../db/equity');
 const profiles = require('../db/profiles');
+const assets = require('../db/assets');
 const eq = require('../lib/equity');
 const { safeError } = require('../lib/safe-log');
 
 const idOf = (v) => (/^\d{1,18}$/.test(String(v)) ? String(v) : null);
 
-function createEquityRouter({ db = equityDb, profileDb = profiles, now = () => new Date() } = {}) {
+// Income and HECS-HELP from accounts first, like the tax estimate on Home.
+const mergedProfiles = {
+  async getProfileByUserId(userId) {
+    const [row, summary] = await Promise.all([profiles.getProfileByUserId(userId), assets.getAssetSummary(userId)]);
+    return assets.mergeAssetSummaryIntoProfile(row, summary);
+  },
+};
+
+function createEquityRouter({ db = equityDb, profileDb = mergedProfiles, now = () => new Date() } = {}) {
   const router = express.Router();
   // Only this part's prefix: never guard other /api paths.
   router.use('/v1/equity', (req, res, next) => {
@@ -75,7 +84,7 @@ function createEquityRouter({ db = equityDb, profileDb = profiles, now = () => n
     const id = idOf(req.params.id);
     const company = id && await db.getCompany(userId, id);
     if (!company) return res.status(404).json({ error: 'Company not found.' });
-    const r = eq.validateGrant(req.body, { companyType: company.company_type });
+    const r = eq.validateGrant(req.body, { companyType: company.company_type, asOf: now() });
     if (r.error) return res.status(400).json({ error: r.error });
     const grant = await db.createGrant(userId, id, r.value);
     if (!grant) return res.status(404).json({ error: 'Company not found.' });
@@ -87,7 +96,7 @@ function createEquityRouter({ db = equityDb, profileDb = profiles, now = () => n
     const existing = id && await db.getGrant(userId, id);
     if (!existing) return res.status(404).json({ error: 'Grant not found.' });
     const company = await db.getCompany(userId, existing.company_id);
-    const r = eq.validateGrant(req.body, { partial: true, existing, companyType: company ? company.company_type : 'private' });
+    const r = eq.validateGrant(req.body, { partial: true, existing, companyType: company ? company.company_type : 'private', asOf: now() });
     if (r.error) return res.status(400).json({ error: r.error });
     const grant = await db.updateGrant(userId, id, r.value);
     if (!grant) return res.status(404).json({ error: 'Grant not found.' });

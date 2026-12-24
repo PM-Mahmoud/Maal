@@ -32,10 +32,11 @@ public copy. The points marked "our judgement" are ours to change after testing.
 4. **A home loan counts once**, whether it is on the property or added as a debt.
    It comes off net worth and is judged on repayments, not size. If the home's
    value isn't known, wealth accumulation is left out until it is, because
-   counting the loan alone would show a false loss.
+   counting the loan alone would show a false loss. Unknown cash leaves it out too.
 5. **A HECS-HELP balance comes off net worth, never into debt against income.**
    The year's compulsory repayment does count with the other repayments, because
-   it cuts take-home pay. It is worked out from income and the ATO thresholds in
+   it cuts take-home pay. It is worked out from income after the
+   standard deduction (as tax on Home is) and the ATO thresholds in
    `lib/au-constants.js`, is nothing below the threshold and never more than the
    balance. Repayments follow income, so losing a job stops them. A loan marked as
    the partner's is worked out from the partner's income.
@@ -62,7 +63,7 @@ don't count, because they aren't the total. Transactions count only when spendin
 shows in three of every four weeks and comes to at least a fifth of income
 (never under $800 or over $3,000 a month), and they don't replace a typed figure they fall well short of (under 60%).
 They are averaged up to where
-the records stop, not to today. A few old rows must never make expenses look tiny and lift the score.
+the records stop, not to today. Accounts with "Include in spending" off don't count. A few old rows must never make expenses look tiny and lift the score.
 
 Someone with no income of their own is judged on a partner's income and rent.
 

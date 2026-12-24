@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, Info, MoreVertical, Pencil, Plus, Users } from "lucide-react";
@@ -13,7 +13,7 @@ import { ProjectionChart, type ChartMode } from "./ProjectionChart";
 import { EmptyState } from "./EmptyState";
 import { CompareCard, ExplorationCard, FaqRow, ForecastTable, IllustrativeDisclaimer, SummaryBanner, type CompareResult } from "./Sections";
 import { EventsModal } from "./EventsModal";
-import { CreateScenarioDialog, EditScenarioDialog, MethodologyDialog, ReviewChangesDialog, TableInfoDialog, ViewAgeDialog } from "./ScenarioDialogs";
+import { CreateScenarioDialog, EditScenarioDialog, MethodologyDialog, ReviewChangesDialog, TableInfoDialog, UnsavedDialog, ViewAgeDialog } from "./ScenarioDialogs";
 import { aud, diffScenario, pct, signedAud } from "./format";
 import { InfoTip } from "./ui";
 import "@/components/maal/home/home.css";
@@ -90,7 +90,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
   const [creating, setCreating] = useState(false);
   const [compare, setCompare] = useState<Record<string, CompareResult | undefined>>({});
 
-  const result = (p: Projection): CompareResult => ({ netWorth: p.future.netWorth, success: p.success?.probability ?? null });
+  const result = (p: Projection): CompareResult => ({ netWorth: p.future.netWorth, success: p.success?.probability ?? null, age: p.future.age });
 
   useEffect(() => {
     let live = true;
@@ -156,6 +156,22 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
   // A draft identical to the saved scenario is no draft.
   useEffect(() => { if (draft && saved && changes.length === 0) setDraft(null); }, [changes.length, draft, saved]);
 
+  // Leaving the page, or this scenario, with unsaved changes asks first.
+  // `leaving` lets through moves that already dealt with the draft. Moving to
+  // the scenario already on screen isn't leaving.
+  const leaving = useRef(false);
+  const unsaved = useRef(false);
+  unsaved.current = changes.length > 0;
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => {
+      const from = (current.search as { scenario?: number }).scenario, to = (next.search as { scenario?: number }).scenario;
+      const same = next.pathname === current.pathname && (to == null ? from == null : String(to) === scenario.id);
+      return unsaved.current && !leaving.current && !same;
+    },
+    enableBeforeUnload: () => unsaved.current && !leaving.current,
+    withResolver: true,
+  });
+
   if (loadError) return <div className="fc-body"><div className="mh-card fc-card fc-card-body" role="alert">{loadError}</div></div>;
   if (!saved || !projection || !settings) return <div className="fc-body"><div className="fc-skeleton" aria-busy="true" aria-label="Loading your forecast" /></div>;
 
@@ -166,15 +182,18 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
     return `Scenario ${i}`;
   };
 
+  /** Resolves true once the draft is saved. */
   async function saveDraft() {
-    if (!draft || !saved) return;
+    if (!draft || !saved) return false;
     setSaving(true);
     try {
       const r = await updateScenario(saved.scenario.id, { settings: draft.settings, events: draft.events });
       setSaved(r); setDraft(null); setReviewOpen(false);
       toast.success("Changes saved");
+      return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save this scenario.");
+      return false;
     } finally { setSaving(false); }
   }
 
@@ -187,6 +206,8 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
       const r = await createScenario(body);
       setCreateOpen(false);
       toast.success("Scenario created");
+      // The copy holds the unsaved changes, so there is nothing to ask about.
+      if (from === "duplicate") leaving.current = true;
       onReload(r.scenario.id);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't create a scenario.");
@@ -208,6 +229,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
       await deleteScenario(target.id);
       setEditing(null);
       toast.success("Scenario deleted");
+      if (target.id === saved!.scenario.id) leaving.current = true;
       const stay = target.id !== saved!.scenario.id ? saved!.scenario.id : data.scenarios.find((s) => s.id !== target.id)?.id;
       onReload(stay);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't delete this scenario."); }
@@ -252,7 +274,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
     <div className="fc-body">
       <section className="mh-card fc-main" aria-label="Forecast">
         <div className="fc-main-head">
-          <Menu.Root>
+          <Menu.Root modal={false}>
             <Menu.Trigger className="fc-scenario-btn"><Users aria-hidden /><span>{saved.scenario.name}</span><ChevronDown aria-hidden /></Menu.Trigger>
             <Menu.Portal>
               <Menu.Content className="mh fc-menu" align="start" sideOffset={6}>
@@ -271,7 +293,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
           </Menu.Root>
           <div className="fc-main-actions">
             <button type="button" className="fc-iconbtn" aria-label="How the forecast is calculated" onClick={() => setMethodOpen(true)}><Info aria-hidden /></button>
-            <Menu.Root>
+            <Menu.Root modal={false}>
               <Menu.Trigger className="fc-iconbtn" aria-label="More options"><MoreVertical aria-hidden /></Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="mh fc-menu" align="end" sideOffset={6}>
@@ -334,7 +356,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
             <ProjectionChart projection={projection} mode={mode} events={events} privacy={privacy} target={target} />
           </div>
           {projection.warnings.length > 0 && <ul className="fc-warnings">{projection.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-          <p className="fc-fine fc-dollars">Figures in {dollars}.</p>
+          <p className="fc-fine fc-dollars">Figures in {dollars}.{mode === "networth" && " The line assumes steady growth every year. Success % tests your plan in markets that go up and down, so its median can be different."}</p>
 
           <SummaryBanner text={projection.summaryText} scenarioName={saved.scenario.name} futureAge={planning} futureNetWorth={projection.future.netWorth} />
         </div>
@@ -355,6 +377,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
         onOpenChange={setEventsOpen}
         settings={settings}
         events={events}
+        details={projection?.eventDetails ?? {}}
         newIds={draft?.newIds ?? []}
         setup={data.setup}
         onEvents={(evs, added) => edit({ events: evs, newIds: added ? [...(draft?.newIds ?? []), added] : draft?.newIds ?? [] })}
@@ -362,6 +385,9 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
       />
       <ReviewChangesDialog open={reviewOpen} onOpenChange={setReviewOpen} changes={changes} scenarioName={saved.scenario.name} saving={saving}
         onDiscard={() => { setDraft(null); setReviewOpen(false); toast.message("Changes discarded"); }} onSave={saveDraft} />
+      <UnsavedDialog open={blocker.status === "blocked"} scenarioName={saved.scenario.name} saving={saving} onKeep={() => blocker.reset?.()}
+        onDiscard={() => { setDraft(null); blocker.proceed?.(); }}
+        onSave={async () => { if (await saveDraft()) blocker.proceed?.(); else blocker.reset?.(); }} />
       {editing && (
         <EditScenarioDialog open onOpenChange={(o) => { if (!o) setEditing(null); }} scenario={editing} canDelete={data.scenarios.length > 1}
           onSave={(p) => saveScenario(editing, p)} onDelete={() => removeScenario(editing)} />

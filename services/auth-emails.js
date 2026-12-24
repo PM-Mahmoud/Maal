@@ -164,6 +164,32 @@ function securityCodeEmail({ code, purpose = 'enable' }) {
   };
 }
 
+// Same template: a password or two-step change that has already happened.
+function changedEmail({ subject, heading, body, icon }) {
+  const url = `${baseUrl()}/forgot-password`;
+  const note = 'Wasn’t you? Reset your password straight away, then email hello@hellomaal.com.';
+  return {
+    subject,
+    html: renderEmail({ preheader: body, icon, heading, body, button: { label: 'Reset password', url }, notes: ['Was this you? There’s nothing to do.', note] }),
+    text: textVersion([body, '', 'Was this you? There’s nothing to do.', note, url]),
+  };
+}
+
+function passwordChangedEmail() {
+  return changedEmail({
+    subject: 'Your HelloMaal password was changed', heading: 'Your password was changed', icon: 'key',
+    body: 'The password for your HelloMaal account was just changed, and your other devices were logged out.',
+  });
+}
+
+function twoFactorChangedEmail({ enabled }) {
+  const state = enabled ? 'on' : 'off';
+  return changedEmail({
+    subject: `Two-step verification is ${state} for your HelloMaal account`, heading: `Two-step verification is ${state}`, icon: 'shield',
+    body: `Two-step verification was just turned ${state} for your HelloMaal account, and your other devices were logged out.`,
+  });
+}
+
 // 4. Reset password
 function resetPasswordEmail({ url }) {
   const body = 'Choose a new password with the button below. The link works once and expires in 1 hour.';
@@ -230,15 +256,16 @@ function notInvitedEmail() {
 
 // Same template: someone asked for a passwordless code on a two-step account.
 function twoFactorPasswordNoticeEmail() {
-  const body = 'Someone asked for a sign-in code for your HelloMaal account. Two-step sign-in is on, so we only send codes after you enter your password.';
+  const body = 'Someone asked for a sign-in code for your HelloMaal account. Two-step sign-in is on, so we only send codes after you log in with your password or Google.';
+  const noPassword = 'Never set a password? Choose “Forgot your password?” on the log-in page to create one.';
   return {
-    subject: 'Log in to HelloMaal with your password',
-    html: renderEmail({ preheader: 'Two-step sign-in is on for your account.', icon: 'shield', heading: 'Log in with your password', body, button: { label: 'Log in', url: `${baseUrl()}/login` }, notes: ['Wasn’t you? You can ignore this email. Your account is safe.'] }),
-    text: textVersion([body, '', `${baseUrl()}/login`, '', 'Wasn’t you? You can ignore this email. Your account is safe.']),
+    subject: 'Log in to HelloMaal with your password or Google',
+    html: renderEmail({ preheader: 'Two-step sign-in is on for your account.', icon: 'shield', heading: 'Log in with your password or Google', body, button: { label: 'Log in', url: `${baseUrl()}/login` }, notes: [noPassword, 'Wasn’t you? You can ignore this email. Your account is safe.'] }),
+    text: textVersion([body, '', `${baseUrl()}/login`, '', noPassword, 'Wasn’t you? You can ignore this email. Your account is safe.']),
   };
 }
 
 module.exports = {
-  BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, resetPasswordEmail,
+  BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, passwordChangedEmail, twoFactorChangedEmail, resetPasswordEmail,
   unlockAccountEmail, accountDeletedEmail, existingAccountEmail, notInvitedEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
 };

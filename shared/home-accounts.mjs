@@ -19,6 +19,8 @@
 
 import { typedHecs } from "./debt-kind.mjs";
 import { superName } from "./super-name.mjs";
+import { countsAsSpend, txnDay } from "./spending-overview.mjs";
+import { effectiveTransactions } from "./transaction-splits.mjs";
 
 const CATEGORIES = ["cash", "investments", "super", "other", "debts"];
 
@@ -27,8 +29,13 @@ function num(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Id of the debt that stands for HECS-HELP typed in Financial health. */
-export const TYPED_HECS_ID = "profile:hecs";
+/** Where each row that stands for an amount typed in Financial health is edited (?edit=). */
+export const TYPED_EDIT = {
+  "profile:cash": "cash_spending", "profile:super": "super_savings", "profile:investments": null, "profile:home": "debt_credit",
+  "profile:home_loan": "debt_credit", "profile:debt": "debt_credit", "profile:hecs": "income_tax",
+};
+/** True for a row that stands for an amount typed in Financial health, not an account. */
+export const isTyped = (account) => Object.hasOwn(TYPED_EDIT, account.id);
 
 function emptyCategories() {
   return { cash: 0, investments: 0, super: 0, other: 0, debts: 0 };
@@ -39,9 +46,11 @@ function emptyCategories() {
  * it contributes to each snapshot category; `balance` is its net contribution
  * to net worth (debts negative, property = value - mortgage).
  *
- * @param {{cash?:object[], investments?:object[], super?:object[], properties?:object[], debts?:object[], other?:object[], profileHecs?:number|string|null}} rows
- *   profileHecs: the HECS-HELP balance typed in Financial health. It shows as a
- *   debt until the member adds a HECS-HELP account.
+ * @param {{cash?:object[], investments?:object[], super?:object[], properties?:object[], debts?:object[], other?:object[], typed?:object|null, profileHecs?:number|string|null}} rows
+ *   typed: the amounts typed in Financial health that no account holds
+ *   (`components.typed` from /api/v1/wealth-summary). Each shows as its own row
+ *   until the member adds that kind of account. profileHecs: the HECS-HELP
+ *   balance alone, for callers without `typed`.
  */
 export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   const out = [];
@@ -50,7 +59,7 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
     // the member left out of it (Home Accounts tab, "Hidden from net worth").
     if ((row.include_in_net_worth === false) !== hidden) return;
     extra = {
-      subtype: row.account_type || row.kind || null, source: row.source || null, updatedAt: row.updated_at || row.created_at || null,
+      subtype: row.account_type || row.kind || row.property_type || null, source: row.source || null, updatedAt: row.updated_at || row.created_at || null,
       owner: row.owner || null, accountReference: row.account_reference ? String(row.account_reference) : null, ...extra,
     };
     const c = { ...emptyCategories(), ...categories };
@@ -80,13 +89,21 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   for (const r of rows.debts || []) {
     push(r, `debt:${r.id}`, "debt", r.label || "Debt", r.lender || r.institution || r.label, { debts: num(r.balance) });
   }
-  const hecs = typedHecs(rows.debts, rows.profileHecs);
-  if (hecs > 0) {
-    push({ kind: "hecs", source: "profile" }, TYPED_HECS_ID, "debt", "HECS-HELP", null, { debts: hecs });
-  }
   for (const r of rows.other || []) {
     push(r, `other:${r.id}`, "other", r.label || "Other asset", null, { other: num(r.value) });
   }
+  const typed = rows.typed || { hecs: typedHecs(rows.debts, rows.profileHecs) };
+  const pushTyped = (key, subtype, kind, name, categories) => {
+    if (Object.values(categories).some((v) => v > 0)) push({ kind: subtype, source: "profile" }, `profile:${key}`, kind, name, null, categories);
+  };
+  pushTyped("cash", null, "cash", "Cash and savings", { cash: num(typed.cash) });
+  pushTyped("investments", null, "investment", "Investments", { investments: num(typed.investments) });
+  pushTyped("super", null, "super", "Super", { super: num(typed.super) });
+  const home = num(typed.home);
+  if (home > 0) pushTyped("home", null, "property", "Home", { other: home, debts: num(typed.homeLoan) });
+  else pushTyped("home_loan", "mortgage", "debt", "Home loan", { debts: num(typed.homeLoan) });
+  pushTyped("debt", null, "debt", "Cards and loans", { debts: num(typed.debt) });
+  pushTyped("hecs", "hecs", "debt", "HECS-HELP", { debts: num(typed.hecs) });
   return out;
 }
 
@@ -194,29 +211,30 @@ export function changeTone(change, { favourable = "up" } = {}) {
 
 /**
  * Spending for one calendar month from signed transactions (negative = money
- * out). Transfers and income are excluded; refunds are not netted off.
+ * out), by the same rules as the Spending pages: hidden transactions and hidden
+ * split parts are left out, and so is any category in `excluded` (the member's
+ * "counts as spending" switches; Income, Credit Card Payments and Transfers
+ * when not given). Refunds are not netted off.
  * Returns the total spent and an array of per-day totals (index 0 = day 1).
  * Days after `today` (in the current month) are null so the calendar can show
  * them as not-yet-happened.
  */
-export function monthSpending(transactions, year, month /* 0-11 */, today = new Date()) {
+export function monthSpending(transactions, year, month /* 0-11 */, today = new Date(), excluded) {
   const days = new Date(year, month + 1, 0).getDate();
   const byDay = Array.from({ length: days }, () => 0);
   let total = 0;
-  for (const t of transactions || []) {
-    const raw = t.post_date || t.date || t.transaction_date;
-    if (!raw) continue;
-    const ds = String(raw).slice(0, 10);
-    const [y, m, d] = ds.split("-").map(Number);
-    if (y !== year || m !== month + 1 || !d) continue;
-    const amt = num(t.amount);
-    if (amt >= 0) continue;
-    const cat = `${t.category_group || ""} ${t.category || ""} ${t.group || ""} ${t.relationship_type || ""}`.toLowerCase();
-    if (cat.includes("transfer")) continue;
-    byDay[d - 1] += -amt;
-    total += -amt;
-  }
   const isCurrent = today.getFullYear() === year && today.getMonth() === month;
+  for (const t of effectiveTransactions(transactions)) {
+    const day = txnDay(t);
+    if (!day) continue;
+    const [y, m, d] = day.split("-").map(Number);
+    if (y !== year || m !== month + 1) continue;
+    if (isCurrent && d > today.getDate()) continue;
+    if (!countsAsSpend(t, excluded)) continue;
+    const amt = -num(t.amount);
+    byDay[d - 1] += amt;
+    total += amt;
+  }
   const result = byDay.map((v, i) => (isCurrent && i + 1 > today.getDate() ? null : Math.round(v * 100) / 100));
   return { total: Math.round(total * 100) / 100, byDay: result };
 }
@@ -239,14 +257,14 @@ export function spendingHeat(amount) {
  * this time in November"). Last month is cut at today's day of the month, or
  * at its own last day when it is shorter.
  */
-export function monthToDateComparison(transactions, today = new Date()) {
+export function monthToDateComparison(transactions, today = new Date(), excluded) {
   const year = today.getFullYear();
   const month = today.getMonth();
-  const current = monthSpending(transactions, year, month, today).total;
+  const current = monthSpending(transactions, year, month, today, excluded).total;
   const prevYear = month === 0 ? year - 1 : year;
   const prevMonth = month === 0 ? 11 : month - 1;
   // A "today" after last month ends, so every one of its days counts.
-  const prev = monthSpending(transactions, prevYear, prevMonth, new Date(year, month, 1));
+  const prev = monthSpending(transactions, prevYear, prevMonth, new Date(year, month, 1), excluded);
   const upTo = Math.min(today.getDate(), prev.byDay.length);
   let previous = 0;
   for (let i = 0; i < upTo; i++) previous += prev.byDay[i] || 0;
@@ -294,11 +312,13 @@ export function groupAccounts(accounts, mode = "institution") {
 
 /**
  * "Where it sits": assets split by category and debts by account, each with a
- * whole-number share. Shares are of total assets and of total debts.
+ * whole-number share. Shares are of total assets and of total debts. Cash that
+ * is overdrawn overall is money owed, so it is listed with the debts.
  */
 export function whereItSits(accounts) {
   const t = filteredTotals(accounts || [], null);
-  const assetsTotal = Math.round((t.cash + t.investments + t.super + t.other) * 100) / 100;
+  const positive = [t.cash, t.investments, t.super, t.other].filter((v) => v > 0);
+  const assetsTotal = Math.round(positive.reduce((s, v) => s + v, 0) * 100) / 100;
   const share = (v, total) => (total > 0 ? Math.round((v / total) * 100) : 0);
   const assets = [
     { key: "super", label: "Super", value: t.super },
@@ -308,6 +328,7 @@ export function whereItSits(accounts) {
   ].filter((a) => a.value > 0).map((a) => ({ ...a, pct: share(a.value, assetsTotal) }));
   const debtRows = (accounts || []).filter((a) => num(a.categories?.debts) > 0)
     .map((a) => ({ key: a.id, label: a.kind === "property" ? `${a.name} loan` : a.name, value: num(a.categories.debts) }))
+    .concat(t.cash < 0 ? [{ key: "overdrawn", label: "Overdrawn cash", value: -t.cash }] : [])
     .sort((x, y) => y.value - x.value);
   const debtsTotal = Math.round(debtRows.reduce((s, d) => s + d.value, 0) * 100) / 100;
   return {
