@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { estimateTax } = require('../lib/tax');
+const { computeIncomeTax } = require('../lib/au-constants');
 
 const years = [
   { label: '2025-26', date: new Date(2026, 5, 30), sd: 0, taxAt45k: 4288, hecsStart: 67000, hecsMiddle: 125000, hecsTop: 179286, middlePayment: 8700 },
@@ -17,10 +18,11 @@ for (const year of years) {
     const tax = (taxable) => estimateTax({ annual_income: taxable + year.sd });
     assert.deepEqual(estimateTax({ annual_income: 0 }), { hasData: false });
     assert.equal(tax(18200).incomeTax, 0);
-    // At $45k the taxable part is $26,800 at 16% or 15% (ATO resident rates).
-    assert.equal(tax(45000).incomeTax, year.taxAt45k);
-    assert.equal(tax(45010).incomeTax, year.taxAt45k + 3);
-    // The next $90,000 is taxed at 30%, then $55,000 at 37%.
+    // At $45k the taxable part is $26,800 at 16% or 15% (ATO resident rates),
+    // less a low income tax offset of $700 - 5% x $7,500 = $325.
+    assert.equal(tax(45000).incomeTax, year.taxAt45k - 325);
+    assert.equal(tax(45010).incomeTax, year.taxAt45k - 325 + 3);
+    // No offset is left above $66,667. The next $90,000 is taxed at 30%, then $55,000 at 37%.
     assert.equal(tax(135000).incomeTax, year.taxAt45k + 27000);
     assert.equal(tax(190000).incomeTax, year.taxAt45k + 47350);
     assert.equal(tax(190100).incomeTax, year.taxAt45k + 47395);
@@ -29,7 +31,7 @@ for (const year of years) {
     assert.equal(tax(28011).medicare, 0);
     assert.equal(tax(29011).medicare, 100);
     assert.equal(tax(36000).medicare, 720);
-    assert.equal(tax(45000).takeHome, 45000 + year.sd - year.taxAt45k - 900);
+    assert.equal(tax(45000).takeHome, 45000 + year.sd - (year.taxAt45k - 325) - 900);
     assert.equal(tax(45000).standardDeduction, year.sd);
     assert.equal(tax(45000).taxableIncome, 45000);
   });
@@ -50,3 +52,37 @@ for (const year of years) {
     assert.equal(repayment(year.hecsTop + 10), Math.round((year.hecsTop + 10) * 0.10));
   });
 }
+
+// HEL-181: the Home tile (estimateTax) and the advisor and forecast
+// (computeIncomeTax) must show the same tax. Totals worked out by hand:
+//   2025-26, no standard deduction
+//   $30,000:  16% x 11,800 = 1,888 - 700 offset + Medicare 10% x 1,989 = 198.90 -> 1,387
+//   $60,000:  4,288 + 30% x 15,000 = 8,788 - 100 offset + 1,200 Medicare -> 9,888
+//   $120,000: 4,288 + 30% x 75,000 = 26,788 + 2,400 Medicare -> 29,188
+//   2026-27, $1,000 standard deduction
+//   $30,000:  15% x 10,800 = 1,620 - 700 offset + Medicare 10% x 989 = 98.90 -> 1,019
+//   $60,000:  4,020 + 30% x 14,000 = 8,220 - 115 offset + 1,180 Medicare -> 9,285
+//   $120,000: 4,020 + 30% x 74,000 = 26,220 + 2,380 Medicare -> 28,600
+for (const [date, totals] of [
+  ['2026-06-30', { 30000: 1387, 60000: 9888, 120000: 29188 }],
+  ['2026-07-01', { 30000: 1019, 60000: 9285, 120000: 28600 }],
+]) {
+  test(`estimateTax and computeIncomeTax agree on ${date}`, () => {
+    for (const [income, total] of Object.entries(totals)) {
+      const home = estimateTax({ annual_income: income }, date);
+      const advisor = computeIncomeTax(income, date);
+      assert.equal(home.total, total, `estimateTax at $${income}`);
+      assert.equal(advisor.totalTax, total, `computeIncomeTax at $${income}`);
+      assert.equal(home.incomeTax, advisor.incomeTax);
+      assert.equal(home.takeHome, advisor.netIncome);
+      assert.equal(home.effectiveRate, advisor.effectiveRate);
+    }
+  });
+}
+
+test('the low income tax offset never makes tax negative', () => {
+  // Taxable $20,000: $270 of bracket tax is less than the $700 offset, and Medicare is nil.
+  const r = estimateTax({ annual_income: 21000 }, '2026-07-01');
+  assert.equal(r.total, 0);
+  assert.equal(r.takeHome, 21000);
+});

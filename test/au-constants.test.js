@@ -237,8 +237,7 @@ test('band boundaries are continuous (no cliff in the repayment curve)', () => {
 console.log('\nlib/tax.js (single source of truth)');
 
 test('estimateTax uses the current-FY brackets and HECS bands', () => {
-  // $100k is past LITO phase-out, so tax.js (no LITO) must match computeIncomeTax exactly
-  // (both apply the standard deduction where the current FY has one).
+  // estimateTax is computeIncomeTax plus HELP, so the parts must match exactly.
   const r = estimateTax({ annual_income: 100000, hecs_balance: 30000 });
   const expected = computeIncomeTax(100000);
   assert.strictEqual(r.incomeTax, expected.incomeTax);
