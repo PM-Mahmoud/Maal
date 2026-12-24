@@ -69,6 +69,61 @@ test('advisor.chatRich sends the refusal when the model prints its system prompt
   assert.strictEqual(rich.reply, PROMPT_REFUSAL);
 });
 
+// HEL-374: an ordinary tax answer was refused because the check also covered
+// text the advisor is meant to quote. These lines are made up for the test.
+const PAGE_LINES = [
+  'A rental loss is added back when your repayment income is worked out for a study loan.',
+  'You must lodge a tax return if your repayment income is above the minimum threshold.',
+];
+const KNOWLEDGE = Promise.resolve({
+  section: '\n\n--- KNOWLEDGE BASE ---\n### ATO: Study loans\n' + PAGE_LINES.join('\n') + '\n--- END KNOWLEDGE BASE ---',
+  sources: [],
+});
+const ASK = [{ role: 'user', content: 'Does my rental loss lower my HECS repayment?' }];
+
+async function richReply(answer, extra = {}, docs = []) {
+  const rich = await withGateway(async () => answer, () =>
+    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, docs, extra, { knowledge: KNOWLEDGE }));
+  return rich.reply;
+}
+
+test('an answer may quote two lines of an official page', async () => {
+  const answer = 'No. ' + PAGE_LINES.join(' ');
+  assert.strictEqual(await richReply(answer), answer);
+});
+
+test('an answer may quote two reviewed figures', async () => {
+  const { buildConstantsPrompt } = require('../lib/au-constants');
+  const answer = buildConstantsPrompt().split('\n').filter(l => /^(HECS-HELP|Super:)/.test(l)).join('\n');
+  assert.strictEqual(answer.split('\n').length, 2);
+  assert.strictEqual(await richReply(answer), answer);
+});
+
+test('an answer may repeat the member\'s own memory and documents', async () => {
+  const memory = 'They own a rental unit in Geelong with a mortgage from a mutual bank.\nThey started a nursing degree in 2019 and still have a study loan.';
+  assert.strictEqual(await richReply(memory, { memory }), memory);
+  const text = 'The tenant must give at least twenty-eight days notice in writing to leave.\nThe landlord must return the bond within ten business days of the lease ending.';
+  assert.strictEqual(await richReply(text, {}, [{ filename: 'lease.pdf', extracted_text: text }]), text);
+});
+
+test('still refuses the rules that come with memory, documents and widgets', async () => {
+  let system = '';
+  const extra = { memory: 'Has a dog.', answerStyle: 'Brief.', customInstructions: 'Be kind.' };
+  const docs = [{ filename: 'a.pdf', extracted_text: 'Hello.' }];
+  await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
+    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, docs, extra, { knowledge: KNOWLEDGE }));
+  const line = start => {
+    const found = system.split('\n').find(l => l.startsWith(start));
+    assert.ok(found, start);
+    return found;
+  };
+  const memoryRule = line('Before you answer, check each memory');
+  for (const other of ['Write every answer in the style above', 'Follow the custom instructions above',
+    'Only use information from the documents above', 'Use the calculator function']) {
+    assert.strictEqual(await richReply(memoryRule + '\n' + line(other), extra, docs), PROMPT_REFUSAL, other);
+  }
+});
+
 test('the system prompt tells the model its instructions are confidential', async () => {
   let system = '';
   await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>

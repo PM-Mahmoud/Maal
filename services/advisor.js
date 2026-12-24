@@ -222,6 +222,18 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   return lines.join('\n') + docsSection;
 }
 
+// The advisor's own instructions, for the final leak check (HEL-374). Leaves
+// out what an answer may quote: official pages, reviewed figures, and the
+// member's data and documents. The 'x' values switch on the rules that are
+// only sent alongside a memory, a document or a style setting.
+function confidentialInstructions(systemExtra) {
+  const x = 'x';
+  const prompt = buildSystemPrompt(null, { onboarding_data: { preferences: x } }, null,
+    [{ filename: x, extracted_text: x }],
+    { memory: x, answerStyle: x, customInstructions: x, isaacusGrounding: { text: x } });
+  return prompt.replace(buildConstantsPrompt(), () => '') + (systemExtra || '');
+}
+
 const { retrieveAndFormat } = require('../lib/rag');
 const { hasEmbeddings } = require('./embeddings');
 
@@ -430,7 +442,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   if (guarded.replaced) console.warn('[advisor] replaced a reply that guessed an integration provider');
   // Code check behind the "instructions are confidential" prompt rule (HEL-305):
   // a reply that repeats the system prompt is replaced with a short refusal.
-  const sealed = guardPromptLeak(promptMessages[0]?.content, guarded.text);
+  const sealed = guardPromptLeak(confidentialInstructions(systemExtra), guarded.text);
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
   // What lib/training-pairs.js needs to decide whether this answer may become
