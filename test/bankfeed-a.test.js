@@ -78,8 +78,37 @@ function stub(routes) {
     });
     const out = await load().startConsent({ redirectUri: 'https://app.test/cb', state: 's', endUserId: 'eu_2' });
     assert.equal(out.endUserId, 'eu_2');
-    assert.deepStrictEqual(out.knownConsents, ['bank1:T1']);
+    assert.deepStrictEqual(out.knownConsents, ['bank1:T1:']);
     assert.ok(!calls.some((c) => c.url.pathname === '/v1/end-users'));
+  });
+
+  await test('renewing extends that bank\'s own permission instead of opening a second one', async () => {
+    const consent = (id, institution_name, expires_at, extra) => ({ arrangement_id: id, institution_id: `i-${id}`, institution_name, expires_at, end_user_id: 'eu_2', active: true, ...extra });
+    const calls = stub({
+      'POST /v1/token': () => json({ token: 't' }),
+      'POST /v1/auth/session': () => json({ auth_url: 'https://hosted.test/x' }),
+      'GET /v1/consent': () => json({ consents: [
+        consent('later', 'ING', '2027-09-01T00:00:00Z'), consent('soon', 'ING', '2027-01-01T00:00:00Z'),
+        consent('ended', 'NAB', '2026-01-01T00:00:00Z', { active: false }), consent('other', 'ANZ', '2026-12-30T00:00:00Z'),
+      ] }),
+    });
+    const start = async (renewBank) => {
+      await load().startConsent({ redirectUri: 'https://app.test/cb', state: 's', endUserId: 'eu_2', renewBank });
+      const body = JSON.parse(calls.filter((c) => c.url.pathname === '/v1/auth/session').pop().body);
+      return [body.arrangement_id, body.institution_id];
+    };
+    assert.deepStrictEqual(await start('ing '), ['soon', 'i-soon']);
+    assert.deepStrictEqual(await start('NAB'), [undefined, undefined], 'an ended permission needs a new one');
+    assert.deepStrictEqual(await start(undefined), [undefined, undefined], 'adding a bank');
+  });
+
+  await test('page links are followed when they are a path, as the provider documents them', async () => {
+    const calls = stub({ 'GET /v1/banking/transactions': (url) => (url.searchParams.get('page[after]') === 'c 2'
+      ? json({ transactions: [{ transaction_id: 'b' }], links: {} })
+      : json({ transactions: [{ transaction_id: 'a' }], links: { next: '/v1/banking/transactions?end_user_id=eu_1&page[after]=c%202', prev: '/x' } })) });
+    const rows = await load().getTransactions(connection, 'acc');
+    assert.deepStrictEqual(rows.map((r) => r.transaction_id), ['a', 'b']);
+    assert.equal(calls.length, 2);
   });
 
   await test('token exchange and refresh use client credentials and keep the end user id', async () => {
@@ -118,8 +147,8 @@ function stub(routes) {
 
   await test('adding a bank needs a new consent, not the one already there', async () => {
     const first = consent('bank1', { last_consent: 'T1' });
-    const args = { endUserId: 'eu_1', knownConsents: ['bank1:T1'], retryDelaysMs: [] };
-    for (const [consents, ok] of [[[first], false], [[first, consent('bank2')], true], [[{ ...first, last_consent: 'T2' }], true]]) {
+    const args = { endUserId: 'eu_1', knownConsents: ['bank1:T1:'], retryDelaysMs: [] };
+    for (const [consents, ok] of [[[first], false], [[first, consent('bank2')], true], [[{ ...first, last_consent: 'T2' }], true], [[{ ...first, expires_at: '2027-12-01T00:00:00Z' }], true]]) {
       stub({ ...token, 'GET /v1/consent': () => json({ consents }) });
       if (ok) await load().exchangeAuthorizationCode(args);
       else await assert.rejects(() => load().exchangeAuthorizationCode(args), (e) => e.code === 'no_active_consent');
