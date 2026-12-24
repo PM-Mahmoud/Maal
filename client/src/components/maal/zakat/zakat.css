@@ -152,6 +152,10 @@
 .zk-item-text { display: flex; flex-direction: column; flex: 1; min-width: 0; cursor: pointer; }
 .zk-item-label { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--mh-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zk-item-sub { font-size: 12px; line-height: 16px; color: var(--mh-muted); }
+.zk-item[data-off] .zk-item-sub { color: var(--mh-muted); }
+.zk-item:has(.zk-item-share) { flex-wrap: wrap; }
+.zk-item-share { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; font-size: 13px; color: var(--mh-muted); }
+.zk-item-share .zk-input { width: 104px; }
 .zk-item-amt { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Notes */
@@ -318,6 +322,7 @@
   .zk-table tr:last-child { border-bottom: 0; }
   .zk-table td { display: flex; justify-content: space-between; padding: 3px 0; border: 0; }
   .zk-table td::before { content: attr(data-label); color: var(--mh-muted); font-size: 13px; }
+  .zk-item { gap: 8px; }
   .zk-item-icon { display: none; } /* leaves room for the full account name */
   .zk-item-label { white-space: normal; overflow-wrap: break-word; }
   .zk-td-menu { position: absolute; top: 6px; right: 0; width: auto !important; }
