@@ -150,7 +150,10 @@ function profilePatchToColumns(patch) {
   const welcome = require('../lib/welcome');
   if ('goals' in p) onboarding_data.goals = welcome.sanitizeGoals(p.goals);
   if ('heard_from' in p) onboarding_data.heard_from = welcome.sanitizeHeardFrom(p.heard_from);
-  if ('welcome_completed' in p && p.welcome_completed) onboarding_data.welcome_completed_at = new Date().toISOString();
+  if (p.welcome_completed) {
+    onboarding_data.welcome_completed_at = new Date().toISOString();
+    cols.completed_onboarding = true; // what the admin pages count as finished setup
+  }
   // Settings → Profile details. Invalid values are dropped here as a belt; the
   // PATCH route rejects them with field errors before this runs.
   Object.assign(onboarding_data, profileDetails.validateProfileDetails(p).details);
