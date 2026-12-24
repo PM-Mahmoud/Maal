@@ -77,7 +77,8 @@ app.get('/login', (req, res, next) => {
 });
 app.get('/signup', (req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'auth-signup.ejs'), {
-    // ?ref=1 previews arriving through a friend's referral link.
+    // ?ref=1 previews a friend's referral link, ?invited=1 an invite, ?invite=required a refused Google account.
+    closed: !['ref', 'invited', 'invite'].some((k) => k in req.query), notInvited: req.query.invite === 'required',
     referred: req.query.ref === '1', gated: req.query.ref !== '1',
     membership: require('../lib/membership'),
     error: null, email: '', name: '', ...previewTerms,

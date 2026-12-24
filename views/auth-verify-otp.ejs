@@ -11,8 +11,8 @@
   const email = locals.email || '';
   const masked = locals.maskedEmail || email;
   const COPY = {
-    verify: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
-    signup: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
+    verify: { icon: 'mail', back: ['Back to log in', '/login'], heading: 'Check your email', submit: 'Verify email' },
+    signup: { icon: 'mail', back: ['Back', locals.gated ? '/signup?invited=1' : '/signup'], heading: 'Check your email', submit: 'Verify email' },
     login: { icon: 'key-round', back: ['Back to log in', '/login'], heading: 'Check your email', submit: 'Log in' },
     twofactor: { icon: 'shield-check', back: ['Use a different account', '/login'], heading: 'Confirm it’s you', submit: 'Log in' },
   };
@@ -32,7 +32,7 @@
           <% if (locals.subtitle) { %><%= subtitle %>
           <% } else if (purpose === 'twofactor') { %>Two-step sign-in is on for your account. We sent a 6-digit code to <strong><%= masked %></strong>.
           <% } else if (purpose === 'login') { %>If there’s a HelloMaal account for <strong><%= email %></strong>, we’ve sent it a 6-digit sign-in code. It expires in 10 minutes.
-          <% } else if (purpose === 'signup') { %>If there’s an account to set up for <strong><%= email %></strong>, we’ve emailed a 6-digit code. Enter it below, or log in if your account is already verified.<% if (locals.gated) { %> We’re opening accounts from a waitlist, so if your spot isn’t open yet, our email will say so.<% } %>
+          <% } else if (purpose === 'signup') { %>If there’s an account to set up for <strong><%= email %></strong>, we’ve emailed a 6-digit code. Enter it below, or log in if your account is already verified.
           <% } else { %>We sent a 6-digit code to <strong><%= email %></strong>. It expires in 10 minutes.<% } %>
         </p>
       </div>
@@ -59,6 +59,7 @@
       <% } %>
       <% if (purpose === 'verify' || purpose === 'signup') { %>
       <p class="ha-fine">Can’t find it? Check your spam or promotions folder. The code comes from HelloMaal.</p>
+      <% if (purpose === 'signup' && locals.gated) { %><p class="ha-small">We’re letting people in from a waitlist for now, so if you don’t have an invite yet, <a class="ha-link" href="/waitlist?src=signup">join the waitlist</a>.</p><% } %>
       <% } else { %>
       <p class="ha-fine">HelloMaal will never ask for this code by phone or text.</p>
       <% } %>

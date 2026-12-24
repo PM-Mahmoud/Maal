@@ -120,6 +120,7 @@ body.hm-site { margin: 0; } /* these pages load no reset, so the browser's 8px e
   background: none; border: 0; padding: 0; cursor: pointer;
 }
 .ha-link:hover { text-decoration-thickness: 2px; }
+.ha-sub .ha-link { font-size: inherit; line-height: inherit; }
 .ha-small { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .ha-card form.ha-small { display: block; text-align: center; }
 .ha-fine { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-3); }
