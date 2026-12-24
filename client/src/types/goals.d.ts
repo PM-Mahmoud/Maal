@@ -1,7 +1,7 @@
 // Types for shared/goals.mjs (pure Goals page maths, Figma page 25).
 declare module "*goals.mjs" {
   type G = Record<string, any>;
-  export type StatusKey = "reached" | "on_track" | "behind" | "no_date" | "tracking" | "missing";
+  export type StatusKey = "reached" | "on_track" | "behind" | "no_date" | "tracking" | "missing" | "not_started";
   export type GoalStatus = { key: StatusKey; projected: Date | null; need: number | null };
   export type PlanPart = { id: unknown; name: string; amount: number };
   export type Milestone = { pct: number; amount: number; reached: boolean; est: Date | null };
