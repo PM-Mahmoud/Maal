@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Pencil, Trash2, UserPlus } from "lucide-react";
 import {
-  bpsText, equalSplit, fullName, MAX_PEOPLE, partnerOf, personById, relLabel, RELATIONSHIPS, TOTAL_BPS, type Person, type Share, type Will,
+  addShare, bpsText, equalSplit, fullName, MAX_PEOPLE, partnerOf, personById, relLabel, RELATIONSHIPS, removeShare, setShare, topUpShares, TOTAL_BPS,
+  type Person, type Share, type Will,
 } from "../../../../../../shared/estate-will.mjs";
 import { Avatar, PersonDialog, SelectField } from "../parts";
 import { AllocBar, PctInput, Sec } from "./common";
@@ -17,8 +18,8 @@ export function removePerson(w: Will, id: string): Will {
     people: w.people.filter((p) => p.id !== id),
     executors: { executor: clear(w.executors.executor), backup: clear(w.executors.backup), guardian: clear(w.executors.guardian), attorney: clear(w.executors.attorney), enduringGuardian: clear(w.executors.enduringGuardian) },
     inherits: {
-      ...w.inherits, mode: partnerOf(w)?.id === id ? "shares" : w.inherits.mode, shares: w.inherits.shares.filter((s) => s.personId !== id),
-      backup: w.inherits.backup.filter((s) => s.personId !== id), gifts: w.inherits.gifts.filter((g) => g.personId !== id),
+      ...w.inherits, mode: partnerOf(w)?.id === id ? "shares" : w.inherits.mode, shares: removeShare(w.inherits.shares, id),
+      backup: removeShare(w.inherits.backup, id), gifts: w.inherits.gifts.filter((g) => g.personId !== id),
     },
     islamic: { ...w.islamic, bequests: w.islamic.bequests.filter((q) => q.personId !== id) },
   };
@@ -62,31 +63,43 @@ export function EditPeople({ will, update, charities }: { will: Will; update: St
   );
 }
 
-/** People and charities with a share each, adding up to 100%. */
+/** People and charities with a share each. Shares nobody typed take what's left, so the total stays at 100%. */
 export function ShareList({ will, title, shares, onChange, people, onAdd, error }: {
   will: Will; title: string; shares: Share[]; onChange: (s: Share[]) => void; people: Person[]; onAdd: () => void; error?: string;
 }) {
   const total = shares.reduce((s, x) => s + x.bps, 0);
+  const left = TOTAL_BPS - total;
+  const typed = shares.some((s) => s.typed);
+  const none = left === 0 ? shares.find((s) => !s.typed && !s.bps) : undefined;
   const candidates = people.filter((p) => !shares.some((s) => s.personId === p.id));
   return (
     <Sec title={title} count={`${bpsText(total)} shared`} none={total !== TOTAL_BPS}
       action={shares.length > 1 ? <button type="button" className="ep-link" onClick={() => onChange(equalSplit(shares.map((s) => s.personId)))}>Split equally</button> : undefined}>
-      <AllocBar parts={shares.map((s) => s.bps)} free={Math.max(0, TOTAL_BPS - total)} label={`${bpsText(total)} of your estate shared`} />
+      <AllocBar parts={shares.map((s) => s.bps)} free={Math.max(0, left)} label={`${bpsText(total)} of your estate shared`} />
       <ul className="ep-list">
         {shares.map((s) => {
           const p = personById(will, s.personId);
           if (!p) return null;
-          return <PersonRow key={s.personId} p={p} sub={relLabel(p.relationship)}
-            end={<PctInput label={`Share for ${fullName(p)}`} bps={s.bps} onChange={(b) => onChange(shares.map((x) => (x.personId === s.personId ? { ...x, bps: b } : x)))} />}
-            onRemove={() => onChange(shares.filter((x) => x.personId !== s.personId))} />;
+          return <PersonRow key={s.personId} p={p} sub={`${relLabel(p.relationship)}${typed && !s.typed ? " · gets what’s left" : ""}`}
+            end={<PctInput label={`Share for ${fullName(p)}`} bps={s.bps} onChange={(b) => onChange(setShare(shares, s.personId, b))} />}
+            onRemove={() => onChange(removeShare(shares, s.personId))} />;
         })}
       </ul>
+      {shares.length > 1 && left > 0 && (
+        <div className="ep-row ep-row--wrap" role="status">
+          <span className="ep-small">{bpsText(left)} isn’t shared yet.</span>
+          <button type="button" className="ep-link" onClick={() => onChange(topUpShares(shares))}>Share it equally</button>
+        </div>
+      )}
+      {shares.length === 1 && left > 0 && <p className="ep-small" role="status">Add someone else and they’ll get the other {bpsText(left)}.</p>}
+      {none && <p className="ep-small" role="status">The other shares already use 100%. Lower one and {fullName(personById(will, none.personId))} gets the rest.</p>}
+      {left < 0 && <p className="ep-err" role="status">That’s {bpsText(total)}. Lower a share by {bpsText(-left)}.</p>}
       {candidates.length > 0 && (
-        <SelectField label="Add someone you’ve already named" value="" placeholder="Choose a person…" onChange={(id) => id && onChange(equalSplit([...shares.map((s) => s.personId), id]))}
+        <SelectField label="Add someone you’ve already named" value="" placeholder="Choose a person…" onChange={(id) => id && onChange(addShare(shares, id))}
           options={candidates.map((p) => ({ value: p.id, label: `${fullName(p)} · ${relLabel(p.relationship)}` }))} />
       )}
       <button type="button" className="ep-link" onClick={onAdd}><UserPlus aria-hidden />Add a person or charity</button>
-      {error && <p className="ep-err">{error}</p>}
+      {error && left >= 0 && <p className="ep-err">{error}</p>}
     </Sec>
   );
 }
