@@ -83,7 +83,7 @@ export function useSectionForm(fp: FinancialProfile, section: SectionKey) {
       const visible = fields && Object.keys(fields).some((k) => shown.some((f) => f.key === k));
       setErrors(visible ? fields : { form: e instanceof Error ? e.message : "We couldn’t save your details. Try again." });
       // The Save button is disabled while it saves, which drops focus. Go to what needs fixing.
-      if (visible) requestAnimationFrame(() => document.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"]')?.focus());
+      if (visible) requestAnimationFrame(() => document.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"], .wc-form [aria-invalid="true"]')?.focus());
       return null;
     } finally {
       setSaving(false);

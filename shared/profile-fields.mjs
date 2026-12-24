@@ -68,6 +68,22 @@ export const FIELDS = {
   risk: [],
 };
 
+/**
+ * The few questions /welcome asks a new member, one entry per screen. The rest
+ * wait in Financial health, which asks only what is still open.
+ */
+export const WELCOME_STEPS = {
+  about: [
+    { section: 'dependants', ask: ['date_of_birth', 'has_dependants'] },
+    { section: 'income_tax', ask: ['employment_status', 'annual_income'] },
+    { section: 'debt_credit', ask: ['housing'] },
+  ],
+  money: [
+    { section: 'cash_spending', ask: ['cash_estimate', 'monthly_expenses'] },
+    { section: 'super_savings', ask: ['super_balance'] },
+  ],
+};
+
 const isKnown = (f, ctx) => !!f.known && !!ctx.known[f.key] && !ctx.known[f.key].editable;
 
 /** The section's questions that apply right now, each marked `known` when it is read-only. */

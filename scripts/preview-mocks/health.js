@@ -77,6 +77,7 @@ const withAge = (p) => ({ ...p, age: ageOf(p) || p.age });
 const details = (p) => readModel(p, { riskDone: !!riskResult, riskLabel: riskResult && riskResult.label, effective: withAge(p), will: null });
 
 module.exports = function registerHealthMocks(app) {
+  app.get('/api/v1/financial-profile', (req, res) => res.json(details(member(req))));
   app.put('/api/v1/financial-profile/:section', express.json(), (req, res) => {
     const p = member(req);
     const v = validateSection(req.params.section, req.body || {});
