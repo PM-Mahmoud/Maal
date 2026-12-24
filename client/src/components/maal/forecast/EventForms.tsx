@@ -7,7 +7,7 @@ import { ArrowUpRight, Baby, BriefcaseBusiness, ChartColumn, ChevronDown, Credit
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { previewProjection, type EventDetail, type EventType, type ForecastEvent, type ForecastSettings, type Grant, type Setup } from "./api";
 import { aud, EVENT_LABELS, newEventId } from "./format";
-import { DateField, Note, NumberField, Segmented, SelectField, TextField, ToggleRow } from "./ui";
+import { DateField, Note, NumberField, PostcodeField, Segmented, SelectField, TextField, ToggleRow } from "./ui";
 
 export const EVENT_ICONS: Record<EventType, LucideIcon> = {
   buy_home: House, sell_home: Tag, have_kid: Baby, education_savings: GraduationCap, windfall: Gift,
@@ -65,6 +65,8 @@ export function cleanEvent(e: ForecastEvent): ForecastEvent {
 }
 
 const pos = (v: unknown) => Number(v) > 0;
+/** The member's own date, YYYY-MM-DD. */
+const today = () => new Date().toLocaleDateString("en-CA");
 
 export function validateEvent(e: ForecastEvent, thisYear: number): Record<string, string> {
   const err: Record<string, string> = {};
@@ -85,7 +87,7 @@ export function validateEvent(e: ForecastEvent, thisYear: number): Record<string
     case "equity":
       if (!String(e.company || "").trim()) err.company = "Enter the company name.";
       (e.grants ?? []).forEach((g, i) => { if (!pos(g.number)) err[`grants.${i}.number`] = "Enter how many were granted."; if (!g.grantDate) err[`grants.${i}.grantDate`] = "Enter the grant date."; });
-      if (!e.saleDate) err.saleDate = "Enter the sale date."; else if (Number(String(e.saleDate).slice(0, 4)) < thisYear) err.saleDate = "Choose a date from this year on.";
+      if (!e.saleDate) err.saleDate = "Enter the sale date."; else if (String(e.saleDate) < today()) err.saleDate = "Choose a date from today on. A sale you’ve already made is in your balances.";
       need("sharesToSell", "Enter how many shares to sell."); need("salePrice", "Enter an expected price.");
       if ((e.grants ?? []).some((g) => g.type === "options")) need("exercisePrice", "Enter the exercise price.");
       break;
@@ -142,7 +144,8 @@ function YearField({ c, k = "year", label, from }: { c: FormCtx; k?: string; lab
   const v = String(c.e[k] ?? "");
   const opts = years(start, 61);
   if (v && !opts.some((o) => o.value === v)) opts.unshift({ value: v, label: v });
-  return <SelectField label={label} value={v} onChange={(x) => c.set(k, Number(x))} options={opts} error={c.err(k)} />;
+  return <SelectField label={label} value={v} onChange={(x) => c.set(k, Number(x))} options={opts} error={c.err(k)}
+    hint={k === "year" && Number(v) === c.thisYear ? "Counts in the first year of your forecast." : undefined} />;
 }
 
 const str = (v: unknown) => (v == null ? "" : String(v));
@@ -196,7 +199,7 @@ function BuyHome(c: FormCtx) {
       )}
       <div className="fc-row2">
         <SelectField label="State or territory" value={str(e.region)} onChange={(v) => set("region", v)} options={[{ value: "", label: "Choose" }, ...STATES.map((s) => ({ value: s, label: s }))]} />
-        <NumberField label="Postcode" value={str(e.postcode)} onChange={(v) => set("postcode", v.slice(0, 4))} error={c.err("postcode")} />
+        <PostcodeField label="Postcode" value={str(e.postcode)} onChange={(v) => set("postcode", v)} error={c.err("postcode")} />
       </div>
       <ToggleRow label="First home buyer" checked={!!e.firstHomeBuyer} onChange={(v) => set("firstHomeBuyer", v)}
         hint={e.firstHomeBuyer && detail?.firstHomeText ? detail.firstHomeText : "First home buyer concessions depend on your state, the price and other rules."} />
@@ -213,6 +216,7 @@ function BuyHome(c: FormCtx) {
           </p>
         </Box>
       )}
+      {!!detail?.shortfall && <Note>You’d be about {amt(detail.shortfall)} short in {str(e.year)}. The forecast shows this as negative cash. A later year or a lower price would narrow the gap.</Note>}
       <p className="fc-sub">Impact on expenses</p>
       <ToggleRow label="I currently pay rent" checked={!!e.payingRent} onChange={(v) => set("payingRent", v)} />
       {!!e.payingRent && <Money c={c} k="currentRent" label="Current rent (stops when you buy)" suffix="a month" />}
@@ -240,13 +244,14 @@ function SellProperty(c: FormCtx) {
       <TextField label="Title" value={str(e.title)} onChange={(v) => set("title", v)} error={c.err("title")} />
       {options.length ? (
         <SelectField label="Property" value={str(e.property) || options[0].value} onChange={(v) => set("property", v)} options={options} />
-      ) : (
+      ) : detail?.notSold === true && (
         <div className="fc-empty-row">
           <p>Add a property account or plan a Buy a home event first.</p>
           <button type="button" className="fc-btn fc-btn--secondary" onClick={() => openAddAccount("manual")}><Plus aria-hidden />Add a property account</button>
         </div>
       )}
       <YearField c={c} label="Sale year" />
+      {options.length > 0 && detail?.notSold && <Note>There’s nothing to sell in {str(e.year)}. Choose a year after you buy, or another property.</Note>}
       <Money c={c} k="price" label="Expected sale price (optional)" info="Leave blank to use the property's projected value in the sale year." />
       <NumberField label="Selling costs" suffix="% of sale price" decimals value={str(e.sellingCostPct)} onChange={(v) => set("sellingCostPct", v)}
         info="Agent fees, marketing and legal costs. 2.5% is a typical starting point." />
@@ -387,6 +392,9 @@ function PayDownDebt(c: FormCtx) {
   const rank = (key: string) => detail?.debts?.find((d) => d.key === key);
   const ord = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
   const extra = Number(e.extraMonthly) || 0;
+  const chosen = debts.filter((d) => include.includes(d.key));
+  const hecs = chosen.some((d) => d.kind === "hecs");
+  const charged = chosen.some((d) => d.kind !== "hecs");
   return (
     <>
       <Money c={c} k="extraMonthly" label="Extra repayment" suffix="a month" info="Money on top of your minimum repayments. When a debt is cleared, its minimum rolls onto the next one."
@@ -417,9 +425,9 @@ function PayDownDebt(c: FormCtx) {
           <p className="fc-box-label">With {amt(extra)} extra a month</p>
           <p className="fc-result-big">Debt-free in {detail.debtFreeYear}</p>
           <p>{detail.minimumsDebtFreeYear && detail.minimumsDebtFreeYear !== detail.debtFreeYear ? <>Instead of {detail.minimumsDebtFreeYear} with minimum repayments only. </> : null}
-            You'd save about {amt(detail.interestSaved)} in interest.</p>
+            You'd save about {amt(detail.interestSaved)} in {hecs && charged ? "interest and indexation" : hecs ? "indexation" : "interest"}.</p>
           <p className="fc-fine">{e.strategy === "snowball" ? "Snowball clears the smallest balance first, for quick wins." : "Avalanche clears the highest rate first, which usually saves the most interest."}
-            {detail.sameOrderBothStrategies ? " With your debts, both strategies pay them off in the same order." : ""} HECS-HELP has no interest, so extra repayments go to other debts first.</p>
+            {detail.sameOrderBothStrategies ? " With your debts, both strategies pay them off in the same order." : ""}{hecs && charged && e.strategy !== "snowball" ? " HECS-HELP is indexed instead of charged interest, so extra repayments usually go to other debts first." : ""}</p>
         </div>
       )}
     </>

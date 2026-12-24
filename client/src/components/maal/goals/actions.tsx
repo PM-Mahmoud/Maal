@@ -27,17 +27,25 @@ export function GoalsToaster() {
  */
 export function useGoalActions(data: GoalsData, { onGone }: { onGone?: (id: string) => void } = {}) {
   const navigate = useNavigate();
+  const { reload } = data;
   const [wizard, setWizard] = useState<WizardMode | null>(null);
   const [plan, setPlan] = useState<{ focusId: string | null } | null>(null);
   const [confirm, setConfirm] = useState<Goal | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const pending = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
-  useEffect(() => () => {
-    // Leaving the page: finish any delete still waiting for its Undo window.
-    for (const [id, timer] of pending.current) { clearTimeout(timer); void deleteGoal(id).catch(() => {}); }
-    pending.current.clear();
-  }, []);
+  // Leaving the page, or closing the tab: finish any delete still waiting for its Undo window.
+  useEffect(() => {
+    const flush = () => {
+      for (const [id, timer] of pending.current) { clearTimeout(timer); void deleteGoal(id, { keepalive: true }).catch(() => {}); }
+      pending.current.clear();
+    };
+    // Coming back to a page the browser kept: those deletes were sent, so Undo is over.
+    const restored = (e: PageTransitionEvent) => { if (e.persisted) { toast.dismiss(); void reload(); } };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("pageshow", restored);
+    return () => { window.removeEventListener("pagehide", flush); window.removeEventListener("pageshow", restored); flush(); };
+  }, [reload]);
 
   const openNew = useCallback((preset?: { kind?: GoalKind; target?: number; tracking?: "manual" }) => setWizard({ kind: "new", preset }), []);
   const openEdit = useCallback((goal: Goal, extra: { startStep?: 2 | 3; newTarget?: boolean } = {}) => setWizard({ kind: "edit", goal, ...extra }), []);

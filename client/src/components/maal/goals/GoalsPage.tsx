@@ -147,7 +147,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
           </Stat>
           <Stat label="Planned this month" info="The monthly amounts you’ve set for your goals, from your Budget savings target.">
             <span className="gl-num-l mh-amount">{aud(plan.assigned)}</span>
-            <small>{data.budgetSet ? <>of your <span className="mh-amount">{aud(data.savings)}</span> savings target · <span className="mh-amount">{aud(Math.max(0, plan.unassigned))}</span> unassigned</> : "Set a budget to get a savings target"}</small>
+            <small>{data.budgetSet ? <>of your <span className="mh-amount">{aud(data.savings)}</span> savings target · <span className="mh-amount">{aud(Math.abs(plan.unassigned))}</span> {plan.unassigned < 0 ? "over" : "unassigned"}</> : "Set a budget to get a savings target"}</small>
           </Stat>
         </div>
         <div className="gl-grid">

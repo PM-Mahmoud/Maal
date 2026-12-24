@@ -55,7 +55,7 @@
   background: var(--mh-badge); color: var(--mh-badge-ink); font: 500 12.5px/1 var(--mh-sans); white-space: nowrap;
 }
 .gl-chip svg { width: 13px; height: 13px; }
-.gl-chip[data-status="behind"], .gl-chip[data-status="no_date"], .gl-chip[data-status="tracking"] { background: var(--mh-chip); color: var(--mh-muted); box-shadow: inset 0 0 0 1px var(--mh-line); }
+.gl-chip[data-status="behind"], .gl-chip[data-status="no_date"], .gl-chip[data-status="missing"], .gl-chip[data-status="tracking"] { background: var(--mh-chip); color: var(--mh-muted); box-shadow: inset 0 0 0 1px var(--mh-line); }
 .gl-chip[data-status="reached"] { background: var(--mh-btn); color: var(--mh-btn-ink); }
 .gl-owner { display: inline-flex; align-items: center; gap: 6px; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 .gl-avatars { display: inline-flex; }

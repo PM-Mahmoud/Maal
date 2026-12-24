@@ -473,3 +473,4 @@ g[data-hover] .fc-bar { filter: brightness(.9); }
 
 /* Privacy mode: the chart flattens (no area, no axis figures); amounts use .mh-amount. */
 .fc-chart[data-privacy] .fc-marker-btn { box-shadow: none; }
+.fc-cage { display: block; font-size: 12px; color: var(--mh-muted); }
