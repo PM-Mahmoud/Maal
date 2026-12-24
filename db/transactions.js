@@ -35,7 +35,7 @@ async function getTxnsSince(userId, days = 400, limit = 1000) {
 async function getCashFlowTransactions(userId, days = 30) {
   const { spendingExclusionSql } = require('../lib/account-settings');
   const result = await pool.query(
-    `SELECT t.id, t.post_date, t.amount, t.status, t.description, pd.account_reference,
+    `SELECT t.id, t.post_date, t.amount, t.status, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
             (t.post_date >= CURRENT_DATE - ($2::int - 1)
              ${spendingExclusionSql(ACCOUNT_REF_SQL)}) AS counted
        FROM transactions t

@@ -8,7 +8,7 @@ const { getCashFlowTransactions } = require('../db/transactions');
 const { getEffectivePayments } = require('../db/transaction-detail');
 const { buildWeeklyRecap } = require('../lib/weekly-recap');
 const { buildDigestModel } = require('../lib/digest');
-const { calculateCashRunway } = require('../lib/spending-cashflow');
+const { calculateCashRunway, moneyInAndOut } = require('../lib/spending-cashflow');
 const { renderSaved } = require('../services/advisor-widgets');
 
 const post_date = '2026-11-09';
@@ -78,8 +78,15 @@ test('score, runway and daily email rows leave out accounts taken out of spendin
   const [sql] = query.mock.calls[0].arguments;
   // The rule decides which rows count, not which are read, or the transfer would look like spending.
   assert.match(sql, /NOT EXISTS \(SELECT 1 FROM account_spending_exclusions sx\s+WHERE sx\.user_id = \$1[\s\S]*\) AS counted/);
+  assert.match(sql, /sx\.account_key = COALESCE\(pd\.account_reference, ma\.cash_account_reference, 'cash:'/);
+  // Hand-added accounts need their key too, or their transfers are never matched.
+  assert.match(sql, /'cash:' \|\| ma\.cash_account_id::text\) AS account_reference/);
   assert.match(sql, /transaction_manual_accounts ma ON ma\.transaction_id = t\.id AND ma\.user_id = \$1/);
   assert.deepEqual(rows.map(({ id, relationship_type }) => [id, relationship_type]), [['1', undefined], ['2', 'internal_transfer']]);
+  // HelloMaal AI's money in and out: the transfer isn't money out, though only one side is left.
+  const widget = renderSaved('cashflow_summary', null, { transactions: rows });
+  assert.deepEqual(widget.data.cards.map(({ value }) => value), ['$0', '$100', '−$100']);
+  assert.deepEqual(moneyInAndOut(rows), { inflow: 0, outflow: 100 });
 });
 
 test('weekly recap uses split categories and counts only visible spending parts', async (t) => {

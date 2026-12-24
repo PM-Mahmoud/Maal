@@ -22,6 +22,7 @@ const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
 const { createCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const snapshot = require('../lib/advisor-snapshot');
 const { isoDate } = require('../lib/invest-holdings');
+const { moneyInAndOut } = require('../lib/spending-cashflow');
 
 function hasAdvisor() {
   return gateway.hasAnyProvider();
@@ -159,10 +160,9 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   }
   // Recent cashflow
   if (transactions.length > 0) {
-    var inflow = transactions.filter(function(tx) { return Number(tx.amount) > 0; }).reduce(function(s, tx) { return s + Number(tx.amount); }, 0);
-    var outflow = transactions.filter(function(tx) { return Number(tx.amount) < 0; }).reduce(function(s, tx) { return s + Number(tx.amount); }, 0);
+    const { inflow, outflow } = moneyInAndOut(transactions);
     lines.push('');
-    lines.push('Recent cashflow (last 30 days): ' + aud(inflow) + ' in, ' + aud(Math.abs(outflow)) + ' out.');
+    lines.push('Recent cashflow (last 30 days): ' + aud(inflow) + ' in, ' + aud(outflow) + ' out.');
   }
   lines.push(...snapshot.spendingLines(spending || {}));
   // Net worth trend
