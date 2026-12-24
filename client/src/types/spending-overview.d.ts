@@ -30,6 +30,6 @@ declare module "*spending-overview.mjs" {
   export function twoWeekWindow(today?: Date): Date[];
   export function mondayOffset(year: number, month: number): number;
   export function monthlyCashFlow(txns: Txn[], endYear: number, endMonth: number, months: number, excluded: string[] | undefined): CashFlowRow[];
-  export function cashFlowSummary(rows: CashFlowRow[]): CashFlowSummary;
+  export function cashFlowSummary(rows: CashFlowRow[], firstKey?: string | null): CashFlowSummary;
   export function sankeyFlows(txns: Txn[], fromKey: string, toKey: string, excluded: string[] | undefined, by?: "category" | "merchant", top?: number): SankeyFlows;
 }

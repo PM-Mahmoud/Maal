@@ -17,6 +17,8 @@ export type TxnDetail = {
   account_reference?: string | null;
   institution_name?: string | null;
   manual_account_label?: string | null;
+  /** The member entered or imported it, so they may change and delete it. */
+  own_entry?: boolean;
   hidden: boolean;
   reviewed: boolean;
   reviewed_at?: string | null;

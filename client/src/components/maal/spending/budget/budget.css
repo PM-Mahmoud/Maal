@@ -72,8 +72,11 @@
 .bg-bar > i { background: var(--cat, var(--mh-accent)); }
 .bg-row-sub { font-size: 13px; color: var(--mh-muted); }
 .bg-row-sub[data-tone="bad"] { color: var(--mh-bad); }
-.bg-rest { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 12px; font-size: 15px; }
+.bg-over { color: var(--mh-bad); }
+.bg-overset { margin: 12px 0 0; }
+.bg-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 12px; font-size: 15px; }
 .bg-rest-name { flex: 1; font-weight: 500; color: var(--mh-ink); }
+.bg-rest .bg-row-sub { flex-basis: 100%; margin-top: -8px; text-align: right; }
 .bg-rest-amt { color: var(--mh-muted); font-variant-numeric: tabular-nums; }
 .bg-add { margin-top: 14px; }
 .bg-add svg { width: 14px; height: 14px; }

@@ -6,7 +6,7 @@ import {
   Shield, Square, Tag, Target, TrendingDown, type LucideIcon,
 } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
-import { goalStatus, toDate, type GoalStatus } from "../../../../../shared/goals.mjs";
+import { goalStatus, isPastDue, toDate, type GoalStatus } from "../../../../../shared/goals.mjs";
 import type { Goal, GoalAccount, GoalContext, Owner, OwnerNames, SourceType } from "./api";
 
 export type GoalKind = "emergency" | "home" | "debt" | "retirement" | "education" | "travel" | "net_worth" | "other";
@@ -68,7 +68,8 @@ export function tracksText(goal: Goal, ctx: GoalContext | null) {
   switch (goal.source_type) {
     case "account": {
       const a = ctx?.accounts.find((x) => x.key === goal.source_ref);
-      const name = a ? accountLabel(a) : "an account";
+      if (!a) return "An account you removed";
+      const name = accountLabel(a);
       return goal.source_ref?.startsWith("debt:") ? `Paying down ${name}` : `Balance of ${name}`;
     }
     case "category": return `Transfers into ${goal.source_ref}`;
@@ -104,23 +105,24 @@ export function dayMonthYear(d: Date | string | null | undefined) {
   return date ? `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}` : "";
 }
 
-/** Status chip + its date text ("By Jun 2027", "Est. Jun 2029", "Reached 3 Dec 2026"). */
-export function statusInfo(goal: Goal, today: Date): GoalStatus & { label: string; when: string } {
+/** Status chip + its date text ("By Jun 2027", "Was due Jun 2026", "Est. Jun 2029", "Reached 3 Dec 2026"). */
+export function statusInfo(goal: Goal, today: Date): GoalStatus & { label: string; when: string; overdue: boolean } {
   const s = goalStatus(goal, today);
-  const label = s.key === "reached" ? "Reached" : s.key === "behind" ? "Behind" : s.key === "on_track" ? "On track" : s.key === "tracking" ? "Tracking" : "No date";
+  const overdue = s.key === "behind" && isPastDue(goal, today);
+  const label = s.key === "reached" ? "Reached" : s.key === "missing" ? "Account removed" : overdue ? "Overdue" : s.key === "behind" ? "Behind" : s.key === "on_track" ? "On track" : s.key === "tracking" ? "Tracking" : "No date";
   let when = "";
   if (s.key === "reached") when = goal.reached_at ? `Reached ${dayMonthYear(goal.reached_at)}` : "Target reached";
-  else if (goal.target_date) when = `By ${monthYear(goal.target_date)}`;
+  else if (goal.target_date) when = `${isPastDue(goal, today) ? "Was due" : "By"} ${monthYear(goal.target_date)}`;
   else if (s.projected) when = `Est. ${monthYear(s.projected)}`;
   else when = "No target date";
-  return { ...s, label, when };
+  return { ...s, label, when, overdue };
 }
 
 export function StatusChip({ status }: { status: { key: string; label: string } }) {
   const Icon = status.key === "behind" ? Clock : CircleCheck;
   return (
     <span className="gl-chip" data-status={status.key}>
-      {status.key !== "no_date" && status.key !== "tracking" && <Icon aria-hidden />}{status.label}
+      {!["no_date", "tracking", "missing"].includes(status.key) && <Icon aria-hidden />}{status.label}
     </span>
   );
 }

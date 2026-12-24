@@ -20,6 +20,9 @@ export type RecurringItem = {
   averageAmount: number;
   cadence: Frequency;
   nextEstimate: string;
+  /** Manual items: the date and linked transaction as saved. */
+  savedDate?: string;
+  transaction_id?: string | null;
   lastDate?: string | null;
   occurrences?: number | null;
   confidence?: number;

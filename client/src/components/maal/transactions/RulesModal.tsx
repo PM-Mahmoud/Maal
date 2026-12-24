@@ -42,7 +42,7 @@ export function RulesModal({ onClose, onApplied }: { onClose: () => void; onAppl
             <button onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full hover:bg-[var(--mh-chip)]"><X className="size-4" /></button>
           </div>
           <p className="text-[12px] text-muted-foreground mb-4">
-            Rules auto-categorise matching transactions. Higher-priority rules win when more than one matches.
+            Rules auto-categorise matching transactions. If two rules match the same transaction, the newer one is used.
           </p>
 
           {rules.length === 0 ? (

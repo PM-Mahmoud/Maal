@@ -2,19 +2,21 @@ import { useRef, useState } from "react";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { ChevronDown } from "lucide-react";
 import {
-  parseMappedStatement, previewStatementRows, statementColumns,
+  parseMappedStatement, statementColumns,
   type ImportRow, type StatementColumns,
 } from "../../../../../../shared/transactions-list.mjs";
 import { signedCents } from "@/components/maal/home/format";
-import { importStatementRows, loadImportedKeys, readStatementFile, type ImportOutcome } from "./csvImport";
+import { importStatementRows, newStatementRows, readStatementFile, type ImportOutcome } from "./csvImport";
 import { TxDialog } from "./TxDrawer";
 import { longDate } from "./TransactionsTable";
+import type { AccountInfo } from "./useTransactionsData";
 
 const FIELD_LABELS = { date: "Date", description: "Description", amount: "Amount", debit: "Debit", credit: "Credit" };
 type Field = keyof StatementColumns;
 type Statement = { name: string; cells: string[][] };
 
-export function StatementImportDialog({ onClose, onImport }: {
+export function StatementImportDialog({ accounts, onClose, onImport }: {
+  accounts: Map<string, AccountInfo>;
   onClose: () => void;
   onImport: (outcome: ImportOutcome) => void;
 }) {
@@ -22,7 +24,10 @@ export function StatementImportDialog({ onClose, onImport }: {
   const [columns, setColumns] = useState(statementColumns(undefined, false));
   const [hasHeader, setHasHeader] = useState(false);
   const [split, setSplit] = useState(false);
-  const [preview, setPreview] = useState<{ sourceRows: ImportRow[]; rows: ImportRow[]; skipped: number }>();
+  const [preview, setPreview] = useState<{ rows: ImportRow[]; skipped: number }>();
+  const [accountId, setAccountId] = useState("");
+  const accountOptions = [...accounts.values()].filter((account) => account.cashAccountId);
+  const chosen = accountOptions.find((account) => account.cashAccountId === accountId);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -46,7 +51,7 @@ export function StatementImportDialog({ onClose, onImport }: {
     }
   }
 
-  function showPreview() {
+  async function showPreview() {
     if (!statement) return;
     setError("");
     const mapped = parseMappedStatement(statement.cells, { hasHeader, columns, split });
@@ -54,7 +59,14 @@ export function StatementImportDialog({ onClose, onImport }: {
       setError(mapped.error);
       return;
     }
-    setPreview({ sourceRows: mapped.rows, ...previewStatementRows(mapped.rows, loadImportedKeys()) });
+    setBusy(true);
+    try {
+      setPreview(await newStatementRows(mapped.rows, chosen));
+    } catch (err: unknown) {
+      setError(`Couldn’t check for transactions you already have. ${err instanceof Error ? err.message : "Please try again."}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function confirm() {
@@ -62,7 +74,7 @@ export function StatementImportDialog({ onClose, onImport }: {
     saving.current = true;
     setBusy(true);
     try {
-      const result = await importStatementRows(preview.sourceRows);
+      const result = await importStatementRows(preview, chosen?.cashAccountId);
       onImport(result);
     } finally {
       saving.current = false;
@@ -90,7 +102,8 @@ export function StatementImportDialog({ onClose, onImport }: {
         <>
           <p className="tx-dialog-text" role="status">
             {preview.rows.length.toLocaleString("en-AU")} {preview.rows.length === 1 ? "transaction" : "transactions"} to import.
-            {preview.skipped > 0 && ` ${preview.skipped} matching ${preview.skipped === 1 ? "row will" : "rows will"} be skipped.`}
+            {chosen && ` They’ll be added to ${chosen.fullName || chosen.label}.`}
+            {preview.skipped > 0 && ` ${preview.skipped.toLocaleString("en-AU")} ${preview.skipped === 1 ? "row is" : "rows are"} already in your transactions and will be skipped.`}
           </p>
           {preview.rows.length > 0 && (
             <table className="tx-import-preview">
@@ -101,7 +114,7 @@ export function StatementImportDialog({ onClose, onImport }: {
                   <tr key={index}>
                     <td>{longDate(row.occurred_on)}</td>
                     <td><span className="tx-import-desc"><AssetLogo kind="merchant" symbol={row.description} size={20} />{row.description}</span></td>
-                    <td className="mh-amount">{signedCents(Math.round(row.amount * 100))}</td>
+                    <td className="mh-amount">{signedCents(row.amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -154,8 +167,22 @@ export function StatementImportDialog({ onClose, onImport }: {
               </label>
             ))}
           </div>
-          <button type="button" className="tx-btn-ink" onClick={showPreview}>Preview transactions</button>
-          <button type="button" className="tx-btn-line" onClick={() => { setStatement(undefined); setError(""); }}>Choose a different file</button>
+          {accountOptions.length > 0 && (
+            <label className="tx-field">
+              <span className="tx-field-label">Account (optional)</span>
+              <span className="tx-select">
+                <select value={accountId} onChange={(event) => { setAccountId(event.target.value); setError(""); }}>
+                  <option value="">No account</option>
+                  {accountOptions.map((account) => (
+                    <option key={account.cashAccountId} value={account.cashAccountId}>{account.fullName || account.label}</option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden />
+              </span>
+            </label>
+          )}
+          <button type="button" className="tx-btn-ink" onClick={() => void showPreview()} disabled={busy}>{busy ? "Checking…" : "Preview transactions"}</button>
+          <button type="button" className="tx-btn-line" disabled={busy} onClick={() => { setStatement(undefined); setError(""); }}>Choose a different file</button>
         </>
       )}
       {error && <p role="alert" className="tx-field-error">{error}</p>}

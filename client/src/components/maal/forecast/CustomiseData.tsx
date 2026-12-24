@@ -5,9 +5,9 @@ import { useState, type ReactNode } from "react";
 import { ChevronRight, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import type { ForecastSettings, Lifestyle, Setup } from "./api";
-import { aud, dmy, LIFESTYLE_NAMES } from "./format";
+import { ageOn, aud, dmy, LIFESTYLE_NAMES } from "./format";
 import { EventIntro } from "./EventForms";
-import { DateField, Note, NumberField, Segmented, SelectField, Switch, ToggleRow } from "./ui";
+import { DateField, Note, NumberField, PostcodeField, Segmented, SelectField, Switch, ToggleRow } from "./ui";
 
 export type CustomKey = "growth" | "income" | "expenses" | "liabilities" | "birth" | "planning" | "location" | "relationship" | "hospital" | "dependants" | "target" | "inflation" | "super";
 
@@ -74,16 +74,40 @@ export const customTitle = (k: CustomKey) => TITLES[k];
 const s = (v: unknown) => (v == null ? "" : String(v));
 const numOrNull = (v: string) => (v === "" ? null : Number(v));
 
+const outside = (v: number | null | undefined, min: number, max: number) => v != null && !(v >= min && v <= max);
+
+/** Why an edit view can't be saved yet; the same limits as the server (lib/forecast-scenario.js). */
+export function customError(k: CustomKey, d: ForecastSettings): string | undefined {
+  switch (k) {
+    case "growth": return outside(d.portfolioGrowthPct, -5, 15) ? "Enter a growth rate between -5% and 15%." : undefined;
+    case "income": return outside(d.incomeGrowthPct, -10, 20) ? "Enter a growth rate between -10% and 20%." : undefined;
+    case "inflation": return outside(d.inflationPct, 0, 10) ? "Enter an inflation rate between 0% and 10%." : undefined;
+    case "planning": return outside(d.lifeExpectancy, 60, 110) ? "Choose an age between 60 and 110."
+      : d.retire && d.lifeExpectancy <= d.retirementAge ? `Choose an age after your retirement age of ${d.retirementAge}.` : undefined;
+    default: return undefined;
+  }
+}
+
+/** Why the retirement age can't be saved. One already saved can stay, even once it has passed. */
+export function retirementError(d: ForecastSettings, saved: ForecastSettings, asOf: string): string | undefined {
+  const age = ageOn(d.dateOfBirth, asOf);
+  if (outside(d.retirementAge, 40, 85)) return "Choose an age from 40 to 85.";
+  if (d.retirementAge !== saved.retirementAge && age != null && d.retirementAge < age) return `You’re ${age}, so choose an age from ${age}.`;
+  if (d.retire && d.retirementAge >= d.lifeExpectancy) return `Choose an age before your planning age of ${d.lifeExpectancy}.`;
+  return undefined;
+}
+
 /** One edit view. Returns the body; the modal draws the footer from `dirty`. */
 export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; draft: ForecastSettings; setDraft: (s: ForecastSettings) => void; setup: Setup }) {
   const set = <K extends keyof ForecastSettings>(key: K, v: ForecastSettings[K]) => setDraft({ ...draft, [key]: v });
   const thisYear = Number(setup.asOf.slice(0, 4));
+  const error = customError(k, draft);
   switch (k) {
     case "growth":
       return (
         <>
           <p className="fc-lead">The yearly return before inflation for your investments and super. We use {growthDefault(setup)}% by default, a long-run figure for a diversified mix.</p>
-          <NumberField label="Portfolio growth" suffix="% a year" decimals value={s(draft.portfolioGrowthPct ?? growthDefault(setup))} onChange={(v) => set("portfolioGrowthPct", numOrNull(v))}
+          <NumberField label="Portfolio growth" suffix="% a year" decimals negative error={error} value={s(draft.portfolioGrowthPct ?? growthDefault(setup))} onChange={(v) => set("portfolioGrowthPct", numOrNull(v))}
             hint="Between -5% and 15%. Higher growth isn't guaranteed and usually comes with more ups and downs." />
           {draft.portfolioGrowthPct != null && <button type="button" className="fc-link" onClick={() => set("portfolioGrowthPct", null)}>Use the default ({growthDefault(setup)}%)</button>}
         </>
@@ -92,7 +116,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
       return (
         <>
           <NumberField label="Annual income (before tax)" money prefix="$" value={s(draft.annualIncome)} onChange={(v) => set("annualIncome", Number(v) || 0)} />
-          <NumberField label="Income growth" suffix="% a year" decimals value={s(draft.incomeGrowthPct)} onChange={(v) => set("incomeGrowthPct", Number(v) || 0)} hint="How much your pay rises each year before inflation." />
+          <NumberField label="Income growth" suffix="% a year" decimals negative error={error} value={s(draft.incomeGrowthPct)} onChange={(v) => set("incomeGrowthPct", Number(v) || 0)} hint="How much your pay rises each year before inflation." />
         </>
       );
     case "expenses":
@@ -118,14 +142,14 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
       return <DateField label="Birth date" value={draft.dateOfBirth} onChange={(v) => set("dateOfBirth", v || null)} hint="Used for your age, super access and the Age Pension." />;
     case "planning":
       return (
-        <NumberField label="Planning age" value={s(draft.lifeExpectancy)} onChange={(v) => set("lifeExpectancy", Number(v) || 0)}
+        <NumberField label="Planning age" error={error} value={s(draft.lifeExpectancy)} onChange={(v) => set("lifeExpectancy", Number(v) || 0)}
           hint={`The forecast runs to this age. Many plans use ${setup.lifeExpectancy.default} so savings last if you live longer than average.`} />
       );
     case "location":
       return (
         <div className="fc-row2">
           <SelectField label="State or territory" value={s(draft.state)} onChange={(v) => set("state", v || null)} options={[{ value: "", label: "Choose" }, ...STATES.map((x) => ({ value: x, label: x }))]} />
-          <NumberField label="Postcode" value={s(draft.postcode)} onChange={(v) => set("postcode", v.slice(0, 4) || null)} />
+          <PostcodeField label="Postcode" value={s(draft.postcode)} onChange={(v) => set("postcode", v || null)} />
         </div>
       );
     case "relationship":
@@ -173,7 +197,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
     case "inflation":
       return (
         <>
-          <NumberField label="Inflation" suffix="% a year" decimals value={s(draft.inflationPct ?? inflationDefault(setup))} onChange={(v) => set("inflationPct", numOrNull(v))}
+          <NumberField label="Inflation" suffix="% a year" decimals error={error} value={s(draft.inflationPct ?? inflationDefault(setup))} onChange={(v) => set("inflationPct", numOrNull(v))}
             hint="The Reserve Bank targets 2 to 3%. Used to show figures in today's dollars." />
           {draft.inflationPct != null && <button type="button" className="fc-link" onClick={() => set("inflationPct", null)}>Use the default ({inflationDefault(setup)}%)</button>}
         </>
@@ -207,13 +231,13 @@ const STOPS: { key: Lifestyle; label: string }[] = [
   { key: "frugal", label: "Frugal" }, { key: "same", label: "Same as today" }, { key: "reasonable", label: "Comfortable" }, { key: "lavish", label: "Lavish" },
 ];
 
-export function RetirementEdit({ draft, setDraft, setup, onSuper }: { draft: ForecastSettings; setDraft: (s: ForecastSettings) => void; setup: Setup; onSuper: () => void }) {
+export function RetirementEdit({ draft, saved, setDraft, setup, onSuper }: { draft: ForecastSettings; saved: ForecastSettings; setDraft: (s: ForecastSettings) => void; setup: Setup; onSuper: () => void }) {
   const opts = draft.partner ? setup.lifestyle.couple : setup.lifestyle.single;
   const amountOf = (k: Lifestyle) => (k === "same" ? draft.monthlyExpenses : k === "custom" ? draft.retirementSpendMonthly ?? opts.reasonable : opts[k as keyof typeof opts]);
   const idx = Math.max(0, STOPS.findIndex((x) => x.key === draft.lifestyle));
   const custom = draft.lifestyle === "custom";
   const thisYear = Number(setup.asOf.slice(0, 4));
-  const age = draft.dateOfBirth ? thisYear - Number(draft.dateOfBirth.slice(0, 4)) : null;
+  const age = ageOn(draft.dateOfBirth, setup.asOf);
   const retireYear = age != null ? thisYear + (draft.retirementAge - age) : null;
   const sg = Math.round(draft.annualIncome * setup.rules.sgRate);
   return (
@@ -251,7 +275,7 @@ export function RetirementEdit({ draft, setDraft, setup, onSuper }: { draft: For
         </button>
       </div>
       <NumberField label="Retirement age" value={s(draft.retirementAge)} onChange={(v) => setDraft({ ...draft, retirementAge: Number(v) || 0 })}
-        hint={retireYear ? `You'd retire in ${retireYear}.` : undefined} error={draft.retirementAge < 40 || draft.retirementAge > 85 ? "Choose an age from 40 to 85." : undefined} />
+        hint={retireYear && retireYear >= thisYear ? `You'd retire in ${retireYear}.` : undefined} error={retirementError(draft, saved, setup.asOf)} />
       <div className="fc-supercard">
         <div className="fc-supercard-head"><strong>Super contributions</strong><span className="fc-badge">Auto-calculated</span>
           <button type="button" className="fc-iconbtn" aria-label="Edit super contributions" onClick={onSuper}><Pencil aria-hidden /></button>

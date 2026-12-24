@@ -5,6 +5,7 @@ import { Download, Pencil, Star, StarOff, Trash2, X } from "lucide-react";
 import { Sheet } from "@/components/maal/app/SettingsMenu";
 import { getThreadMessages } from "@/lib/advisor.functions";
 import { aiToast, downloadChat, threads, usePhone, type Thread } from "./api";
+import { stopTurn } from "./turns";
 
 type Item = { key: string; label: string; icon: ReactNode; danger?: boolean; run: () => void };
 
@@ -87,6 +88,7 @@ export function ChatMenu({ thread, trigger, withDownload, onDeleted }: {
           onClose={() => setDeleting(false)}
           onConfirm={async () => {
             await threads.remove(thread.id);
+            stopTurn(thread.id);
             aiToast("Chat deleted.");
             onDeleted?.();
           }}
@@ -120,6 +122,9 @@ function DialogFrame({ title, description, onClose, children, footer }: {
   );
 }
 
+/** Same as TITLE_MAX in lib/advisor-threads.js, so nothing typed is cut off. */
+const CHAT_NAME_MAX = 80;
+
 /** Rename chat (Figma 378:3148). */
 export function RenameDialog({ thread, onClose }: { thread: Thread; onClose: () => void }) {
   const [value, setValue] = useState(thread.title);
@@ -140,7 +145,7 @@ export function RenameDialog({ thread, onClose }: { thread: Thread; onClose: () 
       </>}>
       <form className="ai-field" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <label htmlFor="ai-rename">Chat name</label>
-        <input id="ai-rename" value={value} maxLength={120} autoFocus onFocus={(e) => e.currentTarget.select()}
+        <input id="ai-rename" value={value} maxLength={CHAT_NAME_MAX} autoFocus onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setValue(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "ai-rename-err" : undefined} />
         {error && <p id="ai-rename-err" className="ai-field-error" role="alert">{error}</p>}
       </form>
