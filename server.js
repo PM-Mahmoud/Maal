@@ -47,14 +47,15 @@ if (!process.env.DATABASE_URL) {
 
 // ─── Middleware ────────────────────────────────────────────────────────────
 
-// Skip JSON body parsing for /billing/webhook, which verifies its signature
-// over the raw body. The route itself uses express.raw() instead.
+// Skip body parsing for signed webhooks, which verify their signature over the
+// raw body. The routes themselves use express.raw() instead.
+const { RAW_BODY_PATHS } = require('./lib/webhook-paths');
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook') return next();
+  if (RAW_BODY_PATHS.has(req.path)) return next();
   express.json({ limit: '50kb' })(req, res, next);
 });
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook') return next();
+  if (RAW_BODY_PATHS.has(req.path)) return next();
   express.urlencoded({ extended: true })(req, res, next);
 });
 
@@ -478,6 +479,9 @@ const server = app.listen(port, () => {
   // Daily net-worth snapshots: an in-process sweep every 3 hours (production
   // only), so balance history does not depend on an external cron.
   require('./services/snapshot-scheduler').start();
+  // Bank feeds: a daily refresh and import for each connected member. Does
+  // nothing while the feed's flag is off.
+  require('./services/bankfeed-refresh-scheduler').start();
   // AU library: weekly refresh of the official pages the advisor searches, plus
   // 1 July / 20 March / 20 September (production with embeddings only).
   require('./services/au-library-scheduler').start();

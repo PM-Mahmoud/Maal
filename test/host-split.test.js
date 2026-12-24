@@ -42,7 +42,7 @@ test('paths are sorted into public, app and shared', () => {
     assert.equal(classifyPath(p), 'app', p);
   }
   assert.equal(classifyPath('/health'), 'health');
-  for (const p of ['/internal/health', '/billing/webhook', '/.well-known/security.txt']) {
+  for (const p of ['/internal/health', '/billing/webhook', '/bank-feeds/bankfeed-a/webhook', '/.well-known/security.txt']) {
     assert.equal(classifyPath(p), 'shared', p);
   }
 });

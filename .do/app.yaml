@@ -38,6 +38,7 @@ envs:
   - { key: BANKFEED_A_BASE_URL, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_A_CLIENT_ID, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_A_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_A_WEBHOOK_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_B_ENABLED, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_B_BASE_URL, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_B_AUTH_URL, type: SECRET, scope: RUN_TIME }

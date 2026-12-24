@@ -96,16 +96,19 @@ function createStore(providerId) {
       let staleRemoved = 0;
       const accountReferences = (options.accountReferences || []).filter(Boolean);
       if (options.windowStart && accountReferences.length) {
+        // An account can have a later start of its own (services/bankfeed-sync.js).
+        const starts = accountReferences.map((ref) => options.accountWindowStarts?.[ref] || options.windowStart);
         const incomingIds = transactions.map((row) => row.provider_id).filter(Boolean);
         const removed = await client.query(
           `DELETE FROM transactions t
-            USING transaction_provider_details pd
+            USING transaction_provider_details pd,
+                  UNNEST($2::date[], $3::text[]) AS complete(starts, account_reference)
            WHERE pd.transaction_id = t.id AND pd.user_id = $1 AND t.user_id = $1
              AND t.basiq_id LIKE $5
-             AND t.status = 'posted' AND t.post_date >= $2::date
-             AND pd.account_reference = ANY($3::text[])
+             AND t.status = 'posted' AND t.post_date >= complete.starts
+             AND pd.account_reference = complete.account_reference
              AND NOT (t.basiq_id = ANY($4::text[]))`,
-          [userId, options.windowStart, accountReferences, incomingIds, likePrefix]
+          [userId, starts, accountReferences, incomingIds, likePrefix]
         );
         staleRemoved = removed.rowCount;
       }

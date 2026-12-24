@@ -37,6 +37,7 @@ this file is the short view agents read before they start.
 - Home and Accounts faults from the 23 Dec test: one reader for typed amounts (`shared/typed-money.mjs`), one place that builds hand-added accounts (`shared/manual-account.mjs`), weekly recap and phone fixes. Live 24 Dec 2026 (#472)
 - HEL-372: the score, cash runway, daily summary email and HelloMaal AI leave out accounts with "Include in spending" off, like Spending does. PR awaiting Mahmoud
 - HEL-363: 13 faults from the 23 Dec Settings and notifications test fixed (log-in code limit, security emails, email opt-outs, inbox, reset, unsaved changes, daily summary email). PR awaiting Mahmoud
+- HEL-75: Fiskil sandbox connection (consent check, webhooks, daily refresh, consent withdrawal), switched off. Disconnecting confirmed in the sandbox; Mahmoud reviewed the provider_end_users migration on 24 Dec. PR 479 ready to merge
 - Forecast and Goals: 26 faults from the 23 Dec end-to-end test (amount fields, debt paydown, home sales, unsaved changes, shared and removed accounts). PR awaiting Mahmoud
 - Spending test round: 28 faults in transactions, import, rules, budget, recurring, reports and the Home spending cards. PR awaiting Mahmoud
 - 10 faults from the 23 December sign up and membership test: one membership per member, cancellations made on Stripe's page, monthly/yearly switch, two-step log-in with Google, unfinished sign-ups, members without a password. PR awaiting Mahmoud

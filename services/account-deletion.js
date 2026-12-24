@@ -10,13 +10,16 @@
 // test/financial-integrity-db.test.js). This service adds what the bare
 // `DELETE FROM users` used to miss:
 //
-//   1. Active Stripe subscriptions are cancelled FIRST. If that fails we stop
+//   1. Bank consents are withdrawn, and at the end the person's record at the
+//      bank-feed provider is deleted, BEFORE the cascade drops the only handle
+//      to them. If either fails we stop and keep the account.
+//   2. Active Stripe subscriptions are cancelled. If that fails we stop
 //      and delete nothing — erasing the account while billing carries on would
 //      leave the person paying for an account they can no longer reach.
-//   2. Vault files held in object storage (R2/S3) are removed BEFORE the
+//   3. Vault files held in object storage (R2/S3) are removed BEFORE the
 //      cascade (which only drops the vault_files rows). If any cannot be
 //      removed we stop and delete nothing, so no document is orphaned.
-//   3. Every other signed-in session for the user (other devices) is purged
+//   4. Every other signed-in session for the user (other devices) is purged
 //      from the session store, not just the current one.
 //
 // Dependencies are injected so test/account-deletion.test.js can prove the
@@ -34,7 +37,8 @@ async function defaultDeps() {
   if (process.env.STRIPE_SECRET_KEY) {
     try { stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); } catch { stripe = null; }
   }
-  return { pool, stripe, storage: storage.isConfigured() ? storage : null };
+  const { revokeAllConsents, forgetMember } = require('./bankfeed-consents');
+  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember };
 }
 
 /**
@@ -43,11 +47,12 @@ async function defaultDeps() {
  *   - err.code = 'billing_cancel_failed': the user has a Stripe customer but
  *     Stripe is unavailable/unconfigured, or a subscription could not be cancelled;
  *   - err.code = 'storage_delete_failed': Vault files sit in object storage and
- *     object storage is unavailable or a file could not be removed.
- * Both are safe to retry (Stripe cancel and object delete are idempotent).
+ *     object storage is unavailable or a file could not be removed;
+ *   - err.code = 'bank_consent_failed': a bank consent could not be withdrawn.
+ * All are safe to retry (each step is idempotent).
  */
 async function deleteAccount(userId, deps) {
-  const { pool, stripe, storage, log = console } = deps || (await defaultDeps());
+  const { pool, stripe, storage, revokeBankConsents, forgetBankMember, log = console } = deps || (await defaultDeps());
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid user id');
 
@@ -57,6 +62,10 @@ async function deleteAccount(userId, deps) {
   );
   if (!userRows.length) return { deleted: false, reason: 'not_found' };
   const customerId = userRows[0].stripe_customer_id;
+
+  // Bank consents go first: if this stops the deletion, the person still has
+  // their membership and documents.
+  if (revokeBankConsents) await revokeBankConsents(id);
 
   let subscriptionsCancelled = 0;
   if (customerId) {
@@ -115,6 +124,8 @@ async function deleteAccount(userId, deps) {
   }
 
   // ── 3. Delete the user (cascades to every per-user table) ─────────────────
+  // Last, because a kept account needs its record at the provider to connect again.
+  if (forgetBankMember) await forgetBankMember(id);
   await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
   // ── 4. Sign out every other device ────────────────────────────────────────

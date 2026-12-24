@@ -57,6 +57,92 @@ async function getConnectionMetadata(userId, provider) {
   return rows[0] || null;
 }
 
+/** The member a provider knows by this id, connected or not, or null. */
+async function findUserIdByProviderUser(provider, providerUserId) {
+  const { rows } = await pool.query(
+    `SELECT user_id FROM provider_end_users WHERE provider = $1 AND provider_user_id = $2`,
+    [provider, providerUserId]
+  );
+  return rows.length ? Number(rows[0].user_id) : null;
+}
+
+/** The id the provider knows this member by, or null before their first bank. */
+async function getProviderUserId(userId, provider) {
+  const { rows } = await pool.query(
+    `SELECT provider_user_id FROM provider_end_users WHERE user_id = $1 AND provider = $2`,
+    [userId, provider]
+  );
+  return rows[0]?.provider_user_id || null;
+}
+
+/** Remembers that id. Throws (unique constraint) when it belongs to another member. */
+async function saveProviderUserId(userId, provider, providerUserId) {
+  await pool.query(
+    `INSERT INTO provider_end_users (user_id, provider, provider_user_id) VALUES ($1, $2, $3)
+     ON CONFLICT (user_id, provider) DO UPDATE SET provider_user_id = EXCLUDED.provider_user_id`,
+    [userId, provider, providerUserId]
+  );
+}
+
+/** Whether the provider user id belongs to another member. */
+async function isLinkedToAnotherUser(userId, provider, providerUserId) {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM provider_end_users WHERE provider = $1 AND provider_user_id = $2 AND user_id <> $3`,
+    [provider, providerUserId, userId]
+  );
+  return rows.length > 0;
+}
+
+/** Every provider that knows this member, connected or not, to withdraw consents before erasure. */
+async function listProviderUsers(userId) {
+  const { rows } = await pool.query(
+    `SELECT provider, provider_user_id FROM provider_end_users WHERE user_id = $1`,
+    [userId]
+  );
+  return rows;
+}
+
+/**
+ * Saves refreshed tokens on an existing connection. False when it is gone, so
+ * an import that was running while the member disconnected cannot bring it back.
+ */
+async function updateTokens(userId, provider, tokens) {
+  const expiresAt = tokens.expires_in ? new Date(Date.now() + Number(tokens.expires_in) * 1000) : null;
+  const { rowCount } = await pool.query(
+    `UPDATE provider_connections
+        SET access_token_encrypted = $3,
+            refresh_token_encrypted = COALESCE($4, refresh_token_encrypted),
+            token_expires_at = $5, updated_at = NOW()
+      WHERE user_id = $1 AND provider = $2`,
+    [userId, provider, encryptToken(tokens.access_token), encryptToken(tokens.refresh_token), expiresAt]
+  );
+  return rowCount > 0;
+}
+
+/**
+ * Live connections of the given (lower-case) emails with no import queued in
+ * the last `hours`, oldest first.
+ * System use only (the daily refresh): it spans members on purpose.
+ */
+async function listDueForRefresh(provider, emails, { hours = 20, limit = 100 } = {}) {
+  const { rows } = await pool.query(
+    `SELECT c.user_id, c.provider_user_id
+       FROM provider_connections c
+       JOIN users u ON u.id = c.user_id
+       LEFT JOIN provider_connection_health h ON h.user_id = c.user_id AND h.provider = c.provider
+      WHERE c.provider = $1 AND c.provider_user_id IS NOT NULL AND LOWER(u.email) = ANY($4::text[])
+        AND COALESCE(h.status, 'unknown') <> 'reauthorization_required'
+        AND NOT EXISTS (
+          SELECT 1 FROM import_runs r
+           WHERE r.user_id = c.user_id AND r.provider = c.provider
+             AND r.created_at > NOW() - make_interval(hours => $2))
+      ORDER BY c.updated_at
+      LIMIT $3`,
+    [provider, hours, limit, emails]
+  );
+  return rows.map((row) => ({ ...row, user_id: Number(row.user_id) }));
+}
+
 async function recordEvent(userId, provider, eventType, options = {}) {
   const { rows } = await pool.query(
     `INSERT INTO provider_connection_events
@@ -75,4 +161,7 @@ async function deleteConnection(userId, provider) {
   return rows[0] || null;
 }
 
-module.exports = { upsertConnection, getConnection, getConnectionMetadata, recordEvent, deleteConnection };
+module.exports = {
+  upsertConnection, getConnection, getConnectionMetadata, findUserIdByProviderUser,
+  getProviderUserId, saveProviderUserId, isLinkedToAnotherUser, listProviderUsers, updateTokens, listDueForRefresh, recordEvent, deleteConnection,
+};

@@ -19,19 +19,23 @@ function fakeAdapter(extra = {}) {
   };
 }
 
-async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'] } = {}) {
+async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' } } = {}) {
   const queries = [];
   const events = [];
   const deps = {
     connectionStore: {
       upsertConnection: async (u, p, t) => { queries.push(['upsert', u, p]); return t; },
-      getConnectionMetadata: async (u, p) => { queries.push(['meta', u, p]); return { connected_at: '2026-01-01T00:00:00Z' }; },
+      getConnectionMetadata: async (u, p) => { queries.push(['meta', u, p]); return !connected ? null : { connected_at: '2026-01-01T00:00:00Z', provider_user_id: 'eu_1' }; },
+      getProviderUserId: async () => 'eu_1',
+      saveProviderUserId: async (u, p, id) => { queries.push(['save', u, p, id]); },
+      findUserIdByProviderUser: async (p, id) => { queries.push(['owner', p, id]); return owner; },
+      isLinkedToAnotherUser: async (u, p, id) => { queries.push(['linked', u, p, id]); return false; },
       deleteConnection: async (u, p) => { queries.push(['delete', u, p]); return { id: 1 }; },
       recordEvent: async (u, p, type) => { events.push([u, p, type]); },
     },
     userStore: { findUserById: async (id) => { queries.push(['user', id]); return { id, email: userEmail }; } },
-    importRuns: { enqueueImportRun: async (u, o) => { queries.push(['enqueue', u, o.provider, o.jobType]); return { run: { id: 'run1' } }; } },
-    healthStore: { getHealth: async (u, p) => { queries.push(['health', u, p]); return { status: 'healthy' }; }, upsertHealth: async (u, p) => { queries.push(['upsertHealth', u, p]); } },
+    importRuns: { enqueueImportRun: async (u, o) => { queries.push(['enqueue', u, o.provider, o.jobType]); return { run: { request_key: o.requestKey, ...run } }; } },
+    healthStore: { getHealth: async (u, p) => { queries.push(['health', u, p]); return health; }, upsertHealth: async (u, p) => { queries.push(['upsertHealth', u, p]); } },
     tokenProtection: { isConfigured: () => true },
     adapterFor: () => adapter,
     storeFor: (p) => ({ getLastImport: async (u) => { queries.push(['lastImport', u, p]); return { status: 'succeeded', summary: { accounts: 2, transactions: 30 }, completed_at: 'T' }; } }),
@@ -154,6 +158,115 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     assert.equal(res.status, 200);
     assert.deepStrictEqual(h.queries.filter((q) => q[0] === 'delete'), [['delete', 7, 'bankfeed-b']]);
     assert.deepStrictEqual(h.events, [[7, 'bankfeed-b', 'revoked']]);
+    h.close();
+  });
+
+  await test('connect reuses the member\'s own provider user and checks ownership for this member', async () => {
+    let args;
+    const h = await harness({ adapter: fakeAdapter({ startConsent: async (a) => { args = a; await a.isLinkedToAnotherMember('eu_5'); return { url: 'https://hosted.test/c', endUserId: 'eu_1' }; } }) });
+    await h.get('/bank-feeds/bankfeed-a/connect');
+    assert.equal(args.endUserId, 'eu_1');
+    assert.deepStrictEqual(h.queries.find((q) => q[0] === 'linked'), ['linked', 7, 'bankfeed-a', 'eu_5']);
+    assert.deepStrictEqual(h.queries.find((q) => q[0] === 'save'), ['save', 7, 'bankfeed-a', 'eu_1'], 'kept before the member leaves for the consent page');
+    h.close();
+  });
+
+  await test('callback without an active consent stores nothing', async () => {
+    const adapter = fakeAdapter({ callbackRequiresCode: false, exchangeAuthorizationCode: async () => { throw Object.assign(new Error('x'), { code: 'no_active_consent' }); } });
+    const h = await harness({ adapter, session: { userId: 7, bankfeed: { provider: 'bankfeed-a', state: 'good', at: Date.now(), endUserId: 'eu_1' } } });
+    assert.match((await h.get('/bank-feeds/bankfeed-a/callback?state=good')).headers.get('location'), /no_consent/);
+    assert.ok(!h.queries.some((q) => ['upsert', 'enqueue'].includes(q[0])));
+    h.close();
+  });
+
+  await test('disconnect withdraws the consent first and keeps the connection when that fails', async () => {
+    let h;
+    let deletedBefore;
+    h = await harness({ adapter: fakeAdapter({ revokeConsent: async (c) => { assert.equal(c.provider_user_id, 'eu_1'); deletedBefore = h.queries.some((q) => q[0] === 'delete'); } }) });
+    assert.equal((await h.get('/api/v1/bank-feeds/bankfeed-a/disconnect', { method: 'POST' })).status, 200);
+    assert.equal(deletedBefore, false);
+    assert.ok(h.queries.some((q) => q[0] === 'delete'));
+    h.close();
+    h = await harness({ adapter: fakeAdapter({ revokeConsent: async () => { throw new Error('down'); } }) });
+    assert.equal((await h.get('/api/v1/bank-feeds/bankfeed-a/disconnect', { method: 'POST' })).status, 502);
+    assert.ok(!h.queries.some((q) => q[0] === 'delete'));
+    assert.equal(h.events.length, 0);
+    h.close();
+  });
+
+  const hookAdapter = (action, extra = {}) => fakeAdapter({
+    webhookSignatureHeader: 'x-sig',
+    webhookConfigured: () => true,
+    verifyWebhook: (raw, sig) => Buffer.isBuffer(raw) && raw.toString() === '{"a": 1}' && sig === 'good',
+    parseWebhook: () => (action ? { id: 'm1', endUserId: 'eu_1', action } : null),
+    hasActiveConsent: async () => false,
+    ...extra,
+  });
+  const hook = (h, sig = 'good', provider = 'bankfeed-a') => h.get(`/bank-feeds/${provider}/webhook`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-sig': sig }, body: '{"a": 1}' });
+
+  await test('webhook: refused before any lookup when off, unsupported, unconfigured, unsigned or malformed', async () => {
+    for (const [options, sig, status] of [
+      [{ flags: [], adapter: hookAdapter('sync') }, 'good', 404],
+      [{ adapter: fakeAdapter() }, 'good', 404],
+      [{ adapter: hookAdapter('sync', { webhookConfigured: () => false }) }, 'good', 503],
+      [{ adapter: hookAdapter('sync') }, 'bad', 401],
+      [{ adapter: hookAdapter(null) }, 'good', 400],
+      [{ adapter: hookAdapter('ignore') }, 'good', 200],
+    ]) {
+      const h = await harness({ session: {}, ...options });
+      assert.equal((await hook(h, sig)).status, status);
+      assert.equal(h.queries.length, 0);
+      h.close();
+    }
+  });
+
+  await test('webhook: new data queues one import for the linked member, without a session', async () => {
+    let h = await harness({ session: {}, adapter: hookAdapter('sync') });
+    assert.equal((await hook(h)).status, 200);
+    assert.deepStrictEqual(h.queries, [['owner', 'bankfeed-a', 'eu_1'], ['meta', 7, 'bankfeed-a'], ['user', 7], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
+    h.close();
+    h = await harness({ session: {}, adapter: hookAdapter('sync'), userEmail: 'removed@example.test' });
+    assert.equal((await hook(h)).status, 200);
+    assert.ok(!h.queries.some((q) => q[0] === 'enqueue'), 'no imports for someone off the test list');
+    h.close();
+    h = await harness({ session: {}, adapter: hookAdapter('sync'), owner: null });
+    assert.equal((await hook(h)).status, 200);
+    assert.ok(!h.queries.some((q) => q[0] === 'enqueue'));
+    h.close();
+  });
+
+  await test('webhook: finishes a connection the member approved but never came back from, only with a live consent', async () => {
+    const live = async ({ endUserId }) => ({ access_token: 't', provider_user_id: endUserId });
+    const none = async () => { throw Object.assign(new Error('x'), { code: 'no_active_consent' }); };
+    for (const [exchangeAuthorizationCode, expected] of [[live, ['upsert', 'enqueue']], [none, []]]) {
+      const h = await harness({ session: {}, connected: false, adapter: hookAdapter('sync', { exchangeAuthorizationCode }) });
+      assert.equal((await hook(h)).status, 200);
+      assert.deepStrictEqual(h.queries.map((q) => q[0]).filter((q) => ['upsert', 'enqueue'].includes(q)), expected);
+      h.close();
+    }
+  });
+
+  await test('webhook: asks for a retry while an earlier import is running, not while one is queued', async () => {
+    for (const [status, expected] of [['running', 503], ['queued', 200]]) {
+      const h = await harness({ session: {}, adapter: hookAdapter('sync'), run: { request_key: 'daily:x', status } });
+      assert.equal((await hook(h)).status, expected, status);
+      h.close();
+    }
+  });
+
+  await test('webhook: an ended consent asks the member to reconnect once, unless another bank is still shared', async () => {
+    let h = await harness({ session: {}, adapter: hookAdapter('consent_ended') });
+    assert.equal((await hook(h)).status, 200);
+    assert.ok(h.queries.some((q) => q[0] === 'upsertHealth' && q[1] === 7));
+    assert.deepStrictEqual(h.events, [[7, 'bankfeed-a', 'revoked']]);
+    h.close();
+    h = await harness({ session: {}, adapter: hookAdapter('consent_ended'), health: { status: 'reauthorization_required' } });
+    await hook(h);
+    assert.equal(h.events.length, 0, 'a repeat delivery records nothing');
+    h.close();
+    h = await harness({ session: {}, adapter: hookAdapter('consent_ended', { hasActiveConsent: async () => true }) });
+    await hook(h);
+    assert.ok(h.queries.some((q) => q[0] === 'enqueue') && !h.queries.some((q) => q[0] === 'upsertHealth'));
     h.close();
   });
 

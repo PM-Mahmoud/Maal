@@ -31,7 +31,7 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
 
 ## Bank-feed data flow
 
-No bank-feed provider is connected right now. The earlier open-banking and bank-feed
+No bank-feed provider is open to members right now. The earlier open-banking and bank-feed
 providers were removed, and `/app/accounts/connect` shows a "coming soon" state with the
 manual account flow. Their data was removed from production on 18 Dec 2026
 (`scripts/cleanup-old-build.js --bankfeed-only`). A new adapter writes its rows with
@@ -49,6 +49,24 @@ What stays, ready for the next adapters:
 - `db/import-runs.js`, `db/connection-health.js`, `services/connection-health.js`,
   `GET /api/v1/import-runs/:id` and `GET /api/v1/connection-health?provider=<id>`.
 - `scripts/background-worker.js` — register `<provider>_import` handlers in its `handlers` map.
+
+### Bank feed A (Fiskil), off by default
+
+1. **Connect:** `routes/bank-feeds.js` creates the member's provider user (or reuses their own) and sends
+   them to the hosted consent page. The provider keys its users by email, so an existing one is reused only
+   when it belongs to no other member, after any consents left on it are withdrawn. The id is saved in
+   `provider_end_users` before the member leaves, so an abandoned consent can still be withdrawn.
+2. **Callback:** nothing is stored until the provider confirms an active consent. Then an import is queued.
+3. **New data:** a signed webhook (`POST /bank-feeds/bankfeed-a/webhook`) queues an import, with its message
+   id as the idempotency key. `services/bankfeed-refresh-scheduler.js` also asks for a refresh and queues an
+   import about once a day, so a lost webhook delays data by a day at most. History loads in stages (6 months first in the sandbox),
+   so an import never deletes rows older than the oldest one the provider returned.
+4. **Consent ended at the bank:** the webhook marks the connection `reauthorization_required`.
+5. **Leaving:** Disconnect, Reset all my data and Delete account withdraw the consents at the provider first
+   (`services/bankfeed-consents.js`); Delete account also deletes the provider's record of them. If that fails, nothing is deleted, because our row is the only handle to
+   a consent that is still live.
+
+Imports run in `scripts/background-worker.js`, so nothing is imported where that worker isn't running.
 
 A new adapter must keep every per-user query filtered by `user_id`, treat provider data as
 PII until it has passed the mapping layer, and ship a deterministic mapping test.

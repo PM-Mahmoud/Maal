@@ -341,8 +341,8 @@ async function deleteAccountHandler(req, res) {
   try {
     // Same canonical erasure as POST /api/account/delete: cancels Stripe billing
     // first, removes Vault files from object storage, purges other sessions,
-    // then deletes the user. Fails closed (nothing deleted) if billing or
-    // storage cannot be cleaned up.
+    // then deletes the user. Fails closed (nothing deleted) if bank consents,
+    // billing or storage cannot be cleaned up.
     const result = await require('./account-deletion').deleteAccount(userId);
     if (!result.deleted) return req.session.destroy(() => res.status(404).json({ error: 'Account not found.' }));
     req.session.destroy((error) => {
@@ -352,6 +352,9 @@ async function deleteAccountHandler(req, res) {
   } catch (error) {
     if (error.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
+    }
+    if (error.code === 'bank_consent_failed') {
+      return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has been deleted. Please try again, or contact support." });
     }
     if (error.code === 'storage_delete_failed') {
       return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });
