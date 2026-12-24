@@ -4,7 +4,7 @@
 // shared/au-constants.json. The maths lives in shared/hecs-tracker.mjs.
 import { useEffect, useMemo, useState } from "react";
 import { fetchProfile } from "@/lib/profile";
-import { getConstants, computeHecsRepayment } from "@/lib/au-constants";
+import { getConstants, computeHecsRepayment, standardDeduction } from "@/lib/au-constants";
 import { computeHecsTracker, type HecsBand } from "../../../../../shared/hecs-tracker.mjs";
 
 const ATO_LINKS = [
@@ -43,7 +43,9 @@ export function HecsCard({ balance }: { balance: number }) {
   useEffect(() => {
     let live = true;
     fetchProfile().then((p) => {
-      if (live) setProfile({ hecs: balance, income: Number(p?.annual_income) || 0 });
+      // Repayments go by taxable income, so the standard deduction comes off first, as on Home.
+      const income = Number(p?.annual_income) || 0;
+      if (live) setProfile({ hecs: balance, income: income - standardDeduction(income) });
     });
     return () => { live = false; };
   }, [balance]);

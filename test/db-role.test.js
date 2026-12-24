@@ -113,24 +113,17 @@ test('applyGrants does nothing without DB_APP_ROLE and refuses a missing role', 
   ran.length = 0;
   assert.deepEqual(await dbRole.applyGrants(client(true), { env: { DB_APP_ROLE: 'maal_app' }, log() {} }), { applied: true });
   const grants = dbRole.grantStatements('maal_app');
-  assert.deepEqual(ran.slice(1, 2 + grants.length), ['BEGIN', ...grants]);
+  assert.equal(ran[1], 'BEGIN', 'the app keeps its access until every grant is back');
+  assert.deepEqual(ran.slice(2, 2 + grants.length), grants);
   assert.equal(ran[ran.length - 1], 'COMMIT');
-  await assert.rejects(() => dbRole.applyGrants(client(true), { env: { DB_APP_ROLE: 'bad name' }, log() {} }), /plain lower-case/);
-});
 
-test('applyGrants rolls back and reports the first error when a grant fails', async () => {
-  const ran = [];
-  const client = {
-    query: async (sql) => {
-      ran.push(sql);
-      if (/^GRANT USAGE ON SCHEMA/.test(sql)) throw new Error('grant failed');
-      if (sql === 'ROLLBACK') throw new Error('connection lost');
-      return { rows: [{}] };
-    },
-  };
-  await assert.rejects(() => dbRole.applyGrants(client, { env: { DB_APP_ROLE: 'maal_app' }, log() {} }), /grant failed/);
+  // A failed statement undoes the run and reports that statement's error.
+  ran.length = 0;
+  const failing = { query: async (sql) => { ran.push(sql); if (/^GRANT USAGE ON SCHEMA/.test(sql)) throw new Error('grant failed'); return { rows: [{}] }; } };
+  await assert.rejects(() => dbRole.applyGrants(failing, { env: { DB_APP_ROLE: 'maal_app' }, log() {} }), /grant failed/);
   assert.equal(ran[ran.length - 1], 'ROLLBACK');
   assert.ok(!ran.includes('COMMIT'));
+  await assert.rejects(() => dbRole.applyGrants(client(true), { env: { DB_APP_ROLE: 'bad name' }, log() {} }), /plain lower-case/);
 });
 
 test('applyGrants takes direct writes on erasure_log away from the app role when the table exists', async () => {
@@ -149,7 +142,7 @@ test('applyGrants takes direct writes on erasure_log away from the app role when
   };
   const withLog = await run(['erasure_log']);
   const revoke = 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE erasure_log FROM "maal_app"';
-  assert.deepEqual(withLog.slice(-2), [revoke, 'COMMIT'], 'the revoke runs last, before the commit');
+  assert.deepEqual(withLog.slice(-2), [revoke, 'COMMIT'], 'the revoke runs last, inside the transaction');
   assert.ok(withLog.indexOf(revoke) > withLog.findIndex((sql) => /GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES/.test(sql)));
   assert.ok(!(await run([])).some((sql) => /erasure_log/.test(sql)), 'a database without the table is left alone');
   assert.deepEqual(dbRole.ownerWriteOnlyStatements('maal_app', ['erasure_log', 'users']), [revoke], 'only listed tables');

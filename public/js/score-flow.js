@@ -16,32 +16,31 @@
   const SOURCE = params.get('src') || (KIOSK ? 'kiosk' : 'website');
   const IDLE_RESET_MS = 90 * 1000;
   const DONE_RESET_SECONDS = 15;
-  const DEFAULT_INPUTS = { age: 35, income: 95000, assets: 250000, debts: 80000, hecs: 0, superBalance: 90000 };
+  // What the person has typed, as text. Only HECS-HELP starts filled in: most people have none.
+  const BLANK_ANSWERS = { age: '', income: '', assets: '', debts: '', hecs: '0', superBalance: '' };
   const STEPS = [
     { title: 'You', question: 'How old are you and what do you earn?', fields: [
-      { key: 'age', label: 'Age', suffix: 'years', max: 100 },
-      { key: 'income', label: 'Annual income (before tax)', prefix: '$' },
+      { key: 'age', label: 'Age', suffix: 'years', example: '35' },
+      { key: 'income', label: 'Annual income (before tax)', prefix: '$', example: '95,000' },
     ] },
     { title: 'Wealth', question: 'Roughly what do you own?', fields: [
-      { key: 'assets', label: 'Total assets', prefix: '$', hint: 'Home, investments, savings: everything you own.' },
+      { key: 'assets', label: 'Total assets', prefix: '$', example: '250,000', hint: 'Home, investments, savings: everything you own.' },
     ] },
     { title: 'Debt', question: 'And what do you owe?', fields: [
-      { key: 'debts', label: 'Loans and cards', prefix: '$', hint: 'Mortgage, car, credit cards. HECS-HELP goes below.' },
-      { key: 'hecs', label: 'HECS-HELP debt', prefix: '$', hint: 'Your balance is in myGov, under the ATO. Leave it at 0 if you have none.' },
+      { key: 'debts', label: 'Loans and cards', prefix: '$', example: '80,000', hint: 'Mortgage, car, credit cards. HECS-HELP goes below.' },
+      { key: 'hecs', label: 'HECS-HELP debt', prefix: '$', example: '0', hint: 'Your balance is in myGov, under the ATO. Leave it at 0 if you have none.' },
     ] },
     { title: 'Super', question: 'What’s your current super balance?', fields: [
-      { key: 'superBalance', label: 'Super balance', prefix: '$', hint: 'Combined across all your funds.' },
+      { key: 'superBalance', label: 'Super balance', prefix: '$', example: '90,000', hint: 'Combined across all your funds.' },
     ] },
   ];
 
-  let inputs = Object.assign({}, DEFAULT_INPUTS);
+  let answers = Object.assign({}, BLANK_ANSWERS);
   let step = 0;
   let started = false;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmtNum = (n) => Number(n || 0).toLocaleString('en-AU');
   const fmtAUD = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-AU');
-  const parseNum = (s) => { const n = Number(String(s).replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n : 0; };
   const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ICON = {
     check: '<svg class="hs-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
@@ -59,21 +58,29 @@
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
   }
 
+  function showError(inp, message) {
+    const el = document.getElementById(`${inp.id}-error`);
+    el.textContent = message || '';
+    el.hidden = !message;
+    inp.closest('.pp-control').classList.toggle('is-error', !!message);
+    if (message) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+  }
+
   function renderStep() {
     const cur = STEPS[step];
     const bar = STEPS.map((_, i) => `<span class="${i <= step ? 'on' : ''}"></span>`).join('');
     const fields = cur.fields.map((f) => {
       const id = `sc-${f.key}`;
-      const hintId = f.hint ? `${id}-hint` : '';
-      const val = f.key === 'age' ? String(inputs.age) : fmtNum(inputs[f.key]);
+      const describedBy = `${f.hint ? `${id}-hint ` : ''}${id}-error`;
       return `<div class="pp-field">
         <label class="pp-label" for="${id}">${esc(f.label)}</label>
         <div class="pp-control">
           ${f.prefix ? `<span class="pp-affix" aria-hidden="true">${f.prefix}</span>` : ''}
-          <input id="${id}" data-key="${f.key}" type="text" inputmode="numeric" autocomplete="off" value="${esc(val)}"${hintId ? ` aria-describedby="${hintId}"` : ''}>
+          <input id="${id}" data-key="${f.key}" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. ${esc(f.example)}" value="${esc(answers[f.key])}" aria-describedby="${describedBy}">
           ${f.suffix ? `<span class="pp-affix" aria-hidden="true">${f.suffix}</span>` : ''}
         </div>
-        ${f.hint ? `<p class="pp-hint" id="${hintId}">${esc(f.hint)}</p>` : ''}
+        ${f.hint ? `<p class="pp-hint" id="${id}-hint">${esc(f.hint)}</p>` : ''}
+        <p class="pp-error" id="${id}-error" role="alert" hidden></p>
       </div>`;
     }).join('');
     flow.innerHTML = `<section class="sc-flow" aria-labelledby="sc-q">
@@ -91,12 +98,23 @@
     show('flow');
 
     flow.querySelectorAll('input[data-key]').forEach((inp) => {
-      inp.addEventListener('input', () => { inputs[inp.dataset.key] = parseNum(inp.value); });
+      const key = inp.dataset.key;
+      inp.addEventListener('input', () => { answers[key] = inp.value; showError(inp, ''); });
+      // Tidy "90k" to "90,000" on the way out, so the person sees how we read it.
       inp.addEventListener('blur', () => {
-        if (inp.dataset.key !== 'age' && inp.value.trim() !== '') inp.value = fmtNum(parseNum(inp.value));
+        const { value } = QS.readAnswer(key, inp.value);
+        if (value === undefined || key === 'age') return;
+        inp.value = value.toLocaleString('en-AU');
+        answers[key] = inp.value;
       });
     });
     const next = () => {
+      const wrong = [...flow.querySelectorAll('input[data-key]')].filter((inp) => {
+        const { error } = QS.readAnswer(inp.dataset.key, inp.value);
+        showError(inp, error);
+        return error;
+      });
+      if (wrong.length) { wrong[0].focus(); return; }
       if (step < STEPS.length - 1) { step += 1; renderStep(); focusHeading(); } else { renderResult(); }
     };
     document.getElementById('sc-step-form').addEventListener('submit', (e) => { e.preventDefault(); next(); });
@@ -137,6 +155,7 @@
   }
 
   function renderResult() {
+    const { inputs } = QS.readAnswers(answers);
     const res = QS.computeQuickScore(inputs);
     const insight = (parts, down) => parts.map((p) => `<p><b>${esc(p.label)}</b>${esc(p.text)}</p>`).join('');
     const pillars = res.pillars.map((p) => {
@@ -271,7 +290,7 @@
   let idleTimer = null; let doneTimer = null;
   function resetForNextPerson() {
     clearInterval(doneTimer); doneTimer = null;
-    inputs = Object.assign({}, DEFAULT_INPUTS);
+    answers = Object.assign({}, BLANK_ANSWERS);
     step = 0; started = false;
     flow.innerHTML = '';
     show('intro');

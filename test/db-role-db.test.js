@@ -5,7 +5,7 @@
 // one role and two tables with a fixed prefix and removes them afterwards.
 // The app role is exercised with SET ROLE, so it needs no password.
 const assert = require('assert');
-const { Pool } = require('pg');
+const { Client, Pool } = require('pg');
 
 const ROLE = 'maal_app_contract';
 
@@ -68,23 +68,29 @@ async function main() {
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
 
-    // While a deploy re-applies the grants, the running app keeps its access:
-    // a second connection checks after every statement (Sentry MAAL-6).
-    const watcher = new Pool({ connectionString: url.toString(), max: 1 });
+    // Each release runs the grants while the app is serving members, so the app
+    // must keep its access at every step, and keep it if a step fails.
+    // A Client, because a pool drops its connection (and the role) after an error.
+    const appConn = new Client({ connectionString: url.toString() });
+    await appConn.connect();
     try {
-      let checks = 0;
-      const watched = {
-        query: async (...args) => {
-          const result = await pool.query(...args);
-          const { rows } = await watcher.query("SELECT has_table_privilege($1, 'role_contract_before', 'SELECT, INSERT') AS ok", [ROLE]);
-          assert.strictEqual(rows[0].ok, true, `the app role lost access after: ${args[0]}`);
-          checks += 1;
+      await appConn.query(`SET ROLE "${ROLE}"`);
+      const appStillWorks = async (when) => {
+        await appConn.query('SELECT 1 FROM role_contract_before').catch((e) => assert.fail(`${when}: ${e.message}`));
+        await assert.rejects(() => appConn.query('INSERT INTO erasure_log (txid, target_user) VALUES (txid_current(), NULL)'), /permission denied/, when);
+      };
+      const during = (failOn) => ({
+        query: async (sql, params) => {
+          if (failOn && failOn.test(sql)) throw new Error('step failed');
+          const result = await pool.query(sql, params);
+          await appStillWorks(`after "${sql.trim().slice(0, 60)}"`);
           return result;
         },
-      };
-      await dbRole.applyGrants(watched, { env: { DB_APP_ROLE: ROLE }, log() {} });
-      assert.ok(checks > dbRole.grantStatements(ROLE).length);
-    } finally { await watcher.end(); }
+      });
+      await dbRole.applyGrants(during(), { env: { DB_APP_ROLE: ROLE }, log() {} });
+      await assert.rejects(() => dbRole.applyGrants(during(/^GRANT SELECT, INSERT/), { env: { DB_APP_ROLE: ROLE }, log() {} }), /step failed/);
+      await appStillWorks('after a failed run');
+    } finally { await appConn.end(); }
 
     // A table created by a later migration is covered by the default privileges.
     await pool.query('CREATE TABLE role_contract_after (id BIGSERIAL PRIMARY KEY, note TEXT)');

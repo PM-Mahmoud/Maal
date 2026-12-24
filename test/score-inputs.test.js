@@ -220,3 +220,12 @@ test('$0 counts when it is an answer', () => {
   assert.equal(fp({ credit_card: true, bnpl: false, car_loan: false, debt_estimate: 0 }).debt, 0);
   assert.equal(fp({ credit_card: false, bnpl: false, car_loan: true, debt_estimate: 0 }).debt, null); // a car loan has a balance
 });
+
+test('a removed partner stops counting, though their answers stay stored', () => {
+  const profile = (partner) => ({
+    annual_income: 60000, age: 40, cash_savings: 20000,
+    onboarding_data: { employment_status: 'full_time', partner, financial_profile: { partner_annual_income: 150000 } },
+  });
+  assert.equal(profileFacts(profile({ name: 'Sam' })).partnerIncome, 150000);
+  assert.equal(profileFacts(profile(null)).partnerIncome, 0);
+});
