@@ -120,8 +120,8 @@ async function updateTokens(userId, provider, tokens, connectionId = null) {
 }
 
 /**
- * Live connections of the given (lower-case) emails with no import queued in
- * the last `hours`, not counting ones that failed for good, oldest first.
+ * Live connections of the given (lower-case) emails whose newest import was
+ * queued more than `hours` ago or failed for good, oldest first.
  * System use only (the daily refresh): it spans members on purpose.
  */
 async function listDueForRefresh(provider, emails, { hours = 20, limit = 100 } = {}) {
@@ -136,6 +136,7 @@ async function listDueForRefresh(provider, emails, { hours = 20, limit = 100 } =
           SELECT 1 FROM import_runs r
             LEFT JOIN background_jobs j ON j.id = r.background_job_id AND j.user_id = r.user_id
            WHERE r.user_id = c.user_id AND r.provider = c.provider
+             AND r.id = (SELECT MAX(id) FROM import_runs WHERE user_id = c.user_id AND provider = c.provider)
              AND r.status <> 'dead' AND j.status IS DISTINCT FROM 'dead'
              AND r.created_at > NOW() - make_interval(hours => $2))
       ORDER BY c.updated_at
