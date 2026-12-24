@@ -142,7 +142,8 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     assert.equal((await overview({ session: {} })).status, 401);
     assert.deepStrictEqual((await overview({ connected: false })).body, { available: true, provider: 'bankfeed-a', connection: null });
     for (const options of [{ connected: false, flags: [] }, { connected: false, userEmail: 'other@example.test' }, { connected: false, adapter: fakeAdapter({ isConfigured: () => false }) },
-      { connected: false, adapter: fakeAdapter({ revokeConsent: undefined }) }, { connected: false, adapter: fakeAdapter({ listBanks: undefined }) }]) {
+      { connected: false, adapter: fakeAdapter({ revokeConsent: undefined }) }, { connected: false, adapter: fakeAdapter({ listBanks: undefined }) },
+      { connected: false, adapter: fakeAdapter({ withdrawsAtProvider: false }) }]) {
       assert.deepStrictEqual((await overview(options)).body, { available: false, provider: null, connection: null });
     }
     const health = {
@@ -272,6 +273,29 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     h = await harness({ session: {}, adapter: hookAdapter('sync'), owner: null });
     assert.equal((await hook(h)).status, 200);
     assert.ok(!h.queries.some((q) => q[0] === 'enqueue'));
+    h.close();
+  });
+
+  await test('webhook: a key in the address is checked, a "record" event is saved and imports nothing, and only for the test list', async () => {
+    const recorded = [];
+    const adapter = hookAdapter('record', { verifyWebhook: (_raw, _sig, key) => key === 'k1', recordWebhook: async (event, userId) => { recorded.push([event.id, userId]); } });
+    const send = (h, query) => h.get(`/bank-feeds/bankfeed-b/webhook${query}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a": 1}' });
+    for (const [options, query, status, saved] of [
+      [{}, '?key=k1', 200, [['m1', 7]]], [{}, '?key=bad', 401, []], [{}, '', 401, []], [{}, '?key=k1&key=k1', 401, []],
+      [{ userEmail: 'removed@example.test' }, '?key=k1', 200, []], [{ owner: null }, '?key=k1', 200, []],
+    ]) {
+      recorded.length = 0;
+      const h = await harness({ session: {}, flags: ['bankfeed-b'], connected: false, adapter, ...options });
+      assert.equal((await send(h, query)).status, status, query);
+      assert.deepStrictEqual(recorded, saved);
+      assert.ok(!h.queries.some((q) => ['enqueue', 'upsert'].includes(q[0])));
+      h.close();
+    }
+  });
+
+  await test('webhook: a failed save is answered with an error, so the provider can try again', async () => {
+    const h = await harness({ session: {}, adapter: hookAdapter('record', { recordWebhook: async () => { throw new Error('down'); } }) });
+    assert.ok((await hook(h)).status >= 500);
     h.close();
   });
 

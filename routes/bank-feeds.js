@@ -160,7 +160,7 @@ function createRouter(dependencies = {}) {
       const user = await userStore.findUserById(userId);
       // The screens promise an end date with a reminder, and that disconnecting
       // stops the sharing, so a provider needs both before it is offered.
-      const keepsPromises = (adapter) => !!adapter.listBanks && !!adapter.revokeConsent;
+      const keepsPromises = (adapter) => !!adapter.listBanks && !!adapter.revokeConsent && adapter.withdrawsAtProvider !== false;
       const open = (id) => !!user && allowlisted(user.email) && enabled(id) && keepsPromises(adapterFor(id))
         && adapterFor(id).isConfigured() && tokenProtection.isConfigured();
       let connected = null;
@@ -267,7 +267,8 @@ function createRouter(dependencies = {}) {
     const adapter = req.adapter;
     if (!adapter.verifyWebhook) return res.status(404).json({ error: 'Not found' });
     if (!adapter.webhookConfigured()) return res.status(503).json({ error: 'Webhook not configured' });
-    if (!adapter.verifyWebhook(req.body, req.get(adapter.webhookSignatureHeader))) {
+    // A provider that signs nothing has a secret `key` in its webhook address instead.
+    if (!adapter.verifyWebhook(req.body, req.get(adapter.webhookSignatureHeader), req.query.key)) {
       return res.status(401).json({ error: 'Invalid signature' });
     }
     const event = adapter.parseWebhook(req.body);
@@ -290,6 +291,8 @@ function createRouter(dependencies = {}) {
       }
       const member = await userStore.findUserById(userId);
       if (!member || !allowlisted(member.email)) return res.json({ received: true });
+      await adapter.recordWebhook?.(event, userId);
+      if (event.action === 'record') return res.json({ received: true });
       if (!connected) {
         // They approved sharing but never got back to the app (closed the tab, or
         // the consent was slow). Without a live consent this is a late event for

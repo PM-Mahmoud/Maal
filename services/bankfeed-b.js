@@ -1,156 +1,268 @@
 'use strict';
 
-// Bank feed B: OAuth 2.0 authorization-code provider with an optional scoring
-// product. No public API reference was available when this was written, so the
-// request paths and payload shapes below are assumptions in one place.
-// TODO(sandbox): confirm token request encoding, scopes, endpoint paths,
-// pagination, and the score response against the sandbox before relying on it.
-// All URLs come from env only.
+// Bank feed B: TaleFin. There are no member tokens. We make up a reference, send
+// the member to the provider's page with it, and hear back by webhook: first the
+// bank login they shared (its number refreshes it later), then that its report
+// is ready. How the pieces fit is in docs/architecture.md.
+//
+// Not run against the provider's sandbox yet: see the TODO(sandbox) notes.
 
-const {
-  MAX_PAGES, envString, envUrl, providerError, requestJson, buildUrl, extractList,
-} = require('../lib/bankfeed-shared');
-const { mapScore } = require('../lib/bankfeed-b-mapping');
+const crypto = require('crypto');
+const client = require('../lib/bankfeed-b-client');
+const { envString, providerError, extractList, toSydneyDate } = require('../lib/bankfeed-shared');
+const { reportAccounts, accountTransactions } = require('../lib/bankfeed-b-mapping');
+const score = require('./bankfeed-b-score');
 
-const PROVIDER = 'bankfeed-b';
+const { PROVIDER } = client;
+const HISTORY_DAYS = 365;
+// The plan with the score includes 15 refreshes a month per member, so one bank
+// is refreshed every second day. More banks share the same 15.
+const REFRESHES_PER_MONTH = 15;
+const REPORT_TIMEOUT_MS = 60_000; // reports are several megabytes
+const REFERENCE = /^([0-9a-f]{32})-[0-9a-f]{16}$/;
+
 const manifest = Object.freeze({
   id: PROVIDER, name: 'Bank feed B', region: 'AU',
   scopes: Object.freeze(['accounts:read', 'balances:read', 'transactions:read']),
   capabilities: Object.freeze(['accounts', 'balances', 'transactions', 'score']),
 });
 
-// Isolated so the real paths are a one-place change.
-const PATHS = Object.freeze({
-  accounts: '/accounts',
-  balance: (id) => `/accounts/${encodeURIComponent(id)}/balance`,
-  transactions: (id) => `/accounts/${encodeURIComponent(id)}/transactions`,
-  score: '/score',
-});
+const defaults = () => ({ store: require('../db/bankfeed-b'), connections: require('../db/provider-connections') });
 
-function config() {
+function createAdapter(dependencies = {}) {
+  const store = () => dependencies.store || defaults().store;
+  const connections = () => dependencies.connections || defaults().connections;
+  const scoreReport = dependencies.scoreReport || score.scoreReport;
+  // What the provider calls each account, for the import that read it.
+  const accountsRead = new WeakMap();
+
+  const newReference = (memberKey) => `${memberKey}-${crypto.randomBytes(8).toString('hex')}`;
+
+  async function userOf(connection) {
+    if (connection?.user_id) return Number(connection.user_id);
+    const id = connection?.provider_user_id;
+    return id ? connections().findUserIdByProviderUser(PROVIDER, id) : null;
+  }
+
+  async function liveConsents(connection) {
+    const userId = await userOf(connection);
+    return userId ? store().listLiveConsents(userId) : [];
+  }
+
+  /**
+   * The member's page at the provider. `endUserId` is our own random key for
+   * them, the first half of every reference. The member types their name and
+   * email there, so neither goes in the address.
+   */
+  async function startConsent({ redirectUri, state, endUserId }) {
+    const { baseUrl, vendorLabel } = client.requireConfig();
+    const memberKey = endUserId || crypto.randomBytes(16).toString('hex');
+    const knownConsents = endUserId ? (await liveConsents({ provider_user_id: endUserId })).map((row) => row.seed_id) : [];
+    const back = new URL(redirectUri);
+    back.searchParams.set('state', state);
+    const url = new URL(`${baseUrl}/i/${vendorLabel}/${newReference(memberKey)}`);
+    url.searchParams.set('collect', 'analysis');
+    // Without this the member may be asked for their bank username and password.
+    url.searchParams.set('use_cdr', 'true');
+    // TODO(sandbox): confirm the page returns here, and that the reference can be this long.
+    url.searchParams.set('success_url', back.toString());
+    return { url: url.toString(), endUserId: memberKey, knownConsents };
+  }
+
+  async function getAuthorizationUrl(args) {
+    return (await startConsent(args)).url;
+  }
+
+  // The redirect proves nothing. The bank counts as connected once the webhook
+  // has told us about a login, which can lag the redirect by a moment.
+  async function exchangeAuthorizationCode({ endUserId, knownConsents = [], retryDelaysMs = [1000, 2000, 3000] }) {
+    if (!endUserId) throw providerError(PROVIDER, 'bank feed B callback is missing the member');
+    for (const delay of [...retryDelaysMs, null]) {
+      const live = await liveConsents({ provider_user_id: endUserId });
+      if (live.some((row) => !knownConsents.includes(row.seed_id))) {
+        return { ...tokens(), provider_user_id: String(endUserId), scope: manifest.scopes.join(' ') };
+      }
+      if (delay !== null) await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    const error = providerError(PROVIDER, 'bank feed B has no new bank login');
+    error.code = 'no_active_consent';
+    throw error;
+  }
+
+  // Requests are signed with our own key, so there is nothing to refresh. The
+  // connection table needs a value.
+  const tokens = () => ({ access_token: 'signed-requests' });
+
+  /** Every account in the newest report of each bank. A bank linked twice counts once, from the newer login. */
+  async function getAccounts(connection) {
+    const userId = await userOf(connection);
+    const memberKey = connection?.provider_user_id;
+    if (!userId || !memberKey || !(await store().listLiveConsents(userId)).length) {
+      throw providerError(PROVIDER, 'bank feed B sharing has ended and needs reauthorization');
+    }
+    const found = new Map();
+    for (const ready of await store().listReadyReports(userId)) {
+      const report = await client.call(`/api/v1/applications/${encodeURIComponent(ready.application_id)}/report`, {
+        label: 'report', timeoutMs: REPORT_TIMEOUT_MS,
+      });
+      // The number came by webhook. Only read a report made for this member.
+      if (report?.vendor_specific_id !== ready.reference) throw providerError(PROVIDER, 'bank feed B report is not the one we asked for');
+      for (const account of reportAccounts(report, { memberKey, bankName: ready.bank_name })) {
+        if (!found.has(account.account_id)) found.set(account.account_id, account);
+      }
+    }
+    // Importing an empty list would remove the member's stored accounts.
+    if (!found.size) throw providerError(PROVIDER, 'bank feed B accounts are not ready yet');
+    accountsRead.set(connection, found);
+    return [...found.values()];
+  }
+
+  function accountRead(connection, accountId) {
+    const account = accountsRead.get(connection)?.get(accountId);
+    if (!account) throw providerError(PROVIDER, 'bank feed B account was not read first');
+    return account;
+  }
+
+  async function getBalance(connection, accountId) {
+    return accountRead(connection, accountId).balance;
+  }
+
+  async function getTransactions(connection, accountId, { from, to } = {}) {
+    const { provider_account_id: id } = accountRead(connection, accountId);
+    const json = await client.call(`/api/v1/accounts/${encodeURIComponent(id)}/transactioninfos`, {
+      label: 'transactions', timeoutMs: REPORT_TIMEOUT_MS,
+      query: { transactionFromDate: from, transactionToDate: to || toSydneyDate(new Date().toISOString()) },
+    });
+    // No paging is documented. A cut-off list would look like deleted transactions.
+    if (json?.next || json?.links?.next) throw providerError(PROVIDER, 'bank feed B returned more than one page of transactions');
+    const items = extractList(PROVIDER, json, ['results', 'transactioninfos', 'transactions', 'data'], 'transactions');
+    return accountTransactions(items, { memberKey: connection.provider_user_id, accountId });
+  }
+
+  async function listBanks(connection) {
+    return (await liveConsents(connection)).map((row) => ({
+      name: row.bank_name, expires_at: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+    }));
+  }
+
+  async function hasActiveConsent(connection) {
+    return (await liveConsents(connection)).length > 0;
+  }
+
+  /**
+   * Stops us reading and refreshing the member's banks and drops their scores.
+   * It does NOT withdraw the permission at the provider, whose docs give no way
+   * to do that (see withdrawsAtProvider).
+   */
+  async function revokeConsent(connection) {
+    const userId = await userOf(connection);
+    if (!userId) return 0;
+    const ended = await store().endConsents(userId);
+    await store().deleteScores(userId);
+    return ended;
+  }
+
+  /** Asks for new data for each bank that is due. It arrives later by webhook. */
+  async function requestRefresh(connection) {
+    const { vendorLabel } = client.requireConfig();
+    const userId = await userOf(connection);
+    const banks = await liveConsents(connection);
+    // Four hours short of the even share, so a sweep that runs a little early still counts.
+    const gapHours = Math.ceil((30 * 24 * banks.length) / REFRESHES_PER_MONTH) - 4;
+    let asked = 0;
+    let failure = null;
+    for (const bank of banks) {
+      const reference = newReference(connection.provider_user_id);
+      if (!await store().reserveRefresh(userId, { seedId: bank.seed_id, reference, limit: REFRESHES_PER_MONTH, gapHours })) continue;
+      try {
+        await client.call(`/api/v1/${vendorLabel}/${reference}/openbanking/refresh`, {
+          method: 'POST', label: 'refresh',
+          body: { consent_id: Number(bank.seed_id), transactions: true, analysis: true, analyse_now: true },
+        });
+        asked += 1;
+      } catch (error) {
+        // Refused, so it wasn't used. After a timeout it may have been.
+        if (error.status) await store().cancelRefresh(userId, reference);
+        failure = error;
+      }
+    }
+    if (failure && !asked) throw failure;
+    return asked > 0;
+  }
+
+  function webhookKey() {
+    return envString('BANKFEED_B_WEBHOOK_KEY');
+  }
+
+  function webhookConfigured() {
+    return webhookKey().length >= 32;
+  }
+
+  /**
+   * The provider documents no signature, so the address we register carries a
+   * secret `key`. It matters: a forged login number would make us fetch someone
+   * else's bank data.
+   */
+  function verifyWebhook(rawBody, _signature, key) {
+    if (!webhookConfigured() || !Buffer.isBuffer(rawBody) || typeof key !== 'string' || key.length > 500) return false;
+    const digest = (value) => crypto.createHash('sha256').update(value).digest();
+    return crypto.timingSafeEqual(digest(key), digest(webhookKey()));
+  }
+
+  /** The two events we use. 'record' only saves, 'sync' also imports, null is malformed. */
+  function parseWebhook(rawBody) {
+    let body;
+    try { body = JSON.parse(rawBody.toString('utf8')); } catch (_) { return null; }
+    if (!body || typeof body.event !== 'string') return null;
+    if (!['crawler.seed_created', 'application.report_ready'].includes(body.event)) return { action: 'ignore' };
+    const { payload } = body;
+    const reference = payload?.vendor_specific_id;
+    const number = String(payload?.id ?? '');
+    const memberKey = typeof reference === 'string' ? REFERENCE.exec(reference)?.[1] : null;
+    if (!memberKey) return { action: 'ignore' }; // not one of ours
+    if (body.event === 'application.report_ready') {
+      if (!/^\d{1,15}$/.test(number)) return null;
+      return { id: `report:${number}`, endUserId: memberKey, action: 'sync', reference, applicationId: number };
+    }
+    if (payload.connection !== 'cdr') {
+      // The member got the username and password route, which we never use. Its report is never read.
+      console.warn('[bank-feeds] bankfeed-b: ignored a bank login that was not open banking');
+      return { action: 'ignore' };
+    }
+    if (!/^\d{1,15}$/.test(number)) return null;
+    const expires = new Date(payload.seed_expiry || NaN);
+    if (Number.isNaN(expires.getTime())) return null;
+    return {
+      id: `login:${number}`, endUserId: memberKey, action: 'record', reference,
+      seedId: number, bankName: String(payload.bank_name || 'Bank').slice(0, 200), expiresAt: expires.toISOString(),
+    };
+  }
+
+  /** Saves what an event said. Events repeat and come in any order, so each one stands alone. */
+  async function recordWebhook(event, userId) {
+    if (event.seedId) await store().saveConsent(userId, event);
+    else await store().saveReport(userId, event);
+    // Not awaited: it can take several seconds and the provider is waiting.
+    scoreReport(userId, event.reference);
+  }
+
   return {
-    baseUrl: envUrl('BANKFEED_B_BASE_URL'),
-    authUrl: envUrl('BANKFEED_B_AUTH_URL'),
-    tokenUrl: envUrl('BANKFEED_B_TOKEN_URL'),
-    clientId: envString('BANKFEED_B_CLIENT_ID'),
-    clientSecret: envString('BANKFEED_B_CLIENT_SECRET'),
-    scope: envString('BANKFEED_B_SCOPE'),
+    manifest,
+    callbackRequiresCode: false,
+    historyDays: HISTORY_DAYS,
+    // Nothing says how far back a refresh goes, so never delete rows older than it returned.
+    loadsHistoryInStages: true,
+    // Members aren't offered this provider while it is false (routes/bank-feeds.js).
+    withdrawsAtProvider: false,
+    webhookSignatureHeader: 'x-unused', // the route reads one; the key is in the address
+    isConfigured: client.isConfigured,
+    startConsent, getAuthorizationUrl, exchangeAuthorizationCode,
+    refreshTokens: async () => tokens(),
+    getAccounts, getTransactions, getBalance,
+    listBanks, hasActiveConsent, revokeConsent, requestRefresh,
+    webhookConfigured, verifyWebhook, parseWebhook, recordWebhook,
   };
 }
 
-function isConfigured() {
-  const c = config();
-  return !!(c.baseUrl && c.authUrl && c.tokenUrl && c.clientId && c.clientSecret);
-}
-
-function requireConfig() {
-  if (!isConfigured()) throw providerError(PROVIDER, 'Bank feed B is not configured');
-  return config();
-}
-
-function getAuthorizationUrl({ redirectUri, state }) {
-  const { authUrl, clientId, scope } = requireConfig();
-  const url = new URL(authUrl);
-  url.searchParams.set('response_type', 'code');
-  url.searchParams.set('client_id', clientId);
-  url.searchParams.set('redirect_uri', redirectUri);
-  url.searchParams.set('state', state);
-  url.searchParams.set('scope', scope || manifest.scopes.join(' '));
-  return url.toString();
-}
-
-async function tokenRequest(params, label) {
-  const { tokenUrl, clientId, clientSecret } = requireConfig();
-  const json = await requestJson({
-    provider: PROVIDER, url: tokenUrl, method: 'POST', label,
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ ...params, client_id: clientId, client_secret: clientSecret }).toString(),
-  });
-  if (!json || !json.access_token) throw providerError(PROVIDER, `bank feed B ${label} response had no access_token`);
-  return json;
-}
-
-async function exchangeAuthorizationCode({ code, redirectUri }) {
-  return tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: redirectUri }, 'token exchange');
-}
-
-async function refreshTokens(connectionOrToken) {
-  const refreshToken = typeof connectionOrToken === 'string' ? connectionOrToken : connectionOrToken?.refresh_token;
-  if (!refreshToken) throw providerError(PROVIDER, 'bank feed B connection needs reauthorization');
-  return tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken }, 'token refresh');
-}
-
-async function call(path, connection, query, label) {
-  const { baseUrl } = requireConfig();
-  if (!connection?.access_token) throw providerError(PROVIDER, 'bank feed B connection needs reauthorization');
-  return requestJson({
-    provider: PROVIDER, url: buildUrl(baseUrl, path, query), label,
-    headers: { Authorization: `Bearer ${connection.access_token}` },
-  });
-}
-
-// Follows a CDR-style links.next URL (same host only) or a numeric page counter.
-function nextPage(json, baseUrl) {
-  const next = json && json.links && json.links.next;
-  if (!next || typeof next !== 'string') return null;
-  try {
-    const url = new URL(next, baseUrl);
-    if (url.origin !== new URL(baseUrl).origin) return null;
-    return `${url.pathname}${url.search}`;
-  } catch (_) {
-    return null;
-  }
-}
-
-async function listAll(path, key, connection, query, label) {
-  const { baseUrl } = requireConfig();
-  const items = [];
-  const seen = new Set();
-  let target = { path, query };
-  for (let page = 0; page < MAX_PAGES && target; page++) {
-    const json = target.raw
-      ? await requestJson({
-        provider: PROVIDER, url: `${new URL(baseUrl).origin}${target.raw}`, label,
-        headers: { Authorization: `Bearer ${connection.access_token}` },
-      })
-      : await call(target.path, connection, target.query, label);
-    items.push(...extractList(PROVIDER, json, [key], label));
-    const next = nextPage(json, baseUrl);
-    target = next && !seen.has(next) ? { raw: next } : null;
-    if (next) seen.add(next);
-  }
-  return items;
-}
-
-function getAccounts(connection) {
-  return listAll(PATHS.accounts, 'accounts', connection, { 'page-size': 250 }, 'accounts');
-}
-
-function getTransactions(connection, accountId, options = {}) {
-  return listAll(PATHS.transactions(accountId), 'transactions', connection, {
-    'oldest-time': options.from, 'newest-time': options.to, 'page-size': 250,
-  }, 'transactions');
-}
-
-async function getBalance(connection, accountId) {
-  const json = await call(PATHS.balance(accountId), connection, undefined, 'balance');
-  const data = json && json.data && typeof json.data === 'object' ? json.data : json;
-  return data.balance && typeof data.balance === 'object' ? data.balance : data;
-}
-
-/** Scoring product (adapter-level only). */
-async function getScore(connection) {
-  return mapScore(await call(PATHS.score, connection, undefined, 'score'));
-}
-
-module.exports = {
-  manifest,
-  isConfigured,
-  getAuthorizationUrl,
-  exchangeAuthorizationCode,
-  refreshTokens,
-  getAccounts,
-  getTransactions,
-  getBalance,
-  getScore,
-};
+module.exports = createAdapter();
+module.exports.createAdapter = createAdapter;

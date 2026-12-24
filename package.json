@@ -22,6 +22,7 @@
     "test:db-role-db": "node test/db-role-db.test.js",
     "test:admin-metrics-db": "node test/admin-metrics-db.test.js",
     "test:bank-balances-db": "node test/bankfeed-balances-db.test.js",
+    "test:bank-feed-b-db": "node test/bankfeed-b-db.test.js",
     "test:goals-db": "node test/goals-db.test.js",
     "test:security-events-db": "node test/security-events-db.test.js",
     "test:account-security-db": "node test/account-security-db.test.js",

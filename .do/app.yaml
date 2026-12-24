@@ -41,11 +41,11 @@ envs:
   - { key: BANKFEED_A_WEBHOOK_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_B_ENABLED, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_B_BASE_URL, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_AUTH_URL, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_TOKEN_URL, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_CLIENT_ID, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_SCOPE, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_VENDOR_LABEL, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_TOKEN_ID, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_TOKEN_SECRET, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_WEBHOOK_KEY, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_B_SCORE_ENABLED, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_TEST_EMAILS, type: SECRET, scope: RUN_TIME }
   # AI gateway
   - { key: AZURE_OPENAI_ENDPOINT, type: SECRET, scope: RUN_TIME }

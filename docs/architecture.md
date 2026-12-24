@@ -77,12 +77,35 @@ What stays, ready for the next adapters:
 8. **Disconnecting** deletes the accounts and transactions the bank shared. Consent that simply ends keeps them
    until the member reconnects or deletes them.
 
+### Bank feed B (TaleFin), off by default
+
+Built from TaleFin's wiki and not yet run against its sandbox. `services/bankfeed-b.js` says what is still a guess.
+
+1. **Connect:** the member goes to TaleFin's page with a reference we make up: their random key
+   (`provider_end_users`) plus a new random half each time. `use_cdr=true` keeps them on open banking. Without it
+   TaleFin may ask for their bank username and password, and a login made that way is ignored.
+2. **Webhooks:** `crawler.seed_created` gives the login number that refreshes the bank (`bankfeed_b_consents`), and
+   `application.report_ready` says a report can be read (`bankfeed_b_applications`). They repeat and come in any
+   order. TaleFin documents no signature, so a secret key in the webhook address is the proof of who sent it. A
+   login number can belong to one member only, and a report is read only if it carries that member's reference.
+3. **Reading:** the newest report of each bank gives accounts and balances, then transactions are read per account.
+   Ids are worked out from the row itself, keyed per member, because TaleFin doesn't say its own stay the same.
+4. **Refresh:** 15 a month per member are included, so one bank refreshes about every second day.
+5. **Smart Score:** `services/bankfeed-b-score.js` stores one score per report in `bankfeed_b_scores`, only with
+   `BANKFEED_B_SCORE_ENABLED`. Nothing shows it: TaleFin has not said members may see it.
+6. **Leaving:** we stop reading and refreshing, and delete the data. TaleFin documents no way to withdraw the
+   permission or delete its copy, so the adapter says `withdrawsAtProvider: false` and members are never offered
+   it. Deleting an account also drops the login number, so ask TaleFin to remove a tester's data by hand first.
+
+### Imports, both feeds
+
 Imports run inside the web service in production (`services/import-runner.js`): it wakes when one is queued and
 otherwise checks every 30 minutes, so an idle database can sleep. `scripts/background-worker.js` does the same
 job as a separate process. Each write checks that the connection the import started with is still there and that
 no newer import has started.
 
-A provider is offered to members only if its adapter has `listBanks` (names and end dates) and `revokeConsent`.
+A provider is offered to members only if its adapter has `listBanks` (names and end dates) and `revokeConsent`,
+and doesn't say `withdrawsAtProvider: false`.
 
 A new adapter must keep every per-user query filtered by `user_id`, treat provider data as
 PII until it has passed the mapping layer, and ship a deterministic mapping test.

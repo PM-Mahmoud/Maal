@@ -39,7 +39,9 @@ The build runs pending database migrations and builds the React client and its r
 | `LOGO_DEV_PUBLISHABLE_KEY` | Optional. logo.dev **publishable** key (`pk_`; its image service does not accept the secret `sk_` key). The server fetches each logo once, stores it in `logo_cache` and serves it from `/api/v1/logos`, so browsers never call logo.dev. Unset = no logos, screens show category icons. Leave the key's domain restriction off: requests come from the server, not a browser. Optional `LOGO_DEV_DAILY_CAP` (default 1000) caps calls per UTC day; the daily count is in `logo_api_usage` |
 | `BANKFEED_A_ENABLED`, `BANKFEED_A_BASE_URL`, `BANKFEED_A_CLIENT_ID`, `BANKFEED_A_CLIENT_SECRET` | Sandbox bank feed A. Off unless `BANKFEED_A_ENABLED` is exactly `true`. Set on the web service, and on the import worker if you run one. No defaults: every URL comes from env. Before removing the keys, disconnect every connected member: without them consents can't be withdrawn, so Disconnect, Reset and Delete account stop with an error |
 | `BANKFEED_A_WEBHOOK_SECRET` | The Base64 signing secret the provider shows when you register the webhook `<app host>/bank-feeds/bankfeed-a/webhook`. Unset = webhooks are answered 503 and only the daily refresh imports new data. Web service only |
-| `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_AUTH_URL`, `BANKFEED_B_TOKEN_URL`, `BANKFEED_B_CLIENT_ID`, `BANKFEED_B_CLIENT_SECRET`, `BANKFEED_B_SCOPE` | Sandbox bank feed B (scope optional). Off unless `BANKFEED_B_ENABLED` is exactly `true`. Set on the web service, and on the import worker if you run one |
+| `BANKFEED_B_ENABLED`, `BANKFEED_B_BASE_URL`, `BANKFEED_B_VENDOR_LABEL`, `BANKFEED_B_TOKEN_ID`, `BANKFEED_B_TOKEN_SECRET` | Sandbox bank feed B (TaleFin). Off unless `BANKFEED_B_ENABLED` is exactly `true`. The base URL must be an https talefin.com host: staging is `https://banks-staging.talefin.com`. Set on the web service, and on the import worker if you run one |
+| `BANKFEED_B_WEBHOOK_KEY` | A random secret of at least 32 characters (`openssl rand -hex 32`). TaleFin signs nothing, so register the webhook as `<app host>/bank-feeds/bankfeed-b/webhook?key=<this value>` and treat that whole address as a secret. Unset = webhooks are answered 503 and no bank can connect. Web service only |
+| `BANKFEED_B_SCORE_ENABLED` | `true` also fetches and stores TaleFin's Smart Score for each report, which costs extra per member. Off otherwise. Nothing shows it yet |
 | `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use either bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
 | `AI_UNLIMITED_EMAILS` | Optional. Comma-separated account emails with no monthly Ask HelloMaal message cap. Use is still counted, and plan, paywall, other feature limits and request rate limits don't change. Keep real emails out of the repo |
@@ -89,7 +91,7 @@ For an authorised release, commit the verified source and any generated client b
 
 `lib/host-split.js` lists which paths are public (the homepage, pricing, legal
 pages, the waitlist) and which belong to the app (everything else).
-`/internal/*`, `/billing/webhook` and `/bank-feeds/bankfeed-a/webhook` answer on every host, so cron-job.org and
+`/internal/*`, `/billing/webhook` and the two `/bank-feeds/<provider>/webhook` addresses answer on every host, so cron-job.org and
 Stripe keep working during the move. `/health` answers 404 on the public
 hostnames (app, apex, www) once `APP_HOST` is set; the platform's own probe
 reaches the service on its internal or `*.onrender.com` / `*.ondigitalocean.app`
