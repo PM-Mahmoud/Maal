@@ -39,7 +39,12 @@
 .mg-locked-text { flex: 1 1 260px; margin: 0; font: 400 14px/20px var(--mh-sans); color: var(--mh-muted); }
 .mg-locked-text strong { font-weight: 600; color: var(--mh-ink); }
 .mg-locked-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mg-blur { filter: blur(6px); pointer-events: none; user-select: none; }
+.mg-blur { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-bottom: 32px; filter: blur(6px); pointer-events: none; user-select: none; }
+.mg-stand-in { display: flex; flex-direction: column; gap: 14px; min-height: 180px; padding: 24px; }
+.mg-stand-in--lg { grid-column: 1 / -1; min-height: 260px; }
+.mg-stand-in > i { height: 14px; width: 70%; border-radius: var(--mh-radius-control); background: var(--mh-chip); }
+.mg-stand-in > i:first-child { height: 28px; width: 35%; }
+.mg-stand-in > i:last-child { width: 50%; }
 
 /* ── Dialogs (Join pop-up + paywall card) ───────────────────────────── */
 .mg-veil { position: fixed; inset: 0; z-index: 50; background: var(--mh-scrim); }
