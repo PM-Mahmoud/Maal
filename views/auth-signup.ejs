@@ -1,6 +1,7 @@
 <%
   // Sign up (Figma page 13: Step 1 65:31, Step 2 65:193, Not invited 65:419, Error 65:567).
-  // Invite-only while the waitlist gate is on. Locals: error, notInvited, gated, referred,
+  // While the waitlist gate is on, /signup opens on the waitlist (closed) and invited people
+  // go on to the form. Locals: error, notInvited, closed, gated, referred,
   // email, name, membership (lib/membership.js, for the trial length), publicTermsUrl.
   const m = locals.membership;
   const trialDays = (m && m.TRIAL_DAYS) || 14;
@@ -11,7 +12,7 @@
     ? 'By continuing you agree to HelloMaal’s <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.'
     : 'By continuing you agree to HelloMaal’s Terms of Service and Privacy Policy.';
   const trialPill = '<span class="ha-pill">' + include('partials/hm-icon', { name: 'calendar', size: 14 }) + trialDays + '-day free trial · no card needed</span>';
-%><%- include('partials/hm-auth-top', { title: notInvited ? 'Not on the list yet' : 'Create your account', topLink: { prefix: 'Already a member?', label: 'Log in', href: '/login' }, mobileLink: { label: 'Log in', href: '/login' } }) %>
+%><%- include('partials/hm-auth-top', { title: notInvited ? 'Not on the list yet' : locals.closed ? 'Sign-ups open in February' : 'Create your account', topLink: { prefix: 'Already a member?', label: 'Log in', href: '/login' }, mobileLink: { label: 'Log in', href: '/login' } }) %>
 <% if (notInvited) { %>
     <section class="ha-card" aria-labelledby="ha-title">
       <div class="ha-head">
@@ -19,12 +20,25 @@
         <h1 class="ha-h1" id="ha-title">Not on the list yet</h1>
         <p class="ha-sub"><% if (locals.email) { %>We couldn’t find an invite for <strong><%= email %></strong>.<% } else { %>We couldn’t find an invite for that email.<% } %> Join the waitlist and we’ll email you when your spot opens.</p>
       </div>
-      <div class="ha-notice"><%- include('partials/hm-icon', { name: 'mail' }) %><div><p class="ha-notice-title">Invite-only for now</p><p class="ha-notice-body">Already invited? Check you’re using the address the invite was sent to.</p></div></div>
-      <a class="hs-btn hs-btn-primary" href="/waitlist">Join the waitlist</a>
-      <a class="hs-btn hs-btn-secondary" href="/signup">Try a different email</a>
+      <div class="ha-notice"><%- include('partials/hm-icon', { name: 'mail' }) %><div><p class="ha-notice-title">Already invited?</p><p class="ha-notice-body">Check you’re using the address the invite was sent to.</p></div></div>
+      <a class="hs-btn hs-btn-primary" href="/waitlist?src=signup">Join the waitlist</a>
+      <a class="hs-btn hs-btn-secondary" href="/signup?invited=1">Try a different email</a>
       <div class="ha-stack">
         <p class="ha-small">Already have an account? <a class="ha-link" href="/login">Log in</a></p>
         <p class="ha-fine"><%- terms %></p>
+      </div>
+    </section>
+<% } else if (locals.closed) { %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <h1 class="ha-h1" id="ha-title">Sign-ups open in February</h1>
+        <p class="ha-sub">Until then, we’re letting people in from the waitlist a few at a time. Join it and we’ll email you when it’s your turn.</p>
+      </div>
+      <a class="hs-btn hs-btn-primary" href="/waitlist?src=signup">Join the waitlist</a>
+      <a class="hs-btn hs-btn-secondary" href="/signup?invited=1">I have an invite</a>
+      <div class="ha-stack">
+        <p class="ha-small">Already have an account? <a class="ha-link" href="/login">Log in</a></p>
+        <p class="ha-small">While you wait, the <a class="ha-link" href="/score">HelloMaal Score</a> is free and open now.</p>
       </div>
     </section>
 <% } else { %>
@@ -33,7 +47,7 @@
         <%- trialPill %>
         <h1 class="ha-h1" id="ha-title-1">Create your account</h1>
         <% if (locals.referred) { %><p class="ha-sub">A friend invited you to HelloMaal, so you can skip the waitlist.</p>
-        <% } else if (locals.gated) { %><p class="ha-sub">HelloMaal is letting people in from the waitlist for now. Use the email address your invite was sent to.</p>
+        <% } else if (locals.gated) { %><p class="ha-sub">Use the email address your invite was sent to. No invite yet? <a class="ha-link" href="/waitlist?src=signup">Join the waitlist</a></p>
         <% } else { %><p class="ha-sub">One place to make sense of your money.</p><% } %>
       </div>
       <a href="/auth/google?from=signup" class="ha-google"><%- include('partials/hm-google') %>Continue with Google</a>

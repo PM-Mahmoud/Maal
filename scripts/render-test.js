@@ -85,6 +85,7 @@ async function main() {
     ['auth-verify-email', { success: false, error: null }],
     ['auth-login', { current: { name: 'Alex Morgan', email: 'alex@example.com' }, next: '' }],
     ['auth-login', { error: 'Email or password is incorrect', errorKind: 'credentials', email: 'a@b.co' }],
+    ['auth-signup', { closed: true, gated: true, membership: require('../lib/membership') }],
     ['auth-signup', { notInvited: true, email: 'a@b.co', membership: require('../lib/membership') }],
     ['auth-signup', { error: 'Password must contain at least one number.', email: 'a@b.co', name: 'A', gated: true, publicTermsUrl: '/terms' }],
     ['auth-verify-otp', { email: 'alex@example.com', maskedEmail: 'a•••@example.com', error: null, purpose: 'twofactor' }],
