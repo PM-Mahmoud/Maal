@@ -3,7 +3,7 @@ import { ChartLine, Info, Landmark, Layers, PencilLine, Sparkles, Tag, TrendingD
 import { aud } from "@/components/maal/home/format";
 import { getConstants } from "@/lib/au-constants";
 import { createCategory } from "../spending/breakdown/api";
-import { emergencyTarget, neededMonthly } from "../../../../../shared/goals.mjs";
+import { defaultAccount, emergencyTarget, goalsOnAccount, neededMonthly } from "../../../../../shared/goals.mjs";
 import { createGoal, updateGoal, type Goal, type GoalInput, type GoalsData, type Owner, type SourceType } from "./api";
 import { accountLabel, GOAL_TYPES, kindOf, monthYear, TOTALS, totalLabel, type GoalKind } from "./meta";
 import { Field, GlDialog, MoneyInput, Segmented, Switch } from "./ui";
@@ -62,18 +62,18 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
     setError(null); setTried(false); setBusy(false);
     if (mode.kind === "edit") {
       const g = mode.goal;
-      setStep(mode.startStep ?? 3);
+      setStep(mode.startStep ?? (g.source_missing ? 2 : 3));
       setKind(kindOf(g.category));
       setTracking(trackingOf(g.source_type));
-      setAccountKey(g.source_type === "account" ? g.source_ref || "" : "");
+      setAccountKey(g.source_type === "account" && !g.source_missing ? g.source_ref || "" : "");
       setCategory(g.source_type === "category" ? g.source_ref || NEW_CATEGORY : NEW_CATEGORY);
       setNewCategory("");
       setTotal(TOTALS.some((t) => t.value === g.source_type) ? (g.source_type as Total) : "cash");
       setName(g.name);
-      setTarget(g.target_amount ? String(Math.round(g.target_amount)) : "");
+      setTarget(g.target_amount ? String(g.target_amount) : "");
       setDate(g.target_date ? String(g.target_date).slice(0, 10) : "");
-      setMonthly(g.monthly_amount != null ? String(Math.round(g.monthly_amount)) : "");
-      setCurrent(g.source_type === "manual" ? String(Math.round(g.current_amount)) : "");
+      setMonthly(g.monthly_amount != null ? String(g.monthly_amount) : "");
+      setCurrent(g.source_type === "manual" ? String(g.current_amount) : "");
       setOwner(g.owner);
       setForecast(g.show_in_forecast);
     } else {
@@ -95,14 +95,14 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
   const accountChoices = kind === "debt" ? debtAccounts : cashAccounts;
 
   function applyDefaults(k: GoalKind) {
-    const cash = accounts.filter((a) => a.kind === "cash");
-    const debt = accounts.filter((a) => a.kind === "debt");
+    const cash = defaultAccount(accounts.filter((a) => a.kind === "cash"), data.goals ?? []);
+    const debt = defaultAccount(accounts.filter((a) => a.kind === "debt"), data.goals ?? []);
     if (k === "debt") {
-      if (debt.length) { setTracking("account"); setAccountKey(debt[0].key); } else { setTracking("total"); setTotal("debts"); }
+      if (debt) { setTracking("account"); setAccountKey(debt.key); } else { setTracking("total"); setTotal("debts"); }
     } else if (k === "retirement") { setTracking("total"); setTotal("super"); }
     else if (k === "net_worth") { setTracking("total"); setTotal("net_worth"); }
     else if (k === "other") setTracking("manual");
-    else if (cash.length) { setTracking("account"); setAccountKey(cash[0].key); }
+    else if (cash) { setTracking("account"); setAccountKey(cash.key); }
     else setTracking("category");
     setNewCategory(GOAL_TYPES.find((t) => t.kind === k)?.name || "Savings goal");
   }
@@ -114,13 +114,14 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
   }
 
   const chosenAccount = accounts.find((a) => a.key === accountKey) ?? null;
+  const sharing = chosenAccount ? goalsOnAccount(data.goals ?? [], chosenAccount.key, edit?.id) : [];
   const sourceType: SourceType = tracking === "account" ? "account" : tracking === "category" ? "category" : tracking === "manual" ? "manual" : total;
   const categoryName = category === NEW_CATEGORY ? newCategory.trim() : category;
 
   // Value the goal starts from today (for the hint and "needed" maths).
   const liveValue = useMemo(() => {
     if (tracking === "manual") return Number(current) || 0;
-    if (tracking === "account") return chosenAccount ? (chosenAccount.kind === "debt" ? 0 : chosenAccount.balance) : 0;
+    if (tracking === "account") return chosenAccount?.kind === "debt" ? (edit?.source_ref === chosenAccount.key ? edit.current_amount : 0) : chosenAccount?.balance ?? 0;
     if (tracking === "category") return edit && edit.source_type === "category" && edit.source_ref === categoryName ? edit.current_amount : 0;
     if (total === "debts") return edit && edit.source_type === "debts" ? edit.current_amount : 0;
     return totals ? totals[total] : 0;
@@ -166,9 +167,12 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
     ? "Set a budget in Spending to get a savings target to plan from."
     : `${need && date ? `Needed to reach ${aud(targetNum)} by ${monthYear(date)}: ${aud(need)} a month. ` : ""}You have ${aud(Math.max(0, unassigned))} unassigned in your ${aud(data.savings)} Budget savings target.`;
 
+  const todayIso = [data.today.getFullYear(), data.today.getMonth() + 1, data.today.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   const errors = {
     name: !name.trim() ? "Give your goal a name." : undefined,
     target: !(targetNum > 0) ? "Enter a target amount." : undefined,
+    // A date that has already passed can stay while other details change.
+    date: date && date < todayIso && date !== String(edit?.target_date ?? "").slice(0, 10) ? "Choose a date from today on." : undefined,
   };
   const step2Error = tracking === "account" && !chosenAccount ? "Choose an account."
     : tracking === "category" && !categoryName ? "Name the new category."
@@ -176,7 +180,8 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
 
   async function save() {
     setTried(true);
-    if (errors.name || errors.target) return;
+    if (errors.name || errors.target || errors.date) return;
+    if (data.ctx && step2Error) { setStep(2); return; }
     setBusy(true); setError(null);
     try {
       if (tracking === "category" && category === NEW_CATEGORY) {
@@ -254,7 +259,9 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
         <div className="gl-options" role="radiogroup" aria-label="How to track progress">
           {option("account", kind === "debt" ? TrendingDown : Landmark, "One account",
             kind === "debt" ? "Count how much of one debt you have paid off." : "Count the balance of a savings account you choose.",
-            <Field label="Account" hint={kind === "debt" ? "Progress rises as the balance falls." : "Only this account counts. Money you move out of it lowers your progress."}>
+            <Field label="Account" hint={kind === "debt" ? "Progress rises as the balance falls."
+              : sharing.length ? `${sharing.map((g) => g.name).join(" and ")} already ${sharing.length === 1 ? "counts" : "count"} this balance, so the same money would show in ${sharing.length === 1 ? "both" : "all of them"}.`
+              : "Only this account counts. Money you move out of it lowers your progress."}>
               {(id, d) => (
                 <select id={id} className="gl-input" value={accountKey} aria-describedby={d} onChange={(e) => setAccountKey(e.target.value)}>
                   <option value="" disabled>Choose an account</option>
@@ -315,8 +322,8 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
           <Field label="Target amount" error={tried ? errors.target : undefined}>
             {(id, d) => <MoneyInput id={id} value={target} onChange={setTarget} describedBy={d} invalid={tried && !!errors.target} />}
           </Field>
-          <Field label="Target date" hint={date ? undefined : "Optional"}>
-            {(id, d) => <input id={id} type="date" className="gl-input" value={date} aria-describedby={d} onChange={(e) => setDate(e.target.value)} />}
+          <Field label="Target date" hint={date ? undefined : "Optional"} error={tried ? errors.date : undefined}>
+            {(id, d) => <input id={id} type="date" className="gl-input" value={date} aria-describedby={d} aria-invalid={(tried && !!errors.date) || undefined} onChange={(e) => setDate(e.target.value)} />}
           </Field>
         </div>
         {hint && (
