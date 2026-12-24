@@ -193,6 +193,12 @@
       "logoBackground": "#FFFFFF"
     },
     {
+      "slug": "hesta",
+      "name": "HESTA",
+      "category": "super",
+      "url": "https://www.hesta.com.au"
+    },
+    {
       "slug": "commsec",
       "name": "CommSec",
       "category": "investment",
