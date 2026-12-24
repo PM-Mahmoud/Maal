@@ -54,7 +54,7 @@ function createBankfeedSync({ providerId, adapter, mapping, store, connectionSto
       for (const { accountId } of shared) lists.set(accountId, await adapter.getTransactions(connection, accountId, { from }));
       return lists;
     }
-    return Map.groupBy(await adapter.getAllTransactions(connection, { from }), (row) => row.account_id);
+    return Map.groupBy(await adapter.getAllTransactions(connection, { from }), (row) => row?.account_id || undefined);
   }
 
   return async function syncBankfeed(userId, options = {}) {

@@ -118,7 +118,9 @@ const mapping = require('../lib/bankfeed-a-mapping');
   assert.deepStrictEqual(good.order.slice(0, 2), ['accounts 2', 'asked'], 'accounts are saved before the slow request');
   assert.deepStrictEqual(good.order[2].map((x) => x[1]), ['bankfeed-a:a1', 'bankfeed-a:a2', 'bankfeed-a:a2']);
   assert.deepStrictEqual(good.order[3], ['bankfeed-a:a1', 'bankfeed-a:a2']);
-  assert.deepStrictEqual((await importAll(async () => [row('t1', 'a1'), row('t2', undefined)])).order[3], [], 'a row with no account: nothing is cleaned up');
+  for (const odd of [row('t2', undefined), row('t2', null), row('t2', ''), null]) {
+    assert.deepStrictEqual((await importAll(async () => [row('t1', 'a1'), odd])).order[3], [], 'a row with no account: nothing is cleaned up');
+  }
   // transactions that never arrive fail the import, so it is tried again, but the accounts stay
   assert.deepStrictEqual(await importAll(async () => { throw new Error('timeout'); }), { order: ['accounts 2', 'asked'], error: 'timeout' });
 
