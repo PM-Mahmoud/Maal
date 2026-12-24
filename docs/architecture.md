@@ -70,11 +70,14 @@ What stays, ready for the next adapters:
    `investments` with `source = 'connected'` (`lib/bankfeed-balances.js`), which is what net worth and the score
    read. Accounts no longer shared are removed, and the member's own choices (hidden, joint) are kept. Accounts
    in another currency start hidden from net worth, because nothing converts them.
-7. **End dates:** the banks and when each stops sharing are kept in `provider_connection_health.details`
+7. **Scheduled payments and direct debits:** read with each import into `bank_payment_plans`
+   (`lib/bankfeed-payment-plans.js`) and shown on Spending › Recurring. They stay out of the page's totals, because the
+   detector already counts many of them from transactions. No account, card or biller numbers are kept.
+8. **End dates:** the banks and when each stops sharing are kept in `provider_connection_health.details`
    (`lib/bank-consents.js`). The daily sweep emails 14 days before (`services/bank-consent-reminders.js`).
    Renew sends the bank's existing arrangement id, which extends that permission. Without it the provider opens
    a second one, and the accounts could be counted twice.
-8. **Disconnecting** deletes the accounts and transactions the bank shared. Consent that simply ends keeps them
+9. **Disconnecting** deletes the accounts and transactions the bank shared. Consent that simply ends keeps them
    until the member reconnects or deletes them.
 
 Imports run inside the web service in production (`services/import-runner.js`): it wakes when one is queued and

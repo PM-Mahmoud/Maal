@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const {
   MAX_PAGES, envString, envUrl, providerError, requestJson, buildUrl, extractList, pick,
 } = require('../lib/bankfeed-shared');
+const { safeError } = require('../lib/safe-log');
 
 const PROVIDER = 'bankfeed-a';
 const API_VERSION = 'v3';
@@ -23,6 +24,8 @@ const SYNC_EVENTS = new Set([
   'banking.transactions.sync.completed',
   'banking.accounts.sync.completed',
   'banking.balances.sync.completed',
+  'banking.directdebits.sync.completed',
+  'banking.scheduledpayments.sync.completed',
   'consent.updated',
 ]);
 const manifest = Object.freeze({
@@ -329,6 +332,28 @@ async function getBalance(connection, accountId) {
 }
 
 /**
+ * What is set up to leave the member's accounts: { scheduled, direct_debit },
+ * each a list, or null when it couldn't be read this time. A member may not have
+ * agreed to share these, which reads as an empty list.
+ */
+async function getPaymentPlans(connection) {
+  const read = async (path, key, label) => {
+    try {
+      return await listAll(path, key, connection, {}, label);
+    } catch (error) {
+      if (error.status === 403) return [];
+      console.error('Bank payment plans could not be read:', label, safeError(error));
+      return null;
+    }
+  };
+  const [scheduled, directDebit] = await Promise.all([
+    read('/v1/banking/payments/scheduled', 'scheduled_payments', 'payments/scheduled'),
+    read('/v1/banking/accounts/direct-debits', 'direct_debits', 'accounts/direct-debits'),
+  ]);
+  return { scheduled, direct_debit: directDebit };
+}
+
+/**
  * Asks the provider to fetch new transactions from the member's banks. The
  * result arrives later as a webhook. False when the provider's refresh limit
  * (one a day per member by default) is already used.
@@ -397,6 +422,7 @@ module.exports = {
   getAccounts,
   getTransactions,
   getBalance,
+  getPaymentPlans,
   getDataFreshness,
   revokeConsent,
   deleteEndUser,

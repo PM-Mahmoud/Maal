@@ -9,6 +9,7 @@ import { aud, audCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { LockedState, SpendingPage, SummaryTile, useAskHelloMaal } from "../ui";
+import { BankPayments } from "./BankPayments";
 import { AddRecurringDialog, type DialogMode } from "./AddRecurringDialog";
 import { CancelGuideDialog, cancelGuideFor, type CancelGuideEntry } from "./CancelGuideDialog";
 import {
@@ -126,7 +127,8 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
 
   return (
     <SpendingPage title="Recurring bills, subscriptions and income" className="rc">
-      {!data.loading && !data.errors.transactions && data.transactions.length === 0 && data.items.length === 0 ? (
+      {!data.loading && !data.errors.transactions && data.transactions.length === 0 && data.items.length === 0
+        && !data.bankPayments.scheduled.length && !data.bankPayments.direct_debits.length ? (
         <LockedState tab="recurring" />
       ) : (
         <>
@@ -134,6 +136,7 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
           <RecurringCard items={data.items} transactions={data.transactions} loading={data.loading} error={data.errors.recurring}
             manualError={data.errors.manual} txnError={data.errors.transactions} today={today} month={month} setMonth={setMonth}
             onAdd={() => setDialog({ mode: "add" })} handlers={handlers} />
+          <BankPayments data={data.bankPayments} error={data.errors.bankPayments} />
           <CancelledList items={data.cancelled} onUndo={uncancel} />
         </>
       )}
