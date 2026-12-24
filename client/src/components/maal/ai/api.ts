@@ -30,29 +30,16 @@ export function openAdvisorPopup(detail: OpenDetail = {}) {
   window.dispatchEvent(new CustomEvent<OpenDetail>(OPEN_AI_EVENT, { detail }));
 }
 
-// ─── New-chat hand-off: the question is sent once the chat view mounts ──────
-const AUTOSEND = (id: string) => `maal_autosend_${id}`;
+// ─── A question asked while the monthly limit is reached ────────────────────
+// It can't be sent, so it waits in the new chat's composer instead of vanishing.
+let kept = "";
+const kSubs = new Set<() => void>();
+const kEmit = (q: string) => { kept = q; kSubs.forEach((f) => f()); };
+export const keepQuestion = kEmit;
 
-export function stashAutosend(threadId: string, question: string, context?: AiContext) {
-  try { localStorage.setItem(AUTOSEND(threadId), JSON.stringify({ question, context: context ?? null })); } catch { /* storage unavailable */ }
-}
-
-export function takeAutosend(threadId: string): { question: string; context: AiContext | null } | null {
-  let raw: string | null = null;
-  try { raw = localStorage.getItem(AUTOSEND(threadId)); localStorage.removeItem(AUTOSEND(threadId)); } catch { return null; }
-  if (!raw) return null;
-  try {
-    const j = JSON.parse(raw);
-    if (j && typeof j.question === "string") return { question: j.question, context: j.context && typeof j.context.label === "string" ? j.context : null };
-  } catch { /* an older plain-text hand-off */ }
-  return { question: raw, context: null };
-}
-
-/** Create a chat and hand it the first question. Returns the new chat. */
-export async function startChat(question: string, context?: AiContext): Promise<Thread> {
-  const t = await threads.create();
-  stashAutosend(t.id, question, context);
-  return t;
+export function useKeptQuestion(): [string, () => void] {
+  const q = useSyncExternalStore((f) => { kSubs.add(f); return () => kSubs.delete(f); }, () => kept, () => kept);
+  return [q, () => kEmit("")];
 }
 
 // ─── Chat list store (shared by the drawer and the full page) ───────────────
@@ -124,6 +111,8 @@ export function refreshLimit() {
 export function markLimitReached(trialEnded: boolean) {
   lEmit({ reached: true, trialEnded, resetLabel: nextReset().label });
 }
+
+export const aiLimit = (): AiLimit => lState;
 
 export function useAiLimit(): AiLimit {
   const s = useSyncExternalStore((f) => { lSubs.add(f); return () => lSubs.delete(f); }, () => lState, () => lState);

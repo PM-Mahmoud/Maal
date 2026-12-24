@@ -12,10 +12,12 @@ import { internalPath } from "@/lib/app-url";
 import { TextField, SelectField } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
-import { audCents } from "@/components/maal/home/format";
+import { aud } from "@/components/maal/home/format";
+import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
+import { checkMoney, readMoney } from "../../../../../shared/typed-money.mjs";
 import {
-  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, PROPERTY_TYPES, OPEN_ADD_ACCOUNT_EVENT, manualPayload, parseDollars, saveManual,
-  type AccountDetail, type BankAccountType, type ManualKind, type Owner, type PropertyType,
+  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, DEBT_TYPES, PROPERTY_TYPES, OPEN_ADD_ACCOUNT_EVENT, saveManual,
+  type AccountDetail, type BankAccountType, type DebtType, type ManualKind, type Owner, type PropertyType,
 } from "./api";
 import "./accounts.css";
 
@@ -134,7 +136,7 @@ function AddStep({ go }: { go: (s: Step) => void }) {
       {query.trim() ? (
         <div className="ac-results" role="list" aria-label="Search results">
           {matches.map((i) => (
-            <button key={i.slug} type="button" role="listitem" className="ac-option" onClick={() => go({ id: "soon", what: "bank", institution: i.name })}>
+            <button key={i.slug} type="button" role="listitem" className="ac-option" onClick={() => go({ id: "soon", what: i.category, institution: i.name })}>
               <InstitutionLogo name={i.name} size={36} />
               <span className="ac-option-title">{i.name}</span>
               <ChevronRight aria-hidden />
@@ -201,7 +203,7 @@ function SoonStep({ step, go }: { step: Extract<Step, { id: "soon" }>; go: (s: S
       <span className="ac-soon-badge">Coming soon</span>
       <h3 className="ac-soon-title">{c.title}</h3>
       <p className="ac-soon-text">{c.text}</p>
-      <button type="button" className="ac-btn ac-btn--block" onClick={() => go({ id: "form", kind: c.kind, institution: step.what === "bank" ? step.institution : undefined })}>
+      <button type="button" className="ac-btn ac-btn--block" onClick={() => go({ id: "form", kind: c.kind, institution: step.institution })}>
         {step.institution ? `Add ${step.institution} manually` : c.cta}
       </button>
       <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => go({ id: "manual" })}>See everything you can add</button>
@@ -262,16 +264,18 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
   const names = useOwnerNames();
   const [accountType, setAccountType] = useState<BankAccountType>("transaction");
   const [propertyType, setPropertyType] = useState<PropertyType>("ppor");
+  const [debtType, setDebtType] = useState<DebtType>("other");
   const [owner, setOwner] = useState<Owner>("me");
   const [detail, setDetail] = useState<AccountDetail>("");
-  const [name, setName] = useState(institution ? `${institution} account` : "");
+  const [name, setName] = useState(!institution ? "" : kind === "super" ? institution : `${institution} account`);
   const [amount, setAmount] = useState("");
   const [startDate, setStartDate] = useState(todayIso());
   const [include, setInclude] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const isCard = kind === "bank" && accountType === "credit_card";
-  const total = parseDollars(amount);
+  const total = checkMoney(amount, { required: false, allowNegative: true });
+  const hasCents = !total.error && !Number.isInteger(readMoney(amount) ?? 0);
   const amountLabel = isCard ? "Amount owing" : copy.amount;
   const nameRef = useRef<HTMLDivElement>(null);
   useEffect(() => { nameRef.current?.querySelector("input")?.focus(); }, []);
@@ -285,12 +289,12 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setErr("Add a name for this account."); return; }
+    if (startDate > todayIso()) { setErr("The start date can’t be in the future."); return; }
     setBusy(true);
     setErr(null);
-    const input = { kind, accountType, propertyType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
+    const input = { kind, accountType, propertyType, debtType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
     try {
-      await saveManual(input);
-      const saved = String(manualPayload(input).body.label ?? manualPayload(input).body.name ?? name);
+      const saved = await saveManual(input, amountLabel);
       toast.success("Account added", {
         description: include ? `${saved} is now in your net worth.` : `${saved} is saved and hidden from your net worth.`,
       });
@@ -314,6 +318,10 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
         <SelectField label="Type" value={propertyType} onChange={(v) => setPropertyType((v || "ppor") as PropertyType)}
           options={PROPERTY_TYPES} placeholder="Choose a type" />
       )}
+      {kind === "debt" && (
+        <SelectField label="Type" value={debtType} onChange={(v) => setDebtType((v || "other") as DebtType)}
+          options={DEBT_TYPES} placeholder="Choose a type" />
+      )}
       {kind === "bank" && (
         <SelectField label="Account owner" value={owner} onChange={(v) => setOwner((v || "me") as Owner)} options={owners} placeholder="Choose an owner"
           leading={<span className={`ac-owner-dot ac-owner-dot--${owner}`} aria-hidden />} />
@@ -329,14 +337,16 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
         <label className="st-flabel" htmlFor="ac-amount">{amountLabel}</label>
         <span className="ac-money-row">
           <span aria-hidden>A$</span>
-          <input id="ac-amount" className="st-input mh-amount" inputMode="decimal" value={amount}
+          {/* The number pad on an iPhone has no minus sign, which an overdrawn account needs. */}
+          <input id="ac-amount" className="st-input mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount}
             onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
         </span>
       </div>
       <TextField label="Start date" type="date" value={startDate} onChange={setStartDate} />
       <div className="ac-total">
-        <div className="ac-total-row"><span>Total amount</span><span className="mh-amount">{audCents(total)}</span></div>
-        {(total > 0 || name.trim()) && (
+        <div className="ac-total-row"><span>Total amount</span><span className="mh-amount">{total.error ? "—" : aud(total.value ?? 0)}</span></div>
+        {hasCents && <p className="ac-total-note">Balances are saved to the nearest dollar.</p>}
+        {(total.value || name.trim()) && (
           <div className="ac-total-switch">
             <span><span className="ac-switch-title">Show in net worth</span><span className="ac-switch-sub">Include this balance in your net worth</span></span>
             <Switch checked={include} onChange={setInclude} label="Show in net worth" />

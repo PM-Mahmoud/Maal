@@ -29,7 +29,7 @@ export function useRecurringData() {
   const [data, setData] = useState<RecurringData>({ items: [], cancelled: [], transactions: [], loading: true, errors: {} });
 
   const load = useCallback(async () => {
-    const [rec, txn] = await Promise.allSettled([listRecurring(), listTransactions()]);
+    const [rec, txn] = await Promise.allSettled([listRecurring(), listTransactions({ months: 12 })]);
     setData({
       items: rec.status === "fulfilled" ? rec.value.items : [],
       cancelled: rec.status === "fulfilled" ? rec.value.cancelled : [],

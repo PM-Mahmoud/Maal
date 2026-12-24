@@ -6,11 +6,14 @@ import type { Frequency, GrantType, TaxTreatment } from "./api";
 
 const whole = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const cents = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const prices = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const units = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 0 });
 
 export const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 export const aud = (v: unknown) => whole.format(n(v));
 export const audCents = (v: unknown) => cents.format(n(v));
+/** Price per share, with up to 4 decimals ("$0.045"). */
+export const sharePrice = (v: unknown) => prices.format(n(v));
 export const count = (v: unknown) => units.format(n(v));
 export const plural = (v: unknown, one: string, many = `${one}s`) => `${count(v)} ${n(v) === 1 ? one : many}`;
 

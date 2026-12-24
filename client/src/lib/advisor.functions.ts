@@ -108,11 +108,11 @@ export type AdvisorReply = {
   followUps?: string[];
   citations?: Citation[];
   aborted?: boolean;
-  /** This month's allowance is used up (402 usage_limit): nothing was saved. */
+  /** This month's allowance is used up (402 usage_limit): only the question was saved. */
   limited?: boolean;
   /** The 14-day trial ended without a plan (402 with trialEnded). */
   trialEnded?: boolean;
-  /** The answer could not be produced; nothing was saved, the member can try again. */
+  /** The answer could not be produced; the question is saved and the member can try again. */
   failed?: boolean;
   thread?: Thread;
   messageId?: string;
@@ -164,16 +164,22 @@ async function readAdvisorStream(
 }
 
 /**
- * Ask HelloMaal AI and save the turn to the chat. `context` is the insight
- * card a sparkle chat starts with; it is saved on the question so the chat
- * shows it again later.
+ * Ask HelloMaal AI and save the turn to the chat. The question is saved as it
+ * is sent, so leaving before the answer never loses it; the answer follows.
+ * `context` is the insight card a sparkle question was asked from; it is saved
+ * on the question so the chat shows it again later. `card` is the one the chat
+ * started from, sent with every question so follow-ups keep its figures.
  */
 export async function sendAdvisorMessage(
   data?: unknown,
   opts?: {
     signal?: AbortSignal;
     history?: { role: string; content: string }[];
-    context?: { label: string; value?: string; note?: string } | null;
+    context?: Message["context"] | null;
+    card?: Message["context"] | null;
+    /** The question is already in the chat (Try again), so only save the answer. */
+    questionSaved?: boolean;
+    onQuestionSaved?: (thread: Thread, id?: string) => void;
     onProgress?: (progress: AdvisorProgress) => void;
     onDraft?: (draft: AdvisorDraft) => void;
   },
@@ -187,12 +193,19 @@ export async function sendAdvisorMessage(
     catch { history = []; }
   }
 
+  const question: { role: "user"; content: string; meta?: unknown } = { role: "user", content };
+  if (opts?.context?.label) question.meta = { context: opts.context };
+  const questionSaved: Promise<boolean> = opts?.questionSaved ? Promise.resolve(true)
+    : persistTurn(threadId, [question], { keepalive: true, signal: AbortSignal.timeout(15_000) })
+      .then((r) => { opts?.onQuestionSaved?.(r.thread, r.messageIds?.[0]); return true; })
+      .catch(() => false);
+
   try {
     const request: RequestInit = {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: content, history: history.slice(-10), threadId }),
+      body: JSON.stringify({ message: content, history: history.slice(-10), threadId, context: opts?.card ?? opts?.context ?? undefined }),
       signal: opts?.signal,
     };
     let response = await fetch("/api/v1/advisor/stream", request);
@@ -220,19 +233,19 @@ export async function sendAdvisorMessage(
 
     opts?.signal?.throwIfAborted();
     const { reply, widgets, followUps, citations } = answer;
-    const question: { role: "user"; content: string; meta?: unknown } = { role: "user", content };
-    if (opts?.context?.label) question.meta = { context: opts.context };
-    const saved = await persistTurn(threadId, [
-      question,
-      { role: "assistant", content: reply, meta: { widgets, followUps, citations } },
-    ]).catch(() => undefined);
-    return { reply, widgets, followUps, citations, thread: saved?.thread, messageId: saved?.messageIds?.[1] };
+    const answerMessage = { role: "assistant" as const, content: reply, meta: { widgets, followUps, citations } };
+    const saved = await persistTurn(threadId, (await questionSaved) ? [answerMessage] : [question, answerMessage]).catch(() => undefined);
+    return { reply, widgets, followUps, citations, thread: saved?.thread, messageId: saved?.messageIds?.at(-1) };
   } catch (error) {
     if (opts?.signal?.aborted || (error instanceof Error && error.name === "AbortError")) return { reply: "", aborted: true };
     return { reply: "", failed: true };
+  } finally {
+    // However it ended, know whether the question was saved before it can be
+    // asked again, or it would be saved twice.
+    await questionSaved;
   }
 }
 
-async function persistTurn(threadId: string, messages: { role: "user" | "assistant"; content: string; meta?: unknown }[]) {
-  return api<{ thread: Thread; messageIds?: string[] }>(`/${encodeURIComponent(threadId)}/messages`, { method: "POST", body: JSON.stringify({ messages }) });
+async function persistTurn(threadId: string, messages: { role: "user" | "assistant"; content: string; meta?: unknown }[], init: RequestInit = {}) {
+  return api<{ thread: Thread; messageIds?: string[] }>(`/${encodeURIComponent(threadId)}/messages`, { ...init, method: "POST", body: JSON.stringify({ messages }) });
 }

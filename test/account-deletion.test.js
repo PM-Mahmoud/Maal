@@ -36,6 +36,10 @@ function fakeStripe(subs, { failOn } = {}) {
   const events = [];
   return {
     events,
+    checkout: { sessions: {
+      async list() { return { data: [{ id: 'cs_open', status: 'open' }] }; },
+      async expire(id) { events.push(['expire', id]); },
+    } },
     subscriptions: {
       async list(args) { events.push(['list', args.customer]); return { data: subs }; },
       async cancel(id) {
@@ -85,6 +89,13 @@ function fakeStorage({ failKeys = [] } = {}) {
     const r = await deleteAccount(7, { pool, stripe, storage: null, log: quietLog });
     assert.deepStrictEqual(order, ['cancel:sub_active', 'cancel:sub_trial', 'delete-user']);
     assert.strictEqual(r.subscriptionsCancelled, 2);
+    assert.strictEqual(r.deleted, true);
+  });
+
+  await test('a customer Stripe no longer has does not block the deletion', async () => {
+    const stripe = fakeStripe([]);
+    stripe.checkout.sessions.list = async () => { throw Object.assign(new Error('No such customer'), { code: 'resource_missing', param: 'customer' }); };
+    const r = await deleteAccount(7, { pool: fakePool({ customerId: 'cus_1' }), stripe, storage: null, log: quietLog });
     assert.strictEqual(r.deleted, true);
   });
 

@@ -12,6 +12,7 @@ import {
 } from "@/components/maal/settings/api";
 import { SelectField, TextField, YesNoField } from "@/components/maal/settings/ui";
 import { bodyFor, visibleFields, type Draft, type FieldContext, type KnownFigure, type ProfileField } from "../../../../../../shared/profile-fields.mjs";
+import { maskMoney } from "../../../../../../shared/typed-money.mjs";
 import "./details.css";
 
 export const SECTION_META: Record<SectionKey, { label: string; icon: LucideIcon; lede: string }> = {
@@ -34,10 +35,8 @@ const MONEY_KEYS = new Set([
   "annual_income", "partner_annual_income", "hecs_balance", "cash_estimate", "monthly_expenses", "super_balance", "salary_sacrifice",
   "personal_contributions", "home_value", "home_loan", "debt_estimate",
 ]);
-const moneyInput = (v: string) => {
-  const n = v.replace(/\.\d*$/, "").replace(/[^\d]/g, "").slice(0, 9);
-  return n ? `$${Number(n).toLocaleString("en-AU")}` : "";
-};
+/** A saved amount as the form shows it: cents only when there are some. */
+const moneyText = (n: number) => maskMoney(Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /** Saved answers as the form edits them: strings, yes/no or null. */
 export function draftFor(fp: FinancialProfile, section: SectionKey): Draft {
@@ -45,7 +44,7 @@ export function draftFor(fp: FinancialProfile, section: SectionKey): Draft {
   for (const [k, v] of Object.entries(fp.values[section])) {
     if (Array.isArray(v)) out[k] = v.join(", ");
     else if (k === "date_of_birth") out[k] = isoToAu(v as string | null);
-    else if (typeof v === "number") out[k] = MONEY_KEYS.has(k) ? money(v) : String(v);
+    else if (typeof v === "number") out[k] = MONEY_KEYS.has(k) ? moneyText(v) : String(v);
     else out[k] = v as string | boolean | null;
   }
   return out;
@@ -128,7 +127,7 @@ export function DetailFields({ fields, draft, set, errors, ctx }: {
     switch (f.kind) {
       case "yesno": return <YesNoField key={f.key} label={label} error={error} value={typeof value === "boolean" ? value : null} onChange={(v) => set(f.key, v)} />;
       case "select": return <SelectField key={f.key} label={label} error={error} value={text} onChange={(v) => set(f.key, v)} options={OPTIONS[f.key]} />;
-      case "money": return <TextField key={f.key} {...common} inputMode="numeric" autoComplete="off" inputClassName="fd-money" onChange={(v) => set(f.key, moneyInput(v))} />;
+      case "money": return <TextField key={f.key} {...common} inputMode="decimal" autoComplete="off" inputClassName="fd-money" onChange={(v) => set(f.key, maskMoney(v))} />;
       case "percent": return <TextField key={f.key} {...common} inputMode="decimal" autoComplete="off" onChange={(v) => set(f.key, v.replace(/[^\d.]/g, "").slice(0, 5))} />;
       case "date": return <TextField key={f.key} {...common} inputMode="numeric" autoComplete="bday" placeholder="DD/MM/YYYY" onChange={(v) => set(f.key, maskAuDate(v))} />;
       case "count": return <TextField key={f.key} {...common} inputMode="numeric" autoComplete="off" onChange={(v) => set(f.key, v.replace(/\D/g, "").slice(0, 2))} />;

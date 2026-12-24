@@ -89,7 +89,8 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
       void act(() => deleteRecurringItem(rowId), `${item.merchant} removed.`, async () => {
         await createRecurringItem({
           name: item.merchant, amount: item.averageAmount, frequency: item.cadence, kind: item.kind,
-          next_date: item.nextEstimate, category_group: item.category_group ?? null, source_key: item.merchant_key ?? null,
+          next_date: item.savedDate ?? item.nextEstimate, category_group: item.category_group ?? null, source_key: item.merchant_key ?? null,
+          transaction_id: item.transaction_id ?? null,
         });
       });
     },

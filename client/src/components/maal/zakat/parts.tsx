@@ -2,9 +2,9 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
-import { isInvalidAmount, type ZakatLine } from "../../../../../shared/zakat.mjs";
+import { isInvalidAmount, itemCents, sharePercent, type ZakatItem, type ZakatLine } from "../../../../../shared/zakat.mjs";
 import { getNotificationPrefs } from "@/lib/notification-prefs.functions";
-import { audWhole, grams } from "./format";
+import { aud, audWhole, grams } from "./format";
 
 /** Accordion section card (Figma "Zakat / Section"). */
 export function Section({ id, icon: Icon, title, sub, right, rightTone, open, onToggle, children }: {
@@ -108,10 +108,14 @@ export function RadioCards<T extends string>({ label, value, onChange, options }
 }
 
 /** A ticked account line (from the member's accounts). */
-export function ItemRow({ icon: Icon, label, sub, amount, included, onToggle }: {
-  icon: LucideIcon; label: string; sub: string; amount: string; included: boolean; onToggle: () => void;
+export function ItemRow({ icon: Icon, item, onToggle, onShare }: {
+  icon: LucideIcon; item: ZakatItem; onToggle: () => void; onShare?: (share: string) => void;
 }) {
   const id = useId();
+  const included = item.included !== false;
+  const joint = item.share !== undefined;
+  const noShare = sharePercent(item) === null;
+  const badShare = noShare && String(item.share ?? "").trim() !== ""; // blank is a question, not a mistake
   return (
     <div className="zk-item" data-off={!included || undefined}>
       <span className="zk-check">
@@ -120,10 +124,22 @@ export function ItemRow({ icon: Icon, label, sub, amount, included, onToggle }: 
       </span>
       <span className="zk-item-icon" aria-hidden><Icon /></span>
       <label htmlFor={id} className="zk-item-text">
-        <span className="zk-item-label">{label}</span>
-        <span className="zk-item-sub">{sub}</span>
+        <span className="zk-item-label">{item.label}</span>
+        <span className="zk-item-sub">{item.sub}</span>
+        {joint && <span className="zk-item-sub mh-amount">{aud(Math.round(Number(item.amount) * 100))} in total</span>}
       </label>
-      <span className="zk-item-amt mh-amount">{amount}</span>
+      <span className="zk-item-amt mh-amount">{noShare ? "—" : aud(itemCents(item))}</span>
+      {joint && included && (
+        <div className="zk-item-share">
+          <label htmlFor={`${id}-share`}>How much of this is yours?</label>
+          <div className="zk-input" data-bad={badShare || undefined}>
+            <input id={`${id}-share`} value={String(item.share ?? "")} inputMode="decimal" autoComplete="off" aria-invalid={badShare || undefined}
+              aria-label={`How much of this is yours? ${item.label}, percent`} aria-describedby={badShare ? `${id}-share-err` : undefined} onChange={(e) => onShare?.(e.target.value)} />
+            <span className="zk-affix zk-affix--end" aria-hidden>%</span>
+          </div>
+          {badShare && <p id={`${id}-share-err`} className="zk-field-err" role="alert">Enter 0 to 100.</p>}
+        </div>
+      )}
     </div>
   );
 }

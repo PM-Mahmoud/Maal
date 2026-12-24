@@ -108,6 +108,7 @@ html.dark .td-dot { background: var(--td-dot-dark); }
 .td-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .td-textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
 .td-select { appearance: auto; }
+.td-entry { display: grid; gap: 14px; padding: 16px; }
 .td-field-hint { font-size: 13px; color: var(--mh-muted, #5F6B65); }
 .td-field-err { font-size: 13px; color: var(--mh-bad, #C2412D); }
 .td-field[data-error="true"] .td-money { border-color: var(--mh-bad, #C2412D); }

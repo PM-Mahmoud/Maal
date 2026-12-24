@@ -13,6 +13,7 @@
 .hp .mh-page { padding-top: clamp(16px, 1rem + 1vw, 26px); }
 
 /* ---------- Grid: one column, then main + side from 860px of content ---------- */
+.hp-saved { margin-top: clamp(16px, 1.2vw + 8px, 20px); }
 .hp-grid { display: grid; gap: clamp(16px, 1.2vw + 8px, 20px); margin-top: clamp(14px, 1vw + 8px, 20px); grid-template-columns: minmax(0, 1fr); }
 /* One column: both columns dissolve so the cards interleave in the mobile
    order (Figma 114:949), set per card with --o. */
@@ -185,7 +186,13 @@ html.dark .hp-day[data-heat="3"] { color: #F2F5F3; }
 .hp-table tbody tr:first-child td { border-top: 0; }
 .hp-table .num { text-align: right; white-space: nowrap; }
 .hp-table td:first-child { font-weight: 500; }
-@container (max-width: 520px) { .hp-table .wide { display: none; } }
+@container (max-width: 520px) {
+  .hp-table .wide { display: none; }
+  .hp-table th, .hp-table td { padding-inline: 8px; }
+  .hp-sym { white-space: nowrap; }
+  .hp-table td { font-size: 14px; }
+  .hp-table td:nth-child(2) { overflow-wrap: anywhere; }
+}
 
 /* ---------- Market watch ---------- */
 .hp-mkt-sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mh-muted); margin-bottom: 14px; }

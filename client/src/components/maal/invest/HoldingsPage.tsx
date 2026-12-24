@@ -9,7 +9,7 @@ import { AddHoldingDialog } from "./AddHoldingDialog";
 import {
   fetchHoldings, PREF_LIVE, PREF_PRO, readPref, removeHolding, writePref, type Holding, type HoldingsList,
 } from "./api";
-import { audCents, compactAud, compactNumber, displaySymbol, signedCents, tone, unitPrice, units } from "./format";
+import { audCents, compactAud, compactNumber, displaySymbol, holdingSymbol, signedCents, tone, unitPrice, units } from "./format";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { InvestPage, LockedState, MarketNote, PctPill, Switch } from "./ui";
 
@@ -18,6 +18,8 @@ type Col = {
   key: string;
   label: string;
   sort?: (h: Holding) => number | string | null;
+  /** Phones show value and return together beside the name, so the separate columns step aside. */
+  phone?: "only" | "hide";
   render: (h: Holding) => ReactNode;
 };
 export type HoldingsSearch = { type?: Holding["kind"] };
@@ -63,14 +65,18 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
   const setPro = (v: boolean) => { setProState(v); writePref(PREF_PRO, v); };
 
   const nameCol: Col = { key: "name", label: "Holding name", sort: (h) => (displaySymbol(h.symbol) || h.name).toLowerCase(), render: () => null };
+  const phoneCol: Col = useMemo(() => ({
+    key: "value", label: "Total value", sort: (h) => h.value, phone: "only",
+    render: (h) => <span className="iv-phone-fig"><span className="mh-amount">{audCents(h.value)}</span><PctPill value={period === "all" || pro ? h.return_pct : h.day_change_pct} signed /></span>,
+  }), [period, pro]);
   const standardCols: Col[] = useMemo(() => [
     { key: "units", label: "Units", sort: (h) => h.units, render: (h) => <span className="mh-amount">{units(h.units)}</span> },
-    { key: "value", label: "Total value", sort: (h) => h.value, render: (h) => <span className="mh-amount">{audCents(h.value)}</span> },
+    { key: "value", label: "Total value", sort: (h) => h.value, phone: "hide", render: (h) => <span className="mh-amount">{audCents(h.value)}</span> },
     { key: "allocation_pct", label: "Portfolio %", sort: (h) => h.allocation_pct, render: (h) => `${h.allocation_pct.toFixed(1)}%` },
     { key: "price", label: "Unit price", sort: (h) => h.price, render: (h) => unitPrice(h.price) },
     period === "all"
-      ? { key: "return_pct", label: "Return in %", sort: (h) => h.return_pct, render: (h) => <PctPill value={h.return_pct} signed /> }
-      : { key: "day_change_pct", label: "Today in %", sort: (h) => h.day_change_pct, render: (h) => <PctPill value={h.day_change_pct} signed /> },
+      ? { key: "return_pct", label: "Return in %", sort: (h) => h.return_pct, phone: "hide", render: (h) => <PctPill value={h.return_pct} signed /> }
+      : { key: "day_change_pct", label: "Today in %", sort: (h) => h.day_change_pct, phone: "hide", render: (h) => <PctPill value={h.day_change_pct} signed /> },
     period === "all"
       ? { key: "return_amount", label: "Return in $", sort: (h) => h.return_amount, render: (h) => <ToneAmt n={h.return_amount} /> }
       : { key: "day_change", label: "Today in $", sort: (h) => h.day_change, render: (h) => <ToneAmt n={h.day_change} /> },
@@ -88,7 +94,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
     { key: "week52", label: "52-week change", sort: (h) => h.metrics?.week52_change_pct ?? null,
       render: (h) => (h.metrics?.week52_change_pct ?? null) === null ? "N/A" : <PctPill value={h.metrics!.week52_change_pct} signed /> },
   ], []);
-  const cols = pro ? proCols : standardCols;
+  const cols = useMemo(() => [phoneCol, ...(pro ? proCols : standardCols)], [phoneCol, pro, proCols, standardCols]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -148,7 +154,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
     const active = sort.key === c.key;
     const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
     return (
-      <th scope="col" className={first ? undefined : "iv-r"} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <th scope="col" className={first ? undefined : "iv-r"} data-phone={c.phone} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
         <button type="button" className="iv-th-btn" data-active={active ? "true" : undefined} onClick={() => toggleSort(c.key)}>
           {c.label}<Icon aria-hidden />
         </button>
@@ -196,7 +202,8 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
               <span className="iv-tool-end">
               <AskSparkButton label="Ask HelloMaal about your holdings"
                 question="How are my holdings performing, and how concentrated is my portfolio across them?" />
-              <Menu.Root>
+              {/* Not modal: a modal menu that opens a pop-up leaves the page unclickable after it closes. */}
+              <Menu.Root modal={false}>
                 <Menu.Trigger className="hp-iconbtn iv-kebab" aria-label="More actions"><EllipsisVertical aria-hidden /></Menu.Trigger>
                 <Menu.Portal>
                   <Menu.Content align="end" sideOffset={6} className="mh iv-menu">
@@ -234,11 +241,11 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
           ) : (
             <>
               <div className="iv-scroll" role="region" aria-label="Holdings table" tabIndex={0}>
-                <table className="iv-table iv-table--holdings" data-pro={pro ? "true" : undefined}>
+                <table className="iv-table iv-table--holdings" data-pro={pro ? "true" : undefined} data-edit={editMode ? "true" : undefined}>
                   <thead>
                     <tr>
                       <SortHead c={nameCol} first />
-                      {cols.map((c) => <SortHead key={c.key} c={c} />)}
+                      {cols.map((c) => <SortHead key={`${c.key}-${c.phone}`} c={c} />)}
                       {editMode && <th scope="col" className="iv-r"><span className="sr-only">Edit</span></th>}
                     </tr>
                   </thead>
@@ -250,13 +257,13 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
                             <AssetLogo symbol={h.symbol} kind={h.kind} size={pro ? 26 : 30} />
                             <span className="iv-hcell-text">
                               {h.symbol ? (
-                                <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-sym">{displaySymbol(h.symbol)}</Link>
+                                <Link to="/app/invest/holding/$symbol" params={{ symbol: holdingSymbol(h) }} className="iv-sym">{displaySymbol(h.symbol)}</Link>
                               ) : <span className="iv-sym">{h.name}</span>}
                               <span className="iv-sub">{h.symbol ? h.name : h.account_name}</span>
                             </span>
                           </span>
                         </th>
-                        {cols.map((c) => <td key={c.key} className="iv-r">{c.render(h)}</td>)}
+                        {cols.map((c) => <td key={`${c.key}-${c.phone}`} className="iv-r" data-phone={c.phone}>{c.render(h)}</td>)}
                         {editMode && (
                           <td className="iv-r iv-row-actions">
                             {h.editable ? (

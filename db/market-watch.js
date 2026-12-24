@@ -34,23 +34,25 @@ async function removeFromWatchlist(userId, symbol) {
   return rowCount > 0;
 }
 
-/** The user's investments rows (for "Your position" and earnings ordering). */
+/** Tickers the user holds, for earnings ordering. Coins share tickers with listed funds, so they are left out. */
 async function listHeldTickers(userId) {
   const { rows } = await pool.query(
-    `SELECT DISTINCT ticker FROM investments WHERE user_id = $1 AND ticker IS NOT NULL AND ticker <> ''`,
+    `SELECT DISTINCT ticker FROM investments WHERE user_id = $1 AND ticker IS NOT NULL AND ticker <> ''
+        AND LOWER(COALESCE(kind, '')) <> 'crypto'`,
     [userId]
   );
   return rows.map((r) => r.ticker);
 }
 
-/** investments rows whose ticker matches one of `tickers` (exact, case-insensitive). */
-async function listPositionRows(userId, tickers) {
+/** investments rows whose ticker matches one of `tickers` (exact, case-insensitive): coins only, everything else, or both (crypto: null). */
+async function listPositionRows(userId, tickers, { crypto = false } = {}) {
   const list = (tickers || []).map((t) => String(t).toUpperCase()).filter(Boolean);
   if (!list.length) return [];
   const { rows } = await pool.query(
     `SELECT units, value, cost_basis, currency FROM investments
-      WHERE user_id = $1 AND UPPER(TRIM(ticker)) = ANY($2::text[])`,
-    [userId, list]
+      WHERE user_id = $1 AND UPPER(TRIM(ticker)) = ANY($2::text[])
+        AND (LOWER(COALESCE(kind, '')) = 'crypto') = COALESCE($3::boolean, LOWER(COALESCE(kind, '')) = 'crypto')`,
+    [userId, list, crypto]
   );
   return rows;
 }
