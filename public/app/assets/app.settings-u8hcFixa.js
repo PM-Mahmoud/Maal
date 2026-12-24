@@ -1,0 +1,1 @@
+import{j as s,w as t}from"./index-CIn91cCm.js";function n(){return s.jsxs("div",{className:"mh st mh-page",children:[s.jsx("h1",{className:"sr-only",children:"Settings"}),s.jsx("div",{className:"st-body",children:s.jsx(t,{})})]})}export{n as component};
