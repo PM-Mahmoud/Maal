@@ -11,6 +11,9 @@ export type WidgetSpec = {
   canSave?: boolean;
 };
 
+/** Fired on window once a widget is saved, so a Home that is already open shows it. */
+export const WIDGET_SAVED_EVENT = "maal:widget-saved";
+
 async function throwServerError(r: Response, fallback: string): Promise<never> {
   // A 401 means the session is stale — recover it centrally instead of
   // surfacing a per-widget error.
@@ -37,6 +40,7 @@ export async function addWidget(source: string, title?: string): Promise<boolean
     body: JSON.stringify({ source, title }),
   });
   if (r.status === 401) handleUnauthenticated();
+  if (r.ok) window.dispatchEvent(new Event(WIDGET_SAVED_EVENT));
   return r.ok;
 }
 

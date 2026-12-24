@@ -13,7 +13,7 @@ import { addWidget, type WidgetSpec } from "@/lib/widgets.functions";
 import { fetchProfile } from "@/lib/profile";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { askHistory, financialYearLabel } from "../../../../../shared/ai-chats.mjs";
-import { aiToast, useAiLimit, useKeptQuestion, type AiContext } from "./api";
+import { CLOSE_AI_EVENT, aiToast, useAiLimit, useKeptQuestion, type AiContext } from "./api";
 import { getTurn, onTurnDone, startChat, startTurn, stopTurn, useTurn, type Progress, type Turn, type TurnResult } from "./turns";
 import { Thinking } from "@/components/maal/motion/Marks";
 import { AnswerText, Money } from "./Markdown";
@@ -157,8 +157,28 @@ export function ContextCard({ context }: { context: AiContext }) {
   );
 }
 
+/** Home scrolls to its saved widgets as it opens; when it is already at #saved the address doesn't change, so scroll here. */
+function showSaved() {
+  window.dispatchEvent(new Event(CLOSE_AI_EVENT));
+  document.getElementById("saved")?.scrollIntoView({ block: "start" });
+  document.getElementById("mh-saved-label")?.focus({ preventScroll: true });
+}
+
 function AddToDashboard({ widget }: { widget: WidgetSpec }) {
   const [state, setState] = useState<"idle" | "busy" | "added">("idle");
+  const link = useRef<HTMLAnchorElement>(null);
+  // The link replaces the button, so keyboard focus carries over unless it has moved on.
+  useEffect(() => {
+    if (state === "added" && (!document.activeElement || document.activeElement === document.body)) link.current?.focus({ preventScroll: true });
+  }, [state]);
+  // Saved widgets sit at the foot of Home, so say where it went and link there.
+  if (state === "added") {
+    return (
+      <Link ref={link} to="/app" hash="saved" className="ai-btn ai-btn--sm" onClick={showSaved}>
+        <Check aria-hidden />Added. See it on Home
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
@@ -167,13 +187,12 @@ function AddToDashboard({ widget }: { widget: WidgetSpec }) {
       onClick={async () => {
         setState("busy");
         try {
-          if (await addWidget(widget.source, widget.title)) { setState("added"); aiToast("Added to your dashboard."); }
+          if (await addWidget(widget.source, widget.title)) { setState("added"); aiToast("Added to the bottom of Home."); }
           else { setState("idle"); aiToast("Couldn’t add that to your dashboard. Try again.", "error"); }
         } catch { setState("idle"); aiToast("Couldn’t add that to your dashboard. Try again.", "error"); }
       }}
     >
-      {state === "added" ? <Check aria-hidden /> : <LayoutDashboard aria-hidden />}
-      {state === "added" ? "Added" : "Add to Dashboard"}
+      <LayoutDashboard aria-hidden />Add to Dashboard
     </button>
   );
 }

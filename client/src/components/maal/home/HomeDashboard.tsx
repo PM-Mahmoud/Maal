@@ -67,7 +67,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
                 <CreditScoreCard order={11} />
               </aside>
             </div>
-            <SavedWidgets />
+            <SavedWidgets ready={!data.loading} />
           </>
         )}
       </div>
