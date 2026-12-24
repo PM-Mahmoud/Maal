@@ -107,11 +107,13 @@ function createAdapter(dependencies = {}) {
       });
       // The number came by webhook. Only read a report made for this member.
       if (report?.vendor_specific_id !== ready.reference) throw providerError(PROVIDER, 'bank feed B report is not the one we asked for');
-      for (const account of reportAccounts(report, { memberKey, bankName: ready.bank_name })) {
+      const accounts = reportAccounts(report, { memberKey, bankName: ready.bank_name });
+      // The import removes stored accounts it isn't given, so one empty report would delete that bank's.
+      if (!accounts.length) throw providerError(PROVIDER, 'bank feed B accounts are not ready yet');
+      for (const account of accounts) {
         if (!found.has(account.account_id)) found.set(account.account_id, account);
       }
     }
-    // Importing an empty list would remove the member's stored accounts.
     if (!found.size) throw providerError(PROVIDER, 'bank feed B accounts are not ready yet');
     accountsRead.set(connection, found);
     return [...found.values()];
@@ -167,8 +169,9 @@ function createAdapter(dependencies = {}) {
     const { vendorLabel } = client.requireConfig();
     const userId = await userOf(connection);
     const banks = await liveConsents(connection);
-    // Four hours short of the even share, so a sweep that runs a little early still counts.
-    const gapHours = Math.ceil((30 * 24 * banks.length) / REFRESHES_PER_MONTH) - 4;
+    // Eight hours short of the even share, because the sweep asks about every 21
+    // hours: 42 has to count as two days. The monthly number still caps it.
+    const gapHours = Math.ceil((30 * 24 * banks.length) / REFRESHES_PER_MONTH) - 8;
     let asked = 0;
     let failure = null;
     for (const bank of banks) {
@@ -181,8 +184,8 @@ function createAdapter(dependencies = {}) {
         });
         asked += 1;
       } catch (error) {
-        // Refused, so it wasn't used. After a timeout it may have been.
-        if (error.status) await store().cancelRefresh(userId, reference);
+        // Refused, so it wasn't used. After a timeout or a server error it may have been.
+        if (error.refused) await store().cancelRefresh(userId, reference);
         failure = error;
       }
     }
@@ -209,7 +212,7 @@ function createAdapter(dependencies = {}) {
     return crypto.timingSafeEqual(digest(key), digest(webhookKey()));
   }
 
-  /** The two events we use. 'record' only saves, 'sync' also imports, null is malformed. */
+  /** The two events we use. recordWebhook says if there is something to import. Null is malformed. */
   function parseWebhook(rawBody) {
     let body;
     try { body = JSON.parse(rawBody.toString('utf8')); } catch (_) { return null; }
@@ -233,17 +236,21 @@ function createAdapter(dependencies = {}) {
     const expires = new Date(payload.seed_expiry || NaN);
     if (Number.isNaN(expires.getTime())) return null;
     return {
-      id: `login:${number}`, endUserId: memberKey, action: 'record', reference,
+      id: `login:${number}`, endUserId: memberKey, action: 'sync', reference,
       seedId: number, bankName: String(payload.bank_name || 'Bank').slice(0, 200), expiresAt: expires.toISOString(),
     };
   }
 
-  /** Saves what an event said. Events repeat and come in any order, so each one stands alone. */
+  /**
+   * Saves what an event said. True once this reference has both its login and
+   * its report, whichever came last, and is the newest one: time to import.
+   */
   async function recordWebhook(event, userId) {
     if (event.seedId) await store().saveConsent(userId, event);
     else await store().saveReport(userId, event);
     // Not awaited: it can take several seconds and the provider is waiting.
     scoreReport(userId, event.reference);
+    return (await store().listReadyReports(userId)).some((row) => row.reference === event.reference);
   }
 
   return {

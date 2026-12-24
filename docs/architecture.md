@@ -86,8 +86,9 @@ Built from TaleFin's wiki and not yet run against its sandbox. `services/bankfee
    TaleFin may ask for their bank username and password, and a login made that way is ignored.
 2. **Webhooks:** `crawler.seed_created` gives the login number that refreshes the bank (`bankfeed_b_consents`), and
    `application.report_ready` says a report can be read (`bankfeed_b_applications`). They repeat and come in any
-   order. TaleFin documents no signature, so a secret key in the webhook address is the proof of who sent it. A
-   login number can belong to one member only, and a report is read only if it carries that member's reference.
+   order, so whichever completes the pair starts the import. TaleFin documents no signature, so a secret key in the
+   webhook address is the proof of who sent it. A login number can belong to one member only, and a report is read
+   only if it carries that member's reference.
 3. **Reading:** the newest report of each bank gives accounts and balances, then transactions are read per account.
    Ids are worked out from the row itself, keyed per member, because TaleFin doesn't say its own stay the same.
 4. **Refresh:** 15 a month per member are included, so one bank refreshes about every second day.

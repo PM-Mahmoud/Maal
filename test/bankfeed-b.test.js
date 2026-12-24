@@ -133,7 +133,7 @@ const seed = (extra = {}) => ({ id: 501, vendor_specific_id: REF, connection: 'c
     const warn = console.warn; console.warn = () => {};
     const parse = (name, payload) => adapter.parseWebhook(event(name, payload));
     assert.deepStrictEqual(parse('crawler.seed_created', seed()), {
-      id: 'login:501', endUserId: MEMBER, action: 'record', reference: REF, seedId: '501', bankName: 'NAB', expiresAt: '2027-12-01T00:00:00.000Z',
+      id: 'login:501', endUserId: MEMBER, action: 'sync', reference: REF, seedId: '501', bankName: 'NAB', expiresAt: '2027-12-01T00:00:00.000Z',
     });
     assert.deepStrictEqual(parse('application.report_ready', { id: 9001, vendor_specific_id: REF }), {
       id: 'report:9001', endUserId: MEMBER, action: 'sync', reference: REF, applicationId: '9001',
@@ -151,9 +151,11 @@ const seed = (extra = {}) => ({ id: 501, vendor_specific_id: REF, connection: 'c
 
   await test('webhook records the login or the report, then tries the score', async () => {
     const { adapter, log, scored } = adapterWith();
-    await adapter.recordWebhook(adapter.parseWebhook(event('crawler.seed_created', seed())), 7);
-    await adapter.recordWebhook(adapter.parseWebhook(event('application.report_ready', { id: 9001, vendor_specific_id: REF })), 7);
-    assert.deepStrictEqual(log, [['consent', 7, '501', REF], ['report', 7, '9001', REF]]);
+    assert.equal(await adapter.recordWebhook(adapter.parseWebhook(event('crawler.seed_created', seed())), 7), true);
+    assert.equal(await adapter.recordWebhook(adapter.parseWebhook(event('application.report_ready', { id: 9001, vendor_specific_id: REF })), 7), true);
+    const waiting = adapterWith({ reports: [ready({ reference: 'older' })] }).adapter;
+    assert.equal(await waiting.recordWebhook(waiting.parseWebhook(event('crawler.seed_created', seed())), 7), false, 'its report is not here yet');
+    assert.deepStrictEqual(log.filter(([name]) => name !== 'ready'), [['consent', 7, '501', REF], ['report', 7, '9001', REF]]);
     assert.deepStrictEqual(scored, [[7, REF], [7, REF]]);
   });
 
@@ -198,9 +200,9 @@ const seed = (extra = {}) => ({ id: 501, vendor_specific_id: REF, connection: 'c
 
   await test('account types and signs: loans are owed, masked twins are told apart by name', () => {
     const [loan, card, offset, one, two, shares] = mapping.reportAccounts(report([
-      account({ type: 'HLN', number: '1', balance: '450,000.00' }), account({ type: 'CC', number: '2', balance: '-300.00' }),
-      account({ type: 'SAVINGS', number: '3', nickname: 'Mortgage Offset' }),
-      account({ number: 'xx99', nickname: 'A' }), account({ number: 'xx99', nickname: 'B' }), account({ type: 'INVEST', number: '6', nickname: 'Trading' }),
+      account({ id: 1, type: 'HLN', number: '1', balance: '450,000.00' }), account({ id: 2, type: 'CC', number: '2', balance: '-300.00' }),
+      account({ id: 3, type: 'SAVINGS', number: '3', nickname: 'Mortgage Offset' }),
+      account({ id: 4, number: 'xx99', nickname: 'A' }), account({ id: 5, number: 'xx99', nickname: 'B' }), account({ id: 6, type: 'INVEST', number: '6', nickname: 'Trading' }),
     ]), { memberKey: MEMBER, bankName: 'NAB' });
     const map = (row) => { const m = mapping.mapAccount(row, row.balance); return [m.account_type, m.account_kind, m.balance]; };
     assert.deepStrictEqual(map(loan), ['liability', 'mortgage', -450000]);
@@ -208,6 +210,28 @@ const seed = (extra = {}) => ({ id: 501, vendor_specific_id: REF, connection: 'c
     assert.deepStrictEqual(map(offset), ['cash', 'offset', 1200.5]);
     assert.equal(map(shares)[0], 'brokerage');
     assert.notEqual(one.account_id, two.account_id);
+    for (const type of ['LN', 'CLN']) for (const nickname of ['Investment Loan', 'Super Saver Loan']) {
+      const [named] = mapping.reportAccounts(report([account({ type, nickname, balance: '300000' })]), { memberKey: MEMBER, bankName: 'NAB' });
+      assert.deepStrictEqual(map(named).filter((_, i) => i !== 1), ['liability', -300000], nickname);
+    }
+  });
+
+  await test('no account is lost or counted twice: unnumbered twins stay two, a joint account under two profiles is one', () => {
+    const read = (body) => mapping.reportAccounts(body, { memberKey: MEMBER, bankName: 'NAB' });
+    const twins = [account({ id: 1, number: '', nickname: 'Term Deposit', balance: '10000' }), account({ id: 2, number: '', nickname: 'Term Deposit', balance: '25000' })];
+    const found = read(report(twins));
+    assert.deepStrictEqual(found.map((row) => row.balance.amount), [10000, 25000]);
+    assert.equal(new Set(found.map((row) => row.account_id)).size, 2);
+    const profiles = (...lists) => ({ profiles: lists.map((accounts) => ({ accounts })) });
+    assert.equal(read(profiles([twins[0]], [twins[0]])).length, 1, 'the same row twice');
+    assert.equal(read(profiles([account({ id: 1 })], [account({ id: 2, nickname: 'Ours' })])).length, 1, 'the same full number');
+  });
+
+  await test('one bank with an empty report stops the import, so its stored accounts stay', async () => {
+    const anz = `${MEMBER}-${'3'.repeat(16)}`;
+    stub({ 'GET /api/v1/applications/9001/report': () => json(report([account()])), 'GET /api/v1/applications/9003/report': () => json({ vendor_specific_id: anz, profiles: [] }) });
+    const { adapter } = adapterWith({ reports: [ready(), ready({ seed_id: '503', bank_name: 'ANZ', application_id: '9003', reference: anz })] });
+    await assert.rejects(() => adapter.getAccounts(connection), /not ready/);
   });
 
   await test('refuses to guess: missing balance, amount or date, another member\'s report, extra pages, nothing ready', async () => {
@@ -253,21 +277,23 @@ const seed = (extra = {}) => ({ id: 501, vendor_specific_id: REF, connection: 'c
     assert.equal(await one.adapter.requestRefresh(connection), true);
     assert.match(calls[0][0], new RegExp(`^/api/v1/HMAAL/${MEMBER}-[0-9a-f]{16}/openbanking/refresh$`));
     assert.deepStrictEqual(calls[0][1], { consent_id: 501, transactions: true, analysis: true, analyse_now: true });
-    assert.equal(one.log.find((l) => l[0] === 'reserve')[2].gapHours, 44);
+    assert.equal(one.log.find((l) => l[0] === 'reserve')[2].gapHours, 40);
     assert.equal(one.log.find((l) => l[0] === 'reserve')[2].limit, 15);
     const two = adapterWith({ consents: [consent(), consent({ seed_id: '502' })], reserve: (o) => o.seedId === '502' });
     assert.equal(await two.adapter.requestRefresh(connection), true);
-    assert.equal(two.log.find((l) => l[0] === 'reserve')[2].gapHours, 92);
+    assert.equal(two.log.find((l) => l[0] === 'reserve')[2].gapHours, 88);
     assert.equal(calls.length, 2, 'a bank that is not due is not asked for');
     assert.equal(await adapterWith({ reserve: () => false }).adapter.requestRefresh(connection), false);
     globalThis.fetch = async () => json({}, 400);
     const refused = adapterWith();
     await assert.rejects(() => refused.adapter.requestRefresh(connection));
     assert.ok(refused.log.some((l) => l[0] === 'cancel'));
-    globalThis.fetch = async () => { throw new Error('timeout'); };
-    const timedOut = adapterWith();
-    await assert.rejects(() => timedOut.adapter.requestRefresh(connection));
-    assert.ok(!timedOut.log.some((l) => l[0] === 'cancel'));
+    for (const unsure of [async () => { throw new Error('timeout'); }, async () => json({}, 504)]) {
+      globalThis.fetch = unsure;
+      const unclear = adapterWith();
+      await assert.rejects(() => unclear.adapter.requestRefresh(connection));
+      assert.ok(!unclear.log.some((l) => l[0] === 'cancel'));
+    }
   });
 
   await test('disconnecting stops our use of every bank and drops the scores', async () => {

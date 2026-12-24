@@ -291,8 +291,8 @@ function createRouter(dependencies = {}) {
       }
       const member = await userStore.findUserById(userId);
       if (!member || !allowlisted(member.email)) return res.json({ received: true });
-      await adapter.recordWebhook?.(event, userId);
-      if (event.action === 'record') return res.json({ received: true });
+      // An adapter that keeps its own records says when there is something to import.
+      if (adapter.recordWebhook && !await adapter.recordWebhook(event, userId)) return res.json({ received: true });
       if (!connected) {
         // They approved sharing but never got back to the app (closed the tab, or
         // the consent was slow). Without a live consent this is a late event for

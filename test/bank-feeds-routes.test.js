@@ -276,9 +276,13 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     h.close();
   });
 
-  await test('webhook: a key in the address is checked, a "record" event is saved and imports nothing, and only for the test list', async () => {
+  await test('webhook: a key in the address is checked, an event is saved, and it imports only once complete and for the test list', async () => {
     const recorded = [];
-    const adapter = hookAdapter('record', { verifyWebhook: (_raw, _sig, key) => key === 'k1', recordWebhook: async (event, userId) => { recorded.push([event.id, userId]); } });
+    const adapter = hookAdapter('sync', {
+      verifyWebhook: (_raw, _sig, key) => key === 'k1', exchangeAuthorizationCode: async () => ({ access_token: 't', provider_user_id: 'eu_1' }),
+      recordWebhook: async (event, userId) => { recorded.push([event.id, userId]); return complete; },
+    });
+    let complete = false;
     const send = (h, query) => h.get(`/bank-feeds/bankfeed-b/webhook${query}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a": 1}' });
     for (const [options, query, status, saved] of [
       [{}, '?key=k1', 200, [['m1', 7]]], [{}, '?key=bad', 401, []], [{}, '', 401, []], [{}, '?key=k1&key=k1', 401, []],
@@ -291,10 +295,15 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
       assert.ok(!h.queries.some((q) => ['enqueue', 'upsert'].includes(q[0])));
       h.close();
     }
+    complete = true; // the other half arrived last: connect and import, even if they never came back
+    const h = await harness({ session: {}, flags: ['bankfeed-b'], connected: false, adapter });
+    assert.equal((await send(h, '?key=k1')).status, 200);
+    assert.deepStrictEqual(h.queries.map((q) => q[0]).filter((q) => ['upsert', 'enqueue'].includes(q)), ['upsert', 'enqueue']);
+    h.close();
   });
 
   await test('webhook: a failed save is answered with an error, so the provider can try again', async () => {
-    const h = await harness({ session: {}, adapter: hookAdapter('record', { recordWebhook: async () => { throw new Error('down'); } }) });
+    const h = await harness({ session: {}, adapter: hookAdapter('sync', { recordWebhook: async () => { throw new Error('down'); } }) });
     assert.ok((await hook(h)).status >= 500);
     h.close();
   });
