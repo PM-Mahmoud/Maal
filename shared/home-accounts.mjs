@@ -27,8 +27,13 @@ function num(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Id of the debt that stands for HECS-HELP typed in Financial health. */
-export const TYPED_HECS_ID = "profile:hecs";
+/** Where each row that stands for an amount typed in Financial health is edited (?edit=). */
+export const TYPED_EDIT = {
+  "profile:cash": "cash_spending", "profile:super": "super_savings", "profile:investments": null, "profile:home": "debt_credit",
+  "profile:home_loan": "debt_credit", "profile:debt": "debt_credit", "profile:hecs": "income_tax",
+};
+/** True for a row that stands for an amount typed in Financial health, not an account. */
+export const isTyped = (account) => Object.hasOwn(TYPED_EDIT, account.id);
 
 function emptyCategories() {
   return { cash: 0, investments: 0, super: 0, other: 0, debts: 0 };
@@ -39,9 +44,11 @@ function emptyCategories() {
  * it contributes to each snapshot category; `balance` is its net contribution
  * to net worth (debts negative, property = value - mortgage).
  *
- * @param {{cash?:object[], investments?:object[], super?:object[], properties?:object[], debts?:object[], other?:object[], profileHecs?:number|string|null}} rows
- *   profileHecs: the HECS-HELP balance typed in Financial health. It shows as a
- *   debt until the member adds a HECS-HELP account.
+ * @param {{cash?:object[], investments?:object[], super?:object[], properties?:object[], debts?:object[], other?:object[], typed?:object|null, profileHecs?:number|string|null}} rows
+ *   typed: the amounts typed in Financial health that no account holds
+ *   (`components.typed` from /api/v1/wealth-summary). Each shows as its own row
+ *   until the member adds that kind of account. profileHecs: the HECS-HELP
+ *   balance alone, for callers without `typed`.
  */
 export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   const out = [];
@@ -80,13 +87,21 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   for (const r of rows.debts || []) {
     push(r, `debt:${r.id}`, "debt", r.label || "Debt", r.lender || r.institution || r.label, { debts: num(r.balance) });
   }
-  const hecs = typedHecs(rows.debts, rows.profileHecs);
-  if (hecs > 0) {
-    push({ kind: "hecs", source: "profile" }, TYPED_HECS_ID, "debt", "HECS-HELP", null, { debts: hecs });
-  }
   for (const r of rows.other || []) {
     push(r, `other:${r.id}`, "other", r.label || "Other asset", null, { other: num(r.value) });
   }
+  const typed = rows.typed || { hecs: typedHecs(rows.debts, rows.profileHecs) };
+  const pushTyped = (key, subtype, kind, name, categories) => {
+    if (Object.values(categories).some((v) => v > 0)) push({ kind: subtype, source: "profile" }, `profile:${key}`, kind, name, null, categories);
+  };
+  pushTyped("cash", null, "cash", "Cash and savings", { cash: num(typed.cash) });
+  pushTyped("investments", null, "investment", "Investments", { investments: num(typed.investments) });
+  pushTyped("super", null, "super", "Super", { super: num(typed.super) });
+  const home = num(typed.home);
+  if (home > 0) pushTyped("home", null, "property", "Home", { other: home, debts: num(typed.homeLoan) });
+  else pushTyped("home_loan", "mortgage", "debt", "Home loan", { debts: num(typed.homeLoan) });
+  pushTyped("debt", null, "debt", "Cards and loans", { debts: num(typed.debt) });
+  pushTyped("hecs", "hecs", "debt", "HECS-HELP", { debts: num(typed.hecs) });
   return out;
 }
 
