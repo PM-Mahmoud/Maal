@@ -55,7 +55,7 @@ function sweepDeps(extra = {}) {
   const revoked = [];
   const consentDeps = {
     log: quiet,
-    connectionStore: { deleteConnection: async (u, p) => { revoked.push(`row ${u} ${p}`); }, listProviderUsers: async (userId) => { assert.equal(userId, 7); return [{ provider: 'bankfeed-a', provider_user_id: 'eu_7' }, { provider: 'bankfeed-b', provider_user_id: 'x' }]; } },
+    connectionStore: { deleteConnection: async (u, p) => { revoked.push(`row ${u} ${p}`); }, listProviderUsers: async (userId) => { assert.equal(userId, 7); return [{ provider: 'bankfeed-a', provider_user_id: 'eu_7' }, { provider: 'other-feed', provider_user_id: 'x' }]; } },
     adapterFor: (p) => (p === 'bankfeed-a' ? { revokeConsent: async (c) => { revoked.push(c.provider_user_id); return 2; }, deleteEndUser: async (c) => { revoked.push(`forget ${c.provider_user_id}`); } } : {}),
   };
   assert.equal(await revokeAllConsents(7, consentDeps), 2);

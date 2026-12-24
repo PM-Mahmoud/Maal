@@ -103,7 +103,7 @@ async function checkBankfeedTransactionImport(pool) {
     transaction('elsewhere', { account_reference: 'bankfeed-a:acc-2' }),
   ]);
   await pool.query(
-    `INSERT INTO transactions (user_id, basiq_id, status, post_date) VALUES ($1, 'bankfeed-b:hold', 'pending', '2026-07-10')`,
+    `INSERT INTO transactions (user_id, basiq_id, status, post_date) VALUES ($1, 'other-feed:hold', 'pending', '2026-07-10')`,
     [member]
   );
   const keepId = async () => (await pool.query(
@@ -115,7 +115,7 @@ async function checkBankfeedTransactionImport(pool) {
     { saved: 1, stale_removed: 0 }
   );
   assert.equal(await keepId(), keepIdBefore);
-  assert.deepEqual(ids(await savedRows(member)), ['keep', 'old', 'gone', 'elsewhere', 'bankfeed-b:hold']);
+  assert.deepEqual(ids(await savedRows(member)), ['keep', 'old', 'gone', 'elsewhere', 'other-feed:hold']);
 
   // Stale cleanup removes only posted rows inside the window, for the accounts read in full.
   const window = { windowStart: '2026-07-01', accountReferences: ['bankfeed-a:acc-1'] };
@@ -129,11 +129,11 @@ async function checkBankfeedTransactionImport(pool) {
     { saved: 1, stale_removed: 1 }
   );
   const afterStale = await savedRows(member);
-  assert.deepEqual(ids(afterStale), ['keep', 'old', 'elsewhere', 'bankfeed-b:hold']);
+  assert.deepEqual(ids(afterStale), ['keep', 'old', 'elsewhere', 'other-feed:hold']);
   assert.equal(afterStale[0].amount, '-3');
   // An import with no transactions still cleans up.
   assert.deepEqual(await store.upsertTransactions(member, [], window), { saved: 0, stale_removed: 1 });
-  assert.deepEqual(ids(await savedRows(member)), ['old', 'elsewhere', 'bankfeed-b:hold']);
+  assert.deepEqual(ids(await savedRows(member)), ['old', 'elsewhere', 'other-feed:hold']);
 
   // The other member holds the same provider ids and is untouched throughout.
   const others = await savedRows(otherMember);

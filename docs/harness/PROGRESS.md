@@ -26,7 +26,7 @@ this file is the short view agents read before they start.
 - HEL-356: admin page to preview, test and send the update, reminder and opening emails to the whole waitlist. PR awaiting Mahmoud; its migration needs his review
 
 - New HelloMaal Score: one formula everywhere, missing details left out, points only for real changes (docs/score-method.md). PR awaiting Mahmoud
-- HEL-75: bank feed connect screen, balances in net worth, imports in the web service and renewal emails, off by default. PR awaiting Mahmoud; not yet tried against the real sandbox, and the provider isn't chosen
+- HEL-75: bank feed connect screen, balances in net worth, imports in the web service and renewal emails, off by default. PR awaiting Mahmoud; not yet tried against the real sandbox. Fiskil is the provider for now; TaleFin's code is removed
 - HEL-357: homepage sample figures and film corrected, and the homepage redesigned to match the app. PR awaiting Mahmoud
 
 - Financial profile moved into Financial health, with one guided flow (`health/details/`). Live 22 Dec 2026 (#454, #455)

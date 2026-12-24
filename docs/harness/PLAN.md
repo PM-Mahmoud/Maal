@@ -15,7 +15,7 @@ testing.
 1. Migrate hosting from Render to DigitalOcean (see `docs/migration-digitalocean.md`).
 2. Serve the app at app.hellomaal.com and create support.hellomaal.com.
 3. Add more Cloudflare protection.
-4. Read the TaleFin and Fiskil docs, connect sandbox data from both, and choose one.
+4. Finish testing Fiskil in its sandbox (chosen over TaleFin for now, 25 Dec 2026).
 5. Connect Stripe and leave sandbox after the tests pass.
 6. Plan what comes next from the goals and the Linear backlog.
 
