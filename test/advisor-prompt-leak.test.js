@@ -248,3 +248,14 @@ test('gateway still fails over on an ordinary Azure 400', () => withAzureAndGroq
   assert.strictEqual(text, 'from groq');
   assert.strictEqual(urls.length, 2);
 }));
+
+test('the advisor is told the goals a member picked when they joined, and nothing when they picked none', async () => {
+  const promptFor = async (goals) => {
+    let sent = '';
+    await withGateway(async (_role, messages) => { sent = messages[0].content; return 'Start with the card.'; }, () =>
+      advisor.chatRich({ name: 'Sam' }, { onboarding_data: { goals } }, null, [{ role: 'user', content: 'Where should I start?' }], []));
+    return sent;
+  };
+  assert.ok((await promptFor(['super', 'debt'])).includes('want to start with when they joined:\n- pay down debt, grow their super\n'));
+  assert.ok(!(await promptFor(['unsure'])).includes('want to start with'));
+});

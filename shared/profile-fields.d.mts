@@ -14,6 +14,7 @@ export type ProfileField = {
   optional?: boolean;
 };
 export const FIELDS: Record<ProfileSection, ProfileField[]>;
+export const WELCOME_STEPS: Record<"about" | "money", { section: ProfileSection; ask: string[] }[]>;
 export function visibleFields(section: ProfileSection, draft: Draft, ctx: FieldContext): ProfileField[];
 export function askedFields(section: ProfileSection, draft: Draft, ctx: FieldContext, open: string[]): ProfileField[];
 export function bodyFor(section: ProfileSection, draft: Draft, ctx: FieldContext, shown: ProfileField[]): Record<string, unknown>;

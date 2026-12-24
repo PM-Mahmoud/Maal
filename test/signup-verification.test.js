@@ -6,6 +6,9 @@
 
 const assert = require('node:assert/strict');
 const { test, beforeEach } = require('node:test');
+const path = require('node:path');
+const ejs = require('ejs');
+const { INVITED_SIGNUP_PATH } = require('../lib/waitlist-gate');
 const users = require('../db/users');
 const waitlist = require('../services/waitlist-access');
 const referrals = require('../services/referrals');
@@ -52,9 +55,9 @@ function newSession() {
   };
 }
 
-async function call(handler, session, body) {
+async function call(handler, session, body, query = {}) {
   const result = { status: 200 };
-  const req = { query: {}, body, session, headers: {}, socket: { remoteAddress: '127.0.0.1' }, ip: '127.0.0.1' };
+  const req = { query, body, session, headers: {}, socket: { remoteAddress: '127.0.0.1' }, ip: '127.0.0.1' };
   await new Promise((resolve) => {
     const res = {
       status(code) { result.status = code; return this; },
@@ -123,6 +126,38 @@ for (const [path, body] of Object.entries(signupRoutes)) {
     assert.deepEqual(notices.map((m) => m.subject), ['Your HelloMaal sign-up', 'Continue to HelloMaal']);
   });
 }
+
+// Someone who isn't invited hears it before typing anything, not after.
+test('/signup shows the waitlist first, and the form only to people with an invite', async (t) => {
+  const handler = route('/signup', 'get').route.stack.at(-1).handle;
+  const gate = process.env.WAITLIST_GATE;
+  t.after(() => { if (gate === undefined) delete process.env.WAITLIST_GATE; else process.env.WAITLIST_GATE = gate; });
+  const html = async (query, session = {}) => {
+    const { view, locals } = await call(handler, { ...newSession(), ...session }, {}, query);
+    return ejs.renderFile(path.join(__dirname, '../views', `${view}.ejs`), locals);
+  };
+  const form = /id="account-form"/;
+  delete process.env.WAITLIST_GATE;
+  const closed = await html({});
+  assert.doesNotMatch(closed, form);
+  assert.doesNotMatch(closed, /auth\/google/);
+  assert.match(closed, /href="\/waitlist\?src=signup"/);
+  assert.ok(closed.includes(`href="${INVITED_SIGNUP_PATH}"`));
+  assert.match(await html({ invited: '1' }), form);
+  assert.match(await html({ blocked: 'disposable' }), form, 'an error still shows with the form');
+  assert.match(await html({}, { referralCode: 'AAAAAAAA' }), form, 'a friend’s link is an invite');
+  assert.match(await html({ invite: 'required' }), /Not on the list yet/);
+  process.env.WAITLIST_GATE = 'off';
+  assert.match(await html({}), form, 'open sign-ups go straight to the form');
+});
+
+test('invite and reminder emails open the form, not the waitlist page', () => {
+  const { inviteEmail, reminderEmail } = require('../services/waitlist-emails');
+  for (const make of [inviteEmail, reminderEmail]) {
+    const mail = make({ name: 'Fixture', unsubscribeUrl: 'https://example.invalid/u' });
+    assert.ok(mail.html.includes(INVITED_SIGNUP_PATH) && mail.text.includes(INVITED_SIGNUP_PATH));
+  }
+});
 
 test('an uninvited address is emailed at most once a day', async (t) => {
   t.mock.method(waitlist, 'signupAccess', async () => null);

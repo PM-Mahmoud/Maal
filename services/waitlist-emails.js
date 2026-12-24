@@ -6,6 +6,7 @@
 // services/email.js.
 
 const { TRIAL_DAYS, MEMBERSHIP, formatAud } = require('../lib/membership');
+const { INVITED_SIGNUP_PATH } = require('../lib/waitlist-gate');
 const { BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail } = require('./auth-emails');
 
 const ASKED = 'You’re getting this because someone entered this address on hellomaal.com.';
@@ -74,7 +75,7 @@ function inviteEmail({ name, unsubscribeUrl }) {
     'Ask HelloMaal AI a question about your numbers.',
   ];
   const note = 'You’re one of the first people in, so you may find a rough edge. Reply to this email and we’ll look into it.';
-  const url = `${baseUrl()}/signup`;
+  const url = `${baseUrl()}${INVITED_SIGNUP_PATH}`;
   return {
     subject: 'Your HelloMaal invite is here',
     html: renderEmail({ preheader: `Your ${TRIAL_DAYS}-day free trial starts when you sign up.`, icon: 'mail', heading, body, detail: row(label('A good way to start') + list('ol', steps)), button: { label: 'Create my account', url }, notes: [note], reason: ON_LIST, unsubscribeUrl }),
@@ -116,7 +117,7 @@ function reminderEmail({ name, unsubscribeUrl }) {
   return waitlistWide({
     name, unsubscribeUrl, subject: 'Your HelloMaal spot is still open', preheader: 'Sign up with this email address.',
     paragraphs: [`Your invite is still here if you’d like it. Sign up with this email address and your ${TRIAL_DAYS}-day free trial starts that day. No card needed.`],
-    button: { label: 'Create my account', url: `${baseUrl()}/signup` },
+    button: { label: 'Create my account', url: `${baseUrl()}${INVITED_SIGNUP_PATH}` },
     after: ['If now isn’t a good time, that’s fine. This is the only reminder we’ll send about your invite.'],
   });
 }

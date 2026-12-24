@@ -135,6 +135,7 @@ export type FinancialProfile = {
   total: number;
   partner: { name: string } | null;
 };
+export const getFinancialProfile = () => call<FinancialProfile>("/api/v1/financial-profile", "GET");
 export const saveFinancialSection = (section: SectionKey, body: Record<string, unknown>) =>
   call<FinancialProfile>(`/api/v1/financial-profile/${section}`, "PUT", body);
 
