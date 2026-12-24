@@ -64,3 +64,38 @@ test('answers the server checks together are sent together, and hidden ones are 
   const none = { ...draft, has_dependants: false };
   assert.deepEqual(bodyFor('dependants', none, ctx, askedFields('dependants', none, ctx, ['has_dependants'])), { has_dependants: false });
 });
+
+test('the welcome questions save to the Financial profile, so Financial health does not ask them again', async () => {
+  const { WELCOME_STEPS, askedFields, bodyFor } = await load();
+  const answers = {
+    date_of_birth: '14/03/1992', has_dependants: true, count: '2', employment_status: 'full_time', annual_income: '$95,000',
+    housing: 'mortgage', home_value: '$800,000', home_loan: '$480,000', cash_estimate: '$12,000', monthly_expenses: '$3,500', super_balance: '$60,000',
+  };
+  let row = { onboarding_data: {} };
+  const model = () => readModel(row, { effective: { ...row, age: row.onboarding_data.date_of_birth ? 34 : null } });
+  const asked = [];
+  for (const { section, ask } of Object.values(WELCOME_STEPS).flat()) {
+    const now = model();
+    for (const key of ask) assert.ok(now.missing[section].includes(key), `${section}.${key} is a question the score needs`);
+    const draft = { ...now.values[section], ...answers };
+    const fields = askedFields(section, draft, context(now), ask);
+    asked.push(...fields.map((f) => f.key));
+    const { cols, top, fp, errors } = validateSection(section, bodyFor(section, draft, context(now), fields));
+    assert.deepEqual(errors, {}, section);
+    row = { ...row, ...cols, onboarding_data: { ...row.onboarding_data, ...top, financial_profile: mergeSection(row.onboarding_data.financial_profile, section, fp, 'now') } };
+  }
+  assert.deepEqual(asked.sort(), Object.keys(answers).sort());
+  const left = Object.values(model().missing).flat();
+  for (const key of asked) assert.ok(!left.includes(key), `${key} would be asked twice`);
+});
+
+test('a welcome question left blank stays open in Financial health', async () => {
+  const { askedFields, bodyFor } = await load();
+  const now = readModel({ onboarding_data: {} }, { effective: {} });
+  const draft = { ...now.values.income_tax, employment_status: 'full_time' };
+  const { cols, top, fp } = validateSection('income_tax', bodyFor('income_tax', draft, context(now), askedFields('income_tax', draft, context(now), ['employment_status', 'annual_income'])));
+  const row = { ...cols, onboarding_data: { ...top, financial_profile: mergeSection({}, 'income_tax', fp, 'now') } };
+  const after = readModel(row, { effective: row });
+  assert.equal(after.values.income_tax.employment_status, 'full_time');
+  assert.ok(after.missing.income_tax.includes('annual_income'));
+});

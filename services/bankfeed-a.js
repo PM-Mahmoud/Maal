@@ -18,6 +18,9 @@ const API_VERSION = 'v3';
 // Server tokens last 15 minutes when the response gives no lifetime.
 const TOKEN_TTL_SECONDS = 15 * 60;
 const HISTORY_DAYS = 365;
+// The first request for an account's transactions took up to 20 s in the sandbox
+// (25 Dec 2026). Only the background import waits this long.
+const SLOW_READ_TIMEOUT_MS = 60_000;
 // New bank data is ready to import after these events.
 const SYNC_EVENTS = new Set([
   'banking.transactions.recent.sync.completed',
@@ -55,7 +58,7 @@ function requireConfig() {
   return value;
 }
 
-async function call(path, { method = 'GET', token, body, query, label } = {}) {
+async function call(path, { method = 'GET', token, body, query, label, timeoutMs } = {}) {
   const { baseUrl } = requireConfig();
   return requestJson({
     provider: PROVIDER,
@@ -68,6 +71,7 @@ async function call(path, { method = 'GET', token, body, query, label } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined,
     label: label || path.split('?')[0],
+    timeoutMs,
   });
 }
 
@@ -261,13 +265,13 @@ function nextCursor(json) {
   return String(next);
 }
 
-async function listPages(path, key, { token, query, label }) {
+async function listPages(path, key, { token, query, label, timeoutMs }) {
   const items = [];
   const seen = new Set();
   let cursor = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const json = await call(path, {
-      token, label,
+      token, label, timeoutMs,
       query: { 'page[size]': 500, ...query, ...(cursor ? { 'page[after]': cursor } : {}) },
     });
     items.push(...extractList(PROVIDER, json, [key], label));
@@ -279,12 +283,12 @@ async function listPages(path, key, { token, query, label }) {
   throw providerError(PROVIDER, `bank feed A returned too many pages on ${label}`);
 }
 
-function listAll(path, key, connection, query, label) {
+function listAll(path, key, connection, query, label, timeoutMs) {
   if (!connection?.access_token || !connection?.provider_user_id) {
     return Promise.reject(providerError(PROVIDER, 'bank feed A connection needs reauthorization'));
   }
   return listPages(path, key, {
-    token: connection.access_token, label,
+    token: connection.access_token, label, timeoutMs,
     query: { end_user_id: connection.provider_user_id, ...query },
   });
 }
@@ -320,7 +324,7 @@ function getTransactions(connection, accountId, options = {}) {
     account_id: accountId,
     from,
     to,
-  }, 'transactions');
+  }, 'transactions', SLOW_READ_TIMEOUT_MS);
 }
 
 async function getBalance(connection, accountId) {
