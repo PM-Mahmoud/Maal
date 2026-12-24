@@ -297,6 +297,15 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .iv-holdings .iv-scroll { padding: 0 clamp(16px, 2.5cqi, 20px); }
 .iv-table--holdings tbody th, .iv-table--holdings tbody td { padding-top: 13px; padding-bottom: 13px; }
+.iv [data-phone="only"] { display: none; }
+@container iv (max-width: 620px) {
+  .iv-table--holdings [data-phone="only"] { display: table-cell; }
+  .iv-table--holdings [data-phone="hide"],
+  .iv-table--holdings[data-edit] :is(th, td).iv-r:not([data-phone="only"], :last-child) { display: none; }
+  .iv-table--holdings .iv-sub { max-width: 34cqi; white-space: nowrap; }
+  .iv-table--holdings[data-edit] .iv-sub { max-width: 18cqi; }
+}
+.iv-phone-fig { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .iv-th-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
 .iv-th-btn[data-active] { color: var(--mh-ink); font-weight: 500; }
 .iv-th-btn svg { width: 14px; height: 14px; }
