@@ -377,6 +377,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
         onOpenChange={setEventsOpen}
         settings={settings}
         events={events}
+        details={projection?.eventDetails ?? {}}
         newIds={draft?.newIds ?? []}
         setup={data.setup}
         onEvents={(evs, added) => edit({ events: evs, newIds: added ? [...(draft?.newIds ?? []), added] : draft?.newIds ?? [] })}
