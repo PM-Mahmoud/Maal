@@ -33,6 +33,11 @@ export const Route = createFileRoute("/welcome")({
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ href: "/login" });
+    // Once finished, it's closed: go Home. A data reset clears this and opens it
+    // again. If the check fails, the steps open rather than block a new member.
+    const profile = await fetch("/api/v1/profile", { credentials: "include", signal: AbortSignal.timeout(5000) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (profile?.welcome_completed_at) throw redirect({ href: "/app", replace: true });
   },
   component: Welcome,
 });
