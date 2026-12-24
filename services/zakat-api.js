@@ -201,25 +201,26 @@ function reminderEmail({ name, nextZakatDate, from = today() }) {
 }
 
 // Daily sweep (runs with the daily digest cron): email reminders that are due.
-async function sendDueReminders({ send } = {}) {
-  const sendEmail = send || require('./email').sendEmail;
-  const due = await records.dueReminders(today());
+// Marked as sent only once the email has gone, so a server that dies part-way
+// loses nobody. The provider key stops a second copy when sweeps overlap.
+async function sendDueReminders({ send, shouldStop = () => false } = {}) {
+  const { sendEmail, alreadyDelivered } = require('./email');
   let sent = 0, failed = 0;
-  for (const r of due) {
-    let claimed = null;
+  for (const r of await records.dueReminders(today())) {
+    if (shouldStop()) break;
+    if (!r.email) continue;
     try {
-      if (!r.email) continue;
-      // Claim the reminder first so two sweeps (or two instances) never send it twice.
-      if (!(await records.claimReminder(r.user_id, r.id))) continue;
-      claimed = r;
       const msg = reminderEmail({ name: r.name, nextZakatDate: r.next_zakat_date });
-      await sendEmail({ to: r.email, subject: msg.subject, html: msg.html, text: msg.text,
-        idempotencyKey: `zakat-reminder-${r.id}-${today()}` });
-      claimed = null;
+      try {
+        await (send || sendEmail)({ to: r.email, subject: msg.subject, html: msg.html, text: msg.text,
+          idempotencyKey: `zakat-reminder-${r.id}-${r.next_zakat_date}` });
+      } catch (e) {
+        if (!alreadyDelivered(e)) throw e;
+      }
+      await records.markReminderSent(r.user_id, r.id);
       sent++;
     } catch (e) {
       failed++;
-      if (claimed) await records.releaseReminder(claimed.user_id, claimed.id).catch(() => {});
       console.error('[zakat] reminder failed:', safeError(e));
     }
   }

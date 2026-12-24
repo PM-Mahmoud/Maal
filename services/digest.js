@@ -14,7 +14,7 @@ const { computeMaalScore } = require('../lib/maal-score');
 const { snapshotValuesFromProfile, getSnapshots } = require('../db/snapshots');
 const { buildDigestModel } = require('../lib/digest');
 const { getCashFlowTransactions } = require('../db/transactions');
-const { sendPortfolioDigest } = require('./email');
+const { sendPortfolioDigest, alreadyDelivered } = require('./email');
 const membership = require('../lib/membership');
 const usage = require('../db/usage');
 const { sydneyDate } = require('../lib/market-brief');
@@ -37,10 +37,6 @@ async function digestModelFor(userId) {
   return buildDigestModel({ snap, maal, snapshots, profile, transactions });
 }
 
-// The provider has already accepted this key: the email went out, but the answer
-// never reached us, and the figures have changed since.
-const alreadyDelivered = (e) => e.status === 409 && e.providerError === 'invalid_idempotent_request';
-
 async function runDailyDigest({
   listUsers = usersWithDigestOptIn, modelFor = digestModelFor, send = sendPortfolioDigest,
   db = usage, today = sydneyDate(), shouldStop = () => false,
@@ -52,9 +48,9 @@ async function runDailyDigest({
     if (shouldStop()) break;
     let claimed = false;
     try {
-      const model = await modelFor(u.id);
       claimed = await db.claimDigest(u.id, today);
       if (!claimed) { result.alreadySent++; continue; }
+      const model = await modelFor(u.id);
       // The key covers a send that reached the provider without us knowing: a
       // timeout, or a server that died before it could mark the member as sent.
       await send(u, model, { idempotencyKey: `daily-digest-${u.id}-${today}` });

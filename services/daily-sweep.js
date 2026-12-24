@@ -30,46 +30,49 @@ const TOO_OLD_MS = 12 * 60 * 60 * 1000;
 const STEPS = [
   ['snapshots', () => require('./daily-snapshots').captureDailySnapshots()],
   ['digest', (options) => require('./digest').runDailyDigest(options)],
-  ['zakat', () => require('./zakat-api').sendDueReminders()],
+  ['zakat', (options) => require('./zakat-api').sendDueReminders(options)],
   ['renewals', () => require('./renewal-reminders').sendDueRenewalReminders()],
-  ['will-reviews', () => require('./estate-reminders').sendDueReviews()],
+  ['will-reviews', (options) => require('./estate-reminders').sendDueReviews(options)],
 ];
 
 /**
  * Run every step once. A failed step never stops the next, but the job is tried
- * again if one threw or a summary email failed. Every email a step sends carries
- * a provider key or a claim of its own, so repeating a step repeats no email.
+ * again if one threw or couldn't reach somebody. Every email carries a provider
+ * key, so repeating a step repeats no email. On the last try, a few members who
+ * still fail end the day; summaries that reached nobody make the job dead.
  */
 async function runSteps(job, { steps = STEPS, shouldStop = () => false } = {}) {
+  const lastTry = job.attempts >= job.max_attempts;
+  const report = (error, step) => monitoring.captureException(error, { tags: { sweep_step: step } });
   if (Date.now() - new Date(job.created_at).getTime() > TOO_OLD_MS) {
-    console.error('[daily-sweep] gave up on a sweep more than 12 hours old');
-    monitoring.captureException(new Error('Daily sweep abandoned: more than 12 hours old'));
-    return { abandoned: true };
+    const error = new Error('Daily sweep is more than 12 hours old, not run');
+    if (lastTry) report(error, 'job');
+    throw error;
   }
   const results = {};
   let retry = false;
   for (const [name, step] of steps) {
     if (shouldStop()) break;
     try {
-      results[name] = await step({ today: job.payload.day, shouldStop });
-      const { sent, alreadySent, failed } = results[name] || {};
-      if (name === 'digest' && failed) {
-        // Out of tries: a few bad addresses end the day, nobody reached is a failure.
-        if (job.attempts < job.max_attempts || !(sent + alreadySent)) retry = true;
-        if (job.attempts >= job.max_attempts) monitoring.captureException(new Error(`Daily summary not sent to ${failed} member(s)`), { tags: { sweep_step: name } });
-      }
+      const result = (results[name] = await step({ today: job.payload.day, shouldStop })) || {};
+      if (!result.failed) continue;
+      if (lastTry) report(new Error(`Daily sweep: ${name} still failing for ${result.failed} member(s)`), name);
+      const reachedNobody = name === 'digest' && !(result.sent + result.alreadySent);
+      if (!lastTry || reachedNobody) retry = true;
     } catch (e) {
       retry = true;
       results[name] = { error: true };
       console.error(`[daily-sweep] ${name} failed:`, safeError(e));
-      monitoring.captureException(e, { tags: { sweep_step: name } });
+      report(e, name);
     }
   }
   if (shouldStop()) {
     console.log('[daily-sweep] interrupted:', JSON.stringify(results));
-    throw new Error('Daily sweep interrupted');
+    const error = new Error('Daily sweep interrupted');
+    if (lastTry) report(error, 'job');
+    throw error;
   }
-  console.log(`[daily-sweep] ${retry ? 'will try again' : 'finished'}:`, JSON.stringify(results));
+  console.log(`[daily-sweep] ${!retry ? 'finished' : lastTry ? 'gave up' : 'will try again'}:`, JSON.stringify(results));
   if (retry) throw new Error('Daily sweep step failed');
   return results;
 }

@@ -383,11 +383,12 @@ and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
 `{"started":false}` means one was already running or waiting to try again. Look for
 `[daily-sweep] finished` in the web service's log for the counts. It is safe to
 call again the same day: a member gets the daily summary once per Sydney day.
-A sweep that a deploy or crash cuts short carries on by itself 2 to 10 minutes
-after the next server starts, and one with failures tries again. After eight
-tries (about an hour) a few addresses that still fail are reported to Sentry and
-the day ends. If nobody could be reached, the job (`daily_sweep` in
-`background_jobs`) is marked `dead`, which the admin dashboard counts.
+A sweep that a deploy or crash cuts short carries on by itself, usually 2 to 10
+minutes after the next server starts, and one with failures tries again. After
+eight tries (about an hour) any members who still fail are reported to Sentry
+and the day ends. The job (`daily_sweep` in `background_jobs`) is marked `dead`,
+which the admin dashboard counts, if no summary could be sent, a step kept
+crashing, or no server was up to run it within 12 hours.
 
 Send the secret as a header: `Authorization: Bearer <secret>`. The old `?token=`
 query form is refused. `CRON_ALLOW_QUERY_TOKEN=true` re-enables it temporarily

@@ -30,15 +30,28 @@ test('a due review is emailed once, then moves to next year', async () => {
   assert.deepEqual(db.moves, [[42, '2027-12-23', '2028-12-23']]);
 });
 
-test('another sweep that got there first means no email', async () => {
-  const db = { dueReviews: async () => [{ ...due }], moveReview: async () => false };
-  assert.deepEqual(await sendDueReviews({ db, today: '2027-12-23', send: async () => assert.fail('sent twice') }), { sent: 0, failed: 0 });
+test('a server that dies mid-send leaves the review due, and the repeat has the same key', async () => {
+  const db = fakeDb([{ ...due }]);
+  const keys = [];
+  sendDueReviews({ db, today: '2027-12-23', send: (m) => { keys.push(m.idempotencyKey); return new Promise(() => {}); } });
+  while (!keys.length) await new Promise(setImmediate);
+  assert.deepEqual(db.moves, []);
+  assert.deepEqual(await sendDueReviews({ db, today: '2027-12-23', send: async (m) => { keys.push(m.idempotencyKey); } }), { sent: 1, failed: 0 });
+  assert.equal(keys[0], keys[1]);
 });
 
-test('a failed email is tried again next time', async (t) => {
+test('a repeat the provider refuses as already sent moves the date on', async () => {
+  const db = fakeDb([{ ...due }]);
+  const send = async () => { throw Object.assign(new Error('used'), { status: 409, providerError: 'invalid_idempotent_request' }); };
+  assert.deepEqual(await sendDueReviews({ db, today: '2027-12-23', send }), { sent: 1, failed: 0 });
+  assert.equal(db.moves.length, 1);
+});
+
+test('a failed email is tried again next time, and a stopping server starts none', async (t) => {
   t.mock.method(console, 'error', () => {});
   const db = fakeDb([{ ...due }]);
   assert.deepEqual(await sendDueReviews({ db, today: '2027-12-23', send: async () => { throw new Error('down'); } }), { sent: 0, failed: 1 });
+  assert.deepEqual(await sendDueReviews({ db, today: '2027-12-23', send: async () => {}, shouldStop: () => true }), { sent: 0, failed: 0 });
   assert.deepEqual(await sendDueReviews({ db, today: '2027-12-23', send: async () => {} }), { sent: 1, failed: 0 });
 });
 

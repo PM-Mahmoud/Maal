@@ -157,6 +157,15 @@ test('an address that always fails is tried a fixed number of times, then the da
   await s.stop();
 });
 
+test('members another step could not reach are tried again too', async () => {
+  const jobs = jobTable();
+  let tries = 0;
+  const s = createDailySweep({ jobs, steps: [['renewals', async () => ({ sent: 0, failed: ++tries < 3 ? 1 : 0 })]] });
+  await quietly(async () => { await s.request('2026-12-24'); await s.drain(); });
+  assert.deepEqual([jobs.rows[0].status, tries], ['succeeded', 3]);
+  await s.stop();
+});
+
 test('when nobody can be reached, the job ends dead rather than succeeded', async () => {
   const jobs = jobTable();
   const s = createDailySweep({ jobs, steps: [['digest', async () => ({ sent: 0, alreadySent: 0, failed: 3 })]] });
@@ -203,7 +212,7 @@ test('a sweep more than 12 hours old is dropped, not emailed late', async () => 
   jobs.rows[0].created_at = new Date(Date.now() - 13 * 3600 * 1000);
   const s = createDailySweep({ jobs, steps: [['one', async () => assert.fail('must not run')]] });
   await quietly(() => s.drain());
-  assert.deepEqual(jobs.rows[0].result, { abandoned: true });
+  assert.equal(jobs.rows[0].status, 'dead'); // so the admin dashboard counts it
   await s.stop();
 });
 

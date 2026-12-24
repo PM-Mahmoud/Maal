@@ -1,10 +1,9 @@
 // services/zakat-reminder-scheduler.js — sends zakat date reminders from inside
 // the web server, so they don't depend on an external cron being set up.
-// Runs a few minutes after start-up, then every 6 hours. Each reminder is
-// claimed atomically in the database before it is sent (db/zakat.js
-// claimReminder), so restarts, overlapping sweeps or more than one instance
-// never send the same reminder twice. The /internal/digest/run sweep still
-// sends them too; whichever runs first wins.
+// Runs a few minutes after start-up, then every 6 hours. Each send
+// carries a provider key for that reminder, so restarts, overlapping sweeps or
+// more than one instance never send the same reminder twice. The
+// /internal/digest/run sweep sends them too; whichever runs first wins.
 const { safeError } = require('../lib/safe-log');
 
 const FIRST_RUN_MS = 3 * 60 * 1000;
