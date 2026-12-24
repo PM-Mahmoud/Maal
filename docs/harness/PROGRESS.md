@@ -36,8 +36,13 @@ this file is the short view agents read before they start.
 - Website faults found while matching the iPhone app: Vault file names, signed-will dates, goals and split purchases, forecast dependants, chart dates, unit prices, super names, currencies, watch limit. PR awaiting Mahmoud
 - Home and Accounts faults from the 23 Dec test: one reader for typed amounts (`shared/typed-money.mjs`), one place that builds hand-added accounts (`shared/manual-account.mjs`), weekly recap and phone fixes. PR awaiting Mahmoud
 - HEL-363: 13 faults from the 23 Dec Settings and notifications test fixed (log-in code limit, security emails, email opt-outs, inbox, reset, unsaved changes, daily summary email). PR awaiting Mahmoud
+- Forecast and Goals: 26 faults from the 23 Dec end-to-end test (amount fields, debt paydown, home sales, unsaved changes, shared and removed accounts). PR awaiting Mahmoud
+- Spending test round: 28 faults in transactions, import, rules, budget, recurring, reports and the Home spending cards. PR awaiting Mahmoud
+- 10 faults from the 23 December sign up and membership test: one membership per member, cancellations made on Stripe's page, monthly/yearly switch, two-step log-in with Google, unfinished sign-ups, members without a password. PR awaiting Mahmoud
+- HEL-367: faults from the 23 Dec Investments, Market watch and Equity test fixed (menu freeze, grant dates, typed prices, Accounts and Holdings agree, crypto pages, growth without added holdings, company rename and delete). PR awaiting Mahmoud
 - HEL-365: Zakat asks for the member's share of each joint account and leaves out a partner's. PR awaiting Mahmoud
 - Financial health and score faults from the 23 Dec test: one net worth on every page, removed partner's income, super cap and HECS-HELP steps, free score answers and smaller ones. PR awaiting Mahmoud
+- HEL-370: faults from the 23 Dec HelloMaal AI test fixed (Stop, lost questions, figures given to the AI, net worth chart, monthly limit, phone question box, tables and links). PR awaiting Mahmoud
 
 ## Blocked
 

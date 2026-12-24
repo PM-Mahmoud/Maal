@@ -21,7 +21,7 @@ export function MonthlyPlanDialog({ open, goals, savings, budgetSet, focusId, on
   useEffect(() => {
     if (!open) return;
     setError(null); setBusy(false);
-    setDraft(Object.fromEntries(active.map((g) => [g.id, g.monthly_amount != null ? String(Math.round(g.monthly_amount)) : ""])));
+    setDraft(Object.fromEntries(active.map((g) => [g.id, g.monthly_amount != null ? String(g.monthly_amount) : ""])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -35,8 +35,7 @@ export function MonthlyPlanDialog({ open, goals, savings, budgetSet, focusId, on
       for (const g of active) {
         const raw = draft[g.id] ?? "";
         const next = raw === "" ? null : Number(raw);
-        const prev = g.monthly_amount != null ? Math.round(g.monthly_amount) : null;
-        if (next !== prev) await updateGoal(g.id, { monthly_amount: next });
+        if (next !== g.monthly_amount) await updateGoal(g.id, { monthly_amount: next });
       }
       onSaved();
     } catch (e) {

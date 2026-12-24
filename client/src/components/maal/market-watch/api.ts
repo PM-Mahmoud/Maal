@@ -87,7 +87,10 @@ export const mwKeys = {
 
 // ── Display helpers (no arithmetic beyond formatting) ─────────────────────
 const audFmt = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const audSmall = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const audSmall = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+/** A coin's page and watchlist entry, 'CRYPTO:BTC' (lib/market-watch.js coinSymbol). */
+export const isCoin = (symbol: string) => symbol.startsWith("CRYPTO:");
 
 /** What goes in front of an amount: "$" for AUD, "US$" for USD, "NZ$", "£", or the code ("CHF ") when there is no symbol. */
 export function currencyPrefix(currency: string) {
@@ -101,7 +104,7 @@ export function currencyPrefix(currency: string) {
 /** Price in its listing currency: "US$177.19" for USD, "$54.12" for AUD, "£12.30" for GBP. */
 export function price(n: number | null | undefined, currency = "USD") {
   if (n == null || !Number.isFinite(n)) return "—";
-  if (currency === "AUD") return audFmt.format(n);
+  if (currency === "AUD") return audPrice(n);
   return `${n < 0 ? "-" : ""}${currencyPrefix(currency)}${Math.abs(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 export function audPrice(n: number | null | undefined) {

@@ -186,5 +186,22 @@ test('defaultSourceForCategory maps categories to aggregate sources', () => {
   assert.strictEqual(defaultSourceForCategory('net_worth'), 'net_worth');
 });
 
+test('a removed debt account is flagged and never reads as paid off', () => {
+  const { isSourceMissing } = require('../lib/goal-progress');
+  const goal = { source_type: 'account', source_ref: 'debt:9', target_amount: 12400, baseline_amount: 12400 };
+  const gone = { accounts: { 'cash:1': 500 } };
+  assert.strictEqual(isSourceMissing(goal, gone), true);
+  const r = deriveGoalProgress(goal, gone);
+  assert.strictEqual(r.current_amount, 0);
+  assert.strictEqual(r.reached, false);
+  // Paid down to $0 but still there: reached.
+  const paid = { accounts: { 'debt:9': 0 } };
+  assert.strictEqual(isSourceMissing(goal, paid), false);
+  assert.strictEqual(deriveGoalProgress(goal, paid).reached, true);
+  // Balances that couldn't load say nothing about the account.
+  assert.strictEqual(isSourceMissing(goal, { accounts: null }), false);
+  assert.strictEqual(deriveGoalProgress(goal, { accounts: null }).reached, false);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

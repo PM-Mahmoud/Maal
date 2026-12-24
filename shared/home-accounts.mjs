@@ -19,6 +19,8 @@
 
 import { typedHecs } from "./debt-kind.mjs";
 import { superName } from "./super-name.mjs";
+import { countsAsSpend, txnDay } from "./spending-overview.mjs";
+import { effectiveTransactions } from "./transaction-splits.mjs";
 
 const CATEGORIES = ["cash", "investments", "super", "other", "debts"];
 
@@ -209,29 +211,30 @@ export function changeTone(change, { favourable = "up" } = {}) {
 
 /**
  * Spending for one calendar month from signed transactions (negative = money
- * out). Transfers and income are excluded; refunds are not netted off.
+ * out), by the same rules as the Spending pages: hidden transactions and hidden
+ * split parts are left out, and so is any category in `excluded` (the member's
+ * "counts as spending" switches; Income, Credit Card Payments and Transfers
+ * when not given). Refunds are not netted off.
  * Returns the total spent and an array of per-day totals (index 0 = day 1).
  * Days after `today` (in the current month) are null so the calendar can show
  * them as not-yet-happened.
  */
-export function monthSpending(transactions, year, month /* 0-11 */, today = new Date()) {
+export function monthSpending(transactions, year, month /* 0-11 */, today = new Date(), excluded) {
   const days = new Date(year, month + 1, 0).getDate();
   const byDay = Array.from({ length: days }, () => 0);
   let total = 0;
-  for (const t of transactions || []) {
-    const raw = t.post_date || t.date || t.transaction_date;
-    if (!raw) continue;
-    const ds = String(raw).slice(0, 10);
-    const [y, m, d] = ds.split("-").map(Number);
-    if (y !== year || m !== month + 1 || !d) continue;
-    const amt = num(t.amount);
-    if (amt >= 0) continue;
-    const cat = `${t.category_group || ""} ${t.category || ""} ${t.group || ""} ${t.relationship_type || ""}`.toLowerCase();
-    if (cat.includes("transfer")) continue;
-    byDay[d - 1] += -amt;
-    total += -amt;
-  }
   const isCurrent = today.getFullYear() === year && today.getMonth() === month;
+  for (const t of effectiveTransactions(transactions)) {
+    const day = txnDay(t);
+    if (!day) continue;
+    const [y, m, d] = day.split("-").map(Number);
+    if (y !== year || m !== month + 1) continue;
+    if (isCurrent && d > today.getDate()) continue;
+    if (!countsAsSpend(t, excluded)) continue;
+    const amt = -num(t.amount);
+    byDay[d - 1] += amt;
+    total += amt;
+  }
   const result = byDay.map((v, i) => (isCurrent && i + 1 > today.getDate() ? null : Math.round(v * 100) / 100));
   return { total: Math.round(total * 100) / 100, byDay: result };
 }
@@ -254,14 +257,14 @@ export function spendingHeat(amount) {
  * this time in November"). Last month is cut at today's day of the month, or
  * at its own last day when it is shorter.
  */
-export function monthToDateComparison(transactions, today = new Date()) {
+export function monthToDateComparison(transactions, today = new Date(), excluded) {
   const year = today.getFullYear();
   const month = today.getMonth();
-  const current = monthSpending(transactions, year, month, today).total;
+  const current = monthSpending(transactions, year, month, today, excluded).total;
   const prevYear = month === 0 ? year - 1 : year;
   const prevMonth = month === 0 ? 11 : month - 1;
   // A "today" after last month ends, so every one of its days counts.
-  const prev = monthSpending(transactions, prevYear, prevMonth, new Date(year, month, 1));
+  const prev = monthSpending(transactions, prevYear, prevMonth, new Date(year, month, 1), excluded);
   const upTo = Math.min(today.getDate(), prev.byDay.length);
   let previous = 0;
   for (let i = 0; i < upTo; i++) previous += prev.byDay[i] || 0;

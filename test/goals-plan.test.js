@@ -112,5 +112,53 @@ const assert = require('assert');
     assert.strictEqual(fresh[0].text, 'Six months of expenses is $25,200');
   });
 
+  t('a removed account is "missing", not reached or on track', () => {
+    const g = { ...hecs, current_amount: 0, source_missing: true };
+    assert.strictEqual(m.goalStatus(g, today).key, 'missing');
+    assert.strictEqual(m.goalStatus({ ...g, reached: true }, today).key, 'reached');
+    const sum = m.goalsSummary([g], today);
+    assert.strictEqual(sum.onTrack + sum.behind, 0);
+  });
+
+  t('a target date that has passed is behind, but the day itself is not', () => {
+    const due = (target_date) => m.goalStatus({ ...trip, monthly_amount: null, target_date }, new Date(2026, 11, 14)).key;
+    assert.strictEqual(due('2026-12-13'), 'behind');
+    assert.strictEqual(m.isPastDue({ target_date: '2026-12-13' }, new Date(2026, 11, 14, 9)), true);
+    assert.strictEqual(m.isPastDue({ target_date: '2026-12-14' }, new Date(2026, 11, 14, 23)), false);
+    const sup = { source_type: 'super', target_amount: 595000, current_amount: 79228, baseline_amount: 70000, target_date: '2026-01-01', created_at: '2025-02-01' };
+    assert.strictEqual(m.goalStatus(sup, today).key, 'behind');
+  });
+
+  t('saved so far counts each balance once', () => {
+    const on = (id, source_ref, current_amount) => ({ id, name: `Goal ${id}`, source_type: 'account', source_ref, target_amount: 90000, current_amount });
+    const saved = (goals) => m.goalsSummary(goals, today).saved;
+    assert.strictEqual(saved([on(1, 'cash:1', 5000), on(2, 'cash:1', 5000), on(3, 'cash:2', 700.5)]), 5700.5);
+    // Total cash already holds both accounts; an amount entered by hand is separate.
+    const cash = { id: 4, source_type: 'cash', target_amount: 90000, current_amount: 6000 };
+    assert.strictEqual(saved([on(1, 'cash:1', 5000), cash, { ...cash, id: 5 }, { ...trip, current_amount: 2400 }]), 8400);
+  });
+
+  t('a new goal starts on an account no active goal follows', () => {
+    const accounts = [{ key: 'cash:1' }, { key: 'cash:2' }];
+    const g = { id: 1, source_type: 'account', source_ref: 'cash:1' };
+    assert.strictEqual(m.defaultAccount(accounts, [g]).key, 'cash:2');
+    assert.strictEqual(m.defaultAccount(accounts, [{ ...g, archived: true }]).key, 'cash:1');
+    assert.strictEqual(m.defaultAccount(accounts, [g, { ...g, id: 2, source_ref: 'cash:2' }]).key, 'cash:1');
+    assert.strictEqual(m.defaultAccount([], [g]), null);
+    assert.strictEqual(m.goalsOnAccount([g], 'cash:1', '1').length, 0);
+  });
+
+  t('average expenses use full months only', () => {
+    const rows = [{ key: '2026-08', expenses: 0 }, { key: '2026-09', expenses: 900 }, { key: '2026-10', expenses: 4000 }, { key: '2026-11', expenses: 4200 }, { key: '2026-12', expenses: 1500 }];
+    assert.strictEqual(m.averageFullMonths(rows, '2026-09-21', '2026-12-10', '2026-12'), 4100);
+    assert.strictEqual(m.averageFullMonths(rows, '2026-09-03', '2026-12-10', '2026-12'), 3033);
+    assert.strictEqual(m.averageFullMonths(rows.slice(4), '2026-12-05', '2026-12-10', '2026-12'), 1500); // nothing full yet
+    assert.strictEqual(m.averageFullMonths(rows, null, null), 0);
+    // Imports that stopped: the empty months since then don't pull it down.
+    const old = [900, 5000, 5000, 5000, 1000, 0, 0].map((expenses, i) => ({ key: `2026-0${i + 1}`, expenses }));
+    assert.strictEqual(m.averageFullMonths(old, '2026-01-20', '2026-05-09', '2026-12'), 5000);
+    assert.strictEqual(m.averageFullMonths(old, '2026-01-20', '2026-04-30', '2026-12'), 5000);
+  });
+
   console.log(`goals-plan: ${passed} passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

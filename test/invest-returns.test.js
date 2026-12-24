@@ -41,6 +41,23 @@ assert.deepEqual(r.rebaseSeries([
 ]);
 assert.deepEqual(r.rebaseSeries([]), []);
 
+// Growth: adding or removing a holding is not a gain or a loss
+const days = [{ date: '2026-11-01', value: 1000 }, { date: '2026-11-02', value: 1100 }, { date: '2026-11-03', value: 3600 }, { date: '2026-11-04', value: 3240 }];
+assert.deepEqual(r.portfolioGrowth(days, {
+  '2026-11-01': { a: 1000 }, '2026-11-02': { a: 1100 },
+  '2026-11-03': { a: 1100, b: 2500 }, // $2,500 added
+  '2026-11-04': { a: 990, b: 2250 },  // both down 10 %
+}), {
+  amount: -260, pct: -1, holdings_changed: true, // 1.1 x 0.9 = 0.99
+  points: [{ date: '2026-11-01', pct: 0 }, { date: '2026-11-02', pct: 10 }, { date: '2026-11-03', pct: 10 }, { date: '2026-11-04', pct: -1 }],
+});
+assert.deepEqual(r.portfolioGrowth([{ date: '2026-11-01', value: 3000 }, { date: '2026-11-02', value: 1000 }],
+  { '2026-11-01': { a: 1000, b: 2000 }, '2026-11-02': { a: 1000 } }).amount, 0); // sold b
+// No per-holding record: the change in the total, as before
+assert.deepEqual(r.portfolioGrowth(days.slice(0, 2)), { amount: 100, pct: 10, holdings_changed: false, points: [{ date: '2026-11-01', pct: 0 }, { date: '2026-11-02', pct: 10 }] });
+assert.deepEqual(r.portfolioGrowth([{ date: '2026-11-01', value: 0 }, { date: '2026-11-02', value: 500 }]), { amount: 0, pct: null, holdings_changed: false, points: [{ date: '2026-11-02', pct: 0 }] });
+assert.deepEqual(r.portfolioGrowth([]), { amount: 0, pct: null, holdings_changed: false, points: [] });
+
 // Holding returns
 assert.deepEqual(r.holdingReturn(1160, 1000), { amount: 160, pct: 16 });
 assert.deepEqual(r.holdingReturn(900, 1000), { amount: -100, pct: -10 });
@@ -97,6 +114,9 @@ assert.equal(r.asxMarketStatus(new Date('2026-11-30T05:00:00Z')).open, false); /
 assert.equal(r.asxMarketStatus(new Date('2026-11-29T00:30:00Z')).open, false); // Sun
 assert.equal(r.asxMarketStatus(new Date('2026-06-01T00:30:00Z')).open, true);  // Mon 10:30 AEST (UTC+10)
 assert.equal(r.asxMarketStatus(new Date('2026-06-01T23:30:00Z')).label, 'ASX closed'); // Tue 09:30 AEST
+
+// Public holidays: Christmas Day 2026 is a Friday
+assert.deepEqual(r.asxMarketStatus(new Date('2026-12-25T01:00:00Z')), { exchange: 'ASX', open: false, label: 'ASX closed' });
 
 // Live value estimate: only when the quote currency matches the holding
 assert.deepEqual(r.liveValue({ units: 10, value: 1000, currency: 'AUD' }, { price: 105.5, currency: 'AUD' }), { value: 1055, live: true });

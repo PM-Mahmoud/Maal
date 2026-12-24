@@ -59,15 +59,18 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
 
 // ─── Compare scenarios ───────────────────────────────────────────────────────
 
-export type CompareResult = { netWorth: number; success: number | null };
+/** `age` = the scenario's own planning age, where its net worth is taken. */
+export type CompareResult = { netWorth: number; success: number | null; age: number };
 
 export function CompareCard({ scenarios, activeId, results, futureAge, onSelect, onCreate }: {
   scenarios: Scenario[]; activeId: string; results: Record<string, CompareResult | undefined>; futureAge: number;
   onSelect: (id: string) => void; onCreate: () => void;
 }) {
   const many = scenarios.length > 1;
+  // Scenarios can run to different ages, so then each figure says its own.
+  const sameAge = scenarios.every((s) => !results[s.id] || results[s.id]!.age === futureAge);
   const ask = () => {
-    const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${futureAge}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
+    const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${r.age}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
     openAdvisorPopup({ question: `Compare my forecast scenarios. ${lines.join("; ")}.` });
   };
   return (
@@ -89,14 +92,14 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
           </div>
         ) : (
           <table className="fc-ctable">
-            <thead><tr><th scope="col">Title</th><th scope="col">Net worth at {futureAge}</th><th scope="col">Success</th></tr></thead>
+            <thead><tr><th scope="col">Title</th><th scope="col">{sameAge ? `Net worth at ${futureAge}` : "Net worth at planning age"}</th><th scope="col">Success</th></tr></thead>
             <tbody>
               {scenarios.map((s) => {
                 const r = results[s.id];
                 return (
                   <tr key={s.id} data-active={s.id === activeId || undefined}>
                     <th scope="row"><button type="button" className="fc-link" onClick={() => onSelect(s.id)} aria-current={s.id === activeId || undefined}>{s.name}</button></th>
-                    <td className="fc-num mh-amount">{r ? aud(r.netWorth) : "…"}</td>
+                    <td className="fc-num mh-amount">{r ? aud(r.netWorth) : "…"}{r && !sameAge && <small className="fc-cage">at {r.age}</small>}</td>
                     <td className="fc-num">{r?.success != null ? `${r.success}%` : "…"}</td>
                   </tr>
                 );
@@ -239,7 +242,7 @@ export function IllustrativeDisclaimer() {
   return (
     <div className="fc-disclaimer">
       <p>The HelloMaal forecast is hypothetical and based on your accounts and the details you enter. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
-      <p>Projections assume long-run returns, inflation within the Reserve Bank's target band and current tax, super, stamp duty and Age Pension rules, all of which change over time. Market scenarios don't reflect every possible outcome, and past returns don't guarantee future returns. Stamp duty, capital gains tax and employee share tax are estimates. Lenders mortgage insurance and fees are not included.</p>
+      <p>Projections assume long-run returns, inflation within the Reserve Bank's target band and current tax, super, stamp duty and Age Pension rules, all of which change over time. Market scenarios don't reflect every possible outcome, and past returns don't guarantee future returns. Stamp duty, capital gains tax and employee share tax are estimates. Returns on investments outside super are treated as after tax, so your actual result could be lower. Lenders mortgage insurance and fees are not included.</p>
       <p>Check the rules that apply to you with the ATO, Services Australia or your state revenue office before acting.</p>
     </div>
   );

@@ -18,6 +18,8 @@ type Common = {
   to: string;
   interval: Interval;
   excluded: string[] | undefined;
+  /** Periods to average over: those since the member's first transaction. */
+  averageOver: number;
   labels: string[];
   rangeText: string;
   onOpen: (tab: ReportTab) => void;
@@ -70,14 +72,14 @@ function CashSummary({ txns, from, to, interval, excluded, labels, rangeText, on
   );
 }
 
-function KindSummary({ kind, txns, from, to, interval, excluded, labels, rangeText, onOpen }: Common & { kind: "expense" | "income" }) {
+function KindSummary({ kind, txns, from, to, interval, excluded, averageOver, labels, rangeText, onOpen }: Common & { kind: "expense" | "income" }) {
   const privacy = usePrivacy();
   const custom = useCustomColours();
   const tab: ReportTab = kind === "income" ? "income" : "expenses";
   const stacked = useMemo(() => stackedByPeriod(txns, kind, from, to, interval, "category", excluded, 5), [txns, kind, from, to, interval, excluded]);
   const share = useMemo(() => breakdown(txns, kind, kind === "income" ? "merchant" : "category", excluded, 4), [txns, kind, excluded]);
   const colour = (l: string) => (l === "Everything else" ? dataColour("neutral") : kind === "income" ? incomeColour(l, custom) : catColour(l, custom));
-  const t = totalsOf(stacked.rows.map((r) => r.total));
+  const t = totalsOf(stacked.rows.map((r) => r.total), averageOver);
   const noun = kind === "income" ? "income" : "expenses";
   if (t.total === 0) {
     return (

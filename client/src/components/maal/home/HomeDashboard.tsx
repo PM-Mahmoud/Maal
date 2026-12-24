@@ -51,7 +51,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
                   error={data.errors.accounts}
                   onRefresh={() => void data.reload()}
                 />
-                <SpendingCard order={4} transactions={data.transactions} loading={data.loading} error={data.errors.transactions} />
+                <SpendingCard order={4} transactions={data.transactions} excluded={data.excluded} loading={data.loading} error={data.errors.transactions} />
                 <InvestmentsCard order={8} total={totals.investments} snapshots={data.snapshots} rows={data.investmentRows} loading={data.loading} />
                 <MarketWatchCard order={9} />
                 <HomeInsights order={12} estimates={data.estimates} loading={data.loading} error={data.errors.estimates} />
