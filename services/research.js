@@ -282,7 +282,12 @@ async function runDeepResearch({ jobId, userId, profile, maal, question }) {
     // VERIFY (blocking critique + one revision; ships regardless).
     await researchDb.setJobPhase(jobId, userId, 'verify');
     try {
-      const v = await gateway.verifyAndRevise({ messages, draft: report, opts: { role: 'reasoner', maxTokens: 1800 } });
+      // The evidence goes with the grounding, so the checker takes only the question as the member's words (HEL-375).
+      const verificationMessages = [
+        { role: 'system', content: messages[0].content + dataBlock },
+        { role: 'user', content: question },
+      ];
+      const v = await gateway.verifyAndRevise({ messages: verificationMessages, draft: report, opts: { role: 'reasoner', maxTokens: 1800 } });
       if (v && v.text) report = v.text;
     } catch (e) { console.error('deep research: verify failed (shipping draft):', safeError(e)); }
 

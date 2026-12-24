@@ -301,6 +301,37 @@ async function main() {
     gateway._setFetchForTests(null);
   });
 
+  await test('the checker sees what the member said, and it beats the saved profile (HEL-375)', async () => {
+    let seen = null;
+    gateway._setFetchForTests(async (url, init) => { seen = JSON.parse(init.body); return anthropicReply('{"pass": true}'); });
+    await gateway.verifyAndRevise({
+      messages: [
+        { role: 'system', content: 'FY2026-27 constants. Age: 34. Has a partner.' },
+        { role: 'user', content: 'I am 74 and on the pension.' },
+        { role: 'assistant', content: 'Thanks. What would you like to know?' },
+        { role: 'user', content: 'Does a prepaid funeral count as an asset?' },
+      ],
+      draft: 'At 74, on the pension, a prepaid funeral is usually exempt.',
+      opts: {},
+    });
+    const content = seen.messages[0].content;
+    assert.ok(content.includes('<said_earlier>\nI am 74 and on the pension.\n</said_earlier>'));
+    assert.ok(content.includes('<question>\nDoes a prepaid funeral count as an asset?'));
+    assert.match(seen.system, /beats the saved user data/);
+    assert.match(seen.system, /Never flag an answer for following it/);
+    assert.match(seen.system, /the latest one counts/);
+    assert.match(seen.system, /asks what a recorded figure of theirs is.*the saved data is the answer, not their guess/);
+    assert.match(seen.system, /Australian figures still come only from the constants/);
+
+    // A caller with its own source data and instructions (the market brief).
+    await gateway.verifyAndRevise({
+      messages: [{ role: 'user', content: 'first' }, { role: 'user', content: 'second' }],
+      draft: 'x', opts: {}, verification: { grounding: 'sources', instructions: 'check' },
+    });
+    assert.ok(!seen.messages[0].content.includes('<said_earlier>'));
+    gateway._setFetchForTests(null);
+  });
+
   await test('no verifier key: pass is skipped, draft ships untouched', async () => {
     const saved = process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;
