@@ -24,6 +24,10 @@ Go to **Settings › Membership**, choose monthly or yearly, and pay by card. Pa
 
 Your membership renews automatically at the same price at the end of each month or year, until you cancel. You can see your next renewal date in **Settings › Membership**.
 
+## Switch between monthly and yearly
+
+In **Settings › Membership**, choose **Switch to yearly billing** or **Switch to monthly billing**. The change starts on your next renewal date, so you’re not charged on the day you switch, and you can change your mind until then.
+
 ## Update your card or get invoices
 
 In **Settings › Membership**, choose **Manage billing**. This opens our payment provider’s secure billing page in a new tab, where you can:
