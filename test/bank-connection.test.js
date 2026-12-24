@@ -81,10 +81,10 @@ test('a bank that stops while another is live is remembered as ended', () => {
   assert.deepStrictEqual(trackBanks(second, [bank('NAB')], new Date('2027-06-01T00:00:00Z')).ended, []);
 });
 
-test('renewing a bank keeps the later end date, and the earliest bank sets the reminder', () => {
+test('two permissions for one bank show the earlier end date, the one Renew extends', () => {
   const { banks } = trackBanks({}, [bank('NAB', '2027-01-02T00:00:00Z'), bank('NAB', '2028-01-02T00:00:00Z'), bank('ANZ', '2027-06-01T00:00:00Z'), bank('ING', 'not a date')], NOW);
-  assert.deepStrictEqual(banks.map((b) => b.expires_at), ['2028-01-02T00:00:00.000Z', '2027-06-01T00:00:00.000Z', null]);
-  assert.strictEqual(earliestExpiry(banks), '2027-06-01T00:00:00.000Z');
+  assert.deepStrictEqual(banks.map((b) => b.expires_at), ['2027-01-02T00:00:00.000Z', '2027-06-01T00:00:00.000Z', null]);
+  assert.strictEqual(earliestExpiry(banks), '2027-01-02T00:00:00.000Z');
   assert.strictEqual(earliestExpiry([]), null);
 });
 
