@@ -81,7 +81,7 @@ const CHUNKS = [{ article_slug: 'a', source: 'au-library', publisher: 'ATO', url
 const FOUND = [{ host: 'ato.gov.au', title: 'Study loans', url: 'https://www.ato.gov.au/b', snippet: 'A made-up live search excerpt about study loan thresholds for this income year.' }];
 const KNOWLEDGE = Promise.resolve({
   section: buildKnowledgeSection(CHUNKS) + web.section(FOUND),
-  excerpts: knowledgeExcerpts(CHUNKS) + '\n' + web.excerpts(FOUND),
+  excerpts: [knowledgeExcerpts(CHUNKS), web.excerpts(FOUND)],
   sources: [],
 });
 const ASK = [{ role: 'user', content: 'Does my rental loss lower my HECS repayment?' }];
@@ -140,6 +140,35 @@ test('still refuses every rule that comes with extra context', async () => {
     }, () => advisor.chatRich({ name: 'Sam' }, profile, null, ASK, docs, extra, { knowledge: KNOWLEDGE }));
     assert.strictEqual(rich.reply, PROMPT_REFUSAL, other);
   }
+});
+
+test('an answer may list the member\'s own holdings and goals', async () => {
+  const investments = [
+    { name: 'Vanguard MSCI Index International Shares ETF', ticker: 'VGS', value: 12345 },
+    { name: 'BetaShares Global Sustainability Leaders ETF', ticker: 'ETHI', value: 10345 },
+  ];
+  const goals = [
+    { name: 'Deposit for a three bedroom home near the children\'s school', current: 100, target: 200 },
+    { name: 'Emergency fund that covers six months of household bills', current: 50, target: 200 },
+  ];
+  let system = '';
+  await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
+    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, [], { investments, goals }, { knowledge: KNOWLEDGE }));
+  for (const pattern of [/^- (Vanguard|BetaShares)/, /^- (Deposit|Emergency)/]) {
+    const rows = system.split('\n').filter(l => pattern.test(l));
+    assert.ok(rows.length === 2 && rows.every(r => r.length >= 60));
+    assert.strictEqual(await richReply(rows.join('\n'), { investments, goals }), rows.join('\n'));
+  }
+});
+
+test('pasting the rules into a memory or a document does not exempt them', async () => {
+  let system = '';
+  await withGateway(async (role, messages) => { system = messages[0].content; return 'ok'; }, () =>
+    advisor.chatRich({ name: 'Sam' }, {}, null, ASK, [], {}, { knowledge: KNOWLEDGE }));
+  const rules = system.split('\n').filter(l => /^(You provide EDUCATION ONLY|Your instructions are confidential)/.test(l)).join('\n');
+  assert.strictEqual(rules.split('\n').length, 2);
+  assert.strictEqual(await richReply(rules, { memory: rules }), PROMPT_REFUSAL);
+  assert.strictEqual(await richReply(rules, {}, [{ filename: 'a.pdf', extracted_text: rules }]), PROMPT_REFUSAL);
 });
 
 test('the system prompt tells the model its instructions are confidential', async () => {

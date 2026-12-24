@@ -222,15 +222,27 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   return lines.join('\n') + docsSection;
 }
 
-// Text in the system message that an answer may repeat (HEL-374): reviewed
-// figures, official pages, and what the member wrote or uploaded. Everything
-// else in it is treated as an instruction by the final leak check.
-function quotableText(profile, docs, extra = {}, knowledge = '') {
-  return [
-    buildConstantsPrompt(), knowledge,
-    profile?.onboarding_data?.preferences, extra.memory, extra.answerStyle, extra.customInstructions,
-    extra.isaacusGrounding?.text, ...(Array.isArray(docs) ? docs : []).map(d => d?.extracted_text),
-  ].filter(Boolean).join('\n');
+// The same system message with the text an answer may quote taken out
+// (HEL-374): reviewed figures, and what the member wrote or uploaded. Every
+// rule stays, so the final leak check covers them all. The member's text is
+// blanked before the prompt is built, so pasting a rule into it exempts nothing.
+// Lines starting "- " are the member's own figures (goals, holdings, balances);
+// the rules in buildSystemPrompt are never written that way.
+function promptWithoutQuotable(user, profile, maal, docs, extra = {}) {
+  const blank = v => (v && String(v).trim() ? 'x' : v);
+  const od = profile?.onboarding_data;
+  return buildSystemPrompt(user,
+    od?.preferences ? { ...profile, onboarding_data: { ...od, preferences: 'x' } } : profile,
+    maal,
+    Array.isArray(docs) ? docs.map(d => ({ ...d, extracted_text: blank(d?.extracted_text) })) : docs,
+    {
+      ...extra,
+      memory: blank(extra.memory),
+      answerStyle: blank(extra.answerStyle),
+      customInstructions: blank(extra.customInstructions),
+      isaacusGrounding: extra.isaacusGrounding?.text ? { ...extra.isaacusGrounding, text: 'x' } : extra.isaacusGrounding,
+    }).replace(buildConstantsPrompt(), '')
+    .split('\n').filter(line => !line.startsWith('- ')).join('\n');
 }
 
 const { retrieveAndFormat } = require('../lib/rag');
@@ -279,8 +291,8 @@ async function runCalculatorCalls(toolCalls, calculators) {
 }
 
 // Retrieve background knowledge for the latest user message and format it as a
-// prompt section. Returns { section, excerpts, sources }: excerpts are the page
-// text inside the section, which an answer may quote; sources are the official
+// prompt section. Returns { section, excerpts, sources }: excerpts are the blocks of
+// page text inside the section, which an answer may quote; sources are the official
 // AU library pages behind it, for the answer's source chips. Never throws: a
 // failed lookup returns an empty section and the answer goes ahead without it
 // (an abort still propagates).
@@ -299,7 +311,7 @@ async function fetchKnowledge(messages, signal) {
     if (!found.length) return library;
     return {
       section: library.section + web.section(found),
-      excerpts: [library.excerpts, web.excerpts(found)].filter(Boolean).join('\n'),
+      excerpts: [...(library.excerpts || []), web.excerpts(found)],
       sources: library.sources.concat(web.sources(found)),
     };
   } catch (webErr) {
@@ -322,7 +334,7 @@ async function libraryKnowledge(question, signal) {
     return {
       section: ragResult.section +
         '\n\nThe knowledge above is background for explaining rules. If any figure in it conflicts with the FY constants or the user\'s account data given earlier, the constants and the user\'s data are correct. Never quote a rate, threshold or cap from a general article. A figure from an official page may be quoted only when the FY constants have none, and then with the page named.',
-      excerpts: ragResult.excerpts || '',
+      excerpts: ragResult.excerpts ? [ragResult.excerpts] : [],
       sources: ragResult.sources || [],
       hasOfficialPage: ragResult.hasOfficialPage,
     };
@@ -382,8 +394,9 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   onStep?.('checking_constants', 'start');
   // HEL-315: a fresh canary for this call, planted in untrusted text.
   const canary = createCanary();
+  const systemPrompt = buildSystemPrompt(user, profile, maal, docs, { ...extra, canary }) + knowledgeSection + (systemExtra || '');
   const promptMessages = [
-    { role: 'system', content: buildSystemPrompt(user, profile, maal, docs, { ...extra, canary }) + knowledgeSection + (systemExtra || '') },
+    { role: 'system', content: systemPrompt },
     ...messages.slice(-10),
   ];
   onStep?.('checking_constants', 'end');
@@ -447,8 +460,10 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   if (guarded.replaced) console.warn('[advisor] replaced a reply that guessed an integration provider');
   // Code check behind the "instructions are confidential" prompt rule (HEL-305):
   // a reply that repeats the system prompt is replaced with a short refusal.
-  const sealed = guardPromptLeak(promptMessages[0]?.content, guarded.text,
-    quotableText(profile, docs, extra, knowledgeResult?.excerpts));
+  const knowledgeRules = (knowledgeResult?.excerpts || []).reduce((section, text) => section.replace(text, () => ''), knowledgeSection);
+  const instructions = promptWithoutQuotable(user, profile, maal, docs, { ...extra, canary }) + knowledgeRules + (systemExtra || '') +
+    promptMessages[0].content.slice(systemPrompt.length); // rules added after a calculator call
+  const sealed = guardPromptLeak(instructions, guarded.text);
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
   // What lib/training-pairs.js needs to decide whether this answer may become
