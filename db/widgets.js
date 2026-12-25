@@ -14,16 +14,28 @@ async function listWidgets(userId) {
 }
 
 // Save a widget. Rejects unknown sources (the whitelist is authoritative) and
-// de-dupes the same source per user so the dashboard can't fill with copies.
+// de-dupes the same source per user so the dashboard can't fill with copies:
+// `existed` says the widget was already there. Different sources are all kept.
 async function addWidget(userId, source, title) {
   if (!isKnownSource(source)) return null;
-  const existing = await pool.query(`SELECT id FROM user_widgets WHERE user_id = $1 AND source = $2`, [userId, source]);
-  if (existing.rows.length) return existing.rows[0].id;
-  const r = await pool.query(
-    `INSERT INTO user_widgets (user_id, source, title) VALUES ($1, $2, $3) RETURNING id`,
-    [userId, source, (title || '').slice(0, 80) || null]
-  );
-  return r.rows[0].id;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // One add at a time per user, so two tabs cannot both find it missing.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`widgets:${userId}`]);
+    const existing = await client.query(`SELECT id FROM user_widgets WHERE user_id = $1 AND source = $2`, [userId, source]);
+    const row = existing.rows[0] || (await client.query(
+      `INSERT INTO user_widgets (user_id, source, title) VALUES ($1, $2, $3) RETURNING id`,
+      [userId, source, (typeof title === 'string' ? title : '').slice(0, 80) || null]
+    )).rows[0];
+    await client.query('COMMIT');
+    return { id: row.id, existed: existing.rows.length > 0 };
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* connection already unusable */ }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function removeWidget(id, userId) {
