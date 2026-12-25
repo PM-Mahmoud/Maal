@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { audCents } from "@/components/maal/home/format";
 import { parseDay } from "../../../../../../shared/recurring.mjs";
 import type { BankPayments as Payments, DirectDebit, ScheduledPayment } from "./api";
@@ -39,7 +40,12 @@ export function BankPayments({ data, error }: { data: Payments; error?: boolean 
       <div className="mh-card-body">
         {error ? <p className="sp-muted m-0" role="alert">Payments set up at your bank couldn’t load right now. Try again shortly.</p> : (
           <>
-            <p className="sp-muted sp-small rc-bank-lede">Payments your bank has on file. Some of them already count in the totals above, so we don’t add them again.</p>
+            <p className="sp-muted sp-small rc-bank-lede">Payments your bank has on file. We don’t add them to the totals above, though regular ones may already be counted there from your transactions.</p>
+            {data.shortfalls.map((s) => (
+              <p key={s.id} className="rc-bank-short" role="note"><TriangleAlert aria-hidden /><span>
+                <strong>{s.account || "One of your accounts"}</strong> holds <span className="mh-amount">{audCents(s.balance)}</span>, and <span className="mh-amount">{audCents(s.due)}</span> is scheduled to leave it by {day(s.by)}. Check there will be enough in it.
+              </span></p>
+            ))}
             <div className="rc-bank-cols">
               <Group title="Scheduled payments" intro="Payments you set up to go out on a date." empty="You have no payments scheduled." note="To change one, use your banking app."
                 rows={data.scheduled.map((p) => ({ ...p, sub: scheduledSub(p) }))} />

@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, CircleCheck, EyeOff, Pencil } from "lucide-react";
 import { deleteOwnTransactions, updateOwnTransaction } from "@/lib/transactions.functions";
 import { audCents, signedCents } from "@/components/maal/home/format";
+import { accountEnding } from "../../../../../../shared/transactions-list.mjs";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { iconForGroup } from "../overview/categoryIcons";
 import { AssetLogo } from "@/components/maal/AssetLogo";
@@ -363,10 +364,10 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
               {txn.manual_account_label}
             </p>
           ) : txn.institution_name ? (
-            <p className="td-source-acct"><InstitutionLogo name={txn.institution_name} size={22} />{txn.institution_name}
-              {txn.account_reference ? <span className="td-muted"> ({String(txn.account_reference).slice(-4)})</span> : null}</p>
+            <p className="td-source-acct"><InstitutionLogo name={txn.institution_name} size={22} />{txn.account_label || txn.institution_name}
+              {txn.account_reference ? <span className="td-muted"> ({txn.account_label && txn.account_label !== txn.institution_name ? `${txn.institution_name} ` : ""}••{accountEnding(txn.account_reference)})</span> : null}</p>
           ) : txn.account_reference ? (
-            <p className="td-source-acct td-muted">Account ending {String(txn.account_reference).slice(-4)}</p>
+            <p className="td-source-acct td-muted">{txn.account_label || "Account"} ••{accountEnding(txn.account_reference)}</p>
           ) : (
             <p className="td-source-acct td-muted">Added manually</p>
           )}

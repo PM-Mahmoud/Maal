@@ -29,7 +29,7 @@ module.exports = function registerBankPaymentMocks(app) {
         debit('Budget Direct Insurance', '88.10', 27), debit('PayPal Australia', null, null), debit('Afterpay', '45.00', 200),
       ],
     });
-    const rows = [...plans.scheduled, ...plans.direct_debit].map((row, id) => ({ ...row, id, account_label: 'Smart Access' }));
+    const rows = [...plans.scheduled, ...plans.direct_debit].map((row, id) => ({ ...row, id, account_label: 'Smart Access', cash_id: 1, account_balance: '2046.10', account_currency: 'AUD' }));
     res.json(presentPlans(rows, on(0)));
   });
 };

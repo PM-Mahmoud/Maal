@@ -143,7 +143,7 @@ function withEffectiveCategory(rows) {
   const { autoCategorize } = require('../lib/transaction-categories');
   return (rows || []).map((r) => {
     if (r.category_group) return r;
-    const auto = autoCategorize(r.description, r.amount);
+    const auto = autoCategorize(r.description, r.amount, r.relationship_type);
     return auto ? { ...r, category_group: auto.group, category: auto.category, category_source: 'auto' } : r;
   });
 }

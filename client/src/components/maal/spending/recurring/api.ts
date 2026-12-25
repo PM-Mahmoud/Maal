@@ -43,7 +43,11 @@ export type ScheduledPayment = {
 };
 export type DirectDebit = { id: string; name: string; account: string | null; amount: number | null; currency: string; last_date: string | null };
 /** What the member's connected banks say is set up to leave their accounts. */
-export type BankPayments = { scheduled: ScheduledPayment[]; direct_debits: DirectDebit[] };
+export type BankPayments = {
+  scheduled: ScheduledPayment[]; direct_debits: DirectDebit[];
+  /** Accounts holding less than the scheduled payments due from them in the next 31 days. */
+  shortfalls: Array<{ id: string; account: string | null; balance: number; due: number; by: string }>;
+};
 
 async function json<T>(r: Response, fallback: string): Promise<T> {
   const body = await r.json().catch(() => null);
@@ -74,6 +78,7 @@ export async function listBankPayments(): Promise<BankPayments> {
   return {
     scheduled: Array.isArray(j?.scheduled) ? j.scheduled : [],
     direct_debits: Array.isArray(j?.direct_debits) ? j.direct_debits : [],
+    shortfalls: Array.isArray(j?.shortfalls) ? j.shortfalls : [],
   };
 }
 
