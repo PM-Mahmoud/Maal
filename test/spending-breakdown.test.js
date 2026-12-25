@@ -212,7 +212,7 @@ const t = (post_date, amount, category_group, extra = {}) => ({ post_date, amoun
 
   await test('mergeTaxonomy appends custom categories as top-level groups; isAssignableCategory', () => {
     const list = cats.mergeTaxonomy([{ id: 7, name: 'Pets', kind: 'expense', color: '#121313', icon: 'dog' }]);
-    assert.strictEqual(list.length, 19);
+    assert.strictEqual(list.length, 20);
     assert.deepStrictEqual(list[18], { group: 'Pets', categories: [], custom: true, id: '7', kind: 'expense', color: '#121313', icon: 'dog' });
     assert.deepStrictEqual(list[0], { group: 'Income', categories: ['Salary & wages', 'Interest', 'Dividends', 'Refunds', 'Other income'] });
     assert.strictEqual(cats.isAssignableCategory('Pets', null, ['Pets']), true);

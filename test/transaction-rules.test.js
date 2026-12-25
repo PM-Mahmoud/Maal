@@ -1,5 +1,5 @@
 'use strict';
-// Deterministic tests for the PR 6 transactions-depth logic: the 18-group
+// Deterministic tests for the PR 6 transactions-depth logic: the 19-group
 // taxonomy, keyword auto-categorisation, the rules engine, and subscription
 // detection. All pure — no DB, no network.
 
@@ -18,8 +18,8 @@ function test(name, fn) {
 
 console.log('\ntaxonomy');
 
-test('exactly 18 groups, each with sub-categories and keywords', () => {
-  assert.strictEqual(cats.TAXONOMY.length, 18);
+test('exactly 19 groups, each with sub-categories and keywords', () => {
+  assert.strictEqual(cats.TAXONOMY.length, 19);
   for (const t of cats.TAXONOMY) {
     assert.ok(t.categories.length > 0, t.group + ' has categories');
     assert.ok(Array.isArray(t.keywords), t.group + ' has keywords');
@@ -53,13 +53,15 @@ test('unmatched positive amount defaults to Income; unmatched debit → null', (
   // Money in is income, whatever name it carries, unless it was moved or refunded.
   const of = (text, amount, relationship) => { const c = cats.autoCategorize(text, amount, relationship); return c && [c.group, c.category]; };
   // A transfer nobody else in the member's accounts received counts, by what its text says.
-  const sent = ['Other', 'Sent to someone'];
+  const sent = ['Transfers to Others', 'Sent to someone'];
   const own = ['Transfers', 'External transfer'];
   for (const [text, amount, want, relationship] of [
     ['Transfer Monthly Rent', -640, ['Housing', 'Rent']],
     ['TRANSFER TO J SMITH', -50, sent],
     ['Osko payment to parent', -50, sent],
     ['Transfer to Stan Lee', -50, sent],
+    ['PAYID J SMITH', -50, ['Transfers to Others', 'PayID']],
+    ['BPAY 12345', -50, ['Transfers to Others', 'BPAY']],
     ['Transfer to Vanguard', -500, ['Savings & Investments', 'Investment']],
     ['Transfer from Goliath Pty Ltd', 1340, ['Income', 'Other income']],
     ['Transfer salary', 1340, ['Income', 'Salary & wages']],

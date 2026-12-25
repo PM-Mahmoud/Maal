@@ -7,11 +7,11 @@ import { isoDay as isoDayOf } from "../../../../../../shared/spending-overview.m
 import { iconForGroup } from "../overview/categoryIcons";
 import { catVars } from "../categoryColour";
 
-/** The 18 groups of the AU taxonomy (lib/transaction-categories.js), in display order. */
+/** The 19 groups of the AU taxonomy (lib/transaction-categories.js), in display order. */
 export const ALL_GROUPS = [
   "Housing", "Bills & Utilities", "Food & Dining", "Auto & Transport", "Shopping", "Health & Wellness",
   "Travel & Lifestyle", "Recurring & Subscriptions", "Financial", "Education", "Children", "Gifts & Donations",
-  "Business", "Savings & Investments", "Income", "Transfers", "Credit Card Payments", "Other",
+  "Business", "Transfers to Others", "Savings & Investments", "Income", "Transfers", "Credit Card Payments", "Other",
 ];
 
 const PRESETS: RangePreset[] = ["this-month", "last-month", "3m", "6m", "12m", "ytd", "fy", "last-fy", "custom"];
