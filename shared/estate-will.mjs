@@ -183,16 +183,19 @@ export function sanitiseWill(raw = {}) {
   const i = raw?.inherits || {};
   const shareSeen = new Set();
   const backupSeen = new Set([partnerOf(w)?.id]);
+  const cleanShares = (raw, seen) => {
+    const list = markTyped((Array.isArray(raw) ? raw : []).map((s) => ({ personId: known(s?.personId), bps: bps(s?.bps), typed: s?.typed === true })));
+    const kept = list.filter((s) => s.personId && !seen.has(s.personId) && seen.add(s.personId));
+    return kept.length === list.length ? kept : refill(kept);
+  };
   w.inherits = {
     mode: i.mode === "partner" ? "partner" : "shares",
-    shares: (Array.isArray(i.shares) ? i.shares : []).map((s) => ({ personId: known(s?.personId), bps: bps(s?.bps) }))
-      .filter((s) => s.personId && !shareSeen.has(s.personId) && shareSeen.add(s.personId)),
+    shares: cleanShares(i.shares, shareSeen),
     ifPredeceased: i.ifPredeceased === "others" ? "others" : "children",
     trustAge: TRUST_AGES.includes(Number(i.trustAge)) ? Number(i.trustAge) : DEFAULT_TRUST_AGE,
     // Who inherits if the partner who gets everything dies first.
     backupTo: i.backupTo === "children" || i.backupTo === "people" ? i.backupTo : "",
-    backup: (Array.isArray(i.backup) ? i.backup : []).map((s) => ({ personId: known(s?.personId), bps: bps(s?.bps) }))
-      .filter((s) => s.personId && !backupSeen.has(s.personId) && backupSeen.add(s.personId)),
+    backup: cleanShares(i.backup, backupSeen),
     // A half-filled gift is kept, so the builder can ask for the rest of it.
     gifts: (Array.isArray(i.gifts) ? i.gifts.slice(0, MAX_GIFTS) : []).map((g) => ({ id: id(g?.id), item: str(g?.item, 120), personId: known(g?.personId) || "" }))
       .filter((g) => g.id),
@@ -275,7 +278,10 @@ export function withCounted(w) {
 
 /** Do the answers differ in anything the member entered? */
 export function answersChanged(a, b) {
-  const entered = (w) => JSON.stringify({ ...w, islamic: { ...w.islamic, counted: null } });
+  const plain = (list) => list.map(({ personId, bps }) => ({ personId, bps }));
+  const entered = (w) => JSON.stringify({
+    ...w, inherits: { ...w.inherits, shares: plain(w.inherits.shares), backup: plain(w.inherits.backup) }, islamic: { ...w.islamic, counted: null },
+  });
   return entered(a) !== entered(b);
 }
 
@@ -307,6 +313,52 @@ export function equalSplit(ids) {
   const base = Math.floor(TOTAL_BPS / ids.length);
   let spare = TOTAL_BPS - base * ids.length;
   return ids.map((pid) => ({ personId: pid, bps: base + (spare-- > 0 ? 1 : 0) }));
+}
+
+// Shares that keep themselves at 100%. A share the member typed is marked
+// `typed` and stays as it is; the others split what's left between them.
+
+/** Shares saved before `typed` existed count as typed, unless they are an equal split. */
+function markTyped(list) {
+  const equal = equalSplit(list.map((s) => s.personId));
+  const old = !list.some((s) => s.typed) && list.some((s, i) => s.bps !== equal[i].bps);
+  return list.map(({ personId, bps, typed }) => (old || typed ? { personId, bps, typed: true } : { personId, bps }));
+}
+
+function fillRest(list) {
+  const open = list.filter((s) => !s.typed).length;
+  if (!open) return list;
+  const left = Math.max(0, TOTAL_BPS - list.reduce((sum, s) => sum + (s.typed ? s.bps : 0), 0));
+  const base = Math.floor(left / open);
+  let spare = left - base * open;
+  return list.map((s) => (s.typed ? s : { ...s, bps: base + (spare-- > 0 ? 1 : 0) }));
+}
+const untyped = ({ personId, bps }) => ({ personId, bps });
+
+/** After someone is taken off: the others share what's left, and a person on their own gets it all. */
+const refill = (rest) => fillRest(rest.length === 1 ? rest.map(untyped) : rest);
+
+/** The member types a share. Between two people, the other one takes the rest. */
+export function setShare(list, personId, bps) {
+  return fillRest(list.map((s) => (s.personId === personId ? { personId, bps, typed: true } : list.length === 2 ? untyped(s) : s)));
+}
+
+/** A new person takes what's left, shared with anyone else whose share wasn't typed. */
+export const addShare = (list, personId) => (list.some((s) => s.personId === personId) ? list : fillRest([...list, { personId, bps: 0 }]));
+
+export function removeShare(list, personId) {
+  const rest = list.filter((s) => s.personId !== personId);
+  if (rest.length === list.length) return list;
+  return refill(rest);
+}
+
+/** Every share was typed and they fall short of 100%: add the difference equally. */
+export function topUpShares(list) {
+  const left = TOTAL_BPS - list.reduce((sum, s) => sum + s.bps, 0);
+  if (left <= 0 || !list.length) return list;
+  const base = Math.floor(left / list.length);
+  const spare = left - base * list.length;
+  return list.map((s, i) => ({ ...s, bps: s.bps + base + (i < spare ? 1 : 0) }));
 }
 
 const NAME_LETTERS = "Use English letters, so it prints on your documents";

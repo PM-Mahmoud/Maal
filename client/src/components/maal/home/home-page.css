@@ -208,17 +208,11 @@ html.dark .hp-day[data-heat="3"] { color: #F2F5F3; }
 .hp-fh-head svg { width: 14px; height: 14px; }
 .hp-fh-head svg:first-child { color: var(--mh-accent); }
 a.hp-fh-head:hover { color: var(--mh-ink); }
-.hp-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .hp-tile {
   display: flex; flex-direction: column; gap: 4px; height: 108px; padding: 12px; min-width: 0;
   border-radius: var(--mh-radius-sm); background: var(--mh-chip); font-size: 13px; line-height: 18px; color: var(--mh-ink);
 }
-.hp-tile--on { background: var(--mh-badge); box-shadow: inset 0 0 0 1.5px var(--mh-ink); }
 .hp-tile .hp-tile-sub { margin-top: auto; color: var(--mh-ink); }
-.hp-tile--soon .hp-tile-sub { color: var(--mh-muted); }
-.hp-tile .hp-row { white-space: nowrap; }
-.hp-tile .hp-badge { height: 20px; padding: 0 6px; font-size: 11px; }
-.hp-tile-soon { font: 400 19px/24px var(--mh-serif); color: var(--mh-muted); }
 
 .hp-brief-title { font: 500 15px/22px var(--mh-sans); margin: 0; }
 .hp-brief-text { font-size: 13px; line-height: 18px; color: var(--mh-muted); margin: 6px 0 0; }

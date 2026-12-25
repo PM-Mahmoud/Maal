@@ -1,3 +1,4 @@
+import { accountGuard } from "@/lib/account";
 import { useCallback, useEffect, useState } from "react";
 import { ACCOUNTS_CHANGED_EVENT } from "./api";
 
@@ -42,7 +43,12 @@ export function useBankFeeds(active = true) {
 
 /** Leaves the app for the provider's page, where the member picks a bank and approves sharing, or renews the one named. */
 export function goToBank(provider: string, renew?: string) {
-  window.location.assign(`/bank-feeds/${encodeURIComponent(provider)}/connect${renew ? `?renew=${encodeURIComponent(renew)}` : ""}`);
+  const query = new URLSearchParams();
+  if (renew) query.set("renew", renew);
+  // A page address can't carry the header that names this tab's member (lib/account-switch.js).
+  const member = accountGuard.member();
+  if (member) query.set("hm_member", member);
+  window.location.assign(`/bank-feeds/${encodeURIComponent(provider)}/connect?${query}`);
 }
 
 export async function disconnectBanks(provider: string) {

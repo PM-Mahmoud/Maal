@@ -26,7 +26,7 @@ this file is the short view agents read before they start.
 - HEL-356: admin page to preview, test and send the update, reminder and opening emails to the whole waitlist. PR awaiting Mahmoud; its migration needs his review
 
 - New HelloMaal Score: one formula everywhere, missing details left out, points only for real changes (docs/score-method.md). PR awaiting Mahmoud
-- HEL-75: bank feed connect screen, balances in net worth, imports in the web service and renewal emails, off by default. PR awaiting Mahmoud; not yet tried against the real sandbox, and the provider isn't chosen
+- HEL-75: bank feed connect screen, balances in net worth, imports in the web service and renewal emails, off by default. PR awaiting Mahmoud; not yet tried against the real sandbox. Fiskil is the provider for now; TaleFin's code is removed
 - HEL-357: homepage sample figures and film corrected, and the homepage redesigned to match the app. PR awaiting Mahmoud
 
 - Financial profile moved into Financial health, with one guided flow (`health/details/`). Live 22 Dec 2026 (#454, #455)
@@ -51,10 +51,14 @@ this file is the short view agents read before they start.
 - Four faults from the 24 Dec signed-in check of the live site: HelloMaal AI mentioning a tool error, "$0" on Accounts while loading, the score notice, and "On track" on goals with nothing saved. PR awaiting Mahmoud
 - HEL-374: the advisor no longer refuses an answer that quotes official pages, reviewed figures or the member's own data. PR awaiting Mahmoud
 - HEL-379: Add to Dashboard in the AI chat shows the widget on an open Home at once and links to it. PR awaiting Mahmoud
+- HEL-380: in the will builder, a new person gets the remaining share automatically. PR awaiting Mahmoud
 - Welcome questions: two new steps that save to the Financial profile, answers counted in admin, and a message when an answer doesn't save. PR awaiting Mahmoud
 - HEL-75: scheduled payments and direct debits from the bank on Spending › Recurring (PR 495, new table `bank_payment_plans`). Scheduled payments checked against sandbox rows; direct debits not, because the sandbox has none
+- HEL-75: a bank's accounts and balances are saved before its transactions, which are now read in one request for all accounts, because the sandbox can take over a minute to answer the first request for one account. PR awaiting Mahmoud
+- HEL-75: four faults seen with the live sandbox bank. Money paid onto a connected loan or card no longer counts as income, the recurring summary totals the income to come, names lose bank reference numbers, and income icons show in dark mode. PR awaiting Mahmoud
 - Paywalled pages are locked from the first paint and load none of their data (they used to show, then lock). PR awaiting Mahmoud
 - HEL-381: `/signup` points people without an invite to the waitlist before the form. PR awaiting Mahmoud
+- When another member signs in on the same browser, older tabs hide at once and go to the log-in page, and the server refuses their loads and saves. PR awaiting Mahmoud
 
 ## Blocked
 

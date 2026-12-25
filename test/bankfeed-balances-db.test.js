@@ -146,6 +146,23 @@ async function main() {
     await store.replaceAccounts(me, [loan]);
     assert.equal((await rowsOf('debts', me)).length, 1);
 
+    // A repayment that arrives on the loan is marked, so no page counts it as income.
+    await store.upsertTransactions(me, [
+      { ...transaction('repaid'), amount: 30, account_reference: loan.account_reference },
+      { ...transaction('pay'), amount: 40, account_reference: everyday.account_reference },
+    ]);
+    const { getTransactionsWithCategory, getCashFlowTransactions } = require('../db/transactions');
+    const day = transaction('repaid').post_date;
+    const credits = (rows) => rows.filter((row) => [30, 40].includes(Number(row.amount))).map((row) => [Number(row.amount), row.on_debt]).sort();
+    const marked = [[30, true], [40, false]];
+    assert.deepStrictEqual(credits(await getTransactionsWithCategory(me)), marked);
+    assert.deepStrictEqual(credits((await require('../db/reports').getTransactionsInRange(me, day, day)).rows), marked);
+    const between = await require('../db/briefs').getTransactionsBetween(me, day, day);
+    assert.deepStrictEqual(between.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the weekly recap');
+    assert.ok(Array.isArray(await getCashFlowTransactions(me)));
+    const forecast = await require('../db/cashflow-forecast').loadForecastInputs(me);
+    assert.deepStrictEqual(forecast.transactions.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the forecast');
+
     // A new consent isn't folded into an import that has already read the bank.
     const runs = require('../db/import-runs');
     const queue2 = (requestKey, startAfterNow) => runs.enqueueImportRun(me, { provider: 'bankfeed-a', requestKey, startAfterNow });
@@ -176,6 +193,17 @@ async function main() {
     await pool.query(`UPDATE import_runs SET status = 'running' WHERE id = $1`, [second.id]);
     await pool.query(`UPDATE background_jobs SET status = 'dead' WHERE id = $1`, [second.background_job_id]);
     assert.equal((await store.getLastImport(me)).status, 'dead');
+    // The next sweep tries again when the newest import failed, even if one before
+    // it worked. After a good one it waits for the next day.
+    const { listDueForRefresh } = require('../db/provider-connections');
+    await pool.query(`UPDATE provider_connections SET provider_user_id = 'eu_' || user_id WHERE user_id = $1`, [me]);
+    const toRetry = async () => (await listDueForRefresh('bankfeed-a', ['bank-db-1@example.test'])).map((row) => row.user_id);
+    assert.deepStrictEqual(await toRetry(), [me], 'the first import worked, the second did not');
+    await pool.query(`UPDATE background_jobs SET status = 'succeeded' WHERE id = $1`, [second.background_job_id]);
+    await pool.query(`UPDATE import_runs SET status = 'succeeded' WHERE id = $1`, [second.id]);
+    assert.deepStrictEqual(await toRetry(), []);
+    await pool.query(`UPDATE import_runs SET created_at = now() - interval '21 hours' WHERE user_id = $1`, [me]);
+    assert.deepStrictEqual(await toRetry(), [me]);
     console.log('✓ bank balances reach net worth, keep the member\'s choices, and go on disconnect');
   } finally {
     await pool.query('DELETE FROM users WHERE id = ANY($1::bigint[])', [users]);

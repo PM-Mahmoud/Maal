@@ -26,7 +26,7 @@ const mapping = require('../lib/bankfeed-a-mapping');
   assert.equal(s.errors, 1);
   assert.deepStrictEqual(summarise({ now }).date_range, null);
   assert.ok(!JSON.stringify(s).includes('"M"'), 'no descriptive data in output');
-  assert.match(formatTable({ 'bankfeed-a': s, 'bankfeed-b': { skipped: 'x' } }), /skipped/);
+  assert.match(formatTable({ 'bankfeed-a': s, 'other-feed': { skipped: 'x' } }), /skipped/);
 
   // generic sync: maps, persists via fence, and refreshes once on 401
   let calls = 0;
@@ -89,6 +89,40 @@ const mapping = require('../lib/bankfeed-a-mapping');
   })(5);
   assert.deepStrictEqual(staged.accountReferences, ['bankfeed-a:a1']);
   assert.deepStrictEqual(staged.accountWindowStarts, { 'bankfeed-a:a1': '2026-07-01' });
+
+  // all accounts' transactions in one request: each row goes to its own account,
+  // and rows of an account that isn't shared are left out
+  const row = (id, account) => ({ transaction_id: id, account_id: account, amount: '-3', posting_date_time: '2026-07-10T00:00:00Z' });
+  const importAll = async (getAllTransactions) => {
+    const order = [];
+    const run = createBankfeedSync({
+      providerId: 'bankfeed-a', mapping,
+      adapter: {
+        getAccounts: async () => [{ account_id: 'a1' }, { account_id: 'a2' }],
+        getBalance: async () => ({ current_balance: '10' }),
+        getTransactions: async () => { throw new Error('one by one'); },
+        getAllTransactions: async (...args) => { order.push('asked'); return getAllTransactions(...args); },
+      },
+      store: {
+        replaceAccounts: async (u, a) => { order.push(`accounts ${a.length}`); },
+        upsertTransactions: async (u, t, o) => { order.push(t.map((x) => [x.provider_id, x.account_reference]), o.accountReferences); },
+      },
+      connectionStore: { getConnection: async () => ({ access_token: 'ok' }) },
+    });
+    let error = null;
+    await run(5).catch((e) => { error = e.message; });
+    return { order, error };
+  };
+  const good = await importAll(async () => [row('t1', 'a1'), row('t2', 'a2'), row('t3', 'a2'), row('t4', 'gone')]);
+  assert.equal(good.error, null);
+  assert.deepStrictEqual(good.order.slice(0, 2), ['accounts 2', 'asked'], 'accounts are saved before the slow request');
+  assert.deepStrictEqual(good.order[2].map((x) => x[1]), ['bankfeed-a:a1', 'bankfeed-a:a2', 'bankfeed-a:a2']);
+  assert.deepStrictEqual(good.order[3], ['bankfeed-a:a1', 'bankfeed-a:a2']);
+  for (const odd of [row('t2', undefined), row('t2', null), row('t2', ''), null]) {
+    assert.deepStrictEqual((await importAll(async () => [row('t1', 'a1'), odd])).order[3], [], 'a row with no account: nothing is cleaned up');
+  }
+  // transactions that never arrive fail the import, so it is tried again, but the accounts stay
+  assert.deepStrictEqual(await importAll(async () => { throw new Error('timeout'); }), { order: ['accounts 2', 'asked'], error: 'timeout' });
 
   console.log('✓ comparison summary and generic sync');
 })().catch((e) => { console.error(e); process.exit(1); });

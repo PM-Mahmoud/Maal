@@ -6,6 +6,10 @@
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   function $(id) { return document.getElementById(id); }
 
+  // The server says this browser is signed out: tell any tab still open on the
+  // last account (client/src/lib/account-guard.mjs).
+  if (document.querySelector('#login-form[data-signed-out]')) { try { localStorage.removeItem('hm-account'); } catch (e) { /* storage off */ } }
+
   // ── Show / hide password: <button data-eye-for="inputId"> ────────────────
   document.querySelectorAll('[data-eye-for]').forEach(function (btn) {
     btn.addEventListener('click', function () {

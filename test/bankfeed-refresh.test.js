@@ -33,11 +33,11 @@ function sweepDeps(extra = {}) {
   assert.equal(scheduler.start({ env: { NODE_ENV: 'production' }, run: () => {} }), true);
   scheduler.stop();
 
-  // Allow-listed members only, one import per Sydney day (17:00Z is already the 24th there).
+  // Allow-listed members only, one import however many servers sweep in the same hour.
   let deps = sweepDeps();
   assert.deepStrictEqual(await scheduler.sweep(deps), { queued: 1, refreshed: 1, failed: 0 });
   assert.deepStrictEqual(deps.refreshed, ['eu_7']);
-  assert.deepStrictEqual(deps.queued, [[7, { provider: 'bankfeed-a', requestKey: 'daily:2026-12-24', jobType: 'bankfeed_a_import' }]]);
+  assert.deepStrictEqual(deps.queued, [[7, { provider: 'bankfeed-a', requestKey: 'daily:2026-12-23T17', jobType: 'bankfeed_a_import' }]]);
 
   // Flag off: nothing is read or queued.
   deps = sweepDeps({ isEnabled: () => false, connectionStore: { listDueForRefresh: async () => { throw new Error('must not query'); } } });
@@ -55,7 +55,7 @@ function sweepDeps(extra = {}) {
   const revoked = [];
   const consentDeps = {
     log: quiet,
-    connectionStore: { deleteConnection: async (u, p) => { revoked.push(`row ${u} ${p}`); }, listProviderUsers: async (userId) => { assert.equal(userId, 7); return [{ provider: 'bankfeed-a', provider_user_id: 'eu_7' }, { provider: 'bankfeed-b', provider_user_id: 'x' }]; } },
+    connectionStore: { deleteConnection: async (u, p) => { revoked.push(`row ${u} ${p}`); }, listProviderUsers: async (userId) => { assert.equal(userId, 7); return [{ provider: 'bankfeed-a', provider_user_id: 'eu_7' }, { provider: 'other-feed', provider_user_id: 'x' }]; } },
     adapterFor: (p) => (p === 'bankfeed-a' ? { revokeConsent: async (c) => { revoked.push(c.provider_user_id); return 2; }, deleteEndUser: async (c) => { revoked.push(`forget ${c.provider_user_id}`); } } : {}),
   };
   assert.equal(await revokeAllConsents(7, consentDeps), 2);

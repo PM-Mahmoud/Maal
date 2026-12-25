@@ -79,8 +79,10 @@ function requestedNext(req) {
 
 function renderLogin(req, res, locals) {
   const errorKind = locals && locals.error === LOGIN_ERROR ? 'credentials' : null;
+  // Kept by the browser, it could later say "signed out" when that's no longer true.
+  res.set('Cache-Control', 'no-store');
   res.render('auth-login', {
-    layout: false, error: null, notice: null, email: '', next: requestedNext(req), errorKind, current: null, ...locals,
+    layout: false, error: null, notice: null, email: '', next: requestedNext(req), errorKind, current: null, signedOut: !req.session.userId, ...locals,
   });
 }
 

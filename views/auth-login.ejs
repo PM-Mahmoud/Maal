@@ -2,7 +2,8 @@
   // Log in (Figma page 15: Log in 74:31, Error 74:244, Already logged in 79:766).
   // Locals: error, errorKind ('credentials' = wrong email/password), notice, email,
   // next (safe same-site path or ''), current ({ name, email } when this browser is
-  // already logged in: HEL-219 "Continue as" instead of an automatic redirect).
+  // already logged in: HEL-219 "Continue as" instead of an automatic redirect),
+  // signedOut (no one is logged in: a wrong password can show this form to someone who is).
   const next = locals.next || '';
   const loginAction = next ? '/login?next=' + encodeURIComponent(next) : '/login';
   const current = locals.current || null;
@@ -42,7 +43,7 @@
       </div></div>
       <% } %>
 
-      <form id="login-form" action="<%= loginAction %>" method="POST" novalidate>
+      <form id="login-form"<% if (locals.signedOut) { %> data-signed-out<% } %> action="<%= loginAction %>" method="POST" novalidate>
         <input type="hidden" name="next" value="<%= next %>">
         <div class="ha-field">
           <label class="ha-label" for="login-email">Email address</label>

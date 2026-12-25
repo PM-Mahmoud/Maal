@@ -257,6 +257,26 @@ function stub(routes) {
     }
   });
 
+  await test('waits two minutes for transactions, which can be slow the first time, and 15 s for the rest', async () => {
+    const realTimeout = AbortSignal.timeout;
+    const waits = [];
+    AbortSignal.timeout = (ms) => { waits.push(ms); return realTimeout.call(AbortSignal, ms); };
+    try {
+      const calls = stub({
+        'GET /v1/banking/transactions': () => json({ transactions: [] }),
+        'GET /v1/banking/balances': () => json({ balances: [{ account_id: 'x' }] }),
+      });
+      await load().getTransactions(connection, 'x', { from: '2026-01-01' });
+      await load().getAllTransactions(connection, { from: '2026-01-01' });
+      await load().getBalance(connection, 'x');
+      assert.deepStrictEqual(waits, [120_000, 120_000, 15_000]);
+      const [one, all] = calls.map((c) => c.url.searchParams);
+      assert.deepStrictEqual([one.get('account_id'), all.has('account_id')], ['x', false]);
+      assert.equal(all.get('end_user_id'), 'eu_1');
+      assert.equal(all.get('from'), one.get('from'));
+    } finally { AbortSignal.timeout = realTimeout; }
+  });
+
   await test('payment plans: not shared reads as none, a failure as unknown', async () => {
     const calls = stub({
       'GET /v1/banking/payments/scheduled': () => json({ scheduled_payments: [{ scheduled_payment_id: 's' }], links: {} }),
@@ -337,6 +357,7 @@ function stub(routes) {
     assert.equal(debit.status, 'pending');
     assert.equal(debit.post_date, null);
     assert.equal(debit.merchant, null);
+    assert.equal(mapping.mapTransaction({ id: 't4', amount: '-7', direction: 'credit' }, 'a1').amount, 7);
     assert.equal(mapping.mapTransaction({ amount: '1' }, 'a1'), null);
     assert.equal(mapping.mapTransaction({ id: 't3', amount: 'abc' }, 'a1').amount, 0);
   });

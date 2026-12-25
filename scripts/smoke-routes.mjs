@@ -128,7 +128,7 @@ async function checkPaywall(origin) {
     });
     page.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      if (/^\/api\/v1\/(transactions|budgets)/.test(pathname)) failures.push(`asked for ${pathname}`);
+      if (/^\/api\/v1\/(transactions|budgets|advisor)/.test(pathname)) failures.push(`asked for ${pathname}`);
     });
     await page.addInitScript(() => {
       const look = () => {
@@ -145,10 +145,20 @@ async function checkPaywall(origin) {
     // Leaving for Settings must not open the locked page while Settings loads
     // (it would ask for its data, which the request check above reports).
     await page.keyboard.press('Escape');
+    // Ask HelloMaal is locked with the page: it brings the offer back.
+    const askOpensOffer = async (where) => {
+      await page.keyboard.press('Control+/');
+      await page.locator('.mg-dialog').waitFor({ timeout: 5_000 });
+      if (await page.locator('.ai-drawer, .ai-quick').count()) failures.push(`HelloMaal AI opened on ${where}`);
+      await page.keyboard.press('Escape');
+      await page.locator('.mg-dialog').waitFor({ state: 'detached', timeout: 5_000 });
+    };
+    await askOpensOffer('a locked page');
     await page.locator('a[aria-label="Refer friends"]').click();
     await page.locator('.mg-locked').waitFor({ state: 'detached', timeout: 30_000 });
     await page.waitForLoadState('networkidle', { timeout: 30_000 });
     if (!page.url().includes('/settings/refer')) failures.push('Settings did not open');
+    await askOpensOffer('Settings');
   } catch (error) {
     failures.push(error.message);
   } finally {

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Clock, Lock, LogOut, X } from "lucide-react";
+import { OPEN_AI_EVENT } from "@/components/maal/ai/api";
 import { useLogout } from "@/components/maal/app/Logout";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { aud, isJoinOfferSnoozed, joinOfferDue, snoozeJoinOffer, useOffer, type Offer } from "./offer";
@@ -99,24 +100,46 @@ export function JoinPopup() {
 
 /* ── Paywall ──────────────────────────────────────────────────────── */
 export function MembershipGate({ children }: { children: ReactNode }) {
+  const paywalled = !!useMembership()?.paywalled;
   const offer = useOffer();
-  const [cardOpen, setCardOpen] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
+  const [asked, setAsked] = useState(false);
   const { logout, pending: loggingOut } = useLogout();
 
   const locked = usePaywallLock();
-  const endedLabel = useEndedLabel(locked);
-  if (!locked) return <>{children}</>;
+  const endedLabel = useEndedLabel(paywalled);
+
+  // HelloMaal AI is locked everywhere, Settings included (AppShell leaves its
+  // host out), so asking for it by button or ⌘/ brings up the offer instead.
+  useEffect(() => {
+    if (!paywalled) return;
+    const onAsk = () => setAsked(true);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "/") { e.preventDefault(); onAsk(); }
+    };
+    window.addEventListener(OPEN_AI_EVENT, onAsk);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener(OPEN_AI_EVENT, onAsk);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [paywalled]);
+
+  if (!paywalled) return <>{children}</>;
 
   const p = priceLine(offer);
+  const cardOpen = asked || (locked && !dismissed);
+  const closeCard = () => { setAsked(false); if (locked) setDismissed(true); };
 
   return (
     <>
+      {!locked ? children : <>
       <div className="mg mg-locked" role="region" aria-label="Membership">
         <Lock className="mg-locked-icon" aria-hidden="true" />
         <p className="mg-locked-text"><strong>{endedLabel}.</strong> <span>Your data is saved and waiting for you.</span></p>
         <div className="mg-locked-actions">
           <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>
-          {!cardOpen && <button type="button" className="mg-btn mg-btn--sm mg-btn--secondary" onClick={() => setCardOpen(true)}>Show offer</button>}
+          {!cardOpen && <button type="button" className="mg-btn mg-btn--sm mg-btn--secondary" onClick={() => setAsked(true)}>Show offer</button>}
           <a href="/app/settings/membership" className="mg-btn mg-btn--sm mg-btn--secondary">Membership</a>
           <button type="button" className="mg-btn mg-btn--sm mg-btn--ghost" onClick={() => void logout()} disabled={loggingOut}>
             <LogOut aria-hidden="true" />Log out
@@ -129,8 +152,9 @@ export function MembershipGate({ children }: { children: ReactNode }) {
           <div key={i} className={`mh-card mg-stand-in mg-stand-in--${size}`}><i /><i /><i /></div>
         ))}
       </div>
+      </>}
 
-      <DialogPrimitive.Root open={cardOpen} onOpenChange={setCardOpen}>
+      <DialogPrimitive.Root open={cardOpen} onOpenChange={(o) => { if (!o) closeCard(); }}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="mg-veil" />
           <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-pay-body" onOpenAutoFocus={focusSelf}>
@@ -142,9 +166,11 @@ export function MembershipGate({ children }: { children: ReactNode }) {
             <Price p={p} />
             <div className="mg-actions">
               <a href={JOIN_URL} className="mg-btn mg-btn--block">Join today</a>
-              <button type="button" className="mg-text-btn" onClick={() => setCardOpen(false)}>Not now</button>
+              <button type="button" className="mg-text-btn" onClick={closeCard}>Not now</button>
             </div>
-            <p className="mg-fine">Your dashboard stays locked until you join. You can still reach Membership and log out from the bar at the top.</p>
+            <p className="mg-fine">{locked
+              ? "Your dashboard stays locked until you join. You can still reach Membership and log out from the bar at the top."
+              : "Your dashboard and HelloMaal AI stay locked until you join. Settings stays open."}</p>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
