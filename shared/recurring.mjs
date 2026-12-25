@@ -194,6 +194,17 @@ export function monthNet(occurrences, todayIso) {
   return { ...r, net: round2(r.income.expected - r.expenses.expected) };
 }
 
+/** "one income payment of $50.00 is due on 28 December", or the total when there are several; null for none. */
+export function incomeToCome(occurrences, todayIso, money, date) {
+  const due = (occurrences || []).filter((o) => o.kind === "income" && o.date >= todayIso);
+  if (!due.length) return null;
+  if (due.length === 1) return `one income payment of ${money(due[0].amount)} is due on ${date(due[0].date)}`;
+  const total = round2(due.reduce((sum, o) => sum + o.amount, 0));
+  const days = [...new Set(due.map((o) => o.date))].sort();
+  const when = days.length === 1 ? `on ${date(days[0])}` : `from ${date(days[0])} to ${date(days.at(-1))}`;
+  return `${due.length} income payments totalling ${money(total)} are due ${when}`;
+}
+
 /** Window summary: counts + totals per kind for projected occurrences. */
 export function summarise(occurrences) {
   const s = { bills: { count: 0, total: 0 }, subscriptions: { count: 0, total: 0 }, income: { count: 0, total: 0 } };

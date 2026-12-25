@@ -64,7 +64,7 @@ async function deleteView(id, userId) {
  */
 async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRows = 20000, includeExcluded = false } = {}) {
   const ref = "COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)";
-  const { spendingExclusionSql } = require('../lib/account-settings');
+  const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
   const newestFirst = [];
   let before = null; // [post_date text, id] of the oldest row read so far
   let truncated = false;
@@ -79,6 +79,7 @@ async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRo
     const r = await pool.query(
       `SELECT t.id, t.description, t.amount, t.status, to_char(t.post_date, 'YYYY-MM-DD') AS post_date,
               ${ref} AS account_reference,
+              ${onDebtSql(ref)} AS on_debt,
               (t.basiq_id IS NULL AND pd.transaction_id IS NULL) AS own_entry,
               EXISTS (SELECT 1 FROM account_spending_exclusions off
                        WHERE off.user_id = $1 AND off.account_key = ${ref}) AS account_excluded,

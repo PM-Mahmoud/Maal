@@ -5,6 +5,7 @@ const DAY_MS = 86400000;
 const CARD = /\b(credit card|card payment|cc payment|card repayment)\b/;
 const TRANSFER = /\b(transfer|tfr|osko|payid|to savings|from savings)\b/;
 const REVERSAL = /\b(reversal|reversed|void)\b/;
+const MONEY_BACK = /\b(refund(ed)?|reversal|reversed|void|chargeback)\b/;
 // The original rules test the two descriptions joined with a space, so a
 // multiword hint can also straddle the join.
 const JOINED_HINTS = [
@@ -89,7 +90,7 @@ function detectTransactionRelationships(transactions, options = {}) {
       id: row.id, time, text, amount: Math.abs(signed), sign: Math.sign(signed),
       account: row.account_reference, merchant: relationshipMerchant(text),
       movement: CARD.test(text) || TRANSFER.test(text), reversal: REVERSAL.test(text),
-      slots: [],
+      debt: row.on_debt === true, slots: [],
     });
   }
   rows.sort((a, b) => a.time - b.time || Number(a.id) - Number(b.id));
@@ -127,6 +128,7 @@ function detectTransactionRelationships(transactions, options = {}) {
   // of range queries and updates, even in a dense date/amount window:
   // O(n log n) time and O(n) space, without a lossy comparison cutoff.
   const relationships = [];
+  const matched = new Set();
   for (const row of rows) {
     let match = null;
     function consider(group, days, excludedAccount) {
@@ -157,8 +159,16 @@ function detectTransactionRelationships(transactions, options = {}) {
     if (match.account !== row.account) type = CARD.test(text) ? 'card_repayment' : 'internal_transfer';
     else type = gap <= 14 && (match.reversal || row.reversal) ? 'reversal' : 'refund';
     for (const { index, position } of match.slots) index.set(position, null);
+    matched.add(match).add(row);
     relationships.push({ type, confidence: type === 'refund' && gap > 14 ? 0.8 : 0.95,
       transaction_ids: [match.id, row.id], days_apart: gap, amount: row.amount });
+  }
+  // Money paid onto a loan or card is a repayment even when the account it came
+  // from isn't connected, so it is never income.
+  for (const row of rows) {
+    if (!row.debt || row.sign < 0 || matched.has(row) || MONEY_BACK.test(row.text)) continue;
+    relationships.push({ type: 'card_repayment', confidence: 0.9,
+      transaction_ids: [row.id], days_apart: 0, amount: row.amount });
   }
   return relationships;
 }

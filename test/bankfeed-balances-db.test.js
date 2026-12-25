@@ -146,6 +146,21 @@ async function main() {
     await store.replaceAccounts(me, [loan]);
     assert.equal((await rowsOf('debts', me)).length, 1);
 
+    // A repayment that arrives on the loan is marked, so no page counts it as income.
+    await store.upsertTransactions(me, [
+      { ...transaction('repaid'), amount: 30, account_reference: loan.account_reference },
+      { ...transaction('pay'), amount: 40, account_reference: everyday.account_reference },
+    ]);
+    const { getTransactionsWithCategory, getCashFlowTransactions } = require('../db/transactions');
+    const day = transaction('repaid').post_date;
+    const credits = (rows) => rows.filter((row) => [30, 40].includes(Number(row.amount))).map((row) => [Number(row.amount), row.on_debt]).sort();
+    const marked = [[30, true], [40, false]];
+    assert.deepStrictEqual(credits(await getTransactionsWithCategory(me)), marked);
+    assert.deepStrictEqual(credits((await require('../db/reports').getTransactionsInRange(me, day, day)).rows), marked);
+    const between = await require('../db/briefs').getTransactionsBetween(me, day, day);
+    assert.deepStrictEqual(between.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the weekly recap');
+    assert.ok(Array.isArray(await getCashFlowTransactions(me)));
+
     // A new consent isn't folded into an import that has already read the bank.
     const runs = require('../db/import-runs');
     const queue2 = (requestKey, startAfterNow) => runs.enqueueImportRun(me, { provider: 'bankfeed-a', requestKey, startAfterNow });

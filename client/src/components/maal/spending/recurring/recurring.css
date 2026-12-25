@@ -22,7 +22,7 @@
 .rc-badge svg { width: 15px; height: 15px; }
 .rc-badge[data-size="sm"] svg { width: 13px; height: 13px; }
 .rc-badge[data-kind="income"] { background: var(--mh-good); color: #fff; }
-html.dark .rc-badge[data-kind="income"] { color: #06231A; }
+html.dark .rc-badge[data-kind="income"]:not([data-tone="plain"]) { color: #06231A; }
 
 /* Window summary strip. */
 

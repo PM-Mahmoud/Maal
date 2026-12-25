@@ -413,7 +413,13 @@ function computeLearnedSuggestions(preferences, txns, options = {}) {
 }
 
 function cleanMerchantLabel(desc) {
-  const s = String(desc || '').replace(/\s+/g, ' ').trim();
+  const text = String(desc || '').replace(/\s+/g, ' ').trim();
+  // Reference, account and customer numbers don't help to name a payment. A code
+  // with a word in it stays, because the word can be the only name there is.
+  const s = text
+    .replace(/(?<![^\s,])(?![^\s,]*[a-z]{4})[^\s,]*(?:\d[^\s,]*){6}/gi, ' ')
+    .replace(/\b\d(?:[ -]{0,3}\d){5,}\b/g, ' ')
+    .replace(/\s+(?=,|\s|$)/g, '').trim() || text;
   return s.length > 40 ? s.slice(0, 40) + '…' : s;
 }
 
