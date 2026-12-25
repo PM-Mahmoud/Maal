@@ -42,11 +42,20 @@ async function recordSnapshotWithAccounts(userId, date, values) {
   }
 }
 
+/**
+ * The daily sweep records $0 for a member with nothing added yet. History starts
+ * on the first day with a figure, or adding an account would look like a gain or
+ * loss of its whole balance. `$1` is the user id.
+ */
+const HISTORY_STARTED_SQL = `snap_date >= (
+        SELECT MIN(first.snap_date) FROM net_worth_snapshots first
+         WHERE first.user_id = $1 AND (COALESCE(first.assets_total, 0) <> 0 OR COALESCE(first.debts_total, 0) <> 0 OR COALESCE(first.net_worth, 0) <> 0))`;
+
 async function getSnapshots(userId, days) {
   const result = await pool.query(
     `SELECT snap_date, net_worth, assets_total, super_balance, invest_balance, debts_total, cash_balance
      FROM net_worth_snapshots
-     WHERE user_id = $1 AND snap_date >= CURRENT_DATE - $2::int
+     WHERE user_id = $1 AND snap_date >= CURRENT_DATE - $2::int AND ${HISTORY_STARTED_SQL}
      ORDER BY snap_date ASC`,
     [userId, days]
   );
@@ -97,4 +106,4 @@ async function listSnapshotUserIds() {
   return (await pool.query('SELECT id FROM users ORDER BY id')).rows.map((row) => row.id);
 }
 
-module.exports = { recordSnapshot, recordSnapshotWithAccounts, getSnapshots, snapshotValuesFromProfile, listSnapshotUserIds };
+module.exports = { HISTORY_STARTED_SQL, recordSnapshot, recordSnapshotWithAccounts, getSnapshots, snapshotValuesFromProfile, listSnapshotUserIds };

@@ -50,6 +50,18 @@ test('longest keyword wins: "amazon prime" is a subscription, not shopping', () 
 test('unmatched positive amount defaults to Income; unmatched debit → null', () => {
   assert.strictEqual(cats.autoCategorize('MYSTERY DEPOSIT', 500).group, 'Income');
   assert.strictEqual(cats.autoCategorize('zzz obscure', -12), null);
+  // Money in is income, whatever name it carries, unless it was moved or refunded.
+  const of = (text, amount) => { const c = cats.autoCategorize(text, amount); return c && [c.group, c.category]; };
+  assert.deepStrictEqual(of('Uber Eats Income', 351.13), ['Income', 'Other income']);
+  assert.deepStrictEqual(of('Uber Eats Sydney', -31), ['Food & Dining', 'Delivery']);
+  assert.deepStrictEqual(of('St Marys School payment', 900), ['Income', 'Other income']);
+  assert.deepStrictEqual(of('ACME PAYROLL', 900), ['Income', 'Salary & wages']);
+  assert.deepStrictEqual(of('WOOLWORTHS REFUND', 12), ['Food & Dining', 'Groceries']);
+  assert.deepStrictEqual(of('Transfer from savings', 100), ['Transfers', 'Internal transfer']);
+  assert.deepStrictEqual(of('COMMSEC SALE', 100), ['Savings & Investments', 'Brokerage']);
+  assert.deepStrictEqual(of('Transport for NSW Travel', -4.2), ['Auto & Transport', 'Public transport']);
+  assert.deepStrictEqual(of('SYNERGY PERTH', -210), ['Bills & Utilities', 'Electricity']);
+  assert.deepStrictEqual(of('Allianz Australia', -88), ['Financial', 'Insurance']);
 });
 
 test('each keyword resolves to its OWN sub-category (not the group default)', () => {

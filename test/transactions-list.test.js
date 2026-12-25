@@ -41,6 +41,24 @@ const ROWS = [
     assert.strictEqual(m.accountKey({ account_reference: '  ' }), 'manual');
   });
 
+  await test('accounts go by their own name, and no two look alike', () => {
+    const cash = (id, label, ref, institution = 'Sandbox Bank') => ({ id, label, institution, account_reference: ref });
+    const names = m.accountNames([
+      cash(1, 'Government Benefit', 'bankfeed-a:aaUT09'), cash(2, 'Part-time Worker', 'bankfeed-a:bbUT09'),
+      cash(3, 'Everyday', 'bankfeed-a:cc01', 'CommBank'), cash(4, 'Everyday', 'bankfeed-a:dd02', 'NAB'),
+      cash(5, 'Saver', 'bankfeed-a:ee03'), cash(6, 'saver', 'bankfeed-a:ff04'),
+      cash(7, 'Wallet', null, null),
+    ], [{ id: 9, label: 'Home Loan', institution: 'NAB', account_reference: 'bankfeed-a:gg05' }, { id: 8, label: 'Typed loan' }]);
+    const label = (key) => names.get(key)?.label;
+    assert.deepStrictEqual([...names.keys()].map(label), ['Government Benefit', 'Part-time Worker', 'Everyday, CommBank', 'Everyday, NAB',
+      'Saver, Sandbox Bank ••ee03', 'saver, Sandbox Bank ••ff04', 'Wallet', 'Home Loan']);
+    assert.strictEqual(names.get('bankfeed-a:aaUT09').fullName, 'Government Benefit, Sandbox Bank');
+    assert.strictEqual(names.get('bankfeed-a:cc01').fullName, 'Everyday, CommBank');
+    assert.strictEqual(names.get('cash:7').cashAccountId, '7');
+    assert.strictEqual(names.get('bankfeed-a:gg05').cashAccountId, undefined, 'a transaction can not be added to a loan');
+    assert.strictEqual(m.accountEnding('bankfeed-a:abcd1234'), '1234');
+  });
+
   await test('detail flags are read defensively', () => {
     assert.deepStrictEqual(m.detailFlags(ROWS), { hidden: false, reviewed: false });
     assert.deepStrictEqual(m.detailFlags([{ hidden: false }, { reviewed_at: null }]), { hidden: true, reviewed: true });

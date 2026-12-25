@@ -30,6 +30,8 @@ declare module "*transactions-list.mjs" {
   export function dayOf(t: Txn): string | null;
   export function groupOf(t: Txn): string;
   export function accountKey(t: Txn): string;
+  export function accountEnding(ref: unknown): string;
+  export function accountNames(cashRows: Array<Record<string, any>>, debtRows?: Array<Record<string, any>>): Map<string, { key: string; label: string; institution: string | null; fullName: string; cashAccountId?: string }>;
   export function isAccountExcluded(t: Txn): boolean;
   export function isHidden(t: Txn): boolean;
   export function isReviewed(t: Txn): boolean;

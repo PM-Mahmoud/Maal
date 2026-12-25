@@ -347,10 +347,10 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
               {txn.manual_account_label}
             </p>
           ) : txn.institution_name ? (
-            <p className="td-source-acct"><InstitutionLogo name={txn.institution_name} size={22} />{txn.institution_name}
-              {txn.account_reference ? <span className="td-muted"> ({String(txn.account_reference).slice(-4)})</span> : null}</p>
+            <p className="td-source-acct"><InstitutionLogo name={txn.institution_name} size={22} />{txn.account_label || txn.institution_name}
+              {txn.account_label && txn.account_label !== txn.institution_name ? <span className="td-muted"> ({txn.institution_name})</span> : null}</p>
           ) : txn.account_reference ? (
-            <p className="td-source-acct td-muted">Account ending {String(txn.account_reference).slice(-4)}</p>
+            <p className="td-source-acct td-muted">{txn.account_label || "Connected account"}</p>
           ) : (
             <p className="td-source-acct td-muted">Added manually</p>
           )}

@@ -1030,7 +1030,7 @@ router.post('/v1/snapshots/accounts', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   const { account_keys: keys, days: requestedDays } = req.body || {};
   if (!Array.isArray(keys) || !keys.length || keys.length > 500
-    || !keys.every((key) => typeof key === 'string' && /^[a-z]+:[A-Za-z0-9_-]{1,200}$/.test(key))) {
+    || !keys.every(require('../lib/account-settings').isSpendingKey)) {
     return res.status(400).json({ error: 'Provide a valid account selection.' });
   }
   const days = Math.min(Math.max(parseInt(requestedDays, 10) || 3660, 1), 3660);

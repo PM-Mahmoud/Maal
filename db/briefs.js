@@ -6,6 +6,7 @@
 const { pool } = require('./auth');
 const { getEffectiveTransactions } = require('./transaction-detail');
 const { ACCOUNT_REF_SQL } = require('./transactions');
+const { HISTORY_STARTED_SQL } = require('./snapshots');
 const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
 
 // The user's net-worth snapshots from `fromDate` (YYYY-MM-DD) onwards.
@@ -13,7 +14,7 @@ async function getSnapshotsFrom(userId, fromDate) {
   const r = await pool.query(
     `SELECT snap_date::text AS snap_date, net_worth
        FROM net_worth_snapshots
-      WHERE user_id = $1 AND snap_date >= $2::date
+      WHERE user_id = $1 AND snap_date >= $2::date AND ${HISTORY_STARTED_SQL}
       ORDER BY snap_date ASC`,
     [userId, fromDate]
   );
