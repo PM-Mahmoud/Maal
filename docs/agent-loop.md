@@ -53,7 +53,7 @@ flowchart LR
 | State | Where |
 |---|---|
 | Queue and ownership | Linear status: Backlog/Todo (free), In Progress (claimed), In Review (waiting on Mahmoud), Done |
-| Can an agent start it? | Linear "Next" label: `agent-ready` or `needs-Mahmoud` |
+| Can an agent start it? | Linear "Next" label: `agent-ready` or `needs-Mahmoud`. Exception: the loop opens its own issue for an upkeep job that misses its target |
 | Steering: on/off, focus, limits | Private Notion page "Agent loop: steering" |
 | Run history | Notion database "Agent loop runs" under that page |
 | Work in flight | PRs on `hel-<n>-<slug>` branches with `<!-- agent-loop -->` in the body |

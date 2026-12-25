@@ -62,13 +62,18 @@ For each open loop PR, oldest first:
 
 ## 3. Pick at most one piece of work
 
-All of this only if open loop PRs < the steering page's limit (default 3) and this run has opened
-fewer than its per-run limit (default 1). Otherwise skip to step 7.
+All of this only if open loop PRs < the steering page's limit (default 3) and this run has
+opened fewer than its per-run limit (default 1). Otherwise skip to step 7, and if `main` is
+red say so in **Needs Mahmoud**.
 
 **If `main` is red**, that comes first:
+- A fix merged after the failed run's commit, or a newer run is queued or running: don't fix
+  it twice. If no new run will start by itself (the evals run only when certain files
+  change), put "re-run <workflow>" in **Needs Mahmoud**. Carry on below.
 - An open PR or an In Progress issue covers it: leave it and carry on below.
 - An `agent-ready` issue covers it: that is the issue you take, whatever its priority.
-- An issue labelled `needs-Mahmoud` covers it: carry on below.
+- An issue labelled `needs-Mahmoud`, or with neither label, covers it: don't build it. Name
+  it in **Needs Mahmoud** as the issue to label, and carry on below.
 - Nothing covers it: do job 1 of the `upkeep` skill.
 
 **Otherwise take an issue.** Order: the steering page's Focus, then Linear

@@ -30,7 +30,7 @@ This repository is public. Describe an unfixed weakness in Linear, not here or i
 | Hostile content | Instructions hidden in a Vault file, bank description, web page or chat message | Delimited data in prompts, an advisor with no tool that changes financial records or moves money, watches created only when the member asks, server-filled figures |
 | Forged or repeated webhook | Granting a membership, queueing imports | Signature checks and one-time event ids |
 | A costly user | Running up model, storage or import bills | Per-account caps enforced in the same statement as the write |
-| A bad dependency or action | Code running in our build or server | Lockfiles, a three-day wait before a new npm release installs (`.npmrc`), Dependabot, no model secrets on pull requests |
+| A bad dependency or action | Code running in our build or server | Lockfiles, a three-day wait before a new release of a server package installs (`.npmrc`), Dependabot, no model secrets on pull requests |
 | Our own agents | A mistake, or an instruction planted in an issue, page or log | Agent guard, "Protect main", no agent merges, review by a separate agent |
 
 ## Rules that follow
