@@ -173,10 +173,25 @@
 .ai-figures-detail summary:focus-visible { outline: 2px solid var(--mh-accent); outline-offset: 2px; border-radius: 4px; }
 .ai-figures-detail table { margin-top: 6px; }
 .ai-answer > .ai-widget:first-of-type { margin-bottom: 12px; }
-.ai-widget { margin: 0; padding: 14px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); background: var(--mh-card); }
+.ai-widget { position: relative; margin: 0; padding: 14px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); background: var(--mh-card); }
 .ai-widget-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .ai-widget-figure { margin: 2px 0 0; font-size: 18px; line-height: 24px; font-weight: 600; }
 .ai-axis { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--mh-muted); }
+
+/* Added to Home: a drop of the shared bar glass over the chart. Opacity is
+   animated on the glass itself, because a fading parent switches its blur off. */
+.ai-drop-spot { position: absolute; z-index: 2; inset: 58px 0 auto; scroll-margin: 90px 0 250px; display: flex; justify-content: center; pointer-events: none; }
+.ai-drop { display: block; transform-origin: 80% -40px; animation: ai-drop-in .45s cubic-bezier(.2, 1.3, .4, 1) both, ai-drop-out .2s ease-in 2.4s forwards; }
+.ai-drop-text { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px 0 16px; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.ai-drop-text .mo-tick { width: 20px; height: 20px; color: var(--mh-good); }
+.ai-drop-text .mo-tick path { animation-delay: .25s; }
+.ai-drop :is(.as-bar-glass, .ai-drop-text) { animation: ai-drop-fade .2s ease-out both, ai-drop-fade .2s ease-in 2.4s reverse forwards; }
+.ai-drop-bar { animation: ai-drop-land .2s ease-in 2.4s forwards; }
+@keyframes ai-drop-land { to { box-shadow: 0 0 0 transparent; } }
+@keyframes ai-drop-in { from { transform: translateY(-40px) scale(.5, .3); } 60% { transform: scale(1.05, .95); } }
+@keyframes ai-drop-out { to { transform: scale(.92); } }
+@keyframes ai-drop-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ai-drop, .ai-drop :is(.ai-drop-bar, .as-bar-glass, .ai-drop-text) { animation: none; } }
 
 .ai-based { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ai-source { padding: 3px 8px; border-radius: var(--mh-radius-control); background: var(--mh-chip); color: var(--mh-muted); }
