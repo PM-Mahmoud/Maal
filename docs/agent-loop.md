@@ -30,7 +30,14 @@ flowchart LR
   S --> T[Tend open PRs: fix CI and review, merge main in]
   T --> P{Under WIP limit?}
   P -->|no| X
-  P -->|yes| C[Claim one issue: In Progress + comment]
+  P -->|yes| M{main green?}
+  M -->|no| U[Upkeep: fix main first]
+  M -->|yes| Q{agent-ready issue?}
+  Q -->|yes| C[Claim one issue: In Progress + comment]
+  Q -->|no| F[Refill the queue, then one upkeep job]
+  F --> U
+  U -->|on target| X
+  U -->|misses target| B
   C --> B[Build on hel-n branch, test first]
   B --> V[scripts/check.sh, once]
   V -->|fails 3 times| E[Label needs-Mahmoud]
@@ -76,6 +83,7 @@ unaffected and keep asking Mahmoud before they merge. Tests: `test/agent-guard.t
 ## Limits
 
 - One new PR per run and three open loop PRs by default (set on the steering page).
+- One open upkeep PR at a time, inside that limit, and each upkeep job at most weekly.
 - At most one open loop PR rebuilds `public/app`, because bundle rebuilds conflict.
 - Three failed fix attempts on one problem, then escalate.
 - The guard guards against mistakes; it is not a sandbox. CI and Mahmoud's merge stay
@@ -87,10 +95,21 @@ A Claude Code scheduled task starts a fresh cloud session on this repo with the 
 and Notion connectors and the prompt "Run the agent-loop skill." Set the steering page's
 Status to `running` to let it work, or `paused` to stop it without touching the schedule.
 
+## When the queue is empty
+
+Between 22 and 25 December 2026, 12 of 20 runs found nothing labelled and stopped. An idle run now
+does two things: it refills the queue and runs one maintenance job from the
+[`upkeep` skill](../.claude/skills/upkeep/SKILL.md), each with a number to hit.
+
+Refilling is proposal-only by default: the run log names up to three issues that look ready
+and Mahmoud labels them. With `Self-triage: on` in the steering page's Settings, the loop
+labels them itself. That widens what it may start, not what it may ship: every human gate
+stays where it is, and Mahmoud still merges.
+
 ## Later lanes (not built yet)
 
-1. **Triage:** read new Linear Triage issues and the Notion decision log, check for
-   duplicates, and propose `agent-ready` or `needs-Mahmoud` with a "Done when".
+1. **Triage of new reports:** read Linear Triage issues and the Notion decision log and check
+   for duplicates. Refilling from the Backlog is built (above).
 2. **Reviewer:** a separate session that reviews loop PRs against `CLAUDE.md` before
    they are marked ready, so writer and grader never share a context.
 3. **Post-merge check:** after Mahmoud merges, confirm the deploy is healthy
