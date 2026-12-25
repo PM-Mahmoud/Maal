@@ -13,6 +13,7 @@ import { nextReset } from "../../../../../shared/ai-chats.mjs";
 
 // ─── Opening HelloMaal AI from anywhere ─────────────────────────────────────
 export const OPEN_AI_EVENT = "maal:open-advisor";
+export const CLOSE_AI_EVENT = "maal:close-advisor";
 
 /** The small card an insight chat starts with ("Net worth · $184,320 · +$2,140 this month"). */
 export type AiContext = { label: string; value?: string; note?: string };
