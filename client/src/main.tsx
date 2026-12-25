@@ -11,8 +11,10 @@ import { QueryClient } from "@tanstack/react-query";
 import { routeTree } from "./routeTree.gen";
 import { appUrlRewrite } from "./lib/app-url";
 import { initMonitoring, reportError } from "./lib/monitoring";
+import { accountGuard } from "./lib/account";
 
 initMonitoring();
+accountGuard.install();
 initTheme();
 installPrintTheme();
 
