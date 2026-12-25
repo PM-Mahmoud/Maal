@@ -105,7 +105,6 @@ module.exports = function registerHealthMocks(app) {
       parts: buildParts(c), steps: steps(),
       details: model,
       profile: { completed: model.completedCount, total: model.total, missing: model.sections.filter((s) => !model.done[s]), partner: model.partner && model.partner.name, suburb: p.annual_income ? 'Surry Hills NSW' : null, retirement_age: 67, expenses: Number(c.profile.monthly_expenses) || null, expenses_source: Number(c.profile.monthly_expenses) ? 'stated' : null },
-      smart_score: { status: 'coming_soon' },
     });
   });
   app.get('/api/v1/recommendation-actions', (_req, res) => res.json(steps()));

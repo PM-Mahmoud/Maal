@@ -169,9 +169,6 @@ function createFinancialHealthService(deps = {}) {
         expenses: (ctx.profile.score_inputs && ctx.profile.score_inputs.expenses) || Number(ctx.profile.monthly_expenses) || null,
         expenses_source: (ctx.profile.score_inputs && ctx.profile.score_inputs.expensesSource) || null,
       },
-      // Smart Score: not built yet (sandbox integration pending). The page
-      // shows it as Coming soon; it never names its provider.
-      smart_score: { status: 'coming_soon' },
     };
   }
 

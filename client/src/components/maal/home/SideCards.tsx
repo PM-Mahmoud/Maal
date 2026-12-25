@@ -38,9 +38,7 @@ export function scoreDelta(score: MaalScore | null): number | null {
 }
 
 /**
- * Financial health (Figma 109:31, links to page 26). The HelloMaal Score tile
- * is the selected tile; the Smart Score isn't built yet, so its tile says
- * Coming soon instead of showing a figure.
+ * Financial health (Figma 109:31, links to page 26): the HelloMaal Score.
  */
 export function FinancialHealthCard({ score, error, order }: { score: MaalScore | null; error?: boolean; order?: number }) {
   const delta = scoreDelta(score);
@@ -50,28 +48,21 @@ export function FinancialHealthCard({ score, error, order }: { score: MaalScore 
         <Link to="/app/financial-health" className="hp-fh-head" id="hp-fh-label">
           <HeartPulse aria-hidden strokeWidth={1.75} />Financial health<ChevronRight aria-hidden />
         </Link>
-        <div className="hp-tiles">
-          <div className="hp-tile hp-tile--on">
-            <span>HelloMaal Score</span>
-            {score?.hasData ? (
-              <>
-                <span className="hp-num-l">{Math.round(score.score)}</span>
-                <span className="hp-tile-sub">{score.measured < score.total ? `${score.measured} of ${score.total} parts` : "out of 100"}{delta ? ` · ${delta > 0 ? "up" : "down"} ${Math.abs(delta)}` : ""}</span>
-              </>
-            ) : error ? (
-              <span className="hp-tile-sub">Couldn’t load right now</span>
-            ) : score ? (
-              <>
-                <span className="hp-num-l">—</span>
-                <span className="hp-tile-sub">See what’s missing</span>
-              </>
-            ) : <div className="mh-skel" style={{ height: 40 }} />}
-          </div>
-          <div className="hp-tile hp-tile--soon">
-            <span className="hp-row" style={{ gap: 6 }}>Smart Score <span className="hp-badge hp-badge--quiet">Soon</span></span>
-            <span className="hp-tile-soon">Coming soon</span>
-            <span className="hp-tile-sub">out of 1,000</span>
-          </div>
+        <div className="hp-tile">
+          <span>HelloMaal Score</span>
+          {score?.hasData ? (
+            <>
+              <span className="hp-num-l">{Math.round(score.score)}</span>
+              <span className="hp-tile-sub">{score.measured < score.total ? `${score.measured} of ${score.total} parts` : "out of 100"}{delta ? ` · ${delta > 0 ? "up" : "down"} ${Math.abs(delta)}` : ""}</span>
+            </>
+          ) : error ? (
+            <span className="hp-tile-sub">Couldn’t load right now</span>
+          ) : score ? (
+            <>
+              <span className="hp-num-l">—</span>
+              <span className="hp-tile-sub">See what’s missing</span>
+            </>
+          ) : <div className="mh-skel" style={{ height: 40 }} />}
         </div>
         <Link to="/app/financial-health" className="hp-link">See your financial health <ChevronRight aria-hidden /></Link>
       </div>
