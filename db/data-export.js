@@ -4,6 +4,7 @@
 // user's rows. Each query selects user_id so lib/data-export.js can drop any
 // row that is not the caller's (belt and braces), then strips the column.
 const pool = require('./pool');
+const { onDebtSql } = require('../lib/account-settings');
 
 const ts = (col) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
@@ -23,6 +24,7 @@ const QUERIES = {
   transactions: `
     SELECT t.user_id, t.id, t.post_date::text AS post_date, t.description, t.amount, t.status,
            COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text) AS account_reference,
+           ${onDebtSql("COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)")} AS on_debt,
            c.category_group, c.category, c.source AS category_source
       FROM transactions t
       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1

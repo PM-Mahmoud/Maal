@@ -25,7 +25,7 @@ export type RecurringData = {
   errors: { recurring?: boolean; transactions?: boolean; manual?: boolean; bankPayments?: boolean };
 };
 
-const NO_BANK_PAYMENTS: BankPayments = { scheduled: [], direct_debits: [] };
+const NO_BANK_PAYMENTS: BankPayments = { scheduled: [], direct_debits: [], shortfalls: [] };
 
 /** Recurring page data: merged recurring items + transactions (for the add picker and card repayments). */
 export function useRecurringData() {

@@ -16,6 +16,7 @@ require('../db/transactions').getTransactionsWithCategory = async () =>
     id: i + 1, post_date: postDate, amount: -25 - i,
     category_group: 'Groceries', description: 'Groceries',
   }));
+require('../db/transactions').withRelationships = async (_userId, rows) => rows;
 require('../db/transaction-detail').getEffectiveTransactions = async (_userId, rows) => rows;
 require('../db/budgets').getSettings = async () => ({});
 require('../db/users').findUserById = async (id) => ({ id });

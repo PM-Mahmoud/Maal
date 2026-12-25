@@ -95,6 +95,21 @@ async function main() {
     await savePlans(me, { scheduled: [plan('Rent'), plan('Not shared', { account_reference: 'bankfeed-a:gone' })], direct_debit: [] });
     assert.equal((await rowsOf('bank_payment_plans', me)).length, 1);
 
+    // Net worth history starts on the first day with a figure, for each member alone.
+    const { getSnapshots } = require('../db/snapshots');
+    const { getSnapshotsFrom } = require('../db/briefs');
+    const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    const snap = (userId, n, assets, debts) => pool.query('INSERT INTO net_worth_snapshots (user_id, snap_date, net_worth, assets_total, debts_total) VALUES ($1, $2, $3, $4, $5)', [userId, daysAgo(n), assets - debts, assets, debts]);
+    await snap(other, 9, 7, 0);
+    for (const n of [8, 7]) await snap(me, n, 0, 0);
+    assert.deepEqual([await getSnapshots(me, 30), await getSnapshotsFrom(me, daysAgo(30))], [[], []], 'nothing added yet');
+    await snap(me, 6, 500, 500);
+    await snap(me, 5, 0, 0);
+    await snap(me, 4, 77000, 522000);
+    const worth = (rows) => rows.map((row) => Number(row.net_worth));
+    assert.deepEqual(worth(await getSnapshots(me, 30)), [0, 0, -445000], 'a $0 day after that is real');
+    assert.deepEqual(worth(await getSnapshotsFrom(me, daysAgo(30))), [0, 0, -445000]);
+
     // Another member's reference is refused, and nothing is half saved.
     await assert.rejects(() => store.replaceAccounts(me, [everyday, account('theirs', 'cash', 'savings', 1)]), /another member/);
     assert.equal(Number((await rowsOf('cash_accounts', other))[0].balance), 77);
@@ -119,6 +134,10 @@ async function main() {
     const transaction = (id) => ({ provider_id: `bankfeed-a:${id}`, account_reference: everyday.account_reference, description: 'Shop', amount: -5, status: 'posted', post_date: '2026-12-01' });
     await store.upsertTransactions(me, [transaction('t1')]);
     await store.upsertTransactions(other, [transaction('t2')]);
+    const [mine] = await rowsOf('transactions', me);
+    const { getDetail } = require('../db/transaction-detail');
+    assert.equal((await getDetail(me, mine.id)).account_label, 'Bills', 'a transaction shows its account by name');
+    assert.equal(await getDetail(other, mine.id), null);
     await pool.query(`INSERT INTO transactions (user_id, description, amount, post_date) VALUES ($1, 'Typed in', -9, '2026-12-01')`, [me]);
     await pool.query(`INSERT INTO account_net_worth_snapshots (user_id, account_key, snap_date, net_worth) VALUES ($1, $2, '2026-12-01', 5), ($1, 'cash:1', '2026-12-01', 5)`, [me, everyday.account_reference]);
     assert.deepEqual(await store.listBanks(me), [{ name: 'NAB', accounts: 2 }]);
@@ -160,6 +179,25 @@ async function main() {
     const between = await require('../db/briefs').getTransactionsBetween(me, day, day);
     assert.deepStrictEqual(between.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the weekly recap');
     assert.ok(Array.isArray(await getCashFlowTransactions(me)));
+    assert.deepStrictEqual(credits((await require('../db/data-export').loadDataExport(me)).transactions), marked, 'the download knows them too');
+    // A move to an account left out of spending, arriving after the days asked for, is still the member's own money.
+    const spare = usd.account_reference;
+    await store.upsertTransactions(me, [
+      { ...transaction('moved'), description: 'Transfer out', amount: -77 },
+      { ...transaction('arrived'), description: 'Transfer in', amount: 77, account_reference: spare, post_date: '2026-12-03' },
+      { ...transaction('rent'), description: 'Transfer Monthly Rent', amount: -640 },
+    ]);
+    await pool.query('INSERT INTO account_spending_exclusions (user_id, account_key) VALUES ($1, $2)', [me, spare]);
+    const { withRelationships } = require('../db/transactions');
+    const recap = require('../lib/weekly-recap').summariseFlows(await require('../db/briefs').getTransactionsBetween(me, day, day), day, day);
+    assert.deepStrictEqual(recap.categories.find((c) => c.group === 'Housing')?.amount, 640);
+    assert.ok(!recap.categories.some((c) => c.amount === 77), 'the move is not spending');
+    const listed = await withRelationships(me, await getTransactionsWithCategory(me, 500, { spendingOnly: true }), { from: day, to: day });
+    assert.deepStrictEqual(listed.filter((row) => row.relationship_type === 'internal_transfer').map((row) => Number(row.amount)), [-77]);
+    const { rows: [moved] } = await pool.query('SELECT id FROM transactions WHERE user_id = $1 AND amount = -77', [me]);
+    assert.deepStrictEqual(await withRelationships(other, [{ id: moved.id }]), [{ id: moved.id }], 'nor is it looked up for anyone else');
+    await pool.query('DELETE FROM transactions WHERE user_id = $1 AND description LIKE $2', [me, 'Transfer%']);
+
     const forecast = await require('../db/cashflow-forecast').loadForecastInputs(me);
     assert.deepStrictEqual(forecast.transactions.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the forecast');
 

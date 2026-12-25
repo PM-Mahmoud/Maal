@@ -23,14 +23,13 @@ async function spendingRows(userId) {
   const txns = require('../db/transactions');
   const { autoCategorize } = require('../lib/transaction-categories');
   const { computeLearnedSuggestions } = require('./transaction-rules');
-  const { detectTransactionRelationships, indexRelationships } = require('./transaction-relationships');
-  const [rows, preferences] = await Promise.all([
+  const [rows, preferences, relationships] = await Promise.all([
     txns.getTransactionsWithCategory(userId, 2000, { spendingOnly: true }),
     txns.getLearnedCategoryPreferences(userId),
+    txns.getRelationships(userId),
   ]);
   const learned = new Map(computeLearnedSuggestions(preferences, rows.filter((r) => !r.category_group))
     .map((s) => [String(s.transaction_id), s.category_group]));
-  const relationships = indexRelationships(detectTransactionRelationships(rows));
   const effective = await require('../db/transaction-detail').getEffectiveTransactions(userId, rows.map((r) => ({
     ...r,
     post_date: isoDate(r.post_date),
@@ -39,7 +38,7 @@ async function spendingRows(userId) {
   // Last, because the step above keeps only the categories a member saved.
   return effective.map((r) => ({
     ...r,
-    category_group: r.category_group || learned.get(String(r.split_of ?? r.id)) || autoCategorize(r.description, r.amount)?.group,
+    category_group: r.category_group || learned.get(String(r.split_of ?? r.id)) || autoCategorize(r.description, r.amount, r.relationship_type)?.group,
   }));
 }
 

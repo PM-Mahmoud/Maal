@@ -5,7 +5,8 @@
 
 const { pool } = require('./auth');
 const { getEffectiveTransactions } = require('./transaction-detail');
-const { ACCOUNT_REF_SQL } = require('./transactions');
+const { ACCOUNT_REF_SQL, withRelationships } = require('./transactions');
+const { HISTORY_STARTED_SQL } = require('./snapshots');
 const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
 
 // The user's net-worth snapshots from `fromDate` (YYYY-MM-DD) onwards.
@@ -13,7 +14,7 @@ async function getSnapshotsFrom(userId, fromDate) {
   const r = await pool.query(
     `SELECT snap_date::text AS snap_date, net_worth
        FROM net_worth_snapshots
-      WHERE user_id = $1 AND snap_date >= $2::date
+      WHERE user_id = $1 AND snap_date >= $2::date AND ${HISTORY_STARTED_SQL}
       ORDER BY snap_date ASC`,
     [userId, fromDate]
   );
@@ -38,7 +39,7 @@ async function getTransactionsBetween(userId, fromDate, toDate) {
       LIMIT 2000`,
     [userId, fromDate, toDate]
   );
-  return getEffectiveTransactions(userId, r.rows);
+  return getEffectiveTransactions(userId, await withRelationships(userId, r.rows, { from: fromDate, to: toDate }));
 }
 
 // ─── market_briefs (global, not per-user) ─────────────────────────────────

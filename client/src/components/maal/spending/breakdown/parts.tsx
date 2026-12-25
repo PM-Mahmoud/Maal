@@ -6,13 +6,13 @@ import { categoryLook } from "./icons";
 import { catVars } from "../categoryColour";
 import { Notice } from "@/components/maal/app/Notice";
 
-// The 18 built-in groups (lib/transaction-categories.js order). Money that only
+// The 19 built-in groups (lib/transaction-categories.js order). Money that only
 // moves between the user's own accounts, and income, aren't expense categories.
 export const BUILT_IN_GROUPS = [
   "Income", "Credit Card Payments", "Transfers", "Financial", "Savings & Investments", "Housing",
   "Bills & Utilities", "Food & Dining", "Health & Wellness", "Auto & Transport", "Shopping",
   "Travel & Lifestyle", "Education", "Children", "Recurring & Subscriptions", "Business",
-  "Gifts & Donations", "Other",
+  "Gifts & Donations", "Transfers to Others", "Other",
 ];
 const NOT_EXPENSE = ["Income", "Credit Card Payments", "Transfers"];
 

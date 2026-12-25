@@ -2,6 +2,7 @@
 // Transaction queries: listing, categories, rules and quality inputs.
 
 const { pool } = require('./auth');
+const { isoDate } = require('../lib/invest-holdings');
 const { getEffectiveTransactions } = require('./transaction-detail');
 const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
 
@@ -57,6 +58,41 @@ async function getCashFlowTransactions(userId, days = 30) {
     relationship_type: relationships.get(String(row.id))?.type,
   }));
   return getEffectiveTransactions(userId, rows);
+}
+
+// Days read around a range, as a refund can come 90 days after its payment.
+const RELATIONSHIP_DAYS = 90;
+/**
+ * The member's transfers, card repayments, refunds and reversals: a Map of
+ * transaction id → relationship. Reads every account, also those left out of
+ * spending, and the days around from..to (YYYY-MM-DD, both optional), because
+ * the other side of a move can sit just outside what a page shows. Without it
+ * a move between the member's own accounts would look like spending.
+ */
+async function getRelationships(userId, { from = null, to = null } = {}) {
+  const { onDebtSql } = require('../lib/account-settings');
+  const { rows } = await pool.query(
+    `SELECT t.id, t.post_date, t.amount, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
+            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt
+       FROM transactions t
+       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
+       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
+      WHERE t.user_id = $1
+        AND ($2::date IS NULL OR t.post_date >= $2::date - ${RELATIONSHIP_DAYS})
+        AND ($3::date IS NULL OR t.post_date <= $3::date + ${RELATIONSHIP_DAYS})
+      ORDER BY t.post_date DESC NULLS LAST, t.id DESC
+      LIMIT 20000`,
+    [userId, from, to]
+  );
+  return indexRelationships(detectTransactionRelationships(rows));
+}
+
+/** `rows` with `relationship_type` on those that have one. */
+async function withRelationships(userId, rows, range) {
+  if (!rows.length) return rows;
+  const relationships = await getRelationships(userId, range);
+  return rows.map((row) => (relationships.has(String(row.id))
+    ? { ...row, relationship_type: relationships.get(String(row.id)).type } : row));
 }
 
 async function getTransactionsForQuality(userId) {
@@ -337,7 +373,9 @@ async function applyRulesToNewTransactions(userId, ids) {
       WHERE user_id = $1 AND id = ANY($2::bigint[])`,
     [userId, ids]
   );
-  return applyCategoryAssignments(userId, computeAssignments(rules, withEffectiveCategory(rows)));
+  const days = rows.map((row) => isoDate(row.post_date)).filter(Boolean).sort();
+  const related = await withRelationships(userId, rows, { from: days[0], to: days.at(-1) });
+  return applyCategoryAssignments(userId, computeAssignments(rules, withEffectiveCategory(related)));
 }
 
 // True when the user has any transaction row (bank-imported or manual).
@@ -352,7 +390,7 @@ module.exports = {
   hasAnyTransactions,
   getRecentTransactions, getTxnsSince,
   getCashFlowTransactions,
-  getTransactionsForQuality,
+  getTransactionsForQuality, getRelationships, withRelationships,
   getTransactionsWithCategory, getPaymentsOut, linkManualCashAccount,
   deleteOwnTransactions, updateOwnTransaction, applyRulesToNewTransactions,
   listRules, getRule, createRule, deleteRule, setTransactionCategory,

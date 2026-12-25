@@ -53,6 +53,50 @@ export function accountKey(t) {
   return ref || "manual";
 }
 
+/** The end of a reference, the part after "provider:". */
+export const accountEnding = (ref) => String(ref || "").replace(/^[a-z][a-z0-9_-]*:/i, "").slice(-4);
+
+/**
+ * Names for the accounts transactions come from: a Map of key → { key, label,
+ * institution, fullName, cashAccountId }. The label is the account's own name.
+ * Accounts with the same name also show their bank, then the end of their
+ * reference, then a number, so no two look alike.
+ */
+export function accountNames(cashRows, debtRows = []) {
+  const list = [];
+  const read = (rows, cash) => {
+    for (const row of rows || []) {
+      const ref = row.account_reference ? String(row.account_reference).trim() : "";
+      if (!ref && !(cash && row.id != null)) continue;
+      const institution = row.institution || row.institution_name || null;
+      const name = String(row.label || row.name || institution || "Bank account").trim();
+      list.push({
+        key: ref || `cash:${row.id}`, label: name, institution: institution || (ref ? name : null), name, ending: ref ? accountEnding(ref) : "",
+        bank: institution && institution !== name ? institution : null,
+        ...(cash && row.id != null && { cashAccountId: String(row.id) }),
+      });
+    }
+  };
+  read(cashRows, true);
+  read(debtRows, false);
+  const tell = (more) => {
+    const seen = new Map();
+    for (const a of list) seen.set(a.label.toLowerCase(), (seen.get(a.label.toLowerCase()) || 0) + 1);
+    for (const a of list) if (seen.get(a.label.toLowerCase()) > 1) a.label = more(a);
+  };
+  tell((a) => (a.bank ? `${a.name}, ${a.bank}` : a.label));
+  tell((a) => (a.ending ? `${a.label} ••${a.ending}` : a.label));
+  // Still the same: number them, "Cash" and "Cash 2".
+  const used = new Set();
+  for (const a of list) {
+    const base = a.label;
+    for (let n = 2; used.has(a.label.toLowerCase()); n++) a.label = `${base} ${n}`;
+    used.add(a.label.toLowerCase());
+  }
+  return new Map(list.map(({ name, ending, bank, ...a }) =>
+    [a.key, { ...a, fullName: bank && !a.label.includes(bank) ? `${a.label}, ${bank}` : a.label }]));
+}
+
 /** From an account with "Include in spending" off: listed, but left out of totals. */
 export function isAccountExcluded(t) {
   return t?.account_excluded === true;
