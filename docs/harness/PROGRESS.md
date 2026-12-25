@@ -33,6 +33,7 @@ this file is the short view agents read before they start.
 - Financial health decluttered: every score part lists the figures behind it and each one opens to edit. PR awaiting Mahmoud
 - HECS-HELP typed in Financial health now counts in net worth on Home, the daily history, the shared summary and Forecast, once (`shared/debt-kind.mjs`). PR awaiting Mahmoud
 - HEL-375: HelloMaal AI and its fact-check go by what the member says over the saved profile and memory; seven eval cases. PR awaiting Mahmoud
+- HEL-377: 13 advisor facts from the 23 Dec benchmark (super on overtime, wash sales, Division 296, NSW pets and wills, student and newborn payments). PR awaiting Mahmoud
 - HEL-359: HECS-HELP repayments count in the score's debt part, and the free score asks about HECS-HELP. PR awaiting Mahmoud, after HEL-358
 - HEL-361: 15 faults from the 23 Dec Zakat and services test fixed (drafts per member, super counted once, no result with a price missing, reminders, replace check, credit score waitlist on the server). PR awaiting Mahmoud
 - Website faults found while matching the iPhone app: Vault file names, signed-will dates, goals and split purchases, forecast dependants, chart dates, unit prices, super names, currencies, watch limit. PR awaiting Mahmoud

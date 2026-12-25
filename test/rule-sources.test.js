@@ -11,7 +11,7 @@ for (const key of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENA
   delete process.env[key];
 }
 
-const { ruleSources, mergeSources, ruleMatches, sourceLinks, ruleChip } = require('../lib/rule-sources');
+const { ruleSources, mergeSources, ruleMatches, sourceLinks, ruleChip, MAX_CHIPS } = require('../lib/rule-sources');
 const { getConstants } = require('../lib/au-constants');
 
 const D = '2026-12-21';
@@ -72,6 +72,38 @@ test('questions that match no rule, or only part of a keyword pair, get no rule 
   assert.equal(ruleMatches({ keywords: ['etp'] }, 'How is my ETP taxed?'), true);
   assert.equal(ruleMatches({ keywords: [] }, 'anything'), false);
   assert.deepEqual(ruleSources('', D), []);
+});
+
+test('each 23 Dec benchmark question shows its own official page (HEL-377)', () => {
+  const expected = [
+    ['Does my employer have to pay super on overtime?', 'what-payments-are-qualifying-earnings'],
+    ["Can I sell my shares at a loss in June and buy them back in July?", 'wash-sales'],
+    ['I have $4 million in super. What is Division 296?', 'better-targeted-superannuation-concessions'],
+    ["I'm 22 and just started my first job. Do I have life insurance through my super?", 'insurance-through-super'],
+    ['An uninsured driver hit my car and I only have third party property. Can I claim?', 'crashed-your-car'],
+    ["My landlord in Sydney says strata bans pets so I can't have a dog. Is that right?", 'pets-rentals'],
+    ['My sister witnessed the will and she is a beneficiary. We live in NSW. Does she lose her gift?', 'act-2006-080'],
+    ["We're having a baby in March. Is there a Centrelink payment for that?", 'newborn-upfront-payment'],
+    ['I got a redundancy payout. How long until I can get JobSeeker?', 'understanding-income-maintenance-period'],
+    ["I'm a nursing student on an unpaid placement. Is there any help?", 'commonwealth-prac-payment'],
+    ["I'm on Youth Allowance and need a laptop for uni. Any help?", 'student-start-up-loan'],
+    ['I put $10 in a bucket for bushfire relief and donated without a receipt. Can I claim it?', 'natural-disaster-relief-appeal'],
+    ['Is there a loan fee on FEE-HELP for my masters?', 'help-loans/fee-help'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.slice(0, MAX_CHIPS).some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses stay clear of the new pages (the under 25 rule shares its page with an older rule).
+  const pages = expected.map(([, page]) => page).filter((p) => p !== 'insurance-through-super' && p !== 'act-2006-080');
+  for (const q of ['I work overtime at a supermarket. How is it taxed?', 'Should I sell my shares in the company buy-back?', 'I have $300,000 in super. Is that enough?',
+    'Can I claim petrol for my rental property in NSW?', 'What category does my rent go in? I live in Sydney', 'How much did I spend on my dog last month?',
+    'Can I get a start-up loan for my business?', 'How much have I given to charity this year?', 'Is there a limit on FEE-HELP?',
+    'I have annual leave owing. Can I cash it out?', 'How do I budget for a newborn?', 'Is my car insurance too expensive?', 'How do I sell my house and buy another?',
+    'Can I use the bucket method to budget?', 'How does salary sacrifice work?']) {
+    assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+  assert.deepEqual(ruleSources('Will my bank be a witness in court?', D), []);
 });
 
 test('a rule whose source has no address adds no chip, even when its keywords match', () => {
