@@ -1,7 +1,7 @@
 'use strict';
 // POST /api/v1/snapshots/accounts: a connected account's key ("bankfeed-a:…")
 // has a hyphen, and was refused, so its history chart stayed empty.
-process.env.DATABASE_URL ||= 'postgresql://preview:preview@127.0.0.1:1/maal_test';
+process.env.DATABASE_URL ||= 'postgresql://127.0.0.1:1/maal_test';
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const express = require('express');
