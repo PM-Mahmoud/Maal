@@ -17,6 +17,8 @@ export type RecurringItem = {
   id: string;
   kind: RecurringKind;
   merchant: string;
+  /** The bank's own words for a detected item; `merchant` leaves out reference numbers. */
+  description?: string;
   merchant_key?: string | null;
   averageAmount: number;
   cadence: Frequency;

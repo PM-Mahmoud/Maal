@@ -33,9 +33,10 @@ async function getTxnsSince(userId, days = 400, limit = 1000) {
 // Money in and out over a window, for the score, cash runway, daily email and
 // HelloMaal AI. Accounts left out of spending don't count, as on Spending.
 async function getCashFlowTransactions(userId, days = 30) {
-  const { spendingExclusionSql } = require('../lib/account-settings');
+  const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
   const result = await pool.query(
     `SELECT t.id, t.post_date, t.amount, t.status, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
+            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt,
             (t.post_date >= CURRENT_DATE - ($2::int - 1)
              ${spendingExclusionSql(ACCOUNT_REF_SQL)}) AS counted
        FROM transactions t
@@ -97,7 +98,7 @@ async function linkManualCashAccount(client, userId, transactionId, cashAccountI
 //   from:         only transactions on or after this day (YYYY-MM-DD).
 const ACCOUNT_REF_SQL = "COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)";
 async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly = false, account = null, from = null } = {}) {
-  const { spendingExclusionSql } = require('../lib/account-settings');
+  const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
   const params = [userId, limit];
   let filter = '';
   if (account) { params.push(account); filter = `AND ${ACCOUNT_REF_SQL} = $3`; }
@@ -106,6 +107,7 @@ async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly =
   const r = await pool.query(
     `SELECT t.id, t.description, t.amount, t.status, t.post_date,
             ${ACCOUNT_REF_SQL} AS account_reference,
+            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt,
             c.category_group, c.category, c.source AS category_source
        FROM transactions t
        LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
