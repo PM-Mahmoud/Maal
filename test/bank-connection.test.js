@@ -99,7 +99,7 @@ test('a renewal reminder goes out once per bank and end date', async () => {
   const merged = [];
   const deps = {
     now: NOW,
-    registry: { DEFINITIONS: { 'bankfeed-a': {}, 'bankfeed-b': {} }, isEnabled: (id) => id === 'bankfeed-a', isAllowlisted: (email) => email !== 'no@x.test' },
+    registry: { DEFINITIONS: { 'bankfeed-a': {}, 'other-feed': {} }, isEnabled: (id) => id === 'bankfeed-a', isAllowlisted: (email) => email !== 'no@x.test' },
     healthStore: {
       listExpiringConsents: async (provider) => {
         assert.strictEqual(provider, 'bankfeed-a', 'a feed that is off sends nothing');

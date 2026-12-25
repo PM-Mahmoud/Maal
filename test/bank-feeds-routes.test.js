@@ -104,7 +104,7 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
       [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'state%5Bvalue%5D=good&code=c'],
       [{ provider: 'bankfeed-a', state: 'good', at: Date.now() }, 'code=c'],
       [undefined, 'state=good&code=c'],
-      [{ provider: 'bankfeed-b', state: 'good', at: Date.now() }, 'state=good&code=c'],
+      [{ provider: 'other-feed', state: 'good', at: Date.now() }, 'state=good&code=c'],
       [{ provider: 'bankfeed-a', state: 'good', at: Date.now() - 3_600_000 }, 'state=good&code=c'],
     ]) {
       let exchanged = false;
@@ -191,10 +191,10 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
 
   await test('disconnect deletes only the session user connection, even with the flag off', async () => {
     const h = await harness({ flags: [] });
-    const res = await h.get('/api/v1/bank-feeds/bankfeed-b/disconnect', { method: 'POST' });
+    const res = await h.get('/api/v1/bank-feeds/bankfeed-a/disconnect', { method: 'POST' });
     assert.equal(res.status, 200);
-    assert.deepStrictEqual(h.queries.filter((q) => q[0] === 'delete'), [['delete', 7, 'bankfeed-b']]);
-    assert.deepStrictEqual(h.events, [[7, 'bankfeed-b', 'revoked']]);
+    assert.deepStrictEqual(h.queries.filter((q) => q[0] === 'delete'), [['delete', 7, 'bankfeed-a']]);
+    assert.deepStrictEqual(h.events, [[7, 'bankfeed-a', 'revoked']]);
     h.close();
   });
 
@@ -318,13 +318,13 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     assert.equal(registry.isEnabled('bankfeed-a'), false);
     process.env.BANKFEED_A_ENABLED = 'true';
     assert.equal(registry.isEnabled('bankfeed-a'), true);
-    assert.equal(registry.isEnabled('bankfeed-b'), false);
+    assert.equal(registry.isEnabled('other-feed'), false);
     delete process.env.BANKFEED_TEST_EMAILS;
     assert.equal(registry.isAllowlisted('a@b.test'), false);
     process.env.BANKFEED_TEST_EMAILS = ' A@B.test , c@d.test';
     assert.equal(registry.isAllowlisted('a@b.TEST'), true);
     assert.equal(registry.isAllowlisted('e@f.test'), false);
-    assert.equal(registry.providerRegistry().manifests().length, 2);
+    assert.equal(registry.providerRegistry().manifests().length, 1);
     delete process.env.BANKFEED_A_ENABLED;
     delete process.env.BANKFEED_TEST_EMAILS;
   });

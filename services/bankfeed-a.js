@@ -18,9 +18,9 @@ const API_VERSION = 'v3';
 // Server tokens last 15 minutes when the response gives no lifetime.
 const TOKEN_TTL_SECONDS = 15 * 60;
 const HISTORY_DAYS = 365;
-// The first request for an account's transactions took up to 20 s in the sandbox
-// (25 Dec 2026). Only the background import waits this long.
-const SLOW_READ_TIMEOUT_MS = 60_000;
+// The first request for one account's transactions after new data arrives took
+// up to 81 s in the sandbox (25 Dec 2026). Only the background import waits this long.
+const SLOW_READ_TIMEOUT_MS = 120_000;
 // New bank data is ready to import after these events.
 const SYNC_EVENTS = new Set([
   'banking.transactions.recent.sync.completed',
@@ -314,6 +314,16 @@ async function getAccounts(connection) {
 }
 
 function getTransactions(connection, accountId, options = {}) {
+  return readTransactions(connection, options, { account_id: accountId });
+}
+
+/** Every shared account's transactions at once. In the sandbox this answered
+ * quickly when asking account by account was slow. */
+function getAllTransactions(connection, options = {}) {
+  return readTransactions(connection, options);
+}
+
+function readTransactions(connection, options, filter) {
   // Dates are Sydney days and the provider filters on UTC times. Start at the
   // earliest Sydney midnight (UTC+11): starting at midnight UTC would miss that
   // morning's transactions, and the import would then delete them as stale.
@@ -321,7 +331,7 @@ function getTransactions(connection, accountId, options = {}) {
   const from = isDay(options.from) ? new Date(`${options.from}T00:00:00+11:00`).toISOString() : options.from;
   const to = isDay(options.to) ? `${options.to}T23:59:59Z` : options.to;
   return listAll('/v1/banking/transactions', 'transactions', connection, {
-    account_id: accountId,
+    ...filter,
     from,
     to,
   }, 'transactions', SLOW_READ_TIMEOUT_MS);
@@ -425,6 +435,7 @@ module.exports = {
   refreshTokens,
   getAccounts,
   getTransactions,
+  getAllTransactions,
   getBalance,
   getPaymentPlans,
   getDataFreshness,
