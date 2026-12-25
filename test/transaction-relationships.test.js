@@ -65,6 +65,10 @@ assert.deepStrictEqual(detectTransactionRelationships([...dense, txn(20000, 10, 
 // Money onto a loan or card is a repayment even when the paying account isn't connected.
 const onDebt = (id, amount, description, day) => ({ ...txn(id, amount, description, 'loan', day), on_debt: true });
 assert.deepStrictEqual(detectTransactionRelationships([
+  onDebt(46, -30, 'EASYPAY', '2026-10-01'), onDebt(47, 30, 'EASYPAY', '2026-10-15'),
+  onDebt(48, -20, 'SHOP', '2026-10-01'), onDebt(49, 20, 'SHOP REFUND', '2026-10-15'),
+]).map((r) => r.type), ['card_repayment', 'refund']);
+assert.deepStrictEqual(detectTransactionRelationships([
   onDebt(40, 30, 'EASYPAY INSTALMENT', '2026-10-02'),
   onDebt(41, -30, 'EASYPAY PURCHASE', '2026-06-01'),
   onDebt(42, 55, 'SHOP REFUND', '2026-10-03'),

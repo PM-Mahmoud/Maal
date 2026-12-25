@@ -160,6 +160,8 @@ async function main() {
     const between = await require('../db/briefs').getTransactionsBetween(me, day, day);
     assert.deepStrictEqual(between.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the weekly recap');
     assert.ok(Array.isArray(await getCashFlowTransactions(me)));
+    const forecast = await require('../db/cashflow-forecast').loadForecastInputs(me);
+    assert.deepStrictEqual(forecast.transactions.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the forecast');
 
     // A new consent isn't folded into an import that has already read the bank.
     const runs = require('../db/import-runs');

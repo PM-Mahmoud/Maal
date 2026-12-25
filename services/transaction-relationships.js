@@ -157,6 +157,8 @@ function detectTransactionRelationships(transactions, options = {}) {
     const text = `${match.text} ${row.text}`;
     let type;
     if (match.account !== row.account) type = CARD.test(text) ? 'card_repayment' : 'internal_transfer';
+    // An instalment can look like the purchase it pays for, so a refund has to say it is one.
+    else if (row.debt && row.sign > 0 && !MONEY_BACK.test(text)) type = 'card_repayment';
     else type = gap <= 14 && (match.reversal || row.reversal) ? 'reversal' : 'refund';
     for (const { index, position } of match.slots) index.set(position, null);
     matched.add(match).add(row);

@@ -289,7 +289,7 @@ function detectRecurringTransactions(txns, options = {}) {
     ));
     const next = nextPayment(ordered.map((item) => isoDay(item.post_date)), cadence);
     recurring.push({
-      kind, merchant: cleanMerchantLabel(latest.description), merchant_key: normaliseMerchantIdentity(latest.description),
+      kind, merchant: cleanMerchantLabel(latest.description), description: latest.description, merchant_key: normaliseMerchantIdentity(latest.description),
       averageAmount: Number(average.toFixed(2)), minAmount: Math.min(...amounts), maxAmount: Math.max(...amounts),
       cadence, confidence: Number(confidence.toFixed(2)), occurrences: ordered.length,
       lastDate: isoDay(latest.post_date), nextEstimate: next.date, anchorDay: next.anchorDay,
