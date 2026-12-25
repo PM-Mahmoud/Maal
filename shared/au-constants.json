@@ -200,7 +200,8 @@
       "reviewedRules (advisor benchmark 19 Dec 2026): short facts the advisor got wrong or would not give in the HelloMaal vs Silvia benchmark (HELP overseas, super fund CGT discount, exit fees, credit reports, WFH 70c, Work Bonus, gifting, FHSS, downsizer, spouse offset, LHC, ABN/GST, indexed Centrelink figures). Each has its source; rendered into the advisor prompt by buildConstantsPrompt. Review them with the rest of the set each July.",
       "reviewedRules added 20 Dec 2026 from the second benchmark (45 new questions): Centrelink payments, HELP 20% cut, co-contribution, health rebate, cents per km, EV leases, inherited home, super death benefits, NSW intestacy, bonds, Help to Buy, FHOG, payday loans. figuresUntil is the last day a figure is in force; after it the prompt tells the advisor the figure has been replaced. Next: 19 Mar 2027 (Rent Assistance, Carer Payment), 31 Mar 2027 (health rebate), 31 Dec 2027 (Carer Allowance, Youth Allowance; their 1 January 2027 rates are already in).",
       "Genuine redundancy payment tax (HEL-327, 20 Dec 2026): the tax-free base and per-year amounts and the ETP cap are indexed each 1 July. Refresh them every July from the ATO key super rates and thresholds page (employment termination payments); figuresUntil 2027-06-30 makes the prompt flag them as old after that.",
-      "asfa: ASFA Retirement Standard lump sums needed at 67 for a comfortable retirement (homeowner, part Age Pension, savings drawn down to 92): $630,000 single, $730,000 couple, revised February 2026; read on superannuation.asn.au/consumers/retirement-standard on 21 Dec 2026 (was $595,000 / $690,000)."
+      "asfa: ASFA Retirement Standard lump sums needed at 67 for a comfortable retirement (homeowner, part Age Pension, savings drawn down to 92): $630,000 single, $730,000 couple, revised February 2026; read on superannuation.asn.au/consumers/retirement-standard on 21 Dec 2026 (was $595,000 / $690,000).",
+      "reviewedRules added 25 Dec 2026 from the 24 December benchmark (HEL-376): Queensland new first homes, ride-sourcing GST, SA-HELP, ATO debt reporting, gifts to charity by will, payslips, very remote teachers, funeral bonds, PBS costs, PAYG instalments, no TFN, reversionary pensions, super performance test. Each July refresh the funeral bond limit; each January the general PBS amounts (the text names 2026) and the student services fee."
     ],
     "incomeTaxBrackets": [
       {
@@ -394,7 +395,8 @@
         "superMinDrawdown: ATO standard minimum annual payment rates for account-based pensions (from 2023-24). educationCostGrowth and childCostPerYear are HelloMaal assumptions, not official figures: confirm a source before launch.",
         "agePension.workBonus: $300 a fortnight of employment income is not counted in the income test; unused credit builds to an $11,800 balance (Services Australia \"How the Work Bonus works\", last updated 14 February 2025). The engine applies the steady-state $300 x 26 a year and does not model the banked balance.",
         "Transfer balance cap: the engine uses the FY set super.transferBalanceCap ($2.1m for 2026-27, ATO \"Transfer balance cap\" Table 26, last updated 27 April 2026).",
-        "HEL-210 recheck (4 December 2026): every changed figure is listed with old and new values in the PR for Mahmoud to sign off. needsHumanReview stays true and reviewed stays null until he approves."
+        "HEL-210 recheck (4 December 2026): every changed figure is listed with old and new values in the PR for Mahmoud to sign off. needsHumanReview stays true and reviewed stays null until he approves.",
+        "stampDuty firstHomeNew (added 25 Dec 2026, HEL-376): first home relief when the home is brand new, where it differs from an established home. QLD: Queensland Revenue Office \"First home (new home) concession\" (updated 6 November 2026) https://qro.qld.gov.au/duties/transfer-duty/concessions/first-home-new-home/. SA: RevenueSA \"Relief available\" https://www.revenuesa.sa.gov.au/stamp-duty/first-home-buyer-relief/relief-available. NT is \"unavailable\" because the relief depends on the package, so no figure is given. Used by the advisor calculator only; the Forecast event still assumes an established home."
       ],
       "sources": [
         "https://www.servicesaustralia.gov.au/how-much-age-pension-you-can-get",
@@ -686,6 +688,10 @@
                 ]
               ],
               "text": "In Queensland, the first home concession reduces duty on homes under $800,000 (a brand new home can be duty-free)."
+            },
+            "firstHomeNew": {
+              "method": "exempt",
+              "text": "In Queensland, first home buyers pay no transfer duty on a new home, with no price cap, for contracts signed from 1 May 2025."
             }
           },
           "WA": {
@@ -777,6 +783,10 @@
             "firstHome": {
               "method": "none",
               "text": "In SA, first home buyer stamp duty relief applies to new homes and vacant land, not established homes."
+            },
+            "firstHomeNew": {
+              "method": "exempt",
+              "text": "In SA, eligible first home buyers pay no stamp duty on a new home, with no price cap, for contracts signed from 6 June 2024."
             }
           },
           "TAS": {
@@ -899,6 +909,10 @@
             "firstHome": {
               "method": "none",
               "text": "In the NT, duty relief for first home buyers is limited to new house and land packages."
+            },
+            "firstHomeNew": {
+              "method": "unavailable",
+              "text": "In the NT, duty relief for first home buyers is limited to new house and land packages."
             }
           }
         }
@@ -1012,7 +1026,7 @@
       },
       {
         "topic": "Side income, ABN and GST",
-        "text": "Regular sales made to profit (for example restoring and reselling goods) are usually assessable: the net profit is declared and related costs are deductible. An ABN is needed only when the activity is carrying on an enterprise. GST registration is required once turnover reaches $75,000.",
+        "text": "Regular sales made to profit (for example restoring and reselling goods) are usually assessable: the net profit is declared and related costs are deductible. An ABN is needed only when the activity is carrying on an enterprise. GST registration is required once turnover reaches $75,000. Ride-sourcing (Uber, DiDi, Ola) is the exception: GST registration from the first trip, whatever is earned.",
         "source": "ATO: Online selling; ATO: Registering for GST"
       },
       {
@@ -1491,6 +1505,174 @@
           "old will+married",
           "a will+marriage",
           "my will+marriage"
+        ]
+      },
+      {
+        "topic": "Queensland first home, new build",
+        "text": "A first home buyer pays NO transfer duty in Queensland on a new home, with no price cap, if the contract is dated 1 May 2025 or later. So a $780,000 new apartment is nil. New means never lived in or sold as a home, or substantially renovated. The buyer must be 18 or over, never have owned a home anywhere, move in within 1 year of settlement, and be a citizen or permanent resident (from 1 August 2026; some foreign retirees also qualify). Established homes have a separate concession that ends at $800,000. In the stamp duty calculator set newHome to true for a new home. Never quote the established-home figure for a new one.",
+        "source": "Queensland Revenue Office: First home (new home) concession https://qro.qld.gov.au/duties/transfer-duty/concessions/first-home-new-home/",
+        "keywords": [
+          "queensland+first home+new",
+          "qld+first home+new",
+          "brisbane+first home+new",
+          "gold coast+first home+new",
+          "queensland+first home+off the plan",
+          "qld+first home+off the plan",
+          "brisbane+first home+off the plan"
+        ]
+      },
+      {
+        "topic": "Ride-sourcing (Uber) and GST",
+        "text": "Ride-sourcing drivers (Uber, DiDi, Ola) need an ABN and must register for GST before their first trip, however little they earn. The $75,000 turnover threshold does NOT apply to them. Someone who already has an ABN has 21 days from starting to register. GST is reported monthly or quarterly, not yearly. Delivering food or parcels only is different: the usual $75,000 threshold applies. Someone who drives passengers and also delivers under the same ABN reports GST on all of that income.",
+        "source": "ATO: Ride-sourcing registrations https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/sharing-economy-and-tax/ride-sourcing/registrations; ATO: How GST applies when providing services https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/sharing-economy-and-tax/providing-services/how-gst-applies-when-providing-services",
+        "keywords": [
+          "uber+gst",
+          "uber+abn",
+          "uber+tax",
+          "uber+register",
+          "didi+gst",
+          "didi+abn",
+          "rideshare",
+          "ride share",
+          "ride-share",
+          "ride-sourc",
+          "ridesourc"
+        ]
+      },
+      {
+        "topic": "SA-HELP and the student services fee",
+        "text": "SA-HELP is a HELP loan that pays the student services and amenities fee, so a student does not have to pay it upfront. Name it whenever someone asks about that fee. The most a provider can charge a full-time student is $373 in 2026 and $386 in 2027. It is for Australian citizens and eligible non-citizens with a tax file number, who submit the SA-HELP form to their provider by the day the fee is due. It is indexed and repaid through tax like other HELP debts, but does not count toward the HELP loan limit.",
+        "source": "Study Assist: 2026 SA-HELP fact sheet https://www.studyassist.gov.au/download/246/2026-sa-help-fact-sheet/213/document/pdf; Department of Education: 2027 indexed rates https://www.education.gov.au/download/20451/2027-indexed-rates/45020/document/pdf",
+        "keywords": [
+          "sa-help",
+          "sa help loan",
+          "ssaf",
+          "amenities fee",
+          "student services fee",
+          "student services and amenities"
+        ],
+        "figuresUntil": "2027-12-31"
+      },
+      {
+        "topic": "ATO debts on a credit report",
+        "text": "The ATO can report BUSINESS tax debts to credit reporting bureaus, so never say it does not report tax debts. All of these must apply: the person or business has an ABN, at least $100,000 is more than 90 days overdue, they are not engaging with the ATO to manage it, and there is no active Tax Ombudsman complaint about it. The ATO sends a written notice first and gives 28 days to act. Keeping to a payment plan, or an active objection, stops the reporting. Someone without an ABN does not meet these rules, so a personal tax bill is not reported this way.",
+        "source": "ATO: Disclosure of business tax debts https://www.ato.gov.au/individuals-and-families/paying-the-ato/if-you-don-t-pay/firmer-action-we-may-take/disclosure-of-business-tax-debts",
+        "keywords": [
+          "ato+credit report",
+          "ato+credit score",
+          "ato+credit file",
+          "ato+credit rating",
+          "tax debt+credit",
+          "tax bill+credit score",
+          "tax bill+credit report"
+        ]
+      },
+      {
+        "topic": "Shares or property left to a charity in a will",
+        "text": "If the charity is a deductible gift recipient (DGR) and the gift would have been tax deductible had it been made in life, any capital gain or loss is disregarded: no CGT for the estate. If the charity is not a DGR, CGT applies to the deceased at death, worked out on the market value that day, and it goes in their final (date-of-death) tax return. So say \"no CGT if the charity is a DGR\" and suggest checking its status on ABN Lookup before naming it in the will.",
+        "source": "ATO: How CGT applies to inherited assets https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/inherited-assets-and-capital-gains-tax/how-cgt-applies-to-inherited-assets",
+        "keywords": [
+          "charity+my will",
+          "charity+a will",
+          "charity+in the will",
+          "leave+shares+charity",
+          "leaving+shares+charity",
+          "left+shares+charity",
+          "bequest",
+          "bequeath"
+        ]
+      },
+      {
+        "topic": "Payslips",
+        "text": "An employer must give a payslip within 1 working day of pay day, even when the employee is on leave, on paper or electronically. It must show the names of the employer and employee, the ABN, the pay period and payment date, gross and net pay, any hourly rate, loadings and deductions, and the super contributions made or to be made with the name of the fund. Give the 1 working day rule whenever payslips are missing, late or being checked. The Fair Work Ombudsman can help if they are not provided.",
+        "source": "Fair Work Ombudsman: Pay slips https://www.fairwork.gov.au/pay-and-wages/paying-wages/pay-slips",
+        "keywords": [
+          "payslip",
+          "pay slip"
+        ]
+      },
+      {
+        "topic": "HELP debt cut for very remote teachers",
+        "text": "Teachers who work face to face in a preschool, primary or secondary school (or centre-based day care) in a VERY remote area can have the HELP debt from their initial teaching degree wiped, after 4 years full time (1,400 days, or the part-time equivalent) within 6 years. The cut is the lower of that course debt and the HELP debt owed when the eligible teaching began. Indexation can be waived meanwhile, in proportion to the days worked there. It is not automatic: apply to the Department of Education with a statement of service. The area must be \"very remote\" on the ABS map; \"remote\" is not enough.",
+        "source": "Department of Education: Reduction of HELP debts for teachers in very remote areas https://www.education.gov.au/higher-education-loan-program/reduction-help-debts-teachers-very-remote-areas",
+        "keywords": [
+          "very remote+teach",
+          "remote+teach+hecs",
+          "remote+teach+help debt",
+          "remote community+teach",
+          "remote school+teach"
+        ]
+      },
+      {
+        "topic": "Funeral bonds and prepaid funerals (Centrelink)",
+        "text": "From 1 July 2026 up to $16,250 per person in funeral bonds (at most 2) is exempt from the assets test. If more than that is put in, the WHOLE bond counts, not just the excess; growth on top does not count toward the limit. Each partner can have their own; a joint bond has one limit. The bond must not be redeemable before death or cover a funeral already paid for. A prepaid funeral is exempt with no dollar limit, if it is a contract that is fully paid and cannot be refunded. The bond limit is indexed each 1 July.",
+        "source": "DSS Social Security Guide 4.6.2.10: exempt assets https://guides.dss.gov.au/social-security-guide/4/6/2/10; Services Australia: Funeral bonds and prepaid funerals https://www.servicesaustralia.gov.au/funeral-bonds-and-prepaid-funerals",
+        "chipUrl": "https://www.servicesaustralia.gov.au/funeral-bonds-and-prepaid-funerals",
+        "keywords": [
+          "funeral bond",
+          "prepaid funeral",
+          "pre-paid funeral",
+          "prepay+funeral",
+          "pre-pay+funeral",
+          "funeral+centrelink",
+          "funeral+pension"
+        ],
+        "figuresUntil": "2027-06-30"
+      },
+      {
+        "topic": "PBS medicine costs",
+        "text": "With a concession card a PBS medicine costs up to $7.70 a script, frozen until 1 January 2030. The concession Safety Net is $277.20 in 2026 (36 scripts at $7.70); after that PBS medicines are free for the rest of the calendar year. Without a concession card the most is $25 a script in 2026, with a Safety Net of $1,748.20. The general amounts change each 1 January, so check them for 2027. Extra charged for a brand does not count toward the Safety Net. The Safety Net card has to be applied for.",
+        "source": "Department of Health: PBS co-payments https://www.health.gov.au/cheaper-medicines/pbs-co-payments; PBS: Fees, patient contributions and Safety Net thresholds https://www.pbs.gov.au/healthpro/explanatory-notes/front/fee",
+        "keywords": [
+          "pbs",
+          "prescription+concession",
+          "medicine+concession",
+          "medication+concession",
+          "script+concession card",
+          "prescription+safety net",
+          "prescription+pension"
+        ]
+      },
+      {
+        "topic": "PAYG instalments: when they start",
+        "text": "The ATO enters an individual or sole trader into PAYG instalments automatically when all three apply: instalment income (business and investment income, not wages) of $4,000 or more on the latest tax return, tax payable of $1,000 or more on the latest notice of assessment, and estimated (notional) tax of $500 or more. It is prepayment of the next tax bill, not an extra tax. Someone new to business can enter voluntarily through myGov, a registered tax agent or by phone, to spread the cost.",
+        "source": "ATO: Starting PAYG instalments https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/payg-instalments/starting-payg-instalments",
+        "keywords": [
+          "payg instalment",
+          "payg installment",
+          "tax instalment",
+          "pay as you go instalment"
+        ]
+      },
+      {
+        "topic": "No TFN on a bank account",
+        "text": "Giving a bank a tax file number is optional. Without one, the bank withholds tax from interest at the top rate, but only once interest reaches $120 in the financial year. For a child under 16 the threshold is $420. Both are reduced in proportion when the interest covers only part of the year. So a small account may have nothing withheld.",
+        "source": "ATO: Withholding from investment income https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/payg-withholding/payments-you-need-to-withhold-from/withholding-from-investment-income",
+        "keywords": [
+          "tfn+bank",
+          "tfn+interest",
+          "tfn+savings",
+          "tax file number+bank",
+          "tax file number+interest",
+          "tax file number+savings"
+        ]
+      },
+      {
+        "topic": "Reversionary super pensions and the transfer balance cap",
+        "text": "A reversionary pension passes to the beneficiary automatically on the member's death. It counts toward the beneficiary's own transfer balance cap, but the credit is made 12 months after the date of death, and its amount is the pension's value on the date of death, not 12 months later. That gives the beneficiary 12 months to rearrange their own pensions if the two together would go over the cap. Give the 12-month timing when asked.",
+        "source": "ATO: Superannuation death benefits https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/superannuation-death-benefits",
+        "keywords": [
+          "reversionary"
+        ]
+      },
+      {
+        "topic": "Super performance test",
+        "text": "APRA tests super products each year. After one fail the fund must write to the members in that product within 28 days. After a second fail in a row the product is closed to NEW members until it passes a later test. The closure is for new members: do not say existing members are removed. A fail is a prompt to compare fees and returns, and to check what insurance would be lost before moving.",
+        "source": "APRA: Your Future, Your Super frequently asked questions https://www.apra.gov.au/your-future-your-super-frequently-asked-questions",
+        "keywords": [
+          "performance test",
+          "super+fail+test",
+          "super fund+underperform"
         ]
       }
     ]

@@ -59,6 +59,7 @@ this file is the short view agents read before they start.
 - HEL-75: faults seen in the live test account: account names in Transactions, income filed under shops, missing shops, scheduled payments beside January's total, history for connected accounts and before the first balance, logo lookups that sent descriptions, and transfers to other people missing from spending. PR awaiting Mahmoud
 - Paywalled pages are locked from the first paint and load none of their data (they used to show, then lock). PR awaiting Mahmoud
 - HEL-381: `/signup` points people without an invite to the waitlist before the form. PR awaiting Mahmoud
+- HEL-376: 13 advisor facts from the 24 Dec benchmark, and the stamp duty calculator knows a new first home (nil in QLD and SA). PR awaiting Mahmoud
 - When another member signs in on the same browser, older tabs hide at once and go to the log-in page, and the server refuses their loads and saves. PR awaiting Mahmoud
 
 ## Blocked
