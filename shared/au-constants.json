@@ -1254,7 +1254,7 @@
       },
       {
         "topic": "Super on overtime",
-        "text": "Employers generally do NOT have to pay super guarantee on overtime. From 1 July 2026 super is worked out on \"qualifying earnings\", and overtime is left out as long as the award or agreement makes the ordinary hours clear. If overtime can't be told apart from ordinary hours, all the hours worked count and super is due on them. Commissions count even when earned outside ordinary hours. An award, agreement or contract can promise more, so suggest checking it. So lead with \"generally no\", never \"generally yes\".",
+        "text": "Employers generally do NOT have to pay super guarantee on overtime. From 1 July 2026 super is worked out on \"qualifying earnings\", and overtime is left out as long as the award or agreement makes the ordinary hours clear. If no award or agreement sets the ordinary hours, or overtime can't be told apart, all the hours worked count and super is due on them. Commissions count even when earned outside ordinary hours. An award, agreement or contract can promise more, so suggest checking it. So lead with \"generally no\", never \"generally yes\".",
         "source": "ATO: What payments are qualifying earnings https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/what-payments-are-qualifying-earnings; ATO: List of payments that are ordinary time earnings (pay up to 30 June 2026)",
         "keywords": [
           "super on overtime",
@@ -1266,7 +1266,12 @@
           "overtime+paid super",
           "overtime+get super",
           "overtime+superannuation",
-          "overtime+super guarantee"
+          "overtime+super guarantee",
+          "overtime+in super",
+          "overtime+towards super",
+          "overtime+toward super",
+          "overtime+count for super",
+          "super payable on overtime"
         ]
       },
       {
@@ -1284,13 +1289,17 @@
           "sell+buy back+loss",
           "selling+buying back+loss",
           "sell+loss+buy+again",
-          "sold+loss+bought+back"
+          "sold+loss+bought+back",
+          "tax loss harvest",
+          "tax-loss harvest",
+          "sell+rebuy",
+          "sell+repurchase"
         ]
       },
       {
         "topic": "Division 296 tax (large super balances)",
-        "text": "Division 296 is LAW, not a proposal. It started on 1 July 2026. In 2026-27 it adds 15% tax on the share of super earnings that relates to a total super balance above $3 million, and a further 10% on the share above $10 million. It is a tax on part of the earnings, not on the balance itself. It is assessed to the person, not the fund, and the first assessments come in 2027-28. Both thresholds are indexed to inflation, in steps of $150,000 and $500,000. People with less than $3 million in super are not affected.",
-        "source": "ATO: Better targeted superannuation concessions https://www.ato.gov.au/about-ato/new-legislation/in-detail/superannuation/better-targeted-superannuation-concessions; ATO: Division 296 tax thresholds https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/division-296-tax-thresholds-and-interest; ATO: Be ready for new tax on large super balances https://www.ato.gov.au/businesses-and-organisations/business-bulletins-newsroom/be-ready-for-new-tax-on-large-and-very-large-super-balances",
+        "text": "Division 296 is LAW, not a proposal. It started on 1 July 2026. In 2026-27 it adds 15% tax on the share of super earnings that relates to a total super balance above $3 million, and a further 10% on the share above $10 million. It is a tax on part of the earnings, not on the balance itself. It is assessed to the person, not the fund, and the first assessments come in 2027-28, using the balance at 30 June 2027. Both thresholds are indexed to inflation, in steps of $150,000 and $500,000. People with less than $3 million in super are not affected.",
+        "source": "ATO: Better targeted superannuation concessions https://www.ato.gov.au/about-ato/new-legislation/in-detail/superannuation/better-targeted-superannuation-concessions; ATO: Division 296 tax thresholds https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/division-296-tax-thresholds-and-interest; ATO: Be ready for new tax on large super balances https://www.ato.gov.au/businesses-and-organisations/business-bulletins-newsroom/be-ready-for-new-tax-on-large-and-very-large-super-balances; ATO: How Division 296 tax is calculated https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/growing-and-keeping-track-of-your-super/caps-limits-and-tax-on-super-contributions/division-296-tax/how-division-296-tax-is-calculated",
         "keywords": [
           "division 296",
           "div 296",
@@ -1333,7 +1342,15 @@
           "super+insured+m 22",
           "super+insured+m 23",
           "super+insured+m 24",
-          "super+insured+first job"
+          "super+insured+first job",
+          "super+tpd+under 25",
+          "super+tpd+m 18",
+          "super+tpd+m 19",
+          "super+tpd+m 20",
+          "super+tpd+m 21",
+          "super+tpd+m 22",
+          "super+tpd+m 23",
+          "super+tpd+m 24"
         ]
       },
       {
@@ -1370,7 +1387,12 @@
           "didn't have insurance+hit my",
           "didn't have insurance+hit me",
           "didn't have insurance+crash",
-          "didn't have insurance+car accident"
+          "didn't have insurance+car accident",
+          "uninsured+rear-ended",
+          "uninsured+rear ended",
+          "without insurance+crash",
+          "without insurance+hit",
+          "uninsured car"
         ]
       },
       {
@@ -1378,42 +1400,63 @@
         "text": "In NSW a landlord can refuse a pet only for a reason on the legal list, such as unsuitable fencing, too little open space, likely damage beyond the bond, or living in the same home. A strata by-law that bans ALL pets is not valid and can't be used to refuse. The tenant asks on the official pet application form. The landlord has 21 days to answer; with no answer the pet is approved without conditions. They can't ask for more bond or rent. A refusal can be taken to the Tribunal (NCAT) within 28 days. Strata approval may still be needed. Assistance animals need no consent. Other states have their own rules.",
         "source": "NSW Government: Pets in rentals https://www.nsw.gov.au/housing-and-construction/rules/pets-rentals",
         "keywords": [
-          "nsw+pet+landlord",
-          "nsw+pet+strata",
+          "nsw+pets+landlord",
+          "nsw+pets+strata",
           "nsw+pets+rent",
-          "nsw+a pet+rent",
-          "nsw+my pet+rent",
+          "nsw+have a pet+rent",
+          "nsw+have a pet+landlord",
+          "nsw+keep a pet+rent",
+          "nsw+keep a pet+landlord",
+          "nsw+my pet+landlord",
           "nsw+dog+landlord",
           "nsw+dog+strata",
-          "nsw+dog+rent",
-          "nsw+a cat+landlord",
+          "nsw+have a dog+rent",
+          "nsw+keep a dog+rent",
+          "nsw+have a cat+rent",
+          "nsw+keep a cat+rent",
+          "nsw+have a cat+landlord",
+          "nsw+keep a cat+landlord",
           "nsw+my cat+landlord",
-          "nsw+a cat+strata",
-          "nsw+my cat+strata",
-          "new south wales+pet+landlord",
-          "new south wales+pet+strata",
+          "nsw+have a cat+strata",
+          "nsw+keep a cat+strata",
+          "new south wales+pets+landlord",
+          "new south wales+pets+strata",
           "new south wales+pets+rent",
-          "new south wales+a pet+rent",
-          "new south wales+my pet+rent",
+          "new south wales+have a pet+rent",
+          "new south wales+have a pet+landlord",
+          "new south wales+keep a pet+rent",
+          "new south wales+keep a pet+landlord",
+          "new south wales+my pet+landlord",
           "new south wales+dog+landlord",
           "new south wales+dog+strata",
-          "new south wales+dog+rent",
-          "new south wales+a cat+landlord",
+          "new south wales+have a dog+rent",
+          "new south wales+keep a dog+rent",
+          "new south wales+have a cat+rent",
+          "new south wales+keep a cat+rent",
+          "new south wales+have a cat+landlord",
+          "new south wales+keep a cat+landlord",
           "new south wales+my cat+landlord",
-          "new south wales+a cat+strata",
-          "new south wales+my cat+strata",
-          "sydney+pet+landlord",
-          "sydney+pet+strata",
+          "new south wales+have a cat+strata",
+          "new south wales+keep a cat+strata",
+          "sydney+pets+landlord",
+          "sydney+pets+strata",
           "sydney+pets+rent",
-          "sydney+a pet+rent",
-          "sydney+my pet+rent",
+          "sydney+have a pet+rent",
+          "sydney+have a pet+landlord",
+          "sydney+keep a pet+rent",
+          "sydney+keep a pet+landlord",
+          "sydney+my pet+landlord",
           "sydney+dog+landlord",
           "sydney+dog+strata",
-          "sydney+dog+rent",
-          "sydney+a cat+landlord",
+          "sydney+have a dog+rent",
+          "sydney+keep a dog+rent",
+          "sydney+have a cat+rent",
+          "sydney+keep a cat+rent",
+          "sydney+have a cat+landlord",
+          "sydney+keep a cat+landlord",
           "sydney+my cat+landlord",
-          "sydney+a cat+strata",
-          "sydney+my cat+strata"
+          "sydney+have a cat+strata",
+          "sydney+keep a cat+strata"
         ]
       },
       {
@@ -1433,8 +1476,8 @@
       },
       {
         "topic": "Newborn Upfront Payment and Newborn Supplement",
-        "text": "For a baby or child new to their care, a family eligible for Family Tax Benefit Part A can get a Newborn Upfront Payment of $708 per child, plus Newborn Supplement for up to 13 weeks: at most $2,125.76 in total for a first child, or $709.80 for a later child, and less on a higher income. Neither is taxable. They can't be paid for a child the parent gets Parental Leave Pay for, so compare the two first. The birth must be registered or the registration applied for. There is no separate \"baby bonus\" now.",
-        "source": "Services Australia: Newborn Upfront Payment and Newborn Supplement https://www.servicesaustralia.gov.au/how-much-newborn-upfront-payment-and-newborn-supplement-you-can-get; Services Australia: who can get it https://www.servicesaustralia.gov.au/newborn-upfront-payment-and-newborn-supplement",
+        "text": "A family eligible for Family Tax Benefit Part A with a baby or child new to their care can get a Newborn Upfront Payment of $708 per child, PLUS a Newborn Supplement over up to 13 weeks of at most $2,125.76 for a first child (or each child of a multiple birth) or $709.80 for a later child. So up to $2,833.76 or $1,417.80 altogether, less on a higher income. Neither is taxable. They can't be paid for a child the parent gets Parental Leave Pay for, so compare the two first. The birth must be registered or the registration applied for. There is no separate \"baby bonus\" now.",
+        "source": "Services Australia: Newborn Upfront Payment and Newborn Supplement https://www.servicesaustralia.gov.au/how-much-newborn-upfront-payment-and-newborn-supplement-you-can-get; Services Australia: who can get it https://www.servicesaustralia.gov.au/newborn-upfront-payment-and-newborn-supplement; Services Australia: if you have a baby https://www.servicesaustralia.gov.au/newborn-upfront-payment-and-newborn-supplement-if-you-have-baby?context=22186; DSS Family Assistance Guide 3.11 https://guides.dss.gov.au/family-assistance-guide/3/11",
         "keywords": [
           "newborn upfront",
           "newborn supplement",
@@ -1444,15 +1487,20 @@
           "baby bonus",
           "new baby+payment",
           "new baby+centrelink",
-          "having a baby+payment",
-          "having a baby+centrelink"
+          "having a baby+centrelink",
+          "having a baby+what payment",
+          "having a baby+any payment",
+          "had a baby+what payment",
+          "had a baby+centrelink",
+          "pregnant+what payment",
+          "pregnant+centrelink"
         ],
         "figuresUntil": "2027-06-30"
       },
       {
         "topic": "Income maintenance period (Centrelink after a redundancy)",
-        "text": "Leave and redundancy pay can delay or cut JobSeeker, Youth Allowance, Austudy, Parenting Payment and Disability Support Pension. Centrelink treats the money as income spread over the weeks it covers: a payout worth 10 weeks' pay generally means about 10 weeks. Unused leave, redundancy pay and pay in lieu of notice are added together, before tax. During it the payment is often nil or reduced. It runs at the same time as any liquid assets waiting period. It can also apply to a partner's payout. Always mention it when someone with a payout asks about Centrelink. Say to claim straight away and ask about hardship rules.",
-        "source": "Services Australia: Understanding the income maintenance period https://www.servicesaustralia.gov.au/understanding-income-maintenance-period; DSS Social Security Guide 4.3.4.10 https://guides.dss.gov.au/social-security-guide/4/3/4/10",
+        "text": "Leave and redundancy pay can delay or cut JobSeeker, Youth Allowance, Austudy, Parenting Payment and Disability Support Pension. Centrelink treats the money as income spread over the weeks it covers: a payout worth 10 weeks' pay generally means about 10 weeks. Unused leave, redundancy pay and pay in lieu of notice are added together, before tax. During it the payment is often nil or reduced. It runs at the same time as any liquid assets waiting period. It can also apply to a partner's payout. Always mention it when someone with a payout asks about Centrelink. Suggest claiming early, not waiting it out; hardship rules can shorten it.",
+        "source": "Services Australia: Understanding the income maintenance period https://www.servicesaustralia.gov.au/understanding-income-maintenance-period; DSS Social Security Guide 4.3.4.10 https://guides.dss.gov.au/social-security-guide/4/3/4/10; Services Australia: Income maintenance period transcript https://www.servicesaustralia.gov.au/sites/default/files/2025-09/dm6717-income-maintenance-period-transcript.docx",
         "keywords": [
           "income maintenance",
           "redundan+centrelink",
@@ -1469,22 +1517,34 @@
           "annual leave+job seeker",
           "long service leave+centrelink",
           "long service leave+jobseeker",
-          "long service leave+job seeker"
+          "long service leave+job seeker",
+          "lost my job+payout+centrelink",
+          "lost my job+payout+jobseeker"
         ]
       },
       {
         "topic": "Commonwealth Prac Payment",
-        "text": "Students on a mandatory placement in teaching, nursing, midwifery or social work (a bachelor or master degree in a Commonwealth supported place, or a VET Diploma of Nursing) can get $338.60 a week in 2026 and $351.80 a week from 1 January 2027. The placement must average 30 hours a week or more. They must get a student or other income support payment, or pass a need-to-work test (about 15 hours a week of work) and an income test ($1,500 a week before tax). It is taxable income and must be reported to Centrelink. Apply through the university or training provider. Ten allied health fields join from 1 July 2027.",
-        "source": "Department of Education: Commonwealth Prac Payment for students https://www.education.gov.au/commonwealth-prac-payment-cpp/students; 2026 rate https://www.education.gov.au/node/19967; 2027 rate https://www.education.gov.au/node/21042",
+        "text": "Students on a mandatory placement in teaching, nursing, midwifery or social work (a bachelor or master degree in a Commonwealth supported place, or a VET Diploma of Nursing) can get $338.60 a week in 2026 and $351.80 a week from 1 January 2027. The placement must average 30 hours a week or more (midwifery has an exception). They must get a student or other income support payment, or pass a need-to-work test (about 15 hours of work a week) and earn under $1,536.37 a week before tax in 2026, or $1,592.07 from 1 January 2027, counting government scholarships. It is taxable. Apply through the university or training provider. Ten allied health fields join from 1 July 2027.",
+        "source": "Department of Education: Commonwealth Prac Payment for students https://www.education.gov.au/commonwealth-prac-payment-cpp/students; 2026 rate https://www.education.gov.au/node/19967; 2027 rate https://www.education.gov.au/node/21042; expansion https://www.education.gov.au/download/20531/expansion-commonwealth-prac-payment/45342/document/pdf",
         "keywords": [
           "prac payment",
           "unpaid prac",
           "unpaid placement",
           "prac placement",
-          "placement+nurs",
-          "placement+teach",
-          "placement+midwi",
-          "placement+social work"
+          "teaching prac",
+          "nursing prac",
+          "social work prac",
+          "nursing placement",
+          "teaching placement",
+          "midwifery placement",
+          "social work placement",
+          "placement+nursing student",
+          "placement+studying nursing",
+          "placement+nursing degree",
+          "placement+teaching degree",
+          "placement+studying teaching",
+          "placement+studying social work",
+          "placement+student teacher"
         ],
         "figuresUntil": "2027-12-31"
       },
@@ -1510,7 +1570,8 @@
           "startup loan+abstudy",
           "start up loan+youth allowance",
           "start up loan+austudy",
-          "start up loan+abstudy"
+          "start up loan+abstudy",
+          "loan+student+textbook"
         ],
         "figuresUntil": "2027-12-31"
       },
@@ -1544,7 +1605,9 @@
           "fee help+postgrad",
           "fee help+master",
           "postgrad+loan fee",
-          "master+loan fee"
+          "masters+loan fee",
+          "master's+loan fee",
+          "master of+loan fee"
         ]
       },
       {

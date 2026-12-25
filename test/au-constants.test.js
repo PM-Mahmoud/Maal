@@ -341,9 +341,12 @@ test('reviewed rules carry the 23 Dec 2026 benchmark fixes (HEL-377)', () => {
   assert.match(rule('Hit by an uninsured driver'), /uninsured motorist extension[\s\S]*up to around \$5,000/);
   assert.match(rule('Pets in a NSW rental'), /bans ALL pets is not valid[\s\S]*21 days to answer; with no answer the pet is approved/);
   assert.match(rule('Witnessing a will you benefit from (NSW)'), /at least 2 other witnesses[\s\S]*husband, wife or partner does NOT fail/);
-  assert.match(rule('Newborn Upfront Payment and Newborn Supplement'), /\$708 per child[\s\S]*\$2,125\.76[\s\S]*\$709\.80/);
+  const baby = rule('Newborn Upfront Payment and Newborn Supplement');
+  assert.match(baby, /\$708 per child, PLUS[\s\S]*\$2,125\.76 for a first child[\s\S]*\$709\.80 for a later child/);
+  assert.ok(baby.includes('up to $' + (708 + 2125.76).toLocaleString('en-AU', { minimumFractionDigits: 2 }) + ' or $' + (708 + 709.8).toLocaleString('en-AU', { minimumFractionDigits: 2 }) + ' altogether'), 'totals add up');
   assert.match(rule('Income maintenance period (Centrelink after a redundancy)'), /10 weeks' pay generally means about 10 weeks/);
   assert.match(rule('Commonwealth Prac Payment'), /\$338\.60 a week in 2026 and \$351\.80 a week from 1 January 2027/);
+  assert.match(rule('Commonwealth Prac Payment'), /under \$1,536\.37 a week before tax in 2026, or \$1,592\.07 from 1 January 2027/);
   assert.match(rule('Bucket donations without a receipt'), /up to \$10 in total for the year[\s\S]*approved one for a specific natural disaster/);
 
   const money = (n) => '$' + n.toLocaleString('en-AU');

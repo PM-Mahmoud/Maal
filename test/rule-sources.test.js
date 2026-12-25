@@ -89,6 +89,10 @@ test('each 23 Dec benchmark question shows its own official page (HEL-377)', () 
     ["I'm on Youth Allowance and need a laptop for uni. Any help?", 'student-start-up-loan'],
     ['I put $10 in a bucket for bushfire relief and donated without a receipt. Can I claim it?', 'natural-disaster-relief-appeal'],
     ['Is there a loan fee on FEE-HELP for my masters?', 'help-loans/fee-help'],
+    ['The other driver isn’t insured and hit my car. What now?', 'crashed-your-car'], // curly apostrophe, as phones type it
+    ['Does overtime count towards super?', 'what-payments-are-qualifying-earnings'],
+    ['Is there a payment for teaching prac?', 'commonwealth-prac-payment'],
+    ['Can I keep a cat in my rental in Sydney?', 'pets-rentals'],
   ];
   for (const [q, page] of expected) {
     const chips = ruleSources(q, D);
@@ -100,7 +104,10 @@ test('each 23 Dec benchmark question shows its own official page (HEL-377)', () 
     'Can I claim petrol for my rental property in NSW?', 'What category does my rent go in? I live in Sydney', 'How much did I spend on my dog last month?',
     'Can I get a start-up loan for my business?', 'How much have I given to charity this year?', 'Is there a limit on FEE-HELP?',
     'I have annual leave owing. Can I cash it out?', 'How do I budget for a newborn?', 'Is my car insurance too expensive?', 'How do I sell my house and buy another?',
-    'Can I use the bucket method to budget?', 'How does salary sacrifice work?']) {
+    'Can I use the bucket method to budget?', 'How does salary sacrifice work?', 'Is there a loan fee on a Mastercard?',
+    'Can I claim a petrol cost driving to my rental in Sydney?', 'My landlord in Sydney wants a category of tenant',
+    'Is my dog insurance worth it in Sydney? I also pay rent', 'My mum needs a nursing home placement, how do we pay?',
+    "I'm having a baby, how do I handle my mortgage payments?"]) {
     assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
   assert.deepEqual(ruleSources('Will my bank be a witness in court?', D), []);
