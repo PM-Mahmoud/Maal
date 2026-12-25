@@ -60,5 +60,15 @@ const assert = require('assert');
     assert.deepStrictEqual(r.monthOccurrences([item], 2027, 2).map((o) => o.date), ['2027-03-31']);
   });
 
+  t('income still to come is totalled, not given the first amount', () => {
+    const inc = (date, amount, kind = 'income') => ({ date, amount, kind });
+    const say = (rows) => r.incomeToCome(rows, '2026-12-25', (n) => `$${n.toFixed(2)}`, (d) => d.slice(8));
+    assert.equal(say([inc('2026-12-24', 351.13), inc('2026-12-27', 154.25, 'bill'), inc('2026-12-28', 841.35), inc('2026-12-28', 54.81), inc('2026-12-29', 442.69), inc('2026-12-31', 351.13)]),
+      '4 income payments totalling $1689.98 are due from 28 to 31');
+    assert.equal(say([inc('2026-12-28', 10), inc('2026-12-28', 20)]), '2 income payments totalling $30.00 are due on 28');
+    assert.equal(say([inc('2026-12-28', 10)]), 'one income payment of $10.00 is due on 28');
+    assert.equal(say([inc('2026-12-24', 10)]), null);
+  });
+
   console.log(`recurring-month: ${passed} passed`);
 })().catch((e) => { console.error(e); process.exit(1); });
