@@ -380,6 +380,17 @@ test('genuine redundancy rule reaches the advisor with 2026-27 figures (HEL-327)
   assert.match(later, /REVIEWED FOR THE PERIOD TO 2027-06-30/, 'flagged as old after 30 June 2027 so it is refreshed each July');
 });
 
+test('terminal illness super rule reaches the advisor (25 Dec 2026 benchmark)', () => {
+  const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Super with a terminal medical condition: '));
+  assert.ok(line, 'rule rendered into the advisor prompt');
+  assert.match(line, /Open with sympathy/, 'tone');
+  assert.match(line, /Two registered medical practitioners, at least one a specialist[\s\S]*within 24 months/, 'certificates');
+  assert.match(line, /Apply to the super fund; super held by the ATO can be claimed through the fund or directly from the ATO/, 'where to apply');
+  assert.match(line, /TAX-FREE, including under 60[\s\S]*within those 24 months[\s\S]*within 90 days[\s\S]*never apply the ordinary under-60 lump sum tax rates/, 'no 20% tax');
+  assert.match(line, /Only lump sums get this/, 'income streams differ');
+  assert.match(line, /\[ATO: Access due to a terminal medical condition/, 'source rendered');
+});
+
 test('hardship early release rule reaches the advisor (HEL-326)', () => {
   const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- Early super release for severe financial hardship: '));
   assert.ok(line, 'rule rendered into the advisor prompt');

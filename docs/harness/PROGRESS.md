@@ -38,6 +38,7 @@ this file is the short view agents read before they start.
 - Website faults found while matching the iPhone app: Vault file names, signed-will dates, goals and split purchases, forecast dependants, chart dates, unit prices, super names, currencies, watch limit. PR awaiting Mahmoud
 - Home and Accounts faults from the 23 Dec test: one reader for typed amounts (`shared/typed-money.mjs`), one place that builds hand-added accounts (`shared/manual-account.mjs`), weekly recap and phone fixes. Live 24 Dec 2026 (#472)
 - HEL-372: the score, cash runway, daily summary email and HelloMaal AI leave out accounts with "Include in spending" off, like Spending does. PR awaiting Mahmoud
+- HelloMaal AI: super paid to someone with a terminal medical condition is tax-free, new reviewed rule (25 Dec benchmark). PR awaiting Mahmoud
 - HEL-363: 13 faults from the 23 Dec Settings and notifications test fixed (log-in code limit, security emails, email opt-outs, inbox, reset, unsaved changes, daily summary email). PR awaiting Mahmoud
 - HEL-75: Fiskil sandbox connection (consent check, webhooks, daily refresh, consent withdrawal), switched off. Disconnecting confirmed in the sandbox; Mahmoud reviewed the provider_end_users migration on 24 Dec. PR 479 ready to merge
 - Forecast and Goals: 26 faults from the 23 Dec end-to-end test (amount fields, debt paydown, home sales, unsaved changes, shared and removed accounts). PR awaiting Mahmoud
