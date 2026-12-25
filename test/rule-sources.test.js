@@ -86,7 +86,7 @@ test('each 25 Dec benchmark question shows its own official page (HEL-382)', () 
     ['If I sign over my house to my daughter and live there for life, will it affect my pension?', 'guide/4/6/4/50'],
     ['My employer gave me $1,000 of free shares. Do I pay tax on them?', '12-employee-share-schemes-2026'],
     ['Should I choose stepped or level premiums?', 'income-protection-insurance'],
-    ["I'm doing a semester overseas in Japan. Can HECS help with the costs?", 'os-help-and-overseas-study'],
+    ["I'm doing a semester overseas in Japan. Can HECS help with the costs?", '2026-os-help-fact-sheet'],
     ["I get income protection payments. Are they taxed if I never claimed the premiums?", 'investments-insurance-and-super/income-protection-insurance'],
     ['The developer wants to use the sunset clause to cancel my off the plan contract in Sydney. Can they?', 'buying-property-off-plan'],
     ['I got sick and withdrew from uni after the census date. Can my HECS be wiped?', 'cancel-your-help-debt'],
@@ -104,13 +104,26 @@ test('each 25 Dec benchmark question shows its own official page (HEL-382)', () 
     const chips = ruleSources(q, D);
     assert.ok(chips.slice(0, 3).some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
   }
+  // Other ways people ask the same things.
+  for (const [q, page] of [
+    ['My dad died and I got his CBA shares. What tax do I pay when I sell?', 'cost-base-of-inherited-assets'],
+    ['Why did the buyer keep 15% of my sale price?', 'australian-residents-and-clearance-certificates'],
+    ["Mum is transferring her house to me and will live with us for life. What about her pension?", 'guide/4/6/4/50'],
+    ['My boss gave me shares. Is there tax?', '12-employee-share-schemes-2026'],
+    ['I got an injury payout. Can I still get Centrelink?', 'how-we-calculate-preclusion-periods'],
+    ['We lost everything in the floods, is there money from the government?', 'understanding-government-disaster-support'],
+    ['How much money do I need each year in retirement?', 'retirement-standard'],
+  ]) assert.ok(ruleSources(q, D).some((c) => c.url.includes(page)), q);
   // Near misses stay clear of every new page.
   const pages = expected.map(([, page]) => page);
   for (const q of ['We exchange contracts on a unit next week. What should I check?', 'How does compound interest affect my pension?', 'What exchange rate will I get for euros?',
     'Can I withdraw my super to pay off my HECS?', 'Should I sell my shares?', 'How do I buy government bonds?', 'Is my rental bond safe?',
     'How much super should I have to retire at 60?', 'Is flood cover included in home insurance?', 'How much tax is withheld from my wages?',
     'Can I give my daughter $20,000 for a house?', 'What interest rate am I paying on my card?', 'I got fined at work. Is that legal?', 'Can I build a granny flat to rent out?',
-    'What is the best time to sell a house?', 'How much is car insurance for a ute?']) {
+    'What is the best time to sell a house?', 'How much is car insurance for a ute?',
+    'My employer shares my tax file number with my super fund, is that ok?', 'Can I give my home address to Centrelink?', 'Can I transfer my home loan while on the pension?',
+    'I will retire next year, do I need to sell my house a year before?', 'I withdrew my savings to pay my HECS', 'I want an interest-free home loan, how many months deposit?',
+    "I'm an ambulance officer in Brisbane, how much tax do I pay?", 'What compensation does my super fund pay for bad pension advice?', 'I dropped out of uni, can I make voluntary HECS repayments?']) {
     assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
 });

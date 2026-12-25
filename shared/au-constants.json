@@ -1151,7 +1151,11 @@
           "shares+passed away",
           "shares+deceased",
           "shares+left me",
-          "shares+left to me"
+          "shares+left to me",
+          "inherit+stocks",
+          "left shares",
+          "died+shares",
+          "died+stocks"
         ]
       },
       {
@@ -1169,12 +1173,16 @@
           "withh+selling+home",
           "withh+selling+property",
           "withh+sale+property",
-          "withh+sale+house"
+          "withh+sale+house",
+          "capital gains withholding",
+          "buyer+keep 15%",
+          "buyer+withh",
+          "withh+land"
         ]
       },
       {
         "topic": "Granny flat interest (Centrelink)",
-        "text": "Signing over the title of a home in return for the right to live in a home for life is a granny flat interest. Centrelink generally values it at what was given for it, so swapping the WHOLE home for that right is generally NOT a gift. Never apply the $10,000 gifting limit to it. The answer changes if other money or assets are handed over too, or the deal was made to get more pension: a reasonableness test then applies and any excess can count as a gift. Leaving within 5 years can also bring in the gifting rules, unless the reason was unforeseen, such as illness. Get legal advice and tell Centrelink first.",
+        "text": "Signing over the title of a home in return for the right to live in a home for life is a granny flat interest. Centrelink generally values it at what was given for it, so swapping the WHOLE home for that right is generally NOT a gift. Don't apply the $10,000 gifting limit to that straight swap. The answer changes if other money or assets are handed over too, or the deal was made to get more pension: a reasonableness test then applies and any excess can count as a gift. Leaving within 5 years can also bring in the gifting rules, unless the reason was unforeseen, such as illness. Get legal advice and tell Centrelink first.",
         "source": "DSS Social Security Guide: Granny flats, rights and interests https://guides.dss.gov.au/social-security-guide/4/6/4/50; DSS Social Security Guide: Granny flats, additional features https://guides.dss.gov.au/social-security-guide/4/6/4/70; Services Australia: How we assess granny flat interests https://www.servicesaustralia.gov.au/how-we-assess-granny-flat-interests",
         "keywords": [
           "granny flat interest",
@@ -1197,10 +1205,6 @@
           "live there for the rest of my life+pension",
           "live there for the rest of my life+centrelink",
           "live there for the rest of my life+gift",
-          "transfer my house+pension",
-          "transfer my house+centrelink",
-          "transfer my home+pension",
-          "transfer my home+centrelink",
           "sign my house over+pension",
           "sign my house over+centrelink",
           "sign over my house+pension",
@@ -1209,10 +1213,30 @@
           "sign my home over+centrelink",
           "sign over my home+pension",
           "sign over my home+centrelink",
+          "transfer my house+pension",
+          "transfer my house+centrelink",
+          "transfer my home to+pension",
+          "transfer my home to+centrelink",
+          "transferring my house+pension",
+          "transferring my house+centrelink",
+          "transferring my home to+pension",
+          "transferring my home to+centrelink",
+          "transfer the house+pension",
+          "transfer the house+centrelink",
+          "transferring her house+pension",
+          "transferring her house+centrelink",
           "give my house+pension",
           "give my house+centrelink",
-          "give my home+pension",
-          "give my home+centrelink"
+          "giving my house+pension",
+          "giving my house+centrelink",
+          "giving him my house+pension",
+          "giving him my house+centrelink",
+          "giving her my house+pension",
+          "giving her my house+centrelink",
+          "house over to me+pension",
+          "house over to me+centrelink",
+          "live with us for life+pension",
+          "live with us for life+centrelink"
         ]
       },
       {
@@ -1227,24 +1251,25 @@
           "employer+gives me shares",
           "employer+giving me shares",
           "employer+discounted shares",
-          "employer+shares+tax",
           "my work+free shares",
           "my work+gave me shares",
           "my work+gives me shares",
           "my work+giving me shares",
           "my work+discounted shares",
-          "my work+shares+tax",
           "my company+free shares",
           "my company+gave me shares",
           "my company+gives me shares",
           "my company+giving me shares",
           "my company+discounted shares",
-          "my company+shares+tax"
+          "boss+gave me shares",
+          "shares through work",
+          "ess+shares",
+          "free shares+work"
         ]
       },
       {
         "topic": "Stepped and level premiums",
-        "text": "Neither kind of premium is fixed for life. Stepped premiums are recalculated from the person's age at each renewal, so they start lower and climb. Level premiums (Moneysmart now calls them variable premiums) start higher and don't rise because of age, but the insurer can still raise them, so they usually climb more gradually. Never say a level premium stays the same or is locked in. Suggest comparing the projected cost over the years the cover will be kept, and asking the insurer what has made its level premiums rise before.",
+        "text": "Neither kind of premium is fixed for life. Stepped premiums are recalculated from the person's age at each renewal, so they start lower and climb. Level premiums (Moneysmart describes these as variable premiums) start higher and don't rise because of age, but the insurer can still raise them, so they usually climb more gradually. Never say a level premium stays the same or is locked in. Suggest comparing the projected cost over the years the cover will be kept, and asking the insurer what has made its level premiums rise before.",
         "source": "Moneysmart: Income protection insurance https://moneysmart.gov.au/how-life-insurance-works/income-protection-insurance",
         "keywords": [
           "level premium",
@@ -1278,9 +1303,6 @@
           "semester abroad+hecs",
           "semester abroad+help loan",
           "semester abroad+loan",
-          "semester in+hecs",
-          "semester in+help loan",
-          "semester in+loan",
           "study overseas+hecs",
           "study overseas+help loan",
           "study overseas+loan",
@@ -1294,7 +1316,8 @@
           "studying abroad+help loan",
           "studying abroad+loan"
         ],
-        "figuresUntil": "2027-12-31"
+        "figuresUntil": "2027-12-31",
+        "chipUrl": "https://www.studyassist.gov.au/download/245/2026-os-help-fact-sheet/211/document/pdf"
       },
       {
         "topic": "Income protection payouts and tax",
@@ -1310,7 +1333,7 @@
       },
       {
         "topic": "Off-the-plan sunset clause (NSW)",
-        "text": "In NSW a developer can NOT simply use a sunset clause to end an off-the-plan contract, whatever the contract says. They must give each buyer at least 28 days' written notice with their reasons, and then need either the buyer's written consent or an order of the Supreme Court that ending it is just and equitable. The buyer can refuse, and the developer generally pays the buyer's costs of the court case. So tell the member not to sign a consent before getting a property lawyer's advice, especially if the home has gone up in value. Other states have their own rules.",
+        "text": "In NSW a developer can NOT simply use a sunset clause to end an off-the-plan contract, whatever the contract says. They must give each buyer at least 28 days' written notice with their reasons, and then need either the buyer's written consent or an order of the Supreme Court that ending it is just and equitable. The buyer can refuse, and the developer pays the buyer's costs of the court case unless they refused unreasonably. So tell the member not to sign a consent before getting a property lawyer's advice, especially if the home has gone up in value. Other states have their own rules.",
         "source": "NSW Government: Buying property off the plan https://www.nsw.gov.au/housing-and-construction/buying-and-selling-property/buying-property-nsw/buying-property-off-plan; Registrar General NSW: Off the plan https://www.registrargeneral.nsw.gov.au/property-and-conveyancing/off-the-plan; Conveyancing Act 1919 (NSW) s 66ZS",
         "keywords": [
           "sunset clause",
@@ -1342,9 +1365,6 @@
           "hecs+illness",
           "hecs+in hospital",
           "hecs+hospitalised",
-          "hecs+withdrew",
-          "hecs+dropped out",
-          "hecs+drop out",
           "hecs+failed+unit",
           "help debt+got sick",
           "help debt+was sick",
@@ -1352,22 +1372,32 @@
           "help debt+illness",
           "help debt+in hospital",
           "help debt+hospitalised",
-          "help debt+withdrew",
-          "help debt+dropped out",
-          "help debt+drop out",
-          "help debt+failed+unit"
+          "help debt+failed+unit",
+          "hecs+really sick",
+          "hecs+ill and",
+          "hecs+too sick",
+          "hecs+unwell",
+          "hecs+surgery",
+          "hecs+cancer",
+          "hecs+mental health",
+          "help debt+really sick",
+          "help debt+ill and",
+          "help debt+too sick",
+          "help debt+unwell",
+          "help debt+surgery",
+          "help debt+cancer",
+          "help debt+mental health"
         ]
       },
       {
         "topic": "Interest-free deals",
-        "text": "When an interest-free period on a store deal ends, interest is charged on the balance STILL OWED, not backdated on the full price. The rate can be as high as 29%, more than most credit cards. The minimum repayments usually won't clear the debt in time, so work out the price divided by the number of interest-free months and suggest paying that. Setup, monthly and late fees can apply even while it is interest-free, so \"interest-free\" is not always free. Suggest reading the contract for the fees and the end date, and comparing with saving up and paying cash.",
+        "text": "When an interest-free period on a store deal ends, interest is generally charged on the balance STILL OWED, not on the full price. Do not say it is backdated unless the contract does. The rate can be as high as 29%, more than most credit cards. The minimum repayments usually won't clear the debt in time, so work out the price divided by the number of interest-free months and suggest paying that. Setup, monthly and late fees can apply even while it is interest-free, so \"interest-free\" is not always free. Suggest reading the contract for the fees and the end date.",
         "source": "Moneysmart: Interest-free deals https://moneysmart.gov.au/other-ways-to-borrow/interest-free-deals",
         "keywords": [
           "interest-free deal",
           "interest free deal",
           "interest-free period",
           "interest free period",
-          "interest-free+months",
           "interest-free+store",
           "interest-free+harvey norman",
           "interest-free+fridge",
@@ -1376,7 +1406,6 @@
           "interest-free+laptop",
           "interest-free+washing machine",
           "interest-free+mattress",
-          "interest free+months",
           "interest free+store",
           "interest free+harvey norman",
           "interest free+fridge",
@@ -1389,8 +1418,8 @@
       },
       {
         "topic": "Franking credits and the 45-day rule",
-        "text": "To use a franking credit, shares must be held \"at risk\" for at least 45 days, not counting the day they were bought or the day they were sold (90 days for some preference shares). People whose franking credits total $5,000 or less for the year are exempt, unless they must pass the dividend's benefit on to someone else. Only in that last case (a related payment) is the holding counted inside a set window: from the 45th day before to the 45th day after the shares go ex-dividend. So don't describe the ordinary rule as a 90-day window. Hedged days, such as with options, don't count.",
-        "source": "ATO: Refund of franking credits for individuals https://www.ato.gov.au/individuals-and-families/investments-and-assets/shares-funds-and-trusts/investing-in-shares/refund-of-franking-credits-for-individuals; ATO: You and your shares 2026 https://www.ato.gov.au/api/public/content/0-b298faf4-5de4-4047-90c6-e916e8d7ea47",
+        "text": "To use a franking credit, shares must be held \"at risk\" for at least 45 days, not counting the day they were bought or the day they were sold (90 days for some preference shares). The days must fall between the day after buying and the 45th day after the shares go ex-dividend, so holding on for months afterwards doesn't fix it. Only if the dividend's benefit must be passed on to someone else (a related payment) is the window the 45 days before to the 45 days after. People with franking credits under $5,000 for the year are exempt, unless they make a related payment. Shares sold are matched last in, first out. Days hedged, such as with options, don't count.",
+        "source": "ATO: Refund of franking credits for individuals https://www.ato.gov.au/individuals-and-families/investments-and-assets/shares-funds-and-trusts/investing-in-shares/refund-of-franking-credits-for-individuals; ATO: You and your shares 2026 https://www.ato.gov.au/api/public/content/0-b298faf4-5de4-4047-90c6-e916e8d7ea47; ATO: Rules on claiming a franking credit refund https://www.ato.gov.au/businesses-and-organisations/not-for-profit-organisations/statements-and-returns/refund-of-franking-credits-for-not-for-profit-entities/rules-on-claiming-a-franking-credit-refund",
         "keywords": [
           "45 day rule",
           "45-day rule",
@@ -1404,10 +1433,21 @@
       },
       {
         "topic": "Ambulance costs",
-        "text": "Medicare does NOT cover ambulances. Fees and free transport differ by state, so ask where the member lives. In Victoria an Ambulance Victoria membership is $56.47 a year for a single person or $112.95 for a family, and covers its members' emergency transport after a waiting period; join at ambulance.vic.gov.au/membership. Most private health insurers also sell ambulance-only cover, and a member's own policy may already include it, so check that first. Elsewhere, point to that state's own ambulance service. Never guess a web address.",
-        "source": "Ambulance Victoria: Membership https://www.ambulance.vic.gov.au/membership; Healthdirect: About ambulances in Australia https://www.healthdirect.gov.au/about-ambulances-in-australia",
+        "text": "Medicare does NOT cover ambulances. Fees and free transport differ by state, so ask where the member lives. In Victoria, first ask about a concession: Pensioner Concession Card and most Health Care Card holders already get free transport when it is clinically necessary (a Commonwealth Seniors Health Card alone doesn't count). Others can join Ambulance Victoria for $56.47 a year single or $112.95 a family, with waiting periods, at ambulance.vic.gov.au/membership. Most private health insurers sell ambulance-only cover, and a member's own policy may already include it. Elsewhere, point to that state's own ambulance service. Never guess a web address.",
+        "source": "Ambulance Victoria: Membership https://www.ambulance.vic.gov.au/membership; Healthdirect: About ambulances in Australia https://www.healthdirect.gov.au/about-ambulances-in-australia; Victorian Department of Health: Ambulance concessions https://www.health.vic.gov.au/patient-care/ambulance-payment-responsibilities-authorisations-and-concessions",
         "keywords": [
-          "ambulance"
+          "ambulance+cost",
+          "ambulance+cover",
+          "ambulance+member",
+          "ambulance+free",
+          "ambulance+pay for",
+          "ambulance+bill",
+          "ambulance+medicare",
+          "ambulance+fee",
+          "ambulance+charge",
+          "ambulance+how much+call",
+          "ambulance+insurance",
+          "ambulance+concession"
         ],
         "figuresUntil": "2027-06-30"
       },
@@ -1419,32 +1459,40 @@
           "instant asset",
           "asset write-off",
           "asset write off",
-          "sole trader+ute",
           "sole trader+buy+tools",
           "sole trader+bought+tools",
           "sole trader+write off",
           "sole trader+write-off",
-          "my business+ute",
           "my business+buy+tools",
           "my business+bought+tools",
           "my business+write off",
           "my business+write-off",
-          "abn+ute",
           "abn+buy+tools",
           "abn+bought+tools",
           "abn+write off",
           "abn+write-off",
-          "tradie+ute",
           "tradie+buy+tools",
           "tradie+bought+tools",
           "tradie+write off",
-          "tradie+write-off"
+          "tradie+write-off",
+          "sole trader+a ute",
+          "sole trader+new ute",
+          "sole trader+my ute",
+          "my business+a ute",
+          "my business+new ute",
+          "my business+my ute",
+          "abn+a ute",
+          "abn+new ute",
+          "abn+my ute",
+          "tradie+a ute",
+          "tradie+new ute",
+          "tradie+my ute"
         ]
       },
       {
         "topic": "Compensation payouts and Centrelink",
-        "text": "A compensation settlement that includes lost earnings stops most income support payments for a set time, the preclusion period. Weeks = HALF the lump sum divided by the weekly income at which a single pension stops: about $1,350 from 20 September 2026, using the figure at settlement. So $200,000 is about 74 weeks. It usually starts when the lost earnings began, or the day after weekly compensation stopped, so part may already be over. It covers only the person paid, NOT their partner. Lead with this, not with a partner's income. The payout has to cover living costs until then. Services Australia has an estimator.",
-        "source": "Services Australia: How we calculate preclusion periods https://www.servicesaustralia.gov.au/how-we-calculate-preclusion-periods-for-centrelink-compensation-recovery; DSS Social Security Guide: Lump sum preclusion period https://guides.dss.gov.au/social-security-guide/4/13/2/60; DSS Social Security Guide: 50% rule https://guides.dss.gov.au/social-security-guide/4/13/2/30",
+        "text": "A compensation settlement that includes lost earnings stops most income support payments for a set time, the preclusion period. For a settlement, weeks = HALF the lump sum (after a contested hearing, the amount awarded for lost earnings) divided by the weekly income at which a single pension stops: about $1,350 from 20 September 2026, using the figure at settlement. So $200,000 is about 74 weeks. It usually starts when the lost earnings began, or the day after weekly compensation stopped, so part may already be over. It covers only the person paid, NOT their partner. Services Australia has an estimator.",
+        "source": "Services Australia: How we calculate preclusion periods https://www.servicesaustralia.gov.au/how-we-calculate-preclusion-periods-for-centrelink-compensation-recovery; DSS Social Security Guide: Lump sum preclusion period https://guides.dss.gov.au/social-security-guide/4/13/2/60; DSS Social Security Guide: 50% rule https://guides.dss.gov.au/social-security-guide/4/13/2/30; DSS Social Security Guide: When the preclusion period starts https://guides.dss.gov.au/social-security-guide/4/13/2/70",
         "keywords": [
           "preclusion period",
           "compo payout+centrelink",
@@ -1461,7 +1509,6 @@
           "compensation+jobseeker",
           "compensation+job seeker",
           "compensation+disability support",
-          "compensation+pension",
           "workcover+centrelink",
           "workcover+jobseeker",
           "workcover+job seeker",
@@ -1476,7 +1523,23 @@
           "injury settlement+jobseeker",
           "injury settlement+job seeker",
           "injury settlement+disability support",
-          "injury settlement+pension"
+          "injury settlement+pension",
+          "compensation payout+pension",
+          "compensation settlement+pension",
+          "compensation lump sum+pension",
+          "compensation claim+pension",
+          "injury payout+pension",
+          "accident settlement+pension",
+          "tac payout+pension",
+          "injury payout+centrelink",
+          "injury payout+jobseeker",
+          "injury payout+dsp",
+          "accident settlement+centrelink",
+          "accident settlement+jobseeker",
+          "accident settlement+dsp",
+          "tac payout+centrelink",
+          "tac payout+jobseeker",
+          "tac payout+dsp"
         ],
         "figuresUntil": "2027-03-19"
       },
@@ -1519,7 +1582,16 @@
           "natural disaster+any payment",
           "natural disaster+what payment",
           "natural disaster+emergency payment",
-          "natural disaster+financial help"
+          "natural disaster+financial help",
+          "flood+what help",
+          "flood+money from the government",
+          "flood+lost everything",
+          "bushfire+what help",
+          "bushfire+money from the government",
+          "bushfire+lost everything",
+          "cyclone+what help",
+          "cyclone+money from the government",
+          "cyclone+lost everything"
         ]
       },
       {
@@ -1533,16 +1605,19 @@
           "modest retirement",
           "retire+cost a year",
           "retire+cost per year",
-          "retire+a year+need",
           "retire+per year+need",
           "retire+need to live",
-          "retire+how much+live on"
+          "retire+how much+live on",
+          "retirement cost",
+          "each year in retirement",
+          "a year in retirement",
+          "need a year+retire"
         ],
         "figuresUntil": "2027-03-31"
       },
       {
         "topic": "Investment bonds and the 10-year rule",
-        "text": "An investment (insurance or friendly society) bond held for 10 years pays out with no further tax for the holder. Taken out in the first 8 years, all the growth is assessable; in year 9, two-thirds of it; in year 10, one-third; after 10 years, none. A 30% tax offset applies to whatever is assessable. The 125% rule: each year's payments can be up to 125% of the year before's. Go over that and the 10 years START AGAIN from the beginning of that policy year. So increase payments with care.",
+        "text": "An investment (insurance or friendly society) bond held for 10 years pays out with no further tax for the holder. Taken out in the first 8 years, all the growth is assessable; in year 9, two-thirds of it; in year 10, one-third; after 10 years, none. Payouts on the insured person's death, or because of serious illness, disability or severe hardship, are exempt. A 30% tax offset applies to whatever is assessable. The 125% rule: each year's payments can be up to 125% of the year before's. Go over that and the 10 years START AGAIN from the beginning of that policy year. So increase payments with care.",
         "source": "ATO: Life insurance companies and friendly societies bonuses 2026 https://www.ato.gov.au/forms-and-instructions/individual-supplementary-tax-return-2026-instructions/income-questions-13-24-supplementary-tax-return-2026/22-life-insurance-companies-and-friendly-societies-bonuses-2026",
         "keywords": [
           "investment bond",
@@ -1559,26 +1634,26 @@
         "source": "NSW Government: Work and Development Order https://www.nsw.gov.au/money-and-taxes/fines-and-fees/fines/difficulty-paying-your-fine/work-and-development-order",
         "keywords": [
           "work and development order",
+          "wdo",
+          "revenue nsw+fine",
           "nsw+my fine",
-          "nsw+fines",
+          "nsw+pay+fines",
           "nsw+parking fine",
           "nsw+speeding fine",
           "nsw+unpaid fine",
+          "nsw+afford+fine",
           "new south wales+my fine",
-          "new south wales+fines",
+          "new south wales+pay+fines",
           "new south wales+parking fine",
           "new south wales+speeding fine",
           "new south wales+unpaid fine",
+          "new south wales+afford+fine",
           "sydney+my fine",
-          "sydney+fines",
+          "sydney+pay+fines",
           "sydney+parking fine",
           "sydney+speeding fine",
           "sydney+unpaid fine",
-          "revenue nsw+my fine",
-          "revenue nsw+fines",
-          "revenue nsw+parking fine",
-          "revenue nsw+speeding fine",
-          "revenue nsw+unpaid fine"
+          "sydney+afford+fine"
         ]
       },
       {

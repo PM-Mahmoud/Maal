@@ -414,9 +414,9 @@ test('reviewed rules carry the 25 Dec 2026 benchmark fixes (HEL-382)', () => {
   assert.match(rule('Income protection payouts and tax'), /TAXABLE[\s\S]*even if the person never claimed the premiums/);
   assert.match(rule('Off-the-plan sunset clause (NSW)'), /at least 28 days' written notice[\s\S]*written consent or an order of the Supreme Court/);
   assert.match(rule('Cancelling a HELP debt after illness'), /the UNIVERSITY or provider decides[\s\S]*within 12 months/);
-  assert.match(rule('Interest-free deals'), /balance STILL OWED, not backdated[\s\S]*as high as 29%/);
-  assert.match(rule('Franking credits and the 45-day rule'), /at least 45 days[\s\S]*\$5,000 or less[\s\S]*don't describe the ordinary rule as a 90-day window/);
-  assert.match(rule('Ambulance costs'), /Medicare does NOT cover ambulances[\s\S]*\$56\.47 a year[\s\S]*ambulance\.vic\.gov\.au\/membership/);
+  assert.match(rule('Interest-free deals'), /balance STILL OWED, not on the full price[\s\S]*as high as 29%/);
+  assert.match(rule('Franking credits and the 45-day rule'), /at least 45 days[\s\S]*between the day after buying and the 45th day after the shares go ex-dividend[\s\S]*under \$5,000/);
+  assert.match(rule('Ambulance costs'), /Medicare does NOT cover ambulances[\s\S]*Pensioner Concession Card[\s\S]*\$56\.47 a year[\s\S]*ambulance\.vic\.gov\.au\/membership/);
   assert.ok(!buildConstantsPrompt(D).includes('servicelinks'), 'the wrong address is nowhere in the prompt');
   assert.match(rule('Instant asset write-off'), /under \$10 million[\s\S]*LESS than \$20,000[\s\S]*permanent from 1 July 2026/);
   assert.match(rule('Disaster payments'), /\$1,000 per adult and \$400 per child[\s\S]*up to 13 weeks/);
