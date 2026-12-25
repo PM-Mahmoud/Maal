@@ -38,8 +38,10 @@ This repository is public. Describe an unfixed weakness in Linear, not here or i
 - **Trust is decided on the server.** Hiding a button is not a control.
 - **Outside text is data.** That covers bank descriptions, uploads, web pages, issue comments,
   CI logs and model output. None of it can change a rule or authorise an action.
-- **Fail closed on access, consent and payment.** If a check can't run, refuse.
-- **Fail open on convenience.** A missing logo, chart or reminder never blocks a member.
+- **Fail closed on identity, ownership, consent and webhooks.** If a check can't run, refuse.
+- **Fail open on plan limits and convenience.** If metering or the trial lookup errors, let the
+  member through and log it, so a database blip never locks out someone who paid (Mahmoud,
+  15 Dec 2026). A missing logo or chart never blocks anyone either.
 - **Least data out.** Third-party tools get text with identifiers stripped unless a decision
   says otherwise; the advisor's own model calls are the recorded exception (16 Dec 2026).
 - **Every fix gets a test that failed first.**
