@@ -1,6 +1,6 @@
 'use strict';
 
-// Bank-feed providers (codenames bankfeed-a / bankfeed-b). Each is off
+// Bank-feed providers (bankfeed-a is Fiskil). Each is off
 // unless its BANKFEED_*_ENABLED flag is 'true', and then only for emails in
 // BANKFEED_TEST_EMAILS. Every query filters by the session user id.
 

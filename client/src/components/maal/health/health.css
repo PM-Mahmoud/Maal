@@ -145,10 +145,9 @@
 .fh-bars .hp-history-bar i { background: var(--mh-line-strong); }
 .fh-bars [data-last] .hp-history-bar i { background: var(--mh-accent); }
 
-/* Financial profile and Smart Score rows */
+/* Financial profile row */
 .fh-more { margin: 0; padding: 4px clamp(10px, 2cqi, 16px); list-style: none; }
-.fh-more li + li { border-top: 1px solid var(--mh-line); }
-.fh-more :is(button, li > div) {
+.fh-more button {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 4px; border: 0; border-radius: var(--mh-radius-sm);
   background: none; color: var(--mh-ink); font: 400 15px/20px var(--mh-sans); text-align: left;
 }

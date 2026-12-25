@@ -328,7 +328,6 @@ test('service syncs steps, closes resolved ones with outcomes and shapes the pag
   const sync = db.calls.find((c) => c[0] === 'sync');
   assert.equal(sync[1], 42);
   assert.ok(sync[3].includes('step:estate-epoa'));
-  assert.equal(page.smart_score.status, 'coming_soon');
   assert.equal(page.parts.length, 5);
   assert.equal(page.profile.total, 7);
   assert.equal(page.details.total, 7); // the profile the page edits, from the same read

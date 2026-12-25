@@ -357,6 +357,7 @@ function stub(routes) {
     assert.equal(debit.status, 'pending');
     assert.equal(debit.post_date, null);
     assert.equal(debit.merchant, null);
+    assert.equal(mapping.mapTransaction({ id: 't4', amount: '-7', direction: 'credit' }, 'a1').amount, 7);
     assert.equal(mapping.mapTransaction({ amount: '1' }, 'a1'), null);
     assert.equal(mapping.mapTransaction({ id: 't3', amount: 'abc' }, 'a1').amount, 0);
   });

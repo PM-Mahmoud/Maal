@@ -26,7 +26,7 @@ const mapping = require('../lib/bankfeed-a-mapping');
   assert.equal(s.errors, 1);
   assert.deepStrictEqual(summarise({ now }).date_range, null);
   assert.ok(!JSON.stringify(s).includes('"M"'), 'no descriptive data in output');
-  assert.match(formatTable({ 'bankfeed-a': s, 'bankfeed-b': { skipped: 'x' } }), /skipped/);
+  assert.match(formatTable({ 'bankfeed-a': s, 'other-feed': { skipped: 'x' } }), /skipped/);
 
   // generic sync: maps, persists via fence, and refreshes once on 401
   let calls = 0;
