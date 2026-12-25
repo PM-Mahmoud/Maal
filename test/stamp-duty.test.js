@@ -48,7 +48,7 @@ test('a new home uses the state\'s new-home relief for a first home buyer (HEL-3
   assert.equal(fresh('QLD', 780000).fullDuty, duty('QLD', 780000).duty);
   assert.equal(duty('QLD', 780000, true).duty, duty('QLD', 780000).duty - 3470); // established home unchanged
   assert.equal(fresh('SA', 900000).duty, 0);
-  // States with one rule for both kinds of home give the same answer.
+  // No separate new-home rule here, so the ordinary relief applies (off-the-plan concessions are not modelled).
   for (const st of ['NSW', 'VIC', 'WA', 'ACT', 'TAS']) assert.equal(fresh(st, 700000).duty, duty(st, 700000, true).duty, st);
   assert.equal(fresh('NT', 600000), null); // depends on the package, so no figure
   // Not a first home buyer: a new home changes nothing.

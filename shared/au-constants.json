@@ -1512,13 +1512,51 @@
         "text": "A first home buyer pays NO transfer duty in Queensland on a new home, with no price cap, if the contract is dated 1 May 2025 or later. So a $780,000 new apartment is nil. New means never lived in or sold as a home, or substantially renovated. The buyer must be 18 or over, never have owned a home anywhere, move in within 1 year of settlement, and be a citizen or permanent resident (from 1 August 2026; some foreign retirees also qualify). Established homes have a separate concession that ends at $800,000. In the stamp duty calculator set newHome to true for a new home. Never quote the established-home figure for a new one.",
         "source": "Queensland Revenue Office: First home (new home) concession https://qro.qld.gov.au/duties/transfer-duty/concessions/first-home-new-home/",
         "keywords": [
-          "queensland+first home+new",
-          "qld+first home+new",
-          "brisbane+first home+new",
-          "gold coast+first home+new",
-          "queensland+first home+off the plan",
-          "qld+first home+off the plan",
-          "brisbane+first home+off the plan"
+          "queensland+first+new home",
+          "queensland+first+new house",
+          "queensland+first+new apartment",
+          "queensland+first+new unit",
+          "queensland+first+new townhouse",
+          "queensland+first+new build",
+          "queensland+first+brand new",
+          "queensland+first+off the plan",
+          "queensland+first+off-the-plan",
+          "qld+first+new home",
+          "qld+first+new house",
+          "qld+first+new apartment",
+          "qld+first+new unit",
+          "qld+first+new townhouse",
+          "qld+first+new build",
+          "qld+first+brand new",
+          "qld+first+off the plan",
+          "qld+first+off-the-plan",
+          "brisbane+first+new home",
+          "brisbane+first+new house",
+          "brisbane+first+new apartment",
+          "brisbane+first+new unit",
+          "brisbane+first+new townhouse",
+          "brisbane+first+new build",
+          "brisbane+first+brand new",
+          "brisbane+first+off the plan",
+          "brisbane+first+off-the-plan",
+          "gold coast+first+new home",
+          "gold coast+first+new house",
+          "gold coast+first+new apartment",
+          "gold coast+first+new unit",
+          "gold coast+first+new townhouse",
+          "gold coast+first+new build",
+          "gold coast+first+brand new",
+          "gold coast+first+off the plan",
+          "gold coast+first+off-the-plan",
+          "sunshine coast+first+new home",
+          "sunshine coast+first+new house",
+          "sunshine coast+first+new apartment",
+          "sunshine coast+first+new unit",
+          "sunshine coast+first+new townhouse",
+          "sunshine coast+first+new build",
+          "sunshine coast+first+brand new",
+          "sunshine coast+first+off the plan",
+          "sunshine coast+first+off-the-plan"
         ]
       },
       {
@@ -1528,13 +1566,29 @@
         "keywords": [
           "uber+gst",
           "uber+abn",
-          "uber+tax",
-          "uber+register",
+          "drive for uber",
+          "driving for uber",
+          "uber driver+tax",
           "didi+gst",
           "didi+abn",
-          "rideshare",
-          "ride share",
-          "ride-share",
+          "drive for didi",
+          "driving for didi",
+          "didi driver+tax",
+          "ola+gst",
+          "ola+abn",
+          "drive for ola",
+          "driving for ola",
+          "ola driver+tax",
+          "rideshare+gst",
+          "rideshare+abn",
+          "drive for rideshare",
+          "driving for rideshare",
+          "rideshare driver+tax",
+          "ride share+gst",
+          "ride share+abn",
+          "drive for ride share",
+          "driving for ride share",
+          "ride share driver+tax",
           "ride-sourc",
           "ridesourc"
         ]
@@ -1562,9 +1616,11 @@
           "ato+credit score",
           "ato+credit file",
           "ato+credit rating",
-          "tax debt+credit",
           "tax bill+credit score",
-          "tax bill+credit report"
+          "tax bill+credit report",
+          "tax debt+credit report",
+          "tax debt+credit score",
+          "tax debt+credit file"
         ]
       },
       {
@@ -1578,8 +1634,8 @@
           "leave+shares+charity",
           "leaving+shares+charity",
           "left+shares+charity",
-          "bequest",
-          "bequeath"
+          "bequest+charity",
+          "bequeath+charity"
         ]
       },
       {
@@ -1621,7 +1677,7 @@
       },
       {
         "topic": "PBS medicine costs",
-        "text": "With a concession card a PBS medicine costs up to $7.70 a script, frozen until 1 January 2030. The concession Safety Net is $277.20 in 2026 (36 scripts at $7.70); after that PBS medicines are free for the rest of the calendar year. Without a concession card the most is $25 a script in 2026, with a Safety Net of $1,748.20. The general amounts change each 1 January, so check them for 2027. Extra charged for a brand does not count toward the Safety Net. The Safety Net card has to be applied for.",
+        "text": "With a concession card a PBS medicine costs up to $7.70 a script, frozen until 1 January 2030. The concession Safety Net is $277.20 in 2026 (36 scripts at $7.70); after that PBS medicines are free for the rest of the calendar year. Without a concession card the most is $25 a script in 2026, with a Safety Net of $1,748.20, then $7.70 a script for the rest of the year. The general amounts change each 1 January, so check them for 2027. Extra charged for a brand is always payable and does not count toward the Safety Net. The Safety Net card has to be applied for.",
         "source": "Department of Health: PBS co-payments https://www.health.gov.au/cheaper-medicines/pbs-co-payments; PBS: Fees, patient contributions and Safety Net thresholds https://www.pbs.gov.au/healthpro/explanatory-notes/front/fee",
         "keywords": [
           "pbs",
@@ -1630,7 +1686,10 @@
           "medication+concession",
           "script+concession card",
           "prescription+safety net",
-          "prescription+pension"
+          "prescription+pension",
+          "prescription+cost",
+          "medication+pension",
+          "medicine+pension"
         ]
       },
       {

@@ -81,11 +81,18 @@ test('each 24 Dec benchmark question leads with its own official page (HEL-376)'
     const chips = ruleSources(q, D);
     assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
   }
+  for (const [q, page] of [
+    ['I am a first-home buyer in Queensland buying a new apartment. What duty do I pay?', 'first-home-new-home'],
+    ['First home buyer, Gold Coast, off-the-plan unit. Any stamp duty?', 'first-home-new-home'],
+    ['I drive for DiDi, what tax do I pay?', 'ride-sourcing/registrations'],
+    ['How much do prescriptions cost?', 'pbs-co-payments'],
+  ]) assert.ok(ruleSources(q, D).some((c) => c.url.includes(page)), q);
   // Near misses stay clear of the new pages.
   const pages = expected.map(([, page]) => page);
   for (const q of ['How much did I spend on Uber last month?', 'Is my bank charging me too much interest?', 'Can I teach from a remote office?',
     'How much have I given to charity this year?', 'What is my credit score?', 'When will the ATO pay my refund?', 'Can I buy an established first home in Brisbane?',
-    'How do I pay for a funeral?', 'What are the fees on my super fund?']) {
+    'How do I pay for a funeral?', 'I live in New South Wales, can I buy my first home in Queensland?', 'I got a new job, can I afford a first home in Brisbane?',
+    'How much did I spend on rideshare last month?', 'Can I claim Uber rides on tax?', 'How much tax on a bequest from my grandmother?', 'I have a tax debt and credit card debt, which first?', 'What are the fees on my super fund?']) {
     assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q);
   }
 });
