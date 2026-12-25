@@ -1481,18 +1481,12 @@ router.delete('/v1/spending-category-groups/:id', async (req, res) => {
 async function s2CategorisedTransactions(userId) {
   const txnDb = require('../db/transactions');
   const { autoCategorize } = require('../lib/transaction-categories');
-  const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
   const { getEffectiveTransactions } = require('../db/transaction-detail');
   const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
-  const relationships = indexRelationships(detectTransactionRelationships(rows));
-  const annotated = rows.map((row) => ({
-    ...row,
-    relationship_type: relationships.get(String(row.id))?.type,
-  }));
-  const effective = await getEffectiveTransactions(userId, annotated);
+  const effective = await getEffectiveTransactions(userId, await txnDb.withRelationships(userId, rows));
   return effective.map((row) => {
     if (row.category_group) return row;
-    const auto = autoCategorize(row.description, row.amount);
+    const auto = autoCategorize(row.description, row.amount, row.relationship_type);
     return auto ? { ...row, category_group: auto.group, category: auto.category } : row;
   });
 }
@@ -1703,9 +1697,6 @@ router.patch('/v1/transactions/:id', async (req, res) => {
 
 // Most rows one ?from= request returns (the same cap as the reports endpoint).
 const MAX_TXN_ROWS = 20000;
-// Days loaded before a requested start, so a refund or transfer still finds the
-// payment it belongs to (services/transaction-relationships.js looks back 90 days).
-const RELATIONSHIP_DAYS = 90;
 
 router.get('/v1/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -1723,20 +1714,16 @@ router.get('/v1/transactions', async (req, res) => {
     return res.status(400).json({ error: 'Choose a valid start date.' });
   }
   try {
-    const { addDays } = await import('../shared/transactions-list.mjs');
     const txnDb = require('../db/transactions');
     const { autoCategorize } = require('../lib/transaction-categories');
     const { computeLearnedSuggestions } = require('../services/transaction-rules');
-    const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
     const scope = account ? { account } : { spendingOnly: true };
-    const [loaded, preferences] = await Promise.all([
-      from ? txnDb.getTransactionsWithCategory(req.session.userId, MAX_TXN_ROWS, { ...scope, from: addDays(from, -RELATIONSHIP_DAYS) })
+    const [rows, preferences, relationships] = await Promise.all([
+      from ? txnDb.getTransactionsWithCategory(req.session.userId, MAX_TXN_ROWS, { ...scope, from })
         : txnDb.getTransactionsWithCategory(req.session.userId, 500, scope),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
+      txnDb.getRelationships(req.session.userId, { from: from || null }),
     ]);
-    const relationships = indexRelationships(detectTransactionRelationships(loaded));
-    const { txnDay } = await import('../shared/spending-overview.mjs');
-    const rows = from ? loaded.filter((row) => txnDay(row) >= from) : loaded;
     const learned = new Map(computeLearnedSuggestions(
       preferences, rows.filter((row) => !row.category_group)
     ).map((suggestion) => [String(suggestion.transaction_id), suggestion]));
@@ -1752,7 +1739,7 @@ router.get('/v1/transactions', async (req, res) => {
         category_source: 'learned',
         category_confidence: suggestion.confidence,
       };
-      const auto = autoCategorize(annotated.description, annotated.amount);
+      const auto = autoCategorize(annotated.description, annotated.amount, annotated.relationship_type);
       return auto ? { ...annotated, category_group: auto.group, category: auto.category, category_source: 'auto' } : annotated;
     });
     // Session 2 – Transaction detail: additive hidden / reviewed / note /
@@ -2041,7 +2028,9 @@ router.get('/v1/transactions/:id/detail', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Transaction not found.' });
     if (!row.category_group) {
       const { autoCategorize } = require('../lib/transaction-categories');
-      const auto = autoCategorize(row.description, row.amount);
+      const day = require('../lib/invest-holdings').isoDate(row.post_date);
+      const [{ relationship_type: relationship }] = await require('../db/transactions').withRelationships(req.session.userId, [row], { from: day, to: day });
+      const auto = autoCategorize(row.description, row.amount, relationship);
       if (auto) Object.assign(row, { category_group: auto.group, category: auto.category, category_source: 'auto' });
     }
     res.json({ transaction: row });
@@ -2261,7 +2250,8 @@ router.post('/v1/transaction-rules/apply', async (req, res) => {
     const { computeAssignments, withEffectiveCategory } = require('../services/transaction-rules');
     const [rules, rows] = await Promise.all([
       txnDb.listRules(req.session.userId),
-      txnDb.getTransactionsWithCategory(req.session.userId, 2000),
+      txnDb.getTransactionsWithCategory(req.session.userId, 2000)
+        .then((found) => txnDb.withRelationships(req.session.userId, found)),
     ]);
     // Never let a rule overwrite a category the user set by hand. Rules see the
     // effective (stored or auto) category, same as the preview endpoint.
@@ -2289,7 +2279,7 @@ router.post('/v1/transaction-rules/preview', async (req, res) => {
     const customGroups = await spendCatsDb().customCategoryNames(req.session.userId);
     const parsed = normaliseRuleInput(d, { requireCategory: false, customGroups });
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
-    const rows = await txnDb.getTransactionsWithCategory(req.session.userId, 2000);
+    const rows = await txnDb.withRelationships(req.session.userId, await txnDb.getTransactionsWithCategory(req.session.userId, 2000));
     res.json(previewRuleMatches(parsed.rule, rows, { limit: body.limit, offset: body.offset }));
   } catch (e) {
     console.error('/api/v1/transaction-rules/preview error:', safeError(e));
@@ -2308,7 +2298,7 @@ router.post('/v1/transaction-rules/:id/apply', async (req, res) => {
     if (!/^\d+$/.test(String(req.params.id))) return res.status(404).json({ error: 'Rule not found.' });
     const rule = await txnDb.getRule(req.session.userId, req.params.id);
     if (!rule) return res.status(404).json({ error: 'Rule not found.' });
-    const rows = await txnDb.getTransactionsWithCategory(req.session.userId, 2000);
+    const rows = await txnDb.withRelationships(req.session.userId, await txnDb.getTransactionsWithCategory(req.session.userId, 2000));
     const matches = filterSelection(selectRuleMatches(rule, rows), req.body || {});
     const applied = await txnDb.applyCategoryAssignments(req.session.userId, computeAssignments([rule], matches));
     res.json({ ok: true, applied });
@@ -2545,17 +2535,12 @@ router.get('/v1/reports/transactions', async (req, res) => {
     const txnDb = require('../db/transactions');
     const { autoCategorize } = require('../lib/transaction-categories');
     const { computeLearnedSuggestions } = require('../services/transaction-rules');
-    const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
-    const { addDays } = await import('../shared/transactions-list.mjs');
-    const [loaded, firstDay, preferences] = await Promise.all([
-      reportsDb.getTransactionsInRange(req.session.userId, addDays(v.from, -RELATIONSHIP_DAYS), v.to, { includeExcluded: req.query.scope === 'all' }),
+    const [{ rows, truncated }, firstDay, preferences, relationships] = await Promise.all([
+      reportsDb.getTransactionsInRange(req.session.userId, v.from, v.to, { includeExcluded: req.query.scope === 'all' }),
       reportsDb.getFirstTransactionDay(req.session.userId),
       txnDb.getLearnedCategoryPreferences(req.session.userId),
+      txnDb.getRelationships(req.session.userId, { from: v.from, to: v.to }),
     ]);
-    const relationships = indexRelationships(detectTransactionRelationships(loaded.rows));
-    const rows = loaded.rows.filter((r) => r.post_date >= v.from);
-    // Rows dropped from the days before the range are no loss to the member.
-    const truncated = loaded.truncated && loaded.rows[0].post_date >= v.from;
     // Same annotation as GET /v1/transactions: own-account transfer legs,
     // then learned, then keyword categories for rows without a stored one.
     const learned = new Map(computeLearnedSuggestions(
@@ -2567,7 +2552,7 @@ router.get('/v1/reports/transactions', async (req, res) => {
       if (a.category_group) return a;
       const s = learned.get(String(r.id));
       if (s) return { ...a, category_group: s.category_group, category: s.category, category_source: 'learned', category_confidence: s.confidence };
-      const auto = autoCategorize(a.description, a.amount);
+      const auto = autoCategorize(a.description, a.amount, a.relationship_type);
       return auto ? { ...a, category_group: auto.group, category: auto.category, category_source: 'auto' } : a;
     });
     // Same additive hidden / reviewed_at / note / merchant_name / tags /

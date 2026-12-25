@@ -179,6 +179,24 @@ async function main() {
     const between = await require('../db/briefs').getTransactionsBetween(me, day, day);
     assert.deepStrictEqual(between.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the weekly recap');
     assert.ok(Array.isArray(await getCashFlowTransactions(me)));
+    // A move to an account left out of spending, arriving after the days asked for, is still the member's own money.
+    const spare = usd.account_reference;
+    await store.upsertTransactions(me, [
+      { ...transaction('moved'), description: 'Transfer out', amount: -77 },
+      { ...transaction('arrived'), description: 'Transfer in', amount: 77, account_reference: spare, post_date: '2026-12-03' },
+      { ...transaction('rent'), description: 'Transfer Monthly Rent', amount: -640 },
+    ]);
+    await pool.query('INSERT INTO account_spending_exclusions (user_id, account_key) VALUES ($1, $2)', [me, spare]);
+    const { withRelationships } = require('../db/transactions');
+    const recap = require('../lib/weekly-recap').summariseFlows(await require('../db/briefs').getTransactionsBetween(me, day, day), day, day);
+    assert.deepStrictEqual(recap.categories.find((c) => c.group === 'Housing')?.amount, 640);
+    assert.ok(!recap.categories.some((c) => c.amount === 77), 'the move is not spending');
+    const listed = await withRelationships(me, await getTransactionsWithCategory(me, 500, { spendingOnly: true }), { from: day, to: day });
+    assert.deepStrictEqual(listed.filter((row) => row.relationship_type === 'internal_transfer').map((row) => Number(row.amount)), [-77]);
+    const { rows: [moved] } = await pool.query('SELECT id FROM transactions WHERE user_id = $1 AND amount = -77', [me]);
+    assert.deepStrictEqual(await withRelationships(other, [{ id: moved.id }]), [{ id: moved.id }], 'nor is it looked up for anyone else');
+    await pool.query('DELETE FROM transactions WHERE user_id = $1 AND description LIKE $2', [me, 'Transfer%']);
+
     const forecast = await require('../db/cashflow-forecast').loadForecastInputs(me);
     assert.deepStrictEqual(forecast.transactions.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the forecast');
 

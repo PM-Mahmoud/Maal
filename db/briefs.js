@@ -5,7 +5,7 @@
 
 const { pool } = require('./auth');
 const { getEffectiveTransactions } = require('./transaction-detail');
-const { ACCOUNT_REF_SQL } = require('./transactions');
+const { ACCOUNT_REF_SQL, withRelationships } = require('./transactions');
 const { HISTORY_STARTED_SQL } = require('./snapshots');
 const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
 
@@ -39,7 +39,7 @@ async function getTransactionsBetween(userId, fromDate, toDate) {
       LIMIT 2000`,
     [userId, fromDate, toDate]
   );
-  return getEffectiveTransactions(userId, r.rows);
+  return getEffectiveTransactions(userId, await withRelationships(userId, r.rows, { from: fromDate, to: toDate }));
 }
 
 // ─── market_briefs (global, not per-user) ─────────────────────────────────

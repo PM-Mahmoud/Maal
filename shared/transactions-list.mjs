@@ -60,7 +60,7 @@ export const accountEnding = (ref) => String(ref || "").replace(/^[a-z][a-z0-9_-
  * Names for the accounts transactions come from: a Map of key → { key, label,
  * institution, fullName, cashAccountId }. The label is the account's own name.
  * Accounts with the same name also show their bank, then the end of their
- * reference, so no two look alike.
+ * reference, then a number, so no two look alike.
  */
 export function accountNames(cashRows, debtRows = []) {
   const list = [];
@@ -86,6 +86,13 @@ export function accountNames(cashRows, debtRows = []) {
   };
   tell((a) => (a.bank ? `${a.name}, ${a.bank}` : a.label));
   tell((a) => (a.ending ? `${a.label} ••${a.ending}` : a.label));
+  // Still the same: number them, "Cash" and "Cash 2".
+  const used = new Set();
+  for (const a of list) {
+    const base = a.label;
+    for (let n = 2; used.has(a.label.toLowerCase()); n++) a.label = `${base} ${n}`;
+    used.add(a.label.toLowerCase());
+  }
   return new Map(list.map(({ name, ending, bank, ...a }) =>
     [a.key, { ...a, fullName: bank && !a.label.includes(bank) ? `${a.label}, ${bank}` : a.label }]));
 }

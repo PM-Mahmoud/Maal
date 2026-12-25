@@ -57,6 +57,9 @@ const ROWS = [
     assert.strictEqual(names.get('cash:7').cashAccountId, '7');
     assert.strictEqual(names.get('bankfeed-a:gg05').cashAccountId, undefined, 'a transaction can not be added to a loan');
     assert.strictEqual(m.accountEnding('bankfeed-a:abcd1234'), '1234');
+    const same = m.accountNames([cash(1, 'Cash', null, null), cash(2, 'Cash', null, null), cash(3, 'Saver', 'bankfeed-a:aa09'), cash(4, 'Saver', 'bankfeed-a:bb-aa09')]);
+    assert.strictEqual(new Set([...same.values()].map((a) => a.label)).size, 4);
+    assert.strictEqual(same.get('cash:2').label, 'Cash 2');
   });
 
   await test('detail flags are read defensively', () => {

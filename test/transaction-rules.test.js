@@ -51,7 +51,25 @@ test('unmatched positive amount defaults to Income; unmatched debit → null', (
   assert.strictEqual(cats.autoCategorize('MYSTERY DEPOSIT', 500).group, 'Income');
   assert.strictEqual(cats.autoCategorize('zzz obscure', -12), null);
   // Money in is income, whatever name it carries, unless it was moved or refunded.
-  const of = (text, amount) => { const c = cats.autoCategorize(text, amount); return c && [c.group, c.category]; };
+  const of = (text, amount, relationship) => { const c = cats.autoCategorize(text, amount, relationship); return c && [c.group, c.category]; };
+  // A transfer nobody else in the member's accounts received counts, by what its text says.
+  const sent = ['Other', 'Sent to someone'];
+  const own = ['Transfers', 'External transfer'];
+  for (const [text, amount, want, relationship] of [
+    ['Transfer Monthly Rent', -640, ['Housing', 'Rent']],
+    ['TRANSFER TO J SMITH', -50, sent],
+    ['Osko payment to parent', -50, sent],
+    ['Transfer to Stan Lee', -50, sent],
+    ['Transfer to Vanguard', -500, ['Savings & Investments', 'Investment']],
+    ['Transfer from Goliath Pty Ltd', 1340, ['Income', 'Other income']],
+    ['Transfer salary', 1340, ['Income', 'Salary & wages']],
+    ['Transfer from J Smith rent', 300, ['Income', 'Other income']],
+    ['Transfer to my savings', -500, ['Transfers', 'External transfer']],
+    ['Transfer to Bonus Saver', -500, own],
+    ['Transfer returned', 50, own],
+    ['Transfer Monthly Rent', -640, own, 'internal_transfer'],
+    ['Transfer from Everyday', 640, own, 'internal_transfer'],
+  ]) assert.deepStrictEqual(of(text, amount, relationship), want, `${text} ${amount} ${relationship || ''}`);
   assert.deepStrictEqual(of('Uber Eats Income', 351.13), ['Income', 'Other income']);
   assert.deepStrictEqual(of('Uber Eats Sydney', -31), ['Food & Dining', 'Delivery']);
   assert.deepStrictEqual(of('St Marys School payment', 900), ['Income', 'Other income']);
