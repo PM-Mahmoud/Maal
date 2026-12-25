@@ -21,6 +21,7 @@ export type SettingsProfile = {
   mobile: string | null;
   profile_colour: ProfileColour | null;
   partner: Partner | null;
+  goals: string[];
   email: string | null;
 };
 
@@ -31,6 +32,7 @@ export type ProfilePatch = Partial<{
   mobile: string;
   profile_colour: string;
   partner: Partial<Partner> | null;
+  goals: string[];
 }>;
 
 export const COLOURS: { value: ProfileColour; label: string }[] = [
