@@ -11,11 +11,13 @@
 const LEAD = new Set([
   "pos", "eftpos", "visa", "mastercard", "amex", "debit", "credit", "direct", "card", "purchase", "payment", "pay",
   "bpay", "osko", "payid", "transfer", "transaction", "withdrawal", "deposit", "value", "date", "aus", "au",
-  "to", "from", "by", "authority", "commbank", "app",
+  "to", "from", "by", "authority", "commbank", "app", "tfr", "tfer", "eft", "internet", "online", "mobile", "banking",
+  "fast", "tap", "contactless", "paywave", "paypass", "recurring", "regular", "automatic", "refund", "miscellaneous", "misc",
+  "bill", "ref", "reference", "receipt", "international", "foreign",
 ]);
 // Words that end a name: the kind of company, or where the shop is.
 const TAIL = new Set([
-  "pty", "ltd", "limited", "au", "aus", "australia", "card", "value", "date", "nsw", "vic", "qld", "wa", "sa", "tas", "act", "nt",
+  "pty", "ltd", "limited", "tap", "au", "aus", "australia", "card", "value", "date", "nsw", "vic", "qld", "wa", "sa", "tas", "act", "nt",
   "sydney", "melbourne", "brisbane", "perth", "adelaide", "hobart", "canberra", "darwin",
 ]);
 // Words that join two halves of one name: "Transport for NSW".
@@ -28,19 +30,21 @@ const NAME_WORDS = 2;
  */
 export function ruleTextFor(description) {
   const text = String(description ?? "");
-  const words = [...text.matchAll(/\S+/g)].map((m) => ({ start: m.index, raw: m[0], key: m[0].toLowerCase().replace(/^[^a-z0-9&]+|[^a-z0-9&]+$/g, "") }));
+  const words = [...text.matchAll(/[^\s/]+/g)].map((m) => ({ start: m.index, raw: m[0], key: m[0].toLowerCase().replace(/^[^a-z0-9&]+|[^a-z0-9&]+$/g, "") }));
   const isRef = (w) => /\d/.test(w.key) || !/[a-z&]/.test(w.key);
-  const first = words.findIndex((w) => !LEAD.has(w.key) && !JOIN.has(w.key) && (!isRef(w) || /^\d+-[a-z]{3,}/.test(w.key)));
+  // "WITHDRAWAL-OSKO" is two bank words, not a name.
+  const isLead = (w) => w.key.split("-").every((part) => LEAD.has(part));
+  const first = words.findIndex((w) => !isLead(w) && !JOIN.has(w.key) && (!isRef(w) || /^\d+-[a-z]{3,}/.test(w.key)));
   if (first < 0) return "";
   let last = first;
-  let named = 1;
+  let named = words[first].key.length > 1 ? 1 : 0; // an initial isn't a whole word of the name
   for (let i = first + 1; i < words.length; i++) {
     const joined = JOIN.has(words[i - 1].key);
     if (isRef(words[i]) || (TAIL.has(words[i].key) && !joined)) break;
     if (JOIN.has(words[i].key)) continue; // kept only if another word follows it
     if (named >= NAME_WORDS && !joined) break;
     last = i;
-    named++;
+    if (words[i].key.length > 1) named++;
   }
   const from = words[first].start + words[first].raw.search(/[a-z0-9&]/i);
   const end = words[last].start + words[last].raw.length;

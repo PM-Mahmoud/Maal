@@ -72,7 +72,7 @@ export function CreateRuleDialog({ open, onClose, onCreated, from }: {
         category_group: group, category: category || undefined,
       });
       let applied = 0;
-      if (applyPast && count) applied = await applySavedRule(rule.id, { exclude_ids: [] });
+      if (applyPast && count !== 0) applied = await applySavedRule(rule.id, { exclude_ids: [] });
       onCreated(applied > 0
         ? `Rule saved and ${applied.toLocaleString("en-AU")} past transaction${applied === 1 ? "" : "s"} updated.`
         : "Rule saved. New transactions that match will be sorted for you.");
@@ -122,8 +122,9 @@ export function CreateRuleDialog({ open, onClose, onCreated, from }: {
               <ChevronDown aria-hidden className="sp-field-chev" />
             </label>
             <label className="sp-check">
-              <input type="checkbox" checked={applyPast} onChange={(e) => setApplyPast(e.target.checked)} disabled={!count} />
-              <span>{count ? `Also apply to ${count.toLocaleString("en-AU")} past transaction${count === 1 ? "" : "s"}` : "No past transactions match yet"}</span>
+              <input type="checkbox" checked={applyPast} onChange={(e) => setApplyPast(e.target.checked)} disabled={count === 0 || match.length < 2} />
+              <span>{count ? `Also apply to ${count.toLocaleString("en-AU")} past transaction${count === 1 ? "" : "s"}`
+                : count === null && match.length >= 2 ? "Also apply to past transactions" : "No past transactions match yet"}</span>
             </label>
             {err && <p className="sp-error" role="alert">{err}</p>}
             <div className="sp-dialog-actions">
