@@ -179,6 +179,7 @@ async function main() {
     const between = await require('../db/briefs').getTransactionsBetween(me, day, day);
     assert.deepStrictEqual(between.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the weekly recap');
     assert.ok(Array.isArray(await getCashFlowTransactions(me)));
+    assert.deepStrictEqual(credits((await require('../db/data-export').loadDataExport(me)).transactions), marked, 'the download knows them too');
     // A move to an account left out of spending, arriving after the days asked for, is still the member's own money.
     const spare = usd.account_reference;
     await store.upsertTransactions(me, [

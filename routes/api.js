@@ -1797,7 +1797,6 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
 async function loadRecurring(userId) {
   const txnDb = require('../db/transactions');
   const { detectRecurringTransactions } = require('../services/transaction-rules');
-  const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
   const recurringDb = require('../db/recurring-items');
   const manual = recurringDb.listRecurringItems(userId).then(
     (rows) => ({ rows, failed: false }),
@@ -1816,10 +1815,7 @@ async function loadRecurring(userId) {
     }
   );
   const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
-  const relationships = indexRelationships(detectTransactionRelationships(rows));
-  const ordinaryRows = rows.map((row) => relationships.has(String(row.id))
-    ? { ...row, relationship_type: relationships.get(String(row.id)).type }
-    : row);
+  const ordinaryRows = await txnDb.withRelationships(userId, rows);
   const { getEffectivePayments } = require('../db/transaction-detail');
   const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
   const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');

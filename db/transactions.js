@@ -2,6 +2,7 @@
 // Transaction queries: listing, categories, rules and quality inputs.
 
 const { pool } = require('./auth');
+const { isoDate } = require('../lib/invest-holdings');
 const { getEffectiveTransactions } = require('./transaction-detail');
 const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
 
@@ -372,7 +373,9 @@ async function applyRulesToNewTransactions(userId, ids) {
       WHERE user_id = $1 AND id = ANY($2::bigint[])`,
     [userId, ids]
   );
-  return applyCategoryAssignments(userId, computeAssignments(rules, withEffectiveCategory(await withRelationships(userId, rows))));
+  const days = rows.map((row) => isoDate(row.post_date)).filter(Boolean).sort();
+  const related = await withRelationships(userId, rows, { from: days[0], to: days.at(-1) });
+  return applyCategoryAssignments(userId, computeAssignments(rules, withEffectiveCategory(related)));
 }
 
 // True when the user has any transaction row (bank-imported or manual).

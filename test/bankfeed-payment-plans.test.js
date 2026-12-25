@@ -121,6 +121,7 @@ test('an account that can\'t cover its next scheduled payments is named, with wh
   assert.deepEqual(short([pay(1, '2027-01-11', '20000.00'), pay(2, '2027-01-11', '20000.00'), pay(3, '2027-01-20', '5.00'), pay(4, '2026-12-30', '10.10')]),
     [{ id: '7', account: 'Everyday', balance: 46, due: 40010.1, by: '2027-01-11' }]);
   assert.deepEqual(short([pay(1, '2027-01-11', '46.00')]), [], 'just enough');
+  for (const none of [{ next_date: '2027-03-20' }, { skip_next: true }]) assert.deepEqual(short([pay(1, '2027-01-11', '50.00', { account_balance: '-45.10', ...none })]), [], 'overdrawn, but nothing due');
   // Repeats inside the 31 days count, a skipped one doesn't, and none after the last.
   const weekly = (extra) => short([pay(1, '2027-01-01', '20.00', { frequency: 'weekly', ...extra })]).map((s) => [s.due, s.by]);
   assert.deepEqual(weekly(), [[60, '2027-01-15']]);
