@@ -1,1 +1,0 @@
-import{j as s,H as t}from"./index-IlxWs_w8.js";function n(){return s.jsxs("div",{className:"mh st mh-page",children:[s.jsx("h1",{className:"sr-only",children:"Settings"}),s.jsx("div",{className:"st-body",children:s.jsx(t,{})})]})}export{n as component};
