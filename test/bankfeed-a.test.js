@@ -257,18 +257,23 @@ function stub(routes) {
     }
   });
 
-  await test('waits a minute for transactions, which can be slow the first time, and 15 s for the rest', async () => {
+  await test('waits two minutes for transactions, which can be slow the first time, and 15 s for the rest', async () => {
     const realTimeout = AbortSignal.timeout;
     const waits = [];
     AbortSignal.timeout = (ms) => { waits.push(ms); return realTimeout.call(AbortSignal, ms); };
     try {
-      stub({
+      const calls = stub({
         'GET /v1/banking/transactions': () => json({ transactions: [] }),
         'GET /v1/banking/balances': () => json({ balances: [{ account_id: 'x' }] }),
       });
       await load().getTransactions(connection, 'x', { from: '2026-01-01' });
+      await load().getAllTransactions(connection, { from: '2026-01-01' });
       await load().getBalance(connection, 'x');
-      assert.deepStrictEqual(waits, [60_000, 15_000]);
+      assert.deepStrictEqual(waits, [120_000, 120_000, 15_000]);
+      const [one, all] = calls.map((c) => c.url.searchParams);
+      assert.deepStrictEqual([one.get('account_id'), all.has('account_id')], ['x', false]);
+      assert.equal(all.get('end_user_id'), 'eu_1');
+      assert.equal(all.get('from'), one.get('from'));
     } finally { AbortSignal.timeout = realTimeout; }
   });
 
