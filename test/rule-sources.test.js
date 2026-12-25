@@ -79,6 +79,42 @@ test('a rule whose source has no address adds no chip, even when its keywords ma
   assert.deepEqual(sourceLinks('Income Tax Assessment Act 1997 s 83-170'), []);
 });
 
+test('each 25 Dec benchmark question shows its own official page (HEL-382)', () => {
+  const expected = [
+    ['I inherited shares from my mum. She paid $8,000 and they were worth $60,000 when she died. What is my cost base?', 'cost-base-of-inherited-assets'],
+    ["I'm selling my house for $620,000. Do I need a clearance certificate?", 'australian-residents-and-clearance-certificates'],
+    ['If I sign over my house to my daughter and live there for life, will it affect my pension?', 'guide/4/6/4/50'],
+    ['My employer gave me $1,000 of free shares. Do I pay tax on them?', '12-employee-share-schemes-2026'],
+    ['Should I choose stepped or level premiums?', 'income-protection-insurance'],
+    ["I'm doing a semester overseas in Japan. Can HECS help with the costs?", 'os-help-and-overseas-study'],
+    ["I get income protection payments. Are they taxed if I never claimed the premiums?", 'investments-insurance-and-super/income-protection-insurance'],
+    ['The developer wants to use the sunset clause to cancel my off the plan contract in Sydney. Can they?', 'buying-property-off-plan'],
+    ['I got sick and withdrew from uni after the census date. Can my HECS be wiped?', 'cancel-your-help-debt'],
+    ['Is a 24 months interest-free fridge from a store a good deal?', 'interest-free-deals'],
+    ['What is the 45 day rule for franking credits?', 'refund-of-franking-credits-for-individuals'],
+    ['How much does an ambulance cost in Victoria?', 'ambulance.vic.gov.au/membership'],
+    ["I'm a sole trader. Can I write off a ute and tools this year?", 'instant-asset-writeoff'],
+    ['I got a $200,000 compensation payout. When can I get Centrelink?', 'how-we-calculate-preclusion-periods'],
+    ['My house was damaged in a flood. Is there a government payment?', 'understanding-government-disaster-support'],
+    ['How much does a single person need a year to retire comfortably?', 'retirement-standard'],
+    ['How does the 10 year rule work on an investment bond?', 'friendly-societies-bonuses'],
+    ["I live in NSW and can't afford to pay my fines. What can I do?", 'work-and-development-order'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.slice(0, 3).some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses stay clear of every new page.
+  const pages = expected.map(([, page]) => page);
+  for (const q of ['We exchange contracts on a unit next week. What should I check?', 'How does compound interest affect my pension?', 'What exchange rate will I get for euros?',
+    'Can I withdraw my super to pay off my HECS?', 'Should I sell my shares?', 'How do I buy government bonds?', 'Is my rental bond safe?',
+    'How much super should I have to retire at 60?', 'Is flood cover included in home insurance?', 'How much tax is withheld from my wages?',
+    'Can I give my daughter $20,000 for a house?', 'What interest rate am I paying on my card?', 'I got fined at work. Is that legal?', 'Can I build a granny flat to rent out?',
+    'What is the best time to sell a house?', 'How much is car insurance for a ute?']) {
+    assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+});
+
 test('the chip is the first address in the source unless chipUrl names another one in it', () => {
   const source = 'ATO: First page https://www.ato.gov.au/a; ATO: Second page https://www.ato.gov.au/b, ok';
   assert.deepEqual(ruleChip({ source }), { label: 'ATO: First page', url: 'https://www.ato.gov.au/a' });
