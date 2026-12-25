@@ -59,6 +59,7 @@ this file is the short view agents read before they start.
 - Paywalled pages are locked from the first paint and load none of their data (they used to show, then lock). PR awaiting Mahmoud
 - HEL-381: `/signup` points people without an invite to the waitlist before the form. PR awaiting Mahmoud
 - When another member signs in on the same browser, older tabs hide at once and go to the log-in page, and the server refuses their loads and saves. PR awaiting Mahmoud
+- "Make a rule" from a transaction, with the text, direction and category filled in. PR awaiting Mahmoud
 
 ## Blocked
 
