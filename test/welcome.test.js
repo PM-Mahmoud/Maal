@@ -34,7 +34,10 @@ test('options include the stall/event source and the same list as the onboarding
   assert.ok(ids.includes('event'));
   const src = fs.readFileSync(path.join(__dirname, '..', 'client', 'src', 'routes', 'welcome.tsx'), 'utf8');
   for (const id of ids) assert.ok(src.includes(`"${id}"`), `welcome.tsx missing heard-from id ${id}`);
-  for (const g of w.GOALS) assert.ok(src.includes(`id: "${g.id}"`), `welcome.tsx missing goal id ${g.id}`);
+  // One goal list for /welcome and Settings › Profile.
+  const goals = fs.readFileSync(path.join(__dirname, '..', 'client', 'src', 'components', 'maal', 'welcome', 'goals.tsx'), 'utf8');
+  const listed = [...goals.matchAll(/id: "(\w+)", label: "([^"]+)"/g)].map(([, id, label]) => ({ id, label }));
+  assert.deepStrictEqual(listed, w.GOALS.map(({ id, label }) => ({ id, label })));
 });
 
 test('profile patch stores sanitised answers in onboarding_data', () => {
@@ -44,6 +47,12 @@ test('profile patch stores sanitised answers in onboarding_data', () => {
   assert.deepStrictEqual(onboarding_data.goals, ['invest']);
   assert.strictEqual(onboarding_data.heard_from, 'x');
   assert.ok(!Number.isNaN(Date.parse(onboarding_data.welcome_completed_at)));
+});
+
+test('goals changed in Settings leave the other welcome answers alone, and can be cleared', () => {
+  const { profilePatchToColumns } = require('../db/profiles');
+  assert.deepStrictEqual(profilePatchToColumns({ goals: ['super', 'debt'] }), { cols: {}, onboarding_data: { goals: ['debt', 'super'] } });
+  assert.deepStrictEqual(profilePatchToColumns({ goals: [] }).onboarding_data, { goals: [] });
 });
 
 test('goals read by HelloMaal AI: known ones only, without the two that say nothing', () => {

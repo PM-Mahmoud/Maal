@@ -30,14 +30,13 @@ flowchart LR
   S --> T[Tend open PRs: fix CI and review, merge main in]
   T --> P{Under WIP limit?}
   P -->|no| X
-  P -->|yes| M{main green?}
-  M -->|no| U[Upkeep: fix main first]
-  M -->|yes| Q{agent-ready issue?}
+  P -->|yes| M{main red and nobody on it?}
+  M -->|yes| C
+  M -->|no| Q{agent-ready issue?}
   Q -->|yes| C[Claim one issue: In Progress + comment]
-  Q -->|no| F[Refill the queue, then one upkeep job]
-  F --> U
+  Q -->|no| F[Refill the queue] --> U[One upkeep job: measure]
   U -->|on target| X
-  U -->|misses target| B
+  U -->|misses target| C
   C --> B[Build on hel-n branch, test first]
   B --> V[scripts/check.sh, once]
   V -->|fails 3 times| E[Label needs-Mahmoud]

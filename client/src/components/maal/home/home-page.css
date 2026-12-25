@@ -13,7 +13,7 @@
 .hp .mh-page { padding-top: clamp(16px, 1rem + 1vw, 26px); }
 
 /* ---------- Grid: one column, then main + side from 860px of content ---------- */
-.hp-saved { margin-top: clamp(16px, 1.2vw + 8px, 20px); }
+.hp-saved { margin-top: clamp(16px, 1.2vw + 8px, 20px); scroll-margin-top: 88px; }
 .hp-grid { display: grid; gap: clamp(16px, 1.2vw + 8px, 20px); margin-top: clamp(14px, 1vw + 8px, 20px); grid-template-columns: minmax(0, 1fr); }
 /* One column: both columns dissolve so the cards interleave in the mobile
    order (Figma 114:949), set per card with --o. */

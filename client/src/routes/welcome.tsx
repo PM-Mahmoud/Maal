@@ -1,13 +1,14 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, Check, CircleCheck, CircleHelp, Copy, CreditCard, Eye, Gauge, Gift, Landmark, MessageCircle, Share, ShieldCheck, Sprout, Unlink, Wallet,
+  ArrowLeft, Check, CircleCheck, Copy, CreditCard, Eye, Gauge, Gift, MessageCircle, Share, ShieldCheck, Unlink, Wallet,
 } from "lucide-react";
 import { Notice } from "@/components/maal/app/Notice";
 import { DATA_RESET_KEY } from "@/components/maal/settings/api";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { ConnectAccountsFlow } from "@/components/maal/connect/ConnectAccountsFlow";
+import { GOALS } from "@/components/maal/welcome/goals";
 import { DetailsStep } from "@/components/maal/welcome/DetailsStep";
 import { inOrder } from "@/components/maal/welcome/inOrder";
 import { useCopyLink } from "@/components/maal/onboarding/useCopyLink";
@@ -24,7 +25,7 @@ import "@/components/maal/welcome/welcome.css";
 // the first Financial profile questions (welcome/DetailsStep.tsx). Refer friends is an unnumbered
 // "One more thing" step; its reward copy stays generic until HEL-212.
 // "You're all set" ends on Home with the trial running (not on /subscribe).
-// Goal / heard-from ids must match lib/welcome.js (server sanitises).
+// Goal (welcome/goals.tsx) and heard-from ids must match lib/welcome.js (server sanitises).
 // Bank connections aren't live yet, so the Connect step says so and offers
 // the manual account dialogs instead of claiming a bank link.
 
@@ -48,15 +49,6 @@ export const Route = createFileRoute("/welcome")({
 type Step = "goals" | "about" | "money" | "connect" | "heard" | "refer" | "done";
 const ORDER: Step[] = ["goals", "about", "money", "connect", "heard", "refer", "done"];
 const NUMBERED = 5; // goals, about, money, connect, heard
-
-const GOALS: { id: string; label: string; icon: ReactNode }[] = [
-  { id: "understand", label: "Understand my money", icon: <Gauge size={18} strokeWidth={1.75} /> },
-  { id: "debt", label: "Pay down debt", icon: <Wallet size={18} strokeWidth={1.75} /> },
-  { id: "super", label: "Grow my super", icon: <Landmark size={18} strokeWidth={1.75} /> },
-  { id: "invest", label: "Grow my wealth", icon: <Sprout size={18} strokeWidth={1.75} /> },
-  { id: "ask", label: "Use HelloMaal AI", icon: <MessageCircle size={18} strokeWidth={1.75} /> },
-  { id: "unsure", label: "Not sure yet", icon: <CircleHelp size={18} strokeWidth={1.75} /> },
-];
 
 const HEARD = [
   ["reddit", "Reddit"], ["friends", "Friends & family"], ["google", "Google"], ["x", "X"],
