@@ -3,6 +3,8 @@
 // (routes/logos.js), which fetches and caches them from Logo.dev; the browser
 // never calls a logo provider directly. Pure: tested in test/logo-url.test.js.
 
+import { merchantKey } from "../../../shared/merchant-logos.mjs";
+
 const TICKER = /^(?:ASX:)?[A-Z0-9]{1,6}(?:\.[A-Z]{1,3})?$/;
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 
@@ -11,13 +13,16 @@ const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
  * exist (no symbol, a fund code that is not an ISIN, an implausible ticker).
  *   assetKind: 'stock' | 'etf' | 'managed_fund' | 'crypto' | 'other' | 'merchant'
  *   value:     ticker ('VAS.AX', 'ASX:CBA', 'AAPL'), coin ('BTC', 'BTC-AUD'),
- *              ISIN, or a merchant name
+ *              ISIN, or a transaction's description (only the known merchant in it is sent)
  *   exchange:  'ASX' when a bare ticker is an ASX listing
  */
 export function logoRequest(assetKind, value, exchange) {
   const raw = String(value || "").trim();
   if (!raw) return null;
-  if (assetKind === "merchant") return raw.length <= 200 ? { kind: "merchant", q: raw } : null;
+  if (assetKind === "merchant") {
+    const key = merchantKey(raw);
+    return key ? { kind: "merchant", q: key } : null;
+  }
   const v = raw.toUpperCase();
   if (assetKind === "crypto") {
     const coin = v.replace(/[-/](AUD|USD|USDT|USDC)$/, "");

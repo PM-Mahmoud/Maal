@@ -61,6 +61,7 @@ test('recurring manual query overlaps transaction loading and preserves the merg
     assert.equal(started, true);
     return [{ id: 'fixture' }];
   });
+  t.mock.method(transactions, 'withRelationships', async (id, rows) => { assert.equal(id, 42); return rows; });
   t.mock.method(transactionDetail, 'getEffectivePayments', async (id, rows) => {
     assert.equal(id, 42);
     assert.deepEqual(rows, [{ id: 'fixture' }]);

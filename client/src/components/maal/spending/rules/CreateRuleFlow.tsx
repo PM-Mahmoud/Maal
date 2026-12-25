@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight, Baby, Briefcase, Car, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, Coins,
-  CornerDownRight, CreditCard, Gift, GraduationCap, HeartPulse, House, Landmark, PiggyBank, Plane, Repeat,
+  CornerDownRight, CreditCard, Gift, GraduationCap, HeartPulse, House, Landmark, PiggyBank, Plane, Repeat, Send,
   ShoppingBag, ShoppingBasket, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { getCategoryGroups, type CategoryGroup } from "@/lib/transactions-depth.functions";
@@ -81,6 +81,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   "Recurring & Subscriptions": Repeat,
   "Business": Briefcase,
   "Gifts & Donations": Gift,
+  "Transfers to Others": Send,
   "Other": CircleDashed,
 };
 const GROUP_TONES: Record<string, string> = {

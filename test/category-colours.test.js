@@ -24,8 +24,8 @@ async function test(name, fn) {
     assert.deepStrictEqual([...c.CATEGORY_GROUPS], [...GROUPS]);
     const lights = GROUPS.map((g) => c.categoryPair(g)[0]);
     const darks = GROUPS.map((g) => c.categoryPair(g)[1]);
-    assert.strictEqual(new Set(lights).size, 18);
-    assert.strictEqual(new Set(darks).size, 18);
+    assert.strictEqual(new Set(lights).size, 19);
+    assert.strictEqual(new Set(darks).size, 19);
     for (const h of [...lights, ...darks]) assert.match(h, /^#[0-9A-F]{6}$/);
   });
 

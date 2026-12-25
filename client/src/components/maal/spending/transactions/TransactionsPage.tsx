@@ -355,7 +355,7 @@ export function TransactionsPage() {
             </div>
           </div>
 
-          {view === "recurring" ? <RecurringView version={version} /> : view === "reconcile" ? <ReconcileView /> : data.loading ? (
+          {view === "recurring" ? <RecurringView version={version} /> : view === "reconcile" ? <ReconcileView accounts={data.accounts} /> : data.loading ? (
             <div className="tx-pad tx-stack">{[0, 1, 2, 3, 4, 5].map((k) => <div key={k} className="mh-skel" style={{ height: 40 }} />)}</div>
           ) : data.error && data.rows.length === 0 ? (
             <div className="mh-empty tx-pad" role="alert">

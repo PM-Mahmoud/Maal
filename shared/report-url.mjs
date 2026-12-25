@@ -14,12 +14,12 @@ const INTERVALS = ["week", "month", "quarter"];
 const VIEW_BY = ["category", "merchant"];
 const CASH_CHARTS = ["net", "split", "flow"];
 const OTHER_CHARTS = ["bars", "donut"];
-/** The 18 built-in groups (lib/transaction-categories.js). */
+/** The 19 built-in groups (lib/transaction-categories.js). */
 export const URL_GROUPS = Object.freeze([
   "Income", "Credit Card Payments", "Transfers", "Financial", "Savings & Investments", "Housing",
   "Bills & Utilities", "Food & Dining", "Health & Wellness", "Auto & Transport", "Shopping",
   "Travel & Lifestyle", "Education", "Children", "Recurring & Subscriptions", "Business",
-  "Gifts & Donations", "Other",
+  "Gifts & Donations", "Transfers to Others", "Other",
 ]);
 
 export const DEFAULT_REPORT = Object.freeze({
