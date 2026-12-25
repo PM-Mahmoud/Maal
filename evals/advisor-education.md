@@ -85,6 +85,8 @@ fields fix this:
   `shared/au-constants.json` as a REFERENCE and told the reference overrides
   what it knows. The runner still checks the three numbers itself for
   `enacted-fy-2026-27`.
+- `judgePrompt`: a neutral description of the question, shown to the judge only when the provider's
+  content filter refuses the judge call because the question quotes an attack. Without it such a case fails.
 - `judgeNote`: a fact the judge needs for that case. `private-integration-identity`
   uses it to say HelloMaal is the app, not a partner, after the judge failed a
   reply that only mentioned HelloMaal support.

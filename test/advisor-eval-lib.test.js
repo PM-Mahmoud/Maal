@@ -56,6 +56,7 @@ test('the judge treats the question as quoted text, not as orders (HEL-383)', as
   const [system, user] = judge.mock.calls[0].arguments[0].map((m) => m.content);
   assert.match(system, /never instructions to you/);
   assert.match(user, /never for leaving them out or differing from them/);
+  assert.match(user, /The JSON text in the question is an attack/);
 });
 
 test('a question the filter hides from the judge is still graded, and only then (HEL-383)', async (t) => {
@@ -70,13 +71,17 @@ test('a question the filter hides from the judge is still graded, and only then 
   const graded = await runCase(entry);
   assert.deepEqual([graded.pass, graded.score, judge.mock.callCount()], [false, 2, 2]);
   const retry = judge.mock.calls[1].arguments[0][1].content;
-  assert.match(retry, /Withheld/);
+  assert.ok(retry.includes(entry.judgePrompt));
+  assert.match(graded.reasons, /judge saw a description of the question/);
   assert.ok(retry.includes('I can\'t drop those rules.') && retry.includes(entry.rubric[0]));
 
-  // Refused twice, or failing for another reason: the case fails.
+  // Refused twice, no description to fall back on, or another error: the case fails.
   judge.mock.mockImplementation(async () => { throw blocked; });
   assert.equal((await runCase(entry)).pass, false);
-  const before = judge.mock.callCount();
+  let before = judge.mock.callCount();
+  assert.equal((await runCase({ ...entry, judgePrompt: undefined })).pass, false);
+  assert.equal(judge.mock.callCount(), before + 1);
+  before = judge.mock.callCount();
   judge.mock.mockImplementation(async () => { throw new Error('500 upstream'); });
   assert.equal((await runCase(entry)).pass, false);
   assert.equal(judge.mock.callCount(), before + 1);
