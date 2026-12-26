@@ -58,11 +58,11 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
   );
 }
 
-export type ToastState = { text: string; sub?: string; onUndo?: () => void } | null;
+export type ToastState = { text: string; sub?: string; onUndo?: () => void; action?: { label: string; onClick: () => void } } | null;
 
 export function Toast({ toast, onClose }: { toast: ToastState; onClose: () => void }) {
   if (!toast) return null;
-  return <Notice inPanel title={toast.text} text={toast.sub} onClose={onClose} action={toast.onUndo && { label: "Undo", onClick: toast.onUndo }} />;
+  return <Notice inPanel title={toast.text} text={toast.sub} onClose={onClose} action={toast.onUndo ? { label: "Undo", onClick: toast.onUndo } : toast.action} />;
 }
 
 export function ErrorNote({ message, onDismiss }: { message: string | null; onDismiss?: () => void }) {

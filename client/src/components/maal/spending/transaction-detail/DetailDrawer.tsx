@@ -16,6 +16,7 @@ import { OwnEntryEditor } from "./OwnEntryEditor";
 import { CategoryEditor, EditFlow, TextEditor, type EditableRow, type View as EditView } from "./EditFlow";
 import { CreateTagDialog, TagList } from "./pickers";
 import { ManageTagsDialog } from "./ManageTagsDialog";
+import { CreateRuleDialog, ruleStartFrom, type RuleStart } from "../categories/CreateRuleDialog";
 import { SplitPanel } from "./SplitPanel";
 import { ErrorNote, PanelHeader, Switch, TagChip, Toast, longDate, type ToastState } from "./ui";
 import "@/components/maal/home/home.css";
@@ -41,7 +42,7 @@ function useToast() {
   const [toast, setToast] = useState<ToastState>(null);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.onUndo ? 8000 : 4000);
+    const t = setTimeout(() => setToast(null), toast.onUndo || toast.action ? 8000 : 4000);
     return () => clearTimeout(t);
   }, [toast]);
   return [toast, setToast] as const;
@@ -62,6 +63,7 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
   const [tagsError, setTagsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useToast();
+  const [rule, setRule] = useState<RuleStart | null>(null);
 
   const load = useCallback(async () => {
     try { setTxn(await getTransactionDetail(id)); setLoadError(null); }
@@ -124,7 +126,7 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
       <Toast toast={toast} onClose={() => setToast(null)} />
       {panel === "detail" && (
         <DetailPanel txn={txn} merchant={merchant} tags={tags} tagsError={tagsError} busy={busy} error={error}
-          onDismissError={() => setError(null)} onOpen={setPanel} onDelete={() => void remove()}
+          onDismissError={() => setError(null)} onOpen={setPanel} onRule={() => { setToast(null); setRule(ruleStartFrom(txn, txn.category_group, txn.category)); }} onDelete={() => void remove()}
           onToggleHidden={(v) => void write(() => patchMeta(txn.id, { hidden: v }), v ? "Hidden from your spending" : "Shown in your spending")}
           onToggleReviewed={() => void write(() => patchMeta(txn.id, { reviewed: !txn.reviewed }), txn.reviewed ? "Marked as unreviewed" : "Marked as reviewed")}
           onTagsChanged={(next) => { setTagList(next); void load(); onChanged?.(); }}
@@ -148,7 +150,10 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
             <ErrorNote message={error} onDismiss={() => setError(null)} />
             <CategoryEditor groups={groups} saving={busy}
               initial={txn.category_group ? { group: txn.category_group, category: txn.category || null } : null}
-              onSave={(v) => void write(() => setCategory(txn.id, v.group, v.category), "Category updated")} />
+              onSave={(v) => void write(() => setCategory(txn.id, v.group, v.category)).then((ok) => ok && setToast({
+                text: "Category updated", sub: "Sort the next ones like this too?",
+                action: { label: "Make a rule", onClick: () => { setToast(null); setRule(ruleStartFrom(txn, v.group, v.category)); } },
+              }))} />
           </div>
         </>
       )}
@@ -192,13 +197,17 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
             }));
           }} />
       )}
+      {rule && (
+        <CreateRuleDialog open from={rule} onClose={() => setRule(null)}
+          onCreated={(message) => { void write(async () => {}).then(() => setToast({ text: message })); }} />
+      )}
     </DrawerShell>
   );
 }
 
-function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissError, onOpen, onDelete, onToggleHidden, onToggleReviewed, onSaveTags, onTagCreated, onTagsChanged }: {
+function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissError, onOpen, onRule, onDelete, onToggleHidden, onToggleReviewed, onSaveTags, onTagCreated, onTagsChanged }: {
   txn: TxnDetail; merchant: string; tags: Tag[] | null; tagsError: string | null; busy: boolean; error: string | null;
-  onDismissError: () => void; onOpen: (p: Panel) => void; onDelete: () => void; onToggleHidden: (v: boolean) => void; onToggleReviewed: () => void;
+  onDismissError: () => void; onOpen: (p: Panel) => void; onRule: () => void; onDelete: () => void; onToggleHidden: (v: boolean) => void; onToggleReviewed: () => void;
   onSaveTags: (ids: string[]) => Promise<boolean>; onTagCreated: (t: Tag) => void; onTagsChanged: (tags: Tag[]) => void;
 }) {
   const amount = Number(txn.amount) || 0;
@@ -276,6 +285,13 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
               </div>
             </div>
           )}
+          <button type="button" className="td-row" onClick={onRule}>
+            <span className="td-row-label td-row-stack">
+              Make a rule
+              <span className="td-row-sub">Sort the next ones like this for you</span>
+            </span>
+            <span className="td-row-value"><ChevronRight className="td-chev" aria-hidden /></span>
+          </button>
           <div className="td-row td-row-static">
             <span className="td-row-label">Hide transaction</span>
             <Switch checked={txn.hidden} onChange={onToggleHidden} disabled={busy} label="Hide this transaction from spending" />
