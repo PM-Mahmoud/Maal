@@ -321,7 +321,7 @@ async function main() {
     assert.match(seen.system, /Never flag an answer for following it/);
     assert.match(seen.system, /Flag a draft that .*asks them to confirm something they already said, or tells them it differs from their profile/);
     assert.match(seen.system, /the latest one counts/);
-    assert.match(seen.system, /asks what a recorded figure of theirs is.*the saved data is the answer, not their guess/);
+    assert.match(seen.system, /asks what a recorded figure or saved detail of theirs is.*the saved data is the answer, not their guess, and the draft may say that the two differ/);
     assert.match(seen.system, /Australian figures still come only from the constants/);
 
     // A caller with its own source data and instructions (the market brief).

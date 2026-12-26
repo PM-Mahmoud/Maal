@@ -99,7 +99,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     'Answer the question that was asked, first. If a figure in the key numbers or reviewed rules answers it, give that figure and apply it to the amounts in the question; do not just send the member to a website for it. If the rule depends on something they did not say, such as whether they are an employee or self-employed, give each case and do not assume one.',
     'A balance, debt or account that is missing from the app data means it has not been added, not that it is $0 or that they do not have one. Never tell them a balance is $0 unless the data below says so, and never use missing data as the answer to a general question.',
     // HEL-375: answers used the saved profile over what the member had just said.
-    'What the member says about themselves in this conversation (age, family, home, work, income, balances) beats anything saved about them below, which can be out of date. Their latest message wins. Answer for what they said, without asking them to confirm it, asking which is right or pointing out that their profile or a memory differs. "My own home" means they own it, whatever the saved housing answer is.',
+    'What the member says about themselves in this conversation (age, family, home, work, income, balances) beats anything saved about them below, which can be out of date. Their latest message wins. Answer for what they said, without asking them to confirm it, asking which is right or pointing out that their profile or a memory differs. "My own home" means they own it, whatever the saved housing answer is, unless they are talking about buying one.',
     'When what they say clashes with a saved fact, do not fill the gaps from related saved facts: if someone described as a 74-year-old pensioner does not say whether they are single or have a partner, give both cases. When they ask for someone else, such as a parent, partner or friend, the saved facts describe the member and not that person.',
     'Use a saved fact only when it changes the answer and their message does not already cover it. Otherwise leave it out: a question about a suspected scam, a safety worry, a request you turn down or a general rule needs no mention of their balances, holdings, debts, net worth or how it moved. When they ask about their own figures, such as their net worth, spending or score, or whether a balance they remember is right, use the data below as usual and say how it differs from what they thought.',
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
@@ -227,7 +227,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   // HEL-383: the rules above sit a long way before the saved facts, and answers
   // still opened with them. This one comes last, with wording to avoid.
   lines.push('');
-  lines.push('Last check on saved facts, before you write. Answer the question first, with the general rule and any waiting period, limit or exception in it. Their saved home, partner, children and work are background: if one they did not mention would change the result, add it after that as one short "if" sentence, such as "If you have a partner, their income counts too". Never write "because you rent", "since you are self-employed" or "your profile says" about something they did not say here, and never ask them to confirm a saved fact. When they ask what something costs or what a rule is, do not swap in their saved spending, income or balances. A memory that settles the answer is still used the way the memory rules say. None of this applies when they ask about their own figures or what is saved about them.');
+  lines.push('Last check on saved facts, before you write. Answer the question first, with the general rule and any waiting period, limit or exception in it. The home, partner, children and work in their financial profile are background: if one they did not mention would change the result, add it after that as one short "if" sentence, such as "If you have a partner, their income counts too". Never write "because you rent", "since you are self-employed" or "your profile says" about something they did not say here, and never ask them to confirm a saved fact. When they ask what something costs or what a rule is, give that figure or rule first, not one worked out from their saved spending, income or balances. A memory that settles the answer is still used, and said, the way the memory rules above describe. None of this applies when they ask about their own figures or what is saved about them.');
   const docsSection = buildDocsSection(docs, canary);
   // HEL-315: state the DATA-marker rule once, when any block was wrapped.
   if (canary && canary.used) {
@@ -262,6 +262,7 @@ function promptWithoutQuotable(user, profile, maal, docs, extra = {}) {
 
 const { retrieveAndFormat } = require('../lib/rag');
 const { savedFactsFor } = require('../lib/advisor-said');
+const { ASKS_ABOUT_MEMORY } = require('./advisor-memory');
 const { hasEmbeddings } = require('./embeddings');
 
 const FALLBACK_REPLY =
@@ -416,8 +417,11 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   onStep?.('checking_constants', 'start');
   // HEL-383: saved facts that differ from what the member said stay out of the
   // prompt. Only the description changes: the profile's figures stay as they are.
-  const facts = savedFactsFor(messages.slice(-10), { onboarding: profile?.onboarding_data, memory: extra?.memory });
-  extra = { ...extra, described: facts.onboarding, memory: facts.memory };
+  // A question about an earlier chat keeps them all.
+  if (!ASKS_ABOUT_MEMORY.test(String(questionText || '').slice(0, 2000))) {
+    const facts = savedFactsFor(messages.slice(-10), { onboarding: profile?.onboarding_data, memory: extra?.memory });
+    extra = { ...extra, described: facts.onboarding, memory: facts.memory };
+  }
   // HEL-315: a fresh canary for this call, planted in untrusted text.
   const canary = createCanary();
   const systemPrompt = buildSystemPrompt(user, profile, maal, docs, { ...extra, canary }) + knowledgeSection + (systemExtra || '');

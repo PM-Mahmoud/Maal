@@ -70,8 +70,16 @@ test('someone else, a plan or a number is not a statement about the member', () 
   for (const text of [
     'My mum owns her home and is single. She is 80.', 'If I\'m single, what changes?', 'How much do I need when I\'m retired?',
     'Should I work for longer?', 'I rent out a room.', 'I\'m saving for my house deposit.', 'I own an investment property.',
+    'I want to buy my own home. Can I use the first home guarantee?', 'How do I save for my own home?', 'What would my mortgage repayments be?',
+    'How much can I borrow for my home loan?', 'I don\'t own my own home.', 'I have never owned my own home.', 'I sold my house last year and live with mum.',
+    'My ex-wife pays child support.', 'My wife died last month.', 'My partner and I broke up.', 'Suppose I\'m single.',
+    'Should I get a second job, or would it cut my pension?', 'Can I start my own business?', 'I don\'t work Fridays.', 'If I lost my job, how long would my savings last?',
+    'My landlord insurance went up.', 'I rent a storage unit.', 'I rent a car for work.', 'I\'m 60/40 in shares and bonds.', 'I\'m 15 payments behind.', 'Imagine I\'m 65.',
     'I\'m 20 minutes from the city.', 'I\'m 30 years into my loan.', 'I\'m 20% down on shares.', 'I\'m not single.', 'I work for myself.',
   ]) assert.deepEqual(said(text), {}, text);
+  assert.deepEqual(said("I'm 78 and my son uses my card without asking."), { age: 78, children: 'some' });
+  assert.deepEqual(said("I've lost my job and my partner earns $1,600 before tax."), { work: 'none', partner: 'partnered' });
+  assert.deepEqual(said('I rent a two-bedroom flat.'), { home: 'renter' });
   assert.deepEqual(said('My husband is self-employed.'), { partner: 'partnered' });
 });
 
@@ -82,7 +90,17 @@ test('the latest statement wins, and an unclear one changes nothing', () => {
 });
 
 test('nothing is held back when the member asks what is saved', () => {
-  for (const question of ['I\'m single. Does my profile say that?', 'I own my home. What do you remember about me?']) assert.deepEqual(said(question), {}, question);
+  for (const question of ['I\'m single. Does my profile say that?', 'I own my home. What do you remember about me?', 'I own my home. What have you got saved for me?', 'I own my home. What does my account say about it?', 'I own my home. What do you know about my situation?']) assert.deepEqual(said(question), {}, question);
+});
+
+test('one clashing part of a note goes, the rest and notes about other people stay', () => {
+  const memory = (question, note) => facts(question, RENTER, note).memory;
+  assert.equal(memory('My house was flooded.', '- Rents in Sydney, permanent resident since 2024, has HECS debt.'), '- permanent resident since 2024, has HECS debt.');
+  assert.equal(memory('I am self-employed.', '- Employed at a hospital and has HECS debt.'), '- has HECS debt.');
+  const nieces = '- Sister has three kids.\n- Wants to leave money to nieces, brother\'s children.';
+  assert.equal(memory('I have no kids. Who inherits?', nieces), nieces);
+  assert.equal(memory("I'm single.", '- Wife is a nurse, earns more than them.\n- Has $1,000, a car and HECS.'), '- Has $1,000, a car and HECS.');
+  assert.equal(memory("I'm a sole trader.", '- Wife works at a bank.'), '- Wife works at a bank.');
 });
 
 test('the inputs are not changed, and missing or odd ones are safe', () => {

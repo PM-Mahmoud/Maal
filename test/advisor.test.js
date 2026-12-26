@@ -114,6 +114,8 @@ async function main() {
     assert.match(p, /self-employed[\s\S]*Permanent resident/);
     assert.ok(p.includes('Annual gross income: $95,000'), 'figures stay');
     assert.equal(profile.onboarding_data.financial_profile.housing, 'rent', 'the profile is not changed');
+    const asked = await promptFor(profile, extra, 'I own my home. What did I tell you before about my housing?');
+    assert.match(asked, /rents their home[\s\S]*Rents a flat/, 'asked about an earlier chat, nothing is held back');
   });
 
   await test('the check on saved facts comes after them (HEL-383)', async () => {
