@@ -54,7 +54,7 @@
     "pdf-parse": "^1.1.1",
     "pg": "^8.23.1",
     "pg-connection-string": "^2.14.1",
-    "stripe": "^22.2.0",
+    "stripe": "^23.3.0",
     "validator": "^13.15.35"
   },
   "overrides": {
