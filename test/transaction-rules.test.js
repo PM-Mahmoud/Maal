@@ -1,5 +1,5 @@
 'use strict';
-// Deterministic tests for the PR 6 transactions-depth logic: the 18-group
+// Deterministic tests for the PR 6 transactions-depth logic: the 19-group
 // taxonomy, keyword auto-categorisation, the rules engine, and subscription
 // detection. All pure — no DB, no network.
 
@@ -18,8 +18,8 @@ function test(name, fn) {
 
 console.log('\ntaxonomy');
 
-test('exactly 18 groups, each with sub-categories and keywords', () => {
-  assert.strictEqual(cats.TAXONOMY.length, 18);
+test('exactly 19 groups, each with sub-categories and keywords', () => {
+  assert.strictEqual(cats.TAXONOMY.length, 19);
   for (const t of cats.TAXONOMY) {
     assert.ok(t.categories.length > 0, t.group + ' has categories');
     assert.ok(Array.isArray(t.keywords), t.group + ' has keywords');
@@ -50,6 +50,39 @@ test('longest keyword wins: "amazon prime" is a subscription, not shopping', () 
 test('unmatched positive amount defaults to Income; unmatched debit → null', () => {
   assert.strictEqual(cats.autoCategorize('MYSTERY DEPOSIT', 500).group, 'Income');
   assert.strictEqual(cats.autoCategorize('zzz obscure', -12), null);
+  // Money in is income, whatever name it carries, unless it was moved or refunded.
+  const of = (text, amount, relationship) => { const c = cats.autoCategorize(text, amount, relationship); return c && [c.group, c.category]; };
+  // A transfer nobody else in the member's accounts received counts, by what its text says.
+  const sent = ['Transfers to Others', 'Sent to someone'];
+  const own = ['Transfers', 'External transfer'];
+  for (const [text, amount, want, relationship] of [
+    ['Transfer Monthly Rent', -640, ['Housing', 'Rent']],
+    ['TRANSFER TO J SMITH', -50, sent],
+    ['Osko payment to parent', -50, sent],
+    ['Transfer to Stan Lee', -50, sent],
+    ['PAYID J SMITH', -50, ['Transfers to Others', 'PayID']],
+    ['BPAY 12345', -50, ['Transfers to Others', 'BPAY']],
+    ['Transfer to Vanguard', -500, ['Savings & Investments', 'Investment']],
+    ['Transfer from Goliath Pty Ltd', 1340, ['Income', 'Other income']],
+    ['Transfer salary', 1340, ['Income', 'Salary & wages']],
+    ['Transfer from J Smith rent', 300, ['Income', 'Other income']],
+    ['Transfer to my savings', -500, ['Transfers', 'External transfer']],
+    ['Transfer to Bonus Saver', -500, own],
+    ['Transfer returned', 50, own],
+    ['Transfer Monthly Rent', -640, own, 'internal_transfer'],
+    ['Transfer from Everyday', 640, own, 'internal_transfer'],
+    ['JB HI-FI SYDNEY', 100, ['Shopping', 'Electronics'], 'refund'],
+  ]) assert.deepStrictEqual(of(text, amount, relationship), want, `${text} ${amount} ${relationship || ''}`);
+  assert.deepStrictEqual(of('Uber Eats Income', 351.13), ['Income', 'Other income']);
+  assert.deepStrictEqual(of('Uber Eats Sydney', -31), ['Food & Dining', 'Delivery']);
+  assert.deepStrictEqual(of('St Marys School payment', 900), ['Income', 'Other income']);
+  assert.deepStrictEqual(of('ACME PAYROLL', 900), ['Income', 'Salary & wages']);
+  assert.deepStrictEqual(of('WOOLWORTHS REFUND', 12), ['Food & Dining', 'Groceries']);
+  assert.deepStrictEqual(of('Transfer from savings', 100), ['Transfers', 'Internal transfer']);
+  assert.deepStrictEqual(of('COMMSEC SALE', 100), ['Savings & Investments', 'Brokerage']);
+  assert.deepStrictEqual(of('Transport for NSW Travel', -4.2), ['Auto & Transport', 'Public transport']);
+  assert.deepStrictEqual(of('SYNERGY PERTH', -210), ['Bills & Utilities', 'Electricity']);
+  assert.deepStrictEqual(of('Allianz Australia', -88), ['Financial', 'Insurance']);
 });
 
 test('each keyword resolves to its OWN sub-category (not the group default)', () => {

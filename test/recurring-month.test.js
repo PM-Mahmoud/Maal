@@ -60,5 +60,32 @@ const assert = require('assert');
     assert.deepStrictEqual(r.monthOccurrences([item], 2027, 2).map((o) => o.date), ['2027-03-31']);
   });
 
+  t('income still to come is totalled, not given the first amount', () => {
+    const inc = (date, amount, kind = 'income') => ({ date, amount, kind });
+    // Payments scheduled at the bank: the ones the month doesn't already count.
+    const pay = (extra) => ({ name: 'Transfer', amount: 20000, currency: 'AUD', next_date: '2027-01-11', final_date: null, frequency: 'once', skip_next: false, ...extra });
+    const items = [{ merchant: 'Ray White', averageAmount: 500, cadence: 'monthly', kind: 'bill' }, { merchant: 'Pay', averageAmount: 20000, cadence: 'monthly', kind: 'income' }];
+    const left = (extra, month = 0, year = 2027) => r.uncountedScheduled([pay(extra)], items, year, month, '2026-12-25').map((p) => [p.date, p.amount]);
+    assert.deepEqual(left({}), [['2027-01-11', 20000]]);
+    assert.deepEqual(left({}, 1), []);
+    assert.deepEqual(left({ frequency: 'monthly' }, 1), [['2027-02-11', 20000]], 'income of the same size is not this payment');
+    assert.deepEqual(left({ frequency: 'monthly', final_date: '2027-01-31' }, 1), []);
+    assert.deepEqual(left({ frequency: 'monthly', skip_next: true }), []);
+    assert.deepEqual(left({ frequency: 'monthly', amount: 500 }), [], 'same amount, as often');
+    assert.deepEqual(left({ frequency: 'monthly', name: 'RAY WHITE', amount: 520 }), [], 'same name, as often');
+    assert.equal(left({ frequency: 'weekly', name: 'RAY WHITE' }).length, 3, 'the same name, but far more often');
+    const two = [pay({ frequency: 'monthly', amount: 500, name: 'A' }), pay({ frequency: 'monthly', amount: 500, name: 'Ray White' })];
+    assert.deepEqual(r.uncountedScheduled(two, items, 2027, 0, '2026-12-25'), [{ date: '2027-01-11', amount: 500 }], 'one item stands for one payment');
+    assert.deepEqual(left({ frequency: 'quarterly' }), [['2027-01-11', 20000]]);
+    assert.deepEqual(left({ next_date: '2026-12-24' }, 11, 2026), [], 'already gone');
+    for (const extra of [{ amount: null }, { currency: 'USD' }, { next_date: null }]) assert.deepEqual(left(extra), []);
+    const say = (rows) => r.incomeToCome(rows, '2026-12-25', (n) => `$${n.toFixed(2)}`, (d) => d.slice(8));
+    assert.equal(say([inc('2026-12-24', 351.13), inc('2026-12-27', 154.25, 'bill'), inc('2026-12-28', 841.35), inc('2026-12-28', 54.81), inc('2026-12-29', 442.69), inc('2026-12-31', 351.13)]),
+      '4 income payments totalling $1689.98 are due from 28 to 31');
+    assert.equal(say([inc('2026-12-28', 10), inc('2026-12-28', 20)]), '2 income payments totalling $30.00 are due on 28');
+    assert.equal(say([inc('2026-12-28', 10)]), 'one income payment of $10.00 is due on 28');
+    assert.equal(say([inc('2026-12-24', 10)]), null);
+  });
+
   console.log(`recurring-month: ${passed} passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

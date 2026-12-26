@@ -1,5 +1,5 @@
 // Settings → Profile (Figma 124:388 desktop, 554:158226 mobile): personal
-// details, partner details and the partner invite band. Saved through
+// details, goals (first asked on /welcome), partner details and the partner invite band. Saved through
 // PATCH /api/v1/profile; validated server-side in lib/profile-details.js.
 import { useEffect, useMemo, useState } from "react";
 import { useBlocker } from "@tanstack/react-router";
@@ -9,11 +9,12 @@ import {
   ApiError, AU_STATES, COLOURS, auToIso, formatAddress, getSettingsProfile, isoToAu, maskAuDate, patchSettingsProfile,
   PROFILE_UPDATED_EVENT, type AuAddress, type Partner, type ProfilePatch, type SettingsProfile,
 } from "./api";
+import { GOALS, toggleGoal } from "@/components/maal/welcome/goals";
 import { Card, ConfirmDialog, Drawer, LoadError, SelectField, TextField } from "./ui";
 
 
 type PartnerForm = { name: string; dob: string; colour: string; email: string; mobile: string };
-type Form = { legal_name: string; dob: string; colour: string; mobile: string; address: AuAddress | null; partner: PartnerForm | null };
+type Form = { legal_name: string; dob: string; colour: string; mobile: string; address: AuAddress | null; goals: string[]; partner: PartnerForm | null };
 
 function toForm(p: SettingsProfile): Form {
   return {
@@ -22,6 +23,7 @@ function toForm(p: SettingsProfile): Form {
     colour: p.profile_colour ?? "",
     mobile: p.mobile ?? "",
     address: p.address,
+    goals: p.goals ?? [],
     partner: p.partner ? {
       name: p.partner.name, dob: isoToAu(p.partner.date_of_birth), colour: p.partner.colour ?? "",
       email: p.partner.email ?? "", mobile: p.partner.mobile ?? "",
@@ -40,6 +42,7 @@ function buildPatch(form: Form, base: Form): ProfilePatch {
   if (form.colour !== base.colour) patch.profile_colour = form.colour;
   if (form.mobile !== base.mobile) patch.mobile = form.mobile;
   if (JSON.stringify(form.address) !== JSON.stringify(base.address)) patch.address = form.address;
+  if (form.goals.join() !== base.goals.join()) patch.goals = form.goals;
   if (JSON.stringify(form.partner) !== JSON.stringify(base.partner)) patch.partner = form.partner ? partnerPatch(form.partner) : null;
   return patch;
 }
@@ -169,6 +172,16 @@ export function ProfileTab() {
           </div>
           <TextField className="st-span" label="Email" value={profile.email ?? ""} onChange={() => {}} readOnly
             hint="To change the email you log in with, contact support." />
+        </div>
+      </Card>
+
+      <Card label="What matters most to you" labelId="st-goals">
+        <p className="st-lede">HelloMaal AI starts from these when you ask where to begin. You can pick more than one.</p>
+        <div className="st-chips st-chips--lg" role="group" aria-labelledby="st-goals">
+          {GOALS.map((g) => (
+            <button key={g.id} type="button" className="st-chip" aria-pressed={form.goals.includes(g.id)}
+              onClick={() => set("goals", toggleGoal(form.goals, g.id))}>{g.label}</button>
+          ))}
         </div>
       </Card>
 

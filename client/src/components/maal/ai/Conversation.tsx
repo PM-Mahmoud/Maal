@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type MutableRefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import { advisorDraftKey, supabaseAuth } from "@/integrations/api";
 import {
@@ -9,13 +9,14 @@ import {
   ADVISOR_STAGES, getThreadMessages, saveMessageFeedback,
   type AdvisorStage, type Citation, type FeedbackRating,
 } from "@/lib/advisor.functions";
-import { addWidget, type WidgetSpec } from "@/lib/widgets.functions";
+import { addWidget, widgetsOnHome, type WidgetSpec } from "@/lib/widgets.functions";
 import { fetchProfile } from "@/lib/profile";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { askHistory, financialYearLabel } from "../../../../../shared/ai-chats.mjs";
-import { aiToast, useAiLimit, useKeptQuestion, type AiContext } from "./api";
+import { CLOSE_AI_EVENT, aiToast, useAiLimit, useKeptQuestion, type AiContext } from "./api";
 import { getTurn, onTurnDone, startChat, startTurn, stopTurn, useTurn, type Progress, type Turn, type TurnResult } from "./turns";
-import { Thinking } from "@/components/maal/motion/Marks";
+import { GlassBar } from "@/components/maal/app/GlassBar";
+import { DrawnTick, Thinking } from "@/components/maal/motion/Marks";
 import { AnswerText, Money } from "./Markdown";
 import { AiWidget } from "./Widget";
 
@@ -157,24 +158,71 @@ export function ContextCard({ context }: { context: AiContext }) {
   );
 }
 
+/** Home scrolls to its saved widgets as it opens; when it is already at #saved the address doesn't change, so scroll here. */
+function showSaved() {
+  window.dispatchEvent(new Event(CLOSE_AI_EVENT));
+  document.getElementById("saved")?.scrollIntoView({ block: "start" });
+  document.getElementById("mh-saved-label")?.focus({ preventScroll: true });
+}
+
 function AddToDashboard({ widget }: { widget: WidgetSpec }) {
-  const [state, setState] = useState<"idle" | "busy" | "added">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "added" | "exists">("idle");
+  const [drop, setDrop] = useState("");
+  const saved = useSyncExternalStore(widgetsOnHome.subscribe, widgetsOnHome.get, widgetsOnHome.get)?.has(widget.source) ?? null;
+  const onHome = saved ?? (state === "added" || state === "exists");
+  const link = useRef<HTMLAnchorElement>(null);
+  // The link replaces the button, so keyboard focus carries over unless it has moved on.
+  const clicked = useRef(false);
+  useEffect(() => {
+    if (!onHome || !clicked.current) return;
+    clicked.current = false;
+    if (!document.activeElement || document.activeElement === document.body) link.current?.focus({ preventScroll: true });
+  }, [onHome]);
+
+  async function add() {
+    setState("busy");
+    clicked.current = true;
+    const result = await addWidget(widget.source, widget.title).catch(() => "failed" as const);
+    setState(result === "failed" ? "idle" : result);
+    if (result !== "failed") return setDrop(result === "added" ? "Added to Home" : "Already on Home");
+    clicked.current = false;
+    aiToast("Couldn’t add that to your dashboard. Try again.", "error");
+  }
+
   return (
-    <button
-      type="button"
-      className="ai-btn ai-btn--sm"
-      disabled={state !== "idle"}
-      onClick={async () => {
-        setState("busy");
-        try {
-          if (await addWidget(widget.source, widget.title)) { setState("added"); aiToast("Added to your dashboard."); }
-          else { setState("idle"); aiToast("Couldn’t add that to your dashboard. Try again.", "error"); }
-        } catch { setState("idle"); aiToast("Couldn’t add that to your dashboard. Try again.", "error"); }
-      }}
-    >
-      {state === "added" ? <Check aria-hidden /> : <LayoutDashboard aria-hidden />}
-      {state === "added" ? "Added" : "Add to Dashboard"}
-    </button>
+    <>
+      {/* Saved widgets sit at the foot of Home, so say it is there and link to it. */}
+      {onHome ? (
+        <Link ref={link} to="/app" hash="saved" className="ai-btn ai-btn--sm" onClick={showSaved}>
+          <Check aria-hidden />{state === "added" ? "Added. See it on Home" : "Already on Home. See it"}
+        </Link>
+      ) : (
+        <button type="button" className="ai-btn ai-btn--sm" disabled={state === "busy"} onClick={add}>
+          <LayoutDashboard aria-hidden />Add to Dashboard
+        </button>
+      )}
+      <span className="ai-drop-spot" role="status">
+        {drop && <AddedDrop text={drop} onDone={() => setDrop("")} />}
+      </span>
+    </>
+  );
+}
+
+/** A drop of liquid glass that lands on the chart once it is on Home, then goes. */
+function AddedDrop({ text, onDone }: { text: string; onDone: () => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    // The question box is stuck over the foot of the chat; the spot's scroll margin clears it.
+    ref.current?.parentElement?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const timer = setTimeout(() => done.current(), 2600);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <span ref={ref} className="ai-drop">
+      <GlassBar className="ai-drop-bar"><span className="ai-drop-text"><DrawnTick />{text}</span></GlassBar>
+    </span>
   );
 }
 

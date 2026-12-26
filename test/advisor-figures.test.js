@@ -17,6 +17,7 @@ const row = (id, day, amount, category_group, extra = {}) => { if (category_grou
 const saved = new Map();
 detail.getEffectiveTransactions = async (userId, rows) => { seen.push(userId); return rows.map((r) => ({ ...r, category_group: saved.get(r.id) ?? null })); };
 txns.getLearnedCategoryPreferences = own([]);
+txns.getRelationships = own(new Map([['10', { type: 'internal_transfer' }]]));
 budgets.listBudgets = own([{ category_group: null, monthly_amount: '4000' }]);
 budgets.getSettings = own(null);
 assetsDb.listInvestments = own([{ name: 'VAS', value: '100' }]);
@@ -39,9 +40,13 @@ test('splits this month from last by the Sydney calendar and leaves transfers ou
 });
 
 test('a row nobody has categorised gets the same guess as the Spending page', async () => {
-  txns.getTransactionsWithCategory = own([row(9, [12, 2], '-30', null, { description: 'Woolworths Surry Hills' })]);
+  txns.getTransactionsWithCategory = own([
+    row(9, [12, 2], '-30', null, { description: 'Woolworths Surry Hills' }),
+    row(10, [12, 2], '-500', null, { description: 'Transfer to Everyday' }),
+    row(11, [12, 2], '-600', null, { description: 'Transfer Monthly Rent' }),
+  ]);
   const { spending } = await loadFigures(7, new Date('2026-12-20T02:00:00Z'));
-  assert.deepEqual(spending.current.rows, [{ group: 'Food & Dining', amount: 30 }]);
+  assert.deepEqual(spending.current.rows, [{ group: 'Housing', amount: 600 }, { group: 'Food & Dining', amount: 30 }], 'rent by transfer counts, a move between own accounts does not');
 });
 
 test('January looks back to December of the year before', async () => {

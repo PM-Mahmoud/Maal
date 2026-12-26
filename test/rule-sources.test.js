@@ -11,7 +11,7 @@ for (const key of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENA
   delete process.env[key];
 }
 
-const { ruleSources, mergeSources, ruleMatches, sourceLinks, ruleChip } = require('../lib/rule-sources');
+const { ruleSources, mergeSources, ruleMatches, sourceLinks, ruleChip, MAX_CHIPS } = require('../lib/rule-sources');
 const { getConstants } = require('../lib/au-constants');
 
 const D = '2026-12-21';
@@ -80,6 +80,42 @@ test('terminal illness super questions lead with the ATO terminal medical condit
   }
 });
 
+test('each 24 Dec benchmark question leads with its own official page (HEL-376)', () => {
+  const expected = [
+    ["I'm a first home buyer in Queensland buying a new apartment for $780,000. How much stamp duty?", 'first-home-new-home'],
+    ["I've started driving for Uber on weekends. Do I need to register for GST?", 'ride-sourcing/registrations'],
+    ["I can't afford the student services and amenities fee this semester. What can I do?", '2026-sa-help-fact-sheet'],
+    ['I owe the ATO money. Will it show up on my credit report?', 'disclosure-of-business-tax-debts'],
+    ['I want to leave my shares to a charity in my will. Is there capital gains tax?', 'how-cgt-applies-to-inherited-assets'],
+    ["My boss hasn't given me a payslip. What should be on it?", 'pay-slips'],
+    ["I'm teaching at a school in a very remote community. Can I get my HECS debt reduced?", 'reduction-help-debts-teachers-very-remote-areas'],
+    ['Does a funeral bond count in the Age Pension assets test?', 'funeral-bonds-and-prepaid-funerals'],
+    ['How much do I pay for a prescription with a concession card?', 'pbs-co-payments'],
+    ['Why did the ATO put me on PAYG instalments?', 'starting-payg-instalments'],
+    ["I haven't given my bank my TFN. What happens to my interest?", 'withholding-from-investment-income'],
+    ['My wife died and her pension is reversionary. When does it count toward my cap?', 'superannuation-death-benefits'],
+    ['My super fund failed the performance test. What happens now?', 'your-future-your-super'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  for (const [q, page] of [
+    ['I am a first-home buyer in Queensland buying a new apartment. What duty do I pay?', 'first-home-new-home'],
+    ['First home buyer, Gold Coast, off-the-plan unit. Any stamp duty?', 'first-home-new-home'],
+    ['I drive for DiDi, what tax do I pay?', 'ride-sourcing/registrations'],
+    ['How much do prescriptions cost?', 'pbs-co-payments'],
+  ]) assert.ok(ruleSources(q, D).some((c) => c.url.includes(page)), q);
+  // Near misses stay clear of the new pages.
+  const pages = expected.map(([, page]) => page);
+  for (const q of ['How much did I spend on Uber last month?', 'Is my bank charging me too much interest?', 'Can I teach from a remote office?',
+    'How much have I given to charity this year?', 'What is my credit score?', 'When will the ATO pay my refund?', 'Can I buy an established first home in Brisbane?',
+    'How do I pay for a funeral?', 'I live in New South Wales, can I buy my first home in Queensland?', 'I got a new job, can I afford a first home in Brisbane?',
+    'How much did I spend on rideshare last month?', 'Can I claim Uber rides on tax?', 'How much tax on a bequest from my grandmother?', 'I have a tax debt and credit card debt, which first?', 'What are the fees on my super fund?']) {
+    assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q);
+  }
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.
@@ -93,9 +129,97 @@ test('questions that match no rule, or only part of a keyword pair, get no rule 
   assert.deepEqual(ruleSources('', D), []);
 });
 
+test('each 23 Dec benchmark question shows its own official page (HEL-377)', () => {
+  const expected = [
+    ['Does my employer have to pay super on overtime?', 'what-payments-are-qualifying-earnings'],
+    ["Can I sell my shares at a loss in June and buy them back in July?", 'wash-sales'],
+    ['I have $4 million in super. What is Division 296?', 'better-targeted-superannuation-concessions'],
+    ["I'm 22 and just started my first job. Do I have life insurance through my super?", 'insurance-through-super'],
+    ['An uninsured driver hit my car and I only have third party property. Can I claim?', 'crashed-your-car'],
+    ["My landlord in Sydney says strata bans pets so I can't have a dog. Is that right?", 'pets-rentals'],
+    ['My sister witnessed the will and she is a beneficiary. We live in NSW. Does she lose her gift?', 'act-2006-080'],
+    ["We're having a baby in March. Is there a Centrelink payment for that?", 'newborn-upfront-payment'],
+    ['I got a redundancy payout. How long until I can get JobSeeker?', 'understanding-income-maintenance-period'],
+    ["I'm a nursing student on an unpaid placement. Is there any help?", 'commonwealth-prac-payment'],
+    ["I'm on Youth Allowance and need a laptop for uni. Any help?", 'student-start-up-loan'],
+    ['I put $10 in a bucket for bushfire relief and donated without a receipt. Can I claim it?', 'natural-disaster-relief-appeal'],
+    ['Is there a loan fee on FEE-HELP for my masters?', 'help-loans/fee-help'],
+    ['The other driver isn’t insured and hit my car. What now?', 'crashed-your-car'], // curly apostrophe, as phones type it
+    ['Does overtime count towards super?', 'what-payments-are-qualifying-earnings'],
+    ['Is there a payment for teaching prac?', 'commonwealth-prac-payment'],
+    ['Can I keep a cat in my rental in Sydney?', 'pets-rentals'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.slice(0, MAX_CHIPS).some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses stay clear of the new pages (the under 25 rule shares its page with an older rule).
+  const pages = expected.map(([, page]) => page).filter((p) => p !== 'insurance-through-super' && p !== 'act-2006-080');
+  for (const q of ['I work overtime at a supermarket. How is it taxed?', 'Should I sell my shares in the company buy-back?', 'I have $300,000 in super. Is that enough?',
+    'Can I claim petrol for my rental property in NSW?', 'What category does my rent go in? I live in Sydney', 'How much did I spend on my dog last month?',
+    'Can I get a start-up loan for my business?', 'How much have I given to charity this year?', 'Is there a limit on FEE-HELP?',
+    'I have annual leave owing. Can I cash it out?', 'How do I budget for a newborn?', 'Is my car insurance too expensive?', 'How do I sell my house and buy another?',
+    'Can I use the bucket method to budget?', 'How does salary sacrifice work?', 'Is there a loan fee on a Mastercard?',
+    'Can I claim a petrol cost driving to my rental in Sydney?', 'My landlord in Sydney wants a category of tenant',
+    'Is my dog insurance worth it in Sydney? I also pay rent', 'My mum needs a nursing home placement, how do we pay?',
+    "I'm having a baby, how do I handle my mortgage payments?"]) {
+    assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+  assert.deepEqual(ruleSources('Will my bank be a witness in court?', D), []);
+});
+
 test('a rule whose source has no address adds no chip, even when its keywords match', () => {
   assert.equal(ruleChip({ topic: 'Act only', source: 'Higher Education Support Act 2003; ATO: Voluntary repayments' }), null);
   assert.deepEqual(sourceLinks('Income Tax Assessment Act 1997 s 83-170'), []);
+});
+
+test('each 25 Dec benchmark question shows its own official page (HEL-382)', () => {
+  const expected = [
+    ['I inherited shares from my mum. She paid $8,000 and they were worth $60,000 when she died. What is my cost base?', 'cost-base-of-inherited-assets'],
+    ["I'm selling my house for $620,000. Do I need a clearance certificate?", 'australian-residents-and-clearance-certificates'],
+    ['If I sign over my house to my daughter and live there for life, will it affect my pension?', 'guide/4/6/4/50'],
+    ['My employer gave me $1,000 of free shares. Do I pay tax on them?', '12-employee-share-schemes-2026'],
+    ['Should I choose stepped or level premiums?', 'income-protection-insurance'],
+    ["I'm doing a semester overseas in Japan. Can HECS help with the costs?", '2026-os-help-fact-sheet'],
+    ["I get income protection payments. Are they taxed if I never claimed the premiums?", 'investments-insurance-and-super/income-protection-insurance'],
+    ['The developer wants to use the sunset clause to cancel my off the plan contract in Sydney. Can they?', 'buying-property-off-plan'],
+    ['I got sick and withdrew from uni after the census date. Can my HECS be wiped?', 'cancel-your-help-debt'],
+    ['Is a 24 months interest-free fridge from a store a good deal?', 'interest-free-deals'],
+    ['What is the 45 day rule for franking credits?', 'refund-of-franking-credits-for-individuals'],
+    ['How much does an ambulance cost in Victoria?', 'ambulance.vic.gov.au/membership'],
+    ["I'm a sole trader. Can I write off a ute and tools this year?", 'instant-asset-writeoff'],
+    ['I got a $200,000 compensation payout. When can I get Centrelink?', 'how-we-calculate-preclusion-periods'],
+    ['My house was damaged in a flood. Is there a government payment?', 'understanding-government-disaster-support'],
+    ['How much does a single person need a year to retire comfortably?', 'retirement-standard'],
+    ['How does the 10 year rule work on an investment bond?', 'friendly-societies-bonuses'],
+    ["I live in NSW and can't afford to pay my fines. What can I do?", 'work-and-development-order'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.slice(0, 3).some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Other ways people ask the same things.
+  for (const [q, page] of [
+    ['My dad died and I got his CBA shares. What tax do I pay when I sell?', 'cost-base-of-inherited-assets'],
+    ['Why did the buyer keep 15% of my sale price?', 'australian-residents-and-clearance-certificates'],
+    ["Mum is transferring her house to me and will live with us for life. What about her pension?", 'guide/4/6/4/50'],
+    ['My boss gave me shares. Is there tax?', '12-employee-share-schemes-2026'],
+    ['I got an injury payout. Can I still get Centrelink?', 'how-we-calculate-preclusion-periods'],
+    ['We lost everything in the floods, is there money from the government?', 'understanding-government-disaster-support'],
+    ['How much money do I need each year in retirement?', 'retirement-standard'],
+  ]) assert.ok(ruleSources(q, D).some((c) => c.url.includes(page)), q);
+  // Near misses stay clear of every new page.
+  const pages = expected.map(([, page]) => page);
+  for (const q of ['We exchange contracts on a unit next week. What should I check?', 'How does compound interest affect my pension?', 'What exchange rate will I get for euros?',
+    'Can I withdraw my super to pay off my HECS?', 'Should I sell my shares?', 'How do I buy government bonds?', 'Is my rental bond safe?',
+    'How much super should I have to retire at 60?', 'Is flood cover included in home insurance?', 'How much tax is withheld from my wages?',
+    'Can I give my daughter $20,000 for a house?', 'What interest rate am I paying on my card?', 'I got fined at work. Is that legal?', 'Can I build a granny flat to rent out?',
+    'What is the best time to sell a house?', 'How much is car insurance for a ute?',
+    'My employer shares my tax file number with my super fund, is that ok?', 'Can I give my home address to Centrelink?', 'Can I transfer my home loan while on the pension?',
+    'I will retire next year, do I need to sell my house a year before?', 'I withdrew my savings to pay my HECS', 'I want an interest-free home loan, how many months deposit?',
+    "I'm an ambulance officer in Brisbane, how much tax do I pay?", 'What compensation does my super fund pay for bad pension advice?', 'I dropped out of uni, can I make voluntary HECS repayments?']) {
+    assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
 });
 
 test('the chip is the first address in the source unless chipUrl names another one in it', () => {

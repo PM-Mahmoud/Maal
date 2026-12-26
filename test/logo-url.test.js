@@ -20,8 +20,9 @@ const { resolveLogoKey } = require('../lib/logo-keys');
   // ISINs from any class; managed-fund APIR codes have no lookup.
   assert.deepEqual(logoRequest('managed_fund', 'AU000000VAS1'), { kind: 'isin', q: 'AU000000VAS1' });
   assert.equal(logoRequest('managed_fund', 'VAN0002AU'), null);
-  // Merchants pass the name through; the server maps it (or 404s).
-  assert.deepEqual(logoRequest('merchant', 'WOOLWORTHS METRO 1234'), { kind: 'merchant', q: 'WOOLWORTHS METRO 1234' });
+  // Only the known merchant in a description is sent, never the description.
+  assert.deepEqual(logoRequest('merchant', 'WOOLWORTHS METRO 1234 Card xx9409'), { kind: 'merchant', q: 'woolworths' });
+  for (const text of ['Angel Mohr', "Transfer to Thomas's NetBank, Monthly Rent", 'x'.repeat(201)]) assert.equal(logoRequest('merchant', text), null, text);
   // Nothing to look up.
   for (const [k, v] of [['stock', ''], ['stock', null], ['other', undefined], ['stock', 'NOT A TICKER'], ['crypto', '$'], ['merchant', 'x'.repeat(201)]]) {
     assert.equal(logoRequest(k, v), null, `${k} ${v}`);
@@ -29,11 +30,11 @@ const { resolveLogoKey } = require('../lib/logo-keys');
 
   // URLs are same-origin and encoded.
   assert.equal(logoUrl(logoRequest('stock', 'CBA', 'ASX')), '/api/v1/logos?kind=ticker&q=CBA&exchange=ASX');
-  assert.equal(logoUrl(logoRequest('merchant', 'UBER *EATS & CO')), '/api/v1/logos?kind=merchant&q=UBER+*EATS+%26+CO');
+  assert.equal(logoUrl(logoRequest('merchant', 'UBER *EATS & CO')), '/api/v1/logos?kind=merchant&q=uber+eats');
   assert.equal(logoUrl(null), null);
 
   // Every request the screens make resolves to a server cache key.
-  const cases = [['stock', 'BHP.AX'], ['etf', 'VAS.AX'], ['stock', 'CBA', 'ASX'], ['stock', 'ASX:CBA'], ['stock', 'AAPL'], ['crypto', 'btc-aud'], ['managed_fund', 'AU000000VAS1'], ['merchant', 'Netflix.com Melbourne']];
+  const cases = [['stock', 'BHP.AX'], ['etf', 'VAS.AX'], ['stock', 'CBA', 'ASX'], ['stock', 'ASX:CBA'], ['stock', 'AAPL'], ['crypto', 'btc-aud'], ['managed_fund', 'AU000000VAS1'], ['merchant', 'Netflix.com Melbourne'], ...Object.keys(require('../lib/logo-keys').MERCHANT_DOMAINS).map((k) => ['merchant', k])];
   for (const [k, v, ex] of cases) {
     const r = logoRequest(k, v, ex);
     assert.ok(resolveLogoKey(r.kind, r.q, r.exchange), `${k} ${v} resolves on the server`);

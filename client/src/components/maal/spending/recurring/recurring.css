@@ -22,7 +22,7 @@
 .rc-badge svg { width: 15px; height: 15px; }
 .rc-badge[data-size="sm"] svg { width: 13px; height: 13px; }
 .rc-badge[data-kind="income"] { background: var(--mh-good); color: #fff; }
-html.dark .rc-badge[data-kind="income"] { color: #06231A; }
+html.dark .rc-badge[data-kind="income"]:not([data-tone="plain"]) { color: #06231A; }
 
 /* Window summary strip. */
 
@@ -224,6 +224,8 @@ html[data-privacy="on"] .rc-due-amt.mh-amount { filter: blur(6px); }
 /* ---------- Scheduled payments and direct debits from the bank ---------- */
 .rc-bank { margin-top: 20px; }
 .rc-bank-lede { margin: 0 0 14px; }
+.rc-bank-short { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); font-size: 13px; line-height: 1.5; color: var(--mh-ink); }
+.rc-bank-short svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--mh-bad); }
 .rc-bank-intro { margin: 4px 0 0; }
 .rc-bank-amt { display: flex; flex-direction: column; align-items: flex-end; }
 .rc-bank .rc-mini-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }

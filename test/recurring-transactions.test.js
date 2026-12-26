@@ -40,4 +40,10 @@ assert.equal(detectRecurringTransactions([
   { description: 'TRANSFER', amount: -50, post_date: '2026-07-01', relationship_type: 'internal_transfer' },
   { description: 'TRANSFER', amount: -50, post_date: '2026-08-01', relationship_type: 'internal_transfer' },
 ], { now: '2026-08-06' }).length, 0, 'relationships are excluded from recurring spend');
+const nameOf = (description) => detectRecurringTransactions(['2026-05-01', '2026-06-01', '2026-07-01']
+  .map((post_date) => ({ description, amount: 50, post_date })), { now: '2026-07-10' })[0].merchant;
+assert.deepStrictEqual(['CTRLINK PENSION 011P2475603410708A Received', 'Direct Credit 880679 CITIBANK, Etsy', 'Paid to 1234 5678 9012 Bob',
+  'AMZNPRIMEAU123456 SYDNEY', 'Transfer from xx8652 Kim', '7-ELEVEN 2045'].map(nameOf),
+['CTRLINK PENSION Received', 'Direct Credit CITIBANK, Etsy', 'Paid to Bob',
+  'AMZNPRIMEAU123456 SYDNEY', 'Transfer from xx8652 Kim', '7-ELEVEN 2045'], 'names lose reference numbers, never the name itself');
 console.log('✓ recurring income, bills, and subscriptions are classified');

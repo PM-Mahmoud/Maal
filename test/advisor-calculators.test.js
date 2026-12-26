@@ -219,6 +219,18 @@ test('stamp duty uses the reviewed state tables and first home relief', async ()
   await assert.rejects(runCalculator('stamp_duty_estimate', { state: 'XX', price: 750_000 }, { date }), /Invalid calculation input state/);
 });
 
+test('stamp duty on a new first home in Queensland is nil (HEL-376)', async () => {
+  const { result, widget } = await runCalculator('stamp_duty_estimate', { state: 'QLD', price: 780_000, firstHomeBuyer: true, newHome: true }, { date });
+  assert.equal(result.duty, 0);
+  assert.match(JSON.stringify(widget), /first home buyer \(new home\)/);
+  // Victoria and WA have off-the-plan concessions this does not model, so the card says so.
+  const vic = await runCalculator('stamp_duty_estimate', { state: 'VIC', price: 700_000, firstHomeBuyer: true, newHome: true }, { date });
+  assert.match(vic.widget.data.caption, /off-the-plan contract; this estimate leaves that out/);
+  assert.doesNotMatch(widget.data.caption, /off-the-plan/);
+  const nt = await runCalculator('stamp_duty_estimate', { state: 'NT', price: 600_000, firstHomeBuyer: true, newHome: true }, { date });
+  assert.match(nt.error || nt.result?.error, /no estimate/);
+});
+
 test('the super comparison can use an income the member states', async () => {
   const { result } = await runCalculator('super_tax_scenario', { additionalContribution: 5_000, annualIncome: 100_000 }, { date, profile: {} });
   assert.equal(result.employerContribution, 12_000);

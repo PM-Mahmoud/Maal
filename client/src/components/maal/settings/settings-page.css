@@ -361,6 +361,7 @@ select.st-input option { color: #192C26; background: #fff; }
 .st-chips-field { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
 .st-chips-field legend { padding: 0; margin-bottom: 8px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .st-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-chips--lg .st-chip { min-height: 44px; }
 .st-chip {
   display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: var(--mh-radius-control);
   border: 1px solid var(--mh-line-strong); background: transparent; color: var(--mh-ink); font: 15px/20px var(--mh-sans); cursor: pointer;

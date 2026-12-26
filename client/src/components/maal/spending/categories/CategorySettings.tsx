@@ -10,11 +10,11 @@ import { BUILT_IN_GROUPS, CatIcon, Toast } from "../breakdown/parts";
 import { Switch } from "../ui";
 import { CreateRuleDialog } from "./CreateRuleDialog";
 
-// Plain-English names and what each of the 18 groups holds (Figma 146:5848).
+// Plain-English names and what each of the 19 groups holds (Figma 146:5848).
 const GROUP_INFO: Record<string, [string, string]> = {
   "Income": ["Income", "Salary, refunds, other income"],
   "Credit Card Payments": ["Credit card payments", "Repayments to your cards"],
-  "Transfers": ["Transfers", "Between your accounts, BPAY, PayID"],
+  "Transfers": ["Transfers", "Between your own accounts"],
   "Financial": ["Financial", "Fees, tax, insurance"],
   "Savings & Investments": ["Savings and investments", "Super contributions, brokerage"],
   "Housing": ["Housing", "Rent, strata, council rates, maintenance"],
@@ -29,6 +29,7 @@ const GROUP_INFO: Record<string, [string, string]> = {
   "Recurring & Subscriptions": ["Recurring and subscriptions", "Streaming, memberships, apps"],
   "Business": ["Business", "Work expenses, business purchases"],
   "Gifts & Donations": ["Gifts and donations", "Gifts, charity, zakat"],
+  "Transfers to Others": ["Transfers to others", "Bank transfers, PayID and BPAY to other people"],
   "Other": ["Other", "Pet care and everything else"],
 };
 
@@ -39,7 +40,7 @@ const matchLabel = (r: TxnRule) => {
 
 /**
  * Categories › Settings & rules (Figma 146:5848, mobile 583:206211): which of
- * the 18 groups count towards spending and budget (spending settings
+ * the 19 groups count towards spending and budget (spending settings
  * excluded_groups), the member's rules, and "Apply rules to past
  * transactions". Turned-off categories stay in the accounts; they just aren't
  * added up.

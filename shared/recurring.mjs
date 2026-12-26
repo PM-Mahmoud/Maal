@@ -194,6 +194,50 @@ export function monthNet(occurrences, todayIso) {
   return { ...r, net: round2(r.income.expected - r.expenses.expected) };
 }
 
+/** "one income payment of $50.00 is due on 28 December", or the total when there are several; null for none. */
+export function incomeToCome(occurrences, todayIso, money, date) {
+  const due = (occurrences || []).filter((o) => o.kind === "income" && o.date >= todayIso);
+  if (!due.length) return null;
+  if (due.length === 1) return `one income payment of ${money(due[0].amount)} is due on ${date(due[0].date)}`;
+  const total = round2(due.reduce((sum, o) => sum + o.amount, 0));
+  const days = [...new Set(due.map((o) => o.date))].sort();
+  const when = days.length === 1 ? `on ${date(days[0])}` : `from ${date(days[0])} to ${date(days.at(-1))}`;
+  return `${due.length} income payments totalling ${money(total)} are due ${when}`;
+}
+
+/**
+ * Payments scheduled at the bank that fall in a month (year, month 0-11) from
+ * `todayIso` on and that the month's recurring items don't already count:
+ * [{ date, amount }]. One is counted when an outgoing item repeats as often and
+ * has its amount or its name; each item stands for one payment. Only AUD
+ * payments with a set amount.
+ */
+export function uncountedScheduled(scheduled, items, year, month, todayIso) {
+  const from = isoDay(new Date(year, month, 1));
+  const to = isoDay(new Date(year, month + 1, 0));
+  const plain = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const due = [];
+  for (const p of scheduled || []) {
+    const amount = Number(p.amount);
+    if (!(amount > 0) || p.currency !== "AUD" || !p.next_date) continue;
+    const repeats = FREQUENCIES.includes(p.frequency);
+    const dates = (repeats ? occurrencesBetween(p.next_date, p.frequency, from, to) : [p.next_date])
+      .filter((date) => date >= from && date <= to && date >= todayIso && !(p.final_date && date > p.final_date) && !(p.skip_next && date === p.next_date));
+    if (dates.length) due.push({ name: plain(p.name), amount, cadence: repeats ? p.frequency : null, dates });
+  }
+  // The surest matches first, so a payment doesn't take another one's item.
+  const free = (items || []).filter((it) => it.kind !== "income");
+  const sameName = (p, it) => Boolean(p.name) && plain(it.merchant) === p.name;
+  const sameAmount = (p, it) => Math.abs(Number(it.averageAmount) - p.amount) < 0.01;
+  for (const same of [(p, it) => sameName(p, it) && sameAmount(p, it), sameAmount, sameName]) {
+    for (const p of due) {
+      const at = p.counted || !p.cadence ? -1 : free.findIndex((it) => it.cadence === p.cadence && same(p, it));
+      if (at >= 0) { free.splice(at, 1); p.counted = true; }
+    }
+  }
+  return due.filter((p) => !p.counted).flatMap(({ dates, amount }) => dates.map((date) => ({ date, amount })));
+}
+
 /** Window summary: counts + totals per kind for projected occurrences. */
 export function summarise(occurrences) {
   const s = { bills: { count: 0, total: 0 }, subscriptions: { count: 0, total: 0 }, income: { count: 0, total: 0 } };

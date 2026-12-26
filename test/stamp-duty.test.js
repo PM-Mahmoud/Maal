@@ -39,6 +39,22 @@ test('first home buyer relief: exemptions, sliding concessions and states withou
   assert.equal(duty('TAS', 500000, true).relief, 'none');
 });
 
+test('a new home uses the state\'s new-home relief for a first home buyer (HEL-376)', () => {
+  const fresh = (state, price, firstHomeBuyer = true) => estimateStampDuty({ state, price, firstHomeBuyer, newHome: true, asOf: AS_OF });
+  // The benchmark question: a new $780,000 apartment in Queensland is duty-free, with no price cap.
+  assert.deepEqual([fresh('QLD', 780000).duty, fresh('QLD', 780000).relief], [0, 'exempt']);
+  assert.equal(fresh('QLD', 1500000).duty, 0);
+  assert.match(fresh('QLD', 780000).firstHomeText, /new home, with no price cap/);
+  assert.equal(fresh('QLD', 780000).fullDuty, duty('QLD', 780000).duty);
+  assert.equal(duty('QLD', 780000, true).duty, duty('QLD', 780000).duty - 3470); // established home unchanged
+  assert.equal(fresh('SA', 900000).duty, 0);
+  // No separate new-home rule here, so the ordinary relief applies (off-the-plan concessions are not modelled).
+  for (const st of ['NSW', 'VIC', 'WA', 'ACT', 'TAS']) assert.equal(fresh(st, 700000).duty, duty(st, 700000, true).duty, st);
+  assert.equal(fresh('NT', 600000), null); // depends on the package, so no figure
+  // Not a first home buyer: a new home changes nothing.
+  for (const st of ['QLD', 'SA', 'NT']) assert.equal(fresh(st, 600000, false).duty, duty(st, 600000).duty, st);
+});
+
 test('unknown state gives no estimate', () => {
   assert.equal(duty('XX', 500000), null);
   assert.equal(duty(null, 500000), null);

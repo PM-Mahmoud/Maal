@@ -7,7 +7,7 @@ import {
   Maximize2, Sparkles, X,
 } from "lucide-react";
 import {
-  OPEN_AI_EVENT, aiLimit, aiToast, keepQuestion, threads, dismissAiToast, useAiToasts, useThreads, type AiContext, type OpenDetail,
+  CLOSE_AI_EVENT, OPEN_AI_EVENT, aiLimit, aiToast, keepQuestion, threads, dismissAiToast, useAiToasts, useThreads, type AiContext, type OpenDetail,
 } from "./api";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
@@ -64,6 +64,13 @@ export function AiHost() {
     window.addEventListener(OPEN_AI_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_AI_EVENT, onOpen);
   }, [navigate, openChat]);
+
+  // A link in an answer that shows something on the page behind the drawer.
+  useEffect(() => {
+    const onClose = () => setOpen(false);
+    window.addEventListener(CLOSE_AI_EVENT, onClose);
+    return () => window.removeEventListener(CLOSE_AI_EVENT, onClose);
+  }, []);
 
   // ⌘/ or Ctrl+/ opens the quick ask anywhere in the app.
   useEffect(() => {

@@ -143,7 +143,7 @@ function withEffectiveCategory(rows) {
   const { autoCategorize } = require('../lib/transaction-categories');
   return (rows || []).map((r) => {
     if (r.category_group) return r;
-    const auto = autoCategorize(r.description, r.amount);
+    const auto = autoCategorize(r.description, r.amount, r.relationship_type);
     return auto ? { ...r, category_group: auto.group, category: auto.category, category_source: 'auto' } : r;
   });
 }
@@ -289,7 +289,7 @@ function detectRecurringTransactions(txns, options = {}) {
     ));
     const next = nextPayment(ordered.map((item) => isoDay(item.post_date)), cadence);
     recurring.push({
-      kind, merchant: cleanMerchantLabel(latest.description), merchant_key: normaliseMerchantIdentity(latest.description),
+      kind, merchant: cleanMerchantLabel(latest.description), description: latest.description, merchant_key: normaliseMerchantIdentity(latest.description),
       averageAmount: Number(average.toFixed(2)), minAmount: Math.min(...amounts), maxAmount: Math.max(...amounts),
       cadence, confidence: Number(confidence.toFixed(2)), occurrences: ordered.length,
       lastDate: isoDay(latest.post_date), nextEstimate: next.date, anchorDay: next.anchorDay,
@@ -413,7 +413,13 @@ function computeLearnedSuggestions(preferences, txns, options = {}) {
 }
 
 function cleanMerchantLabel(desc) {
-  const s = String(desc || '').replace(/\s+/g, ' ').trim();
+  const text = String(desc || '').replace(/\s+/g, ' ').trim();
+  // Reference, account and customer numbers don't help to name a payment. A code
+  // with a word in it stays, because the word can be the only name there is.
+  const s = text
+    .replace(/(?<![^\s,])(?![^\s,]*[a-z]{4})[^\s,]*(?:\d[^\s,]*){6}/gi, ' ')
+    .replace(/\b\d(?:[ -]{0,3}\d){5,}\b/g, ' ')
+    .replace(/\s+(?=,|\s|$)/g, '').trim() || text;
   return s.length > 40 ? s.slice(0, 40) + '…' : s;
 }
 

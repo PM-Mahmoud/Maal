@@ -1,1 +1,0 @@
-import{j as t,r as e,o as a}from"./index-lTfQ-QQA.js";const r="app-footer-note";function l(){return t.jsx("span",{id:r})}function u({children:s}){const[o,n]=e.useState(null);return e.useEffect(()=>{n(document.getElementById(r))},[]),o?a.createPortal(t.jsxs(t.Fragment,{children:[" ",s]}),o):null}export{l as F,u as a};

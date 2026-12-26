@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ban, CalendarDays, Check, ChevronLeft, ChevronRight, Filter, Info, List, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, XCircle } from "lucide-react";
 import {
-  FREQUENCY_LABELS, cancelKey, creditCardPayments, isoDay, monthNet, monthOccurrences, parseDay, rollForward,
+  FREQUENCY_LABELS, cancelKey, creditCardPayments, incomeToCome, isoDay, monthNet, monthOccurrences, parseDay, rollForward, uncountedScheduled,
   type Occurrence, type RecurringKind,
 } from "../../../../../../shared/recurring.mjs";
 import { aud, audCents } from "@/components/maal/home/format";
@@ -14,7 +14,7 @@ import { AddRecurringDialog, type DialogMode } from "./AddRecurringDialog";
 import { CancelGuideDialog, cancelGuideFor, type CancelGuideEntry } from "./CancelGuideDialog";
 import {
   createRecurringItem, decideDetected, deleteRecurringItem, manualRowId, markCancelled, undoCancelled, undoDecision,
-  type CancelledItem, type RecurringItem,
+  type CancelledItem, type RecurringItem, type ScheduledPayment,
 } from "./api";
 import { KindBadge } from "./KindIcon";
 import { useRecurringData, type RecurringTxn } from "./useRecurringData";
@@ -134,7 +134,7 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
         <>
           <CameBack items={data.items} handlers={handlers} onStillPaying={uncancel} />
           <RecurringCard items={data.items} transactions={data.transactions} loading={data.loading} error={data.errors.recurring}
-            manualError={data.errors.manual} txnError={data.errors.transactions} today={today} month={month} setMonth={setMonth}
+            scheduled={data.bankPayments.scheduled} manualError={data.errors.manual} txnError={data.errors.transactions} today={today} month={month} setMonth={setMonth}
             onAdd={() => setDialog({ mode: "add" })} handlers={handlers} />
           <BankPayments data={data.bankPayments} error={data.errors.bankPayments} />
           <CancelledList items={data.cancelled} onUndo={uncancel} />
@@ -242,8 +242,10 @@ const KIND_FILTER: Record<"all" | RecurringKind, string> = { all: "All recurring
  * wide screens the calendar has "Upcoming this month" and "Credit card bills"
  * beside it.
  */
-function RecurringCard({ items, transactions, loading, error, manualError, txnError, today, month, setMonth, onAdd, handlers }: {
+function RecurringCard({ items, scheduled, transactions, loading, error, manualError, txnError, today, month, setMonth, onAdd, handlers }: {
   items: RecurringItem[];
+  /** Payments set up at the member's bank. */
+  scheduled: ScheduledPayment[];
   transactions: RecurringTxn[];
   loading: boolean;
   error?: boolean;
@@ -267,10 +269,14 @@ function RecurringCard({ items, transactions, loading, error, manualError, txnEr
   const label = new Date(month.year, month.month, 1).toLocaleDateString("en-AU", { month: "long", year: "numeric" });
   const shift = (n: number) => { const d = new Date(month.year, month.month + n, 1); setMonth({ year: d.getFullYear(), month: d.getMonth() }); };
   const upcoming = occ.filter((o) => o.date >= todayIso);
-  const firstIncome = occ.filter((o) => o.kind === "income");
+
+  const atBank = useMemo(() => uncountedScheduled(scheduled, items, month.year, month.month, todayIso), [scheduled, items, month.year, month.month, todayIso]);
 
   const summary = (() => {
-    if (!occ.length) return null;
+    const total = audCents(round2(atBank.reduce((sum, p) => sum + p.amount, 0)));
+    const bank = !atBank.length ? null
+      : `Your bank also has ${atBank.length === 1 ? `a payment of ${total}` : `${atBank.length} payments totalling ${total}`} scheduled ${isThisMonth ? "for this month" : `for ${label}`}, not counted here.`;
+    if (!occ.length) return bank;
     const out = occ.filter((o) => o.kind !== "income");
     const paidOut = out.filter((o) => o.date < todayIso);
     const toCome = round2(out.filter((o) => o.date >= todayIso).reduce((a, o) => a + o.amount, 0));
@@ -279,13 +285,12 @@ function RecurringCard({ items, transactions, loading, error, manualError, txnEr
     if (isThisMonth) {
       if (biggestPaid) parts.push(`${biggestPaid.merchant} is already paid, ${audCents(toCome)} of bills and subscriptions ${toCome > 0 ? "are" : "is"} still to come`);
       else parts.push(`${audCents(toCome)} of bills and subscriptions are still to come`);
-      const inc = firstIncome.filter((o) => o.date >= todayIso);
-      parts[parts.length - 1] += inc.length
-        ? `, and ${inc.length === 1 ? "one income payment" : `${inc.length} income payments`} of ${audCents(inc[0].amount)} ${inc.length === 1 ? "is" : "are"} due on ${inc.map((o) => dayMonth(o.date, { day: "numeric" })).join(" and ")} ${new Date(month.year, month.month, 1).toLocaleDateString("en-AU", { month: "long" })}.`
-        : ".";
+      const income = incomeToCome(occ, todayIso, audCents, (day) => dayMonth(day, { day: "numeric", month: "long" }));
+      parts[parts.length - 1] += income ? `, and ${income}.` : ".";
     } else {
       parts.push(`${audCents(net.expenses.expected)} going out and ${audCents(net.income.expected)} coming in.`);
     }
+    if (bank) parts.push(bank);
     return parts.join(" ");
   })();
 

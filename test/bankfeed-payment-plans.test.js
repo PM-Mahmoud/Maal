@@ -115,6 +115,25 @@ test('the page leaves out finished payments and never shows a past date as the n
   assert.deepEqual(out.direct_debits.map((r) => r.id), ['8', '7', '9']);
 });
 
+test('an account that can\'t cover its next scheduled payments is named, with what is due by the day it runs out', () => {
+  const pay = (id, next_date, amount, extra) => ({ id, kind: 'scheduled', name: 'p', amount, currency: 'AUD', next_date, frequency: 'once', skip_next: false, account_label: 'Everyday', cash_id: 7, account_balance: '46.00', account_currency: 'AUD', ...extra });
+  const short = (rows) => presentPlans(rows, '2026-12-25').shortfalls;
+  assert.deepEqual(short([pay(1, '2027-01-11', '20000.00'), pay(2, '2027-01-11', '20000.00'), pay(3, '2027-01-20', '5.00'), pay(4, '2026-12-30', '10.10')]),
+    [{ id: '7', account: 'Everyday', balance: 46, due: 40010.1, by: '2027-01-11' }]);
+  assert.deepEqual(short([pay(1, '2027-01-11', '46.00')]), [], 'just enough');
+  for (const none of [{ next_date: '2027-03-20' }, { skip_next: true }]) assert.deepEqual(short([pay(1, '2027-01-11', '50.00', { account_balance: '-45.10', ...none })]), [], 'overdrawn, but nothing due');
+  // Repeats inside the 31 days count, a skipped one doesn't, and none after the last.
+  const weekly = (extra) => short([pay(1, '2027-01-01', '20.00', { frequency: 'weekly', ...extra })]).map((s) => [s.due, s.by]);
+  assert.deepEqual(weekly(), [[60, '2027-01-15']]);
+  assert.deepEqual(weekly({ skip_next: true }), [[60, '2027-01-22']]);
+  assert.deepEqual(weekly({ final_date: '2027-01-08' }), []);
+  assert.deepEqual(short([pay(1, '2026-12-25', '30.00', { frequency: 'monthly' })]).map((s) => [s.due, s.by]), [[60, '2027-01-25']]);
+  assert.deepEqual(short([pay(1, '2026-12-25', '30.00', { frequency: 'quarterly' })]), []);
+  for (const extra of [{ skip_next: true }, { currency: 'USD' }, { account_currency: 'USD' }, { cash_id: null }, { account_balance: null }, { next_date: '2026-12-24' }, { next_date: '2027-01-26' }, { next_date: null }, { amount: null }, { kind: 'direct_debit' }]) {
+    assert.deepEqual(short([pay(1, '2027-01-11', '20000.00', extra)]), [], JSON.stringify(extra));
+  }
+});
+
 test('an import saves them for the accounts still shared, and never fails because of them', async (t) => {
   const saved = [];
   const runImport = (getPaymentPlans, options) => createBankfeedSync({

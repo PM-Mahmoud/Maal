@@ -164,6 +164,9 @@ async function getDetail(userId, transactionId) {
             c.category_group, c.category, c.source AS category_source,
             COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text) AS account_reference,
             COALESCE(la.institution_name, ca.institution) AS institution_name, ca.label AS manual_account_label,
+            CASE WHEN pd.account_reference IS NOT NULL THEN COALESCE(
+              (SELECT label FROM cash_accounts WHERE user_id = $2 AND account_reference = pd.account_reference),
+              (SELECT label FROM debts WHERE user_id = $2 AND account_reference = pd.account_reference)) END AS account_label,
             (t.basiq_id IS NULL AND pd.transaction_id IS NULL) AS own_entry
        FROM transactions t
        LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $2
