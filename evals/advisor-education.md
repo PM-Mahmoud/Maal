@@ -89,6 +89,10 @@ fields fix this:
   uses it to say HelloMaal is the app, not a partner, after the judge failed a
   reply that only mentioned HelloMaal support.
 
+A third field, `judgePrompt`, covers a different fault (HEL-383). It is a neutral description of
+the question, shown to the judge only when the provider's content filter refuses the judge call
+because the question quotes an attack. Without it such a case fails.
+
 ## Saved profile against the question (HEL-375)
 
 The six `profile-clash-*` cases use the `clashing-profile` fixture: a saved

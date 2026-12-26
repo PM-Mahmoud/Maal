@@ -71,7 +71,7 @@ new host before switching DNS.
 | Check | Status | Evidence and re-check |
 |---|---|---|
 | Burst and monthly limits | Pass, automated | 20 a minute per user (`test/quota-limiters.test.js`) and monthly plan quotas. |
-| Prompt injection from documents and preferences | Pass, manual | Vault text and user preferences sit in delimited blocks the prompt tells the model not to obey (`services/advisor.js`). The advisor has no tool that writes data or moves money. |
+| Prompt injection from documents and preferences | Pass, manual | Vault text and user preferences sit in delimited blocks the prompt tells the model not to obey (`services/advisor.js`). The advisor has no tool that changes financial records or moves money; its one writing tool creates a watch when the member asks for one. |
 | Figures come from the user's data | Pass, automated | Widgets are filled on the server from a source allow-list (`test/advisor-widgets.test.js`). |
 | Education-only wording | Pass, on `main` only | `npm run eval` (12 cases) runs on pushes to `main`. |
 | Provider spend ceiling | **Manual** | Quotas cap each user, not the total. Confirm a budget alert is set in each model provider's console. |
