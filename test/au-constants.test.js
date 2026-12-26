@@ -531,6 +531,32 @@ test('reviewed rules carry the 22 Dec 2026 benchmark fixes (HEL-344)', () => {
   }
 });
 
+test('reviewed rules carry the 24 Dec 2026 benchmark fixes (HEL-376)', () => {
+  const rule = (topic) => {
+    const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  assert.match(rule('Queensland first home, new build'), /NO transfer duty[\s\S]*no price cap[\s\S]*1 May 2025 or later[\s\S]*\$780,000 new apartment is nil/);
+  assert.match(rule('Ride-sourcing (Uber) and GST'), /before their first trip[\s\S]*\$75,000 turnover threshold does NOT apply/);
+  assert.match(rule('Side income, ABN and GST'), /Ride-sourcing[\s\S]*is the exception/, 'the general GST rule no longer contradicts it');
+  assert.match(rule('SA-HELP and the student services fee'), /\$373 in 2026 and \$386 in 2027/);
+  assert.match(rule('ATO debts on a credit report'), /never say it does not report[\s\S]*ABN, at least \$100,000 is more than 90 days overdue/);
+  assert.match(rule('Shares or property left to a charity in a will'), /deductible gift recipient[\s\S]*is disregarded/);
+  assert.match(rule('Payslips'), /within 1 working day of pay day/);
+  assert.match(rule('HELP debt cut for very remote teachers'), /4 years full time[\s\S]*within 6 years[\s\S]*Indexation can be waived/);
+  assert.match(rule('Funeral bonds and prepaid funerals (Centrelink)'), /\$16,250[\s\S]*no dollar limit/);
+  const pbs = rule('PBS medicine costs');
+  const [, net, scripts, copay] = pbs.match(/Safety Net is \$([\d.]+) in 2026 \((\d+) scripts at \$([\d.]+)\)/).map(Number);
+  assert.equal(Math.round(scripts * copay * 100), Math.round(net * 100), 'Safety Net matches the script count');
+  assert.match(rule('PAYG instalments: when they start'), /\$4,000[\s\S]*\$1,000[\s\S]*\$500/);
+  assert.match(rule('No TFN on a bank account'), /\$120[\s\S]*under 16 the threshold is \$420/);
+  assert.match(rule('Reversionary super pensions and the transfer balance cap'), /12 months after the date of death/);
+  assert.match(rule('Super performance test'), /second fail in a row the product is closed to NEW members/);
+  const later = buildConstantsPrompt('2027-07-01').split('\n').find(l => l.startsWith('- Funeral bonds'));
+  assert.match(later, /REVIEWED FOR THE PERIOD TO 2027-06-30/, 'the bond limit is indexed each July');
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;

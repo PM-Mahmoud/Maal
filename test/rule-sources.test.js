@@ -61,6 +61,42 @@ test('each 22 Dec benchmark question leads with its own official page (HEL-344)'
   assert.ok(!ruleSources('Could my insurance in super have been cancelled?', D).some((c) => c.url.includes('how-to-choose-insurance')));
 });
 
+test('each 24 Dec benchmark question leads with its own official page (HEL-376)', () => {
+  const expected = [
+    ["I'm a first home buyer in Queensland buying a new apartment for $780,000. How much stamp duty?", 'first-home-new-home'],
+    ["I've started driving for Uber on weekends. Do I need to register for GST?", 'ride-sourcing/registrations'],
+    ["I can't afford the student services and amenities fee this semester. What can I do?", '2026-sa-help-fact-sheet'],
+    ['I owe the ATO money. Will it show up on my credit report?', 'disclosure-of-business-tax-debts'],
+    ['I want to leave my shares to a charity in my will. Is there capital gains tax?', 'how-cgt-applies-to-inherited-assets'],
+    ["My boss hasn't given me a payslip. What should be on it?", 'pay-slips'],
+    ["I'm teaching at a school in a very remote community. Can I get my HECS debt reduced?", 'reduction-help-debts-teachers-very-remote-areas'],
+    ['Does a funeral bond count in the Age Pension assets test?', 'funeral-bonds-and-prepaid-funerals'],
+    ['How much do I pay for a prescription with a concession card?', 'pbs-co-payments'],
+    ['Why did the ATO put me on PAYG instalments?', 'starting-payg-instalments'],
+    ["I haven't given my bank my TFN. What happens to my interest?", 'withholding-from-investment-income'],
+    ['My wife died and her pension is reversionary. When does it count toward my cap?', 'superannuation-death-benefits'],
+    ['My super fund failed the performance test. What happens now?', 'your-future-your-super'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  for (const [q, page] of [
+    ['I am a first-home buyer in Queensland buying a new apartment. What duty do I pay?', 'first-home-new-home'],
+    ['First home buyer, Gold Coast, off-the-plan unit. Any stamp duty?', 'first-home-new-home'],
+    ['I drive for DiDi, what tax do I pay?', 'ride-sourcing/registrations'],
+    ['How much do prescriptions cost?', 'pbs-co-payments'],
+  ]) assert.ok(ruleSources(q, D).some((c) => c.url.includes(page)), q);
+  // Near misses stay clear of the new pages.
+  const pages = expected.map(([, page]) => page);
+  for (const q of ['How much did I spend on Uber last month?', 'Is my bank charging me too much interest?', 'Can I teach from a remote office?',
+    'How much have I given to charity this year?', 'What is my credit score?', 'When will the ATO pay my refund?', 'Can I buy an established first home in Brisbane?',
+    'How do I pay for a funeral?', 'I live in New South Wales, can I buy my first home in Queensland?', 'I got a new job, can I afford a first home in Brisbane?',
+    'How much did I spend on rideshare last month?', 'Can I claim Uber rides on tax?', 'How much tax on a bequest from my grandmother?', 'I have a tax debt and credit card debt, which first?', 'What are the fees on my super fund?']) {
+    assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q);
+  }
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.
