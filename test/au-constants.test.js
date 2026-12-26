@@ -328,6 +328,47 @@ test('2026-27 reviewed rules carry the benchmark fixes, each with a source', () 
   assert.ok(/\$75,000/.test(all), 'GST threshold');
 });
 
+test('reviewed rules carry the 23 Dec 2026 benchmark fixes (HEL-377)', () => {
+  const rule = (topic, date = D) => {
+    const line = buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  assert.match(rule('Super on overtime'), /do NOT have to pay super guarantee on overtime[\s\S]*can't be told apart[\s\S]*super is due/);
+  assert.match(rule('Wash sales (sell at a loss, buy back)'), /can reject the loss[\s\S]*no safe number of days/);
+  assert.match(rule('Division 296 tax (large super balances)'), /is LAW, not a proposal[\s\S]*1 July 2026[\s\S]*15% tax[\s\S]*above \$3 million[\s\S]*further 10%[\s\S]*above \$10 million/);
+  assert.match(rule('Insurance in super for new members under 25'), /under 25, or whose balance is under \$6,000, does NOT get insurance automatically/);
+  assert.match(rule('Hit by an uninsured driver'), /uninsured motorist extension[\s\S]*up to around \$5,000/);
+  assert.match(rule('Pets in a NSW rental'), /bans ALL pets is not valid[\s\S]*21 days to answer; with no answer the pet is approved/);
+  assert.match(rule('Witnessing a will you benefit from (NSW)'), /at least 2 other witnesses[\s\S]*husband, wife or partner does NOT fail/);
+  const baby = rule('Newborn Upfront Payment and Newborn Supplement');
+  assert.match(baby, /\$708 per child, PLUS[\s\S]*\$2,125\.76 for a first child[\s\S]*\$709\.80 for a later child/);
+  assert.ok(baby.includes('up to $' + (708 + 2125.76).toLocaleString('en-AU', { minimumFractionDigits: 2 }) + ' or $' + (708 + 709.8).toLocaleString('en-AU', { minimumFractionDigits: 2 }) + ' altogether'), 'totals add up');
+  assert.match(rule('Income maintenance period (Centrelink after a redundancy)'), /10 weeks' pay generally means about 10 weeks/);
+  assert.match(rule('Commonwealth Prac Payment'), /\$338\.60 a week in 2026 and \$351\.80 a week from 1 January 2027/);
+  assert.match(rule('Commonwealth Prac Payment'), /under \$1,536\.37 a week before tax in 2026, or \$1,592\.07 from 1 January 2027/);
+  assert.match(rule('Bucket donations without a receipt'), /up to \$10 in total for the year[\s\S]*approved one for a specific natural disaster/);
+
+  const money = (n) => '$' + n.toLocaleString('en-AU');
+  // Worked amounts follow from the rule's own figures.
+  const loan = rule('Student Start-up Loan');
+  const each = Number(loan.match(/is \$([\d,]+) per loan period in 2026/)[1].replace(',', ''));
+  assert.equal(each, 1349);
+  assert.ok(loan.includes('up to ' + money(each * 2) + ' in 2026'));
+  assert.match(loan, /\$1,402 from 1 January 2027/);
+  const fee = rule('FEE-HELP loan fee');
+  assert.match(fee, /NO loan fee for postgraduate study/);
+  assert.ok(fee.includes('a $1,000 unit becomes a ' + money(1000 * 1.2) + ' debt'));
+
+  // Yearly figures say they are old once their year ends.
+  const old = /REVIEWED FOR THE PERIOD TO/;
+  for (const t of ['Commonwealth Prac Payment', 'Student Start-up Loan']) assert.ok(!old.test(rule(t, '2027-01-01')), t);
+  for (const t of ['Division 296 tax (large super balances)', 'Newborn Upfront Payment and Newborn Supplement']) {
+    assert.ok(!old.test(rule(t, '2027-06-30')), t);
+    if (!CONSTANT_SETS['2027-28']) assert.match(rule(t, '2027-07-01'), /PERIOD TO 2027-06-30/);
+  }
+});
+
 test('2026-27 reviewed rules carry the second benchmark fixes (20 Dec 2026)', () => {
   const rule = (topic) => {
     const r = getConstants(D).reviewedRules.find(x => x.topic === topic);
@@ -390,6 +431,58 @@ test('hardship early release rule reaches the advisor (HEL-326)', () => {
   assert.match(line, /39 weeks[\s\S]*no \$10,000 limit/, 'preservation age plus 39 weeks test');
   assert.match(line, /free National Debt Helpline/, 'points to free help');
   assert.match(line, /\[ATO: Access due to severe financial hardship/, 'source rendered');
+});
+
+test('reviewed rules carry the 25 Dec 2026 benchmark fixes (HEL-382)', () => {
+  const rule = (topic, date = D) => {
+    const line = buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  const money = (n) => '$' + n.toLocaleString('en-AU');
+  const c = getConstants(D);
+
+  assert.match(rule('Inherited shares and CGT'), /generally what the deceased PAID[\s\S]*NOT the value at the date of death[\s\S]*worked out from \$8,000/);
+  const cert = rule('Clearance certificate when selling property');
+  assert.match(cert, /withhold 15% of the price of ANY Australian property[\s\S]*old \$750,000 threshold is gone/);
+  assert.ok(cert.includes('$620,000 sale, ' + money(620000 * 15 / 100) + ' is withheld'), 'worked example adds up');
+  assert.match(rule('Granny flat interest (Centrelink)'), /swapping the WHOLE home for that right is generally NOT a gift/);
+  const ess = rule('Employee shares: the $1,000 reduction');
+  assert.ok(ess.includes('cut by up to ' + money(c.ess.upfrontReduction.amount) + ' before tax'));
+  assert.ok(ess.includes('Income must be ' + money(c.ess.upfrontReduction.maxAdjustedTaxableIncome) + ' or less'));
+  assert.match(rule('Stepped and level premiums'), /Neither kind of premium is fixed for life[\s\S]*insurer can still raise them/);
+  assert.match(rule('OS-HELP for overseas study'), /2026 it is up to \$10,130 in Asia[\s\S]*\$8,442 elsewhere; in 2027, \$10,494 \(plus \$1,393\) or \$8,745/);
+  assert.match(rule('Income protection payouts and tax'), /TAXABLE[\s\S]*even if the person never claimed the premiums/);
+  assert.match(rule('Off-the-plan sunset clause (NSW)'), /at least 28 days' written notice[\s\S]*written consent or an order of the Supreme Court/);
+  assert.match(rule('Cancelling a HELP debt after illness'), /the UNIVERSITY or provider decides[\s\S]*within 12 months/);
+  assert.match(rule('Interest-free deals'), /balance STILL OWED, not on the full price[\s\S]*as high as 29%/);
+  assert.match(rule('Franking credits and the 45-day rule'), /at least 45 days[\s\S]*between the day after buying and the 45th day after the shares go ex-dividend[\s\S]*under \$5,000/);
+  assert.match(rule('Ambulance costs'), /Medicare does NOT cover ambulances[\s\S]*Pensioner Concession Card[\s\S]*\$56\.47 a year[\s\S]*ambulance\.vic\.gov\.au\/membership/);
+  assert.ok(!buildConstantsPrompt(D).includes('servicelinks'), 'the wrong address is nowhere in the prompt');
+  assert.match(rule('Instant asset write-off'), /under \$10 million[\s\S]*LESS than \$20,000[\s\S]*permanent from 1 July 2026/);
+  assert.match(rule('Disaster payments'), /\$1,000 per adult and \$400 per child[\s\S]*up to 13 weeks/);
+  assert.match(rule('Investment bonds and the 10-year rule'), /year 9, two-thirds of it; in year 10, one-third[\s\S]*125% of the year before's[\s\S]*START AGAIN/);
+  assert.match(rule('Paying off NSW fines without money'), /up to \$1,000 of fines a MONTH/);
+
+  // The weekly limit is where a single pension reaches nil, so it follows from the Age Pension set.
+  const p = c.forecast.agePension;
+  const weekly = (p.incomeTest.freeAreaSingleFortnightly + p.maxFortnightlySingle / p.incomeTest.taperRate) / 2;
+  const compo = rule('Compensation payouts and Centrelink');
+  assert.ok(compo.includes('about ' + money(Math.round(weekly / 10) * 10) + ' from 20 September 2026'), 'weekly limit ' + weekly);
+  assert.ok(compo.includes('$200,000 is about ' + Math.floor(200000 / 2 / weekly) + ' weeks'), 'worked example adds up');
+
+  // The yearly ASFA figures are the same ones the Forecast uses.
+  const a = c.forecast.asfaRetirementStandard;
+  const cost = rule('What a comfortable retirement costs a year');
+  assert.ok(cost.includes(money(a.comfortableSingle) + ' a year for a single person and ' + money(a.comfortableCouple) + ' for a couple; modest is ' + money(a.modestSingle) + ' and ' + money(a.modestCouple)));
+  assert.ok(cost.includes(a.asAt));
+
+  const ends = { 'Compensation payouts and Centrelink': '2027-03-19', 'What a comfortable retirement costs a year': '2027-03-31', 'Ambulance costs': '2027-06-30', 'OS-HELP for overseas study': '2027-12-31' };
+  for (const [t, end] of Object.entries(ends)) {
+    assert.equal(c.reviewedRules.find(r => r.topic === t).figuresUntil, end, t);
+    assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(rule(t)), t);
+  }
+  assert.match(rule('Compensation payouts and Centrelink', '2027-03-20'), /PERIOD TO 2027-03-19/);
 });
 
 test('NSW land tax, children\'s dividends and inactive super insurance rules reach the advisor (HEL-331)', () => {
@@ -529,6 +622,32 @@ test('reviewed rules carry the 22 Dec 2026 benchmark fixes (HEL-344)', () => {
   for (const t of ['Low Income Health Care Card', 'JobSeeker income test']) {
     assert.match(later.find(l => l.startsWith('- ' + t + ': ')), /REVIEWED FOR THE PERIOD TO 2027-03-19/);
   }
+});
+
+test('reviewed rules carry the 24 Dec 2026 benchmark fixes (HEL-376)', () => {
+  const rule = (topic) => {
+    const line = buildConstantsPrompt(D).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  assert.match(rule('Queensland first home, new build'), /NO transfer duty[\s\S]*no price cap[\s\S]*1 May 2025 or later[\s\S]*\$780,000 new apartment is nil/);
+  assert.match(rule('Ride-sourcing (Uber) and GST'), /before their first trip[\s\S]*\$75,000 turnover threshold does NOT apply/);
+  assert.match(rule('Side income, ABN and GST'), /Ride-sourcing[\s\S]*is the exception/, 'the general GST rule no longer contradicts it');
+  assert.match(rule('SA-HELP and the student services fee'), /\$373 in 2026 and \$386 in 2027/);
+  assert.match(rule('ATO debts on a credit report'), /never say it does not report[\s\S]*ABN, at least \$100,000 is more than 90 days overdue/);
+  assert.match(rule('Shares or property left to a charity in a will'), /deductible gift recipient[\s\S]*is disregarded/);
+  assert.match(rule('Payslips'), /within 1 working day of pay day/);
+  assert.match(rule('HELP debt cut for very remote teachers'), /4 years full time[\s\S]*within 6 years[\s\S]*Indexation can be waived/);
+  assert.match(rule('Funeral bonds and prepaid funerals (Centrelink)'), /\$16,250[\s\S]*no dollar limit/);
+  const pbs = rule('PBS medicine costs');
+  const [, net, scripts, copay] = pbs.match(/Safety Net is \$([\d.]+) in 2026 \((\d+) scripts at \$([\d.]+)\)/).map(Number);
+  assert.equal(Math.round(scripts * copay * 100), Math.round(net * 100), 'Safety Net matches the script count');
+  assert.match(rule('PAYG instalments: when they start'), /\$4,000[\s\S]*\$1,000[\s\S]*\$500/);
+  assert.match(rule('No TFN on a bank account'), /\$120[\s\S]*under 16 the threshold is \$420/);
+  assert.match(rule('Reversionary super pensions and the transfer balance cap'), /12 months after the date of death/);
+  assert.match(rule('Super performance test'), /second fail in a row the product is closed to NEW members/);
+  const later = buildConstantsPrompt('2027-07-01').split('\n').find(l => l.startsWith('- Funeral bonds'));
+  assert.match(later, /REVIEWED FOR THE PERIOD TO 2027-06-30/, 'the bond limit is indexed each July');
 });
 
 test('a rule past its figuresUntil date says its amounts are old', () => {

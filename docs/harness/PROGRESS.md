@@ -15,8 +15,8 @@ Remove a line when it is finished. The `upkeep` skill's `docs` job checks this w
   scheduled payments and background imports are merged and switched off by default. Tried
   against the sandbox; direct debits couldn't be, because the sandbox has none.
 - HEL-59: move the app to an Australian host (`docs/migration-digitalocean.md`).
-- HEL-383: the advisor still brings up saved profile details, and the eval judge marks some
-  right answers wrong, so the advisor evals have failed on `main` since 24 Dec 2026.
+- HEL-383: the advisor still brings up saved profile details. The eval judge's own mistakes
+  were fixed in PR 507.
 
 ## Waiting on a person
 

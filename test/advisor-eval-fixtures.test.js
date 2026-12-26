@@ -46,7 +46,7 @@ test('the profile clash evals send saved facts that differ from the question (HE
     return 'An answer.';
   });
   const judge = t.mock.method(advisor, 'complete', async (messages) => {
-    assert.match(messages[1].content, /What the user says in the question is right/);
+    assert.match(messages[1].content, /What the user says about their own circumstances is right/);
     return '{"score":5}';
   });
   for (const entry of clashes) assert.equal((await runCase(entry)).pass, true, entry.id);
