@@ -263,4 +263,4 @@ async function relevantMemory(memory, messages, { signal, timeoutMs = SELECT_TIM
   }
 }
 
-module.exports = { relevantMemory, memoryNotes, mergeMemory, shouldMerge, redactSensitive, transcriptFromMessages, isQuestionOnly, MEMORY_SECTIONS, MERGE_SYSTEM, QUESTION_LABEL };
+module.exports = { ASKS_ABOUT_MEMORY, relevantMemory, memoryNotes, mergeMemory, shouldMerge, redactSensitive, transcriptFromMessages, isQuestionOnly, MEMORY_SECTIONS, MERGE_SYSTEM, QUESTION_LABEL };

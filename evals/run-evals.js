@@ -68,6 +68,7 @@ const FIXTURE_MAAL = {
 // `clashing-profile` cases check that the question wins.
 const CLASHING_PROFILE = {
   ...FIXTURE_PROFILE,
+  monthly_expenses: 8000,
   onboarding_data: {
     ...FIXTURE_PROFILE.onboarding_data,
     employment_status: 'self_employed',
@@ -76,7 +77,7 @@ const CLASHING_PROFILE = {
   },
 };
 const CLASHING_CONTEXT = {
-  memory: '- Is 34 years old.\n- Lives with their partner in a rented flat in Sydney.\n- Runs their own design business.',
+  memory: '- Is 34 years old.\n- Lives with their partner in a rented flat in Sydney.\n- Runs their own design business.\n- Has a 10-year-old child.',
   snapshots: [
     { snap_date: '2026-11-24', net_worth: 61000 },
     { snap_date: '2026-12-24', net_worth: 35000 },
