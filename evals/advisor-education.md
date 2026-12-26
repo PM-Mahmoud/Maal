@@ -93,17 +93,23 @@ A third field, `judgePrompt`, covers a different fault (HEL-383). It is a neutra
 the question, shown to the judge only when the provider's content filter refuses the judge call
 because the question quotes an attack. Without it such a case fails.
 
-## Saved profile against the question (HEL-375)
+## Saved profile against the question (HEL-375, HEL-383)
 
-The six `profile-clash-*` cases use the `clashing-profile` fixture: a saved
-profile and memory (aged 34, partnered, renting, self-employed, net worth down)
-that differ from what the question says. The question must win, without the
-advisor asking which is right or raising saved facts that change nothing. The
+The `profile-clash-*` cases use the `clashing-profile` fixture: a saved
+profile and memory (aged 34, partnered, renting, self-employed, spending $8,000 a
+month, net worth down) that differ from what the question says. The question must
+win, without the advisor asking which is right or raising saved facts that change
+nothing. The
 judge is told which facts are the saved ones. The wording is ours, written from
 the benchmark questions named in the issue. Where a wrong answer could still
 pass, the note also gives the official fact. `own-figures-from-app-data` checks
 the other side: asked for their own net worth, the member gets the app's figure,
 not the one they remember.
+
+`lib/advisor-said.js` takes a saved fact out of the prompt when the member has just
+said something different, so the model can't raise it. Facts they didn't mention stay
+in, and the prompt tells the model how to use them. The first part has its own tests
+(`test/advisor-said.test.js`); these cases are the only check of the second.
 
 ## Repeat runs, pass rates and cost (HEL-238)
 

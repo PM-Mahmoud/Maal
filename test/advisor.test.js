@@ -53,13 +53,13 @@ async function main() {
   // ─── prompt rules from the 20 Dec 2026 benchmark ──────────────────────────
   console.log('\nprompt rules');
 
-  const promptFor = async (profile, extra) => {
+  const promptFor = async (profile, extra, question = 'Did my HECS debt get cut by 20%?') => {
     let sent;
     await withGatewayMocks({
       hasAnyProvider: () => true,
       completeAs: async (role, messages) => { sent = sent || messages[0].content; return 'ok'; },
       verifyAndRevise: async ({ draft }) => ({ text: draft }),
-    }, () => advisor.chat({ name: 'Sam' }, profile, null, [{ role: 'user', content: 'Did my HECS debt get cut by 20%?' }], [], extra));
+    }, () => advisor.chat({ name: 'Sam' }, profile, null, [{ role: 'user', content: question }], [], extra));
     return sent;
   };
 
@@ -86,7 +86,7 @@ async function main() {
   await test('memory comes with the rule to leave it out unless it matters', async () => {
     const p = await promptFor({}, { memory: '- Drives own car for client visits' });
     assert.ok(p.indexOf('leave out every memory that changes nothing') > p.indexOf('Drives own car for client visits'));
-    assert.match(p, /conflicts with their profile, the answer depends on it and this conversation does not settle it, say so .*and ask which is right/);
+    assert.match(p, /conflicts with their profile and this conversation does not settle it, rely on neither: give each case .*without saying that they differ or asking which is right/);
     assert.match(p, /said something different in this conversation, use that and leave the memory out/);
     assert.match(p, /never write "my notes"/);
     assert.ok(!(await promptFor({}, {})).includes('leave out every memory'), 'no memory, no rule');
@@ -102,6 +102,26 @@ async function main() {
     assert.match(p, /whether a balance they remember is right, use the data below as usual/);
     assert.ok(p.indexOf('beats anything saved') < p.indexOf('Annual gross income: $95,000'), 'the rule comes before the data');
     assert.ok(!p.includes('use it to ground your answers'));
+  });
+
+  await test('a saved fact the member just contradicted never reaches the model (HEL-383)', async () => {
+    const profile = { annual_income: 95000, onboarding_data: { employment_status: 'self_employed', partner: { name: 'Alex' }, financial_profile: { has_partner: true, partner_annual_income: 88000, housing: 'rent' } } };
+    const extra = { memory: '- Rents a flat with their partner.\n- Permanent resident.' };
+    const other = await promptFor(profile, extra);
+    assert.match(other, /rents their home[\s\S]*Rents a flat/);
+    const p = await promptFor(profile, extra, "I'm single and own my home. What will retirement cost?");
+    assert.ok(!/rents their home|Rents a flat|Has a partner|88,000/.test(p));
+    assert.match(p, /self-employed[\s\S]*Permanent resident/);
+    assert.ok(p.includes('Annual gross income: $95,000'), 'figures stay');
+    assert.equal(profile.onboarding_data.financial_profile.housing, 'rent', 'the profile is not changed');
+  });
+
+  await test('the check on saved facts comes after them (HEL-383)', async () => {
+    const p = await promptFor({ onboarding_data: { financial_profile: { housing: 'rent' } } }, { memory: '- Permanent resident.' });
+    const rule = p.indexOf('Last check on saved facts');
+    assert.ok(rule > p.indexOf('rents their home') && rule > p.indexOf('Permanent resident'));
+    assert.match(p.slice(rule), /never ask them to confirm a saved fact/);
+    assert.match(p.slice(rule), /None of this applies when they ask about their own figures/);
   });
 
   await test('answer style is followed silently and kept apart from memories', async () => {
