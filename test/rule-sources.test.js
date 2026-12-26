@@ -61,6 +61,25 @@ test('each 22 Dec benchmark question leads with its own official page (HEL-344)'
   assert.ok(!ruleSources('Could my insurance in super have been cancelled?', D).some((c) => c.url.includes('how-to-choose-insurance')));
 });
 
+test('terminal illness super questions lead with the ATO terminal medical condition page', () => {
+  for (const q of [
+    'My husband is 52 and has been told he has less than two years to live. Can he get his super now, and is it taxed?',
+    "I'm terminally ill. Can I access my super early?",
+    'Is super tax-free with a terminal illness?',
+    'He has 18 months left to live, can we withdraw his super?',
+    'My husband has stage 4 cancer. Is his super taxed at 52?',
+    'He is in palliative care, how is his super taxed?',
+  ]) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.length && chips[0].url.endsWith('/access-due-to-a-terminal-medical-condition'), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Without super in the question, or without the illness, the page stays away.
+  for (const q of ['Which airport terminal has cheap parking?', 'How much super do I need to retire?',
+    'I have 20 years to live off my super. Is it enough?', 'What happens to super when dying without a will?']) {
+    assert.ok(!ruleSources(q, D).some((c) => c.url.includes('terminal-medical-condition')), q);
+  }
+});
+
 test('each 24 Dec benchmark question leads with its own official page (HEL-376)', () => {
   const expected = [
     ["I'm a first home buyer in Queensland buying a new apartment for $780,000. How much stamp duty?", 'first-home-new-home'],
