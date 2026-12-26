@@ -61,7 +61,7 @@ test('facts that agree with the member, or that they did not mention, stay', () 
 test('the other way round: a saved owner who says they rent, a saved single with a wife and children', () => {
   const owner = { employment_status: 'full_time', financial_profile: { has_partner: false, has_dependants: false, housing: 'mortgage', home_loan: 400000 } };
   assert.doesNotMatch(facts('My landlord put up my rent.', owner).profile, /owns|Home loan/);
-  assert.doesNotMatch(facts('My wife and my two kids need cover.', owner).profile, /No partner|No dependants/);
+  assert.doesNotMatch(facts('My wife and my kids need cover. My son is 4.', owner).profile, /No partner|No dependants/);
   assert.doesNotMatch(facts("I'm a sole trader.", owner).profile, /full time/);
   assert.doesNotMatch(facts('I have no kids.', { dependants: 2, financial_profile: { dependant_ages: [4, 7] } }).profile, /Dependants/);
 });
@@ -77,7 +77,7 @@ test('someone else, a plan or a number is not a statement about the member', () 
     'My landlord insurance went up.', 'I rent a storage unit.', 'I rent a car for work.', 'I\'m 60/40 in shares and bonds.', 'I\'m 15 payments behind.', 'Imagine I\'m 65.',
     'I\'m 20 minutes from the city.', 'I\'m 30 years into my loan.', 'I\'m 20% down on shares.', 'I\'m not single.', 'I work for myself.',
   ]) assert.deepEqual(said(text), {}, text);
-  assert.deepEqual(said("I'm 78 and my son uses my card without asking."), { age: 78, children: 'some' });
+  assert.deepEqual(said("I'm 78 and my son uses my card without asking."), { age: 78 });
   assert.deepEqual(said("I've lost my job and my partner earns $1,600 before tax."), { work: 'none', partner: 'partnered' });
   assert.deepEqual(said('I rent a two-bedroom flat.'), { home: 'renter' });
   assert.deepEqual(said('My husband is self-employed.'), { partner: 'partnered' });
@@ -93,14 +93,30 @@ test('nothing is held back when the member asks what is saved', () => {
   for (const question of ['I\'m single. Does my profile say that?', 'I own my home. What do you remember about me?', 'I own my home. What have you got saved for me?', 'I own my home. What does my account say about it?', 'I own my home. What do you know about my situation?']) assert.deepEqual(said(question), {}, question);
 });
 
-test('one clashing part of a note goes, the rest and notes about other people stay', () => {
+test('a note is kept or left out whole, and notes about other people or plans stay', () => {
   const memory = (question, note) => facts(question, RENTER, note).memory;
-  assert.equal(memory('My house was flooded.', '- Rents in Sydney, permanent resident since 2024, has HECS debt.'), '- permanent resident since 2024, has HECS debt.');
-  assert.equal(memory('I am self-employed.', '- Employed at a hospital and has HECS debt.'), '- has HECS debt.');
-  const nieces = '- Sister has three kids.\n- Wants to leave money to nieces, brother\'s children.';
-  assert.equal(memory('I have no kids. Who inherits?', nieces), nieces);
-  assert.equal(memory("I'm single.", '- Wife is a nurse, earns more than them.\n- Has $1,000, a car and HECS.'), '- Has $1,000, a car and HECS.');
-  assert.equal(memory("I'm a sole trader.", '- Wife works at a bank.'), '- Wife works at a bank.');
+  assert.equal(memory('My house was flooded.', '- Rents a flat.'), '');
+  assert.equal(memory("I'm single.", '- Wife is a nurse, earns more than them.'), '');
+  assert.equal(memory("I'm single and own my home.", '- Lives with their partner in a rented flat.'), '');
+  for (const [question, note] of [
+    ['My house was flooded.', '- Rents in Sydney, permanent resident since 2024, has HECS debt.'],
+    ["I'm single and own my home.", '- Lives with their partner, who is self-employed and has a HECS debt.'],
+    ['I own my home.', '- Plans to stop renting and buy a house in Perth.'],
+    ['I have no kids. Who inherits?', '- Sister has three kids.\n- Wants to leave money to nieces, brother\'s children.'],
+    ["I'm a sole trader.", '- Wife works at a bank.'],
+    ['I work at Coles.', '- Has a partner who is self-employed, two kids.'],
+  ]) assert.equal(memory(question, note), note, note);
+});
+
+test('a rented-out home, a partner who is gone, grown-up children and past work are unclear', () => {
+  for (const text of [
+    'My house in Newcastle is tenanted. Can I claim the interest?', 'My house is rented out.', 'My rent from the investment unit is $500 a week.',
+    'How much deposit for my own home?', 'I lost my house in the divorce.', 'I separated from my husband in June.', 'My husband left in June.',
+    'My husband and I are getting divorced.', 'I lost my husband in March.', 'My wife is deceased.', 'My kids are grown up.',
+    'I lost my job in 2020.', 'I run a small business on the side of my day job.',
+  ]) assert.deepEqual(said(text), {}, text);
+  assert.deepEqual(said("I'm divorced."), { partner: 'single' });
+  assert.deepEqual(said('I\'m renting a place.'), { home: 'renter' });
 });
 
 test('the inputs are not changed, and missing or odd ones are safe', () => {
