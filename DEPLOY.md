@@ -369,8 +369,10 @@ with `read N of M refused pages from Exa's copy`.
 
 When the library has no page for a question about something recent (a new
 rule, a budget measure), the advisor searches official `*.gov.au` sites through
-Exa (`EXA_API_KEY`) and labels those results as a live, unreviewed search. Set
-`ADVISOR_WEB_FALLBACK=off` to turn that off.
+Exa (`EXA_API_KEY`) and labels those results as a live, unreviewed search. It
+does the same when its drafted answer says it can't confirm a rule or figure,
+then writes the answer again, so those answers take longer (one search of up to
+6 seconds and a second draft). Set `ADVISOR_WEB_FALLBACK=off` to turn both off.
 
 ## Internal cron endpoints (`/internal/*`)
 

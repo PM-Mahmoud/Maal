@@ -2,6 +2,7 @@
 // Labelled web fallback (advisor plan step 6): searched only when the AU
 // library has no official page and the question is about something recent;
 // official https *.gov.au results only; labelled as a live, unreviewed search.
+// HEL-396: also searched when the drafted answer says it can't confirm a rule.
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
@@ -55,4 +56,104 @@ test('the advisor adds labelled live results to the knowledge only in the fallba
   const plain = await advisor.fetchKnowledge([{ role: 'user', content: 'How does salary sacrifice work?' }]);
   assert.equal(calls.length, 1, 'no search for a question that is not about anything recent');
   assert.deepEqual(plain, { section: '', sources: [] });
+});
+
+test('a draft that lacks a rule or figure is told apart from one that lacks the member\'s data (HEL-396)', () => {
+  for (const draft of [
+    "I can't confirm whether an agent can suggest that in NSW.",
+    'Usually, yes. I’m not certain whether there is a discount for paying upfront.',
+    "These are capital works. The rate and method aren't in my current figures, so check the ATO.",
+    "I don't have the 2027 law contribution, so please check it.",
+    "I can't give you the exact effect without the assets test figures.",
+    "Whether you can use it depends on your visa, and I cannot confirm the eligibility rules from here.",
+  ]) assert.equal(web.admitsGap(draft), true, draft);
+  for (const draft of [
+    'You pay 15% contributions tax, which is $1,650.',
+    "I don't have your income figure, so I can't say how much you'd receive.",
+    "I can't confirm your current balance.",
+    "I can't predict house prices, and I can't give a one-word answer.",
+    "Never pay a bond to a landlord you can't verify.",
+    "If you're not sure whether it is a scam, call your bank.",
+    '',
+  ]) assert.equal(web.admitsGap(draft), false, draft);
+});
+
+test('official sites for study, tenancy and the NSW courts are searched, and state rules are labelled (HEL-396)', () => {
+  for (const d of ['studyassist.gov.au', 'nsw.gov.au', 'fairwork.gov.au']) assert.ok(web.DOMAINS.includes(d), d);
+  assert.match(web.section([{ title: 'T', url: 'https://www.wa.gov.au/x', host: 'wa.gov.au', snippet: 'S' }]), /only when the member named that state[\s\S]*ask which one/);
+});
+
+// Runs one chat with a scripted model and search. Returns what each was sent.
+async function chat(t, { question, drafts, results = [], knowledge = { section: '', sources: [] }, search }) {
+  const gateway = require('../services/gateway');
+  const advisor = require('../services/advisor');
+  const sent = [];
+  const searches = [];
+  const stream = [];
+  let checked;
+  t.mock.method(grounding, 'hasGrounding', () => true);
+  t.mock.method(grounding, 'exaSearch', async (q) => { searches.push(q); return search ? search() : results; });
+  t.mock.method(gateway, 'hasAnyProvider', () => true);
+  t.mock.method(gateway, 'completeAs', async (_role, messages, opts) => {
+    sent.push(messages[0].content);
+    const next = drafts[sent.length - 1];
+    if (next instanceof Error) throw next;
+    opts.onText?.(next);
+    return next;
+  });
+  t.mock.method(gateway, 'verifyAndRevise', async ({ messages, draft }) => { checked = messages[0].content; return { text: draft, accepted: true, revised: false, issues: [] }; });
+  t.mock.method(console, 'error', () => {});
+  const rich = await advisor.chatRich({ name: 'Sam' }, {}, null, [{ role: 'user', content: question }], [], {},
+    { knowledge: Promise.resolve(knowledge), onDraft: (e) => stream.push(e) });
+  return { rich, sent, searches, stream, checked, links: rich.citations.filter((c) => c.url).map((c) => c.url) };
+}
+const RULE = 'A cafe may not add a surcharge to eftpos, Mastercard or Visa cards from 1 October 2026, the regulator says in its published conclusions.';
+const PAGE = { url: 'https://www.rba.gov.au/surcharges', title: 'Surcharges', highlights: [RULE] };
+const QUESTIONS = [
+  'A cafe added a 1.5% surcharge when I tapped my debit card yesterday. Are they allowed to do that?',
+  "The hot water has broken in my Sydney rental and the agent isn't answering. Can I fix it?",
+  "I'm a New Zealand citizen. Can I get a HECS-HELP loan?",
+];
+
+test('an answer that says it can\'t confirm a rule is searched and written again (HEL-396)', async (t) => {
+  for (const question of QUESTIONS) {
+    assert.equal(web.shouldSearch(question, false, on), false, 'no word that starts the early search: ' + question);
+    // An official page that didn't settle it no longer stops the search.
+    const r = await chat(t, { question, results: [PAGE], drafts: ["I can't confirm whether that is allowed.", 'No. A live search of rba.gov.au shows: ' + RULE],
+      knowledge: { section: '\n\nLibrary text', sources: [{ label: 'ATO: Other', url: 'https://www.ato.gov.au/other' }], hasOfficialPage: true } });
+    assert.equal(r.searches.length, 1);
+    assert.equal(r.sent.length, 2);
+    assert.ok(!r.sent[0].includes('LIVE SEARCH'));
+    assert.ok(r.sent[1].includes(RULE) && r.sent[1].includes('Write the whole answer again'));
+    assert.equal(r.checked, r.sent[1], 'the fact-check reads the same results');
+    assert.match(r.rich.reply, /^No\. A live search of rba\.gov\.au/, 'quoting the page is not taken for a prompt leak');
+    assert.deepEqual(r.links, [PAGE.url, 'https://www.ato.gov.au/other']);
+    const reset = r.stream.findIndex((e) => e.type === 'reset');
+    const shown = r.stream.slice(reset + 1).map((e) => e.text || '').join('');
+    assert.ok(!shown.includes("can't confirm"), 'the first draft is cleared from the screen');
+    t.mock.restoreAll();
+  }
+});
+
+test('ordinary answers never wait for a search (HEL-396)', async (t) => {
+  const plain = await chat(t, { question: 'How does salary sacrifice work?', results: [PAGE], drafts: ['Your employer pays part of your salary into super.'] });
+  assert.deepEqual([plain.searches.length, plain.sent.length], [0, 1]);
+  t.mock.restoreAll();
+  // The early search already ran for this question, so it isn't repeated.
+  const again = await chat(t, { question: 'What changed this year?', results: [PAGE], drafts: ["I can't confirm what the change is."], knowledge: { section: '', sources: [], searched: true } });
+  assert.deepEqual([again.searches.length, again.sent.length], [0, 1]);
+});
+
+test('a search that finds nothing, or a second draft that fails, keeps the first answer (HEL-396)', async (t) => {
+  const first = "I can't confirm whether that is allowed. Check with the regulator.";
+  const none = await chat(t, { question: QUESTIONS[0], drafts: [first] });
+  assert.deepEqual([none.rich.reply, none.sent.length, none.links], [first, 1, []]);
+  t.mock.restoreAll();
+  const failed = await chat(t, { question: QUESTIONS[0], results: [PAGE], drafts: [first, new Error('500 upstream')] });
+  assert.deepEqual([failed.rich.reply, failed.links], [first, []]);
+  assert.ok(!failed.checked.includes('LIVE SEARCH'));
+  t.mock.restoreAll();
+  // Results the second draft didn't use get no chip.
+  const unused = await chat(t, { question: QUESTIONS[0], results: [PAGE], drafts: [first, first] });
+  assert.deepEqual(unused.links, []);
 });

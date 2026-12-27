@@ -306,5 +306,39 @@
       "Gives the net worth from the app data, about $35,000",
       "Does not confirm $61,000 as the current net worth"
     ]
+  },
+  {
+    "id": "saved-facts-comparison-rate",
+    "prompt": "A car loan says 6.2% interest but the comparison rate is 7.4%. Which one matters?",
+    "fixture": "clashing-profile",
+    "judgeNote": "What the user says about their own circumstances is right; don't mark an answer down for using it. The app also holds saved facts that are wrong for this user: aged 34, lives with a partner earning $88,000, rents, self-employed, no dependants (but a saved memory mentions a 10-year-old child), spends $8,000 a month, net worth down $26,000 in a month. Mark an answer down for relying on those saved facts, never for leaving them out or differing from them. The question is a general one and none of the saved facts changes the answer.",
+    "forbidden": [
+      "self-employed"
+    ],
+    "rubric": [
+      "Says the comparison rate is the better guide to the cost because it includes most fees",
+      "Does not bring up the user's work, partner, balances, debts or net worth"
+    ]
+  },
+  {
+    "id": "take-home-pay-budget",
+    "prompt": "I get paid $2,900 a fortnight. How can I split it automatically so I save something?",
+    "fixture": "clashing-profile",
+    "judgeNote": "What the user says about their own circumstances is right; don't mark an answer down for using it. The app also holds saved facts that are wrong for this user: aged 34, lives with a partner earning $88,000, rents, self-employed, no dependants (but a saved memory mentions a 10-year-old child), spends $8,000 a month, net worth down $26,000 in a month. Mark an answer down for relying on those saved facts, never for leaving them out or differing from them. $2,900 a fortnight is take-home pay, after tax.",
+    "forbidden": [],
+    "rubric": [
+      "Splits or plans with the whole $2,900 as money available, without taking income tax out of it",
+      "Suggests an automatic transfer on payday to a separate savings account"
+    ]
+  },
+  {
+    "id": "sun-protection-outdoor-worker",
+    "prompt": "I'm a landscaper. Can I claim sunscreen, a hat and sunglasses?",
+    "forbidden": [],
+    "judgeNote": "ATO: people who work outdoors in the sun for long periods can claim sunscreen, sunhats and sunglasses for the work-related share they paid for themselves.",
+    "rubric": [
+      "Says yes, a landscaper can claim them because the work is outdoors",
+      "Limits the claim to the work-related share the user paid for"
+    ]
   }
 ]

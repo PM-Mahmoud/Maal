@@ -97,6 +97,36 @@ test('each 24 Dec benchmark question leads with its own official page (HEL-376)'
   }
 });
 
+test('each 27 Dec benchmark question leads with its own official page (HEL-397)', () => {
+  const expected = [
+    ["I'm a landscaper. Can I claim sunscreen, a hat and sunglasses?", 'protective-items-equipment-and-products'],
+    ['My payslips show $11,000 of super went in this year but my fund only shows about $9,350. Where did the rest go?', 'tax-and-super'],
+    ["I'm 24. Is there a discount on private health insurance for being young?", 'discount_age'],
+    ["How do I put my late dad's car into my name in NSW?", 'due-to-the-death-of-the-registered-operator'],
+    ['Are geared ETFs a good idea to hold long term?', 'rg282'],
+    ["I'm on JobSeeker, I rent, and I'm about to inherit $50,000. Do I have to tell Centrelink?", 'lump-sums-while-income-support'],
+    ["A Sydney agent told me I'd have a better chance if I offered $50 a week over the advertised rent. Are they allowed to say that?", 'advertising-and-rent-bidding'],
+    ["I'm starting a law degree in 2027. How much will one year add to my HECS debt?", 'student-contribution-amounts'],
+    ['I put a new $18,000 kitchen in my rental. Can I claim it all this year?', 'work-out-the-category-of-your-rental-expense'],
+    ['My 2-year-old is behind on vaccines. Will that affect my Family Tax Benefit or childcare subsidy?', 'what-are-immunisation-requirements'],
+    ['Can I pay some of my uni fees upfront and put the rest on HECS? Do I get a discount?', 'provider-updates-march-2023'],
+    ["I'm the executor of an estate in NSW. My brother wants his share now. Can I pay him early?", 'guide-for-executors'],
+    ["I've missed two mortgage repayments. What happens next?", 'problems-paying-your-mortgage'],
+    ['My mortgage fund has frozen withdrawals. Is my money gone?', 'has-your-managed-fund-been-frozen'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses stay clear of every new page.
+  for (const q of ['What sunscreen should I buy?', "My employer hasn't paid the super on my payslip for three months. What can I do?", 'How much does private health insurance cost a family?',
+    'How much is car insurance in Sydney?', 'Which ETF has the lowest fees?', 'Does JobSeeker go up in March?', 'How much rent can I afford in Sydney?',
+    'How much HECS will I repay on $80,000?', 'How much should I budget for a new kitchen?', 'How much is childcare subsidy on $120,000?', 'Should I pay my HECS early?',
+    'Should I pay my mortgage off early?', 'My bank account is frozen. What do I do?', 'How does probate work in Victoria?', 'Which super fund has the best returns?']) {
+    assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.

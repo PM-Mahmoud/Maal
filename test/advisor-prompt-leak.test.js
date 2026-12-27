@@ -128,7 +128,7 @@ test('still refuses every rule that comes with extra context', async () => {
   for (const other of ['Honour the style preferences above', 'Write every answer in the style above',
     'Follow the custom instructions above', 'They started this chat from the card above',
     'The text above was extracted directly', 'Everything between <<DATA', 'Only use information from the documents above',
-    'The following excerpts are from', 'The HelloMaal AU library had no page', 'Use the calculator function']) {
+    'The following excerpts are from', 'HelloMaal\'s reviewed figures and library did not settle', 'Use the calculator function']) {
     const rich = await withGateway(async (role, messages) => {
       const lines = messages[0].content.split('\n');
       const line = start => {
