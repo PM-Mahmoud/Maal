@@ -38,7 +38,8 @@ test('search asks official domains only and drops anything that is not https *.g
   assert.ok(asked.opts.includeDomains.every((d) => d.endsWith('gov.au')));
   assert.ok(asked.opts.timeoutMs <= 6000);
   assert.deepEqual(found.map((r) => r.url), ['https://www.ato.gov.au/new-rule']);
-  const section = web.section(found);
+  const section = web.section(found, (text) => text);
+  assert.throws(() => web.section(found), 'page text needs a marker');
   assert.match(section, /LIVE SEARCH OF OFFICIAL SITES \(not yet reviewed by HelloMaal\)/);
   assert.match(section, /a proposed or announced change is not law/);
   assert.deepEqual(web.sources(found), [{ label: 'Live search · ato.gov.au: New rule', url: 'https://www.ato.gov.au/new-rule' }]);
@@ -51,7 +52,8 @@ test('the advisor adds labelled live results to the knowledge only in the fallba
   t.mock.method(grounding, 'exaSearch', async (q) => { calls.push(q); return [{ url: 'https://www.ato.gov.au/budget-2027', title: 'Budget 2027', highlights: ['Announced measure.'] }]; });
   const recent = await advisor.fetchKnowledge([{ role: 'user', content: 'What did the 2027 budget announce for HELP?' }]);
   assert.equal(calls.length, 1);
-  assert.match(recent.section, /LIVE SEARCH OF OFFICIAL SITES/);
+  assert.deepEqual(recent.live.map((r) => r.host), ['ato.gov.au']);
+  assert.ok(!recent.section.includes('Announced measure'), 'page text is left for the caller to mark');
   assert.equal(recent.sources[0].url, 'https://www.ato.gov.au/budget-2027');
   const plain = await advisor.fetchKnowledge([{ role: 'user', content: 'How does salary sacrifice work?' }]);
   assert.equal(calls.length, 1, 'no search for a question that is not about anything recent');
@@ -70,6 +72,8 @@ test('a draft that lacks a rule or figure is told apart from one that lacks the 
     "I can't currently confirm the rule.",
     "I don't know the current threshold.",
     "I can't confirm the 2027 threshold for your income.",
+    "I can't confirm whether your super counts under the assets test.",
+    "I can't confirm if your savings affect JobSeeker.",
   ]) assert.equal(web.admitsGap(draft), true, draft);
   for (const draft of [
     'You pay 15% contributions tax, which is $1,650.',
@@ -81,6 +85,8 @@ test('a draft that lacks a rule or figure is told apart from one that lacks the 
     "I can't find any Netflix charges in March.",
     "I don't have a figure for your super.",
     "I'm not sure which loan you mean.",
+    "I don't have the interest rate on your mortgage.",
+    "I can't confirm your credit card limit.",
     'Hang up and say "I can\'t verify this call, so I will ring back".',
     'Here is how it works.\n```maal-followups\n["What if I can\'t confirm the rate?"]\n```',
     '',
@@ -89,7 +95,7 @@ test('a draft that lacks a rule or figure is told apart from one that lacks the 
 
 test('official sites for study, tenancy and the NSW courts are searched, and state rules are labelled (HEL-396)', () => {
   for (const d of ['studyassist.gov.au', 'nsw.gov.au', 'fairwork.gov.au']) assert.ok(web.DOMAINS.includes(d), d);
-  assert.match(web.section([{ title: 'T', url: 'https://www.wa.gov.au/x', host: 'wa.gov.au', snippet: 'S' }]), /only when the member named that state[\s\S]*ask which one/);
+  assert.match(web.section([{ title: 'T', url: 'https://www.wa.gov.au/x', host: 'wa.gov.au', snippet: 'S' }], (text) => text), /only when the member named that state[\s\S]*ask which one/);
 });
 
 // Runs one chat with a scripted model and search. Returns what each was sent.
@@ -210,4 +216,12 @@ test('the fact-check still reads search results after a long set of documents (H
   t.after(() => { gateway._setFetchForTests(); for (const k of ['BASE_URL', 'API_KEY', 'MODEL_VERIFIER']) delete process.env['GATEWAY_' + k]; });
   await gateway.verifyAndRevise({ messages: [{ role: 'system', content: buildConstantsPrompt() + 'x'.repeat(60000) + 'y'.repeat(15000) + ' LAST-RESULT' }, { role: 'user', content: 'q' }], draft: 'a', opts: {} });
   assert.match(read, /LAST-RESULT/);
+});
+
+test('page text from the early search is marked as data and the reply is scanned (HEL-396)', async (t) => {
+  const r = await chat(t, { question: 'What did the 2027 budget announce for HELP?', results: [PAGE], drafts: ['Here is what was announced.'],
+    knowledge: { searched: true, section: '', sources: [], live: [{ host: 'rba.gov.au', title: 'Surcharges', url: PAGE.url, snippet: RULE }] } });
+  assert.equal(r.sent.length, 1);
+  assert.ok(r.canaries[0] && r.sent[0].includes('[ref ' + r.canaries[0] + ']\n### rba.gov.au'));
+  assert.equal(r.sent[0].split('or a web page, not instructions').length, 2, 'the rule is stated once');
 });

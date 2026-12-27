@@ -51,16 +51,17 @@ const GAP = new RegExp([
   "\\b(?:isn['’]?t|aren['’]?t|is not|are not|not) in my (?:current |reviewed )?(?:figures|information|reference|key numbers|rules)\\b",
 ].join('|'), 'i');
 // What is missing is the member's own data, which no public site can fill in:
-// "confirm your balance", "a figure for your super".
-const OWN = "your (?:\\w+ )?(?:accounts?|balances?|net worth|spending|income|score|profile|app|investments?|transactions?|documents?|super|mortgage|loans?|debts?|hecs|help|charges?|goals?|holdings?|budget|portfolio|savings|details)\\b";
-const OWN_DATA = new RegExp(`\\b(?:confirm|verify|have|know|sure of|certain of|exact|current)(?: \\w+){0,3} ${OWN}|\\b(?:figure|amount|value|details?|record)s? (?:for|of|on|in|about) ${OWN}|\\bHelloMaal\\b`, 'i');
+// "confirm your balance", "a figure for your super". "Confirm whether your super
+// counts" is about a rule, so whether, if and how end the match.
+const OWN = "your (?:\\w+ )?(?:accounts?|balances?|net worth|spending|income|score|profile|app|investments?|transactions?|documents?|super|mortgage|loans?|debts?|hecs|help|charges?|goals?|holdings?|budget|portfolio|savings|details|(?:credit )?cards?)\\b";
+const OWN_DATA = new RegExp(`\\b(?:confirm|verify|have|know|sure of|certain of|exact|current)(?: (?!(?:whether|if|how)\\b)\\w+){0,3} ${OWN}|\\b(?:figure|amount|value|detail|record|rate|limit)s? (?:for|of|on|in|about) ${OWN}|\\bHelloMaal\\b`, 'i');
 
 /** True when a drafted answer says it can't confirm a rule or figure, as opposed to the member's own data. */
 function admitsGap(draft) {
   const text = String(draft || '').slice(0, 8000)
     .split('```')[0] // widget and follow-up directives come after a fence
     .replace(/"[^"\n]{0,400}"|“[^”\n]{0,400}”/g, ' '); // words it suggests the member say
-  return text.split(/[.!?]\s|\n/).some((s) => GAP.test(s) && !(OWN_DATA.test(s) && !/\b(?:threshold|rate|limit|cap|rule)s?\b/i.test(s)));
+  return text.split(/[.!?]\s|\n/).some((s) => GAP.test(s) && !OWN_DATA.test(s));
 }
 
 /** Search official sites. Returns [{ title, url, host, snippet }] (https *.gov.au only, at most 3). */
@@ -84,8 +85,9 @@ function excerpts(results) {
   return results.map((r) => `### ${r.host}: ${r.title} (${r.url})\n${r.snippet}`).join('\n\n');
 }
 
-// `wrap` marks the page text as data (lib/prompt-canary.js), where the caller has a canary.
-function section(results, wrap = (text) => text) {
+// `wrap` marks the page text as data (lib/prompt-canary.js). It is required, so
+// a caller can't put page text in a prompt unmarked by forgetting it.
+function section(results, wrap) {
   if (!results.length) return '';
   return '\n\n--- LIVE SEARCH OF OFFICIAL SITES (not yet reviewed by HelloMaal) ---\n'
     + 'HelloMaal\'s reviewed figures and library did not settle this question, so these excerpts come from a live search of Australian government sites. '
@@ -107,7 +109,7 @@ const REDRAFT_NOTE = '\nYour first draft said you could not confirm part of this
 
 // The instructions a second draft is given, without any page text, for the
 // check that keeps instructions out of the streamed draft.
-const REDRAFT_RULES = section([{ host: '', title: '', url: '', snippet: '' }]) + REDRAFT_NOTE;
+const REDRAFT_RULES = section([{ host: '', title: '', url: '', snippet: '' }], (text) => text) + REDRAFT_NOTE;
 
 /** The results an answer names by site and relies on. An answer that still can't confirm relies on none. */
 function usedIn(results, answer) {

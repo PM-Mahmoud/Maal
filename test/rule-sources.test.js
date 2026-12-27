@@ -127,7 +127,8 @@ test('each 27 Dec benchmark question leads with its own official page (HEL-397)'
     'How much HECS will I repay on $80,000?', 'How much should I budget for a new kitchen?', 'How much is childcare subsidy on $120,000?', 'Should I pay my HECS early?',
     'Should I pay my mortgage off early?', 'My bank account is frozen. What do I do?', 'How does probate work in Victoria?',
     'I own real estate in Sydney, should I buy shares now?', 'I was late paying my car rego in NSW. Is there a fine?', 'My wife died in NSW. Can I get Carer Payment?',
-    'My super fund froze my account. What now?', "I can't afford a mortgage yet, how much deposit do I need?", 'My phone company sent a default notice.',
+    'My super fund froze my account. What now?', 'My dad died in NSW. Who pays the card debt?',
+    'Can the estate agent in Sydney make me pay a holding fee?', "I can't make sense of my mortgage offset", "I can't afford the deposit for a mortgage", "I can't afford a mortgage yet, how much deposit do I need?", 'My phone company sent a default notice.',
     'Can I salary sacrifice 15% of my pay into super?', 'How much are travel vaccines?', 'Which super fund has the best returns?']) {
     assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }

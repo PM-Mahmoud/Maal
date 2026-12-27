@@ -80,7 +80,7 @@ const web = require('../services/advisor-web-fallback');
 const CHUNKS = [{ article_slug: 'a', source: 'au-library', publisher: 'ATO', url: 'https://www.ato.gov.au/a', article_title: 'Study loans', content: PAGE_LINES.join('\n') }];
 const FOUND = [{ host: 'ato.gov.au', title: 'Study loans', url: 'https://www.ato.gov.au/b', snippet: 'A made-up live search excerpt about study loan thresholds for this income year.' }];
 const KNOWLEDGE = Promise.resolve({
-  section: buildKnowledgeSection(CHUNKS) + web.section(FOUND),
+  section: buildKnowledgeSection(CHUNKS) + web.section(FOUND, (text) => text),
   excerpts: [knowledgeExcerpts(CHUNKS), web.excerpts(FOUND)],
   sources: [],
 });

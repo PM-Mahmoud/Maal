@@ -336,7 +336,8 @@ async function fetchKnowledge(messages, signal) {
     if (!found.length) return { ...library, searched: true };
     return {
       searched: true,
-      section: library.section + web.section(found),
+      section: library.section,
+      live: found, // the caller puts it in the prompt, marked as data
       excerpts: [...(library.excerpts || []), web.excerpts(found)],
       sources: library.sources.concat(web.sources(found)),
     };
@@ -378,11 +379,11 @@ const FILTERED_REPLY =
   'like spending, super, tax, debts and goals. What would you like to look at?';
 
 // Reply sent when the answer is withheld because it repeated the canary placed
-// in the member's documents (HEL-315): the model echoed or followed text
-// inside a document, so nothing it wrote is shown.
+// in the member's documents (HEL-315) or in live search text (HEL-396): the
+// model echoed or followed that text, so nothing it wrote is shown.
 const CANARY_REPLY =
-  'I couldn’t answer that safely. Something in your uploaded documents looked like ' +
-  'instructions to me, so I stopped. Try asking another way, or check the document in your Vault.';
+  'I couldn’t answer that safely. Something in your documents or on a web page I searched looked like ' +
+  'instructions to me, so I stopped. Try asking another way, or check any documents in your Vault.';
 
 async function runChat(user, profile, maal, messages, docs, extra, systemExtra, options = {}) {
   try {
@@ -425,9 +426,14 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     const facts = savedFactsFor(messages.slice(-10), { onboarding: profile?.onboarding_data, memory: extra?.memory });
     extra = { ...extra, described: facts.onboarding, memory: facts.memory };
   }
+  const web = require('./advisor-web-fallback');
   // HEL-315: a fresh canary for this call, planted in untrusted text.
   const canary = createCanary();
-  const systemPrompt = buildSystemPrompt(user, profile, maal, docs, { ...extra, canary }) + knowledgeSection + (systemExtra || '');
+  const basePrompt = buildSystemPrompt(user, profile, maal, docs, { ...extra, canary });
+  // Live search text is marked as data too, with the rule stated once (HEL-396).
+  const markedLive = (found) => (canary.used ? '' : '\n' + canary.rule()) + web.section(found, canary.wrap);
+  if (knowledgeResult?.live?.length) knowledgeSection += markedLive(knowledgeResult.live);
+  const systemPrompt = basePrompt + knowledgeSection + (systemExtra || '');
   const promptMessages = [
     { role: 'system', content: systemPrompt },
     ...messages.slice(-10),
@@ -440,7 +446,6 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // for questions about integration providers: their guard needs the whole
   // reply before anything is shown.
   const lastUserText = messages.filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '')).join('\n');
-  const web = require('./advisor-web-fallback');
   const draftStream = onDraft && !asksAboutProvider(lastUserText)
     // The leak check covers the instructions, not the member's documents
     // and data, which an answer may quote.
@@ -488,8 +493,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
       signal?.throwIfAborted();
       if (found.length) {
         // The page text is marked as data, like the member's documents.
-        const rule = canary.used ? '' : '\n' + canary.rule();
-        const added = rule + web.section(found, canary.wrap) + web.REDRAFT_NOTE;
+        const added = markedLive(found) + web.REDRAFT_NOTE;
         const withResults = [{ ...promptMessages[0], content: promptMessages[0].content + added }, ...promptMessages.slice(1), ...calculatorTurn];
         draftStream?.reset();
         cleared = true;
