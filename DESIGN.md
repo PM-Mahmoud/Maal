@@ -262,7 +262,7 @@ Do:
 
 Don't:
 
-- Don't name partners, data or AI providers, or reference apps anywhere. The repository is public.
+- Don't name reference apps, or a partner whose NDA or agreement says not to. The repository is public. Naming data, AI and other providers is fine when it helps (Mahmoud, 28 Dec 2026).
 - Don't use pure black, bright green, teal, orange or the old lime tint for chrome.
 - Don't use glass on the page, cards, resting buttons, inputs or the sidebar.
 - Don't hard-code a corner size or a glass recipe in a feature file; use the tokens.
