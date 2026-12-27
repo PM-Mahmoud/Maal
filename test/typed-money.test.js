@@ -37,6 +37,17 @@ test('a money field is saved as whole dollars or explains itself', async () => {
   assert.equal(error('-1000m', { allowNegative: true }), 'Current balance needs to be under $1 billion.');
 });
 
+test('part-cents round once, and half always rounds away from zero', async () => {
+  const { readMoney, checkMoney } = await load();
+  for (const [text, amount] of [['8.575', 8.58], ['162.545', 162.55], ['-4.145', -4.15], ['1.005', 1.01], ['8.574', 8.57], ['1.0005k', 1000.5]]) {
+    assert.equal(readMoney(text), amount, text);
+  }
+  // Rounding to $0.50 first and then to whole dollars saved $1.
+  for (const [text, whole] of [['0.497', 0], ['-2.499', -2], ['0.5', 1], ['1,999.4999', 1999], ['2.0004999k', 2000]]) {
+    assert.equal(checkMoney(text, { allowNegative: true }).value, whole, text);
+  }
+});
+
 test('typing cents never multiplies the amount by 100', async () => {
   const { maskMoney } = await load();
   let shown = '';
