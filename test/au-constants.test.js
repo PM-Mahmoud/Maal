@@ -666,6 +666,13 @@ test('a rule past its figuresUntil date says its amounts are old', () => {
   }
 });
 
+test('the two-jobs trip and newly arrived resident rules reach the advisor (HEL-398)', () => {
+  const prompt = buildConstantsPrompt(D).split('\n');
+  const line = topic => prompt.find(l => l.startsWith('- ' + topic + ': ')) || '';
+  assert.match(line('Driving between two jobs'), /CAN be claimed[\s\S]*neither is the person's home[\s\S]*back home, generally cannot be claimed[\s\S]*\[ATO: Trips you can and can't claim/);
+  assert.match(line("Newly arrived resident's waiting period (JobSeeker)"), /4 YEARS \(208 weeks\) for most visas granted on or after 1 January 2019; 2 years \(104 weeks\) for orphan relative and remaining relative visas[\s\S]*Exempt: refugees[\s\S]*\[DSS Social Security Guide/);
+});
+
 test('prompt renders the reviewed rules with their sources', () => {
   const p = buildConstantsPrompt(D);
   assert.ok(p.includes('Reviewed rules (same authority as the figures above):'), 'heading present');

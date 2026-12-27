@@ -1149,6 +1149,35 @@
         ]
       },
       {
+        "topic": "Driving between two jobs",
+        "text": "A trip straight from one job to another CAN be claimed when the two are separate workplaces and neither is the person's home. The same goes for travel between two workplaces of one employer, or between clients. The drive from home to the first job, and from the last job back home, generally cannot be claimed. Someone who goes home in between is making ordinary home-to-work trips, so those generally cannot be claimed either. In their own car they can use cents per kilometre or a logbook; for public transport or a taxi, the fare. They must have paid for it themselves and not been reimbursed. Do NOT say travel between two jobs is private.",
+        "source": "ATO: Trips you can and can't claim https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/cars-transport-and-travel/trips-you-can-and-can-t-claim",
+        "keywords": [
+          "between my jobs+claim",
+          "between my jobs+deduct",
+          "between jobs+claim",
+          "between jobs+deduct",
+          "between two jobs+claim",
+          "between two jobs+deduct",
+          "between my two jobs+claim",
+          "between my two jobs+deduct",
+          "between two workplaces+claim",
+          "between two workplaces+deduct",
+          "one job to another+claim",
+          "one job to another+deduct",
+          "to my second job+claim",
+          "to my second job+deduct",
+          "to my other job+claim",
+          "to my other job+deduct",
+          "to my next job+claim",
+          "to my next job+deduct",
+          "first job to my second+claim",
+          "first job to my second+deduct",
+          "two jobs+between them+claim",
+          "two jobs+between them+deduct"
+        ]
+      },
+      {
         "topic": "Electric car novated leases",
         "text": "The fringe benefits tax exemption covers battery electric and hydrogen cars first held and used from 1 July 2022 on which luxury car tax was never payable. Plug-in hybrids lost it from 1 April 2025, apart from some earlier commitments. It is not fully tax-free: the benefit still counts as a reportable fringe benefit, which can affect HELP repayments, the Medicare levy surcharge and family payments. Changes to the exemption have been proposed, so anyone about to sign should check whether they have become law.",
         "source": "Fringe Benefits Tax Assessment Act 1986 s 8A and s 135P"
@@ -2278,6 +2307,33 @@
           "job seeker+earn"
         ],
         "figuresUntil": "2027-03-19"
+      },
+      {
+        "topic": "Newly arrived resident's waiting period (JobSeeker)",
+        "text": "A new permanent resident usually has to wait before JobSeeker: 4 YEARS (208 weeks) for most visas granted on or after 1 January 2019; 2 years (104 weeks) for orphan relative and remaining relative visas. Only time spent IN Australia as a resident counts. Say this FIRST when someone says they recently became a permanent resident; being one is not enough by itself. Exempt: refugees, former refugees and their family members; Australian citizens; and a single main carer of a child who was not a lone parent when they became a resident. Other payments have different waits, and Special Benefit may help some people in hardship. Suggest asking Services Australia to check their visa and dates.",
+        "source": "DSS Social Security Guide: Newly arrived resident's waiting period https://guides.dss.gov.au/social-security-guide/3/1/2/40; DSS Social Security Guide: Exemptions https://guides.dss.gov.au/social-security-guide/3/1/2/43",
+        "keywords": [
+          "newly arrived resident",
+          "newly arrived+centrelink",
+          "newly arrived+jobseeker",
+          "new permanent resident",
+          "new migrant+centrelink",
+          "migrant+jobseeker",
+          "migrant+job seeker",
+          "permanent residen+jobseeker",
+          "permanent residen+job seeker",
+          "permanent residen+newstart",
+          "permanent residen+unemployment",
+          "permanent residen+dole",
+          "permanent visa+jobseeker",
+          "permanent visa+job seeker",
+          "permanent visa+centrelink",
+          "became a permanent residen+centrelink",
+          "got permanent residen+centrelink",
+          "got my permanent residen+centrelink",
+          "moved to australia+centrelink",
+          "moved to australia+jobseeker"
+        ]
       },
       {
         "topic": "Crisis Payment (family and domestic violence)",

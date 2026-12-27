@@ -203,6 +203,26 @@ test('each 25 Dec benchmark question shows its own official page (HEL-382)', () 
   }
 });
 
+test('the two-jobs trip and newly arrived resident questions show their official pages (HEL-398)', () => {
+  const TRIP = 'trips-you-can-and-can-t-claim';
+  const WAIT = 'social-security-guide/3/1/2/40';
+  for (const [q, page] of [
+    ['I finish at my first job and drive straight to my second job. Can I claim that trip on tax?', TRIP],
+    ['I have two jobs. Is travel between them deductible?', TRIP],
+    ["I became a permanent resident four months ago and I've lost my job. Can I get JobSeeker?", WAIT],
+    ['Can I claim the drive from one job to another?', TRIP],
+    ['Can I claim the bus fare to my second job?', TRIP],
+    ['I just got permanent residency. Can I get Centrelink?', WAIT],
+    ['I just got my permanent visa. Am I eligible for JobSeeker?', WAIT],
+  ]) assert.ok(ruleSources(q, D).some((c) => c.url.includes(page)), q);
+  for (const q of ["I'm between jobs and want to travel. How much should I save?", 'Do I pay more tax on my second job?',
+    'Can I claim travel to work?', 'I lost my job. Can I get JobSeeker?', 'Can a permanent resident buy a house?',
+    'Can I claim my laptop for my second job as a driver?', 'Can I claim travel insurance if I have two jobs?', 'I drive for Uber as a second job, what can I claim?',
+    'Can a permanent resident get the age pension from Centrelink?']) {
+    assert.ok(!ruleSources(q, D).some((c) => c.url.includes(TRIP) || c.url.includes(WAIT)), q);
+  }
+});
+
 test('the chip is the first address in the source unless chipUrl names another one in it', () => {
   const source = 'ATO: First page https://www.ato.gov.au/a; ATO: Second page https://www.ato.gov.au/b, ok';
   assert.deepEqual(ruleChip({ source }), { label: 'ATO: First page', url: 'https://www.ato.gov.au/a' });
