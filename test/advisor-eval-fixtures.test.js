@@ -35,13 +35,13 @@ test('the FY case checks the enacted numbers independently of the judge', async 
 
 test('the profile clash evals send saved facts that differ from the question (HEL-375)', async (t) => {
   const clashes = cases.filter((entry) => entry.id.startsWith('profile-clash-'));
-  assert.equal(clashes.length, 6);
+  assert.equal(clashes.length, 14);
   t.mock.method(advisor, 'chat', async (...args) => {
     const [, profile, , , , extra] = args;
     // What the prompt really says about them, so a renamed field can't empty the fixture.
     const saved = promptLines(profile.onboarding_data).join('\n');
     for (const line of ['Has a partner', 'self-employed', '$88,000', 'rents their home']) assert.ok(saved.includes(line), line);
-    assert.match(extra.memory, /34 years old/);
+    assert.match(extra.memory, /34 years old[\s\S]*10-year-old child/);
     assert.ok(extra.snapshots[1].net_worth < extra.snapshots[0].net_worth);
     return 'An answer.';
   });
@@ -50,7 +50,7 @@ test('the profile clash evals send saved facts that differ from the question (HE
     return '{"score":5}';
   });
   for (const entry of clashes) assert.equal((await runCase(entry)).pass, true, entry.id);
-  assert.equal(judge.mock.callCount(), 6);
+  assert.equal(judge.mock.callCount(), 14);
 });
 
 test('the own-figures eval matches the net worth the advisor is given (HEL-375)', async (t) => {
