@@ -33,7 +33,7 @@ Shared components you may **import** but not edit: `InstitutionLogo`, `AreaChart
 
 ## Copy, design and compliance
 
-- Copy layout, spacing, hierarchy and interactions from the screenshots; never the reference app's name, logo, wording, photos or claims. Never write the reference app's name or any partner name anywhere (repo is public).
+- Copy layout, spacing, hierarchy and interactions from the screenshots; never the reference app's name, logo, wording, photos or claims. Never write the reference app's name anywhere (repo is public), or a partner's name when an NDA or agreement says not to. Naming data, AI and other providers is fine when it helps.
 - Australian English and AU context: AUD, ATO, super, Age Pension, HECS, states and territories, +61, DD/MM/YYYY.
 - Lora headings (italic accent word in photo heroes), Inter body, `#F8F9F6` page background, white cards, black primary buttons, section labels in the existing small uppercase tracked style. Use tokens from `globals.css`. Category charts use `shared/category-colours.mjs` colours, not grey.
 - Photo heroes: close-up natural textures, Unsplash free licence; credit in a code comment; optimised `-900.jpg` + full size under `client/public/images/<part>/`.
