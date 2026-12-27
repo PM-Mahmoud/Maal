@@ -84,6 +84,7 @@ async function main() {
     ['auth-verify-otp', { email: '', error: null, purpose: 'totp', heading: 'Enter your authenticator code', subtitle: 'Open your authenticator app.', action: '/login/totp', resend: false, sms: false }],
     ['auth-verify-email', { success: false, error: null }],
     ['auth-login', { current: { name: 'Alex Morgan', email: 'alex@example.com' }, next: '' }],
+    ['auth-login', { current: { name: 'Alex Morgan', email: 'alex@example.com' }, next: '/app/accounts?hm_member=7', fromApp: true, otherAccount: true }],
     ['auth-login', { error: 'Email or password is incorrect', errorKind: 'credentials', email: 'a@b.co' }],
     ['auth-signup', { closed: true, gated: true, membership: require('../lib/membership') }],
     ['auth-signup', { notInvited: true, email: 'a@b.co', membership: require('../lib/membership') }],

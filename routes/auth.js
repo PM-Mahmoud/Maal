@@ -52,8 +52,9 @@ async function sendTwoFactorPasswordNotice(user) {
 // New-account password rules (8–64 chars, upper, lower, number, special) —
 // shared with the sign-up page's live checklist.
 const { passwordStrengthError } = require('../lib/password-rules');
-const { safeRedirectPath } = require('../lib/auth-tokens');
+const { safeRedirectPath, loginPath } = require('../lib/auth-tokens');
 const appSignIn = require('../lib/app-sign-in');
+const { memberIn } = require('../lib/account-switch');
 
 // ─── Page: /login ─────────────────────────────────────────────────────────────
 
@@ -81,8 +82,12 @@ function renderLogin(req, res, locals) {
   const errorKind = locals && locals.error === LOGIN_ERROR ? 'credentials' : null;
   // Kept by the browser, it could later say "signed out" when that's no longer true.
   res.set('Cache-Control', 'no-store');
+  const next = requestedNext(req);
+  // Set when the iPhone app opened this page for its own account (lib/account-switch.js).
+  const appMember = memberIn(next);
   res.render('auth-login', {
-    layout: false, error: null, notice: null, email: '', next: requestedNext(req), errorKind, current: null, signedOut: !req.session.userId, ...locals,
+    layout: false, error: null, notice: null, email: '', next, errorKind, fromApp: !!appMember,
+    otherAccount: !!appMember && !!req.session.userId && appMember !== String(req.session.userId), current: null, signedOut: !req.session.userId, ...locals,
   });
 }
 
@@ -566,7 +571,8 @@ router.post('/api/account/delete', async (req, res) => {
 function logout(req, res) {
   if (req.session.userId) securityEvents.record(req, 'sign_out', { userId: req.session.userId });
   // "Use another account" on the Continue-as screen goes straight to a blank log-in form.
-  const target = req.body && req.body.then === 'login' ? '/login' : '/login?signed_out=1';
+  // A page the iPhone app opened is kept, so logging in as the app's account ends there.
+  const target = req.body && req.body.then === 'login' ? loginPath(req.body.next) : '/login?signed_out=1';
   req.session.destroy((err) => {
     if (err) console.error('[logout] session destroy failed:', safeError(err));
     clearSessionCookie(res);
