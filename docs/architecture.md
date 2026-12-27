@@ -23,6 +23,8 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
   previous member hide and go to `/login`, and the server refuses their requests with a 409
   (`lib/account-switch.js`, `client/src/lib/account-guard.mjs`). Requests that skip `fetch`
   (XHR, native forms) must name the member themselves; see the Vault upload, the checkout form and the bank-connect link.
+  The iPhone app adds `hm_member` to the `/app` pages it opens in the browser. If someone else is logged in there,
+  `/login` asks for the app's account and then returns to that page.
 - Failed-login lockout: `users.locked_until` + `incrementFailedAttempts` (see `db/users.js`).
   OTP brute-force: `users.otp_attempts` / `otp_locked_until`.
 - 2FA: `users.two_factor_enabled` gates a 6-digit email OTP at login.
