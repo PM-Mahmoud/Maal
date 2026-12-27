@@ -116,7 +116,7 @@ test('each 27 Dec benchmark question leads with its own official page (HEL-397)'
     ["I can't make my mortgage repayment this month.", 'problems-paying-your-mortgage'],
     ['My dad passed away in NSW. How do I transfer his ute?', 'due-to-the-death-of-the-registered-operator'],
     ['I finish at my first job and drive straight to my second job. Can I claim that trip on tax?', 'trips-you-can-and-can-t-claim'],
-    ["I became a permanent resident four months ago and I've lost my job. Can I get JobSeeker?", 'newly-arrived-residents-waiting-period'],
+    ["I became a permanent resident four months ago and I've lost my job. Can I get JobSeeker?", 'social-security-guide/3/1/2/40'],
     ['Will my unvaccinated child lose childcare subsidy?', 'what-are-immunisation-requirements'],
   ];
   for (const [q, page] of expected) {
@@ -132,7 +132,7 @@ test('each 27 Dec benchmark question leads with its own official page (HEL-397)'
     'My super fund froze my account. What now?', 'My dad died in NSW. Who pays the card debt?',
     'Can the estate agent in Sydney make me pay a holding fee?', "I can't make sense of my mortgage offset", "I can't afford the deposit for a mortgage", "I can't afford a mortgage yet, how much deposit do I need?", 'My phone company sent a default notice.',
     'Can I salary sacrifice 15% of my pay into super?', 'How much are travel vaccines?', "I'm between jobs and want to travel. Any tips?", 'Will a second job push me into a higher tax bracket?',
-    'Can a permanent resident buy a house?', 'Which super fund has the best returns?']) {
+    'Can a permanent resident buy a house?', 'I am a permanent resident. Will Centrelink pay me the Age Pension?', 'Which super fund has the best returns?']) {
     assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
 });

@@ -511,7 +511,7 @@ test('reviewed rules carry the 27 Dec 2026 benchmark fixes (HEL-397)', () => {
   assert.match(rule('Frozen managed funds and hardship withdrawals'), /up to \$100,000 per investor in a calendar year[\s\S]*28 February 2027/);
   // Both were wrong in 3 of 3 advisor evals on main after PR 516.
   assert.match(rule('Driving from one job to another'), /CAN generally be claimed[\s\S]*neither workplace is the person's home[\s\S]*from home to the first job/);
-  assert.match(rule("JobSeeker: newly arrived resident's waiting period"), /on or after 1 January 2019 generally waits 4 YEARS \(208 weeks\)[\s\S]*Exempt: Australian citizens, refugees/);
+  assert.match(rule("JobSeeker: newly arrived resident's waiting period"), /on or after 1 January 2019 generally waits 4 YEARS \(208 weeks\)[\s\S]*2 years only for orphan relative and remaining relative visas[\s\S]*Exempt: Australian citizens, refugees/);
 
   const ends = { 'Super contributions tax: why less reaches the fund': '2027-06-30', 'An inheritance while on JobSeeker': '2027-06-30', 'Childhood vaccinations and family payments': '2027-06-30', 'Law and business degrees: student contribution in 2027': '2027-12-31', 'Frozen managed funds and hardship withdrawals': '2027-02-28' };
   for (const [t, end] of Object.entries(ends)) {
