@@ -440,10 +440,11 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // for questions about integration providers: their guard needs the whole
   // reply before anything is shown.
   const lastUserText = messages.filter(m => m && m.role === 'user').slice(-3).map(m => String(m.content || '')).join('\n');
+  const web = require('./advisor-web-fallback');
   const draftStream = onDraft && !asksAboutProvider(lastUserText)
     // The leak check covers the instructions, not the member's documents
     // and data, which an answer may quote.
-    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || ''), canary: opts.canary })
+    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + web.REDRAFT_RULES, canary: canary.token })
     : null;
   const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
   onStep?.('drafting', 'start');
@@ -460,6 +461,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   signal?.throwIfAborted();
   let draft = typeof initial === 'string' ? initial : initial.text;
   let calculatedWidgets = [];
+  let calculatorTurn = [];
   if (calculators && initial?.toolCalls?.length) {
     // Text written before a calculator call is a lead-in, not the answer.
     draftStream?.reset();
@@ -467,11 +469,8 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     if (result.calls.length) {
       calculatedWidgets = result.widgets;
       promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
-      draft = await gateway.completeAs('reasoner', [
-        ...promptMessages,
-        { role: 'assistant', content: draft || null, tool_calls: result.calls },
-        ...result.replies,
-      ], { ...opts, ...streamOpts });
+      calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls }, ...result.replies];
+      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts });
     }
   }
   signal?.throwIfAborted();
@@ -479,27 +478,38 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // HEL-396: the answer says it can't confirm a rule or figure, so look it up
   // on official sites and write it again. Only these answers wait for a search.
   // Any failure keeps the first draft.
-  const web = require('./advisor-web-fallback');
   let liveResults = [];
   if (web.enabled() && !knowledgeResult?.searched && !asksAboutProvider(lastUserText) && web.admitsGap(draft)) {
+    const firstDrafter = drafter;
+    let second = '';
+    let cleared = false;
     try {
       const found = await web.search(questionText);
       signal?.throwIfAborted();
       if (found.length) {
-        const withResults = [{ ...promptMessages[0], content: promptMessages[0].content + web.section(found) + web.REDRAFT_NOTE }, ...promptMessages.slice(1)];
+        // The page text is marked as data, like the member's documents.
+        const rule = canary.used ? '' : '\n' + canary.rule();
+        const added = rule + web.section(found, canary.wrap) + web.REDRAFT_NOTE;
+        const withResults = [{ ...promptMessages[0], content: promptMessages[0].content + added }, ...promptMessages.slice(1), ...calculatorTurn];
         draftStream?.reset();
-        const second = await gateway.completeAs('reasoner', withResults, { ...opts, ...streamOpts });
+        cleared = true;
+        second = await gateway.completeAs('reasoner', withResults, { ...opts, ...streamOpts, canary: canary.token });
         signal?.throwIfAborted();
         if (second) {
-          draft = second;
           liveResults = found;
           promptMessages[0] = withResults[0];
+          opts.canary = canary.token; // a rewrite after the fact-check is scanned too
         }
       }
     } catch (webErr) {
+      // A tripped canary lands here too: the first draft never saw the page.
       signal?.throwIfAborted();
-      if (webErr?.code === CANARY_REASON) throw webErr;
+      second = '';
       console.error('[advisor] live search after the draft failed:', safeError(webErr));
+    }
+    if (second) draft = second;
+    else if (cleared) {
+      drafter = firstDrafter;
       draftStream?.reset();
       draftStream?.push(draft);
     }

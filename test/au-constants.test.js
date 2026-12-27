@@ -510,7 +510,7 @@ test('reviewed rules carry the 27 Dec 2026 benchmark fixes (HEL-397)', () => {
   assert.match(rule('Behind on the home loan: default notice and hardship'), /gives 30 days[\s\S]*within 21 days[\s\S]*AFCA/);
   assert.match(rule('Frozen managed funds and hardship withdrawals'), /up to \$100,000 per investor in a calendar year[\s\S]*28 February 2027/);
 
-  const ends = { 'An inheritance while on JobSeeker': '2027-06-30', 'Childhood vaccinations and family payments': '2027-06-30', 'Law and business degrees: student contribution in 2027': '2027-12-31', 'Frozen managed funds and hardship withdrawals': '2027-02-28' };
+  const ends = { 'Super contributions tax: why less reaches the fund': '2027-06-30', 'An inheritance while on JobSeeker': '2027-06-30', 'Childhood vaccinations and family payments': '2027-06-30', 'Law and business degrees: student contribution in 2027': '2027-12-31', 'Frozen managed funds and hardship withdrawals': '2027-02-28' };
   for (const [t, end] of Object.entries(ends)) {
     assert.equal(getConstants(D).reviewedRules.find(r => r.topic === t).figuresUntil, end, t);
     assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(rule(t)), t);

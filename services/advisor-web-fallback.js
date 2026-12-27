@@ -42,18 +42,25 @@ function shouldSearch(question, hasOfficialPage, env = process.env) {
 // confirm whether…", "I don't have the 2027 contribution", "the rate isn't in
 // my current figures". Read one sentence at a time, and only in the first
 // person, so "a landlord you can't verify" doesn't count.
+const CANT = "\\bi(?: (?:still |currently |also )?(?:can['’]?t|cannot|couldn['’]?t)|(?: am|['’]m) (?:unable|not able) to) (?:\\w+ly )?";
+const RULE_WORD = '\\b(?:figure|rate|amount|contribution|threshold|limit|test|rule|cap|fee|detail)s?\\b';
 const GAP = new RegExp([
-  "\\bi (?:can['’]?t|cannot|couldn['’]?t|am unable to|am not able to) (?:confirm|verify|find|say for (?:sure|certain)|be (?:sure|certain)|(?:give|quote) (?:you )?(?:an?|the) (?:exact|precise|current|specific))\\b",
-  "\\bi(?:['’]m| am) not (?:certain|sure) (?:whether|if|what|how|which|of)\\b",
-  "\\bi (?:don['’]?t|do not) have (?:the|a|an|that|those|any|current)\\b.{0,60}\\b(?:figure|rate|amount|contribution|threshold|limit|rule|cap|fee|detail)s?\\b",
+  CANT + '(?:confirm|verify|say for (?:sure|certain)|be (?:sure|certain)|(?:give|quote) (?:you )?(?:an?|the) (?:exact|precise|current|specific))\\b',
+  "\\bi(?:['’]m| am) not (?:certain|sure) (?:whether|if|of|how)\\b",
+  "\\bi (?:don['’]?t|do not) (?:have|know) (?:the|a|an|that|those|any|current|what the)\\b.{0,60}" + RULE_WORD,
   "\\b(?:isn['’]?t|aren['’]?t|is not|are not|not) in my (?:current |reviewed )?(?:figures|information|reference|key numbers|rules)\\b",
 ].join('|'), 'i');
-// The member's own data, which no public site can fill in.
-const OWN_DATA = /\byour (?:\w+ )?(?:accounts?|balances?|net worth|spending|income|score|profile|app|investments?|transactions?|documents?)\b|\bHelloMaal\b/i;
+// What is missing is the member's own data, which no public site can fill in:
+// "confirm your balance", "a figure for your super".
+const OWN = "your (?:\\w+ )?(?:accounts?|balances?|net worth|spending|income|score|profile|app|investments?|transactions?|documents?|super|mortgage|loans?|debts?|hecs|help|charges?|goals?|holdings?|budget|portfolio|savings|details)\\b";
+const OWN_DATA = new RegExp(`\\b(?:confirm|verify|have|know|sure of|certain of|exact|current)(?: \\w+){0,3} ${OWN}|\\b(?:figure|amount|value|details?|record)s? (?:for|of|on|in|about) ${OWN}|\\bHelloMaal\\b`, 'i');
 
 /** True when a drafted answer says it can't confirm a rule or figure, as opposed to the member's own data. */
 function admitsGap(draft) {
-  return String(draft || '').slice(0, 8000).split(/[.!?]\s|\n/).some((s) => GAP.test(s) && !OWN_DATA.test(s));
+  const text = String(draft || '').slice(0, 8000)
+    .split('```')[0] // widget and follow-up directives come after a fence
+    .replace(/"[^"\n]{0,400}"|“[^”\n]{0,400}”/g, ' '); // words it suggests the member say
+  return text.split(/[.!?]\s|\n/).some((s) => GAP.test(s) && !(OWN_DATA.test(s) && !/\b(?:threshold|rate|limit|cap|rule)s?\b/i.test(s)));
 }
 
 /** Search official sites. Returns [{ title, url, host, snippet }] (https *.gov.au only, at most 3). */
@@ -77,14 +84,15 @@ function excerpts(results) {
   return results.map((r) => `### ${r.host}: ${r.title} (${r.url})\n${r.snippet}`).join('\n\n');
 }
 
-function section(results) {
+// `wrap` marks the page text as data (lib/prompt-canary.js), where the caller has a canary.
+function section(results, wrap = (text) => text) {
   if (!results.length) return '';
   return '\n\n--- LIVE SEARCH OF OFFICIAL SITES (not yet reviewed by HelloMaal) ---\n'
     + 'HelloMaal\'s reviewed figures and library did not settle this question, so these excerpts come from a live search of Australian government sites. '
     + 'Use them only for what they clearly say. If you rely on one, say it comes from a live search of that site (for example "a live search of ato.gov.au shows"), and say the member should check the page. '
     + 'The FY constants and the member\'s own data still win over anything here, and a proposed or announced change is not law until it passes. '
     + 'State and territory rules differ: use one only when the member named that state or it is the only place the question can be about, and say which state it applies to. If they named none, say the rule depends on the state and ask which one.\n\n'
-    + excerpts(results)
+    + wrap(excerpts(results))
     + '\n--- END LIVE SEARCH ---';
 }
 
@@ -92,15 +100,20 @@ function sources(results) {
   return results.map((r) => ({ label: `Live search · ${r.host}: ${r.title}`, url: r.url }));
 }
 
-// Goes with the results when a draft had already said it couldn't confirm.
-const REDRAFT_NOTE = '\nYour first draft said you could not confirm part of this. Write the whole answer again. If the live search above settles that part, give the rule or figure first. '
-  + 'If it does not, keep saying plainly that you cannot confirm it and name the official site to check. Do not mention a first draft.';
+// Goes with the results when a draft had already said it couldn't confirm. Two
+// long lines, because the prompt-leak guard needs two to recognise a leak.
+const REDRAFT_NOTE = '\nYour first draft said you could not confirm part of this. Write the whole answer again. If the live search above settles that part, give the rule or figure first.\n'
+  + 'If the live search does not settle it, keep saying plainly that you cannot confirm it and name the official site to check. Do not mention a first draft.';
 
-/** The results an answer names, so a page it did not use gets no chip. */
+// The instructions a second draft is given, without any page text, for the
+// check that keeps instructions out of the streamed draft.
+const REDRAFT_RULES = section([{ host: '', title: '', url: '', snippet: '' }]) + REDRAFT_NOTE;
+
+/** The results an answer names by site and relies on. An answer that still can't confirm relies on none. */
 function usedIn(results, answer) {
+  if (admitsGap(answer)) return [];
   const text = String(answer || '').toLowerCase();
-  const named = results.filter((r) => text.includes(r.host.toLowerCase()));
-  return named.length || !text.includes('live search') ? named : results;
+  return results.filter((r) => new RegExp('(?:^|[^a-z0-9.-])(?:www\\.)?' + r.host.toLowerCase().replace(/\./g, '\\.') + '(?![a-z0-9-]|\\.[a-z0-9])').test(text));
 }
 
-module.exports = { admitsGap, usedIn, REDRAFT_NOTE, shouldSearch, search, section, excerpts, sources, enabled, DOMAINS, RECENT };
+module.exports = { admitsGap, usedIn, REDRAFT_NOTE, REDRAFT_RULES, shouldSearch, search, section, excerpts, sources, enabled, DOMAINS, RECENT };
