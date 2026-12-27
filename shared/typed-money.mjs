@@ -10,10 +10,10 @@ export const MAX_TYPED_MONEY = 999999999;
 // Sign, currency, sign ("-$250" and "$-250"), whole dollars with or without
 // proper thousands commas, cents, then k or m.
 const AMOUNT = /^(-?)(?:(?:aud|a)?\$|aud)?(-?)(\d{1,3}(?:,\d{3})+|\d*)(\.\d*)?([km]?)$/i;
-const TIMES = { k: 1000, m: 1000000 };
+const POWER = { k: 3, m: 6 };
 
-/** The amount in dollars and cents; null when blank; undefined when it can't be read. */
-export function readMoney(raw) {
+/** Rounds to `places` decimals. Shifting the point in the text keeps 8.575 exactly half a cent. */
+function read(raw, places) {
   let text = String(raw ?? "").replace(/\s/g, "").replace(/[−–—]/g, "-");
   if (!text) return null;
   // Bank statements write an overdrawn balance as (250.00).
@@ -21,9 +21,15 @@ export function readMoney(raw) {
   if (bracketed) text = bracketed[1];
   const m = AMOUNT.exec(text);
   if (!m || (m[1] && m[2]) || !/\d/.test(text)) return undefined;
-  const dollars = Number(`${m[3].replace(/,/g, "") || 0}${m[4] || ""}`) * (TIMES[m[5].toLowerCase()] || 1);
-  const value = Math.round((dollars + Number.EPSILON) * 100) / 100;
+  const digits = `${m[3].replace(/,/g, "") || 0}${m[4] || ""}`;
+  const shift = (POWER[m[5].toLowerCase()] || 0) + places;
+  const value = Math.round(Number(`${digits}e${shift}`)) / 10 ** places;
   return value && (bracketed || m[1] || m[2]) ? -value : value;
+}
+
+/** The amount in dollars and cents; null when blank; undefined when it can't be read. */
+export function readMoney(raw) {
+  return read(raw, 2);
 }
 
 /**
@@ -38,9 +44,9 @@ export function checkMoney(raw, { label = "Amount", required = true, allowNegati
   if (n === undefined) return fail(`${label} needs to be a number, such as 2,500.`);
   if (n < 0 && !allowNegative) return fail(`${label} can’t be a minus amount.`);
   if (Math.abs(n) > MAX_TYPED_MONEY) return fail(`${label} needs to be under $1 billion.`);
-  // Half dollars round away from zero, so -$2.50 and $2.50 round the same way.
-  const whole = Math.round(Math.abs(n));
-  return { value: n < 0 && whole ? -whole : whole, error: null };
+  // Rounded once, from what was typed. Half dollars round away from zero, so
+  // -$2.50 and $2.50 round the same way.
+  return { value: read(raw, 0), error: null };
 }
 
 /**
