@@ -26,6 +26,7 @@ app.get('/test-login/:id', (req, res) => {
   });
 });
 app.use(require('../routes/auth'));
+app.use(require('../routes/oauth'));
 app.get(/^\/app(\/.*)?$/, (req, res) => (req.session.userId ? res.send(`page of ${req.session.userId}`) : res.redirect(loginPath(req.url))));
 
 const server = app.listen(0);
@@ -104,7 +105,21 @@ test('nobody logged in: the ordinary log-in form, which knows where to go back t
   assert.match(r.text, /Log in with the same account as your HelloMaal app/);
 });
 
-test('an address with no member works as before', async () => {
+test('a cancelled Google log-in still knows which account was asked for', async () => {
+  process.env.GOOGLE_CLIENT_ID = 'test-only';
+  const b = browser();
+  await b.go(`/auth/google?next=${encodeURIComponent(PAGE)}`);
+  assert.equal((await b.go('/auth/google/callback?error=access_denied')).to, `${NEXT}&error=google_denied`);
+  assert.equal((await browser().go('/auth/google/callback?error=access_denied')).to, '/login?error=google_denied');
+});
+
+test('taking the member out of an address never leaves the site', async () => {
+  const b = browser('localhost');
+  await b.open('/test-login/7');
+  assert.equal((await b.go('/app/..//evil.example?hm_member=7')).to, '/app');
+});
+
+test('an address with no member works as before',async () => {
   const b = browser();
   await b.open('/test-login/8');
   assert.equal((await b.open('/app/accounts')).text, 'page of 8');
