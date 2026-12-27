@@ -12,11 +12,14 @@ let user;
 let trials;
 let statements;
 let missNextRead;
+let trialsDown;
 
 global.__maalPool = {
   on() {},
   async query(sql, params) {
     statements.push(sql.trim());
+    if (trialsDown && /user_trials/.test(sql)) throw new Error('user_trials is unavailable');
+    if (/FROM users WHERE id/.test(sql)) return { rows: [user] };
     if (/^\s*INSERT INTO user_trials/.test(sql)) {
       const [id, days] = params;
       if (!trials.has(id)) {
@@ -60,6 +63,7 @@ beforeEach(() => {
   trials = new Map();
   statements = [];
   missNextRead = false;
+  trialsDown = false;
 });
 
 async function usage() {
@@ -119,4 +123,14 @@ test('two first requests at once share one trial', async () => {
   trials.set(7, winner);
   missNextRead = true; // this request read before the other one's insert landed
   assert.deepEqual(await getOrStartTrial(7), winner);
+  // The fake pool can't run the conflict clause, so pin it: DO NOTHING would
+  // return no row to the loser, and touching the dates would restart the trial.
+  assert.match(writes()[0], /ON CONFLICT \(user_id\) DO UPDATE SET user_id = EXCLUDED\.user_id\s+RETURNING/);
+});
+
+test('if trials cannot be read, nobody is locked out', async () => {
+  trialsDown = true;
+  assert.equal((await usage()).paywalled, false);
+  user.plan = 'member';
+  assert.equal((await usage()).paid, true);
 });

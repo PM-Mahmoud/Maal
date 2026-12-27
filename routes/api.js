@@ -216,7 +216,9 @@ router.get('/v1/usage', async (req, res) => {
   try {
     const period = planLimits.periodKey();
     const [acc, counts, activeRadars] = await Promise.all([
-      findUserWithTrial(req.session.userId).then((user) => access.forUser(user)),
+      // If trials can't be read, access.forUser still lets the member in (and logs it).
+      findUserWithTrial(req.session.userId).catch(() => findUserById(req.session.userId))
+        .then((user) => access.forUser(user)),
       usageDb.getCounts(req.session.userId),
       usageDb.countActiveRadars(req.session.userId).catch(() => 0),
     ]);
