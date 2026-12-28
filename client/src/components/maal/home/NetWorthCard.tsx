@@ -120,9 +120,9 @@ export function NetWorthCard({
   const visible = useMemo(() => {
     const s = sliceSeries(series, range);
     // Keep the chart's end point on the live figure (all-account views).
-    if (!partial && s.length) s[s.length - 1] = { ...s[s.length - 1], value: headline };
+    if (!filtered && s.length) s[s.length - 1] = { ...s[s.length - 1], value: headline };
     return s;
-  }, [series, range, headline, partial]);
+  }, [series, range, headline, filtered]);
   const { change, pct } = seriesChange(visible);
   const tone = changeTone(change, { favourable: effectiveMode === "debt" ? "down" : "up" });
   const hasAccounts = accounts.length > 0;
@@ -178,7 +178,7 @@ export function NetWorthCard({
                       {graphHidden ? <ChartLine aria-hidden /> : <ChartNoAxesColumn aria-hidden />}
                       {graphHidden ? "Show graph" : "Hide graph"}
                     </DropdownMenu.Item>
-                    {variant === "overview" && !filtered && totals.investments > 0 && (
+                    {variant === "overview" && !partial && totals.investments > 0 && (
                       <DropdownMenu.CheckboxItem className="mh-menu-item" checked={includeInvestments} onCheckedChange={(v) => setIncludeInvestments(v === true)}>
                         <ChartPie aria-hidden /> Include investments
                         <DropdownMenu.ItemIndicator className="hp-menu-tick"><Check aria-hidden /></DropdownMenu.ItemIndicator>
@@ -284,7 +284,7 @@ export function NetWorthCard({
               label={filtered ? "Net worth for selected accounts" : who === "me" ? "Your net worth" : modeLabel}
               points={visible}
               emptyMessage={
-                partial && !selectedHistory ? "Loading account history…"
+                partial && hasAccounts && !selectedHistory ? "Loading account history…"
                   : selectedHistory?.failed ? "Couldn’t load account history."
                   : loading && !hasAccounts ? "Loading your balances…"
                   : error && !hasAccounts ? "Your graph shows once your balances load."

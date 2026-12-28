@@ -114,7 +114,8 @@
 .hp-nw-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .hp-nw-top .hp-stack { min-width: 0; }
 .hp-nw-top .hp-stack { margin-right: auto; }
-.hp-who button { display: inline-flex; align-items: center; gap: 6px; }
+.hp-who button { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.hp-who button::after { content: ""; position: absolute; inset: -6px 0; }
 .hp-who svg { width: 15px; height: 15px; stroke-width: 1.75; }
 .hp .mh-chart { margin-top: 12px; }
 .hp-startdate { width: min(320px, calc(100vw - 32px)); padding: 16px; display: grid; gap: 12px; }

@@ -39,7 +39,13 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error,
       actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
       bodyClassName="so-list-body">
       {filter && (
-        <button type="button" className="so-filter" onClick={filter.clear} aria-label={`Showing ${filter.label}. Show all`}>{filter.label}<X aria-hidden /></button>
+        <button type="button" className="so-filter" onClick={() => {
+          // The chip goes away: hand the focus to the section's title.
+          const title = document.getElementById("so-latest-label");
+          title?.setAttribute("tabindex", "-1");
+          title?.focus({ preventScroll: true });
+          filter.clear();
+        }} aria-label={`Showing ${filter.label}. Show all`}>{filter.label}<X aria-hidden /></button>
       )}
       {loading ? (
         <div className="space-y-3 py-4">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
@@ -58,7 +64,7 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error,
             return (
               <li key={`${t.id}-${i}`} className="so-txn" data-muted={!counted}>
                 <button type="button" className="td-txn-open" disabled={t.id == null}
-                  onClick={() => t.id != null && openTransactionDetail(t.id)}>
+                  onClick={() => t.id != null && openTransactionDetail(t.split_of ?? t.id!)}>
                 <span className="so-txn-icon cat-chip" style={catVars(group)} aria-hidden>
                   <AssetLogo kind="merchant" symbol={t.merchant || t.description} className="mh-alogo-fill" fallback={<Icon />} />
                 </span>

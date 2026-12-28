@@ -81,7 +81,7 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-cat .mh-card-body { padding-top: 16px; }
 .so-cat-panel { padding-top: 16px; }
 /* The spending map: one rounded shape, split by hairline gaps (SpendMap.tsx). */
-.so-map { position: relative; aspect-ratio: 1.5; margin: 0 -1px; padding: 0; list-style: none; border-radius: var(--mh-radius); overflow: hidden; }
+.so-map { position: relative; aspect-ratio: 1.25; margin: 0 -1px; padding: 0; list-style: none; border-radius: var(--mh-radius); overflow: hidden; }
 .so-map li { position: absolute; padding: 1px; container-type: size; }
 .so-block {
   display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; width: 100%; height: 100%; padding: 10px 12px; border: 0;
@@ -94,8 +94,9 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-block-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .so-block-amt { font: 500 20px/24px var(--mh-serif); letter-spacing: -.03em; }
 @container (max-width: 96px) { .so-block { padding: 6px 7px; font-size: 12px; line-height: 15px; } .so-block-amt { font-size: 15px; line-height: 18px; } }
-@container (max-height: 62px) { .so-block { padding-block: 5px; } .so-block-name { -webkit-line-clamp: 1; } .so-block-amt { font-size: 15px; line-height: 18px; } }
-@container (max-height: 44px) { .so-block-amt { display: none; } }
+@container (max-height: 84px) { .so-block-name { -webkit-line-clamp: 1; } }
+@container (max-height: 62px) { .so-block { padding-block: 5px; font-size: 13px; line-height: 16px; } .so-block-amt { font-size: 15px; line-height: 18px; } }
+@container (max-height: 40px) { .so-block { flex-direction: row; align-items: center; gap: 6px; } .so-block-name { min-width: 0; } }
 .so-crumbs { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
 .so-crumbs button { margin: -12px 0 -12px -8px; padding: 12px 8px; border: 0; background: none; color: var(--mh-accent); font: inherit; cursor: pointer; }
 .so-crumbs b { font-weight: 600; color: var(--mh-ink); }
@@ -103,6 +104,8 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
   display: inline-flex; align-items: center; gap: 6px; height: 36px; margin: 8px 0 4px; padding: 0 12px 0 14px; border: 0; border-radius: var(--mh-radius-control);
   background: var(--mh-tab-on); color: var(--mh-accent); font: 500 14px/20px var(--mh-sans); cursor: pointer;
 }
+.so-filter { position: relative; }
+.so-filter::after { content: ""; position: absolute; inset: -4px 0; }
 .so-filter svg { width: 14px; height: 14px; }
 :is(.so-crumbs button, .so-filter):focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: var(--mh-radius-control); }
 .so-donut { position: relative; width: 196px; height: 196px; margin: 4px auto 18px; }

@@ -213,11 +213,21 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-tab svg { width: 22px; height: 22px; stroke-width: 1.75; }
 .as-tab[data-active="true"] { background: var(--mh-tab-on); color: var(--mh-accent); }
 /* Room under the page for the floating bar. */
+/* Between phones and wide screens the tabs need the room more than the change does. */
+@media (min-width: 768px) and (max-width: 1239.98px) {
+  .as-figure-change { display: none; }
+  .as-dock:has(.as-figure) .as-dock-actions > a[href$="/refer"] { display: none; }
+}
+@media (min-width: 768px) and (max-width: 959.98px) { .as-dock:has(.as-figure) .as-round { display: none; } }
+@media (max-width: 359.98px) {
+  .as-figure-change { display: none; }
+  .as-tabbar .as-ai { width: 48px; height: 48px; }
+}
 @media (max-width: 767.98px) {
   .as-shell-body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .as-title { padding-top: 0; }
   /* The mobile top bar has the actions; the tabs scroll away with the title. */
-  .as-dock { position: static; margin: 12px 0 16px; }
+  .as-dock { position: static; z-index: auto; margin: 12px 0 16px; }
   .as-top .as-dock { margin-top: 12px; }
   .as-dock .as-dock-right, .as-top[data-tabs="false"] .as-dock { display: none; }
   .as-side { display: none; }

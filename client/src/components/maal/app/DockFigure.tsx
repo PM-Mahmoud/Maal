@@ -4,6 +4,8 @@ import { GlassBar } from "./GlassBar";
 /** The page's main figure, once it has scrolled under the header. */
 type Docked = { label: string; value: string; change?: string; tone?: string };
 
+let home: HTMLElement | null = null; // where the figure is on the page
+
 let docked: Docked | null = null;
 const listeners = new Set<() => void>();
 function setDocked(next: Docked | null) {
@@ -22,6 +24,7 @@ export function useDockedFigure(ref: RefObject<HTMLElement | null>, figure: Dock
   useEffect(() => {
     const el = ref.current;
     if (!el || !label || !value) return;
+    home = el;
     // The header covers the top 72px: past it, the figure can no longer be read.
     const watch = new IntersectionObserver(([e]) => {
       setDocked(!e.isIntersecting && e.boundingClientRect.top < 72 ? { label, value, change, tone } : null);
@@ -38,7 +41,12 @@ export function DockFigure() {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
     <GlassBar className="as-figure">
-      <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" })} title="Back to top">
+      <button type="button" onClick={() => {
+        // This button goes away: hand the focus to the figure itself.
+        home?.setAttribute("tabindex", "-1");
+        home?.focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+      }} title="Back to top">
         <span className="sr-only">{f.label} </span>
         <b className="mh-amount">{f.value}</b>
         {f.change && <span className="as-figure-change mh-amount" data-tone={f.tone}>{f.change}</span>}

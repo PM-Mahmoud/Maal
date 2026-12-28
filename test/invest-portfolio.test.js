@@ -91,10 +91,18 @@ const svc = createInvestService({
     db: {
       ...db,
       listHoldingRows: async () => rows.map((r) => ({ ...r, include_in_net_worth: r.id !== 8 })),
+      listInvestSeries: async () => [{ date: '2026-11-01', value: 800 }, { date: '2026-11-29', value: 1000 }],
       listInvestAccountSeries: async () => ({ '2026-11-01': { 'investment:7': 800 }, '2026-11-29': { 'investment:7': 1000 } }),
     }, market, now: () => NOW,
   });
   assert.deepEqual((await hidden.overview(42, { range: '1M' })).change, { amount: 200, pct: 25, holdings_changed: false });
+  // Nor money paid in: only holding 7 is on the chart, and All says one is left out
+  const hidden1M = (await hidden.overview(42, { range: '1M' })).paid_in;
+  assert.deepEqual([hidden1M.base.map((p) => p.value), hidden1M.growth], [[800, 800, 800], 200]);
+  assert.equal((await hidden.overview(42, { range: 'ALL' })).paid_in.missing, 1);
+  // Benchmarks for All start when the member first had a balance, not on a $0 day
+  const late = createInvestService({ db: { ...db, listInvestSeries: async () => [{ date: '2025-01-01', value: 0 }, { date: '2026-11-01', value: 800 }] }, market, now: () => NOW });
+  assert.equal((await late.benchmarks(42, { range: 'ALL' })).start, '2026-11-01');
   assert.ok(seen.every((s) => s[1] === 42));
 
   // Bad range falls back to 1M; empty user → not connected, no fabricated point

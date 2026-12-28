@@ -11,17 +11,22 @@ import type { SpendTxn } from "./useSpendingData";
  * that share a block. One: that category's subcategories, with `subs` the
  * chosen ones (null is spending with no subcategory).
  */
-export type MapPick = { groups: string[]; subs: (string | null)[] | null };
+export type MapPick = {
+  groups: string[];
+  subs: (string | null)[] | null;
+  /** The small categories this one was opened from. */
+  from?: string[];
+};
 export const NO_PICK: MapPick = { groups: [], subs: null };
 
 const subName = (sub: string | null) => sub ?? "Other";
 export function pickLabel({ groups, subs }: MapPick) {
   if (subs?.length === 1) return subName(subs[0]);
-  if (subs || groups.length > 1) return "Smaller";
+  if (subs || groups.length > 1) return "Others";
   return groups[0] ?? "";
 }
 
-const ASPECT = 1.5; // .so-map in overview.css
+const ASPECT = 1.25; // .so-map in overview.css
 
 /** This month's spending as one shape, split by category. Pressing a block opens it. */
 export function SpendMap({ transactions, excluded, today, pick, onPick }: {
@@ -33,27 +38,41 @@ export function SpendMap({ transactions, excluded, today, pick, onPick }: {
 }) {
   const privacy = usePrivacy();
   const custom = useCustomColours();
-  const back = useRef<HTMLButtonElement>(null);
-  const { groups, subs } = pick;
-  const one = groups.length === 1 ? groups[0] : null;
+  const wrap = useRef<HTMLDivElement>(null);
+  const { groups, subs, from } = pick;
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const inside = useMemo(() => (groups.length === 1 ? subcategoryBreakdown(transactions, y, m, groups[0], excluded) : []),
+    [transactions, excluded, y, m, groups]);
+  // A category with nothing to split is only marked on the map it sits in.
+  const marked = groups.length === 1 && inside.length < 2 ? groups[0] : null;
+  const one = groups.length === 1 && marked === null ? groups[0] : null;
+  const level = marked !== null ? from ?? [] : groups;
 
   const blocks = useMemo(() => {
-    const y = today.getFullYear();
-    const m = today.getMonth();
+    // Hidden amounts: equal blocks, so the sizes give nothing away.
+    const draw = (rows: { key: string; amount: number }[], minShare?: number) => (privacy
+      ? spendMap(rows.map((r) => ({ key: r.key, amount: 1 })), { aspect: ASPECT, minShare: 0 })
+      : spendMap(rows, { aspect: ASPECT, minShare }));
     if (one !== null) {
-      return spendMap(subcategoryBreakdown(transactions, y, m, one, excluded).map((r) => ({ key: r.sub ?? "", amount: r.amount })), { aspect: ASPECT });
+      const rows = inside.map((r) => ({ key: r.sub ?? "", amount: r.amount }));
+      return draw(rows);
     }
-    const rows = categoryBreakdown(transactions, y, m, excluded).map((r) => ({ key: r.group, amount: r.amount }));
-    return groups.length
-      ? spendMap(rows.filter((r) => groups.includes(r.key)), { aspect: ASPECT, minShare: 0 })
-      : spendMap(rows, { aspect: ASPECT });
-  }, [transactions, excluded, today, groups, one]);
+    const all = categoryBreakdown(transactions, y, m, excluded).map((r) => ({ key: r.group, amount: r.amount }));
+    const rows = level.length ? all.filter((r) => level.includes(r.key)) : all;
+    return draw(rows, level.length ? 0 : undefined);
+  }, [transactions, excluded, y, m, inside, level.join("|"), one, privacy]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The pressed block or link is gone afterwards: keep keyboard focus in the map.
+  const refocus = () => requestAnimationFrame(() => {
+    if (wrap.current && !wrap.current.contains(document.activeElement)) wrap.current.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+  });
   function press(keys: string[]) {
     if (one === null) {
-      onPick({ groups: keys, subs: null });
-      // The pressed block is gone: keep keyboard focus in the map.
-      requestAnimationFrame(() => back.current?.focus({ preventScroll: true }));
+      const again = marked !== null && keys.length === 1 && keys[0] === marked;
+      const up = level.length ? level : undefined;
+      onPick(again ? { groups: up ?? [], subs: null } : { groups: keys, subs: null, from: keys.length === 1 ? up : undefined });
+      refocus();
       return;
     }
     const next = keys.map((k) => k || null);
@@ -61,21 +80,25 @@ export function SpendMap({ transactions, excluded, today, pick, onPick }: {
   }
 
   return (
-    <div className="so-map-wrap">
-      {groups.length > 0 && (
+    <div className="so-map-wrap" ref={wrap}>
+      {(one !== null || level.length > 0) && (
         <p className="so-crumbs">
-          <button type="button" ref={back} onClick={() => onPick(NO_PICK)}>All</button>
+          <button type="button" onClick={() => { onPick(NO_PICK); refocus(); }}>All</button>
           <span aria-hidden>/</span>
-          <b>{pickLabel({ groups, subs: null })}</b>
+          {one !== null && from && (
+            <><button type="button" onClick={() => { onPick({ groups: from, subs: null }); refocus(); }}>Others</button><span aria-hidden>/</span></>
+          )}
+          <b>{one ?? "Others"}</b>
         </p>
       )}
       <ul className="so-map" aria-label={one ? `${one} by subcategory` : "Spending by category"}>
         {blocks.map((b) => {
-          const name = b.key === null ? `${b.keys.length} smaller` : one === null ? b.key : subName(b.key || null);
-          const on = one !== null && !!subs && b.keys.every((k) => subs.includes(k || null));
+          const name = b.key === null ? `${b.keys.length} others` : one === null ? b.key : subName(b.key || null);
+          const on = one !== null ? !!subs && b.keys.every((k) => subs.includes(k || null)) : marked !== null && b.keys.includes(marked);
+          const dim = !on && (one !== null ? !!subs : marked !== null);
           return (
             <li key={b.key ?? "\u0000small"} style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, ...(b.key === null && one === null ? {} : catVars(one ?? b.key, custom)) }}>
-              <button type="button" className="so-block" aria-pressed={one !== null ? on : undefined} data-dim={!!subs && !on}
+              <button type="button" className="so-block" aria-pressed={one !== null || on ? on : undefined} data-dim={dim}
                 title={name} aria-label={`${name}, ${privacy ? "amount hidden" : aud(b.amount)}`} onClick={() => press(b.keys)}>
                 <span className="so-block-name">{name}</span>
                 <span className="so-block-amt mh-amount">{aud(b.amount)}</span>

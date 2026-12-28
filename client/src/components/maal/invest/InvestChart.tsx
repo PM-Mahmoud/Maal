@@ -121,6 +121,11 @@ export function InvestChart({ mode, lines, base, height = 230, label, emptyMessa
             <stop offset="0%" stopColor="var(--mh-chart-fill)" />
             <stop offset="100%" stopColor="var(--mh-chart-fill-end)" />
           </linearGradient>
+          {geo?.step && ["above", "below"].map((side) => (
+            <clipPath key={side} id={`iv-${side}-${gid}`}>
+              <path d={`${geo.step} H${W} V${side === "above" ? 0 : H} H0 Z`} />
+            </clipPath>
+          ))}
         </defs>
         {(geo?.ticks || [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => ({ top: f * H, v: 0 }))).map((t, i) => (
           <line key={i} x1="0" x2={W} y1={t.top} y2={t.top} stroke="var(--mh-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
@@ -134,7 +139,11 @@ export function InvestChart({ mode, lines, base, height = 230, label, emptyMessa
         {!flat && geo?.paths.map((p, i) => (
           <g key={p.key}>
             {mode === "value" && i === 0 && (geo.gap
-              ? <><path d={geo.gap} className="iv-gap" /><path d={geo.step} className="iv-base" vectorEffect="non-scaling-stroke" /></>
+              ? <>
+                <path d={geo.gap} className="iv-gap" clipPath={`url(#iv-above-${gid})`} />
+                <path d={geo.gap} className="iv-gap iv-gap--loss" clipPath={`url(#iv-below-${gid})`} />
+                <path d={geo.step} className="iv-base" vectorEffect="non-scaling-stroke" />
+              </>
               : <path d={p.area} fill={`url(#iv-fill-${gid})`} />)}
             <path d={p.d} fill="none" stroke={mode === "value" ? "var(--iv-line)" : p.colour}
               strokeWidth={i === 0 ? 2.2 : 1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />

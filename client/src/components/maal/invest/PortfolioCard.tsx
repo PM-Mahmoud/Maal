@@ -127,7 +127,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
                     <p className="iv-delta" data-tone={tone(paid.growth)}>
                       <span className="mh-amount">{paid.growth < 0 ? "−" : "+"}{aud(Math.abs(paid.growth))}{paid.pct !== null ? ` (${pct(paid.pct, true)})` : ""}</span>
                       {" "}on <span className="mh-amount">{aud(paid.amount)}</span> paid in
-                      {paid.missing > 0 && <span className="iv-left-out">{paid.missing} without a cost price left out</span>}
+                      {paid.missing > 0 && <span className="iv-left-out">{paid.missing} holding{paid.missing === 1 ? "" : "s"} left out</span>}
                     </p>
                   ) : change && data && data.series.length > 1 && (
                     <p className="iv-delta" data-tone={t}>

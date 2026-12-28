@@ -395,6 +395,7 @@ select.gl-input { appearance: auto; padding-right: 8px; }
 .gl-finish-hit { fill: transparent; }
 .gl-finish-dot { fill: var(--mh-chart); stroke: var(--mh-card); stroke-width: 2; }
 .gl-finish-arrows { fill: none; stroke: var(--mh-btn-ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+html .gl .gl-finish:focus-visible { outline: none; }
 .gl-finish:focus-visible .gl-finish-dot { stroke: var(--mh-focus); stroke-width: 3; }
 .gl-plan { margin-top: 10px; }
 :root.dark .gl-plan { --gl-thumb: var(--mh-ink); }

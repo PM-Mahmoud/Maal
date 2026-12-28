@@ -73,9 +73,15 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     }
     const growth = R.portfolioGrowth(series, byDate);
     const purchased = Object.fromEntries(inputs.rows.map((r) => [String(r.id), r.manual_purchase_date || null]));
-    const paidIn = R.paidIn(series, byDate, holdings.map((h) => ({
+    // The daily record leaves out holdings kept out of net worth: without this they would look like money paid in today.
+    const keptOut = new Set(inputs.rows.filter((r) => r.include_in_net_worth === false).map((r) => String(r.id)));
+    const counted = holdings.filter((h) => !keptOut.has(h.id));
+    const countedSeries = counted.length === holdings.length ? series
+      : [...series.slice(0, -1), { date: today, value: sum(counted) }];
+    const paidIn = R.paidIn(countedSeries, byDate, counted.map((h) => ({
       key: keys[h.id], value: h.value, cost: h.cost_basis, purchase_date: purchased[h.id],
     })), range);
+    if (paidIn && range === 'ALL') paidIn.missing += holdings.length - counted.length;
     let risk = null;
     try {
       const saved = riskProfile ? await riskProfile(userId) : null;
@@ -115,7 +121,8 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     const today = todayIso(now());
     const history = R.sliceSeries(await db.listInvestSeries(userId, R.rangeDays(range, today)), range, today);
     // All time starts with the member's own first balance.
-    const start = range === 'ALL' ? (history[0] ? history[0].date : R.rangeStartDate('1Y', today)) : R.rangeStartDate(range, today);
+    const first = history.find((p) => Number(p.value) > 0);
+    const start = range === 'ALL' ? (first ? first.date : R.rangeStartDate('1Y', today)) : R.rangeStartDate(range, today);
     const byDate = await holdingHistory(userId, await snapshotKeys(await db.listHoldingRows(userId)), R.rangeDays(range, today));
     const portfolio = R.portfolioGrowth(history, byDate).points;
     const out = [{

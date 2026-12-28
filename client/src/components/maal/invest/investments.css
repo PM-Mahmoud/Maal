@@ -143,13 +143,18 @@
 .iv-big { margin: 2px 0 0; font: 500 clamp(36px, 2.4vw + 24px, 48px)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .iv-delta { margin: 0; font-size: 14px; line-height: 20px; }
 .iv-left-out { display: block; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
-.iv-gap { fill: var(--mh-chart-fill); }
+.iv-gap { fill: color-mix(in oklab, var(--mh-accent) 20%, transparent); }
+.iv-gap--loss { fill: color-mix(in oklab, var(--mh-bad) 14%, transparent); }
 .iv-base { fill: none; stroke: var(--mh-muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.iv-range-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.iv-range-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 14px; }
+.iv-range-row .iv-ranges { margin: 0; }
+@container (max-width: 520px) { .iv-growth { order: -1; } }
 .iv-growth {
+  position: relative;
   display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: var(--mh-radius-control);
   background: none; color: var(--mh-muted); font: 500 13px/20px var(--mh-sans); cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
+.iv-growth::after { content: ""; position: absolute; inset: -4px 0; }
 .iv-growth i { width: 14px; border-top: 1.5px dashed currentColor; }
 .iv-growth[aria-pressed="true"] { background: var(--mh-tab-on); color: var(--mh-accent); }
 .iv-growth:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }

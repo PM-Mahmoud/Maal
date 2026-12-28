@@ -74,7 +74,7 @@ export type Overview = {
     amount: number;
     growth: number;
     pct: number | null;
-    /** All time only: holdings left out because they have no cost price. */
+    /** All time only: holdings left out, with no cost price or kept out of net worth. */
     missing: number;
   } | null;
   holdings: SlimHolding[];
