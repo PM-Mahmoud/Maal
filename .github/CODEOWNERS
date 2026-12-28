@@ -13,6 +13,9 @@
 /scripts/check-test-chain.js   @PM-Mahmoud
 /scripts/ci-*                  @PM-Mahmoud
 /scripts/install-hooks.js      @PM-Mahmoud
+/scripts/smoke-known-failures.json @PM-Mahmoud
+/evals/run-evals.js            @PM-Mahmoud
+/evals/eval-lib.js             @PM-Mahmoud
 /package.json                  @PM-Mahmoud
 /client/package.json           @PM-Mahmoud
 /client/tsconfig.json          @PM-Mahmoud
