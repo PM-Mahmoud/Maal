@@ -449,3 +449,4 @@ html[data-privacy="on"] .gl-money:focus { filter: none; }
   .gl-scrim, .gl-dialog, .gl-drawer, .gl-menu, .gl-pop { animation: none !important; }
   .gl *, .gl-dialog *, .gl-drawer * { transition: none !important; }
 }
+.gl-monthly[data-quiet] { color: var(--mh-muted); font-weight: 400; }

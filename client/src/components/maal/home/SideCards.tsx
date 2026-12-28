@@ -234,7 +234,7 @@ export function BudgetCard({ budget, loading, error }: {
   const pct = budget && budget.budget > 0 ? Math.min(100, (budget.used / budget.budget) * 100) : 0;
   return (
     <HomeCard label={`${month} budget`} icon={Calculator} to="/app/spending/budget" labelId="hp-budget-label"
-      fold={{ id: "home-budget", short: over ? "Over" : "Left", figure: budget ? aud(Math.abs(left)) : undefined, open: true }}
+      fold={{ id: "home-budget", short: over ? "Over" : "Left", figure: budget ? aud(Math.abs(left)) : undefined, note: budget ? (over ? "over" : "left") : undefined, open: true }}
       actions={budget ? <>
         <Link to="/app/spending/budget" search={{ setup: 1 }} className="hp-link hp-small">Edit budget</Link>
         <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} />

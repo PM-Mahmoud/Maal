@@ -44,7 +44,7 @@ function RowLead({ a }: { a: HomeAccount }) {
 
 function AccountRow({ a, hidden, closedOn }: { a: HomeAccount; hidden: boolean; closedOn?: string }) {
   const owner = a.owner === "shared" ? ownerLabel(a.owner) : null;
-  const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter(Boolean).join(" · ");
+  const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter((x) => x && x !== a.name).join(" · ");
   const status = closedOn ? `Closed ${closedOnLabel(closedOn)}` : isTyped(a) ? "From Financial health" : isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
   return (
     <Link {...rowLink(a)} className="hp-acc-row ac-row">
@@ -55,7 +55,7 @@ function AccountRow({ a, hidden, closedOn }: { a: HomeAccount; hidden: boolean; 
           <span>{a.name}</span>
           <span className="sr-only">{closedOn ? " (closed)" : hidden ? " (hidden from net worth)" : ""}</span>
         </span>
-        <span className="hp-acc-sub">{sub}</span>
+        {sub && <span className="hp-acc-sub">{sub}</span>}
       </span>
       {a.kind === "investment" && a.returnPct != null && (
         <span className="ac-pill" data-tone={a.returnPct < 0 ? "bad" : "good"}>
@@ -208,7 +208,8 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
     <PanelLayout className="hp-over" label="Where it sits and banks" panel={(
       <>
         {/* Balances still loading, or none could be read: never show $0 as if it were the member's. */}
-        {(accounts.length > 0 || (!loading && !error)) && <WhereItSitsCard accounts={accounts} />}
+        {(accounts.length > 0 || (!loading && !error)) ? <WhereItSitsCard accounts={accounts} />
+          : loading ? <div className="mh-skel" style={{ height: 220, borderRadius: 20 }} aria-label="Loading where it sits" /> : null}
         <BankConnectionsCard feeds={feeds} />
       </>
     )}>

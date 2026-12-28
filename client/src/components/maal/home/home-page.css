@@ -285,3 +285,5 @@ html .hp .mh-amount { transition: filter var(--mh-dur-base) var(--mh-ease-in); }
 @container (max-width: 420px) { .hp-nw-top .hp-seg { display: none; } }
 /* HEL-324: holding logo before the ticker. */
 .hp-sym { display: inline-flex; align-items: center; gap: 8px; }
+/* Account rows start and end on the section's edge. */
+.ac-row.hp-acc-row { padding-left: 0; padding-right: 0; }

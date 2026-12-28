@@ -24,13 +24,21 @@ export function SummaryBanner({ text, scenarioName, futureAge, futureNetWorth }:
 
 // ─── Exploration ─────────────────────────────────────────────────────────────
 
+/** One line for each idea; the full sentence from the forecast engine stays as its tooltip. */
+function shortIdea(s: Suggestion) {
+  if (s.id === "expenses_10") return "Spend 10% less";
+  if (s.id === "retire_later" && s.patch.retirementAge) return `Retire at ${s.patch.retirementAge}`;
+  if (s.id === "concessional") return `Add ${/\$[\d,]+/.exec(s.text)?.[0] ?? "more"} a month to super before tax`;
+  if (s.id === "income_growth") return "Income grows 5% a year";
+  return s.text;
+}
+
 export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestions: Suggestion[]; futureAge: number; onApply: (picked: Suggestion[]) => void }) {
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   return (
     <PanelSection id="forecast.explore" title="Exploration" short="What if" icon={FlaskConical} figure={suggestions.length || undefined} privateFigure={false} open>
       <div>
-        <p className="fc-card-title">See how your forecast could change</p>
         {suggestions.length === 0 ? (
           <p className="fc-fine">Add your income and expenses to see what-if ideas.</p>
         ) : (
@@ -40,7 +48,7 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
                 <label className="fc-check">
                   <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
                   <span className="fc-check-text">
-                    <span className="mh-amount">{s.text}</span>
+                    <span className="mh-amount" title={s.text}>{shortIdea(s)}</span>
                     <small data-tone={s.impact >= 0 ? "up" : "down"}><span className="mh-amount">{signedAud(s.impact)}</span> net worth at {futureAge}</small>
                   </span>
                 </label>

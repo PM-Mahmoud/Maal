@@ -74,7 +74,7 @@
 .bg-row-sub[data-tone="bad"] { color: var(--mh-bad); }
 .bg-over { color: var(--mh-bad); }
 .bg-overset { margin: 12px 0 0; }
-.bg-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 12px; font-size: 15px; }
+.bg-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; margin-top: 12px; font-size: 15px; }
 .bg-rest-name { flex: 1; font-weight: 500; color: var(--mh-ink); }
 .bg-rest .bg-row-sub { flex-basis: 100%; margin-top: -8px; text-align: right; }
 .bg-rest-amt { color: var(--mh-muted); font-variant-numeric: tabular-nums; }

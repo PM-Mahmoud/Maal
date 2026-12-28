@@ -44,7 +44,7 @@ export function TrialBanner() {
       <p className="mg-banner-text">
         <strong>{dayCount(usage.trial.daysLeft)} left in your trial.</strong>{" "}
         <span>
-          {`Then ${aud(offer.month)} a month, or ${aud(offer.year)} a year.`}
+          {`Join for ${aud(offer.month)} a month, or ${aud(offer.year)} a year.`}
         </span>
       </p>
       <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>

@@ -542,7 +542,7 @@ function RowMenu({ item, handlers }: { item: RecurringItem; handlers: RowHandler
 function CardBills({ transactions, error, today }: { transactions: RecurringTxn[]; error?: boolean; today: Date }) {
   const cards = useMemo(() => creditCardPayments(transactions, today), [transactions, today]);
   return (
-    <PanelSection id="recurring.cards" title="Credit card bills" short="Cards" icon={CreditCard} figure={cards.length ? audCents(cards[0].lastAmount) : undefined} open>
+    <PanelSection id="recurring.cards" title="Credit card bills" short="Cards" icon={CreditCard} figure={cards.length === 1 ? audCents(cards[0].lastAmount) : cards.length || undefined} privateFigure={cards.length === 1} open>
       {error ? <p className="sp-muted sp-small rc-panel-empty">Credit card repayments couldn’t load right now.</p> : cards.length === 0 ? (
         <p className="sp-muted sp-small rc-panel-empty">No credit card repayments found in your transactions yet.</p>
       ) : (

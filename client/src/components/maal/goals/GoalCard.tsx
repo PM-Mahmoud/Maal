@@ -48,7 +48,7 @@ export function GoalCard({ goal, ctx, names, today, onOpen, onAction, onArchive,
       </div>
       <div className="gl-card-foot">
         <span className="gl-src"><SrcIcon aria-hidden />{src.text}</span>
-        <span className="gl-monthly">{monthlyText(goal)}</span>
+        <span className="gl-monthly" data-quiet={goal.monthly_amount ? undefined : ""}>{monthlyText(goal)}</span>
       </div>
       {goal.reached && !goal.archived && (
         <div className="gl-card-actions">

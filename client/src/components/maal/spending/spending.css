@@ -143,10 +143,10 @@
 .sp-status[data-tone="paid"] { background: var(--mh-badge); color: var(--mh-badge-ink); }
 
 /* ---------- AI summary tile (bg/brand-tint, text/primary) ---------- */
-.sp-summary { display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: var(--mh-radius-sm); background: var(--mh-badge); color: var(--mh-badge-ink); text-align: left; font: inherit; }
+.sp-summary { display: block; width: 100%; padding: 8px 0; border: 0; border-radius: var(--mh-radius-sm); background: none; color: var(--mh-ink); text-align: left; font: inherit; }
 button.sp-summary { cursor: pointer; }
-button.sp-summary:hover { filter: brightness(.98); }
-.sp-summary-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font: 500 12px/14px var(--mh-sans); }
+button.sp-summary:hover .sp-summary-head { text-decoration: underline; text-underline-offset: 4px; }
+.sp-summary-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font: 500 12px/14px var(--mh-sans); color: var(--mh-accent); }
 .sp-summary-head svg { width: 14px; height: 14px; }
 .sp-summary-head .sp-chev { margin-left: auto; width: 16px; height: 16px; }
 .sp-summary p { margin: 0; font-size: 13px; line-height: 18px; }

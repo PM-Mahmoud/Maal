@@ -81,7 +81,7 @@
 @container vt (min-width: 560px) { .vt-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container vt (min-width: 900px) { .vt-folders { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .vt-folder {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid var(--mh-line);
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 0; border: 1px solid var(--mh-line);
   border-radius: var(--mh-radius-sm); background: var(--mh-card); color: var(--mh-ink); text-align: left; cursor: pointer;
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }

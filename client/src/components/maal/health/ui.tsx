@@ -94,7 +94,7 @@ export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChi
       <article className="fh-step-card" data-top={top ? "" : undefined} aria-labelledby={`fh-step-${step.id}`}>
         <div className="fh-step-head">
           <button type="button" className="fh-step-cat" onClick={onOpen}><Icon aria-hidden strokeWidth={1.75} />{cat.label}<ChevronRight aria-hidden /></button>
-          {top && <span className="fh-top-pill"><Sparkles aria-hidden />Top step</span>}
+          {top && step.status !== "in_progress" && <span className="fh-top-pill"><Sparkles aria-hidden />Top step</span>}
           {step.status === "in_progress" && <span className="fh-chip fh-chip--quiet">In progress</span>}
           <StepMenu step={step} onAction={onMenu} />
         </div>

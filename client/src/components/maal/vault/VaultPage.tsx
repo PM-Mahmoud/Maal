@@ -3,6 +3,7 @@ import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { useNavigate } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
+import { setFolded, setSectionOpen } from "@/components/maal/app/sides";
 import {
   Archive, ChevronDown, ChevronRight, CircleCheck, FolderOpen, FolderPlus, Info, Plus, Search, Trash2, Upload,
 } from "lucide-react";
@@ -101,6 +102,9 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
   const upload = useCallback(async (list: FileList | File[], folderId: string | null) => {
     const arr = Array.from(list);
     if (!arr.length) return;
+    // Progress and errors show in the panel's Upload section, so bring it into view.
+    setFolded("right", false);
+    setSectionOpen("vault.upload", true);
     const stamp = Date.now();
     const items: UploadItem[] = arr.map((f, i) => {
       const problem = uploadProblem(f);
@@ -110,15 +114,18 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
     const patch = (key: string, p: Partial<UploadItem>) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
     const where = summaries.find((s) => s.id === folderId)?.name ?? MY_DOCUMENTS;
     let ok = 0;
+    let failed = items.filter((x) => x.status === "error").length;
     for (let i = 0; i < arr.length; i++) {
       if (items[i].status === "error") continue;
       try {
         await uploadFile(arr[i], folderId, (pct) => patch(items[i].key, { pct }));
         patch(items[i].key, { status: "done", pct: 100, where }); ok++;
       } catch (e) {
+        failed++;
         patch(items[i].key, { status: "error", error: e instanceof Error ? e.message : "Upload failed" });
       }
     }
+    if (failed > 0) say(failed === 1 ? "1 file didn’t upload" : `${failed} files didn’t upload`, <Info aria-hidden />);
     if (ok > 0) {
       notifyUploaded();
       say(`${ok === 1 ? "1 file" : `${ok} files`} uploaded to ${where}`, <CircleCheck aria-hidden />);

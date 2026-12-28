@@ -58,6 +58,8 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, note, pri
   const open = useSectionOpen(id, initial);
   const uid = useId();
   const head = useRef<HTMLButtonElement>(null);
+  // The strip is narrow, so it shows whole dollars.
+  const stripFigure = typeof figure === "string" ? figure.replace(/([\d,]+\.\d{2})$/, (n) => Math.round(Number(n.replace(/,/g, ""))).toLocaleString("en-AU")) : figure;
   const hasFigure = figure !== undefined && figure !== null && figure !== "";
   return (
     <section className="pn-sec" data-open={open || undefined} aria-labelledby={`${uid}h`}>
@@ -71,10 +73,10 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, note, pri
             head.current?.scrollIntoView({ block: "nearest" });
           }, 60);
         }}>
-        {hasFigure ? <b className={privateFigure ? "mh-amount" : undefined}>{figure}</b> : <IconEl aria-hidden strokeWidth={1.75} />}
+        {hasFigure ? <b className={privateFigure ? "mh-amount" : undefined}>{stripFigure}</b> : <IconEl aria-hidden strokeWidth={1.75} />}
         <span>{short}</span>
       </button>
-      <div className="pn-head">
+      <h2 className="pn-head">
         <button ref={head} type="button" className="pn-tap" aria-expanded={open} aria-controls={`${uid}b`} onClick={() => setSectionOpen(id, !open)}>
           <IconEl className="pn-icon" aria-hidden strokeWidth={1.75} />
           <span className="pn-title" id={`${uid}h`}>{title}</span>
@@ -83,7 +85,7 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, note, pri
           {hasFigure && <span className={`pn-fig${privateFigure ? " mh-amount" : ""}`}>{figure}</span>}
           <ChevronDown className="pn-chev" aria-hidden />
         </button>
-      </div>
+      </h2>
       <div className="pn-body" id={`${uid}b`} hidden={!open}>
         {children}
         {(to || actions) && (

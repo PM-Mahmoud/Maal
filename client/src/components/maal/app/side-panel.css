@@ -10,7 +10,7 @@
 .pn-side:empty { display: none; }
 .pn-strip { display: none; }
 
-.pn-head { position: relative; }
+.pn-head { position: relative; margin: 0; font: inherit; letter-spacing: inherit; }
 .pn-tap {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 12px; border: 0; border-radius: 20px;
   background: transparent; color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
@@ -27,12 +27,16 @@
 .pn-body[hidden] { display: none; }
 .pn-foot { display: flex; align-items: center; gap: 4px; min-height: 32px; margin: 10px -6px -6px 0; }
 .pn-more { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; border: 0; background: none; font-family: inherit; white-space: nowrap; cursor: pointer; color: var(--mh-accent); font-weight: 600; font-size: 14px; text-decoration: none; }
+.pn-more { position: relative; }
+.pn-more::after { content: ""; position: absolute; inset: -6px -4px; }
 .pn-more:hover { text-decoration: underline; text-underline-offset: 4px; }
 .pn-more svg { width: 15px; height: 15px; }
 @keyframes pn-in { from { opacity: 0; transform: translateY(-4px); } }
 .pn-tap:focus-visible, .pn-strip:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
 
 .mh-shell[data-wide] .pn-page { grid-template-columns: minmax(0, 1fr) 326px; gap: 44px; }
+/* Nothing in the panel yet (still loading): the main column takes the room. */
+.mh-shell[data-wide] .pn-page:has(> .pn-side:empty) { grid-template-columns: minmax(0, 1fr); }
 .mh-shell[data-wide] .pn-side {
   position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }

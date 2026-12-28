@@ -204,10 +204,10 @@ g[data-hover] .fc-bar { filter: brightness(.9); }
 
 .fc-summary {
   margin-top: 16px; width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 16px;
-  padding: 14px 16px; border-radius: var(--mh-radius-sm); border: 1px solid color-mix(in srgb, var(--mh-accent) 40%, var(--mh-line));
-  background: var(--mh-card); color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer;
+  padding: 8px 0; border-radius: var(--mh-radius-sm); border: 0;
+  background: none; color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer;
 }
-.fc-summary:hover { background: var(--mh-hover); }
+.fc-summary:hover .fc-summary-label { text-decoration: underline; text-underline-offset: 4px; }
 .fc-summary:focus-visible { outline: 2px solid var(--mh-focus, var(--mh-ink)); outline-offset: 2px; }
 .fc-summary-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mh-accent); white-space: nowrap; }
 .fc-summary-label svg { width: 13px; height: 13px; }

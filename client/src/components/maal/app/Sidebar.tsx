@@ -92,7 +92,12 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
     <div className="as-side" data-collapsed={collapsed}>
       <aside className="as-side-in" id="app-sidebar" aria-label="Sidebar" data-strip={!open || undefined} data-peek={(collapsed && peek) || undefined}
         onPointerEnter={(e) => { if (e.pointerType === "mouse") setPeek(true); }}
-        onPointerLeave={() => setPeek(false)}
+        onPointerLeave={(e) => {
+          // Someone typing in the Ask bar, or using the keyboard, keeps it open.
+          const on = document.activeElement;
+          if (on && e.currentTarget.contains(on) && (on.tagName === "INPUT" || on.matches(":focus-visible"))) return;
+          setPeek(false);
+        }}
         onFocus={(e) => { if ((e.target as HTMLElement).matches(":focus-visible")) setPeek(true); }}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false); }}
         onKeyDown={(e) => { if (e.key === "Escape") setPeek(false); }}>
@@ -102,7 +107,10 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
             <span className="as-brand-full"><MaalLogo height={26} /><BetaBadge /></span>
           </Link>
           {collapsed && (
-            <button type="button" className="as-keep" onClick={() => setFolded("left", false)} aria-label="Keep sidebar open" title="Keep sidebar open">
+            <button type="button" className="as-keep" onClick={(e) => {
+              e.currentTarget.parentElement?.querySelector("a")?.focus({ preventScroll: true });
+              setFolded("left", false);
+            }} aria-label="Keep sidebar open" title="Keep sidebar open">
               <PanelLeft aria-hidden />
             </button>
           )}
