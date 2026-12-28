@@ -74,7 +74,7 @@ jobs:
     env:
       PGPASSWORD: local-test-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # A docs-only PR passes here without running anything else. Any doubt
@@ -97,7 +97,7 @@ jobs:
           [ "$code" = "false" ] || code=true
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" = "true" ] || echo "Docs-only change: skipping tests, migrations and route smoke." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: ${{ steps.changes.outputs.code == 'true' }}
         with:
           node-version-file: '.nvmrc'
