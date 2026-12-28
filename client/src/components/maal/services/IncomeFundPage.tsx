@@ -8,9 +8,10 @@
 // returns holding: null until then, so "See your holding here" stays Soon).
 // Leaving HelloMaal modal (423:870) before every link out.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { PanelSection } from "@/components/maal/app/SidePanel";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import {
-  ArrowUpRight, Banknote, CalendarDays, ChartLine, Check, Clock, HandCoins, Info, TrendingUp,
+  ArrowUpRight, Banknote, CalendarDays, ChartLine, Check, Clock, Info, ListChecks, TrendingUp,
 } from "lucide-react";
 import {
   FACTS_AS_AT, FUND_FACTS, MONTH_STEPS, chartScale, longDate, monthName, monthStep, shortDate, shortMonth, stepDates,
@@ -55,7 +56,6 @@ export function IncomeFundPage() {
       {holding ? (
         <ServicePage
           title="Income fund"
-          lede={`Your holding in the income fund. Figures come from the fund manager and update once a month.`}
           actions={(
             <>
               <span className="sv-small">Last updated {shortDate(holding.asAt, true)}</span>
@@ -70,7 +70,6 @@ export function IncomeFundPage() {
         <ServicePage
           title="Income fund"
           busy={!data}
-          lede="A fund that finances businesses and aims to pay you income every month. It’s run by a partner, not HelloMaal."
           main={<NotInvested error={error} onApply={() => setLeaving("apply")} onPds={() => setLeaving("pds")} />}
           side={<NotInvestedSide />}
           foot={<p className="sv-fine">Fund figures are from {PARTNER} as at {longDate(FACTS_AS_AT)} and are general information only. {FUND_LEGAL}</p>}
@@ -94,9 +93,9 @@ function NotInvested({ onApply, onPds, error }: { onApply: () => void; onPds: ()
   return (
     <>
       <section className="mp-card sv-card sv-hero" aria-labelledby="sv-if-hero">
-        <div className="sv-hero-top"><Tile icon={HandCoins} size="lg" tone="tint" /><Badge>Partner fund</Badge></div>
+        <div className="sv-hero-top"><Badge>Partner fund</Badge></div>
         <h2 id="sv-if-hero" className="sv-display">Income from ethical business finance</h2>
-        <p className="sv-lead">The fund finances businesses through profit-share and fixed-rate deals, and aims to pay income every month. Your capital is at risk.</p>
+        <p className="sv-lead">The fund finances businesses through profit-share and fixed-rate deals, and aims to pay income every month. It’s run by a partner, not HelloMaal. Your capital is at risk.</p>
         {error && <p className="sv-err" role="alert">{error}</p>}
         <div className="sv-cta">
           <button type="button" className="sv-btn sv-btn--primary sv-btn--lg" onClick={onApply}>Continue to the fund’s site</button>
@@ -105,7 +104,7 @@ function NotInvested({ onApply, onPds, error }: { onApply: () => void; onPds: ()
       </section>
 
       <section className="mp-card sv-card" aria-labelledby="sv-if-facts">
-        <p id="sv-if-facts" className="sv-eyebrow">Key facts · as at {shortDate(FACTS_AS_AT, true)}</p>
+        <h2 id="sv-if-facts" className="mh-title">Key facts <span className="sv-small">as at {shortDate(FACTS_AS_AT, true)}</span></h2>
         <div className="sv-two">
           {facts.map((x) => (
             <div key={x.t} className="sv-fact">
@@ -140,14 +139,12 @@ function NotInvestedSide() {
   const steps = MONTH_STEPS.map((s) => ({ title: `Days ${s.from}–${s.to}`, text: s.text }));
   return (
     <>
-      <section className="mp-card sv-card" aria-labelledby="sv-if-month">
-        <CardHead icon={CalendarDays} id="sv-if-month" title="How each month works" />
+      <PanelSection id="fund.month" title="Each month" short="Month" icon={CalendarDays} open>
         <Steps items={steps} />
-      </section>
-      <section className="mp-card sv-card" aria-labelledby="sv-if-soon">
-        <CardHead icon={ChartLine} id="sv-if-soon" title="See your holding here" trailing={<Badge quiet>Soon</Badge>} />
-        <p className="sv-text sv-mt12">After you invest, you’ll be able to see your value, income and returns in HelloMaal alongside the rest of your money.</p>
-      </section>
+      </PanelSection>
+      <PanelSection id="fund.holding" title="Your holding" note="Soon" short="Holding" icon={ChartLine}>
+        <p className="sv-text">After you invest, your value, income and returns show here.</p>
+      </PanelSection>
     </>
   );
 }
@@ -174,7 +171,7 @@ function HoldingMain({ h }: { h: HoldingSummary }) {
     <>
       <section className="mp-card sv-card" aria-labelledby="sv-h-snap">
         <div className="sv-head">
-          <h2 id="sv-h-snap" className="sv-eyebrow">Your holding</h2>
+          <h2 id="sv-h-snap" className="mh-title">Your holding</h2>
           <span className="sv-head-trail" />
         </div>
         <div className="sv-value">
@@ -289,13 +286,11 @@ function HoldingSide({ h, onManage }: { h: HoldingSummary; onManage: () => void 
   const texts = [MONTH_STEPS[0].text, MONTH_STEPS[1].text, `Income is paid 28–${lastDay} ${dates[2].split(" ")[1]}.`];
   return (
     <>
-      <section className="mp-card sv-card" aria-labelledby="sv-h-month">
-        <CardHead icon={CalendarDays} id="sv-h-month" title={`${monthName(today)} at the fund`} />
+      <PanelSection id="fund.now" title={`${monthName(today)} at the fund`} short="Month" icon={CalendarDays} open>
         <Steps items={dates.map((d, i) => ({ title: d, text: texts[i], pill: i === now ? "Now" : undefined }))} current={now} />
         <p className="sv-small sv-mt12">Based on today’s date in Sydney. It shows where the month is up to, not that processing is done.</p>
-      </section>
-      <section className="mp-card sv-card" aria-labelledby="sv-h-details">
-        <h2 id="sv-h-details" className="sv-h3">Holding details</h2>
+      </PanelSection>
+      <PanelSection id="fund.details" title="Holding details" short="Units" icon={ListChecks} open>
         <Rows rows={[
           { k: "Units held", v: <Amount>{h.unitsHeld.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Amount> },
           { k: "Unit price", v: `${money(h.unitPrice)} · ${shortDate(h.unitPriceDate)}` },
@@ -305,7 +300,7 @@ function HoldingSide({ h, onManage }: { h: HoldingSummary; onManage: () => void 
         ]} />
         <button type="button" className="sv-link sv-mt8" onClick={onManage}>Withdraw or change details on the fund’s site<ArrowUpRight aria-hidden /></button>
         <p className="sv-small sv-mt8">Withdrawals and account changes happen on the fund’s site.</p>
-      </section>
+      </PanelSection>
     </>
   );
 }

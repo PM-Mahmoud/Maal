@@ -63,7 +63,7 @@ export function TopMoversCard({ data }: { data: Overview }) {
           </tbody>
         </table>
       </div>
-      {!movers && <p className="iv-note">Daily moves show for listed holdings with a price today. Turn on the live balance estimate to fetch them.</p>}
+      {!movers && <p className="iv-note">Turn on the live estimate for today’s moves.</p>}
     </HomeCard>
   );
 }
@@ -150,7 +150,7 @@ export function AllocationCard({ data }: { data: Overview }) {
             </>
           ) : (
             <>
-              <p className="iv-muted">See how comfortable you are with investment ups and downs, described in plain language.</p>
+              <p className="iv-muted">How comfortable you are with ups and downs.</p>
               <Link to="/app/financial-health" search={{ view: "profile", edit: "risk" }} className="hp-btn hp-btn--ink">Answer the risk questions</Link>
             </>
           )}

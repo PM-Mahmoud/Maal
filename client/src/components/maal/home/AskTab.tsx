@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
   CalendarDays, ChartPie, Check, ChevronRight, HandCoins, Info, ListChecks, MoreVertical, PiggyBank, Sparkles,
-  Sprout, TrendingUp, Umbrella, X,
-} from "lucide-react";
+  Sprout, TrendingUp, Umbrella, X, LayoutList } from "lucide-react";
 import type { MaalScore } from "@/lib/maalScore";
 import {
   listRecommendationActions, refreshRecommendationActions, updateRecommendationAction, type RecommendationAction,
@@ -105,7 +105,8 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
 
 function OverviewCard({ accountCount, name, profileComplete }: { accountCount: number; name: string; profileComplete: boolean | null }) {
   return (
-    <HomeCard label="Financial overview" labelId="hp-fo-label">
+    <HomeCard label="Financial overview" labelId="hp-fo-label" icon={LayoutList}
+      fold={{ id: "ask.overview", short: "Overview", figure: accountCount, privateFigure: false, open: true }}>
       <div className="hp-overview">
         <Link to="/app" search={{ tab: "accounts" }}>
           <span className="hp-stack"><span>Accounts</span><span className="hp-small hp-muted">{accountCount} added</span></span>
@@ -138,7 +139,8 @@ export function weeklyHistory(history: Array<{ value: number; at: string }>) {
 function HistoryCard({ score }: { score: MaalScore | null }) {
   const points = useMemo(() => weeklyHistory(score?.history ?? []), [score]);
   return (
-    <HomeCard label="Score history" labelId="hp-hist-label"
+    <HomeCard label="Score history" labelId="hp-hist-label" icon={TrendingUp}
+      fold={{ id: "ask.history", short: "History", figure: points.length ? Math.round(Number(points[points.length - 1].value) || 0) : undefined, privateFigure: false, open: true }}
       actions={<Link to="/app/financial-health" className="hp-iconbtn" aria-label="See your full score history" title="See your full score history"><CalendarDays aria-hidden /></Link>}>
       {!score ? <div className="mh-skel" style={{ height: 180 }} /> : points.length < 2 ? (
         <p className="hp-small hp-muted m-0">Your score history builds up week by week as HelloMaal records your score.</p>
@@ -255,15 +257,14 @@ export function AskTab({ score, scoreError, accounts, name }: {
 }) {
   const profileComplete = score ? score.hasData && !score.rules.some((r) => r.status === "needs_data") : null;
   return (
-    <div className="hp-ask-grid">
-      <div className="hp-ask-main">
-        <ScoreCard score={score} error={scoreError} />
-        <div className="hp-pair"><div className="hp-pair-in">
-          <OverviewCard accountCount={accounts.length} name={name} profileComplete={profileComplete} />
-          <HistoryCard score={score} />
-        </div></div>
-      </div>
+    <PanelLayout className="hp-over" label="Overview and score history" panel={(
+      <>
+        <HistoryCard score={score} />
+        <OverviewCard accountCount={accounts.length} name={name} profileComplete={profileComplete} />
+      </>
+    )}>
+      <ScoreCard score={score} error={scoreError} />
       <NextStepsCard />
-    </div>
+    </PanelLayout>
   );
 }

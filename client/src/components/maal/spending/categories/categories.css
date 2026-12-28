@@ -6,7 +6,6 @@
    ============================================================ */
 
 .ct-period { margin-top: clamp(12px, 1vw + 6px, 18px); }
-.ct-grid { margin-top: clamp(16px, 1.2vw + 8px, 20px); }
 
 /* Time period strip: sage bars, chosen month on a sage tile with an ink bar. */
 .sp .bd-period-body { padding: 12px clamp(8px, 2cqi, 16px) 14px; }
@@ -24,7 +23,7 @@ html.dark .sp .bd-pbar { fill: var(--mh-heat-3); }
 /* Category breakdown */
 .ct-cat .bd-donut { position: relative; width: 196px; height: 196px; margin: 4px auto 20px; }
 .sp .bd-donut-track { stroke: var(--mh-chip); }
-.sp .bd-donut-amt { font: 500 32px/36px var(--mh-serif); letter-spacing: -.01em; }
+.sp .bd-donut-amt { font: 500 32px/36px var(--mh-serif); letter-spacing: -.035em; }
 .sp .bd-donut-sub { font-size: 13px; color: var(--mh-muted); }
 .ct-table td { height: 56px; }
 .ct-name { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer; }

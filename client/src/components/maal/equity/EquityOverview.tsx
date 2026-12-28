@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, X, KeyRound } from "lucide-react";
 import type { Company } from "./api";
 import { Tip } from "./AddEquityDialog";
 import { COST_STYLE, TAX_STYLE, aud, audCents, n, plural, sharePrice } from "./format";
@@ -38,8 +39,7 @@ export function EquityOverview({ companies, company, onSelect, asOf }: { compani
   const s = company.summary;
   const [explain, setExplain] = useState(false);
   return (
-    <div className="mh-grid eq-grid">
-      <div className="mh-col">
+    <PanelLayout label="Exercising options" panel={<ExerciseCard company={company} onExplain={() => setExplain(true)} />}>
         <section className="mh-card" aria-label={`${company.name} equity value`}>
           <div className="eq-card-top">
             <CompanySelect companies={companies} value={company.id} onChange={onSelect} />
@@ -68,23 +68,12 @@ export function EquityOverview({ companies, company, onSelect, asOf }: { compani
           <div className="mh-card-head"><h2 className="mh-card-label m-0 font-normal" id="eq-vesting">Vesting schedule</h2></div>
           <div className="mh-card-body"><VestingChart points={company.schedule} todayMonth={asOf.slice(0, 7)} /></div>
         </section>
-      </div>
-      <aside className="mh-col" aria-label="How it's calculated and exercising options">
-        <section className="mh-card" aria-labelledby="eq-how">
-          <div className="mh-card-head"><h2 className="mh-card-label m-0 font-normal" id="eq-how">How it's calculated</h2></div>
-          <div className="mh-card-body">
-            <p className="eq-side-text">Learn how HelloMaal values your grants and estimates the cost and tax of exercising.</p>
-            <button type="button" className="mh-btn-outline eq-btn-block" onClick={() => setExplain(true)}>Learn about your equity</button>
-          </div>
-        </section>
-        <ExerciseCard company={company} />
-      </aside>
       {explain && <HowItsCalculated onClose={() => setExplain(false)} />}
-    </div>
+    </PanelLayout>
   );
 }
 
-function ExerciseCard({ company }: { company: Company }) {
+function ExerciseCard({ company, onExplain }: { company: Company; onExplain: () => void }) {
   const e = company.exercise;
   const total = e.cost + e.tax;
   const r = 62; const c = 2 * Math.PI * r;
@@ -92,8 +81,8 @@ function ExerciseCard({ company }: { company: Company }) {
   const taxLen = total > 0 ? (e.tax / total) * c : 0;
   const hasOptions = company.grants.some((g) => g.grant_type === "option" || g.grant_type === "right");
   return (
-    <section className="mh-card" aria-labelledby="eq-exercise">
-      <div className="mh-card-head"><h2 className="mh-card-label m-0 font-normal" id="eq-exercise">Exercising options</h2></div>
+    <PanelSection id="equity.exercise" title="Exercising options" short="Exercise" icon={KeyRound} figure={aud(total)} open
+      actions={<button type="button" className="pn-more" onClick={onExplain}>How it’s calculated</button>}>
       <div className="mh-card-body">
         <div className="eq-ring">
           <svg viewBox="0 0 160 160" aria-hidden>
@@ -110,14 +99,13 @@ function ExerciseCard({ company }: { company: Company }) {
             <span className="mh-amount">{aud(e.tax)}</span></li>
         </ul>
         <div className="eq-ring-total">
-          <p>Total from exercising <span className="mh-amount">{plural(e.units, "vested unit")}</span></p>
-          <p className="eq-ring-total-value mh-amount">{audCents(total)}</p>
+          <p>For <span className="mh-amount">{plural(e.units, "vested unit")}</span></p>
         </div>
         {hasOptions && n(e.incomeUsed) <= 0 && e.tax > 0 && (
           <p className="eq-hint">Add your annual income in your profile for a closer tax estimate.</p>
         )}
       </div>
-    </section>
+    </PanelSection>
   );
 }
 

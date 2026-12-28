@@ -13,7 +13,7 @@ type Tile = { key: string; name: string; sub: string; value: string; changePerce
  * US-listed ETF proxies and each names its proxy; AUD/USD is the reference
  * rate in US cents.
  */
-export function MarketsGlance({ order }: { order?: number }) {
+export function MarketsGlance() {
   const q = useQuery({ queryKey: briefKeys.market, queryFn: getMarketBrief, staleTime: 10 * 60 * 1000 });
   const status = useQuery({ queryKey: mwKeys.status, queryFn: getStatus, staleTime: 60 * 1000, refetchInterval: 5 * 60 * 1000 });
   const b = q.data;
@@ -26,7 +26,7 @@ export function MarketsGlance({ order }: { order?: number }) {
   ] : [];
 
   return (
-    <HomeCard label="Markets at a glance" labelId="mw-glance-label" order={order} className="mw-glance-card"
+    <HomeCard label="Markets at a glance" labelId="mw-glance-label" className="mw-glance-card"
       actions={<AskSparkButton label="Ask HelloMaal about the markets today" question="How did share markets and the Australian dollar move today, and what was behind it?" />}>
       <div className="mw-glance-top">
         <span>Today</span>
@@ -47,7 +47,7 @@ export function MarketsGlance({ order }: { order?: number }) {
               </div>
             ))}
           </div>
-          <p className="iv-note">Share markets are tracked through US-listed ETFs priced in US dollars, as ASX index data isn’t available to HelloMaal yet. Charts show recent daily closes.</p>
+          <p className="iv-note">Tracked through US-listed ETFs, in US dollars.</p>
         </>
       )}
     </HomeCard>

@@ -41,7 +41,6 @@
 html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: none; }
 
 /* ---------- Latest transactions ---------- */
-.so-list-body { padding: 8px clamp(16px, 3cqi, 20px) 8px; }
 .so-txn { border-top: 1px solid var(--mh-line); }
 .so-txn:first-child { border-top: 0; }
 .so-txn .td-txn-open { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -85,8 +84,8 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-donut-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .so-donut-amt { font: 500 19px/24px var(--mh-sans); font-variant-numeric: tabular-nums; }
 .so-donut-sub { font-size: 13px; color: var(--mh-muted); }
-.so-cat-list { list-style: none; margin: 0; padding: 0 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); }
-.so-cat-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--mh-line); }
+.so-cat-list { list-style: none; margin: 0; padding: 0; }
+.so-cat-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--mh-line); }
 .so-cat-row:first-child { border-top: 0; }
 .so-cat-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--mh-radius-tile); flex-shrink: 0; background: var(--mh-chip); color: var(--mh-accent); }
 .so-cat-icon svg { width: 16px; height: 16px; }
@@ -109,16 +108,14 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-gauge-fill[data-over="true"] { stroke: var(--mh-bad); }
 .so-gauge-text { position: absolute; inset: 30% 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .so-gauge-pct { font-size: 13px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
-.so-gauge-amt { font: 500 30px/36px var(--mh-serif); font-variant-numeric: tabular-nums; }
+.so-gauge-amt { font: 500 30px/36px var(--mh-serif); letter-spacing: -.035em; }
 .so-gauge-sub { font-size: 13px; color: var(--mh-muted); }
 .so-budget-empty { text-align: center; display: grid; justify-items: center; gap: 6px; }
 .so-budget-empty .so-gauge { width: 200px; margin-top: 10px; }
-.so-budget-empty-title { font: 600 16px/22px var(--mh-sans); margin: 0; }
 .so-create { margin-top: 4px; }
 
 /* ---------- Income ---------- */
 .so-kicker { margin: 0 0 2px; font-size: 13px; color: var(--mh-muted); }
-.so-income-total { margin: 0; font: 500 17px/22px var(--mh-sans); font-variant-numeric: tabular-nums; }
 .so-income-row { display: flex; align-items: center; gap: 12px; padding-top: 10px; }
 .so-income-amt { font: 500 15px/22px var(--mh-sans); color: var(--mh-good); font-variant-numeric: tabular-nums; white-space: nowrap; }
 

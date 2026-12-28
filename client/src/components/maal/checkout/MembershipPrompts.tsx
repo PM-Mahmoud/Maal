@@ -42,9 +42,9 @@ export function TrialBanner() {
     <div className="mg mg-banner" role="region" aria-label="Free trial">
       <Clock className="mg-banner-icon" aria-hidden="true" />
       <p className="mg-banner-text">
-        <strong>{dayCount(usage.trial.daysLeft)} left in your free trial.</strong>{" "}
+        <strong>{dayCount(usage.trial.daysLeft)} left in your trial.</strong>{" "}
         <span>
-          {`Keep everything for ${aud(offer.month)} a month, or ${aud(offer.year)} a year (${offer.yearlyFreeMonths} months free).`}
+          {`Join for ${aud(offer.month)} a month, or ${aud(offer.year)} a year.`}
         </span>
       </p>
       <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>

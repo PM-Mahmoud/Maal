@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Briefcase, Building2, ChartNoAxesColumn } from "lucide-react";
 import { AreaChart } from "@/components/maal/AreaChart";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, signedCents } from "@/components/maal/home/format";
@@ -62,8 +63,63 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
         {h.isError ? (
           <p className="mw-err" style={{ marginTop: 18 }}>This holding couldn’t be loaded. Try again a little later.</p>
         ) : (
-          <div className="iv-grid iv-grid--side iv-top">
-            <div className="iv-col">
+          <PanelLayout className="iv-top" label={`Your position and about ${ticker}`} panel={(
+            <>
+              <HomeCard label="Your position" labelId="mw-pos-label" icon={Briefcase}
+                fold={{ id: "holding.position", short: "Yours", figure: d?.position ? aud(d.position.value) : undefined, open: true }}>
+                {h.isLoading ? <Skel h={60} /> : d?.position ? (
+                  <>
+                    {d.position.gain != null && (
+                      <p className="mw-hd-delta" data-tone={tone(d.position.gain)}><span className="mh-amount">{signedCents(d.position.gain)}</span> ({pct(d.position.gainPercent)}) <span className="mh-muted">since you bought</span></p>
+                    )}
+                    <dl className="mw-facts">
+                      <div><dt>Units</dt><dd className="mh-amount">{d.position.units.toLocaleString("en-AU", { maximumFractionDigits: 8 })}</dd></div>
+                      <div><dt>Cost base</dt><dd className="mh-amount">{d.position.costBasis != null ? aud(d.position.costBasis) : "Not recorded"}</dd></div>
+                    </dl>
+                    <p className="mw-note">AUD, as last recorded{d.position.accounts > 1 ? `, across ${d.position.accounts} accounts` : ""}.</p>
+                  </>
+                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>You don’t hold {ticker} in the investments you’ve added to HelloMaal.</p>}
+              </HomeCard>
+              <HomeCard label="Key stats" labelId="mw-stats-label" icon={ChartNoAxesColumn}
+                fold={{ id: "holding.stats", short: "Stats", open: true }}>
+                {h.isLoading ? <Skel h={120} /> : (
+                  <dl className="mw-facts">
+                    <div><dt>Previous close</dt><dd>{price(d?.quote?.prevClose, currency)}</dd></div>
+                    <div><dt>Day range</dt><dd>{d?.quote?.low != null && d.quote.high != null ? `${price(d.quote.low, currency)} – ${price(d.quote.high, currency)}` : "—"}</dd></div>
+                    {!coin && <>
+                    <div><dt>52-week low</dt><dd>{price(d?.metrics?.low52, currency)}</dd></div>
+                    <div><dt>52-week high</dt><dd>{price(d?.metrics?.high52, currency)}</dd></div>
+                    <div><dt>Market cap</dt><dd>{marketCap(d?.profile?.marketCap, currency)}</dd></div>
+                    <div><dt>P/E ratio</dt><dd>{num(d?.metrics?.peTTM, 1)}</dd></div>
+                    <div><dt>Dividend yield</dt><dd>{d?.metrics?.dividendYield != null ? `${num(d.metrics.dividendYield)}%` : "—"}</dd></div>
+                    <div><dt>Beta</dt><dd>{num(d?.metrics?.beta)}</dd></div>
+                    </>}
+                  </dl>
+                )}
+              </HomeCard>
+              {!coin && <HomeCard label="About" labelId="mw-about-label" icon={Building2}
+                fold={{ id: "holding.about", short: "About" }}>
+                {h.isLoading ? <Skel h={100} /> : d?.profile ? (
+                  <dl className="mw-facts">
+                    {[
+                      ["Industry", d.profile.industry],
+                      ["Country", d.profile.country ? COUNTRY[d.profile.country] || d.profile.country : null],
+                      ["Exchange", d.profile.exchange],
+                      ["Listed", d.profile.ipo ? day(d.profile.ipo).toLocaleDateString("en-AU") : null],
+                      ["Trading currency", d.profile.currency],
+                    ].filter(([, v]) => v).map(([k, v]) => (
+                      <div key={k as string}><dt>{k}</dt><dd>{v}</dd></div>
+                    ))}
+                    {d.profile.weburl && (
+                      <div>
+                        <dt>Website</dt><dd><a href={d.profile.weburl} target="_blank" rel="noopener noreferrer" className="mw-recap-link">{d.profile.weburl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></dd>
+                      </div>
+                    )}
+                  </dl>
+                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>Company details aren’t available for {sym}.</p>}
+              </HomeCard>}
+            </>
+          )}>
               <HomeCard label="Price" labelId="mw-price-label"
                 actions={<AskSparkButton label={`Ask HelloMaal about ${ticker}`} question={`${coin ? `Explain what ${d?.profile?.name || ticker} (${ticker}), the cryptocurrency, is and what usually moves its price.` : `Explain what ${d?.profile?.name || sym} (${sym}) does and what usually moves its share price.`} General information only, from an Australian investor's point of view.`} />}>
                 {h.isLoading ? <Skel h={40} w="40%" /> : d?.quote ? (
@@ -93,23 +149,6 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                 </div>}
               </HomeCard>
 
-              <HomeCard label="Key stats" labelId="mw-stats-label">
-                {h.isLoading ? <Skel h={120} /> : (
-                  <dl className="mw-stats">
-                    <div><dt>Previous close</dt><dd>{price(d?.quote?.prevClose, currency)}</dd></div>
-                    <div><dt>Day range</dt><dd>{d?.quote?.low != null && d.quote.high != null ? `${price(d.quote.low, currency)} – ${price(d.quote.high, currency)}` : "—"}</dd></div>
-                    {!coin && <>
-                    <div><dt>52-week low</dt><dd>{price(d?.metrics?.low52, currency)}</dd></div>
-                    <div><dt>52-week high</dt><dd>{price(d?.metrics?.high52, currency)}</dd></div>
-                    <div><dt>Market cap</dt><dd>{marketCap(d?.profile?.marketCap, currency)}</dd></div>
-                    <div><dt>P/E ratio</dt><dd>{num(d?.metrics?.peTTM, 1)}</dd></div>
-                    <div><dt>Dividend yield</dt><dd>{d?.metrics?.dividendYield != null ? `${num(d.metrics.dividendYield)}%` : "—"}</dd></div>
-                    <div><dt>Beta</dt><dd>{num(d?.metrics?.beta)}</dd></div>
-                    </>}
-                  </dl>
-                )}
-              </HomeCard>
-
               {!coin && <HomeCard label="News" labelId="mw-news-label">
                 {h.isLoading ? <Skel h={80} /> : d?.news.length ? (
                   <ul className="mw-news">
@@ -122,47 +161,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                   </ul>
                 ) : <p className="mh-empty">No company news in the past week.</p>}
               </HomeCard>}
-            </div>
-
-            <aside className="iv-col" aria-label={`Your position and about ${ticker}`}>
-              <HomeCard label="Your position" labelId="mw-pos-label">
-                {h.isLoading ? <Skel h={60} /> : d?.position ? (
-                  <>
-                    <p className="mw-position-big mh-amount">{aud(d.position.value)}</p>
-                    {d.position.gain != null && (
-                      <p className="mw-hd-delta" data-tone={tone(d.position.gain)}><span className="mh-amount">{signedCents(d.position.gain)}</span> ({pct(d.position.gainPercent)}) <span className="mh-muted">since you bought</span></p>
-                    )}
-                    <dl className="mw-stats" style={{ gridTemplateColumns: "minmax(0,1fr)", marginTop: 12 }}>
-                      <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Units</dt><dd className="mh-amount">{d.position.units.toLocaleString("en-AU", { maximumFractionDigits: 8 })}</dd></div>
-                      <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>Cost base</dt><dd className="mh-amount">{d.position.costBasis != null ? aud(d.position.costBasis) : "Not recorded"}</dd></div>
-                    </dl>
-                    <p className="mw-note">From your investments in HelloMaal{d.position.accounts > 1 ? `, across ${d.position.accounts} accounts` : ""}. Values in AUD as last recorded.</p>
-                  </>
-                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>You don’t hold {ticker} in the investments you’ve added to HelloMaal.</p>}
-              </HomeCard>
-
-              {!coin && <HomeCard label="About" labelId="mw-about-label">
-                {h.isLoading ? <Skel h={100} /> : d?.profile ? (
-                  <dl className="mw-stats" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>
-                    {[
-                      ["Industry", d.profile.industry],
-                      ["Country", d.profile.country ? COUNTRY[d.profile.country] || d.profile.country : null],
-                      ["Exchange", d.profile.exchange],
-                      ["Listed", d.profile.ipo ? day(d.profile.ipo).toLocaleDateString("en-AU") : null],
-                      ["Trading currency", d.profile.currency],
-                    ].filter(([, v]) => v).map(([k, v], i) => (
-                      <div key={k as string} style={{ borderTop: i ? "1px solid var(--mh-line)" : 0, paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}><dt>{k}</dt><dd>{v}</dd></div>
-                    ))}
-                    {d.profile.weburl && (
-                      <div style={{ borderTop: "1px solid var(--mh-line)", paddingLeft: 0, paddingRight: 0, borderLeft: 0 }}>
-                        <dt>Website</dt><dd><a href={d.profile.weburl} target="_blank" rel="noopener noreferrer" className="mw-recap-link">{d.profile.weburl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></dd>
-                      </div>
-                    )}
-                  </dl>
-                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>Company details aren’t available for {sym}.</p>}
-              </HomeCard>}
-            </aside>
-          </div>
+          </PanelLayout>
         )}
       </div>
     </div>

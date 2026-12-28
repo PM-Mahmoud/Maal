@@ -13,3 +13,14 @@
 .mh-more-details[open] > summary { order: 2; }
 .mh-more-details[open] { display: flex; flex-direction: column; gap: 4px; }
 .mh-more-body > p { margin: 0 0 6px; }
+
+/* Explain: a short label with an info mark; the words open under it. */
+.mh-explain { font-size: 13px; line-height: 19px; color: var(--mh-muted); }
+.mh-explain > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; font-weight: 500; color: var(--mh-muted); border-radius: 8px; }
+.mh-explain > summary:hover { color: var(--mh-ink); }
+.mh-explain > summary::-webkit-details-marker { display: none; }
+.mh-explain > summary:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
+.mh-explain > summary svg { width: 15px; height: 15px; }
+.mh-explain > div { max-width: 68ch; padding-bottom: 4px; }
+.mh-explain p { margin: 0 0 6px; }
+@media print { .mh-explain > div { display: block; } }

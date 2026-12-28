@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarClock, Copy, Unplug } from "lucide-react";
+import { CalendarClock, Copy, Unplug, Landmark } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, updatedLabel } from "@/components/maal/home/format";
@@ -114,7 +114,8 @@ export function BankConnectionsCard({ feeds }: { feeds: BankFeeds | null }) {
     }
   };
   return (
-    <HomeCard label="Connected banks" labelId="ac-banks-label">
+    <HomeCard label="Connected banks" labelId="ac-banks-label" icon={Landmark}
+      fold={{ id: "accounts.banks", short: "Banks", figure: connection.banks.length || undefined, privateFigure: false, open: true }}>
       <ul className="ac-banks">
         {connection.banks.map((b) => (
           <li key={b.name}>

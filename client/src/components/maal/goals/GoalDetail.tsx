@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
-  ArrowLeftRight, ArrowUpRight, ChartLine, ChevronLeft, ChevronRight, CircleCheck, Flag, Pencil, Sparkles, Tag, X,
+  ArrowLeftRight, ArrowUpRight, ChartLine, ChevronLeft, ChevronRight, CircleCheck, Flag, ListChecks, Pencil, Sparkles, Tag, X,
 } from "lucide-react";
 import { aud, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
@@ -251,8 +252,29 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
         </div>
       </header>
       {goal.archived && <p className="gl-banner">This goal is archived. Restore it from the ⋯ menu to track it again.</p>}
-      <div className="gl-full-grid">
-        <div className="gl-full-main">
+      <PanelLayout label="Goal details" panel={(
+        <>
+          <PanelSection id="goal.details" title="Details" short="Details" icon={ListChecks} open>
+            <Rows goal={goal} data={data} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} />
+          </PanelSection>
+          {goal.show_in_forecast && goal.target_date && (
+            <PanelSection id="goal.linked" title="Forecast" short="Forecast" icon={ChartLine} open>
+              <ForecastLink goal={goal} />
+            </PanelSection>
+          )}
+        <PanelSection id="goal.milestones" title="Milestones" short="Steps" icon={Flag} figure={`${milestones.filter((m) => m.reached).length}/${milestones.length}`} privateFigure={false} open>
+          <ul className="gl-milestones">
+            {milestones.map((m) => (
+              <li key={m.pct} data-reached={m.reached ? "" : undefined}>
+                {m.reached ? <CircleCheck aria-hidden /> : <Flag aria-hidden />}
+                <span><strong>{m.pct}% · <span className="mh-amount">{aud(m.amount)}</span></strong>
+                  <small>{m.reached ? "Reached" : m.est ? `Est. ${monthYear(m.est)}` : "No estimate yet"}</small></span>
+              </li>
+            ))}
+          </ul>
+        </PanelSection>
+        </>
+      )}>
         <section className="mh-card gl-pad" aria-label="Progress">
           <Headline goal={goal} today={data.today} />
           <div className="gl-section-head gl-mt">
@@ -264,36 +286,11 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
         </section>
         {h.supported && (
           <section className="mh-card gl-pad" aria-labelledby="gl-act-h">
-            <div className="gl-section-head"><h3 id="gl-act-h" className="gl-h3">Recent activity</h3><Link to="/app/transactions" className="hp-link">See all in Transactions<ChevronRight aria-hidden /></Link></div>
+            <div className="gl-section-head"><h2 id="gl-act-h" className="mh-title">Recent activity</h2><Link to="/app/transactions" className="hp-link">See all<ChevronRight aria-hidden /></Link></div>
             <ActivityList items={h.activity} limit={5} />
           </section>
         )}
-        </div>
-        <div className="gl-full-side">
-          <section className="mh-card gl-pad" aria-labelledby="gl-details-h">
-            <h3 id="gl-details-h" className="gl-h3">Details</h3>
-            <Rows goal={goal} data={data} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} />
-          </section>
-          {goal.show_in_forecast && goal.target_date && (
-            <section className="mh-card gl-pad" aria-labelledby="gl-linked-h">
-              <h3 id="gl-linked-h" className="gl-h3">Linked</h3>
-              <ForecastLink goal={goal} />
-            </section>
-          )}
-        <section className="mh-card gl-pad" aria-labelledby="gl-ms-h">
-          <h3 id="gl-ms-h" className="gl-h3">Milestones</h3>
-          <ul className="gl-milestones">
-            {milestones.map((m) => (
-              <li key={m.pct} data-reached={m.reached ? "" : undefined}>
-                {m.reached ? <CircleCheck aria-hidden /> : <Flag aria-hidden />}
-                <span><strong>{m.pct}% · <span className="mh-amount">{aud(m.amount)}</span></strong>
-                  <small>{m.reached ? "Reached" : m.est ? `Est. ${monthYear(m.est)}` : "No estimate yet"}</small></span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        </div>
-      </div>
+      </PanelLayout>
     </div>
   );
 }

@@ -21,7 +21,7 @@ const short = (isoDate: string) => day(isoDate).toLocaleDateString("en-AU", { da
  * Each day shows up to two logos (your holdings and watchlist first, ringed)
  * and "N more", which opens the day's full list.
  */
-export function EarningsCard({ order }: { order?: number }) {
+export function EarningsCard() {
   const [start, setStart] = useState<string>("");
   const [openDay, setOpenDay] = useState<string | null>(null);
   const q = useQuery({ queryKey: mwKeys.earnings(start || "current"), queryFn: () => getEarnings(start || undefined), staleTime: 30 * 60 * 1000, placeholderData: keepPreviousData });
@@ -30,7 +30,7 @@ export function EarningsCard({ order }: { order?: number }) {
   const thisFortnight = !start;
 
   return (
-    <HomeCard label="Upcoming reporting dates" labelId="mw-earn-label" order={order} className="mw-earn"
+    <HomeCard label="Upcoming reporting dates" labelId="mw-earn-label" className="mw-earn"
       actions={data && <>
         <button type="button" className="hp-iconbtn" onClick={() => setStart(shift(data.start, -14))} aria-label="Previous fortnight" disabled={thisFortnight}><ChevronLeft aria-hidden /></button>
         <button type="button" className="hp-iconbtn" onClick={() => setStart(shift(data.start, 14))} aria-label="Next fortnight"><ChevronRight aria-hidden /></button>

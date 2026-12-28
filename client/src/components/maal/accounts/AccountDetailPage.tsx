@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import {
   Archive, ArchiveRestore, ChartLine, ChevronLeft, EyeOff, HandCoins, House, Landmark, MoreVertical, Package, Pencil, Sparkles,
-  Sprout, Trash2, TrendingDown, TrendingUp, Wallet,
-} from "lucide-react";
+  Sprout, Trash2, TrendingDown, TrendingUp, Wallet, FileText, SlidersHorizontal } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { ConfirmDialog } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
@@ -254,7 +254,7 @@ export function AccountDetailPage({ param }: { param: string }) {
       ? [["Value", aud(Number(row.value))], ["Home loan", aud(Number(row.mortgage_balance))]] as [string, string][] : []),
     ...(debt && Number(row.interest_rate) > 0 ? [["Interest rate", `${Number(row.interest_rate)}% a year`] as [string, string]] : []),
     [manual ? "Added" : "Connected", longDate(row.created_at)],
-    ["Connection", manual ? "Added manually. You keep the balance up to date." : "Read-only, from your bank"],
+    ["Connection", manual ? "Added by you" : "Read-only, from your bank"],
     ["Last updated", stamp(row.updated_at || row.created_at)],
   ];
 
@@ -262,8 +262,54 @@ export function AccountDetailPage({ param }: { param: string }) {
     <div className="mh hp ac">
       <div className="mh-page">
         <BackLink />
-        <div className="ac-detail">
-          <div className="ac-col">
+        <PanelLayout label="Account details and settings" panel={(
+          <>
+            <PanelSection id="account.details" title="Account details" short="Details" icon={FileText} open>
+              <dl className="ac-dl">
+                {details.filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k}><dt>{k}</dt><dd className={/Value|Home loan/.test(k) ? "mh-amount" : undefined}>{v}</dd></div>
+                ))}
+              </dl>
+            </PanelSection>
+
+            <PanelSection id="account.settings" title="Settings" short="Settings" icon={SlidersHorizontal} open>
+              <div className="ac-settings">
+                <NameField key={account.name} initial={account.name} onSave={saveName} />
+                <div className="ac-switch-row">
+                  <span><span className="ac-switch-title" id="ac-nw">Show in net worth</span></span>
+                  <Switch checked={included} disabled={!!closure} onChange={(v) => void toggleNetWorth(v)} label="Show in net worth" />
+                </div>
+                {txnKey && (
+                  <div className="ac-switch-row">
+                    <span><span className="ac-switch-title">Include in spending</span><span className="ac-switch-sub">Spending, your score and cash runway</span></span>
+                    <Switch checked={inSpending ?? true} disabled={excluded === null} onChange={(v) => void toggleSpending(v)} label="Include in spending" />
+                  </div>
+                )}
+                {closure ? (
+                  <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" disabled={busy} onClick={() => void reopen()}>
+                    <ArchiveRestore aria-hidden /> {busy ? "Reopening…" : "Reopen account"}
+                  </button>
+                ) : closable && (
+                  <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => setConfirmClose(true)}>
+                    <Archive aria-hidden /> Mark as closed
+                  </button>
+                )}
+                {manual ? (
+                  <>
+                    <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => setEditOpen(true)}>
+                      <Pencil aria-hidden /> Edit details and balance
+                    </button>
+                    <button type="button" className="ac-btn ac-btn--danger ac-btn--block" onClick={() => setConfirmDelete(true)}>
+                      <Trash2 aria-hidden /> Delete account
+                    </button>
+                  </>
+                ) : (
+                  <p className="ac-muted">Your bank sets this balance.</p>
+                )}
+              </div>
+            </PanelSection>
+          </>
+        )}>
             <section className="mh-card ac-card" aria-labelledby="ac-acc-name">
               <div className="ac-card-body">
                 <div className="ac-balance-head">
@@ -363,57 +409,7 @@ export function AccountDetailPage({ param }: { param: string }) {
               </section>
             )}
             {isHecs && <HecsCard balance={Math.abs(account.balance)} />}
-          </div>
-
-          <div className="ac-col">
-            <section className="mh-card ac-card" aria-labelledby="ac-details">
-              <div className="ac-card-head"><h2 id="ac-details" className="ac-eyebrow">Account details</h2></div>
-              <dl className="ac-card-body ac-dl">
-                {details.filter(([, v]) => v).map(([k, v]) => (
-                  <div key={k}><dt>{k}</dt><dd className={/Value|Home loan/.test(k) ? "mh-amount" : undefined}>{v}</dd></div>
-                ))}
-              </dl>
-            </section>
-
-            <section className="mh-card ac-card" aria-labelledby="ac-settings">
-              <div className="ac-card-head"><h2 id="ac-settings" className="ac-eyebrow">Settings</h2></div>
-              <div className="ac-card-body ac-settings">
-                <NameField key={account.name} initial={account.name} onSave={saveName} />
-                <div className="ac-switch-row">
-                  <span><span className="ac-switch-title" id="ac-nw">Show in net worth</span><span className="ac-switch-sub">Include this balance in your net worth</span></span>
-                  <Switch checked={included} disabled={!!closure} onChange={(v) => void toggleNetWorth(v)} label="Show in net worth" />
-                </div>
-                {txnKey && (
-                  <div className="ac-switch-row">
-                    <span><span className="ac-switch-title">Include in spending</span><span className="ac-switch-sub">Count this account’s transactions in Spending, your score and cash runway</span></span>
-                    <Switch checked={inSpending ?? true} disabled={excluded === null} onChange={(v) => void toggleSpending(v)} label="Include in spending" />
-                  </div>
-                )}
-                {closure ? (
-                  <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" disabled={busy} onClick={() => void reopen()}>
-                    <ArchiveRestore aria-hidden /> {busy ? "Reopening…" : "Reopen account"}
-                  </button>
-                ) : closable && (
-                  <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => setConfirmClose(true)}>
-                    <Archive aria-hidden /> Mark as closed
-                  </button>
-                )}
-                {manual ? (
-                  <>
-                    <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => setEditOpen(true)}>
-                      <Pencil aria-hidden /> Edit details and balance
-                    </button>
-                    <button type="button" className="ac-btn ac-btn--danger ac-btn--block" onClick={() => setConfirmDelete(true)}>
-                      <Trash2 aria-hidden /> Delete account
-                    </button>
-                  </>
-                ) : (
-                  <p className="ac-muted">Your bank sets this balance, so it can’t be edited here. You can still rename the account or hide it.</p>
-                )}
-              </div>
-            </section>
-          </div>
-        </div>
+        </PanelLayout>
       </div>
 
       {manual && (

@@ -6,10 +6,10 @@
 
 /* ---------- Budget card ---------- */
 .bg-body { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
-@container (min-width: 760px) {
-  .bg-body { grid-template-columns: minmax(280px, 310px) minmax(0, 1fr); align-items: start; }
+@container (min-width: 660px) {
+  .bg-body { grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 44px; align-items: start; }
 }
-.bg-gauge-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.bg-gauge-card { display: flex; flex-direction: column; gap: 12px; }
 .bg-monthnav { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .bg-monthnav .sp-iconbtn { border-color: transparent; background: transparent; }
 .bg-monthnav .sp-iconbtn:hover:not(:disabled) { background: var(--mh-chip); }
@@ -22,12 +22,12 @@
 .bg .bd-gauge-pct { font-size: 13px; }
 /* "Spent and upcoming" takes two lines so it stays clear of the arc. */
 .bg .bd-gauge-pct[data-wrap] { max-width: 80px; margin-top: -16px; line-height: 16px; }
-.bg .bd-gauge-amt { font: 400 32px/1.15 var(--mh-serif); color: var(--mh-ink); letter-spacing: -.01em; }
+.bg .bd-gauge-amt { font: 500 32px/1.15 var(--mh-serif); color: var(--mh-ink); letter-spacing: -.035em; }
 .bg .bd-gauge-sub { font-size: 13px; }
 .bg-edit { align-self: center; margin-top: -8px; background: var(--mh-chip); }
 .bg-edit:hover { background: var(--mh-hover); }
 
-.bg-facts { margin: 0; padding: 4px 12px; }
+.bg-facts { margin: 0; }
 .bg-fact { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
 .bg-fact dt { font-size: 14px; color: var(--mh-ink); }
 .bg-fact dd { margin: 0; display: inline-flex; align-items: baseline; gap: 8px; font: 500 15px/22px var(--mh-sans); font-variant-numeric: tabular-nums; color: var(--mh-ink); }
@@ -74,7 +74,7 @@
 .bg-row-sub[data-tone="bad"] { color: var(--mh-bad); }
 .bg-over { color: var(--mh-bad); }
 .bg-overset { margin: 12px 0 0; }
-.bg-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 12px; font-size: 15px; }
+.bg-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; margin-top: 12px; font-size: 15px; }
 .bg-rest-name { flex: 1; font-weight: 500; color: var(--mh-ink); }
 .bg-rest .bg-row-sub { flex-basis: 100%; margin-top: -8px; text-align: right; }
 .bg-rest-amt { color: var(--mh-muted); font-variant-numeric: tabular-nums; }
@@ -124,7 +124,7 @@
 .bgs-sum { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 16px; text-align: center; }
 .bgs-sum-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px; border-radius: var(--mh-radius-sm); }
 .bgs-sum-cell > span { font-size: 13px; color: var(--mh-muted); }
-.bgs-sum-cell strong { font: 400 clamp(26px, 2vw + 18px, 32px)/1.2 var(--mh-serif); color: var(--mh-muted); letter-spacing: -.01em; }
+.bgs-sum-cell strong { font: 500 clamp(26px, 2vw + 18px, 32px)/1.2 var(--mh-serif); color: var(--mh-muted); letter-spacing: -.035em; }
 .bgs-sum-cell small { font-size: 12px; color: var(--mh-muted); }
 .bgs-sum-cell[data-on] { background: var(--mh-badge); }
 .bgs-sum-cell[data-on] > span, .bgs-sum-cell[data-on] small { color: var(--mh-badge-ink); }

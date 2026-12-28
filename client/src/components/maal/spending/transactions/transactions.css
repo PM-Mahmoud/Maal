@@ -199,7 +199,7 @@ th.tx-col-amt .tx-sort { margin-left: auto; }
 .tx-pad-x { padding: 12px 20px 0; margin: 0; }
 .tx-stack { display: flex; flex-direction: column; gap: 12px; }
 .tx-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 20px 52px; text-align: center; }
-.tx-empty-title { margin: 0; font-family: var(--mh-serif); font-size: 24px; color: var(--mh-ink); }
+.tx-empty-title { margin: 0; font-family: var(--mh-serif); letter-spacing: -.035em; font-size: 24px; color: var(--mh-ink); }
 .tx-empty .tx-muted { max-width: 460px; margin: 0; }
 .tx-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px 0 4px; }
 .tx-empty-actions > * { width: auto; padding: 0 18px; }
@@ -252,7 +252,7 @@ th.tx-col-amt .tx-sort { margin-left: auto; }
 
 .tx-drawer-head { display: flex; align-items: center; gap: 10px; min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--mh-line); flex: none; }
 .tx-dialog-head { min-height: 64px; }
-.tx-eyebrow { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--mh-ink); }
+.tx-eyebrow { margin: 0; font-size: 12px; font-weight: 500; color: var(--mh-ink); }
 .tx-drawer-close { margin-left: auto; }
 .tx-iconbtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--mh-radius-control); background: transparent; color: var(--mh-muted); cursor: pointer; flex: none; }
 .tx-iconbtn:hover { background: var(--mh-hover); color: var(--mh-ink); }
@@ -455,3 +455,27 @@ html.dark .tx-field input, html.dark .tx-field textarea, html.dark .tx-select se
 @media (max-width: 899.98px) { .tx-name-icon { display: none; } }
 .tx-import-desc { display: inline-flex; align-items: center; gap: 8px; }
 .tx-import-desc .mh-alogo { flex: none; }
+/* Tablets with the sidebar open: Add becomes an icon so the tools stay on one line. */
+@media (min-width: 768px) and (max-width: 999.98px) {
+  .tx-tools .tx-add-btn { width: 40px; padding: 0; justify-content: center; }
+  .tx-tools .tx-add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* The page has no card round it, so its tools, summary and rows start on the page edge. */
+.sp.tx .tx-head { padding-left: 0; padding-right: 0; }
+.sp.tx .tx-summary { margin-left: 0; margin-right: 0; }
+@media (max-width: 899.98px) {
+  /* Stacked rows: category sits under the amount, so each row is two lines, not three. */
+  .sp.tx .tx-table[data-selectable="false"] tr.tx-tr { padding: 10px 0; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amt" "name cat"; row-gap: 2px; }
+  .sp.tx .tx-table[data-selectable="true"] tr.tx-tr { padding: 10px 0; grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "sel name amt" "sel name cat"; row-gap: 2px; }
+  .sp.tx .tx-table td.tx-col-name { padding: 0; }
+  .sp.tx .tx-table td.tx-col-amt { height: auto; padding: 0; }
+  .sp.tx .tx-table td.tx-col-cat { height: auto; padding: 0; justify-content: flex-end; flex-wrap: nowrap; }
+  .sp.tx .tx-selectall-m { padding-left: 0; padding-right: 0; }
+}
+/* Phone: All | Subscriptions and the tools share one line, search sits under them. */
+@media (max-width: 767.98px) {
+  .sp.tx .tx-head { padding-left: 0; padding-right: 0; gap: 10px 4px; }
+  .sp.tx .tx-tools { display: contents; }
+  .sp.tx .tx-scope { margin-right: auto; }
+  .sp.tx .tx-tools > .tx-search { order: 9; }
+}

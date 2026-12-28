@@ -18,7 +18,6 @@
 .fd-text small { display: block; margin-top: 2px; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 .fd-state { display: inline-flex; flex: none; align-items: center; color: var(--mh-muted); font-size: 13px; line-height: 18px; white-space: nowrap; }
 .fd-state svg { width: 18px; height: 18px; color: var(--mh-good); stroke-width: 1.75; }
-.fd-side { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 
 /* Fields */
 .fd-form { display: flex; flex-direction: column; gap: 12px; }
@@ -40,7 +39,7 @@ html[data-privacy="on"] .fd-money:focus { filter: none; }
 .fd-actions > div { display: flex; justify-content: center; gap: 24px; }
 .fd-actions .hp-link { min-height: 44px; }
 .fd-score { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
-.fd-score b { font: 500 48px/52px var(--mh-serif); letter-spacing: -.01em; color: var(--mh-ink); font-variant-numeric: lining-nums tabular-nums; }
+.fd-score b { font: 500 48px/52px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .fd-needs { margin: 0 0 8px; padding: 0; list-style: none; font-size: 15px; line-height: 22px; color: var(--mh-ink); }
 .fd-needs li { padding: 6px 0; }
 .fd-needs li::first-letter { text-transform: uppercase; }

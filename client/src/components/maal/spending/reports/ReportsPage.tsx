@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { toast } from "sonner";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, Filter, GitFork, PieChart, Printer, SquareSplitVertical } from "lucide-react";
@@ -323,7 +324,18 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
 
   return (
     <SpendingPage title="Spending reports" className="so rp">
-        {locked ? <LockedState tab="reports" /> : (<>
+        {locked ? <LockedState tab="reports" /> : (<PanelLayout label="Saved reports" panel={(
+            <SavedReportsCard views={saved.views} loading={saved.loading} error={saved.error} activeId={activeId} dirty={dirty}
+              onOpen={openView} onRetry={() => void saved.reload()}
+              onSave={() => {
+                const same = saved.views.find((v) => sameConfig(v.config, config));
+                if (same) { setActiveId(same.id); toast(`Already saved as “${same.name}”`); return; }
+                setNameError(null); setNameDialog({ mode: "save" });
+              }}
+              onRename={(v) => { setNameError(null); setNameDialog({ mode: "rename", view: v }); }}
+              onUpdate={(v) => void updateActive(v)}
+              onDelete={(v) => setToDelete(v)} />
+        )}>
         <div className="sp-head rp-head">
           <p className="sp-month">{presetLabel(range.preset)} · <span className="sp-muted">{rText}</span></p>
           <div className="rp-head-tools rp-no-print">
@@ -336,8 +348,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
             <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={() => window.print()} aria-label="Print report" title="Print report"><Printer aria-hidden /></button>
           </div>
         </div>
-        <div className="sp-grid rp-grid">
-          <div className="sp-col">
+        <div className="rp-main">
             <HomeCard label={tabLabel} labelId="rp-label" className="rp-card" bodyClassName="mh-card-body rp-card-body"
               actions={<AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />}>
               <div className="rp-panel" id="rp-panel">
@@ -440,20 +451,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
               <SummaryCard key={t} tab={t} {...sumCommon} labels={shortLabelsFor(t)} />
             ))}
           </div>
-          <aside className="sp-col" aria-label="Saved reports">
-            <SavedReportsCard views={saved.views} loading={saved.loading} error={saved.error} activeId={activeId} dirty={dirty}
-              onOpen={openView} onRetry={() => void saved.reload()}
-              onSave={() => {
-                const same = saved.views.find((v) => sameConfig(v.config, config));
-                if (same) { setActiveId(same.id); toast(`Already saved as “${same.name}”`); return; }
-                setNameError(null); setNameDialog({ mode: "save" });
-              }}
-              onRename={(v) => { setNameError(null); setNameDialog({ mode: "rename", view: v }); }}
-              onUpdate={(v) => void updateActive(v)}
-              onDelete={(v) => setToDelete(v)} />
-          </aside>
-        </div>
-        </>)}
+        </PanelLayout>)}
 
       <FiltersDialog open={filtersOpen} initial={draft} today={today} onClose={() => setFiltersOpen(false)}
         onApply={(d) => { update({ range: d.range, interval: d.interval, filters: d.filters }); setFiltersOpen(false); }} />

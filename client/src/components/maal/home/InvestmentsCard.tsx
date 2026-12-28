@@ -25,13 +25,12 @@ function logoKind(kind: unknown): LogoAssetKind {
 }
 
 export function InvestmentsCard({
-  total, snapshots, rows, loading, order,
+  total, snapshots, rows, loading,
 }: {
   total: number;
   snapshots: Snapshot[];
   rows: Array<Record<string, any>>;
   loading: boolean;
-  order?: number;
 }) {
   const [range, setRange] = useState<HomeRange>("1M");
   const points = useMemo(() => {
@@ -48,12 +47,11 @@ export function InvestmentsCard({
   const empty = !loading && rows.length === 0;
 
   return (
-    <HomeCard label="Investments" to="/app/invest" labelId="hp-inv-label" order={order}
+    <HomeCard label="Investments" to="/app/invest" labelId="hp-inv-label"
       actions={<AskSparkButton label="Ask HelloMaal about your investments" question="How are my investments tracking, and is my mix sensible for my age?" />}>
       {empty ? (
         <div className="hp-empty">
-          <p className="hp-title">Track your investments</p>
-          <p>Add your ETFs, shares or crypto to see how they’re tracking.</p>
+          <p>Add your ETFs, shares or crypto.</p>
           <Link to="/app/invest" className="hp-btn">Add investments</Link>
         </div>
       ) : (

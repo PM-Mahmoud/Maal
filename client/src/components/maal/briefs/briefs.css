@@ -26,7 +26,7 @@
   --mb-up: #0B6B4C;
   --mb-down: #C2412D;
   --mb-serif: 'Lora', Georgia, 'Times New Roman', serif;
-  --mb-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mb-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-family: var(--mb-sans);
   -webkit-font-smoothing: antialiased;
 }
@@ -102,7 +102,7 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 
 .mb-meta {
   display: flex; justify-content: space-between; gap: 12px;
-  font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--mb-label);
+  font-size: 12px; color: var(--mb-label);
   line-height: 1.4;
 }
 .mb-title {
@@ -120,7 +120,7 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
   border: 1px solid var(--mb-hair); border-radius: 20px;
   padding: 34px 20px 22px;
 }
-.mb-panel-label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--mb-label); }
+.mb-panel-label { font-size: 12px; color: var(--mb-label); }
 .mb-figure { display: flex; align-items: baseline; gap: 10px; margin-top: 40px; }
 .mb-figure strong { font-weight: 400; font-size: 32px; color: var(--mb-ink-strong); letter-spacing: -0.5px; }
 .mb-figure span { font-size: 20px; color: #686868; }

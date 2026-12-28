@@ -3,14 +3,16 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Bell, Bitcoin, BriefcaseBusiness, Calculator, CalendarDays, ChartLine, CircleCheck, CircleDollarSign, Copy, CreditCard, Gem,
-  HandCoins, Info, Landmark, Link2, Lock, PiggyBank, RefreshCw, Scale, Sparkles, Wallet,
+  HandCoins, Info, Landmark, Link2, Lock, PiggyBank, RefreshCw, Scale, Wallet,
 } from "lucide-react";
 import {
   calculateZakat, daysUntil, EARLIEST_ZAKAT_DATE, fillFromAccounts, GOLD_KARATS, isInvalidAmount, itemCents, needsShare, nextZakatDate, NISAB_GRAMS, nisabRatioLabel, SILVER_PURITIES, SUPER_ESTIMATE_PERCENT, SUPER_PRESERVATION_AGE, toNumber, zakatDateError,
   type ZakatInput, type ZakatItem, type ZakatResult,
 } from "../../../../../shared/zakat.mjs";
 import { PageHeader } from "@/components/maal/page/PageHeader";
-import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
+import { AskSparkButton } from "@/components/maal/home/HomeCard";
+import { Explain } from "@/components/maal/MoreText";
 import { supabaseAuth } from "@/integrations/api";
 import { zakatDraftKey } from "@/lib/advisor-drafts.mjs";
 import { ApiError, getMetalPrices, getPrefill, listRecords, saveRecord, type MetalPrices, type Prefill, type ZakatRecord } from "./api";
@@ -147,20 +149,20 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
       <PageHeader title="Zakat" />
       <div className="mp-body zk-body">
         <h1 className="zk-page-title">Zakat</h1>
-        <div className="zk-lede-row">
-          <p className="mp-lede">Add what you own on your zakat date, take off debts due now, and see your zakat. Open only the sections you need.</p>
-          <Link to="/app/services/zakat/past-years" className="mh-btn-outline zk-btn zk-btn--outline"><CalendarDays aria-hidden />Past years</Link>
-        </div>
-
-        <div className="zk-grid">
-          <div className="zk-main">
+        <PanelLayout label="Zakat due" className="zk-layout" panel={(
+          <PanelSection id="zakat.due" title="Zakat due" short="Zakat" icon={HandCoins} open
+            figure={r.status === "above" ? aud(r.dueCents) : r.status === "below" || r.status === "empty" ? aud(0) : "—"}
+            actions={<AskSparkButton label="Ask HelloMaal about zakat" question="How does zakat work on super, shares, crypto and gold in Australia?" />}>
+            <Summary r={r} s={s} onSave={() => setDialog("save")} onReset={reset} onHow={() => setDialog("how")} inPanel />
+          </PanelSection>
+        )}>
             {/* Header card: date and prefill */}
             <div className="mp-card zk-headcard">
               <div className="zk-eyebrow-row">
-                <p className="zk-eyebrow">Zakat calculator</p>
-                <span className="zk-badge zk-badge--quiet">Estimate · not a fatwa</span>
+                <h2 className="mh-title">Zakat calculator</h2>
+                <span className="zk-badge zk-badge--quiet">Estimate, not a fatwa</span>
+                <Link to="/app/services/zakat/past-years" className="zk-textlink zk-eyebrow-end"><CalendarDays aria-hidden />Past years</Link>
               </div>
-              <h2 className="zk-h2">What you own on your zakat date</h2>
               <div className="zk-head-grid">
                 <div className="zk-field">
                   <label htmlFor="zk-date" className="zk-label">Your zakat date</label>
@@ -174,12 +176,11 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 </div>
                 {s.filledAt ? (
                   <div className="zk-callout">
-                    <p><CircleCheck aria-hidden className="zk-callout-icon" />Filled in from your accounts {s.filledAt === todayIso() ? "today" : `on ${niceDate(s.filledAt)}`}. Untick any line that doesn’t count.</p>
+                    <p><CircleCheck aria-hidden className="zk-callout-icon" />Filled in from your accounts {s.filledAt === todayIso() ? "today" : `on ${niceDate(s.filledAt)}`}</p>
                     <button type="button" className="zk-textlink" onClick={() => setDialog("prefill")}><RefreshCw aria-hidden />Refresh balances</button>
                   </div>
                 ) : (
                   <div className="zk-callout">
-                    <p>Have accounts in HelloMaal? We can fill in your balances for you to check.</p>
                     <button type="button" className="zk-textlink" onClick={() => setDialog("prefill")}><Link2 aria-hidden />Fill in from my accounts</button>
                   </div>
                 )}
@@ -188,7 +189,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
 
             {/* What you own */}
             <div className="mp-card zk-group">
-              <p className="zk-eyebrow zk-eyebrow--muted">What you own</p>
+              <h2 className="mh-title">What you own</h2>
 
               <Section id="zk-cash" icon={Wallet} title="Cash and bank" sub="Bank accounts, e-wallets and cash at home"
                 right={checkOr([s.cash.extra], needsShare(s.cash) ? "Add your share" : sectionRight(line("cash").cents, line("cash").entered))} rightTone={tone(line("cash").entered)}
@@ -224,7 +225,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                   <Field label="Resale value" prefix="A$" value={s.gold.value} onChange={(v) => set("gold", { ...s.gold, value: v })}
                     hint="Ask a jeweller what they would pay for it today." />
                 )}
-                <Note icon={Scale}>Most scholars leave out jewellery you wear regularly, so you can leave it out. Hanafi scholars count it. Count jewellery you only wear on special occasions to be safe.</Note>
+                <Explain label="Jewellery you wear">Most scholars leave out jewellery you wear regularly, so you can leave it out. Hanafi scholars count it. Count jewellery you only wear on special occasions to be safe.</Explain>
               </Section>
 
               <Section id="zk-silver" icon={CircleDollarSign} title="Silver" sub="Jewellery, coins and bars"
@@ -279,7 +280,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                     )}
                   </>
                 )}
-                <p className="zk-hint">You pay zakat on your share of each company’s cash, money owed to it and stock for sale. Holdings are assumed to be halal.</p>
+                <Explain label="What counts">You pay zakat on your share of each company’s cash, money owed to it and stock for sale. Holdings are assumed to be halal.</Explain>
               </Section>
 
               <Section id="zk-crypto" icon={Bitcoin} title="Crypto" sub="Bitcoin, Ethereum and other coins"
@@ -291,7 +292,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 <Field label={s.crypto.items.length ? "Other crypto" : "Market value of your crypto"} prefix="A$"
                   value={s.crypto.extra} onChange={(v) => set("crypto", { ...s.crypto, extra: v })}
                   hint="Use the price on your zakat date, across every exchange and wallet." />
-                <Note icon={Info}>Coins you can buy and sell on an exchange count at their full market value, however long you plan to hold them. Tokens you hold only to use a service, like utility or governance tokens, don’t count.</Note>
+                <Explain label="What counts">Coins you can buy and sell on an exchange count at their full market value, however long you plan to hold them. Tokens you hold only to use a service, like utility or governance tokens, don’t count.</Explain>
               </Section>
 
               <Section id="zk-super" icon={PiggyBank} title="Super" sub="Your super fund balance"
@@ -314,7 +315,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                     onChange={(v) => set("super", { ...s.super, withdrawable: v })}
                     hint="Before preservation age most people can’t withdraw super, so this is usually A$0. Your fund can tell you the figure." />
                 )}
-                <Note icon={Lock}>Super counts like a long-term share holding, even though it’s usually locked until your preservation age ({SUPER_PRESERVATION_AGE}). Property funds and defined benefit super don’t count until you receive them.</Note>
+                <Explain label="Why super counts">Super counts like a long-term share holding, even though it’s usually locked until your preservation age ({SUPER_PRESERVATION_AGE}). Property funds and defined benefit super don’t count until you receive them.</Explain>
               </Section>
 
               <Section id="zk-business" icon={BriefcaseBusiness} title="Business assets" sub="Business cash, stock for sale, money customers owe"
@@ -334,7 +335,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
 
             {/* What you owe now */}
             <div className="mp-card zk-group">
-              <p className="zk-eyebrow zk-eyebrow--muted">What you owe now</p>
+              <h2 className="mh-title">What you owe now</h2>
               {s.debts.items.map((i) => (
                 <ItemRow key={i.key} icon={CreditCard} item={i} onToggle={() => toggleItem("debts", i.key)} onShare={(v) => setShare("debts", i.key, v)} />
               ))}
@@ -343,19 +344,18 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
               {s.noRepayment.length > 0 && (
                 <Note icon={Info}>{listNames(s.noRepayment)} {s.noRepayment.length === 1 ? "isn’t" : "aren’t"} included, because there’s no monthly repayment saved. Add what’s due above.</Note>
               )}
-              <Note icon={Info}>Take off debts and bills due now, and up to 12 months of repayments on longer loans. Don’t take off your whole mortgage.</Note>
+              <p className="zk-hint">Bills due now, plus up to 12 months of repayments on longer loans. Not your whole mortgage.</p>
             </div>
 
             {/* Nisab and rate */}
             <div className="mp-card zk-group">
-              <p className="zk-eyebrow zk-eyebrow--muted">Nisab and rate</p>
+              <h2 className="mh-title">Nisab and rate</h2>
               <Choice label="Measure the nisab in" value={s.nisabMetal} onChange={(v) => set("nisabMetal", v)}
                 info={<button type="button" className="zk-info" aria-label="Why we suggest silver" onClick={() => setDialog("silver")}><Info aria-hidden /></button>}
                 options={[
                   { value: "silver", label: "Silver", badge: "Preferred", meta: `${NISAB_GRAMS.silver} g` },
                   { value: "gold", label: "Gold", meta: `${NISAB_GRAMS.gold} g` },
                 ]} />
-              <p className="zk-hint zk-hint--tight">We suggest silver. It’s the lower threshold, and the usual advice when your wealth is a mix of things. You can use gold if your scholar does.</p>
               <div className="zk-row2 zk-row2--even">
                 <Field label="Silver price per gram (pure)" prefix="A$" suffix="/ g" value={s.silverPrice} placeholder="0.00"
                   onChange={(v) => setS((c) => ({ ...c, silverPrice: v, silverEdited: true }))}
@@ -366,18 +366,9 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
               </div>
               <Choice label="Your zakat year" value={s.yearBasis} onChange={(v) => set("yearBasis", v)}
                 options={[{ value: "lunar", label: "Lunar (Hijri)", meta: "2.5%" }, { value: "gregorian", label: "Gregorian", meta: "2.577%" }]} />
-              <p className="zk-hint zk-hint--tight">A Gregorian year is about 11 days longer, so the rate goes up to 2.577%.</p>
+              <p className="zk-hint zk-hint--tight">A Gregorian year is about 11 days longer, so the rate is higher.</p>
             </div>
-          </div>
-
-          {/* Summary */}
-          <aside className="zk-side" aria-label="Zakat due">
-            <div className="mp-card zk-summary">
-              <Summary r={r} s={s} onSave={() => setDialog("save")} onReset={reset} onHow={() => setDialog("how")} />
-            </div>
-            <AskCard />
-          </aside>
-        </div>
+        </PanelLayout>
 
         <p className="zk-fine">Zakat estimates use the values you confirm and today’s metal prices. They are general information only and not a religious ruling (fatwa). Scholars differ on some assets, so ask a qualified scholar about your situation.</p>
       </div>
@@ -446,7 +437,7 @@ function SelectField({ label, value, onChange, options }: { label: string; value
   );
 }
 
-function Summary({ r, s, onSave, onReset, onHow, inSheet }: { r: ZakatResult; s: State; onSave: () => void; onReset: () => void; onHow: () => void; inSheet?: boolean }) {
+function Summary({ r, s, onSave, onReset, onHow, inSheet, inPanel }: { r: ZakatResult; s: State; onSave: () => void; onReset: () => void; onHow: () => void; inSheet?: boolean; inPanel?: boolean }) {
   const shown = r.lines.filter((l) => l.entered);
   const nisabLabel = `${r.nisabMetal === "silver" ? "Silver" : "Gold"} nisab ${r.nisabCents ? audWhole(r.nisabCents) : "—"}`;
   const fill = r.nisabCents ? Math.min(1, r.zakatableCents / Math.max(r.nisabCents, 1)) : 0;
@@ -474,8 +465,8 @@ function Summary({ r, s, onSave, onReset, onHow, inSheet }: { r: ZakatResult; s:
 
   return (
     <div className="zk-sum">
-      {!inSheet && <p className="zk-eyebrow">Zakat due</p>}
-      <p className="zk-big mh-amount" aria-live="polite">
+      {!inSheet && !inPanel && <p className="zk-eyebrow">Zakat due</p>}
+      <p className={inPanel ? "sr-only" : "zk-big mh-amount"} aria-live="polite">
         {r.status === "above" ? aud(r.dueCents) : r.status === "below" ? aud(0) : r.status === "empty" ? aud(0) : "—"}
       </p>
       {r.status === "empty" && <p className="zk-sum-text">Add what you own to see your zakat.</p>}
@@ -536,18 +527,6 @@ function Summary({ r, s, onSave, onReset, onHow, inSheet }: { r: ZakatResult; s:
       </div>
       <p className="zk-foot">Follows AAOIFI Shariah Standard No. 35. Zakat is due on wealth that stays above the nisab for a full lunar year. Ask a qualified scholar about your situation.{" "}
         <button type="button" className="zk-textlink zk-textlink--inline" onClick={onHow}>How it’s worked out</button></p>
-    </div>
-  );
-}
-
-function AskCard() {
-  return (
-    <div className="mp-card zk-ask">
-      <p className="zk-ask-title"><Sparkles aria-hidden />Not sure what counts?</p>
-      <p className="zk-sum-text">Ask HelloMaal AI about zakat on your super, shares or gold.</p>
-      <button type="button" className="mh-btn-outline zk-btn zk-btn--outline" onClick={() => openAdvisorPopup({ question: "How does zakat work on super, shares, crypto and gold in Australia?" })}>
-        <Sparkles aria-hidden />Ask about zakat
-      </button>
     </div>
   );
 }
