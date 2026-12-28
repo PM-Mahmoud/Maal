@@ -8,7 +8,7 @@
 .pn-main > * + * { margin-top: 40px; }
 .pn-side { min-width: 0; display: grid; gap: 2px; padding: 8px; border-radius: 28px; background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
 /* Only the fold button in it: nothing to show yet. */
-.pn-side:not(:has(> :not(.as-fold))) { display: none; }
+.pn-side:has(> .as-fold:only-child) { display: none; }
 .pn-side > .as-fold { display: none; }
 .pn-strip { display: none; }
 
@@ -38,7 +38,7 @@
 
 .mh-shell[data-wide] .pn-page { grid-template-columns: minmax(0, 1fr) 326px; gap: 44px; }
 /* Nothing in the panel yet (still loading): the main column takes the room. */
-.mh-shell[data-wide] .pn-page:has(> .pn-side:not(:has(> :not(.as-fold)))) { grid-template-columns: minmax(0, 1fr); }
+.mh-shell[data-wide] .pn-page:has(> .pn-side > .as-fold:only-child) { grid-template-columns: minmax(0, 1fr); }
 .mh-shell[data-wide] .pn-side {
   position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }

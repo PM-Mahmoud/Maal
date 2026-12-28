@@ -3,8 +3,7 @@ import { setFolded, useFolded, type Side } from "./sides";
 /** Folds and opens one side of the frame. It sits on that side, and its icon shows the side filled while it is open. */
 export function FoldButton({ side }: { side: Side }) {
   const folded = useFolded(side);
-  const name = side === "left" ? "sidebar" : "side panel";
-  const label = folded ? `Keep ${name} open` : `Fold ${name}`;
+  const label = side === "left" ? (folded ? "Keep sidebar open" : "Fold sidebar") : (folded ? "Open side panel" : "Fold side panel");
   return (
     <button type="button" className={`as-fold as-fold--${side}`} onClick={() => setFolded(side, !folded)} aria-expanded={!folded}
       aria-controls={side === "left" ? "app-sidebar" : "page-panel"} aria-label={label} title={label}>
