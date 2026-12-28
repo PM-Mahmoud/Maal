@@ -70,14 +70,6 @@ async function getProfileByUserId(userId) {
   return result.rows[0] || null;
 }
 
-async function updateProfile(userId, data) {
-  return upsertProfile(userId, data);
-}
-
-async function deleteProfile(userId) {
-  await pool.query(`DELETE FROM user_profiles WHERE user_id = $1`, [userId]);
-}
-
 // ─── React /api/v1/profile support (pure mappers + partial update) ──────────
 // The React app models a profile with display_name / age_band / risk — fields
 // that have no dedicated user_profiles columns. They live in the onboarding_data
@@ -193,6 +185,6 @@ async function patchProfile(userId, patch, { financialProfile } = {}) {
 }
 
 module.exports = {
-  upsertProfile, getProfileByUserId, updateProfile, deleteProfile,
+  upsertProfile, getProfileByUserId,
   normalizeProfile, profilePatchToColumns, patchProfile, deriveAge,
 };

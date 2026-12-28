@@ -4,11 +4,6 @@
 
 const pool = require('./pool');
 
-async function getPage(url) {
-  const { rows } = await pool.query('SELECT * FROM au_library_pages WHERE url = $1', [url]);
-  return rows[0] || null;
-}
-
 async function ensurePage({ url, slug, publisher, topic }) {
   const { rows } = await pool.query(`
     INSERT INTO au_library_pages (url, slug, publisher, topic)
@@ -75,4 +70,4 @@ async function report() {
   return { summary: rows, problems };
 }
 
-module.exports = { getPage, ensurePage, markChecked, markProblem, replaceChunks, report };
+module.exports = { ensurePage, markChecked, markProblem, replaceChunks, report };

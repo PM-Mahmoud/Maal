@@ -262,15 +262,6 @@ async function updateGoal(id, userId, body) {
   return r.rows[0] ? withProgress(r.rows[0], financials) : null;
 }
 
-// Manual-goal progress bump (kept for the legacy /dashboard EJS route).
-async function updateGoalProgress(id, userId, current) {
-  await pool.query(
-    `UPDATE goals SET current_amount = $3, current = $3, updated_at = NOW()
-       WHERE id = $1 AND user_id = $2 AND source_type = 'manual'`,
-    [id, userId, Math.max(0, num(current))]
-  );
-}
-
 async function deleteGoal(id, userId) {
   await pool.query(`DELETE FROM goals WHERE id = $1 AND user_id = $2`, [id, userId]);
 }
@@ -287,7 +278,7 @@ async function getGoalContext(userId) {
 }
 
 module.exports = {
-  listGoals, getGoal, createGoal, updateGoal, updateGoalProgress, deleteGoal,
+  listGoals, getGoal, createGoal, updateGoal, deleteGoal,
   getLiveFinancials, getGoalContext, listGoalAccounts, categoryTotals, normalize, withProgress,
   SOURCE_TYPES, OWNERS, ACCOUNT_REF,
 };

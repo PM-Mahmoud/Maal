@@ -6,28 +6,6 @@ const pool = require('./pool');
 
 // ─── Sessions ─────────────────────────────────────────────────────────────────
 
-async function createSession(userId) {
-  const result = await pool.query(
-    `INSERT INTO onboarding_sessions (user_id)
-     VALUES ($1)
-     RETURNING id, current_step, is_complete, last_active_at, created_at`,
-    [userId]
-  );
-  return result.rows[0];
-}
-
-async function getSessionByUserId(userId) {
-  const result = await pool.query(
-    `SELECT id, user_id, current_step, is_complete, last_active_at, created_at
-     FROM onboarding_sessions
-     WHERE user_id = $1
-     ORDER BY created_at DESC
-     LIMIT 1`,
-    [userId]
-  );
-  return result.rows[0] || null;
-}
-
 async function updateSessionStep(sessionId, userId, step) {
   await pool.query(
     `UPDATE onboarding_sessions
@@ -139,8 +117,6 @@ async function markResponseComplete(sessionId, userId) {
 }
 
 module.exports = {
-  createSession,
-  getSessionByUserId,
   updateSessionStep,
   completeSession,
   upsertResponse,

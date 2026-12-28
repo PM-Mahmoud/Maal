@@ -1,5 +1,5 @@
 // db/users.js
-// Query functions for users, verify tokens, and reset tokens.
+// Query functions for users and reset tokens.
 // Pool comes from db/auth.js (singleton).
 
 const { pool } = require('./auth');
@@ -75,17 +75,6 @@ async function findUserByProvider(provider, providerId) {
   return result.rows[0] || null;
 }
 
-// TODO: verify unused — OTP flow replaced verify_token; this is retained for potential link-based fallback
-async function findUserByVerifyToken(token) {
-  const result = await pool.query(
-    `SELECT id, email, name, email_verified
-     FROM users
-     WHERE verify_token = $1 AND verify_token_exp > NOW()`,
-    [token]
-  );
-  return result.rows[0] || null;
-}
-
 // `tokenHash` is the SHA-256 of the emailed token (lib/auth-tokens.js) —
 // users.reset_token only ever holds the hash, never the raw token.
 async function findUserByResetToken(tokenHash) {
@@ -123,15 +112,6 @@ async function consumeResetToken(tokenHash, passwordHash) {
 }
 
 // ─── Update ────────────────────────────────────────────────────────────────
-
-// TODO: verify unused — see findUserByVerifyToken note above
-async function setVerifyToken(userId, token, expiresAt) {
-  await pool.query(
-    `UPDATE users SET verify_token = $2, verify_token_exp = $3, updated_at = NOW()
-     WHERE id = $1`,
-    [userId, token, expiresAt]
-  );
-}
 
 async function markEmailVerified(userId) {
   await pool.query(
@@ -231,17 +211,6 @@ async function setResetToken(userId, tokenHash, expiresAt) {
   );
 }
 
-async function updateName(userId, name) {
-  await pool.query(
-    `UPDATE users SET name = $2, updated_at = NOW() WHERE id = $1`,
-    [userId, name]
-  );
-}
-
-async function deleteUser(userId) {
-  await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
-}
-
 module.exports = {
   createUser,
   findUserByEmail,
@@ -249,16 +218,12 @@ module.exports = {
   findUserWithTrial,
   findUserByProvider,
   linkGoogle,
-  findUserByVerifyToken,
   findUserByResetToken,
   consumeResetToken,
-  setVerifyToken,
   markEmailVerified,
   setPasswordHash,
   getCredentialVersion,
   setResetToken,
-  updateName,
-  deleteUser,
 };
 // ─── OTP ────────────────────────────────────────────────────────────────────
 
@@ -404,20 +369,6 @@ module.exports = {
   ...module.exports,
   setOtp, consumeOtp, clearOtp,
   resetFailedAttempts, recordLogin,
-};
-
-// ─── Phone ───────────────────────────────────────────────────────────────────
-
-async function setPhone(userId, phone) {
-  await pool.query(
-    `UPDATE users SET phone = $2, updated_at = NOW() WHERE id = $1`,
-    [userId, phone]
-  );
-}
-
-module.exports = {
-  ...module.exports,
-  setPhone,
 };
 
 // ─── Subscription plan ───────────────────────────────────────────────
@@ -566,24 +517,6 @@ async function withSecurityAttempt(userId, verify) {
 
 // ─── Channels (PR 10) ─────────────────────────────────────────────────────────
 
-// Match an inbound SMS sender to a registered user by phone. Normalises to the
-// digits (+ optional leading +) so '+61 400 000 000' and '0400000000' variants
-// can still match if stored consistently. Returns the full user row or null.
-async function findUserByPhone(phone) {
-  const raw = String(phone || '').trim();
-  if (!raw) return null;
-  const digits = raw.replace(/[^\d]/g, '');
-  if (!digits) return null;
-  const { rows } = await pool.query(
-    `SELECT id, email, name, plan, phone, notification_prefs
-       FROM users
-      WHERE phone = $1 OR regexp_replace(COALESCE(phone,''), '[^0-9]', '', 'g') = $2
-      LIMIT 1`,
-    [raw, digits]
-  );
-  return rows[0] || null;
-}
-
 // Users who opted into the daily portfolio digest (notification_prefs.daily_digest = true)
 // and haven't switched optional email off (Settings › Notifications › Email).
 // plan and trial_ends_at let services/digest.js leave out members whose access ended.
@@ -640,7 +573,6 @@ module.exports = {
   setNotificationPref,
   withSecurityAttempt,
   getOtpLockStatus,
-  findUserByPhone,
   usersWithDigestOptIn,
   setNotificationPrefs,
   usersWithRenewalReminder,
