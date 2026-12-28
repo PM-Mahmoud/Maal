@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { JoinPopup, TrialBanner } from "@/components/maal/checkout/MembershipPrompts";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { SavedWidgets } from "@/components/maal/dashboard/SavedWidgets";
-import { filteredTotals } from "../../../../../shared/home-accounts.mjs";
+import { accountsFor, filteredTotals, hasPartnerAccounts } from "../../../../../shared/home-accounts.mjs";
 import { AccountsTab } from "./AccountsTab";
 import { AskTab } from "./AskTab";
 import { HomeHeader } from "./HomeHeader";
@@ -13,6 +13,7 @@ import {
   BriefCard, BudgetCard, CreditScoreCard, FinancialHealthCard, GoalsCard, MarketWatchCard, SetupCard,
 } from "./SideCards";
 import { SpendingCard } from "./SpendingCard";
+import { useWhose } from "./prefs";
 import { useHomeData } from "./useHomeData";
 import "./home.css";
 import "./home-page.css";
@@ -27,6 +28,12 @@ export type HomeTab = "overview" | "accounts" | "ask";
 export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
   const data = useHomeData();
   const totals = useMemo(() => filteredTotals(data.accounts, null), [data.accounts]);
+  // Yours or both: only when an account is the partner's own.
+  const whose = useWhose();
+  const couple = hasPartnerAccounts(data.accounts) || hasPartnerAccounts(data.hiddenAccounts);
+  const who = couple ? whose : undefined;
+  const accounts = useMemo(() => accountsFor(data.accounts, who), [data.accounts, who]);
+  const hiddenAccounts = useMemo(() => accountsFor(data.hiddenAccounts, who), [data.hiddenAccounts, who]);
 
   return (
     <div className="mh hp">
@@ -36,7 +43,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
         <HomeHeader name={data.name} tab={tab} />
         <TrialBanner />
         {tab === "accounts" ? (
-          <AccountsTab accounts={data.accounts} hiddenAccounts={data.hiddenAccounts} snapshots={data.snapshots}
+          <AccountsTab accounts={accounts} hiddenAccounts={hiddenAccounts} who={who} snapshots={data.snapshots}
             loading={data.loading} error={data.errors.accounts} onRefresh={() => void data.reload()} />
         ) : tab === "ask" ? (
           <AskTab score={data.score} scoreError={data.errors.score} accounts={data.accounts} name={data.name} />
@@ -54,7 +61,8 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
               </>
             }>
               <NetWorthCard
-                accounts={data.accounts}
+                accounts={accounts}
+                who={who}
                 snapshots={data.snapshots}
                 loading={data.loading}
                 error={data.errors.accounts}

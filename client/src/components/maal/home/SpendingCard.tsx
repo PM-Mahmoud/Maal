@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { monthSpending, monthToDateComparison, spendingHeat } from "../../../../../shared/home-accounts.mjs";
+import { effectiveTransactions } from "../../../../../shared/transaction-splits.mjs";
+import { usualMonth } from "../../../../../shared/usual-month.mjs";
 import { AskSparkButton, HomeCard } from "./HomeCard";
 import type { Txn } from "./useHomeData";
 import { aud, audCompact } from "./format";
@@ -12,7 +14,7 @@ const monthLong = (m: number, y: number) => new Date(y, m, 1).toLocaleDateString
 
 /**
  * "Spent in <month>" (Figma 109:31): month-to-date total, the change against
- * the same days last month, and a Sunday-first calendar whose days are shaded
+ * a usual month by today, and a Sunday-first calendar whose days are shaded
  * by heat level (DESIGN.md section 7).
  */
 export function SpendingCard({ transactions, excluded, loading, error }: {
@@ -32,11 +34,17 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
     [transactions, excluded]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const cmp = useMemo(() => monthToDateComparison(rows, now, excluded), [transactions, excluded]);
+  // Against the member's usual month; last month until there is a full month to average.
+  const usual = useMemo(() => usualMonth(effectiveTransactions(rows), now, excluded),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transactions, excluded]);
   const blanks = new Date(year, month, 1).getDay();
   const today = now.getDate();
   const empty = !loading && !error && transactions.length === 0;
   const prevName = monthLong(cmp.previousMonth, cmp.previousYear);
-  const less = cmp.difference < 0;
+  const difference = usual ? usual.difference : cmp.hasPrevious ? cmp.difference : 0;
+  const less = difference < 0;
+  const versus = usual ? `${less ? "under" : "over"} usual` : `${less ? "less" : "more"} than this time in ${prevName}`;
 
   return (
     <HomeCard label={`Spent in ${monthName}`} to="/app/spending" labelId="hp-spend-label"
@@ -44,7 +52,7 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
         context={!loading && !error && transactions.length ? {
           label: `Spent in ${monthName}`,
           value: aud(total),
-          note: cmp.difference !== 0 ? `${aud(Math.abs(cmp.difference))} ${less ? "less" : "more"} than this time in ${prevName}` : undefined,
+          note: difference !== 0 ? `${aud(Math.abs(difference))} ${versus}` : undefined,
         } : undefined} />}>
       {empty ? (
         <div className="hp-empty">
@@ -57,13 +65,13 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
             {loading ? <div className="mh-skel" style={{ width: 120, height: 36 }} /> : (
               <p className={error ? "hp-num-l" : "hp-num-l mh-amount"}>{error ? "—" : aud(total)}</p>
             )}
-            {!loading && !error && cmp.hasPrevious && cmp.difference !== 0 && (
+            {!loading && !error && difference !== 0 && (
               <p className="hp-change m-0" data-tone={less ? "good" : "bad"}>
                 {less ? <TrendingDown aria-hidden /> : <TrendingUp aria-hidden />}
                 {/* Copy that quotes an amount drops it in privacy mode (DESIGN.md section 8). */}
                 {privacy
-                  ? `${less ? "Less" : "More"} than this time in ${prevName}`
-                  : `${aud(Math.abs(cmp.difference))} ${less ? "less" : "more"} than this time in ${prevName}`}
+                  ? versus.charAt(0).toUpperCase() + versus.slice(1)
+                  : `${aud(Math.abs(difference))} ${versus}`}
               </p>
             )}
           </div>

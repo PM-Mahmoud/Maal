@@ -24,10 +24,10 @@
   --mh-thumb-edge: 0 1px 3px rgba(25, 44, 38, .12);
   --mh-tab-on: #DCE4DE;        /* chosen tab on a glass bar */
 
-  --mh-glass-bar: linear-gradient(180deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .62));
+  --mh-glass-bar: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(255, 255, 255, .84));
   --mh-glass-bar-filter: blur(6px) saturate(1.6);
-  --mh-glass-bar-rim: inset 0 0 0 .75px rgba(25, 44, 38, .12), inset 0 1.5px 1px rgba(255, 255, 255, .95), inset 0 -1.5px 1px rgba(255, 255, 255, .7), inset 0 -8px 10px -8px rgba(25, 44, 38, .10);
-  --mh-glass-bar-lift: 0 1px 2px rgba(25, 44, 38, .05), 0 10px 28px -6px rgba(25, 44, 38, .16);
+  --mh-glass-bar-rim: inset 0 0 0 .75px rgba(25, 44, 38, .06), inset 0 1.5px 1px #FFF;
+  --mh-glass-bar-lift: 0 1px 3px rgba(25, 44, 38, .07), 0 8px 24px -4px rgba(25, 44, 38, .14);
 
   --mh-glass-menu: linear-gradient(180deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .74));
   --mh-glass-menu-filter: blur(16px) saturate(1.7);
@@ -46,7 +46,7 @@
   --mh-thumb-edge: none;
   --mh-tab-on: #3A4C43;
 
-  --mh-glass-bar: linear-gradient(180deg, rgba(38, 51, 45, .70), rgba(22, 32, 28, .70));
+  --mh-glass-bar: linear-gradient(180deg, rgba(42, 56, 50, .86), rgba(32, 44, 39, .84));
   --mh-glass-bar-rim: inset 0 0 0 .75px rgba(255, 255, 255, .14), inset 0 1px .5px rgba(255, 255, 255, .22), inset 0 -8px 12px -8px rgba(0, 0, 0, .35);
   --mh-glass-bar-lift: 0 10px 28px -4px rgba(0, 0, 0, .5);
 
@@ -73,6 +73,9 @@ html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .f
 html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
   background: var(--mh-thumb); box-shadow: var(--mh-thumb-edge); color: var(--mh-ink);
 }
+/* Ranges under a chart: plain words, and the chosen one on the same sage pill as a tab. */
+html :is(.hp-ranges, .iv-ranges, .gl-ranges) { padding-inline: 0; background: none; }
+html :is(.hp-ranges, .iv-ranges, .gl-ranges) > button:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--mh-tab-on); box-shadow: none; color: var(--mh-accent); }
 /* On a pop-up the track must not melt into the glass. */
 :root.dark :is(.as-menu, .as-sheet, [role="dialog"]) :is(.as-seg, .sp-seg, .iv-seg, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg) { background: rgba(0, 0, 0, .24); }
 
@@ -85,8 +88,9 @@ html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .f
     border-radius: var(--mh-radius-control); background: var(--mh-thumb); box-shadow: var(--mh-thumb-edge);
     transition: left var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out), width var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out), top var(--mh-dur-base, .2s) var(--mh-ease-in, ease-out);
   }
-  html .mn-tabs::before { background: var(--mh-tab-on); box-shadow: none; }
+  html :is(.mn-tabs, .hp-ranges, .iv-ranges, .gl-ranges)::before { background: var(--mh-tab-on); box-shadow: none; }
   html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]),
+  html :is(.hp-ranges, .iv-ranges, .gl-ranges) > button:is([aria-pressed="true"], [aria-checked="true"]),
   html .mn-tabs > .mn-tab[data-active="true"] { anchor-name: --seg; background: transparent; box-shadow: none; }
 }
 

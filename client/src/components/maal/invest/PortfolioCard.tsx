@@ -59,6 +59,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
   const [view, setView] = useState<"balance" | "compare">("balance");
   const [bench, setBench] = useState<Benchmarks | null>(null);
   const [benchError, setBenchError] = useState(false);
+  const [growthOn, setGrowthOn] = useState(readGrowth);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(["nasdaq", "global"]));
 
   useEffect(() => {
@@ -69,10 +70,17 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
     return () => ctrl.abort();
   }, [view, range]);
 
+  // Growth: the gap between the balance and what was put in.
+  const paid = growthOn ? data?.paid_in ?? null : null;
+  const gap = paid && paid.value.length > 1 ? paid : null;
+  const all = data?.range === "ALL";
   const valueLines: Line[] = useMemo(() => data ? [{
     key: "portfolio", label: "Balance", colour: SERIES_COLOURS.portfolio,
-    points: data.series.map((p) => ({ date: p.date, v: p.value })),
-  }] : [], [data]);
+    points: (gap?.value ?? data.series).map((p) => ({ date: p.date, v: p.value })),
+  }] : [], [data, gap]);
+  const base = useMemo(() => gap ? {
+    label: all ? "Paid in" : "Without growth", points: gap.base.map((p) => ({ date: p.date, v: p.value })),
+  } : undefined, [gap, all]);
   const compareLines: Line[] = useMemo(() => (bench?.series || [])
     .filter((s) => s.key === "portfolio" || !hidden.has(s.key))
     .map((s) => ({ key: s.key, label: s.label, colour: SERIES_COLOURS[s.key] || pal("Other"), points: s.points.map((p) => ({ date: p.date, v: p.pct })) })),
@@ -115,7 +123,13 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
                   {loading && !data ? <div className="mh-skel" style={{ width: 180, height: 44 }} /> : (
                     <p className="iv-big mh-amount">{aud(data?.total ?? 0)}</p>
                   )}
-                  {change && data && data.series.length > 1 && (
+                  {paid && all ? (
+                    <p className="iv-delta" data-tone={tone(paid.growth)}>
+                      <span className="mh-amount">{paid.growth < 0 ? "−" : "+"}{aud(Math.abs(paid.growth))}{paid.pct !== null ? ` (${pct(paid.pct, true)})` : ""}</span>
+                      {" "}on <span className="mh-amount">{aud(paid.amount)}</span> paid in
+                      {paid.missing > 0 && <span className="iv-left-out">{paid.missing} without a cost price left out</span>}
+                    </p>
+                  ) : change && data && data.series.length > 1 && (
                     <p className="iv-delta" data-tone={t}>
                       <span className="mh-amount">{signedCents(change.amount)}{change.pct !== null ? ` (${pct(change.pct, true)})` : ""}</span>
                       {" "}{rangeWords(range)}{change.holdings_changed ? ", not counting holdings added or removed" : ""}
@@ -127,7 +141,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
                 // One day of values cannot draw a line: a short note instead of an empty chart box.
                 <p className="iv-note iv-history-note">Your chart starts after a second day of values.</p>
               ) : (
-                <InvestChart mode="value" lines={valueLines} label="Investments balance" height={210}
+                <InvestChart mode="value" lines={valueLines} base={base} label="Investments balance" height={210}
                   emptyMessage="Loading your balance history…" />
               )}
             </>
@@ -157,10 +171,17 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
               <p className="iv-note">Benchmarks are US-dollar funds, before currency moves. Past performance is not a reliable indicator of future performance.</p>
             </>
           )}
-          <div className="iv-ranges" role="group" aria-label="Chart range">
-            {RANGES.map((r) => (
-              <button key={r} type="button" aria-pressed={range === r} onClick={() => onRange(r)}>{r}</button>
-            ))}
+          <div className="iv-range-row">
+            <div className="iv-ranges" role="group" aria-label="Chart range">
+              {RANGES.map((r) => (
+                <button key={r} type="button" aria-pressed={range === r} onClick={() => onRange(r)}>{r === "ALL" ? "All" : r}</button>
+              ))}
+            </div>
+            {view === "balance" && data?.paid_in && (
+              <button type="button" className="iv-growth" aria-pressed={growthOn} onClick={() => { setGrowthOn(!growthOn); saveGrowth(!growthOn); }}>
+                <i aria-hidden />{all ? "Paid in" : "Growth"}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -169,7 +190,16 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
 }
 
 function rangeWords(r: Range) {
-  return { "1W": "past week", "1M": "past month", "3M": "past 3 months", "6M": "past 6 months", YTD: "this year", "1Y": "past year" }[r];
+  return { "1W": "past week", "1M": "past month", "3M": "past 3 months", "6M": "past 6 months", YTD: "this year", "1Y": "past year", ALL: "all time" }[r];
+}
+
+/** Growth shows on the chart unless the member turned it off on this device. */
+const GROWTH_KEY = "maal.invest.growth";
+function readGrowth() {
+  try { return localStorage.getItem(GROWTH_KEY) !== "off"; } catch { return true; }
+}
+function saveGrowth(on: boolean) {
+  try { if (on) localStorage.removeItem(GROWTH_KEY); else localStorage.setItem(GROWTH_KEY, "off"); } catch { /* storage is off */ }
 }
 
 function placeholderSeries() {

@@ -6,6 +6,7 @@ import { MaalLogo } from "@/components/maal/MaalLogo";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
+import { DockFigure } from "./DockFigure";
 import { GlassBar } from "./GlassBar";
 import { PrivacyToggle } from "./PrivacyToggle";
 import { SettingsMenu, Sheet } from "./SettingsMenu";
@@ -58,27 +59,37 @@ function Avatar() {
   );
 }
 
+/** The round green HelloMaal AI button, on its own beside a bar. */
+function AiButton() {
+  return (
+    <button type="button" className="as-ai" onClick={() => openAdvisorPopup()} aria-label="Open HelloMaal AI" title="HelloMaal AI">
+      <Sparkles aria-hidden />
+    </button>
+  );
+}
+
 /**
- * Actions in the floating header capsule (Figma App / Top bar 93:207):
- * privacy eye, refer friends, add account, HelloMaal AI, settings, avatar.
+ * Actions at the right of the floating header: a capsule for the quiet ones
+ * (privacy eye, refer friends, settings, avatar), then Add account and
+ * HelloMaal AI as round buttons of their own.
  */
 export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
   return (
     <>
-      <PrivacyToggle />
-      <Link to="/app/settings/refer" className="as-btn" aria-label="Refer friends" title="Refer friends">
-        <Gift aria-hidden />
-      </Link>
-      <Link to={CONNECT_PATH} className="as-btn" aria-label="Add account" title="Add account">
-        <Plus aria-hidden />
-      </Link>
-      {showAi && (
-        <button type="button" className="as-btn" onClick={() => openAdvisorPopup()} aria-label="Open HelloMaal AI" title="HelloMaal AI">
-          <Sparkles aria-hidden />
-        </button>
-      )}
-      <SettingsMenu variant="popover" />
-      <Avatar />
+      <GlassBar className="as-dock-actions">
+        <PrivacyToggle />
+        <Link to="/app/settings/refer" className="as-btn" aria-label="Refer friends" title="Refer friends">
+          <Gift aria-hidden />
+        </Link>
+        <SettingsMenu variant="popover" />
+        <Avatar />
+      </GlassBar>
+      <GlassBar className="as-round">
+        <Link to={CONNECT_PATH} className="as-btn" aria-label="Add account" title="Add account">
+          <Plus aria-hidden />
+        </Link>
+      </GlassBar>
+      {showAi && <AiButton />}
     </>
   );
 }
@@ -87,9 +98,12 @@ export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
 export function MobileTopBar() {
   return (
     <header className="as-mtop">
-      <div className="flex items-center gap-2 min-w-0">
-        <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
-        <BetaBadge />
+      <div className="as-mtop-lead">
+        <div className="flex items-center gap-2 min-w-0 as-mtop-logo">
+          <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
+          <BetaBadge />
+        </div>
+        <DockFigure />
       </div>
       <GlassBar className="as-dock-actions">
         <PrivacyToggle />
@@ -100,14 +114,17 @@ export function MobileTopBar() {
   );
 }
 
-/** Mobile bottom tab bar (Figma 93:238) and its More sheet (102:920). */
+const AI_PATH = "/app/advisor";
+
+/** Mobile bottom tab bar (Figma 93:238) with HelloMaal AI beside it, and its More sheet (102:920). */
 export function MobileTabBar() {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const areaKey = areaFor(pathname)?.key;
   const tabActive = (t: (typeof MOBILE_TABS)[number]) =>
     t.prefix ? isActivePath(pathname, t.prefix) : areaKey === t.area;
-  const onMain = MOBILE_TABS.some(tabActive);
+  const onAi = isActivePath(pathname, AI_PATH);
+  const onMain = onAi || MOBILE_TABS.some(tabActive);
   return (
     <>
       <nav className="as-tabbar" aria-label="Main navigation">
@@ -125,6 +142,9 @@ export function MobileTabBar() {
             <Ellipsis aria-hidden /><span>More</span>
           </button>
         </GlassBar>
+        <Link to={AI_PATH} className="as-ai" data-active={onAi} aria-current={onAi ? "page" : undefined} aria-label="HelloMaal AI">
+          <Sparkles aria-hidden />
+        </Link>
       </nav>
       <Sheet open={moreOpen} onOpenChange={setMoreOpen} title="More">
         {MORE_GROUPS.map((g) => (

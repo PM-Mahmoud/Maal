@@ -113,7 +113,9 @@
 /* ---------- Net worth ---------- */
 .hp-nw-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .hp-nw-top .hp-stack { min-width: 0; }
-.hp-nw-top .hp-seg { margin-left: auto; }
+.hp-nw-top .hp-stack { margin-right: auto; }
+.hp-who button { display: inline-flex; align-items: center; gap: 6px; }
+.hp-who svg { width: 15px; height: 15px; stroke-width: 1.75; }
 .hp .mh-chart { margin-top: 12px; }
 .hp-startdate { width: min(320px, calc(100vw - 32px)); padding: 16px; display: grid; gap: 12px; }
 .hp-startdate label { font-size: 13px; color: var(--mh-muted); display: grid; gap: 6px; }
@@ -282,7 +284,7 @@ html .hp .mh-amount { transition: filter var(--mh-dur-base) var(--mh-ease-in); }
 }
 
 /* Phones (Figma 114:949): the Net worth card drops the Net worth / Assets / Debt switch. */
-@container (max-width: 420px) { .hp-nw-top .hp-seg { display: none; } }
+@container (max-width: 420px) { .hp-nw-top .hp-seg:not(.hp-who) { display: none; } }
 /* HEL-324: holding logo before the ticker. */
 .hp-sym { display: inline-flex; align-items: center; gap: 8px; }
 /* Account rows start and end on the section's edge. */

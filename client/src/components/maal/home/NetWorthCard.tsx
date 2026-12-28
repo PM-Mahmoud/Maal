@@ -1,23 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
   CalendarDays, ChartLine, ChartNoAxesColumn, ChartPie, Check, ChevronRight, Eye, EyeOff, Filter, LayoutGrid, List, MoreVertical,
-  Plus, RefreshCw, Settings, TrendingDown, TrendingUp,
+  Plus, RefreshCw, Settings, TrendingDown, TrendingUp, User, Users,
 } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import {
   changeTone, filteredSeries, filteredTotals, isPartialSelection, seriesChange, sliceSeries,
   type HomeAccount, type HomeRange, type SeriesPoint,
 } from "../../../../../shared/home-accounts.mjs";
+import { useDockedFigure } from "../app/DockFigure";
 import { openAddAccount } from "../accounts/api";
 import { AreaChart } from "./AreaChart";
 import { AccountFilter } from "./AccountFilter";
 import { AskSparkButton } from "./HomeCard";
 import { aud, rangePhrase, signedWhole } from "./format";
 import {
-  setAccountFilter, setGraphHidden, setIncludeInvestments, setPrivacy, setStartDate,
+  setAccountFilter, setGraphHidden, setIncludeInvestments, setPrivacy, setStartDate, setWhose,
   useAccountFilter, useGraphHidden, useIncludeInvestments, usePrivacy, useStartDate,
 } from "./prefs";
 
@@ -37,9 +38,11 @@ export type AccountsView = "institution" | "type";
  * Add account. Accounts tab: the same card with the list/grid view switch.
  */
 export function NetWorthCard({
-  accounts, snapshots, loading, error, onRefresh, variant = "overview", view, onViewChange,
+  accounts, snapshots, loading, error, onRefresh, variant = "overview", view, onViewChange, who,
 }: {
   accounts: HomeAccount[];
+  /** Set when an account is the partner's own: "me" means `accounts` leaves those out. */
+  who?: "me" | "both";
   snapshots: Snapshot[];
   loading: boolean;
   error?: boolean;
@@ -65,10 +68,12 @@ export function NetWorthCard({
     return known.length ? known : null;
   }, [storedFilter, accounts]);
   const filtered = isPartialSelection(accounts, selected);
-  const effectiveMode: Mode = filtered ? "net" : mode;
+  // Your own accounts, or a filter: the daily totals hold everyone's, so the line comes from account history.
+  const partial = filtered || who === "me";
+  const effectiveMode: Mode = partial ? "net" : mode;
 
-  const historyKey = filtered
-    ? accounts.filter((account) => selected?.includes(account.id)).map((account) => account.historyKey).sort().join("|")
+  const historyKey = partial
+    ? accounts.filter((account) => !selected || selected.includes(account.id)).map((account) => account.historyKey).sort().join("|")
     : "";
   const [history, setHistory] = useState<{ key: string; points: SeriesPoint[]; failed: boolean } | null>(null);
   useEffect(() => {
@@ -94,7 +99,7 @@ export function NetWorthCard({
 
   const totals = useMemo(() => filteredTotals(accounts, selected), [accounts, selected]);
   // "Include investments" only applies to the all-accounts net worth view.
-  const dropInvestments = !includeInvestments && !filtered && effectiveMode === "net";
+  const dropInvestments = !includeInvestments && !partial && effectiveMode === "net";
   const headline = effectiveMode === "assets" ? totals.cash + totals.investments + totals.super + totals.other
     : effectiveMode === "debt" ? totals.debts
     : totals.netWorth - (dropInvestments ? totals.investments : 0);
@@ -107,21 +112,28 @@ export function NetWorthCard({
     if (effectiveMode === "assets") s = snapshots.map((x) => ({ date: x.date, value: Number(x.assets) || 0 }));
     else if (effectiveMode === "debt") s = snapshots.map((x) => ({ date: x.date, value: Number(x.debts) || 0 }));
     else if (dropInvestments) s = snapshots.map((x) => ({ date: x.date, value: (Number(x.netWorth) || 0) - (Number(x.investments) || 0) }));
-    else s = filteredSeries(snapshots, accounts, selected, selectedHistory?.points);
+    else if (partial) s = (selectedHistory?.points ?? []).map((x) => ({ date: x.date, value: Number(x.value) || 0 }));
+    else s = filteredSeries(snapshots, accounts, null);
     return startDate ? s.filter((p) => String(p.date).slice(0, 10) >= startDate) : s;
-  }, [effectiveMode, dropInvestments, snapshots, accounts, selected, selectedHistory, startDate]);
+  }, [effectiveMode, dropInvestments, snapshots, accounts, partial, selectedHistory, startDate]);
 
   const visible = useMemo(() => {
     const s = sliceSeries(series, range);
     // Keep the chart's end point on the live figure (all-account views).
-    if (!filtered && s.length) s[s.length - 1] = { ...s[s.length - 1], value: headline };
+    if (!partial && s.length) s[s.length - 1] = { ...s[s.length - 1], value: headline };
     return s;
-  }, [series, range, headline, filtered]);
+  }, [series, range, headline, partial]);
   const { change, pct } = seriesChange(visible);
   const tone = changeTone(change, { favourable: effectiveMode === "debt" ? "down" : "up" });
   const hasAccounts = accounts.length > 0;
   const Trend = change < 0 ? TrendingDown : TrendingUp;
   const modeLabel = MODES.find((m) => m.id === effectiveMode)?.label ?? "Net worth";
+
+  // Once the figure scrolls under the header, the header carries it.
+  const figureRef = useRef<HTMLDivElement>(null);
+  useDockedFigure(figureRef, hasAccounts ? {
+    label: modeLabel, value: `${minus}${aud(Math.abs(headline))}`, change: visible.length > 1 && change !== 0 ? signedWhole(change) : undefined, tone,
+  } : null);
 
   const openPop = (which: "filter" | "start") => { setMenuOpen(false); setTimeout(() => setPop(which), 0); };
 
@@ -216,7 +228,7 @@ export function NetWorthCard({
 
       <div className="mh-card-body">
         <div className="hp-nw-top">
-          <div className="hp-stack hp-gap4">
+          <div className="hp-stack hp-gap4" ref={figureRef}>
             {loading && !hasAccounts ? (
               <>
                 <div className="mh-skel" style={{ width: 160, height: 36 }} />
@@ -251,7 +263,13 @@ export function NetWorthCard({
               </>
             )}
           </div>
-          {!filtered && hasAccounts && (
+          {who && (
+            <div className="hp-seg hp-who" role="group" aria-label="Whose money">
+              <button type="button" aria-pressed={who === "me"} onClick={() => setWhose("me")}><User aria-hidden />Yours</button>
+              <button type="button" aria-pressed={who === "both"} onClick={() => setWhose("both")}><Users aria-hidden />Both</button>
+            </div>
+          )}
+          {!partial && hasAccounts && (
             <div className="hp-seg" role="group" aria-label="Show">
               {MODES.map((m) => (
                 <button key={m.id} type="button" aria-pressed={effectiveMode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>
@@ -263,10 +281,10 @@ export function NetWorthCard({
         {!graphHidden && (
           <>
             <AreaChart axis={false} grid={false} height={220}
-              label={filtered ? "Net worth for selected accounts" : modeLabel}
+              label={filtered ? "Net worth for selected accounts" : who === "me" ? "Your net worth" : modeLabel}
               points={visible}
               emptyMessage={
-                filtered && !selectedHistory ? "Loading account history…"
+                partial && !selectedHistory ? "Loading account history…"
                   : selectedHistory?.failed ? "Couldn’t load account history."
                   : loading && !hasAccounts ? "Loading your balances…"
                   : error && !hasAccounts ? "Your graph shows once your balances load."

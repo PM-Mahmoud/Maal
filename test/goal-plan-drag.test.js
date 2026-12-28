@@ -46,4 +46,6 @@ test('only an active goal with money to go can be moved', async () => {
   assert.strictEqual(m.canPlan({ ...trip, archived: true }, today), false);
   assert.strictEqual(m.canPlan({ ...trip, reached: true }, today), false);
   assert.strictEqual(m.canPlan({ ...trip, source_missing: true }, today), false);
+  assert.strictEqual(m.canPlan({ ...trip, source_type: 'super', monthly_amount: null }, today), false);
+  assert.strictEqual(m.canPlan({ ...trip, source_type: 'super' }, today), true);
 });

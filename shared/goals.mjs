@@ -107,9 +107,14 @@ export function neededMonthly(goal, today = new Date()) {
   return Math.ceil(left / months / 10) * 10;
 }
 
-/** Can the member move this goal's finish? Only while it is active and has money to go. */
+/**
+ * Can the member move this goal's finish? Only while it is active and has
+ * money to go, and not for a market goal without a monthly amount, which gets
+ * no straight line (see isMarketGoal).
+ */
 export function canPlan(goal, today = new Date()) {
   const key = goalStatus(goal, today).key;
+  if (isMarketGoal(goal) && !(num(goal?.monthly_amount) > 0)) return false;
   return isActive(goal) && key !== "reached" && key !== "missing" && leftToGo(goal) > 0;
 }
 

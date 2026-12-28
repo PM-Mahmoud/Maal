@@ -125,17 +125,17 @@ export function itemActive(item: NavItem, path: string) {
 
 const byKey = (k: string) => SIDEBAR.flat().find((i) => i.key === k)!;
 
-/** Mobile bottom tab bar (Figma 93:238): four destinations, then More. */
+/** Mobile bottom tab bar (Figma 93:238): four destinations, then More. HelloMaal AI is the round button beside it. */
 export const MOBILE_TABS: { key: string; label: string; icon: LucideIcon; to: string; area?: string; prefix?: string }[] = [
   { key: "home", label: "Home", icon: House, to: "/app", area: "home" },
   { key: "spending", label: "Spending", icon: ArrowLeftRight, to: "/app/spending", area: "spending" },
   { key: "invest", label: "Invest", icon: ChartPie, to: "/app/invest", area: "invest" },
-  { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", prefix: "/app/advisor" },
+  { key: "goals", label: "Goals", icon: Target, to: "/app/goals", prefix: "/app/goals" },
 ];
 
 /** The More sheet (Figma 102:920): every area the tab bar does not show. */
 export const MORE_GROUPS: { label: string; items: NavItem[] }[] = [
-  { label: "Track", items: ["credit-score", "equity", "forecast", "goals", "financial-health"].map(byKey) },
+  { label: "Track", items: ["credit-score", "equity", "forecast", "financial-health"].map(byKey) },
   { label: "Services", items: ["income-fund", "estate", "tax", "planner", "zakat", "vault"].map(byKey) },
 ];
 

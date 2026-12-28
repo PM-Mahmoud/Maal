@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Banknote, ChartPie, CircleDollarSign, Pencil } from "lucide-react";
+import { Banknote, CircleDollarSign, Pencil } from "lucide-react";
 import { budgetRows, budgetUsage, categoryBreakdown, isIncome, isoDay, projectRecurring, txnDay } from "../../../../../../shared/spending-overview.mjs";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
@@ -8,9 +8,14 @@ import { usePrivacy } from "@/components/maal/home/prefs";
 import type { Budget } from "../settings/api";
 import { iconForGroup } from "./categoryIcons";
 import { catColour, catVars, useCustomColours } from "../categoryColour";
+import { NO_PICK, SpendMap, type MapPick } from "./SpendMap";
 import type { Recurring, SpendTxn } from "./useSpendingData";
 
-export function CategoryBreakdownCard({ transactions, excluded, budgets, upcoming, includeUpcoming, loading, error, budgetError, today }: {
+type Tab = "map" | "expenses" | "budget";
+const TABS: { key: Tab; label: string }[] = [{ key: "map", label: "Map" }, { key: "expenses", label: "List" }, { key: "budget", label: "Budget" }];
+
+/** This month by category: a map to press into, a list, and the budget. */
+export function CategoryBreakdownCard({ transactions, excluded, budgets, upcoming, includeUpcoming, loading, error, budgetError, today, pick, onPick }: {
   transactions: SpendTxn[];
   excluded: string[] | undefined;
   budgets: Budget[];
@@ -20,8 +25,10 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
   error?: boolean;
   budgetError?: boolean;
   today: Date;
+  pick: MapPick;
+  onPick: (p: MapPick) => void;
 }) {
-  const [tab, setTab] = useState<"expenses" | "budget">("expenses");
+  const [tab, setTab] = useState<Tab>("map");
   const [more, setMore] = useState(false);
   const privacy = usePrivacy();
   const custom = useCustomColours();
@@ -37,29 +44,30 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
 
   const tabs = (
     <div className="sp-seg sp-seg--block so-cat-seg" role="tablist" aria-label="Category breakdown view">
-      {(["expenses", "budget"] as const).map((t) => (
+      {TABS.map(({ key: t, label }) => (
         <button key={t} type="button" role="tab" id={`so-cb-${t}`} aria-selected={tab === t} aria-controls="so-cb-panel"
-          onClick={() => { setTab(t); setMore(false); }}>
-          {t === "expenses" ? "Expenses" : "Budget"}
+          onClick={() => { setTab(t); setMore(false); if (t !== "map") onPick(NO_PICK); }}>
+          {label}
         </button>
       ))}
     </div>
   );
 
   return (
-    <HomeCard label="Categories" icon={ChartPie} to="/app/spending/breakdown" labelId="so-cat-label" className="so-cat"
-      fold={{ id: "spend-categories", short: "Categories", figure: loading || error ? undefined : aud(spent), open: true }} bodyClassName="mh-card-body so-cat-body"
+    <HomeCard label="Categories" to="/app/spending/breakdown" labelId="so-cat-label" className="so-cat" bodyClassName="mh-card-body so-cat-body"
       actions={<AskSparkButton label="Ask HelloMaal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />}>
       <div id="breakdown" className="so-anchor" />
       {tabs}
       <div id="so-cb-panel" role="tabpanel" aria-labelledby={`so-cb-${tab}`} className="so-cat-panel">
         {loading ? <div className="mh-skel" style={{ height: 260 }} /> : error ? (
           <p className="mh-muted mh-small m-0">Your spending couldn’t load right now.</p>
-        ) : tab === "expenses" ? (
+        ) : tab !== "budget" ? (
           breakdown.length === 0 ? (
             <div className="mh-empty">
               <p className="m-0">No spending yet this month.</p>
             </div>
+          ) : tab === "map" ? (
+            <SpendMap transactions={transactions} excluded={excluded} today={today} pick={pick} onPick={onPick} />
           ) : (
             <>
               <Donut rows={breakdown} total={spent} privacy={privacy} custom={custom} />

@@ -99,8 +99,18 @@ const svc = createInvestService({
 
   // Bad range falls back to 1M; empty user → not connected, no fabricated point
   const emptySvc = createInvestService({ db: { ...db, listHoldingRows: async () => [], listInvestSeries: async () => [] }, market, now: () => NOW });
-  const e = await emptySvc.overview(5, { range: 'ALL' });
+  const e = await emptySvc.overview(5, { range: '5D' });
   assert.equal(e.range, '1M');
+  assert.equal(e.paid_in, null);
+  assert.equal((await emptySvc.overview(5, { range: 'ALL' })).paid_in, null);
+
+  // All time: every balance on record, against the cost price of what is held
+  const all = await svc.overview(42, { range: 'ALL' });
+  assert.equal(all.range, 'ALL');
+  assert.equal(all.series[0].date, '2026-10-15');
+  assert.deepEqual([all.paid_in.amount, all.paid_in.growth, all.paid_in.missing], [1900, 600, 0]);
+  assert.equal((await svc.benchmarks(42, { range: 'ALL' })).start, '2026-10-15');
+
   assert.equal(e.connected, false);
   assert.deepEqual(e.series, []);
   assert.equal(e.risk, null);

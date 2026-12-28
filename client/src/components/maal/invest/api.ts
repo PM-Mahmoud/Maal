@@ -1,8 +1,8 @@
 // Invest API client (redesign session 3). Endpoints live in routes/invest.js;
 // every figure is computed server-side (lib/invest-returns.js, tested).
 
-export type Range = "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y";
-export const RANGES: Range[] = ["1W", "1M", "3M", "6M", "YTD", "1Y"];
+export type Range = "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
+export const RANGES: Range[] = ["1W", "1M", "3M", "6M", "YTD", "1Y", "ALL"];
 
 export type HoldingMetrics = {
   avg_volume: number | null;
@@ -67,6 +67,16 @@ export type Overview = {
   series: { date: string; value: number }[];
   /** Growth over the range, without holdings added or removed in it. */
   change: { amount: number; pct: number | null; holdings_changed: boolean };
+  /** Value against money put in, over the range (paidIn() in lib/invest-returns.js). */
+  paid_in: {
+    base: { date: string; value: number }[];
+    value: { date: string; value: number }[];
+    amount: number;
+    growth: number;
+    pct: number | null;
+    /** All time only: holdings left out because they have no cost price. */
+    missing: number;
+  } | null;
   holdings: SlimHolding[];
   top_movers: SlimHolding[];
   largest: SlimHolding[];

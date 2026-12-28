@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { EyeOff, Repeat } from "lucide-react";
+import { EyeOff, Repeat, X } from "lucide-react";
 import {
   countsAsSpend, groupOf, isIncome, isoDay, projectRecurring, twoWeekWindow,
 } from "../../../../../../shared/spending-overview.mjs";
@@ -19,8 +19,10 @@ import { openTransactionDetail } from "../transaction-detail/TransactionDetailMo
 import type { Recurring, SpendTxn } from "./useSpendingData";
 
 /** Latest transactions: category icon, merchant, date, amount. Money that doesn't count as spending is greyed. */
-export function LatestTransactionsCard({ transactions, excluded, loading, error }: {
+export function LatestTransactionsCard({ transactions, excluded, loading, error, filter }: {
   transactions: SpendTxn[];
+  /** Set while a category is open on the map: `transactions` are its spending this month. */
+  filter?: { label: string; clear: () => void };
   excluded: string[] | undefined;
   loading: boolean;
   error?: boolean;
@@ -29,13 +31,16 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
   const recent = useMemo(
     () => [...transactions]
       .sort((a, b) => String(b.post_date || "").localeCompare(String(a.post_date || "")))
-      .slice(0, 5),
-    [transactions],
+      .slice(0, filter ? 8 : 5),
+    [transactions, !!filter], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return (
     <HomeCard label="Latest" labelId="so-latest-label"
       actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
       bodyClassName="so-list-body">
+      {filter && (
+        <button type="button" className="so-filter" onClick={filter.clear} aria-label={`Showing ${filter.label}. Show all`}>{filter.label}<X aria-hidden /></button>
+      )}
       {loading ? (
         <div className="space-y-3 py-4">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
       ) : error ? (
@@ -51,7 +56,7 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
             const counted = !(t as SpendTxn & { hidden?: boolean }).hidden && (countsAsSpend(t, excluded) || isIncome(t));
             const Icon = iconForGroup(group);
             return (
-              <li key={t.id ?? i} className="so-txn" data-muted={!counted}>
+              <li key={`${t.id}-${i}`} className="so-txn" data-muted={!counted}>
                 <button type="button" className="td-txn-open" disabled={t.id == null}
                   onClick={() => t.id != null && openTransactionDetail(t.id)}>
                 <span className="so-txn-icon cat-chip" style={catVars(group)} aria-hidden>

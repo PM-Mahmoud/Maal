@@ -43,7 +43,7 @@ function RowLead({ a }: { a: HomeAccount }) {
 }
 
 function AccountRow({ a, hidden, closedOn }: { a: HomeAccount; hidden: boolean; closedOn?: string }) {
-  const owner = a.owner === "shared" ? ownerLabel(a.owner) : null;
+  const owner = a.owner === "shared" || a.owner === "partner" ? ownerLabel(a.owner) : null;
   const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter((x) => x && x !== a.name).join(" · ");
   const status = closedOn ? `Closed ${closedOnLabel(closedOn)}` : isTyped(a) ? "From Financial health" : isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
   return (
@@ -177,8 +177,10 @@ function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
 }
 
 /** Home › Accounts (Figma page 22, 155:1847 by type; by institution 112:392). */
-export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, error, onRefresh }: {
+export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, error, onRefresh, who }: {
   accounts: HomeAccount[];
+  /** Set when an account is the partner's own: whose money the list shows. */
+  who?: "me" | "both";
   hiddenAccounts: HomeAccount[];
   snapshots: Snapshot[];
   loading: boolean;
@@ -216,7 +218,7 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
       <div className="hp-stack" style={{ gap: 40 }}>
         <BankNotice feeds={feeds} />
         <NetWorthCard variant="accounts" view={view} onViewChange={(v: AccountsView) => setAccountsView(v)}
-          accounts={accounts} snapshots={snapshots} loading={loading} error={error} onRefresh={onRefresh} />
+          accounts={accounts} who={who} snapshots={snapshots} loading={loading} error={error} onRefresh={onRefresh} />
         <DuplicateNotices feeds={feeds} accounts={accounts} />
       </div>
       <div className="hp-acc-list">

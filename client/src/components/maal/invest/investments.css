@@ -142,6 +142,17 @@
 .iv-total-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .iv-big { margin: 2px 0 0; font: 500 clamp(36px, 2.4vw + 24px, 48px)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .iv-delta { margin: 0; font-size: 14px; line-height: 20px; }
+.iv-left-out { display: block; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
+.iv-gap { fill: var(--mh-chart-fill); }
+.iv-base { fill: none; stroke: var(--mh-muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.iv-range-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.iv-growth {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: var(--mh-radius-control);
+  background: none; color: var(--mh-muted); font: 500 13px/20px var(--mh-sans); cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
+}
+.iv-growth i { width: 14px; border-top: 1.5px dashed currentColor; }
+.iv-growth[aria-pressed="true"] { background: var(--mh-tab-on); color: var(--mh-accent); }
+.iv-growth:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 .iv-chart { position: relative; margin: 14px 0 30px; touch-action: pan-y; }
 .iv-axis { position: absolute; right: 0; top: 0; bottom: 0; width: 56px; }
 .iv-axis span { position: absolute; right: 0; transform: translateY(-50%); font-size: 12px; line-height: 14px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
