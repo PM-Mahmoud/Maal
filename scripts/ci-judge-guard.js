@@ -43,9 +43,11 @@ const PATTERNS = {
   asserts: new RegExp(`${NOT_IN_NAME}assert(?:\\.\\w+)*\\(`, 'g'),
   // Turns a test off, or every other one for `only`.
   off: new RegExp(`${NOT_IN_NAME}(?:(?:test|it|describe|suite)\\.(?:skip|only|todo)|xit|xtest|xdescribe)\\b`
-    + `|['"]?\\b(?:skip|only|todo)['"]?:\\s*true\\b|${NOT_IN_NAME}process\\.exit\\(0?\\)`, 'g'),
+    + `|['"]?\\b(?:skip|only|todo)['"]?:\\s*true\\b`, 'g'),
   // May turn a test off, for example `skip: !process.env.DATABASE_URL`.
-  conditional: new RegExp(`['"]?\\bskip['"]?:\\s*(?!true|false|\\d)|[{,]\\s*skip\\s*[,}]|${NOT_IN_NAME}(?:t|ctx|context)\\.(?:skip|todo)\\(`, 'g'),
+  conditional: new RegExp(`['"]?\\bskip['"]?:\\s*(?!true|false|\\d)|[{,]\\s*skip\\s*[,}]|${NOT_IN_NAME}(?:t|ctx|context)\\.(?:skip|todo)\\(`
+    // Ends a script early: at the start of a line, or after an `if` there.
+    + '|^(?:if\\s*\\(.*\\)\\s*(?:\\{.*)?)?process\\.exit\\(0?\\)', 'gm'),
 };
 
 function measure(source) {
@@ -63,9 +65,9 @@ function checkTestFile({ path, before, after }) {
     // Older test files are plain scripts, so their assertions are the cases.
     problems.push(`${path}: ${was.asserts} assertions became ${now.asserts}`);
   }
-  if (now.off > (was ? was.off : 0)) problems.push(`${path}: adds skip, only, todo, xit or process.exit(0)`);
+  if (now.off > (was ? was.off : 0)) problems.push(`${path}: adds skip, only, todo or xit`);
   // A new file may skip itself without a database; an existing test may not start to.
-  if (was && now.conditional > was.conditional) problems.push(`${path}: adds a condition that skips a test`);
+  if (was && now.conditional > was.conditional) problems.push(`${path}: adds a skip condition or an early process.exit(0)`);
   return problems;
 }
 

@@ -281,14 +281,18 @@ const JUDGE_LABEL_REASON = `Adding the \`${JUDGE_LABEL}\` label is Mahmoud's dec
 
 function checkJudgeLabel(raw) {
   if (!raw.includes(JUDGE_LABEL)) return ALLOW;
-  const adds = looseSegments(unquote(raw)).some((segment) => {
+  // Text that only quotes such a command (a commit message, a PR comment, a search) is not one.
+  if (!/(?:^|[\s(`/])(gh|curl)\s/.test(stripQuoted(raw))) return ALLOW;
+  const withoutText = raw.replace(/(\s(?:--body|--title|--message|-[btm])[\s=]+)(?:'[^']*'|"(?:[^"\\]|\\.)*")/g, '$1_');
+  // The value may be a list with spaces, or a variable set earlier in the command.
+  const names = (call, flag) => [...call.matchAll(new RegExp(`(?:${flag})[\\s=]+(.*?)(?=\\s--?\\w|$)`, 'g'))]
+    .some((m) => m[1].includes(JUDGE_LABEL) || m[1].includes('$'));
+  const adds = looseSegments(unquote(withoutText)).some((segment) => {
     // Not anchored, so `for … do gh …`, `$(gh …)` and `timeout 20 gh …` are seen.
     const call = segment.match(/(?:^|[\s(`/])(gh|curl)\s.*$/);
     if (!call || /\s(-X|--method|--request)[\s=]*(DELETE|GET)\b/i.test(call[0])) return false;
-    if (new RegExp(`--add-label[\\s=]\\S*${JUDGE_LABEL}|\\blabels\\[\\]=\\S*${JUDGE_LABEL}`).test(call[0])) return true;
-    if (/\bgh\s+(pr|issue)\s+create\b/.test(call[0])) {
-      return new RegExp(`(?:--label|\\s-l)[\\s=]*\\S*${JUDGE_LABEL}`).test(call[0]);
-    }
+    if (names(call[0], '--add-label') || names(call[0], '\\blabels\\[\\]')) return true;
+    if (/\bgh\s+(pr|issue)\s+(create|new)\b/.test(call[0])) return names(call[0], '--label|\\s-l');
     // A JSON body: to the labels endpoint, or to the issue itself with a labels list.
     const sendsBody = /\s(--input|-d|--data(-\w+)?|--json)\b/.test(call[0]);
     return sendsBody && (/\/labels\b/.test(call[0]) || (/\/issues\/\S+/.test(call[0]) && /"labels"/.test(raw)));

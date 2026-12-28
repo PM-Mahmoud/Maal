@@ -46,12 +46,15 @@ test('a test swapped for another in the same file is named for the reviewer', ()
 
 test('turning a test off is flagged', () => {
   for (const word of ['skip', 'only', 'todo']) flagged(changed('test/a.test.js', TWO, ONE + off(word)), /adds skip/);
-  flagged(changed('test/a.test.js', TWO, 'process' + '.exit(0);\n' + TWO), /adds skip/);
-  flagged(changed('test/a.test.js', TWO, 'const skip = true;\n' + TWO.replace("'b', ", "'b', { " + 'skip }, ')), /adds a condition/);
+  flagged(changed('test/a.test.js', TWO, 'process.exit(0);\n' + TWO), /early process/);
+  flagged(changed('test/a.test.js', TWO, 'if (!process.env.X) { process.exit(0); }\n' + TWO), /early process/);
+  assert.deepEqual(changed('test/a.test.js', null, 'if (!process.env.X) process.exit(0);\n' + TWO), []);
+  assert.deepEqual(changed('test/a.test.js', TWO, TWO + 'main().then(() => process.exit(0));\n'), []);
+  flagged(changed('test/a.test.js', TWO, 'const skip = true;\n' + TWO.replace("'b', ", "'b', { " + 'skip }, ')), /adds a skip condition/);
   flagged(changed('test/a.test.js', null, off('skip')), /adds skip/);
   flagged(changed('test/a.test.js', TWO, TWO.replace("'b', ", "'b', { skip" + ': true }, ')), /adds skip/);
   const conditional = TWO.replace("'b', ", "'b', { skip" + ': !process.env.X }, ');
-  flagged(changed('test/a.test.js', TWO, conditional), /adds a condition/);
+  flagged(changed('test/a.test.js', TWO, conditional), /adds a skip condition/);
   // A new database test may skip itself where there is no database.
   assert.deepEqual(changed('test/a.test.js', null, conditional), []);
 });

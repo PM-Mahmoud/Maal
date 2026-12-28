@@ -66,7 +66,8 @@ PR except Dependabot's own. The "Checks not weakened" job fails when a PR:
 
 - deletes a test file or an eval case, or leaves a test file with fewer test cases or no assertions;
 - stops an npm script running a test file or failing when it fails;
-- adds `.skip`, `.only`, `.todo`, `xit` or `process.exit(0)` to a test, or a new condition that skips an existing test;
+- adds `.skip`, `.only`, `.todo`, `xit`, or a condition or early
+  `process.exit(0)` that skips tests in an existing file;
 - changes a workflow, `CODEOWNERS`, the agent guard and its settings, the hooks,
   `scripts/check.sh`, `scripts/check-test-chain.js`, a `scripts/ci-*` file, the
   smoke test's known failures, the eval runner, or the client's type-check settings.

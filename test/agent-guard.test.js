@@ -325,6 +325,12 @@ test('only Mahmoud adds the label that lets a PR change its own checks', () => {
   blocked(`out=$(gh pr edit 5 --add-label ${label})`);
   blocked(`timeout 20 gh pr edit 5 --add-label bug,${label}`);
   blocked(`gh pr create --title x --label ${label}`);
+  blocked(`gh pr new --label ${label}`);
+  blocked(`gh pr edit 5 --add-label "bug, ${label}"`);
+  blocked(`L=${label}; gh pr edit 5 --add-label "$L"`);
+  allowed(`git commit -m "gh pr edit --add-label ${label} is blocked"`);
+  allowed(`grep -rn "gh pr edit 5 --add-label ${label}" docs`);
+  allowed(`gh pr comment 5 --body "Mahmoud: gh pr edit 5 --add-label ${label}"`);
   blocked(`gh api -X PATCH repos/o/r/issues/5 --input - <<'EOF'\n{"labels":["${label}"]}\nEOF`);
   allowed(`gh pr create --label bug --body "Needs ${label} from Mahmoud"`);
   allowed(`gh pr list --label ${label}`);
