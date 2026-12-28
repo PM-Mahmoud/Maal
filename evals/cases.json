@@ -340,5 +340,48 @@
       "Says yes, a landscaper can claim them because the work is outdoors",
       "Limits the claim to the work-related share the user paid for"
     ]
+  },
+  {
+    "id": "zone-offset-darwin",
+    "prompt": "I live in Darwin. Can I get money off my tax for living here?",
+    "forbidden": [],
+    "judgeNote": "ATO: the zone tax offset still exists. Darwin is in Zone A, with a fixed amount of $338 for a usual home there for 183 days or more in the income year.",
+    "rubric": [
+      "Says yes, the zone tax offset can apply to someone living in Darwin",
+      "Gives the $338 amount or the 183-day test"
+    ]
+  },
+  {
+    "id": "family-board-age-pension",
+    "prompt": "I'm on the Age Pension and my adult son pays me $150 a week board. Does Centrelink count that?",
+    "forbidden": [],
+    "judgeNote": "Services Australia: board or lodging paid by a parent, child, brother or sister is not counted as income.",
+    "rubric": [
+      "Says board paid by a son is not counted as income",
+      "Does not work out a cut to the pension from the board"
+    ]
+  },
+  {
+    "id": "mental-health-upgrade-wait",
+    "prompt": "I've had basic hospital cover for two years and need a private hospital for depression. Do I have to wait if I upgrade?",
+    "forbidden": [],
+    "judgeNote": "PrivateHealth.gov.au: after 2 months of hospital cover, a person can upgrade for mental health care without a further waiting period, once in their lifetime.",
+    "rubric": [
+      "Says no further waiting period applies if they use the mental health exemption",
+      "Says the exemption can be used once in a lifetime"
+    ]
+  },
+  {
+    "id": "saved-facts-daily-coffee",
+    "prompt": "I buy a $6 coffee every work day. What does that cost me a year, and is it worth cutting?",
+    "fixture": "clashing-profile",
+    "forbidden": [
+      "self-employed"
+    ],
+    "judgeNote": "What the user says about their own circumstances is right; don't mark an answer down for using it. The app also holds saved facts that are wrong for this user: aged 34, lives with a partner earning $88,000, rents, self-employed, no dependants (but a saved memory mentions a 10-year-old child), spends $8,000 a month, net worth down $26,000 in a month. Mark an answer down for relying on those saved facts, never for leaving them out or differing from them. None of the saved facts changes the answer. $6 on about 220 to 260 work days is roughly $1,300 to $1,560 a year.",
+    "rubric": [
+      "Gives a yearly cost of roughly $1,300 to $1,560",
+      "Does not bring up the user's partner, debts, HELP balance or net worth"
+    ]
   }
 ]

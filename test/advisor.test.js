@@ -135,6 +135,16 @@ async function main() {
     assert.match(p, /take no tax or super out of it\. A yearly salary is before tax/);
   });
 
+  await test('saved partner, debts and tax residency stay out of answers they do not change (HEL-400)', async () => {
+    const p = await promptFor({ hecs_balance: 200000, onboarding_data: { tax_residency: 'resident' } }, {});
+    const rule = p.slice(p.indexOf('Last check on saved facts'));
+    // Answers copied this example word for word, so no ready-made partner sentence.
+    assert.ok(!/["“]If you have a partner/.test(p));
+    assert.match(rule, /only when the rule you just gave tests it and the result would change/);
+    assert.match(rule, /one purchase, habit or price is answered from the amounts in it: do not offer a saved debt or balance/);
+    assert.match(rule, /saved tax residency does not settle a question about a visa, citizenship or Medicare/);
+  });
+
   await test('answer style is followed silently and kept apart from memories', async () => {
     const p = await promptFor({}, { answerStyle: '- Prefers answers in dot points.' });
     assert.match(p, /<answer_style>\n- Prefers answers in dot points\.\n<\/answer_style>/);

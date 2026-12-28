@@ -137,6 +137,35 @@ test('each 27 Dec benchmark question leads with its own official page (HEL-397)'
   }
 });
 
+test('each 28 Dec benchmark question leads with its own official page (HEL-400)', () => {
+  const expected = [
+    ['I live in Darwin. Can I get money off my tax for living here?', 'zone-tax-offset'],
+    ["I'm on the Age Pension and my 30-year-old son pays me $150 a week board. Does Centrelink count that?", 'servicesaustralia.gov.au/income?context=22526'],
+    ['I have basic hospital cover and need a private hospital for depression. Do I have to wait if I upgrade?', 'howitworks/waiting_periods'],
+    ["I'm on a student visa and can't get Medicare. Do I still pay the Medicare levy?", 'not-entitled-to-medicare-benefits'],
+    ['I just bought a rental and spent $6,000 fixing a leaking roof before tenants moved in. Can I claim it?', 'repair-and-maintenance-expenses'],
+    ["I'm going overseas for four months. Can I pause my private health insurance?", 'surcharges_incentives/medicare_levy'],
+    ['I was expecting a $1,800 tax refund but it all went to HECS. Why?', 'tell-your-employer-about-your-study-or-training-loan'],
+    ["I'm on JobSeeker and going to Fiji for two weeks. Will my payments keep going?", 'what-approved-reasons-for-travel-overseas'],
+    ['I earn $300,000. Does my employer have to pay 12% super on all of it?', 'maximum-contributions-base'],
+    ["I've been handed a statement of claim for a credit card debt. I'm in NSW. What do I do?", 'Have_you_received_a_Statement_of_Claim'],
+    ['Can I use my super to pay for $9,000 of dental work?', 'compassionate-release-of-super/medical-treatment'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses stay clear of every new page.
+  for (const q of ['How do I plan a trip to Darwin?', 'My 23-year-old is back home and earns $1,050 a week. How much board is fair?', 'How much Age Pension can my mum get?',
+    'How long is the waiting period on income protection for depression?', 'How does the Medicare levy surcharge work?', 'Which visa lets my parents stay?',
+    'Can I claim repairs on my rental?', 'I bought an investment property with a fixed rate loan. Is the interest deductible?', 'How much is private health insurance?',
+    'Can I pause my gym membership while overseas?', 'When will I get my tax refund?', 'How much HECS will I repay on $80,000?', 'Can I report my JobSeeker income on a public holiday?',
+    "I'm going to Bali. Do I need travel insurance?", 'Does employer super count towards the concessional cap?', "I've been served a statement of claim in Victoria.",
+    'How much does a dental crown cost?', 'Is the supermarket dental plan worth it?', 'How does salary sacrifice into my super work?']) {
+    assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.
