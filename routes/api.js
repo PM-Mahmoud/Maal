@@ -5,7 +5,7 @@ const { isOwnOriginRequest } = require('../lib/security-headers');
 const { clientIP } = require('../lib/origin-lock');
 const express = require('express');
 const router = express.Router();
-const { findUserById } = require('../db/users');
+const { findUserById, findUserWithTrial } = require('../db/users');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
 const securityEvents = require('../lib/security-events');
 const { parseRetirementAge, RETIREMENT_AGE_ERROR } = require('../lib/retirement-age');
@@ -214,14 +214,17 @@ async function gateMonthlyAiUsage(req, res, feature) {
 router.get('/v1/usage', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const user = await findUserById(req.session.userId);
-    const acc = await access.forUser(user);
-    const plan = acc.plan;
     const period = planLimits.periodKey();
-    const [counts, activeRadars] = await Promise.all([
+    const [acc, counts, activeRadars] = await Promise.all([
+      // If trials can't be read, access.forUser still lets the member in.
+      findUserWithTrial(req.session.userId).catch((e) => {
+        console.error('[usage] member and trial lookup failed:', safeError(e));
+        return findUserById(req.session.userId);
+      }).then((user) => access.forUser(user)),
       usageDb.getCounts(req.session.userId),
       usageDb.countActiveRadars(req.session.userId).catch(() => 0),
     ]);
+    const plan = acc.plan;
     const features = {};
     planLimits.MONTHLY_FEATURES.forEach((f) => {
       features[f] = { used: counts[f] || 0, limit: planLimits.limitForAccess(acc, f) };
