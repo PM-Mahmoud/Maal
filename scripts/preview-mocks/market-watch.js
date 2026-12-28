@@ -4,7 +4,6 @@
 const express = require('express');
 const mw = require('../../lib/market-watch');
 
-const LOGO = (domain) => `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 const NAMES = {
   BHP: ['BHP Group', 'bhp.com', 'NYSE'], NVDA: ['NVIDIA Corp', 'nvidia.com', 'NASDAQ'], AAPL: ['Apple Inc', 'apple.com', 'NASDAQ'],
   MSFT: ['Microsoft Corp', 'microsoft.com', 'NASDAQ'], TSLA: ['Tesla Inc', 'tesla.com', 'NASDAQ'], AMZN: ['Amazon.com Inc', 'amazon.com', 'NASDAQ'],
@@ -18,12 +17,12 @@ const PRICES = { BHP: [54.12, 1.24], NVDA: [177.19, 4.17], AAPL: [264.18, 3.21],
 
 function profile(sym) {
   const n = NAMES[sym];
-  return n ? { name: n[0], logo: LOGO(n[1]), exchange: n[2] } : { name: sym, logo: null, exchange: null };
+  return n ? { name: n[0], exchange: n[2] } : { name: sym, exchange: null };
 }
 function row(sym, starred) {
   const [price, pct] = PRICES[sym] || [100, 0.5];
   const p = profile(sym);
-  return { symbol: sym, name: p.name, logo: p.logo, exchange: p.exchange, currency: 'USD', price, change: +(price * pct / 100).toFixed(2), changePercent: pct, starred };
+  return { symbol: sym, name: p.name, exchange: p.exchange, currency: 'USD', price, change: +(price * pct / 100).toFixed(2), changePercent: pct, starred };
 }
 function walk(n, start, drift, seed) {
   let v = start; let s = seed;
@@ -72,6 +71,7 @@ module.exports = function register(app) {
     coins: [
       { symbol: 'BTC', name: 'Bitcoin', priceAud: mw.usdToAud(91250.4, 0.6542), changePercent: 2.14 },
       { symbol: 'ETH', name: 'Ethereum', priceAud: mw.usdToAud(3025.8, 0.6542), changePercent: -1.08 },
+      { symbol: 'XRP', name: 'XRP', priceAud: mw.usdToAud(2.04, 0.6542), changePercent: 3.71 },
       { symbol: 'SOL', name: 'Solana', priceAud: mw.usdToAud(138.6, 0.6542), changePercent: 0.47 },
     ],
   }));
@@ -81,7 +81,7 @@ module.exports = function register(app) {
     const results = Object.entries(NAMES)
       .filter(([s, [n]]) => q && (s.startsWith(q) || n.toUpperCase().includes(q)))
       .slice(0, 8).map(([symbol, [name]]) => ({ symbol, name, type: 'Stock' }));
-    res.json({ results });
+    res.json({ results: [...mw.searchCoins(q), ...results] });
   });
 
   app.get('/api/v1/market-watch/watchlist', (_req, res) => res.json({
@@ -118,13 +118,13 @@ module.exports = function register(app) {
   app.get('/api/v1/market-watch/earnings', (req, res) => {
     const start = mw.weekStart(mw.parseIso(String(req.query.start || '')) ? String(req.query.start) : today());
     const days = mw.earningsWeek(calendar(start, 14), start, { mine: ['BHP.AX', ...watch], perDay: 2, days: 14 })
-      .map((d) => ({ ...d, items: d.items.map((i) => ({ ...i, ...(NAMES[i.symbol] ? profile(i.symbol) : { name: null, logo: null }) })) }));
+      .map((d) => ({ ...d, items: d.items.map((i) => ({ ...i, ...(NAMES[i.symbol] ? profile(i.symbol) : { name: null }) })) }));
     res.json({ start, end: mw.addDays(start, 13), today: today(), available: true, days, season: mw.reportingSeason(today()) });
   });
   app.get('/api/v1/market-watch/earnings/day', (req, res) => {
     const date = String(req.query.date || '');
     const [day] = mw.earningsWeek(calendar(date, 1), date, { mine: watch, perDay: 100, days: 1 });
-    res.json({ date, total: day.total, items: day.items.map((i) => ({ ...i, ...(NAMES[i.symbol] ? profile(i.symbol) : { name: null, logo: null }) })) });
+    res.json({ date, total: day.total, items: day.items.map((i) => ({ ...i, ...(NAMES[i.symbol] ? profile(i.symbol) : { name: null }) })) });
   });
 
   app.get('/api/v1/market-watch/holding/:symbol', (req, res) => {

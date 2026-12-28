@@ -84,6 +84,19 @@ function createInvestRouter(getService = defaultService) {
     }
   });
 
+  router.put('/v1/invest/holdings/:id', express.json(), async (req, res) => {
+    if (!/^\d{1,18}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid holding.' });
+    try {
+      const result = await svc().updateManualHolding(req.session.userId, req.params.id, req.body || {});
+      if (!result) return res.status(404).json({ error: 'Holding not found.' });
+      if (result.errors) return res.status(400).json({ error: Object.values(result.errors)[0], fields: result.errors });
+      res.json(result);
+    } catch (e) {
+      console.error('/api/v1/invest/holdings PUT error:', safeError(e));
+      res.status(500).json({ error: 'Could not save this holding. Please try again.' });
+    }
+  });
+
   router.delete('/v1/invest/holdings/:id', async (req, res) => {
     if (!/^\d{1,18}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid holding.' });
     try {

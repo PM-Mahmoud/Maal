@@ -13,8 +13,11 @@
     const dark = preference === 'dark' || (preference !== 'light' && device.matches);
     const root = document.documentElement;
     root.dataset.theme = dark ? 'dark' : 'light';
+    // The new public chrome (css/hm/*) keys off .dark, like the React app.
+    root.classList.toggle('dark', dark);
+    root.style.colorScheme = dark ? 'dark' : 'light';
     const theme = document.querySelector('meta[name="theme-color"]');
-    if (theme) theme.content = dark ? '#050505' : '#F8F9F6';
+    if (theme) theme.content = dark ? '#0B110F' : '#F8F9F6';
   };
   apply();
   device.addEventListener('change', apply);

@@ -1,30 +1,12 @@
-// db/assets.js — CRUD for the 7 granular asset/liability tables
+// db/assets.js — reads and inserts for the 7 granular asset/liability tables
 // (cash_accounts, investments, properties, debts, super_accounts, incomes,
 // other_assets — see migrations/1750800000000_asset_tables.js).
 //
 // Every read/write is scoped by user_id in the SQL itself — IDOR pattern
-// matches db/advisor.js getMessages(): fetch by id AND user_id together,
-// return null on no match rather than fetching then checking ownership.
+// matches db/advisor.js getMessages().
 
 const pool = require('./pool');
 const { PROVIDER_SOURCES } = require('../lib/data-quality');
-
-// Builds a `col1 = $2, col2 = $3, ...` SET clause + matching params for a
-// partial update, skipping any key not present in `data`. Internal helper
-// only — not part of the module's public shape.
-function buildUpdateSet(columns, data, startIndex) {
-  const setParts = [];
-  const params = [];
-  let i = startIndex;
-  for (const col of columns) {
-    if (Object.prototype.hasOwnProperty.call(data, col)) {
-      setParts.push(`${col} = $${i}`);
-      params.push(data[col]);
-      i++;
-    }
-  }
-  return { setParts, params };
-}
 
 // ─── cash_accounts ──────────────────────────────────────────────────────────
 
@@ -34,14 +16,6 @@ async function listCashAccounts(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getCashAccount(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM cash_accounts WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createCashAccount(userId, data) {
@@ -54,26 +28,6 @@ async function createCashAccount(userId, data) {
   return rows[0];
 }
 
-async function updateCashAccount(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'institution', 'account_type', 'balance', 'currency', 'source', 'account_reference'], data, 3
-  );
-  if (!setParts.length) return getCashAccount(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE cash_accounts SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteCashAccount(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM cash_accounts WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── investments ────────────────────────────────────────────────────────────
 
 async function listInvestments(userId) {
@@ -82,14 +36,6 @@ async function listInvestments(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getInvestment(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM investments WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createInvestment(userId, data) {
@@ -103,26 +49,6 @@ async function createInvestment(userId, data) {
   return rows[0];
 }
 
-async function updateInvestment(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['name', 'kind', 'ticker', 'units', 'value', 'cost_basis', 'currency'], data, 3
-  );
-  if (!setParts.length) return getInvestment(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE investments SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteInvestment(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM investments WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── properties ─────────────────────────────────────────────────────────────
 
 async function listProperties(userId) {
@@ -131,14 +57,6 @@ async function listProperties(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getProperty(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM properties WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createProperty(userId, data) {
@@ -152,26 +70,6 @@ async function createProperty(userId, data) {
   return rows[0];
 }
 
-async function updateProperty(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'address', 'property_type', 'value', 'mortgage_balance', 'rental_income'], data, 3
-  );
-  if (!setParts.length) return getProperty(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE properties SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteProperty(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM properties WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── debts ──────────────────────────────────────────────────────────────────
 
 async function listDebts(userId) {
@@ -180,14 +78,6 @@ async function listDebts(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getDebt(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM debts WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createDebt(userId, data) {
@@ -201,26 +91,6 @@ async function createDebt(userId, data) {
   return rows[0];
 }
 
-async function updateDebt(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'kind', 'balance', 'interest_rate', 'min_payment'], data, 3
-  );
-  if (!setParts.length) return getDebt(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE debts SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteDebt(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM debts WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── super_accounts ─────────────────────────────────────────────────────────
 
 async function listSuperAccounts(userId) {
@@ -229,14 +99,6 @@ async function listSuperAccounts(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getSuperAccount(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM super_accounts WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createSuperAccount(userId, data) {
@@ -250,26 +112,6 @@ async function createSuperAccount(userId, data) {
   return rows[0];
 }
 
-async function updateSuperAccount(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'fund_name', 'balance', 'employer_contrib'], data, 3
-  );
-  if (!setParts.length) return getSuperAccount(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE super_accounts SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteSuperAccount(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM super_accounts WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── incomes ────────────────────────────────────────────────────────────────
 
 async function listIncomes(userId) {
@@ -278,41 +120,6 @@ async function listIncomes(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getIncome(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM incomes WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
-async function createIncome(userId, data) {
-  const { rows } = await pool.query(
-    `INSERT INTO incomes (user_id, label, kind, annual_amount)
-     VALUES ($1,$2,$3,$4) RETURNING *`,
-    [userId, data.label || 'Primary income', data.kind || 'salary', Math.round(Number(data.annual_amount) || 0)]
-  );
-  return rows[0];
-}
-
-async function updateIncome(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(['label', 'kind', 'annual_amount'], data, 3);
-  if (!setParts.length) return getIncome(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE incomes SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteIncome(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM incomes WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 // ─── other_assets ───────────────────────────────────────────────────────────
@@ -325,48 +132,12 @@ async function listOtherAssets(userId) {
   return rows;
 }
 
-async function getOtherAsset(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM other_assets WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
-async function createOtherAsset(userId, data) {
-  const { rows } = await pool.query(
-    `INSERT INTO other_assets (user_id, label, kind, value)
-     VALUES ($1,$2,$3,$4) RETURNING *`,
-    [userId, data.label || 'Other asset', data.kind || 'other', Math.round(Number(data.value) || 0)]
-  );
-  return rows[0];
-}
-
-async function updateOtherAsset(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(['label', 'kind', 'value'], data, 3);
-  if (!setParts.length) return getOtherAsset(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE other_assets SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteOtherAsset(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM other_assets WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── Provider-account quality support ───────────────────────────────────────
 
 // Projects every provider-owned financial account into the common shape
 // consumed by the integrity checker. Values remain in their stored financial
 // meaning; debt balances are positive liabilities, which is valid for this
-// check. Rows from retired providers ('basiq', 'lunchflow') are included so
-// existing history keeps being checked.
+// check.
 async function listProviderAccountsForQuality(userId) {
   const { rows } = await pool.query(
     `SELECT 'cash:' || id AS id, account_reference, balance, source, updated_at
@@ -395,6 +166,10 @@ async function listProviderAccountsForQuality(userId) {
 // Internal metadata prevents an explicitly excluded account from reappearing
 // through legacy profile fallbacks. A symbol leaves the API component keys intact.
 const excludedTotals = Symbol('excluded totals');
+// Debt types, rates and owners the HelloMaal Score needs (lib/score-inputs.js).
+// Hidden, so it never reaches JSON or the parity checks on the totals.
+const scoreDetail = Symbol('score detail');
+const withScoreDetail = (summary, value) => Object.defineProperty(summary, scoreDetail, { value });
 
 function summarizeAssets({ cashAccounts = [], investments = [], properties = [], debts = [], superAccounts = [], incomes = [], otherAssets = [] } = {}) {
   const excluded = new Set();
@@ -423,9 +198,12 @@ function summarizeAssets({ cashAccounts = [], investments = [], properties = [],
 // live on property rows rather than in debts, so both liability components are
 // subtracted exactly once.
 function wealthTotalsFromSummary(summary = {}) {
+  // Amounts typed in Financial health that no account holds (HECS-HELP is typedHecsTotal).
+  const typed = (key) => Number(summary.typed?.[key]) || 0;
   const assetTotal = ['cashTotal', 'investmentsTotal', 'propertyTotal', 'superTotal', 'otherAssetsTotal', 'equityTotal']
-    .reduce((total, field) => total + (Number(summary[field]) || 0), 0);
-  const liabilityTotal = (Number(summary.propertyMortgageTotal) || 0) + (Number(summary.debtsTotal) || 0);
+    .reduce((total, field) => total + (Number(summary[field]) || 0), 0)
+    + typed('cash') + typed('investments') + typed('super') + typed('home');
+  const liabilityTotal = (Number(summary.propertyMortgageTotal) || 0) + (Number(summary.debtsTotal) || 0) + (Number(summary.typedHecsTotal) || 0) + typed('homeLoan') + typed('debt');
   return { assetTotal, liabilityTotal, netWorth: assetTotal - liabilityTotal };
 }
 
@@ -442,15 +220,17 @@ function wealthTotalsFromSummary(summary = {}) {
 function mergeAssetSummaryIntoProfile(profile, assetSummary) {
   const p = profile || {};
   const s = assetSummary || {};
-  const totalOrProfile = (field, profileField) =>
-    s[excludedTotals]?.has(field) || s[field] > 0 ? s[field] : (Number(p[profileField]) || 0);
+  const detail = s[scoreDetail];
+  // A recorded account answers even at $0, so an older figure can't come back.
+  const totalOrProfile = (field, profileField, recorded) =>
+    s[excludedTotals]?.has(field) || recorded || s[field] > 0 ? s[field] : (Number(p[profileField]) || 0);
   return {
     ...p,
-    cash_savings: totalOrProfile('cashTotal', 'cash_savings'),
-    super_balance: totalOrProfile('superTotal', 'super_balance'),
-    investment_portfolio: totalOrProfile('investmentsTotal', 'investment_portfolio'),
-    property_value: totalOrProfile('propertyTotal', 'property_value'),
-    total_debt: totalOrProfile('debtsTotal', 'total_debt'),
+    cash_savings: totalOrProfile('cashTotal', 'cash_savings', detail?.cashRecorded),
+    super_balance: totalOrProfile('superTotal', 'super_balance', detail?.superRecorded),
+    investment_portfolio: totalOrProfile('investmentsTotal', 'investment_portfolio', detail?.investmentsRecorded),
+    property_value: totalOrProfile('propertyTotal', 'property_value', detail?.anyProperty),
+    total_debt: totalOrProfile('debtsTotal', 'total_debt', detail?.debtsRecorded),
     property_mortgage_balance: s.propertyMortgageTotal ?? 0,
     // Visible vested equity (HEL-156) is an asset like other_assets for net worth.
     other_assets_total: (s.otherAssetsTotal ?? 0) + (Number(s.equityTotal) || 0),
@@ -458,8 +238,26 @@ function mergeAssetSummaryIntoProfile(profile, assetSummary) {
     // income lives only in the `incomes` table scored as if they earned $0 —
     // which floors the savings, debt and trajectory pillars at once.
     annual_income: s.incomeTotal > 0 ? s.incomeTotal : (Number(p.annual_income) || 0),
-    // hecs_balance intentionally untouched — stays a flat column, see the plan
+    // What the member owes in HECS-HELP (tax and the advisor read it): the
+    // account when there is one, else the typed figure. An account is already in
+    // total_debt, so net worth uses typed_hecs.
+    ...(detail?.hecsRecorded ? { hecs_balance: detail.ownHecs } : {}),
+    typed_hecs: detail?.hecsRecorded ? 0 : (Number(p.hecs_balance) || 0),
+    ...(detail ? { score_detail: detail } : {}),
   };
+}
+
+// The user_profiles columns that hold amounts a member can type.
+const TYPED_COLUMNS = 'cash_savings, super_balance, investment_portfolio, property_value, total_debt, hecs_balance, onboarding_data';
+
+/** Net worth amounts typed in Financial health that no account holds (lib/score-inputs.js). */
+function typedAmounts(profile, summary) {
+  return require('../lib/score-inputs').profileFacts(mergeAssetSummaryIntoProfile(profile, summary)).typed;
+}
+
+/** Totals for rows already read, with the detail the score needs. */
+function summarizeWithDetail(accounts) {
+  return withScoreDetail(summarizeAssets(accounts), require('../lib/score-inputs').accountDetail(accounts));
 }
 
 // Fetches all 7 tables for a user and summarizes them in one call. Thin
@@ -482,7 +280,8 @@ async function getLegacyAssetSummary(userId) {
     ).join(' UNION ALL '),
     [userId]
   );
-  return summarizeAssets(Object.fromEntries(rows.map(({ key, accounts }) => [key, accounts])));
+  const accounts = Object.fromEntries(rows.map((row) => [row.key, row.accounts]));
+  return summarizeWithDetail(accounts);
 }
 
 function canonicalSummaryMatchesLegacy(canonical, legacy) {
@@ -503,8 +302,16 @@ function withVisibleEquity(summary, equityTotal) {
 
 async function getAssetSummary(userId) {
   const equity = require('./equity').visibleEquityTotal(userId);
-  equity.catch(() => {}); // awaited below; avoids an unhandled rejection meanwhile
-  return withVisibleEquity(await getRegisterAssetSummary(userId), await equity);
+  const typed = pool.query(`SELECT ${TYPED_COLUMNS} FROM user_profiles WHERE user_id = $1`, [userId]);
+  // Awaited below; avoids an unhandled rejection meanwhile.
+  equity.catch(() => {});
+  typed.catch(() => {});
+  const summary = withVisibleEquity(await getRegisterAssetSummary(userId), await equity);
+  // Amounts typed in Financial health, where no account holds them.
+  const { rows } = await typed;
+  summary.typed = typedAmounts(rows[0], summary);
+  summary.typedHecsTotal = summary.typed.hecs;
+  return summary;
 }
 
 async function getRegisterAssetSummary(userId) {
@@ -519,7 +326,7 @@ async function getRegisterAssetSummary(userId) {
     // The canonical holdings inventory keeps all assets. Its totals do not
     // carry the legacy register's user-selected display exclusions.
     if (legacy[excludedTotals] || !snapshot.valuations.length || !canonicalSummaryMatchesLegacy(snapshot.summary, legacy)) return legacy;
-    return {
+    return withScoreDetail({
       cashTotal: snapshot.summary.cashTotal,
       investmentsTotal: snapshot.summary.investmentsTotal,
       propertyTotal: snapshot.summary.propertyTotal,
@@ -528,7 +335,7 @@ async function getRegisterAssetSummary(userId) {
       superTotal: snapshot.summary.superTotal,
       incomeTotal: legacy.incomeTotal,
       otherAssetsTotal: snapshot.summary.otherAssetsTotal,
-    };
+    }, legacy[scoreDetail]);
   } catch (error) {
     // Deployment-order safety for processes started before the migration has
     // created the canonical tables. Other database failures remain visible.
@@ -538,14 +345,14 @@ async function getRegisterAssetSummary(userId) {
 }
 
 module.exports = {
-  listCashAccounts, getCashAccount, createCashAccount, updateCashAccount, deleteCashAccount,
-  listInvestments, getInvestment, createInvestment, updateInvestment, deleteInvestment,
-  listProperties, getProperty, createProperty, updateProperty, deleteProperty,
-  listDebts, getDebt, createDebt, updateDebt, deleteDebt,
-  listSuperAccounts, getSuperAccount, createSuperAccount, updateSuperAccount, deleteSuperAccount,
-  listIncomes, getIncome, createIncome, updateIncome, deleteIncome,
-  listOtherAssets, getOtherAsset, createOtherAsset, updateOtherAsset, deleteOtherAsset,
+  listCashAccounts, createCashAccount,
+  listInvestments, createInvestment,
+  listProperties, createProperty,
+  listDebts, createDebt,
+  listSuperAccounts, createSuperAccount,
+  listIncomes,
+  listOtherAssets,
   listProviderAccountsForQuality,
-  summarizeAssets, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
+  summarizeAssets, summarizeWithDetail, typedAmounts, TYPED_COLUMNS, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
   getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile, withVisibleEquity,
 };

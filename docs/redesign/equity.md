@@ -30,7 +30,7 @@ Routes: `/app/equity` (Overview tab) and `/app/equity/portfolio` (Portfolio tab)
 - Value per unit uses the latest share price. Options: `max(0, price − exercise price)` per unexercised unit; exercised options, rights and shares count at the full price.
 - Net grant value = vested + unvested value. Net worth = vested value of grants shown in net worth (unvested never counts).
 - Exercise cost = vested, unexercised options × exercise price.
-- ESS tax estimate (education only): for tax-deferred options and rights, the discount at the deferred taxing point (`market value − exercise price` per unit) is added to the user's annual income from their profile, and the estimate is the difference in `lib/tax.js` `estimateTax` (brackets, Medicare levy, HELP). Taxed-upfront grants were taxed at grant (no extra estimate). Startup concession: no tax at exercise; taxed under CGT on sale.
+- ESS tax estimate (education only): for tax-deferred options and rights, the discount at the deferred taxing point (`market value − exercise price` per unit) is added to the user's annual income from their profile, and the estimate is the difference in `lib/tax.js` `estimateTax` (brackets, low income tax offset, Medicare levy, HELP). Taxed-upfront grants were taxed at grant (no extra estimate). Startup concession: no tax at exercise; taxed under CGT on sale.
 
 ## AU adaptations
 

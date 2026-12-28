@@ -1,5 +1,5 @@
 'use strict';
-// Deterministic tests for lib/referrals.js — "Refer 3 friends, renew for $4.99".
+// Deterministic tests for lib/referrals.js — "Refer 3 friends, get a month free".
 // Reward counting is money (it discounts a renewal), so it's pinned here.
 
 const assert = require('assert');
@@ -53,9 +53,10 @@ test('self-referral is caught across address forms', () => {
 
 console.log('\nrewards');
 
-test('renewal reward brings $49.99 down to exactly $4.99', () => {
-  assert.strictEqual(r.RENEWAL_DISCOUNT_CENTS, 4500);
-  assert.strictEqual(m.MEMBERSHIP.yearCents - r.RENEWAL_DISCOUNT_CENTS, m.MEMBERSHIP.firstYearCents);
+test('reward is one month free: one monthly price ($14.99) off the next payment', () => {
+  assert.strictEqual(r.RENEWAL_DISCOUNT_CENTS, 1499);
+  assert.strictEqual(r.RENEWAL_DISCOUNT_CENTS, m.MEMBERSHIP.monthCents);
+  assert.ok(r.RENEWAL_DISCOUNT_CENTS < m.MEMBERSHIP.yearCents, 'never more than a yearly payment');
 });
 
 test('a reward is granted at 3 paid friends, not before', () => {

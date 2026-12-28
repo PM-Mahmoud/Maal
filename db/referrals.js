@@ -4,6 +4,7 @@
  * Every per-user read filters by user id in the SQL (ownership check).
  */
 const pool = require('./pool');
+const { createUser } = require('./users');
 const rules = require('../lib/referrals');
 const { generateCode } = rules;
 
@@ -13,7 +14,7 @@ const { generateCode } = rules;
 async function withLock(namespace, id, fn) {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     await client.query('SELECT pg_advisory_xact_lock($1, $2)', [namespace, Number(id)]);
     const out = await fn(client);
     await client.query('COMMIT');
@@ -47,8 +48,8 @@ async function getOrCreateCode(userId) {
 }
 
 /** Code row + how many sign-ups it has brought in, or null if unknown. */
-async function findCode(code) {
-  const { rows } = await pool.query(
+async function findCode(code, db = pool) {
+  const { rows } = await db.query(
     `SELECT c.user_id, c.code, u.email AS referrer_email,
             (SELECT COUNT(*)::int FROM referrals r WHERE r.code = c.code) AS signups
        FROM referral_codes c JOIN users u ON u.id = c.user_id
@@ -56,6 +57,25 @@ async function findCode(code) {
     [code]
   );
   return rows[0] || null;
+}
+
+/**
+ * When the referral is the invite, the account and its use of the code must
+ * commit together. Recheck after locking so the count sees the previous signup.
+ */
+async function createReferredUser(invite, account) {
+  return withLock(LOCK_CODE_SIGNUPS, invite.user_id, async (client) => {
+    const row = await findCode(invite.code, client);
+    if (!row || row.user_id !== invite.user_id || !rules.inviteAllowed(row, row.signups) ||
+        rules.isSelfReferral(row.referrer_email, account.email)) return null;
+
+    const user = await createUser(account, client);
+    await client.query(
+      `INSERT INTO referrals (referrer_user_id, referred_user_id, code) VALUES ($1, $2, $3)`,
+      [row.user_id, user.id, row.code]
+    );
+    return user;
+  });
 }
 
 /**
@@ -195,6 +215,6 @@ async function markAppliedRewardUsed(userId) {
 }
 
 module.exports = {
-  getOrCreateCode, findCode, recordSignup, markPaid, markRefunded, stats,
+  getOrCreateCode, findCode, createReferredUser, recordSignup, markPaid, markRefunded, stats,
   grantRewardIfDue, revokeExcessReward, pendingReward, markRewardApplied, markAppliedRewardUsed,
 };

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { usePrivacy } from "@/components/maal/home/prefs";
-import { ChartTip } from "@/components/maal/home/ChartTip";
+import { ChartBead, ChartTip } from "@/components/maal/home/ChartTip";
 import { aud, audCents, pct, shortDate } from "./format";
 
 const W = 1000;
@@ -14,7 +14,8 @@ const ts = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).getTime();
  * Time-scaled chart for the Portfolio card.
  * mode "value": one area series in AUD. mode "compare": several % lines
  * rebased to 0 at the range start, with a dashed zero line.
- * Hover (or touch) shows a tooltip with the date and each series' value.
+ * Hover (or touch) shows the small glass bead in value mode, and a read-out
+ * with each series in compare mode.
  */
 export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: {
   mode: "value" | "compare";
@@ -30,6 +31,9 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
   const H = height;
   const pad = 10;
   const drawn = lines.filter((l) => l.points.length > 1);
+  // Privacy mode: balances draw as a flat line so the shape gives nothing away
+  // (HEL-237). Compare mode is percentages only, so it stays.
+  const flat = privacy && mode === "value";
 
   const geo = useMemo(() => {
     if (!drawn.length) return null;
@@ -68,7 +72,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
   }, [tapped]);
 
   function onMove(e: PointerEvent<HTMLDivElement>) {
-    if (!geo || !wrap.current) return;
+    if (!geo || !wrap.current || flat) return; // no read-out while amounts are hidden
     const rect = wrap.current.getBoundingClientRect();
     const plotW = rect.width - AXIS_PX;
     const f = Math.min(1, Math.max(0, (e.clientX - rect.left) / plotW));
@@ -77,7 +81,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
 
   // Nearest point at or before the hovered time, per line.
   const tip = useMemo(() => {
-    if (hover === null || !geo) return null;
+    if (hover === null || !geo || flat) return null;
     const rows = drawn.map((l) => {
       let best = l.points[0];
       for (const p of l.points) { if (ts(p.date) <= hover + 43200000) best = p; else break; }
@@ -85,7 +89,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
     });
     const anchor = rows[0].p;
     return { rows, date: anchor.date, left: (geo.x(ts(anchor.date)) / W) * 100 };
-  }, [hover, geo, drawn]);
+  }, [hover, geo, drawn, flat]);
 
   const fmt = (v: number) => (mode === "compare" ? pct(v, true) : aud(v));
   const first = drawn[0]?.points[0];
@@ -101,8 +105,8 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
         style={{ position: "absolute", left: 0, top: 0, width: `calc(100% - ${AXIS_PX}px)`, height: H }}>
         <defs>
           <linearGradient id={`iv-fill-${gid}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--iv-line)" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="var(--iv-line)" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--mh-chart-fill)" />
+            <stop offset="100%" stopColor="var(--mh-chart-fill-end)" />
           </linearGradient>
         </defs>
         {(geo?.ticks || [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => ({ top: f * H, v: 0 }))).map((t, i) => (
@@ -111,7 +115,10 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
         {geo && mode === "compare" && (
           <line x1="0" x2={W} y1={geo.zero} y2={geo.zero} stroke="var(--mh-line-strong)" vectorEffect="non-scaling-stroke" />
         )}
-        {geo?.paths.map((p, i) => (
+        {geo && flat && (
+          <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--iv-line)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+        )}
+        {!flat && geo?.paths.map((p, i) => (
           <g key={p.key}>
             {mode === "value" && i === 0 && <path d={p.area} fill={`url(#iv-fill-${gid})`} />}
             <path d={p.d} fill="none" stroke={mode === "value" ? "var(--iv-line)" : p.colour}
@@ -129,20 +136,23 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
           ))}
         </div>
       )}
-      {geo && last && !tip && (
+      {geo && last && !tip && mode === "compare" && (
         <span className="iv-dot" aria-hidden style={{
           left: `calc((100% - ${AXIS_PX}px) * ${geo.x(ts(last.date)) / W})`, top: geo.y(last.v),
-          background: mode === "value" ? "var(--iv-line)" : drawn[0].colour,
+          background: drawn[0].colour,
         }} />
       )}
-      {tip && (
+      {tip && geo && mode === "value" && (
+        <ChartBead left={`calc((100% - ${AXIS_PX}px) * ${tip.left / 100})`} fraction={tip.left / 100} top={geo.y(tip.rows[0].p.v)}
+          date={tip.date} value={audCents(tip.rows[0].p.v)} />
+      )}
+      {tip && mode === "compare" && (
         <ChartTip left={`calc((100% - ${AXIS_PX}px) * ${tip.left / 100})`} fraction={tip.left / 100} date={tip.date}
           rows={tip.rows.map((r) => ({
             key: r.key,
-            label: mode === "compare" ? r.label : "Balance",
-            value: mode === "compare" ? pct(r.p.v, true) : audCents(r.p.v),
-            colour: mode === "compare" ? r.colour : undefined,
-            amount: mode === "value",
+            label: r.label,
+            value: pct(r.p.v, true),
+            colour: r.colour,
           }))} />
       )}
       {!geo && <div className="mh-chart-empty">{emptyMessage}</div>}

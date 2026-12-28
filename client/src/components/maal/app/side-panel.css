@@ -1,0 +1,56 @@
+/* ============================================================
+   Page panel (SidePanel.tsx, DESIGN.md section 5). Prefix pn-.
+   .mh-shell[data-wide] is set by AppShell when the page column has
+   room for the main column and the panel side by side.
+   ============================================================ */
+.pn-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
+.pn-main { min-width: 0; container-type: inline-size; }
+.pn-main > * + * { margin-top: 40px; }
+.pn-side { min-width: 0; display: grid; gap: 2px; padding: 8px; border-radius: 28px; background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
+.pn-side:empty { display: none; }
+.pn-strip { display: none; }
+
+.pn-head { position: relative; margin: 0; font: inherit; letter-spacing: inherit; }
+.pn-tap {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 12px; border: 0; border-radius: 20px;
+  background: transparent; color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
+}
+.pn-tap:hover, .pn-strip:hover { background: color-mix(in srgb, var(--mh-ink) 6%, transparent); }
+.pn-icon { width: 18px; height: 18px; flex: none; color: var(--mh-muted); }
+.pn-title { font-size: 15.5px; line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pn-note { font-size: 13px; line-height: 18px; color: var(--mh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pn-gap { flex: 1; }
+.pn-fig { flex: none; font: 500 21px/28px var(--mh-serif); letter-spacing: -.035em; white-space: nowrap; }
+.pn-chev { width: 16px; height: 16px; flex: none; color: var(--mh-faint); transition: transform var(--mh-dur-base) var(--mh-ease-in); }
+.pn-sec[data-open] .pn-chev { transform: rotate(180deg); }
+.pn-body { padding: 2px 12px 18px; container-type: inline-size; animation: pn-in var(--mh-dur-base) var(--mh-ease-in); }
+.pn-body[hidden] { display: none; }
+.pn-foot { display: flex; align-items: center; gap: 4px; min-height: 32px; margin: 10px -6px -6px 0; }
+.pn-more { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; border: 0; background: none; font-family: inherit; white-space: nowrap; cursor: pointer; color: var(--mh-accent); font-weight: 600; font-size: 14px; text-decoration: none; }
+.pn-more { position: relative; }
+.pn-more::after { content: ""; position: absolute; inset: -6px -4px; }
+.pn-more:hover { text-decoration: underline; text-underline-offset: 4px; }
+.pn-more svg { width: 15px; height: 15px; }
+@keyframes pn-in { from { opacity: 0; transform: translateY(-4px); } }
+.pn-tap:focus-visible, .pn-strip:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
+
+.mh-shell[data-wide] .pn-page { grid-template-columns: minmax(0, 1fr) 326px; gap: 44px; }
+/* Nothing in the panel yet (still loading): the main column takes the room. */
+.mh-shell[data-wide] .pn-page:has(> .pn-side:empty) { grid-template-columns: minmax(0, 1fr); }
+.mh-shell[data-wide] .pn-side {
+  position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.mh-shell[data-wide] .pn-side::-webkit-scrollbar { display: none; }
+.mh-shell[data-wide] .pn-page[data-folded] { grid-template-columns: minmax(0, 1fr) 88px; gap: 36px; }
+.mh-shell[data-wide] .pn-page[data-folded] .pn-side { padding: 6px; }
+.mh-shell[data-wide] .pn-page[data-folded] :is(.pn-head, .pn-body) { display: none; }
+.mh-shell[data-wide] .pn-page[data-folded] .pn-strip {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 70px; padding: 6px 2px;
+  border: 0; border-radius: 20px; background: transparent; color: var(--mh-muted); font: inherit; font-size: 12.5px; line-height: 15px; cursor: pointer;
+}
+.pn-strip b { max-width: 100%; font: 500 16px/20px var(--mh-serif); letter-spacing: -.03em; color: var(--mh-ink); white-space: nowrap; }
+.pn-strip svg { width: 20px; height: 20px; }
+.pn-strip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { .pn-body { animation: none; } .pn-chev { transition: none; } }
+@media print { .pn-body[hidden] { display: block; } .pn-chev { display: none; } }

@@ -9,27 +9,28 @@ const { project } = require('../../lib/forecast-engine');
 const scenario = require('../../lib/forecast-scenario');
 const { engineSummary, withSummary } = require('../../lib/forecast-summary');
 
+// Canonical sample member (Figma page 24): Alex Morgan, 32, Sydney NSW 2010.
 const RECORDS = {
   profile: {
-    display_name: 'Mahmoud', age: 32, date_of_birth: '1994-03-02',
-    address: { line1: '12 Smith Street', suburb: 'Parramatta', state: 'NSW', postcode: '2150' },
-    dependants: 0, annual_income: 95000, monthly_expenses: 3200, retirement_age: 67,
+    display_name: 'Alex Morgan', age: 32, date_of_birth: '1994-03-14',
+    address: { line1: '1 Sample Street', suburb: 'Surry Hills', state: 'NSW', postcode: '2010' },
+    dependants: 0, annual_income: 110000, monthly_expenses: 4200, retirement_age: 65,
   },
-  summary: { cashTotal: 21000, investmentsTotal: 20600, superTotal: 68500, propertyTotal: 0, propertyMortgageTotal: 0, debtsTotal: 34600, otherAssetsTotal: 0, incomeTotal: 0 },
+  summary: { cashTotal: 43210, investmentsTotal: 80082, superTotal: 79228, propertyTotal: 0, propertyMortgageTotal: 0, debtsTotal: 23600, otherAssetsTotal: 0, incomeTotal: 0 },
   debts: [
-    { label: 'HECS-HELP', kind: 'hecs', balance: 23400, interest_rate: 0 },
-    { label: 'Car loan', kind: 'car_loan', balance: 11200, interest_rate: 8.9 },
+    { id: 1, label: 'HECS-HELP', kind: 'hecs', balance: 18200, interest_rate: 0 },
+    { id: 2, label: 'Credit card', kind: 'credit_card', balance: 5400, interest_rate: 19.99, min_payment: 160 },
   ],
   accounts: {
     cash: [
-      { label: 'Smart Access', institution: 'Commonwealth Bank', balance: 2400 },
-      { label: 'Savings Maximiser', institution: 'ING', balance: 18600 },
+      { label: 'Everyday', institution: 'Commonwealth Bank', balance: 8210 },
+      { label: 'Savings', institution: 'ING', balance: 35000 },
     ],
     investments: [
-      { name: 'VAS — Vanguard Australian Shares', institution: 'CommSec', value: 12400 },
-      { name: 'VGS — Vanguard International Shares', institution: 'CommSec', value: 8200 },
+      { name: 'Australian shares ETF', institution: 'Brokerage', value: 52082 },
+      { name: 'Global shares ETF', institution: 'Brokerage', value: 28000 },
     ],
-    super: [{ label: 'Balanced', fund_name: 'AustralianSuper', balance: 68500 }],
+    super: [{ label: 'Balanced', fund_name: 'Super fund', balance: 79228 }],
     properties: [],
     other: [],
   },
@@ -46,6 +47,7 @@ function seed(req) {
   seeded = true;
   const asOf = today();
   const settings = scenario.validateSettings(scenario.defaultSettings(RECORDS, { asOf }), { asOf }).settings;
+  settings.lifestyle = 'reasonable';
   rows.push({ id: String(next++), name: 'Scenario 1', settings, events: [], isPrimary: true, createdAt: stamp(), updatedAt: stamp() });
 }
 
@@ -98,6 +100,7 @@ module.exports = function register(app) {
     const p = parse(req.body || {}, true);
     if (Object.keys(p.errors).length) return invalid(res, p);
     for (const k of ['name', 'settings', 'events']) if (p[k] !== undefined) s[k] = p[k];
+    if (req.body && req.body.isPrimary === true) for (const r of rows) r.isPrimary = r.id === s.id;
     s.updatedAt = stamp();
     res.json({ scenario: s, projection: run(s.settings, s.events) });
   });
@@ -105,6 +108,7 @@ module.exports = function register(app) {
     const before = rows.length;
     rows = rows.filter((r) => r.id !== req.params.id);
     if (rows.length === before) return res.status(404).json({ error: 'Scenario not found.' });
+    if (rows.length && !rows.some((r) => r.isPrimary)) rows[0].isPrimary = true;
     res.json({ ok: true });
   });
   app.post('/api/v1/forecast/summary', json, (req, res) => {

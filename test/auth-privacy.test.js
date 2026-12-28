@@ -28,7 +28,7 @@ users.findUserByEmail = async (email) => email === verifiedMember.email ? member
 users.createUser = async ({ email }) => ({ id: 8, name: 'Fixture member', email, email_verified: false });
 users.setResetToken = async (userId, hash, expiresAt) => checkpoints.push({ userId, hash, expiresAt });
 users.setOtp = async () => {};
-waitlist.canSignUp = async () => true;
+waitlist.signupAccess = async () => ({ referral: null });
 waitlist.recordJoined = async () => {};
 referrals.onSignup = async () => {};
 bcrypt.compare = async () => false;
@@ -97,7 +97,7 @@ test('the lock transition issues one emailed token and stores only its hash', as
   assert.equal(userId, verifiedMember.id);
   assert.equal(maxAttempts, 5);
   assert.ok(expiresAt > Date.now());
-  const unlockEmail = delivered.find(({ subject }) => subject === 'Unlock your Maal account');
+  const unlockEmail = delivered.find(({ subject }) => subject === 'Unlock your HelloMaal account');
   const raw = new URL(unlockEmail.text.match(/https?:\/\/\S+\/unlock-account\?token=[0-9a-f]+/)[0]).searchParams.get('token');
   assert.equal(hashResetToken(raw), tokenHash);
   assert.notEqual(raw, tokenHash);

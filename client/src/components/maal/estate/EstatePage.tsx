@@ -1,58 +1,57 @@
-import { Link } from "@tanstack/react-router";
-import { EstateLanding } from "./EstateLanding";
-import { CommunityTab, DocumentsTab, OverviewTab, SummaryTab } from "./tabs";
-import { LegalFooter, useEstate } from "./shared";
-import { ESTATE_PATH } from "./api";
-import "../nav/nav.css";
+import { useEffect, useState } from "react";
+import { PageHeader } from "@/components/maal/page/PageHeader";
+import { getWill, type SavedWill } from "./api";
+import { EstateOverview } from "./Overview";
+import { EstateDashboard, DASH_TABS, type DashTab } from "./Dashboard";
 import "./estate.css";
 
-export type EstateTab = "overview" | "summary" | "community" | "documents";
-export const ESTATE_TABS: { key: EstateTab; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "summary", label: "Summary" },
-  { key: "community", label: "Community" },
-  { key: "documents", label: "Documents" },
-];
+export { DASH_TABS, type DashTab };
 
-/** HEL-160: /app/services/estate-planning — landing before a plan exists, tabs after. */
-export function EstatePage({ tab }: { tab: EstateTab }) {
-  const q = useEstate();
-  const state = q.data;
-  const active = !!state?.plan;
-
+/** Shared Beta note above the app disclaimer (the shell renders that). */
+export function EstateFoot() {
   return (
-    <div className="es-root">
-      <header className={`mn-tabs${active ? "" : " es-head-plain"}`}>
-        <h1 className="mn-tabs-title es-head-title">Estate planning</h1>
-        {active && (
-          <nav className="mn-tabs-row" aria-label="Estate planning sections">
-            {ESTATE_TABS.map((t) => (
-              <Link key={t.key} to={ESTATE_PATH} search={{ tab: t.key }} className="mn-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined}>
-                {t.label}
-              </Link>
-            ))}
-          </nav>
+    <p className="ep-fine ep-foot">
+      Estate planning is in Beta. It’s general information only and doesn’t consider your objectives, financial situation or needs.
+      HelloMaal isn’t a law firm and doesn’t give legal advice. Wills laws differ by state and territory. Speak with a lawyer about your
+      situation, and a qualified scholar about an Islamic will.
+    </p>
+  );
+}
+
+/**
+ * Services → Estate planning. No will (or a draft): the overview with plans.
+ * Once the will is created: the dashboard (Overview, Summary, People, Documents).
+ */
+export function EstatePage({ tab }: { tab: DashTab }) {
+  const [will, setWill] = useState<SavedWill | null | undefined>(undefined);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setError("");
+    getWill().then((r) => { if (live) setWill(r.will); }).catch((e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [attempt]);
+  const made = will && will.status !== "draft";
+  return (
+    <div className="mp ep">
+      <PageHeader title="Estate planning" />
+      <div className="mp-body ep-body">
+        <h1 className="ep-page-title">Estate planning</h1>
+        {error ? (
+          <section className="mp-card ep-card" role="alert">
+            <h2 className="ep-h3">We couldn’t load your will</h2>
+            <p className="ep-text" style={{ marginTop: 8 }}>{error}</p>
+            <button type="button" className="ep-btn ep-btn--secondary" style={{ marginTop: 16 }} onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </section>
+        ) : will === undefined ? (
+          <div className="mp-card ep-skel" role="status" aria-busy="true" aria-label="Loading your will" />
+        ) : made ? (
+          <EstateDashboard will={will} tab={tab} onChange={setWill} />
+        ) : (
+          <EstateOverview draft={will} />
         )}
-      </header>
-      <div className="es-body">
-        {q.isLoading && <div className="es-generating" role="status"><span className="es-spin" aria-hidden /><p className="es-small es-muted">Loading your estate plan…</p></div>}
-        {q.isError && (
-          <div className="es-card"><div className="es-card-body">
-            <p className="es-p">We couldn't load your estate plan.</p>
-            <div className="es-actions"><button type="button" className="es-btn" onClick={() => q.refetch()}>Try again</button></div>
-          </div></div>
-        )}
-        {state && !state.plan && <EstateLanding state={state} />}
-        {state && state.plan && (
-          <>
-            {tab === "overview" && <OverviewTab state={state} />}
-            {tab === "summary" && <SummaryTab state={state} />}
-            {tab === "community" && <CommunityTab state={state} />}
-            {tab === "documents" && <DocumentsTab state={state} />}
-            <LegalFooter />
-          </>
-        )}
-        {q.isError && <LegalFooter />}
+        <EstateFoot />
       </div>
     </div>
   );

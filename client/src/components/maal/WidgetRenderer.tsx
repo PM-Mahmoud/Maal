@@ -4,8 +4,10 @@ import type { WidgetSpec } from "@/lib/widgets.functions";
 // Monochrome donut segment shades (design system: charts are ink, not colour).
 const DONUT_SHADES = ["var(--foreground)", "#6B6F76", "#9CA0A6", "#C7CACE", "#E2E4E6"];
 
-function Donut({ data }: { data: any }) {
+export function Donut({ data }: { data: any }) {
   const segments: { label: string; value: number; valueLabel: string; pct: number }[] = data?.segments ?? [];
+  // What is owed isn't a slice of what is owned, so it is listed under the ring's key.
+  const owed: { label: string; valueLabel: string }[] = data?.owed ?? [];
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   const R = 52, C = 2 * Math.PI * R, cx = 70, cy = 70;
   let offset = 0;
@@ -27,7 +29,7 @@ function Donut({ data }: { data: any }) {
         <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground mh-amount" style={{ fontSize: 13, fontWeight: 700 }}>
           {data?.totalLabel ?? ""}
         </text>
-        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: 8 }}>total</text>
+        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: 8 }}>{data?.totalName ?? "total"}</text>
       </svg>
       <ul className="space-y-1.5 text-[12px] min-w-[140px]">
         {segments.map((s, i) => (
@@ -37,12 +39,19 @@ function Donut({ data }: { data: any }) {
             <span className="tabular-nums text-muted-foreground"><span className="mh-amount">{s.valueLabel}</span> · {s.pct}%</span>
           </li>
         ))}
+        {owed.map((s) => (
+          <li key={s.label} className="flex items-center gap-2">
+            <span className="size-2.5 shrink-0" aria-hidden />
+            <span className="flex-1 truncate">{s.label}</span>
+            <span className="tabular-nums text-muted-foreground mh-amount">{s.valueLabel}</span>
+          </li>
+        ))}
       </ul>
     </div>
   );
 }
 
-function Table({ data }: { data: any }) {
+export function Table({ data }: { data: any }) {
   const columns: string[] = data?.columns ?? [];
   const rows: Record<string, any>[] = data?.rows ?? [];
   return (
@@ -68,12 +77,12 @@ function Table({ data }: { data: any }) {
   );
 }
 
-function StatCards({ data }: { data: any }) {
+export function StatCards({ data }: { data: any }) {
   const cards: { label: string; value: string }[] = data?.cards ?? [];
   return (
     <div className="grid grid-cols-3 gap-3">
       {cards.map((c, i) => (
-        <div key={i} className="rounded-[10px] border border-border bg-background p-3">
+        <div key={i} className="rounded-[var(--mh-radius-tile)] border border-border bg-background p-3">
           <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
           <p className="text-[16px] font-bold tracking-display tabular-nums mt-0.5 mh-amount">{c.value}</p>
         </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { currentAppPath } from "./app-url";
 
 /**
  * Theme preference (Light / Dark / Use device settings).
@@ -42,7 +43,7 @@ export function resolveTheme(pref: ThemePref): ResolvedTheme {
 
 export function applyTheme(resolved: ResolvedTheme) {
   const el = document.documentElement;
-  const pathname = window.location.pathname;
+  const pathname = currentAppPath();
   const inApp = pathname === "/app" || pathname.startsWith("/app/");
   el.toggleAttribute("data-app-page", inApp);
   el.setAttribute("data-theme", resolved);
@@ -51,7 +52,7 @@ export function applyTheme(resolved: ResolvedTheme) {
   const meta = document.querySelector('meta[name="theme-color"]');
   // Safari uses this colour for the area exposed by rubber-band scrolling.
   if (meta) {
-    const canvas = resolved === "dark" ? "#050505" : inApp ? "#F8F9F6" : "#020109";
+    const canvas = resolved === "dark" ? "#050505" : inApp ? "#F8F9F6" : "#192C26";
     meta.setAttribute("content", canvas);
   }
 }

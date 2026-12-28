@@ -173,6 +173,18 @@ test('positionSummary sums BIGINT strings and computes gain', () => {
   const noCost = mw.positionSummary([{ units: 1, value: '100', cost_basis: '0' }]);
   assert.strictEqual(noCost.gain, null);
   assert.strictEqual(noCost.gainPercent, null);
+  // One row without a cost: no gain, rather than counting its value as profit
+  assert.strictEqual(mw.positionSummary([{ units: 1, value: '100', cost_basis: '80' }, { units: 1, value: '100', cost_basis: '0' }]).gain, null);
+});
+
+test('coins are marked so they never match a fund with the same ticker', () => {
+  assert.strictEqual(mw.coinSymbol('BTC'), null);
+  assert.strictEqual(mw.coinSymbol('crypto:btc').name, 'Bitcoin');
+  assert.strictEqual(mw.coinSymbol('CRYPTO:DOGE').pair, null);
+  assert.deepStrictEqual(mw.searchCoins('bit').map((c) => c.symbol), ['CRYPTO:BTC']);
+  assert.deepStrictEqual(mw.searchCoins('eth').map((c) => [c.symbol, c.type]), [['CRYPTO:ETH', 'Crypto']]);
+  assert.deepStrictEqual(mw.searchCoins(''), []);
+  assert.strictEqual(mw.cleanSymbol('crypto:btc'), 'CRYPTO:BTC');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

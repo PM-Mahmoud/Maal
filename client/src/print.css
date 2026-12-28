@@ -8,16 +8,16 @@
     --mh-bg: #FFFFFF;
     --mh-card: #FFFFFF;
     --mh-line: #DDDDDD;
-    --mh-line-strong: #B9BAB8;
-    --mh-btn-line: #777875;
+    --mh-line-strong: #A3ABA6;
+    --mh-btn-line: #78827C;
     --mh-ink: #000000;
     --mh-muted: #3D3E3E;
     --mh-faint: #4A4C4A;
-    --mh-chip: #F5F5F4;
+    --mh-chip: #F1F2EF;
     --mh-hover: #FFFFFF;
-    --mh-good: #007758;
-    --mh-bad: #D14343;
-    --mh-btn: #020109;
+    --mh-good: #0B6B4C;
+    --mh-bad: #C2412D;
+    --mh-btn: #192C26;
     --mh-btn-ink: #FFFFFF;
     color-scheme: light;
     color: #000;
@@ -29,13 +29,14 @@
   h1, h2, h3, .mh-card-label { font-family: var(--mh-serif); }
 
   /* Chrome that has no place on paper. */
-  .mh-side, .mh-topbar, .mn-tabs, header, nav, .rp-no-print, .rp-filter-btn, .mh-spark-btn,
-  [data-sonner-toaster], .rp-tabs, .rp-top .so-seg, .rp-viewby, .mx-adv, .mx-adv-pop-overlay, .mx-adv-pop, .rp-grid > aside, .mh-ask { display: none !important; }
+  .as-side, .as-dock, .as-mtop, .as-tabbar, .mn-tabs, header, nav, .rp-no-print, .mh-spark-btn, [data-sonner-toaster], .mh-toast-spot, .rp-viewby, .rp .pn-side, .pn-strip, .pn-foot { display: none !important; }
 
   .mh-shell { display: block !important; min-height: 0 !important; }
   .mh-main, .mh-page { padding: 0 !important; max-width: none !important; }
-  .rp-grid { display: block !important; grid-template-columns: 1fr !important; }
-  .rp-grid > .mh-col { width: 100% !important; max-width: none !important; }
+  .as-shell-body { max-width: none !important; }
+  .pn-page { display: block !important; }
+  .pn-side { position: static !important; max-height: none !important; overflow: visible !important; margin-top: 24px; padding: 0 !important; box-shadow: none !important; background: none !important; }
+  .mh-shell[data-wide] .pn-page[data-folded] :is(.pn-head, .pn-body) { display: block !important; }
 
   /* The disclaimer footer must stay. */
   .mh-app-footer {

@@ -1,4 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WealthPortfolioPage } from "@/components/maal/wealth/WealthPortfolioPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/_authenticated/app/wealth/super")({ component: () => <WealthPortfolioPage section="super" /> });
+// The old per-type wealth page is retired: every account now lives on
+// Home › Accounts with its own account page (Figma page 22).
+export const Route = createFileRoute("/_authenticated/app/wealth/super")({
+  beforeLoad: () => { throw redirect({ to: "/app", search: { tab: "accounts" }, replace: true }); },
+});

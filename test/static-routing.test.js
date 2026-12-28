@@ -25,13 +25,17 @@ function makePublic() {
   fs.writeFileSync(path.join(dir, 'app', 'assets', 'app-abc.js'), 'console.log(1)');
   fs.writeFileSync(path.join(dir, 'css', 'theme.css'), 'body{}');
   fs.writeFileSync(path.join(dir, 'favicon.png'), 'png');
+  fs.mkdirSync(path.join(dir, 'fonts', 'LICENSES'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'fonts', 'inter-latin.woff2'), 'woff2');
+  fs.writeFileSync(path.join(dir, 'fonts', 'LICENSES', 'inter.txt'), 'OFL');
+  fs.writeFileSync(path.join(dir, 'css', 'fonts.css'), '@font-face{}');
   return dir;
 }
 
 async function run() {
   const dir = makePublic();
   const app = express();
-  mountStatic(app, dir, { sharedDir: path.join(__dirname, '..', 'shared') });
+  mountStatic(app, dir);
   app.use('*', (req, res) => res.status(200).send('SPA:' + req.originalUrl));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -78,18 +82,25 @@ async function run() {
         const r = await get(p);
         assert.strictEqual(r.status, 404, `${p} → ${r.status}`);
         assert.ok(!r.body.startsWith('SPA:'), `${p} reached the SPA`);
+        assert.strictEqual(r.cache, 'no-store', `${p}: a kept 404 outlives the deploy that caused it`);
       }
     }],
-    ['the 404 page animation module is served as JavaScript', async () => {
-      const res = await fetch(base + '/js/collapsing-mark.mjs');
-      assert.strictEqual(res.status, 200);
-      assert.match(res.headers.get('content-type'), /javascript/);
-      assert.match(await res.text(), /export function mountCollapsingMark/);
+    ['self-hosted woff2 fonts are cached for a year; fonts.css and licences are not', async () => {
+      assert.strictEqual((await get('/fonts/inter-latin.woff2')).cache, IMMUTABLE);
+      assert.strictEqual((await get('/css/fonts.css')).cache, 'public, max-age=0');
+      assert.strictEqual((await get('/fonts/LICENSES/inter.txt')).cache, 'public, max-age=0');
+    }],
+    ['/app/index.html redirects to /app instead of serving the un-nonced build file', async () => {
+      const r = await get('/app/index.html');
+      assert.strictEqual(r.status, 301);
+      assert.strictEqual(r.location, '/app');
+      const q = await get('/app/index.html?ref=x');
+      assert.strictEqual(q.status, 301);
+      assert.strictEqual(q.location, '/app?ref=x');
     }],
     ['unhashed static files keep revalidating (max-age=0)', async () => {
       assert.strictEqual((await get('/css/theme.css')).cache, 'public, max-age=0');
       assert.strictEqual((await get('/favicon.png')).cache, 'public, max-age=0');
-      assert.strictEqual((await get('/app/index.html')).cache, 'public, max-age=0');
     }],
   ];
 

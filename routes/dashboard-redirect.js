@@ -7,14 +7,15 @@ const DASHBOARD_REDIRECTS = {
   '/transactions': '/app/transactions',
   '/goals': '/app/goals',
   '/ask': '/app/advisor',
-  '/research': '/app/research',
-  '/radar': '/app/radar',
-  '/profile': '/app/onboarding',
-  '/portfolio': '/app/portfolio-plan',
+  '/research': '/app/advisor',
+  '/radar': '/app/advisor',
+  '/profile': '/app/financial-health?view=profile',
+  '/portfolio': '/app/invest',
 };
 module.exports = function redirectDashboard(req, res) {
   const sub = (req.path.replace(/\/+$/, '') || '/');
   const queryStart = req.originalUrl.indexOf('?');
   const query = queryStart === -1 ? '' : req.originalUrl.slice(queryStart);
-  res.redirect(301, (DASHBOARD_REDIRECTS[sub] || '/app') + query);
+  const to = DASHBOARD_REDIRECTS[sub] || '/app';
+  res.redirect(301, to + (to.includes('?') ? query.replace('?', '&') : query));
 };

@@ -25,13 +25,14 @@ const { safeError } = require('./lib/safe-log');
 const fs = require('fs');
 const path = require('path');
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL
-});
+const dbRole = require('./lib/db-role');
+const { migrationPoolOptions } = require('./db/ssl');
 
 async function migrate() {
   console.log('Running migrations...');
 
+  // Use the owner URL when the app runs on a narrower role (HEL-283).
+  const pool = new Pool(migrationPoolOptions(dbRole.migrationUrl()));
   const client = await pool.connect();
   // Acquire advisory lock — only one deploy slot runs migrations at a time.
   // Lock ID 5432 is arbitrary; must be consistent across all instances.
@@ -52,6 +53,10 @@ async function migrate() {
     // 3. Run migrations from migrations/ folder
     await runFolderMigrations(client);
 
+    // 4. Keep the app role's privileges in step with the schema (no-op
+    //    unless DB_APP_ROLE is set).
+    await dbRole.applyGrants(client);
+
     console.log('Migrations complete.');
   } finally {
     try { await client.query('SELECT pg_advisory_unlock(5432)'); } catch (_) {}
@@ -66,7 +71,6 @@ async function migrate() {
  */
 async function runCoreMigrations(client) {
   // Users table with subscription support
-  // Used by Polsia for syncing end-user subscription status
   await client.query(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
@@ -75,7 +79,7 @@ async function runCoreMigrations(client) {
       password_hash VARCHAR(255),
       created_at TIMESTAMPTZ DEFAULT NOW(),
       updated_at TIMESTAMPTZ DEFAULT NOW(),
-      -- Subscription fields (synced by Polsia when customer subscribes)
+      -- Legacy subscription fields
       stripe_subscription_id VARCHAR(255),
       subscription_status VARCHAR(50),
       subscription_plan VARCHAR(255),
@@ -120,10 +124,24 @@ async function runFolderMigrations(client) {
   const applied = await client.query('SELECT name FROM _migrations');
   const appliedNames = new Set(applied.rows.map(r => r.name));
 
-  // Run pending migrations
-  for (const file of files) {
+  // Two files with the same migration name (often a stray "copy 2.js" left
+  // by Finder or a sync tool) would run the same change twice. Stop before
+  // running anything and name both files.
+  const loaded = files.map(file => {
     const migration = require(path.join(migrationsDir, file));
-    const name = migration.name || file.replace('.js', '');
+    return { file, migration, name: migration.name || file.replace('.js', '') };
+  });
+  const seen = new Map();
+  for (const { file, name } of loaded) {
+    if (seen.has(name)) {
+      const msg = `Two migration files use the name "${name}": ${seen.get(name)} and ${file}. Remove the copy that is not in git.`;
+      throw Object.assign(new Error(msg), { safeMessage: msg });
+    }
+    seen.set(name, file);
+  }
+
+  // Run pending migrations
+  for (const { migration, name } of loaded) {
 
     if (appliedNames.has(name)) {
       continue; // Already applied
@@ -139,12 +157,17 @@ async function runFolderMigrations(client) {
       console.log(`Migration complete: ${name}`);
     } catch (err) {
       await client.query('ROLLBACK');
-      throw new Error(`Migration failed (${name}): ${err.message}`);
+      // Only the migration name and error code are safe to print: database
+      // messages can carry query values.
+      throw Object.assign(new Error(`Migration failed (${name}): ${err.message}`), {
+        code: err.code,
+        safeMessage: `migration ${name} failed`,
+      });
     }
   }
 }
 
 migrate().catch(err => {
-  console.error('Migration failed:', safeError(err));
+  console.error('Migration failed:', (err && err.safeMessage) || '', safeError(err));
   process.exit(1);
 });

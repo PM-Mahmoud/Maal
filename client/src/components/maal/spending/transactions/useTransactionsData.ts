@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/api";
 import { getCategoryGroups, type CategoryGroup } from "@/lib/transactions-depth.functions";
+import { accountEnding, accountNames } from "../../../../../../shared/transactions-list.mjs";
 import { getReportTransactions } from "../reports/api";
 
 /**
@@ -20,6 +21,10 @@ export type Txn = {
   category_source?: "manual" | "rule" | "auto" | "learned" | string | null;
   category_confidence?: number | string | null;
   relationship_type?: string | null;
+  /** The member entered or imported it, so they may edit and delete it. */
+  own_entry?: boolean;
+  /** From an account with "Include in spending" off. */
+  account_excluded?: boolean;
   // Optional flags from the Transaction detail part (read defensively).
   hidden?: boolean;
   reviewed?: boolean;
@@ -43,36 +48,22 @@ export type TransactionsData = {
   error: string | null;
 };
 
-const last4 = (ref: string) => ref.replace(/^[a-z]+:/i, "").slice(-4);
-
-/** Name an account from the user's cash accounts; unknown refs fall back to "Account ••1234". */
+/** Name an account from the user's accounts; unknown refs fall back to "Account ••1234". */
 export function describeAccount(key: string, known: Map<string, AccountInfo>): AccountInfo {
   if (key === "manual") return { key, label: "Manual entry", institution: null };
-  return known.get(key) || { key, label: `Account ••${last4(key)}`, institution: null };
+  return known.get(key) || { key, label: `Account ••${accountEnding(key)}`, institution: null };
 }
 
 async function loadAccountNames(): Promise<Map<string, AccountInfo>> {
-  const out = new Map<string, AccountInfo>();
-  try {
-    const res = (await supabase.from("cash_accounts").select("*")) as { data: unknown; error: unknown };
-    const rows = Array.isArray(res.data) ? (res.data as Array<Record<string, any>>) : [];
-    for (const r of rows) {
-      const ref = r.account_reference ? String(r.account_reference) : "";
-      const cashAccountId = r.id == null ? undefined : String(r.id);
-      if (!ref && !cashAccountId) continue;
-      const key = ref || `cash:${cashAccountId}`;
-      const inst = r.institution || r.institution_name || null;
-      const name = r.label || r.name || inst || "Bank account";
-      out.set(key, {
-        key,
-        label: ref ? `${inst || name} ••${last4(ref)}` : name,
-        institution: inst || (ref ? name : null),
-        fullName: ref && inst && name !== inst ? `${inst} ${name} ••${last4(ref)}` : undefined,
-        cashAccountId,
-      });
-    }
-  } catch { /* names are cosmetic; the column falls back to the reference */ }
-  return out;
+  // Names are cosmetic: without them the column falls back to the reference.
+  const rows = async (table: "cash_accounts" | "debts") => {
+    try {
+      const res = (await supabase.from(table).select("*")) as { data: unknown };
+      return Array.isArray(res.data) ? (res.data as Array<Record<string, any>>) : [];
+    } catch { return []; }
+  };
+  const [cash, debts] = await Promise.all([rows("cash_accounts"), rows("debts")]);
+  return accountNames(cash, debts);
 }
 
 /**
@@ -98,7 +89,7 @@ export function useTransactionsData(from: string, to: string) {
     inflight.current = ac;
     const { from: f, to: t } = range.current;
     try {
-      const res = await getReportTransactions(f, t, ac.signal);
+      const res = await getReportTransactions(f, t, ac.signal, true);
       if (id !== seq.current) return;
       setData((d) => ({ ...d, rows: res.transactions as Txn[], truncated: res.truncated, loading: false, error: null }));
     } catch (err: any) {

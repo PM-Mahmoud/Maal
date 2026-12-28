@@ -9,12 +9,12 @@
 // Each of the 18 built-in groups (lib/transaction-categories.js) has a light
 // and a dark value. Both sets were checked with the dataviz validator:
 //   light, on #FFFFFF: every value in OKLCH L 0.43–0.77, chroma >= 0.10;
-//     16 of 18 >= 3:1. Bills & Utilities (2.64) and Children (2.63) sit in
+//     17 of 19 >= 3:1. Bills & Utilities (2.64) and Children (2.63) sit in
 //     the relief band, so they never carry meaning alone: every chart that
 //     uses them also shows a legend or a labelled row.
 //   dark, on #101010: every value in L 0.48–0.67, chroma >= 0.10, all >= 3:1.
 //   Transfers is the one intentional neutral (slate, chroma ~0.03).
-// Eighteen hues cannot all be pairwise distinct at the validator's 15 ΔE
+// Nineteen hues cannot all be pairwise distinct at the validator's 15 ΔE
 // floor (it caps all-pairs forms at about three series), so every category
 // visual also carries a name, an icon or a legend, and fills are separated by
 // 2px surface gaps. Colour is never the only cue.
@@ -38,6 +38,7 @@ export const CATEGORY_PALETTE = Object.freeze({
   "Recurring & Subscriptions": ["#7A2E92", "#9550B0"],
   "Business": ["#94571A", "#A9692C"],
   "Gifts & Donations": ["#C2413D", "#CF4F49"],
+  "Transfers to Others": ["#3F46C8", "#5C63E0"],
   "Other": ["#74891A", "#7D9224"],
 });
 
@@ -101,8 +102,9 @@ export function hashName(name) {
 }
 
 // Fallback hues for unknown names: the palette minus the neutral Transfers
-// slate and Income green (so an unknown name never reads as money in).
-const FALLBACK = CATEGORY_GROUPS.filter((g) => g !== "Transfers" && g !== "Income").map((g) => CATEGORY_PALETTE[g]);
+// slate and Income green (so an unknown name never reads as money in). Transfers
+// to Others is left out too, so a custom category keeps the colour it had.
+const FALLBACK = CATEGORY_GROUPS.filter((g) => !["Transfers", "Transfers to Others", "Income"].includes(g)).map((g) => CATEGORY_PALETTE[g]);
 
 const BY_LIGHT = new Map(Object.values(CATEGORY_PALETTE).map(([l, d]) => [l, d]));
 
@@ -181,6 +183,6 @@ export function pairStyle([light, dark]) {
 
 /** Swatches offered when a user creates a category or group. */
 export const PICKER_COLOURS = Object.freeze([
-  ...CATEGORY_GROUPS.filter((g) => g !== "Transfers").map((g) => CATEGORY_PALETTE[g][0]),
+  ...CATEGORY_GROUPS.filter((g) => !g.startsWith("Transfers")).map((g) => CATEGORY_PALETTE[g][0]),
   "#6B7786", "#121313", "#8A8C88",
 ]);

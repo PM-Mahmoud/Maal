@@ -143,6 +143,22 @@ const { createBackgroundWorker } = require('../services/background-worker');
   });
   assert.equal((await failureLeaseLoss.runOnce()).status, 'lease_lost');
 
+  // A failed job is handed to onJobError (error monitoring) before it is
+  // recorded; a throwing reporter never changes the outcome.
+  const reported = [];
+  const reporting = createBackgroundWorker({
+    jobs: {
+      claimNextJob: async () => ({ id: 17, job_type: 'fail', payload: {} }),
+      heartbeatJob: async () => true,
+      failJob: async () => ({ status: 'failed' }),
+    },
+    workerId: 'worker-reporting',
+    handlers: { fail: async () => { throw new Error('import failed'); } },
+    onJobError: (error, job) => { reported.push([error.message, job.job_type]); throw new Error('reporter down'); },
+  });
+  assert.equal((await reporting.runOnce()).status, 'failed');
+  assert.deepStrictEqual(reported, [['import failed', 'fail']]);
+
   console.log('✓ background worker contract handles success, heartbeat, retry, dead, and idle states');
 })().catch((error) => {
   console.error(error);

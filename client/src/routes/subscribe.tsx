@@ -1,61 +1,51 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { searchSchema as makeSearchSchema, optEnum, optString, optScalar } from "@/lib/search-params";
-import { supabase } from "@/integrations/api";
-import { SubscribeFlow, type SubscribePhase } from "@/components/maal/subscribe/SubscribeFlow";
-import { snoozeDashboardOffer } from "@/components/maal/subscribe/offer";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { searchSchema as makeSearchSchema, optEnum, optString } from "@/lib/search-params";
+import { loginHref, supabase } from "@/integrations/api";
+import { CheckoutPage } from "@/components/maal/checkout/CheckoutPage";
+import { snoozeJoinOffer } from "@/components/maal/checkout/offer";
 
-// /subscribe — full-screen membership checkout (no app sidebar), and the page
-// Stripe Checkout returns to (routes/billing.js, return_to=subscribe):
-//   /subscribe                                   → plan + Subscribe
-//   /subscribe?status=processing&session_id=…    → Payment processing → success
+// /subscribe — membership checkout (Figma page 34), and the page Stripe
+// Checkout returns to (routes/billing.js, return_to=subscribe):
+//   /subscribe                                   → plan + Continue to secure checkout
+//   /subscribe?status=processing&session_id=…    → Confirming → Success / Still confirming
 //   /subscribe?status=processing&demo=1          → dev/test demo (no Stripe key)
 //   /subscribe?status=cancel | error&reason=…    → back on the plan with a note
-//   /subscribe?preview=1                         → client-only walkthrough, no payment
-//   from=onboarding|dashboard                    → where ✕ / "Not now" go back to
+//   from=onboarding|dashboard|billing            → where "Not now" goes back to
 
 const searchSchema = makeSearchSchema({
   status: optEnum(["processing", "cancel", "error"]),
   session_id: optString(255),
   reason: optString(40),
-  demo: optScalar(),
-  preview: optScalar(),
   from: optEnum(["onboarding", "dashboard", "billing"]),
 });
 
 export const Route = createFileRoute("/subscribe")({
   ssr: false,
   validateSearch: searchSchema,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ href: "/login" });
+    if (!data.user) throw redirect({ href: loginHref(location.pathname + location.searchStr) });
   },
   component: SubscribePage,
 });
 
 function SubscribePage() {
   const search = Route.useSearch();
-  const navigate = useNavigate();
 
-  const initialPhase: SubscribePhase =
-    search.status === "processing" ? "processing" : search.status === "cancel" ? "cancel" : search.status === "error" ? "error" : "offer";
-
-  // "Maybe later" / ✕ counts as declining the offer: snooze the dashboard
-  // offer overlay too, so Home doesn't ask again straight away.
+  // "Not now" counts as declining the offer: snooze the Join pop-up too, so
+  // Home doesn't ask again straight away.
   const leave = () => {
-    snoozeDashboardOffer();
-    if (search.from === "billing") window.location.assign("/app/billing");
-    else navigate({ to: "/app" });
+    snoozeJoinOffer();
+    window.location.assign(search.from === "billing" ? "/app/settings/membership" : "/app");
   };
 
   return (
-    <SubscribeFlow
-      initialPhase={initialPhase}
+    <CheckoutPage
+      status={search.status ?? null}
       sessionId={search.session_id ?? null}
       errorReason={search.reason ?? null}
-      preview={["1", "true"].includes(String(search.preview))}
-      onDone={() => navigate({ to: "/app" })}
-      onBack={leave}
-      onSkip={leave}
+      onLeave={leave}
+      onDone={() => window.location.assign("/app")}
     />
   );
 }

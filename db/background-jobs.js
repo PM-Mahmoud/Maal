@@ -103,6 +103,18 @@ async function claimNextJob({ workerId, queues = ['default'], leaseSeconds = 60 
   }
 }
 
+/** When the next job in these queues can be claimed, or null when there is none. */
+async function nextDueAt(queues) {
+  const { rows } = await pool.query(
+    `SELECT MIN(CASE WHEN status = 'queued' THEN run_at ELSE lease_expires_at END) AS due_at
+       FROM background_jobs
+      WHERE queue = ANY($1::text[]) AND status IN ('queued', 'running')
+        AND (status = 'running' OR attempts < max_attempts)`,
+    [queues]
+  );
+  return rows[0].due_at;
+}
+
 async function heartbeatJob(jobId, workerId, leaseSeconds = 60) {
   const result = await pool.query(
     `UPDATE background_jobs
@@ -168,6 +180,7 @@ module.exports = {
   JobLeaseLostError,
   enqueueJob,
   claimNextJob,
+  nextDueAt,
   heartbeatJob,
   completeJob,
   failJob,

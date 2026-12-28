@@ -50,7 +50,12 @@ export function auDate(iso: string | null) {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return y && m && d ? `${d}/${m}/${y}` : "";
 }
-/** Ticker without the .AX suffix for display. */
+/** Ticker for display: without the .AX suffix or the CRYPTO: prefix. */
 export function displaySymbol(symbol: string | null) {
-  return symbol ? symbol.replace(/\.AX$/i, "") : "";
+  return symbol ? symbol.replace(/\.AX$/i, "").replace(/^CRYPTO:/i, "") : "";
+}
+/** Ticker for the holding page link. Coins share tickers with listed funds, so they are marked (lib/market-watch.js coinSymbol). */
+export function holdingSymbol(h: { symbol: string | null; kind: string }) {
+  const s = h.symbol || "";
+  return h.kind === "crypto" && s && !s.includes(":") ? `CRYPTO:${s}` : s;
 }

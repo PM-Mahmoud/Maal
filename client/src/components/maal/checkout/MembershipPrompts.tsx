@@ -1,0 +1,188 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocation } from "@tanstack/react-router";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Check, Clock, Lock, LogOut, X } from "lucide-react";
+import { OPEN_AI_EVENT } from "@/components/maal/ai/api";
+import { useLogout } from "@/components/maal/app/Logout";
+import { MaalMark } from "@/components/maal/MaalMark";
+import { aud, isJoinOfferSnoozed, joinOfferDue, snoozeJoinOffer, useOffer, type Offer } from "./offer";
+import { dayCount, useEndedLabel, useMembership, usePaywallLock } from "./useMembership";
+import "./membership.css";
+
+// In-app membership prompts (Figma page 34, 501:370):
+// - TrialBanner (Home trial banner 505:3292): Home only, while the trial runs.
+// - JoinPopup (Join pop-up 505:3790): Home, during the trial, at most every
+//   few days from day 3 ("Maybe later" snoozes it; so does finishing /welcome).
+// - MembershipGate (Paywall 505:4288, closed 505:4786): every app page once the
+//   trial has ended unpaid. The page itself is never drawn and loads no
+//   data; blurred blank cards stand in for it. A locked bar keeps Join, Membership and Log out in reach so nobody is ever stuck.
+//   Settings stays open (manage or delete the account, see Membership).
+
+const JOIN_URL = "/subscribe?from=dashboard";
+
+// Focus the dialog itself on open (not the ✕), so the first Tab reaches it.
+const focusSelf = (e: Event) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); };
+
+// Monthly leads (the smaller number); the yearly price sits right under it.
+function priceLine(offer: Offer) {
+  return {
+    amount: aud(offer.month),
+    per: "a month",
+    then: `Or ${aud(offer.year)} a year, billed annually (${offer.yearlyFreeMonths} months free). Cancel anytime.`,
+  };
+}
+
+/* ── Trial banner ─────────────────────────────────────────────────── */
+export function TrialBanner() {
+  const usage = useMembership();
+  const offer = useOffer();
+  if (!usage || usage.paid || !usage.trial?.active) return null;
+  const p = priceLine(offer);
+  return (
+    <div className="mg mg-banner" role="region" aria-label="Free trial">
+      <Clock className="mg-banner-icon" aria-hidden="true" />
+      <p className="mg-banner-text">
+        <strong>{dayCount(usage.trial.daysLeft)} left in your trial.</strong>{" "}
+        <span>
+          {`Join for ${aud(offer.month)} a month, or ${aud(offer.year)} a year.`}
+        </span>
+      </p>
+      <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>
+    </div>
+  );
+}
+
+/* ── Join pop-up ──────────────────────────────────────────────────── */
+export function JoinPopup() {
+  const usage = useMembership();
+  const offer = useOffer();
+  const [open, setOpen] = useState(false);
+  // The Add account dialog is open on this address: one dialog at a time.
+  const addingAccount = useLocation().pathname === "/app/accounts/connect";
+
+  useEffect(() => {
+    if (!addingAccount && usage && !usage.paid && !usage.paywalled && usage.trial?.active
+      && joinOfferDue(usage.trial.daysLeft, offer.trialDays) && !isJoinOfferSnoozed()) setOpen(true);
+  }, [usage, offer.trialDays, addingAccount]);
+
+  const later = () => { snoozeJoinOffer(); setOpen(false); };
+  if (!usage?.trial?.active) return null;
+  const p = priceLine(offer);
+  const days = usage.trial.daysLeft;
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) later(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="as-scrim" />
+        <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-join-body" onOpenAutoFocus={focusSelf}>
+          <DialogPrimitive.Close className="mg-close" aria-label="Close"><X aria-hidden="true" /></DialogPrimitive.Close>
+          <MaalMark size={36} className="mg-appicon" />
+          <p className="mg-eyebrow">HelloMaal membership</p>
+          <DialogPrimitive.Title className="mg-title">Keep everything after your trial</DialogPrimitive.Title>
+          <p id="mg-join-body" className="mg-body">
+            Your trial ends in {dayCount(days)}. Join now and keep your dashboard, goals and HelloMaal AI without a break.
+          </p>
+          <Price p={p} />
+          <ul className="mg-list">
+            <li><Check aria-hidden="true" />Everything in one view, from accounts to goals</li>
+            <li><Check aria-hidden="true" />HelloMaal AI for your money questions</li>
+            <li><Check aria-hidden="true" />Financial health score and action plan</li>
+          </ul>
+          <div className="mg-actions">
+            <a href={JOIN_URL} className="mg-btn mg-btn--block" onClick={() => snoozeJoinOffer()}>Join today</a>
+            <button type="button" className="mg-text-btn" onClick={later}>Maybe later</button>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+/* ── Paywall ──────────────────────────────────────────────────────── */
+export function MembershipGate({ children }: { children: ReactNode }) {
+  const paywalled = !!useMembership()?.paywalled;
+  const offer = useOffer();
+  const [dismissed, setDismissed] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const { logout, pending: loggingOut } = useLogout();
+
+  const locked = usePaywallLock();
+  const endedLabel = useEndedLabel(paywalled);
+
+  // HelloMaal AI is locked everywhere, Settings included (AppShell leaves its
+  // host out), so asking for it by button or ⌘/ brings up the offer instead.
+  useEffect(() => {
+    if (!paywalled) return;
+    const onAsk = () => setAsked(true);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "/") { e.preventDefault(); onAsk(); }
+    };
+    window.addEventListener(OPEN_AI_EVENT, onAsk);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener(OPEN_AI_EVENT, onAsk);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [paywalled]);
+
+  if (!paywalled) return <>{children}</>;
+
+  const p = priceLine(offer);
+  const cardOpen = asked || (locked && !dismissed);
+  const closeCard = () => { setAsked(false); if (locked) setDismissed(true); };
+
+  return (
+    <>
+      {!locked ? children : <>
+      <div className="mg mg-locked" role="region" aria-label="Membership">
+        <Lock className="mg-locked-icon" aria-hidden="true" />
+        <p className="mg-locked-text"><strong>{endedLabel}.</strong> <span>Your data is saved and waiting for you.</span></p>
+        <div className="mg-locked-actions">
+          <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>
+          {!cardOpen && <button type="button" className="mg-btn mg-btn--sm mg-btn--secondary" onClick={() => setAsked(true)}>Show offer</button>}
+          <a href="/app/settings/membership" className="mg-btn mg-btn--sm mg-btn--secondary">Membership</a>
+          <button type="button" className="mg-btn mg-btn--sm mg-btn--ghost" onClick={() => void logout()} disabled={loggingOut}>
+            <LogOut aria-hidden="true" />Log out
+          </button>
+        </div>
+      </div>
+
+      <div className="mg-blur mh-gutter-x" aria-hidden="true">
+        {["lg", "sm", "sm", "lg"].map((size, i) => (
+          <div key={i} className={`mh-card mg-stand-in mg-stand-in--${size}`}><i /><i /><i /></div>
+        ))}
+      </div>
+      </>}
+
+      <DialogPrimitive.Root open={cardOpen} onOpenChange={(o) => { if (!o) closeCard(); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="mg-veil" />
+          <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-pay-body" onOpenAutoFocus={focusSelf}>
+            <DialogPrimitive.Close className="mg-close" aria-label="Close"><X aria-hidden="true" /></DialogPrimitive.Close>
+            <span className="mg-tile" aria-hidden="true"><Lock /></span>
+            <p className="mg-eyebrow">{endedLabel}</p>
+            <DialogPrimitive.Title className="mg-title">Join HelloMaal to keep going</DialogPrimitive.Title>
+            <p id="mg-pay-body" className="mg-body">Your accounts, goals and chats are saved. Join to pick up right where you left off.</p>
+            <Price p={p} />
+            <div className="mg-actions">
+              <a href={JOIN_URL} className="mg-btn mg-btn--block">Join today</a>
+              <button type="button" className="mg-text-btn" onClick={closeCard}>Not now</button>
+            </div>
+            <p className="mg-fine">{locked
+              ? "Your dashboard stays locked until you join. You can still reach Membership and log out from the bar at the top."
+              : "Your dashboard and HelloMaal AI stay locked until you join. Settings stays open."}</p>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    </>
+  );
+}
+
+function Price({ p }: { p: ReturnType<typeof priceLine> }) {
+  return (
+    <div className="mg-price">
+      <p><span className="mg-amount">{p.amount}</span> <span className="mg-per">{p.per}</span></p>
+      <p className="mg-then">{p.then}</p>
+    </div>
+  );
+}

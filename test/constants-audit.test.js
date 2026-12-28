@@ -316,6 +316,47 @@ async function main() {
     )
   ));
 
+  // ─── AU library first ──────────────────────────────────────────────────────
+  console.log('\nrunDriftCheck — AU library pages before Exa');
+
+  await test('library pages are the evidence when it holds every topic page: no Exa key, no search', () => withEnv(
+    { EXA_API_KEY: undefined },
+    () => withFetchStub(
+      async () => { throw new Error('fetch should not be called'); },
+      () => withGatewayMocks(
+        {
+          hasRole: () => true,
+          completeAs: async (role, msgs) => {
+            assert.ok(msgs[1].content.includes('Library copy of the page'));
+            return '{"discrepancies": []}';
+          },
+        },
+        async () => {
+          const asked = [];
+          const library = async (url) => { asked.push(url); return [{ url, title: 'Page', highlights: 'Library copy of the page' }]; };
+          const report = await constantsAudit.runDriftCheck({ library });
+          assert.deepStrictEqual(asked, constantsAudit.TOPICS.map((t) => t.page));
+          assert.strictEqual(report.status, 'clean');
+          assert.ok(report.topics.every((t) => t.sources === 1));
+        }
+      )
+    )
+  ));
+
+  await test('a topic the library lacks falls back to Exa; without a key the check is skipped', () => withEnv(
+    { EXA_API_KEY: undefined },
+    () => withFetchStub(
+      async () => { throw new Error('fetch should not be called'); },
+      () => withGatewayMocks(
+        { completeAs: async () => { throw new Error('completeAs should not be called'); } },
+        async () => {
+          const library = async (url) => (url.includes('contributions-caps') ? [] : [{ url, title: 'Page', highlights: 'x' }]);
+          assert.deepStrictEqual(await constantsAudit.runDriftCheck({ library }), { skipped: 'EXA_API_KEY not configured' });
+        }
+      )
+    )
+  ));
+
   console.log(`\n${passed} passed, ${failed} failed\n`);
   if (failed > 0) process.exit(1);
 }

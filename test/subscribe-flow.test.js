@@ -17,38 +17,45 @@ function test(name, fn) {
 
 console.log('\nsubscribe flow: offer copy (cents, AUD, GST-inclusive)');
 
-test('offer is $4.99 first year then $49.99/year, from lib/membership.js', () => {
+test('offer is $14.99/month or $149.90/year, from lib/membership.js', () => {
   const o = billing.offerSummary();
-  assert.strictEqual(o.firstYearCents, 499);
-  assert.strictEqual(o.renewalCents, 4999);
-  assert.strictEqual(o.firstYear, '$4.99');
-  assert.strictEqual(o.renewal, '$49.99');
-  assert.strictEqual(o.firstYearCents, membership.MEMBERSHIP.firstYearCents);
-  assert.strictEqual(o.renewalCents, membership.MEMBERSHIP.yearCents);
+  assert.strictEqual(o.monthCents, 1499);
+  assert.strictEqual(o.yearCents, 14990);
+  assert.strictEqual(o.month, '$14.99');
+  assert.strictEqual(o.year, '$149.90');
+  assert.strictEqual(o.monthCents, membership.MEMBERSHIP.monthCents);
+  assert.strictEqual(o.yearCents, membership.MEMBERSHIP.yearCents);
+  assert.strictEqual(o.yearlyFreeMonths, 2);
+  assert.strictEqual(o.yearlySavingCents, 2998);
+  assert.strictEqual(o.defaultInterval, 'year');
   assert.strictEqual(o.currency, 'AUD');
   assert.strictEqual(o.gstInclusive, true);
+  assert.strictEqual(o.firstYear, undefined);
 });
 
-test('first-year price equals what Stripe charges (year minus coupon)', () => {
+test('printed prices equal what Stripe charges for each interval', () => {
   const o = billing.offerSummary();
-  assert.strictEqual(billing.PLANS.member.year - billing.PLANS.member.firstYearDiscount, o.firstYearCents);
+  assert.strictEqual(billing.resolvePrice('member', 'month').amount, o.monthCents);
+  assert.strictEqual(billing.resolvePrice('member', 'year').amount, o.yearCents);
 });
 
 test('GST included in a GST-inclusive price is 1/11, rounded to the cent', () => {
   assert.strictEqual(billing.gstIncludedCents(1100), 100);
-  assert.strictEqual(billing.gstIncludedCents(499), 45);   // 45.36…
-  assert.strictEqual(billing.gstIncludedCents(4999), 454); // 454.45…
+  assert.strictEqual(billing.gstIncludedCents(1499), 136);   // 136.27…
+  assert.strictEqual(billing.gstIncludedCents(14990), 1363); // 1362.72…
   assert.strictEqual(billing.gstIncludedCents(0), 0);
   const o = billing.offerSummary();
-  assert.strictEqual(o.firstYearGstCents, 45);
-  assert.strictEqual(o.renewalGstCents, 454);
+  assert.strictEqual(o.monthGstCents, 136);
+  assert.strictEqual(o.yearGstCents, 1363);
 });
 
-test('"% off" badge is the real first-year saving, rounded down (90%)', () => {
+test('client fallback offer mirrors the server offer', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'client', 'src', 'components', 'maal', 'checkout', 'offer.ts'), 'utf8');
   const o = billing.offerSummary();
-  assert.strictEqual(o.discountPercent, 90);
-  // Never overstate: the advertised % must not exceed the true saving.
-  assert.ok(o.discountPercent / 100 <= (o.renewalCents - o.firstYearCents) / o.renewalCents);
+  for (const k of ['monthCents', 'yearCents', 'monthGstCents', 'yearGstCents', 'yearlySavingCents', 'yearlyFreeMonths', 'trialDays']) {
+    assert.ok(src.includes(`${k}: ${o[k]},`), `offer.ts FALLBACK_OFFER.${k} should be ${o[k]}`);
+  }
+  assert.ok(src.includes(`month: "${o.month}"`) && src.includes(`year: "${o.year}"`));
 });
 
 test('trial length shown on the screens is the 14-day trial', () => {
@@ -72,17 +79,17 @@ test('subscribe target returns to /subscribe processing with the session id', ()
   assert.strictEqual(u.cancel_url, 'https://www.hellomaal.com/subscribe?status=cancel');
 });
 
-test('default target keeps the original /billing/success + /app/billing URLs', () => {
+test('default target keeps the original /billing/success + Settings › Membership URLs', () => {
   const u = billing.checkoutUrls('https://www.hellomaal.com', 'member', undefined);
   assert.strictEqual(u.success_url, 'https://www.hellomaal.com/billing/success?session_id={CHECKOUT_SESSION_ID}&plan=member');
-  assert.strictEqual(u.cancel_url, 'https://www.hellomaal.com/app/billing?billing=cancel');
+  assert.strictEqual(u.cancel_url, 'https://www.hellomaal.com/app/settings/membership?billing=cancel');
 });
 
 test('no-Stripe redirects: demo walks the processing screen, errors are explicit', () => {
   assert.strictEqual(billing.noStripeRedirect('subscribe', 'demo', 'member'), '/subscribe?status=processing&demo=1');
   assert.strictEqual(billing.noStripeRedirect('subscribe', 'error', 'member'), '/subscribe?status=error&reason=config');
-  assert.strictEqual(billing.noStripeRedirect('billing', 'demo', 'member'), '/app/billing?billing=demo&plan=member');
-  assert.strictEqual(billing.noStripeRedirect('billing', 'error', 'member'), '/app/billing?billing=error_config');
+  assert.strictEqual(billing.noStripeRedirect('billing', 'demo', 'member'), '/app/settings/membership?billing=demo&plan=member');
+  assert.strictEqual(billing.noStripeRedirect('billing', 'error', 'member'), '/app/settings/membership?billing=error_config');
 });
 
 console.log('\nsubscribe flow: Checkout session classification');
@@ -107,6 +114,23 @@ test('unknown plan, expired or missing session → invalid', () => {
   assert.strictEqual(billing.classifySession(sess({ payment_status: 'unpaid', status: 'expired' }), 42), 'invalid');
   assert.strictEqual(billing.classifySession(null, 42), 'invalid');
   assert.strictEqual(billing.classifySession({}, 42), 'invalid');
+});
+
+
+console.log('\nsubscribe flow: "Paid today" on the success screen');
+
+test('paidTodayLabel prints the AUD amount Stripe charged', () => {
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 1499, currency: 'aud' }), '$14.99');
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 14990, currency: 'AUD' }), '$149.90');
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 0, currency: 'aud' }), '$0.00');
+});
+
+test('paidTodayLabel never invents an amount', () => {
+  assert.strictEqual(billing.paidTodayLabel(null), null);
+  assert.strictEqual(billing.paidTodayLabel({ currency: 'aud' }), null);
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 499, currency: 'usd' }), null);
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: 4.99, currency: 'aud' }), null);
+  assert.strictEqual(billing.paidTodayLabel({ amount_total: -1, currency: 'aud' }), null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

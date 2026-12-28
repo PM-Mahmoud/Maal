@@ -4,28 +4,38 @@ const { safeError } = require('../lib/safe-log');
 const { clearSessionCookie } = require('../lib/session-cookie');
 const express = require('express');
 const router = express.Router();
-const { authLimiter, otpLimiter } = require('../lib/rate-limiters');
+const { authLimiter, otpLimiter, codeEntryLimiter } = require('../lib/rate-limiters');
+const { clientIP } = require('../lib/origin-lock');
 const crypto = require('crypto');
 const { body, validationResult } = require('express-validator');
 
 const {
   findUserByEmail, findUserById,
-  setResetToken,
-  setOtp, findUserByOtp, clearOtp,
-  resetFailedAttempts, recordLogin,
-  markEmailVerified,
+  setOtp, consumeOtp,
+  resetFailedAttempts, recordLogin, linkGoogle,
 } = require('../db/users');
 const otpLockoutDb = require('../db/otp-lockout');
-const { hashIp, lockMessage } = require('../lib/otp-lockout');
+const { hashIp } = require('../lib/otp-lockout');
 
 const { sendEmail } = require('../services/email');
 const { sendOtpEmail } = require('../services/auth-otp-email');
+const authEmails = require('../services/auth-emails');
 const { LOGIN_ERROR, verifyPasswordLogin } = require('../services/password-auth');
-const { requestSignup } = require('../services/signup-verification');
+const securityEvents = require('../lib/security-events');
+const { startSecondStep } = require('../services/second-step');
+const { sendResetLink } = require('../services/reset-link');
+const { requestSignup, signupBindingHash } = require('../services/signup-verification');
 const waitlistAccess = require('../services/waitlist-access');
 const { isGateOn } = require('../lib/waitlist-gate');
+const { signupBlockReason, DISPOSABLE_MESSAGE } = require('../services/signup-guard');
+const { turnstileConfig } = require('../lib/turnstile');
 
-const RESET_TOKEN_TTL  = 3600 * 1000;       // 1 hour
+// Sign-up pages render the Turnstile widget when it is configured.
+function withTurnstile(req, res, next) {
+  const config = turnstileConfig();
+  res.locals.turnstileSiteKey = config ? config.siteKey : '';
+  next();
+}
 const OTP_TTL          = 10 * 60 * 1000;    // 10 minutes
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -36,19 +46,15 @@ function generateOtp() {
 }
 
 async function sendTwoFactorPasswordNotice(user) {
-  const signIn = `${(process.env.BASE_URL || 'https://hellomaal.com').replace(/\/+$/, '')}/login`;
-  const text = `Someone asked for a sign-in code for your Maal account. Your account uses two-step sign-in, so codes are only sent after you enter your password.\n\nSign in with your password here: ${signIn}\n\nIf this wasn't you, you can ignore this email. Your account is safe.`;
-  await sendEmail({ to: user.email, subject: 'Sign in to Maal with your password', text });
-}
-
-function getIp(req) {
-  return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  await sendEmail({ to: user.email, ...authEmails.twoFactorPasswordNoticeEmail() });
 }
 
 // New-account password rules (8–64 chars, upper, lower, number, special) —
 // shared with the sign-up page's live checklist.
 const { passwordStrengthError } = require('../lib/password-rules');
-const { generateResetToken, safeRedirectPath } = require('../lib/auth-tokens');
+const { safeRedirectPath, loginPath } = require('../lib/auth-tokens');
+const appSignIn = require('../lib/app-sign-in');
+const { memberIn } = require('../lib/account-switch');
 
 // ─── Page: /login ─────────────────────────────────────────────────────────────
 
@@ -65,19 +71,35 @@ const LOGIN_ERRORS = {
 // Where to go after signing in: ?next= (or the legacy ?redirect=), carried
 // through the forms as a hidden field. Only same-site paths survive.
 function requestedNext(req) {
-  const raw = (req.body && req.body.next) || req.query.next || req.query.redirect;
+  // The Google link screen has no ?next= of its own; routes/oauth.js kept it.
+  const link = req.body && req.body.from === 'google-link' && req.session.pendingGoogleLink;
+  const raw = (link && link.next) || (req.body && req.body.next) || req.query.next || req.query.redirect;
   const safe = safeRedirectPath(raw, '');
   return safe || '';
 }
 
 function renderLogin(req, res, locals) {
+  const errorKind = locals && locals.error === LOGIN_ERROR ? 'credentials' : null;
+  // Kept by the browser, it could later say "signed out" when that's no longer true.
+  res.set('Cache-Control', 'no-store');
+  const next = requestedNext(req);
+  // Set when the iPhone app opened this page for its own account (lib/account-switch.js).
+  const appMember = memberIn(next);
   res.render('auth-login', {
-    layout: false, error: null, notice: null, email: '', next: requestedNext(req), ...locals,
+    layout: false, error: null, notice: null, email: '', next, errorKind, fromApp: !!appMember,
+    otherAccount: !!appMember && !!req.session.userId && appMember !== String(req.session.userId), current: null, signedOut: !req.session.userId, ...locals,
   });
 }
 
+// HEL-219: an already logged-in browser sees "Continue as <name>" on /login (and
+// /signup sends it there) instead of being skipped straight into the app.
+function currentAccount(req) {
+  if (!req.session.userId) return null;
+  return { name: req.session.name || '', email: req.session.email || '' };
+}
+
 router.get('/login', (req, res) => {
-  if (req.session.userId) return res.redirect(requestedNext(req) || '/app');
+  if (req.session.userId) return renderLogin(req, res, { current: currentAccount(req) });
   const error = LOGIN_ERRORS[req.query.error] || null;
   const notice = req.query.signed_out ? 'You’ve been logged out. See you soon.'
     : req.query.reset ? 'Your password has been reset. Sign in with your new password.'
@@ -94,15 +116,23 @@ router.post('/login', authLimiter,
       return renderLogin(req, res, { error: LOGIN_ERROR, email: req.body.email });
     }
 
-    const { email, password } = req.body;
+    // The Google link screen posts here; a wrong password goes back to that screen,
+    // and the address always comes from the pending link, never the form.
+    const linking = req.body.from === 'google-link' && !!req.session.pendingGoogleLink;
+    const email = linking ? req.session.pendingGoogleLink.email : req.body.email;
+    const { password } = req.body;
     const user = await verifyPasswordLogin(email, password);
-    if (!user) return renderLogin(req, res, { error: LOGIN_ERROR, email });
+    if (!user) {
+      securityEvents.record(req, 'sign_in_failed', { email, method: 'password' });
+      if (linking) return req.session.save(() => res.redirect('/auth/google/link-required?error=1'));
+      return renderLogin(req, res, { error: LOGIN_ERROR, email });
+    }
 
     // Check email verified
     if (!user.email_verified) {
       // Resend OTP and send to verify page
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'verify' });
       try { await sendOtpEmail(user.email, user.name, otp); }
       catch (e) { console.error('[login] OTP email failed (continuing to /verify-email):', safeError(e)); }
       req.session.pendingEmail = user.email;
@@ -114,48 +144,31 @@ router.post('/login', authLimiter,
     // Two-factor authentication — verified password, now require an email code.
     // Reuses the OTP machinery: /verify-email completes the sign-in.
     if (user.two_factor_enabled) {
-      const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-      try { await sendOtpEmail(user.email, user.name, otp); }
-      catch (e) { console.error('[login] 2FA OTP email failed (continuing to /verify-email):', safeError(e)); }
-      req.session.pendingEmail = user.email;
-      // 2FA on an established account — completing it is a login, not signup.
-      req.session.otpPurpose = 'login';
       // HEL-230: /verify-email only accepts a 2FA user's code after this step.
-      req.session.twoFactorPasswordUserId = user.id;
-      req.session.postLoginRedirect = requestedNext(req) || null;
-      return req.session.save(() => res.redirect('/verify-email'));
+      // A waiting Google link is finished there too, once the code is right.
+      req.session.linkGoogleAfterCode = !!req.session.pendingGoogleLink;
+      await startSecondStep(req, user, { next: requestedNext(req) });
+      return res.redirect('/verify-email');
     }
 
     await resetFailedAttempts(user.id);
-    await recordLogin(user.id, getIp(req));
+    await recordLogin(user.id, clientIP(req));
+    securityEvents.record(req, 'sign_in', { userId: user.id, method: 'password' });
 
     // SECURITY: regenerate session ID before writing auth state (prevents session fixation)
     const pendingLink = req.session.pendingGoogleLink || null;
-    const next = requestedNext(req) || '/app';
-    req.session.regenerate((regenErr) => {
+    const next = appSignIn.resumePath(req) || requestedNext(req) || '/app';
+    req.session.regenerate(async (regenErr) => {
       if (regenErr) { console.error('[login] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
       req.session.userId = user.id;
+      req.session.credentialVersion = user.credential_version;
       req.session.email = user.email;
       req.session.name = user.name;
       req.session.provider = user.provider;
       req.session.emailVerified = true;
 
       // Complete any pending Google account link after password confirmation.
-      if (pendingLink) {
-        const { googleId, email: googleEmail } = pendingLink;
-        if (user.email.toLowerCase() === googleEmail.toLowerCase()) {
-          const pool = require('../db/pool');
-          pool.query(
-            `UPDATE users SET provider_id = $1, provider = 'google', email_verified = true, updated_at = NOW() WHERE id = $2`,
-            [googleId, user.id]
-          ).then(() => {
-            console.log('[oauth] Linked Google account after password consent');
-          }).catch((linkErr) => {
-            console.error('[oauth] Google link failed after login:', safeError(linkErr));
-          });
-        }
-      }
+      await completeGoogleLink(pendingLink, user);
 
       req.session.save((err) => {
         if (err) console.error('[login] Session save error:', safeError(err));
@@ -166,17 +179,34 @@ router.post('/login', authLimiter,
   }
 );
 
+// Finishes linking the Google account this browser came back with, once the
+// member has proved the HelloMaal account is theirs. A failure never blocks
+// the log-in: Google asks to link again next time.
+async function completeGoogleLink(link, user) {
+  if (!link || user.email.toLowerCase() !== String(link.email).toLowerCase()) return;
+  try {
+    if (await linkGoogle(user.id, link.googleId, user.credential_version)) console.log('[oauth] Linked Google account after log-in');
+  } catch (e) { console.error('[oauth] Google link failed after login:', safeError(e)); }
+}
+
 // ─── Page: /signup ────────────────────────────────────────────────────────────
 
-router.get('/signup', (req, res) => {
-  if (req.session.userId) return res.redirect('/app');
-  const error = req.query.invite === 'required' ? waitlistAccess.NOT_INVITED_MESSAGE : null;
+router.get('/signup', withTurnstile, (req, res) => {
+  // HEL-219: show the "Continue as" screen rather than skipping into the app.
+  if (req.session.userId) return res.redirect('/login');
+  const error = req.query.invite === 'required' ? waitlistAccess.NOT_INVITED_MESSAGE
+    : req.query.blocked === 'disposable' ? DISPOSABLE_MESSAGE : null;
   // Arrived through a friend's referral link: no invite-only notice.
   const referred = !!req.session.referralCode;
-  res.render('auth-signup', { layout: false, error, notInvited: !!error, gated: isGateOn() && !referred, referred, email: '', name: '' });
+  const gated = isGateOn() && !referred;
+  // While the gate is on, say so before asking for any details. Every address
+  // gets this same page, so it shows nothing about who is invited (HEL-347).
+  // INVITED_SIGNUP_PATH (invite emails, "I have an invite") opens the form.
+  const closed = gated && !error && req.query.invited !== '1';
+  res.render('auth-signup', { layout: false, error, notInvited: req.query.invite === 'required', closed, gated, referred, email: '', name: '' });
 });
 
-router.post('/signup', authLimiter,
+router.post('/signup', authLimiter, withTurnstile,
   body('name').trim().isLength({ min: 1, max: 100 }),
   body('email').isEmail().normalizeEmail(),
   body('password').isLength({ min: 8, max: 64 }),
@@ -194,9 +224,10 @@ router.post('/signup', authLimiter,
       return res.render('auth-signup', { layout: false, error: strengthError, email, name });
     }
 
-    if (!(await requestSignup(req, { email, name, password }))) {
-      return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
-    }
+    const blocked = await signupBlockReason(req, email);
+    if (blocked) return res.render('auth-signup', { layout: false, error: blocked, email, name });
+
+    await requestSignup(req, { email, name, password });
     req.session.save((err) => {
       if (err) console.error('[signup] Session save error:', safeError(err));
       res.redirect('/verify-email');
@@ -214,7 +245,10 @@ router.post('/login/email-code', authLimiter,
       return renderLogin(req, res, { error: 'Please enter a valid email address.', email: req.body.email || '' });
     }
 
-    const { email } = req.body;
+    // From the Google link screen, for members with no password: the address
+    // always comes from the pending link, never the form.
+    const linking = req.body.from === 'google-link' && !!req.session.pendingGoogleLink;
+    const email = linking ? req.session.pendingGoogleLink.email : req.body.email;
     const user = await findUserByEmail(email);
     if (user && user.two_factor_enabled) {
       // HEL-230: an emailed code alone can't sign in a 2FA account, so don't
@@ -224,12 +258,18 @@ router.post('/login/email-code', authLimiter,
       catch (e) { console.error('[login/email-code] 2FA notice email failed:', safeError(e)); }
     } else if (user) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
-      await sendOtpEmail(email, user.name, otp);
+      // Finishing a sign-up this way in the browser that started it keeps the
+      // password chosen there; consumeOtp still checks it is the same browser.
+      const keepPending = !user.email_verified && !!signupBindingHash(req.session, email);
+      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL), { purpose: 'login', keepPending });
+      await sendOtpEmail(email, user.name, otp, 'login');
     }
 
     req.session.pendingEmail = email;
     req.session.otpPurpose = 'login';
+    req.session.linkGoogleAfterCode = linking;
+    // This is not the second step, even if one was started earlier.
+    delete req.session.twoFactorPasswordUserId;
     req.session.postLoginRedirect = requestedNext(req) || null;
     req.session.save(() => res.redirect('/verify-email'));
   }
@@ -237,7 +277,7 @@ router.post('/login/email-code', authLimiter,
 
 // ─── API: /signup/email-code — passwordless account creation ─────────────────
 
-router.post('/signup/email-code', authLimiter,
+router.post('/signup/email-code', authLimiter, withTurnstile,
   body('name').trim().isLength({ min: 1, max: 100 }),
   body('email').isEmail().normalizeEmail(),
   async (req, res) => {
@@ -247,9 +287,9 @@ router.post('/signup/email-code', authLimiter,
     }
 
     const { name, email } = req.body;
-    if (!(await requestSignup(req, { email, name }))) {
-      return res.render('auth-signup', { layout: false, error: waitlistAccess.NOT_INVITED_MESSAGE, notInvited: true, gated: true, email, name });
-    }
+    const blocked = await signupBlockReason(req, email);
+    if (blocked) return res.render('auth-signup', { layout: false, error: blocked, email, name });
+    await requestSignup(req, { email, name });
     req.session.save((err) => {
       if (err) console.error('[signup/email-code] Session save error:', safeError(err));
       res.redirect('/verify-email');
@@ -261,12 +301,34 @@ router.post('/signup/email-code', authLimiter,
 
 // `purpose` only changes the copy on the code screen (views/auth-verify-otp.ejs):
 // 'login' = passwordless or 2FA sign-in, anything else = confirming a new email.
+// Two-step screens show the address masked (a•••@example.com).
+function maskEmail(email) {
+  const [local, domain] = String(email || '').split('@');
+  if (!domain) return '';
+  return `${local.slice(0, 1)}•••@${domain}`;
+}
+
+// The password step only counts for as long as the emailed code it unlocks.
+function twoFactorStepFresh(session) {
+  return Number.isFinite(session.twoFactorApprovedAt) && Date.now() - session.twoFactorApprovedAt < OTP_TTL;
+}
+
+function hasCurrentPasswordStep(session, user) {
+  return session.twoFactorPasswordUserId === user.id && twoFactorStepFresh(session) &&
+    session.twoFactorCredentialVersion !== undefined &&
+    session.twoFactorCredentialVersion === user.credential_version;
+}
+
+function otpPurpose(req) {
+  if (req.session.otpPurpose === 'login') return req.session.twoFactorPasswordUserId ? 'twofactor' : 'login';
+  return req.session.otpPurpose === 'signup' ? 'signup' : 'verify';
+}
+
 function renderOtp(req, res, locals) {
-  const purpose = req.session.otpPurpose === 'login' ? 'login' : 'verify';
-  const subtitle = req.session.otpPurpose === 'signup'
-    ? "If there’s an account for this address, we’ve emailed you the next step. Enter your verification code below, or sign in if you already have a verified account."
-    : undefined;
-  res.render('auth-verify-otp', { layout: false, error: null, purpose, subtitle, ...locals });
+  const purpose = otpPurpose(req);
+  res.render('auth-verify-otp', {
+    layout: false, error: null, purpose, gated: isGateOn(), maskedEmail: maskEmail(locals && locals.email), ...locals,
+  });
 }
 
 router.get('/verify-email', (req, res) => {
@@ -275,10 +337,21 @@ router.get('/verify-email', (req, res) => {
   renderOtp(req, res, { email, error: null });
 });
 
-router.post('/verify-email', otpLimiter, async (req, res) => {
-  const { email, code } = req.body;
+// A public failure must not reveal whether an account or its attempt limits exist.
+const OTP_VERIFICATION_ERROR = 'We couldn’t verify that code. Check your latest email or try again later.';
+
+const verifyLimiter = codeEntryLimiter((req, res) => {
+  res.status(429);
+  renderOtp(req, res, {
+    email: typeof req.body.email === 'string' ? req.body.email : '',
+    error: 'There have been a lot of codes entered from your network. Please wait 10 minutes, then try again.',
+  });
+});
+
+router.post('/verify-email', verifyLimiter, async (req, res) => {
+  const [email, code] = [req.body.email, req.body.code].map((v) => (typeof v === 'string' ? v : ''));
   if (!email || !code) {
-    return renderOtp(req, res, { email: email || '', error: 'Please enter the 6-digit code.' });
+    return renderOtp(req, res, { email, error: 'Please enter the 6-digit code.' });
   }
 
   // HEL-235 brute-force lock: every guess is reserved per (account, network)
@@ -286,47 +359,60 @@ router.post('/verify-email', otpLimiter, async (req, res) => {
   // stranger cannot lock the real owner out from another network.
   const userForLock = await findUserByEmail(email).catch(() => null);
   if (userForLock) {
-    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(getIp(req)));
+    const reserved = await otpLockoutDb.reserveOtpAttempt(userForLock.id, hashIp(clientIP(req)));
     if (!reserved.allowed) {
-      return renderOtp(req, res, { email, error: lockMessage(reserved.retryAt) });
+      return renderOtp(req, res, { email, error: OTP_VERIFICATION_ERROR });
     }
   }
 
-  const user = await findUserByOtp(email, code.trim());
-  if (!user) {
-    return renderOtp(req, res, { email, error: 'Invalid or expired code. Check your email or request a new code.' });
+  // HEL-291: redeem atomically. One statement burns the code, marks the email
+  // verified and activates the password issued with this exact signup code (a
+  // sign-in code discards any unactivated password instead).
+  // The pending signup password is activated only in the browser that chose it.
+  const redeemed = await consumeOtp(email, code.trim(), {
+    passwordUserId: twoFactorStepFresh(req.session) ? req.session.twoFactorPasswordUserId || null : null,
+    passwordCredentialVersion: req.session.twoFactorCredentialVersion ?? null,
+    bindingHash: signupBindingHash(req.session, email),
+  });
+  if (!redeemed) {
+    if (userForLock) securityEvents.record(req, 'sign_in_failed', { userId: userForLock.id, method: 'email_code' });
+    return renderOtp(req, res, { email, error: OTP_VERIFICATION_ERROR });
   }
-
-  if (user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id) {
-    // HEL-230: the code is only the second step for 2FA accounts. Burn it so
-    // it can't be replayed, and send the user back to the password step.
-    await clearOtp(user.id);
-    return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Sign in with your password first, then enter the code we email you.' });
+  if (redeemed.twoFactorBlocked) {
+    // HEL-230: the code is only the second step for 2FA accounts. It has been
+    // burned so it can't be replayed; send the user back to the password step.
+    return renderOtp(req, res, { email, error: 'This account uses two-step sign-in. Log in with your password or Google first, then enter the code we email you.' });
   }
+  const { user } = redeemed;
 
   await otpLockoutDb.clearOtpFailures(user.id);
-  await markEmailVerified(user.id);
-  await clearOtp(user.id);
-  await recordLogin(user.id, getIp(req));
+  await recordLogin(user.id, clientIP(req));
+  securityEvents.record(req, 'sign_in', { userId: user.id, method: user.two_factor_enabled ? 'two_factor' : 'email_code' });
   // A code requested from the sign-in page (not signup/2FA) is an existing user
   // logging in passwordlessly — send them straight to the dashboard, not onboarding.
-  const isPasswordlessLogin = req.session.otpPurpose === 'login';
+  // Someone finishing an abandoned sign-up this way still gets the welcome steps.
+  const isPasswordlessLogin = req.session.otpPurpose === 'login' && !(userForLock && !userForLock.email_verified);
   const loginNext = safeRedirectPath(req.session.postLoginRedirect, '/app');
+  const appNext = appSignIn.resumePath(req);
+  const viaGoogle = user.two_factor_enabled && req.session.twoFactorVia === 'google';
+  if (req.session.linkGoogleAfterCode) await completeGoogleLink(req.session.pendingGoogleLink, user);
 
   // SECURITY: regenerate session ID to prevent fixation
   req.session.regenerate((regenErr) => {
     if (regenErr) { console.error('[verify-otp] Session regenerate error:', safeError(regenErr)); return res.status(500).render('error', { layout: false, message: 'Session error.' }); }
     req.session.userId = user.id;
+    req.session.credentialVersion = user.credential_version;
     req.session.email = user.email;
     req.session.name = user.name;
-    req.session.provider = 'credentials';
+    req.session.provider = viaGoogle ? 'google' : 'credentials';
     req.session.emailVerified = true;
     req.session.save((err) => {
       if (err) console.error('[verify-otp] Session save error:', safeError(err));
       // React app owns both destinations now: the EJS /dashboard is retired and
       // the EJS /onboarding wizard is legacy — new users get the React flow.
       // New accounts go through the welcome flow (onboarding v2, PR 4).
-      res.redirect(isPasswordlessLogin ? loginNext : '/welcome');
+      // The iPhone app has its own welcome steps, so it always goes back there.
+      res.redirect(appNext || (isPasswordlessLogin ? loginNext : '/welcome'));
     });
   });
 });
@@ -345,14 +431,39 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
     const resendingLoginCode = req.session.otpPurpose === 'login' &&
       typeof req.session.pendingEmail === 'string' &&
       req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
+    // HEL-291: only the browser that started this signup may resend its code with
+    // the pending password attached; any other resend issues a plain code, which
+    // discards the unactivated password.
+    const resendingSignupCode = req.session.otpPurpose === 'signup' &&
+      typeof req.session.pendingEmail === 'string' &&
+      req.session.pendingEmail.toLowerCase() === String(email).toLowerCase();
+    // The same browser finishing that signup with a log-in code instead.
+    const finishingSignup = resendingLoginCode && !!user && !user.email_verified && !!signupBindingHash(req.session, email);
     // HEL-230: a 2FA account only gets a code after its password step.
-    const twoFactorBlocked = user && user.two_factor_enabled && req.session.twoFactorPasswordUserId !== user.id;
+    const twoFactorBlocked = user && user.two_factor_enabled && !hasCurrentPasswordStep(req.session, user);
+    // This browser passed the password step for this account, but that step has
+    // expired (or the password changed since): say so instead of claiming a
+    // code was sent. Only this browser's own session can reach this, so it
+    // reveals nothing about whether an address is registered.
+    if (twoFactorBlocked && req.session.twoFactorPasswordUserId === user.id) {
+      return res.status(409).json({
+        ok: false,
+        code: 'password_step_expired',
+        error: 'Your log-in timed out. Go back and log in again.',
+      });
+    }
     if (user && !twoFactorBlocked && (!user.email_verified || resendingLoginCode)) {
       const otp = generateOtp();
-      await setOtp(user.id, otp, new Date(Date.now() + OTP_TTL));
+      // A 2FA sign-in code can't outlive the password step it belongs to,
+      // so a resent code expires with that step rather than 10 minutes on.
+      let expiresAt = Date.now() + OTP_TTL;
+      if (user.two_factor_enabled && Number.isFinite(req.session.twoFactorApprovedAt)) {
+        expiresAt = Math.min(expiresAt, req.session.twoFactorApprovedAt + OTP_TTL);
+      }
+      await setOtp(user.id, otp, new Date(expiresAt), { keepPending: resendingSignupCode || finishingSignup, resend: true, purpose: 'verify' });
       // HEL-235: resending must not clear failed guesses, or a stranger could
       // reset the lock by requesting new codes. Only a correct code clears them.
-      await sendOtpEmail(email, user.name, otp);
+      await sendOtpEmail(email, user.name, otp, resendingLoginCode ? 'login' : 'verify');
     }
   } catch (e) {
     console.error('[resend-otp] error:', safeError(e));
@@ -367,38 +478,6 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
 // (registered or not), and the lookup + token write + email run after the
 // response is sent, so neither the copy nor the response time reveals whether
 // an account exists.
-
-function resetEmailHtml(resetUrl) {
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:0;background:#F8F9F6;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:#202120;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8F9F6;padding:40px 16px;">
-    <tr><td align="center">
-      <table width="520" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E6E6E6;border-radius:20px;max-width:520px;width:100%;">
-        <tr><td style="padding:40px 36px;text-align:center;">
-          <p style="margin:0 0 28px;font-family:Lora,Georgia,serif;font-size:22px;color:#202120;">Maal</p>
-          <h1 style="margin:0 0 12px;font-family:Lora,Georgia,serif;font-weight:400;font-size:28px;color:#202120;">Reset your password</h1>
-          <p style="margin:0 0 28px;font-size:15px;color:#666666;line-height:1.6;">Use the button below to choose a new password. The link works once and expires in 1 hour.</p>
-          <a href="${resetUrl}" style="display:inline-block;background:#020109;color:#FFFFFF;font-size:15px;padding:14px 32px;border-radius:8px;text-decoration:none;">Reset password</a>
-          <p style="margin:28px 0 0;font-size:12.5px;color:#999999;line-height:1.6;">Didn’t ask to reset your password? You can ignore this email — your password won’t change.</p>
-        </td></tr>
-      </table>
-      <p style="margin:20px 0 0;font-size:11px;color:#999999;max-width:520px;line-height:1.6;">Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p>
-    </td></tr>
-  </table>
-</body></html>`;
-}
-
-async function sendResetLink(email) {
-  const user = await findUserByEmail(email);
-  if (!user) return;
-  const { token, hash } = generateResetToken();
-  await setResetToken(user.id, hash, new Date(Date.now() + RESET_TOKEN_TTL));
-  const resetUrl = `${process.env.BASE_URL || 'https://hellomaal.com'}/reset-password?token=${token}`;
-  await sendEmail({
-    to: user.email, subject: 'Reset your Maal password', html: resetEmailHtml(resetUrl),
-    text: `Reset your Maal password (link works once, expires in 1 hour): ${resetUrl}\n\nDidn't ask for this? Ignore this email.`,
-  });
-}
 
 router.get('/forgot-password', (req, res) => {
   res.render('auth-forgot-password', { layout: false, error: null, sent: false, email: '' });
@@ -418,6 +497,33 @@ router.post('/forgot-password', authLimiter,
   }
 );
 
+// ─── API: reset all my data (called from Settings) ────────────────────────────
+// Removes the member's financial and app content (services/data-reset.js) and
+// keeps their login, membership and security history. They stay signed in
+// and start again from onboarding.
+router.post('/api/account/reset', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
+  const { isResetConfirmed, RESET_CONFIRMATION } = require('../lib/data-reset');
+  const confirmation = req.body && (req.body.confirmation || req.body.confirm);
+  if (!isResetConfirmed(confirmation)) {
+    return res.status(400).json({ error: `Type ${RESET_CONFIRMATION} to confirm.` });
+  }
+  try {
+    await require('../services/data-reset').resetUserData(req.session.userId);
+    securityEvents.record(req, 'data_reset', { userId: req.session.userId });
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === 'bank_consent_failed') {
+      return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has been reset. Please try again, or contact support." });
+    }
+    if (err.code === 'storage_delete_failed') {
+      return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been reset. Please try again, or contact support." });
+    }
+    console.error('Reset data error:', safeError(err));
+    res.status(500).json({ error: 'Your data could not be reset, and nothing was changed. Please try again.' });
+  }
+});
+
 // ─── API: delete account (called from Settings) ───────────────────────────────
 
 router.post('/api/account/delete', async (req, res) => {
@@ -436,17 +542,15 @@ router.post('/api/account/delete', async (req, res) => {
     const result = await require('../services/account-deletion').deleteAccount(req.session.userId);
     if (!result.deleted) return req.session.destroy(() => res.status(404).json({ error: 'Account not found.' }));
     if (user && user.email) {
-      sendEmail({
-        to: user.email,
-        subject: 'Your Maal account has been deleted',
-        text: 'Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled. If you did not ask for this, reply to this email straight away.',
-        html: '<p>Your Maal account and the financial data in it have been permanently deleted, and any active membership has been cancelled.</p><p>If you did not ask for this, reply to this email straight away.</p>',
-      }).catch((e) => console.error('[account-delete] confirmation email failed:', safeError(e)));
+      sendEmail({ to: user.email, ...authEmails.accountDeletedEmail() }).catch((e) => console.error('[account-delete] confirmation email failed:', safeError(e)));
     }
     req.session.destroy(() => res.json({ ok: true }));
   } catch (err) {
     if (err.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
+    }
+    if (err.code === 'bank_consent_failed') {
+      return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has been deleted. Please try again, or contact support." });
     }
     if (err.code === 'storage_delete_failed') {
       return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });
@@ -465,10 +569,14 @@ router.post('/api/account/delete', async (req, res) => {
 
 
 function logout(req, res) {
+  if (req.session.userId) securityEvents.record(req, 'sign_out', { userId: req.session.userId });
+  // "Use another account" on the Continue-as screen goes straight to a blank log-in form.
+  // A page the iPhone app opened is kept, so logging in as the app's account ends there.
+  const target = req.body && req.body.then === 'login' ? loginPath(req.body.next) : '/login?signed_out=1';
   req.session.destroy((err) => {
     if (err) console.error('[logout] session destroy failed:', safeError(err));
     clearSessionCookie(res);
-    res.redirect(303, '/login?signed_out=1');
+    res.redirect(303, target);
   });
 }
 

@@ -64,19 +64,19 @@ test('generic handler excludes provider-mirrored rows from edits and deletes', a
   const calls = record(t);
   await call({ method: 'PATCH', params: { table: 'cash_accounts' }, query: { filter: 'id=eq.5' }, body: { balance: 1 } });
   await call({ method: 'DELETE', params: { table: 'investments' }, query: { filter: 'id=eq.5' } });
-  assert.match(calls[0].sql, /NOT IN \('basiq', 'lunchflow'\)/);
-  assert.match(calls[1].sql, /NOT IN \('basiq', 'lunchflow'\)/);
+  assert.match(calls[0].sql, /NOT IN \('connected'\)/);
+  assert.match(calls[1].sql, /NOT IN \('connected'\)/);
 });
 
 test('generic handler still lets users toggle include_in_net_worth on any row', async (t) => {
   const calls = record(t);
   await call({ method: 'PATCH', params: { table: 'cash_accounts' }, query: { filter: 'id=eq.5' }, body: { include_in_net_worth: false } });
-  assert.doesNotMatch(calls[0].sql, /NOT IN \('basiq'/);
+  assert.doesNotMatch(calls[0].sql, /NOT IN \('connected'/);
 });
 
 test('generic handler ignores forged source and account_reference', async (t) => {
   const calls = record(t);
-  await call({ method: 'POST', params: { table: 'debts' }, body: { label: 'x', balance: 1, source: 'basiq', account_reference: 'basiq:1' } });
+  await call({ method: 'POST', params: { table: 'debts' }, body: { label: 'x', balance: 1, source: 'connected', account_reference: 'feed:1' } });
   assert.doesNotMatch(calls[0].sql, /source|account_reference/);
   await call({ method: 'PATCH', params: { table: 'debts' }, query: { filter: 'id=eq.5' }, body: { source: 'manual', balance: 2 } });
   assert.doesNotMatch(calls[1].sql.split('WHERE')[0], /source/);

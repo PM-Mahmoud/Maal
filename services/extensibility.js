@@ -4,11 +4,66 @@ const crypto = require('crypto');
 const storeDefault = require('../db/extensibility');
 const { postWebhook } = require('../lib/webhook-http');
 const {
-  EVENTS, evaluateRule, signWebhook, validateEventType,
+  EVENTS, MAX_RULE_ACTION_BYTES, evaluateRule, signWebhook, validateEventType,
   decryptWebhookSecret, normaliseEvents, validateRuleInput, validateWebhookUrl,
 } = require('../lib/extensibility');
 
 const WEBHOOK_TIMEOUT_MS = 5000;
+// Per account and event, including the envelope copied into each claimed run.
+// Allow room beyond 10 × 4 KiB for dispatch metadata and the export envelope.
+const MAX_RULE_PAYLOAD_BYTES_PER_EVENT = 48 * 1024;
+
+// Outbound delivery budget. Independent of how many webhooks exist or how many
+// publishEvent() calls overlap, at most MAX_GLOBAL_DELIVERIES native requests
+// are in flight process-wide and at most MAX_USER_DELIVERIES per user. A user
+// may queue at most MAX_USER_PENDING further deliveries; the rest are refused
+// and recorded as failed deliveries with the reason, so they stay visible in
+// the user's delivery log instead of vanishing.
+const MAX_GLOBAL_DELIVERIES = 20;
+const MAX_USER_DELIVERIES = 3;
+const MAX_USER_PENDING = 30;
+
+function createSemaphore(max) {
+  let active = 0;
+  const waiting = [];
+  return {
+    get pending() { return waiting.length; },
+    acquire() {
+      if (active < max) { active++; return Promise.resolve(); }
+      return new Promise((resolve) => waiting.push(resolve));
+    },
+    release() {
+      const next = waiting.shift();
+      if (next) next(); else active--;
+    },
+  };
+}
+
+const DELIVERY_BUDGET_ERROR = 'Not sent: too many webhook deliveries were already queued for this account';
+const DELIVERY_REFUSED = Symbol('delivery-refused');
+const globalDeliveries = createSemaphore(MAX_GLOBAL_DELIVERIES);
+const userDeliveries = new Map();
+
+async function runWithinDeliveryBudget(userId, task) {
+  const key = String(userId);
+  let entry = userDeliveries.get(key);
+  if (!entry) { entry = { semaphore: createSemaphore(MAX_USER_DELIVERIES), refs: 0 }; userDeliveries.set(key, entry); }
+  if (entry.semaphore.pending >= MAX_USER_PENDING) {
+    if (entry.refs === 0) userDeliveries.delete(key);
+    return DELIVERY_REFUSED;
+  }
+  entry.refs++;
+  try {
+    await entry.semaphore.acquire();
+    try {
+      await globalDeliveries.acquire();
+      try { return await task(); } finally { globalDeliveries.release(); }
+    } finally { entry.semaphore.release(); }
+  } finally {
+    entry.refs--;
+    if (entry.refs === 0) userDeliveries.delete(key);
+  }
+}
 
 function eventEnvelope(eventType, data, now, eventId) {
   return {
@@ -74,28 +129,50 @@ function createExtensibilityService(dependencies = {}) {
     }
   }
 
+  // Over-budget delivery: write the delivery row (still idempotent per
+  // webhook+event) and mark it failed with the reason, without sending.
+  async function recordRefusedDelivery(userId, webhook, envelope) {
+    const delivery = await store.createWebhookDelivery(userId, webhook.id, envelope.id, envelope);
+    if (!delivery) return { status: 'skipped' };
+    await store.updateWebhookDelivery(delivery.id, userId, {
+      status: 'failed', attempts: 0, error: DELIVERY_BUDGET_ERROR, deliveredAt: null,
+    });
+    return { status: 'failed', error: DELIVERY_BUDGET_ERROR };
+  }
+
   async function publishEvent(userId, eventType, data = {}, options = {}) {
     const envelope = eventEnvelope(eventType, data, now, options.eventId || nextEventId());
     const [rules, webhooks] = await Promise.all([
-      store.listRules(userId, envelope.type),
+      store.listDispatchRules(userId, envelope.type),
       store.listActiveWebhooks(userId, envelope.type),
     ]);
     let rulesTriggered = 0;
     let rulesSkipped = 0;
+    let bytesRemaining = MAX_RULE_PAYLOAD_BYTES_PER_EVENT;
+    const runBytes = Buffer.byteLength(JSON.stringify(envelope));
     for (const rule of rules) {
       if (!evaluateRule(rule, envelope)) continue;
+      const action = rule.action || {};
+      // Saved rules may predate the action limit. Check before writing a run.
+      if (Buffer.byteLength(JSON.stringify(action)) > MAX_RULE_ACTION_BYTES) { rulesSkipped++; continue; }
+      let notification;
+      let payloadBytes = runBytes;
+      if (rule.action_type === 'notification') {
+        const type = actionValue(action, 'type', 'automation');
+        const title = actionValue(action, 'title', rule.name);
+        const body = actionValue(action, 'body', '');
+        const data = { ...(action.data && typeof action.data === 'object' ? action.data : {}),
+          event_id: envelope.id, event_type: envelope.type };
+        payloadBytes += Buffer.byteLength(type) + Buffer.byteLength(title) + Buffer.byteLength(body)
+          + Buffer.byteLength(JSON.stringify(data));
+        notification = [type, title, body, data];
+      }
+      if (payloadBytes > bytesRemaining) { rulesSkipped++; continue; }
+      // A duplicate still makes a database round trip with the run payload.
+      bytesRemaining -= payloadBytes;
       const claimed = await store.createRuleRun(userId, rule.id, envelope.id, envelope);
       if (!claimed) { rulesSkipped++; continue; }
-      const action = rule.action || {};
-      if (rule.action_type === 'notification') {
-        await store.createNotification(
-          userId,
-          actionValue(action, 'type', 'automation'),
-          actionValue(action, 'title', rule.name),
-          actionValue(action, 'body', ''),
-          { ...(action.data && typeof action.data === 'object' ? action.data : {}), event_id: envelope.id, event_type: envelope.type },
-        );
-      }
+      if (notification) await store.createNotification(userId, ...notification);
       await store.recordActivity({
         actorUserId: userId, subjectUserId: userId, action: 'automation.rule_triggered',
         resourceType: 'automation_rule', resourceId: rule.id,
@@ -103,7 +180,12 @@ function createExtensibilityService(dependencies = {}) {
       });
       rulesTriggered++;
     }
-    const webhookResults = await Promise.all(webhooks.map((webhook) => deliverWebhook(userId, webhook, envelope)));
+    const webhookResults = await Promise.all(
+      webhooks.map(async (webhook) => {
+        const result = await runWithinDeliveryBudget(userId, () => deliverWebhook(userId, webhook, envelope));
+        return result === DELIVERY_REFUSED ? recordRefusedDelivery(userId, webhook, envelope) : result;
+      }),
+    );
     await store.recordActivity({
       actorUserId: userId, subjectUserId: userId, action: 'event.published', resourceType: 'event', resourceId: envelope.id,
       metadata: { event_type: envelope.type, rules_triggered: rulesTriggered, webhooks: webhookResults.length },
@@ -150,6 +232,8 @@ async function resolvePrincipal(req, store = storeDefault) {
   if (req.session?.userId) return { userId: req.session.userId, kind: 'session', scopes: null };
   const bearer = extractBearerToken(req);
   if (!bearer) return null;
+  // attachTokenPrincipal (lib/rate-limiters.js) may already have resolved it.
+  if (store === storeDefault && Object.prototype.hasOwnProperty.call(req, 'tokenPrincipal')) return req.tokenPrincipal;
   const token = await store.authenticateToken(bearer);
   return token ? { userId: token.user_id, kind: 'token', scopes: token.scopes || [] } : null;
 }

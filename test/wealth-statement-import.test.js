@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('assert');
-const { normalizeStatementImport, instrumentMatchKey } = require('../lib/wealth-statement-import');
+const { normalizeStatementImport, instrumentMatchKey, parseCsv, MAX_STATEMENT_COLUMNS, MAX_STATEMENT_ROWS } = require('../lib/wealth-statement-import');
 
 const imported = normalizeStatementImport({
   kind: 'brokerage', accountName: 'Joint broker', institution: 'Broker AU', asOf: '2026-08-07',
@@ -36,5 +36,17 @@ assert.equal(instrumentMatchKey(superImport.holdings[0].instrument), 'apir:ABC12
 
 assert.throws(() => normalizeStatementImport({ kind: 'brokerage', asOf: '2026-08-07', csv: 'Name,Units,Market Value\nETF,1.12345678901,2' }), /at most 10 decimals/);
 assert.throws(() => normalizeStatementImport({ kind: 'brokerage', asOf: '2026-08-07', csv: 'Name,Units,Market Value\nETF,1,12.345' }), /at most 2 decimals/);
+
+// HEL-293: a small body must not expand into rows x columns work.
+const header = 'Name,Units,Market Value';
+const atColumnLimit = Array.from({ length: MAX_STATEMENT_COLUMNS }, (_, i) => `c${i}`).join(',');
+assert.equal(parseCsv(atColumnLimit)[0].length, MAX_STATEMENT_COLUMNS, 'the column limit itself is allowed');
+assert.throws(() => parseCsv(`${atColumnLimit},extra`), /more than 64 columns/);
+assert.throws(() => parseCsv(','.repeat(25000) + '\n' + 'a\n'.repeat(12000)), /more than 64 columns/, 'empty columns count');
+const rowsAtLimit = [header, ...Array.from({ length: MAX_STATEMENT_ROWS }, (_, i) => `Fund ${i},1,1`)].join('\n');
+assert.equal(normalizeStatementImport({ kind: 'super', asOf: '2026-08-07', csv: rowsAtLimit }).holdings.length, MAX_STATEMENT_ROWS);
+assert.throws(() => normalizeStatementImport({ kind: 'super', asOf: '2026-08-07', csv: `${rowsAtLimit}\nOne more,1,1` }), /^Error: Statement has more than 1000 rows$/);
+assert.equal(parseCsv(`${header}\n\n\n,,\nETF,1,2\n`).length, 2, 'blank rows do not count towards the limit');
+assert.throws(() => parseCsv('Name\n"open'), /^Error: Statement CSV contains an unterminated quoted field$/);
 
 console.log('✓ broker and super statements normalize into exact canonical import rows');

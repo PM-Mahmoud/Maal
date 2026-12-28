@@ -1,10 +1,10 @@
 ## What this app does
 
-Maal helps everyday Australians understand and track their finances, from spending and goals to net worth, tax, super and retirement. The default approach is profit-based. The advisor can explain existing interest-bearing debts and their costs, while recommendations avoid taking on new interest-bearing products. Partner products are display and link-out only.
+HelloMaal helps everyday Australians understand and track their finances, from spending and goals to net worth, tax, super and retirement. The default approach is profit-based. The advisor can explain existing interest-bearing debts and their costs, while recommendations avoid taking on new interest-bearing products. Partner products are display and link-out only.
 
-Maal Membership is the single plan for sale at AUD $4.99 for the first year, then $49.99 per year. A 14-day trial provides member access without a card. Existing Pro and Max members retain their plans. Pricing and trial logic live in `lib/membership.js`.
+HelloMaal Membership is the single plan for sale at AUD $14.99 a month or $149.90 a year billed annually (2 months free); there is no first-year price. Members who joined on the old $49.99 a year keep their subscription. A 14-day trial provides member access without a card. Existing Pro and Max members retain their plans. Pricing and trial logic live in `lib/membership.js`.
 
-Keep the mandatory disclaimer on every page. “Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.”
+Keep the mandatory disclaimer on every page. “HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.”
 
 ## Stack and entry points
 
@@ -12,11 +12,13 @@ Keep the mandatory disclaimer on every page. “Maal does not provide financial 
 - `server.js` mounts Express routes and redirects legacy `/dashboard/*` URLs to the React app. Public and legacy EJS templates are in `views/`.
 - `routes/api.js` serves the client API. Register dedicated endpoints above the generic `/v1/:table` handlers. Auth uses an Express session stored in PostgreSQL through `connect-pg-simple`.
 - `db/` contains PostgreSQL queries. `lib/` and `shared/` contain domain logic. `services/` contains integration and orchestration code. `migrations/` contains timestamped migrations.
+- Read [docs/PRODUCT.md](docs/PRODUCT.md) when you design a feature or an issue leaves a choice open; it ranks the product principles. Read [docs/security/threat-model.md](docs/security/threat-model.md) before touching sign-in, sessions, per-user queries, uploads, bank feeds, payments or the advisor.
 - Read the relevant feature spec and `CONTEXT.md` before changing domain logic. See [DEPLOY.md](DEPLOY.md) for operational commands and environment variable names.
 
 ## Design system and navigation
 
-- The redesigned surfaces use Lora headings, Inter body text, a light page background of `#F8F9F6`, white cards and black primary buttons. Use the existing component styles and the light and dark tokens in `client/src/globals.css`.
+- Read [DESIGN.md](DESIGN.md) before building or changing a screen. It holds the full visual rules: tokens, type, components, spacing, dark mode and brand.
+- The signed-off design uses Lora headings and big figures, Inter body text, a `#F8F9F6` page, white 16px cards, ink-green `#192C26` primary buttons and sage selection. The signed-in app moved on from the cards and Inter on 28 December 2026: Instrument Sans, open sections with no boxes, and a sidebar and page panel that fold. In the app, controls are pills and liquid glass is kept for what floats (header, menus, panels, notices); corners and glass come from the tokens in `client/src/glass.css`. The public site keeps 10px controls.
 - `client/src/components/maal/nav/sections.ts` defines Track, Services, Calculators and Account. Track sub-pages appear as section tabs. Spending sub-pages use the non-nested `app.spending_.<page>.tsx` route convention.
 - Use `shared/category-colours.mjs` for category charts and `shared/transaction-splits.mjs` for effective spending rows. Use `InstitutionLogo` for supported Australian banks.
 - Run `node scripts/preview-static.js` for a database-free preview. Check changed interfaces at 1440px and 375px in light and dark mode.
@@ -24,53 +26,47 @@ Keep the mandatory disclaimer on every page. “Maal does not provide financial 
 ## Linear and pull requests
 
 - Pick issues marked `agent-ready` from the Hellomaal team. Issues marked `needs-Mahmoud` await Mahmoud’s decision. The [Website redesign: 85 flows project](https://linear.app/hellomaal/project/website-redesign-85-flows-5a70bee25fcf) tracks redesign progress.
-- Create one `hel-<number>-<slug>` branch per issue from the latest `origin/main`. Open a PR with `Fixes HEL-<number>` and comment on the Linear issue with verification and the PR link. When Mahmoud authorises the work to ship, commit the source and applicable generated assets, merge the verified PR to `main`, and confirm the Render deployment on production before calling the build complete.
-- In a fresh worktree, install dependencies with `npm ci --ignore-scripts` at the repo root and in `client/`. Run `npm test`, `node scripts/render-test.js` and `npx tsc --noEmit -p client`.
-- After the final client change, run `cd client && npm run build`. Commit the generated `public/app/` files, including `route-manifest.json`, in a separate commit. After a bundle conflict, rebase on `main` and rebuild the bundle.
-- Use Australian English and Australian context. Keep partner and reference app names out of public work. The private Maal Operating Manual holds account and cost information.
+- Create one `hel-<number>-<slug>` branch per issue from the latest `origin/main`. Open a PR with `Fixes HEL-<number>` and comment on the Linear issue with verification and the PR link. Mahmoud merges: every merge to `main` deploys to production, so `gh pr merge` is denied to agents in `.claude/settings.json`. When the PR is verified, commit the source and applicable generated assets, mark it ready and say what he should check. After he merges, confirm the changed behaviour on the live site before calling the build complete. `/health` answers 404 on the public hostnames by design (`lib/host-split.js`), so it cannot confirm a deploy.
+- In a fresh worktree, install dependencies with `npm ci --ignore-scripts` at the repo root and in `client/`. To prove a change in the running app, follow the `verify` skill.
+- While you work, run the tests for what you changed, once (`node --test test/<name>.test.js`). Run the full suite, `bash scripts/check.sh` (the test chain, the EJS render test and the client type check, about a minute), once at the end, before you mark the PR ready. After a failure, re-run only what failed until it passes. Don't benchmark, compare old and new, or re-run passing tests unless asked. For a bug that is hard to reproduce, or a risky change (a migration, sign-in, payments, security), check as much as you need to. CI runs the same script, and a Stop hook may run it once more when a turn that changed code ends: leave that run to the hook.
+- When you choose your own work, a red check on `main` (CI or the advisor evals) comes first. Find out whether the code or the check is wrong, and fix that one. When you were given a task, do the task and mention the red check at the end.
+- Do what the issue or request asks. List other work worth doing at the end and leave it alone, apart from the repeated-failure rule under "Agent team rules".
+- After the final client change, run `cd client && npm run build`. Commit the generated `public/app/` files, including `route-manifest.json`, in a separate commit. After a bundle conflict, merge `origin/main` into the branch and rebuild the bundle; a rebase would need a force push.
+- Use Australian English and Australian context. Naming vendors and third-party services in public work is fine when it helps (for example a required attribution or a help article). Keep a partner's name out only when an NDA or agreement says so. The private HelloMaal Operating Manual holds account and cost information.
 
 ## Architecture notes
-- **Maal Score**: `lib/maal-score.js` — single 0–100 composite (5 pillars: savings 25%, debt 25% w/ HECS at 30% weight, super-vs-ASFA-curve 20%, wealth trajectory 15%, protection 15%). Computed by `POST /api/v1/score/compute` in `routes/api.js`
-- **Model gateway**: `services/gateway.js` — ALL LLM calls route through it by ROLE: `reasoner` (synthesis; Azure first, then a configured OpenAI-compatible endpoint, then Groq), `cheap` (extraction/classification; Groq-first → Azure cheap), `verifier` (Anthropic Claude via **ANTHROPIC_API_KEY** + optional ANTHROPIC_MODEL, default claude-sonnet-5). Every role degrades gracefully when its key is missing (no verifier → verify pass skipped with a log line). `GATEWAY_BASE_URL`+`GATEWAY_API_KEY`(+GATEWAY_MODEL[_ROLE]) reroutes every role to a LiteLLM-style proxy (graduation path). Verify-and-revise: `gateway.verifyAndRevise()` runs a blocking Claude critique (narrow rubric: math, AU constants, claims-vs-user-data — never style) with ONE reasoner revision round, then ships regardless; wired into `advisor.chat()`. Deterministic tests: `test/gateway.test.js` (stubbed fetch)
-- **AU constants (FY-keyed, 2026-07-12)**: `lib/au-constants.js` — CONSTANT_SETS keyed by financial year ('2025-26', '2026-27', …), each with effectiveFrom/reviewed/sources; date-based `getConstants()` switches automatically on 1 July, so legislated future changes are entered in advance. AUTHORITATIVE over model knowledge/RAG/web (enforced by the verifier). `lib/tax.js` consumes it (no duplicated brackets). **ANNUAL REVIEW CONTRACT**: `test/au-constants.test.js` FAILS every July until the new FY entry is human-reviewed against the ATO. Monthly drift-check: GET /internal/constants/drift with `Authorization: Bearer <RADAR_CRON_SECRET>` (`services/constants-audit.js`, Exa search over ato.gov.au + cheap model, propose-only — never auto-applies)
-- **Transactions depth**: 18-group AU category taxonomy in `lib/transaction-categories.js` (+ keyword `autoCategorize()` fallback). Rules engine + subscriptions detection are PURE in `services/transaction-rules.js` (`matchRule`/`computeAssignments`/`detectSubscriptions` — deterministic-tested in `test/transaction-rules.test.js`). Categories are stored in a SEPARATE `transaction_categories` table (FK to transactions) so the **protected `transactions` table is never altered**; rules in `transaction_rules` (migration 1752600000000, both additive/FK-only). Endpoints (all before `/v1/:table`): GET `/v1/transaction-categories`, dedicated GET `/v1/transactions` (joins category + auto-category fallback for display), GET `/v1/transactions/subscriptions`, PATCH `/v1/transactions/:id/category`, GET/POST/DELETE `/v1/transaction-rules`, POST `/v1/transaction-rules/apply`. Client: transactions page All/Subscriptions toggle + `RulesModal.tsx` (create rules, apply-to-all). `db/transactions.js` gains the category/rules helpers
-- **Advisor memory + custom instructions**: `services/advisor-memory.js` synthesizes a per-user markdown memory doc (`advisor_memory` table, migration 1752500000000, `db/advisor-memory.js`) via the **cheap** role on a DEFERRED debounce (`setImmediate` after the reply, `MERGE_DEBOUNCE_MS` default 10min) — never per turn, never blocking. `redactSensitive()` strips account numbers/BSBs/$balances before storage (belt over the prompt rule). Memory + user-authored **custom instructions** (stored in `user_profiles.onboarding_data.custom_instructions`, 500-char cap) are injected into `buildSystemPrompt` via `extra.memory`/`extra.customInstructions` (each in an XML wrapper, subordinate to guardrails/constants). User-steerable: GET/PUT/DELETE `/api/v1/advisor/memory` + `MemoryPanel.tsx` (view/edit instructions, inspect/edit/clear memory). Composer niceties on the thread page: stop button (AbortController → `/message` signal), draft autosave (localStorage per thread), download conversation, voice input (Web Speech API). Tests: `test/advisor-memory.test.js`
-- **Advisor chat**: `services/advisor.js` — prompt building + orchestration on top of the gateway (Azure endpoint schemes: classic `*.openai.azure.com` and Foundry v1 `*.services.ai.azure.com` both supported in the gateway). Exposes `complete(messages, opts)` (opts.role: reasoner/cheap; legacy opts.tier maps to reasoner) reused by research/radar; `extractFigures` uses the cheap role. `chat()` = text-only (email), `chatRich()` = web (generative UI). Endpoint: POST /api/v1/advisor/message. Education-only guardrails + profile (incl. onboarding_data preferences) + Maal Score in system prompt
-- **Agentic advisor / generative UI**: `services/advisor-widgets.js` — the reasoner may emit fenced `maal-widget {"source":...}` + `maal-followups [...]` directives; `advisor.chatRich()` parses them out, fills each widget's data SERVER-SIDE from the user's real data (never the model — no fabricated figures) via a `WIDGET_SOURCES` whitelist (networth_composition/net_worth_trend/cashflow_summary/score_breakdown/goals_summary), returns `{reply, widgets, followUps, citations}`. **Citations are internal-only** (user's portfolio/transactions/goals/Vault doc — NEVER web/RAG, per user directive). **Add to Dashboard** persists only the widget SOURCE to `user_widgets` (`db/widgets.js`, migration 1752400000000); GET /api/v1/widgets re-renders saved widgets LIVE from current data (`renderSaved`). Client: `WidgetRenderer.tsx` (monochrome donut/line/table/stat-cards), advisor thread renders widgets+chips+cites, `SavedWidgets.tsx` under the dashboard. RAG chunks are explicitly subordinate to FY constants + app data in the prompt. Tests: `test/advisor-widgets.test.js`
-- **Diagnostics**: GET /health returns boolean integration flags (advisor/azure/stripe) — first stop when an env var "isn't working"
-- **Gotcha**: Postgres BIGINT columns return as strings — always `Number()` profile money fields before arithmetic (string concat bug bit us once)
 
-- **Membership and metering** use `routes/billing.js`, `lib/membership.js`, `lib/plan-limits.js` and `db/usage.js`. The plan limits module is authoritative for member and legacy plan quotas.
-- **Research and radar** use Finnhub for market data and Exa (`EXA_API_KEY`) for web grounding. `services/grounding.js` handles search. Missing Exa credentials leave the market data path available.
-- **Bank feeds**: no provider is connected right now (the previous providers were removed). `/app/accounts/connect` shows a "coming soon" state with the manual account flow. Provider-neutral plumbing remains for the next adapters: `lib/provider-adapter-contract.js`, `services/provider-import-job.js`, `services/provider-token-crypto.js`, `db/import-runs.js`, `services/connection-health.js` and the worker declared in `render.yaml`. Rows written by the retired providers (`source` of `basiq` or `lunchflow`, `basiq:`/`lunchflow:` references) stay as read-only history.
-- **Vault** uses PostgreSQL by default and supports object storage. See [DEPLOY.md](DEPLOY.md#object-storage-for-vault-cloudflare-r2--s3).
-- **Transactional email** uses Resend (`RESEND_API_KEY` and `EMAIL_FROM`). In-app feedback and support notification emails use `FEEDBACK_EMAIL`. Submissions are still saved if the team inbox is unset.
+[docs/subsystems.md](docs/subsystems.md) describes each subsystem (score, model gateway, AU constants, transactions, advisor, widgets, monitoring, membership, bank feeds, Vault, email) with its files and tests; read the entry for the area you are changing. [docs/architecture.md](docs/architecture.md) holds the auth model, the data flow and the trade-offs already made; read it before touching auth, sessions or bank-feed code. Four points apply everywhere:
+
+- Every model call goes through `services/gateway.js` by role, because that is where failover, redaction and the fact-check live.
+- `lib/au-constants.js` is the source for tax and super figures, ahead of model knowledge or web results, because the figures are reviewed against the ATO each July.
+- Figures shown to a member come from their own data on the server, not from model output, so the advisor cannot invent a number.
+- PostgreSQL returns BIGINT columns as strings. Call `Number()` on money fields before arithmetic; string concatenation has shipped as a bug before.
 
 ## Engineering rules
 
-Maal touches consumer financial data through a bank-feed provider (Consumer Data Right or similar).
-These rules exist because "looks right" is not sufficient assurance for code that touches
-that data path. They apply to every agent session, not just this one.
+HelloMaal holds members' financial data, and will read it through a bank-feed provider (Consumer Data Right or similar) once one is connected. "Looks right" is not enough assurance for code on that path, so these rules apply to every agent session.
 
-**Never violate:**
-- Never log, print, or commit a real bank-feed provider key or access/refresh token, Azure OpenAI
-  key, Stripe secret key, `ISAACUS_API_KEY`, or any user PII (email, balance, transaction
-  description) to console output that could land in a committed log file.
-- Never call a bank-feed provider, Stripe, Azure OpenAI, or Isaacus against production credentials
-  from a dev/test branch. Provider services (e.g. `services/isaacus.js`) read their API keys from
-  env only — never hardcode.
-- Treat all data returned by a bank-feed provider (an adapter's `getAccounts`/`getTransactions`) as PII
-  until it's been through the existing mapping/sanitisation layer.
-- Never alter `users`, `linked_accounts`, `transactions` or `session`. Store new data in additive side tables and flag migrations for human review in the PR.
-- Financial calculations and bank-feed data-mapping logic (balance rounding, transaction field
-  coercion, score/tax/projection math) must be covered by a deterministic test in `test/`
-  before merge — never "looks right" verification alone.
-- Every query against a
-  per-user table (`linked_accounts`, `transactions`, `goals`, `vault_files`,
-  `advisor_sessions`, etc.) must filter by `user_id`/`req.session.userId` in the SQL itself
-  (see `db/advisor.js` `getMessages` for the pattern). A missing `WHERE user_id = $N` is an
-  IDOR bug, not a style issue.
+- Keep secrets and member data out of output. Do not log, print or commit a provider key or token, an Azure OpenAI, Stripe or Isaacus key, or member details (email, balance, transaction description), because logs get committed and shared.
+- Use sandbox and test credentials on dev and test branches for bank feeds, Stripe, Azure OpenAI and Isaacus. Services read their keys from the environment only, so a key is never in the code.
+- Treat everything a bank-feed adapter returns (`getAccounts`, `getTransactions`) as personal data until it has passed the mapping and sanitisation layer.
+- Do not alter `users`, `linked_accounts`, `transactions` or `session`: they hold every member's login and history, and a bad change is not recoverable. Put new data in additive side tables and flag the migration for human review in the PR. CI's migration guard enforces this.
+- Financial calculations and data mapping (balance rounding, field coercion, score, tax and projection maths) need a deterministic test in `test/` before merge, because a wrong figure looks as plausible as a right one.
+- Every query on a per-user table (`linked_accounts`, `transactions`, `goals`, `vault_files`, `advisor_sessions` and the rest) filters by `user_id` from the session in the SQL itself; see `getMessages` in `db/advisor.js`. A missing `WHERE user_id = $N` lets one member read another's data.
+- A new table served by the generic `/v1/:table` API also needs its name in `ASSET_TABLES` in `routes/api.js`.
+- Do not weaken the check that judges your work. Removing or skipping a test, or changing the CI, guard or eval-runner files, fails the "Checks not weakened" job until Mahmoud adds the `judge-change-approved` label; never add it yourself. See [docs/security/agent-guardrails.md](docs/security/agent-guardrails.md).
+- On a failing test, read the error and try a fix up to three times in the session, then stop and report rather than guess further.
+- `.claude/settings.json` denies commands that cannot be undone (`git reset --hard`, `git clean`, `git checkout --`, `git checkout .`, `git stash drop`, `git stash clear`, merging a PR) and runs a guard before shell and file calls. The guard blocks pushes to `main`, force pushes, `git restore` on working files (`git restore --staged` is fine), `--no-verify`, env-file reads, hosted database URLs and broad deletes. When a call is refused, take the route the message names or ask Mahmoud; do not find another way to run it. See [docs/security/agent-guardrails.md](docs/security/agent-guardrails.md).
 
-- On a failing test: read the error, retry the fix up to 3 times in the same session, then
-  stop and report to the human rather than guessing further.
-- Use the bank-feed provider's sandbox and Stripe test credentials for development.
+## Agent team rules
+
+These rules apply whenever more than one agent or session works on HelloMaal.
+
+- **Shared state lives in files, not chat.** Read [docs/harness/PLAN.md](docs/harness/PLAN.md), [DECISIONS.md](docs/harness/DECISIONS.md) and [PROGRESS.md](docs/harness/PROGRESS.md) before you start. Record decisions in DECISIONS.md (append only). PROGRESS.md holds only what GitHub and Linear can't show; don't add a line for a PR, because `gh pr list` already is that list.
+- **One writer per area.** Check the ownership table in PLAN.md before editing. If another branch owns the area, read and report instead of editing.
+- **Every handoff gets a contract:** task, output, tools, boundary, done-when (template in PLAN.md). "Research X" is not a contract.
+- **Review with a clean context.** A reviewer gets the contract, the diff and the test output, never the writer's conversation. Before marking a PR ready, run `/gstack-review` (where gstack is installed) or `/code-review` in a fresh session or subagent, against [REVIEW.md](REVIEW.md), for two rounds at most. CodeRabbit does not review this repository automatically, so this is usually the only line-by-line review. Record it in the PR's Review section: who reviewed, what they found, what you fixed.
+- **Think independently.** Check what another agent or a review bot claims against the code before acting on it.
+- **Done needs evidence.** "Tests pass" means the test log; "UI works" means a browser run or screenshot at 1440px and 375px; "bug fixed" means a test that failed now passes.
+- **Team size follows task size.** One agent for a fix; two to four read-only readers for a comparison; a lead with a clear split only for broad work. When a budget or retry limit is hit, stop and report.
+- **Every repeated failure becomes harness.** When an agent makes the same mistake twice, add the rule, test or hook that prevents it to this file or the guard in `.claude/settings.json`, in the same PR.

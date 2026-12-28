@@ -25,7 +25,6 @@ delete process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT;
 delete process.env.GROQ_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.AI_API_KEY;
-delete process.env.DEEPSEEK_API_KEY;
 
 const gateway = require('../services/gateway');
 const advisor = require('../services/advisor');
@@ -51,6 +50,110 @@ function withGatewayMocks(mocks, fn) {
 }
 
 async function main() {
+  // ─── prompt rules from the 20 Dec 2026 benchmark ──────────────────────────
+  console.log('\nprompt rules');
+
+  const promptFor = async (profile, extra, question = 'Did my HECS debt get cut by 20%?') => {
+    let sent;
+    await withGatewayMocks({
+      hasAnyProvider: () => true,
+      completeAs: async (role, messages) => { sent = sent || messages[0].content; return 'ok'; },
+      verifyAndRevise: async ({ draft }) => ({ text: draft }),
+    }, () => advisor.chat({ name: 'Sam' }, profile, null, [{ role: 'user', content: question }], [], extra));
+    return sent;
+  };
+
+  await test('replies in the member\'s language; only translated text changes language (HEL-333)', async () => {
+    const p = await promptFor({}, {});
+    assert.match(p, /Reply in the language of the member's latest message/);
+    assert.match(p, /only the translated text is in the other language: explanations, warnings, refusals and follow-up suggestions stay in the language they wrote in/);
+    assert.match(p, /reply language they set in their preferences or answer style still applies/);
+  });
+
+  await test('missing app data is not a $0 balance', async () => {
+    // The database sends NUMERIC columns as strings.
+    for (const zero of [0, '0', '0.00', null]) {
+      const z = await promptFor({ hecs_balance: zero, total_debt: zero }, {});
+      assert.ok(!z.includes('HECS-HELP balance: $0') && !z.includes('Other debt: $0'), 'no $0 line for ' + JSON.stringify(zero));
+      assert.match(z, /have not added financial data yet/);
+    }
+    assert.ok((await promptFor({ hecs_balance: '18200.00' }, {})).includes('- HECS-HELP balance: $18,200'));
+    const p = await promptFor({ hecs_balance: '0' }, {});
+    assert.match(p, /missing from the app data means it has not been added, not that it is \$0/);
+    assert.match(p, /Answer the question that was asked, first/);
+  });
+
+  await test('memory comes with the rule to leave it out unless it matters', async () => {
+    const p = await promptFor({}, { memory: '- Drives own car for client visits' });
+    assert.ok(p.indexOf('leave out every memory that changes nothing') > p.indexOf('Drives own car for client visits'));
+    assert.match(p, /conflicts with their profile and this conversation does not settle it, rely on neither: give each case .*without saying that they differ or asking which is right/);
+    assert.match(p, /said something different in this conversation, use that and leave the memory out/);
+    assert.match(p, /never write "my notes"/);
+    assert.ok(!(await promptFor({}, {})).includes('leave out every memory'), 'no memory, no rule');
+  });
+
+  await test('what the member says beats the saved profile and memory (HEL-375)', async () => {
+    const p = await promptFor({ annual_income: 95000 }, { memory: '- Is 34 years old' });
+    assert.match(p, /says about themselves in this conversation .*beats anything saved about them below/);
+    assert.match(p, /without asking them to confirm it, asking which is right or pointing out that their profile or a memory differs/);
+    assert.match(p, /do not fill the gaps from related saved facts/);
+    assert.match(p, /the saved facts describe the member and not that person/);
+    assert.match(p, /Use a saved fact only when it changes the answer and their message does not already cover it/);
+    assert.match(p, /whether a balance they remember is right, use the data below as usual/);
+    assert.ok(p.indexOf('beats anything saved') < p.indexOf('Annual gross income: $95,000'), 'the rule comes before the data');
+    assert.ok(!p.includes('use it to ground your answers'));
+  });
+
+  await test('a saved fact the member just contradicted never reaches the model (HEL-383)', async () => {
+    const profile = { annual_income: 95000, onboarding_data: { employment_status: 'self_employed', partner: { name: 'Alex' }, financial_profile: { has_partner: true, partner_annual_income: 88000, housing: 'rent' } } };
+    const extra = { memory: '- Rents a flat with their partner.\n- Permanent resident.' };
+    const other = await promptFor(profile, extra);
+    assert.match(other, /rents their home[\s\S]*Rents a flat/);
+    const p = await promptFor(profile, extra, "I'm single and own my home. What will retirement cost?");
+    assert.ok(!/rents their home|Rents a flat|Has a partner|88,000/.test(p));
+    assert.match(p, /self-employed[\s\S]*Permanent resident/);
+    assert.ok(p.includes('Annual gross income: $95,000'), 'figures stay');
+    assert.equal(profile.onboarding_data.financial_profile.housing, 'rent', 'the profile is not changed');
+    const asked = await promptFor(profile, extra, 'I own my home. What did I tell you before about my housing?');
+    assert.match(asked, /rents their home[\s\S]*Rents a flat/, 'asked about an earlier chat, nothing is held back');
+  });
+
+  await test('the check on saved facts comes after them (HEL-383)', async () => {
+    const p = await promptFor({ onboarding_data: { financial_profile: { housing: 'rent' } } }, { memory: '- Permanent resident.' });
+    const rule = p.indexOf('Last check on saved facts');
+    assert.ok(rule > p.indexOf('rents their home') && rule > p.indexOf('Permanent resident'));
+    assert.match(p.slice(rule), /never ask them to confirm a saved fact/);
+    assert.match(p.slice(rule), /None of this applies when they ask about their own figures/);
+  });
+
+  await test('general questions get no "your situation" paragraph, and take-home pay stays whole (HEL-397)', async () => {
+    const p = await promptFor({ hecs_balance: 200000 }, {});
+    const rule = p.indexOf('gets no "your situation" paragraph');
+    assert.ok(rule > p.indexOf('HECS-HELP balance: $200,000'), 'the rule comes after the saved figures');
+    assert.match(p.slice(rule), /leave out their saved net worth, balances, debts, spending, tax rate, work and partner, even as a closing remark/);
+    assert.match(p, /"get paid", "take home" or "bring in" .*is take-home pay, after tax, unless they say before tax/);
+    assert.match(p, /take no tax or super out of it\. A yearly salary is before tax/);
+  });
+
+  await test('the last check tells the advisor when to leave out a saved partner, debt or tax residency (HEL-400)', async () => {
+    const p = await promptFor({ hecs_balance: 200000, onboarding_data: { tax_residency: 'resident' } }, {});
+    const rule = p.slice(p.indexOf('Last check on saved facts'));
+    // Answers copied this example word for word, so no ready-made partner sentence.
+    assert.ok(!/["“]If you have a partner/.test(p));
+    assert.match(rule, /only when the rule you just gave tests it and the result would change/);
+    assert.match(rule, /one purchase, habit or price costs, or whether it is worth it, is answered from the amounts in it: do not offer a saved debt or balance/);
+    assert.match(rule, /whether they can afford something, do use their saved cash, spending and debts/);
+    assert.match(rule, /saved tax residency does not settle a question about a visa, citizenship or Medicare/);
+  });
+
+  await test('answer style is followed silently and kept apart from memories', async () => {
+    const p = await promptFor({}, { answerStyle: '- Prefers answers in dot points.' });
+    assert.match(p, /<answer_style>\n- Prefers answers in dot points\.\n<\/answer_style>/);
+    assert.match(p, /do not mention it or say the user told you/);
+    assert.ok(!p.includes('<memory>'));
+    assert.ok(!(await promptFor({}, {})).includes('<answer_style>'));
+  });
+
   // ─── hasAdvisor ───────────────────────────────────────────────────────────
   console.log('\nhasAdvisor');
 

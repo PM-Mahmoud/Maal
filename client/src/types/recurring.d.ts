@@ -16,6 +16,11 @@ declare module "*recurring.mjs" {
     category_group?: string | null; source_key?: string | null; transaction_id?: string | null;
   };
 
+  export type CancelledItem = {
+    key: string; merchant: string; kind: RecurringKind; averageAmount: number;
+    cadence: Frequency | null; cancelledOn: string; lastDate: string | null;
+  };
+
   export const FREQUENCIES: Frequency[];
   export const KINDS: RecurringKind[];
   export const FREQUENCY_LABELS: Record<Frequency, string>;
@@ -31,10 +36,17 @@ declare module "*recurring.mjs" {
   export function offsetForDay(day: string, today?: Date): number;
   export function projectItems(items: Array<Record<string, any>>, from: string, to: string): Occurrence[];
   export function summarise(occurrences: Occurrence[]): WindowSummary;
+  export function monthOccurrences(items: Array<Record<string, any>>, year: number, month: number): Occurrence[];
+  export function monthNet(occurrences: Occurrence[], todayIso: string): { income: { soFar: number; expected: number }; expenses: { soFar: number; expected: number }; net: number };
+  export function incomeToCome(occurrences: Occurrence[], todayIso: string, money: (amount: number) => string, date: (day: string) => string): string | null;
+  export function uncountedScheduled(scheduled: Array<Record<string, any>>, items: Array<Record<string, any>>, year: number, month: number, todayIso: string): Array<{ date: string; amount: number }>;
   export function nextOccurrence(items: Array<Record<string, any>>, today?: Date): { date: string; merchant: string; kind: RecurringKind } | null;
   export function validateRecurringInput(body: unknown, opts?: { partial?: boolean }): { item: Partial<RecurringInput>; error?: undefined } | { error: string; item?: undefined };
   export function manualToRecurring(row: Record<string, any>, today?: Date): Record<string, any>;
   export function mergeRecurring(detected: Array<Record<string, any>>, rows: Array<Record<string, any>>, today?: Date): Array<Record<string, any>>;
+  export function cancelKey(item: Record<string, any>): string | null;
+  export function validateCancelInput(body: unknown, today?: Date): { item: Record<string, any>; error?: undefined } | { error: string; item?: undefined };
+  export function applyCancellations(merged: Array<Record<string, any>>, cancellations: Array<Record<string, any>>, detected?: Array<Record<string, any>>): { active: Array<Record<string, any>>; cancelled: CancelledItem[] };
   export function suggestKind(txn: Record<string, any>): RecurringKind;
   export function suggestNextDate(txnDay: string | undefined, cadence: string, today?: Date): string;
   export function creditCardPayments(txns: Array<Record<string, any>>, today?: Date, days?: number): CardPayment[];

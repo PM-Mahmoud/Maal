@@ -18,7 +18,13 @@ console.log('password-rules');
 
 test('a strong password passes every rule', () => {
   assert.strictEqual(pr.passwordStrengthError('Kangaroo#2026'), null);
-  assert.deepStrictEqual(pr.checkPassword('Kangaroo#2026'), { upper: true, lower: true, num: true, len: true, special: true });
+  assert.deepStrictEqual(pr.checkPassword('Kangaroo#2026'), { upper: true, lower: true, num: true, len: true, bytes: true, special: true });
+});
+
+test('the UTF-8 byte limit accepts 72 bytes and rejects 73 within the character limit', () => {
+  const boundary = 'Aa1!' + '🐨'.repeat(17);
+  assert.strictEqual(pr.passwordStrengthError(boundary), null);
+  assert.match(pr.passwordStrengthError(boundary + 'x'), /too long.*[Ee]moji/);
 });
 
 test('length is reported first', () => {
@@ -45,18 +51,21 @@ test('non-strings are treated as empty, never throw', () => {
   assert.strictEqual(pr.checkPassword(null).len, false);
 });
 
-test('sign-up page checklist mirrors every server rule', () => {
-  const view = fs.readFileSync(path.join(__dirname, '..', 'views', 'auth-signup.ejs'), 'utf8');
-  for (const r of pr.RULES) assert.ok(view.includes(`data-rule="${r.id}"`), `auth-signup.ejs missing rule ${r.id}`);
-});
+// Both pages render the shared checklist partial (views/partials/hm-auth-rules.ejs).
+const readView = (f) => fs.readFileSync(path.join(__dirname, '..', 'views', f), 'utf8');
 
-test('reset-password page checklist mirrors every server rule', () => {
-  const view = fs.readFileSync(path.join(__dirname, '..', 'views', 'auth-reset-password.ejs'), 'utf8');
-  for (const r of pr.RULES) {
-    assert.ok(view.includes(`data-rule="${r.id}"`), `auth-reset-password.ejs missing rule ${r.id}`);
-    assert.ok(view.includes(`>${r.label}<`), `auth-reset-password.ejs label differs for ${r.id}`);
+test('the shared password checklist mirrors every labelled server rule and hides the byte limit', () => {
+  const partial = readView('partials/hm-auth-rules.ejs');
+  assert.deepStrictEqual(pr.RULES.filter((r) => !r.label).map((r) => r.id), ['bytes']);
+  assert.ok(!/bytes/i.test(partial), 'the byte limit must not show in the checklist');
+  for (const r of pr.RULES.filter((x) => x.label)) {
+    assert.ok(partial.includes(`'${r.id}'`), `hm-auth-rules.ejs missing rule ${r.id}`);
+    assert.ok(partial.includes(`'${r.label}'`), `hm-auth-rules.ejs label differs for ${r.id}`);
   }
 });
 
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed) process.exit(1);
+test('sign-up and reset pages both show the shared checklist', () => {
+  for (const f of ['auth-signup.ejs', 'auth-reset-password.ejs']) {
+    assert.ok(readView(f).includes("include('partials/hm-auth-rules')"), `${f} must include the password checklist`);
+  }
+});

@@ -50,7 +50,7 @@ export function ManageCategoriesDrawer({ custom, groups, onClose, onChanged, onN
 
   async function removeCategory(c: CustomCategory) {
     setErr(null);
-    try { await deleteCategory(c.id); await onChanged(); setToast({ title: "Category deleted", text: `“${c.name}” and its budget were removed. Its transactions go back to their usual category.` }); }
+    try { await deleteCategory(c.id); await onChanged(); setToast({ title: "Category deleted", text: `“${c.name}” was removed, along with its budget and rules. Its transactions go back to their usual category.` }); }
     catch (e) { setErr((e as Error).message); }
     finally { setConfirm(null); }
   }
@@ -144,7 +144,7 @@ export function ManageCategoriesDrawer({ custom, groups, onClose, onChanged, onN
             <DialogPrimitive.Title className="ss-eyebrow">Manage categories</DialogPrimitive.Title>
             <DialogPrimitive.Close className="ss-iconbtn ss-close" aria-label="Close manage categories"><X aria-hidden /></DialogPrimitive.Close>
           </header>
-          {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
+          {toast && <Toast inPanel title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
           <div className="ss-body">
             <label className="bd-search">
               <Search aria-hidden />

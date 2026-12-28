@@ -24,3 +24,8 @@ test('legacy dashboard fallback preserves the query and ordinary redirects still
   assert.deepEqual(redirect('/old', '/dashboard/old?tab=1'), { status: 301, location: '/app?tab=1' });
   assert.deepEqual(redirect('/assets', '/dashboard/assets'), { status: 301, location: '/app/assets' });
 });
+
+test('the old profile link opens the Financial profile and keeps its query', () => {
+  assert.equal(redirect('/profile', '/dashboard/profile').location, '/app/financial-health?view=profile');
+  assert.equal(redirect('/profile', '/dashboard/profile?a=1').location, '/app/financial-health?view=profile&a=1');
+});

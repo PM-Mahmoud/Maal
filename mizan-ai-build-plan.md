@@ -1,4 +1,4 @@
-# Mizan — AI Engine Build Plan (v2)
+# HelloMaal — AI Engine Build Plan (v2)
 
 **For:** Claude Code
 **Owner:** Mahmoud
@@ -8,10 +8,10 @@
 
 ## 0. Read this first (context + scope)
 
-Mizan is an AI platform for Australians that does **financial education + analysis of the
+HelloMaal is an AI platform for Australians that does **financial education + analysis of the
 user's own financial data**. Users can:
 - ask general financial-education questions (plain-English explanations),
-- have Mizan analyse their own financial data (pulled from banks + brokers),
+- have HelloMaal analyse their own financial data (pulled from banks + brokers),
 - run financial simulations (deterministic projections AND probabilistic/Monte Carlo),
 - get plain-English interpretation of live market data and their own positions.
 
@@ -42,8 +42,8 @@ These are not coding details. They gate the whole project. Mahmoud must get a
   aggregator. Treat as its own integration task; confirm what each broker offers.
 
 ### 1b. The "not financial advice" disclaimer is NOT a shield
-- Once Mizan ingests a specific user's real bank/broker holdings and runs simulations /
-  interprets their position, a disclaimer at the bottom may **not** keep Mizan outside
+- Once HelloMaal ingests a specific user's real bank/broker holdings and runs simulations /
+  interprets their position, a disclaimer at the bottom may **not** keep HelloMaal outside
   **personal financial advice** law.
 - Australian regulators judge **substance**: if a reasonable user would believe the output is
   tailored to their personal situation, it can be **personal advice** → requires an **AFSL**.
@@ -96,7 +96,7 @@ financial hallucination.
 
 ## 3. Model choice — two-tier (cheap now, strong when ready)
 
-Mizan has a mix of easy (explain a concept) and hard (interpret a portfolio, narrate a Monte
+HelloMaal has a mix of easy (explain a concept) and hard (interpret a portfolio, narrate a Monte
 Carlo) requests. Use **two models behind one wrapper** and route per request.
 
 | Tier | Use for | Example models (mid-2026) | Rough cost /1M (in/out) |
@@ -184,7 +184,7 @@ Pure, deterministic, unit-tested functions. No LLM involved.
 
 ### 6b. Bank data ingestion — via Basiq (CHOSEN intermediary)
 **Basiq is the chosen CDR intermediary** (already connected in sandbox). Basiq is itself an
-ACCC-accredited ADR, so Mizan does NOT need ~A$250k unrestricted accreditation. Basiq handles
+ACCC-accredited ADR, so HelloMaal does NOT need ~A$250k unrestricted accreditation. Basiq handles
 the hard CDR plumbing (CDR certificates, conformance test suite, dynamic client registration)
 and provides a single unified API + a compliant **consent UI**, connecting to 135+ AU banks.
 
@@ -194,7 +194,7 @@ and provides a single unified API + a compliant **consent UI**, connecting to 13
   compliance obligations.
 - **CDR Insights:** no external accreditation; you receive lower-risk *insights* (balances,
   income, expenses, account verification) rather than the full raw feed. Much lighter compliance.
-- **Trusted Adviser:** for accountants/advisers/brokers — likely NOT Mizan's fit.
+- **Trusted Adviser:** for accountants/advisers/brokers — likely NOT HelloMaal's fit.
 
 *Recommendation to discuss with the lawyer:* start with **CDR Insights** if it gives enough
 depth — lighter compliance AND it keeps you further from the personal-advice line. Move to
@@ -365,7 +365,7 @@ alter table qa_logs       enable row level security;
 
 ## 9. Guardrail system prompt (draft — refine with lawyer input before launch)
 
-> You are Mizan, a financial **education and analysis** assistant for Australians. You explain
+> You are HelloMaal, a financial **education and analysis** assistant for Australians. You explain
 > financial concepts clearly and help users understand their own financial data and simulation
 > results in general, factual terms.
 >

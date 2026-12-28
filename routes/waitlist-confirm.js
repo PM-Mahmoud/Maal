@@ -29,16 +29,17 @@ router.get('/', formLimiter, (req, res) => {
 router.post('/', formLimiter, async (req, res) => {
   noStore(res);
   const token = req.body && req.body.token;
-  let ok = false;
+  let entry = null;
   if (isWellFormedToken(token)) {
     try {
-      ok = await confirmByTokenHash(hashToken(token));
+      entry = await confirmByTokenHash(hashToken(token));
     } catch (err) {
       console.error('[waitlist] Confirm error:', safeError(err));
       return res.status(500).render('waitlist-confirm', { layout: false, success: false });
     }
   }
-  res.status(ok ? 200 : 400).render('waitlist-confirm', { layout: false, success: ok });
+  // Already invited: no second invite email is coming, so send them to sign up.
+  res.status(entry ? 200 : 400).render('waitlist-confirm', { layout: false, success: !!entry, invited: !!entry && entry.status === 'invited' });
 });
 
 module.exports = router;

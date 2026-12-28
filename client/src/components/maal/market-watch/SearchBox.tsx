@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, forwardRef, useImperativeHandle } f
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search, Sparkles } from "lucide-react";
-import { createThread } from "@/lib/advisor.functions";
+import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { displaySymbol } from "@/components/maal/invest/format";
 import { mwKeys, searchSymbols } from "./api";
 
 export type SearchHandle = { focus: () => void };
@@ -39,13 +40,8 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
 
   async function ask() {
     const question = `Help me understand this from an Australian investor's point of view (general information only): ${debounced}`;
-    try {
-      const thread = (await createThread()) as { id: string };
-      try { localStorage.setItem(`maal_autosend_${thread.id}`, question); } catch { /* ignore */ }
-      void navigate({ to: "/app/advisor/$threadId", params: { threadId: thread.id } });
-    } catch {
-      void navigate({ to: "/app/advisor" });
-    }
+    setOpen(false);
+    openAdvisorPopup({ question });
   }
   function choose(i: number) {
     if (i < results.length) {
@@ -58,8 +54,8 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
     <div className="mw-search">
       <label className="mw-search-box">
         <Search aria-hidden />
-        <span className="sr-only">Search for stocks or ETFs</span>
-        <input ref={inputRef} type="search" value={text} placeholder="Search for stocks, ETFs or describe what you’re looking for…"
+        <span className="sr-only">Search shares, ETFs or crypto</span>
+        <input ref={inputRef} type="search" value={text} placeholder="Search ASX shares, ETFs or crypto"
           role="combobox" aria-expanded={open && count > 0} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={open && count ? `${listId}-${active}` : undefined}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }}
@@ -79,7 +75,7 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
           {results.map((r, i) => (
             <li key={r.symbol} role="option" id={`${listId}-${i}`} aria-selected={active === i}>
               <button type="button" className="mw-result" data-active={active === i} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(i)}>
-                <span className="mw-result-sym">{r.symbol}</span>
+                <span className="mw-result-sym">{displaySymbol(r.symbol)}</span>
                 <span className="mw-result-name">{r.name}</span>
                 <span className="mw-result-type">{r.type}</span>
               </button>
@@ -89,7 +85,7 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
             <li role="option" id={`${listId}-${results.length}`} aria-selected={active === results.length}>
               <button type="button" className="mw-result" data-active={active === results.length} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(results.length)}>
                 <Sparkles aria-hidden />
-                <span className="mw-result-name" style={{ color: "var(--mh-ink)" }}>Ask Maal about “{debounced}”</span>
+                <span className="mw-result-name" style={{ color: "var(--mh-ink)" }}>Ask HelloMaal about “{debounced}”</span>
               </button>
             </li>
           )}

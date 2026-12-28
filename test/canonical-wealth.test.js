@@ -19,7 +19,7 @@ const legacy = {
   investments: [{ id: 2, name: 'Global ETF', kind: 'etf', ticker: 'VGS', units: '12.345678', value: '18000', cost_basis: '15000', currency: 'AUD', source: 'import', updated_at: '2026-08-02T00:00:00Z' }],
   properties: [{ id: 3, label: 'Investment property', value: '700000', mortgage_balance: '430000', source: 'manual', updated_at: '2026-08-03T00:00:00Z' }],
   debts: [{ id: 4, label: 'Card', kind: 'credit_card', balance: '2000', source: 'manual', updated_at: '2026-08-04T00:00:00Z' }],
-  superAccounts: [{ id: 5, label: 'Super', fund_name: 'Fund', balance: '110000', source: 'basiq', updated_at: '2026-08-05T00:00:00Z' }],
+  superAccounts: [{ id: 5, label: 'Super', fund_name: 'Fund', balance: '110000', source: 'connected', updated_at: '2026-08-05T00:00:00Z' }],
   otherAssets: [{ id: 6, label: 'Gold', kind: 'metal', value: '9000', updated_at: '2026-08-06T00:00:00Z' }],
 };
 

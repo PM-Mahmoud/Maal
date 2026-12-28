@@ -20,8 +20,14 @@ let memoryStarts = 0;
 users.findUserById = async id => ({ id });
 access.forUser = async () => ({ plan });
 let researchOverLimit = false;
+let messagesOverLimit = false;
 let featureCalls = [];
-usage.incrementIfUnder = async (id, feature) => { featureCalls.push([id, feature]); return feature === 'research_runs' && researchOverLimit ? null : 1; };
+usage.incrementIfUnder = async (id, feature) => {
+  featureCalls.push([id, feature]);
+  if (feature === 'research_runs' && researchOverLimit) return null;
+  if (feature === 'advisor_messages' && messagesOverLimit) return null;
+  return 1;
+};
 memory.shouldMerge = () => { memoryStarts++; return false; };
 
 require('../db/profiles').getProfileByUserId = async () => ({});
@@ -38,7 +44,7 @@ memoryDb.getCustomInstructions = async () => '';
 
 const app = express();
 app.use(express.json());
-app.use((req, _res, next) => { req.session = { userId: 7 }; next(); });
+app.use((req, _res, next) => { req.session = { userId: Number(req.get('x-test-user')) || 7 }; next(); });
 app.use('/api', require('../routes/api'));
 
 let server;
@@ -89,6 +95,26 @@ test('streams stage boundaries, then a single assistant reply after the verifier
   ]);
 });
 
+test('only the memories a question needs reach the advisor prompt', async () => {
+  const getMemory = memoryDb.getMemory;
+  memoryDb.getMemory = async () => ({ content: '## Personal context\n- Starting a second job on weekends.\n- Drives own car to visit clients.\n\n## Preferences & instructions\n- Prefers dot points.', last_merged_at: null });
+  process.env.GATEWAY_MODEL_CHEAP = 'cheap';
+  let prompt = '';
+  gateway._setFetchForTests(async (_url, opts) => {
+    const { model, messages } = JSON.parse(opts.body);
+    if (messages[0].content.startsWith('You choose which saved notes')) return completion('[2]');
+    if (model === 'reasoner') { prompt = messages[0].content; return completion('Verified education.'); }
+    return completion('{"pass":true}');
+  });
+  try {
+    const events = packets(await (await ask(undefined, 'How do I claim my car on tax?')).text());
+    assert.equal(events.at(-1)[0], 'done');
+    assert.match(prompt, /Drives own car to visit clients/);
+    assert.doesNotMatch(prompt, /second job/);
+    assert.match(prompt, /<answer_style>\n- Prefers dot points\.\n<\/answer_style>/);
+  } finally { memoryDb.getMemory = getMemory; delete process.env.GATEWAY_MODEL_CHEAP; }
+});
+
 test('a revision emits its own step and never exposes the original draft', async () => {
   let drafts = 0;
   gateway._setFetchForTests(async (_url, opts) => {
@@ -104,6 +130,23 @@ test('a revision emits its own step and never exposes the original draft', async
     ['final', { reply: 'The corrected answer.', widgets: [], followUps: [], citations: [] }],
     ['done', {}],
   ]);
+});
+
+test('a rewrite that drops the question ends in an error, never in that text', async () => {
+  const draft = 'A will sets out who inherits your estate and names an executor and a guardian for young children. Without one, state intestacy rules decide, and a court appoints someone to manage everything. Superannuation usually follows your nomination, while jointly held property passes to the surviving owner. Review the document after marriage, separation, divorce, buying a house or having another child.';
+  let calls = 0;
+  gateway._setFetchForTests(async (_url, opts) => {
+    if (JSON.parse(opts.body).model === 'verifier') return completion('{"pass":false,"issues":["Wrong threshold"]}');
+    return completion(++calls === 1 ? draft : "I don't have a new question from you, so I'll leave the answer as it stands.");
+  });
+  // Its own user: this file's other requests fill user 7's rate limit of 20.
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-user': '8' }, body: JSON.stringify({ message: 'Do I need a will?', history: [] }) });
+  const body = await res.text();
+  assert.equal(calls, 3);
+  assert.doesNotMatch(body, /new question from you/);
+  const events = packets(body);
+  assert.equal(events.at(-1)[0], 'error');
+  assert.ok(!events.some(([name]) => name === 'final'));
 });
 
 test('usage denial remains a 402 JSON response before any provider work', async () => {
@@ -235,6 +278,26 @@ test('watch tool intent requires an explicit request to monitor a financial cond
   assert.equal(radarTool.watchPrompt('Watch this for me'), '');
 });
 
+test('watch parsing preserves command boundaries and the cleaned prompt limit', () => {
+  assert.equal(radarTool.watchPrompt(' Please /WATCH –  RBA rates?! '), 'RBA rates');
+  assert.equal(radarTool.watchPrompt('Watch\tRBA\nrates\tfor me!?'), 'RBA\nrates');
+  assert.equal(radarTool.watchPrompt('Watch RBA rates for me tomorrow'), null);
+  assert.equal(radarTool.watchPrompt('Watch for RBA rates for me?'), 'RBA rates for me');
+  assert.equal(radarTool.watchPrompt('Watch for me.'), 'me');
+  assert.equal(radarTool.watchPrompt('/watchlist RBA rates'), null);
+  assert.equal(radarTool.watchPrompt('Watch'), null);
+  const prompt = 'a'.repeat(600);
+  assert.equal(radarTool.watchPrompt(`/watch: ${prompt}!`), prompt);
+  assert.equal(radarTool.watchPrompt(`/watch: ${prompt}a!`), '');
+  assert.equal(radarTool.watchPrompt(`/watch: ${'a'.repeat(49000)}`), '');
+});
+
+test('watch parsing stays fast on a long whitespace run that is not a valid command', () => {
+  const started = Date.now();
+  assert.equal(radarTool.watchPrompt(`watch ${' '.repeat(1500)}x`), null);
+  assert.ok(Date.now() - started < 300, 'watch command parsing must stay linear');
+});
+
 test('a native watch tool uses the request account and never implicitly enables external notifications', async () => {
   const original = { list: radarDb.listRadars, create: radarDb.createRadarIfUnderActiveLimit };
   const recorded = [];
@@ -253,9 +316,11 @@ test('a native watch tool uses the request account and never implicitly enables 
       { id: 'c1', type: 'function', function: { name: 'create_radar_watch', arguments: '{}' } },
     ] } }] }));
   });
+  featureCalls = [];
   try {
     const res = await ask(undefined, 'Watch falls in NVDA for me.');
     assert.equal(res.status, 200);
+    assert.deepEqual(featureCalls, [[7, 'advisor_messages']]);
     assert.match((await res.json()).reply, /Your watch is active/);
     assert.deepEqual(recorded, [[7, {
       prompt: 'falls in NVDA', symbols: ['NVDA'], frequency: 'daily', notifyEmail: false, notifySms: false,
@@ -273,6 +338,7 @@ test('watch retries at capacity are safe and new requests return the existing qu
   radarDb.listRadars = async id => { assert.equal(id, 7); return sample; };
   let calls = 0;
   gateway._setFetchForTests(async () => { calls++; return completion('Unexpected model request'); });
+  featureCalls = [];
   try {
     const denied = await ask(undefined, 'Watch a new financial event for me.');
     assert.equal(denied.status, 402);
@@ -281,7 +347,47 @@ test('watch retries at capacity are safe and new requests return the existing qu
     assert.equal(repeated.status, 200);
     assert.match((await repeated.json()).reply, /Your watch is active/);
     assert.equal(calls, 0);
+    assert.deepEqual(featureCalls, [], 'requests that never reach the model are not metered');
   } finally { radarDb.listRadars = list; }
+});
+
+test('watch requests count against the monthly message allowance and stop before the model once it is used', async () => {
+  const original = { list: radarDb.listRadars, create: radarDb.createRadarIfUnderActiveLimit };
+  radarDb.listRadars = async () => [];
+  let writes = 0;
+  radarDb.createRadarIfUnderActiveLimit = async () => { writes++; return '32'; };
+  let calls = 0;
+  gateway._setFetchForTests(async () => { calls++; return completion('Unexpected model request'); });
+  messagesOverLimit = true;
+  featureCalls = [];
+  try {
+    for (const message of ['Watch the next RBA rate decision for me.', '/watch a fall in NVDA', 'Watch for a rise in BHP']) {
+      const res = await ask(undefined, message);
+      assert.equal(res.status, 402);
+      const body = await res.json();
+      assert.equal(body.code, 'usage_limit');
+      assert.equal(body.feature, 'advisor_messages');
+    }
+    assert.equal(calls, 0, 'no paid model call once the allowance is used');
+    assert.equal(writes, 0);
+    assert.deepEqual(featureCalls, [[7, 'advisor_messages'], [7, 'advisor_messages'], [7, 'advisor_messages']]);
+  } finally {
+    messagesOverLimit = false;
+    radarDb.listRadars = original.list;
+    radarDb.createRadarIfUnderActiveLimit = original.create;
+  }
+});
+
+test('the watch tool refuses to call the model without a meter', async () => {
+  const original = radarDb.listRadars;
+  radarDb.listRadars = async () => [];
+  let calls = 0;
+  gateway._setFetchForTests(async () => { calls++; return completion(''); });
+  try {
+    const result = await radarTool.runWatchTool({ userId: 7, prompt: 'a fall in NVDA', limit: 10 });
+    assert.deepEqual(result, { quotaReached: true });
+    assert.equal(calls, 0);
+  } finally { radarDb.listRadars = original; }
 });
 
 test('an invalid watch tool result cannot write a watch', async () => {
@@ -301,4 +407,97 @@ test('an invalid watch tool result cannot write a watch', async () => {
     radarDb.listRadars = original.list;
     radarDb.createRadarIfUnderActiveLimit = original.create;
   }
+});
+
+test('a chat turn starts its data, memory and knowledge lookups together, not one after another', async () => {
+  const advisor = require('../services/advisor');
+  const patched = [
+    [require('../db/profiles'), 'getProfileByUserId', {}],
+    [require('../db/assets'), 'getAssetSummary', {}],
+    [require('../db/vault'), 'getReadableDocs', []],
+    [require('../db/transactions'), 'getCashFlowTransactions', []],
+    [require('../db/snapshots'), 'getSnapshots', []],
+    [require('../db/goals'), 'listGoals', []],
+    [memoryDb, 'getMemory', { content: '', last_merged_at: null }],
+    [memoryDb, 'getCustomInstructions', ''],
+    [advisor, 'fetchKnowledge', ''],
+  ];
+  const originals = patched.map(([mod, name]) => mod[name]);
+  const started = [];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  for (const [mod, name, value] of patched) {
+    mod[name] = async () => { started.push(name); await gate; return value; };
+  }
+  gateway._setFetchForTests(async (_url, opts) =>
+    completion(JSON.parse(opts.body).model === 'reasoner' ? 'Overlapped.' : '{"pass":true}'));
+  try {
+    const pending = ask();
+    const deadline = Date.now() + 2000;
+    while (new Set(started).size < patched.length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+    // Every lookup is in flight before any of them has returned.
+    // (Transactions are read twice: 60 days for the chat, 90 for the score.)
+    assert.deepEqual([...new Set(started)].sort(), patched.map(([, name]) => name).sort());
+    release();
+    const events = packets(await (await pending).text());
+    assert.deepEqual(events.at(-2), ['final', { reply: 'Overlapped.', widgets: [], followUps: [], citations: [] }]);
+  } finally {
+    release();
+    patched.forEach(([mod, name], i) => { mod[name] = originals[i]; });
+  }
+});
+
+// HEL-309: the draft streams to the chat while the fact-check runs.
+function streamedCompletion(pieces) {
+  const raw = pieces.map((p) => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: p } }] })}\n\n`).join('') + 'data: [DONE]\n\n';
+  return new Response(raw, { headers: { 'content-type': 'text/event-stream' } });
+}
+const LONG_ANSWER = 'Super is money your employer pays into a fund for your retirement. It grows over time through contributions and investment returns, and you can usually reach it from your preservation age.';
+
+test('the draft streams as draft events before the check, then the final answer follows', async () => {
+  gateway._setFetchForTests(async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.model === 'verifier') return completion('{"pass":true}');
+    assert.equal(body.stream, true);
+    return streamedCompletion(LONG_ANSWER.match(/.{1,25}/g));
+  });
+  const events = packets(await (await ask()).text());
+  const drafts = events.filter(([name]) => name === 'draft');
+  assert.ok(drafts.length >= 2, 'several draft pieces');
+  assert.equal(drafts.map(([, d]) => d.text).join(''), LONG_ANSWER);
+  const names = events.map(([name, data]) => (name === 'step' ? `${data.stage}:${data.phase}` : name));
+  assert.ok(names.indexOf('draft') > names.indexOf('drafting:start'));
+  assert.ok(names.lastIndexOf('draft') < names.indexOf('drafting:end'));
+  assert.deepEqual(events.at(-2), ['final', { reply: LONG_ANSWER, widgets: [], followUps: [], citations: [] }]);
+});
+
+test('widget directives never reach the draft', async () => {
+  const answer = 'Here is how your net worth has moved over the last few months, based on your accounts.\n```maal-widget\n{"source":"net_worth_trend"}\n```';
+  gateway._setFetchForTests(async (_url, opts) =>
+    JSON.parse(opts.body).model === 'verifier' ? completion('{"pass":true}') : streamedCompletion(answer.match(/.{1,9}/gs)));
+  const body = await (await ask()).text();
+  const drafted = packets(body).filter(([name]) => name === 'draft').map(([, d]) => d.text).join('');
+  assert.equal(drafted, 'Here is how your net worth has moved over the last few months, based on your accounts.\n');
+});
+
+test('a question about integration providers is not streamed', async () => {
+  let streamAsked = false;
+  gateway._setFetchForTests(async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.model === 'verifier') return completion('{"pass":true}');
+    streamAsked = streamAsked || body.stream === true;
+    return completion(LONG_ANSWER);
+  });
+  const body = await (await ask(undefined, 'Which bank feed provider powers your connections?')).text();
+  assert.equal(streamAsked, false);
+  assert.equal(packets(body).filter(([name]) => name === 'draft').length, 0);
+  assert.equal(packets(body).at(-2)[0], 'final');
+});
+
+test('when the check cannot finish, the stream ends in an error and no final answer', async () => {
+  gateway._setFetchForTests(async (_url, opts) =>
+    JSON.parse(opts.body).model === 'verifier' ? completion('Invalid verifier result') : streamedCompletion(LONG_ANSWER.match(/.{1,25}/g)));
+  const body = await (await ask()).text();
+  assert.doesNotMatch(body, /event: final/);
+  assert.equal(packets(body).at(-1)[0], 'error');
 });

@@ -1,6 +1,69 @@
 # Migration runbook: Render (Singapore) → DigitalOcean App Platform (Sydney)
 
-**Status:** planned · **Written:** 2026-09-29 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-19 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+
+## December 2026 plan (read this first)
+
+Checked on 17 Dec 2026 against the live setup:
+
+- **Render runs one service only:** the web app (`Maal`, Singapore, 1 CPU / 2 GB,
+  `node server.js`, no health check). The import worker and the two backup jobs in
+  `render.yaml` were never created, so backup verification is not running today.
+  The live build runs `npm install && npm run migrate` and serves the committed
+  client bundle in `public/app/`.
+- **DNS is at GoDaddy, not Cloudflare** (nameservers `ns73/ns74.domaincontrol.com`).
+  The `server: cloudflare` header comes from Render's own edge. So none of our
+  Cloudflare rules (origin secret, WAF, rate limits) can be on today.
+  `hellomaal.com` is an A record to Render and redirects to `www`.
+- **Node:** Render ran 20.11, which crashed on `require()` of an ES module
+  (#328, #341). Node 20 is out of support. This branch pins **Node 24** (LTS until April 2028)
+  (`engines` for DigitalOcean, `.nvmrc` for Render, CI and Docker). The full
+  `npm test` suite passes on 24.24 (and on 22.24).
+
+### Target
+
+| Piece | DigitalOcean App Platform, Sydney | Monthly |
+|---|---|---|
+| Web (`npm start`) | `apps-s-1vcpu-2gb`, 1 instance | US$25 |
+| Migrations | `PRE_DEPLOY` job, once per deploy | cents (billed only while running) |
+| Backup verification and marker | `SCHEDULED` jobs, 18:00 and 12:00 UTC | cents |
+| Import worker | left out until bank-feed sandbox testing starts (it polls Neon every second) | US$5 when added |
+| Dedicated egress IP | only if Neon's IP allow-list is on | US$25 |
+| DNS, proxy, WAF | Cloudflare Free | US$0 |
+| Database, Vault files | Neon Sydney, Cloudflare R2 | unchanged |
+
+Render today: the 2 GB web service is US$25 a month plus any workspace plan fee
+(check Render → Billing). So hosting costs about the same; the gain is a Sydney
+host next to the database (about 175 ms saved on every query) and Cloudflare in front.
+
+### Phases
+
+Each phase is reversible on its own and has no planned downtime.
+
+0. **Move DNS to Cloudflare.** Add the zone on Cloudflare Free, check the
+   imported records match GoDaddy exactly (including mail: MX, SPF, DKIM for
+   Resend, any verification TXT), keep every record grey-clouded (DNS only),
+   then change the nameservers at GoDaddy. Rollback: put GoDaddy's nameservers
+   back. Mail must keep working, so compare the records twice.
+1. **Build on DigitalOcean without traffic.** Steps 2 to 4 below. Copy every
+   Render variable. Test on the `…ondigitalocean.app` URL.
+2. **Cut over `hellomaal.com` and `www`.** Step 5 below, done in Cloudflare.
+   Keep Render running for a week as the rollback target.
+3. **Move the app to `app.hellomaal.com`.** A code PR: marketing pages stay on
+   `hellomaal.com`, signed-in routes move to `app.` with 301 redirects, and
+   `BASE_URL` becomes `https://app.hellomaal.com`. Update the Google sign-in
+   redirect URI, the Stripe webhook URL, the bank-feed callback, cron-job.org
+   URLs and email links. The session cookie is host-only, so members sign in
+   once more. Ship in a quiet window.
+4. **Create `support.hellomaal.com`.** Content to be decided (help pages and
+   the contact form, or an external help desk).
+5. **Turn on Cloudflare protection.** Proxy on (orange cloud) after DO shows
+   each domain as Active, SSL mode Full (strict), origin secret on (see
+   `DEPLOY.md`), then WAF and rate-limit rules. With the origin secret on, rate
+   limits use Cloudflare's visitor address, which also settles the
+   *Client IP behind DigitalOcean* check below.
+6. **Stop Render billing.** After a quiet week on DigitalOcean: delete the
+   Render service, drop the workspace to Hobby, delete `render.yaml`.
 
 ## Why
 
@@ -35,6 +98,8 @@ Singapore.
 ## Before you start
 
 - [ ] PR #76 merged (it removes wasted queries regardless of host).
+- [ ] Pre-launch security checklist worked through:
+      [docs/security/pre-launch-checklist.md](security/pre-launch-checklist.md).
 - [ ] A DigitalOcean account with billing set up. Rough cost for this spec:
       web 1 GB + worker 0.5 GB + short jobs — check current App Platform pricing.
 - [ ] Access to wherever **hellomaal.com's DNS** is managed (registrar or Cloudflare).
@@ -72,13 +137,20 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
 
 - The spec pre-declares the known keys; any extra key on Render (e.g.
   `MAAL_WATCHLIST`, `GATEWAY_*`,
-  `POLSIA_ANALYTICS_SLUG`, `FEEDBACK_EMAIL`) must be added too. Compare the two
+  `FEEDBACK_EMAIL`) must be added too. Compare the two
   lists side by side before continuing.
-- Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY` and
-  `WEBHOOK_SECRET_ENCRYPTION_KEY` — a new value logs everyone out or makes
-  stored provider tokens / webhook secrets unreadable.
+- Use the **same** `SESSION_SECRET`, `PROVIDER_TOKEN_ENCRYPTION_KEY`,
+  `WEBHOOK_SECRET_ENCRYPTION_KEY` and `VAULT_ENCRYPTION_KEY` — a new value logs everyone out or makes
+  stored provider tokens / webhook secrets / Vault files unreadable.
+  Copy `VAULT_ENCRYPTION_KEY` **exactly**: a lost or changed key makes every
+  encrypted Vault file unreadable. Copy `VAULT_REQUIRE_ENCRYPTED` too once it
+  is set on Render (after the Vault backfill).
 - Keep `BASE_URL=https://hellomaal.com` (not the temporary DO URL).
 - Never paste keys into chat, commits, or this repo (CLAUDE.md hard rule).
+
+- [ ] **Database roles** (optional at this step, recommended): follow "Database roles"
+      in `DEPLOY.md` so the new host starts on the app role. `npm run db:role-check`
+      should print `OK`.
 
 ## Step 4 — Deploy and test on the temporary URL
 
@@ -86,15 +158,19 @@ DO gives the app a URL like `maal-xxxxx.ondigitalocean.app`. Deploy, then check:
 
 - [ ] Deploy log: the `migrate` pre-deploy job succeeds (it should report no new
       migrations — Render already applied them).
-- [ ] `https://<temp-url>/health` → `"status":"healthy"`, `db: true`, and every
-      integration `true` that is `true` on Render today. A `false` = a missing env var.
+- [ ] `https://<temp-url>/health` → `"status":"healthy"`. Then
+      `curl -H "Authorization: Bearer $HEALTH_CHECK_SECRET" https://<temp-url>/internal/health`
+      → `db: true` and every integration `true` that is `true` on Render today.
+      A `false` = a missing env var.
 - [ ] **Latency check** — the whole point. In a browser console on the temp URL:
       ```js
       async function t(p){const a=[];for(let i=0;i<6;i++){const s=performance.now();await fetch(p,{cache:'no-store'});a.push(performance.now()-s)}return a.sort((x,y)=>x-y)[3]}
-      [await t('/favicon.ico?x='+Math.random()), await t('/health')]
+      [await t('/favicon.png?x='+Math.random()), await t('/health')]
       ```
       The two numbers should now be within ~10 ms of each other (on Render the
       gap is ~175 ms).
+- [ ] **Load test** — run the k6 script against the temporary URL and record the
+      numbers: [docs/deployment/load-test.md](deployment/load-test.md).
 - [ ] Sign in with the **email code** (Google sign-in won't work on the temp URL —
       Google only allows registered redirect addresses; that's expected).
       Dashboard loads fast, balances and Maal Score show.
@@ -138,11 +214,17 @@ The domain doesn't change, so most integrations need nothing. Verify anyway:
 |---|---|---|
 | Google sign-in | Google Cloud Console → Credentials | Redirect URI `https://hellomaal.com/auth/google/callback` still listed |
 | Stripe | Dashboard → Developers → Webhooks | Endpoint `https://hellomaal.com/billing/webhook`; **send a test event** and confirm 200 |
-| cron-job.org | job list | Radar / digest / constants-drift URLs use hellomaal.com; next runs return 200 |
+| cron-job.org | job list | Radar / digest / constants-drift URLs use hellomaal.com; next runs return 200 (202 for the digest) |
 
 ## Step 8 — Final checks and clean-up
 
 - [ ] Re-measure the dashboard load (sign in, reload, time it). Target: under ~3 s.
+- [ ] Re-run the [load test](deployment/load-test.md) on the live domain and fill in
+      its results table. Then read the
+      [scaling checklist](deployment/scaling-checklist.md): add a cache, CDN or
+      replica only if a trigger there is met.
+- [ ] Tick off the "Hosting move" section of the
+      [security checklist](security/pre-launch-checklist.md#hosting-move) on the new host.
 - [ ] Watch DO → App → **Insights** (CPU/memory) for a day; upsize the web
       instance if memory is close to the limit.
 - [ ] After a quiet week: suspend/delete the Render services, and delete
@@ -158,18 +240,23 @@ bucket — so rollback loses nothing.
 
 ## Client IP behind DigitalOcean
 
-`server.js` sets `app.set('trust proxy', 1)`, and the login/OTP rate limiters
-(`lib/rate-limiters.js`) plus login lockout key on `req.ip`. On Render this is
-the visitor's IP. DO App Platform puts its own edge in front and sends the real
-visitor IP in the **`do-connecting-ip`** header; with `trust proxy 1`, `req.ip`
-may instead be an edge address shared by many users — meaning one person's
-failed logins could rate-limit everyone behind that edge.
+Set `ORIGIN_SECRET` after the temp URL checks in step 4 and before traffic moves.
+With it, every request must come
+through Cloudflare, and the rate limits, sign-in lockouts and the sign-in log
+use the visitor address Cloudflare verified (`clientIP` in `lib/origin-lock.js`).
+That works the same on Render and DigitalOcean.
 
-**Check on the temp URL (step 4):** temporarily log `req.ip` next to
-`req.headers['do-connecting-ip']` on one request (no user data), and compare with
-your real IP. If `req.ip` is wrong, the fix is to key the limiters on
-`do-connecting-ip` when running on DO (a small PR — only trust that header
-behind DO, since elsewhere a client could forge it).
+Without it, production trusts one proxy (`trustProxySetting`), so the address is
+the last `X-Forwarded-For` entry. A visitor can't forge that entry, but behind
+DigitalOcean's edge it may be an address many people share, so one person's
+failed sign-ins could slow others down. The server logs a warning at start-up
+when `ORIGIN_SECRET` is missing in production.
+
+Outside production the app trusts no forwarding headers. Never read
+`X-Forwarded-For` or `do-connecting-ip` directly: use `clientIP(req)`.
+
+**Check once it is set:** the temp URL answers 403 to everything except `/health`,
+and the site through Cloudflare still works.
 
 ## Fallback for scheduled jobs
 
@@ -179,3 +266,74 @@ backup scripts from a GitHub Actions workflow on the same UTC schedule
 `BACKUP_RESTORE_DATABASE_URL` / `OPERATIONAL_ALERT_WEBHOOK_URL` as repository
 secrets). Note this runs from GitHub's servers, outside Australia — acceptable
 for a verification job, but worth knowing.
+
+## Server access hardening (SSH)
+
+Source: HEL-319. The 15 items below are the day-one checklist for any server
+we run ourselves.
+
+### On App Platform there is no SSH to harden
+
+The plan above runs everything on App Platform, which gives us no server and
+no SSH port: containers take traffic only on the HTTP port Cloudflare proxies,
+and a shell is only through the DigitalOcean control panel or
+`doctl apps console`, both behind the DigitalOcean account login. So the SSH
+checklist scores **not applicable** for the web service and the jobs, and the
+door it protects moves to the DigitalOcean account. Day-one checks for that:
+
+- [ ] Two-factor sign-in on the DigitalOcean account, and on every team member.
+- [ ] Team members: only people who need it; remove anyone who doesn't.
+- [ ] API tokens: one per use (for example CI), scoped and with an expiry; no
+      unused tokens. Keep them only in the place that uses them.
+- [ ] Look at the account's security history after the cutover (logins and
+      token creation), then every quarter with the review below.
+- [ ] Quarterly review (same slot as the `authorized_keys` review below): team
+      members, API tokens, and who can open `doctl apps console`.
+
+### If we ever add a Droplet
+
+Run all 15 before the server takes traffic. Keep a second SSH session open
+while you change `/etc/ssh/sshd_config`, and test a new login before closing it
+(`sudo sshd -t` checks the file first). Record the score in HEL-319 (or the
+issue that adds the server): 12 or more of 15 is the bar, and each skipped item
+needs a one-line reason.
+
+**1. Authentication**
+
+- [ ] Keys only: `PasswordAuthentication no` (and `KbdInteractiveAuthentication no`).
+- [ ] No root login: `PermitRootLogin no`. DigitalOcean images start with root
+      access, so create a sudo user with your key first.
+- [ ] Modern keys: `ssh-keygen -t ed25519`.
+
+**2. Who can log in**
+
+- [ ] An explicit allow list: `AllowGroups ssh-users`.
+- [ ] Fewer guesses per connection: `MaxAuthTries 3`.
+- [ ] Drop idle handshakes: `LoginGraceTime 30`.
+
+**3. Exposure**
+
+- [ ] Not on the open internet: reach port 22 through a VPN or tunnel first
+      (Tailscale or WireGuard), or no inbound port at all.
+- [ ] Allow only known addresses at the firewall: a DigitalOcean Cloud
+      Firewall rule, or `ufw allow from <ip> to any port 22`.
+- [ ] Ban brute-forcers automatically: fail2ban (`fail2ban-client status sshd`).
+
+**4. Crypto**
+
+- [ ] Audit the algorithms and drop the weak ones: `ssh-audit <host>`.
+- [ ] Unique host keys on cloned servers or snapshots:
+      `dpkg-reconfigure openssh-server`.
+- [ ] Two-factor for admins: TOTP through PAM (`libpam-google-authenticator`).
+
+**5. Watch it**
+
+- [ ] Review successful logins, not just failures: `journalctl -u ssh | grep Accepted`.
+- [ ] Review `authorized_keys` every quarter for every user, and remove keys
+      nobody owns.
+- [ ] Alert on admin logins: a `pam_exec` script that posts to
+      `OPERATIONAL_ALERT_WEBHOOK_URL`, or a log-based alert.
+
+| Server | Score (of 15) | Skipped items and why | Checked on |
+|---|---|---|---|
+| App Platform web service and jobs | not applicable (no SSH) | see above | at cutover |

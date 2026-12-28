@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HomeDashboard } from "@/components/maal/home/HomeDashboard";
-import { SavedWidgets } from "@/components/maal/dashboard/SavedWidgets";
-import { MembershipGate } from "@/components/maal/app/MembershipGate";
+import { HomeDashboard, type HomeTab } from "@/components/maal/home/HomeDashboard";
 
 export const Route = createFileRoute("/_authenticated/app/")({
-  component: () => (
-    // Trial banner + paywall over Home once the trial ends (onboarding v2).
-    <MembershipGate>
-      <HomeDashboard />
-      <SavedWidgets />
-    </MembershipGate>
-  ),
+  // Home tabs (Figma page 19): Overview (default), Accounts, Ask. The trial
+  // banner, Join pop-up and paywall come from components/maal/checkout.
+  validateSearch: (search: Record<string, unknown>): { tab?: HomeTab } => ({
+    tab: search.tab === "accounts" || search.tab === "ask" ? search.tab : undefined,
+  }),
+  component: HomePage,
 });
+
+function HomePage() {
+  const { tab } = Route.useSearch();
+  return <HomeDashboard tab={tab ?? "overview"} />;
+}

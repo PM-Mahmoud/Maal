@@ -44,6 +44,14 @@ async function test(name, fn) {
     assert.strictEqual(byId['debt:6'].balance, -20000);
   });
 
+  await test('a renamed super account shows its new name, a stock name shows the fund', () => {
+    const name = (label, fund_name) => m.buildHomeAccounts({ super: [{ id: 1, label, fund_name, balance: '1' }] })[0].name;
+    assert.strictEqual(name('My retirement', 'AustralianSuper'), 'My retirement');
+    for (const stock of ['Super', 'super fund', 'Super account', 'Superannuation', '', null]) assert.strictEqual(name(stock, 'AustralianSuper'), 'AustralianSuper');
+    assert.strictEqual(name('Super fund', null), 'Super fund');
+    assert.strictEqual(name(null, null), 'Super account');
+  });
+
   await test('excluded rows never enter the Home net-worth selection or totals', () => {
     const accounts = m.buildHomeAccounts({
       cash: [{ id: 1, balance: '500', include_in_net_worth: false }],
@@ -141,7 +149,7 @@ async function test(name, fn) {
       { post_date: '2026-11-02T10:00:00Z', amount: -20.5 },
       { post_date: '2026-11-03', amount: '2500' },                      // income
       { post_date: '2026-11-04', amount: -300, category: 'Transfers' },  // transfer
-      { post_date: '2026-11-05', amount: -40, category_group: 'transfers' }, // transfer group
+      { post_date: '2026-11-05', amount: -40, category_group: 'Transfers' }, // transfer group
       { post_date: '2026-11-06', amount: -60, relationship_type: 'internal_transfer' },
       { post_date: '2026-10-31', amount: -999 },                         // last month
       { amount: -5 },                                                    // no date
@@ -153,6 +161,20 @@ async function test(name, fn) {
     assert.strictEqual(r.byDay[0], 0);
     assert.strictEqual(r.byDay[14], 0);   // today
     assert.strictEqual(r.byDay[15], null); // future day
+  });
+
+  await test('monthSpending follows the Spending pages: hidden, split, excluded and future rows', () => {
+    const txns = [
+      { post_date: '2026-11-02', amount: -100, category_group: 'Shopping' },
+      { post_date: '2026-11-03', amount: -50, hidden: true },
+      { post_date: '2026-11-04', amount: -80, splits: [{ amount: 60, category_group: 'Shopping' }, { amount: 20, hidden: true }] },
+      { post_date: '2026-11-05', amount: -500, category_group: 'Taxes' },
+      { post_date: '2026-11-20', amount: -7, category_group: 'Shopping' }, // after today
+    ];
+    const now = new Date(2026, 10, 15);
+    assert.strictEqual(m.monthSpending(txns, 2026, 10, now, ['Taxes']).total, 160);
+    assert.strictEqual(m.monthSpending(txns, 2026, 10, now, []).total, 660);
+    assert.strictEqual(m.monthToDateComparison([...txns, { post_date: '2026-10-05', amount: -200, category_group: 'Taxes' }], now, ['Taxes']).difference, 160);
   });
 
   await test('monthSpending: past month has no future days', () => {
@@ -191,6 +213,84 @@ async function test(name, fn) {
     assert.strictEqual(m.changeTone(NaN), 'flat');
     assert.strictEqual(m.changeTone(undefined), 'flat');
   });
+
+
+  // ── Home rebuild (Stage 3): calendar heat, month-to-date, groups, goals ──
+  await test('spendingHeat follows the DESIGN.md thresholds', () => {
+    assert.deepStrictEqual([0, -5, 12, 49.99, 50, 149.99, 150, 499.99, 500, '910'].map(m.spendingHeat),
+      [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+
+  await test('monthToDateComparison compares the same days of last month', () => {
+    const txns = [
+      { post_date: '2026-12-01', amount: '-184' },
+      { post_date: '2026-12-03', amount: -910 },
+      { post_date: '2026-12-04', amount: 3840 },             // income ignored
+      { post_date: '2026-11-02', amount: -500 },
+      { post_date: '2026-11-05', amount: -300 },
+      { post_date: '2026-11-06', amount: -999 },             // after "today" (5th): excluded
+      { post_date: '2026-11-03', amount: -50, category: 'Transfer' },
+    ];
+    const r = m.monthToDateComparison(txns, new Date(2026, 11, 5));
+    assert.strictEqual(r.current, 1094);
+    assert.strictEqual(r.previous, 800);
+    assert.strictEqual(r.difference, 294);
+    assert.strictEqual(r.previousMonth, 10);
+    assert.strictEqual(r.hasPrevious, true);
+  });
+
+  await test('monthToDateComparison wraps January to December and caps short months', () => {
+    const jan = m.monthToDateComparison([{ post_date: '2025-12-31', amount: -40 }], new Date(2026, 0, 31));
+    assert.strictEqual(jan.previous, 40);
+    assert.strictEqual(jan.previousYear, 2025);
+    // 31 March vs February (28 days): all of February counts.
+    const mar = m.monthToDateComparison([{ post_date: '2026-02-28', amount: -10 }], new Date(2026, 2, 31));
+    assert.strictEqual(mar.previous, 10);
+    const none = m.monthToDateComparison([], new Date(2026, 2, 3));
+    assert.strictEqual(none.hasPrevious, false);
+    assert.strictEqual(none.difference, 0);
+  });
+
+  await test('groupAccounts puts banks by institution, the rest by type', () => {
+    const groups = m.groupAccounts(accounts, 'institution');
+    assert.deepStrictEqual(groups.map((g) => g.name), ['ING', 'CommBank', 'Investments', 'Super', 'Property', 'Other assets', 'Debts']);
+    assert.strictEqual(groups.find((g) => g.name === 'Property').total, 150000);
+    assert.strictEqual(groups.find((g) => g.name === 'Debts').total, -20000);
+    const byType = m.groupAccounts(accounts, 'type');
+    assert.strictEqual(byType[0].name, 'Cash');
+    assert.strictEqual(byType[0].total, 10000);
+  });
+
+  await test('buildHomeAccounts { hidden } returns only accounts left out of net worth', () => {
+    const r = { cash: [{ id: 9, label: 'Joint', institution: 'ING', balance: '1250', include_in_net_worth: false }, { id: 10, label: 'Main', balance: '5' }] };
+    assert.deepStrictEqual(m.buildHomeAccounts(r).map((a) => a.id), ['cash:10']);
+    const hidden = m.buildHomeAccounts(r, { hidden: true });
+    assert.deepStrictEqual(hidden.map((a) => a.id), ['cash:9']);
+    assert.strictEqual(hidden[0].balance, 1250);
+  });
+
+  await test('whereItSits splits assets by category and debts by account', () => {
+    const sample = m.buildHomeAccounts({
+      cash: [{ id: 1, balance: '43210' }], investments: [{ id: 2, value: '80082' }],
+      super: [{ id: 3, balance: '79228' }], debts: [{ id: 4, label: 'HECS-HELP', balance: '18200' }],
+    });
+    const w = m.whereItSits(sample);
+    assert.strictEqual(w.assetsTotal, 202520);
+    assert.deepStrictEqual(w.assets.map((a) => [a.key, a.value, a.pct]), [['super', 79228, 39], ['investments', 80082, 40], ['cash', 43210, 21]]);
+    assert.strictEqual(w.debtsTotal, 18200);
+    assert.deepStrictEqual(w.debts.map((d) => [d.label, d.pct]), [['HECS-HELP', 100]]);
+    const prop = m.whereItSits(accounts);
+    assert.ok(prop.debts.some((d) => d.label === 'Home loan' && d.value === 450000));
+  });
+
+  await test('whereItSits lists overdrawn cash as money owed, so shares never pass 100%', () => {
+    const w = m.whereItSits(m.buildHomeAccounts({ cash: [{ id: 1, balance: '-250' }], super: [{ id: 2, balance: '1000' }] }));
+    assert.strictEqual(w.assetsTotal, 1000);
+    assert.deepStrictEqual(w.assets.map((a) => [a.key, a.pct]), [['super', 100]]);
+    assert.deepStrictEqual(w.debts.map((d) => [d.label, d.value, d.pct]), [['Overdrawn cash', 250, 100]]);
+    assert.strictEqual(w.assetsTotal - w.debtsTotal, 750);
+  });
+
 
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed) process.exit(1);

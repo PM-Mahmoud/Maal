@@ -92,6 +92,15 @@ test('classifyRequest: missing files are assets, never the app page', () => {
   assert.strictEqual(r.classifyRequest(null, '/app/assets/x.js'), 'asset');
 });
 
+test('classifyRequest: a share symbol with a dot is a page, not a file', () => {
+  const real = r.loadRouteManifest(path.join(__dirname, '..', 'public', 'app', 'route-manifest.json'));
+  for (const symbol of ['VAS.AX', 'BHP.AX', 'BRK.B', 'AIR.NZ', 'VAS%2EAX', 'VAS.AX?from=home', 'VAS.AX/']) {
+    assert.strictEqual(r.classifyRequest(real, `/app/invest/holding/${symbol}`), 'spa', symbol);
+  }
+  assert.strictEqual(r.classifyRequest(real, '/app/invest/VAS.AX'), 'asset');
+  assert.strictEqual(r.classifyRequest(real, '/app/assets/VAS.AX'), 'asset');
+});
+
 test('isStaticAssetPath needs a file name after the folder', () => {
   assert.strictEqual(r.isStaticAssetPath('/app/assets/'), false);
   assert.strictEqual(r.isStaticAssetPath('/app/assets'), false);

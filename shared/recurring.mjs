@@ -52,13 +52,17 @@ export function stepDate(d, cadence, anchorDay) {
   }
 }
 
-/** Every occurrence date ("YYYY-MM-DD") of a schedule between from..to inclusive. */
-export function occurrencesBetween(startDay, cadence, from, to, max = 400) {
+/**
+ * Every occurrence date ("YYYY-MM-DD") of a schedule between from..to inclusive.
+ * `anchorDay` is the day of the month the bill is really due, when startDay had
+ * to be cut short (a bill due on the 31st that starts on 28 February).
+ */
+export function occurrencesBetween(startDay, cadence, from, to, max = 400, anchorDay) {
   let d = parseDay(startDay);
   const start = parseDay(from);
   const end = parseDay(to);
   if (!d || !start || !end || !FREQUENCIES.includes(cadence)) return [];
-  const anchor = d.getDate();
+  const anchor = anchorDay || d.getDate();
   const out = [];
   for (let guard = 0; d && d <= end && guard < 5000 && out.length < max; guard++) {
     if (d >= start) out.push(isoDay(d));
@@ -68,13 +72,25 @@ export function occurrencesBetween(startDay, cadence, from, to, max = 400) {
 }
 
 /** First occurrence on or after `today` (rolls a stale next date forward). */
-export function rollForward(startDay, cadence, today = new Date()) {
-  let d = parseDay(startDay);
+export function rollForward(startDay, cadence, today = new Date(), anchorDay) {
+  const d = parseDay(startDay);
   if (!d || !FREQUENCIES.includes(cadence)) return null;
   const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const anchor = d.getDate();
-  for (let guard = 0; d < t && guard < 5000; guard++) d = stepDate(d, cadence, anchor);
-  return isoDay(d);
+  if (!(d < t)) return isoDay(d);
+
+  if (cadence === "weekly" || cadence === "fortnightly") {
+    const interval = cadence === "weekly" ? 7 : 14;
+    // Compare calendar days, since local midnights can be 23 or 25 hours apart.
+    const calendarDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+    const periods = Math.ceil((calendarDay(t) - calendarDay(d)) / interval);
+    return isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + periods * interval));
+  }
+
+  const interval = cadence === "monthly" ? 1 : 12;
+  const elapsedMonths = (t.getFullYear() - d.getFullYear()) * 12 + t.getMonth() - d.getMonth();
+  const months = Math.floor(elapsedMonths / interval) * interval;
+  const candidate = addMonthsClamped(d, months, anchorDay);
+  return isoDay(candidate < t ? addMonthsClamped(d, months + interval, anchorDay) : candidate);
 }
 
 /** Average monthly cost of a schedule (weekly × 52 / 12, etc.). */
@@ -120,18 +136,106 @@ export function offsetForDay(day, today = new Date()) {
 /**
  * Project merged recurring items onto from..to. Returns
  * [{ date, id, merchant, amount, kind, cadence, source }] sorted by date,
- * outgoing before income on the same day, bigger first.
+ * outgoing before income on the same day, bigger first. Nothing shows before
+ * an item's startDate.
  */
 export function projectItems(items, from, to) {
   const out = [];
   for (const it of items || []) {
     const amount = round2(Math.abs(Number(it.averageAmount ?? it.amount) || 0));
-    for (const date of occurrencesBetween(it.nextEstimate, it.cadence, from, to, 60)) {
+    for (const date of occurrencesBetween(it.nextEstimate, it.cadence, from, to, 60, it.anchorDay)) {
+      if (it.startDate && date < it.startDate) continue;
       out.push({ date, id: it.id, merchant: it.merchant || "Recurring payment", amount, kind: it.kind || "bill", cadence: it.cadence, source: it.source || "detected" });
     }
   }
   const rank = (k) => (k === "income" ? 1 : 0);
   return out.sort((a, b) => a.date.localeCompare(b.date) || rank(a.kind) - rank(b.kind) || b.amount - a.amount);
+}
+
+/**
+ * Every occurrence in one calendar month (year, month 0-11), including days
+ * before an item's next date: each schedule is stepped back from its next
+ * date by its cadence to before the month starts, then projected forward. An
+ * item with a startDate never shows before it.
+ * Same row shape and order as projectItems().
+ */
+export function monthOccurrences(items, year, month) {
+  const from = isoDay(new Date(year, month, 1));
+  const to = isoDay(new Date(year, month + 1, 0));
+  const start = new Date(year, month, 1);
+  const shifted = [];
+  for (const it of items || []) {
+    let d = parseDay(it.nextEstimate);
+    if (!d || !FREQUENCIES.includes(it.cadence)) continue;
+    const anchor = it.anchorDay || d.getDate();
+    for (let guard = 0; d >= start && guard < 2000; guard++) {
+      if (it.cadence === "weekly") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7);
+      else if (it.cadence === "fortnightly") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 14);
+      else d = addMonthsClamped(d, it.cadence === "yearly" ? -12 : -1, anchor);
+    }
+    shifted.push({ ...it, nextEstimate: isoDay(d), anchorDay: anchor });
+  }
+  return projectItems(shifted, from, to);
+}
+
+/**
+ * Net recurring for a month: expected income and expenses, and how much of
+ * each fell before `todayIso` (taken as already happened; a payment due today
+ * is still to come, as in the rest of the Recurring page).
+ * Returns { income: { soFar, expected }, expenses: { soFar, expected }, net }.
+ */
+export function monthNet(occurrences, todayIso) {
+  const r = { income: { soFar: 0, expected: 0 }, expenses: { soFar: 0, expected: 0 } };
+  for (const o of occurrences || []) {
+    const k = o.kind === "income" ? "income" : "expenses";
+    r[k].expected = round2(r[k].expected + o.amount);
+    if (o.date < todayIso) r[k].soFar = round2(r[k].soFar + o.amount);
+  }
+  return { ...r, net: round2(r.income.expected - r.expenses.expected) };
+}
+
+/** "one income payment of $50.00 is due on 28 December", or the total when there are several; null for none. */
+export function incomeToCome(occurrences, todayIso, money, date) {
+  const due = (occurrences || []).filter((o) => o.kind === "income" && o.date >= todayIso);
+  if (!due.length) return null;
+  if (due.length === 1) return `one income payment of ${money(due[0].amount)} is due on ${date(due[0].date)}`;
+  const total = round2(due.reduce((sum, o) => sum + o.amount, 0));
+  const days = [...new Set(due.map((o) => o.date))].sort();
+  const when = days.length === 1 ? `on ${date(days[0])}` : `from ${date(days[0])} to ${date(days.at(-1))}`;
+  return `${due.length} income payments totalling ${money(total)} are due ${when}`;
+}
+
+/**
+ * Payments scheduled at the bank that fall in a month (year, month 0-11) from
+ * `todayIso` on and that the month's recurring items don't already count:
+ * [{ date, amount }]. One is counted when an outgoing item repeats as often and
+ * has its amount or its name; each item stands for one payment. Only AUD
+ * payments with a set amount.
+ */
+export function uncountedScheduled(scheduled, items, year, month, todayIso) {
+  const from = isoDay(new Date(year, month, 1));
+  const to = isoDay(new Date(year, month + 1, 0));
+  const plain = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const due = [];
+  for (const p of scheduled || []) {
+    const amount = Number(p.amount);
+    if (!(amount > 0) || p.currency !== "AUD" || !p.next_date) continue;
+    const repeats = FREQUENCIES.includes(p.frequency);
+    const dates = (repeats ? occurrencesBetween(p.next_date, p.frequency, from, to) : [p.next_date])
+      .filter((date) => date >= from && date <= to && date >= todayIso && !(p.final_date && date > p.final_date) && !(p.skip_next && date === p.next_date));
+    if (dates.length) due.push({ name: plain(p.name), amount, cadence: repeats ? p.frequency : null, dates });
+  }
+  // The surest matches first, so a payment doesn't take another one's item.
+  const free = (items || []).filter((it) => it.kind !== "income");
+  const sameName = (p, it) => Boolean(p.name) && plain(it.merchant) === p.name;
+  const sameAmount = (p, it) => Math.abs(Number(it.averageAmount) - p.amount) < 0.01;
+  for (const same of [(p, it) => sameName(p, it) && sameAmount(p, it), sameAmount, sameName]) {
+    for (const p of due) {
+      const at = p.counted || !p.cadence ? -1 : free.findIndex((it) => it.cadence === p.cadence && same(p, it));
+      if (at >= 0) { free.splice(at, 1); p.counted = true; }
+    }
+  }
+  return due.filter((p) => !p.counted).flatMap(({ dates, amount }) => dates.map((date) => ({ date, amount })));
 }
 
 /** Window summary: counts + totals per kind for projected occurrences. */
@@ -149,7 +253,7 @@ export function summarise(occurrences) {
 export function nextOccurrence(items, today = new Date()) {
   let best = null;
   for (const it of items || []) {
-    const d = rollForward(it.nextEstimate, it.cadence, today);
+    const d = rollForward(it.nextEstimate, it.cadence, today, it.anchorDay);
     if (d && (!best || d < best.date)) best = { date: d, merchant: it.merchant, kind: it.kind };
   }
   return best;
@@ -200,6 +304,10 @@ export function validateRecurringInput(body, { partial = false } = {}) {
 export function manualToRecurring(row, today = new Date()) {
   const amount = round2(Math.abs(Number(row.amount) || 0));
   const next = row.next_date instanceof Date ? isoDay(row.next_date) : String(row.next_date || "").slice(0, 10);
+  // A new item starts on the date the member gave, so earlier months must not
+  // show it as paid. One made from a detected row or a transaction already has
+  // payments behind it, so it carries no start date.
+  const isNew = !row.source_key && !row.transaction_id;
   return {
     id: `manual:${row.id}`,
     kind: row.kind,
@@ -213,6 +321,11 @@ export function manualToRecurring(row, today = new Date()) {
     occurrences: null,
     lastDate: null,
     nextEstimate: rollForward(next, row.frequency, today) || next,
+    startDate: isNew ? next : null,
+    // As saved, for putting a removed item back exactly as it was.
+    savedDate: next,
+    transaction_id: row.transaction_id ? String(row.transaction_id) : null,
+    anchorDay: Number(next.slice(8, 10)) || null,
     category_group: row.category_group || null,
     source: "manual",
   };
@@ -246,8 +359,106 @@ export function mergeRecurring(detected, rows, today = new Date()) {
     if (key && (dismissed.has(key) || replaced.has(key))) continue;
     auto.push({ ...d, id: `detected:${key || d.merchant}`, source: "detected", confirmed: Boolean(key && confirmed.has(key)) });
   }
-  const sortKey = (it) => rollForward(it.nextEstimate, it.cadence, today) || "9999-12-31";
-  return [...manual, ...auto].sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || String(a.merchant).localeCompare(String(b.merchant)));
+  return [...manual, ...auto]
+    .map((item) => ({ item, date: rollForward(item.nextEstimate, item.cadence, today, item.anchorDay) || "9999-12-31" }))
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.item.merchant).localeCompare(String(b.item.merchant)))
+    .map(({ item }) => item);
+}
+
+/**
+ * The key a cancellation is stored under (HEL-191): the detected merchant key
+ * when there is one (so a returning charge can be matched), else the item id
+ * ("manual:12" for a manual item with no detected merchant).
+ */
+export function cancelKey(item) {
+  return String(item?.merchant_key || item?.id || "").slice(0, 80) || null;
+}
+
+/**
+ * Validate a "Mark as cancelled" body: { key, name, amount?, kind?, cadence?,
+ * cancelled_on? }. `today` is the server's day; a cancel date may be up to one
+ * day ahead of it (time zones) and no earlier than 2000. Returns { item } or
+ * { error }.
+ */
+export function validateCancelInput(body, today = new Date()) {
+  const b = body && typeof body === "object" ? body : {};
+  const key = typeof b.key === "string" ? b.key.trim().slice(0, 80) : "";
+  if (!key) return { error: "Missing recurring item." };
+  const name = String(b.name ?? "").trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
+  if (!name) return { error: "Missing recurring item." };
+  let cancelledOn = isoDay(today);
+  if (b.cancelled_on !== undefined && b.cancelled_on !== null && b.cancelled_on !== "") {
+    const d = typeof b.cancelled_on === "string" ? parseDay(b.cancelled_on) : null;
+    const latest = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    if (!d || d > latest || d.getFullYear() < 2000) return { error: "Choose the day you cancelled it." };
+    cancelledOn = isoDay(d);
+  }
+  const raw = Number(b.amount);
+  const amount = Number.isFinite(raw) && raw > 0 && raw <= MAX_AMOUNT ? round2(raw) : null;
+  return {
+    item: {
+      key, name, amount,
+      kind: KINDS.includes(b.kind) ? b.kind : null,
+      cadence: FREQUENCIES.includes(b.cadence) ? b.cadence : null,
+      cancelled_on: cancelledOn,
+    },
+  };
+}
+
+/**
+ * Apply the member's cancellations (HEL-191) to merged recurring items.
+ *   merged        — mergeRecurring() output
+ *   cancellations — rows { key, name, amount, kind, cadence, cancelled_on }
+ *   detected      — detector rows (their lastDate is the latest real charge)
+ * A cancelled item leaves `active`, so it stops counting in upcoming bills,
+ * and is listed in `cancelled`. If a charge for the same merchant is dated
+ * after the cancel day, the item stays in `active` with `cancelledOn` and
+ * `cameBackOn` so the page can warn that it came back.
+ * Returns { active, cancelled }; cancelled is newest cancel first.
+ */
+export function applyCancellations(merged, cancellations, detected = []) {
+  const byKey = new Map();
+  for (const c of cancellations || []) {
+    const day = c?.cancelled_on instanceof Date ? isoDay(c.cancelled_on) : String(c?.cancelled_on || "").slice(0, 10);
+    if (c?.key && parseDay(day)) byKey.set(String(c.key), { ...c, cancelled_on: day });
+  }
+  const lastCharge = new Map();
+  for (const d of detected || []) {
+    const day = String(d?.lastDate || "").slice(0, 10);
+    if (!d?.merchant_key || !parseDay(day)) continue;
+    const cur = lastCharge.get(d.merchant_key);
+    if (!cur || day > cur) lastCharge.set(d.merchant_key, day);
+  }
+  const active = [];
+  const cancelled = [];
+  const seen = new Set();
+  for (const item of merged || []) {
+    const key = cancelKey(item);
+    const c = key ? byKey.get(key) : null;
+    if (!c) { active.push(item); continue; }
+    seen.add(key);
+    const own = String(item.lastDate || "").slice(0, 10);
+    const last = [lastCharge.get(key), parseDay(own) ? own : null].filter(Boolean).sort().pop() || null;
+    if (last && last > c.cancelled_on) {
+      active.push({ ...item, cancelledOn: c.cancelled_on, cameBackOn: last });
+      continue;
+    }
+    cancelled.push({
+      key, merchant: item.merchant || c.name, kind: item.kind || c.kind || "subscription",
+      averageAmount: round2(Math.abs(Number(item.averageAmount ?? c.amount) || 0)),
+      cadence: item.cadence || c.cadence || null, cancelledOn: c.cancelled_on, lastDate: last,
+    });
+  }
+  // A cancelled merchant the detector no longer reports (it stopped charging).
+  for (const [key, c] of byKey) {
+    if (seen.has(key)) continue;
+    cancelled.push({
+      key, merchant: c.name, kind: c.kind || "subscription", averageAmount: round2(Math.abs(Number(c.amount) || 0)),
+      cadence: c.cadence || null, cancelledOn: c.cancelled_on, lastDate: lastCharge.get(key) || null,
+    });
+  }
+  cancelled.sort((a, b) => b.cancelledOn.localeCompare(a.cancelledOn) || String(a.merchant).localeCompare(String(b.merchant)));
+  return { active, cancelled };
 }
 
 /** Suggest a kind for a picked transaction: credit → income, else subscription if it looks like one, else bill. */

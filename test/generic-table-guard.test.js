@@ -97,7 +97,7 @@ test('PATCH by id updates only that row with correctly numbered placeholders', a
   });
   assert.equal(res.statusCode, 200);
   assert.equal(calls.length, 1);
-  assert.match(calls[0].sql, /SET balance = \$2, label = \$3, updated_at = NOW\(\) WHERE user_id = \$1 AND id = \$4 AND kind = \$5 AND COALESCE\(source, 'manual'\) NOT IN \('basiq', 'lunchflow'\) RETURNING/);
+  assert.match(calls[0].sql, /SET balance = \$2, label = \$3, updated_at = NOW\(\) WHERE user_id = \$1 AND id = \$4 AND kind = \$5 AND COALESCE\(source, 'manual'\) NOT IN \('connected'\) RETURNING/);
   assert.deepEqual(calls[0].values, [7, 10, 'Car', '5', 'loan']);
 });
 
@@ -106,7 +106,7 @@ test('DELETE by id list deletes only those rows', async (t) => {
   const res = await call({ method: 'DELETE', params: { table: 'investments' }, query: { filter: 'id=in.(3,4)' } });
   assert.equal(res.statusCode, 200);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].sql, "DELETE FROM investments WHERE user_id = $1 AND id IN ($2, $3) AND COALESCE(source, 'manual') NOT IN ('basiq', 'lunchflow')");
+  assert.equal(calls[0].sql, "DELETE FROM investments WHERE user_id = $1 AND id IN ($2, $3) AND COALESCE(source, 'manual') NOT IN ('connected')");
   assert.deepEqual(calls[0].values, [7, '3', '4']);
 });
 
@@ -119,4 +119,35 @@ test('GET with valid filters keeps working (wealth page in-list, onboarding eq)'
   assert.equal(res.statusCode, 200);
   assert.match(calls[0].sql, /WHERE user_id = \$1 AND kind IN \(\$2, \$3\) AND label = \$4 AND archived_at IS NULL ORDER BY/);
   assert.deepEqual(calls[0].values, [7, 'vehicle', 'metal', 'Ute']);
+});
+
+// HEL-346: ids, owner and timestamps are set by the server, whatever the case
+// the client sends them in.
+const serverSet = { id: 99, ID: 99, user_id: 8, created_at: '2001-01-01', Created_At: '2001-01-01', updated_at: '2001-01-01' };
+
+for (const table of ['cash_accounts', 'investments', 'properties', 'debts', 'super_accounts', 'incomes', 'other_assets']) {
+  test(`POST on ${table} ignores columns the server sets`, async (t) => {
+    const calls = recordQueries(t);
+    const res = await call({ method: 'POST', params: { table }, body: { label: 'Car', ...serverSet } });
+    assert.equal(res.statusCode, 200);
+    assert.equal(calls[0].sql, `INSERT INTO ${table} (label, user_id) VALUES ($1, $2) RETURNING *`);
+    assert.deepEqual(calls[0].values, ['Car', 7]);
+  });
+}
+
+test('PATCH ignores columns the server sets', async (t) => {
+  const calls = recordQueries(t);
+  const res = await call({
+    method: 'PATCH', params: { table: 'incomes' }, query: { filter: 'id=eq.5' }, body: { label: 'Salary', ...serverSet },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(calls[0].sql, 'UPDATE incomes SET label = $2, updated_at = NOW() WHERE user_id = $1 AND id = $3 RETURNING *');
+  assert.deepEqual(calls[0].values, [7, 'Salary', '5']);
+});
+
+test('PATCH with only server-set columns changes nothing', async (t) => {
+  const calls = recordQueries(t);
+  const res = await call({ method: 'PATCH', params: { table: 'debts' }, query: { filter: 'id=eq.5' }, body: serverSet });
+  assert.equal(res.statusCode, 200);
+  assert.equal(calls.length, 0);
 });

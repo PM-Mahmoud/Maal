@@ -1,35 +1,43 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { audTick, aud, shortDate } from "./format";
 import { usePrivacy } from "./prefs";
-import { ChartTip } from "./ChartTip";
+import { ChartBead } from "./ChartTip";
 
 type Point = { date: string; value: number };
 
 const W = 1000;          // viewBox width; the SVG stretches horizontally
-const GUTTER_PX = 60;    // fixed pixel column for the right-hand axis labels
+const AXIS_PX = 60;      // fixed pixel column for the right-hand axis labels
 
 /**
  * Responsive area chart in the Home style: soft blue fill, 2px line, dashed
  * gridlines, a dot on the latest value and compact AUD labels on the right.
  * With fewer than two points it draws a faint placeholder and an overlay message.
- * Hover or touch shows a hairline and a read-out with the date and value.
+ * Hover or touch shows a hairline and a small glass bead on the line, with the
+ * date and value under the plot.
  */
 export function AreaChart({
   points,
   height = 170,
   emptyMessage,
   label,
+  axis = true,
+  grid = true,
 }: {
   points: Point[];
   height?: number;
   emptyMessage?: string;
   label: string;
+  /** Right-hand value labels (off on the redesigned Home cards). */
+  axis?: boolean;
+  /** Dashed gridlines (off on the redesigned Home cards). */
+  grid?: boolean;
 }) {
   const gid = useId().replace(/:/g, "");
   const privacy = usePrivacy();
   const wrap = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null); // point index
   const H = height;
+  const GUTTER_PX = axis ? AXIS_PX : 0;
   const pad = 8;
 
   const geo = useMemo(() => {
@@ -69,13 +77,13 @@ export function AreaChart({
   }, [tapped]);
 
   function onMove(e: PointerEvent<HTMLDivElement>) {
-    if (!geo || !wrap.current) return;
+    if (!geo || !wrap.current || privacy) return; // no read-out while amounts are hidden
     const rect = wrap.current.getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (e.clientX - rect.left) / (rect.width - GUTTER_PX)));
     setHover(Math.round(f * (points.length - 1)));
   }
   // The index can outlive a shorter series (range change), so clamp it.
-  const hi = geo && hover !== null ? Math.min(hover, points.length - 1) : null;
+  const hi = geo && hover !== null && !privacy ? Math.min(hover, points.length - 1) : null;
   const hp = hi !== null ? points[hi] : null;
   const hf = hi !== null ? hi / (points.length - 1) : 0;
   const plotLeft = (f: number) => `calc((100% - ${GUTTER_PX}px) * ${f})`;
@@ -96,14 +104,18 @@ export function AreaChart({
         style={{ position: "absolute", left: 0, top: 0, width: `calc(100% - ${GUTTER_PX}px)`, height: H }}>
         <defs>
           <linearGradient id={`mh-fill-${gid}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--mh-chart)" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="var(--mh-chart)" stopOpacity="0.02" />
+            {/* chart/area top → bottom (DESIGN.md section 7) */}
+            <stop offset="0%" stopColor="var(--mh-chart-fill)" />
+            <stop offset="100%" stopColor="var(--mh-chart-fill-end)" />
           </linearGradient>
         </defs>
-        {[0.02, 0.25, 0.5, 0.75, 0.98].map((f) => (
+        {grid && [0.02, 0.25, 0.5, 0.75, 0.98].map((f) => (
           <line key={f} x1="0" x2={W} y1={f * H} y2={f * H} stroke="var(--mh-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
         ))}
-        {geo ? (
+        {geo && privacy ? (
+          // Privacy mode: a flat line, so the shape gives nothing away (HEL-237).
+          <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--mh-chart)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        ) : geo ? (
           <>
             <path d={geo.area} fill={`url(#mh-fill-${gid})`} />
             <path d={geo.line} fill="none" stroke="var(--mh-chart)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
@@ -118,12 +130,8 @@ export function AreaChart({
       </svg>
       {geo && (
         <>
-          {hp ? (
-            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(hf), top: geo.y(hp.value) }} />
-          ) : (
-            <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: geo.lastY }} />
-          )}
-          {geo.ticks.map((t) => (
+          {!hp && !privacy && <span aria-hidden className="mh-chart-dot" style={{ left: plotLeft(1), top: geo.lastY }} />}
+          {axis && geo.ticks.map((t) => (
             <span key={t.y} aria-hidden className="mh-amount" style={{
               position: "absolute", right: 0, width: GUTTER_PX - 10, top: t.y, transform: "translateY(-50%)",
               fontSize: 12, color: "var(--mh-faint)", fontVariantNumeric: "tabular-nums", textAlign: "left",
@@ -131,10 +139,7 @@ export function AreaChart({
           ))}
         </>
       )}
-      {hp && (
-        <ChartTip left={plotLeft(hf)} fraction={hf} date={hp.date}
-          rows={[{ key: "value", label, value: aud(hp.value), amount: true }]} />
-      )}
+      {geo && hp && <ChartBead left={plotLeft(hf)} fraction={hf} top={geo.y(hp.value)} date={hp.date} value={aud(hp.value)} />}
       {!geo && emptyMessage && <div className="mh-chart-empty">{emptyMessage}</div>}
     </div>
   );

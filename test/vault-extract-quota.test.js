@@ -17,7 +17,7 @@ let modelCalls = 0;
 users.findUserById = async (id) => ({ id });
 access.forUser = async () => ({ plan });
 usage.incrementIfUnder = async (id, feature, limit) => { metered.push([id, feature, limit]); return overLimit ? null : 1; };
-vault.getTextById = async (id, userId) => (userId === 7 ? { filename: 'a.pdf', extracted_text: id === 'empty' ? '' : 'Salary 90000' } : null);
+vault.getTextById = async (id, userId) => (userId === 7 ? { filename: 'a.pdf', extracted_text: id === '9' ? '' : 'Salary 90000' } : null);
 advisor.hasAdvisor = () => true;
 advisor.extractFigures = async () => { modelCalls++; return { fields: [{ field: 'annual_income', amount: 90000 }] }; };
 
@@ -30,9 +30,28 @@ before(async () => { await new Promise((r) => { server = app.listen(0, '127.0.0.
 after(() => { server.closeAllConnections(); server.close(); });
 const extract = (id) => fetch(`${base}/${id}/extract`, { method: 'POST' });
 
+test('text upload normalizes extracted text before capping it and preserves file bytes', async () => {
+  const tail = 'a'.repeat(100000);
+  const raw = '  income\t  amount \t\u0000\n\n \t\nsubtotal \t\r\n' + tail + '  ';
+  const expected = 'income\t  amount\n\nsubtotal \t\r\n' + tail;
+  const originalAddFile = vault.addFile;
+  let saved;
+  vault.addFile = async (userId, file) => { saved = { userId, ...file }; return 42; };
+  try {
+    const body = new FormData();
+    body.append('file', new Blob([raw], { type: 'text/plain' }), 'summary.txt');
+    const res = await fetch(base, { method: 'POST', body });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).hasText, true);
+    assert.equal(saved.userId, 7);
+    assert.deepEqual(saved.content, Buffer.from(raw));
+    assert.equal(saved.extractedText, expected.slice(0, 100000));
+  } finally { vault.addFile = originalAddFile; }
+});
+
 test('extraction consumes one ai_files credit before calling the model', async () => {
   metered = []; modelCalls = 0;
-  const res = await extract('doc1');
+  const res = await extract('1');
   assert.equal(res.status, 200);
   assert.equal(modelCalls, 1);
   assert.deepEqual(metered, [[7, 'ai_files', 10]]);
@@ -41,7 +60,7 @@ test('extraction consumes one ai_files credit before calling the model', async (
 test('over the monthly quota: 402 and no model call', async () => {
   metered = []; modelCalls = 0; overLimit = true;
   try {
-    const res = await extract('doc1');
+    const res = await extract('1');
     assert.equal(res.status, 402);
     assert.equal((await res.json()).code, 'usage_limit');
     assert.equal(modelCalls, 0);
@@ -51,7 +70,7 @@ test('over the monthly quota: 402 and no model call', async () => {
 test('free plan (limit 0): 402 without touching the counter or the model', async () => {
   metered = []; modelCalls = 0; plan = 'free';
   try {
-    assert.equal((await extract('doc1')).status, 402);
+    assert.equal((await extract('1')).status, 402);
     assert.equal(metered.length, 0);
     assert.equal(modelCalls, 0);
   } finally { plan = 'member'; }
@@ -59,7 +78,7 @@ test('free plan (limit 0): 402 without touching the counter or the model', async
 
 test('documents with no text cost no credit', async () => {
   metered = []; modelCalls = 0;
-  const res = await extract('empty');
+  const res = await extract('9');
   assert.equal((await res.json()).reason, 'no-text');
   assert.equal(metered.length, 0);
 });

@@ -19,7 +19,7 @@ const DATA = {
     { user_id: OTHER, id: 2, institution_name: 'OTHER-USER-BANK', balance: '999999' },
   ],
   cash_accounts: [
-    { user_id: ME, id: 3, label: 'Everyday, main', institution: 'ING', account_type: 'transaction', balance: '1500', currency: 'AUD', source: 'basiq', account_reference: 'acc-1', created_at: '2026-01-02T00:00:00Z' },
+    { user_id: ME, id: 3, label: 'Everyday, main', institution: 'ING', account_type: 'transaction', balance: '1500', currency: 'AUD', source: 'connected', account_reference: 'acc-1', created_at: '2026-01-02T00:00:00Z' },
     { user_id: ME, id: 4, label: 'Cash tin', institution: null, account_type: 'cash', balance: '200', currency: 'AUD', source: 'manual', account_reference: null, created_at: '2026-01-03T00:00:00Z' },
     { user_id: String(OTHER), id: 5, label: 'OTHER-USER-CASH', balance: '1' },
   ],

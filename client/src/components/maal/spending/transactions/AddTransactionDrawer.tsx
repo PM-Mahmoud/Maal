@@ -19,7 +19,7 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
   onOpenChange: (open: boolean) => void;
   groups: CategoryGroup[];
   accounts: Map<string, AccountInfo>;
-  onAdded: (message: string) => void;
+  onAdded: (message: string, id?: string) => void;
   today: Date;
 }) {
   const [form, setForm] = useState<ManualForm>(() => blank(today));
@@ -59,7 +59,7 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
         const ok = await setTransactionCategory(Number(row.id), built.category.group, built.category.category);
         if (!ok) note = " The category couldn’t be saved; you can set it from the list.";
       }
-      onAdded(`Added “${built.body.description}”.${note}`);
+      onAdded(`Added “${built.body.description}”.${note}`, row?.id != null ? String(row.id) : undefined);
       onOpenChange(false);
     } catch (err: any) {
       // Keep the drawer open so nothing typed is lost.
@@ -105,7 +105,7 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
         <Field label="Category (optional)" htmlFor="tx-add-group">
           <span className="tx-select">
             <select id="tx-add-group" value={form.group} onChange={(e) => set({ group: e.target.value, category: "" })}>
-              <option value="">Let Maal categorise it</option>
+              <option value="">Let HelloMaal categorise it</option>
               {groupOptions.map((g) => <option key={g.group} value={g.group}>{g.group}</option>)}
             </select>
             <ChevronDown aria-hidden />

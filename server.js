@@ -1,18 +1,25 @@
 // server.js
 // Application entry point. Wires middleware, mounts route groups, starts server.
 
+// Error monitoring starts before anything else is loaded, so a crash while the
+// app loads (a bad deploy) is reported too. Off unless SENTRY_DSN is set.
+const monitoring = require('./lib/monitoring');
+monitoring.init({ service: 'web' });
+// ─── Process-level error handlers ─────────────────────────────────────────
+// Log safely, report to error monitoring, and exit 1 on an uncaught
+// exception once the report has had up to 2 seconds to leave. Installed
+// before the other requires, so a module that fails to load is reported.
+monitoring.installProcessHandlers();
+
 const { safeError } = require('./lib/safe-log');
 const express = require('express');
 const expressLayouts = require('express-ejs-layouts');
 const path = require('path');
-const { buildLandingContext } = require('./lib/landing-context');
 const { sessionStore } = require('./db/auth');
 
-// ─── Process-level error handlers ─────────────────────────────────────────
-process.on('unhandledRejection', (reason) => console.error('Unhandled rejection:', safeError(reason)));
-process.on('uncaughtException', (err) => { console.error('Uncaught exception:', safeError(err)); process.exit(1); });
-
 const app = express();
+// Reports a caught error when its request ends in a 5xx (lib/monitoring.js).
+app.use(monitoring.requestMiddleware);
 // HEL-228: log heap size + in-flight request paths when memory spikes.
 const memoryWatchdog = require('./lib/memory-watchdog').createWatchdog();
 app.use(memoryWatchdog.middleware);
@@ -21,14 +28,17 @@ const port = process.env.PORT || 3000;
 const queryMetrics = require('./db/query-metrics');
 if (queryMetrics.enabled) app.use('/api', queryMetrics.beginRequest);
 
-// ─── Security headers (Helmet + report-only strict CSP + CSRF guard) ───────
+// ─── Security headers (Helmet + nonce-based CSP + CSRF guard) ───────
 // See lib/security-headers.js for what each piece does and why.
+const browserMonitoring = monitoring.browserConfig();
 require('./lib/security-headers').applySecurityHeaders(app, {
   reportLimiter: require('./lib/rate-limiters').cspReportLimiter,
+  monitoringOrigin: browserMonitoring ? monitoring.ingestOrigin(browserMonitoring.dsn) : null,
 });
 
-// Trust Render's reverse proxy so req.secure is correct (needed for secure cookies)
-app.set('trust proxy', 1);
+// Trust the host's reverse proxy in production, so req.secure is correct (needed
+// for secure cookies), and nobody's forwarding headers elsewhere.
+app.set('trust proxy', require('./lib/origin-lock').trustProxySetting());
 
 if (!process.env.DATABASE_URL) {
   console.error('ERROR: DATABASE_URL environment variable is required');
@@ -37,15 +47,15 @@ if (!process.env.DATABASE_URL) {
 
 // ─── Middleware ────────────────────────────────────────────────────────────
 
-// Skip JSON body parsing for /billing/webhook and the will provider webhook —
-// both verify signatures over the raw body
-// for signature verification. The route itself uses express.raw() instead.
+// Skip body parsing for signed webhooks, which verify their signature over the
+// raw body. The routes themselves use express.raw() instead.
+const { RAW_BODY_PATHS } = require('./lib/webhook-paths');
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook' || req.path === '/api/v1/estate-planning/provider-webhook') return next();
+  if (RAW_BODY_PATHS.has(req.path)) return next();
   express.json({ limit: '50kb' })(req, res, next);
 });
 app.use((req, res, next) => {
-  if (req.path === '/billing/webhook' || req.path === '/api/v1/estate-planning/provider-webhook') return next();
+  if (RAW_BODY_PATHS.has(req.path)) return next();
   express.urlencoded({ extended: true })(req, res, next);
 });
 
@@ -85,7 +95,22 @@ const sessionMiddleware = require('express-session')({
 // folder under public/) fall through to the SPA instead of 301-ing to a slash.
 require('./lib/static-assets').mountStatic(app, path.join(__dirname, 'public'));
 
+// app.hellomaal.com serves the app, hellomaal.com the public site (APP_HOST,
+// lib/host-split.js). Before the session so a redirect costs no query.
+const appRoutes = require('./lib/app-routes');
+const appUrls = require('./lib/app-urls');
+const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, 'public', 'app', 'route-manifest.json'));
+app.use(require('./lib/host-split').createHostSplit(process.env, {
+  sections: appUrls.sectionsFrom((routeManifest || []).map((r) => r.raw)),
+}));
+
+// iPhone app keys (lib/app-sign-in.js, off unless APP_SIGN_IN=on). Before the
+// cookie session, so a request with a key never touches a website session.
+app.use(require('./lib/app-sign-in').createAttachAppSignIn());
 app.use(sessionMiddleware);
+app.use(require('./lib/session-credentials'));
+// A tab opened as one member can't load or save as the next one to sign in.
+app.use(require('./lib/account-switch'));
 
 // Make session available in all templates
 app.use((req, res, next) => {
@@ -102,7 +127,7 @@ app.use((req, res, next) => {
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Layout engine — dashboard pages use dashboard-layout.ejs as wrapper
+// Layout engine (every view passes layout: false; kept for express-ejs-layouts compatibility)
 app.use(expressLayouts);
 
 // ─── Health (no DB) ───────────────────────────────────────────────────────
@@ -120,8 +145,22 @@ async function healthDbOk() {
   return healthDbCheck.pending;
 }
 
+// Public liveness check for the host's health probe and uptime monitors: up or
+// down, nothing else. Which integrations are configured is useful to an
+// attacker, so that lives behind a secret at /internal/health.
 app.get('/health', async (_req, res) => {
-  // Integration flags are booleans only — never expose key values.
+  const dbOk = await healthDbOk();
+  res.set('Cache-Control', 'no-store');
+  if (!dbOk) return res.status(503).json({ status: 'unhealthy' });
+  res.json({ status: 'healthy' });
+});
+
+// Detailed health: Authorization: Bearer <HEALTH_CHECK_SECRET>. 404 without it,
+// so the route is not discoverable. Integration flags are booleans only —
+// never expose key values.
+app.get('/internal/health', async (req, res) => {
+  if (!require('./lib/cron-auth').checkCronSecret(req, 'HEALTH_CHECK_SECRET')) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
   const dbOk = await healthDbOk();
   if (!dbOk) {
     return res.status(503).json({ status: 'unhealthy', db: false });
@@ -129,31 +168,7 @@ app.get('/health', async (_req, res) => {
   res.json({
     status: 'healthy',
     db: true,
-    integrations: {
-      bankfeedA: require('./services/bankfeed-a').isConfigured(),
-      bankfeedB: require('./services/bankfeed-b').isConfigured(),
-      advisor: !!((process.env.AZURE_OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY || '').trim()),
-      azure: !!((process.env.AZURE_OPENAI_API_KEY || '').trim() && (process.env.AZURE_OPENAI_ENDPOINT || '').trim() && (process.env.AZURE_OPENAI_DEPLOYMENT || '').trim()),
-      stripe: !!(process.env.STRIPE_SECRET_KEY || '').trim(),
-      // Stripe Checkout ALSO needs these two. Without BASE_URL the checkout
-      // route cannot build redirect URLs and every upgrade fails with a generic
-      // error, which is invisible from the outside — hence surfacing it here.
-      stripeWebhook: !!(process.env.STRIPE_WEBHOOK_SECRET || '').trim(),
-      baseUrl: !!(process.env.BASE_URL || '').trim(),
-      email: !!(process.env.RESEND_API_KEY || '').trim(),
-      // Sending needs a verified-domain EMAIL_FROM too. Without it Resend falls
-      // back to its sandbox sender, which only delivers to the Resend account
-      // owner — so verification/feedback/report emails silently never arrive.
-      emailFrom: !!(process.env.EMAIL_FROM || '').trim(),
-      isaacus: !!(process.env.ISAACUS_API_KEY || '').trim(),
-      // When false, Vault stores file bytes in Postgres (bytea), which counts
-      // against Neon's transfer allowance. Set the STORAGE_* vars (Cloudflare R2)
-      // to move bytes to object storage.
-      objectStorage: require('./services/storage').isConfigured(),
-      verifier: require('./services/gateway').hasRole('verifier'),
-      exa: !!(process.env.EXA_API_KEY || '').trim(),
-      financialdatasets: !!(process.env.FINANCIAL_DATASETS_API_KEY || '').trim(),
-    },
+    integrations: require('./lib/integration-status').integrationStatus(),
   });
 });
 
@@ -218,16 +233,17 @@ app.get('/internal/ingest-knowledge', (req, res) => {
 // ─── Daily portfolio digest sweep (PR 10) ─────────────────────────────────
 // Hit once a day by an external scheduler (same shared-secret pattern as the
 // radar sweep): GET /internal/digest/run with Authorization: Bearer
-// <RADAR_CRON_SECRET>. Emails a snapshot to every user who opted into the digest.
+// <RADAR_CRON_SECRET>. Emails a snapshot to every user who opted into the
+// digest, along with the other daily jobs in services/daily-sweep.js. Answers
+// 202 once the job is saved, so the scheduler never times out; results go to
+// the log.
 app.get('/internal/digest/run', async (req, res) => {
   if (!checkCronSecret(req, 'RADAR_CRON_SECRET')) return res.status(403).json({ error: 'forbidden' });
   try {
-    const { runDailyDigest } = require('./services/digest');
-    await require('./services/daily-snapshots').captureDailySnapshots();
-    const result = await runDailyDigest();
-    res.json({ ok: true, ...result });
+    res.status(202).json({ ok: true, ...await require('./services/daily-sweep').dailySweep.request() });
   } catch (e) {
     console.error('digest sweep error:', safeError(e));
+    monitoring.captureException(e, { tags: { sweep_step: 'request' } });
     res.status(500).json({ error: 'digest sweep failed' });
   }
 });
@@ -238,6 +254,8 @@ app.get('/internal/digest/run', async (req, res) => {
 
 app.use(require('./routes/auth'));
 app.use(require('./routes/oauth'));
+app.use(require('./routes/app-sign-in'));
+app.use(require('./lib/admin-gate').createAdminGate(process.env, { notFound: sendNotFound }));
 app.use(require('./routes/admin'));
 app.use(require('./routes/reset'));
 app.use(require('./routes/feedback'));
@@ -258,11 +276,21 @@ app.use('/onboarding', require('./routes/onboarding-redirect'));
 app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));
 app.use('/waitlist/confirm', require('./routes/waitlist-confirm'));
+app.use('/waitlist/unsubscribe', require('./routes/waitlist-unsubscribe'));
+app.use('/unsubscribe/daily-summary', require('./routes/digest-unsubscribe'));
 app.use(require('./routes/referrals'));
 
 // Public pages
 const { publicTermsUrl, termsLocals } = require('./lib/public-terms');
 app.locals.publicTermsUrl = publicTermsUrl();
+
+// Crawler files (lib/seo.js). /terms joins the sitemap once the terms are approved.
+const seo = require('./lib/seo');
+app.get('/robots.txt', (_req, res) => res.type('text/plain').send(seo.robotsTxt()));
+app.get('/llms.txt', (_req, res) => res.type('text/plain').send(seo.llmsTxt()));
+app.get('/sitemap.xml', (_req, res) => {
+  res.type('application/xml').send(seo.sitemapXml({ includeTerms: !!publicTermsUrl() }));
+});
 
 app.get('/terms', (_req, res) => {
   const terms = termsLocals();
@@ -272,79 +300,67 @@ app.get('/terms', (_req, res) => {
   res.render('terms', { layout: false, ...terms });
 });
 
+app.get('/privacy', (_req, res) => {
+  const terms = termsLocals();
+  if (terms.draft) {
+    res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
+  }
+  res.render('privacy', { layout: false, ...terms });
+});
+
 app.get('/pricing', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('pricing', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/waitlist', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('waitlist', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/about', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('about', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
-app.get('/ai-transparency', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
-  res.render('ai-transparency', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || ''),
-    user: req.session && req.session.userId ? { id: req.session.userId } : null,
-  });
+// Stage 2b: the wellbeing score explainer is now part of the free score page.
+app.get('/financial-wellbeing-score', (_req, res) => res.redirect(301, '/score'));
+
+// Public guides (lib/guides.js): plain server-rendered pages AI search can read.
+const guides = require('./lib/guides');
+app.get('/guides/:slug', (req, res, next) => {
+  const guide = guides.GUIDES.find((g) => g.slug === req.params.slug);
+  if (!guide) return next();
+  res.render(`guides/${guide.slug}`, { layout: false, guide,
+    example: guides.netWorthExample(), hecs: guides.hecsFacts(new Date()) });
 });
+
+app.get('/ai-transparency', (_req, res) => res.render('ai-transparency', { layout: false }));
 
 app.get('/security', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
-  res.render('security', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
-    user: req.session && req.session.userId ? { id: req.session.userId } : null,
-  });
-});
-
-app.get('/financial-wellbeing-score', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
-  res.render('financial-wellbeing-score', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
+  res.render('security', { layout: false, ...require('./lib/hellomaal-docs').securityLocals(),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
   });
 });
 
 app.get('/contact', (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   res.render('contact', { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
     success: false, name: '', email: '', message: '',
   });
 });
 
 app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res) => {
-  const { buildAnalyticsSnippet } = require('./lib/landing-context');
   const { addFeedback } = require('./db/feedback');
-  // Cap field lengths so one submission can't store or email a huge message.
-  const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-  const name = clip(req.body.name, 100);
-  const email = clip(req.body.email, 254);
-  const message = clip(req.body.message, 5000);
+  const { name, email, message, error } = require('./lib/contact-form').readContactForm(req.body);
   const renderArgs = { layout: false,
-    analyticsSnippet: buildAnalyticsSnippet(process.env.POLSIA_ANALYTICS_SLUG || '', res.locals.cspNonce),
     user: req.session && req.session.userId ? { id: req.session.userId } : null,
-    success: false, name: name || '', email: email || '', message: message || '',
+    success: false, name, email, message,
   };
-  if (!name || !email || !message) {
-    return res.render('contact', renderArgs);
-  }
+  if (error) return res.status(400).render('contact', { ...renderArgs, error });
   try {
     const userId = req.session && req.session.userId ? req.session.userId : null;
     await addFeedback(userId, `Name: ${name}\nEmail: ${email}\n\n${message}`, 'contact');
@@ -363,7 +379,8 @@ app.post('/contact', require('./lib/rate-limiters').formLimiter, async (req, res
     res.render('contact', { ...renderArgs, success: true, name: '', email: '', message: '' });
   } catch (err) {
     console.error('[contact] Failed to save message:', safeError(err));
-    res.render('contact', renderArgs);
+    res.status(500).render('contact', { ...renderArgs,
+      error: 'We couldn’t send your message just now. Please try again, or email hello@hellomaal.com.' });
   }
 });
 
@@ -372,6 +389,7 @@ app.use('/api/v1/briefs', require('./routes/briefs'));
 app.use('/api', require('./routes/extensibility'));
 app.use('/api', require('./routes/advisor-threads'));
 app.use('/api', require('./routes/account-security'));
+app.use('/api', require('./routes/app-sign-in-api'));
 app.use('/api', require('./routes/risk-profile'));
 app.use('/api', require('./routes/spending-settings'));
 // Redesign session 3 part routers (scaffold).
@@ -379,8 +397,7 @@ app.use('/api', require('./routes/invest'));
 app.use('/api', require('./routes/market-watch'));
 app.use('/api', require('./routes/forecast'));
 app.use('/api', require('./routes/equity'));
-// Redesign session 4 part router (scaffold).
-app.use('/api', require('./routes/estate-planning'));
+app.use('/api', require('./routes/logos'));
 app.use('/api', require('./routes/api'));
 
 // ─── Server-side gate for the React app shell ─────────────────────────────
@@ -394,12 +411,20 @@ app.get('/auth', (req, res) => res.redirect(301, '/login'));
 // (data is still protected server-side by /api/v1 user_id scoping, but the shell
 // shouldn't render for logged-out users). Redirect unauthenticated /app/* to the
 // login — same target as the client guard (_authenticated/route.tsx → /login),
-// which sends the user on to /app after sign-in. Authenticated requests fall
+// which sends the user back to this page after sign-in. Authenticated requests fall
 // through to the SPA catch-all below.
+const { loginPath } = require('./lib/auth-tokens');
 app.get(/^\/app(\/.*)?$/, (req, res, next) => {
-  if (!req.session.userId) return res.redirect('/login');
+  if (!req.session.userId) return res.redirect(loginPath(req.url));
   next();
 });
+
+// The site's 404. The admin gate uses it too, so a refused /admin address looks
+// like any address that does not exist.
+function sendNotFound(req, res) {
+  if (appRoutes.looksLikeFile(req.originalUrl)) return res.status(404).type('text/plain').send('Not found');
+  return res.status(404).render('not-found', { layout: false, signedIn: !!(req.session && req.session.userId) });
+}
 
 // ─── React SPA catch-all ──────────────────────────────────────────────────
 // Serve React app for all routes not already handled by Express. Real 404s
@@ -411,23 +436,27 @@ app.get(/^\/app(\/.*)?$/, (req, res, next) => {
 // paths get a plain 404. No manifest → the old behaviour (200), logged once.
 const reactBuild = path.join(__dirname, 'public', 'app', 'index.html');
 const fs = require('fs');
-const appRoutes = require('./lib/app-routes');
-const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, 'public', 'app', 'route-manifest.json'));
 app.use('*', (req, res, next) => {
   // Skip API, dashboard (EJS), billing, score, onboarding, admin paths
   const skip = ['/api/', '/dashboard', '/billing', '/onboarding', '/score', '/login', '/signup', '/logout', '/forgot-password', '/reset-password', '/verify-email', '/admin', '/health', '/feedback', '/internal'];
   if (skip.some(p => req.originalUrl.startsWith(p))) return next();
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
-  if (kind === 'public-404') {
-    return res.status(404).render('not-found', { layout: false, signedIn: !!(req.session && req.session.userId) });
-  }
+  if (kind === 'public-404') return sendNotFound(req, res);
   if (fs.existsSync(reactBuild)) {
     if (kind === 'spa-404') res.status(404);
-    return require('./lib/security-headers').sendShell(res, reactBuild);
+    // The homepage is the only indexable page the shell serves.
+    const homeMeta = req.path === '/' && kind !== 'spa-404'
+      ? (html) => seo.withHomeMeta(html, { termsApproved: !!publicTermsUrl(), gated: !!res.locals.waitlistGated })
+      : (html) => html;
+    const transform = (html) => appUrls.withSectionsMeta(
+      monitoring.withMonitoringMeta(homeMeta(html), browserMonitoring), res.locals.appSections);
+    return require('./lib/security-headers').sendShell(res, reactBuild, transform);
   }
-  // Fallback: render EJS landing if no React build
-  res.render('layout', { layout: false, ...buildLandingContext(res.locals.cspNonce) });
+  // No client build on disk (a broken deploy): say so plainly rather than
+  // serving a stale page. Run `cd client && npm run build`.
+  console.error('[spa] public/app/index.html is missing');
+  res.status(503).render('error', { layout: false, code: 503, message: 'HelloMaal is updating. Please try again in a minute.' });
 });
 
 // ─── Start ─────────────────────────────────────────────────────────────────
@@ -437,14 +466,46 @@ app.use('*', (req, res, next) => {
 // or thrown in a synchronous route handler.
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
+  monitoring.captureRequestError(err, req); // skips 4xx errors such as bad JSON
   if (res.headersSent) return next(err);
-  res.status(500).render('error', { layout: false, message: 'Something went wrong. Please try again.' });
+  // A body or address that can't be read, or is too large, is the caller's mistake.
+  if (err.status >= 400 && err.status < 500 && req.path.startsWith('/api/')) {
+    return res.status(err.status).json({ error: err.status === 413 ? 'That is too much to send at once.' : 'That request could not be read.' });
+  }
+  res.status(500).render('error', { layout: false });
 });
 
 const server = app.listen(port, () => {
   console.log(`Server running on port ${port}`);
-  require('./services/agnost').preload();
+  monitoring.markReady();
+  require('./services/advisor-analytics').preload();
   memoryWatchdog.start();
+  // Zakat date reminders: an in-process sweep every 6 hours (production only).
+  require('./services/zakat-reminder-scheduler').start();
+  // Yearly will reviews: the same kind of sweep (production only).
+  require('./services/estate-reminders').start();
+  // Daily net-worth snapshots: an in-process sweep every 3 hours (production
+  // only), so balance history does not depend on an external cron.
+  require('./services/snapshot-scheduler').start();
+  // Bank feeds: a daily refresh and import for each connected member. Does
+  // nothing while the feed's flag is off.
+  require('./services/bankfeed-refresh-scheduler').start();
+  // Daily summary emails: finish a run that a deploy or crash cut short.
+  require('./services/daily-sweep').dailySweep.start();
+  // Bank feeds: run the queued imports here (production has no separate worker).
+  // Does nothing while every feed's flag is off.
+  require('./services/import-runner').start();
+  // AU library: weekly refresh of the official pages the advisor searches, plus
+  // 1 July / 20 March / 20 September (production with embeddings only).
+  require('./services/au-library-scheduler').start();
+  // HEL-283: say so in the log when the app is connected with a database role
+  // that can change the schema. Never blocks start-up; no role name is logged.
+  if (process.env.NODE_ENV === 'production') {
+    if (!(process.env.ORIGIN_SECRET || '').trim()) console.warn('[origin-lock] ORIGIN_SECRET is not set: requests that skip Cloudflare are accepted, and rate limits may count the proxy\'s address instead of the visitor\'s. See DEPLOY.md.');
+    require('./lib/db-role').inspectRole(require('./db/pool'))
+      .then((role) => { if (!role.leastPrivilege) console.warn(`[db-role] the app database role is not least-privilege: it ${role.reasons.join('; ')}. See DEPLOY.md, "Database roles".`); })
+      .catch((e) => console.error('[db-role] could not inspect the database role:', safeError(e)));
+  }
   // Deep-research jobs run in-process (PR 8). A job left 'running' after a
   // restart is an orphan from a killed process — reap them so the client can
   // offer a retry instead of polling forever. Best-effort (pre-migration safe).
@@ -457,8 +518,13 @@ const server = app.listen(port, () => {
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
   const pool = require('./db/pool');
+  // Starts now, not once connections close: it needs the database to hand back
+  // a half-done daily sweep for the next server.
+  const swept = require('./services/daily-sweep').dailySweep.stop();
+  require('./services/import-runner').stop();
   server.close(() => {
-    require('./services/agnost').shutdown().finally(() => pool.end(() => process.exit(0)));
+    Promise.allSettled([require('./services/advisor-analytics').shutdown(), swept])
+      .then(() => pool.end(() => process.exit(0)));
   });
   setTimeout(() => process.exit(1), 10000);
 });

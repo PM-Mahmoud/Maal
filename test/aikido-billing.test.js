@@ -22,7 +22,7 @@ const origErr = console.error; const origLog = console.log;
 
 // ─── In-memory pool with advisory locks, for db/referrals.js ────────────────
 function makeReferralPool() {
-  const state = { referrals: [], rewards: [], nextId: 1 };
+  const state = { referrals: [], rewards: [], users: [], nextId: 1 };
   const locks = new Map(); // key -> promise chain tail
   const pool = {
     state,
@@ -32,7 +32,7 @@ function makeReferralPool() {
       const client = {
         async query(sql, params = []) {
           sql = sql.replace(/\s+/g, ' ').trim();
-          if (sql === 'BEGIN') return {};
+          if (sql === 'BEGIN ISOLATION LEVEL READ COMMITTED') return {};
           if (sql === 'COMMIT' || sql === 'ROLLBACK') { held.splice(0).forEach((r) => r()); return {}; }
           if (/pg_advisory_xact_lock/.test(sql)) {
             const key = params.join(':');
@@ -47,6 +47,15 @@ function makeReferralPool() {
           await new Promise((r) => setImmediate(r));
           if (/SELECT COUNT\(\*\)::int AS n FROM referrals WHERE code/.test(sql)) {
             return { rows: [{ n: state.referrals.filter((r) => r.code === params[0]).length }] };
+          }
+          if (/FROM referral_codes c JOIN users u/.test(sql)) {
+            return { rows: [{ user_id: 5, code: params[0], referrer_email: 'referrer@example.invalid',
+              signups: state.referrals.filter((r) => r.code === params[0]).length }] };
+          }
+          if (/^INSERT INTO users/.test(sql)) {
+            const row = { id: 5000 + state.users.length, email: params[0], name: params[1], provider: params[3] };
+            state.users.push(row);
+            return { rows: [row] };
           }
           if (/^INSERT INTO referrals/.test(sql)) {
             if (state.referrals.some((r) => r.referred === params[1])) return { rowCount: 0 };
@@ -143,6 +152,28 @@ function stubModule(rel, exports) {
     assert.strictEqual(out.filter(Boolean).length, rules.MAX_INVITE_SIGNUPS);
     assert.strictEqual(refPool.state.referrals.length, rules.MAX_INVITE_SIGNUPS);
   });
+  await test('referral-gated signups cannot create more accounts than the cap, even when every one passed the pre-check', async () => {
+    const waitlist = require('../services/waitlist-access');
+    refPool.state.users = [];
+    refPool.state.referrals = Array.from({ length: rules.MAX_INVITE_SIGNUPS - 2 }, (_, i) => ({
+      referrer: 5, referred: 100 + i, code: 'CCCCCCCC', status: 'signed_up',
+    }));
+    // Every request validated the invite while two places were free (the gate check
+    // happens before the account exists), then all create their account at once.
+    const access = { referral: { user_id: 5, code: 'CCCCCCCC' } };
+    const out = await Promise.all(Array.from({ length: 8 }, (_, i) => waitlist.createSignupUser(
+      { session: { referralCode: 'CCCCCCCC' } },
+      { email: `new${i}@example.invalid`, name: 'Fixture', provider: 'credentials' },
+      access,
+    )));
+    assert.strictEqual(out.filter(Boolean).length, 2);
+    assert.strictEqual(refPool.state.users.length, 2, 'no account may exist without a recorded referral');
+    assert.strictEqual(refPool.state.referrals.filter((r) => r.code === 'CCCCCCCC').length, rules.MAX_INVITE_SIGNUPS);
+    // Each created account is the one credited to the code.
+    for (const u of refPool.state.users) {
+      assert.ok(refPool.state.referrals.some((r) => r.referred === u.id));
+    }
+  });
   await test('the same account is not linked twice', async () => {
     refPool.state.referrals = [];
     assert.strictEqual(await db.recordSignup(5, 1, 'BBBBBBBB'), true);
@@ -173,13 +204,39 @@ function stubModule(rel, exports) {
     refPool.state.rewards = [{ id: 1, referrer: 7, status: 'applied', sub: 'sub_1' }];
     refPool.state.referrals = [1, 2, 3].map((n) => ({ referrer: 7, referred: n, code: 'CCCCCCCC', status: 'paid' }));
     const stripe = stripeWithDiscounts([
-      { id: 'di_ours', coupon: { id: svc.RENEWAL_COUPON_ID } },
-      { id: 'di_other', coupon: { id: 'something-else' } },
+      { id: 'di_ours', source: { type: 'coupon', coupon: svc.RENEWAL_COUPON_ID } },
+      { id: 'di_other', source: { type: 'coupon', coupon: 'something-else' } },
     ]);
     console.log = () => {};
     await svc.onRefund(3, stripe);
     console.log = origLog;
     assert.strictEqual(refPool.state.rewards.length, 0);
+    assert.deepStrictEqual(stripe.calls[0], ['retrieve', 'sub_1', { expand: ['discounts'] }]);
+    assert.deepStrictEqual(stripe.calls[1], ['update', 'sub_1', { discounts: [{ discount: 'di_other' }] }]);
+  });
+  await test('applied reward: clears discounts when the only coupon is the expanded referral coupon', async () => {
+    refPool.state.rewards = [{ id: 1, referrer: 7, status: 'applied', sub: 'sub_1' }];
+    refPool.state.referrals = [1, 2, 3].map((n) => ({ referrer: 7, referred: n, code: 'CCCCCCCC', status: 'paid' }));
+    const stripe = stripeWithDiscounts([
+      { id: 'di_ours', source: { type: 'coupon', coupon: { id: svc.RENEWAL_COUPON_ID } } },
+    ]);
+    console.log = () => {};
+    await svc.onRefund(3, stripe);
+    console.log = origLog;
+    assert.strictEqual(refPool.state.rewards.length, 0);
+    assert.deepStrictEqual(stripe.calls[1], ['update', 'sub_1', { discounts: '' }]);
+  });
+  await test('applied reward: the legacy $45 coupon (new discount shape) and the older discount shape are both removed', async () => {
+    refPool.state.rewards = [{ id: 1, referrer: 7, status: 'applied', sub: 'sub_1' }];
+    refPool.state.referrals = [1, 2, 3].map((n) => ({ referrer: 7, referred: n, code: 'CCCCCCCC', status: 'paid' }));
+    const stripe = stripeWithDiscounts([
+      { id: 'di_legacy', source: { type: 'coupon', coupon: 'maal-referral-renewal-4500' } },
+      { id: 'di_old_shape', coupon: { id: svc.RENEWAL_COUPON_ID } },
+      { id: 'di_other', source: { type: 'coupon', coupon: 'something-else' } },
+    ]);
+    console.log = () => {};
+    await svc.onRefund(3, stripe);
+    console.log = origLog;
     assert.deepStrictEqual(stripe.calls[1], ['update', 'sub_1', { discounts: [{ discount: 'di_other' }] }]);
   });
   await test('Stripe failure keeps the reward (nothing half-revoked)', async () => {
@@ -238,7 +295,7 @@ function stubModule(rel, exports) {
       undefined: { data: [{ id: 's1', status: 'active' }, { id: 's2', status: 'canceled' }], has_more: true },
       s2: { data: [{ id: 's3', status: 'trialing' }, { id: 's4', status: 'past_due' }], has_more: false },
     };
-    const stripe = { subscriptions: {
+    const stripe = { checkout: { sessions: { list: async () => ({ data: [] }) } }, subscriptions: {
       list: async (a) => pages[a.starting_after],
       cancel: async (id) => { cancelled.push(id); },
     } };
@@ -352,7 +409,7 @@ function stubModule(rel, exports) {
     subs.push({ id: 'a', status: 'active' }, { id: 'b', status: 'trialing' }, { id: 'c', status: 'past_due' },
       { id: 'd', status: 'canceled' }, { id: 'e', status: 'active', cancel_at_period_end: true });
     const loc = await downgrade();
-    assert.strictEqual(loc, '/app/billing?billing=cancel_scheduled');
+    assert.strictEqual(loc, '/app/settings/membership?billing=cancel_scheduled');
     assert.deepStrictEqual(updates.map((u) => u[0]).sort(), ['a', 'b', 'c']);
     assert.ok(updates.every((u) => u[1].cancel_at_period_end === true));
     assert.deepStrictEqual(planCalls, [], 'plan stays until the period ends');
@@ -360,13 +417,13 @@ function stubModule(rel, exports) {
   await test('a trialing-only customer is not flipped to free while still subscribed', async () => {
     reset();
     subs.push({ id: 't', status: 'trialing' });
-    assert.strictEqual(await downgrade(), '/app/billing?billing=cancel_scheduled');
+    assert.strictEqual(await downgrade(), '/app/settings/membership?billing=cancel_scheduled');
     assert.deepStrictEqual(planCalls, []);
   });
   await test('no live subscription: set to free', async () => {
     reset();
     subs.push({ id: 'x', status: 'canceled' });
-    assert.strictEqual(await downgrade(), '/app/billing?billing=downgraded');
+    assert.strictEqual(await downgrade(), '/app/settings/membership?billing=downgraded');
     assert.deepStrictEqual(planCalls, [[5, 'free']]);
   });
   await test('a Stripe update failure reports an error, not success', async () => {
@@ -379,8 +436,64 @@ function stubModule(rel, exports) {
     console.error = () => {};
     const loc = await downgrade();
     console.error = origErr;
-    assert.strictEqual(loc, '/app/billing?billing=error');
+    assert.strictEqual(loc, '/app/settings/membership?billing=error');
     require.cache[require.resolve('stripe')].exports = orig;
+  });
+
+  // ─── Settings › Membership JSON endpoints (Figma page 33) ──────────────────
+  const feedbackRows = [];
+  stubModule('../db/feedback.js', { addFeedback: async (id, message, page) => { feedbackRows.push({ id, message, page }); } });
+  async function postJson(url, body, session = { userId: 5 }) {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = session; next(); });
+    app.use('/billing', billing);
+    const server = app.listen(0);
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+      });
+      return { status: res.status, body: await res.json() };
+    } finally { server.close(); }
+  }
+
+  await test('POST /billing/cancel schedules every live subscription and saves the optional reason', async () => {
+    reset(); feedbackRows.length = 0;
+    subs.push({ id: 'a', status: 'active' }, { id: 'b', status: 'canceled' });
+    const r = await postJson('/billing/cancel', { reason: 'too_expensive', details: 'Too pricey for me' });
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(r.body, { ok: true, outcome: 'cancel_scheduled' });
+    assert.deepStrictEqual(updates, [['a', { cancel_at_period_end: true }]]);
+    await new Promise((res) => setImmediate(res));
+    assert.strictEqual(feedbackRows.length, 1);
+    assert.match(feedbackRows[0].message, /Reason: Too expensive/);
+    assert.strictEqual(feedbackRows[0].page, 'membership:cancel');
+  });
+  await test('POST /billing/cancel ignores an unknown reason and saves nothing when no reason is given', async () => {
+    reset(); feedbackRows.length = 0;
+    subs.push({ id: 'a', status: 'active' });
+    const r = await postJson('/billing/cancel', { reason: 'DROP TABLE' });
+    assert.strictEqual(r.body.outcome, 'cancel_scheduled');
+    await new Promise((res) => setImmediate(res));
+    assert.strictEqual(feedbackRows.length, 0);
+  });
+  await test('POST /billing/cancel without a session is 401 JSON', async () => {
+    const r = await postJson('/billing/cancel', {}, {});
+    assert.strictEqual(r.status, 401);
+  });
+  await test('POST /billing/reactivate clears only the subscriptions set to end', async () => {
+    reset();
+    subs.push({ id: 'a', status: 'active', cancel_at_period_end: true }, { id: 'b', status: 'active' });
+    const r = await postJson('/billing/reactivate');
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(updates, [['a', { cancel_at_period_end: false }]]);
+  });
+  await test('POST /billing/reactivate with nothing ending is a 409, not a fake success', async () => {
+    reset();
+    subs.push({ id: 'b', status: 'active' });
+    const r = await postJson('/billing/reactivate');
+    assert.strictEqual(r.status, 409);
+    assert.deepStrictEqual(updates, []);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

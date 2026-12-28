@@ -4,6 +4,10 @@
  * with calls to our Express/Neon backend.
  */
 
+import { advisorDraftKey, clearStoredKeys as clearKeys, AUTOSEND_PREFIX, DRAFT_PREFIX, LEGACY_DRAFT_PREFIX, ZAKAT_DRAFT_PREFIX } from "@/lib/advisor-drafts.mjs";
+import { currentAppPath } from "@/lib/app-url";
+import { accountGuard } from "@/lib/account";
+
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface ApiUser {
@@ -32,38 +36,43 @@ function notifyListeners(event: string) {
 // _session goes stale: pages half-render and every API call surfaces a raw
 // "Not authenticated" error. Centralise 401 handling — drop the cache and send
 // the user to /login for a clean re-login instead.
+/** The log-in page, returning to `path` afterwards (checked by the server). */
+export const loginHref = (path: string) => (path === "/app" || path === "/app/" ? "/login" : `/login?next=${encodeURIComponent(path)}`);
+
 let _redirecting = false;
 export function handleUnauthenticated() {
-  _session = null;
-  notifyListeners("SIGNED_OUT");
-  if (!_redirecting && window.location.pathname.startsWith("/app")) {
+  clearLocalSession();
+  if (!_redirecting && currentAppPath().startsWith("/app")) {
     _redirecting = true;
-    window.location.assign("/login");
+    window.location.assign(loginHref(currentAppPath() + window.location.search));
   }
 }
 
 // ── Auth ───────────────────────────────────────────────────────────────────
 
-// Advisor composer drafts (maal_draft_<thread>) and queued first messages
-// (maal_autosend_<thread>) live in localStorage; on a shared browser the next
-// person could read them, so sign-out wipes them. Every sign-out button goes
-// through supabase.auth.signOut(), so this is the one place that needs it.
-export function clearAdvisorLocalState() {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith("maal_draft_") || key.startsWith("maal_autosend_")) localStorage.removeItem(key);
-    }
-  } catch { /* storage unavailable */ }
+// Old drafts have no account identity: they are discarded, never restored or migrated.
+export { advisorDraftKey };
+const clearStoredKeys = (...prefixes: string[]) => clearKeys(localStorage, ...prefixes);
+
+export function clearLocalSession() {
+  clearStoredKeys(LEGACY_DRAFT_PREFIX, DRAFT_PREFIX, AUTOSEND_PREFIX);
+  try { clearKeys(sessionStorage, ZAKAT_DRAFT_PREFIX); } catch { /* storage off */ }
+  _session = null;
+  accountGuard.signedOut();
+  notifyListeners("SIGNED_OUT");
 }
 
 export const supabaseAuth = {
   async getSession(): Promise<{ data: { session: Session | null } }> {
     if (_session) return { data: { session: _session } };
+    clearStoredKeys(LEGACY_DRAFT_PREFIX);
     try {
       const r = await fetch("/api/me", { credentials: "include" });
+      if (r.status === 401) clearLocalSession();
       if (!r.ok) { _session = null; return { data: { session: null } }; }
       const u: ApiUser = await r.json();
       _session = { user: u };
+      accountGuard.signedInAs(u.id);
       return { data: { session: _session } };
     } catch {
       return { data: { session: null } };
@@ -85,10 +94,13 @@ export const supabaseAuth = {
     const json = await r.json();
     if (!r.ok) return { data: { user: null, session: null }, error: { message: json.error || "Sign in failed" } };
     _session = { user: json.user };
+    accountGuard.signedInAs(json.user.id);
     notifyListeners("SIGNED_IN");
     return { data: { user: json.user, session: _session }, error: null };
   },
 
+  // Not used by any screen: sign-up runs on the server-rendered /signup page,
+  // which carries the Turnstile token. With Turnstile on, this call is refused.
   async signUp(params: { email: string; password: string; options?: unknown }) {
     const r = await fetch("/api/auth/signup", {
       method: "POST",
@@ -119,9 +131,7 @@ export const supabaseAuth = {
     } catch (e) {
       return { error: { message: e instanceof Error ? e.message : "Network error" } };
     }
-    clearAdvisorLocalState();
-    _session = null;
-    notifyListeners("SIGNED_OUT");
+    clearLocalSession();
     return { error: null };
   },
 
@@ -230,7 +240,7 @@ class QueryBuilder<T = Record<string, unknown>> {
 // ── Supabase-compatible client export ─────────────────────────────────────
 
 // Realtime is not supported by this Express/Neon adapter. Provide graceful no-op
-// stubs so components written against Supabase realtime (e.g. NotificationBell's
+// stubs so components written against Supabase realtime (e.g. a live
 // supabase.channel(...).on(...).subscribe()) don't throw "channel is not a
 // function" on every app page — they simply get no live updates.
 function channelStub() {

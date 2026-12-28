@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { usePrivacy } from "@/components/maal/home/prefs";
 
 type Point = { x: number; y: number; v: number; label: string };
 
@@ -10,7 +11,8 @@ export function AreaChart({
   formatY,
   formatX,
   ariaLabel,
-  interactive = true,
+  interactive: interactiveProp = true,
+  sensitive = true,
 }: {
   data: number[];
   /** Per-point labels (e.g. "Mar 2024"). Falls back to formatX or index. */
@@ -21,11 +23,17 @@ export function AreaChart({
   formatX?: (i: number, total: number) => string;
   ariaLabel?: string;
   interactive?: boolean;
+  /** The user's own money. Privacy mode then draws a flat line with no
+   *  read-out (HEL-237). Pass false for public data such as share prices. */
+  sensitive?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(560);
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoverRaw, setHoverIdx] = useState<number | null>(null);
+  const flat = usePrivacy() && sensitive;
+  const interactive = interactiveProp && !flat;
+  const hoverIdx = flat ? null : hoverRaw;
   const gradId = useId();
 
   useLayoutEffect(() => {
@@ -39,9 +47,13 @@ export function AreaChart({
   }, []);
 
   const padX = 44;
+  // Long prices such as "US$1,299.83" need more room than the usual margin (10px digits are about 6px wide).
+  const longest = Math.max(0, ...[...data].sort((a, b) => a - b).filter((_, i, s) => i === 0 || i === s.length - 1)
+    .map((v) => (formatY ? formatY(v) : String(Math.round(v))).length));
+  const padLeft = Math.max(padX, longest * 6 + 10);
   const padY = 20;
   const padBottom = 28;
-  const innerW = Math.max(10, width - padX * 2);
+  const innerW = Math.max(10, width - padLeft - padX);
   const innerH = Math.max(40, height - padY - padBottom);
 
   const { pts, min, max, span, line, area, stroke } = useMemo(() => {
@@ -51,7 +63,7 @@ export function AreaChart({
     const span = max - min || Math.max(Math.abs(max), 1);
     const step = safe.length > 1 ? innerW / (safe.length - 1) : 0;
     const pts: Point[] = safe.map((v, i) => ({
-      x: padX + i * step,
+      x: padLeft + i * step,
       y: padY + innerH - ((v - min) / span) * innerH,
       v,
       label: labels?.[i] ?? (formatX ? formatX(i, safe.length) : `Point ${i + 1}`),
@@ -64,7 +76,7 @@ export function AreaChart({
       : "";
     const stroke = positive ? "var(--mint)" : "var(--foreground)";
     return { pts, min, max, span, line, area, stroke };
-  }, [data, labels, formatX, innerW, innerH, padX, padY, positive]);
+  }, [data, labels, formatX, innerW, innerH, padLeft, padY, positive]);
 
   if (pts.length < 2) {
     return (
@@ -89,7 +101,7 @@ export function AreaChart({
     const ratio = width / rect.width;
     const xInSvg = (clientX - rect.left) * ratio;
     const step = pts.length > 1 ? innerW / (pts.length - 1) : 0;
-    const idx = Math.round((xInSvg - padX) / step);
+    const idx = Math.round((xInSvg - padLeft) / step);
     return Math.max(0, Math.min(pts.length - 1, idx));
   }
 
@@ -173,7 +185,7 @@ export function AreaChart({
         {ticks.map((t, i) => (
           <g key={i}>
             <line
-              x1={padX}
+              x1={padLeft}
               x2={width - padX}
               y1={t.y}
               y2={t.y}
@@ -182,7 +194,7 @@ export function AreaChart({
               strokeWidth={1}
             />
             <text
-              x={padX - 8}
+              x={padLeft - 8}
               y={t.y + 3}
               textAnchor="end"
               fontSize="10"
@@ -194,9 +206,9 @@ export function AreaChart({
           </g>
         ))}
 
-        <path d={area} fill={`url(#${gradId})`} />
+        {!flat && <path d={area} fill={`url(#${gradId})`} />}
         <path
-          d={line}
+          d={flat ? `M ${padLeft},${padY + innerH / 2} L ${width - padX},${padY + innerH / 2}` : line}
           fill="none"
           stroke={stroke}
           strokeWidth={1.75}
@@ -211,7 +223,7 @@ export function AreaChart({
         />
 
         {/* axis labels */}
-        <text x={padX} y={height - 8} fontSize="10" fill="var(--muted-foreground)">
+        <text x={padLeft} y={height - 8} fontSize="10" fill="var(--muted-foreground)">
           {first.label}
         </text>
         <text
@@ -225,7 +237,7 @@ export function AreaChart({
         </text>
 
         {/* end point dot */}
-        <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={3.5} fill={stroke} />
+        <circle cx={pts[pts.length - 1].x} cy={flat ? padY + innerH / 2 : pts[pts.length - 1].y} r={3.5} fill={stroke} />
 
         {/* crosshair */}
         {hoverIdx != null && (

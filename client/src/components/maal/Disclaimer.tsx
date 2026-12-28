@@ -1,12 +1,14 @@
-// The exact mandatory disclaimer required on every page (see CLAUDE.md).
-const MANDATORY_DISCLAIMER =
-  "Maal does not provide financial advice. Any information provided by Maal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";
+import type { ReactNode } from "react";
 
-export function Disclaimer({ variant = "footer" }: { variant?: "footer" | "inline" }) {
+// The exact mandatory disclaimer required on every page (see CLAUDE.md).
+export const MANDATORY_DISCLAIMER =
+  "HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";
+
+export function Disclaimer({ variant = "footer", children }: { variant?: "footer" | "inline"; children?: ReactNode }) {
   if (variant === "inline") {
     return (
       <p className="text-[11px] leading-relaxed text-muted-foreground tracking-wide">
-        {MANDATORY_DISCLAIMER}
+        {MANDATORY_DISCLAIMER}{children}
       </p>
     );
   }

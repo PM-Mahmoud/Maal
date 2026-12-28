@@ -38,26 +38,43 @@ router.post('/v1/notifications/read', async (req, res) => {
   } catch { res.status(500).json({ error: 'Could not update notifications' }); }
 });
 
-const NOTIFICATION_PREF_KEYS = new Set(['daily_digest', 'radar_email', 'portfolio_summary', 'market_alerts', 'research_reports', 'spending_alerts', 'score_changes', 'product_updates']);
+// Settings › Notifications (Figma page 33). Keys, defaults and validation in
+// lib/notification-prefs.js; stored in users.notification_prefs JSONB.
+const notificationPrefs = require('../lib/notification-prefs');
 router.get('/v1/notification-prefs', async (req, res) => {
   const user = await principal(req, res, 'read');
   if (!user) return;
   try {
     const { findUserById } = require('../db/users');
     const row = await findUserById(user.userId);
-    res.json({ daily_digest: row?.notification_prefs?.daily_digest === true, ...(row?.notification_prefs || {}) });
+    res.json(notificationPrefs.readPrefs(row?.notification_prefs));
   } catch { res.status(500).json({ error: 'Could not load notification preferences' }); }
 });
+// Single key (older clients).
 router.post('/v1/notification-prefs', async (req, res) => {
   const user = await principal(req, res, 'write');
   if (!user) return;
   try {
     const d = bodyData(req); const key = String(d.key || '');
-    if (!NOTIFICATION_PREF_KEYS.has(key)) return res.status(400).json({ error: 'Unknown preference.' });
+    if (!notificationPrefs.isPrefKey(key)) return res.status(400).json({ error: 'Unknown preference.' });
     await require('../db/users').setNotificationPref(user.userId, key, !!d.value);
     await db.recordActivity({ actorUserId: user.userId, subjectUserId: user.userId, action: 'notification.preference_changed', resourceType: 'notification_preference', resourceId: key, metadata: { value: !!d.value }, ip: req.ip });
     res.json({ ok: true, key, value: !!d.value });
   } catch { res.status(500).json({ error: 'Could not update preference.' }); }
+});
+// Several keys at once: the drawer's Save button. Body { prefs: { key: bool } }.
+router.put('/v1/notification-prefs', async (req, res) => {
+  const user = await principal(req, res, 'write');
+  if (!user) return;
+  const check = notificationPrefs.validatePatch(req.body && req.body.prefs);
+  if (!check.ok) return res.status(400).json({ error: check.error });
+  try {
+    const users = require('../db/users');
+    await users.setNotificationPrefs(user.userId, check.prefs);
+    await db.recordActivity({ actorUserId: user.userId, subjectUserId: user.userId, action: 'notification.preference_changed', resourceType: 'notification_preference', resourceId: Object.keys(check.prefs).join(','), metadata: check.prefs, ip: req.ip });
+    const row = await users.findUserById(user.userId);
+    res.json(notificationPrefs.readPrefs(row?.notification_prefs));
+  } catch { res.status(500).json({ error: 'Could not save your notification settings.' }); }
 });
 
 router.get('/v1/activity', async (req, res) => {

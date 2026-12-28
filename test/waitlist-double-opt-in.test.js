@@ -19,10 +19,10 @@ let queries = [];
 pool.query = async (sql, params = []) => {
   queries.push({ sql, params });
   if (/INSERT INTO waitlist_emails/.test(sql)) {
-    const [email, name, consent, source, score, hash, expires] = params;
+    const [email, name, source, score, hash, expires] = params;
     let row = rows.find((r) => r.email.toLowerCase() === email.toLowerCase());
     if (!row) {
-      row = { email, name, consent_contact: consent, source, score, confirmed_at: null, confirm_token_hash: hash, confirm_expires_at: expires };
+      row = { email, name, consent_contact: false, consent_at: null, source, score, confirmed_at: null, confirm_token_hash: hash, confirm_expires_at: expires };
       rows.push(row);
       return { rows: [{ inserted: true, confirmed: false }] };
     }
@@ -37,9 +37,10 @@ pool.query = async (sql, params = []) => {
       && !r.confirmed_at && r.confirm_expires_at > new Date());
     if (!row) return { rows: [] };
     row.confirmed_at = new Date();
+    if (/consent_contact = TRUE/.test(sql)) { row.consent_contact = true; row.consent_at = row.consent_at || new Date(); }
     row.confirm_token_hash = null;
     row.confirm_expires_at = null;
-    return { rows: [{ id: 1 }] };
+    return { rows: [{ id: 1, status: row.status || 'pending' }] };
   }
   return { rows: [] };
 };
@@ -158,6 +159,25 @@ test('the per-recipient throttle still caps confirm emails, without rotating the
   assert.equal(rows[0].confirm_token_hash, hashToken(lastSent));
 });
 
+test('both public email flows count Gmail aliases together and send to the submitted addresses', async () => {
+  const join = handler(waitlistRouter, 'post', '/');
+  const save = handler(scoreRouter, 'post', '/save');
+  const addresses = ['alias.check+first@gmail.com', 'aliascheck+second@googlemail.com', 'aliascheck@gmail.com'];
+
+  for (const email of addresses) {
+    assert.equal((await call(join, { body: { email, consent: true } })).json.ok, true);
+  }
+  await flush();
+  assert.deepEqual(sent.confirm.map(({ to }) => to), addresses.slice(0, 2));
+  assert.equal(rows.find((row) => row.email === addresses[2]).confirm_token_hash, null);
+
+  for (const [i, email] of addresses.entries()) {
+    const result = await call(save, { body: scoreBody({ email }) });
+    assert.equal(result.json.emailed, i < 2);
+  }
+  assert.deepEqual(sent.score.map(({ to }) => to), addresses.slice(0, 2));
+});
+
 test('an already confirmed address gets the identical response and no email', async () => {
   const post = handler(waitlistRouter, 'post', '/');
   const first = await call(post, { body: { email: 'new7@example.com', consent: true } });
@@ -244,4 +264,58 @@ test('opening the link (GET) only shows the confirm button and never confirms', 
   const bad = await call(handler(confirmRouter, 'get', '/'), { query: { token: 'nope' } });
   assert.equal(bad.status, 400);
   assert.equal(bad.locals.success, false);
+});
+
+// Aikido "Insufficient Verification of Data Authenticity" (db/waitlist.js):
+// a public request can name any address, so it must not set or overwrite the
+// score of someone else's entry.
+test('the waitlist form ignores a client-supplied score', async () => {
+  await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'score1@example.com', consent: true, score: 3 } });
+  await flush();
+  const insert = queries.find((q) => /INSERT INTO waitlist_emails/.test(q.sql));
+  assert.ok(insert);
+  assert.equal(insert.params[3], null);
+  assert.equal(rows[0].score, null);
+});
+
+test('a confirmed entry keeps its score when the address is submitted again', async () => {
+  await call(handler(waitlistRouter, 'post', '/'), { body: { email: 'score2@example.com', consent: true } });
+  const insert = queries.find((q) => /INSERT INTO waitlist_emails/.test(q.sql));
+  const scoreSet = insert.sql.match(/score\s*=\s*([\s\S]*?),\s*\n\s*confirm_token_hash/);
+  assert.ok(scoreSet, 'score is set in the ON CONFLICT clause');
+  assert.match(scoreSet[1], /CASE WHEN waitlist_emails\.confirmed_at IS NULL/);
+  assert.match(scoreSet[1], /ELSE waitlist_emails\.score END/);
+});
+
+// Same finding, consent half: a public request can name any address, so ticking
+// the box must not record consent until the mailbox owner confirms.
+test('a public signup never records consent; confirming the emailed link does', async () => {
+  for (const [router, path, body] of [
+    [waitlistRouter, '/', { email: 'consent1@example.com', consent: true }],
+    [scoreRouter, '/save', scoreBody({ email: 'consent2@example.com', consent: true })],
+  ]) {
+    await call(handler(router, 'post', path), { body });
+    await flush();
+    const row = rows.find((r) => r.email === body.email);
+    assert.equal(row.consent_contact, false, path);
+    const { sql } = queries.findLast((q) => /INSERT INTO waitlist_emails/.test(q.sql));
+    assert.doesNotMatch(sql, /consent_/, 'neither the insert nor the conflict update touches consent');
+
+    const { confirmUrl } = path === '/' ? sent.confirm.at(-1) : sent.score.at(-1);
+    const confirmed = await call(handler(confirmRouter, 'post', '/'), { body: { token: tokenFromUrl(confirmUrl) } });
+    assert.equal(confirmed.locals.success, true);
+    assert.equal(row.consent_contact, true, path);
+    assert.ok(row.consent_at instanceof Date);
+  }
+});
+
+test('confirming again after an earlier invite sends the person to sign up, not to wait', async () => {
+  for (const [status, invited] of [['pending', false], ['invited', true]]) {
+    await call(handler(waitlistRouter, 'post', '/'), { body: { email: `again-${status}@example.com`, consent: true } });
+    await flush();
+    rows.at(-1).status = status;
+    const r = await call(handler(confirmRouter, 'post', '/'), { body: { token: tokenFromUrl(sent.confirm.at(-1).confirmUrl) } });
+    assert.equal(r.locals.success, true);
+    assert.equal(r.locals.invited, invited, status);
+  }
 });

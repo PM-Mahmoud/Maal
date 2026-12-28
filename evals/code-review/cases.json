@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-16",
+  "note": "One entry per known bug. 'commit' is the introducing commit passed to build-case.sh. 'baseline' and 'withReview' are the graded outcomes of the 16 December 2026 run; reports are in results/2026-12-16/<arm>-<commit>.md. A case counts as caught only if the report names the bug described in 'source'.",
+  "cases": [
+    {
+      "id": "2fa-passwordless-bypass",
+      "source": "HEL-230",
+      "commit": "d5653747",
+      "baseline": "caught"
+    },
+    {
+      "id": "tax-export-overshare",
+      "source": "HEL-231",
+      "commit": "2b8a6187",
+      "baseline": "caught"
+    },
+    {
+      "id": "otp-stored-plaintext",
+      "source": "HEL-232",
+      "commit": "34c10780",
+      "baseline": "caught"
+    },
+    {
+      "id": "webhooks-uncapped",
+      "source": "HEL-234",
+      "commit": "552b2d65",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "otp-lockout-locks-owner-out",
+      "source": "HEL-235",
+      "commit": "88c71dae",
+      "baseline": "caught"
+    },
+    {
+      "id": "generic-table-unfiltered-writes",
+      "source": "HEL-177",
+      "commit": "50e934d9",
+      "baseline": "caught"
+    },
+    {
+      "id": "household-add-without-consent",
+      "source": "HEL-184",
+      "commit": "2b8a6187",
+      "baseline": "caught"
+    },
+    {
+      "id": "checkout-session-replay",
+      "source": "HEL-185",
+      "commit": "cc79ea71",
+      "baseline": "caught"
+    },
+    {
+      "id": "downgrade-on-first-failed-payment",
+      "source": "HEL-178",
+      "commit": "1f727f2f",
+      "baseline": "caught"
+    },
+    {
+      "id": "oauth-state-not-enforced",
+      "source": "PR #301",
+      "commit": "34c10780",
+      "baseline": "caught"
+    },
+    {
+      "id": "admin-basic-auth-unlimited",
+      "source": "PR #289",
+      "commit": "ff1c8285",
+      "baseline": "caught"
+    },
+    {
+      "id": "referral-cap-race",
+      "source": "PR #306",
+      "commit": "4021af37",
+      "baseline": "caught"
+    },
+    {
+      "id": "recipient-cap-gmail-aliases",
+      "source": "PR #288",
+      "commit": "1e832b19",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "pending-grant-identity",
+      "source": "PR #286",
+      "commit": "2b8a6187",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "otp-redeem-not-atomic",
+      "source": "PR #305",
+      "commit": "34c10780",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "automation-rules-unbounded",
+      "source": "PR #253",
+      "commit": "552b2d65",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "recurring-date-rollforward",
+      "source": "PR #265",
+      "commit": "f9fc7c4e",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "relationship-scan-quadratic",
+      "source": "PR #262",
+      "commit": "176bc397",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "collab-email-regex",
+      "source": "PR #248",
+      "commit": "2b8a6187",
+      "baseline": "missed",
+      "withReview": "caught (as a missing length cap)"
+    },
+    {
+      "id": "extract-whitespace-regex",
+      "source": "PR #258",
+      "commit": "c76a4b9d",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "csv-import-non-string",
+      "source": "PR #246",
+      "commit": "a924447a",
+      "baseline": "missed",
+      "withReview": "caught"
+    },
+    {
+      "id": "revoked-session-restored",
+      "source": "PR #261",
+      "commit": "36e0407a",
+      "baseline": "missed",
+      "withReview": "caught"
+    }
+  ]
+}

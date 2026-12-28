@@ -7,10 +7,16 @@ const { TRIAL_DAYS } = require('../lib/membership');
 
 /**
  * The user's trial row, starting it now if they don't have one yet.
- * One round trip: insert-or-touch returns the existing row unchanged when the
- * trial already started (the conflict update is a no-op on started_at/ends_at).
+ * Access is checked on almost every page, so an existing trial is only read.
+ * Two first requests at once both reach the insert: the conflict update is a
+ * no-op on started_at/ends_at, so both get the same trial back.
  */
 async function getOrStartTrial(userId) {
+  const existing = await pool.query(
+    'SELECT user_id, started_at, ends_at FROM user_trials WHERE user_id = $1',
+    [userId]
+  );
+  if (existing.rows[0]) return existing.rows[0];
   const { rows } = await pool.query(
     `INSERT INTO user_trials (user_id, started_at, ends_at)
      VALUES ($1, NOW(), NOW() + ($2 || ' days')::interval)

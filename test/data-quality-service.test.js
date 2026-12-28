@@ -21,7 +21,7 @@ async function main() {
         return [{ id: 1, basiq_id: 'txn-1', amount: null, post_date: '2026-07-01' }];
       },
       listProviderAccountsForQuality: async () => [
-        { id: 2, source: 'basiq', account_reference: 'basiq:2', balance: 100, updated_at: null },
+        { id: 2, source: 'connected', account_reference: 'feed:2', balance: 100, updated_at: null },
       ],
       syncFindings: async (userId, findings, checkCodes, options) => {
         persisted = { userId, findings, checkCodes, options };
@@ -54,7 +54,7 @@ async function main() {
         { id: 1, basiq_id: 'txn-1', amount: -20, post_date: '2026-07-01' },
       ],
       listProviderAccountsForQuality: async () => [
-        { id: 2, source: 'basiq', account_reference: 'basiq:2', balance: 100, updated_at: '2026-07-29T00:00:00Z' },
+        { id: 2, source: 'connected', account_reference: 'feed:2', balance: 100, updated_at: '2026-07-29T00:00:00Z' },
       ],
       syncFindings: async (_userId, findings) => {
         receivedFindings = findings;

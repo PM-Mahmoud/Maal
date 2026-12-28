@@ -66,9 +66,17 @@ jobs:
       deploy_on_push: false
     environment_slug: node-js
     envs:
+      # The app role. Used only as a fallback when MIGRATION_DATABASE_URL is unset.
       - key: DATABASE_URL
         scope: RUN_TIME
         type: SECRET
+      # The owner role, for schema changes. Set on this job only (HEL-283).
+      - key: MIGRATION_DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+      # Name of the app role that migrations grant row access to.
+      - key: DB_APP_ROLE
+        scope: RUN_TIME
     source_dir: /
     build_command: npm ci --ignore-scripts
     run_command: npm run migrate

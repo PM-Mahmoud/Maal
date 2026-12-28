@@ -1,26 +1,25 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Ban, CalendarDays, Check, ChevronLeft, ChevronRight, Filter, Info, List, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, XCircle, CreditCard, Scale } from "lucide-react";
 import {
-  CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Link2, List, MoreVertical, Pencil, Plus, Trash2, X, XCircle,
-} from "lucide-react";
-import {
-  FREQUENCY_LABELS, creditCardPayments, fortnightWindow, isoDay, monthlyEquivalent, monthlyTotals,
-  nextOccurrence, offsetForDay, parseDay, projectItems, rollForward, summarise, type Occurrence, type RecurringKind,
+  FREQUENCY_LABELS, cancelKey, creditCardPayments, incomeToCome, isoDay, monthNet, monthOccurrences, parseDay, rollForward, uncountedScheduled,
+  type Occurrence, type RecurringKind,
 } from "../../../../../../shared/recurring.mjs";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, audCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
-import { SpendingSettingsLink } from "../settings/SpendingSettingsLink";
+import { LockedState, SpendingPage, SummaryTile, useAskHelloMaal } from "../ui";
+import { BankPayments } from "./BankPayments";
 import { AddRecurringDialog, type DialogMode } from "./AddRecurringDialog";
+import { CancelGuideDialog, cancelGuideFor, type CancelGuideEntry } from "./CancelGuideDialog";
 import {
-  createRecurringItem, decideDetected, deleteRecurringItem, manualRowId, undoDecision, type RecurringItem,
+  createRecurringItem, decideDetected, deleteRecurringItem, manualRowId, markCancelled, undoCancelled, undoDecision,
+  type CancelledItem, type RecurringItem, type ScheduledPayment,
 } from "./api";
 import { KindBadge } from "./KindIcon";
 import { useRecurringData, type RecurringTxn } from "./useRecurringData";
-import "@/components/maal/home/home.css";
-import "../overview/overview.css";
+import { Notice } from "@/components/maal/app/Notice";
 import "../settings/spending-settings.css";
 import "./recurring.css";
 
@@ -38,19 +37,29 @@ const cellMoney = (kind: RecurringKind, n: number) => {
   return kind === "income" ? `+${s}` : s;
 };
 
+/** Narrow calendars: "$3.7k" from $1,000 up, whole dollars below. */
+const shortMoney = (kind: RecurringKind, n: number) => {
+  const s = n >= 1000 ? `$${(Math.round(n / 100) / 10).toLocaleString("en-AU")}k` : aud(n);
+  return kind === "income" ? `+${s}` : s;
+};
+
 /**
  * Spending › Recurring (/app/spending/recurring, redesign session 2,
- * HEL-104 + HEL-105). Upcoming bills, subscriptions and income on a
- * fortnight calendar or as a list; add / edit / remove manual items, and
- * confirm or dismiss ones Maal detected. Right: credit card repayments.
+ * HEL-104 + HEL-105; Stage 3 Figma 172:10797 / 172:11539). Bills,
+ * subscriptions and income on a month calendar or as a month table; add /
+ * edit / remove manual items, and confirm or dismiss ones HelloMaal detected.
+ * "Mark as cancelled" (HEL-191) takes an item out of the totals, lists it
+ * under Cancelled, and warns if a charge comes back after the cancel day.
  * Maths: shared/recurring.mjs (tested in test/recurring-items.test.js).
  */
 export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onAddClosed?: () => void }) {
   const data = useRecurringData();
+  const ask = useAskHelloMaal();
   const today = useMemo(() => new Date(), []);
   const [dialog, setDialog] = useState<DialogMode | null>(openAdd ? { mode: "add" } : null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [offset, setOffset] = useState(0);
+  const [guideFor, setGuideFor] = useState<{ item: RecurringItem; entry: CancelGuideEntry } | null>(null);
+  const [month, setMonth] = useState(() => ({ year: today.getFullYear(), month: today.getMonth() }));
 
   useEffect(() => { if (openAdd) setDialog((d) => d ?? { mode: "add" }); }, [openAdd]);
   useEffect(() => {
@@ -82,7 +91,8 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
       void act(() => deleteRecurringItem(rowId), `${item.merchant} removed.`, async () => {
         await createRecurringItem({
           name: item.merchant, amount: item.averageAmount, frequency: item.cadence, kind: item.kind,
-          next_date: item.nextEstimate, category_group: item.category_group ?? null, source_key: item.merchant_key ?? null,
+          next_date: item.savedDate ?? item.nextEstimate, category_group: item.category_group ?? null, source_key: item.merchant_key ?? null,
+          transaction_id: item.transaction_id ?? null,
         });
       });
     },
@@ -96,26 +106,42 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
       const key = item.merchant_key;
       void act(() => decideDetected(key, "dismissed"), `${item.merchant} hidden from recurring.`, () => undoDecision(key));
     },
+    cancel: (item) => {
+      const key = cancelKey(item);
+      if (!key) return;
+      void act(() => markCancelled(key, item, isoDay(new Date())), `${item.merchant} marked as cancelled. It no longer counts in your bills.`, () => undoCancelled(key));
+    },
+    // A merchant in the checked guide (HEL-312) gets its own steps and link;
+    // anything else falls back to Ask HelloMaal (HEL-191).
+    howToCancel: (item) => {
+      const entry = cancelGuideFor(item.merchant);
+      if (entry) setGuideFor({ item, entry });
+      else askHowToCancel(item);
+    },
   };
 
+  function askHowToCancel(item: RecurringItem) {
+    void ask(`How do I cancel ${item.merchant}? Give me the official steps for Australia.`);
+  }
+
+  const uncancel = (key: string, merchant: string) => void act(() => undoCancelled(key), `${merchant} counts in your bills again.`);
+
   return (
-    <div className="mh so rc">
-      <div className="mh-page so-page">
-        <div className="so-head">
-          <h1 className="sr-only">Recurring bills, subscriptions and income</h1>
-          <p className="so-month">Bills, subscriptions and income that repeat</p>
-          <SpendingSettingsLink />
-        </div>
-        <div className="mh-grid so-grid rc-grid">
-          <div className="mh-col">
-            <UpcomingCard items={data.items} loading={data.loading} error={data.errors.recurring} manualError={data.errors.manual}
-              today={today} offset={offset} setOffset={setOffset} onAdd={() => setDialog({ mode: "add" })} handlers={handlers} />
-          </div>
-          <aside className="mh-col" aria-label="Credit card repayments">
-            <CardBillsCard transactions={data.transactions} loading={data.loading} error={data.errors.transactions} today={today} />
-          </aside>
-        </div>
-      </div>
+    <SpendingPage title="Recurring bills, subscriptions and income" className="rc">
+      {!data.loading && !data.errors.transactions && data.transactions.length === 0 && data.items.length === 0
+        && !data.bankPayments.scheduled.length && !data.bankPayments.direct_debits.length ? (
+        <LockedState tab="recurring" />
+      ) : (
+        <>
+          <CameBack items={data.items} handlers={handlers} onStillPaying={uncancel} />
+          <RecurringCard items={data.items} transactions={data.transactions} loading={data.loading} error={data.errors.recurring}
+            scheduled={data.bankPayments.scheduled} manualError={data.errors.manual} txnError={data.errors.transactions} today={today} month={month} setMonth={setMonth}
+            onAdd={() => setDialog({ mode: "add" })} handlers={handlers}>
+            <BankPayments data={data.bankPayments} error={data.errors.bankPayments} />
+            <CancelledList items={data.cancelled} onUndo={uncancel} />
+          </RecurringCard>
+        </>
+      )}
 
       {dialog && (
         <AddRecurringDialog state={dialog} items={data.items} transactions={data.transactions} transactionsError={data.errors.transactions}
@@ -123,28 +149,31 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
           onSaved={(msg, item) => {
             closeDialog();
             // Show the window holding the saved item's next date (the design's "View" jump).
-            const next = rollForward(item.nextEstimate, item.cadence, today);
-            if (next) setOffset(Math.max(0, offsetForDay(next, today)));
+            const next = parseDay(rollForward(item.nextEstimate, item.cadence, today));
+            if (next) setMonth({ year: next.getFullYear(), month: next.getMonth() });
             setToast({ msg });
             void data.reload();
           }} />
       )}
 
-      {toast && (
-        <div className="mh-shell rc-toast" role="status" aria-live="polite">
-          <CircleCheck className="rc-toast-icon" aria-hidden />
-          <span className="rc-toast-msg">{toast.msg}</span>
-          {toast.undo && (
-            <button type="button" className="mh-link-btn rc-toast-undo" onClick={() => {
-              const undo = toast.undo!;
-              setToast(null);
-              void act(undo, "Change undone.");
-            }}>Undo</button>
-          )}
-          <button type="button" className="ss-iconbtn" onClick={() => setToast(null)} aria-label="Dismiss message"><X aria-hidden /></button>
-        </div>
+      {guideFor && (
+        <CancelGuideDialog merchant={guideFor.item.merchant} entry={guideFor.entry} onClose={() => setGuideFor(null)}
+          onAsk={() => { const item = guideFor.item; setGuideFor(null); askHowToCancel(item); }}
+          onMarkCancelled={guideFor.item.cameBackOn || !cancelKey(guideFor.item) ? undefined
+            : () => { const item = guideFor.item; setGuideFor(null); handlers.cancel(item); }} />
       )}
-    </div>
+
+      {toast && (
+        <Notice title={toast.msg} onClose={() => setToast(null)} action={toast.undo && {
+          label: "Undo",
+          onClick: () => {
+            const undo = toast.undo!;
+            setToast(null);
+            void act(undo, "Change undone.");
+          },
+        }} />
+      )}
+    </SpendingPage>
   );
 }
 
@@ -153,109 +182,284 @@ type RowHandlers = {
   remove: (item: RecurringItem) => void;
   confirm: (item: RecurringItem) => void;
   dismiss: (item: RecurringItem) => void;
+  cancel: (item: RecurringItem) => void;
+  howToCancel: (item: RecurringItem) => void;
 };
 
-function UpcomingCard({ items, loading, error, manualError, today, offset, setOffset, onAdd, handlers }: {
-  items: RecurringItem[];
-  loading: boolean;
-  error?: boolean;
-  manualError?: boolean;
-  today: Date;
-  offset: number;
-  setOffset: (n: number) => void;
-  onAdd: () => void;
-  handlers: RowHandlers;
+/** Items the member cancelled that charged again after the cancel day (HEL-191). */
+function CameBack({ items, handlers, onStillPaying }: {
+  items: RecurringItem[]; handlers: RowHandlers; onStillPaying: (key: string, merchant: string) => void;
 }) {
-  const [view, setView] = useState<"calendar" | "list">("calendar");
-  const days = useMemo(() => fortnightWindow(today, offset), [today, offset]);
-  const from = isoDay(days[0]);
-  const to = isoDay(days[13]);
-  const occ = useMemo(() => projectItems(items, from, to), [items, from, to]);
-  const summary = useMemo(() => summarise(occ), [occ]);
-  const next = useMemo(() => nextOccurrence(items, today), [items, today]);
-  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const range = `${dayMonth(from)} – ${dayMonth(to)}`;
-
+  const back = items.filter((i) => i.cameBackOn && i.cancelledOn);
+  if (!back.length) return null;
   return (
-    <HomeCard label="Upcoming transactions" labelId="rc-upcoming-label" className="rc-upcoming"
-      actions={<>
-        <button type="button" className="mh-spark-btn rc-add-btn" onClick={onAdd} aria-label="Add recurring transaction" title="Add recurring transaction">
-          <Plus aria-hidden />
-        </button>
-        <AskSparkButton label="Ask Maal about your recurring payments"
-          question="Look at my recurring bills, subscriptions and income. Is there anything I could cancel, switch or plan around in the next month?" />
-      </>}>
-      <div className="rc-toolbar">
-        {view === "calendar" ? (
-          <div className="rc-range">
-            <button type="button" className="ss-iconbtn" onClick={() => setOffset(offset - 1)} aria-label="Previous fortnight"><ChevronLeft aria-hidden /></button>
-            <button type="button" className="ss-iconbtn" onClick={() => setOffset(offset + 1)} aria-label="Next fortnight"><ChevronRight aria-hidden /></button>
-            <p className="rc-range-label" aria-live="polite">
-              <span>Upcoming</span><span className="rc-range-dates"> · {range}</span>
+    <section className="mh-card rc-back" aria-labelledby="rc-back-h">
+      <h2 id="rc-back-h" className="rc-back-h"><TriangleAlert aria-hidden />{back.length === 1 ? "A cancelled payment came back" : `${back.length} cancelled payments came back`}</h2>
+      <ul className="rc-back-list">
+        {back.map((i) => (
+          <li key={i.id}>
+            <p className="m-0">
+              <strong>{i.merchant}</strong> charged you on {dayMonth(i.cameBackOn!, { day: "numeric", month: "long" })}, after you marked it cancelled on {dayMonth(i.cancelledOn!, { day: "numeric", month: "long" })}. Check your account with them.
             </p>
-            {offset !== 0 && <button type="button" className="mh-link-btn rc-today" onClick={() => setOffset(0)}>This fortnight</button>}
-          </div>
-        ) : (
-          <p className="rc-range-label m-0"><span>All recurring</span></p>
-        )}
-        <div className="so-seg" role="group" aria-label="View">
-          <button type="button" aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="Calendar view" title="Calendar view"><CalendarDays aria-hidden /></button>
-          <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List view" title="List view"><List aria-hidden /></button>
-        </div>
-      </div>
-
-      {manualError && <p className="rc-warn" role="alert">Your own recurring items couldn’t load right now, so only ones Maal detected are shown.</p>}
-
-      {loading ? (
-        <div className="mh-skel" style={{ height: 260 }} />
-      ) : view === "calendar" ? (
-        <>
-          <div className="so-week-wrap">
-            <Fortnight days={days} occ={occ} today={today} />
-            {(error || occ.length === 0) && (
-              <div className="mh-chart-empty rc-empty">
-                {error ? "Recurring payments couldn’t load right now. Try again shortly." : next ? (
-                  <>
-                    Your next recurring transaction is on {dayMonth(next.date, { weekday: "long", day: "numeric", month: "long" })}.
-                    <button type="button" className="mh-link-btn rc-empty-link" onClick={() => setOffset(offsetForDay(next.date, today))}>View</button>
-                  </>
-                ) : (
-                  <>
-                    Add your recurring bills and subscriptions to see what’s coming up.
-                    <button type="button" className="mh-link-btn rc-empty-link" onClick={onAdd}>Add recurring</button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-          {!error && occ.length > 0 && (
-            <>
-              <dl className="rc-summary">
-                <div><dt>{summary.bills.count === 1 ? "1 bill" : `${summary.bills.count} bills`}</dt><dd className="mh-amount">{audCents(summary.bills.total)}</dd></div>
-                <div><dt>{summary.subscriptions.count === 1 ? "1 subscription" : `${summary.subscriptions.count} subscriptions`}</dt><dd className="mh-amount">{audCents(summary.subscriptions.total)}</dd></div>
-                <div><dt>Total going out</dt><dd className="mh-amount">{audCents(summary.outgoing)}</dd></div>
-                {summary.income.count > 0 && <div><dt>Income expected</dt><dd className="mh-amount rc-in">+{audCents(summary.income.total)}</dd></div>}
-              </dl>
-              <OccurrenceList occ={occ} byId={byId} handlers={handlers} />
-            </>
-          )}
-        </>
-      ) : error ? (
-        <p className="mh-muted mh-small m-0">Recurring payments couldn’t load right now. Try again shortly.</p>
-      ) : items.length === 0 ? (
-        <div className="mh-empty rc-list-empty">
-          <p className="m-0">No recurring bills, subscriptions or income yet.</p>
-          <button type="button" className="mh-btn-outline mt-4" onClick={onAdd}><Plus aria-hidden /> Add recurring</button>
-        </div>
-      ) : (
-        <AllList items={items} today={today} handlers={handlers} />
-      )}
-    </HomeCard>
+            <span className="rc-back-actions">
+              <button type="button" className="sp-btn sp-btn--sm" onClick={() => handlers.howToCancel(i)}><Sparkles aria-hidden />How do I cancel this?</button>
+              <button type="button" className="sp-link" onClick={() => { const key = cancelKey(i); if (key) onStillPaying(key, i.merchant); }}>I’m still paying for it</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-/** Two-week Sunday-first calendar with a badge + amount on each due day. */
-function Fortnight({ days, occ, today }: { days: Date[]; occ: Occurrence[]; today: Date }) {
+/** Items marked cancelled: no longer counted; Undo puts one back. */
+function CancelledList({ items, onUndo }: { items: CancelledItem[]; onUndo: (key: string, merchant: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <section className="mh-card rc-cancelled" aria-labelledby="rc-cancelled-h">
+      <div className="mh-card-head"><h2 id="rc-cancelled-h" className="mh-card-label">Cancelled</h2></div>
+      <div className="mh-card-body">
+        <p className="sp-muted sp-small rc-cancelled-lede">These no longer count in your bills. If one charges you again, we’ll show it at the top of this page.</p>
+        <ul className="rc-mini">
+          {items.map((c) => (
+            <li key={c.key}>
+              <KindBadge kind={c.kind} merchant={c.merchant} tone="plain" />
+              <span className="rc-mini-main"><span className="rc-mini-name">{c.merchant}</span>
+                <span className="rc-mini-sub">Cancelled {dayMonth(c.cancelledOn, { day: "numeric", month: "short", year: "numeric" })}{c.cadence ? ` · was ${FREQUENCY_LABELS[c.cadence].toLowerCase()}` : ""}</span></span>
+              {c.averageAmount > 0 && <span className="rc-mini-amt mh-amount rc-cancelled-amt">{audCents(c.averageAmount)}</span>}
+              <button type="button" className="sp-link rc-cancelled-undo" onClick={() => onUndo(c.key, c.merchant)} aria-label={`Undo cancel for ${c.merchant}`}>Undo</button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+const KIND_FILTER: Record<"all" | RecurringKind, string> = { all: "All recurring", bill: "Bills", subscription: "Subscriptions", income: "Income" };
+
+/**
+ * The one "Recurring transactions" card (Figma 172:10797 calendar, 172:11539
+ * list): month calendar or month table, + Add, kind filter on the list; on
+ * wide screens the calendar has "Upcoming this month" and "Credit card bills"
+ * beside it.
+ */
+function RecurringCard({ items, scheduled, transactions, loading, error, manualError, txnError, today, month, setMonth, onAdd, handlers, children }: {
+  items: RecurringItem[];
+  /** Payments set up at the member's bank. */
+  scheduled: ScheduledPayment[];
+  transactions: RecurringTxn[];
+  loading: boolean;
+  error?: boolean;
+  manualError?: boolean;
+  txnError?: boolean;
+  today: Date;
+  month: { year: number; month: number };
+  setMonth: (m: { year: number; month: number }) => void;
+  onAdd: () => void;
+  handlers: RowHandlers;
+  /** Sections under this one. */
+  children?: ReactNode;
+}) {
+  const privacy = usePrivacy();
+  const ask = useAskHelloMaal();
+  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [kind, setKind] = useState<"all" | RecurringKind>("all");
+  const todayIso = isoDay(today);
+  const occ = useMemo(() => monthOccurrences(items, month.year, month.month), [items, month.year, month.month]);
+  const net = useMemo(() => monthNet(occ, todayIso), [occ, todayIso]);
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const isThisMonth = month.year === today.getFullYear() && month.month === today.getMonth();
+  const label = new Date(month.year, month.month, 1).toLocaleDateString("en-AU", { month: "long", year: "numeric" });
+  const shift = (n: number) => { const d = new Date(month.year, month.month + n, 1); setMonth({ year: d.getFullYear(), month: d.getMonth() }); };
+  const upcoming = occ.filter((o) => o.date >= todayIso);
+
+  const atBank = useMemo(() => uncountedScheduled(scheduled, items, month.year, month.month, todayIso), [scheduled, items, month.year, month.month, todayIso]);
+
+  const summary = (() => {
+    const total = audCents(round2(atBank.reduce((sum, p) => sum + p.amount, 0)));
+    const bank = !atBank.length ? null
+      : `Your bank also has ${atBank.length === 1 ? `a payment of ${total}` : `${atBank.length} payments totalling ${total}`} scheduled ${isThisMonth ? "for this month" : `for ${label}`}, not counted here.`;
+    if (!occ.length) return bank;
+    const out = occ.filter((o) => o.kind !== "income");
+    const paidOut = out.filter((o) => o.date < todayIso);
+    const toCome = round2(out.filter((o) => o.date >= todayIso).reduce((a, o) => a + o.amount, 0));
+    const biggestPaid = [...paidOut].sort((a, b) => b.amount - a.amount)[0];
+    const parts = [`You have ${occ.length} recurring payment${occ.length === 1 ? "" : "s"} ${isThisMonth ? "this month" : `in ${label}`}.`];
+    if (isThisMonth) {
+      if (biggestPaid) parts.push(`${biggestPaid.merchant} is already paid, ${audCents(toCome)} of bills and subscriptions ${toCome > 0 ? "are" : "is"} still to come`);
+      else parts.push(`${audCents(toCome)} of bills and subscriptions are still to come`);
+      const income = incomeToCome(occ, todayIso, audCents, (day) => dayMonth(day, { day: "numeric", month: "long" }));
+      parts[parts.length - 1] += income ? `, and ${income}.` : ".";
+    } else {
+      parts.push(`${audCents(net.expenses.expected)} going out and ${audCents(net.income.expected)} coming in.`);
+    }
+    if (bank) parts.push(bank);
+    return parts.join(" ");
+  })();
+
+  const listRows = kind === "all" ? occ : occ.filter((o) => o.kind === kind);
+  const later = items.filter((i) => !occ.some((o) => o.id === i.id) && (kind === "all" || i.kind === kind));
+
+  const side = loading || error ? null : (
+    <>
+      <PanelSection id="recurring.upcoming" title="Upcoming" note={isThisMonth ? undefined : label} short="To come" icon={CalendarDays} figure={upcoming.length || undefined} privateFigure={false} open
+        actions={occ.length > 0 && view !== "list" ? <button type="button" className="pn-more" onClick={() => setView("list")}>See all<ChevronRight aria-hidden /></button> : undefined}>
+        {upcoming.length === 0 ? <p className="sp-muted sp-small rc-panel-empty">Nothing else due {isThisMonth ? "this month" : `in ${label}`}.</p> : (
+          <ul className="rc-mini">
+            {upcoming.slice(0, 4).map((o, i) => (
+              <li key={`${o.id}-${o.date}-${i}`}>
+                <KindBadge kind={o.kind} merchant={o.merchant} tone="plain" />
+                <span className="rc-mini-main"><span className="rc-mini-name">{o.merchant}</span><span className="rc-mini-sub">{FREQUENCY_LABELS[o.cadence]} · {dayMonth(o.date)}</span></span>
+                <span className="rc-mini-amt mh-amount" data-in={o.kind === "income"}>{money(o.kind, o.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </PanelSection>
+      {occ.length > 0 && <NetRecurring net={net} />}
+      <CardBills transactions={transactions} error={txnError} today={today} />
+    </>
+  );
+
+  return (
+    <PanelLayout panel={side} label="This month">
+    <section className="mh-card rc-card" aria-labelledby="rc-card-label">
+      <div className="mh-card-head">
+        <h2 id="rc-card-label" className="mh-card-label">Recurring transactions</h2>
+        <div className="mh-card-actions">
+          {view === "list" && (
+            <DropdownMenu.Root modal={false}>
+              <DropdownMenu.Trigger className="sp-iconbtn" aria-label={`Filter: ${KIND_FILTER[kind]}`} data-on={kind !== "all"}><Filter aria-hidden /></DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="mh mh-shell mh-menu hp-menu" align="end" sideOffset={6}>
+                  <DropdownMenu.RadioGroup value={kind} onValueChange={(v) => setKind(v as "all" | RecurringKind)}>
+                    {(Object.keys(KIND_FILTER) as Array<"all" | RecurringKind>).map((k) => (
+                      <DropdownMenu.RadioItem key={k} value={k} className="mh-menu-item">
+                        {KIND_FILTER[k]}<DropdownMenu.ItemIndicator className="rc-check"><Check aria-hidden /></DropdownMenu.ItemIndicator>
+                      </DropdownMenu.RadioItem>
+                    ))}
+                  </DropdownMenu.RadioGroup>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          )}
+          <div className="sp-seg sp-seg--icons" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="Calendar view" title="Calendar view"><CalendarDays aria-hidden /></button>
+            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List view" title="List view"><List aria-hidden /></button>
+          </div>
+          <button type="button" className="sp-btn sp-btn--sm" onClick={onAdd}><Plus aria-hidden />Add</button>
+        </div>
+      </div>
+      <div className="mh-card-body rc-body" data-view={view}>
+        {manualError && <p className="rc-warn" role="alert">Your own recurring items couldn’t load right now, so only ones HelloMaal detected are shown.</p>}
+        {loading ? <div className="mh-skel" style={{ height: 320 }} /> : error ? (
+          <p className="sp-muted" role="alert">Recurring payments couldn’t load right now. Try again shortly.</p>
+        ) : view === "calendar" ? (
+          <div className="rc-main">
+              <div className="rc-monthbar">
+                <p className="rc-month" aria-live="polite">{label}</p>
+                <div className="rc-monthnav">
+                  <button type="button" className="sp-iconbtn" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft aria-hidden /></button>
+                  <button type="button" className="sp-iconbtn" onClick={() => shift(1)} aria-label="Next month"><ChevronRight aria-hidden /></button>
+                </div>
+              </div>
+              <MonthCalendar year={month.year} month={month.month} occ={occ} today={today} />
+              {occ.length === 0 && (
+                <p className="sp-muted rc-none">No recurring payments in {label}. <button type="button" className="sp-link" onClick={onAdd}>Add recurring</button></p>
+              )}
+              {summary && (
+                <SummaryTile onClick={() => void ask("Look at my recurring bills, subscriptions and income. Is there anything I could cancel, switch or plan around this month?")}>
+                  {privacy ? "Your summary is hidden while amounts are hidden." : summary}
+                </SummaryTile>
+              )}
+          </div>
+        ) : (
+          <>
+            <div className="rc-monthbar">
+              <p className="rc-month">{label}</p>
+              <div className="rc-monthnav">
+                <button type="button" className="sp-iconbtn" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft aria-hidden /></button>
+                <button type="button" className="sp-iconbtn" onClick={() => shift(1)} aria-label="Next month"><ChevronRight aria-hidden /></button>
+              </div>
+            </div>
+            {items.length === 0 ? (
+              <div className="rc-list-empty">
+                <p className="m-0">No recurring bills, subscriptions or income yet.</p>
+                <button type="button" className="sp-btn mt-4" onClick={onAdd}><Plus aria-hidden /> Add recurring</button>
+              </div>
+            ) : (
+              <div className="sp-table-wrap rc-table-wrap">
+                <table className="sp-table rc-table">
+                  <caption className="sr-only">Recurring transactions in {label}</caption>
+                  <thead><tr><th scope="col">Name</th><th scope="col">Frequency</th><th scope="col">Next date</th><th scope="col">Status</th><th scope="col" className="sp-r">Amount</th><th scope="col"><span className="sr-only">Options</span></th></tr></thead>
+                  <tbody>
+                    {listRows.map((o, i) => {
+                      const item = o.id ? byId.get(o.id) : undefined;
+                      const paid = o.date < todayIso;
+                      return (
+                        <tr key={`${o.id}-${o.date}-${i}`}>
+                          <th scope="row"><span className="rc-tname"><KindBadge kind={o.kind} merchant={o.merchant} tone="plain" size="sm" /><span>{o.merchant}</span>
+                            {item?.source === "detected" && !item.confirmed && <span className="rc-chip" title="HelloMaal spotted this in your transactions">Detected</span>}</span></th>
+                          <td>{FREQUENCY_LABELS[o.cadence]}</td>
+                          <td>{dayMonth(o.date)}</td>
+                          <td><span className="sp-status" data-tone={paid ? "done" : undefined}>{paid ? (o.kind === "income" ? "Received" : "Paid") : "Upcoming"}</span></td>
+                          <td className="sp-r"><span className="mh-amount rc-tamt" data-in={o.kind === "income"}>{money(o.kind, o.amount)}</span></td>
+                          <td className="rc-tmenu">{item && <RowMenu item={item} handlers={handlers} />}</td>
+                        </tr>
+                      );
+                    })}
+                    {later.map((item) => (
+                      <tr key={item.id} data-later>
+                        <th scope="row"><span className="rc-tname"><KindBadge kind={item.kind} merchant={item.merchant} tone="plain" size="sm" /><span>{item.merchant}</span></span></th>
+                        <td>{FREQUENCY_LABELS[item.cadence]}</td>
+                        <td>{dayMonth(rollForward(item.nextEstimate, item.cadence, today) || item.nextEstimate, { day: "numeric", month: "short", year: "numeric" })}</td>
+                        <td><span className="sp-status">Not this month</span></td>
+                        <td className="sp-r"><span className="mh-amount rc-tamt" data-in={item.kind === "income"}>{money(item.kind, item.averageAmount)}</span></td>
+                        <td className="rc-tmenu"><RowMenu item={item} handlers={handlers} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {occ.length > 0 && (
+              <p className="rc-netline"><span>Net recurring {isThisMonth ? "this month" : `in ${label}`}</span>
+                <span className="mh-amount" data-tone={net.net < 0 ? "bad" : "good"}>{net.net < 0 ? "−" : "+"}{audCents(Math.abs(net.net))}</span></p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+    {children}
+    </PanelLayout>
+  );
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Net recurring box: expected income and expenses, with how much has gone through so far. */
+function NetRecurring({ net }: { net: ReturnType<typeof monthNet> }) {
+  const bar = (a: number, b: number) => (b > 0 ? Math.min(100, (a / b) * 100) : 0);
+  return (
+    <PanelSection id="recurring.net" title="Net recurring" short="Net" icon={Scale} open
+      figure={`${net.net < 0 ? "−" : "+"}${aud(Math.abs(net.net))}`}>
+      <p className="rc-net-head">
+        <span>Expected this month <span className="rc-tip" title="Expected recurring income minus expected recurring bills and subscriptions this month"><Info aria-hidden /><span className="sr-only">Expected recurring income minus expected recurring bills and subscriptions this month.</span></span></span>
+        <span className="mh-amount" data-tone={net.net < 0 ? "bad" : "good"}>{net.net < 0 ? "−" : "+"}{audCents(Math.abs(net.net))}</span>
+      </p>
+      {([["Income", net.income], ["Expenses", net.expenses]] as const).map(([name, v]) => (
+        <div key={name} className="rc-net-row">
+          <p><span>{name}</span><span><span className="mh-amount rc-net-a">{audCents(v.soFar)}</span> <span className="sp-muted">of <span className="mh-amount">{audCents(v.expected)}</span></span></span></p>
+          <span className="sp-bar"><i style={{ width: `${bar(v.soFar, v.expected)}%`, background: "var(--mh-accent)" }} /></span>
+        </div>
+      ))}
+    </PanelSection>
+  );
+}
+
+/** Sunday-first month grid with a badge + amount on each due day (Figma 172:10797). */
+function MonthCalendar({ year, month, occ, today }: { year: number; month: number; occ: Occurrence[]; today: Date }) {
   const privacy = usePrivacy();
   const todayIso = isoDay(today);
   const byDay = useMemo(() => {
@@ -263,128 +467,42 @@ function Fortnight({ days, occ, today }: { days: Date[]; occ: Occurrence[]; toda
     for (const o of occ) m.set(o.date, [...(m.get(o.date) || []), o]);
     return m;
   }, [occ]);
+  const lead = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells: Array<Date | null> = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => new Date(year, month, i + 1))];
+  while (cells.length % 7) cells.push(null);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   return (
-    <div className="so-week rc-week" role="table" aria-label="Recurring transactions this fortnight">
-      <div role="row" className="so-week-row so-week-head">
+    <div className="rc-cal" role="table" aria-label="Recurring transactions this month">
+      <div role="row" className="rc-cal-row rc-cal-head">
         {WEEKDAYS.map((d) => <span key={d} role="columnheader">{d}</span>)}
       </div>
-      {[0, 1].map((w) => (
-        <div role="row" className="so-week-row" key={w}>
-          {days.slice(w * 7, w * 7 + 7).map((d) => {
+      {weeks.map((wk, w) => (
+        <div role="row" className="rc-cal-row" key={w}>
+          {wk.map((d, i) => {
+            if (!d) return <div role="cell" key={`b${i}`} className="rc-cal-cell" data-blank />;
             const iso = isoDay(d);
             const due = byDay.get(iso) || [];
             return (
-              <div role="cell" key={iso} className="so-week-cell rc-cell" data-past={iso < todayIso} data-today={iso === todayIso}>
-                <time className="so-week-num" dateTime={iso}>
+              <div role="cell" key={iso} className="rc-cal-cell" data-today={iso === todayIso || undefined} data-past={iso < todayIso || undefined}>
+                <time dateTime={iso} className="rc-cal-num">
                   <span aria-hidden>{d.getDate()}</span>
                   <span className="sr-only">{d.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" })}</span>
                 </time>
-                {due.slice(0, 2).map((x, i) => (
-                  <span key={i} className="rc-due" title={privacy ? x.merchant : `${x.merchant} · ${money(x.kind, x.amount)}`}>
-                    <KindBadge kind={x.kind} size="sm" />
+                {due.slice(0, 2).map((x, k) => (
+                  <span key={k} className="rc-due" title={privacy ? x.merchant : `${x.merchant} · ${money(x.kind, x.amount)}`}>
+                    <KindBadge kind={x.kind} merchant={x.merchant} size="sm" tone="plain" />
                     <span className="sr-only">{x.merchant}</span>
-                    <span className="rc-due-amt mh-amount" data-in={x.kind === "income"} aria-hidden={privacy || undefined}>{cellMoney(x.kind, x.amount)}</span>
+                    <span className="rc-due-amt mh-amount" data-in={x.kind === "income"}><span className="rc-due-full">{cellMoney(x.kind, x.amount)}</span><span className="rc-due-short" aria-hidden>{shortMoney(x.kind, x.amount)}</span></span>
                   </span>
                 ))}
-                {due.length > 2 && <span className="so-due-more">+{due.length - 2} more</span>}
+                {due.length > 2 && <span className="rc-due-more">+{due.length - 2} more</span>}
               </div>
             );
           })}
         </div>
       ))}
     </div>
-  );
-}
-
-const PAGE = 5;
-
-/** This fortnight's payments as rows (first five, then See more). */
-function OccurrenceList({ occ, byId, handlers }: { occ: Occurrence[]; byId: Map<string, RecurringItem>; handlers: RowHandlers }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? occ : occ.slice(0, PAGE);
-  return (
-    <div className="rc-list">
-      <h3 className="rc-list-title">Upcoming</h3>
-      <ul className="rc-rows">
-        {shown.map((o, i) => {
-          const item = o.id ? byId.get(o.id) : undefined;
-          return (
-            <Row key={`${o.id}-${o.date}-${i}`} item={item} kind={o.kind} name={o.merchant} amount={o.amount}
-              sub={`${FREQUENCY_LABELS[o.cadence]} · ${o.kind === "income" ? "Expected" : "Due"} ${dayMonth(o.date)}`} handlers={handlers} />
-          );
-        })}
-      </ul>
-      {occ.length > PAGE && (
-        <button type="button" className="mh-btn-outline mh-btn-wide rc-more" onClick={() => setAll(!all)} aria-expanded={all}>
-          {all ? "Show less" : "See more"}
-        </button>
-      )}
-    </div>
-  );
-}
-
-const SECTIONS: Array<{ kind: RecurringKind; label: string }> = [
-  { kind: "bill", label: "Bills" },
-  { kind: "subscription", label: "Subscriptions" },
-  { kind: "income", label: "Income" },
-];
-
-/** Every recurring schedule, grouped by kind, with average-month totals. */
-function AllList({ items, today, handlers }: { items: RecurringItem[]; today: Date; handlers: RowHandlers }) {
-  const totals = useMemo(() => monthlyTotals(items), [items]);
-  return (
-    <div className="rc-list rc-all">
-      {SECTIONS.map(({ kind, label }) => {
-        const rows = items.filter((i) => i.kind === kind);
-        if (!rows.length) return null;
-        return (
-          <section key={kind} aria-label={label}>
-            <h3 className="rc-list-title">{label}</h3>
-            <ul className="rc-rows">
-              {rows.map((item) => {
-                const next = rollForward(item.nextEstimate, item.cadence, today) || item.nextEstimate;
-                const perMonth = item.cadence === "monthly" ? null : <> · about <span className="mh-amount">{audCents(monthlyEquivalent(item.averageAmount, item.cadence))}</span> a month</>;
-                return (
-                  <Row key={item.id} item={item} kind={item.kind} name={item.merchant} amount={item.averageAmount}
-                    sub={<>{FREQUENCY_LABELS[item.cadence]} · next {dayMonth(next)}{perMonth}</>} handlers={handlers} />
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-      <dl className="rc-summary rc-month">
-        <div><dt>Going out, average month</dt><dd className="mh-amount">{audCents(totals.outgoing)}</dd></div>
-        <div><dt>Coming in, average month</dt><dd className="mh-amount rc-in">+{audCents(totals.income)}</dd></div>
-      </dl>
-    </div>
-  );
-}
-
-function Row({ item, kind, name, amount, sub, handlers }: {
-  item?: RecurringItem;
-  kind: RecurringKind;
-  name: string;
-  amount: number;
-  sub: ReactNode;
-  handlers: RowHandlers;
-}) {
-  const detected = item?.source === "detected";
-  return (
-    <li className="rc-row">
-      <KindBadge kind={kind} />
-      <span className="min-w-0 flex-1">
-        <span className="rc-row-name">
-          <span className="rc-row-text">{name}</span>
-        </span>
-        <span className="rc-row-sub">
-          {sub}
-          {detected && !item?.confirmed && <span className="rc-chip" title="Maal spotted this in your transactions">Detected</span>}
-        </span>
-      </span>
-      <span className="rc-row-amt mh-amount" data-in={kind === "income"}>{money(kind, amount)}</span>
-      {item && <RowMenu item={item} handlers={handlers} />}
-    </li>
   );
 }
 
@@ -401,6 +519,12 @@ function RowMenu({ item, handlers }: { item: RecurringItem; handlers: RowHandler
             <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.confirm(item)}><Check aria-hidden /> Yes, it’s recurring</DropdownMenu.Item>
           )}
           <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.edit(item)}><Pencil aria-hidden /> Edit</DropdownMenu.Item>
+          {item.kind !== "income" && !item.cameBackOn && (
+            <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.cancel(item)}><Ban aria-hidden /> Mark as cancelled</DropdownMenu.Item>
+          )}
+          {item.kind !== "income" && (
+            <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.howToCancel(item)}><Sparkles aria-hidden /> How do I cancel this?</DropdownMenu.Item>
+          )}
           {detected ? (
             item.merchant_key && (
               <DropdownMenu.Item className="mh-menu-item" onSelect={() => handlers.dismiss(item)}><XCircle aria-hidden /> Not recurring</DropdownMenu.Item>
@@ -415,42 +539,24 @@ function RowMenu({ item, handlers }: { item: RecurringItem; handlers: RowHandler
 }
 
 /** Credit card repayments found in your transactions (what was paid, never a guessed balance). */
-function CardBillsCard({ transactions, loading, error, today }: {
-  transactions: RecurringTxn[];
-  loading: boolean;
-  error?: boolean;
-  today: Date;
-}) {
+function CardBills({ transactions, error, today }: { transactions: RecurringTxn[]; error?: boolean; today: Date }) {
   const cards = useMemo(() => creditCardPayments(transactions, today), [transactions, today]);
   return (
-    <HomeCard label="Credit card bills" labelId="rc-cards-label" className="rc-cards"
-      actions={<AskSparkButton label="Ask Maal about your credit card repayments"
-        question="Looking at my credit card repayments, am I paying them off in full each month, and is there anything I should change?" />}
-      bodyClassName={cards.length && !loading && !error ? "so-list-body" : "mh-card-body"}>
-      {loading ? (
-        <div className="mh-skel" style={{ height: 120 }} />
-      ) : error ? (
-        <p className="mh-muted mh-small m-0">Credit card repayments couldn’t load right now.</p>
-      ) : cards.length === 0 ? (
-        <div className="rc-cards-empty">
-          <Link2 aria-hidden />
-          <p className="m-0">No credit card repayments found in your accounts</p>
-          <Link to="/app/accounts/connect" className="mh-btn-outline mh-btn-wide">Connect more accounts</Link>
-        </div>
+    <PanelSection id="recurring.cards" title="Credit card bills" short="Cards" icon={CreditCard} figure={cards.length === 1 ? audCents(cards[0].lastAmount) : cards.length || undefined} privateFigure={cards.length === 1} open>
+      {error ? <p className="sp-muted sp-small rc-panel-empty">Credit card repayments couldn’t load right now.</p> : cards.length === 0 ? (
+        <p className="sp-muted sp-small rc-panel-empty">No credit card repayments found in your transactions yet.</p>
       ) : (
-        <ul className="list-none m-0 p-0">
+        <ul className="rc-mini">
           {cards.map((c) => (
-            <li key={c.key} className="so-txn">
+            <li key={c.key}>
               <InstitutionLogo name={c.institution || c.name} size={30} />
-              <span className="min-w-0 flex-1">
-                <span className="so-txn-name">{c.name}</span>
-                <span className="so-txn-date">Last paid {dayMonth(c.lastDate)}{c.count > 1 ? ` · ${c.count} repayments` : ""}</span>
-              </span>
-              <span className="so-txn-amt mh-amount">{audCents(c.lastAmount)}</span>
+              <span className="rc-mini-main"><span className="rc-mini-name">{c.name}</span>
+                <span className="rc-mini-sub">Last paid {dayMonth(c.lastDate)}{c.count > 1 ? ` · ${c.count} repayments` : ""}</span></span>
+              <span className="rc-mini-amt mh-amount">{audCents(c.lastAmount)}</span>
             </li>
           ))}
         </ul>
       )}
-    </HomeCard>
+    </PanelSection>
   );
 }

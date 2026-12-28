@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { EyeOff } from "lucide-react";
+import { EyeOff, Repeat } from "lucide-react";
 import {
   countsAsSpend, groupOf, isIncome, isoDay, projectRecurring, twoWeekWindow,
 } from "../../../../../../shared/spending-overview.mjs";
@@ -8,6 +8,12 @@ import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { iconForGroup } from "./categoryIcons";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { KindBadge } from "../recurring/KindIcon";
+import type { RecurringKind } from "../../../../../../shared/recurring.mjs";
+
+/** $19, $133, $3,650: whole dollars keep the calendar cells readable. */
+const audShort = (n: number) => aud(Math.round(Math.abs(n)));
 import { catVars } from "../categoryColour";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
 import type { Recurring, SpendTxn } from "./useSpendingData";
@@ -27,18 +33,15 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
     [transactions],
   );
   return (
-    <HomeCard label="Latest transactions" to="/app/transactions" labelId="so-latest-label"
-      actions={<AskSparkButton label="Ask Maal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
+    <HomeCard label="Latest" labelId="so-latest-label"
+      actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
       bodyClassName="so-list-body">
       {loading ? (
-        <div className="space-y-3 p-5">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
+        <div className="space-y-3 py-4">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
       ) : error ? (
-        <p className="mh-muted mh-small p-5 m-0">Transactions couldn’t load right now.</p>
+        <p className="sp-muted sp-small py-4 m-0">Transactions couldn’t load right now.</p>
       ) : recent.length === 0 ? (
-        <div className="mh-empty p-5">
-          <p className="m-0">No transactions yet. Connect a bank account and they’ll show up here.</p>
-          <Link to="/app/accounts/connect" className="mh-btn-outline mt-4">Connect a bank</Link>
-        </div>
+        <p className="sp-muted sp-small py-4 m-0">No transactions yet.</p>
       ) : (
         <ul className="list-none m-0 p-0">
           {recent.map((t, i) => {
@@ -51,7 +54,9 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
               <li key={t.id ?? i} className="so-txn" data-muted={!counted}>
                 <button type="button" className="td-txn-open" disabled={t.id == null}
                   onClick={() => t.id != null && openTransactionDetail(t.id)}>
-                <span className="so-txn-icon cat-chip" style={catVars(group)} aria-hidden><Icon /></span>
+                <span className="so-txn-icon cat-chip" style={catVars(group)} aria-hidden>
+                  <AssetLogo kind="merchant" symbol={t.merchant || t.description} className="mh-alogo-fill" fallback={<Icon />} />
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="so-txn-name">{t.merchant || t.description || "Transaction"}</span>
                   <span className="so-txn-date">{shortDate(t.post_date)}</span>
@@ -96,8 +101,9 @@ export function UpcomingCard({ recurring, loading, error, today }: {
   const none = !loading && !error && items.length === 0;
 
   return (
-    <HomeCard label="Upcoming transactions" labelId="so-upcoming-label" className="so-upcoming"
-      actions={<AskSparkButton label="Ask Maal about upcoming bills" question="What bills and subscriptions do I have coming up in the next two weeks, and can I afford them comfortably?" />}>
+    <HomeCard label="Recurring" icon={Repeat} to="/app/spending/recurring" labelId="so-upcoming-label" className="so-upcoming"
+      fold={{ id: "spend-upcoming", short: "Recurring" }}
+      actions={<AskSparkButton label="Ask HelloMaal about upcoming bills" question="What bills and subscriptions do I have coming up in the next two weeks, and can I afford them comfortably?" />}>
       {loading ? <div className="mh-skel" style={{ height: 220 }} /> : (
         <div className="so-week-wrap">
           <div className="so-week" role="table" aria-label="This week and next">
@@ -118,8 +124,9 @@ export function UpcomingCard({ recurring, loading, error, today }: {
                       </time>
                       {due.slice(0, 2).map((x, i) => (
                         <span key={i} className="so-due" title={privacy ? x.merchant : `${x.merchant} · ${aud(x.amount)}`}>
-                          <span className="so-due-name">{x.merchant}</span>
-                          <span className="so-due-amt mh-amount" aria-hidden={privacy || undefined}>{aud(x.amount)}</span>
+                          <KindBadge kind={(x.kind as RecurringKind) || "bill"} merchant={x.merchant} size="sm" />
+                          <span className="sr-only">{x.merchant}</span>
+                          <span className="so-due-amt mh-amount" data-in={x.kind === "income"} aria-hidden={privacy || undefined}>{audShort(x.amount)}</span>
                         </span>
                       ))}
                       {due.length > 2 && <span className="so-due-more">+{due.length - 2} more</span>}

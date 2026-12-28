@@ -19,18 +19,23 @@ const port = Number(process.env.PORT || 4173);
 const host = process.env.MAAL_PREVIEW_HOST;
 
 // Same static mounts as server.js (lib/static-assets.js): /assets/* for the
-// React build, /js/collapsing-mark.mjs, and plain 404s for missing files.
+// React build and plain 404s for missing files.
 require('../lib/static-assets').mountStatic(app, path.join(__dirname, '..', 'public'));
+
+// Off unless APP_HOST is set. To preview the clean app.hellomaal.com addresses:
+// APP_HOST=localhost MARKETING_HOST=www.localhost node scripts/preview-static.js
+const appRoutes = require('../lib/app-routes');
+const appUrls = require('../lib/app-urls');
+const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, '..', 'public', 'app', 'route-manifest.json'));
+app.use(require('../lib/host-split').createHostSplit(process.env, {
+  sections: appUrls.sectionsFrom((routeManifest || []).map((r) => r.raw)),
+}));
 
 // Set PREVIEW_USAGE_LIMIT=1 or open a preview page with ?usage_limit=1
 // to exercise the billing prompts with deterministic 402 responses.
 const previewLimits = {
   'POST /api/v1/advisor/message': 'advisor_messages',
   'POST /api/v1/advisor/stream': 'advisor_messages',
-  'POST /api/v1/research/generate': 'research_runs',
-  'POST /api/v1/alerts': 'active_radars',
-  'POST /api/v1/alerts/toggle': 'active_radars',
-  'POST /api/v1/files/generate': 'ai_files',
   'GET /api/v1/budgets/suggestion': 'advisor_messages',
 };
 const { upgradeMessage } = require('../lib/plan-limits');
@@ -41,13 +46,6 @@ function previewUsageLimit(req) {
 app.use((req, res, next) => {
   const feature = previewLimits[`${req.method} ${req.path}`];
   if (!feature || !previewUsageLimit(req)) return next();
-  if (req.path === '/api/v1/alerts/toggle') {
-    return express.json()(req, res, err => {
-      if (err) return next(err);
-      if (!(req.body?.data ?? req.body)?.active) return next();
-      sendPreviewUsageLimit(res, feature);
-    });
-  }
   sendPreviewUsageLimit(res, feature);
 });
 function sendPreviewUsageLimit(res, feature) {
@@ -62,15 +60,12 @@ function sendPreviewUsageLimit(res, feature) {
 
 const { publicTermsUrl, termsLocals } = require('../lib/public-terms');
 const previewTerms = { publicTermsUrl: publicTermsUrl() };
-const { buildLandingContext } = require('../lib/landing-context');
 
 app.use('/onboarding', require('../routes/onboarding-redirect'));
 
 // ── Landing + auth ──────────────────────────────────────────
-app.get('/', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'layout.ejs'), { ...buildLandingContext(), ...previewTerms })
-    .then(html => res.send(html)).catch(next);
-});
+// The homepage is the React route (client/src/routes/index.tsx), as on the real
+// server, so '/' falls through to the SPA below.
 app.get('/login', (req, res, next) => {
   // ?state=error | signedout previews the alert / notice banners.
   const s = req.query.state;
@@ -82,7 +77,8 @@ app.get('/login', (req, res, next) => {
 });
 app.get('/signup', (req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'auth-signup.ejs'), {
-    // ?ref=1 previews arriving through a friend's referral link.
+    // ?ref=1 previews a friend's referral link, ?invited=1 an invite, ?invite=required a refused Google account.
+    closed: !['ref', 'invited', 'invite'].some((k) => k in req.query), notInvited: req.query.invite === 'required',
     referred: req.query.ref === '1', gated: req.query.ref !== '1',
     membership: require('../lib/membership'),
     error: null, email: '', name: '', ...previewTerms,
@@ -128,12 +124,14 @@ app.get('/google-link', (_req, res, next) => {
 // ── Public marketing pages ──────────────────────────────────
 app.get('/score', (req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'score.ejs'), {
-    analyticsSnippet: '',
-    ...previewTerms, themeCSS: '<link rel="stylesheet" href="/css/theme.css">',
+    ...previewTerms,
     kiosk: req.query.kiosk === '1',
     result: null, formData: null, error: null,
   }).then(html => res.send(html)).catch(next);
 });
+for (const file of ['score-formula.js', 'quick-score.js']) {
+  app.get(`/score/${file}`, (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', file)));
+}
 // Mock of POST /score/save — no email is sent and nothing is stored in preview.
 app.post('/score/save', express.json(), (req, res) => {
   const { computeQuickScore } = require('../lib/quick-score');
@@ -146,34 +144,44 @@ app.get('/terms', (_req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'terms.ejs'), terms)
     .then(html => res.send(html)).catch(next);
 });
+// Design review only: the 500 page and the waitlist confirm states.
+app.get('/__preview/500', (_req, res, next) => {
+  ejs.renderFile(path.join(VIEWS, 'error.ejs'), { ...previewTerms })
+    .then(html => res.status(500).send(html)).catch(next);
+});
+app.get('/__preview/waitlist-confirm', (req, res, next) => {
+  ejs.renderFile(path.join(VIEWS, 'waitlist-confirm.ejs'), { ...previewTerms, pending: req.query.state === 'pending', token: 'x', success: req.query.state === 'ok' })
+    .then(html => res.send(html)).catch(next);
+});
+app.get('/privacy', (_req, res, next) => {
+  const terms = termsLocals();
+  if (terms.draft) res.set('X-Robots-Tag', 'noindex, nofollow');
+  ejs.renderFile(path.join(VIEWS, 'privacy.ejs'), terms)
+    .then(html => res.send(html)).catch(next);
+});
 app.get('/pricing', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'pricing.ejs'), { ...previewTerms, analyticsSnippet: '', user: null, membership: require('../lib/membership') })
+  ejs.renderFile(path.join(VIEWS, 'pricing.ejs'), { ...previewTerms, user: null, membership: require('../lib/membership') })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/waitlist', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'waitlist.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'waitlist.ejs'), { ...previewTerms, user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/about', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'about.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'about.ejs'), { ...previewTerms, user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/ai-transparency', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'ai-transparency.ejs'), { analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'ai-transparency.ejs'), { ...previewTerms })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/security', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
-    .then(html => res.send(html)).catch(next);
-});
-app.get('/financial-wellbeing-score', (_req, res, next) => {
-  ejs.renderFile(path.join(VIEWS, 'financial-wellbeing-score.ejs'), { ...previewTerms, analyticsSnippet: '', user: null })
+  ejs.renderFile(path.join(VIEWS, 'security.ejs'), { ...previewTerms, ...require('../lib/hellomaal-docs').securityLocals(), user: null })
     .then(html => res.send(html)).catch(next);
 });
 app.get('/contact', (_req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'contact.ejs'), {
-    analyticsSnippet: '',
-    ...previewTerms, user: null, success: false, name: '', email: '', message: '',
+    ...previewTerms, user: null, success: _req.query.sent === '1', name: '', email: '', message: '',
   }).then(html => res.send(html)).catch(next);
 });
 
@@ -225,6 +233,7 @@ app.get('/api/v1/wealth-summary', (_req, res) => {
   const components = {
     cashTotal: 21000, investmentsTotal: 20600, superTotal: 68500,
     propertyTotal: 0, propertyMortgageTotal: 0, debtsTotal: 34600, otherAssetsTotal: 0,
+    typed: { cash: 0, investments: 0, super: 0, home: 0, homeLoan: 0, debt: 0, hecs: 0 },
   };
   res.json({ ...wealthTotalsFromSummary(components), components });
 });
@@ -240,13 +249,13 @@ app.get('/api/v1/profile', (_req, res) => res.json({
 }));
 
 app.get('/api/v1/score', (_req, res) => res.json({
-  score: 68, band: 'Strong', hasData: true,
+  score: 68, band: 'Strong', hasData: true, measured: 4, total: 5, capped: false,
   pillars: [
-    { key: 'savings', label: 'Savings rate', score: 62, weight: 25, note: 'Saving ~14% of income' },
-    { key: 'debt', label: 'Debt load', score: 58, weight: 25, note: 'HECS + car loan within healthy range' },
-    { key: 'super', label: 'Super trajectory', score: 74, weight: 20, note: 'On track vs ASFA benchmark' },
-    { key: 'trajectory', label: 'Wealth trajectory', score: 71, weight: 15, note: 'Net worth growing steadily' },
-    { key: 'protection', label: 'Protection', score: 64, weight: 15, note: 'Cash buffer of ~6 months' },
+    { key: 'savings', label: 'Liquidity', score: 72, weight: 0.3, lift: 8, note: '4 months of expenses covered' },
+    { key: 'debt', label: 'Debt-to-income', score: 58, weight: 0.2, lift: 8, note: 'Repayments take 18% of income' },
+    { key: 'super', label: 'Super adequacy', score: 74, weight: 0.2, lift: 5, note: 'On track for 74% of a comfortable balance' },
+    { key: 'wealth', label: 'Wealth accumulation', score: 65, weight: 0.15, lift: 5, note: 'At or above the middle for your age' },
+    { key: 'protection', label: 'Risk protection', score: null, weight: 0.15, lift: null, note: 'Not included yet' },
   ],
   history: [
     { value: 55, at: iso(150) }, { value: 59, at: iso(120) }, { value: 61, at: iso(90) },
@@ -448,7 +457,7 @@ function previewTransactions() {
     // Like db/reports.js at its cap: keep the newest rows, drop the oldest (cap of 100 here).
     const truncated = /tx=truncated/.test(req.headers.referer || '') && rows.length > 100;
     if (truncated) rows = rows.slice(-100);
-    res.json({ from: v.from, to: v.to, transactions: rows, truncated });
+    res.json({ from: v.from, to: v.to, transactions: rows, truncated, first_day: rows[0]?.post_date ?? null });
   });
   app.post('/api/v1/transactions', express.json(), (req, res) => {
     const d = (req.body && req.body.data) || req.body || {};
@@ -619,10 +628,25 @@ app.get('/api/v1/transactions', (req, res) => res.json(previewEmpty(req) ? [] : 
 let pvRecurringRows = [];
 let pvRecurringNextId = 1;
 const pvRecurring = () => import('../shared/recurring.mjs');
+// HEL-191 "Mark as cancelled" rows, applied like routes/api.js does.
+let pvCancellations = [];
 async function pvMergeRecurring(detected) {
-  const { mergeRecurring } = await pvRecurring();
-  return mergeRecurring(detected, pvRecurringRows);
+  const { mergeRecurring, applyCancellations } = await pvRecurring();
+  const { active, cancelled } = applyCancellations(mergeRecurring(detected, pvRecurringRows), pvCancellations, detected);
+  return { recurring: active, cancelled };
 }
+app.post('/api/v1/recurring-items/cancellations', express.json(), async (req, res) => {
+  const { validateCancelInput } = await pvRecurring();
+  const v = validateCancelInput(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  pvCancellations = pvCancellations.filter((c) => c.key !== v.item.key).concat([v.item]);
+  res.json({ ok: true, key: v.item.key, cancelled_on: v.item.cancelled_on });
+});
+app.delete('/api/v1/recurring-items/cancellations/:key', (req, res) => {
+  const n = pvCancellations.length;
+  pvCancellations = pvCancellations.filter((c) => c.key !== req.params.key);
+  res.json({ ok: pvCancellations.length < n });
+});
 app.post('/api/v1/recurring-items/decisions', express.json(), (req, res) => {
   const key = String((req.body && req.body.source_key) || '');
   const status = req.body && req.body.status;
@@ -666,14 +690,19 @@ app.delete('/api/v1/recurring-items/:id', (req, res) => {
 // ── end Session 2 – Recurring preview ───────────────────────────────────────
 // Mirrors services/transaction-rules.js detectRecurringTransactions() output.
 app.get('/api/v1/transactions/recurring', (req, res) => {
-  if (previewEmpty(req)) return pvMergeRecurring([]).then((recurring) => res.json({ recurring }));
+  if (previewEmpty(req)) return pvMergeRecurring([]).then((body) => res.json(body));
   const now = new Date();
   const next = (day) => {
     let d = new Date(now.getFullYear(), now.getMonth(), day);
     if (d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) d = new Date(now.getFullYear(), now.getMonth() + 1, day);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
-  const r = (kind, merchant, averageAmount, cadence, nextEstimate) => ({ kind, merchant, merchant_key: merchant.toLowerCase(), averageAmount, cadence, nextEstimate, confidence: 0.9, occurrences: 6 });
+  const ago = (days) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  // lastDate: the latest charge (a charge after a cancel day shows the HEL-191 "came back" alert).
+  const r = (kind, merchant, averageAmount, cadence, nextEstimate) => ({ kind, merchant, merchant_key: merchant.toLowerCase(), averageAmount, cadence, nextEstimate, lastDate: ago(3), confidence: 0.9, occurrences: 6 });
   pvMergeRecurring([
     r('income', 'Acme Pty Ltd', 3650, 'monthly', next(29)),
     r('bill', 'Rent — Ray White', 1950, 'monthly', next(3)),
@@ -683,7 +712,7 @@ app.get('/api/v1/transactions/recurring', (req, res) => {
     r('bill', 'Telstra', 65, 'monthly', next(20)),
     r('bill', 'Anytime Fitness', 21.95, 'monthly', next(22)),
     r('bill', 'NIB health insurance', 142.3, 'monthly', next(24)),
-  ]).then((recurring) => res.json({ recurring }));
+  ]).then((body) => res.json(body));
 });
 
 app.get('/api/v1/markets/indices', (_req, res) => res.json([
@@ -706,10 +735,8 @@ app.get('/api/v1/markets/earnings', (_req, res) => res.json([
   { symbol: 'CBA', date: iso(16).slice(0, 10), epsEstimate: 3.05 },
 ]));
 
-app.get('/api/v1/goals', (_req, res) => res.json([
-  { id: 'g1', name: 'House deposit', target_amount: 80000, current_amount: 21000, target_date: '2028-12-31' },
-]));
-app.get('/api/v1/vault', (_req, res) => res.json([]));
+// /api/v1/goals*: scripts/preview-mocks/goals.js (Goals page sample).
+// /api/v1/vault*: scripts/preview-mocks/vault.js (Vault page sample).
 app.get('/api/v1/widgets', (_req, res) => res.json([]));
 // Local fixture for the account privacy page and first-run notice.
 const privacyConsent = require('../lib/training-consent');
@@ -722,16 +749,8 @@ app.post('/api/v1/privacy/training-consent', express.json(), (req, res) => {
   });
   res.json(privacyConsent.summarize(previewConsents));
 });
-app.get('/api/v1/alerts', (req, res) => res.json({
-  alerts: [
-    { id: 'a1', name: 'BHP price watch', prompt: 'Alert me if BHP drops more than 5% in a week', active: true, last_status: 'OK' },
-    ...(previewUsageLimit(req) ? [{ id: 'a2', name: 'Paused radar', prompt: 'Watch for an RBA rate decision', active: false, last_status: 'OK' }] : []),
-  ],
-  events: [],
-}));
 app.get('/api/v1/notifications', (_req, res) => res.json([]));
-app.get('/api/v1/notification-prefs', (_req, res) => res.json({}));
-app.get('/api/v1/advisor/memory', (_req, res) => res.json({ memory: null, customInstructions: null }));
+// GET/PUT /api/v1/notification-prefs: scripts/preview-mocks/settings.js.
 // HEL-117 — a completed mock run for the Transactions bank sync notice.
 app.get('/api/v1/import-runs/:id', (req, res) => {
   if (req.params.id !== '1') return res.status(404).json({ error: 'Import run not found' });
@@ -747,6 +766,26 @@ app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) =
   res.json(out);
 });
 // ─── end HEL-42 mock ─────────────────────────────────────────────────────────
+// ─── HEL-313 mock: Mark as closed / Reopen (in memory, shapes as routes/api.js) ─
+{
+  let pvClosures = [{ account_key: 'cash:3', table: 'cash_accounts', id: '3', closed_on: '2026-11-02' }];
+  app.get('/api/v1/account-closures', (_req, res) => res.json({ closed: pvClosures }));
+  app.post('/api/v1/account-closures/:table/:id/close', (req, res) => {
+    const prefix = { cash_accounts: 'cash', investments: 'investment', super_accounts: 'super', properties: 'property', debts: 'debt', other_assets: 'other' }[req.params.table];
+    if (!prefix || !/^\d{1,18}$/.test(req.params.id)) return res.status(404).json({ error: 'Account not found' });
+    if (pvClosures.some((c) => c.table === req.params.table && c.id === req.params.id)) return res.status(409).json({ error: 'This account is already closed.' });
+    const closure = { account_key: `${prefix}:${req.params.id}`, table: req.params.table, id: req.params.id, closed_on: new Date().toISOString().slice(0, 10) };
+    pvClosures = [...pvClosures, closure];
+    res.json({ closure });
+  });
+  app.post('/api/v1/account-closures/:table/:id/reopen', (req, res) => {
+    const before = pvClosures.length;
+    pvClosures = pvClosures.filter((c) => !(c.table === req.params.table && c.id === req.params.id));
+    if (pvClosures.length === before) return res.status(409).json({ error: 'This account is not closed.' });
+    res.json({ reopened: true, include_in_net_worth: true });
+  });
+}
+// ─── end HEL-313 mock ────────────────────────────────────────────────────────
 // Spending settings preview (in-memory; mirrors routes/spending-settings.js shapes).
 {
   const { TAXONOMY } = require('../lib/transaction-categories');
@@ -808,7 +847,7 @@ app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) =
       .filter((t) => t.post_date >= v.from && t.post_date <= v.to)
       .map(decorate)
       .sort((a, b) => a.post_date.localeCompare(b.post_date));
-    res.json({ from: v.from, to: v.to, transactions: rows, truncated: false });
+    res.json({ from: v.from, to: v.to, transactions: rows, truncated: false, first_day: rows[0]?.post_date ?? null });
   });
   app.get('/api/v1/report-views', (_req, res) => res.json({ views: pvViews.map(rv.toView) }));
   app.post('/api/v1/report-views', express.json(), (req, res) => {
@@ -838,8 +877,6 @@ app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) =
 // ── end Session 2 – Reports preview ────────────────────────────────────────
 app.get('/api/v1/transaction-categories', (_req, res) => res.json([]));
 app.get('/api/v1/transaction-rules', (_req, res) => res.json([]));
-app.get('/api/v1/radar-templates', (_req, res) => res.json([]));
-app.get('/api/v1/research', (_req, res) => res.json([]));
 app.get('/api/v1/referrals', (_req, res) => res.json({
   code: 'K7MQ2XRP', link: 'http://localhost:4173/r/K7MQ2XRP',
   signedUp: 4, paid: 2, towardsNext: 2, needed: 3, rewardStatus: null,
@@ -850,14 +887,16 @@ app.get('/api/v1/usage', (req, res) => res.json({
   ...(() => {
     const m = require('../lib/membership');
     const state = String(req.query.state || (req.headers.referer || '').split('state=')[1] || 'trial').split('&')[0];
-    const offer = { firstYear: m.formatAud(m.MEMBERSHIP.firstYearCents), renewal: m.formatAud(m.MEMBERSHIP.yearCents), line: m.offerLine() };
+    const offer = { month: m.formatAud(m.MEMBERSHIP.monthCents), year: m.formatAud(m.MEMBERSHIP.yearCents), line: m.offerLine() };
     if (state === 'member') return { plan: 'member', basePlan: 'member', paid: true, paywalled: false, trial: null, offer };
     if (state === 'ended') return { plan: 'free', basePlan: 'free', paid: false, paywalled: true, trial: { active: false, endsAt: null, daysLeft: 0 }, offer };
-    return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: null, daysLeft: 9 }, offer };
+    if (state === 'new') return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: new Date(Date.now() + 14 * 86400000).toISOString(), daysLeft: 14 }, offer };
+    return { plan: 'member', basePlan: 'free', paid: false, paywalled: false, trial: { active: true, endsAt: new Date(Date.now() + 9 * 86400000).toISOString(), daysLeft: 9 }, offer };
   })(),
   period: '2026-11', resetsOn: '2026-12-01',
   features: {
-    advisor_messages: { used: 37, limit: null },
+    // HelloMaal AI monthly limit card: open a preview page with ?ai=limit.
+    advisor_messages: { used: 37, limit: null, reached: /[?&]ai=limit/.test(req.headers.referer || ''), pct: /[?&]ai=limit/.test(req.headers.referer || '') ? 100 : 37 },
     research_runs: { used: 2, limit: 10 },
     ai_files: { used: 1, limit: 10 },
     active_radars: { used: 1, limit: 10 },
@@ -876,6 +915,8 @@ const PREVIEW_TABLES = {
   cash_accounts: [
     { id: 'c1', name: 'ING Savings Maximiser', balance: 18600 },
     { id: 'c2', name: 'Everyday account', balance: 2400 },
+    // HEL-313: a closed account (out of net worth, listed under Closed accounts).
+    { id: 3, label: 'Old online saver', institution: 'ING', account_type: 'savings', balance: 0, source: 'manual', include_in_net_worth: false },
   ],
   debts: [
     { id: 'd1', name: 'HECS-HELP', balance: 23400 },
@@ -896,39 +937,10 @@ app.get('/api/v1/:table', (req, res, next) => {
   res.json(req.query.single ? (rows[0] ?? null) : rows);
 });
 
-// HEL-39: one local preview conversation for reviewing advisor reply feedback.
-{
-  const thread = { id: '1', title: 'How does super work?', updated_at: new Date().toISOString(), is_favourite: false };
-  const messages = [
-    { id: '1', role: 'user', content: 'How does super work?' },
-    { id: '2', role: 'assistant', content: 'Super is money set aside for your retirement. Your employer generally contributes to your super fund as you earn.', rating: null },
-  ];
-  app.get('/api/v1/advisor/threads', (_req, res) => res.json({ threads: [thread] }));
-  app.get('/api/v1/advisor/threads/1', (_req, res) => res.json({ thread, messages }));
-  app.post('/api/v1/advisor/threads/1/messages', express.json(), (req, res) => {
-    const inserted = req.body.messages.map((message, index) => ({
-      id: String(messages.length + index + 1), role: message.role, content: message.content,
-      ...message.meta,
-    }));
-    messages.push(...inserted);
-    res.status(201).json({ thread, messageIds: inserted.map((message) => message.id) });
-  });
-  app.post('/api/v1/advisor/threads/1/messages/:messageId/feedback', express.json(), (req, res) => {
-    const message = messages.find((row) => row.id === req.params.messageId && row.role === 'assistant');
-    if (!message) return res.status(404).json({ error: 'Reply not found' });
-    const { rating } = req.body;
-    if (![null, 'up', 'down'].includes(rating)) return res.status(400).json({ error: 'Invalid rating' });
-    message.rating = rating;
-    res.json({ rating });
-  });
-}
-
 // Mutations + advisor: canned successes so preview clicks never error
 app.post('/api/auth/login', (_req, res) => res.json({ user: PREVIEW_USER }));
 app.post('/api/auth/signup', (_req, res) => res.status(202).json({ next: '/verify-email' }));
 app.post('/api/auth/logout', (_req, res) => res.json({ ok: true }));
-// The static preview does not invoke the live advisor.
-app.post('/api/v1/advisor/stream', (_req, res) => res.sendStatus(501));
 app.post('/api/v1/advisor/message', (_req, res) => res.json({
   reply: 'This is the local design preview — once connected to the live backend, I answer questions about your real finances here.',
   widgets: [], followUps: [], citations: [],
@@ -947,8 +959,6 @@ app.use((err, _req, res, _next) => {
 // dashboard), with the same 404 rules as server.js (lib/app-routes.js).
 const reactIndex = path.join(__dirname, '..', 'public', 'app', 'index.html');
 const fs = require('fs');
-const appRoutes = require('../lib/app-routes');
-const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, '..', 'public', 'app', 'route-manifest.json'));
 app.use('*', (req, res, next) => {
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
@@ -958,7 +968,10 @@ app.use('*', (req, res, next) => {
   }
   if (fs.existsSync(reactIndex)) {
     if (kind === 'spa-404') res.status(404);
-    res.sendFile(reactIndex);
+    // The homepage gets the same crawler text and tags as server.js (lib/seo.js).
+    const shell = fs.readFileSync(reactIndex, 'utf8');
+    const html = req.originalUrl.split('?')[0] === '/' ? require('../lib/seo').withHomeMeta(shell) : shell;
+    res.type('html').send(appUrls.withSectionsMeta(html, res.locals.appSections));
   } else {
     res.status(404).send('404 - React build not found. Run: cd client && npm run build');
   }

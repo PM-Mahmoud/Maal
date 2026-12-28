@@ -198,6 +198,42 @@ console.log('\nclassify');
     );
   });
 
+  // HEL-307: Isaacus sorts extractions by confidence, so the best answer can
+  // come first while belonging to the second document.
+  await testAsync('uses each extraction\'s index, not its position, for sourceIndex', async () => {
+    await withMockedFetch(
+      async () => ({
+        ok: true, status: 200,
+        text: async () => JSON.stringify({
+          extractions: [
+            { index: 2, answers: [{ text: '90 days', score: 0.8 }], inextractability_score: 0.01 },
+            { index: 0, answers: [{ text: 'weak', score: 0.1 }], inextractability_score: 0.3 },
+          ],
+        }),
+      }),
+      async (isaacus) => {
+        const result = await isaacus.extractAnswer('waiting period?', ['lease', 'contract', 'policy']);
+        assert.strictEqual(result.text, '90 days');
+        assert.strictEqual(result.sourceIndex, 2);
+      }
+    );
+  });
+
+  await testAsync('sourceIndex points into the caller\'s list when an empty text was skipped', async () => {
+    let capturedBody;
+    await withMockedFetch(
+      async (url, opts) => {
+        capturedBody = JSON.parse(opts.body);
+        return { ok: true, status: 200, text: async () => JSON.stringify({ extractions: [{ index: 0, answers: [{ text: '$620', score: 0.7 }] }] }) };
+      },
+      async (isaacus) => {
+        const result = await isaacus.extractAnswer('rent?', ['', 'lease text']);
+        assert.deepStrictEqual(capturedBody.texts, ['lease text']);
+        assert.strictEqual(result.sourceIndex, 1);
+      }
+    );
+  });
+
   await testAsync('sends texts truncated per-document and the extraction model name', async () => {
     let capturedBody;
     await withMockedFetch(

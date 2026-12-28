@@ -19,29 +19,45 @@ const START = new Date('2026-11-15T00:00:00Z');
 
 console.log('\nmembership price');
 
-test('$4.99 first year, then $49.99/year, AUD, yearly', () => {
+test('$14.99 a month or $149.90 a year, AUD, yearly by default', () => {
   assert.strictEqual(m.MEMBERSHIP.key, 'member');
-  assert.strictEqual(m.MEMBERSHIP.firstYearCents, 499);
-  assert.strictEqual(m.MEMBERSHIP.yearCents, 4999);
+  assert.strictEqual(m.MEMBERSHIP.monthCents, 1499);
+  assert.strictEqual(m.MEMBERSHIP.yearCents, 14990);
   assert.strictEqual(m.MEMBERSHIP.currency, 'aud');
-  assert.strictEqual(m.MEMBERSHIP.interval, 'year');
+  assert.deepStrictEqual([...m.MEMBERSHIP.intervals], ['month', 'year']);
+  assert.strictEqual(m.MEMBERSHIP.defaultInterval, 'year');
+  assert.strictEqual(m.MEMBERSHIP.firstYearCents, undefined, 'no first-year price any more');
 });
 
-test('first-year discount is exactly yearly minus first-year price', () => {
-  assert.strictEqual(m.FIRST_YEAR_DISCOUNT_CENTS, 4500);
-  assert.strictEqual(m.MEMBERSHIP.yearCents - m.FIRST_YEAR_DISCOUNT_CENTS, m.MEMBERSHIP.firstYearCents);
+test('price per interval; unknown intervals fall back to yearly', () => {
+  assert.strictEqual(m.priceCents('month'), 1499);
+  assert.strictEqual(m.priceCents('year'), 14990);
+  assert.strictEqual(m.normaliseInterval('MONTH'), 'month');
+  for (const bad of [undefined, null, '', 'week', 'lifetime', 42]) assert.strictEqual(m.normaliseInterval(bad), 'year');
 });
 
-test('offer line shows the renewal price next to the intro price (ACL)', () => {
-  assert.strictEqual(m.offerLine(), '$4.99 for your first year, then $49.99/year. Cancel anytime.');
-  assert.strictEqual(m.formatAud(499), '$4.99');
-  assert.strictEqual(m.formatAud(4999), '$49.99');
+test('"2 months free" is exactly true: 12 × monthly − yearly = 2 × monthly', () => {
+  assert.strictEqual(m.YEARLY_SAVING_CENTS, 2998);
+  assert.strictEqual(m.YEARLY_SAVING_CENTS, 2 * m.MEMBERSHIP.monthCents);
+  assert.strictEqual(m.YEARLY_FREE_MONTHS, 2);
+});
+
+test('old $49.99/yr members are still recognised', () => {
+  assert.deepStrictEqual([...m.LEGACY_MEMBER_YEAR_CENTS], [4999]);
+});
+
+test('offer line shows both prices', () => {
+  assert.strictEqual(m.offerLine(), '$14.99/month, or $149.90/year billed annually (2 months free). Cancel anytime.');
+  assert.strictEqual(m.formatAud(1499), '$14.99');
+  assert.strictEqual(m.formatAud(14990), '$149.90');
 });
 
 test('homepage copy matches the real prices (no drift)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'client', 'src', 'routes', 'index.tsx'), 'utf8');
-  assert.ok(src.includes(m.formatAud(m.MEMBERSHIP.firstYearCents)), 'homepage missing first-year price');
-  assert.ok(src.includes(m.formatAud(m.MEMBERSHIP.yearCents) + '/year'), 'homepage missing renewal price');
+  assert.ok(src.includes(m.formatAud(m.MEMBERSHIP.monthCents)), 'homepage missing monthly price');
+  assert.ok(src.includes(m.formatAud(m.MEMBERSHIP.yearCents) + '/year'), 'homepage missing yearly price');
+  assert.ok(src.includes(m.YEARLY_FREE_MONTHS + ' months free'), 'homepage missing yearly saving');
+  assert.ok(!src.includes('$4.99') && !src.includes('$49.99'), 'homepage still shows the old price');
   assert.ok(src.includes(m.TRIAL_DAYS + '-day free trial'), 'homepage missing trial length');
 });
 

@@ -5,7 +5,9 @@ import {
 } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { Disclaimer } from "@/components/maal/Disclaimer";
-import { manualPayload, parseDollars, saveManual, type BankAccountType, type LinkedAccountSummary, type ManualKind } from "./api";
+import { saveManual, type BankAccountType, type LinkedAccountSummary, type ManualKind } from "./api";
+import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
+import { checkMoney } from "../../../../../shared/typed-money.mjs";
 import "../../../v2-landing.css"; // Lora + Inter font import (styles there are scoped to .v2)
 import "./connect-accounts.css";
 
@@ -105,8 +107,8 @@ function Dialog({
 
 /* ---------------- The flow ---------------- */
 
-const COMING_SOON = "Bank connections are coming soon";
-const COMING_SOON_SUB = "Add accounts manually for now.";
+const COMING_SOON = "Read-only Open Banking is coming soon";
+const COMING_SOON_SUB = "Connect manually for now.";
 
 export function ConnectAccountsFlow({
   mode, onDone, onBack, onSkip, onClose, chrome = true, initialStep,
@@ -124,11 +126,11 @@ export function ConnectAccountsFlow({
   const intro = (
     <div className="cx-intro-col">
       <h1 className="cx-h1">{COMING_SOON}</h1>
-      <p className="cx-sub">{COMING_SOON_SUB} You can also import a bank statement or .csv file.</p>
+      <p className="cx-sub">{COMING_SOON_SUB} You can also upload a bank statement (.csv).</p>
       <button type="button" className="cx-btn cx-btn-light cx-btn-block cx-intro-cta" onClick={() => setStep("manual")}>
         Add an account manually
       </button>
-      <p className="cx-intro-note">Maal can never move your money.</p>
+      <p className="cx-intro-note">HelloMaal can never move your money.</p>
     </div>
   );
 
@@ -139,7 +141,7 @@ export function ConnectAccountsFlow({
         <div className="cx-manual-grid">
           <a className="cx-mtile is-wide" href="/app/transactions?import=statement" style={{ textDecoration: "none" }}>
             <span className="cx-micon"><FileUp className="size-[18px]" strokeWidth={1.5} /></span>
-            <span className="cx-mtile-title">Import from a bank statement or .csv</span>
+            <span className="cx-mtile-title">Upload a bank statement (.csv)</span>
           </a>
           {MANUAL_TILES.map((t) => (
             <button key={t.kind} type="button" className="cx-mtile" onClick={() => { setManualKind(t.kind); setStep("manual-form"); }} aria-label={t.label}>
@@ -176,7 +178,7 @@ export function ConnectAccountsFlow({
         {!openedOnManual && (
           <div className="cx-done" style={{ margin: "48px auto", maxWidth: 520, textAlign: "center" }}>
             <h1 className="cx-h1">{COMING_SOON}</h1>
-            <p className="cx-sub">{COMING_SOON_SUB} You can also import a bank statement or .csv file.</p>
+            <p className="cx-sub">{COMING_SOON_SUB} You can also upload a bank statement (.csv).</p>
             <div className="cx-done-actions">
               <button type="button" className="cx-btn cx-btn-ink cx-btn-block" onClick={() => setStep("manual")}>Add an account manually</button>
             </div>
@@ -200,7 +202,7 @@ export function ConnectAccountsFlow({
       <main className="cx-main">{intro}</main>
       {chrome && (
         <footer>
-          <p className="cx-foot"><a href="/security" target="_blank" rel="noreferrer">How Maal keeps your data safe</a></p>
+          <p className="cx-foot"><a href="/security" target="_blank" rel="noreferrer">How HelloMaal keeps your data safe</a></p>
           <div className="cx-disclaimer"><Disclaimer variant="inline" /></div>
         </footer>
       )}
@@ -225,7 +227,8 @@ function ManualForm({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const isLiability = kind === "debt" || (kind === "bank" && accountType === "credit_card");
-  const total = parseDollars(amount);
+  const total = checkMoney(amount, { required: false, allowNegative: true });
+  const amountLabel = isLiability ? "Amount owing" : copy.amount;
   const label = kind === "bank" && accountType === "credit_card" ? "Credit cards" : copy.label;
 
   const submit = async (e: FormEvent) => {
@@ -234,8 +237,7 @@ function ManualForm({
     setErr(null);
     try {
       const input = { kind, accountType, name, amount, startDate, includeInNetWorth };
-      await saveManual(input);
-      onSaved(String(manualPayload(input).body.label), isLiability ? "debt" : kind);
+      onSaved(await saveManual(input, amountLabel), isLiability ? "debt" : kind);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "We couldn’t save that. Please try again.");
     } finally {
@@ -264,10 +266,10 @@ function ManualForm({
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={copy.placeholder} maxLength={120} required autoFocus />
           </label>
           <label className="cx-field">
-            <span className="cx-field-label">{isLiability ? "Amount owing" : copy.amount}</span>
+            <span className="cx-field-label">{amountLabel}</span>
             <span className="cx-money">
               <span>$</span>
-              <input className="mh-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={copy.amount} />
+              <input className="mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={amountLabel} />
             </span>
           </label>
           <label className="cx-field">
@@ -277,7 +279,7 @@ function ManualForm({
           <div className="cx-summary">
             <div className="cx-summary-top">
               <span>Total amount</span>
-              <span className="cx-summary-total mh-amount">{aud(total)}</span>
+              <span className="cx-summary-total mh-amount">{total.error ? "—" : aud(total.value ?? 0)}</span>
             </div>
             <div className="cx-summary-foot">
               <label className="cx-check cx-net-worth-check">

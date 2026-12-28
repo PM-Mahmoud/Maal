@@ -126,7 +126,9 @@ function createAdvisorThreadsRouter({ db = require('../db/advisor') } = {}) {
     try {
       const firstUser = v.messages.find((m) => m.role === 'user');
       const row = await db.appendThreadMessages(id, req.session.userId, v.messages, {
-        autoTitle: firstUser ? t.deriveTitle(firstUser.content) : null,
+        autoTitle: firstUser
+          ? (firstUser.meta && firstUser.meta.context ? t.insightTitle(firstUser.meta.context.label) : null) || t.deriveTitle(firstUser.content)
+          : null,
         defaultTitle: t.DEFAULT_TITLE,
       });
       if (!row) return res.status(404).json({ error: 'Chat not found' });

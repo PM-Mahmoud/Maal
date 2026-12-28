@@ -25,6 +25,10 @@ async function setAccountPreference(userId, table, id, { displayName, include })
       [id, userId, displayName ?? null, include ?? null]
     );
     const row = rows[0] || null;
+    // HEL-193: a closed account stays out of net worth until it is reopened.
+    if (row && include === true && await require('./account-closures').isClosed(client, userId, table, row)) {
+      throw Object.assign(new Error('Account is closed'), { code: 'ACCOUNT_CLOSED' });
+    }
     if (row && isProviderReference(row.account_reference)) {
       await client.query(
         `INSERT INTO account_preferences (user_id, account_key, display_name, include_in_net_worth)

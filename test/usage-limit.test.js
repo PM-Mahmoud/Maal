@@ -14,3 +14,15 @@ test('usage-limit handling recognises the structured 402 and keeps its member-fa
   assert.equal(usageLimitError(402, null), null);
   assert.equal(usageLimitError(402, { code: 'usage_limit', error: {} }).message, 'You’ve reached your plan’s usage limit.');
 });
+
+test('only the chat’s own limit locks the chat', async () => {
+  const { isChatLimit } = await import('../client/src/lib/usage-limit.mjs');
+  const refused = (extra) => isChatLimit(402, { code: 'usage_limit', ...extra });
+  assert.equal(refused({ feature: 'advisor_messages' }), true);
+  assert.equal(refused({}), true, 'an older server that names no feature');
+  assert.equal(refused({ feature: 'active_radars', trialEnded: true }), true, 'the trial has ended');
+  assert.equal(refused({ feature: 'active_radars', trialEnded: false }), false);
+  assert.equal(refused({ feature: 'research_runs' }), false);
+  assert.equal(isChatLimit(500, { code: 'usage_limit' }), false);
+  assert.equal(isChatLimit(402, null), false);
+});

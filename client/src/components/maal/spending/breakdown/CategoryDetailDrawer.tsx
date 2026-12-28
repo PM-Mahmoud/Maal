@@ -100,7 +100,7 @@ export function CategoryDetailDrawer({ name, transactions, excluded, budgets, cu
             <DialogPrimitive.Title className="ss-eyebrow">Category detail</DialogPrimitive.Title>
             <DialogPrimitive.Close className="ss-iconbtn ss-close" aria-label="Close category detail"><X aria-hidden /></DialogPrimitive.Close>
           </header>
-          {toast && <Toast title={toast} onClose={() => setToast(null)} />}
+          {toast && <Toast inPanel title={toast} onClose={() => setToast(null)} />}
           <div className="ss-body">
             <section className="ss-card">
               <div className="bd-dhead"><CatIcon name={name} custom={custom} size={28} /><h2 className="bd-dname">{name}</h2></div>

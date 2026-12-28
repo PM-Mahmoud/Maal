@@ -1,0 +1,85 @@
+/* ============================================================
+   The simpler look of the signed-in app (DESIGN.md section 5, 28 Dec 2026).
+   Sections sit straight on the page: no card, no box inside a box, a bold
+   title in sentence case, small grey words for everything secondary, thin
+   bars. It re-dresses the shared pieces of every page in one place; feature
+   files keep layout and behaviour.
+   Applies inside the page only (.mh-main): pop-ups, side drawers and the
+   chat keep their own surfaces. `html` lifts it above the feature files,
+   which load later.
+   ============================================================ */
+
+/* ---------- Sections ---------- */
+html .mh-main :is(.mh-card, .mp-card, .st-card, .fh-pcard, .fh-options, .ai-pz-card) {
+  border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible;
+}
+html .mh-main .mh-card-head { min-height: 32px; padding: 0; margin-bottom: 10px; border: 0; }
+html .mh-main .mh-card-body { padding: 0; }
+html .mh-main :is(.mp-card, .st-card) { padding: 0; }
+
+/* Titles: sentence case and bold. .mh-title is the one for a new section. */
+.mh-title { margin: 0; font: 600 17px/24px var(--mh-sans); letter-spacing: -.014em; color: var(--mh-ink); }
+html .mh-main :is(.mh-card-label, .hp-title, .sp-title, .sp-h-s) {
+  font: 600 17px/24px var(--mh-sans); letter-spacing: -.014em; text-transform: none; color: var(--mh-ink);
+}
+html .mh-main .mh-card-label svg { width: 16px; height: 16px; color: var(--mh-faint); }
+html .mh-main a.mh-card-label:hover { color: var(--mh-accent); }
+
+/* Small labels above figures and lists: quiet, never capitals. */
+html :is(.mh-main, .mh-shell, .as-menu, .as-sheet, [role="dialog"]) :is(
+  .sp-eyebrow, .zk-eyebrow, .zk-card-eyebrow, .as-mlabel, .as-more-label, .gl-label, .eq-eyebrow, .eq-label, .ep-eyebrow, .mg-eyebrow,
+  .iv-recap-kicker, .mw-cal-head, .fc-label, .fc-label-w, .fc-summary-label, .fc-dlabel, .fc-box-label, .sp-summary-head, .ai-kicker, .tx-eyebrow,
+  .ss-eyebrow, .hp-step-head, .bd-dlist-label, .bd-mblock-title, .bd-ai-eyebrow, .rp-eyebrow, .mb-panel-label,
+  .ac-eyebrow, .td-eyebrow, .td-card-title, .rc-eyebrow-sm, .rc-cal-head, .hp-cal-dow
+) { font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+/* Loading blocks still show their shape. */
+html .mh-main :is(.mh-card, .mp-card):is([class*="skel"], [aria-busy="true"]) { border-radius: var(--mh-radius); background: var(--mh-chip); }
+
+/* ---------- Boxes inside sections: no outline, rows run to the edge ---------- */
+html .mh-main :is(.hp-list, .hp-table, .hp-overview a, .hp-step-card, .sp-inset, .sp-stats, .sp-table-wrap, .so-week, .so-cat-list, .iv-classes,
+  .iv-recap-box, .tx-summary, .tx-rowcard, .tx-recon, .rp-group, .rp-saved-item, .ss-card, .mw-glance, .fc-supercard, .fc-box, .fc-result, .fc-grant, .fc-summary, .fc-faq-card,
+  .fh-step-card, .gl-linked, .nt-group, .st-promo, .sv-option, .zk-sec, .zk-item, .zk-remind, .ep-plan, .ep-item, .ep-review, .ep-todo, .vt-folder, .cr-list, .cr-card, .rk-current, .eq-callout) {
+  border: 0; background: none; box-shadow: none;
+}
+html .mh-main :is(.hp-list, .hp-table, .sp-table-wrap, .so-cat-list, .tx-rowcard, .ss-card, .cr-list) { border-radius: 0; }
+
+/* Space separates rows, not lines. Totals keep theirs. */
+html .mh-main :is(.ac-txn, .ac-hecs-stat, .hp-acc-row, .hp-list > li, .sp-list > li, .so-txn, .so-cat-row, .so-week-row, .iv-table th, .iv-table td, .iv-classes li, .iv-pager,
+  .mw-row, .mw-news li, .mw-stats > div, .eq-pf-head, .eq-table th, .eq-table td, .eq-table tr, .eq-card-top, .ep-table th, .ep-table td, .ep-faq-item, .ep-signsteps li, .ep-doclist li,
+  .ep-people li, .ep-docrow, .fc-table th, .fc-table td, .fc-ctable th, .fc-ctable td, .fc-evlist li, .fc-changes li, .fc-crow, .fc-card-head, .fc-main-head, .gl-card-foot, .gl-plan-link, .gl-rows > div,
+  .gl-activity li, .fd-list li, .fh-inputs li, .fh-how li, .fh-rows > div, .fh-options li, .sv-row, .sv-faq-item, .st-row, .st-data-row, .nt-list > li, .nt-row, .bd-tr, .bd-txn,
+  .bg-goals, .bg-rows > li, .ct-set-th, .rc-txn, .rc-table th, .rc-table td, .rp-table th, .rp-table td, .cr-row, .cr-card-eyebrow, .ss-head, .ss-row, .ss-list-row, .sp-table th, .sp-table td,
+  .hp-table th, .hp-table td, .tx-table th, .tx-table td, .tx-table tr, .tx-row, .tx-simple-list li, .tx-more, .tx-selectall-m, .tx-sub-summary, .tx-summary-range, .vt-file, .vt-thead,
+  .zk-table th, .zk-table td, .zk-table tr, .zk-brow:not([data-strong])) { border-top-color: transparent; border-bottom-color: transparent; }
+html .mh-main :is(.sp-stats > div, .mw-tile) { box-shadow: none; }
+
+/* Tables: a quiet head, first and last columns on the page's edges. */
+html .mh-main :is(.hp-table, .sp-table, .tx-table, .rc-table, .rp-table, .iv-table, .eq-table, .zk-table) th { background: none; }
+html .mh-main :is(.hp-table, .sp-table, .iv-table) :is(th, td):first-child { padding-left: 0; }
+html .mh-main :is(.hp-table, .sp-table, .iv-table) :is(th, td):last-child { padding-right: 0; }
+html .mh-main .hp-table :is(th, td) { padding-inline: 0 12px; }
+
+/* Summary figures read as a line of numbers, not cells. */
+html .mh-main .sp-stats { gap: 14px 20px; }
+html .mh-main .sp-stats > div { align-items: flex-start; padding: 0; text-align: left; }
+html .mh-main .sp-stats dd { font: 500 22px/28px var(--mh-serif); letter-spacing: -.035em; }
+
+/* Thin bars everywhere. */
+html .mh-shell :is(.hp-bar, .hp-bar--6, .sp-bar, .mh-bar) { height: 4px; }
+
+/* Figures: Lora with tight tracking and its own number widths (tabular Lora reads loose). */
+html .mh-shell :is(.iv-big, .so-gauge-amt) { font-weight: 500; font-variant-numeric: normal; letter-spacing: -.045em; }
+html .mh-main :is(.hp-num-xl, .sp-num-xl) { font: 500 clamp(44px, 3vw + 22px, 64px)/1.1 var(--mh-serif); letter-spacing: -.05em; }
+html .mh-main .hp-num-l { font: 500 34px/40px var(--mh-serif); letter-spacing: -.04em; }
+
+/* In the page panel a card is only its body: PanelSection draws the title line. */
+html .mh-main .pn-body :is(.mh-card, .mh-card-body) { padding: 0; }
+
+/* ---------- Small alignments ---------- */
+/* Icon buttons at a line's end: their glyph, not their padding, meets the page edge. */
+html .mh-main .mh-card-actions > :is(.mh-spark-btn, .sp-iconbtn, .hp-iconbtn, .fc-iconbtn):last-child { margin-right: -8px; }
+html .mh-main .pn-foot .mh-spark-btn { border: 0; background: none; box-shadow: none; }
+html .mh-main .mh-btn-wide { width: auto; height: 40px; padding: 0 18px; font-size: 14.5px; }
+html .mh-main .hp-table :is(td:nth-child(2), .hp-sym) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html .mh-main .hp-table td:nth-child(2) { max-width: 0; width: 45%; }

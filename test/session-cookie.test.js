@@ -28,3 +28,29 @@ test('production and local cookies use matching issue and logout attributes', (t
     assert.deepEqual(res.clearCookie.mock.calls[0].arguments, [name, options]);
   }
 });
+
+test('only sessions with a current credential version retain their identity', async (t) => {
+  const pool = require('../db/pool');
+  const validate = require('../lib/session-credentials');
+  let current = 2;
+  t.mock.method(pool, 'query', async () => ({ rows: [{ credential_version: current }] }));
+
+  async function identity(version) {
+    const req = { session: {
+      userId: 7,
+      credentialVersion: version,
+      regenerate(callback) {
+        req.session = {};
+        callback();
+      },
+    } };
+    await validate(req, {}, (error) => { assert.ifError(error); });
+    return req.session.userId;
+  }
+
+  assert.equal(await identity(2), 7);
+  assert.equal(await identity(1), undefined);
+  assert.equal(await identity(undefined), undefined);
+  current = 0;
+  assert.equal(await identity(undefined), 7);
+});

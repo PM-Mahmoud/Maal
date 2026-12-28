@@ -10,6 +10,7 @@
  */
 
 import rawSets from "../../../shared/au-constants.json";
+import * as privateHealthEngine from "../../../shared/private-health.mjs";
 
 /* -------------------------------------------------------------------------- */
 /*  Types                                                                      */
@@ -84,6 +85,21 @@ export interface AsfaConstants {
   comfortableCouple: number;
 }
 
+/** MLS family thresholds + Lifetime Health Cover loading (HEL-211). */
+export interface PrivateHealthConstants {
+  needsHumanReview?: boolean;
+  reviewed: string;
+  sources: { url: string; pageUpdated?: string; accessed: string; covers: string }[];
+  mlsFamilyTiers: { upTo: number | null; rate: number }[];
+  mlsFamilyChildIncrement: number;
+  lhc: {
+    loadingPerYear: number;
+    loadingFreeAge: number;
+    maxLoading: number;
+    removedAfterContinuousYears: number;
+  };
+}
+
 export interface ConstantSet {
   fy: string;
   effectiveFrom: string;
@@ -92,12 +108,21 @@ export interface ConstantSet {
   incomeTaxBrackets: IncomeTaxBracket[];
   medicare: MedicareConstants;
   mlsSinglesTiers: MlsTier[];
+  privateHealth: PrivateHealthConstants;
   hecs: HecsConstants;
   super: SuperConstants;
   cgt: CgtConstants;
   lito: LitoConstants;
   asfa: AsfaConstants;
   keyDates: Record<string, string>;
+  standardDeduction?: {
+    amount: number;
+    effectiveFrom: string;
+    appliesTo: string;
+    reducedBy: string;
+    notIn: string;
+    sources: string[];
+  };
   stale?: boolean;
   wantedFy?: string;
 }
@@ -217,23 +242,47 @@ export function computeLito(taxableIncome: number, date?: string | Date): number
 }
 
 /**
- * Income tax + LITO + Medicare for a resident individual (educational
- * estimate). Mirrors lib/au-constants.js computeIncomeTax.
+ * Standard deduction for work-related expenses (from 2026-27): up to the FY's
+ * amount, limited to labour income. 0 where the FY has none.
+ * Mirrors lib/au-constants.js standardDeduction.
  */
-export function computeIncomeTax(taxableIncome: number, date?: string | Date) {
+export function standardDeduction(
+  labourIncome: number,
+  date?: string | Date,
+): number {
+  const sd = getConstants(date).standardDeduction;
+  if (!sd) return 0;
+  return Math.min(sd.amount, Math.max(0, Number(labourIncome) || 0));
+}
+
+/**
+ * Income tax + LITO + Medicare for a resident individual (educational
+ * estimate). The input is income BEFORE the standard deduction (treated as
+ * labour income, no other covered claims); pass { standardDeduction: false }
+ * for pure bracket maths. Mirrors lib/au-constants.js computeIncomeTax.
+ */
+export function computeIncomeTax(
+  income: number,
+  date?: string | Date,
+  opts: { standardDeduction?: boolean } = {},
+) {
   const c = getConstants(date);
-  const ti = Math.max(0, Number(taxableIncome) || 0);
+  const gross = Math.max(0, Number(income) || 0);
+  const sd = opts.standardDeduction === false ? 0 : standardDeduction(gross, date);
+  const ti = gross - sd;
   const tax = computeBracketTax(ti, date);
   const lito = computeLito(ti, date);
   const medicare = medicareLevy(ti, date);
   const totalTax = Math.max(0, tax - lito) + medicare;
   return {
-    grossIncome: ti,
+    grossIncome: gross,
+    standardDeduction: Math.round(sd),
+    taxableIncome: Math.round(ti),
     incomeTax: Math.round(Math.max(0, tax - lito)),
     medicare: Math.round(medicare),
     totalTax: Math.round(totalTax),
-    netIncome: Math.round(ti - totalTax),
-    effectiveRate: ti > 0 ? Math.round((totalTax / ti) * 1000) / 10 : 0,
+    netIncome: Math.round(gross - totalTax),
+    effectiveRate: gross > 0 ? Math.round((totalTax / gross) * 1000) / 10 : 0,
     fy: c.fy,
   };
 }
@@ -299,23 +348,23 @@ export function combinedMarginalRate(taxableIncome: number, date?: string | Date
 }
 
 /**
- * Medicare Levy Surcharge for a single taxpayer from the FY-keyed singles
- * tiers (0 when the taxpayer has private hospital cover).
+ * Medicare Levy Surcharge for a single taxpayer (0 with private hospital
+ * cover). Thin wrapper over the shared engine in shared/private-health.mjs,
+ * which the server score engine uses too. Families: call
+ * privateHealthEngine.computeMls directly with family/partner inputs.
  */
 export function computeMls(
   taxableIncome: number,
   hasPrivateCover: boolean,
   date?: string | Date,
 ): number {
-  if (hasPrivateCover) return 0;
-  const c = getConstants(date);
-  const ti = Math.max(0, Number(taxableIncome) || 0);
-  for (const tier of c.mlsSinglesTiers) {
-    if (ti <= tier.upTo) return ti * tier.rate;
-  }
-  const top = c.mlsSinglesTiers[c.mlsSinglesTiers.length - 1];
-  return ti * top.rate;
+  return privateHealthEngine.computeMls(
+    { income: taxableIncome, hasHospitalCover: hasPrivateCover },
+    getConstants(date),
+  ).surcharge;
 }
+
+export { privateHealthEngine };
 
 /** Base income above which the MLS starts for singles (first tier ceiling). */
 export function mlsBaseThreshold(date?: string | Date): number {

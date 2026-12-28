@@ -288,9 +288,12 @@ async function sharedDocumentHandler(req, res) {
     const document = await collaborationDb.getSharedDocument(context.ownerId, positiveId(req.params.documentId, 'document id'));
     if (!document) return res.status(404).json({ error: 'Supporting document not found.' });
     const filename = (document.filename || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
+    // HEL-311: files in object storage have no bytea content; read and decrypt them.
+    const content = await require('../db/vault').readContent(document);
     res.setHeader('Content-Type', document.mime || 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.send(document.content);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(content);
   } catch (error) { sendError(res, error, 'Could not load supporting document.'); }
 }
 
@@ -322,10 +325,11 @@ async function taxExportHandler(req, res) {
 async function dataPortabilityHandler(req, res) {
   const userId = currentUserId(req, res); if (!userId) return;
   try {
-    const { financialExport } = require('./financial-export');
     const format = String(req.query.format || bodyData(req).format || 'json').toLowerCase();
     if (!['json', 'csv'].includes(format)) return res.status(400).json({ error: 'Format must be json or csv.' });
-    res.json(await financialExport(userId, format));
+    // Same streamed, concurrency-capped export as /v1/financial-export.
+    req.body = { format };
+    await require('./financial-export').financialExportHandler(req, res);
   } catch (error) { sendError(res, error, 'Could not export portable data.'); }
 }
 
@@ -337,8 +341,8 @@ async function deleteAccountHandler(req, res) {
   try {
     // Same canonical erasure as POST /api/account/delete: cancels Stripe billing
     // first, removes Vault files from object storage, purges other sessions,
-    // then deletes the user. Fails closed (nothing deleted) if billing or
-    // storage cannot be cleaned up.
+    // then deletes the user. Fails closed (nothing deleted) if bank consents,
+    // billing or storage cannot be cleaned up.
     const result = await require('./account-deletion').deleteAccount(userId);
     if (!result.deleted) return req.session.destroy(() => res.status(404).json({ error: 'Account not found.' }));
     req.session.destroy((error) => {
@@ -348,6 +352,9 @@ async function deleteAccountHandler(req, res) {
   } catch (error) {
     if (error.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
+    }
+    if (error.code === 'bank_consent_failed') {
+      return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has been deleted. Please try again, or contact support." });
     }
     if (error.code === 'storage_delete_failed') {
       return res.status(502).json({ error: "We couldn't remove your stored documents, so nothing has been deleted. Please try again, or contact support." });

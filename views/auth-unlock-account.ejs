@@ -1,27 +1,39 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<%- include('partials/v2-head', { title: 'Unlock your account' }) %>
-</head>
-<body class="v2 v2-focus-page">
-<%- include('partials/v2-focus-header', { back: '/login' }) %>
-  <main class="v2-focus">
-    <div class="v2-focus-inner">
-      <h1><%= success ? 'Your account is unlocked' : 'Unlock your account' %></h1>
-      <% if (error) { %>
-        <p class="v2-alert" role="alert"><%= error %></p>
-      <% } %>
-      <% if (success || error) { %>
-        <div class="v2-focus-actions"><a class="v2-btn v2-btn-ink" href="/login">Back to sign in</a></div>
-      <% } else { %>
-        <p class="v2-focus-sub">This link works once and keeps your password unchanged.</p>
-        <form method="POST" action="/unlock-account" class="v2-focus-form">
-          <input type="hidden" name="token" value="<%= token %>">
-          <div class="v2-focus-actions"><button type="submit" class="v2-btn v2-btn-ink">Unlock account</button></div>
-        </form>
-      <% } %>
-    </div>
-  </main>
-<%- include('partials/v2-focus-footer') %>
-</body>
-</html>
+<%
+  // Unlock after repeated failed log-ins (Figma page 16: Unlock account 76:1504,
+  // Account unlocked 76:1757). Locals: token, error, success.
+%><%- include('partials/hm-auth-top', { title: locals.success ? 'Your account is unlocked' : 'Unlock your account', mobileLink: { label: 'Log in', href: '/login' } }) %>
+<% if (locals.success) { %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <span class="ha-tile"><%- include('partials/hm-icon', { name: 'circle-check' }) %></span>
+        <h1 class="ha-h1" id="ha-title">Your account is unlocked</h1>
+        <p class="ha-sub">You can log in again now. If those attempts weren’t you, reset your password after you log in.</p>
+      </div>
+      <a class="hs-btn hs-btn-primary" href="/login">Log in</a>
+      <p class="ha-small">Want to change it? <a class="ha-link" href="/forgot-password">Reset your password</a></p>
+    </section>
+<% } else if (locals.error) { %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <span class="ha-tile"><%- include('partials/hm-icon', { name: 'clock' }) %></span>
+        <h1 class="ha-h1" id="ha-title">This link has expired</h1>
+        <p class="ha-sub" role="alert"><%= error %> Unlock links work once and last for 15 minutes.</p>
+      </div>
+      <a class="hs-btn hs-btn-primary" href="/login">Back to log in</a>
+      <p class="ha-small">Forgot your password? <a class="ha-link" href="/forgot-password">Reset it</a></p>
+    </section>
+<% } else { %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <span class="ha-tile"><%- include('partials/hm-icon', { name: 'lock-open' }) %></span>
+        <h1 class="ha-h1" id="ha-title">Unlock your account</h1>
+        <p class="ha-sub">We paused sign-in after several unsuccessful attempts. This link works once and keeps your password the same.</p>
+      </div>
+      <form method="POST" action="/unlock-account">
+        <input type="hidden" name="token" value="<%= locals.token || '' %>">
+        <button type="submit" class="hs-btn hs-btn-primary">Unlock account</button>
+      </form>
+      <p class="ha-fine">Wasn’t you? Unlock your account, then reset your password straight away.</p>
+    </section>
+<% } %>
+<%- include('partials/hm-auth-bottom') %>

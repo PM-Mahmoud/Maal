@@ -17,9 +17,9 @@ const ctx = {
   profile: { cash_savings: 20000, investment_portfolio: 30000, super_balance: 50000, property_value: 0 },
   maal: { hasData: true, score: 72, band: 'Good', pillars: [{ label: 'Savings buffer', score: 80 }, { label: 'Debt', score: 60 }] },
   snapshots: [
-    { snapshot_date: '2026-05-01', net_worth: 90000 },
-    { snapshot_date: '2026-06-01', net_worth: 95000 },
-    { snapshot_date: '2026-07-01', net_worth: 100000 },
+    { snap_date: new Date(2026, 4, 1), net_worth: 90000 },
+    { snap_date: '2026-06-01', net_worth: 95000 },
+    { snap_date: '2026-07-01', net_worth: 100000 },
   ],
   transactions: [{ amount: 5000 }, { amount: -1200 }, { amount: -800 }],
   goals: [{ name: 'House deposit', current: 40000, target: 100000 }],
@@ -87,6 +87,7 @@ test('cashflow summary sums the real transactions', () => {
 test('line trend needs ≥2 points; empty data renders nothing', () => {
   const [w] = W.buildWidgets([{ source: 'net_worth_trend' }], ctx);
   assert.strictEqual(w.data.points.length, 3);
+  assert.deepStrictEqual(w.data.labels, ['2026-05-01', '2026-06-01', '2026-07-01']);
   const none = W.buildWidgets([{ source: 'net_worth_trend' }], { snapshots: [{ net_worth: 1 }] });
   assert.strictEqual(none.length, 0, 'single-point trend is dropped');
 });
@@ -104,6 +105,13 @@ test('de-dupes repeated sources and caps at 2 widgets', () => {
 test('empty context yields no widgets (never an empty chart)', () => {
   const built = W.buildWidgets([{ source: 'networth_composition' }, { source: 'goals_summary' }], { profile: {}, goals: [] });
   assert.strictEqual(built.length, 0);
+});
+
+test('a member with no scored part gets no score table of "Not included yet" rows', () => {
+  const maal = { hasData: false, pillars: [{ label: 'Liquidity', score: null }, { label: 'Super', score: null }] };
+  assert.strictEqual(W.buildWidgets([{ source: 'score_breakdown' }], { maal }).length, 0);
+  maal.pillars[0].score = 0;
+  assert.strictEqual(W.buildWidgets([{ source: 'score_breakdown' }], { maal })[0].data.rows[1].Score, 'Not included yet');
 });
 
 console.log('\ninternalCitations (cite app data, never web/RAG)');
@@ -142,6 +150,12 @@ test('instruction block lists only whitelisted sources', () => {
   const instr = W.widgetInstructions();
   Object.keys(W.WIDGET_SOURCES).forEach((s) => assert.ok(instr.includes(s), 'mentions ' + s));
   assert.ok(instr.includes('maal-widget') && instr.includes('maal-followups'));
+});
+
+test('calculator figure cards cite the constants set they used', () => {
+  const { internalCitations } = require('../services/advisor-widgets');
+  const cites = internalCitations([{ source: 'income_tax_estimate', type: 'figures', cite: 'ATO rates for FY 2026-27 (HelloMaal reviewed figures)' }], {});
+  assert.deepEqual(cites, [{ label: 'ATO rates for FY 2026-27 (HelloMaal reviewed figures)' }]);
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

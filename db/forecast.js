@@ -96,8 +96,37 @@ async function updateScenario(userId, id, { name, settings, events }) {
   return toScenario(rows[0]);
 }
 
+/** Makes one scenario the default (primary) and clears the flag on the user's others, in one transaction. */
+async function setPrimary(userId, id) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rowCount } = await client.query('SELECT 1 FROM forecast_scenarios WHERE id = $1 AND user_id = $2', [id, userId]);
+    if (!rowCount) { await client.query('ROLLBACK'); return null; }
+    await client.query('UPDATE forecast_scenarios SET is_primary = (id = $1) WHERE user_id = $2', [id, userId]);
+    const { rows } = await client.query(`SELECT ${COLUMNS} FROM forecast_scenarios WHERE id = $1 AND user_id = $2`, [id, userId]);
+    await client.query('COMMIT');
+    return toScenario(rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 async function deleteScenario(userId, id) {
   const { rowCount } = await pool.query('DELETE FROM forecast_scenarios WHERE id = $1 AND user_id = $2', [id, userId]);
+  if (rowCount > 0) {
+    // Deleting the default hands the flag to the oldest remaining scenario.
+    await pool.query(
+      `UPDATE forecast_scenarios SET is_primary = TRUE
+        WHERE user_id = $1
+          AND id = (SELECT id FROM forecast_scenarios WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1)
+          AND NOT EXISTS (SELECT 1 FROM forecast_scenarios WHERE user_id = $1 AND is_primary)`,
+      [userId],
+    );
+  }
   return rowCount > 0;
 }
 
@@ -115,12 +144,27 @@ async function loadRecords(userId) {
     assets.listCashAccounts(userId), assets.listInvestments(userId), assets.listSuperAccounts(userId),
     assets.listProperties(userId), assets.listDebts(userId), assets.listOtherAssets(userId),
   ]);
+  // Amounts typed in Financial health count here as they do in net worth.
+  const typed = { ...summary.typed, hecs: summary.typedHecsTotal };
+  const from = 'From Financial health';
+  const listed = (key, row) => (Number(typed[key]) > 0 ? [row] : []);
   return {
     profile: normalizeProfile(row, user),
     summary,
-    debts,
-    accounts: { cash, investments, super: superAccounts, properties, other },
+    debts: [
+      ...debts,
+      ...listed('homeLoan', { id: 'typed-home-loan', label: 'Home loan', kind: 'mortgage', balance: typed.homeLoan }),
+      ...listed('debt', { id: 'typed-debt', label: 'Cards and loans', kind: 'other', balance: typed.debt }),
+      ...listed('hecs', { id: 'typed-hecs', label: 'HECS-HELP', kind: 'hecs', balance: typed.hecs }),
+    ],
+    accounts: {
+      cash: [...cash, ...listed('cash', { label: 'Cash and savings', institution: from, balance: typed.cash })],
+      investments: [...investments, ...listed('investments', { name: 'Investments', institution: from, value: typed.investments })],
+      super: [...superAccounts, ...listed('super', { label: 'Super', fund_name: from, balance: typed.super })],
+      properties: [...properties, ...listed('home', { label: 'Home', value: typed.home })],
+      other,
+    },
   };
 }
 
-module.exports = { listScenarios, getScenario, countScenarios, createScenario, createScenarioIfUnder, updateScenario, deleteScenario, loadRecords, toScenario };
+module.exports = { listScenarios, getScenario, countScenarios, createScenario, createScenarioIfUnder, updateScenario, setPrimary, deleteScenario, loadRecords, toScenario };

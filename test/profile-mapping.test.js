@@ -99,6 +99,23 @@ test('coerces numeric columns; skips empty string / null / undefined', () => {
   assert.deepStrictEqual(cols, { annual_income: 90000 });
 });
 
+test('maps only supported retirement ages to the integer column', () => {
+  assert.deepStrictEqual(profilePatchToColumns({ retirement_age: 18 }).cols, { retirement_age: 18 });
+  assert.deepStrictEqual(profilePatchToColumns({ retirement_age: '100' }).cols, { retirement_age: 100 });
+  for (const retirement_age of [17, 101, '65.5', [67], null, '']) {
+    assert.deepStrictEqual(profilePatchToColumns({ retirement_age }).cols, {});
+  }
+});
+
+test('parseRetirementAge: omitted is undefined, invalid is null, valid is the integer', () => {
+  const { parseRetirementAge } = require('../lib/retirement-age');
+  for (const v of [undefined, null, '']) assert.strictEqual(parseRetirementAge(v), undefined);
+  for (const v of [17, 101, 65.5, '65.5', 'abc', [67], {}, true, 1e9]) assert.strictEqual(parseRetirementAge(v), null, String(v));
+  assert.strictEqual(parseRetirementAge(18), 18);
+  assert.strictEqual(parseRetirementAge('67'), 67);
+  assert.strictEqual(parseRetirementAge(100), 100);
+});
+
 test('maps onboarded/completed_onboarding alias to the real column', () => {
   assert.strictEqual(profilePatchToColumns({ onboarded: true }).cols.completed_onboarding, true);
   assert.strictEqual(profilePatchToColumns({ completed_onboarding: false }).cols.completed_onboarding, false);

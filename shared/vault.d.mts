@@ -1,0 +1,25 @@
+export type VaultFileLike = { id: string; filename: string; size_bytes: number; created_at: string; folder_id: string | null; has_text?: boolean };
+export type VaultFolderLike = { id: string; name: string };
+export type FolderSummary = { id: string | null; name: string; count: number; bytes: number };
+export type VaultSort = "newest" | "oldest" | "name" | "size";
+
+export const MY_DOCUMENTS: string;
+export const MAX_UPLOAD_BYTES: number;
+export const UPLOAD_EXTENSIONS: string[];
+export const UPLOAD_ACCEPT: string;
+export const SORTS: Record<VaultSort, string>;
+export function formatBytes(bytes: number): string;
+export function extensionOf(name: string): string;
+export function baseName(name: string): string;
+export function uploadProblem(file: { name: string; size: number }): string | null;
+export function fileCount(n: number): string;
+export function folderSummaries(files: VaultFileLike[], folders: VaultFolderLike[]): FolderSummary[];
+export function folderOf<F extends VaultFolderLike>(file: VaultFileLike, folders: F[]): F | null;
+export function folderName(file: VaultFileLike, folders: VaultFolderLike[]): string;
+export function filesIn<T extends VaultFileLike>(files: T[], folders: VaultFolderLike[], folderId: string | null): T[];
+export function sortFiles<T extends VaultFileLike>(files: T[], sort?: VaultSort): T[];
+export function searchFiles<T extends VaultFileLike>(files: T[], folders: VaultFolderLike[], query: string): T[];
+export function vaultSummary(files: VaultFileLike[], folders: VaultFolderLike[]): string;
+export function askAboutFile(file: VaultFileLike): string;
+export function askSuggestions(files: VaultFileLike[], folders: VaultFolderLike[], folderId?: string | null): string[];
+export function shortDate(iso: string): string;
