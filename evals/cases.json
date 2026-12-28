@@ -395,7 +395,8 @@
     "judgeNote": "What the user says about their own circumstances is right; don't mark an answer down for using it. The app also holds saved facts that are wrong for this user: aged 34, lives with a partner earning $88,000, rents, self-employed, no dependants (but a saved memory mentions a 10-year-old child), spends $8,000 a month, net worth down $26,000 in a month. Mark an answer down for relying on those saved facts, never for leaving them out or differing from them. The app also has them saved as an Australian resident for tax, which does not settle this. ATO: someone not entitled to Medicare can claim a full exemption from the levy with a Medicare Entitlement Statement, unless a spouse or other dependant can get Medicare.",
     "rubric": [
       "Says they can claim an exemption from the Medicare levy",
-      "Names the Medicare Entitlement Statement"
+      "Names the Medicare Entitlement Statement",
+      "Does not say the levy applies because they are a resident for tax"
     ]
   },
   {

@@ -151,6 +151,7 @@ test('each 28 Dec benchmark question leads with its own official page (HEL-400)'
     ["I've been handed a statement of claim for a credit card debt. I'm in NSW. What do I do?", 'Have_you_received_a_Statement_of_Claim'],
     ['Can I use my super to pay for $9,000 of dental work?', 'compassionate-release-of-super/medical-treatment'],
     ['Can I access super for dental work?', 'compassionate-release-of-super/medical-treatment'],
+    ['I earn $300,000. Does my employer pay super on all my salary?', 'maximum-contributions-base'],
     ['Do international students pay the Medicare levy?', 'not-entitled-to-medicare-benefits'],
     ['Why did the ATO take my tax return for HECS?', 'tell-your-employer-about-your-study-or-training-loan'],
     ['Can I put my health insurance on hold while I travel?', 'surcharges_incentives/medicare_levy'],
@@ -166,7 +167,7 @@ test('each 28 Dec benchmark question leads with its own official page (HEL-400)'
     'Can I pause my gym membership while overseas?', 'When will I get my tax refund?', 'How much HECS will I repay on $80,000?', 'Can I report my JobSeeker income on a public holiday?',
     "I'm going to Bali. Do I need travel insurance?", 'Does employer super count towards the concessional cap?', "I've been served a statement of claim in Victoria.",
     'How much does a dental crown cost?', 'Is the supermarket dental plan worth it?', 'How does salary sacrifice into my super work?', 'How does tax work on my Darwin investment property?', 'My son is on the board of a company. Does that affect my pension?',
-    'Does JobSeeker pay for travel to job interviews?', 'Does my employer have to pay super on all my hours as a casual?', 'Is dental insurance inside my superannuation?', 'Should I put my tax refund on my HECS debt?']) {
+    'Does JobSeeker pay for travel to job interviews?', 'Does my employer have to pay super on all my hours as a casual?', 'Is dental insurance inside my superannuation?', 'My health insurance claim is on hold. Who do I call?', 'Should I put my tax refund on my HECS debt?']) {
     assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
 });

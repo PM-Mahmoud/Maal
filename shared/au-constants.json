@@ -3536,12 +3536,14 @@
           "cancel+health cover+overseas",
           "cancel+private health+overseas",
           "cancel+health fund+overseas",
-          "on hold+health insurance",
-          "on hold+hospital cover",
-          "on hold+health cover",
-          "freeze+health insurance",
-          "freeze+hospital cover",
-          "freeze+health cover"
+          "on hold+health insurance+travel",
+          "on hold+health insurance+overseas",
+          "on hold+hospital cover+travel",
+          "on hold+hospital cover+overseas",
+          "freeze+health insurance+travel",
+          "freeze+health insurance+overseas",
+          "freeze+hospital cover+travel",
+          "freeze+hospital cover+overseas"
         ]
       },
       {
@@ -3634,7 +3636,7 @@
       },
       {
         "topic": "JobSeeker and travel overseas",
-        "text": "JobSeeker generally STOPS from the day a person leaves Australia for a holiday, however short and whoever pays for it. It can continue only for an approved reason, with evidence: an acute family crisis, a specific humanitarian reason, or eligible medical treatment not available in Australia. Then it is paid for the time needed, often 2 to 3 weeks and 6 weeks at most. Defence Reserves training is covered separately. Tell them to contact Centrelink before they go. Do not use the Age Pension travel rules for JobSeeker.",
+        "text": "JobSeeker generally STOPS from the day a person leaves Australia for a holiday, however short and whoever pays for it. It can continue only for an approved reason, with evidence: an acute family crisis, a specific humanitarian reason, or eligible medical treatment not available in Australia. Then it is paid for the time needed, 6 weeks at most. Defence Reserves training is covered separately. Tell them to contact Centrelink before they go. Do not use the Age Pension travel rules for JobSeeker.",
         "source": "Services Australia: Approved reasons for travel overseas, JobSeeker Payment https://www.servicesaustralia.gov.au/what-approved-reasons-for-travel-overseas-are-if-you-get-jobseeker-payment?context=51411; Services Australia: Travel outside Australia rules for JobSeeker Payment https://www.servicesaustralia.gov.au/travel-outside-australia-rules-for-jobseeker-payment?context=51411",
         "keywords": [
           "jobseeker+overseas",
@@ -3689,7 +3691,10 @@
           "limit on+compulsory super",
           "stop paying+employer super",
           "stop paying+super guarantee",
-          "stop paying+compulsory super"
+          "stop paying+compulsory super",
+          "employer+super+on all my salary",
+          "employer+super+on all my pay",
+          "employer+super+on all my income"
         ]
       },
       {
