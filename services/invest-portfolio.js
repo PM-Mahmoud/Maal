@@ -72,6 +72,10 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
       else series.push({ date: today, value: total });
     }
     const growth = R.portfolioGrowth(series, byDate);
+    const purchased = Object.fromEntries(inputs.rows.map((r) => [String(r.id), r.manual_purchase_date || null]));
+    const paidIn = R.paidIn(series, byDate, holdings.map((h) => ({
+      key: keys[h.id], value: h.value, cost: h.cost_basis, purchase_date: purchased[h.id],
+    })), range);
     let risk = null;
     try {
       const saved = riskProfile ? await riskProfile(userId) : null;
@@ -89,6 +93,8 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
       series,
       // Growth only: holdings added or removed in the range are not a gain or a loss.
       change: { amount: growth.amount, pct: growth.pct, holdings_changed: growth.holdings_changed },
+      // Balance against what went in (Portfolio chart, "Paid in").
+      paid_in: paidIn,
       holdings: holdings.map(slim),
       top_movers: R.topMovers(holdings, 5).map(slim),
       largest: [...holdings].sort((a, b) => b.value - a.value).slice(0, 5).map(slim),
@@ -107,8 +113,9 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
   async function benchmarks(userId, { range = '1M' } = {}) {
     if (!R.RANGES.includes(range)) range = '1M';
     const today = todayIso(now());
-    const start = R.rangeStartDate(range, today);
     const history = R.sliceSeries(await db.listInvestSeries(userId, R.rangeDays(range, today)), range, today);
+    // All time starts with the member's own first balance.
+    const start = range === 'ALL' ? (history[0] ? history[0].date : R.rangeStartDate('1Y', today)) : R.rangeStartDate(range, today);
     const byDate = await holdingHistory(userId, await snapshotKeys(await db.listHoldingRows(userId)), R.rangeDays(range, today));
     const portfolio = R.portfolioGrowth(history, byDate).points;
     const out = [{
