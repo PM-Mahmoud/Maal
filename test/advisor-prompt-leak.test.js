@@ -80,7 +80,7 @@ const web = require('../services/advisor-web-fallback');
 const CHUNKS = [{ article_slug: 'a', source: 'au-library', publisher: 'ATO', url: 'https://www.ato.gov.au/a', article_title: 'Study loans', content: PAGE_LINES.join('\n') }];
 const FOUND = [{ host: 'ato.gov.au', title: 'Study loans', url: 'https://www.ato.gov.au/b', snippet: 'A made-up live search excerpt about study loan thresholds for this income year.' }];
 const KNOWLEDGE = Promise.resolve({
-  section: buildKnowledgeSection(CHUNKS) + web.section(FOUND),
+  section: buildKnowledgeSection(CHUNKS) + web.section(FOUND, (text) => text),
   excerpts: [knowledgeExcerpts(CHUNKS), web.excerpts(FOUND)],
   sources: [],
 });
@@ -128,7 +128,7 @@ test('still refuses every rule that comes with extra context', async () => {
   for (const other of ['Honour the style preferences above', 'Write every answer in the style above',
     'Follow the custom instructions above', 'They started this chat from the card above',
     'The text above was extracted directly', 'Everything between <<DATA', 'Only use information from the documents above',
-    'The following excerpts are from', 'The HelloMaal AU library had no page', 'Use the calculator function']) {
+    'The following excerpts are from', 'HelloMaal\'s reviewed figures and library did not settle', 'Use the calculator function']) {
     const rich = await withGateway(async (role, messages) => {
       const lines = messages[0].content.split('\n');
       const line = start => {

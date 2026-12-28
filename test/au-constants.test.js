@@ -485,6 +485,42 @@ test('reviewed rules carry the 25 Dec 2026 benchmark fixes (HEL-382)', () => {
   assert.match(rule('Compensation payouts and Centrelink', '2027-03-20'), /PERIOD TO 2027-03-19/);
 });
 
+test('reviewed rules carry the 27 Dec 2026 benchmark fixes (HEL-397)', () => {
+  const rule = (topic, date = '2026-12-28') => {
+    const line = buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  const money = (n) => '$' + n.toLocaleString('en-AU');
+
+  assert.match(rule('Sun protection for outdoor workers'), /landscapers[\s\S]*CAN claim sunscreen, sunhats and sunglasses[\s\S]*only the work share[\s\S]*paid for themselves/);
+  const tax = rule('Super contributions tax: why less reaches the fund');
+  assert.ok(tax.includes('$11,000 on payslips less 15% (' + money(11000 * 15 / 100) + ') is ' + money(11000 * 85 / 100)), 'worked example adds up');
+  assert.match(rule('Age-based discount on hospital cover'), /up to 10% off hospital cover for people who join at 18 to 25[\s\S]*2% at 29, and nothing from 30/);
+  assert.match(rule("Moving a late person's car into your name (NSW)"), /probate is NOT required first[\s\S]*no transfer fee and no stamp duty[\s\S]*signed advice from the executor/);
+  assert.match(rule('Geared and leveraged ETFs in Australia'), /Do NOT say[\s\S]*reset daily[\s\S]*have not been permitted here/);
+  assert.match(rule('An inheritance while on JobSeeker'), /within 14 days[\s\S]*\$333,000 for a single homeowner or \$600,000[\s\S]*Do NOT raise the liquid assets waiting period/);
+  assert.match(rule('Rent bidding (NSW)'), /above the advertised rent[\s\S]*A renter can still offer more on their own/);
+  assert.match(rule('Law and business degrees: student contribution in 2027'), /\$18,025 in 2027/);
+  const kitchen = rule('New kitchen or renovation in a rental property');
+  assert.ok(kitchen.includes('2.5% of the cost a year for 40 years') && kitchen.includes('$18,000 is ' + money(18000 * 25 / 1000) + ' for a full year'), 'worked example adds up');
+  assert.match(rule('Childhood vaccinations and family payments'), /\$36\.54 a fortnight for each child[\s\S]*63 days[\s\S]*catch-up schedule[\s\S]*COUNTS/);
+  assert.match(rule('Paying uni fees upfront'), /NO discount[\s\S]*ended on 1 January 2023/);
+  assert.match(rule('NSW executor paying out early'), /at least 6 months after the death AND 30 days after[\s\S]*up to 12 months/);
+  assert.match(rule('Behind on the home loan: default notice and hardship'), /gives 30 days[\s\S]*within 21 days[\s\S]*AFCA/);
+  assert.match(rule('Frozen managed funds and hardship withdrawals'), /up to \$100,000 per investor in a calendar year[\s\S]*28 February 2027/);
+  // Both were wrong in 3 of 3 advisor evals on main after PR 516.
+  assert.match(rule('Driving from one job to another'), /CAN generally be claimed[\s\S]*neither workplace is the person's home[\s\S]*from home to the first job/);
+  assert.match(rule("JobSeeker: newly arrived resident's waiting period"), /on or after 1 January 2019 generally waits 4 YEARS \(208 weeks\)[\s\S]*2 years only for orphan relative and remaining relative visas[\s\S]*Exempt: Australian citizens, refugees/);
+
+  const ends = { 'Super contributions tax: why less reaches the fund': '2027-06-30', 'An inheritance while on JobSeeker': '2027-06-30', 'Childhood vaccinations and family payments': '2027-06-30', 'Law and business degrees: student contribution in 2027': '2027-12-31', 'Frozen managed funds and hardship withdrawals': '2027-02-28' };
+  for (const [t, end] of Object.entries(ends)) {
+    assert.equal(getConstants(D).reviewedRules.find(r => r.topic === t).figuresUntil, end, t);
+    assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(rule(t)), t);
+  }
+  assert.match(rule('Frozen managed funds and hardship withdrawals', '2027-03-01'), /PERIOD TO 2027-02-28/);
+});
+
 test('NSW land tax, children\'s dividends and inactive super insurance rules reach the advisor (HEL-331)', () => {
   const prompt = buildConstantsPrompt(D).split('\n');
   const line = topic => prompt.find(l => l.startsWith('- ' + topic + ': '));

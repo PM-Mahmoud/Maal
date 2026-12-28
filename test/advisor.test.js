@@ -126,6 +126,15 @@ async function main() {
     assert.match(p.slice(rule), /None of this applies when they ask about their own figures/);
   });
 
+  await test('general questions get no "your situation" paragraph, and take-home pay stays whole (HEL-397)', async () => {
+    const p = await promptFor({ hecs_balance: 200000 }, {});
+    const rule = p.indexOf('gets no "your situation" paragraph');
+    assert.ok(rule > p.indexOf('HECS-HELP balance: $200,000'), 'the rule comes after the saved figures');
+    assert.match(p.slice(rule), /leave out their saved net worth, balances, debts, spending, tax rate, work and partner, even as a closing remark/);
+    assert.match(p, /"get paid", "take home" or "bring in" .*is take-home pay, after tax, unless they say before tax/);
+    assert.match(p, /take no tax or super out of it\. A yearly salary is before tax/);
+  });
+
   await test('answer style is followed silently and kept apart from memories', async () => {
     const p = await promptFor({}, { answerStyle: '- Prefers answers in dot points.' });
     assert.match(p, /<answer_style>\n- Prefers answers in dot points\.\n<\/answer_style>/);

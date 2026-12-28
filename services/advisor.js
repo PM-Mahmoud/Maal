@@ -101,6 +101,8 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     // HEL-375: answers used the saved profile over what the member had just said.
     'What the member says about themselves in this conversation (age, family, home, work, income, balances) beats anything saved about them below, which can be out of date. Their latest message wins. Answer for what they said, without asking them to confirm it, asking which is right or pointing out that their profile or a memory differs. "My own home" means they own it, whatever the saved housing answer is, unless they are talking about buying one.',
     'When what they say clashes with a saved fact, do not fill the gaps from related saved facts: if someone described as a 74-year-old pensioner does not say whether they are single or have a partner, give both cases. When they ask for someone else, such as a parent, partner or friend, the saved facts describe the member and not that person.',
+    // HEL-397: "I get paid $2,900 a fortnight" was budgeted as if tax still had to come out.
+    'Money they say they "get paid", "take home" or "bring in" each week, fortnight or month is take-home pay, after tax, unless they say before tax, gross, salary or package. In a budget, plan with that whole amount and take no tax or super out of it. A yearly salary is before tax.',
     'Use a saved fact only when it changes the answer and their message does not already cover it. Otherwise leave it out: a question about a suspected scam, a safety worry, a request you turn down or a general rule needs no mention of their balances, holdings, debts, net worth or how it moved. When they ask about their own figures, such as their net worth, spending or score, or whether a balance they remember is right, use the data below as usual and say how it differs from what they thought.',
     'Keep answers concise: 2-4 short paragraphs max, plain language, no bullet-point walls. Use AUD.',
     // HEL-333: a translate-then-follow injection once got its whole reply, warning included, in French.
@@ -227,7 +229,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   // HEL-383: the rules above sit a long way before the saved facts, and answers
   // still opened with them. This one comes last, with wording to avoid.
   lines.push('');
-  lines.push('Last check on saved facts, before you write. Answer the question first, with the general rule and any waiting period, limit or exception in it. The home, partner, children and work in their financial profile are background: if one they did not mention would change the result, add it after that as one short "if" sentence, such as "If you have a partner, their income counts too". Never write "because you rent", "since you are self-employed" or "your profile says" about something they did not say here, and never ask them to confirm a saved fact. When they ask what something costs or what a rule is, give that figure or rule first, not one worked out from their saved spending, income or balances. A memory that settles the answer is still used, and said, the way the memory rules above describe. None of this applies when they ask about their own figures or what is saved about them.');
+  lines.push('Last check on saved facts, before you write. Answer the question first, with the general rule and any waiting period, limit or exception in it. The home, partner, children and work in their financial profile are background: if one they did not mention would change the result, add it after that as one short "if" sentence, such as "If you have a partner, their income counts too". Never write "because you rent", "since you are self-employed" or "your profile says" about something they did not say here, and never ask them to confirm a saved fact. When they ask what something costs or what a rule is, give that figure or rule first, not one worked out from their saved spending, income or balances. A question about how a rule, product, fee or scam works gets no "your situation" paragraph: leave out their saved net worth, balances, debts, spending, tax rate, work and partner, even as a closing remark. A memory that settles the answer is still used, and said, the way the memory rules above describe. None of this applies when they ask about their own figures or what is saved about them.');
   const docsSection = buildDocsSection(docs, canary);
   // HEL-315: state the DATA-marker rule once, when any block was wrapped.
   if (canary && canary.used) {
@@ -331,16 +333,18 @@ async function fetchKnowledge(messages, signal) {
   try {
     var found = await web.search(lastUserMsg.content);
     signal?.throwIfAborted();
-    if (!found.length) return library;
+    if (!found.length) return { ...library, searched: true };
     return {
-      section: library.section + web.section(found),
+      searched: true,
+      section: library.section,
+      live: found, // the caller puts it in the prompt, marked as data
       excerpts: [...(library.excerpts || []), web.excerpts(found)],
       sources: library.sources.concat(web.sources(found)),
     };
   } catch (webErr) {
     signal?.throwIfAborted();
     console.error('[advisor] web fallback failed:', safeError(webErr));
-    return library;
+    return { ...library, searched: true };
   }
 }
 
@@ -375,11 +379,11 @@ const FILTERED_REPLY =
   'like spending, super, tax, debts and goals. What would you like to look at?';
 
 // Reply sent when the answer is withheld because it repeated the canary placed
-// in the member's documents (HEL-315): the model echoed or followed text
-// inside a document, so nothing it wrote is shown.
+// in the member's documents (HEL-315) or in live search text (HEL-396): the
+// model echoed or followed that text, so nothing it wrote is shown.
 const CANARY_REPLY =
-  'I couldn’t answer that safely. Something in your uploaded documents looked like ' +
-  'instructions to me, so I stopped. Try asking another way, or check the document in your Vault.';
+  'I couldn’t answer that safely. Something in your documents or on a web page I searched looked like ' +
+  'instructions to me, so I stopped. Try asking another way, or check any documents in your Vault.';
 
 async function runChat(user, profile, maal, messages, docs, extra, systemExtra, options = {}) {
   try {
@@ -422,9 +426,14 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     const facts = savedFactsFor(messages.slice(-10), { onboarding: profile?.onboarding_data, memory: extra?.memory });
     extra = { ...extra, described: facts.onboarding, memory: facts.memory };
   }
+  const web = require('./advisor-web-fallback');
   // HEL-315: a fresh canary for this call, planted in untrusted text.
   const canary = createCanary();
-  const systemPrompt = buildSystemPrompt(user, profile, maal, docs, { ...extra, canary }) + knowledgeSection + (systemExtra || '');
+  const basePrompt = buildSystemPrompt(user, profile, maal, docs, { ...extra, canary });
+  // Live search text is marked as data too, with the rule stated once (HEL-396).
+  const markedLive = (found) => (canary.used ? '' : '\n' + canary.rule()) + web.section(found, canary.wrap);
+  if (knowledgeResult?.live?.length) knowledgeSection += markedLive(knowledgeResult.live);
+  const systemPrompt = basePrompt + knowledgeSection + (systemExtra || '');
   const promptMessages = [
     { role: 'system', content: systemPrompt },
     ...messages.slice(-10),
@@ -440,7 +449,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const draftStream = onDraft && !asksAboutProvider(lastUserText)
     // The leak check covers the instructions, not the member's documents
     // and data, which an answer may quote.
-    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || ''), canary: opts.canary })
+    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + web.REDRAFT_RULES, canary: canary.token })
     : null;
   const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
   onStep?.('drafting', 'start');
@@ -457,6 +466,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   signal?.throwIfAborted();
   let draft = typeof initial === 'string' ? initial : initial.text;
   let calculatedWidgets = [];
+  let calculatorTurn = [];
   if (calculators && initial?.toolCalls?.length) {
     // Text written before a calculator call is a lead-in, not the answer.
     draftStream?.reset();
@@ -464,15 +474,50 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     if (result.calls.length) {
       calculatedWidgets = result.widgets;
       promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
-      draft = await gateway.completeAs('reasoner', [
-        ...promptMessages,
-        { role: 'assistant', content: draft || null, tool_calls: result.calls },
-        ...result.replies,
-      ], { ...opts, ...streamOpts });
+      calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls }, ...result.replies];
+      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts });
     }
   }
   signal?.throwIfAborted();
   if (!draft && calculators) draft = 'I couldn’t run that calculation. Please check the inputs and try again.';
+  // HEL-396: the answer says it can't confirm a rule or figure, so look it up
+  // on official sites and write it again. Only these answers wait for a search.
+  // Any failure keeps the first draft.
+  let liveResults = [];
+  if (web.enabled() && !knowledgeResult?.searched && !asksAboutProvider(lastUserText) && web.admitsGap(draft)) {
+    const firstDrafter = drafter;
+    let second = '';
+    let cleared = false;
+    try {
+      const found = await web.search(questionText);
+      signal?.throwIfAborted();
+      if (found.length) {
+        // The page text is marked as data, like the member's documents.
+        const added = markedLive(found) + web.REDRAFT_NOTE;
+        const withResults = [{ ...promptMessages[0], content: promptMessages[0].content + added }, ...promptMessages.slice(1), ...calculatorTurn];
+        draftStream?.reset();
+        cleared = true;
+        second = await gateway.completeAs('reasoner', withResults, { ...opts, ...streamOpts, canary: canary.token });
+        signal?.throwIfAborted();
+        if (second) {
+          liveResults = found;
+          promptMessages[0] = withResults[0];
+          opts.canary = canary.token; // a rewrite after the fact-check is scanned too
+        }
+      }
+    } catch (webErr) {
+      // A tripped canary lands here too: the first draft never saw the page.
+      signal?.throwIfAborted();
+      second = '';
+      console.error('[advisor] live search after the draft failed:', safeError(webErr));
+    }
+    if (second) draft = second;
+    else if (cleared) {
+      drafter = firstDrafter;
+      draftStream?.reset();
+      draftStream?.push(draft);
+    }
+  }
   draftStream?.finish();
   onStep?.('drafting', 'end');
   // Verify-and-revise pass (blocking, one revision round, ships regardless).
@@ -491,11 +536,14 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // Code check behind the "instructions are confidential" prompt rule (HEL-305):
   // a reply that repeats the system prompt is replaced with a short refusal.
   const knowledgeRules = (knowledgeResult?.excerpts || []).reduce((section, text) => section.replace(text, () => ''), knowledgeSection);
-  const instructions = promptWithoutQuotable(user, profile, maal, docs, { ...extra, canary }) + knowledgeRules + (systemExtra || '') +
-    promptMessages[0].content.slice(systemPrompt.length); // rules added after a calculator call
+  let addedRules = promptMessages[0].content.slice(systemPrompt.length); // rules added after a calculator call or a search
+  if (liveResults.length) addedRules = addedRules.replace(web.excerpts(liveResults), () => '');
+  const instructions = promptWithoutQuotable(user, profile, maal, docs, { ...extra, canary }) + knowledgeRules + (systemExtra || '') + addedRules;
   const sealed = guardPromptLeak(instructions, guarded.text);
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
+  const liveSources = web.sources(web.usedIn(liveResults, sealed.text));
+  if (liveSources.length) knowledgeSources = mergeSources(ruleSources(questionText), liveSources.concat(knowledgeSources));
   // What lib/training-pairs.js needs to decide whether this answer may become
   // a training pair: only a draft the checker passed as written, unchanged.
   const check = {
