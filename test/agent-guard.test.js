@@ -314,3 +314,18 @@ test('settings.json also routes connector tools through the guard', () => {
   assert.ok(settings.hooks.PreToolUse.some((e) => e.matcher === 'mcp__.*'
     && /agent-guard\.js/.test(e.hooks[0].command)));
 });
+
+test('only Mahmoud adds the label that lets a PR change its own checks', () => {
+  const label = 'judge-change-approved';
+  blocked(`gh api repos/o/r/issues/5/labels -f 'labels[]=${label}'`);
+  blocked(`gh pr edit 5 --add-label "${label}"`);
+  blocked(`gh api -X POST repos/o/r/issues/5/labels --input - <<'EOF'\n{"labels":["${label}"]}\nEOF`);
+  blocked(`curl -X POST https://api.github.com/repos/o/r/issues/5/labels -d '{"labels":["${label}"]}'`);
+  allowed(`git commit -m "Explain the ${label} label"`);
+  allowed(`gh api repos/o/r/issues/5/comments -f body="Please add ${label}"`);
+  allowed("gh api repos/o/r/issues/5/labels -f 'labels[]=bug'");
+
+  const tool = (name, input) => evaluate(name, input, { loop: false }).block;
+  assert.equal(tool('mcp__Linear__UpdatePullRequest', { labels: [{ type: 'add', labels: [{ name: label }] }] }), true);
+  assert.equal(tool('mcp__Linear__PostComment', { body: `Please add ${label}` }), false);
+});

@@ -271,6 +271,28 @@ function checkMisc(stripped) {
   return ALLOW;
 }
 
+// ── The judge-change label (HEL-304) ─────────────────────────────────────────
+// scripts/ci-judge-guard.js fails a PR that weakens its own checks unless this
+// label is on it. Agents work from Mahmoud's GitHub account, so CI cannot tell
+// who added the label: the rule that only he adds it has to be enforced here.
+
+const JUDGE_LABEL = 'judge-change-approved';
+const JUDGE_LABEL_REASON = `Adding the \`${JUDGE_LABEL}\` label is Mahmoud's decision: it lets a PR change the checks that judge it. Say in the PR what changed and why, and ask him to add it.`;
+
+function checkJudgeLabel(raw) {
+  if (!raw.includes(JUDGE_LABEL)) return ALLOW;
+  const labels = looseSegments(unquote(raw)).some((segment) =>
+    /^(?:\w+=\S*\s+)*(gh|curl)\b.*(\/labels\b|\slabels\[|--add-label|--label\b|\s-l\s)/.test(segment));
+  return labels ? block(JUDGE_LABEL_REASON) : ALLOW;
+}
+
+// Connector tools: only their label fields count, so a comment may name the label.
+function checkJudgeLabelTool(toolInput) {
+  const naming = Object.entries(toolInput || {}).some(([key, value]) =>
+    /label/i.test(key) && JSON.stringify(value ?? '').includes(JUDGE_LABEL));
+  return naming ? block(JUDGE_LABEL_REASON) : ALLOW;
+}
+
 // ── Loop mode (HEL-302) ──────────────────────────────────────────────────────
 // The scheduled agent loop (docs/agent-loop.md) runs with no human watching.
 // It turns loop mode on with MAAL_AGENT_LOOP=1 or by creating .claude/loop-mode
@@ -336,7 +358,7 @@ function checkCommand(command, ctx) {
   if (!raw.trim()) return ALLOW;
   const stripped = stripQuoted(raw);
   // Heredoc bodies are file content (docs, tests), not something being run.
-  for (const result of [checkSecrets(raw, stripped), checkDatabase(stripHeredocs(raw)), checkMisc(stripped)]) {
+  for (const result of [checkSecrets(raw, stripped), checkDatabase(stripHeredocs(raw)), checkMisc(stripped), checkJudgeLabel(raw)]) {
     if (result.block) return result;
   }
   for (const segment of segments(stripped)) {
@@ -355,7 +377,11 @@ function evaluate(toolName, toolInput = {}, options = {}) {
     loop: () => (options.loop === undefined ? loopModeOn() : options.loop),
   };
   if (toolName === 'Bash') return checkCommand(toolInput.command, ctx);
-  if (ctx.loop() && String(toolName || '').startsWith('mcp__')) return checkLoopTool(toolName);
+  if (String(toolName || '').startsWith('mcp__')) {
+    const label = checkJudgeLabelTool(toolInput);
+    if (label.block) return label;
+    return ctx.loop() ? checkLoopTool(toolName) : ALLOW;
+  }
   if (['Read', 'Edit', 'Write', 'NotebookEdit'].includes(toolName)) {
     return checkFile(toolName, toolInput.file_path || toolInput.notebook_path);
   }
