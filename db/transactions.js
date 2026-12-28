@@ -6,31 +6,6 @@ const { isoDate } = require('../lib/invest-holdings');
 const { getEffectiveTransactions } = require('./transaction-detail');
 const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
 
-async function getRecentTransactions(userId, limit = 10) {
-  const result = await pool.query(
-    `SELECT description, amount, status, post_date
-     FROM transactions
-     WHERE user_id = $1
-     ORDER BY post_date DESC NULLS LAST, id DESC
-     LIMIT $2`,
-    [userId, limit]
-  );
-  return result.rows;
-}
-
-// Signed amounts + dates for charting cash flow (in/out) over a window.
-async function getTxnsSince(userId, days = 400, limit = 1000) {
-  const result = await pool.query(
-    `SELECT id, post_date, amount, status
-       FROM transactions
-       WHERE user_id = $1 AND post_date >= CURRENT_DATE - $2::int
-       ORDER BY post_date ASC
-       LIMIT $3`,
-    [userId, days, limit]
-  );
-  return result.rows;
-}
-
 // Money in and out over a window, for the score, cash runway, daily email and
 // HelloMaal AI. Accounts left out of spending don't count, as on Spending.
 async function getCashFlowTransactions(userId, days = 30) {
@@ -388,7 +363,6 @@ async function hasAnyTransactions(userId) {
 module.exports = {
   ACCOUNT_REF_SQL,
   hasAnyTransactions,
-  getRecentTransactions, getTxnsSince,
   getCashFlowTransactions,
   getTransactionsForQuality, getRelationships, withRelationships,
   getTransactionsWithCategory, getPaymentsOut, linkManualCashAccount,

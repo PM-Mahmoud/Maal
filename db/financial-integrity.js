@@ -1,30 +1,6 @@
 const { pool } = require('./auth');
 const { payloadHash } = require('../lib/data-quality');
 
-async function appendRawRecord(userId, {
-  source, entityType, sourceRecordId, payload, observedAt,
-}) {
-  const hash = payloadHash(payload);
-  const result = await pool.query(
-    `INSERT INTO raw_financial_records
-       (user_id, source, entity_type, source_record_id, payload, payload_hash, observed_at)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, COALESCE($7::timestamptz, NOW()))
-     ON CONFLICT (user_id, source, entity_type, source_record_id, payload_hash)
-     DO NOTHING
-     RETURNING id`,
-    [userId, source, entityType, String(sourceRecordId), JSON.stringify(payload), hash, observedAt || null]
-  );
-  if (result.rowCount === 1) return { id: result.rows[0].id, hash, inserted: true };
-
-  const existing = await pool.query(
-    `SELECT id FROM raw_financial_records
-      WHERE user_id = $1 AND source = $2 AND entity_type = $3
-        AND source_record_id = $4 AND payload_hash = $5`,
-    [userId, source, entityType, String(sourceRecordId), hash]
-  );
-  return { id: existing.rows[0].id, hash, inserted: false };
-}
-
 async function recordCalculation(userId, {
   type, version, effectiveAt, inputs, assumptions = {}, result, sourceRecordIds = [],
 }) {
@@ -250,7 +226,7 @@ async function recordDataQualityFailure(userId, { trigger = 'unknown', message, 
 }
 
 module.exports = {
-  appendRawRecord, recordCalculation, listCalculationLineage,
+  recordCalculation, listCalculationLineage,
   syncFindings, getDataHealth, recordDataQualityFailure,
   countsFor, statusForCounts,
 };
