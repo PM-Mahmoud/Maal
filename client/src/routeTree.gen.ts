@@ -9,94 +9,88 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as WelcomeRouteImport } from './routes/welcome'
-import { Route as SubscribeRouteImport } from './routes/subscribe'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AccountDeletedRouteImport } from './routes/account-deleted'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AccountDeletedRouteImport } from './routes/account-deleted'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as SubscribeRouteImport } from './routes/subscribe'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated/app.index'
-import { Route as AuthenticatedAppZakatRouteImport } from './routes/_authenticated/app.zakat'
-import { Route as AuthenticatedAppVaultRouteImport } from './routes/_authenticated/app.vault'
-import { Route as AuthenticatedAppTransactionsRouteImport } from './routes/_authenticated/app.transactions'
-import { Route as AuthenticatedAppSpendingRouteImport } from './routes/_authenticated/app.spending'
-import { Route as AuthenticatedAppSettingsRouteImport } from './routes/_authenticated/app.settings'
-import { Route as AuthenticatedAppRetirementRouteImport } from './routes/_authenticated/app.retirement'
-import { Route as AuthenticatedAppResearchRouteImport } from './routes/_authenticated/app.research'
-import { Route as AuthenticatedAppRecapRouteImport } from './routes/_authenticated/app.recap'
-import { Route as AuthenticatedAppRadarRouteImport } from './routes/_authenticated/app.radar'
-import { Route as AuthenticatedAppPortfolioPlanRouteImport } from './routes/_authenticated/app.portfolio-plan'
-import { Route as AuthenticatedAppPlanningRouteImport } from './routes/_authenticated/app.planning'
-import { Route as AuthenticatedAppOnboardingRouteImport } from './routes/_authenticated/app.onboarding'
-import { Route as AuthenticatedAppNetWorthFlowRouteImport } from './routes/_authenticated/app.net-worth-flow'
-import { Route as AuthenticatedAppMarketplaceRouteImport } from './routes/_authenticated/app.marketplace'
-import { Route as AuthenticatedAppMarketBriefRouteImport } from './routes/_authenticated/app.market-brief'
-import { Route as AuthenticatedAppInvestRouteImport } from './routes/_authenticated/app.invest'
-import { Route as AuthenticatedAppGoalsRouteImport } from './routes/_authenticated/app.goals'
-import { Route as AuthenticatedAppForecastRouteImport } from './routes/_authenticated/app.forecast'
-import { Route as AuthenticatedAppFinancialHealthRouteImport } from './routes/_authenticated/app.financial-health'
-import { Route as AuthenticatedAppEquityRouteImport } from './routes/_authenticated/app.equity'
-import { Route as AuthenticatedAppCreditScoreRouteImport } from './routes/_authenticated/app.credit-score'
-import { Route as AuthenticatedAppBillingRouteImport } from './routes/_authenticated/app.billing'
-import { Route as AuthenticatedAppAssetsRouteImport } from './routes/_authenticated/app.assets'
 import { Route as AuthenticatedAppActionPlanRouteImport } from './routes/_authenticated/app.action-plan'
-import { Route as AuthenticatedAppSettingsIndexRouteImport } from './routes/_authenticated/app.settings.index'
-import { Route as AuthenticatedAppAdvisorIndexRouteImport } from './routes/_authenticated/app.advisor.index'
+import { Route as AuthenticatedAppAssetsRouteImport } from './routes/_authenticated/app.assets'
+import { Route as AuthenticatedAppBillingRouteImport } from './routes/_authenticated/app.billing'
+import { Route as AuthenticatedAppCreditScoreRouteImport } from './routes/_authenticated/app.credit-score'
+import { Route as AuthenticatedAppEquityRouteImport } from './routes/_authenticated/app.equity'
+import { Route as AuthenticatedAppFinancialHealthRouteImport } from './routes/_authenticated/app.financial-health'
+import { Route as AuthenticatedAppForecastRouteImport } from './routes/_authenticated/app.forecast'
+import { Route as AuthenticatedAppGoalsRouteImport } from './routes/_authenticated/app.goals'
+import { Route as AuthenticatedAppInvestRouteImport } from './routes/_authenticated/app.invest'
+import { Route as AuthenticatedAppMarketBriefRouteImport } from './routes/_authenticated/app.market-brief'
+import { Route as AuthenticatedAppMarketplaceRouteImport } from './routes/_authenticated/app.marketplace'
+import { Route as AuthenticatedAppNetWorthFlowRouteImport } from './routes/_authenticated/app.net-worth-flow'
+import { Route as AuthenticatedAppOnboardingRouteImport } from './routes/_authenticated/app.onboarding'
+import { Route as AuthenticatedAppPlanningRouteImport } from './routes/_authenticated/app.planning'
+import { Route as AuthenticatedAppPortfolioPlanRouteImport } from './routes/_authenticated/app.portfolio-plan'
+import { Route as AuthenticatedAppRadarRouteImport } from './routes/_authenticated/app.radar'
+import { Route as AuthenticatedAppRecapRouteImport } from './routes/_authenticated/app.recap'
+import { Route as AuthenticatedAppResearchRouteImport } from './routes/_authenticated/app.research'
+import { Route as AuthenticatedAppRetirementRouteImport } from './routes/_authenticated/app.retirement'
+import { Route as AuthenticatedAppSettingsRouteImport } from './routes/_authenticated/app.settings'
+import { Route as AuthenticatedAppSpendingRouteImport } from './routes/_authenticated/app.spending'
+import { Route as AuthenticatedAppTransactionsRouteImport } from './routes/_authenticated/app.transactions'
+import { Route as AuthenticatedAppVaultRouteImport } from './routes/_authenticated/app.vault'
+import { Route as AuthenticatedAppZakatRouteImport } from './routes/_authenticated/app.zakat'
 import { Route as AuthenticatedAppAccountsIndexRouteImport } from './routes/_authenticated/app.accounts.index'
-import { Route as AuthenticatedAppWealthSuperRouteImport } from './routes/_authenticated/app.wealth.super'
-import { Route as AuthenticatedAppWealthPropertyRouteImport } from './routes/_authenticated/app.wealth.property'
-import { Route as AuthenticatedAppWealthOtherRouteImport } from './routes/_authenticated/app.wealth.other'
-import { Route as AuthenticatedAppWealthLiabilitiesRouteImport } from './routes/_authenticated/app.wealth.liabilities'
-import { Route as AuthenticatedAppWealthInvestmentsRouteImport } from './routes/_authenticated/app.wealth.investments'
-import { Route as AuthenticatedAppWealthCashRouteImport } from './routes/_authenticated/app.wealth.cash'
-import { Route as AuthenticatedAppSpendingReportsRouteImport } from './routes/_authenticated/app.spending_.reports'
-import { Route as AuthenticatedAppSpendingRecurringRouteImport } from './routes/_authenticated/app.spending_.recurring'
-import { Route as AuthenticatedAppSpendingCategoriesRouteImport } from './routes/_authenticated/app.spending_.categories'
-import { Route as AuthenticatedAppSpendingBudgetRouteImport } from './routes/_authenticated/app.spending_.budget'
-import { Route as AuthenticatedAppSpendingBreakdownRouteImport } from './routes/_authenticated/app.spending_.breakdown'
-import { Route as AuthenticatedAppSpendingSettingsRouteImport } from './routes/_authenticated/app.spending.settings'
-import { Route as AuthenticatedAppSettingsSecurityRouteImport } from './routes/_authenticated/app.settings.security'
-import { Route as AuthenticatedAppSettingsRiskProfileRouteImport } from './routes/_authenticated/app.settings.risk-profile'
-import { Route as AuthenticatedAppSettingsReferRouteImport } from './routes/_authenticated/app.settings.refer'
-import { Route as AuthenticatedAppSettingsProfileRouteImport } from './routes/_authenticated/app.settings.profile'
-import { Route as AuthenticatedAppSettingsNotificationsRouteImport } from './routes/_authenticated/app.settings.notifications'
-import { Route as AuthenticatedAppSettingsMembershipRouteImport } from './routes/_authenticated/app.settings.membership'
-import { Route as AuthenticatedAppSettingsFinancialProfileRouteImport } from './routes/_authenticated/app.settings.financial-profile'
-import { Route as AuthenticatedAppSettingsDeleteAccountRouteImport } from './routes/_authenticated/app.settings.delete-account'
-import { Route as AuthenticatedAppSettingsAppearanceRouteImport } from './routes/_authenticated/app.settings.appearance'
-import { Route as AuthenticatedAppServicesZakatRouteImport } from './routes/_authenticated/app.services.zakat'
-import { Route as AuthenticatedAppServicesTaxRouteImport } from './routes/_authenticated/app.services.tax'
-import { Route as AuthenticatedAppServicesIncomeFundRouteImport } from './routes/_authenticated/app.services.income-fund'
-import { Route as AuthenticatedAppServicesFinancialPlannerRouteImport } from './routes/_authenticated/app.services.financial-planner'
-import { Route as AuthenticatedAppServicesEstatePlanningRouteImport } from './routes/_authenticated/app.services.estate-planning'
-import { Route as AuthenticatedAppServicesCfpSessionsRouteImport } from './routes/_authenticated/app.services.cfp-sessions'
-import { Route as AuthenticatedAppInvestMarketWatchRouteImport } from './routes/_authenticated/app.invest_.market-watch'
-import { Route as AuthenticatedAppInvestHoldingsRouteImport } from './routes/_authenticated/app.invest_.holdings'
-import { Route as AuthenticatedAppGoalsGoalIdRouteImport } from './routes/_authenticated/app.goals_.$goalId'
-import { Route as AuthenticatedAppForecastNewRouteImport } from './routes/_authenticated/app.forecast_.new'
-import { Route as AuthenticatedAppEquityPortfolioRouteImport } from './routes/_authenticated/app.equity_.portfolio'
-import { Route as AuthenticatedAppAdvisorPersonaliseRouteImport } from './routes/_authenticated/app.advisor.personalise'
-import { Route as AuthenticatedAppAdvisorThreadIdRouteImport } from './routes/_authenticated/app.advisor.$threadId'
-import { Route as AuthenticatedAppAccountsConnectRouteImport } from './routes/_authenticated/app.accounts.connect'
 import { Route as AuthenticatedAppAccountsAccountIdRouteImport } from './routes/_authenticated/app.accounts.$accountId'
-import { Route as AuthenticatedAppServicesZakatPastYearsRouteImport } from './routes/_authenticated/app.services.zakat_.past-years'
-import { Route as AuthenticatedAppServicesEstatePlanningPlanRouteImport } from './routes/_authenticated/app.services.estate-planning_.plan'
+import { Route as AuthenticatedAppAccountsConnectRouteImport } from './routes/_authenticated/app.accounts.connect'
+import { Route as AuthenticatedAppAdvisorIndexRouteImport } from './routes/_authenticated/app.advisor.index'
+import { Route as AuthenticatedAppAdvisorThreadIdRouteImport } from './routes/_authenticated/app.advisor.$threadId'
+import { Route as AuthenticatedAppAdvisorPersonaliseRouteImport } from './routes/_authenticated/app.advisor.personalise'
+import { Route as AuthenticatedAppEquityPortfolioRouteImport } from './routes/_authenticated/app.equity_.portfolio'
+import { Route as AuthenticatedAppForecastNewRouteImport } from './routes/_authenticated/app.forecast_.new'
+import { Route as AuthenticatedAppGoalsGoalIdRouteImport } from './routes/_authenticated/app.goals_.$goalId'
+import { Route as AuthenticatedAppInvestHoldingsRouteImport } from './routes/_authenticated/app.invest_.holdings'
+import { Route as AuthenticatedAppInvestMarketWatchRouteImport } from './routes/_authenticated/app.invest_.market-watch'
+import { Route as AuthenticatedAppServicesCfpSessionsRouteImport } from './routes/_authenticated/app.services.cfp-sessions'
+import { Route as AuthenticatedAppServicesEstatePlanningRouteImport } from './routes/_authenticated/app.services.estate-planning'
+import { Route as AuthenticatedAppServicesFinancialPlannerRouteImport } from './routes/_authenticated/app.services.financial-planner'
+import { Route as AuthenticatedAppServicesIncomeFundRouteImport } from './routes/_authenticated/app.services.income-fund'
+import { Route as AuthenticatedAppServicesTaxRouteImport } from './routes/_authenticated/app.services.tax'
+import { Route as AuthenticatedAppServicesZakatRouteImport } from './routes/_authenticated/app.services.zakat'
+import { Route as AuthenticatedAppSettingsIndexRouteImport } from './routes/_authenticated/app.settings.index'
+import { Route as AuthenticatedAppSettingsAppearanceRouteImport } from './routes/_authenticated/app.settings.appearance'
+import { Route as AuthenticatedAppSettingsDeleteAccountRouteImport } from './routes/_authenticated/app.settings.delete-account'
+import { Route as AuthenticatedAppSettingsFinancialProfileRouteImport } from './routes/_authenticated/app.settings.financial-profile'
+import { Route as AuthenticatedAppSettingsMembershipRouteImport } from './routes/_authenticated/app.settings.membership'
+import { Route as AuthenticatedAppSettingsNotificationsRouteImport } from './routes/_authenticated/app.settings.notifications'
+import { Route as AuthenticatedAppSettingsProfileRouteImport } from './routes/_authenticated/app.settings.profile'
+import { Route as AuthenticatedAppSettingsReferRouteImport } from './routes/_authenticated/app.settings.refer'
+import { Route as AuthenticatedAppSettingsRiskProfileRouteImport } from './routes/_authenticated/app.settings.risk-profile'
+import { Route as AuthenticatedAppSettingsSecurityRouteImport } from './routes/_authenticated/app.settings.security'
+import { Route as AuthenticatedAppSpendingSettingsRouteImport } from './routes/_authenticated/app.spending.settings'
+import { Route as AuthenticatedAppSpendingBreakdownRouteImport } from './routes/_authenticated/app.spending_.breakdown'
+import { Route as AuthenticatedAppSpendingBudgetRouteImport } from './routes/_authenticated/app.spending_.budget'
+import { Route as AuthenticatedAppSpendingCategoriesRouteImport } from './routes/_authenticated/app.spending_.categories'
+import { Route as AuthenticatedAppSpendingRecurringRouteImport } from './routes/_authenticated/app.spending_.recurring'
+import { Route as AuthenticatedAppSpendingReportsRouteImport } from './routes/_authenticated/app.spending_.reports'
+import { Route as AuthenticatedAppWealthCashRouteImport } from './routes/_authenticated/app.wealth.cash'
+import { Route as AuthenticatedAppWealthInvestmentsRouteImport } from './routes/_authenticated/app.wealth.investments'
+import { Route as AuthenticatedAppWealthLiabilitiesRouteImport } from './routes/_authenticated/app.wealth.liabilities'
+import { Route as AuthenticatedAppWealthOtherRouteImport } from './routes/_authenticated/app.wealth.other'
+import { Route as AuthenticatedAppWealthPropertyRouteImport } from './routes/_authenticated/app.wealth.property'
+import { Route as AuthenticatedAppWealthSuperRouteImport } from './routes/_authenticated/app.wealth.super'
 import { Route as AuthenticatedAppInvestHoldingSymbolRouteImport } from './routes/_authenticated/app.invest_.holding.$symbol'
+import { Route as AuthenticatedAppServicesEstatePlanningPlanRouteImport } from './routes/_authenticated/app.services.estate-planning_.plan'
+import { Route as AuthenticatedAppServicesZakatPastYearsRouteImport } from './routes/_authenticated/app.services.zakat_.past-years'
 
-const WelcomeRoute = WelcomeRouteImport.update({
-  id: '/welcome',
-  path: '/welcome',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SubscribeRoute = SubscribeRouteImport.update({
-  id: '/subscribe',
-  path: '/subscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountDeletedRoute = AccountDeletedRouteImport.update({
@@ -104,13 +98,19 @@ const AccountDeletedRoute = AccountDeletedRouteImport.update({
   path: '/account-deleted',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const SubscribeRoute = SubscribeRouteImport.update({
+  id: '/subscribe',
+  path: '/subscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
@@ -123,117 +123,20 @@ const AuthenticatedAppIndexRoute = AuthenticatedAppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAppRoute,
 } as any)
-const AuthenticatedAppZakatRoute = AuthenticatedAppZakatRouteImport.update({
-  id: '/zakat',
-  path: '/zakat',
+const AuthenticatedAppActionPlanRoute =
+  AuthenticatedAppActionPlanRouteImport.update({
+    id: '/action-plan',
+    path: '/action-plan',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppAssetsRoute = AuthenticatedAppAssetsRouteImport.update({
+  id: '/assets',
+  path: '/assets',
   getParentRoute: () => AuthenticatedAppRoute,
 } as any)
-const AuthenticatedAppVaultRoute = AuthenticatedAppVaultRouteImport.update({
-  id: '/vault',
-  path: '/vault',
-  getParentRoute: () => AuthenticatedAppRoute,
-} as any)
-const AuthenticatedAppTransactionsRoute =
-  AuthenticatedAppTransactionsRouteImport.update({
-    id: '/transactions',
-    path: '/transactions',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSpendingRoute =
-  AuthenticatedAppSpendingRouteImport.update({
-    id: '/spending',
-    path: '/spending',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSettingsRoute =
-  AuthenticatedAppSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppRetirementRoute =
-  AuthenticatedAppRetirementRouteImport.update({
-    id: '/retirement',
-    path: '/retirement',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppResearchRoute =
-  AuthenticatedAppResearchRouteImport.update({
-    id: '/research',
-    path: '/research',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppRecapRoute = AuthenticatedAppRecapRouteImport.update({
-  id: '/recap',
-  path: '/recap',
-  getParentRoute: () => AuthenticatedAppRoute,
-} as any)
-const AuthenticatedAppRadarRoute = AuthenticatedAppRadarRouteImport.update({
-  id: '/radar',
-  path: '/radar',
-  getParentRoute: () => AuthenticatedAppRoute,
-} as any)
-const AuthenticatedAppPortfolioPlanRoute =
-  AuthenticatedAppPortfolioPlanRouteImport.update({
-    id: '/portfolio-plan',
-    path: '/portfolio-plan',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppPlanningRoute =
-  AuthenticatedAppPlanningRouteImport.update({
-    id: '/planning',
-    path: '/planning',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppOnboardingRoute =
-  AuthenticatedAppOnboardingRouteImport.update({
-    id: '/onboarding',
-    path: '/onboarding',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppNetWorthFlowRoute =
-  AuthenticatedAppNetWorthFlowRouteImport.update({
-    id: '/net-worth-flow',
-    path: '/net-worth-flow',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppMarketplaceRoute =
-  AuthenticatedAppMarketplaceRouteImport.update({
-    id: '/marketplace',
-    path: '/marketplace',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppMarketBriefRoute =
-  AuthenticatedAppMarketBriefRouteImport.update({
-    id: '/market-brief',
-    path: '/market-brief',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppInvestRoute = AuthenticatedAppInvestRouteImport.update({
-  id: '/invest',
-  path: '/invest',
-  getParentRoute: () => AuthenticatedAppRoute,
-} as any)
-const AuthenticatedAppGoalsRoute = AuthenticatedAppGoalsRouteImport.update({
-  id: '/goals',
-  path: '/goals',
-  getParentRoute: () => AuthenticatedAppRoute,
-} as any)
-const AuthenticatedAppForecastRoute =
-  AuthenticatedAppForecastRouteImport.update({
-    id: '/forecast',
-    path: '/forecast',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppFinancialHealthRoute =
-  AuthenticatedAppFinancialHealthRouteImport.update({
-    id: '/financial-health',
-    path: '/financial-health',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppEquityRoute = AuthenticatedAppEquityRouteImport.update({
-  id: '/equity',
-  path: '/equity',
+const AuthenticatedAppBillingRoute = AuthenticatedAppBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => AuthenticatedAppRoute,
 } as any)
 const AuthenticatedAppCreditScoreRoute =
@@ -242,248 +145,123 @@ const AuthenticatedAppCreditScoreRoute =
     path: '/credit-score',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppBillingRoute = AuthenticatedAppBillingRouteImport.update({
-  id: '/billing',
-  path: '/billing',
+const AuthenticatedAppEquityRoute = AuthenticatedAppEquityRouteImport.update({
+  id: '/equity',
+  path: '/equity',
   getParentRoute: () => AuthenticatedAppRoute,
 } as any)
-const AuthenticatedAppAssetsRoute = AuthenticatedAppAssetsRouteImport.update({
-  id: '/assets',
-  path: '/assets',
+const AuthenticatedAppFinancialHealthRoute =
+  AuthenticatedAppFinancialHealthRouteImport.update({
+    id: '/financial-health',
+    path: '/financial-health',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppForecastRoute =
+  AuthenticatedAppForecastRouteImport.update({
+    id: '/forecast',
+    path: '/forecast',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppGoalsRoute = AuthenticatedAppGoalsRouteImport.update({
+  id: '/goals',
+  path: '/goals',
   getParentRoute: () => AuthenticatedAppRoute,
 } as any)
-const AuthenticatedAppActionPlanRoute =
-  AuthenticatedAppActionPlanRouteImport.update({
-    id: '/action-plan',
-    path: '/action-plan',
+const AuthenticatedAppInvestRoute = AuthenticatedAppInvestRouteImport.update({
+  id: '/invest',
+  path: '/invest',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppMarketBriefRoute =
+  AuthenticatedAppMarketBriefRouteImport.update({
+    id: '/market-brief',
+    path: '/market-brief',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppSettingsIndexRoute =
-  AuthenticatedAppSettingsIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppAdvisorIndexRoute =
-  AuthenticatedAppAdvisorIndexRouteImport.update({
-    id: '/advisor/',
-    path: '/advisor/',
+const AuthenticatedAppMarketplaceRoute =
+  AuthenticatedAppMarketplaceRouteImport.update({
+    id: '/marketplace',
+    path: '/marketplace',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppNetWorthFlowRoute =
+  AuthenticatedAppNetWorthFlowRouteImport.update({
+    id: '/net-worth-flow',
+    path: '/net-worth-flow',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppOnboardingRoute =
+  AuthenticatedAppOnboardingRouteImport.update({
+    id: '/onboarding',
+    path: '/onboarding',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppPlanningRoute =
+  AuthenticatedAppPlanningRouteImport.update({
+    id: '/planning',
+    path: '/planning',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppPortfolioPlanRoute =
+  AuthenticatedAppPortfolioPlanRouteImport.update({
+    id: '/portfolio-plan',
+    path: '/portfolio-plan',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppRadarRoute = AuthenticatedAppRadarRouteImport.update({
+  id: '/radar',
+  path: '/radar',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppRecapRoute = AuthenticatedAppRecapRouteImport.update({
+  id: '/recap',
+  path: '/recap',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppResearchRoute =
+  AuthenticatedAppResearchRouteImport.update({
+    id: '/research',
+    path: '/research',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppRetirementRoute =
+  AuthenticatedAppRetirementRouteImport.update({
+    id: '/retirement',
+    path: '/retirement',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSettingsRoute =
+  AuthenticatedAppSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSpendingRoute =
+  AuthenticatedAppSpendingRouteImport.update({
+    id: '/spending',
+    path: '/spending',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppTransactionsRoute =
+  AuthenticatedAppTransactionsRouteImport.update({
+    id: '/transactions',
+    path: '/transactions',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppVaultRoute = AuthenticatedAppVaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppZakatRoute = AuthenticatedAppZakatRouteImport.update({
+  id: '/zakat',
+  path: '/zakat',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
 const AuthenticatedAppAccountsIndexRoute =
   AuthenticatedAppAccountsIndexRouteImport.update({
     id: '/accounts/',
     path: '/accounts/',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppWealthSuperRoute =
-  AuthenticatedAppWealthSuperRouteImport.update({
-    id: '/wealth/super',
-    path: '/wealth/super',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppWealthPropertyRoute =
-  AuthenticatedAppWealthPropertyRouteImport.update({
-    id: '/wealth/property',
-    path: '/wealth/property',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppWealthOtherRoute =
-  AuthenticatedAppWealthOtherRouteImport.update({
-    id: '/wealth/other',
-    path: '/wealth/other',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppWealthLiabilitiesRoute =
-  AuthenticatedAppWealthLiabilitiesRouteImport.update({
-    id: '/wealth/liabilities',
-    path: '/wealth/liabilities',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppWealthInvestmentsRoute =
-  AuthenticatedAppWealthInvestmentsRouteImport.update({
-    id: '/wealth/investments',
-    path: '/wealth/investments',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppWealthCashRoute =
-  AuthenticatedAppWealthCashRouteImport.update({
-    id: '/wealth/cash',
-    path: '/wealth/cash',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSpendingReportsRoute =
-  AuthenticatedAppSpendingReportsRouteImport.update({
-    id: '/spending_/reports',
-    path: '/spending/reports',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSpendingRecurringRoute =
-  AuthenticatedAppSpendingRecurringRouteImport.update({
-    id: '/spending_/recurring',
-    path: '/spending/recurring',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSpendingCategoriesRoute =
-  AuthenticatedAppSpendingCategoriesRouteImport.update({
-    id: '/spending_/categories',
-    path: '/spending/categories',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSpendingBudgetRoute =
-  AuthenticatedAppSpendingBudgetRouteImport.update({
-    id: '/spending_/budget',
-    path: '/spending/budget',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSpendingBreakdownRoute =
-  AuthenticatedAppSpendingBreakdownRouteImport.update({
-    id: '/spending_/breakdown',
-    path: '/spending/breakdown',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppSpendingSettingsRoute =
-  AuthenticatedAppSpendingSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AuthenticatedAppSpendingRoute,
-  } as any)
-const AuthenticatedAppSettingsSecurityRoute =
-  AuthenticatedAppSettingsSecurityRouteImport.update({
-    id: '/security',
-    path: '/security',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsRiskProfileRoute =
-  AuthenticatedAppSettingsRiskProfileRouteImport.update({
-    id: '/risk-profile',
-    path: '/risk-profile',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsReferRoute =
-  AuthenticatedAppSettingsReferRouteImport.update({
-    id: '/refer',
-    path: '/refer',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsProfileRoute =
-  AuthenticatedAppSettingsProfileRouteImport.update({
-    id: '/profile',
-    path: '/profile',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsNotificationsRoute =
-  AuthenticatedAppSettingsNotificationsRouteImport.update({
-    id: '/notifications',
-    path: '/notifications',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsMembershipRoute =
-  AuthenticatedAppSettingsMembershipRouteImport.update({
-    id: '/membership',
-    path: '/membership',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsFinancialProfileRoute =
-  AuthenticatedAppSettingsFinancialProfileRouteImport.update({
-    id: '/financial-profile',
-    path: '/financial-profile',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsDeleteAccountRoute =
-  AuthenticatedAppSettingsDeleteAccountRouteImport.update({
-    id: '/delete-account',
-    path: '/delete-account',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppSettingsAppearanceRoute =
-  AuthenticatedAppSettingsAppearanceRouteImport.update({
-    id: '/appearance',
-    path: '/appearance',
-    getParentRoute: () => AuthenticatedAppSettingsRoute,
-  } as any)
-const AuthenticatedAppServicesZakatRoute =
-  AuthenticatedAppServicesZakatRouteImport.update({
-    id: '/services/zakat',
-    path: '/services/zakat',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppServicesTaxRoute =
-  AuthenticatedAppServicesTaxRouteImport.update({
-    id: '/services/tax',
-    path: '/services/tax',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppServicesIncomeFundRoute =
-  AuthenticatedAppServicesIncomeFundRouteImport.update({
-    id: '/services/income-fund',
-    path: '/services/income-fund',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppServicesFinancialPlannerRoute =
-  AuthenticatedAppServicesFinancialPlannerRouteImport.update({
-    id: '/services/financial-planner',
-    path: '/services/financial-planner',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppServicesEstatePlanningRoute =
-  AuthenticatedAppServicesEstatePlanningRouteImport.update({
-    id: '/services/estate-planning',
-    path: '/services/estate-planning',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppServicesCfpSessionsRoute =
-  AuthenticatedAppServicesCfpSessionsRouteImport.update({
-    id: '/services/cfp-sessions',
-    path: '/services/cfp-sessions',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppInvestMarketWatchRoute =
-  AuthenticatedAppInvestMarketWatchRouteImport.update({
-    id: '/invest_/market-watch',
-    path: '/invest/market-watch',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppInvestHoldingsRoute =
-  AuthenticatedAppInvestHoldingsRouteImport.update({
-    id: '/invest_/holdings',
-    path: '/invest/holdings',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppGoalsGoalIdRoute =
-  AuthenticatedAppGoalsGoalIdRouteImport.update({
-    id: '/goals_/$goalId',
-    path: '/goals/$goalId',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppForecastNewRoute =
-  AuthenticatedAppForecastNewRouteImport.update({
-    id: '/forecast_/new',
-    path: '/forecast/new',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppEquityPortfolioRoute =
-  AuthenticatedAppEquityPortfolioRouteImport.update({
-    id: '/equity_/portfolio',
-    path: '/equity/portfolio',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppAdvisorPersonaliseRoute =
-  AuthenticatedAppAdvisorPersonaliseRouteImport.update({
-    id: '/advisor/personalise',
-    path: '/advisor/personalise',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppAdvisorThreadIdRoute =
-  AuthenticatedAppAdvisorThreadIdRouteImport.update({
-    id: '/advisor/$threadId',
-    path: '/advisor/$threadId',
-    getParentRoute: () => AuthenticatedAppRoute,
-  } as any)
-const AuthenticatedAppAccountsConnectRoute =
-  AuthenticatedAppAccountsConnectRouteImport.update({
-    id: '/accounts/connect',
-    path: '/accounts/connect',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppAccountsAccountIdRoute =
@@ -492,10 +270,232 @@ const AuthenticatedAppAccountsAccountIdRoute =
     path: '/accounts/$accountId',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppServicesZakatPastYearsRoute =
-  AuthenticatedAppServicesZakatPastYearsRouteImport.update({
-    id: '/services/zakat_/past-years',
-    path: '/services/zakat/past-years',
+const AuthenticatedAppAccountsConnectRoute =
+  AuthenticatedAppAccountsConnectRouteImport.update({
+    id: '/accounts/connect',
+    path: '/accounts/connect',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppAdvisorIndexRoute =
+  AuthenticatedAppAdvisorIndexRouteImport.update({
+    id: '/advisor/',
+    path: '/advisor/',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppAdvisorThreadIdRoute =
+  AuthenticatedAppAdvisorThreadIdRouteImport.update({
+    id: '/advisor/$threadId',
+    path: '/advisor/$threadId',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppAdvisorPersonaliseRoute =
+  AuthenticatedAppAdvisorPersonaliseRouteImport.update({
+    id: '/advisor/personalise',
+    path: '/advisor/personalise',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppEquityPortfolioRoute =
+  AuthenticatedAppEquityPortfolioRouteImport.update({
+    id: '/equity_/portfolio',
+    path: '/equity/portfolio',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppForecastNewRoute =
+  AuthenticatedAppForecastNewRouteImport.update({
+    id: '/forecast_/new',
+    path: '/forecast/new',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppGoalsGoalIdRoute =
+  AuthenticatedAppGoalsGoalIdRouteImport.update({
+    id: '/goals_/$goalId',
+    path: '/goals/$goalId',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppInvestHoldingsRoute =
+  AuthenticatedAppInvestHoldingsRouteImport.update({
+    id: '/invest_/holdings',
+    path: '/invest/holdings',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppInvestMarketWatchRoute =
+  AuthenticatedAppInvestMarketWatchRouteImport.update({
+    id: '/invest_/market-watch',
+    path: '/invest/market-watch',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppServicesCfpSessionsRoute =
+  AuthenticatedAppServicesCfpSessionsRouteImport.update({
+    id: '/services/cfp-sessions',
+    path: '/services/cfp-sessions',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppServicesEstatePlanningRoute =
+  AuthenticatedAppServicesEstatePlanningRouteImport.update({
+    id: '/services/estate-planning',
+    path: '/services/estate-planning',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppServicesFinancialPlannerRoute =
+  AuthenticatedAppServicesFinancialPlannerRouteImport.update({
+    id: '/services/financial-planner',
+    path: '/services/financial-planner',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppServicesIncomeFundRoute =
+  AuthenticatedAppServicesIncomeFundRouteImport.update({
+    id: '/services/income-fund',
+    path: '/services/income-fund',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppServicesTaxRoute =
+  AuthenticatedAppServicesTaxRouteImport.update({
+    id: '/services/tax',
+    path: '/services/tax',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppServicesZakatRoute =
+  AuthenticatedAppServicesZakatRouteImport.update({
+    id: '/services/zakat',
+    path: '/services/zakat',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSettingsIndexRoute =
+  AuthenticatedAppSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsAppearanceRoute =
+  AuthenticatedAppSettingsAppearanceRouteImport.update({
+    id: '/appearance',
+    path: '/appearance',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsDeleteAccountRoute =
+  AuthenticatedAppSettingsDeleteAccountRouteImport.update({
+    id: '/delete-account',
+    path: '/delete-account',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsFinancialProfileRoute =
+  AuthenticatedAppSettingsFinancialProfileRouteImport.update({
+    id: '/financial-profile',
+    path: '/financial-profile',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsMembershipRoute =
+  AuthenticatedAppSettingsMembershipRouteImport.update({
+    id: '/membership',
+    path: '/membership',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsNotificationsRoute =
+  AuthenticatedAppSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsProfileRoute =
+  AuthenticatedAppSettingsProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsReferRoute =
+  AuthenticatedAppSettingsReferRouteImport.update({
+    id: '/refer',
+    path: '/refer',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsRiskProfileRoute =
+  AuthenticatedAppSettingsRiskProfileRouteImport.update({
+    id: '/risk-profile',
+    path: '/risk-profile',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSettingsSecurityRoute =
+  AuthenticatedAppSettingsSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
+const AuthenticatedAppSpendingSettingsRoute =
+  AuthenticatedAppSpendingSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedAppSpendingRoute,
+  } as any)
+const AuthenticatedAppSpendingBreakdownRoute =
+  AuthenticatedAppSpendingBreakdownRouteImport.update({
+    id: '/spending_/breakdown',
+    path: '/spending/breakdown',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSpendingBudgetRoute =
+  AuthenticatedAppSpendingBudgetRouteImport.update({
+    id: '/spending_/budget',
+    path: '/spending/budget',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSpendingCategoriesRoute =
+  AuthenticatedAppSpendingCategoriesRouteImport.update({
+    id: '/spending_/categories',
+    path: '/spending/categories',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSpendingRecurringRoute =
+  AuthenticatedAppSpendingRecurringRouteImport.update({
+    id: '/spending_/recurring',
+    path: '/spending/recurring',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppSpendingReportsRoute =
+  AuthenticatedAppSpendingReportsRouteImport.update({
+    id: '/spending_/reports',
+    path: '/spending/reports',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppWealthCashRoute =
+  AuthenticatedAppWealthCashRouteImport.update({
+    id: '/wealth/cash',
+    path: '/wealth/cash',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppWealthInvestmentsRoute =
+  AuthenticatedAppWealthInvestmentsRouteImport.update({
+    id: '/wealth/investments',
+    path: '/wealth/investments',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppWealthLiabilitiesRoute =
+  AuthenticatedAppWealthLiabilitiesRouteImport.update({
+    id: '/wealth/liabilities',
+    path: '/wealth/liabilities',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppWealthOtherRoute =
+  AuthenticatedAppWealthOtherRouteImport.update({
+    id: '/wealth/other',
+    path: '/wealth/other',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppWealthPropertyRoute =
+  AuthenticatedAppWealthPropertyRouteImport.update({
+    id: '/wealth/property',
+    path: '/wealth/property',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppWealthSuperRoute =
+  AuthenticatedAppWealthSuperRouteImport.update({
+    id: '/wealth/super',
+    path: '/wealth/super',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppInvestHoldingSymbolRoute =
+  AuthenticatedAppInvestHoldingSymbolRouteImport.update({
+    id: '/invest_/holding/$symbol',
+    path: '/invest/holding/$symbol',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 const AuthenticatedAppServicesEstatePlanningPlanRoute =
@@ -504,10 +504,10 @@ const AuthenticatedAppServicesEstatePlanningPlanRoute =
     path: '/services/estate-planning/plan',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedAppInvestHoldingSymbolRoute =
-  AuthenticatedAppInvestHoldingSymbolRouteImport.update({
-    id: '/invest_/holding/$symbol',
-    path: '/invest/holding/$symbol',
+const AuthenticatedAppServicesZakatPastYearsRoute =
+  AuthenticatedAppServicesZakatPastYearsRouteImport.update({
+    id: '/services/zakat_/past-years',
+    path: '/services/zakat/past-years',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 
@@ -974,32 +974,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/welcome': {
-      id: '/welcome'
-      path: '/welcome'
-      fullPath: '/welcome'
-      preLoaderRoute: typeof WelcomeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/subscribe': {
-      id: '/subscribe'
-      path: '/subscribe'
-      fullPath: '/subscribe'
-      preLoaderRoute: typeof SubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/account-deleted': {
-      id: '/account-deleted'
-      path: '/account-deleted'
-      fullPath: '/account-deleted'
-      preLoaderRoute: typeof AccountDeletedRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -1009,11 +988,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/account-deleted': {
+      id: '/account-deleted'
+      path: '/account-deleted'
+      fullPath: '/account-deleted'
+      preLoaderRoute: typeof AccountDeletedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/subscribe': {
+      id: '/subscribe'
+      path: '/subscribe'
+      fullPath: '/subscribe'
+      preLoaderRoute: typeof SubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/app': {
@@ -1030,158 +1030,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppIndexRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/zakat': {
-      id: '/_authenticated/app/zakat'
-      path: '/zakat'
-      fullPath: '/app/zakat'
-      preLoaderRoute: typeof AuthenticatedAppZakatRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/vault': {
-      id: '/_authenticated/app/vault'
-      path: '/vault'
-      fullPath: '/app/vault'
-      preLoaderRoute: typeof AuthenticatedAppVaultRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/transactions': {
-      id: '/_authenticated/app/transactions'
-      path: '/transactions'
-      fullPath: '/app/transactions'
-      preLoaderRoute: typeof AuthenticatedAppTransactionsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/spending': {
-      id: '/_authenticated/app/spending'
-      path: '/spending'
-      fullPath: '/app/spending'
-      preLoaderRoute: typeof AuthenticatedAppSpendingRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/settings': {
-      id: '/_authenticated/app/settings'
-      path: '/settings'
-      fullPath: '/app/settings'
-      preLoaderRoute: typeof AuthenticatedAppSettingsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/retirement': {
-      id: '/_authenticated/app/retirement'
-      path: '/retirement'
-      fullPath: '/app/retirement'
-      preLoaderRoute: typeof AuthenticatedAppRetirementRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/research': {
-      id: '/_authenticated/app/research'
-      path: '/research'
-      fullPath: '/app/research'
-      preLoaderRoute: typeof AuthenticatedAppResearchRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/recap': {
-      id: '/_authenticated/app/recap'
-      path: '/recap'
-      fullPath: '/app/recap'
-      preLoaderRoute: typeof AuthenticatedAppRecapRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/radar': {
-      id: '/_authenticated/app/radar'
-      path: '/radar'
-      fullPath: '/app/radar'
-      preLoaderRoute: typeof AuthenticatedAppRadarRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/portfolio-plan': {
-      id: '/_authenticated/app/portfolio-plan'
-      path: '/portfolio-plan'
-      fullPath: '/app/portfolio-plan'
-      preLoaderRoute: typeof AuthenticatedAppPortfolioPlanRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/planning': {
-      id: '/_authenticated/app/planning'
-      path: '/planning'
-      fullPath: '/app/planning'
-      preLoaderRoute: typeof AuthenticatedAppPlanningRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/onboarding': {
-      id: '/_authenticated/app/onboarding'
-      path: '/onboarding'
-      fullPath: '/app/onboarding'
-      preLoaderRoute: typeof AuthenticatedAppOnboardingRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/net-worth-flow': {
-      id: '/_authenticated/app/net-worth-flow'
-      path: '/net-worth-flow'
-      fullPath: '/app/net-worth-flow'
-      preLoaderRoute: typeof AuthenticatedAppNetWorthFlowRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/marketplace': {
-      id: '/_authenticated/app/marketplace'
-      path: '/marketplace'
-      fullPath: '/app/marketplace'
-      preLoaderRoute: typeof AuthenticatedAppMarketplaceRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/market-brief': {
-      id: '/_authenticated/app/market-brief'
-      path: '/market-brief'
-      fullPath: '/app/market-brief'
-      preLoaderRoute: typeof AuthenticatedAppMarketBriefRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/invest': {
-      id: '/_authenticated/app/invest'
-      path: '/invest'
-      fullPath: '/app/invest'
-      preLoaderRoute: typeof AuthenticatedAppInvestRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/goals': {
-      id: '/_authenticated/app/goals'
-      path: '/goals'
-      fullPath: '/app/goals'
-      preLoaderRoute: typeof AuthenticatedAppGoalsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/forecast': {
-      id: '/_authenticated/app/forecast'
-      path: '/forecast'
-      fullPath: '/app/forecast'
-      preLoaderRoute: typeof AuthenticatedAppForecastRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/financial-health': {
-      id: '/_authenticated/app/financial-health'
-      path: '/financial-health'
-      fullPath: '/app/financial-health'
-      preLoaderRoute: typeof AuthenticatedAppFinancialHealthRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/equity': {
-      id: '/_authenticated/app/equity'
-      path: '/equity'
-      fullPath: '/app/equity'
-      preLoaderRoute: typeof AuthenticatedAppEquityRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/credit-score': {
-      id: '/_authenticated/app/credit-score'
-      path: '/credit-score'
-      fullPath: '/app/credit-score'
-      preLoaderRoute: typeof AuthenticatedAppCreditScoreRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/billing': {
-      id: '/_authenticated/app/billing'
-      path: '/billing'
-      fullPath: '/app/billing'
-      preLoaderRoute: typeof AuthenticatedAppBillingRouteImport
+    '/_authenticated/app/action-plan': {
+      id: '/_authenticated/app/action-plan'
+      path: '/action-plan'
+      fullPath: '/app/action-plan'
+      preLoaderRoute: typeof AuthenticatedAppActionPlanRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/assets': {
@@ -1191,25 +1044,158 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppAssetsRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/action-plan': {
-      id: '/_authenticated/app/action-plan'
-      path: '/action-plan'
-      fullPath: '/app/action-plan'
-      preLoaderRoute: typeof AuthenticatedAppActionPlanRouteImport
+    '/_authenticated/app/billing': {
+      id: '/_authenticated/app/billing'
+      path: '/billing'
+      fullPath: '/app/billing'
+      preLoaderRoute: typeof AuthenticatedAppBillingRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/settings/': {
-      id: '/_authenticated/app/settings/'
-      path: '/'
-      fullPath: '/app/settings/'
-      preLoaderRoute: typeof AuthenticatedAppSettingsIndexRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
+    '/_authenticated/app/credit-score': {
+      id: '/_authenticated/app/credit-score'
+      path: '/credit-score'
+      fullPath: '/app/credit-score'
+      preLoaderRoute: typeof AuthenticatedAppCreditScoreRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/advisor/': {
-      id: '/_authenticated/app/advisor/'
-      path: '/advisor'
-      fullPath: '/app/advisor/'
-      preLoaderRoute: typeof AuthenticatedAppAdvisorIndexRouteImport
+    '/_authenticated/app/equity': {
+      id: '/_authenticated/app/equity'
+      path: '/equity'
+      fullPath: '/app/equity'
+      preLoaderRoute: typeof AuthenticatedAppEquityRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/financial-health': {
+      id: '/_authenticated/app/financial-health'
+      path: '/financial-health'
+      fullPath: '/app/financial-health'
+      preLoaderRoute: typeof AuthenticatedAppFinancialHealthRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/forecast': {
+      id: '/_authenticated/app/forecast'
+      path: '/forecast'
+      fullPath: '/app/forecast'
+      preLoaderRoute: typeof AuthenticatedAppForecastRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/goals': {
+      id: '/_authenticated/app/goals'
+      path: '/goals'
+      fullPath: '/app/goals'
+      preLoaderRoute: typeof AuthenticatedAppGoalsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/invest': {
+      id: '/_authenticated/app/invest'
+      path: '/invest'
+      fullPath: '/app/invest'
+      preLoaderRoute: typeof AuthenticatedAppInvestRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/market-brief': {
+      id: '/_authenticated/app/market-brief'
+      path: '/market-brief'
+      fullPath: '/app/market-brief'
+      preLoaderRoute: typeof AuthenticatedAppMarketBriefRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/marketplace': {
+      id: '/_authenticated/app/marketplace'
+      path: '/marketplace'
+      fullPath: '/app/marketplace'
+      preLoaderRoute: typeof AuthenticatedAppMarketplaceRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/net-worth-flow': {
+      id: '/_authenticated/app/net-worth-flow'
+      path: '/net-worth-flow'
+      fullPath: '/app/net-worth-flow'
+      preLoaderRoute: typeof AuthenticatedAppNetWorthFlowRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/onboarding': {
+      id: '/_authenticated/app/onboarding'
+      path: '/onboarding'
+      fullPath: '/app/onboarding'
+      preLoaderRoute: typeof AuthenticatedAppOnboardingRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/planning': {
+      id: '/_authenticated/app/planning'
+      path: '/planning'
+      fullPath: '/app/planning'
+      preLoaderRoute: typeof AuthenticatedAppPlanningRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/portfolio-plan': {
+      id: '/_authenticated/app/portfolio-plan'
+      path: '/portfolio-plan'
+      fullPath: '/app/portfolio-plan'
+      preLoaderRoute: typeof AuthenticatedAppPortfolioPlanRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/radar': {
+      id: '/_authenticated/app/radar'
+      path: '/radar'
+      fullPath: '/app/radar'
+      preLoaderRoute: typeof AuthenticatedAppRadarRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/recap': {
+      id: '/_authenticated/app/recap'
+      path: '/recap'
+      fullPath: '/app/recap'
+      preLoaderRoute: typeof AuthenticatedAppRecapRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/research': {
+      id: '/_authenticated/app/research'
+      path: '/research'
+      fullPath: '/app/research'
+      preLoaderRoute: typeof AuthenticatedAppResearchRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/retirement': {
+      id: '/_authenticated/app/retirement'
+      path: '/retirement'
+      fullPath: '/app/retirement'
+      preLoaderRoute: typeof AuthenticatedAppRetirementRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/settings': {
+      id: '/_authenticated/app/settings'
+      path: '/settings'
+      fullPath: '/app/settings'
+      preLoaderRoute: typeof AuthenticatedAppSettingsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/spending': {
+      id: '/_authenticated/app/spending'
+      path: '/spending'
+      fullPath: '/app/spending'
+      preLoaderRoute: typeof AuthenticatedAppSpendingRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/transactions': {
+      id: '/_authenticated/app/transactions'
+      path: '/transactions'
+      fullPath: '/app/transactions'
+      preLoaderRoute: typeof AuthenticatedAppTransactionsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/vault': {
+      id: '/_authenticated/app/vault'
+      path: '/vault'
+      fullPath: '/app/vault'
+      preLoaderRoute: typeof AuthenticatedAppVaultRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/zakat': {
+      id: '/_authenticated/app/zakat'
+      path: '/zakat'
+      fullPath: '/app/zakat'
+      preLoaderRoute: typeof AuthenticatedAppZakatRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/accounts/': {
@@ -1219,242 +1205,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppAccountsIndexRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/wealth/super': {
-      id: '/_authenticated/app/wealth/super'
-      path: '/wealth/super'
-      fullPath: '/app/wealth/super'
-      preLoaderRoute: typeof AuthenticatedAppWealthSuperRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/wealth/property': {
-      id: '/_authenticated/app/wealth/property'
-      path: '/wealth/property'
-      fullPath: '/app/wealth/property'
-      preLoaderRoute: typeof AuthenticatedAppWealthPropertyRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/wealth/other': {
-      id: '/_authenticated/app/wealth/other'
-      path: '/wealth/other'
-      fullPath: '/app/wealth/other'
-      preLoaderRoute: typeof AuthenticatedAppWealthOtherRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/wealth/liabilities': {
-      id: '/_authenticated/app/wealth/liabilities'
-      path: '/wealth/liabilities'
-      fullPath: '/app/wealth/liabilities'
-      preLoaderRoute: typeof AuthenticatedAppWealthLiabilitiesRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/wealth/investments': {
-      id: '/_authenticated/app/wealth/investments'
-      path: '/wealth/investments'
-      fullPath: '/app/wealth/investments'
-      preLoaderRoute: typeof AuthenticatedAppWealthInvestmentsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/wealth/cash': {
-      id: '/_authenticated/app/wealth/cash'
-      path: '/wealth/cash'
-      fullPath: '/app/wealth/cash'
-      preLoaderRoute: typeof AuthenticatedAppWealthCashRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/spending_/reports': {
-      id: '/_authenticated/app/spending_/reports'
-      path: '/spending/reports'
-      fullPath: '/app/spending/reports'
-      preLoaderRoute: typeof AuthenticatedAppSpendingReportsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/spending_/recurring': {
-      id: '/_authenticated/app/spending_/recurring'
-      path: '/spending/recurring'
-      fullPath: '/app/spending/recurring'
-      preLoaderRoute: typeof AuthenticatedAppSpendingRecurringRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/spending_/categories': {
-      id: '/_authenticated/app/spending_/categories'
-      path: '/spending/categories'
-      fullPath: '/app/spending/categories'
-      preLoaderRoute: typeof AuthenticatedAppSpendingCategoriesRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/spending_/budget': {
-      id: '/_authenticated/app/spending_/budget'
-      path: '/spending/budget'
-      fullPath: '/app/spending/budget'
-      preLoaderRoute: typeof AuthenticatedAppSpendingBudgetRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/spending_/breakdown': {
-      id: '/_authenticated/app/spending_/breakdown'
-      path: '/spending/breakdown'
-      fullPath: '/app/spending/breakdown'
-      preLoaderRoute: typeof AuthenticatedAppSpendingBreakdownRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/spending/settings': {
-      id: '/_authenticated/app/spending/settings'
-      path: '/settings'
-      fullPath: '/app/spending/settings'
-      preLoaderRoute: typeof AuthenticatedAppSpendingSettingsRouteImport
-      parentRoute: typeof AuthenticatedAppSpendingRoute
-    }
-    '/_authenticated/app/settings/security': {
-      id: '/_authenticated/app/settings/security'
-      path: '/security'
-      fullPath: '/app/settings/security'
-      preLoaderRoute: typeof AuthenticatedAppSettingsSecurityRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/risk-profile': {
-      id: '/_authenticated/app/settings/risk-profile'
-      path: '/risk-profile'
-      fullPath: '/app/settings/risk-profile'
-      preLoaderRoute: typeof AuthenticatedAppSettingsRiskProfileRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/refer': {
-      id: '/_authenticated/app/settings/refer'
-      path: '/refer'
-      fullPath: '/app/settings/refer'
-      preLoaderRoute: typeof AuthenticatedAppSettingsReferRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/profile': {
-      id: '/_authenticated/app/settings/profile'
-      path: '/profile'
-      fullPath: '/app/settings/profile'
-      preLoaderRoute: typeof AuthenticatedAppSettingsProfileRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/notifications': {
-      id: '/_authenticated/app/settings/notifications'
-      path: '/notifications'
-      fullPath: '/app/settings/notifications'
-      preLoaderRoute: typeof AuthenticatedAppSettingsNotificationsRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/membership': {
-      id: '/_authenticated/app/settings/membership'
-      path: '/membership'
-      fullPath: '/app/settings/membership'
-      preLoaderRoute: typeof AuthenticatedAppSettingsMembershipRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/financial-profile': {
-      id: '/_authenticated/app/settings/financial-profile'
-      path: '/financial-profile'
-      fullPath: '/app/settings/financial-profile'
-      preLoaderRoute: typeof AuthenticatedAppSettingsFinancialProfileRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/delete-account': {
-      id: '/_authenticated/app/settings/delete-account'
-      path: '/delete-account'
-      fullPath: '/app/settings/delete-account'
-      preLoaderRoute: typeof AuthenticatedAppSettingsDeleteAccountRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/settings/appearance': {
-      id: '/_authenticated/app/settings/appearance'
-      path: '/appearance'
-      fullPath: '/app/settings/appearance'
-      preLoaderRoute: typeof AuthenticatedAppSettingsAppearanceRouteImport
-      parentRoute: typeof AuthenticatedAppSettingsRoute
-    }
-    '/_authenticated/app/services/zakat': {
-      id: '/_authenticated/app/services/zakat'
-      path: '/services/zakat'
-      fullPath: '/app/services/zakat'
-      preLoaderRoute: typeof AuthenticatedAppServicesZakatRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/services/tax': {
-      id: '/_authenticated/app/services/tax'
-      path: '/services/tax'
-      fullPath: '/app/services/tax'
-      preLoaderRoute: typeof AuthenticatedAppServicesTaxRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/services/income-fund': {
-      id: '/_authenticated/app/services/income-fund'
-      path: '/services/income-fund'
-      fullPath: '/app/services/income-fund'
-      preLoaderRoute: typeof AuthenticatedAppServicesIncomeFundRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/services/financial-planner': {
-      id: '/_authenticated/app/services/financial-planner'
-      path: '/services/financial-planner'
-      fullPath: '/app/services/financial-planner'
-      preLoaderRoute: typeof AuthenticatedAppServicesFinancialPlannerRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/services/estate-planning': {
-      id: '/_authenticated/app/services/estate-planning'
-      path: '/services/estate-planning'
-      fullPath: '/app/services/estate-planning'
-      preLoaderRoute: typeof AuthenticatedAppServicesEstatePlanningRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/services/cfp-sessions': {
-      id: '/_authenticated/app/services/cfp-sessions'
-      path: '/services/cfp-sessions'
-      fullPath: '/app/services/cfp-sessions'
-      preLoaderRoute: typeof AuthenticatedAppServicesCfpSessionsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/invest_/market-watch': {
-      id: '/_authenticated/app/invest_/market-watch'
-      path: '/invest/market-watch'
-      fullPath: '/app/invest/market-watch'
-      preLoaderRoute: typeof AuthenticatedAppInvestMarketWatchRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/invest_/holdings': {
-      id: '/_authenticated/app/invest_/holdings'
-      path: '/invest/holdings'
-      fullPath: '/app/invest/holdings'
-      preLoaderRoute: typeof AuthenticatedAppInvestHoldingsRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/goals_/$goalId': {
-      id: '/_authenticated/app/goals_/$goalId'
-      path: '/goals/$goalId'
-      fullPath: '/app/goals/$goalId'
-      preLoaderRoute: typeof AuthenticatedAppGoalsGoalIdRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/forecast_/new': {
-      id: '/_authenticated/app/forecast_/new'
-      path: '/forecast/new'
-      fullPath: '/app/forecast/new'
-      preLoaderRoute: typeof AuthenticatedAppForecastNewRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/equity_/portfolio': {
-      id: '/_authenticated/app/equity_/portfolio'
-      path: '/equity/portfolio'
-      fullPath: '/app/equity/portfolio'
-      preLoaderRoute: typeof AuthenticatedAppEquityPortfolioRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/advisor/personalise': {
-      id: '/_authenticated/app/advisor/personalise'
-      path: '/advisor/personalise'
-      fullPath: '/app/advisor/personalise'
-      preLoaderRoute: typeof AuthenticatedAppAdvisorPersonaliseRouteImport
-      parentRoute: typeof AuthenticatedAppRoute
-    }
-    '/_authenticated/app/advisor/$threadId': {
-      id: '/_authenticated/app/advisor/$threadId'
-      path: '/advisor/$threadId'
-      fullPath: '/app/advisor/$threadId'
-      preLoaderRoute: typeof AuthenticatedAppAdvisorThreadIdRouteImport
+    '/_authenticated/app/accounts/$accountId': {
+      id: '/_authenticated/app/accounts/$accountId'
+      path: '/accounts/$accountId'
+      fullPath: '/app/accounts/$accountId'
+      preLoaderRoute: typeof AuthenticatedAppAccountsAccountIdRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/accounts/connect': {
@@ -1464,18 +1219,263 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppAccountsConnectRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/accounts/$accountId': {
-      id: '/_authenticated/app/accounts/$accountId'
-      path: '/accounts/$accountId'
-      fullPath: '/app/accounts/$accountId'
-      preLoaderRoute: typeof AuthenticatedAppAccountsAccountIdRouteImport
+    '/_authenticated/app/advisor/': {
+      id: '/_authenticated/app/advisor/'
+      path: '/advisor'
+      fullPath: '/app/advisor/'
+      preLoaderRoute: typeof AuthenticatedAppAdvisorIndexRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/services/zakat_/past-years': {
-      id: '/_authenticated/app/services/zakat_/past-years'
-      path: '/services/zakat/past-years'
-      fullPath: '/app/services/zakat/past-years'
-      preLoaderRoute: typeof AuthenticatedAppServicesZakatPastYearsRouteImport
+    '/_authenticated/app/advisor/$threadId': {
+      id: '/_authenticated/app/advisor/$threadId'
+      path: '/advisor/$threadId'
+      fullPath: '/app/advisor/$threadId'
+      preLoaderRoute: typeof AuthenticatedAppAdvisorThreadIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/advisor/personalise': {
+      id: '/_authenticated/app/advisor/personalise'
+      path: '/advisor/personalise'
+      fullPath: '/app/advisor/personalise'
+      preLoaderRoute: typeof AuthenticatedAppAdvisorPersonaliseRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/equity_/portfolio': {
+      id: '/_authenticated/app/equity_/portfolio'
+      path: '/equity/portfolio'
+      fullPath: '/app/equity/portfolio'
+      preLoaderRoute: typeof AuthenticatedAppEquityPortfolioRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/forecast_/new': {
+      id: '/_authenticated/app/forecast_/new'
+      path: '/forecast/new'
+      fullPath: '/app/forecast/new'
+      preLoaderRoute: typeof AuthenticatedAppForecastNewRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/goals_/$goalId': {
+      id: '/_authenticated/app/goals_/$goalId'
+      path: '/goals/$goalId'
+      fullPath: '/app/goals/$goalId'
+      preLoaderRoute: typeof AuthenticatedAppGoalsGoalIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/invest_/holdings': {
+      id: '/_authenticated/app/invest_/holdings'
+      path: '/invest/holdings'
+      fullPath: '/app/invest/holdings'
+      preLoaderRoute: typeof AuthenticatedAppInvestHoldingsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/invest_/market-watch': {
+      id: '/_authenticated/app/invest_/market-watch'
+      path: '/invest/market-watch'
+      fullPath: '/app/invest/market-watch'
+      preLoaderRoute: typeof AuthenticatedAppInvestMarketWatchRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/services/cfp-sessions': {
+      id: '/_authenticated/app/services/cfp-sessions'
+      path: '/services/cfp-sessions'
+      fullPath: '/app/services/cfp-sessions'
+      preLoaderRoute: typeof AuthenticatedAppServicesCfpSessionsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/services/estate-planning': {
+      id: '/_authenticated/app/services/estate-planning'
+      path: '/services/estate-planning'
+      fullPath: '/app/services/estate-planning'
+      preLoaderRoute: typeof AuthenticatedAppServicesEstatePlanningRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/services/financial-planner': {
+      id: '/_authenticated/app/services/financial-planner'
+      path: '/services/financial-planner'
+      fullPath: '/app/services/financial-planner'
+      preLoaderRoute: typeof AuthenticatedAppServicesFinancialPlannerRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/services/income-fund': {
+      id: '/_authenticated/app/services/income-fund'
+      path: '/services/income-fund'
+      fullPath: '/app/services/income-fund'
+      preLoaderRoute: typeof AuthenticatedAppServicesIncomeFundRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/services/tax': {
+      id: '/_authenticated/app/services/tax'
+      path: '/services/tax'
+      fullPath: '/app/services/tax'
+      preLoaderRoute: typeof AuthenticatedAppServicesTaxRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/services/zakat': {
+      id: '/_authenticated/app/services/zakat'
+      path: '/services/zakat'
+      fullPath: '/app/services/zakat'
+      preLoaderRoute: typeof AuthenticatedAppServicesZakatRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/settings/': {
+      id: '/_authenticated/app/settings/'
+      path: '/'
+      fullPath: '/app/settings/'
+      preLoaderRoute: typeof AuthenticatedAppSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/appearance': {
+      id: '/_authenticated/app/settings/appearance'
+      path: '/appearance'
+      fullPath: '/app/settings/appearance'
+      preLoaderRoute: typeof AuthenticatedAppSettingsAppearanceRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/delete-account': {
+      id: '/_authenticated/app/settings/delete-account'
+      path: '/delete-account'
+      fullPath: '/app/settings/delete-account'
+      preLoaderRoute: typeof AuthenticatedAppSettingsDeleteAccountRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/financial-profile': {
+      id: '/_authenticated/app/settings/financial-profile'
+      path: '/financial-profile'
+      fullPath: '/app/settings/financial-profile'
+      preLoaderRoute: typeof AuthenticatedAppSettingsFinancialProfileRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/membership': {
+      id: '/_authenticated/app/settings/membership'
+      path: '/membership'
+      fullPath: '/app/settings/membership'
+      preLoaderRoute: typeof AuthenticatedAppSettingsMembershipRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/notifications': {
+      id: '/_authenticated/app/settings/notifications'
+      path: '/notifications'
+      fullPath: '/app/settings/notifications'
+      preLoaderRoute: typeof AuthenticatedAppSettingsNotificationsRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/profile': {
+      id: '/_authenticated/app/settings/profile'
+      path: '/profile'
+      fullPath: '/app/settings/profile'
+      preLoaderRoute: typeof AuthenticatedAppSettingsProfileRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/refer': {
+      id: '/_authenticated/app/settings/refer'
+      path: '/refer'
+      fullPath: '/app/settings/refer'
+      preLoaderRoute: typeof AuthenticatedAppSettingsReferRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/risk-profile': {
+      id: '/_authenticated/app/settings/risk-profile'
+      path: '/risk-profile'
+      fullPath: '/app/settings/risk-profile'
+      preLoaderRoute: typeof AuthenticatedAppSettingsRiskProfileRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/settings/security': {
+      id: '/_authenticated/app/settings/security'
+      path: '/security'
+      fullPath: '/app/settings/security'
+      preLoaderRoute: typeof AuthenticatedAppSettingsSecurityRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
+    '/_authenticated/app/spending/settings': {
+      id: '/_authenticated/app/spending/settings'
+      path: '/settings'
+      fullPath: '/app/spending/settings'
+      preLoaderRoute: typeof AuthenticatedAppSpendingSettingsRouteImport
+      parentRoute: typeof AuthenticatedAppSpendingRoute
+    }
+    '/_authenticated/app/spending_/breakdown': {
+      id: '/_authenticated/app/spending_/breakdown'
+      path: '/spending/breakdown'
+      fullPath: '/app/spending/breakdown'
+      preLoaderRoute: typeof AuthenticatedAppSpendingBreakdownRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/spending_/budget': {
+      id: '/_authenticated/app/spending_/budget'
+      path: '/spending/budget'
+      fullPath: '/app/spending/budget'
+      preLoaderRoute: typeof AuthenticatedAppSpendingBudgetRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/spending_/categories': {
+      id: '/_authenticated/app/spending_/categories'
+      path: '/spending/categories'
+      fullPath: '/app/spending/categories'
+      preLoaderRoute: typeof AuthenticatedAppSpendingCategoriesRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/spending_/recurring': {
+      id: '/_authenticated/app/spending_/recurring'
+      path: '/spending/recurring'
+      fullPath: '/app/spending/recurring'
+      preLoaderRoute: typeof AuthenticatedAppSpendingRecurringRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/spending_/reports': {
+      id: '/_authenticated/app/spending_/reports'
+      path: '/spending/reports'
+      fullPath: '/app/spending/reports'
+      preLoaderRoute: typeof AuthenticatedAppSpendingReportsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/wealth/cash': {
+      id: '/_authenticated/app/wealth/cash'
+      path: '/wealth/cash'
+      fullPath: '/app/wealth/cash'
+      preLoaderRoute: typeof AuthenticatedAppWealthCashRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/wealth/investments': {
+      id: '/_authenticated/app/wealth/investments'
+      path: '/wealth/investments'
+      fullPath: '/app/wealth/investments'
+      preLoaderRoute: typeof AuthenticatedAppWealthInvestmentsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/wealth/liabilities': {
+      id: '/_authenticated/app/wealth/liabilities'
+      path: '/wealth/liabilities'
+      fullPath: '/app/wealth/liabilities'
+      preLoaderRoute: typeof AuthenticatedAppWealthLiabilitiesRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/wealth/other': {
+      id: '/_authenticated/app/wealth/other'
+      path: '/wealth/other'
+      fullPath: '/app/wealth/other'
+      preLoaderRoute: typeof AuthenticatedAppWealthOtherRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/wealth/property': {
+      id: '/_authenticated/app/wealth/property'
+      path: '/wealth/property'
+      fullPath: '/app/wealth/property'
+      preLoaderRoute: typeof AuthenticatedAppWealthPropertyRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/wealth/super': {
+      id: '/_authenticated/app/wealth/super'
+      path: '/wealth/super'
+      fullPath: '/app/wealth/super'
+      preLoaderRoute: typeof AuthenticatedAppWealthSuperRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/invest_/holding/$symbol': {
+      id: '/_authenticated/app/invest_/holding/$symbol'
+      path: '/invest/holding/$symbol'
+      fullPath: '/app/invest/holding/$symbol'
+      preLoaderRoute: typeof AuthenticatedAppInvestHoldingSymbolRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/services/estate-planning_/plan': {
@@ -1485,11 +1485,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppServicesEstatePlanningPlanRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/app/invest_/holding/$symbol': {
-      id: '/_authenticated/app/invest_/holding/$symbol'
-      path: '/invest/holding/$symbol'
-      fullPath: '/app/invest/holding/$symbol'
-      preLoaderRoute: typeof AuthenticatedAppInvestHoldingSymbolRouteImport
+    '/_authenticated/app/services/zakat_/past-years': {
+      id: '/_authenticated/app/services/zakat_/past-years'
+      path: '/services/zakat/past-years'
+      fullPath: '/app/services/zakat/past-years'
+      preLoaderRoute: typeof AuthenticatedAppServicesZakatPastYearsRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
   }
