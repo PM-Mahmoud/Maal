@@ -21,7 +21,7 @@ export function WatchlistCard({ onAdd }: { onAdd: () => void }) {
     <>
       <HomeCard label="Watchlist" icon={Star} labelId="mw-watch-label"
         fold={{ id: "watchlist", short: "Watch", figure: w.data?.items.length || undefined, privateFigure: false, open: true }}
-        actions={<button type="button" className="hp-link hp-link--u hp-small" onClick={() => setDrawer(true)} aria-haspopup="dialog">Edit watchlist</button>}>
+        actions={<button type="button" className="pn-more" onClick={() => setDrawer(true)} aria-haspopup="dialog">Edit watchlist</button>}>
           {w.isLoading ? (
             <div style={{ display: "grid", gap: 14 }}>{[0, 1, 2, 3].map((i) => <Skel key={i} h={36} />)}</div>
           ) : w.isError ? (

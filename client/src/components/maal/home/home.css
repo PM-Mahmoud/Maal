@@ -68,7 +68,7 @@
    zoomed-out screen the page keeps its place beside the sidebar. */
 .mh-shell {
   --mh-gutter: clamp(16px, 0.6rem + 1.6vw, 40px);
-  --mh-max: 1600px;
+  --mh-max: 1720px;
   background: radial-gradient(1100px 560px at 58% -120px, var(--mh-wash) 0%, transparent 100%) var(--mh-bg); color: var(--mh-ink); font-family: var(--mh-sans); letter-spacing: -.011em;
 }
 .mh-gutter-x { padding-left: var(--mh-gutter); padding-right: var(--mh-gutter); }

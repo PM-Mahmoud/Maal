@@ -10,7 +10,7 @@
    Pop-ups (dialogs, menus, popovers) carry .mh and use --mh-elevated.
    ============================================================ */
 .hp.fc { container: fc / inline-size; color: var(--mh-ink); font-family: var(--mh-sans); }
-.fc-body { max-width: var(--mh-max, 1600px); padding: clamp(16px, 1rem + 1vw, 26px) var(--mh-gutter, 16px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: clamp(16px, 1.2vw + 8px, 20px); }
+.fc-body { max-width: var(--mh-max, 1600px); margin: 0 auto; width: 100%; padding: clamp(16px, 1rem + 1vw, 26px) var(--mh-gutter, 16px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: clamp(16px, 1.2vw + 8px, 20px); }
 .fc-skeleton { height: 520px; border-radius: var(--mh-radius); background: linear-gradient(90deg, var(--mh-card), var(--mh-chip), var(--mh-card)); background-size: 200% 100%; animation: fc-shimmer 1.4s linear infinite; border: 1px solid var(--mh-line); }
 @keyframes fc-shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .fc-skeleton { animation: none; } }

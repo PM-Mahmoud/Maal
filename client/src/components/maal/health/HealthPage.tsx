@@ -239,7 +239,7 @@ function PreviousNote({ data }: { data: HealthData }) {
 function SectionHead({ title, sub, action, id }: { title: string; sub?: string; id?: string; action?: React.ReactNode }) {
   return (
     <div className="fh-sec-head">
-      <div><h2 className="fh-serif" id={id}>{title}</h2>{sub && <p className="fh-sec-sub">{sub}</p>}</div>
+      <div><h2 className="mh-title" id={id}>{title}</h2>{sub && <p className="fh-sec-sub">{sub}</p>}</div>
       {action}
     </div>
   );

@@ -33,9 +33,9 @@
 
 /* ---------- Markets at a glance ---------- */
 .mw-glance-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 13px; color: var(--mh-muted); }
-.mw-glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); overflow: hidden; }
+.mw-glance { display: grid; gap: 20px 28px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @container (min-width: 600px) { .mw-glance { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.mw-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 12px 14px; box-shadow: -1px -1px 0 var(--mh-line); }
+.mw-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mw-tile-spark { height: 64px; }
 .mw-tile-spark svg { display: block; width: 100%; height: 100%; }
 .mw-spark-empty { height: 100%; display: grid; place-items: center; font-size: 12px; color: var(--mh-muted); }

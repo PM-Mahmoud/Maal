@@ -109,8 +109,8 @@
 .eq-pf-actions { display: flex; gap: 10px; }
 .eq-btn-icon { gap: 8px; }
 .eq-btn-icon svg, .eq-add-company svg { width: 16px; height: 16px; }
-.eq-pf-title { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
-.eq-table-wrap { overflow-x: auto; }
+.eq-pf-title { margin: 0 0 12px; font-family: var(--mh-sans); font-size: 17px; font-weight: 600; }
+.eq-table-wrap { position: relative; overflow-x: auto; }
 .eq-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .eq-table th { text-align: left; font-weight: 500; padding: 10px 12px; border-bottom: 1px solid var(--mh-line); white-space: nowrap; }
 .eq-table td { padding: 14px 12px; border-bottom: 1px solid var(--mh-line); vertical-align: middle; font-variant-numeric: tabular-nums; }

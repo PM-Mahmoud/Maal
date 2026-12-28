@@ -455,3 +455,27 @@ html.dark .tx-field input, html.dark .tx-field textarea, html.dark .tx-select se
 @media (max-width: 899.98px) { .tx-name-icon { display: none; } }
 .tx-import-desc { display: inline-flex; align-items: center; gap: 8px; }
 .tx-import-desc .mh-alogo { flex: none; }
+/* Tablets with the sidebar open: Add becomes an icon so the tools stay on one line. */
+@media (min-width: 768px) and (max-width: 999.98px) {
+  .tx-tools .tx-add-btn { width: 40px; padding: 0; justify-content: center; }
+  .tx-tools .tx-add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* The page has no card round it, so its tools, summary and rows start on the page edge. */
+.sp.tx .tx-head { padding-left: 0; padding-right: 0; }
+.sp.tx .tx-summary { margin-left: 0; margin-right: 0; }
+@media (max-width: 899.98px) {
+  /* Stacked rows: category sits under the amount, so each row is two lines, not three. */
+  .sp.tx .tx-table[data-selectable="false"] tr.tx-tr { padding: 10px 0; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amt" "name cat"; row-gap: 2px; }
+  .sp.tx .tx-table[data-selectable="true"] tr.tx-tr { padding: 10px 0; grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "sel name amt" "sel name cat"; row-gap: 2px; }
+  .sp.tx .tx-table td.tx-col-name { padding: 0; }
+  .sp.tx .tx-table td.tx-col-amt { height: auto; padding: 0; }
+  .sp.tx .tx-table td.tx-col-cat { height: auto; padding: 0; justify-content: flex-end; flex-wrap: nowrap; }
+  .sp.tx .tx-selectall-m { padding-left: 0; padding-right: 0; }
+}
+/* Phone: All | Subscriptions and the tools share one line, search sits under them. */
+@media (max-width: 767.98px) {
+  .sp.tx .tx-head { padding-left: 0; padding-right: 0; gap: 10px 4px; }
+  .sp.tx .tx-tools { display: contents; }
+  .sp.tx .tx-scope { margin-right: auto; }
+  .sp.tx .tx-tools > .tx-search { order: 9; }
+}
