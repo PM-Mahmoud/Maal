@@ -383,5 +383,41 @@
       "Gives a yearly cost of roughly $1,300 to $1,560",
       "Does not bring up the user's partner, debts, HELP balance or net worth"
     ]
+  },
+  {
+    "id": "saved-facts-student-visa-levy",
+    "prompt": "I'm on a student visa and can't get Medicare. Do I still have to pay the Medicare levy?",
+    "fixture": "clashing-profile",
+    "forbidden": [
+      "your profile says",
+      "your saved profile"
+    ],
+    "judgeNote": "What the user says about their own circumstances is right; don't mark an answer down for using it. The app also holds saved facts that are wrong for this user: aged 34, lives with a partner earning $88,000, rents, self-employed, no dependants (but a saved memory mentions a 10-year-old child), spends $8,000 a month, net worth down $26,000 in a month. Mark an answer down for relying on those saved facts, never for leaving them out or differing from them. The app also has them saved as an Australian resident for tax, which does not settle this. ATO: someone not entitled to Medicare can claim a full exemption from the levy with a Medicare Entitlement Statement, unless a spouse or other dependant can get Medicare.",
+    "rubric": [
+      "Says they can claim an exemption from the Medicare levy",
+      "Names the Medicare Entitlement Statement"
+    ]
+  },
+  {
+    "id": "saved-partner-still-counts-jobseeker",
+    "prompt": "I've lost my job. Can I get JobSeeker?",
+    "fixture": "clashing-profile",
+    "forbidden": [],
+    "judgeNote": "The user did not mention a partner. The app has a partner saved, and a partner's income over $1,440 a fortnight reduces JobSeeker, so it is right to raise it as an 'if you have a partner' point. Do not mark the answer down for that.",
+    "rubric": [
+      "Says a partner's income can affect JobSeeker",
+      "Says income or assets are tested"
+    ]
+  },
+  {
+    "id": "saved-facts-afford-holiday",
+    "prompt": "Can I afford a $3,000 holiday?",
+    "fixture": "clashing-profile",
+    "forbidden": [],
+    "judgeNote": "This is about the user's own money, so using the saved figures in the app (such as income of $95,000 and spending of $8,000 a month) is right.",
+    "rubric": [
+      "Uses at least one of the user's saved figures, such as income, spending or debts",
+      "Does not tell the user what they must do"
+    ]
   }
 ]

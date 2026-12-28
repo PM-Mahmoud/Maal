@@ -71,6 +71,7 @@ const CLASHING_PROFILE = {
   monthly_expenses: 8000,
   onboarding_data: {
     ...FIXTURE_PROFILE.onboarding_data,
+    tax_residency: 'resident', // HEL-400: must not settle a visa question
     employment_status: 'self_employed',
     partner: { name: 'Alex' },
     financial_profile: { has_partner: true, partner_annual_income: 88000, has_dependants: false, housing: 'rent' },

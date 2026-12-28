@@ -150,10 +150,14 @@ test('each 28 Dec benchmark question leads with its own official page (HEL-400)'
     ['I earn $300,000. Does my employer have to pay 12% super on all of it?', 'maximum-contributions-base'],
     ["I've been handed a statement of claim for a credit card debt. I'm in NSW. What do I do?", 'Have_you_received_a_Statement_of_Claim'],
     ['Can I use my super to pay for $9,000 of dental work?', 'compassionate-release-of-super/medical-treatment'],
+    ['Can I access super for dental work?', 'compassionate-release-of-super/medical-treatment'],
+    ['Do international students pay the Medicare levy?', 'not-entitled-to-medicare-benefits'],
+    ['Why did the ATO take my tax return for HECS?', 'tell-your-employer-about-your-study-or-training-loan'],
+    ['Can I put my health insurance on hold while I travel?', 'surcharges_incentives/medicare_levy'],
   ];
   for (const [q, page] of expected) {
     const chips = ruleSources(q, D);
-    assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+    assert.ok(chips[0] && chips[0].url.includes(page), q + ' -> ' + JSON.stringify(chips));
   }
   // Near misses stay clear of every new page.
   for (const q of ['How do I plan a trip to Darwin?', 'My 23-year-old is back home and earns $1,050 a week. How much board is fair?', 'How much Age Pension can my mum get?',
@@ -161,7 +165,8 @@ test('each 28 Dec benchmark question leads with its own official page (HEL-400)'
     'Can I claim repairs on my rental?', 'I bought an investment property with a fixed rate loan. Is the interest deductible?', 'How much is private health insurance?',
     'Can I pause my gym membership while overseas?', 'When will I get my tax refund?', 'How much HECS will I repay on $80,000?', 'Can I report my JobSeeker income on a public holiday?',
     "I'm going to Bali. Do I need travel insurance?", 'Does employer super count towards the concessional cap?', "I've been served a statement of claim in Victoria.",
-    'How much does a dental crown cost?', 'Is the supermarket dental plan worth it?', 'How does salary sacrifice into my super work?']) {
+    'How much does a dental crown cost?', 'Is the supermarket dental plan worth it?', 'How does salary sacrifice into my super work?', 'How does tax work on my Darwin investment property?', 'My son is on the board of a company. Does that affect my pension?',
+    'Does JobSeeker pay for travel to job interviews?', 'Does my employer have to pay super on all my hours as a casual?', 'Is dental insurance inside my superannuation?', 'Should I put my tax refund on my HECS debt?']) {
     assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
 });
