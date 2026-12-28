@@ -102,8 +102,9 @@ PII until it has passed the mapping layer, and ship a deterministic mapping test
 data-sync path and never in the money-movement path (there is no money movement; Maal is
 read-only against bank data and does not initiate transfers). RAG retrieval
 (`lib/rag.js` + `knowledge_chunks`), prompt-injection guards, and `<user_preferences>` /
-`<document>` XML delimiters live in `services/advisor.js` and `routes/dashboard.js`
-`/ask/message` — see `CLAUDE.md` "Key architecture" for the full breakdown.
+`<document>` XML delimiters live in `services/advisor.js`. The route is
+`POST /api/v1/advisor/message` in `routes/api.js` — see
+[subsystems.md](subsystems.md) for the full breakdown.
 
 ## Path of one advisor message
 
