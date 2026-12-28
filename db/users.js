@@ -38,6 +38,20 @@ async function findUserById(id) {
   return result.rows[0] || null;
 }
 
+// What an access check needs, in one read: the member and their trial.
+// `trial` is null until services/access.js starts one.
+async function findUserWithTrial(id) {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.email, u.plan, t.started_at, t.ends_at
+       FROM users u LEFT JOIN user_trials t ON t.user_id = $1
+      WHERE u.id = $1`,
+    [id]
+  );
+  if (!rows[0]) return null;
+  const { started_at, ends_at, ...user } = rows[0];
+  return { ...user, trial: ends_at ? { started_at, ends_at } : null };
+}
+
 // Links a Google account to a member who has just proved the account is theirs.
 // A password or two-step change since then (a new credential version) wins and
 // nothing is linked. Returns whether it was linked.
@@ -232,6 +246,7 @@ module.exports = {
   createUser,
   findUserByEmail,
   findUserById,
+  findUserWithTrial,
   findUserByProvider,
   linkGoogle,
   findUserByVerifyToken,
