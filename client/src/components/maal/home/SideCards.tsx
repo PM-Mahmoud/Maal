@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell, Calculator, ChevronDown, ChevronRight, CircleCheck, Clock, Flag, Gauge, Gift, GraduationCap, HandCoins,
-  HeartPulse, HousePlus, ScrollText, Landmark, Moon, Newspaper, PiggyBank, Shield, Sparkles, Sprout, Sun, Target, TrendingDown,
+  HeartPulse, HousePlus, ListChecks, ScrollText, Landmark, Moon, Newspaper, PiggyBank, Shield, Sparkles, Sprout, Sun, Target, TrendingDown,
   TrendingUp, X,
 } from "lucide-react";
 import type { MaalScore } from "@/lib/maalScore";
@@ -17,13 +17,12 @@ import { WeeklyRecapStory } from "../briefs/WeeklyRecapStory";
 import { MarketBriefStory } from "../briefs/MarketBriefStory";
 import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { goalStatus, isPastDue } from "../../../../../shared/goals.mjs";
+import { useInPanel } from "../app/SidePanel";
 import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
-import { dismissCard, useCardDismissed, usePrivacy } from "./prefs";
+import { usePrivacy } from "./prefs";
 import type { HomeGoal } from "./useHomeData";
-import guilloche from "./guilloche.svg";
 
-const orderStyle = (order?: number) => (order ? ({ "--o": order } as CSSProperties) : undefined);
 const monthName = () => new Date().toLocaleDateString("en-AU", { month: "long" });
 
 /* ───────────────────────── Financial health ───────────────────────── */
@@ -37,36 +36,31 @@ export function scoreDelta(score: MaalScore | null): number | null {
   return d;
 }
 
-/**
- * Financial health (Figma 109:31, links to page 26): the HelloMaal Score.
- */
-export function FinancialHealthCard({ score, error, order }: { score: MaalScore | null; error?: boolean; order?: number }) {
+/** The HelloMaal Score, how it moved and its parts. */
+export function FinancialHealthCard({ score, error }: { score: MaalScore | null; error?: boolean }) {
   const delta = scoreDelta(score);
+  const has = !!score?.hasData;
   return (
-    <section className="mh-card" aria-labelledby="hp-fh-label" style={orderStyle(order)}>
-      <div className="mh-card-body hp-stack hp-gap14" style={{ paddingTop: 18 }}>
-        <Link to="/app/financial-health" className="hp-fh-head" id="hp-fh-label">
-          <HeartPulse aria-hidden strokeWidth={1.75} />Financial health<ChevronRight aria-hidden />
-        </Link>
-        <div className="hp-tile">
-          <span>HelloMaal Score</span>
-          {score?.hasData ? (
-            <>
-              <span className="hp-num-l">{Math.round(score.score)}</span>
-              <span className="hp-tile-sub">{score.measured < score.total ? `${score.measured} of ${score.total} parts` : "out of 100"}{delta ? ` · ${delta > 0 ? "up" : "down"} ${Math.abs(delta)}` : ""}</span>
-            </>
-          ) : error ? (
-            <span className="hp-tile-sub">Couldn’t load right now</span>
-          ) : score ? (
-            <>
-              <span className="hp-num-l">—</span>
-              <span className="hp-tile-sub">See what’s missing</span>
-            </>
-          ) : <div className="mh-skel" style={{ height: 40 }} />}
-        </div>
-        <Link to="/app/financial-health" className="hp-link">See your financial health <ChevronRight aria-hidden /></Link>
-      </div>
-    </section>
+    <HomeCard label="Financial health" icon={HeartPulse} to="/app/financial-health" labelId="hp-fh-label"
+      fold={{ id: "home-health", short: "Health", figure: has ? Math.round(score.score) : undefined, privateFigure: false, open: true }}>
+      {has ? (
+        <>
+          <p className="hp-small hp-muted m-0">
+            HelloMaal Score, {score.measured < score.total ? `${score.measured} of ${score.total} parts` : "out of 100"}{delta ? ` · ${delta > 0 ? "up" : "down"} ${Math.abs(delta)}` : ""}
+          </p>
+          <ul className="hp-parts">
+            {score.pillars.map((p) => (
+              <li key={p.key}>
+                <span className="hp-row hp-small"><span>{p.label}</span><span className="hp-spacer" /><span className="hp-muted">{p.score === null ? "–" : Math.round(p.score)}</span></span>
+                <span className="hp-bar" aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, p.score ?? 0))}%` }} /></span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : error ? <p className="hp-small hp-muted m-0">Couldn’t load right now.</p>
+        : score ? <p className="hp-small hp-muted m-0">See what’s missing.</p>
+        : <div className="mh-skel" style={{ height: 40 }} />}
+    </HomeCard>
   );
 }
 
@@ -90,7 +84,8 @@ const shortDay = (iso?: string) => {
  * for its day or week. The stories open over the page.
  */
 /** `only` shows one brief on its own card (Investments stacks both, Figma 172:12501). */
-export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
+export function BriefCard({ only }: { only?: BriefId }) {
+  const inPanel = useInPanel();
   const [open, setOpen] = useState<BriefId | null>(null);
   const [index, setIndex] = useState(0);
   const [dismissals, bump] = useState(0);
@@ -98,24 +93,18 @@ export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
   const recap = useQuery({ queryKey: briefKeys.recap, queryFn: getWeeklyRecap, staleTime: 10 * 60 * 1000 });
 
   const items = useMemo(() => {
-    const out: Array<{ id: BriefId; period: string; label: string; title: string; text: string; cta: string }> = [];
+    const out: Array<{ id: BriefId; period: string; label: string; when: string; text: string; cta: string }> = [];
     const m = market.data;
     if (only !== "recap" && m?.available && !briefDismissed("market", m.date)) {
       out.push({
-        id: "market", period: m.date, label: `Daily market brief · ${shortDay(m.date)}`,
-        title: "Your daily market brief is ready.",
-        text: "See what moved the ASX 200 and Wall Street, how your holdings may be affected and what to watch next.",
-        cta: "See market brief",
+        id: "market", period: m.date, label: "Market brief", when: shortDay(m.date), text: "What moved markets and your holdings.", cta: "Read the brief",
       });
     }
     const r = recap.data;
     const hasRecap = !!r && [r.netWorth, r.spending, r.cashFlow, r.goals].some((part) => part?.hasData);
     if (only !== "market" && hasRecap && r.period?.start && !briefDismissed("recap", r.period.start)) {
       out.push({
-        id: "recap", period: r.period.start, label: `Weekly recap · ${r.period.label}`,
-        title: "Your weekly recap is ready.",
-        text: "See how your net worth, spending, cash flow and goals moved over the past seven days.",
-        cta: "See weekly recap",
+        id: "recap", period: r.period.start, label: "Weekly recap", when: r.period.label, text: "How your money moved this week.", cta: "See your week",
       });
     }
     return out;
@@ -135,39 +124,18 @@ export function BriefCard({ order, only }: { order?: number; only?: BriefId }) {
 
   return (
     <>
-      <HomeCard label={item.label} icon={Newspaper} labelId={`hp-brief-label${only ? `-${only}` : ""}`} order={order}
-        actions={<button type="button" className="hp-iconbtn" onClick={dismiss} aria-label={`Hide ${item.id === "market" ? "today’s market brief" : "this week’s recap"}`}><X aria-hidden /></button>}>
-        <p className="hp-brief-title">{item.title}</p>
-        <p className="hp-brief-text">{item.text}</p>
+      <HomeCard label={item.label} icon={Newspaper} labelId={`hp-brief-label${only ? `-${only}` : ""}`}
+        fold={{ id: `brief-${only ?? "home"}`, short: item.id === "market" ? "Brief" : "Recap", note: item.when, open: true }}>
+        <p className="hp-small hp-muted m-0">{inPanel ? item.text : `${item.when}. ${item.text}`}</p>
         <div className="hp-brief-foot">
           {items.length > 1 && <button type="button" className="hp-link hp-link--u" onClick={() => setIndex((i) => i + 1)}>Next</button>}
           <button type="button" className="hp-btn" aria-haspopup="dialog" onClick={() => setOpen(item.id)}>{item.cta}</button>
+          <span className="hp-spacer" />
+          <button type="button" className="hp-iconbtn" onClick={dismiss} aria-label={`Hide ${item.id === "market" ? "today’s market brief" : "this week’s recap"}`}><X aria-hidden /></button>
         </div>
       </HomeCard>
       {story}
     </>
-  );
-}
-
-/* ───────────────────────── HelloMaal Score promo (Forest) ───────────────────────── */
-
-export function ScorePromoCard({ order }: { order?: number }) {
-  const dismissed = useCardDismissed("scorePromo");
-  if (dismissed) return null;
-  return (
-    <section className="mh-card hp-forest" aria-labelledby="hp-promo-title" style={orderStyle(order)}>
-      <img src={guilloche} alt="" aria-hidden className="hp-guilloche" />
-      <div className="mh-card-head">
-        <span className="mh-card-label"><Gauge className="hp-label-icon" aria-hidden strokeWidth={1.75} />HelloMaal Score</span>
-        <span className="hp-spacer" />
-        <button type="button" className="hp-iconbtn" onClick={() => dismissCard("scorePromo")} aria-label="Hide this card"><X aria-hidden /></button>
-      </div>
-      <div className="mh-card-body">
-        <h3 id="hp-promo-title">See how you’re tracking</h3>
-        <p>One score across savings, debt, super, wealth and protection, with steps to lift it.</p>
-        <Link to="/app" search={{ tab: "ask" }} className="hp-btn">Check my score</Link>
-      </div>
-    </section>
   );
 }
 
@@ -209,7 +177,7 @@ function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals:
 }
 
 /** Set up your account (Figma 109:31): progress, what's left, and what's done. */
-export function SetupCard({ hasAccounts, hasBudget, goals, order }: { hasAccounts: boolean; hasBudget: boolean; goals: number | null; order?: number }) {
+export function SetupCard({ hasAccounts, hasBudget, goals }: { hasAccounts: boolean; hasBudget: boolean; goals: number | null }) {
   const tasks = useSetupTasks({ hasAccounts, hasBudget, goals });
   const [showDone, setShowDone] = useState(false);
   const doneId = useId();
@@ -228,8 +196,9 @@ export function SetupCard({ hasAccounts, hasBudget, goals, order }: { hasAccount
     </li>
   );
   return (
-    <HomeCard label="Set up your account" labelId="hp-setup-label" order={order}>
-      <div className="hp-row" style={{ gap: 12, marginBottom: 14 }}>
+    <HomeCard label="Set up" icon={ListChecks} labelId="hp-setup-label"
+      fold={{ id: "home-setup", short: "Set up", figure: `${done.length}/${tasks.length}`, privateFigure: false }}>
+      <div className="hp-row" style={{ gap: 12, marginBottom: 6 }}>
         <div className="hp-bar hp-bar--6" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={done.length}
           aria-label="Setup progress"><i style={{ width: `${(done.length / tasks.length) * 100}%` }} /></div>
         <span className="hp-small hp-muted" style={{ whiteSpace: "nowrap" }}>{done.length} of {tasks.length}</span>
@@ -251,11 +220,10 @@ export function SetupCard({ hasAccounts, hasBudget, goals, order }: { hasAccount
 
 
 /** Budget in <month> (Figma 109:31): left to spend, progress, days left, Edit budget. */
-export function BudgetCard({ budget, loading, error, order }: {
+export function BudgetCard({ budget, loading, error }: {
   budget: HomeBudgetSummary | null;
   loading: boolean;
   error?: boolean;
-  order?: number;
 }) {
   const privacy = usePrivacy();
   const now = new Date();
@@ -265,30 +233,28 @@ export function BudgetCard({ budget, loading, error, order }: {
   const left = budget ? budget.budget - budget.used : 0;
   const pct = budget && budget.budget > 0 ? Math.min(100, (budget.used / budget.budget) * 100) : 0;
   return (
-    <HomeCard label={`Budget in ${month}`} to="/app/spending/budget" labelId="hp-budget-label" order={order}
-      actions={budget ? <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} /> : undefined}>
+    <HomeCard label={`${month} budget`} icon={Calculator} to="/app/spending/budget" labelId="hp-budget-label"
+      fold={{ id: "home-budget", short: over ? "Over" : "Left", figure: budget ? aud(Math.abs(left)) : undefined, note: budget ? (over ? "over" : "left") : undefined, open: true }}
+      actions={budget ? <>
+        <Link to="/app/spending/budget" search={{ setup: 1 }} className="hp-link hp-small">Edit budget</Link>
+        <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} />
+      </> : undefined}>
       {loading ? (
         <div className="mh-skel" style={{ height: 96 }} aria-label="Loading budget" />
       ) : error ? (
         <p className="hp-muted m-0">Your budget couldn’t load right now.</p>
       ) : budget ? (
         <div className="hp-stack hp-gap10">
-          <div className="hp-row">
-            <span className="hp-muted">{over ? "Over budget" : "Left to spend"}</span>
-            <span className="hp-spacer" />
-            <span className="hp-num-m mh-amount" style={over ? { color: "var(--mh-bad)" } : undefined}>{aud(Math.abs(left))}</span>
-          </div>
+          <span className="hp-small" style={over ? { color: "var(--mh-bad)" } : undefined}>{over ? "Over budget" : "Left to spend"}</span>
           <div className="hp-bar" data-over={over || undefined} aria-hidden><i style={{ width: `${pct}%` }} /></div>
           <div className="hp-row hp-small hp-muted">
             <span>{privacy ? (budget.upcoming > 0 ? "Spent and upcoming" : "Spent so far") : <>{budget.upcoming > 0 ? "Spent and upcoming" : "Spent"} <span className="mh-amount">{aud(budget.used)}</span> of <span className="mh-amount">{aud(budget.budget)}</span></>}</span>
             <span className="hp-spacer" />
             <span>{daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}</span>
           </div>
-          <Link to="/app/spending/budget" search={{ setup: 1 }} className="hp-btn hp-btn--block" style={{ marginTop: 6 }}>Edit budget</Link>
         </div>
       ) : (
         <div className="hp-empty">
-          <p>Set a monthly budget to see how your spending tracks against it.</p>
           <Link to="/app/spending/budget" className="hp-btn">Set a budget</Link>
         </div>
       )}
@@ -312,23 +278,18 @@ function goalIcon(category?: string | null) {
 }
 
 /** Goals (Figma 109:31): the three newest goals with progress and pace. */
-export function GoalsCard({ goals, error, order }: { goals: HomeGoal[] | null; error?: boolean; order?: number }) {
+export function GoalsCard({ goals, error }: { goals: HomeGoal[] | null; error?: boolean }) {
   const shown = (goals ?? []).slice(0, 3);
   return (
-    <section className="mh-card" aria-labelledby="hp-goals-label" style={orderStyle(order)}>
-      <div className="mh-card-body hp-stack hp-gap14">
-        <div className="hp-row">
-          <h2 className="hp-title" id="hp-goals-label">Goals</h2>
-          <span className="hp-spacer" />
-          {shown.length > 0 && <Link to="/app/goals" className="hp-link">See all <ChevronRight aria-hidden /></Link>}
-        </div>
+    <HomeCard label="Goals" icon={Target} to="/app/goals" labelId="hp-goals-label"
+      fold={{ id: "home-goals", short: "Goals", figure: goals?.length || undefined, privateFigure: false }}>
+      <div className="hp-stack hp-gap14">
         {error ? (
           <p className="hp-muted m-0">Your goals couldn’t load right now.</p>
         ) : goals === null ? (
           <div className="mh-skel" style={{ height: 120 }} />
         ) : shown.length === 0 ? (
           <div className="hp-empty">
-            <p>Pick something to work towards, like an emergency fund or a home deposit, and track your progress here.</p>
             <Link to="/app/goals" search={{ new: 1 }} className="hp-btn">Add a goal</Link>
           </div>
         ) : shown.map((g) => {
@@ -359,7 +320,7 @@ export function GoalsCard({ goals, error, order }: { goals: HomeGoal[] | null; e
           );
         })}
       </div>
-    </section>
+    </HomeCard>
   );
 }
 
@@ -368,14 +329,9 @@ export function GoalsCard({ goals, error, order }: { goals: HomeGoal[] | null; e
 const BANDS = ["Weak", "Fair", "Good", "Very good", "Excellent"];
 const BAND_FILL = ["var(--mh-heat-1)", "var(--mh-heat-2)", "var(--mh-heat-3)", "var(--mh-heat-4)", "var(--mh-accent)"];
 
-export function CreditScoreCard({ order }: { order?: number }) {
+export function CreditScoreCard() {
   return (
-    <HomeCard label="Credit score" labelId="hp-credit-label" order={order}>
-      <div className="hp-row" style={{ flexWrap: "wrap" }}>
-        <span className="hp-strong">Track your credit score</span>
-        <span className="hp-badge hp-badge--quiet">Coming soon</span>
-      </div>
-      <p className="hp-small hp-muted" style={{ margin: "8px 0 0" }}>See your score and what moves it, all in one place.</p>
+    <HomeCard label="Credit score" icon={Gauge} to="/app/credit-score" labelId="hp-credit-label" fold={{ id: "home-credit", short: "Credit", note: "Soon" }}>
       <div className="hp-scale" aria-hidden>
         {BANDS.map((b, i) => <span key={b}><i style={{ background: BAND_FILL[i] }} />{b}</span>)}
       </div>
@@ -417,7 +373,7 @@ function Spark({ values, down }: { values: number[]; down: boolean }) {
 }
 
 /** Market watch (Figma 109:31): four indices with sparklines. Public figures, so nothing blurs. */
-export function MarketWatchCard({ order }: { order?: number }) {
+export function MarketWatchCard() {
   const brief = useQuery({ queryKey: briefKeys.market, queryFn: getMarketBrief, staleTime: 30 * 60 * 1000 });
   const [fallback, setFallback] = useState<Idx[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -438,7 +394,7 @@ export function MarketWatchCard({ order }: { order?: number }) {
   const asAt = brief.data?.date ? new Date(`${brief.data.date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }) : "";
 
   return (
-    <HomeCard label="Market watch" to="/app/invest/market-watch" labelId="hp-mkt-label" order={order}
+    <HomeCard label="Market watch" to="/app/invest/market-watch" labelId="hp-mkt-label"
       actions={<AskSparkButton label="Ask HelloMaal about today’s markets" question="What's moving markets today and does any of it matter for my portfolio?" />}>
       {brief.isLoading || (needFallback && !fallback && !failed) ? (
         <div className="mh-skel" style={{ height: 96 }} />

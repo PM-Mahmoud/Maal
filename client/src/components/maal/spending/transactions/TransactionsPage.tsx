@@ -15,6 +15,7 @@ import {
 import {
   bulkEdit, TransactionDetailMount, TransactionEditDrawer, undoPlan, type EditableRow, type EditView,
 } from "../transaction-detail/TransactionDetailMount";
+import { CreateRuleDialog, ruleStartFrom, type RuleStart } from "../categories/CreateRuleDialog";
 import { BudgetMove } from "./BudgetMove";
 import { BulkBar } from "./BulkBar";
 import { BankSyncNotice } from "./BankSyncNotice";
@@ -33,7 +34,7 @@ import "../spending.css";
 import "./transactions.css";
 
 type View = "list" | "recurring" | "reconcile";
-type Toast = { tone: "ok" | "error"; text: string; addedId?: string; onUndo?: () => void } | null;
+type Toast = { tone: "ok" | "error"; text: string; addedId?: string; onUndo?: () => void; rule?: RuleStart } | null;
 
 /**
  * Transactions list (/app/transactions, redesign session 2, HEL-91..95):
@@ -70,12 +71,13 @@ export function TransactionsPage() {
   const [addOpen, setAddOpen] = useState(addRequested);
   const [exportOpen, setExportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [ruleFrom, setRuleFrom] = useState<RuleStart | null>(null);
   const [importOpen, setImportOpen] = useState(statementRequested);
   const [toast, setToast] = useState<Toast>(null);
   // Longer when there is something to read or undo.
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.onUndo || toast.addedId || toast.tone === "error" ? 8000 : 5000);
+    const t = setTimeout(() => setToast(null), toast.onUndo || toast.addedId || toast.rule || toast.tone === "error" ? 8000 : 5000);
     return () => clearTimeout(t);
   }, [toast]);
   const [version, setVersion] = useState(0);
@@ -241,7 +243,10 @@ export function TransactionsPage() {
 
   async function onCategory(t: Txn, group: string, category: string) {
     const ok = await setTransactionCategory(Number(t.id), group, category || undefined);
-    if (ok) { say("ok", `Moved “${t.description || "transaction"}” to ${category || group}.`); void refresh(); }
+    if (ok) {
+      setToast({ tone: "ok", text: `Moved “${t.description || "transaction"}” to ${category || group}.`, rule: ruleStartFrom(t, group, category) });
+      void refresh();
+    }
     else say("error", "Couldn’t change the category. Please try again.");
   }
 
@@ -284,8 +289,9 @@ export function TransactionsPage() {
 
         {bankSyncRunId && <BankSyncNotice key={bankSyncRunId} runId={bankSyncRunId} onComplete={refresh} />}
         {toast && (
-          <Notice title={toast.text} text={toast.addedId && <BudgetMove key={toast.addedId} id={toast.addedId} />} tone={toast.tone}
-            onClose={() => setToast(null)} action={toast.onUndo && { label: "Undo", onClick: toast.onUndo }} />
+          <Notice title={toast.text} text={toast.rule ? "Sort the next ones like this too?" : toast.addedId && <BudgetMove key={toast.addedId} id={toast.addedId} />} tone={toast.tone}
+            onClose={() => setToast(null)} action={toast.onUndo ? { label: "Undo", onClick: toast.onUndo }
+              : toast.rule && { label: "Make a rule", onClick: () => { setRuleFrom(toast.rule ?? null); setToast(null); } }} />
         )}
 
         {empty && view === "list" ? (
@@ -424,6 +430,10 @@ export function TransactionsPage() {
         void refresh();
       }} />}
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} onApplied={() => void refresh()} />}
+      {ruleFrom && (
+        <CreateRuleDialog open from={ruleFrom} onClose={() => setRuleFrom(null)}
+          onCreated={(message) => { say("ok", message); void refresh(); }} />
+      )}
       <TransactionDetailMount onChanged={() => void refresh()} />
       {view === "list" && selecting && !bulkView && (
         <BulkBar count={selectedRows.length} deletable={ownIds.length} busy={excluding || deleting} onDelete={() => setConfirmDelete(true)} onClear={() => { clearSelection(); setSelecting(false); }}

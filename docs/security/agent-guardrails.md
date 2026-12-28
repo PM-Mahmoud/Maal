@@ -17,6 +17,7 @@ When the guard blocks a call, the agent sees the reason and the safe route.
 | Files | `rm -r` on `/`, `~`, `.`, `*`, `.git` or a top-level system folder | Remove a named folder inside the project. |
 | Secrets | Reading or editing `.env` files (not `.env.example`); `printenv`, bare `env`; printing a known secret variable; a live Stripe key in a command | Check a variable is set without printing it, or read `/health`. Use test keys. |
 | Database | A `postgres://` URL, `-h`/`--host`, `host=` or `PGHOST` that names a host that is not local; `DROP`, `TRUNCATE`, `ALTER` or `DELETE FROM` on `users`, `linked_accounts`, `transactions` or `session` through `psql` or `node -e` | Use a local or disposable database. Put new data in additive side tables. |
+| Labels | Adding `judge-change-approved` to a PR, with `gh`, `curl` or a connector | Say in the PR which check changed and why. Mahmoud adds the label. |
 | Other | `curl … | sh`, `npm publish`, deleting or re-scoping the repository, changing repository secrets, deleting hosting resources | Ask Mahmoud. |
 
 ## Deny rules
@@ -56,6 +57,36 @@ row it lets the turn end with a visible "not verified" message, so a check
 that cannot pass in that session does not trap it. Markdown-only and `docs/`
 changes are skipped. Its state lives in the checkout's own git directory
 (`maal-check.*`), so worktrees do not share it. Tests: `test/on-stop-hook.test.js`.
+
+## Judge guard
+
+The agent that writes the code must not be able to weaken the check that judges
+it. `.github/workflows/judge-guard.yml` runs `scripts/ci-judge-guard.js` on every
+PR except Dependabot's own. The "Checks not weakened" job fails when a PR:
+
+- deletes a test file or an eval case, or leaves a test file with fewer test cases or no assertions;
+- stops an npm script running a test file or failing when it fails;
+- adds `.skip`, `.only`, `.todo`, `xit`, or a condition or early
+  `process.exit(0)` that skips tests in an existing file;
+- changes a workflow, `CODEOWNERS`, the agent guard and its settings, the hooks,
+  `scripts/check.sh`, `scripts/check-test-chain.js`, a `scripts/ci-*` file, the
+  smoke test's known failures, the eval runner, or the client's type-check settings.
+
+That includes adding a database suite to `scripts/ci-postgres-contract.sh`.
+
+It passes once Mahmoud adds the `judge-change-approved` label. The job uses the
+workflow and script on `main` (`pull_request_target`), so a PR cannot switch it
+off by editing them, and it only reads the PR's files and never runs them.
+
+What it does not do: it counts test cases and does not judge them. A loosened
+assertion, a test swapped for a weaker one, or a test wrapped in an `if` still
+needs the reviewer; the job log lists test names that are gone. Changes to
+`scripts/render-test.js` and `scripts/smoke-routes.mjs` pass, because new pages
+add to them often. The label stays on when more commits are
+pushed; take it off to be asked again. All agents use Mahmoud's GitHub account,
+so only the agent guard stops one from adding the label. The job blocks a merge
+only once "Checks not weakened" is a required check in the "Protect main" ruleset.
+Tests: `test/ci-judge-guard.test.js`.
 
 ## Branch rules
 

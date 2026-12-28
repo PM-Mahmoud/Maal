@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
-import { CalendarDays, ChevronDown, LineChart } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { CalendarDays, ChevronDown, LineChart, Settings } from "lucide-react";
 import { monthCumulative, shiftMonth } from "../../../../../../shared/spending-overview.mjs";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, audCompact } from "@/components/maal/home/format";
@@ -43,12 +44,13 @@ export function SpendThisMonthCard({
   const empty = !loading && !error && transactions.length === 0;
 
   return (
-    <HomeCard label="Spend this month" labelId="so-spend-label" className="so-spend"
+    <HomeCard label={`Spent in ${name}`} labelId="so-spend-label" className="so-spend"
       actions={<>
         <button type="button" className="sp-iconbtn" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Show chart" title="Chart"><LineChart aria-hidden /></button>
         <button type="button" className="sp-iconbtn" aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="Show calendar" title="Calendar"><CalendarDays aria-hidden /></button>
         <AskSparkButton label="Ask HelloMaal about this month's spending"
           question={`How is my spending tracking in ${name} compared with ${cmpName}? Anything I should watch?`} />
+        <Link to="/app/spending/categories" search={{ view: "settings" }} className="sp-iconbtn" aria-label="Spending settings" title="Spending settings"><Settings aria-hidden /></Link>
       </>}>
       <div className="so-spend-top">
         <div>

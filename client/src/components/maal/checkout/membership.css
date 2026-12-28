@@ -22,8 +22,7 @@
 
 /* ── Trial banner (505:3292): under Home's tabs ─────────────────────── */
 .mg-banner {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; padding: 12px 12px 12px 16px;
-  border-radius: var(--mh-radius-sm); border: 1px solid var(--mh-line); background: var(--mh-card); box-shadow: var(--mh-shadow-card);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 20px;
 }
 .mg-banner-icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--mh-ink); stroke-width: 1.75; }
 .mg-banner-text { flex: 1 1 280px; margin: 0; font: 400 14px/20px var(--mh-sans); color: var(--mh-muted); }
@@ -67,12 +66,12 @@
 .mg-appicon { border-radius: var(--mh-radius-tile); }
 .mg-tile { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--mh-radius-tile); background: var(--mh-badge); color: var(--mh-badge-ink); }
 .mg-tile svg { width: 20px; height: 20px; stroke-width: 1.75; }
-.mg-eyebrow { margin: 4px 0 0; font: 600 11px/14px var(--mh-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--mh-muted); }
-.mg-title { margin: 0; padding-right: 32px; font: 400 30px/36px var(--mh-serif); letter-spacing: -.012em; color: var(--mh-ink); }
+.mg-eyebrow { margin: 4px 0 0; font: 500 12px/14px var(--mh-sans); color: var(--mh-muted); }
+.mg-title { margin: 0; padding-right: 32px; font: 500 30px/36px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .mg-body { margin: 0; font: 400 15px/22px var(--mh-sans); color: var(--mh-muted); }
 .mg-price { display: flex; flex-direction: column; gap: 2px; }
 .mg-price p { margin: 0; }
-.mg-amount { font: 400 36px/44px var(--mh-serif); letter-spacing: -.02em; color: var(--mh-ink); font-variant-numeric: tabular-nums; }
+.mg-amount { font: 500 36px/44px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .mg-per { font: 400 15px/22px var(--mh-sans); color: var(--mh-muted); }
 .mg-then { font: 500 14px/20px var(--mh-sans); color: var(--mh-ink); }
 .mg-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -91,7 +90,6 @@
   .mg-locked-actions { width: 100%; }
   .mg-locked-actions .mg-btn { flex: 1 1 auto; }
   .mg-banner { margin-top: 12px; }
-  .mg-banner .mg-btn { width: 100%; }
   .mg-dialog { padding: 24px 20px; }
   .mg-title { font-size: 26px; line-height: 32px; }
 }

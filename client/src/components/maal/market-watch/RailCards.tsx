@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { Bitcoin, ChartBarBig, Star } from "lucide-react";
 import { HomeCard } from "@/components/maal/home/HomeCard";
 import { PctPill } from "@/components/maal/invest/ui";
 import { displaySymbol } from "@/components/maal/invest/format";
@@ -11,24 +11,17 @@ import { Skel, StarButton } from "./parts";
 import { useWatchlist } from "./useWatchlist";
 import { WatchlistDrawer } from "./WatchlistDrawer";
 
-const Today = () => <span className="mw-period">Today</span>;
-
 /** Watchlist (Figma 180:895): starred rows show price + today's move; suggestions show an empty star. */
-export function WatchlistCard({ onAdd, order }: { onAdd: () => void; order?: number }) {
+export function WatchlistCard({ onAdd }: { onAdd: () => void }) {
   const w = useWatchlist();
   const [drawer, setDrawer] = useState(false);
   const rows: QuoteRow[] = w.data ? [...w.data.items, ...w.data.suggestions] : [];
 
   return (
     <>
-      <section className="mh-card mw-card" aria-labelledby="mw-watch-label" style={order ? { ["--o" as string]: order } : undefined}>
-        <div className="mh-card-head">
-          <button type="button" className="mh-card-label mw-label-btn" id="mw-watch-label" onClick={() => setDrawer(true)} aria-haspopup="dialog">
-            Watchlist<ChevronRight aria-hidden />
-          </button>
-          <Today />
-        </div>
-        <div className="mh-card-body">
+      <HomeCard label="Watchlist" icon={Star} labelId="mw-watch-label"
+        fold={{ id: "watchlist", short: "Watch", figure: w.data?.items.length || undefined, privateFigure: false, open: true }}
+        actions={<button type="button" className="pn-more" onClick={() => setDrawer(true)} aria-haspopup="dialog">Edit watchlist</button>}>
           {w.isLoading ? (
             <div style={{ display: "grid", gap: 14 }}>{[0, 1, 2, 3].map((i) => <Skel key={i} h={36} />)}</div>
           ) : w.isError ? (
@@ -51,18 +44,17 @@ export function WatchlistCard({ onAdd, order }: { onAdd: () => void; order?: num
             </ul>
           )}
           {w.error && <p className="st-err" role="alert">{w.error}</p>}
-        </div>
-      </section>
+      </HomeCard>
       {drawer && <WatchlistDrawer onClose={() => setDrawer(false)} onAdd={() => { setDrawer(false); onAdd(); }} />}
     </>
   );
 }
 
 /** Sectors at a glance (Figma 180:895): diverging bars from lib/market-watch sectorBars. */
-export function SectorsCard({ order }: { order?: number }) {
+export function SectorsCard() {
   const q = useQuery({ queryKey: mwKeys.sectors, queryFn: getSectors, staleTime: 5 * 60 * 1000 });
   return (
-    <HomeCard label="Sectors at a glance" labelId="mw-sectors-label" order={order} actions={<Today />}>
+    <HomeCard label="Sectors" icon={ChartBarBig} labelId="mw-sectors-label" fold={{ id: "sectors", short: "Sectors", note: "Today" }}>
       {q.isLoading ? (
         <div style={{ display: "grid", gap: 12 }}>{Array.from({ length: 6 }, (_, i) => <Skel key={i} h={16} />)}</div>
       ) : !q.data?.available ? (
@@ -81,7 +73,7 @@ export function SectorsCard({ order }: { order?: number }) {
               </li>
             ))}
           </ul>
-          <p className="iv-note">S&amp;P 500 sectors (GICS), tracked through US-listed sector ETFs. Today’s move.</p>
+          <p className="iv-note">S&amp;P 500 sectors, through US-listed ETFs.</p>
         </>
       )}
     </HomeCard>
@@ -89,10 +81,10 @@ export function SectorsCard({ order }: { order?: number }) {
 }
 
 /** Cryptocurrencies (Figma 180:895): AUD price from the USD quote and the AUD/USD reference rate. */
-export function CryptoCard({ order }: { order?: number }) {
+export function CryptoCard() {
   const q = useQuery({ queryKey: mwKeys.crypto, queryFn: getCrypto, staleTime: 60 * 1000 });
   return (
-    <HomeCard label="Cryptocurrencies" labelId="mw-crypto-label" order={order} actions={<Today />}>
+    <HomeCard label="Crypto" icon={Bitcoin} labelId="mw-crypto-label" fold={{ id: "crypto", short: "Crypto", note: "Today" }}>
       {q.isLoading ? (
         <div style={{ display: "grid", gap: 14 }}>{[0, 1, 2].map((i) => <Skel key={i} h={36} />)}</div>
       ) : !q.data?.available ? (

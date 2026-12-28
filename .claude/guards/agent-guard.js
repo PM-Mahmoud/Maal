@@ -271,6 +271,45 @@ function checkMisc(stripped) {
   return ALLOW;
 }
 
+// ── The judge-change label (HEL-304) ─────────────────────────────────────────
+// scripts/ci-judge-guard.js fails a PR that weakens its own checks unless this
+// label is on it. Agents work from Mahmoud's GitHub account, so CI cannot tell
+// who added the label: the rule that only he adds it has to be enforced here.
+
+const JUDGE_LABEL = 'judge-change-approved';
+const JUDGE_LABEL_REASON = `Adding the \`${JUDGE_LABEL}\` label is Mahmoud's decision: it lets a PR change the checks that judge it. Say in the PR what changed and why, and ask him to add it.`;
+
+function checkJudgeLabel(raw) {
+  if (!raw.includes(JUDGE_LABEL)) return ALLOW;
+  // Text that only quotes such a command (a commit message, a PR comment, a search) is not one.
+  if (!/(?:^|[\s(`/])(gh|curl)\s/.test(stripQuoted(raw))) return ALLOW;
+  const withoutText = raw.replace(/(\s(?:--body|--title|--message|-[btm])[\s=]+)(?:'[^']*'|"(?:[^"\\]|\\.)*")/g, '$1_');
+  // The value may be a list with spaces, or a variable set earlier in the command.
+  const names = (call, flag) => [...call.matchAll(new RegExp(`(?:${flag})[\\s=]+(.*?)(?=\\s--?\\w|$)`, 'g'))]
+    .some((m) => m[1].includes(JUDGE_LABEL) || m[1].includes('$'));
+  const adds = looseSegments(unquote(withoutText)).some((segment) => {
+    // Not anchored, so `for … do gh …`, `$(gh …)` and `timeout 20 gh …` are seen.
+    const call = segment.match(/(?:^|[\s(`/])(gh|curl)\s.*$/);
+    if (!call || /\s(-X|--method|--request)[\s=]*(DELETE|GET)\b/i.test(call[0])) return false;
+    if (names(call[0], '--add-label') || names(call[0], '\\blabels\\[\\]')) return true;
+    if (/\bgh\s+(pr|issue)\s+(create|new)\b/.test(call[0])) return names(call[0], '--label|\\s-l');
+    // A JSON body: to the labels endpoint, or to the issue itself with a labels list.
+    const sendsBody = /\s(--input|-d|--data(-\w+)?|--json)\b/.test(call[0]);
+    return sendsBody && (/\/labels\b/.test(call[0]) || (/\/issues\/\S+/.test(call[0]) && /"labels"/.test(raw)));
+  });
+  return adds ? block(JUDGE_LABEL_REASON) : ALLOW;
+}
+
+// Connector tools: only label fields count, at any depth, so a comment may name the label.
+function checkJudgeLabelTool(toolInput) {
+  const adds = (value, inLabels) => {
+    if (typeof value === 'string') return inLabels && value.includes(JUDGE_LABEL);
+    if (!value || typeof value !== 'object' || value.type === 'remove') return false;
+    return Object.entries(value).some(([key, item]) => !/remove/i.test(key) && adds(item, inLabels || /label/i.test(key)));
+  };
+  return adds(toolInput, false) ? block(JUDGE_LABEL_REASON) : ALLOW;
+}
+
 // ── Loop mode (HEL-302) ──────────────────────────────────────────────────────
 // The scheduled agent loop (docs/agent-loop.md) runs with no human watching.
 // It turns loop mode on with MAAL_AGENT_LOOP=1 or by creating .claude/loop-mode
@@ -336,7 +375,7 @@ function checkCommand(command, ctx) {
   if (!raw.trim()) return ALLOW;
   const stripped = stripQuoted(raw);
   // Heredoc bodies are file content (docs, tests), not something being run.
-  for (const result of [checkSecrets(raw, stripped), checkDatabase(stripHeredocs(raw)), checkMisc(stripped)]) {
+  for (const result of [checkSecrets(raw, stripped), checkDatabase(stripHeredocs(raw)), checkMisc(stripped), checkJudgeLabel(raw)]) {
     if (result.block) return result;
   }
   for (const segment of segments(stripped)) {
@@ -355,7 +394,11 @@ function evaluate(toolName, toolInput = {}, options = {}) {
     loop: () => (options.loop === undefined ? loopModeOn() : options.loop),
   };
   if (toolName === 'Bash') return checkCommand(toolInput.command, ctx);
-  if (ctx.loop() && String(toolName || '').startsWith('mcp__')) return checkLoopTool(toolName);
+  if (String(toolName || '').startsWith('mcp__')) {
+    const label = checkJudgeLabelTool(toolInput);
+    if (label.block) return label;
+    return ctx.loop() ? checkLoopTool(toolName) : ALLOW;
+  }
   if (['Read', 'Edit', 'Write', 'NotebookEdit'].includes(toolName)) {
     return checkFile(toolName, toolInput.file_path || toolInput.notebook_path);
   }

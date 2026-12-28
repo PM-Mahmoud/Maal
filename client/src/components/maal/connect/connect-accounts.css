@@ -23,7 +23,7 @@
   --cx-good-track: #D7EBDD;
   --cx-chip: #F0F0ED;
   --cx-serif: 'Lora', Georgia, 'Times New Roman', serif;
-  --cx-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --cx-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-family: var(--cx-sans);
   color: var(--cx-ink);
   -webkit-font-smoothing: antialiased;
@@ -101,7 +101,7 @@
 .cx-dialog.is-short { max-width: 594px; }
 .cx-dialog.is-centred { margin-top: max(0px, calc(50vh - 260px)); }
 .cx-dhead { flex-shrink: 0; height: 64px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 14px; border-bottom: 1px solid var(--cx-hair); }
-.cx-dlabel { font-size: 11px; letter-spacing: .17em; text-transform: uppercase; color: var(--cx-label); padding-left: 2px; }
+.cx-dlabel { font-size: 12px; color: var(--cx-label); padding-left: 2px; }
 .cx-dhead .cx-dlabel:first-child { padding-left: 2px; }
 .cx-icon-btn { width: 36px; height: 36px; border-radius: var(--mh-radius-control); border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--cx-ink-2); flex-shrink: 0; }
 .cx-icon-btn:hover { background: #F4F4F2; }

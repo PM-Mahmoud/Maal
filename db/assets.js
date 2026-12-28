@@ -1,30 +1,12 @@
-// db/assets.js — CRUD for the 7 granular asset/liability tables
+// db/assets.js — reads and inserts for the 7 granular asset/liability tables
 // (cash_accounts, investments, properties, debts, super_accounts, incomes,
 // other_assets — see migrations/1750800000000_asset_tables.js).
 //
 // Every read/write is scoped by user_id in the SQL itself — IDOR pattern
-// matches db/advisor.js getMessages(): fetch by id AND user_id together,
-// return null on no match rather than fetching then checking ownership.
+// matches db/advisor.js getMessages().
 
 const pool = require('./pool');
 const { PROVIDER_SOURCES } = require('../lib/data-quality');
-
-// Builds a `col1 = $2, col2 = $3, ...` SET clause + matching params for a
-// partial update, skipping any key not present in `data`. Internal helper
-// only — not part of the module's public shape.
-function buildUpdateSet(columns, data, startIndex) {
-  const setParts = [];
-  const params = [];
-  let i = startIndex;
-  for (const col of columns) {
-    if (Object.prototype.hasOwnProperty.call(data, col)) {
-      setParts.push(`${col} = $${i}`);
-      params.push(data[col]);
-      i++;
-    }
-  }
-  return { setParts, params };
-}
 
 // ─── cash_accounts ──────────────────────────────────────────────────────────
 
@@ -34,14 +16,6 @@ async function listCashAccounts(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getCashAccount(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM cash_accounts WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createCashAccount(userId, data) {
@@ -54,26 +28,6 @@ async function createCashAccount(userId, data) {
   return rows[0];
 }
 
-async function updateCashAccount(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'institution', 'account_type', 'balance', 'currency', 'source', 'account_reference'], data, 3
-  );
-  if (!setParts.length) return getCashAccount(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE cash_accounts SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteCashAccount(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM cash_accounts WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── investments ────────────────────────────────────────────────────────────
 
 async function listInvestments(userId) {
@@ -82,14 +36,6 @@ async function listInvestments(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getInvestment(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM investments WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createInvestment(userId, data) {
@@ -103,26 +49,6 @@ async function createInvestment(userId, data) {
   return rows[0];
 }
 
-async function updateInvestment(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['name', 'kind', 'ticker', 'units', 'value', 'cost_basis', 'currency'], data, 3
-  );
-  if (!setParts.length) return getInvestment(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE investments SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteInvestment(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM investments WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── properties ─────────────────────────────────────────────────────────────
 
 async function listProperties(userId) {
@@ -131,14 +57,6 @@ async function listProperties(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getProperty(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM properties WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createProperty(userId, data) {
@@ -152,26 +70,6 @@ async function createProperty(userId, data) {
   return rows[0];
 }
 
-async function updateProperty(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'address', 'property_type', 'value', 'mortgage_balance', 'rental_income'], data, 3
-  );
-  if (!setParts.length) return getProperty(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE properties SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteProperty(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM properties WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── debts ──────────────────────────────────────────────────────────────────
 
 async function listDebts(userId) {
@@ -180,14 +78,6 @@ async function listDebts(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getDebt(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM debts WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createDebt(userId, data) {
@@ -201,26 +91,6 @@ async function createDebt(userId, data) {
   return rows[0];
 }
 
-async function updateDebt(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'kind', 'balance', 'interest_rate', 'min_payment'], data, 3
-  );
-  if (!setParts.length) return getDebt(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE debts SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteDebt(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM debts WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── super_accounts ─────────────────────────────────────────────────────────
 
 async function listSuperAccounts(userId) {
@@ -229,14 +99,6 @@ async function listSuperAccounts(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getSuperAccount(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM super_accounts WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 async function createSuperAccount(userId, data) {
@@ -250,26 +112,6 @@ async function createSuperAccount(userId, data) {
   return rows[0];
 }
 
-async function updateSuperAccount(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(
-    ['label', 'fund_name', 'balance', 'employer_contrib'], data, 3
-  );
-  if (!setParts.length) return getSuperAccount(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE super_accounts SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteSuperAccount(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM super_accounts WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── incomes ────────────────────────────────────────────────────────────────
 
 async function listIncomes(userId) {
@@ -280,41 +122,6 @@ async function listIncomes(userId) {
   return rows;
 }
 
-async function getIncome(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM incomes WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
-async function createIncome(userId, data) {
-  const { rows } = await pool.query(
-    `INSERT INTO incomes (user_id, label, kind, annual_amount)
-     VALUES ($1,$2,$3,$4) RETURNING *`,
-    [userId, data.label || 'Primary income', data.kind || 'salary', Math.round(Number(data.annual_amount) || 0)]
-  );
-  return rows[0];
-}
-
-async function updateIncome(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(['label', 'kind', 'annual_amount'], data, 3);
-  if (!setParts.length) return getIncome(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE incomes SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteIncome(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM incomes WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
 // ─── other_assets ───────────────────────────────────────────────────────────
 
 async function listOtherAssets(userId) {
@@ -323,41 +130,6 @@ async function listOtherAssets(userId) {
     [userId]
   );
   return rows;
-}
-
-async function getOtherAsset(id, userId) {
-  const { rows } = await pool.query(
-    `SELECT * FROM other_assets WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return rows[0] || null;
-}
-
-async function createOtherAsset(userId, data) {
-  const { rows } = await pool.query(
-    `INSERT INTO other_assets (user_id, label, kind, value)
-     VALUES ($1,$2,$3,$4) RETURNING *`,
-    [userId, data.label || 'Other asset', data.kind || 'other', Math.round(Number(data.value) || 0)]
-  );
-  return rows[0];
-}
-
-async function updateOtherAsset(id, userId, data) {
-  const { setParts, params } = buildUpdateSet(['label', 'kind', 'value'], data, 3);
-  if (!setParts.length) return getOtherAsset(id, userId);
-  const { rows } = await pool.query(
-    `UPDATE other_assets SET ${setParts.join(', ')}, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...params]
-  );
-  return rows[0] || null;
-}
-
-async function deleteOtherAsset(id, userId) {
-  const { rows } = await pool.query(
-    `DELETE FROM other_assets WHERE id = $1 AND user_id = $2 RETURNING id`,
-    [id, userId]
-  );
-  return rows[0] || null;
 }
 
 // ─── Provider-account quality support ───────────────────────────────────────
@@ -573,13 +345,13 @@ async function getRegisterAssetSummary(userId) {
 }
 
 module.exports = {
-  listCashAccounts, getCashAccount, createCashAccount, updateCashAccount, deleteCashAccount,
-  listInvestments, getInvestment, createInvestment, updateInvestment, deleteInvestment,
-  listProperties, getProperty, createProperty, updateProperty, deleteProperty,
-  listDebts, getDebt, createDebt, updateDebt, deleteDebt,
-  listSuperAccounts, getSuperAccount, createSuperAccount, updateSuperAccount, deleteSuperAccount,
-  listIncomes, getIncome, createIncome, updateIncome, deleteIncome,
-  listOtherAssets, getOtherAsset, createOtherAsset, updateOtherAsset, deleteOtherAsset,
+  listCashAccounts, createCashAccount,
+  listInvestments, createInvestment,
+  listProperties, createProperty,
+  listDebts, createDebt,
+  listSuperAccounts, createSuperAccount,
+  listIncomes,
+  listOtherAssets,
   listProviderAccountsForQuality,
   summarizeAssets, summarizeWithDetail, typedAmounts, TYPED_COLUMNS, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
   getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile, withVisibleEquity,

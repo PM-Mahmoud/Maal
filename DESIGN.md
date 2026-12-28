@@ -2,7 +2,7 @@
 
 The visual rules for every HelloMaal surface, written for coding agents and anyone building a screen. They describe the signed-off Figma file **HelloMaal · Unified design** (https://www.figma.com/design/BnjvVDFRHIi4nplmylslx3). Page 01 Foundations holds the variables, text styles, effect styles and base components.
 
-**Source of truth.** For the signed-in app, this file and `client/src/glass.css` decide the look: Mahmoud approved the refined liquid glass look on 22 December 2026, and Figma still shows the version before it (10px corners, underline tabs, solid top bar). Take layout, content, colours and type from Figma, and take corners, header, controls and glass from here. The homepage takes the same pill controls (HEL-357, `client/src/components/maal/landing/home.css`). The other public pages and sign-up keep the earlier look (10px buttons, solid Forest hero) until they are redesigned; rules that differ there say "public site".
+**Source of truth.** For the signed-in app, this file and `client/src/glass.css` decide the look: Mahmoud approved the refined liquid glass look on 22 December 2026, and Figma still shows the version before it (10px corners, underline tabs, solid top bar). On 28 December 2026 he approved the simpler **Side panel** look, which replaces the white cards, Inter and the right-hand card column in the signed-in app. Take content from Figma, and take layout, type, corners, header, controls and glass from here. The homepage takes the same pill controls (HEL-357, `client/src/components/maal/landing/home.css`). The other public pages and sign-up keep the earlier look (10px buttons, solid Forest hero) until they are redesigned; rules that differ there say "public site".
 
 | What | Where |
 |---|---|
@@ -10,6 +10,8 @@ The visual rules for every HelloMaal surface, written for coding agents and anyo
 | App shell components (sidebar, top bar, tabs, Ask bar) | Figma page 18 App shell (node `93:30`) |
 | App light tokens (`--mh-*`), shell, cards, buttons | `client/src/components/maal/home/home.css` |
 | Standalone page frame (`.mp-*`) | `client/src/components/maal/page/page.css` |
+| The simpler look: open sections, section titles, thin bars | `client/src/components/maal/app/look.css` |
+| Folding sidebar, page panel (components, saved state) | `client/src/components/maal/app/Sidebar.tsx`, `SidePanel.tsx`, `sides.ts` |
 | Corners, control fills, glass, shared segmented control, side panels, notices | `client/src/glass.css` |
 | Glass bar, floating header, notices (components) | `client/src/components/maal/app/GlassBar.tsx`, `PageTop.tsx`, `Notice.tsx` |
 | Dark palette and dark re-points | `client/src/theme-dark.css` |
@@ -22,13 +24,14 @@ The visual rules for every HelloMaal surface, written for coding agents and anyo
 
 ## 1. Visual theme
 
-Classy, not glossy. A calm editorial base: warm off-white page, white cards with a hairline, Lora headings and figures, Inter for everything else, and matte ink-green primary buttons. Colour comes from one restrained green family (ink, jade and sage). Category colours are kept for data. Public heroes sit on a dark Forest gradient with a faint engraved banknote pattern. Liquid glass is used on the few things that float above content or are being touched. Nothing glows.
+Classy, not glossy. A calm editorial base: a warm off-white page with everything set straight on it, Lora figures, Instrument Sans for everything else in the app (Inter on the public site), and matte ink-green primary buttons. Colour comes from one restrained green family (ink, jade and sage). Category colours are kept for data. Public heroes sit on a dark Forest gradient with a faint engraved banknote pattern. Liquid glass is used on the few things that float above content or are being touched. Nothing glows.
 
 Three rules hold the system together:
 
-1. In the app, everything you tap is a pill or a circle, text fields are 14px, cards are 16px and floating panels are 20 to 24px. The public site keeps 10px controls, except the homepage, which uses pills.
+1. In the app, everything you tap is a pill or a circle, text fields are 14px, the page panel is 28px and floating panels are 20 to 24px. The public site keeps 10px controls, except the homepage, which uses pills.
 2. Selection is shown with a sage fill (tabs, nav), a raised white segment (segmented controls) or a sage tint with an ink outline (tiles), never with a bright fill.
-3. The page, cards and resting buttons are solid. Only what floats, or is being dragged, is glass.
+3. The page, the page panel and resting buttons are solid. Only what floats, or is being dragged, is glass.
+4. In the app, a section is a bold title and its content, with no box round it. Space separates things, not lines or tiles. Say it in as few words as possible: no line that explains what a section or button is.
 
 ## 2. Colour palette
 
@@ -97,6 +100,18 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 
 ## 3. Typography
 
+**Signed-in app** (28 Dec 2026). `--mh-serif` is Lora and `--mh-sans` is Instrument Sans, both self-hosted.
+
+| Use | Style |
+|---|---|
+| Page title | Instrument Sans 600, in `PageTop` |
+| Section title | `.mh-title`: Instrument Sans 600, 17/24, sentence case |
+| Big and medium figures, a hero line | Lora 500, tracking about −3.5% |
+| Rows, body, buttons | Instrument Sans 400 to 500, 14 to 15px |
+| Secondary details and labels | 12.5 to 13px in `text/secondary`, never capitals |
+
+Names, dates and other secondary text stay on one line and end in an ellipsis; the layout comes before the full wording. The table below is for the public site and Figma.
+
 | Style | Font | Size / line height | Tracking | Use |
 |---|---|---|---|---|
 | Display/XL | Lora Regular | 64/68 | −2.5% | Public hero headline |
@@ -116,7 +131,7 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 
 - Big money figures are Lora Medium with `font-variant-numeric: tabular-nums`. Cents are set smaller than dollars. Every money figure uses tabular numbers.
 - The change next to a hero figure is plain text in `text/positive` or `text/negative`, not a coloured pill. Tables may use a tinted change pill (7% tint).
-- Lora headings are regular weight, never bold. Set the font and weight explicitly, because the base `h1` to `h4` rule in `globals.css` still applies the legacy font at weight 800.
+- On the public site Lora headings are regular weight, never bold. Set the font and weight explicitly, because the base `h1` to `h4` rule in `globals.css` still applies the legacy font at weight 800.
 - On redesigned surfaces do not use Tailwind's `bg-primary`, `text-primary` or `font-display`, Space Grotesk, Bricolage Grotesque or the old orange `--primary`.
 
 ## 4. Components
@@ -130,13 +145,15 @@ Figma node IDs are given so you can inspect the source.
 | **Input** (`3:30`) | 52px high, 14px radius (`--mh-radius-field`), `border/strong` 1px, label **above** the field (never placeholder-only), hint below. Focus: the 1px border turns ink; no ring and no glow. Search boxes are pills. Errors are validated inline as you go, with the message in `text/negative` |
 | **Chip, segmented control** (`3:35`, `3:36`) | Pills. The chosen segment is a raised `--mh-thumb` pill on a `bg/muted` track, and it slides to the new choice. The look is shared in `glass.css`: add a new control's class to that list instead of styling it again |
 | **Section tabs** (`93:237`) | A glass capsule under the page title. Chosen tab: `--mh-tab-on` pill, Body/M Strong. The title scrolls away and the capsule sticks 12px from the top. From 768 to 1239px it takes its own row under the title and scrolls away, while the actions stay. On phones it sits under the title, scrolls sideways and brings the chosen tab into view |
-| **Sidebar** (`93:31`) | 256px, solid, four groups separated by dividers, no group labels. Active item: `--mh-soft` pill, `text/primary` Body/M Strong. The app-wide Beta badge sits beside the logo |
-| **Header** (`93:207`) | Page title in Lora, then two capsules: section tabs left, actions right (privacy eye, gift, +, sparkles for HelloMaal AI, gear, avatar last). The page scrolls under the capsules; there is no full-width bar. Phones show the logo and a short action capsule. Render it with `PageTop`; pages never draw their own |
+| **Sidebar** (`93:31`) | 250px, on the page with no edge, groups separated by space. The button beside the page tabs folds it to a 76px icon rail; resting the pointer on the rail, or tabbing into it, opens it over the page. The choice is saved on the device. Active item: `--mh-soft` pill, `text/primary` Body/M Strong. The app-wide Beta badge sits beside the logo |
+| **Header** (`93:207`) | Page title, then two capsules: section tabs left, actions right (privacy eye, gift, +, sparkles for HelloMaal AI, gear, avatar last), with the sidebar button at the left end and the page panel button at the right end. The page scrolls under the capsules; there is no full-width bar. Phones show the logo and a short action capsule. Render it with `PageTop`; pages never draw their own |
 | **Privacy button** (`763:11196`) | In the action capsule on every page, desktop and mobile. Off: open eye. On: the eye closes and the button fills. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
 | **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px glass pill, placeholder in `text/secondary` |
 | **Bottom tab bar** (`93:238`) | Mobile only. Floating glass pill inset 12px, five tabs ending in More (which opens every other area). The chosen tab has a sage fill |
-| **Card** (`3:43`) | `bg/card`, 1px `border/default`, `Elevation/Card` soft lift in light mode, padding 20px (16px on phones). App cards 16px radius; public marketing cards 20px. Header row on `bg/muted` where a card has one |
-| **Small card in a card** | 14px radius. Small cards inside the same main card share one size (for example the HelloMaal Score tiles are 108px high) |
+| **Section** (app) | `.mh-card` keeps its markup, but `look.css` draws it as an open section: no fill, line or shadow. Title `.mh-title`. A link to the full page is a chevron after the title |
+| **Page panel** (app) | `PanelLayout` puts the main column left and the panel right, 340px wide, from 1100px of page width; narrower, the panel's sections follow the main column. Each `PanelSection` has an icon, title and one figure, and folds to that line. The header button folds the whole panel to a slim strip of figures; pressing one opens the panel at that section. What is folded is saved on the device. Put supporting content there, never the page's main task or a warning |
+| **Card** (`3:43`), public site and pop-ups | `bg/card`, 1px `border/default`, `Elevation/Card` soft lift in light mode, padding 20px (16px on phones). Cards 16px radius; public marketing cards 20px. Header row on `bg/muted` where a card has one |
+| **Small card in a card**, public site and pop-ups | 14px radius. Small cards inside the same main card share one size (for example the HelloMaal Score tiles are 108px high) |
 | **Selected tile** | `bg/brand-tint` with a 1.5px ink outline. The HelloMaal Score tile always has the 1.5px outline |
 | **Highlight card** (`3:47`) | At most one per screen, for the single most important item |
 | **Dialog, drawer, sheet, menu** | Dialogs and side panels are `--mh-glass-panel`, 24px radius. From 768px a side panel floats 12px in from the screen edges; on phones it is a sheet. Menus are `--mh-glass-menu`, 20px radius, with 14px rows. Cards and fields inside stay solid |
@@ -145,7 +162,7 @@ Figma node IDs are given so you can inspect the source.
 | **Disclaimer** (`3:51`) | Mandatory on every page, including flows and dialogs that fill the screen. Never edit the wording |
 | **Amount** | Put `.mh-amount` on every money figure so privacy mode hides it |
 
-**Feature labels.** One app-wide **Beta** badge sits beside the logo in the sidebar and in the mobile top bar until legal sign-off; then both are removed. Do not add per-feature Beta badges, except Zakat, which keeps its own. Unbuilt features show **Soon** ("Coming soon" in page copy) and are not clickable through to empty screens. A feature may carry no label only when it is fully built and legal-approved.
+**Feature labels.** One app-wide **Beta** badge sits beside the logo in the sidebar and in the mobile top bar until legal sign-off; then both are removed. Do not add per-feature Beta badges, except Zakat and Estate planning, which keep their own. Unbuilt features show **Soon** ("Coming soon" in page copy) and are not clickable through to empty screens. A feature may carry no label only when it is fully built and legal-approved.
 
 **Icons.** `lucide-react` line icons only, 1.75 stroke. Feature icons sit in a `bg/muted` tile in `text/accent`. Every icon means something: never use dots, blobs or generic shapes as decoration or status. Category icons come from `spending/breakdown/icons.ts` and `spending/overview/categoryIcons`.
 
@@ -158,7 +175,7 @@ Figma node IDs are given so you can inspect the source.
 ## 5. Layout, spacing and radius
 
 - **Spacing scale (4px grid):** 4, 8, 12, 16, 24, 32, 48, 64, 96 (`space/*`). 20px is also used for card padding and the gap between cards. New values stay on the 4px grid.
-- **Shell:** desktop has the 256px left sidebar, the floating header and content left-aligned at the gutter (`--mh-gutter`, 16px on phones up to 40px; content capped by `--mh-max`). Mobile has a 64px top bar, content padded 16px, and the floating bottom tab bar. Frames are designed at 1440px and 390px.
+- **Shell:** desktop has the folding sidebar (250px or 76px), the floating header and content at the gutter (`--mh-gutter`, 16px on phones up to 40px). Sidebar, page and panel are one frame, 1720px at most (`--as-frame-w` in `shell.css`), **centred** in the window, so a large screen or a zoomed-out browser keeps everything in place with equal space either side. Never position page content from the window's edge. Mobile has a 64px top bar, content padded 16px, and the floating bottom tab bar. Frames are designed at 1440px and 390px.
 - **Radius scale (app, `glass.css`):**
 
 | Token | Radius | Use |
@@ -168,7 +185,7 @@ Figma node IDs are given so you can inspect the source.
 | `--mh-radius-sm` | 14px | Small cards inside a main card |
 | `--mh-radius-tile` | 12px | Icon tiles, logo tiles |
 | `--mh-radius-item` | 14px | Rows in a menu or list |
-| `--mh-radius` | 16px | App cards |
+| `--mh-radius` | 16px | Cards in pop-ups and on standalone pages |
 | `--mh-radius-menu` | 20px | Menus, popovers, notices |
 | `--mh-radius-panel` | 24px | Side panels, sheets, dialogs, the AI message box |
 
@@ -210,7 +227,7 @@ There is no reduced-transparency fallback, so the glass itself must pass:
 - **Tracker:** a 20px glass bead on the line and a thin vertical line. The date and value sit in a small label **below** the plot, so nothing covers the graph (`ChartBead` and `ChartTip` in `home/ChartTip.tsx`).
 - **Spending calendar:** day cells use heat levels by amount spent: `bg/heat 1` under $50, `2` from $50, `3` from $150, `4` from $500 (with `text/on heat strong`).
 - **Category charts** (donuts, category tiles, treemaps, account-type squares) use the category colours. Everything else is monochrome accent.
-- **Gauges, progress and score bars:** `text/accent` on a `bg/muted` track.
+- **Gauges, progress and score bars:** `text/accent` on a `bg/muted` track. Bars in the app are 4px high.
 - Hand-built SVG only (`home/AreaChart.tsx`, `invest/InvestChart.tsx`, `spending/reports/charts.tsx`). Do not add a chart library.
 - Give every chart a text summary in `aria-label` and hide decorative parts with `aria-hidden`.
 
@@ -262,7 +279,7 @@ Do:
 
 Don't:
 
-- Don't name partners, data or AI providers, or reference apps anywhere. The repository is public.
+- Don't name reference apps, or a partner whose NDA or agreement says not to. The repository is public. Naming data, AI and other providers is fine when it helps (Mahmoud, 28 Dec 2026).
 - Don't use pure black, bright green, teal, orange or the old lime tint for chrome.
 - Don't use glass on the page, cards, resting buttons, inputs or the sidebar.
 - Don't hard-code a corner size or a glass recipe in a feature file; use the tokens.
@@ -306,12 +323,12 @@ When asked to build or change a screen:
 1. Read this file, then find the screen in Figma (page list in the file) and the nearest existing page in `client/src/components/maal/`. Copy the code structure and the shared controls; take content and layout from Figma.
 2. Render inside the app shell so the `--mh-*` tokens apply. For a standalone page use the `.mp` frame in `page/page.css`.
 3. Use tokens for every colour. If a token from section 10 does not exist yet, add it with its light and dark value; do not hard-code the hex in a component.
-4. Add new CSS to a feature-scoped file next to the component, with its own prefix. Do not edit `globals.css`.
+4. Add new CSS to a feature-scoped file next to the component, with its own prefix. Do not edit `globals.css`. A change that every page should get goes in `app/look.css`.
 5. Put `.mh-amount` on every money figure and keep amounts out of labels in privacy mode.
 6. Add the `Disclaimer` component.
 7. Preview with `node scripts/preview-static.js` and check 1440px and 375px in light and dark, including contrast on glass.
 
-A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white 16px cards with a hairline on the `#F8F9F6` page, one ink-green primary pill button and sage secondary pills, the shared floating header (`PageTop`), Inter 15px body, Lora Medium tabular figures, accent line charts with a fading area, category colours from `categoryColour.ts`, pop-ups on the shared glass tokens, notices top right, amounts marked `.mh-amount`, Disclaimer at the bottom."
+A short brief that works: "Build <screen> in the app: `PanelLayout` with the main content left and supporting sections folding on the right, open sections with `.mh-title` and no boxes, one ink-green primary pill button and sage secondary pills, the shared floating header (`PageTop`), Instrument Sans 15px body, Lora 500 figures, as few words as possible, accent line charts with a fading area, category colours from `categoryColour.ts`, pop-ups on the shared glass tokens, notices top right, amounts marked `.mh-amount`, Disclaimer at the bottom."
 
 ## 12. Brand
 
@@ -321,7 +338,7 @@ A short brief that works: "Build <screen> as a `.mp` page: Lora 400 title, white
 - **Minimum size:** app icon 24px. Use the full lockup only when it is at least 120px wide; below that, use the app icon alone.
 - **Do not** recolour, stretch, outline, rotate or add effects to the logo, or place it on a photo without a plain backing.
 - **Colours:** ink green `#192C26`, page `#F8F9F6`, white, sage `#DCE4DE`, jade `#07583F`, Forest `#0E1B16` → `#1C5A43`.
-- **Typefaces:** Lora for headings and big figures, Inter for everything else.
+- **Typefaces:** Lora for headings and big figures, Inter for everything else on the public site and Instrument Sans in the signed-in app.
 - **Pattern:** the guilloché rosette on Forest, at low opacity.
 - **Imagery:** close-up natural textures, Unsplash free licence, credited in a code comment. No stock people and no illustrations of money.
 - **Voice:** plain, calm, educational. HelloMaal explains; it does not give financial advice. Full voice guide, banned words and before/after examples: [docs/brand/VOICE.md](docs/brand/VOICE.md).

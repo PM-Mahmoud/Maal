@@ -34,18 +34,6 @@
 
 .iv .mh-page { padding-top: clamp(16px, 1rem + 1vw, 26px); }
 .iv-top { margin-top: 0; }
-.iv-stack { display: flex; flex-direction: column; gap: clamp(16px, 1.2vw + 8px, 20px); min-width: 0; }
-
-/* ---------- Grids ---------- */
-.iv-grid { display: grid; gap: clamp(16px, 1.2vw + 8px, 20px); grid-template-columns: minmax(0, 1fr); align-items: start; }
-.iv-col { display: contents; }
-.iv-col > * { order: var(--o, 50); min-width: 0; }
-@container iv (min-width: 860px) {
-  .iv-grid { grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr); }
-  .iv-grid--side { grid-template-columns: minmax(0, 1fr) clamp(300px, 31%, 400px); }
-  .iv-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-  .iv-col > * { order: 0; }
-}
 
 /* ---------- Shared bits ---------- */
 .iv-muted { margin: 0; color: var(--mh-muted); font-size: 14px; line-height: 20px; }
@@ -56,7 +44,6 @@
 .iv [data-tone="down"], .iv [data-tone="bad"] { color: var(--mh-bad); }
 .iv [data-tone="flat"] { color: var(--mh-muted); }
 .iv .mh-card { min-width: 0; }
-.iv .mh-card-label { text-transform: uppercase; }
 .iv .mh-card-label > svg:last-child:not(:first-child) { width: 14px; height: 14px; }
 
 .iv-tile { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--mh-radius-tile); background: var(--mh-chip); color: var(--mh-accent); }
@@ -124,24 +111,8 @@
 .iv-btn--light { background: #fff; color: #192C26; }
 .iv-btn--light:hover { background: #EEF2EF; }
 
-/* Figma: these cards have no rule under the head. */
-.iv :is(.iv-portfolio, .iv-movers, .iv-alloc, .iv-recap, .mw-glance-card, .mw-earn) > .mh-card-head { border-bottom: 0; min-height: 0; padding-top: 16px; padding-bottom: 8px; }
-
 /* ---------- Portfolio card ---------- */
-.iv-port-body {
-  display: grid; gap: 16px; padding: 0 clamp(16px, 2.5cqi, 20px) 20px; grid-template-columns: minmax(0, 1fr);
-}
-@container (min-width: 720px) {
-  .iv-port-body { grid-template-columns: 232px minmax(0, 1fr); gap: 22px; }
-  .iv-port-body[data-rail="closed"] { grid-template-columns: 116px minmax(0, 1fr); }
-}
-.iv-rail { align-self: start; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); min-width: 0; }
-@container (min-width: 720px) { .iv-rail { align-self: stretch; } }
-.iv-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--mh-line); }
-.iv-rail-head .hp-iconbtn { width: 28px; height: 28px; }
-.iv-rail-list { padding: 12px 12px 14px 14px; }
-.iv-rail-group { margin: 0 0 4px; font-size: 12.5px; line-height: 16px; color: var(--mh-muted); }
-.iv-rail ul { list-style: none; margin: 0; padding: 0; }
+.iv-accts { list-style: none; margin: 0; padding: 0; }
 .iv-acct { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
 .iv-acct .mh-alogo { width: 26px !important; height: 26px !important; }
 .iv-acct-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -169,7 +140,7 @@
 }
 .iv-info:hover + .iv-info-tip, .iv-info:focus + .iv-info-tip { opacity: 1; visibility: visible; }
 .iv-total-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.iv-big { margin: 2px 0 0; font: 400 clamp(36px, 2.4vw + 24px, 48px)/1.1 var(--mh-serif); letter-spacing: -.02em; color: var(--mh-ink); font-variant-numeric: tabular-nums; }
+.iv-big { margin: 2px 0 0; font: 500 clamp(36px, 2.4vw + 24px, 48px)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .iv-delta { margin: 0; font-size: 14px; line-height: 20px; }
 .iv-chart { position: relative; margin: 14px 0 30px; touch-action: pan-y; }
 .iv-axis { position: absolute; right: 0; top: 0; bottom: 0; width: 56px; }
@@ -206,7 +177,8 @@
 .iv-sym { color: var(--mh-ink); font-weight: 500; text-decoration: none; }
 a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 .iv-move { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.iv-movers .mh-card-body { padding-top: 4px; }
+/* Beside the panel the name gives way, never the member's own figures. */
+@container (max-width: 860px) { .iv-table--movers .iv-c-name { display: none; } }
 @container (max-width: 620px) {
   .iv-table--movers .iv-c-name, .iv-table--movers .iv-c-wide { display: none; }
   .iv-table--movers th, .iv-table--movers td { padding-left: 6px; padding-right: 6px; }
@@ -230,11 +202,11 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 .iv-tm[data-kind="managed_fund"] { background: var(--iv-managed_fund); color: var(--iv-managed_fund-ink); }
 .iv-treemap > .iv-tm { flex: 0 0 auto; }
 
-.iv-classes { list-style: none; margin: 16px 0 0; padding: 0; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); overflow: hidden; }
+.iv-classes { list-style: none; margin: 16px 0 0; padding: 0; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); }
 .iv-classes li + li { border-top: 1px solid var(--mh-line); }
-.iv-classes-total { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: 14px; font-weight: 500; }
+.iv-classes-total { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 15.5px; font-weight: 500; }
 .iv-classes-total b { font-weight: 500; color: var(--mh-good); font-variant-numeric: tabular-nums; }
-.iv-class-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px 8px 14px; color: var(--mh-ink); text-decoration: none; font-size: 14px; }
+.iv-class-row { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 -10px; padding: 8px 10px; border-radius: 12px; color: var(--mh-ink); text-decoration: none; font-size: 14px; }
 .iv-class-row:hover { background: var(--mh-hover); }
 .iv-class-name { flex: 1; min-width: 0; }
 .iv-class-amt { font-variant-numeric: tabular-nums; }
@@ -242,7 +214,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 .iv-chev { width: 16px; height: 16px; color: var(--mh-muted); flex: none; }
 
 .iv-risk { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.iv-risk-band { margin: 0; font: 400 26px/1.2 var(--mh-serif); color: var(--mh-ink); }
+.iv-risk-band { margin: 0; font: 500 26px/1.2 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .iv-scale { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; }
 .iv-scale li { padding: 8px 4px; border-radius: var(--mh-radius-control); background: var(--mh-chip); color: var(--mh-muted); font-size: 12px; line-height: 16px; text-align: center; }
 .iv-scale li[data-on] { background: var(--mh-badge); color: var(--mh-badge-ink); box-shadow: inset 0 0 0 1.5px var(--mh-ink); font-weight: 500; }
@@ -250,7 +222,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* ---------- HelloMaal's market recap ---------- */
 .iv-recap-box { padding: 14px 16px 16px; border: 1px solid var(--mh-accent); border-radius: var(--mh-radius-sm); }
 .iv-recap-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
-.iv-recap-kicker { display: inline-flex; align-items: center; gap: 6px; font: 600 11px/14px var(--mh-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--mh-accent); }
+.iv-recap-kicker { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/14px var(--mh-sans); color: var(--mh-accent); }
 .iv-recap-kicker svg { width: 14px; height: 14px; }
 .iv-recap-updated { font-size: 12.5px; line-height: 16px; color: var(--mh-muted); }
 .iv-recap-box section + section, .iv-recap-head + section { margin-top: 10px; }
@@ -348,7 +320,7 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
   padding: clamp(36px, 5vw, 64px) clamp(16px, 4vw, 48px) clamp(32px, 4vw, 56px); border-radius: var(--mh-radius);
   background: linear-gradient(135deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); color: #fff;
 }
-.iv-hero-title { margin: 0; font: 400 clamp(30px, 2.2vw + 20px, 44px)/1.14 var(--mh-serif); letter-spacing: -.02em; color: #fff; }
+.iv-hero-title { margin: 0; font: 500 clamp(30px, 2.2vw + 20px, 44px)/1.14 var(--mh-serif); letter-spacing: -.035em; color: #fff; }
 .iv-hero-title em { font-style: normal; color: inherit; }
 .iv-hero-text { margin: 12px 0 18px; max-width: 430px; font-size: 15px; line-height: 22px; color: rgba(255, 255, 255, .86); }
 .iv-hero .iv-btn:focus-visible { outline-color: #fff; }

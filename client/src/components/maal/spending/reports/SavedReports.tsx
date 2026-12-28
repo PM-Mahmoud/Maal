@@ -32,7 +32,8 @@ export function SavedReportsCard({ views, loading, error, activeId, dirty, onOpe
     fn();
   };
   return (
-    <HomeCard label="Saved reports" labelId="rp-saved-label" className="rp-saved" bodyClassName="rp-saved-body">
+    <HomeCard label="Saved reports" labelId="rp-saved-label" className="rp-saved" bodyClassName="rp-saved-body" icon={Bookmark}
+      fold={{ id: "reports.saved", short: "Saved", figure: views.length || undefined, privateFigure: false, open: true }}>
       {loading ? (
         <div className="rp-saved-list"><div className="mh-skel" style={{ height: 64 }} /></div>
       ) : error ? (
@@ -43,7 +44,7 @@ export function SavedReportsCard({ views, loading, error, activeId, dirty, onOpe
       ) : views.length === 0 ? (
         <div className="rp-saved-empty">
           <span className="rp-saved-icon" aria-hidden><Bookmark /></span>
-          <p className="m-0">Save a report’s filters here to get back to the ones you use most in one tap.</p>
+          <p className="m-0">Keep the filters you use most.</p>
         </div>
       ) : (
         <ul className="rp-saved-list" aria-label="Saved reports">
@@ -75,7 +76,7 @@ export function SavedReportsCard({ views, loading, error, activeId, dirty, onOpe
         </ul>
       )}
       <div className="rp-saved-foot">
-        <button type="button" className="mh-btn-outline mh-btn-wide" onClick={onSave} disabled={loading}>Save</button>
+        <button type="button" className="mh-btn-outline" onClick={onSave} disabled={loading}>Save this report</button>
       </div>
     </HomeCard>
   );

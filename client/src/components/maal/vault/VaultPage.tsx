@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { useNavigate } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
+import { setFolded, setSectionOpen } from "@/components/maal/app/sides";
 import {
   Archive, ChevronDown, ChevronRight, CircleCheck, FolderOpen, FolderPlus, Info, Plus, Search, Trash2, Upload,
 } from "lucide-react";
@@ -100,6 +102,9 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
   const upload = useCallback(async (list: FileList | File[], folderId: string | null) => {
     const arr = Array.from(list);
     if (!arr.length) return;
+    // Progress and errors show in the panel's Upload section, so bring it into view.
+    setFolded("right", false);
+    setSectionOpen("vault.upload", true);
     const stamp = Date.now();
     const items: UploadItem[] = arr.map((f, i) => {
       const problem = uploadProblem(f);
@@ -109,15 +114,18 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
     const patch = (key: string, p: Partial<UploadItem>) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
     const where = summaries.find((s) => s.id === folderId)?.name ?? MY_DOCUMENTS;
     let ok = 0;
+    let failed = items.filter((x) => x.status === "error").length;
     for (let i = 0; i < arr.length; i++) {
       if (items[i].status === "error") continue;
       try {
         await uploadFile(arr[i], folderId, (pct) => patch(items[i].key, { pct }));
         patch(items[i].key, { status: "done", pct: 100, where }); ok++;
       } catch (e) {
+        failed++;
         patch(items[i].key, { status: "error", error: e instanceof Error ? e.message : "Upload failed" });
       }
     }
+    if (failed > 0) say(failed === 1 ? "1 file didn’t upload" : `${failed} files didn’t upload`, <Info aria-hidden />);
     if (ok > 0) {
       notifyUploaded();
       say(`${ok === 1 ? "1 file" : `${ok} files`} uploaded to ${where}`, <CircleCheck aria-hidden />);
@@ -223,8 +231,8 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
       <section className="mh-card vt-pad vt-docs" aria-labelledby="vt-docs-h">
         <div className="vt-docs-head">
           <div>
-            <p className="mh-card-label" id="vt-docs-h">Your documents</p>
-            <p className="vt-summary">{vaultSummary(files, folders)}</p>
+            <h2 className="mh-title" id="vt-docs-h">Your documents</h2>
+            <p className="vt-meta">{vaultSummary(files, folders)}</p>
           </div>
           <SearchBox value={query} onChange={setQuery} placeholder="Search your documents" />
         </div>
@@ -301,9 +309,8 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
   const docs = data.docs;
   const hmCard = (
     <section className="mh-card vt-pad" aria-labelledby="vt-hm-h">
-      <p className="mh-card-label">From HelloMaal</p>
-      <h2 id="vt-hm-h" className="vt-h3 vt-mt-4">Documents we give you</h2>
-      <p className="vt-text">Read-only copies of HelloMaal’s terms and policies, always the latest version.</p>
+      <h2 id="vt-hm-h" className="mh-title">From HelloMaal</h2>
+      <p className="vt-text">Terms and policies, always the latest version.</p>
       {docs ? (
         <ul className="vt-files">
           {docs.map((d) => <HmDocRow key={d.key} doc={d} updated={isUpdated(d)} onView={() => viewDoc(d)} onDownload={() => downloadDoc(d)} />)}
@@ -319,22 +326,23 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
     <div className="mh hp vt" {...pageDrop}>
       <div className="mh-page">
         <h1 className="sr-only">Vault</h1>
-        <div className="vt-head">
-          <p className="vt-lede">Your documents and the ones HelloMaal gives you, kept private in one place.</p>
-          <div className="vt-head-actions">
-            <button type="button" className="hp-btn" onClick={() => setNewFolder(true)}><FolderPlus aria-hidden className="vt-phone-only" />New folder</button>
-            <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden className="vt-phone-only" />Upload files</button>
-          </div>
-        </div>
-        <div className="vt-grid">
-          <div className="vt-main">{main}{hmCard}</div>
-          <aside className="vt-side" aria-label="Upload and help">
+        <PanelLayout label="Upload and help" panel={(
+          <>
             <UploadCard items={uploads} dragOver={dragOver} folderOptions={folderOptions} target={target} onTarget={setTarget}
               onChoose={() => choose()} onDismiss={(k) => setUploads((u) => u.filter((x) => x.key !== k))} dropProps={{}} />
             <AskCard title={view.kind === "folder" ? "Ask about this folder" : "Ask about your documents"} suggestions={suggestions} empty={emptyVault} />
             <PrivateCard />
-          </aside>
-        </div>
+          </>
+        )}>
+          <div className="vt-head">
+            <div className="vt-head-actions">
+              <button type="button" className="hp-btn" onClick={() => setNewFolder(true)}><FolderPlus aria-hidden className="vt-phone-only" />New folder</button>
+              <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden className="vt-phone-only" />Upload files</button>
+            </div>
+          </div>
+          {main}
+          {hmCard}
+        </PanelLayout>
         <VaultFootnote />
       </div>
 
@@ -361,11 +369,11 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
           setMovingFile(null);
           say(`Moved to ${summaries.find((s) => s.id === folderId)?.name ?? MY_DOCUMENTS}`, <FolderOpen aria-hidden />);
         }} />
-      <ConfirmDialog open={!!deletingFile} eyebrow="DELETE FILE" title={`Delete ${deletingFile?.filename ?? "this file"}?`}
+      <ConfirmDialog open={!!deletingFile} eyebrow="Delete file" title={`Delete ${deletingFile?.filename ?? "this file"}?`}
         body="It’s removed from your Vault for good, and HelloMaal AI can no longer read it. Figures you already applied stay in your profile."
         action="Delete file" onClose={() => setDeletingFile(null)}
         onConfirm={async () => { const f = deletingFile!; await deleteFile(f.id); setDeletingFile(null); say(`${f.filename} deleted`, <Trash2 aria-hidden />); }} />
-      <ConfirmDialog open={!!deletingFolder} eyebrow="DELETE FOLDER" title={`Delete the ${deletingFolder?.name ?? ""} folder?`}
+      <ConfirmDialog open={!!deletingFolder} eyebrow="Delete folder" title={`Delete the ${deletingFolder?.name ?? ""} folder?`}
         body={(() => {
           const n = deletingFolder ? summaries.find((s) => s.id === deletingFolder.id)?.count ?? 0 : 0;
           return n

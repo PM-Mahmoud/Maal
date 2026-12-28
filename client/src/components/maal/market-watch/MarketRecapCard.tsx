@@ -11,12 +11,12 @@ import { Skel } from "./parts";
  * React Query cache with Home). Content comes only from that pipeline: the
  * fact-checked AI brief or its data-only fallback, labelled as such.
  */
-export function MarketRecapCard({ order }: { order?: number } = {}) {
+export function MarketRecapCard() {
   const q = useQuery({ queryKey: briefKeys.market, queryFn: getMarketBrief, staleTime: 10 * 60 * 1000 });
   const b = q.data;
 
   return (
-    <HomeCard label="HelloMaal’s market recap" labelId="iv-recap-label" className="iv-recap" order={order}
+    <HomeCard label="Market recap" icon={Sparkles} labelId="iv-recap-label" className="iv-recap" fold={{ id: "market-recap", short: "Recap" }}
       actions={<AskSparkButton label="Ask HelloMaal about today’s market" question="What moved the Australian share market today, and how might it relate to my holdings?" />}>
       {q.isLoading ? (
         <div style={{ display: "grid", gap: 10 }} aria-busy="true"><Skel h={18} w="40%" /><Skel h={14} /><Skel h={14} /><Skel h={14} w="70%" /></div>

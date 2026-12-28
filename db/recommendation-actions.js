@@ -101,11 +101,7 @@ async function recordTransition(userId, id, event, outcome) {
   } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
 }
 
-async function addOutcome(userId, id, outcome) {
-  return (await pool.query(`INSERT INTO recommendation_outcomes(recommendation_id,user_id,metric,value,unit,baseline_value,delta,target,target_met,outcome_status,measured_at,note)
-    SELECT r.id,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12 FROM recommendations r WHERE r.id=$1 AND r.user_id=$2 RETURNING *`, [id, userId, outcome.metric, outcome.value, outcome.unit, outcome.baseline_value, outcome.delta, outcome.target, outcome.target_met, outcome.outcome_status, outcome.measured_at, outcome.note || null])).rows[0] || null;
-}
 async function setContext(userId, id, text) {
   return (await pool.query(`UPDATE recommendations SET user_context=$3,updated_at=NOW() WHERE id=$1 AND user_id=$2 RETURNING *`, [id, userId, text || null])).rows[0] || null;
 }
-module.exports = { syncSteps, listRecommendations, getRecommendation, recordTransition, addOutcome, setContext };
+module.exports = { syncSteps, listRecommendations, getRecommendation, recordTransition, setContext };

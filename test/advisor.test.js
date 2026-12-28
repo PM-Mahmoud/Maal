@@ -126,6 +126,26 @@ async function main() {
     assert.match(p.slice(rule), /None of this applies when they ask about their own figures/);
   });
 
+  await test('general questions get no "your situation" paragraph, and take-home pay stays whole (HEL-397)', async () => {
+    const p = await promptFor({ hecs_balance: 200000 }, {});
+    const rule = p.indexOf('gets no "your situation" paragraph');
+    assert.ok(rule > p.indexOf('HECS-HELP balance: $200,000'), 'the rule comes after the saved figures');
+    assert.match(p.slice(rule), /leave out their saved net worth, balances, debts, spending, tax rate, work and partner, even as a closing remark/);
+    assert.match(p, /"get paid", "take home" or "bring in" .*is take-home pay, after tax, unless they say before tax/);
+    assert.match(p, /take no tax or super out of it\. A yearly salary is before tax/);
+  });
+
+  await test('the last check tells the advisor when to leave out a saved partner, debt or tax residency (HEL-400)', async () => {
+    const p = await promptFor({ hecs_balance: 200000, onboarding_data: { tax_residency: 'resident' } }, {});
+    const rule = p.slice(p.indexOf('Last check on saved facts'));
+    // Answers copied this example word for word, so no ready-made partner sentence.
+    assert.ok(!/["“]If you have a partner/.test(p));
+    assert.match(rule, /only when the rule you just gave tests it and the result would change/);
+    assert.match(rule, /one purchase, habit or price costs, or whether it is worth it, is answered from the amounts in it: do not offer a saved debt or balance/);
+    assert.match(rule, /whether they can afford something, do use their saved cash, spending and debts/);
+    assert.match(rule, /saved tax residency does not settle a question about a visa, citizenship or Medicare/);
+  });
+
   await test('answer style is followed silently and kept apart from memories', async () => {
     const p = await promptFor({}, { answerStyle: '- Prefers answers in dot points.' });
     assert.match(p, /<answer_style>\n- Prefers answers in dot points\.\n<\/answer_style>/);

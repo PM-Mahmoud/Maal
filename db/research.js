@@ -26,41 +26,6 @@ async function failReport(id, userId, message) {
   );
 }
 
-async function listReports(userId, limit = 20) {
-  const r = await pool.query(
-    `SELECT id, question, status, created_at, completed_at
-       FROM research_reports WHERE user_id = $1
-       ORDER BY created_at DESC LIMIT $2`,
-    [userId, limit]
-  );
-  return r.rows;
-}
-
-async function getReport(id, userId) {
-  const r = await pool.query(
-    `SELECT * FROM research_reports WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return r.rows[0] || null;
-}
-
-// Full rows incl. report + sources — the React research history renders reports
-// straight from the list (no per-item re-fetch), so it needs the body inline.
-async function listReportsWithBody(userId, limit = 20) {
-  const r = await pool.query(
-    `SELECT id, question, status, report, sources, created_at, completed_at
-       FROM research_reports
-      WHERE user_id = $1 AND status = 'complete'
-      ORDER BY created_at DESC LIMIT $2`,
-    [userId, limit]
-  );
-  return r.rows;
-}
-
-async function deleteReport(id, userId) {
-  await pool.query(`DELETE FROM research_reports WHERE id = $1 AND user_id = $2`, [id, userId]);
-}
-
 // Pure: turn the Markdown-ish report string (produced by services/research.js)
 // into the structured body the React report view renders. Splits on markdown
 // headings (#/##/###) into sections; text before the first heading becomes the
@@ -94,32 +59,12 @@ function researchBodyFromReport(question, reportText, sources) {
   return { title: question, summary: summary.trim(), sections, key_facts: [], risks: [], considerations: '' };
 }
 
-// DB row → the React Report shape { id, topic, body, created_at }.
-function rowToResearchReport(row) {
-  return {
-    id: String(row.id),
-    topic: row.question,
-    body: researchBodyFromReport(row.question, row.report, row.sources),
-    created_at: row.created_at,
-    status: row.status,
-  };
-}
-
 function safeParse(s) { try { return JSON.parse(s); } catch { return []; } }
 
 // ─── Deep research jobs (PR 8) — async pipeline tracking ────────────────────
 // A job row tracks the phase/status of a background research run; the finished
-// report still lands in research_reports (report_id links them). All reads are
-// scoped by user_id (ownership = IDOR guard).
-
-async function createJob(userId, question) {
-  const r = await pool.query(
-    `INSERT INTO research_jobs (user_id, question, status, phase)
-     VALUES ($1, $2, 'running', 'plan') RETURNING id`,
-    [userId, question]
-  );
-  return r.rows[0].id;
-}
+// report still lands in research_reports (report_id links them). Member writes
+// are scoped by user_id (ownership = IDOR guard).
 
 async function setJobPhase(id, userId, phase) {
   await pool.query(
@@ -148,33 +93,6 @@ async function failJob(id, userId, message) {
   );
 }
 
-async function getJob(id, userId) {
-  const r = await pool.query(
-    `SELECT id, question, status, phase, report_id, result, error,
-            started_at, updated_at, completed_at
-       FROM research_jobs WHERE id = $1 AND user_id = $2`,
-    [id, userId]
-  );
-  return r.rows[0] || null;
-}
-
-// The stored quant result for a finished report (for the PDF renderer), scoped
-// by user_id. Returns the quant object or null.
-async function getJobQuantByReport(userId, reportId) {
-  const r = await pool.query(
-    `SELECT result FROM research_jobs
-      WHERE user_id = $1 AND report_id = $2 AND result IS NOT NULL
-      ORDER BY completed_at DESC NULLS LAST LIMIT 1`,
-    [userId, reportId]
-  );
-  const row = r.rows[0];
-  if (!row || !row.result) return null;
-  const result = typeof row.result === 'string' ? safeJson(row.result) : row.result;
-  return (result && result.quant) || null;
-}
-
-function safeJson(s) { try { return JSON.parse(s); } catch { return null; } }
-
 // On server boot, a job left 'running' can only be an orphan from a killed
 // process (the pipeline runs in-process). Mark them errored so the client can
 // offer a retry instead of polling forever. Returns the count reaped.
@@ -189,8 +107,7 @@ async function markOrphanJobsFailed() {
 }
 
 module.exports = {
-  createReport, completeReport, failReport, listReports, getReport,
-  listReportsWithBody, deleteReport, researchBodyFromReport, rowToResearchReport,
-  createJob, setJobPhase, completeJob, failJob, getJob, markOrphanJobsFailed,
-  getJobQuantByReport,
+  createReport, completeReport, failReport,
+  researchBodyFromReport,
+  setJobPhase, completeJob, failJob, markOrphanJobsFailed,
 };

@@ -3,16 +3,16 @@
    themes; its mood tones (--m-base / --m-a / --m-b / --m-c) come from the
    feature config, and --m-photo is set only when the owner's photo loads. */
 .cs-root { color: var(--mh-ink, #192C26); font-family: var(--mh-sans, Inter, system-ui, sans-serif); }
-.cs-body { max-width: var(--mh-max, 1600px); padding: 20px var(--mh-gutter, 16px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; }
+.cs-body { margin: 0 auto; width: 100%; max-width: var(--mh-max, 1600px); padding: 20px var(--mh-gutter, 16px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px; }
 
 /* Spaced uppercase label (matches .mh-card-label / .mh-section-label). */
-.cs-label { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; color: var(--mh-muted, #5F6B65); }
+.cs-label { margin: 0; font-size: 12px; font-weight: 500; color: var(--mh-muted, #5F6B65); }
 
 /* ---------- Hero ---------- */
 .cs-hero {
   position: relative; overflow: hidden; isolation: isolate; color: #fff;
   border-radius: var(--mh-radius, 16px); background: var(--m-base);
-  min-height: clamp(560px, calc(100vh - 170px), 820px); display: flex;
+  min-height: clamp(440px, calc(100vh - 320px), 600px); display: flex;
 }
 .cs-hero-bg, .cs-hero-bg::before, .cs-hero-bg::after { position: absolute; inset: 0; content: ""; }
 .cs-hero-bg { z-index: -1;
@@ -57,8 +57,8 @@
   display: flex; flex-direction: column; align-items: center; text-align: center;
 }
 .cs-headline {
-  margin: 0; font-family: var(--mh-serif, Lora, serif); font-weight: 400; color: #fff;
-  font-size: clamp(32px, 3.4vw, 48px); line-height: 1.1; letter-spacing: -.015em; text-wrap: balance;
+  margin: 0; font-family: var(--mh-serif, Lora, serif); font-weight: 500; color: #fff;
+  font-size: clamp(32px, 3.4vw, 48px); line-height: 1.1; letter-spacing: -.035em; text-wrap: balance;
   text-shadow: 0 1px 24px rgba(0, 0, 0, .25);
 }
 .cs-headline em { font-style: normal; color: inherit; }
@@ -108,36 +108,36 @@
 .cs-plan .cs-glass-body { display: flex; flex-direction: column; height: calc(100% - 41px); box-sizing: border-box; }
 
 /* ---------- Panels below the hero ---------- */
-.cs-panel { position: relative; background: var(--mh-card, #fff); border: 1px solid var(--mh-line, #E4E5E2); border-radius: 16px; overflow: hidden; }
-.cs-panel-label { padding: 16px 18px 14px; border-bottom: 1px solid var(--mh-line, #E4E5E2); }
-.cs-benefits { list-style: none; margin: 0; padding: 18px; display: grid; gap: 18px 28px; grid-template-columns: 1fr; }
+.cs-panel { position: relative; }
+.cs-panel-label { margin-bottom: 14px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--mh-ink); }
+.cs-benefits { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px 28px; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .cs-benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .cs-benefit { display: flex; gap: 12px; align-items: flex-start; }
-.cs-benefit-icon { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--mh-radius-tile); border: 1px solid var(--mh-line, #E4E5E2); background: var(--mh-chip, #F1F2EF); color: var(--mh-ink, #192C26); }
+.cs-benefit-icon { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--mh-radius-tile); background: var(--mh-chip, #F1F2EF); color: var(--mh-ink, #192C26); }
 .cs-benefit-icon svg { width: 14px; height: 14px; }
-.cs-benefit-title { margin: 3px 0 0; font-size: 14px; font-weight: 500; color: var(--mh-ink, #192C26); }
+.cs-benefit-title { margin: 3px 0 0; font: 600 15px/20px var(--mh-sans); color: var(--mh-ink, #192C26); }
 .cs-benefit-text { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--mh-muted, #5F6B65); }
 
 /* Comparison table: scrolls inside its container on phones. */
 
 /* FAQ row: scrolls inside itself, never the page. */
 .cs-faqs {
-  list-style: none; margin: 0; padding: 16px 18px 6px; display: grid; grid-auto-flow: column;
+  list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column;
   grid-auto-columns: minmax(250px, calc((100% - 36px) / 4)); gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory; scroll-padding: 18px; scrollbar-width: none;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
 }
 .cs-faqs::-webkit-scrollbar { display: none; }
 @media (max-width: 639px) { .cs-faqs { grid-auto-columns: 80%; } }
-.cs-faq { scroll-snap-align: start; display: flex; flex-direction: column; min-height: 104px; padding: 14px; border-radius: var(--mh-radius-sm); border: 1px solid var(--mh-line, #E4E5E2); background: var(--mh-bg, #F8F9F6); }
-.cs-faq-q { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--mh-ink, #192C26); }
+.cs-faq { scroll-snap-align: start; display: flex; flex-direction: column; padding-right: 16px; }
+.cs-faq-q { margin: 0; font: 600 15px/20px var(--mh-sans); color: var(--mh-ink, #192C26); }
 .cs-faq-a { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--mh-muted, #5F6B65); }
 .cs-more {
-  align-self: flex-end; margin-top: auto; padding: 14px 0 0; border: 0; background: none; cursor: pointer;
+  align-self: flex-start; padding: 8px 0 0; border: 0; background: none; cursor: pointer;
   display: inline-flex; align-items: center; gap: 3px;
   font: inherit; font-size: 12.5px; color: var(--mh-ink, #192C26); text-decoration: underline; text-underline-offset: 3px;
 }
 .cs-more svg { width: 13px; height: 13px; }
-.cs-arrows { display: flex; justify-content: flex-end; gap: 4px; padding: 6px 12px 12px; }
+.cs-arrows { position: absolute; top: -4px; right: 0; display: flex; gap: 4px; }
 .cs-arrow { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--mh-radius-control); cursor: pointer; border: 0; background: none; color: var(--mh-ink, #192C26); }
 .cs-arrow:hover:not([disabled]) { background: var(--mh-hover, #EEF2EF); }
 .cs-arrow svg { width: 16px; height: 16px; }

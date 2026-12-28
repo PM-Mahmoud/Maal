@@ -36,7 +36,7 @@ function buildSlides(b: MarketBrief): StorySlide[] {
     {
       key: "cover",
       background: "market",
-      content: <StoryCover title="Daily market brief" subtitle={briefDateLabel(b.date)} />,
+      content: <StoryCover title="Market brief" subtitle={briefDateLabel(b.date)} />,
     },
     {
       key: "story",
@@ -122,7 +122,7 @@ export function MarketBriefStory({ onClose }: { onClose: () => void }) {
     slides = buildSlides(q.data);
   } else {
     slides = [
-      { key: "cover", background: "market", content: <StoryCover title="Daily market brief" subtitle={q.isError ? "" : "Checking today’s markets…"} /> },
+      { key: "cover", background: "market", content: <StoryCover title="Market brief" subtitle={q.isError ? "" : "Checking today’s markets…"} /> },
       {
         key: "state",
         content: q.isError ? (
@@ -137,5 +137,5 @@ export function MarketBriefStory({ onClose }: { onClose: () => void }) {
     ];
   }
 
-  return <StoryViewer slides={slides} label="Daily market brief" onClose={onClose} />;
+  return <StoryViewer slides={slides} label="Market brief" onClose={onClose} />;
 }

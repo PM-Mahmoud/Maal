@@ -3,7 +3,18 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronDown, X } from "lucide-react";
 import { getCategoryGroups, type CategoryGroup } from "@/lib/transactions-depth.functions";
 import { applySavedRule, previewRule, saveRule, type Direction } from "../rules/api";
+import { ruleTextFor } from "../../../../../../shared/rule-text.mjs";
 import "../spending.css";
+
+export type RuleStart = { text: string; direction: Direction; group?: string | null; category?: string | null };
+
+/** What a rule made from this transaction starts with. Uses the bank's own text, which is what rules match. */
+export function ruleStartFrom(t: { description?: string | null; amount?: number | string | null }, group?: string | null, category?: string | null): RuleStart {
+  const amount = Number(t.amount) || 0;
+  return { text: ruleTextFor(t.description), direction: amount < 0 ? "debit" : amount > 0 ? "credit" : "any", group, category };
+}
+
+const catValue = (s?: RuleStart) => (s?.group ? JSON.stringify([s.group, s.category && s.category !== s.group ? s.category : ""]) : "");
 
 /**
  * Create rule (Figma 146:6390, mobile sheet 554:146649): "When a
@@ -11,16 +22,19 @@ import "../spending.css";
  * "set the category to <group · category>", optionally applied to the past
  * transactions it matches (live count from the read-only preview endpoint).
  * Matching runs server-side (services/transaction-rules.js).
+ *
+ * `from` fills it in from one transaction ("Make a rule"). Mount it fresh for
+ * each transaction.
  */
-export function CreateRuleDialog({ open, onClose, onCreated, initialText = "" }: {
+export function CreateRuleDialog({ open, onClose, onCreated, from }: {
   open: boolean;
   onClose: () => void;
   onCreated: (message: string) => void;
-  initialText?: string;
+  from?: RuleStart;
 }) {
-  const [text, setText] = useState(initialText);
-  const [dir, setDir] = useState<Direction>("debit");
-  const [cat, setCat] = useState("");
+  const [text, setText] = useState(from?.text ?? "");
+  const [dir, setDir] = useState<Direction>(from?.direction ?? "debit");
+  const [cat, setCat] = useState(() => catValue(from));
   const [applyPast, setApplyPast] = useState(true);
   const [groups, setGroups] = useState<CategoryGroup[]>([]);
   const [count, setCount] = useState<number | null>(null);
@@ -29,8 +43,8 @@ export function CreateRuleDialog({ open, onClose, onCreated, initialText = "" }:
 
   useEffect(() => { if (open) void getCategoryGroups().then(setGroups).catch(() => setGroups([])); }, [open]);
   useEffect(() => {
-    if (!open) { setText(initialText); setDir("debit"); setCat(""); setApplyPast(true); setErr(null); setCount(null); }
-  }, [open, initialText]);
+    if (!open) { setText(from?.text ?? ""); setDir(from?.direction ?? "debit"); setCat(catValue(from)); setApplyPast(true); setErr(null); setCount(null); }
+  }, [open, from]);
 
   const [group, category] = useMemo(() => (cat ? (JSON.parse(cat) as [string, string]) : ["", ""]), [cat]);
   const match = text.trim();
@@ -58,7 +72,7 @@ export function CreateRuleDialog({ open, onClose, onCreated, initialText = "" }:
         category_group: group, category: category || undefined,
       });
       let applied = 0;
-      if (applyPast && count) applied = await applySavedRule(rule.id, { exclude_ids: [] });
+      if (applyPast && count !== 0) applied = await applySavedRule(rule.id, { exclude_ids: [] });
       onCreated(applied > 0
         ? `Rule saved and ${applied.toLocaleString("en-AU")} past transaction${applied === 1 ? "" : "s"} updated.`
         : "Rule saved. New transactions that match will be sorted for you.");
@@ -108,8 +122,9 @@ export function CreateRuleDialog({ open, onClose, onCreated, initialText = "" }:
               <ChevronDown aria-hidden className="sp-field-chev" />
             </label>
             <label className="sp-check">
-              <input type="checkbox" checked={applyPast} onChange={(e) => setApplyPast(e.target.checked)} disabled={!count} />
-              <span>{count ? `Also apply to ${count.toLocaleString("en-AU")} past transaction${count === 1 ? "" : "s"}` : "No past transactions match yet"}</span>
+              <input type="checkbox" checked={applyPast} onChange={(e) => setApplyPast(e.target.checked)} disabled={count === 0 || match.length < 2} />
+              <span>{count ? `Also apply to ${count.toLocaleString("en-AU")} past transaction${count === 1 ? "" : "s"}`
+                : count === null && match.length >= 2 ? "Also apply to past transactions" : "No past transactions match yet"}</span>
             </label>
             {err && <p className="sp-error" role="alert">{err}</p>}
             <div className="sp-dialog-actions">

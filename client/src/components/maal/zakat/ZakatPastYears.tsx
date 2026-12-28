@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
-import { Bell, BellOff, CalendarDays, ChevronLeft, EllipsisVertical, Lock, Sparkles } from "lucide-react";
+import { Bell, BellOff, CalendarDays, ChevronLeft, CircleCheck, EllipsisVertical, Lock } from "lucide-react";
 import { PageHeader } from "@/components/maal/page/PageHeader";
-import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
+import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { daysUntil, EARLIEST_ZAKAT_DATE, nextZakatDate, zakatDateError } from "../../../../../shared/zakat.mjs";
 import { deleteRecord, listRecords, updateRecord, type ZakatRecord } from "./api";
 import { aud, niceDate, pct, todayIso } from "./format";
@@ -46,9 +47,9 @@ export function ZakatPastYears() {
       <PageHeader title="Zakat" />
       <div className="mp-body zk-body">
         <h1 className="zk-page-title">Zakat</h1>
-        <div className="zk-lede-row">
-          <p className="mp-lede">Your saved zakat, year by year. Each record keeps the values, nisab and rate you used that year.</p>
-          <Link to="/app/services/zakat" className="mh-btn-outline zk-btn zk-btn--outline"><ChevronLeft aria-hidden />Back to calculator</Link>
+        <div className="zk-eyebrow-row">
+          <h2 className="mh-title">Past years</h2>
+          <Link to="/app/services/zakat" className="zk-textlink zk-eyebrow-end"><ChevronLeft aria-hidden />Calculator</Link>
         </div>
 
         {error && <p className="zk-error" role="alert">{error}</p>}
@@ -58,14 +59,19 @@ export function ZakatPastYears() {
           <div className="mp-card zk-empty">
             <span className="zk-tile"><CalendarDays aria-hidden /></span>
             <h2 className="zk-h2">No saved years yet</h2>
-            <p className="zk-sum-text">Work out your zakat, then choose Save for this year. It will show up here with a reminder for next year if you want one.</p>
+            <p className="zk-sum-text">Work out your zakat, then save it for this year.</p>
             <Link to="/app/services/zakat" className="mh-btn-ink zk-btn zk-btn--primary zk-btn--auto">Open the calculator</Link>
           </div>
         )}
 
         {records && records.length > 0 && latest && (
-          <div className="zk-grid">
-            <div className="zk-main">
+          <PanelLayout label="Zakat paid" className="zk-layout" panel={(
+            <PanelSection id="zakat.paid" title="Marked as paid" short="Paid" icon={CircleCheck} figure={aud(paidTotal)} open
+              actions={<AskSparkButton label="Ask HelloMaal about zakat" question="How does zakat work on super, shares and gold in Australia?" />}>
+              <p className="zk-hint">Across {paidYears} year{paidYears === 1 ? "" : "s"}</p>
+              <p className="zk-lock"><Lock aria-hidden />Only you can see these records.</p>
+            </PanelSection>
+          )}>
               <div className="mp-card zk-next">
                 <div>
                   <p className="zk-eyebrow">{passed ? "Zakat date passed" : "Next zakat date"}</p>
@@ -81,12 +87,12 @@ export function ZakatPastYears() {
               </div>
 
               <div className="mp-card zk-chart-card">
-                <p className="zk-eyebrow zk-eyebrow--muted">Zakat by year</p>
+                <h2 className="mh-title">Zakat by year</h2>
                 <YearChart records={records} />
               </div>
 
               <div className="mp-card zk-table-card">
-                <p className="zk-eyebrow zk-eyebrow--muted">Saved records</p>
+                <h2 className="mh-title">Saved records</h2>
                 <table className="zk-table">
                   <thead><tr><th>Zakat date</th><th>Zakatable wealth</th><th>Nisab and year</th><th>Zakat</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>
@@ -115,21 +121,7 @@ export function ZakatPastYears() {
                   </tbody>
                 </table>
               </div>
-            </div>
-            <aside className="zk-side">
-              <div className="mp-card zk-paid">
-                <p className="zk-eyebrow">Marked as paid</p>
-                <p className="zk-big mh-amount">{aud(paidTotal)}</p>
-                <p className="zk-sum-text">Across {paidYears} year{paidYears === 1 ? "" : "s"}. Mark a year as paid once you’ve given it.</p>
-                <p className="zk-lock"><Lock aria-hidden />Only you can see these records.</p>
-              </div>
-              <div className="mp-card zk-ask">
-                <p className="zk-ask-title"><Sparkles aria-hidden />Not sure what counts?</p>
-                <p className="zk-sum-text">Ask HelloMaal AI about zakat on your super, shares or gold.</p>
-                <button type="button" className="mh-btn-outline zk-btn zk-btn--outline" onClick={() => openAdvisorPopup({ question: "How does zakat work on super, shares and gold in Australia?" })}><Sparkles aria-hidden />Ask about zakat</button>
-              </div>
-            </aside>
-          </div>
+          </PanelLayout>
         )}
         <p className="zk-fine">Zakat estimates use the values you confirm and the metal prices on the day. They are general information only and not a religious ruling (fatwa). Scholars differ on some assets, so ask a qualified scholar about your situation.</p>
       </div>

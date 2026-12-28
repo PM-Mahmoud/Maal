@@ -23,7 +23,7 @@
 
 .td-head { position: relative; display: flex; align-items: center; gap: 8px; min-height: 72px; padding: 0 18px 0 22px; border-bottom: 1px solid var(--mh-line, #E4E5E2); flex: none; }
 .td-head .td-iconbtn:first-child { margin-left: -8px; }
-.td-eyebrow { margin: 0; min-width: 0; font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--mh-ink, #192C26); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-eyebrow { margin: 0; min-width: 0; font-size: 12px; font-weight: 500; color: var(--mh-ink, #192C26); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td-head-right { margin-left: auto; display: inline-flex; gap: 4px; flex: none; }
 .td-iconbtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--mh-radius-control); background: transparent; color: var(--mh-muted, #5F6B65); cursor: pointer; flex: none; }
 .td-iconbtn:hover { background: var(--mh-hover, #EEF2EF); color: var(--mh-ink, #192C26); }
@@ -38,7 +38,7 @@
 
 /* Hero: amount + category chip */
 .td-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 0 2px; text-align: center; }
-.td-amount { margin: 0; font-family: var(--mh-serif, Lora, Georgia, serif); font-size: 40px; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.td-amount { margin: 0; font-family: var(--mh-serif, Lora, Georgia, serif); font-size: 40px; line-height: 1.1; letter-spacing: -.035em; }
 .td-amount[data-in="true"] { color: var(--mh-good, #0B6B4C); }
 .td-cat-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 10px 5px 5px; border: 0; border-radius: var(--mh-radius-control); background: var(--mh-chip, #F1F2EF); color: var(--mh-ink, #192C26); font: inherit; font-size: 14px; cursor: pointer; }
 .td-cat-chip:hover { background: var(--mh-hover, #EEF2EF); }
@@ -52,7 +52,7 @@
 
 /* Cards + rows */
 .td-card { margin: 0; padding: 0; min-width: 0; background: var(--mh-card, #fff); border: 1px solid var(--mh-line, #E4E5E2); border-radius: var(--mh-radius-sm); overflow: hidden; }
-.td-card-title { margin: 0; padding: 18px 16px 0; font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--mh-muted, #5F6B65); }
+.td-card-title { margin: 0; padding: 18px 16px 0; font-size: 12px; font-weight: 500; color: var(--mh-muted, #5F6B65); }
 .td-card-title-line { padding: 18px 16px 16px; border-bottom: 1px solid var(--mh-line, #E4E5E2); }
 .td-card-pad { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .td-pad { padding: 14px 4px; }

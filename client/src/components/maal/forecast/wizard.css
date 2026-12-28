@@ -14,7 +14,7 @@
 .fw-split { flex: 1; display: grid; grid-template-columns: 1fr; gap: 24px; padding: 24px var(--mh-gutter, 16px); max-width: 1500px; width: 100%; margin: 0 auto; box-sizing: border-box; }
 @media (min-width: 960px) { .fw-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; } }
 .fw-form { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 440px; margin: 0 auto; padding: 24px 0; justify-content: center; }
-.fw-title { margin: 0; font-family: var(--mh-serif); font-weight: 400; font-size: clamp(26px, 2.4vw, 32px); line-height: 1.15; letter-spacing: -.01em; }
+.fw-title { margin: 0; font-family: var(--mh-serif); font-weight: 500; font-size: clamp(26px, 2.4vw, 32px); line-height: 1.15; letter-spacing: -.035em; }
 .fw-lead { margin: 0; font-size: 14px; line-height: 1.55; color: var(--mh-muted); }
 .fw-section { margin-top: 10px; }
 .fw-tight { margin-top: -6px; }
@@ -75,7 +75,7 @@
 .fw-art-tile { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--mh-radius-tile); background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22); }
 .fw-art-tile svg { width: 26px; height: 26px; }
 .fw-art-step { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
-.fw-art-caption { margin: 0; font: 400 clamp(24px, 2vw, 30px)/1.25 var(--mh-serif); letter-spacing: -.01em; text-wrap: balance; }
+.fw-art-caption { margin: 0; font: 500 clamp(24px, 2vw, 30px)/1.25 var(--mh-serif); letter-spacing: -.035em; text-wrap: balance; }
 .fw-preview { padding: 40px; width: 100%; display: grid; place-items: center; }
 .fw-preview-card { width: min(420px, 100%); background: var(--mh-card); color: var(--mh-ink); border-radius: var(--mh-radius-sm); padding: 18px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .45); display: grid; gap: 12px; }
 .fw-preview-stats { display: flex; justify-content: space-between; }

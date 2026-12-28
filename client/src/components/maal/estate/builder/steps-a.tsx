@@ -24,7 +24,7 @@ export function Basics({ will, update, next, back, today }: StepProps) {
   const kids = childrenOf(will);
   const withPartner = b.relationship === "married" || b.relationship === "de_facto";
   return (
-    <StepCard screen="basics" title="About you" lead="Use your full legal name, as it appears on your ID. Your state or territory decides which wills laws apply." onBack={back} onNext={go}>
+    <StepCard screen="basics" title="About you" lead="Use your full legal name, as on your ID. Your state or territory decides which wills laws apply." onBack={back} onNext={go}>
       <div className="ep-grid2">
         <TextField label="Full legal name" value={b.legalName} onChange={(v) => setB("legalName", v)} autoComplete="name" error={errOf(tried, errors, "legalName")} />
         <TextField label="Date of birth" type="date" value={b.dob} onChange={(v) => setB("dob", v)} autoComplete="bday" error={errOf(tried, errors, "dob")} />
@@ -101,7 +101,7 @@ export function Executors({ will, update, next, back, today }: StepProps) {
     </Sec>
   );
   return (
-    <StepCard screen="executors" title="Who carries out your wishes?" lead="Your executor deals with your estate after you die: they pay debts, collect assets and pass things on. Choose someone you trust who is 18 or over." onBack={back} onNext={go}>
+    <StepCard screen="executors" title="Who carries out your wishes?" lead="Choose people you trust who are 18 or over." onBack={back} onNext={go}>
       {picker("executor", "Executor", "The main person in charge of your estate.")}
       {picker("backup", "Backup executor", "Takes over if your executor can’t or won’t act. Optional, but a good idea.", true, will.executors.executor)}
       {childrenOf(will).length > 0 && minors && picker("guardian", `Guardian for ${minorNames(will, today)}`, "Looks after your children under 18 if neither parent can.")}
@@ -131,7 +131,7 @@ export function Assets({ will, update, next, back, today }: StepProps) {
     return () => { live = false; };
   }, [will.assetsSeeded, update]);
   return (
-    <StepCard screen="assets" title="What you own" lead="We’ve added what’s in your HelloMaal accounts. Add anything else, like a car or a business, and mark what you own jointly." onBack={back} onNext={go}>
+    <StepCard screen="assets" title="What you own" lead="Your HelloMaal accounts are already here. Add anything else, and mark what you own jointly." onBack={back} onNext={go}>
       {!will.assetsSeeded ? <div className="ep-skel" style={{ height: 120 }} aria-busy="true" aria-label="Loading your accounts" /> : (
         <ul className="ep-list">
           {will.assets.map((a) => {

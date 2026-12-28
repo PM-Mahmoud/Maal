@@ -2,16 +2,6 @@
 
 const pool = require('./pool');
 
-async function createSession(userId, firstUserMessage) {
-  // Generate a title from the first 60 chars of the first message
-  const title = String(firstUserMessage || 'New conversation').slice(0, 60);
-  const { rows } = await pool.query(
-    `INSERT INTO advisor_sessions (user_id, title) VALUES ($1, $2) RETURNING id`,
-    [userId, title]
-  );
-  return rows[0].id;
-}
-
 async function appendMessage(sessionId, userId, role, content) {
   await appendThreadMessages(sessionId, userId, [{ role, content: String(content) }]);
 }
@@ -31,22 +21,6 @@ async function getMessages(sessionId, userId) {
     [sessionId, userId]
   );
   return rows;
-}
-
-async function listSessions(userId, limit = 20) {
-  const { rows } = await pool.query(
-    `SELECT id, title, created_at, updated_at FROM advisor_sessions
-     WHERE user_id = $1 ORDER BY updated_at DESC LIMIT $2`,
-    [userId, limit]
-  );
-  return rows;
-}
-
-async function deleteSession(sessionId, userId) {
-  await pool.query(
-    `DELETE FROM advisor_sessions WHERE id = $1 AND user_id = $2`,
-    [sessionId, userId]
-  );
 }
 
 // ─── Advisor workspace threads (favourite / rename / delete) ────────────────
@@ -190,6 +164,6 @@ async function saveMessageFeedback(threadId, messageId, userId, { rating, note }
 }
 
 module.exports = {
-  createSession, appendMessage, getMessages, listSessions, deleteSession,
+  appendMessage, getMessages,
   listThreads, createThread, getThread, getThreadMessages, renameThread, setFavourite, deleteThread, appendThreadMessages, saveMessageFeedback,
 };

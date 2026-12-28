@@ -2,7 +2,8 @@
 // Real data from GET /api/v1/referrals (lib/referrals.js rules): friends get
 // the 14-day trial; three paying members earn a reward on the next renewal.
 import { useEffect, useState } from "react";
-import { Check, Copy, Gift, Mail, Share2, Smartphone, UserPlus } from "lucide-react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
+import { Check, Copy, Gift, Mail, Send, Share2, Smartphone, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { getReferrals, type ReferralSummary } from "@/lib/referrals.functions";
 import { Card, LoadError } from "./ui";
@@ -55,6 +56,28 @@ export function ReferTab() {
 
   return (
     <div className="st-body" style={{ marginTop: 0 }}>
+      <PanelLayout label="Invite friends" panel={(
+        <>
+          <PanelSection id="refer.invite" title="Invite friends" short="Invite" icon={Send} open>
+            <div className="st-rows">
+              <a className="st-row" href={`sms:?&body=${encodeURIComponent(message)}`}><Smartphone aria-hidden />Send a text message</a>
+              <a className="st-row" href={`mailto:?subject=${encodeURIComponent("Join me on HelloMaal")}&body=${encodeURIComponent(message)}`}>
+                <Mail aria-hidden />Send an email
+              </a>
+              {canShare && <button type="button" className="st-row" onClick={() => void share()}><Share2 aria-hidden />Share</button>}
+              <button type="button" className="st-row" onClick={() => void copy()}>
+                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}{copied ? "Link copied" : "Copy invite link"}
+              </button>
+            </div>
+          </PanelSection>
+          <PanelSection id="refer.count" title="Your referrals" short="Referrals" icon={Users} figure={data.signedUp} privateFigure={false} open>
+            <div className="st-stats">
+              <div className="st-stat"><span>Signed up</span><b>{data.signedUp}</b></div>
+              <div className="st-stat"><span>Became members</span><b>{data.paid}</b></div>
+            </div>
+          </PanelSection>
+        </>
+      )}>
       <section className="st-forest st-refer-hero" aria-labelledby="st-refer-title">
         <span className="st-pill">Members’ reward</span>
         <h2 id="st-refer-title">Share HelloMaal, earn a reward</h2>
@@ -62,9 +85,7 @@ export function ReferTab() {
         <button type="button" className="st-btn st-forest-btn" onClick={() => void share()}>Invite friends</button>
       </section>
 
-      <div className="st-cols">
         <Card label="Reward progress" labelId="st-reward">
-          <p className="st-lede" style={{ marginBottom: 0 }}>When {steps} friends become members, you’ll get a reward on your next renewal.</p>
           <ol className="st-steps" aria-label={`${progress} of ${steps} friends have become members`} style={{ listStyle: "none", padding: 0 }}>
             {Array.from({ length: steps }).map((_, i) => {
               const last = i === steps - 1;
@@ -83,27 +104,7 @@ export function ReferTab() {
           <p className="st-status" role="status">{status}</p>
         </Card>
 
-        <div className="st-side">
-          <Card label="Invite friends" labelId="st-invite">
-            <div className="st-rows">
-              <a className="st-row" href={`sms:?&body=${encodeURIComponent(message)}`}><Smartphone aria-hidden />Send a text message</a>
-              <a className="st-row" href={`mailto:?subject=${encodeURIComponent("Join me on HelloMaal")}&body=${encodeURIComponent(message)}`}>
-                <Mail aria-hidden />Send an email
-              </a>
-              {canShare && <button type="button" className="st-row" onClick={() => void share()}><Share2 aria-hidden />Share</button>}
-              <button type="button" className="st-row" onClick={() => void copy()}>
-                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}{copied ? "Link copied" : "Copy invite link"}
-              </button>
-            </div>
-          </Card>
-          <Card label="Your referrals" labelId="st-referrals">
-            <div className="st-stats">
-              <div className="st-stat"><span>Signed up</span><b>{data.signedUp}</b></div>
-              <div className="st-stat"><span>Became members</span><b>{data.paid}</b></div>
-            </div>
-          </Card>
-        </div>
-      </div>
+      </PanelLayout>
 
       <p className="st-terms"><a href={data.termsUrl ?? "/terms"}>Referral terms</a></p>
     </div>

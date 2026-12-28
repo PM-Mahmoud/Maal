@@ -10,7 +10,8 @@ const { safeError } = require('../lib/safe-log');
 const membership = require('../lib/membership');
 const trialsDb = require('../db/trials');
 
-// user = row from db/users (needs id + plan). Never throws: if the trial
+// user = row from db/users (needs id + plan). A row from findUserWithTrial also
+// carries `trial`, which saves the lookup. Never throws: if the trial
 // lookup fails we fall back to the stored plan alone (a paid user is
 // unaffected; an unpaid user is treated as trialing so an outage never locks
 // a new user out of the app they just joined). The failure is logged.
@@ -29,9 +30,9 @@ async function planAccess(user, now) {
   if (membership.isPaywallExempt(user.email, process.env.PAYWALL_EXEMPT_EMAILS)) {
     return membership.accessFor(membership.MEMBERSHIP.key, null, now);
   }
-  let trial = null;
+  let trial = user.trial || null;
   try {
-    trial = await trialsDb.getOrStartTrial(user.id);
+    if (!trial) trial = await trialsDb.getOrStartTrial(user.id);
   } catch (e) {
     console.error('[access] trial lookup failed, failing open:', safeError(e));
     return membership.accessFor(user.plan, { ends_at: new Date(Date.now() + membership.DAY_MS) }, now);
