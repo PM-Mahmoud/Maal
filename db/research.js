@@ -63,8 +63,8 @@ function safeParse(s) { try { return JSON.parse(s); } catch { return []; } }
 
 // ─── Deep research jobs (PR 8) — async pipeline tracking ────────────────────
 // A job row tracks the phase/status of a background research run; the finished
-// report still lands in research_reports (report_id links them). All reads are
-// scoped by user_id (ownership = IDOR guard).
+// report still lands in research_reports (report_id links them). Member writes
+// are scoped by user_id (ownership = IDOR guard).
 
 async function setJobPhase(id, userId, phase) {
   await pool.query(

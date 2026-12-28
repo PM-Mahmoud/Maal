@@ -1,5 +1,5 @@
 // db/users.js
-// Query functions for users, verify tokens, and reset tokens.
+// Query functions for users and reset tokens.
 // Pool comes from db/auth.js (singleton).
 
 const { pool } = require('./auth');
