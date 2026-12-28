@@ -521,6 +521,42 @@ test('reviewed rules carry the 27 Dec 2026 benchmark fixes (HEL-397)', () => {
   assert.match(rule('Frozen managed funds and hardship withdrawals', '2027-03-01'), /PERIOD TO 2027-02-28/);
 });
 
+test('reviewed rules carry the 28 Dec 2026 benchmark fixes (HEL-400)', () => {
+  const rule = (topic, date = '2026-12-28') => {
+    const line = buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  const y = getConstants(D);
+
+  assert.match(rule('Zone tax offset (living in a remote area)'), /do NOT say it was phased out[\s\S]*183 days or more[\s\S]*Darwin is in Zone A[\s\S]*\$338 for Zone A, \$57 for Zone B, \$1,173 for a special area[\s\S]*fly-in fly-out/);
+  assert.match(rule('Board paid by a close family member (Centrelink)'), /parent, child, brother or sister[\s\S]*is NOT counted as income[\s\S]*70% for lodging only, 50% with breakfast, 20% with all meals/);
+  assert.match(rule('Upgrading hospital cover for mental health care'), /After 2 months on any level of hospital cover[\s\S]*WITHOUT serving another waiting period[\s\S]*once in their lifetime/);
+  assert.match(rule('Medicare levy when a person cannot get Medicare'), /full exemption from the Medicare levy, even if they are a resident for tax[\s\S]*Medicare Entitlement Statement[\s\S]*every dependant who is an Australian resident for tax, including a spouse, must also be in an exemption category/);
+  const roof = rule('Fixing damage that was there when a rental was bought');
+  assert.ok(roof.includes('2.5% of the cost a year for 40 years') && roof.includes('$6,000 is $' + 6000 * 25 / 1000 + ' for a full year'), 'worked example adds up');
+  assert.match(roof, /less the capital works deductions/);
+  const pause = rule('Pausing private health cover while overseas');
+  assert.match(pause, /AGREES to does not use up the 1,094 days[\s\S]*not covered days for the Medicare levy surcharge/);
+  assert.ok(pause.includes('$' + y.mlsSinglesTiers[0].upTo.toLocaleString('en-AU') + ' single, $' + y.privateHealth.mlsFamilyTiers[0].upTo.toLocaleString('en-AU') + ' family'), 'thresholds match the surcharge tiers');
+  assert.match(rule('Tax refund taken for HECS or HELP'), /too little was withheld[\s\S]*two jobs[\s\S]*pays down the loan[\s\S]*Withholding declaration/);
+  assert.match(rule('JobSeeker and travel overseas'), /STOPS from the day a person leaves Australia for a holiday[\s\S]*approved reason[\s\S]*6 weeks at most/);
+  const cap = rule('The earnings cap on compulsory super');
+  // The ATO sets the base as the concessional cap over the SG rate, rounded down to $10.
+  const base = Math.floor(y.super.concessionalCap * 100 / (y.super.sgRate * 100) / 10) * 10;
+  assert.equal(base, 270830);
+  assert.ok(cap.includes('$' + base.toLocaleString('en-AU') + ' for 2026-27'));
+  assert.ok(cap.includes('$' + (base * 12 / 100).toLocaleString('en-AU', { minimumFractionDigits: 2 }) + ', not $' + (300000 * 12 / 100).toLocaleString('en-AU')), 'worked example adds up');
+  assert.match(cap, /YEARLY figure, not quarterly/);
+  assert.match(rule('Served with a statement of claim (NSW)'), /28 days from the day they were served[\s\S]*default judgment[\s\S]*pay by instalments/);
+  assert.match(rule('Using super for dental or medical treatment'), /CAN qualify[\s\S]*acute or chronic pain[\s\S]*Apply to the ATO, not the fund, with two medical reports[\s\S]*last resort/);
+
+  for (const t of ['Zone tax offset (living in a remote area)', 'Pausing private health cover while overseas', 'The earnings cap on compulsory super']) {
+    assert.equal(y.reviewedRules.find(r => r.topic === t).figuresUntil, '2027-06-30', t);
+    assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(rule(t)), t);
+  }
+});
+
 test('NSW land tax, children\'s dividends and inactive super insurance rules reach the advisor (HEL-331)', () => {
   const prompt = buildConstantsPrompt(D).split('\n');
   const line = topic => prompt.find(l => l.startsWith('- ' + topic + ': '));
