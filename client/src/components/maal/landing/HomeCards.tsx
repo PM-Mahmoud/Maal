@@ -1,6 +1,9 @@
 import {
-  ChevronRight, Clock, EllipsisVertical, Flag, HeartPulse, HousePlus, Info, Shield, Sparkles, TrendingUp,
+  ChevronRight, Clock, EllipsisVertical, Flag, HeartPulse, HousePlus, Shield, Sparkles, TrendingUp,
 } from "lucide-react";
+import { easeBoth } from "../../../../../shared/motion.mjs";
+import { HOME_SAMPLE } from "../../../../../shared/home-sample.mjs";
+import { usePlayOnce } from "../motion/usePlayOnce";
 
 // Homepage previews of real app cards (Figma "App card / …" components, used
 // on Homepage page 02). Figures are the sample member Alex Morgan's, the
@@ -9,9 +12,14 @@ import {
 // These are pictures of the app, so nothing inside is focusable: controls
 // are spans, and each preview carries a plain-text summary for screen readers.
 
+const { score } = HOME_SAMPLE;
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 
-function Header({ label, chevron = true, children }: { label: string; chevron?: boolean; children?: React.ReactNode }) {
+export const money = (n: number) => `$${n.toLocaleString("en-AU")}`;
+/** Fades and settles an element in as its moment arrives. */
+export const arrive = (q: number, from = 10) => (q < 1 ? { opacity: q, transform: `translateY(${from * (1 - q)}px)` } : undefined);
+
+export function Header({ label, chevron = true, children }: { label: string; chevron?: boolean; children?: React.ReactNode }) {
   return (
     <div className="hc-head">
       <span className="hc-label">{label}</span>
@@ -69,7 +77,7 @@ export function NetWorthCard() {
 
 export function FinancialHealthCard() {
   return (
-    <div className="hc-card hc-pad hc-gap14 hc-r14">
+    <div className="hc-card hc-pad hc-gap14">
       <div className="hc-fh-head">
         <HeartPulse size={14} {...ICON} />
         <span>FINANCIAL HEALTH</span>
@@ -77,8 +85,8 @@ export function FinancialHealthCard() {
       </div>
       <div className="hc-score-tile">
         <span>HelloMaal Score</span>
-        <span className="hc-num-l">72</span>
-        <span>out of 100 · up 8</span>
+        <span className="hc-num-l">{score.total}</span>
+        <span>out of 100 · up {score.change}</span>
       </div>
       <span className="hc-link">See your financial health <ChevronRight size={16} {...ICON} /></span>
     </div>
@@ -88,7 +96,7 @@ export function FinancialHealthCard() {
 export function BudgetCard() {
   return (
     <div className="hc-card">
-      <Header label="Budget in December">
+      <Header label="Budget this month">
         <IconBtn><Sparkles size={16} {...ICON} /></IconBtn>
       </Header>
       <div className="hc-body hc-gap10">
@@ -107,15 +115,17 @@ const GOALS = [
   { name: "Japan trip", icon: Flag, saved: "$2,400", target: "$6,000", pct: 40 },
 ];
 
+/** Goal Trajectory: each goal's bar fills to where it is today. */
 export function GoalsCard() {
+  const [ref, t] = usePlayOnce<HTMLDivElement>(1.6);
   return (
-    <div className="hc-card hc-pad hc-gap14 hc-r14 hc-goals">
+    <div className="hc-card hc-pad hc-gap14 hc-goals" ref={ref}>
       <div className="hc-row">
         <span className="hc-title">Goals</span>
         <span className="hc-spacer" />
         <span className="hc-link">See all <ChevronRight size={16} {...ICON} /></span>
       </div>
-      {GOALS.map((g) => (
+      {GOALS.map((g, i) => (
         <div className="hc-goal" key={g.name}>
           <span className="hc-tile"><g.icon size={18} {...ICON} /></span>
           <div className="hc-goal-main">
@@ -123,103 +133,11 @@ export function GoalsCard() {
               {g.name}
               {g.behind && <span className="hc-behind"><Clock size={14} {...ICON} />Behind</span>}
             </span>
-            <div className="hc-bar hc-bar6"><span style={{ width: `${g.pct}%` }} /></div>
+            <div className="hc-bar hc-bar6"><span style={{ width: `${g.pct * easeBoth(t, 0.1 + i * 0.25, 1 + i * 0.25)}%` }} /></div>
             <span className="hc-small hc-faint">{g.saved} of {g.target}</span>
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-const PILLARS: [string, number][] = [["Savings", 80], ["Debt", 74], ["Super", 62], ["Wealth trajectory", 70], ["Protection", 68]];
-// 270° gauge: r 80, stroke 14, gap at the bottom (Figma Gauge 112:1977).
-const ARC = 2 * Math.PI * 80 * 0.75;
-
-export function ScoreCard() {
-  return (
-    <div className="hc-card hc-score">
-      <Header label="HelloMaal Score">
-        <IconBtn><Info size={16} {...ICON} /></IconBtn>
-      </Header>
-      <div className="hc-body hc-gap16">
-        <div className="hc-gauge-row">
-          <div className="hc-gauge">
-            <svg viewBox="0 0 180 180" width="180" height="180" aria-hidden>
-              <circle cx="90" cy="90" r="80" fill="none" className="hc-gauge-track" strokeWidth="14"
-                strokeDasharray={`${ARC} 999`} transform="rotate(135 90 90)" />
-              <circle cx="90" cy="90" r="80" fill="none" stroke="currentColor" strokeWidth="14"
-                strokeDasharray={`${ARC * 0.72} 999`} transform="rotate(135 90 90)" />
-            </svg>
-            <span className="hc-num-xl">72</span>
-            <span className="hc-small hc-muted hc-gauge-sub">out of 100</span>
-          </div>
-          <div className="hc-pillars">
-            {PILLARS.map(([name, v]) => (
-              <div key={name} className="hc-pillar">
-                <div className="hc-row hc-small"><span>{name}</span><span className="hc-spacer" /><span className="hc-muted">{v}</span></div>
-                <div className="hc-bar hc-bar6"><span style={{ width: `${v}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="hc-summary">
-          <span className="hc-summary-head"><Sparkles size={16} {...ICON} />Summary</span>
-          <p className="hc-small">You keep a healthy cash buffer and carry no credit card debt. Topping up super and checking your cover are the quickest ways to lift your score.</p>
-        </div>
-        <span className="hc-btn">See score factors</span>
-      </div>
-    </div>
-  );
-}
-
-export function AiAnswer() {
-  return (
-    <div className="hc-ai">
-      <div className="hc-ai-q"><span>How is my net worth tracking, and what’s driving it?</span></div>
-      <div className="hc-ai-a">
-        <p>Your net worth is <b>$184,320</b> as of 8 December, up <b>$2,140 (1.2%)</b> since 1 November. Most of the rise came from saving, not market moves.</p>
-        <ul>
-          <li><b>Cash: $43,210</b> across 3 accounts, up $1,200 from saving</li>
-          <li><b>Super: $79,228</b>, up $720 from contributions</li>
-          <li><b>Investments: $80,082</b>, up $220 with market moves</li>
-          <li><b>HECS-HELP: −$18,200</b>, unchanged until indexation on 1 June</li>
-        </ul>
-        <p>Would you like to see how your super is tracking against your retirement goal?</p>
-      </div>
-    </div>
-  );
-}
-
-const ASSETS = [
-  { name: "Super", value: "$79,228", pct: 39, o: 1 },
-  { name: "Investments", value: "$80,082", pct: 40, o: 0.6 },
-  { name: "Cash", value: "$43,210", pct: 21, o: 0.3 },
-];
-
-export function WhereItSitsCard() {
-  return (
-    <div className="hc-card">
-      <Header label="Where it sits" chevron={false} />
-      <div className="hc-body hc-gap14">
-        <div className="hc-row hc-strong"><span>Assets</span><span className="hc-spacer" /><span>$202,520</span></div>
-        <div className="hc-stack">
-          {ASSETS.map((a) => <span key={a.name} style={{ flex: a.pct, opacity: a.o }} />)}
-        </div>
-        {ASSETS.map((a) => (
-          <div key={a.name} className="hc-legend hc-small">
-            <span className="hc-sq" style={{ opacity: a.o }} />
-            <span>{a.name}</span><span className="hc-spacer" /><span>{a.value}</span><span className="hc-muted">{a.pct}%</span>
-          </div>
-        ))}
-        <div className="hc-rule" />
-        <div className="hc-row hc-strong"><span>Debts</span><span className="hc-spacer" /><span>$18,200</span></div>
-        <div className="hc-stack hc-debt"><span style={{ flex: 1 }} /></div>
-        <div className="hc-legend hc-small">
-          <span className="hc-sq hc-sq-debt" />
-          <span>HECS-HELP</span><span className="hc-spacer" /><span>$18,200</span><span className="hc-muted">100%</span>
-        </div>
-      </div>
     </div>
   );
 }

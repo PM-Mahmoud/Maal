@@ -8,6 +8,7 @@ import {
 import { DEFAULT_EXCLUDED_GROUPS, groupOf } from "../../../../../../shared/spending-overview.mjs";
 import { audCents, signedCents } from "@/components/maal/home/format";
 import { iconForGroup } from "../overview/categoryIcons";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { catColour } from "../categoryColour";
 import {
   createRecurringItem, manualRowId, updateRecurringItem, type RecurringItem,
@@ -62,7 +63,8 @@ export function AddRecurringDialog({ state, items = [], transactions, transactio
   function pick(t: RecurringTxn) {
     const name = String(t.merchant || t.description || "Recurring payment").trim().slice(0, 80);
     // Already detected under the same name? Save over it rather than adding a duplicate.
-    const match = items.find((i) => i.source === "detected" && i.merchant_key && i.merchant.trim().toLowerCase() === name.toLowerCase());
+    const match = items.find((i) => i.source === "detected" && i.merchant_key
+      && (i.description || i.merchant).trim().slice(0, 80).toLowerCase() === name.toLowerCase());
     const frequency: Frequency = match?.cadence ?? "monthly";
     setPicked(t);
     setDraft({
@@ -179,7 +181,8 @@ function PickStep({ transactions, error, onPick, onManual }: {
                   <li key={t.id ?? `${day}-${i}`}>
                     <button type="button" className="rc-txn" data-muted={muted} onClick={() => onPick(t)}
                       aria-label={`${name}, ${amt > 0 ? "received" : "spent"} ${audCents(Math.abs(amt))}. Make recurring`}>
-                      <Icon className="rc-txn-icon" style={{ color: catColour(group) }} aria-hidden />
+                      <AssetLogo kind="merchant" symbol={name} size={16} className="rc-txn-logo"
+                        fallback={<Icon className="rc-txn-icon" style={{ color: catColour(group) }} aria-hidden />} />
                       <span className="rc-txn-name">{name}</span>
                       {muted && <EyeOff className="rc-txn-hidden" aria-hidden />}
                       <span className="rc-txn-amt mh-amount" data-in={amt > 0 && !muted}>
@@ -226,7 +229,10 @@ function FormStep({ draft, setDraft, picked, editing, today, onSaved }: {
       const rowId = editing ? manualRowId(editing) : null;
       if (rowId) {
         const { name, amount, frequency, kind, next_date } = valid;
-        const item = await updateRecurringItem(rowId, { name, amount, frequency, kind, next_date });
+        // The form shows the next payment, not the saved first one. Sending it
+        // unchanged would drop the payments already made.
+        const dateChanged = next_date !== editing?.nextEstimate;
+        const item = await updateRecurringItem(rowId, { name, amount, frequency, kind, ...(dateChanged && { next_date }) });
         onSaved("Recurring transaction updated.", item);
       } else {
         const item = await createRecurringItem(valid as Parameters<typeof createRecurringItem>[0]);
@@ -242,7 +248,7 @@ function FormStep({ draft, setDraft, picked, editing, today, onSaved }: {
     <form className="rc-form" onSubmit={submit} noValidate>
       {picked && PickedIcon && (
         <p className="rc-form-merchant">
-          <PickedIcon aria-hidden /> <span>{draft.name}</span>
+          <AssetLogo kind="merchant" symbol={picked.merchant || picked.description} size={28} fallback={<PickedIcon aria-hidden />} /> <span>{draft.name}</span>
         </p>
       )}
       {editing && editing.source === "detected" && (

@@ -18,6 +18,10 @@ envs:
   # Core
   - { key: DATABASE_URL, type: SECRET, scope: RUN_TIME }
   - { key: SESSION_SECRET, type: SECRET, scope: RUN_TIME }
+  # Same value as Cloudflare's X-Maal-Origin-Secret rule. Rate limits count the
+  # visitor's own address only while this is set. Set it after the temp URL checks
+  # and before traffic moves (docs/migration-digitalocean.md).
+  - { key: ORIGIN_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: ADMIN_PASSWORD, type: SECRET, scope: RUN_TIME }
   - { key: PROVIDER_TOKEN_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
   - { key: WEBHOOK_SECRET_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
@@ -34,13 +38,7 @@ envs:
   - { key: BANKFEED_A_BASE_URL, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_A_CLIENT_ID, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_A_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_ENABLED, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_BASE_URL, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_AUTH_URL, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_TOKEN_URL, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_CLIENT_ID, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_CLIENT_SECRET, type: SECRET, scope: RUN_TIME }
-  - { key: BANKFEED_B_SCOPE, type: SECRET, scope: RUN_TIME }
+  - { key: BANKFEED_A_WEBHOOK_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: BANKFEED_TEST_EMAILS, type: SECRET, scope: RUN_TIME }
   # AI gateway
   - { key: AZURE_OPENAI_ENDPOINT, type: SECRET, scope: RUN_TIME }
@@ -94,9 +92,9 @@ services:
     # fail). The app reads the visitor's hostname from Cloudflare's X-Maal-Host
     # header (DEPLOY.md, "Enable Cloudflare origin enforcement").
 
-# The import worker only runs the sandbox bank-feed imports, and Render does not
-# run it today. It polls the database every second, which keeps Neon awake, so
-# add it back only when the TaleFin/Fiskil sandbox testing starts:
+# The web service runs the bank-feed imports itself (services/import-runner.js),
+# so this worker isn't needed. It polls the database every second, which keeps
+# Neon awake: add it only if imports ever need their own machine.
 # workers:
 #   - name: import-worker
 #     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }

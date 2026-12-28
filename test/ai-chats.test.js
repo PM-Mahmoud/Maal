@@ -50,4 +50,34 @@ test('ai-chats helpers', async (t) => {
     assert.equal(ai.insightTitle('net worth'), 'Net worth insights');
     assert.equal(ai.insightTitle(''), '');
   });
+
+  await t.test('askHistory sends answered questions only, and knows an unanswered one', () => {
+    const chat = [
+      { role: 'user', content: 'A' }, { role: 'assistant', content: 'a' },
+      { role: 'user', content: 'B' }, { role: 'assistant', content: '', stopped: true },
+    ];
+    const answered = [{ role: 'user', content: 'A' }, { role: 'assistant', content: 'a' }];
+    // Try again used to send B in the history and again as the question.
+    assert.deepEqual(ai.askHistory(chat, 'B'), { history: answered, repeat: true });
+    assert.deepEqual(ai.askHistory(chat, 'C'), { history: answered, repeat: false });
+    assert.deepEqual(ai.askHistory(chat.slice(0, 2), 'A'), { history: answered, repeat: false });
+    assert.deepEqual(ai.askHistory([], 'A'), { history: [], repeat: false });
+  });
+
+  await t.test('answerLink allows https to trusted sites only', () => {
+    assert.equal(ai.answerLink('https://www.ato.gov.au/rates?x=1'), 'https://www.ato.gov.au/rates?x=1');
+    assert.equal(ai.answerLink('https://ndh.org.au'), 'https://ndh.org.au/');
+    for (const bad of ['http://ato.gov.au', 'javascript:alert(1)', 'https://ato.gov.au.evil.com', 'https://evilgov.au', 'https://ato.gov.au@evil.com', 'https://me@ato.gov.au', '/app', '', null]) {
+      assert.equal(ai.answerLink(bad), null, String(bad));
+    }
+  });
+
+  await t.test('parseTable reads a markdown table and leaves other text alone', () => {
+    const lines = ['| Item | Amount |', '|---|--:|', '| Rent \\| bond | $2,600 |', '| Food |', 'After'];
+    assert.deepEqual(ai.parseTable(lines, 0), { head: ['Item', 'Amount'], align: ['start', 'end'], rows: [['Rent | bond', '$2,600'], ['Food', '']], next: 4 });
+    assert.equal(ai.parseTable(['a | b', '1. one'], 0), null);
+    assert.equal(ai.parseTable(['Income', '---'], 0), null);
+    assert.equal(ai.parseTable(['| a | b |', '|---|'], 0), null);
+    assert.equal(ai.parseTable(['| a |'], 0), null);
+  });
 });

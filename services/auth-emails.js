@@ -13,7 +13,10 @@ const BRAND = {
   ink: '#192C26', ink2: '#5F6B65', ink3: '#667069', accent: '#07583F',
 };
 const DISCLAIMER = 'HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.';
+const { LINE: COMPANY_LINE } = require('../lib/company');
 const SAFETY = 'HelloMaal will never ask for your password or code by phone, text or email.';
+
+const SECURITY_REASON = 'You’re receiving this security email because of activity on your HelloMaal account.';
 
 function baseUrl() {
   return (process.env.BASE_URL || 'https://www.hellomaal.com').replace(/\/+$/, '');
@@ -26,8 +29,10 @@ function esc(s) {
 const SERIF = "Lora,Georgia,'Times New Roman',serif";
 const SANS = "Inter,Helvetica,Arial,sans-serif";
 
-// blocks: { icon, heading, body, code?, codeNote?, button?: { label, url }, notes: [primary, ...] }
-function renderEmail({ preheader, icon, heading, body, code, codeNote, button, notes = [] }) {
+// blocks: { icon, heading, body, code?, codeNote?, detail?, button?: { label, url }, notes: [primary, ...] }
+// detail is ready-made table rows: its caller escapes anything it didn't write.
+// reason is the footer's "why you got this" line; unsubscribeUrl adds the link after it.
+function renderEmail({ preheader, icon, heading, body, code, codeNote, detail = '', button, notes = [], reason = SECURITY_REASON, unsubscribeUrl }) {
   const base = baseUrl();
   const img = (file) => `${base}/images/email/${file}`;
   const codeBlock = code ? `
@@ -55,7 +60,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
             <p class="${i === notes.length ? 'hm-ink3' : 'hm-ink2'}" style="margin:0;font-family:${SANS};font-size:13px;line-height:18px;color:${i === notes.length ? BRAND.ink3 : BRAND.ink2};">${esc(n)}</p>
           </td></tr>`).join('');
   const footerLinks = [`<a href="${base}/contact" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Help</a>`];
-  if (process.env.PUBLIC_TERMS_LINKS) footerLinks.push(`<a href="${base}/privacy" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Privacy</a>`);
+  if (require('../lib/public-terms').publicTermsUrl()) footerLinks.push(`<a href="${base}/privacy" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Privacy</a>`);
   footerLinks.push(`<a href="${base}/security" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:none;">Security</a>`);
 
   return `<!DOCTYPE html>
@@ -72,6 +77,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
     .hm-card { background:#121A17 !important; border-color:#24302B !important; }
     .hm-muted { background:#19231F !important; border-color:#24302B !important; }
     .hm-rule { background:#24302B !important; }
+    .hm-line { border-color:#24302B !important; }
     .hm-ink { color:#F2F5F3 !important; }
     .hm-ink2 { color:#A9B5AF !important; }
     .hm-ink3 { color:#8A9791 !important; }
@@ -102,15 +108,15 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
           <tr><td style="padding:0 40px 20px;">
             <h1 class="hm-ink" style="margin:0 0 10px;font-family:${SERIF};font-size:30px;line-height:36px;font-weight:400;color:${BRAND.ink};">${esc(heading)}</h1>
             <p class="hm-ink2" style="margin:0;font-family:${SANS};font-size:17px;line-height:26px;color:${BRAND.ink2};">${esc(body)}</p>
-          </td></tr>${codeBlock}${buttonBlock}
+          </td></tr>${codeBlock}${detail}${buttonBlock}
           <tr><td style="padding:0 40px 20px;"><div class="hm-rule" style="height:1px;line-height:1px;font-size:1px;background:${BRAND.line};">&nbsp;</div></td></tr>${noteRows}
         </table>
       </td></tr>
       <tr><td align="center" style="padding:24px 0 40px;font-family:${SANS};">
         <p class="hm-ink2" style="margin:0 0 10px;font-size:13px;line-height:18px;color:${BRAND.ink2};">${footerLinks.join(' &nbsp;·&nbsp; ')}</p>
-        <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">You’re receiving this security email because of activity on your HelloMaal account.</p>
+        <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">${esc(reason)}${unsubscribeUrl ? ` <a href="${esc(unsubscribeUrl)}" class="hm-ink2" style="color:${BRAND.ink2};text-decoration:underline;">Unsubscribe</a>` : ''}</p>
         <p class="hm-ink3" style="margin:0 auto 10px;max-width:480px;font-size:12px;line-height:18px;color:${BRAND.ink3};">${esc(DISCLAIMER)}</p>
-        <p class="hm-ink3" style="margin:0;font-size:12px;line-height:18px;color:${BRAND.ink3};">© ${new Date().getFullYear()} HelloMaal Pty Ltd · ABN to be confirmed</p>
+        <p class="hm-ink3" style="margin:0;font-size:12px;line-height:18px;color:${BRAND.ink3};">© ${new Date().getFullYear()} ${COMPANY_LINE}</p>
       </td></tr>
     </table>
   </td></tr>
@@ -120,7 +126,7 @@ function renderEmail({ preheader, icon, heading, body, code, codeNote, button, n
 }
 
 function textVersion(lines) {
-  return [...lines.filter(Boolean), '', SAFETY, '', DISCLAIMER].join('\n');
+  return [...lines.filter((l) => l != null), '', SAFETY, '', DISCLAIMER, '', COMPANY_LINE].join('\n');
 }
 
 function firstName(name) {
@@ -156,6 +162,32 @@ function securityCodeEmail({ code, purpose = 'enable' }) {
     html: renderEmail({ preheader: 'Confirm a change to your sign-in settings.', icon: 'shield', heading: 'Confirm this change', body, code, codeNote: 'Expires in 10 minutes. Never share this code.', notes: ['Didn’t ask for this? Ignore this email. Nothing changes without the code.'] }),
     text: textVersion([body, '', `Your code: ${code}`, 'Expires in 10 minutes. Never share this code.', '', 'Didn’t ask for this? Ignore this email. Nothing changes without the code.']),
   };
+}
+
+// Same template: a password or two-step change that has already happened.
+function changedEmail({ subject, heading, body, icon }) {
+  const url = `${baseUrl()}/forgot-password`;
+  const note = 'Wasn’t you? Reset your password straight away, then email hello@hellomaal.com.';
+  return {
+    subject,
+    html: renderEmail({ preheader: body, icon, heading, body, button: { label: 'Reset password', url }, notes: ['Was this you? There’s nothing to do.', note] }),
+    text: textVersion([body, '', 'Was this you? There’s nothing to do.', note, url]),
+  };
+}
+
+function passwordChangedEmail() {
+  return changedEmail({
+    subject: 'Your HelloMaal password was changed', heading: 'Your password was changed', icon: 'key',
+    body: 'The password for your HelloMaal account was just changed, and your other devices were logged out.',
+  });
+}
+
+function twoFactorChangedEmail({ enabled }) {
+  const state = enabled ? 'on' : 'off';
+  return changedEmail({
+    subject: `Two-step verification is ${state} for your HelloMaal account`, heading: `Two-step verification is ${state}`, icon: 'shield',
+    body: `Two-step verification was just turned ${state} for your HelloMaal account, and your other devices were logged out.`,
+  });
 }
 
 // 4. Reset password
@@ -202,6 +234,23 @@ function renewalReminderEmail({ renewsOn, price } = {}) {
   };
 }
 
+// Same template: a bank's permission is about to run out (services/bank-consent-reminders.js).
+// banks: [{ name, endsOn }], endsOn a display date ("14 November 2027").
+function bankRenewalEmail({ banks }) {
+  const one = banks.length === 1;
+  const list = banks.map((bank) => `${bank.name} on ${bank.endsOn}`).join(', ');
+  const body = one
+    ? `Your permission for ${banks[0].name} to share your accounts with HelloMaal ends on ${banks[0].endsOn}. After that your balances and transactions stop updating. To keep them current, renew it in Accounts. If you’d rather stop, you don’t need to do anything.`
+    : `Your permission for these banks to share your accounts with HelloMaal ends soon: ${list}. After that your balances and transactions stop updating. To keep them current, renew each one in Accounts. If you’d rather stop, you don’t need to do anything.`;
+  const url = `${baseUrl()}/app/accounts`;
+  const note = 'HelloMaal never asks for your bank password. You approve sharing with your bank, not with us.';
+  return {
+    subject: one ? `Your ${banks[0].name} connection ends soon` : 'Your bank connections end soon',
+    html: renderEmail({ preheader: `Sharing ends ${one ? `on ${banks[0].endsOn}` : 'soon'}.`, icon: 'mail', heading: one ? 'Your bank connection ends soon' : 'Your bank connections end soon', body, button: { label: 'Open Accounts', url }, notes: [note], reason: 'You’re receiving this email because you connected a bank to HelloMaal.' }),
+    text: textVersion([body, '', url, '', note]),
+  };
+}
+
 // Same template, no Figma frame of its own: sign-up for an address that already has an account.
 function existingAccountEmail() {
   const body = 'This address already has a HelloMaal account. Log in, or reset your password from the log-in page.';
@@ -212,17 +261,29 @@ function existingAccountEmail() {
   };
 }
 
+// Same template: signup for an address whose waitlist spot isn't open (HEL-347).
+function notInvitedEmail() {
+  const body = 'Thanks for your interest in HelloMaal. We’re opening accounts from a waitlist, and this email address doesn’t have a spot yet. Join the waitlist and we’ll email you when it opens.';
+  return {
+    subject: 'Your HelloMaal sign-up',
+    html: renderEmail({ preheader: 'This email address doesn’t have a spot yet.', icon: 'mail', heading: 'Your spot isn’t open yet', body, button: { label: 'Join the waitlist', url: `${baseUrl()}/waitlist` }, notes: ['Already invited? Sign up with the address we sent the invite to.', 'Didn’t ask for this? You can ignore this email.'] }),
+    text: textVersion([body, '', `${baseUrl()}/waitlist`, '', 'Already invited? Sign up with the address we sent the invite to.', 'Didn’t ask for this? You can ignore this email.']),
+  };
+}
+
 // Same template: someone asked for a passwordless code on a two-step account.
 function twoFactorPasswordNoticeEmail() {
-  const body = 'Someone asked for a sign-in code for your HelloMaal account. Two-step sign-in is on, so we only send codes after you enter your password.';
+  const body = 'Someone asked for a sign-in code for your HelloMaal account. Two-step sign-in is on, so we only send codes after you log in with your password or Google.';
+  const noPassword = 'Never set a password? Choose “Forgot your password?” on the log-in page to create one.';
   return {
-    subject: 'Log in to HelloMaal with your password',
-    html: renderEmail({ preheader: 'Two-step sign-in is on for your account.', icon: 'shield', heading: 'Log in with your password', body, button: { label: 'Log in', url: `${baseUrl()}/login` }, notes: ['Wasn’t you? You can ignore this email. Your account is safe.'] }),
-    text: textVersion([body, '', `${baseUrl()}/login`, '', 'Wasn’t you? You can ignore this email. Your account is safe.']),
+    subject: 'Log in to HelloMaal with your password or Google',
+    html: renderEmail({ preheader: 'Two-step sign-in is on for your account.', icon: 'shield', heading: 'Log in with your password or Google', body, button: { label: 'Log in', url: `${baseUrl()}/login` }, notes: [noPassword, 'Wasn’t you? You can ignore this email. Your account is safe.'] }),
+    text: textVersion([body, '', `${baseUrl()}/login`, '', noPassword, 'Wasn’t you? You can ignore this email. Your account is safe.']),
   };
 }
 
 module.exports = {
-  renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, resetPasswordEmail,
-  unlockAccountEmail, accountDeletedEmail, existingAccountEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
+  bankRenewalEmail,
+  BRAND, SANS, baseUrl, esc, firstName, textVersion, renderEmail, verificationCodeEmail, signInCodeEmail, securityCodeEmail, passwordChangedEmail, twoFactorChangedEmail, resetPasswordEmail,
+  unlockAccountEmail, accountDeletedEmail, existingAccountEmail, notInvitedEmail, twoFactorPasswordNoticeEmail, renewalReminderEmail,
 };

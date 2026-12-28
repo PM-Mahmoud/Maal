@@ -2,13 +2,25 @@
   // Log in (Figma page 15: Log in 74:31, Error 74:244, Already logged in 79:766).
   // Locals: error, errorKind ('credentials' = wrong email/password), notice, email,
   // next (safe same-site path or ''), current ({ name, email } when this browser is
-  // already logged in: HEL-219 "Continue as" instead of an automatic redirect).
+  // already logged in: HEL-219 "Continue as" instead of an automatic redirect),
+  // fromApp (the iPhone app opened this page), otherAccount (and this browser is logged in to a different account),
+  // signedOut (no one is logged in: a wrong password can show this form to someone who is).
   const next = locals.next || '';
   const loginAction = next ? '/login?next=' + encodeURIComponent(next) : '/login';
   const current = locals.current || null;
   const badLogin = locals.errorKind === 'credentials';
-%><%- include('partials/hm-auth-top', { title: current ? 'Welcome back' : 'Log in', topLink: { prefix: 'New to HelloMaal?', label: 'Create an account', href: '/signup' }, mobileLink: { label: 'Sign up', href: '/signup' } }) %>
-<% if (current) {
+%><%- include('partials/hm-auth-top', { title: current && !locals.otherAccount ? 'Welcome back' : 'Log in', topLink: { prefix: 'New to HelloMaal?', label: 'Create an account', href: '/signup' }, mobileLink: { label: 'Sign up', href: '/signup' } }) %>
+<% if (current && locals.otherAccount) { %>
+    <section class="ha-card" aria-labelledby="ha-title">
+      <div class="ha-head">
+        <h1 class="ha-h1" id="ha-title">Log in with your app’s account</h1>
+        <p class="ha-sub">Your HelloMaal app uses a different account from this browser. To carry on, log in here with the same account as the app.</p>
+      </div>
+      <p class="ha-small">This browser is logged in as <strong><%= current.email || current.name %></strong>. It will be logged out first.</p>
+      <form method="POST" action="/logout"><input type="hidden" name="then" value="login"><input type="hidden" name="next" value="<%= next %>"><button type="submit" class="hs-btn hs-btn-primary">Log in with the app’s account</button></form>
+      <a class="hs-btn hs-btn-secondary" href="/app">Stay in this browser’s account</a>
+    </section>
+<% } else if (current) {
      const first = String(current.name || '').trim().split(/\s+/)[0] || '';
      const initials = String(current.name || current.email || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); %>
     <section class="ha-card" aria-labelledby="ha-title">
@@ -28,20 +40,21 @@
     <section class="ha-card" aria-labelledby="ha-title">
       <div class="ha-head">
         <h1 class="ha-h1" id="ha-title">Welcome back</h1>
-        <p class="ha-sub">Log in to see where you stand.</p>
+        <p class="ha-sub"><%= locals.fromApp ? 'Log in with the same account as your HelloMaal app.' : 'Log in to see where you stand.' %></p>
       </div>
-      <a href="/auth/google" class="ha-google"><%- include('partials/hm-google') %>Continue with Google</a>
+      <a href="/auth/google<%= next ? '?next=' + encodeURIComponent(next) : '' %>" class="ha-google"><%- include('partials/hm-google') %>Continue with Google</a>
       <p class="ha-divider">or use your email</p>
 
       <% if (locals.notice) { %><div class="ha-notice" role="status"><%- include('partials/hm-icon', { name: 'circle-check' }) %><div><p class="ha-notice-title"><%= notice %></p></div></div><% } %>
       <% if (locals.error) { %>
       <div class="ha-notice is-error" role="alert"><%- include('partials/hm-icon', { name: 'circle-alert' }) %><div>
         <% if (badLogin) { %><p class="ha-notice-title">That email and password don’t match</p><p class="ha-notice-body">After 5 wrong tries in a row, we pause sign-in and email you an unlock link.</p>
+        <p class="ha-notice-body">Didn’t finish signing up? Your password works once you’ve entered the code we emailed you. Choose “Email me a sign-in code” below to finish.</p>
         <% } else { %><p class="ha-notice-title"><%= error %></p><% } %>
       </div></div>
       <% } %>
 
-      <form id="login-form" action="<%= loginAction %>" method="POST" novalidate>
+      <form id="login-form"<% if (locals.signedOut) { %> data-signed-out<% } %> action="<%= loginAction %>" method="POST" novalidate>
         <input type="hidden" name="next" value="<%= next %>">
         <div class="ha-field">
           <label class="ha-label" for="login-email">Email address</label>

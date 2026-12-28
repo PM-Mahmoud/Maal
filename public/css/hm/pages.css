@@ -16,7 +16,7 @@
 /* ── Type ────────────────────────────────────────────────────────── */
 .hm-site .pp-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-accent); }
 .pp-h1 { font-size: 56px; line-height: 62px; letter-spacing: -.02em; color: var(--hs-ink); }
-.pp-h1 em, .pp-h2 em { font-style: italic; color: var(--hs-accent); }
+.pp-h1 em, .pp-h2 em { font-style: normal; color: inherit; }
 .pp-h1-sm { font-size: 40px; line-height: 46px; letter-spacing: -.02em; }
 .pp-h2 { font-size: 30px; line-height: 36px; letter-spacing: -.012em; color: var(--hs-ink); }
 .hm-site .pp-h3 { font: 600 19px/24px var(--hs-sans); letter-spacing: -.006em; color: var(--hs-ink); }
@@ -80,7 +80,7 @@
 .pp-control-area { height: auto; align-items: stretch; padding: 14px 16px; }
 .pp-control-area textarea { min-height: 112px; resize: vertical; }
 .pp-hint { font-size: 13px; line-height: 18px; color: var(--hs-ink-2); }
-.pp-error { font-size: 13px; line-height: 18px; color: var(--hs-negative); }
+.pp-error, .pp-card .pp-error { font-size: 13px; line-height: 18px; color: var(--hs-negative); }
 .pp-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 18px; color: var(--hs-ink-2); cursor: pointer; }
 .pp-check input {
   appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0;
@@ -118,8 +118,8 @@
 .sc-summary { flex-direction: row; align-items: center; gap: 40px; padding: 40px; }
 .sc-ring { position: relative; width: 180px; height: 180px; flex: none; color: var(--hs-accent); }
 .sc-ring svg { display: block; }
-.sc-ring-track { stroke: var(--hs-muted); }
-.sc-ring-arc { transition: stroke-dashoffset 1.2s var(--hs-ease-in); }
+.sc-mark { stroke: var(--hs-line); stroke-width: 2.6; stroke-linecap: round; }
+.sc-mark.on { stroke: currentColor; }
 .sc-ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .sc-ring-num b { font: 500 48px/52px var(--hs-serif); letter-spacing: -.01em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
 .sc-ring-num span { font-size: 13px; line-height: 18px; color: var(--hs-ink-2); margin-top: 12px; }
@@ -140,6 +140,7 @@
 .sc-track { flex: 1; height: 8px; border-radius: 4px; background: var(--hs-muted); overflow: hidden; }
 .sc-track span { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--hs-accent); transition: width 1.2s var(--hs-ease-in); }
 .sc-prow-v { width: 32px; flex: none; text-align: right; }
+.sc-prow-out { flex: 1; text-align: right; font-size: 13px; line-height: 18px; color: var(--hs-ink-2); }
 .sc-step { display: flex; align-items: center; gap: 14px; color: var(--hs-ink); }
 .sc-step-n {
   width: 28px; height: 28px; flex: none; border-radius: 8px; background: var(--hs-highlight);
@@ -173,6 +174,20 @@
 .hm-site .pp-faq-item h3 { font: 600 16px/22px var(--hs-sans); letter-spacing: -.003em; color: var(--hs-ink); }
 .pp-faq-item p { color: var(--hs-ink-2); }
 
+/* ── Guides and score benchmarks (AEO, Dec 2026) ─────────────────── */
+.pp-prose { max-width: 760px; gap: 16px; }
+.pp-prose p, .pp-prose li { font-size: 16px; line-height: 26px; color: var(--hs-ink-2); }
+.pp-prose strong { color: var(--hs-ink); font-weight: 600; }
+.hm-site .pp-prose ul { margin: 0; padding-left: 20px; list-style: disc; display: flex; flex-direction: column; gap: 8px; }
+.pp-prose .pp-h2 { margin-top: 16px; }
+.pp-table-wrap { overflow-x: auto; background: var(--hs-card); border: 1px solid var(--hs-line); border-radius: 16px; }
+.pp-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 22px; }
+.pp-table th, .pp-table td { padding: 12px 20px; text-align: left; border-top: 1px solid var(--hs-line); color: var(--hs-ink-2); font-weight: 400; }
+.pp-table thead th { border-top: 0; color: var(--hs-ink); font-weight: 600; }
+.pp-table tbody th { color: var(--hs-ink); }
+.pp-table td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pp-table .pp-total th, .pp-table .pp-total td { color: var(--hs-ink); font-weight: 600; }
+
 /* ── About (Figma page 05) ───────────────────────────────────────── */
 .pp-center { display: flex; justify-content: center; }
 .hm-site .pp-underline { text-decoration: underline; text-underline-offset: 3px; }
@@ -183,6 +198,7 @@
 }
 .ab-who .pp-eyebrow { padding-top: 6px; }
 .hm-site .ab-who p { font-size: 17px; line-height: 26px; color: var(--hs-ink); }
+.ab-who p { grid-column: -2 / -1; }
 .ab-card { min-height: 236px; }
 .ab-track { padding-bottom: 40px; }
 .ab-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -219,6 +235,10 @@
 .ct-sent .hs-btn { margin-top: 8px; }
 .wl-wrap { display: flex; flex-direction: column; align-items: center; gap: 72px; padding-top: 40px; padding-bottom: 104px; }
 .wl-card { width: 100%; max-width: 560px; box-sizing: border-box; padding: 40px; gap: 20px; }
+.wl-sent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; opacity: 1 !important; }
+.wl-sent svg { width: 18px; height: 18px; }
+.wl-sent path { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: wl-draw .3s ease-out both; }
+@keyframes wl-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .wl-facts { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
 .wl-fact { padding: 24px; gap: 10px; }
 .wl-shape { padding: 24px 28px; gap: 14px; }
@@ -251,6 +271,9 @@
 }
 
 @media (max-width: 720px) {
+  .pp-table { font-size: 14px; line-height: 20px; }
+  .pp-table th, .pp-table td { padding: 10px 12px; }
+  .pp-table td { white-space: normal; }
   .pp-main { padding-top: 82px; }
   .pp-head { padding: 48px 20px 0; }
   .pp-h1 { font-size: 40px; line-height: 46px; }
@@ -275,6 +298,7 @@
   .sc-prow-name { width: auto; flex: 1; }
   .sc-prow-w { order: 2; width: auto; }
   .sc-prow-v { order: 3; }
+  .sc-prow-out { order: 4; flex: 1 0 100%; text-align: left; }
   .sc-track { order: 4; flex: 1 0 100%; }
   .sc-email { padding: 24px 20px; }
   .sc-email-row { flex-direction: column; align-items: stretch; }
@@ -301,5 +325,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-ring-arc, .sc-track span { transition: none; }
+  .sc-track span { transition: none; }
 }
+
+/* Headings are one colour, no italics (Mahmoud, 21 Dec 2026). */
+:is(h1, h2, h3) em { font-style: normal; color: inherit; }

@@ -15,11 +15,11 @@ const monthLong = (m: number, y: number) => new Date(y, m, 1).toLocaleDateString
  * the same days last month, and a Sunday-first calendar whose days are shaded
  * by heat level (DESIGN.md section 7).
  */
-export function SpendingCard({ transactions, loading, error, order }: {
+export function SpendingCard({ transactions, excluded, loading, error }: {
   transactions: Txn[];
+  excluded: string[] | undefined;
   loading: boolean;
   error?: boolean;
-  order?: number;
 }) {
   const privacy = usePrivacy();
   const now = new Date();
@@ -27,11 +27,11 @@ export function SpendingCard({ transactions, loading, error, order }: {
   const month = now.getMonth();
   const monthName = monthLong(month, year);
   const rows = transactions as Array<Record<string, unknown>>;
-  const { total, byDay } = useMemo(() => monthSpending(rows, year, month, now),
+  const { total, byDay } = useMemo(() => monthSpending(rows, year, month, now, excluded),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transactions]);
+    [transactions, excluded]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const cmp = useMemo(() => monthToDateComparison(rows, now), [transactions]);
+  const cmp = useMemo(() => monthToDateComparison(rows, now, excluded), [transactions, excluded]);
   const blanks = new Date(year, month, 1).getDay();
   const today = now.getDate();
   const empty = !loading && !error && transactions.length === 0;
@@ -39,7 +39,7 @@ export function SpendingCard({ transactions, loading, error, order }: {
   const less = cmp.difference < 0;
 
   return (
-    <HomeCard label={`Spent in ${monthName}`} to="/app/spending" labelId="hp-spend-label" order={order}
+    <HomeCard label={`Spent in ${monthName}`} to="/app/spending" labelId="hp-spend-label"
       actions={<AskSparkButton label="Ask HelloMaal about your spending" question={`Where did my money go in ${monthName}? Anything unusual?`}
         context={!loading && !error && transactions.length ? {
           label: `Spent in ${monthName}`,
@@ -48,8 +48,7 @@ export function SpendingCard({ transactions, loading, error, order }: {
         } : undefined} />}>
       {empty ? (
         <div className="hp-empty">
-          <p className="hp-title">See where your money goes</p>
-          <p>Bank connections are coming soon. For now, add your transactions yourself and HelloMaal builds this calendar from them.</p>
+          <p>Add a transaction or upload a statement to fill this in.</p>
           <Link to="/app/transactions" className="hp-btn">Add a transaction</Link>
         </div>
       ) : (
@@ -72,7 +71,7 @@ export function SpendingCard({ transactions, loading, error, order }: {
             <p className="hp-muted hp-small" style={{ marginTop: 12 }}>Transactions couldn’t load right now.</p>
           ) : (
             <div className="hp-cal" role="list" aria-label={`Daily spending in ${monthName}`}>
-              {DOW.map((d) => <span key={d} className="hp-cal-dow" aria-hidden>{d.toUpperCase()}</span>)}
+              {DOW.map((d) => <span key={d} className="hp-cal-dow" aria-hidden>{d}</span>)}
               {Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} className="hp-day hp-day-blank" aria-hidden />)}
               {byDay.map((v, i) => {
                 const day = i + 1;

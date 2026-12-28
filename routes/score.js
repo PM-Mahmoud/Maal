@@ -1,6 +1,7 @@
 /**
  * Score route — owns: GET /score (calculator UI, incl. ?kiosk=1 event mode),
- * POST /score/calculate (compute + store result), POST /score/save (email the
+ * the formula files the page loads, POST /score/calculate (old form post,
+ * redirects to /score), POST /score/save (email the
  * free score + optional waitlist signup)
  * Does NOT own: email templates (services/email.js), waitlist rules
  * (lib/waitlist-gate.js), onboarding wizard, user auth
@@ -8,90 +9,45 @@
 const { safeError } = require('../lib/safe-log');
 const express = require('express');
 const router = express.Router();
-const { computeScore } = require('../lib/score-engine');
 const { saveScoreSubmission } = require('../db/score');
-const { computeQuickScore } = require('../lib/quick-score');
+const { computeQuickScore, readAnswers } = require('../lib/quick-score');
 const { saveWaitlistEmail } = require('../db/waitlist');
 const { sendScoreReport } = require('../services/email');
 const gate = require('../lib/waitlist-gate');
+const guides = require('../lib/guides');
 const { newConfirmToken, confirmUrl } = require('../lib/waitlist-confirm');
 const { authLimiter, publicEmailLimiter } = require('../lib/rate-limiters');
 const { createRecipientThrottle } = require('../lib/recipient-throttle');
 const recipientThrottle = createRecipientThrottle();
 
-// GET /score/quick-score.js — the calculator formula, the same file the
-// server uses for the emailed score (lib/quick-score.js is UMD).
+// GET /score/score-formula.js and /score/quick-score.js — the formula and the
+// free calculator, the same files the server uses for the emailed score.
 const path = require('path');
-router.get('/quick-score.js', (_req, res) => {
-  res.set('Cache-Control', 'public, max-age=300');
-  res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', 'quick-score.js'));
-});
+for (const file of ['score-formula.js', 'quick-score.js']) {
+  router.get(`/${file}`, (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', file));
+  });
+}
 
 // GET /score — render the multi-step calculator
 router.get('/', (req, res) => {
   res.render('score', { layout: false,
     // Event tablet mode: no site nav, touch-sized, resets between people.
     kiosk: req.query.kiosk === '1',
+    // Benchmarks and FAQ under the intro (lib/guides.js).
+    asfa: guides.ASFA_STANDARD,
+    faq: guides.SCORE_FAQ,
+    faqJsonLd: guides.faqJsonLd(guides.SCORE_FAQ),
     result: null,
     formData: null,
     error: null,
   });
 });
 
-// POST /score/calculate — compute score and render result
-router.post('/calculate', async (req, res) => {
-  const {
-    profession, stage, age,
-    annualIncome, hecsBalance,
-    otherDebtBalance, otherDebtRate,
-    mortgageYesNo, mortgageBalance, mortgageRate,
-    superBalance, employerContribRate,
-    emergencyMonths, investmentBalance, monthlySavings,
-  } = req.body || {};
-
-  // Basic validation — age and income are required, must be non-empty strings
-  // Use !== '' check so that valid 0 values pass (0 is not '')
-  const incomeMissing = (annualIncome === undefined || annualIncome === null || annualIncome === '');
-  const ageMissing = (age === undefined || age === null || age === '');
-  if (incomeMissing || ageMissing) {
-    return res.render('score', { layout: false,
-        result: null,
-      formData: req.body,
-      error: 'Please enter your age and gross annual income to calculate your score.',
-    });
-  }
-
-  const formData = {
-    profession: profession || 'everyday Australian',
-    stage: stage || '',
-    age: Number(age) ?? 30,
-    annualIncome: Number(annualIncome) || 0,
-    hecsBalance: Number(hecsBalance) || 0,
-    otherDebtBalance: Number(otherDebtBalance) || 0,
-    otherDebtRate: Number(otherDebtRate) || 0,
-    mortgageYesNo: mortgageYesNo || 'no',
-    mortgageBalance: Number(mortgageBalance) || 0,
-    mortgageRate: Number(mortgageRate) || 0,
-    superBalance: Number(superBalance) || 0,
-    employerContribRate: Number(employerContribRate) || 11,
-    emergencyMonths: Number(emergencyMonths) || 0,
-    investmentBalance: Number(investmentBalance) || 0,
-    monthlySavings: Number(monthlySavings) || 0,
-  };
-
-  const result = computeScore(formData);
-
-  // Persist async — don't block the render
-  saveScoreSubmission({ formData, result }).catch((err) => {
-    console.error('[score] Submission save error:', safeError(err));
-  });
-
-  res.render('score', { layout: false,
-    result,
-    formData,
-    error: null,
-  });
-});
+// POST /score/calculate — the old calculator form. Nothing links to it now, so
+// it goes to the free score instead of answering with the old formula.
+router.post('/calculate', (_req, res) => res.redirect(303, '/score'));
 
 // POST /score/save — email the free score, and (with consent) join the waitlist.
 // The score is recomputed here from the raw answers (lib/quick-score.js); the
@@ -103,9 +59,14 @@ router.post('/save', authLimiter, publicEmailLimiter, async (req, res) => {
   const email = gate.normaliseEmail(body.email);
   if (!email) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
 
+  // The page asks again on a blank or odd answer, so never score a guess here.
+  const { inputs, errors } = readAnswers(body);
+  const [problem] = Object.values(errors);
+  if (problem) return res.status(400).json({ ok: false, error: problem });
+
   const consent = gate.parseConsent(body.consent);
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 100) || null : null;
-  const report = computeQuickScore(body);
+  const report = computeQuickScore(inputs);
 
   // Anonymous analytics row (no email/name stored here).
   saveScoreSubmission({

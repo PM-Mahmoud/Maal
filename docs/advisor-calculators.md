@@ -17,7 +17,7 @@ It accepts the inputs below and returns `{ result, widget }` on success.
 | `tax_brackets` | Empty object |
 | `super_tax_scenario` | `additionalContribution` in AUD |
 | `debt_payoff` | Optional `strategy` (`avalanche` or `snowball`) and `extraMonthlyPayment` in AUD |
-| `growth_scenario` | `years` as an integer, `annualReturnPercent` as a percentage and optional `monthlyContribution` in AUD |
+| `growth_scenario` | `years` as an integer, `annualReturnPercent` as a percentage, and optional `monthlyContribution` and `startingBalance` in AUD (without it, the recorded cash savings) |
 
 The server supplies the profile and debt data. A caller cannot submit an
 account identifier. Missing profile or debt data returns a 422 response when

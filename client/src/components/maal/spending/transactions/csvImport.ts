@@ -1,23 +1,35 @@
 import { addTransaction } from "@/lib/transactions.functions";
-import { parseCsv, previewStatementRows, rowFingerprint, type ImportRow } from "../../../../../../shared/transactions-list.mjs";
+import { accountKey, addDays, dayOf, parseCsv, previewStatementRows, rowFingerprint, type ImportRow } from "../../../../../../shared/transactions-list.mjs";
+import { getReportTransactions } from "../reports/api";
+import type { AccountInfo } from "./useTransactionsData";
 
-// Retry-safety for CSV imports without a bulk endpoint (behaviour kept from
-// the old page): fingerprints of rows that imported are remembered in this
-// browser, so re-uploading the same file after a partial failure skips them.
-// (Trade-off: two genuinely identical transactions on the same day import once.)
-const IMPORTED_KEY = "maal_csv_imported_v1";
-const MAX_IMPORTED_KEYS = 5000;
+const MAX_STATEMENT_ROWS = 5000;
+// Days checked per request, well under the endpoint's 20,000-row cap.
+const CHUNK_DAYS = 366;
 
-export function loadImportedKeys(): Set<string> {
-  try {
-    const raw = localStorage.getItem(IMPORTED_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(arr) ? arr.map(String) : []);
-  } catch { return new Set(); }
-}
-function saveImportedKeys(keys: Set<string>): void {
-  try { localStorage.setItem(IMPORTED_KEY, JSON.stringify(Array.from(keys).slice(-MAX_IMPORTED_KEYS))); }
-  catch { /* storage blocked or full; non-fatal */ }
+/**
+ * The statement rows the member doesn't have yet, checked against their saved
+ * transactions, so a second upload adds nothing on any device. With an account
+ * chosen, another account's identical transactions don't count; ones with no
+ * account do. Throws when the check fails, so nothing is imported unchecked.
+ */
+export async function newStatementRows(rows: ImportRow[], account?: AccountInfo): Promise<{ rows: ImportRow[]; skipped: number }> {
+  const days = [...new Set(rows.map((r) => r.occurred_on))].sort();
+  const existing: string[] = [];
+  let checkedTo = "";
+  for (const day of days) {
+    if (day <= checkedTo) continue;
+    const last = addDays(day, CHUNK_DAYS - 1);
+    checkedTo = last < days[days.length - 1] ? last : days[days.length - 1];
+    const { transactions, truncated } = await getReportTransactions(day, checkedTo, undefined, true);
+    if (truncated) throw new Error("You have too many transactions in these dates to check for duplicates. Split the statement into shorter periods.");
+    for (const t of transactions) {
+      const key = accountKey(t);
+      if (account && key !== account.key && key !== "manual") continue;
+      existing.push(rowFingerprint({ occurred_on: dayOf(t) ?? "", description: t.description ?? "", amount: Number(t.amount) }));
+    }
+  }
+  return previewStatementRows(rows, existing);
 }
 
 export type ImportOutcome = { ok: boolean; message: string };
@@ -33,31 +45,25 @@ export async function readStatementFile(file: File): Promise<string[][]> {
   if (!rows.length) {
     throw new Error("The CSV is empty.");
   }
-  if (rows.length > MAX_IMPORTED_KEYS) {
+  if (rows.length > MAX_STATEMENT_ROWS) {
     throw new Error("Split the statement into CSV files of up to 5,000 rows.");
   }
   return rows;
 }
 
-/** Add only new rows using the existing per-transaction API. */
-export async function importStatementRows(rows: ImportRow[]): Promise<ImportOutcome> {
-  const seen = loadImportedKeys();
-  const preview = previewStatementRows(rows, seen);
+/** Save the previewed rows one by one, linked to the chosen account. */
+export async function importStatementRows({ rows, skipped }: { rows: ImportRow[]; skipped: number }, cashAccountId?: string): Promise<ImportOutcome> {
   let inserted = 0;
-  for (const row of preview.rows) {
+  for (const row of rows) {
     try {
-      await addTransaction({ data: { ...row, category: "other" } });
-      seen.add(rowFingerprint(row));
-
+      await addTransaction({ data: { ...row, category: "other", ...(cashAccountId && { cash_account_id: cashAccountId }) } });
       inserted++;
     } catch {
       // Keep saving subsequent rows. Retry will skip those already saved.
     }
   }
 
-  saveImportedKeys(seen);
-  const skipped = preview.skipped;
-  const failed = preview.rows.length - inserted;
+  const failed = rows.length - inserted;
   const skipMessage = skipped ? ` ${skipped} duplicate ${skipped === 1 ? "row was" : "rows were"} skipped.` : "";
   const summary = `Imported ${inserted} ${inserted === 1 ? "transaction" : "transactions"}.${skipMessage}`;
   if (failed) {

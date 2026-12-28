@@ -5,7 +5,7 @@
 
 const assert = require('assert');
 const { getMetalPrices, _resetCache, GRAMS_PER_TROY_OUNCE } = require('../services/metal-prices');
-const { buildPrefill, reminderEmail } = require('../services/zakat-api');
+const { buildPrefill, reminderEmail, saveHandler, updateHandler } = require('../services/zakat-api');
 
 const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, json: async () => body });
 
@@ -73,6 +73,84 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Visa', 1200], ['Car loan', 1800], ['Home loan', 36000]]);
   });
 
+  await t('prefill names loans without a repayment and explains cash lines', async () => {
+    const out = buildPrefill({
+      cash: [{ id: 1, label: 'Joint', balance: 1250, owner: 'shared', include_in_net_worth: false }, { id: 2, label: 'Theirs', balance: 40000, owner: 'partner' }],
+      debts: [{ id: 2, label: 'Personal loan', kind: 'other', balance: 9000, min_payment: 0 },
+        { id: 4, label: 'HECS-HELP', kind: 'other', balance: 30000 }, { id: 5, label: 'Visa card', kind: 'other', balance: 700, owner: 'shared' }, { id: 6, label: 'Their card', kind: 'credit_card', balance: 90, owner: 'partner' }, { id: 3, label: 'Car loan', kind: 'car', balance: 15000, min_payment: 400 }],
+    });
+    assert.deepStrictEqual(out.noRepayment, ['Personal loan']);
+    assert.deepStrictEqual(out.debts.map((d) => [d.label, d.amount]), [['Visa card', 700], ['Car loan', 4800]]);
+    assert.strictEqual(out.debts[0].sub, 'Balance due now · Shared account');
+    assert.strictEqual(out.debts[0].share, null);
+    assert.ok(!('share' in out.debts[1]));
+    assert.strictEqual(out.cash.length, 1);
+    assert.strictEqual(out.cash[0].share, null); // the member says how much is theirs
+    assert.deepStrictEqual(out.partner, ['Theirs', 'Their card']);
+    assert.strictEqual(out.cash[0].sub, 'Added by you · Shared account · Not in your net worth, still counted');
+  });
+
+  await t('saving refuses a result with something missing and asks before replacing', async () => {
+    const records = require('../db/zakat');
+    const orig = { ...records };
+    const calls = [];
+    records.saveRecord = async (u, r) => { calls.push(['replace', u, r]); return { id: 1 }; };
+    records.createRecord = async (u, r) => { calls.push(['create', u, r]); return r.zakatDate === '2025-06-01' ? null : { id: 2 }; };
+    const post = async (body, userId = 7) => {
+      const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+      await saveHandler({ session: { userId }, body }, res);
+      return res;
+    };
+    const input = { zakatDate: '2026-06-01', cash: { extra: 90000 }, silverPrice: 3 };
+    try {
+      assert.strictEqual((await post({ input }, null)).code, 401);
+      for (const bad of [{ zakatDate: '2999-01-01' }, { zakatDate: '1999-01-01' }, { cash: { extra: '-500' } },
+        { gold: { by: 'weight', grams: 10 } }, { shares: { extra: 100, proxy: 'known' } },
+        { cash: { items: [{ amount: 90000, share: 'half' }] } }]) {
+        assert.strictEqual((await post({ input: { ...input, ...bad } })).code, 400, JSON.stringify(bad));
+      }
+      assert.strictEqual(calls.length, 0);
+      assert.strictEqual((await post({ input })).code, 201);
+      assert.strictEqual((await post({ input, ifExists: 'ask' })).code, 201);
+      const clash = await post({ input: { ...input, zakatDate: '2025-06-01' }, ifExists: 'ask' });
+      assert.deepStrictEqual([clash.code, clash.body.code], [409, 'date_exists']);
+      assert.deepStrictEqual(calls.map((c) => [c[0], c[1]]), [['replace', 7], ['create', 7], ['create', 7]]);
+      // The next date from long ago has passed, so no reminder is kept.
+      await post({ input: { ...input, zakatDate: '2020-01-01' }, reminder: true });
+      assert.strictEqual(calls[3][2].reminderOn, false);
+    } finally { Object.assign(records, orig); }
+  });
+
+  await t('changing the date moves the next date and reminder with it', async () => {
+    const records = require('../db/zakat');
+    const orig = { ...records };
+    let change = null;
+    records.listRecords = async (u) => (u === 7 ? [{ id: 5, zakat_date: '2026-03-01', year_basis: 'lunar' }, { id: 4, zakat_date: '2025-12-01', year_basis: 'lunar' }] : []);
+    records.updateRecord = async (u, id, c) => { change = c; if (c.dates.zakatDate === '2026-02-02') throw Object.assign(new Error('dup'), { code: '23505' }); return { id }; };
+    const patch = async (userId, zakatDate) => {
+      const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+      await updateHandler({ session: { userId }, params: { id: '5' }, body: { zakatDate } }, res);
+      return res.code;
+    };
+    try {
+      assert.strictEqual(await patch(8, '2026-01-10'), 404); // another member's year
+      assert.strictEqual(await patch(7, '2999-01-10'), 400);
+      assert.strictEqual(await patch(7, '2025-11-20'), 400); // would stop being the latest year
+      assert.strictEqual(change, null);
+      assert.strictEqual(await patch(7, '2026-01-10'), 200);
+      assert.deepStrictEqual(change.dates, { zakatDate: '2026-01-10', nextZakatDate: '2026-12-30', remindOn: '2026-12-23' });
+      assert.strictEqual(await patch(7, '2026-02-02'), 409);
+    } finally { Object.assign(records, orig); }
+  });
+
+  await t('reminder email says how far away the date really is', async () => {
+    const line = (from) => reminderEmail({ name: 'Alex', nextZakatDate: '2027-11-29', from }).text;
+    assert.ok(line('2027-11-22').includes('one week from today'));
+    assert.ok(line('2027-11-26').includes('3 days from today'));
+    assert.ok(line('2027-11-28').includes('tomorrow'));
+    assert.ok(line('2027-11-29').includes('29 Nov 2027, today'));
+  });
+
   await t('reminder email names the date and carries the disclaimer', async () => {
     const m = reminderEmail({ name: 'Alex Morgan', nextZakatDate: '2027-11-29' });
     assert.strictEqual(m.subject, 'Your zakat date is 29 Nov 2027');
@@ -80,27 +158,26 @@ const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, 
     assert.ok(m.text.includes('HelloMaal does not provide financial advice.'));
   });
 
-  await t('reminder sweep claims each reminder once and releases it when sending fails', async () => {
+  await t('a zakat reminder is marked as sent only once its email has gone', async () => {
     const records = require('../db/zakat');
     const orig = { ...records };
-    const claimed = new Set(); const released = [];
-    records.dueReminders = async () => [
-      { id: 1, user_id: 10, email: 'a@example.com', name: 'A', next_zakat_date: '2027-11-29' },
-      { id: 1, user_id: 10, email: 'a@example.com', name: 'A', next_zakat_date: '2027-11-29' }, // duplicate row
-      { id: 2, user_id: 11, email: 'b@example.com', name: 'B', next_zakat_date: '2027-11-29' },
-      { id: 3, user_id: 12, email: null, name: 'C', next_zakat_date: '2027-11-29' },
-    ];
-    records.claimReminder = async (u, id) => { const k = `${u}:${id}`; if (claimed.has(k)) return false; claimed.add(k); return true; };
-    records.releaseReminder = async (u, id) => { released.push(`${u}:${id}`); };
-    const sentTo = [];
-    const send = async ({ to }) => { if (to === 'b@example.com') throw new Error('mail down'); sentTo.push(to); };
+    const marked = []; const keys = {};
+    records.dueReminders = async () => ['a', 'b', null, 'd'].map((n, i) => (
+      { id: i + 1, user_id: i + 10, email: n && `${n}@example.com`, name: 'M', next_zakat_date: '2027-11-29' }));
+    records.markReminderSent = async (u, id) => { marked.push(`${u}:${id}`); };
+    const send = async ({ to, idempotencyKey }) => {
+      keys[to] = idempotencyKey;
+      assert.ok(!marked.includes('10:1') || to !== 'a@example.com'); // not marked before the send
+      if (to === 'b@example.com') throw new Error('mail down');
+      if (to === 'd@example.com') throw Object.assign(new Error('used'), { status: 409, providerError: 'invalid_idempotent_request' });
+    };
     const { sendDueReminders } = require('../services/zakat-api');
     const origErr = console.error; console.error = () => {};
     try {
-      const r = await sendDueReminders({ send });
-      assert.deepStrictEqual(r, { sent: 1, failed: 1 });
-      assert.deepStrictEqual(sentTo, ['a@example.com']);
-      assert.deepStrictEqual(released, ['11:2']);
+      assert.deepStrictEqual(await sendDueReminders({ send, shouldStop: () => true }), { sent: 0, failed: 0 });
+      assert.deepStrictEqual(await sendDueReminders({ send }), { sent: 2, failed: 1 });
+      assert.deepStrictEqual(marked, ['10:1', '13:4']); // 'd' had already gone out
+      assert.strictEqual(keys['a@example.com'], 'zakat-reminder-1-2027-11-29'); // the same on any day
     } finally { console.error = origErr; Object.assign(records, orig); }
   });
 

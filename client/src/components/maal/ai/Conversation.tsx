@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type MutableRefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import { advisorDraftKey, supabaseAuth } from "@/integrations/api";
 import {
@@ -6,16 +6,17 @@ import {
   LayoutDashboard, LoaderCircle, Lock, Mic, RefreshCw, Sparkles, Square, ThumbsDown, ThumbsUp,
 } from "lucide-react";
 import {
-  ADVISOR_STAGES, getThreadMessages, saveMessageFeedback, sendAdvisorMessage,
-  type AdvisorStage, type Citation, type FeedbackRating, type Thread,
+  ADVISOR_STAGES, getThreadMessages, saveMessageFeedback,
+  type AdvisorStage, type Citation, type FeedbackRating,
 } from "@/lib/advisor.functions";
-import { addWidget, type WidgetSpec } from "@/lib/widgets.functions";
+import { addWidget, widgetsOnHome, type WidgetSpec } from "@/lib/widgets.functions";
 import { fetchProfile } from "@/lib/profile";
 import { MaalMark } from "@/components/maal/MaalMark";
-import { financialYearLabel } from "../../../../../shared/ai-chats.mjs";
-import {
-  aiToast, markLimitReached, startChat, takeAutosend, threads, useAiLimit, type AiContext,
-} from "./api";
+import { askHistory, financialYearLabel } from "../../../../../shared/ai-chats.mjs";
+import { CLOSE_AI_EVENT, aiToast, useAiLimit, useKeptQuestion, type AiContext } from "./api";
+import { getTurn, onTurnDone, startChat, startTurn, stopTurn, useTurn, type Progress, type Turn, type TurnResult } from "./turns";
+import { GlassBar } from "@/components/maal/app/GlassBar";
+import { DrawnTick, Thinking } from "@/components/maal/motion/Marks";
 import { AnswerText, Money } from "./Markdown";
 import { AiWidget } from "./Widget";
 
@@ -29,16 +30,18 @@ type Msg = {
   rating?: FeedbackRating;
   context?: AiContext;
   stopped?: boolean;
+  /** What the advisor did for this answer, shown under it (this session only). */
+  work?: Work;
 };
+
+type Work = { stages: AdvisorStage[]; seconds: number; calculations: string[] };
 
 /** Try asking (Figma 370:4440). Australian, profit-based starters. */
 export const TRY_ASKING = [
   "How is my net worth tracking?",
-  "Should I salary sacrifice into super?",
+  "How fast can I clear my HECS?",
   "How does First Home Super Saver work?",
 ];
-
-type Progress = Partial<Record<AdvisorStage, "active" | "done">>;
 
 function stepCopy(stage: AdvisorStage, done: boolean) {
   const fy = financialYearLabel();
@@ -59,7 +62,7 @@ function Working({ progress, insight }: { progress: Progress; insight: boolean }
   return (
     <div className="ai-working" aria-live="polite">
       <button type="button" className="ai-working-head" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={!steps.length}>
-        <LoaderCircle className="ai-spin" aria-hidden />
+        <Thinking />
         <span>{insight ? "Generating insight" : "Working on your answer"}</span>
         {steps.length > 0 && (open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />)}
       </button>
@@ -76,6 +79,47 @@ function Working({ progress, insight }: { progress: Progress; insight: boolean }
               </li>
             );
           })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The honest work panel under a finished answer: how long it took and, when
+ * opened, the steps that actually ran and any calculation the server worked
+ * out. Built only from step events and figure cards, never from model text.
+ */
+function WorkSummary({ work }: { work: Work }) {
+  const [open, setOpen] = useState(false);
+  const count = work.stages.length + work.calculations.length;
+  return (
+    <div className="ai-work-done">
+      <button type="button" className="ai-work-done-head" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={!count}>
+        <CircleCheck aria-hidden />
+        <span>Answered in {work.seconds}s</span>
+        {count > 0 && <span className="ai-work-done-count">· {count} {count === 1 ? "step" : "steps"}</span>}
+        {count > 0 && (open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />)}
+      </button>
+      {open && count > 0 && (
+        <ol className="ai-steps">
+          {work.stages.map((s) => {
+            const { title, desc } = stepCopy(s, true);
+            return (
+              <li key={s} data-done>
+                <CircleCheck aria-hidden />
+                <span className="ai-step-title">{title}</span>
+                <span className="ai-step-desc">{desc}</span>
+              </li>
+            );
+          })}
+          {work.calculations.map((c, i) => (
+            <li key={`c${i}`} data-done>
+              <CircleCheck aria-hidden />
+              <span className="ai-step-title">Worked out the figures</span>
+              <span className="ai-step-desc">{c}, calculated by HelloMaal from reviewed rates.</span>
+            </li>
+          ))}
         </ol>
       )}
     </div>
@@ -114,24 +158,71 @@ export function ContextCard({ context }: { context: AiContext }) {
   );
 }
 
+/** Home scrolls to its saved widgets as it opens; when it is already at #saved the address doesn't change, so scroll here. */
+function showSaved() {
+  window.dispatchEvent(new Event(CLOSE_AI_EVENT));
+  document.getElementById("saved")?.scrollIntoView({ block: "start" });
+  document.getElementById("mh-saved-label")?.focus({ preventScroll: true });
+}
+
 function AddToDashboard({ widget }: { widget: WidgetSpec }) {
-  const [state, setState] = useState<"idle" | "busy" | "added">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "added" | "exists">("idle");
+  const [drop, setDrop] = useState("");
+  const saved = useSyncExternalStore(widgetsOnHome.subscribe, widgetsOnHome.get, widgetsOnHome.get)?.has(widget.source) ?? null;
+  const onHome = saved ?? (state === "added" || state === "exists");
+  const link = useRef<HTMLAnchorElement>(null);
+  // The link replaces the button, so keyboard focus carries over unless it has moved on.
+  const clicked = useRef(false);
+  useEffect(() => {
+    if (!onHome || !clicked.current) return;
+    clicked.current = false;
+    if (!document.activeElement || document.activeElement === document.body) link.current?.focus({ preventScroll: true });
+  }, [onHome]);
+
+  async function add() {
+    setState("busy");
+    clicked.current = true;
+    const result = await addWidget(widget.source, widget.title).catch(() => "failed" as const);
+    setState(result === "failed" ? "idle" : result);
+    if (result !== "failed") return setDrop(result === "added" ? "Added to Home" : "Already on Home");
+    clicked.current = false;
+    aiToast("Couldn’t add that to your dashboard. Try again.", "error");
+  }
+
   return (
-    <button
-      type="button"
-      className="ai-btn ai-btn--sm"
-      disabled={state !== "idle"}
-      onClick={async () => {
-        setState("busy");
-        try {
-          if (await addWidget(widget.source, widget.title)) { setState("added"); aiToast("Added to your dashboard."); }
-          else { setState("idle"); aiToast("Couldn’t add that to your dashboard. Try again.", "error"); }
-        } catch { setState("idle"); aiToast("Couldn’t add that to your dashboard. Try again.", "error"); }
-      }}
-    >
-      {state === "added" ? <Check aria-hidden /> : <LayoutDashboard aria-hidden />}
-      {state === "added" ? "Added" : "Add to Dashboard"}
-    </button>
+    <>
+      {/* Saved widgets sit at the foot of Home, so say it is there and link to it. */}
+      {onHome ? (
+        <Link ref={link} to="/app" hash="saved" className="ai-btn ai-btn--sm" onClick={showSaved}>
+          <Check aria-hidden />{state === "added" ? "Added. See it on Home" : "Already on Home. See it"}
+        </Link>
+      ) : (
+        <button type="button" className="ai-btn ai-btn--sm" disabled={state === "busy"} onClick={add}>
+          <LayoutDashboard aria-hidden />Add to Dashboard
+        </button>
+      )}
+      <span className="ai-drop-spot" role="status">
+        {drop && <AddedDrop text={drop} onDone={() => setDrop("")} />}
+      </span>
+    </>
+  );
+}
+
+/** A drop of liquid glass that lands on the chart once it is on Home, then goes. */
+function AddedDrop({ text, onDone }: { text: string; onDone: () => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    // The question box is stuck over the foot of the chat; the spot's scroll margin clears it.
+    ref.current?.parentElement?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const timer = setTimeout(() => done.current(), 2600);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <span ref={ref} className="ai-drop">
+      <GlassBar className="ai-drop-bar"><span className="ai-drop-text"><DrawnTick />{text}</span></GlassBar>
+    </span>
   );
 }
 
@@ -172,18 +263,35 @@ function FeedbackRow({ threadId, msg }: { threadId: string; msg: Msg }) {
   );
 }
 
+/** An official Australian government page (https, *.gov.au) or null. */
+function officialLink(url?: string): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase();
+    return u.protocol === "https:" && (host === "gov.au" || host.endsWith(".gov.au")) ? u.toString() : null;
+  } catch { return null; }
+}
+
 function Answer({ threadId, msg, last, busy, onAsk }: { threadId: string; msg: Msg; last: boolean; busy: boolean; onAsk: (q: string) => void }) {
   if (msg.stopped) return <p className="ai-stopped">Stopped. Ask again whenever you’re ready.</p>;
+  // Figure cards lead the answer (the text quotes them); charts follow it.
+  const cards = msg.widgets?.filter((w) => w.type === "figures") ?? [];
+  const charts = msg.widgets?.filter((w) => w.type !== "figures") ?? [];
   return (
     <div className="ai-answer">
+      {msg.work && <WorkSummary work={msg.work} />}
+      {cards.map((w, i) => <AiWidget key={`f${i}`} widget={w} />)}
       <AnswerText text={msg.content} />
-      {msg.widgets?.map((w, i) => (
+      {charts.map((w, i) => (
         <AiWidget key={i} widget={w} action={w.canSave !== false ? <AddToDashboard widget={w} /> : undefined} />
       ))}
       {msg.citations && msg.citations.length > 0 && (
         <div className="ai-based">
           <span>Based on</span>
-          {msg.citations.map((c, i) => <span key={i} className="ai-source">{c.label}</span>)}
+          {msg.citations.map((c, i) => officialLink(c.url)
+            ? <a key={i} className="ai-source ai-source--link" href={officialLink(c.url)!} target="_blank" rel="noopener noreferrer">{c.label}<ArrowUpRight aria-hidden /></a>
+            : <span key={i} className="ai-source">{c.label}</span>)}
         </div>
       )}
       <FeedbackRow threadId={threadId} msg={msg} />
@@ -201,7 +309,7 @@ function Answer({ threadId, msg, last, busy, onAsk }: { threadId: string; msg: M
 }
 
 /** Monthly limit card (Figma 378:4324): never states the number. */
-export function LimitCard() {
+function LimitCard({ questionSaved }: { questionSaved: boolean }) {
   const limit = useAiLimit();
   return (
     <div className="ai-limit" role="status">
@@ -211,8 +319,9 @@ export function LimitCard() {
       </p>
       <p>
         {limit.trialEnded
-          ? "Your free trial has ended. Your chats are saved and will be here when you join."
+          ? "Your chats are saved and will be here when you join."
           : `It resets on ${limit.resetLabel}. Everything else in HelloMaal keeps working as usual.`}
+        {questionSaved && !limit.trialEnded && " Your question is saved in this chat."}
       </p>
       {limit.trialEnded
         ? <a href="/subscribe" className="ai-btn ai-btn--primary ai-btn--sm">Join HelloMaal</a>
@@ -221,10 +330,10 @@ export function LimitCard() {
   );
 }
 
-function ErrorCard({ text, onRetry }: { text: string; onRetry: () => void }) {
+function ErrorCard({ title = "Something went wrong", text, onRetry }: { title?: string; text: string; onRetry: () => void }) {
   return (
     <div className="ai-error" role="alert">
-      <p className="ai-error-title"><AlertCircle aria-hidden />Something went wrong</p>
+      <p className="ai-error-title"><AlertCircle aria-hidden />{title}</p>
       <p>{text}</p>
       <button type="button" className="ai-btn ai-btn--sm" onClick={onRetry}><RefreshCw aria-hidden />Try again</button>
     </div>
@@ -270,13 +379,18 @@ export function Composer({
         <textarea
           ref={ref}
           rows={3}
-          value={locked ? "" : value}
+          dir="auto"
+          value={value}
           autoFocus={autoFocus}
-          disabled={locked}
+          readOnly={locked}
           maxLength={2000}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!locked) onSubmit(); }
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              // A held key sends once, and never what Stop just put back.
+              if (!locked && !e.repeat) onSubmit();
+            }
           }}
           placeholder={locked ? (limit.trialEnded ? "Join HelloMaal to keep asking" : `Available again on ${limit.resetLabel}`) : placeholder}
           aria-label="Ask HelloMaal AI a question about your money"
@@ -288,10 +402,11 @@ export function Composer({
               <Mic aria-hidden />
             </button>
           )}
+          {/* The keys keep these two apart: as one button, a press on Stop also sent the form. */}
           {busy && onStop ? (
-            <button type="button" className="ai-send" onClick={onStop} aria-label="Stop answering" title="Stop"><Square aria-hidden /></button>
+            <button key="stop" type="button" className="ai-send" onClick={onStop} aria-label="Stop answering" title="Stop"><Square aria-hidden /></button>
           ) : (
-            <button type="submit" className="ai-send" disabled={locked || !value.trim() || busy} aria-label="Send" title="Send"><ArrowUp aria-hidden /></button>
+            <button key="send" type="submit" className="ai-send" disabled={locked || !value.trim() || busy} aria-label="Send" title="Send"><ArrowUp aria-hidden /></button>
           )}
         </div>
       </form>
@@ -332,16 +447,16 @@ export function Welcome({ onPick, disabled }: { onPick: (q: string) => void; dis
  * A chat: the welcome before the first question (threadId null), then the
  * questions, working steps, answers, limit and error cards, and the
  * composer. Keyed by threadId. The first question of a new chat creates the
- * chat and hands over to `onOpen(id)`.
+ * chat and hands over to `onOpen(id)`. The answer itself is written in
+ * turns.ts, so it goes on when this view closes.
  */
 export function Conversation({
-  threadId, onOpen, onThreadSaved, autoFocus, initial,
+  threadId, onOpen, autoFocus, initial,
 }: {
   threadId: string | null;
   /** New chat only: ask this straight away (Ask bar, ⌘/, card sparkles). */
   initial?: { question: string; context?: AiContext | null } | null;
   onOpen: (id: string) => void;
-  onThreadSaved?: (t?: Thread) => void;
   autoFocus?: boolean;
 }) {
   const limit = useAiLimit();
@@ -354,18 +469,21 @@ export function Conversation({
   const draftKeyRef = useRef<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(threadId === null);
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<Progress>({});
-  const [draft, setDraft] = useState("");
+  const [starting, setStarting] = useState(false);
+  const turn = useTurn(threadId);
+  const busy = starting || !!turn;
+  const draft = turn?.draft ?? "";
   const [failure, setFailure] = useState<{ text: string; retry: () => void } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [insight, setInsight] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
   const msgsRef = useRef<Msg[]>([]);
   msgsRef.current = messages;
   const genRef = useRef(0);
+  /** Stops this view listening for its answer; the answer itself goes on. */
+  const detachRef = useRef<() => void>(() => {});
+  /** When an answer was last stopped: Send then sits where Stop was. */
+  const stoppedAt = useRef(-Infinity);
 
   const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const toEnd = (smooth = true) => requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: "end", behavior: smooth && !reduce ? "smooth" : "auto" }));
@@ -379,7 +497,7 @@ export function Conversation({
 
   useEffect(() => {
     const gen = ++genRef.current;
-    setMessages([]); setFailure(null); setLoadError(null); setProgress({}); setDraft("");
+    setMessages([]); setFailure(null); setLoadError(null);
     draftKeyRef.current = null;
     if (!threadId) { canCompose.current = true; setComposerOpen(true); setLoaded(true); setInput(""); return; }
     canCompose.current = false; setComposerOpen(false);
@@ -388,29 +506,37 @@ export function Conversation({
       if (genRef.current !== gen) return;
       if (session && draftKeyRef.current === advisorDraftKey(String(session.user.id), threadId)) return;
       // Signed out, or a different account signed in: drop everything in flight.
+      detachRef.current();
       genRef.current++; canCompose.current = false; draftKeyRef.current = null;
-      abortRef.current?.abort(); abortRef.current = null;
-      setMessages([]); setInput(""); setBusy(false); setComposerOpen(false); setLoaded(false);
+      setMessages([]); setInput(""); setComposerOpen(false); setLoaded(false);
     });
-    Promise.all([supabaseAuth.getSession(), getThreadMessages({ threadId })]).then(([{ data: { session } }, rows]) => {
+    const load = async () => {
+      const early = getTurn(threadId);
+      const rows = await getThreadMessages({ threadId });
+      // Answered while the chat was loading: read it again, now with the answer.
+      return early && !getTurn(threadId) ? getThreadMessages({ threadId }) : rows;
+    };
+    Promise.all([supabaseAuth.getSession(), load()]).then(([{ data: { session } }, rows]) => {
       if (genRef.current !== gen) return;
       if (!session) throw Object.assign(new Error("Not signed in"), { status: 401 });
       const key = advisorDraftKey(String(session.user.id), threadId);
       draftKeyRef.current = key;
-      setMessages(rows as Msg[]);
-      setInsight(!!(rows[0] as Msg | undefined)?.context);
+      const list = rows as Msg[];
+      const running = getTurn(threadId);
+      const last = list[list.length - 1];
+      const listed = !running || list.some((m) => m.id && m.id === running.questionId) || (last?.role === "user" && last.content === running.question);
+      setMessages(listed ? list : [...list, { role: "user", content: running.question, context: running.context ?? undefined }]);
+      if (running) detachRef.current = onTurnDone(threadId, finish);
       try { setInput(localStorage.getItem(key) || ""); } catch { /* storage unavailable */ }
       canCompose.current = true; setComposerOpen(true);
       setLoaded(true);
-      const pending = rows.length === 0 ? takeAutosend(threadId) : null;
-      if (pending) { submit(pending.question, pending.context); return; }
       toEnd(false);
     }).catch((e: { status?: number }) => {
       if (genRef.current !== gen) return;
       setLoaded(true);
       setLoadError(e?.status === 404 ? "This chat no longer exists." : "Couldn’t load this chat. Check your connection and try again.");
     });
-    return () => { subscription.unsubscribe(); genRef.current++; canCompose.current = false; abortRef.current?.abort(); abortRef.current = null; setBusy(false); };
+    return () => { subscription.unsubscribe(); detachRef.current(); genRef.current++; canCompose.current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId]);
 
@@ -422,18 +548,31 @@ export function Conversation({
     try { if (v) localStorage.setItem(key, v); else localStorage.removeItem(key); } catch { /* ignore */ }
   }
 
-  // New chat: create it, then the chat view sends the question.
+  // A question the limit stopped (asked from the Ask bar): keep it in the composer.
+  const [keptQuestion, clearKept] = useKeptQuestion();
+  useEffect(() => {
+    if (threadId || !keptQuestion) return;
+    setInput(keptQuestion);
+    clearKept();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadId, keptQuestion]);
+
+  // New chat: create it and ask, then hand over to the chat's own view.
   async function begin(text: string, context?: AiContext | null) {
     const q = text.trim();
-    if (!q || busy || limit.reached) return;
-    setBusy(true); setFailure(null);
+    if (!q || busy) return;
+    if (limit.reached) { setInput(q); return; }
+    setStarting(true); setFailure(null);
     setMessages([{ role: "user", content: q, context: context ?? undefined }]);
+    const gen = genRef.current;
     try {
-      const t = await startChat(q, context ?? undefined);
+      const id = await startChat(q, context);
+      // Closed meanwhile: the answer is still written and saved to the chat.
+      if (genRef.current !== gen) return;
       setInput("");
-      onOpen(t.id);
+      onOpen(id);
     } catch {
-      setBusy(false);
+      setStarting(false);
       setFailure({ text: "Couldn’t start your chat. Check your connection and try again.", retry: () => { setMessages([]); begin(q, context); } });
     }
   }
@@ -447,61 +586,57 @@ export function Conversation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function submit(text: string, context?: AiContext | null) {
+  function submit(text: string, context?: AiContext | null) {
     const q = text.trim();
-    if (!q || busy || !threadId || !canCompose.current) return;
-    if (limit.reached) return;
-    const gen = genRef.current;
-    const history = msgsRef.current.filter((m) => !m.stopped).map((m) => ({ role: m.role, content: m.content }));
+    if (!q || busy || !threadId || !canCompose.current || limit.reached) return;
+    // Asking an unanswered question again doesn't add it to the chat twice.
+    const { history, repeat } = askHistory(msgsRef.current, q);
+    const shown = msgsRef.current.filter((m) => !m.stopped);
+    const card = context ?? [...shown].reverse().find((m) => m.context)?.context ?? null;
     setFailure(null); setInput("");
     try { if (draftKeyRef.current) localStorage.removeItem(draftKeyRef.current); } catch { /* ignore */ }
-    if (context) setInsight(true);
-    setMessages((m) => [...m, { role: "user", content: q, context: context ?? undefined }]);
-    setProgress({});
-    setDraft("");
-    setBusy(true);
-    const controller = new AbortController();
-    abortRef.current = controller;
+    if (repeat) setMessages((m) => (m[m.length - 1]?.stopped ? m.slice(0, -1) : m));
+    else setMessages((m) => [...m, { role: "user", content: q, context: context ?? undefined }]);
+    startTurn({ threadId, question: q, context, card, history, questionId: repeat ? shown[shown.length - 1].id : undefined });
+    detachRef.current = onTurnDone(threadId, finish);
     toEnd();
-    let draftStarted = false;
-    const res = await sendAdvisorMessage({ threadId, content: q }, {
-      signal: controller.signal, history, context,
-      onProgress: ({ stage, phase }) => {
-        if (genRef.current === gen && !controller.signal.aborted) setProgress((p) => ({ ...p, [stage]: phase === "start" ? "active" : "done" }));
-      },
-      onDraft: (d) => {
-        if (genRef.current !== gen || controller.signal.aborted) return;
-        // The first words of a draft: bring the question to the top, so the answer grows in view.
-        if (d.type === "delta" && !draftStarted) { draftStarted = true; toLastQuestion(); }
-        if (d.type === "reset") draftStarted = false;
-        setDraft((t) => (d.type === "reset" ? "" : t + d.text));
-      },
-    });
-    if (genRef.current !== gen) return;
-    setDraft("");
-    setBusy(false);
-    abortRef.current = null;
-    if (res.aborted) {
-      setMessages((m) => [...m, { role: "assistant", content: "", stopped: true }]);
-      onInput(q);
-    } else if (res.limited) {
-      setMessages((m) => m.slice(0, -1));
-      markLimitReached(!!res.trialEnded);
-    } else if (res.failed) {
-      setFailure({
-        text: "Couldn’t finish your answer. Check your connection and try again.",
-        retry: () => { setMessages((m) => m.slice(0, -1)); setFailure(null); submit(q, context); },
-      });
-    } else {
-      setMessages((m) => [...m, { id: res.messageId, role: "assistant", content: res.reply, widgets: res.widgets, followUps: res.followUps, citations: res.citations }]);
-      if (res.thread) threads.upsert(res.thread);
-      onThreadSaved?.(res.thread);
-    }
-    if (res.reply && !res.failed && !res.limited && !res.aborted) toLastQuestion(); else toEnd();
-    requestAnimationFrame(() => inputRef.current?.focus());
   }
 
+  /** The answer, a stop, the limit or a failure, for a question in this chat. */
+  function finish({ question, questionId, context }: Turn, res: TurnResult) {
+    const answer: Msg | null = res.aborted ? { role: "assistant", content: "", stopped: true }
+      : res.limited || res.failed ? null
+        : {
+          id: res.messageId, role: "assistant", content: res.reply, widgets: res.widgets, followUps: res.followUps, citations: res.citations,
+          work: { stages: res.stages, seconds: res.seconds, calculations: (res.widgets ?? []).filter((w) => w.type === "figures").map((w) => w.title) },
+        };
+    setMessages((m) => {
+      const asked = m.map((x, i) => (i === m.length - 1 && x.role === "user" && questionId ? { ...x, id: questionId } : x));
+      // A chat opened as its answer was saved already has it.
+      return answer && !(answer.id && m.some((x) => x.id === answer.id)) ? [...asked, answer] : asked;
+    });
+    if (res.aborted) { stoppedAt.current = performance.now(); onInput(question); }
+    if (res.failed) {
+      setFailure({ text: "Couldn’t finish your answer. Check your connection and try again.", retry: () => retryRef.current(question, context) });
+    }
+    if (answer && !res.aborted) toLastQuestion(); else toEnd();
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+  // Retry with the chat as it is when pressed, not as it was when the answer failed.
+  const retryRef = useRef(submit);
+  retryRef.current = submit;
+
+  // The first words of a draft: bring the question to the top, so the answer grows in view.
+  const drafting = !!draft;
+  useEffect(() => {
+    if (drafting) toLastQuestion();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drafting]);
+
   const lastAnswer = (() => { for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") return i; return -1; })();
+  // Left before the answer came, or the limit was reached: the question waits here.
+  const lastMsg = messages[messages.length - 1];
+  const unanswered = threadId && loaded && !busy && lastMsg?.role === "user" ? lastMsg : null;
   const empty = loaded && !loadError && messages.length === 0 && !busy;
 
   return (
@@ -514,11 +649,15 @@ export function Conversation({
         {messages.map((m, i) => m.role === "user"
           ? (m.context
             ? <div key={m.id ?? `u${i}`} data-q><ContextCard context={m.context} /></div>
-            : <div key={m.id ?? `u${i}`} className="ai-q" data-q><p>{m.content}</p></div>)
+            : <div key={m.id ?? `u${i}`} className="ai-q" data-q><p dir="auto">{m.content}</p></div>)
           : <Answer key={m.id ?? `a${i}`} threadId={threadId ?? ""} msg={m} last={i === lastAnswer} busy={busy || limit.reached} onAsk={(q) => submit(q)} />)}
-        {busy && threadId && (draft.trim() ? <DraftAnswer text={draft} /> : <Working progress={progress} insight={insight} />)}
+        {busy && threadId && (draft.trim() ? <DraftAnswer text={draft} /> : <Working progress={turn?.progress ?? {}} insight={!!messages[0]?.context} />)}
         {failure && <ErrorCard text={failure.text} onRetry={failure.retry} />}
-        {limit.reached && loaded && <LimitCard />}
+        {unanswered && !failure && !limit.reached && (
+          <ErrorCard title="This question wasn’t answered" text="The answer didn’t finish. Your question is saved, so you can ask it again."
+            onRetry={() => submit(unanswered.content, unanswered.context)} />
+        )}
+        {limit.reached && loaded && <LimitCard questionSaved={!!unanswered?.id} />}
         <div ref={endRef} />
       </div>
       <div className="ai-composer-dock">
@@ -526,9 +665,13 @@ export function Conversation({
         {composerOpen && <Composer
           value={input}
           onChange={onInput}
-          onSubmit={() => (threadId ? submit(input) : begin(input))}
+          onSubmit={() => {
+            // The second click of a double click on Stop lands on Send.
+            if (performance.now() - stoppedAt.current < 600) return;
+            if (threadId) submit(input); else begin(input);
+          }}
           busy={busy}
-          onStop={threadId ? () => abortRef.current?.abort() : undefined}
+          onStop={threadId ? () => stopTurn(threadId) : undefined}
           placeholder={messages.length ? "Ask a follow-up…" : "Ask HelloMaal anything…"}
           inputRef={inputRef}
           autoFocus={autoFocus}

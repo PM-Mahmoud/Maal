@@ -17,7 +17,7 @@ Your free trial starts straight away. You don’t need a card. See [Your free tr
 
 ## Add what you own and owe
 
-Bank connections aren’t live yet, so you add accounts and assets yourself. It takes a few minutes and you can update the balances whenever you like.
+Automated, read-only Open Banking is coming soon. For now you add accounts and assets yourself. It takes a few minutes and you can update the balances whenever you like.
 
 - Bank accounts, savings and credit cards
 - Property, super, shares and ETFs, and crypto
@@ -28,8 +28,8 @@ Bank connections aren’t live yet, so you add accounts and assets yourself. It 
 
 ## Tell HelloMaal about you
 
-Fill in **Settings › Financial profile** with your income, age and a few other details. HelloMaal uses them to work out your [HelloMaal Score](/hellomaal-score/) and to give more relevant answers when you ask a question.
+Open **Financial health** and choose **Add my details**. It asks a few questions about your income, savings, super and debts, and rough figures are fine. HelloMaal uses your answers to work out your [HelloMaal Score](/hellomaal-score/) and to give more relevant answers when you ask a question.
 
-## Ask HelloMaal
+## HelloMaal AI
 
-Use the Ask HelloMaal bar at the top of any page to ask about your money in plain English. See [Using Ask HelloMaal](/ask-hellomaal/) for what it can and can’t do.
+Use the Ask HelloMaal bar at the top of any page to ask about your money in plain English. See [Using HelloMaal AI](/ask-hellomaal/) for what it can and can’t do.

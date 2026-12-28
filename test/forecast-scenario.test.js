@@ -32,6 +32,17 @@ test('validateSettings keeps known fields, applies defaults and reports errors',
   assert.ok(s.validateSettings({ retirementAge: 80, lifeExpectancy: 75 }, { asOf: AS_OF }).errors.retirementAge);
 });
 
+test('validateSettings keeps the number of dependants when dates of birth are missing', () => {
+  const count = (x) => s.validateSettings(x, { asOf: AS_OF }).settings.dependants;
+  assert.equal(count({ dependants: 2, dependantsDob: [] }), 2);
+  assert.equal(count({ dependants: 2 }), 2);
+  assert.equal(count({ dependants: 3, dependantsDob: ['2018-01-01'] }), 3);
+  assert.equal(count({ dependantsDob: ['2018-01-01', '2020-01-01'] }), 2);
+  assert.equal(count({ dependants: 0, dependantsDob: [] }), 0);
+  const blank = s.validateSettings({ dependants: 2, dependantsDob: ['', '2018-01-01'] }, { asOf: AS_OF });
+  assert.deepEqual([blank.settings.dependants, blank.settings.dependantsDob, blank.errors], [2, ['2018-01-01'], {}]);
+});
+
 test('validateEvents normalises fields per type and rejects bad input', () => {
   const { events, errors } = s.validateEvents([
     { id: 'home-1', type: 'buy_home', year: 2028, price: '750000', depositPct: 10, loanTermYears: 30, interestRate: 6.2, paymentType: 'loan', region: 'VIC', payingRent: true, currentRent: 2200 },
@@ -119,4 +130,12 @@ test('AI summary guard rejects invented numbers and advice wording', () => {
   const prompt = summary.summaryPrompt(p);
   assert.equal(prompt[0].role, 'system');
   assert.ok(prompt[1].content.includes('$75,500'));
+});
+
+test('a saved event stays valid after its year has passed (HEL-373)', () => {
+  const at = (year, asOf) => s.validateEvents([{ id: 'w', type: 'windfall', year, amount: 5000 }], { asOf });
+  assert.deepEqual(at(2026, '2027-01-05').errors, {});
+  assert.equal(at(2026, '2027-01-05').events[0].year, 2026);
+  assert.match(at(2025, '2027-01-05').errors[0].year, /from 2027 to 2107/);
+  assert.ok(at(2025, '2026-12-24').errors[0].year);
 });

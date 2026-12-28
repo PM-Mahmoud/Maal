@@ -35,6 +35,7 @@ assert.equal(snapshotDate(new Date('2026-08-06T16:30:00Z'), 'Australia/Perth'), 
   await captureAccountSnapshots({
     async query(sql, params) {
       assert.equal(params[0], 7);
+      if (/FROM user_profiles/.test(sql)) return { rows: [] };
       if (sql.startsWith('SELECT')) {
         assert.equal((sql.match(/account\.user_id = \$1/g) || []).length, 6);
         return { rows: [

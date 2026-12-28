@@ -4,22 +4,19 @@
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Toaster } from "sonner";
 import {
   CalendarDays, ChartLine, ChartPie, ChevronRight, CircleUserRound, Gauge, GraduationCap, HandCoins, Hourglass, MoreVertical, PiggyBank,
   RotateCcw, Scale, ScrollText, SlidersHorizontal, Sparkles, Sprout, TrendingUp, Umbrella, X, type LucideIcon,
 } from "lucide-react";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 import { dueLabel, dueSoon, effortLabel, impactLabel } from "./api";
+import { Notices } from "@/components/maal/app/Notice";
 
 export const FH_TOASTER = "fh";
 
-/** Dark toasts, bottom centre (same look as Goals, Figma toasts 329:1909). */
+/** Notices for this page, top right (app/Notice.tsx). */
 export function HealthToaster() {
-  return (
-    <Toaster id={FH_TOASTER} position="bottom-center" closeButton
-      toastOptions={{ unstyled: true, classNames: { toast: "mh fh-toast", actionButton: "fh-toast-action", closeButton: "fh-toast-close", icon: "fh-toast-icon" } }} />
-  );
+  return <Notices id={FH_TOASTER} />;
 }
 
 export const PART_ICONS: Record<string, LucideIcon> = {
@@ -43,7 +40,7 @@ export function categoryOf(step: Pick<RecommendationAction, "category" | "source
 
 /** Wraps dollar figures so privacy mode hides them. */
 export function maskMoney(text: string) {
-  return text.split(/(\$[\d,]+(?:\.\d+)?)/).map((part, i) => (i % 2 ? <span key={i} className="mh-amount">{part}</span> : part));
+  return text.split(/(−?\$[\d,]+(?:\.\d+)?)/).map((part, i) => (i % 2 ? <span key={i} className="mh-amount">{part}</span> : part));
 }
 export const money = (n: number) => `$${Math.round(n).toLocaleString("en-AU")}`;
 
@@ -97,7 +94,7 @@ export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChi
       <article className="fh-step-card" data-top={top ? "" : undefined} aria-labelledby={`fh-step-${step.id}`}>
         <div className="fh-step-head">
           <button type="button" className="fh-step-cat" onClick={onOpen}><Icon aria-hidden strokeWidth={1.75} />{cat.label}<ChevronRight aria-hidden /></button>
-          {top && <span className="fh-top-pill"><Sparkles aria-hidden />Top step</span>}
+          {top && step.status !== "in_progress" && <span className="fh-top-pill"><Sparkles aria-hidden />Top step</span>}
           {step.status === "in_progress" && <span className="fh-chip fh-chip--quiet">In progress</span>}
           <StepMenu step={step} onAction={onMenu} />
         </div>
@@ -106,7 +103,7 @@ export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChi
           {step.description && <p>{maskMoney(step.description)}</p>}
           <div className="fh-step-foot">
             {doneLine ? <p className="fh-done-line">{doneLine}</p> : <StepChips step={step} compact={compactChips} />}
-            <button type="button" className={`hp-btn ${top && step.status === "pending" ? "hp-btn--ink" : "hp-btn--muted"} fh-step-cta`}
+            <button type="button" className={`hp-btn${top && step.status === "pending" ? " hp-btn--ink" : ""} fh-step-cta`}
               onClick={step.status === "pending" ? onStart : onOpen}>{cta}</button>
           </div>
         </div>

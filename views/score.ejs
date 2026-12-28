@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
-<%- include('partials/hm-head', { title: 'Free HelloMaal Score: your financial health in 2 minutes', path: '/score', description: 'Get your free 0–100 HelloMaal Score in about two minutes. No bank login, no card. Educational only, not financial advice.' }) %>
+<%- include('partials/hm-head', { title: 'Free financial health check for Australians | HelloMaal Score', path: '/score', description: 'Am I on track for my age? Get a free 0–100 financial health score in about two minutes, with the ASFA retirement benchmarks. No bank login, no card. General information, not financial advice.' }) %>
+<% if (locals.faqJsonLd && !locals.kiosk) { %><script type="application/ld+json" nonce="<%= locals.cspNonce || '' %>"><%- locals.faqJsonLd %></script><% } %>
 </head>
 <%# Free HelloMaal Score (Figma page 03: intro 26:50, steps 26:89–26:227, result 27:148; mobile 27:269–27:356).
     The intro is server-rendered; public/js/score-flow.js runs the four steps and the result with the
-    shared formula from /score/quick-score.js. ?kiosk=1 is the event-tablet mode (no site chrome). %>
+    shared formula from /score/score-formula.js and /score/quick-score.js. ?kiosk=1 is the event-tablet mode (no site chrome). %>
 <body class="hm-site<%= locals.kiosk ? ' sc-kiosk' : '' %>" data-kiosk="<%= locals.kiosk ? '1' : '0' %>">
   <% if (locals.kiosk) { %>
     <div class="sc-kiosk-brand"><%- include('partials/v2-logo', { height: 32 }) %><span class="pp-small">Free HelloMaal Score · 2 minutes</span></div>
@@ -17,8 +18,8 @@
     <div id="sc-intro">
       <section class="sc-intro" aria-labelledby="sc-title">
         <p class="pp-eyebrow">Free HelloMaal Score</p>
-        <h1 id="sc-title" class="pp-h1">Get your free <em>HelloMaal Score.</em></h1>
-        <p class="pp-lead">Takes about two minutes. No bank login required. Educational only, not financial advice.</p>
+        <h1 id="sc-title" class="pp-h1">Free financial health check: <em>am I on track for my age?</em></h1>
+        <p class="pp-lead">Get your HelloMaal Score out of 100 in about two minutes. No bank login, no card. Educational only, not financial advice.</p>
         <ul class="pp-chips" aria-label="What we ask">
           <li class="pp-chip">Age and income</li>
           <li class="pp-chip">What you own</li>
@@ -32,15 +33,15 @@
       <section class="sc-how" aria-labelledby="sc-how-title">
         <div class="pp-inner">
           <p class="pp-eyebrow">How your score works</p>
-          <h2 id="sc-how-title" class="pp-h2">Five pillars, one number.</h2>
-          <p class="pp-lead">Each pillar scores 0–100. Your HelloMaal Score is the weighted sum, so you can always see what’s driving it.</p>
+          <h2 id="sc-how-title" class="pp-h2">Five parts, one number.</h2>
+          <p class="pp-lead">Each part scores 0–100. Your HelloMaal Score is their weighted average, so you can always see what’s driving it.</p>
           <div class="pp-grid3">
             <% [
-              ['wallet', '25%', 'Savings buffer', 'How many months of expenses your liquid savings and investments would cover. Six or more months scores full marks.'],
-              ['scale', '25%', 'Debt health', 'Your debt relative to income. HECS-HELP is weighted lightly, since it’s income-contingent and indexed rather than commercial debt.'],
-              ['sunrise', '20%', 'Super adequacy', 'Your projected super balance at retirement, measured against the ASFA comfortable standard for your age.'],
-              ['trending-up', '15%', 'Wealth trajectory', 'Your net worth as a multiple of income, benchmarked against people your age.'],
-              ['shield-check', '15%', 'Protection', 'Insurance cover, private health cover, and whether you have a retirement plan in place.'],
+              ['wallet', '30%', 'Liquidity', 'How many months of expenses you could cover, and how much of what comes in gets spent. Six or more months in cash scores full marks for the first.'],
+              ['scale', '20%', 'Debt-to-income', 'What you owe and repay compared with what you earn. A home loan counts through its repayments, not its size, and so does HECS-HELP.'],
+              ['sunrise', '20%', 'Super adequacy', 'Where your super is heading by 67, measured against the ASFA comfortable standard in today’s dollars.'],
+              ['trending-up', '15%', 'Wealth accumulation', 'Your net worth compared with other Australians your age, using Bureau of Statistics figures, and whether it’s growing.'],
+              ['shield-check', '15%', 'Risk protection', 'Income protection, life or disability cover when someone relies on you, a signed will and an enduring power of attorney.'],
             ].forEach(([icon, weight, name, body]) => { %>
             <div class="pp-card sc-pillar">
               <div class="pp-card-top"><span class="pp-tile"><%- include('partials/hm-icon', { name: icon, size: 24 }) %></span><span class="pp-num"><%= weight %></span></div>
@@ -55,9 +56,44 @@
             <div class="sc-band"><span><%= range %></span><span><%= band %></span></div>
             <% }) %>
           </div>
-          <p class="pp-small">The free score is a quick estimate from five answers. Inside HelloMaal, your score uses your real accounts, spending, super and cover.</p>
+          <p class="pp-small">The free score is an estimate from six answers. They cover three of the five parts: debt, super and wealth. Inside HelloMaal, your accounts and answers add liquidity and protection. If we don’t have a figure, we leave that part out rather than guess.</p>
         </div>
       </section>
+
+      <% if (locals.asfa) { %>
+      <section class="pp-section" aria-labelledby="sc-asfa-title">
+        <div class="pp-inner pp-prose">
+          <p class="pp-eyebrow">Benchmarks</p>
+          <h2 id="sc-asfa-title" class="pp-h2">How much do Australians need to retire?</h2>
+          <p>The Association of Superannuation Funds of Australia (ASFA) publishes what a retirement costs for homeowners aged 65 to 84, and the super you would need at 67 to fund it alongside a part Age Pension.</p>
+          <div class="pp-table-wrap">
+            <table class="pp-table">
+              <caption class="hs-sr-only">ASFA Retirement Standard, <%= asfa.asAt %></caption>
+              <thead><tr><th scope="col">Lifestyle</th><th scope="col">Yearly spending</th><th scope="col">Super needed at 67</th></tr></thead>
+              <tbody>
+                <% asfa.rows.forEach(([who, spend, lump]) => { %>
+                <tr><th scope="row"><%= who %></th><td><%= spend %></td><td><%= lump %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+          <p class="pp-small">Source: <a class="pp-link pp-underline" href="<%= asfa.url %>" rel="noopener">ASFA Retirement Standard</a>, <%= asfa.asAt %>, in today’s dollars. Renters need much more. Guides: <a class="pp-link pp-underline" href="/guides/net-worth-australia">how to calculate your net worth, including super and HECS</a> and <a class="pp-link pp-underline" href="/guides/pay-off-hecs-or-invest">should I pay off HECS early or invest?</a></p>
+        </div>
+      </section>
+      <% } %>
+
+      <% if (locals.faq) { %>
+      <section class="pp-section" aria-labelledby="sc-faq-title">
+        <div class="pp-inner">
+          <h2 id="sc-faq-title" class="pp-h2">Questions</h2>
+          <div class="pp-faq">
+            <% faq.forEach(([q, a]) => { %>
+            <div class="pp-faq-item"><h3><%= q %></h3><p><%= a %></p></div>
+            <% }) %>
+          </div>
+        </div>
+      </section>
+      <% } %>
       <% } %>
     </div>
 
@@ -68,6 +104,7 @@
   <footer class="sc-kiosk-foot"><p>HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.</p></footer>
   <% } %>
 
+  <script src="/score/score-formula.js" nonce="<%= locals.cspNonce || '' %>"></script>
   <script src="/score/quick-score.js" nonce="<%= locals.cspNonce || '' %>"></script>
   <script src="/js/score-flow.js" nonce="<%= locals.cspNonce || '' %>"></script>
 </body>

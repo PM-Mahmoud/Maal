@@ -53,6 +53,15 @@ export function AiWidget({ widget, action }: { widget: WidgetSpec; action?: Reac
       {widget.type === "donut" && <Donut data={widget.data} />}
       {widget.type === "table" && <Table data={widget.data} />}
       {widget.type === "stat-cards" && <StatCards data={widget.data} />}
+      {widget.type === "figures" && (
+        <>
+          <StatCards data={widget.data} />
+          <details className="ai-figures-detail">
+            <summary>How this is worked out</summary>
+            <Table data={widget.data} />
+          </details>
+        </>
+      )}
     </figure>
   );
 }

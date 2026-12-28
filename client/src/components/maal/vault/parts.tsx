@@ -1,9 +1,11 @@
 // Vault page parts (Figma page 28): file rows, folder tiles, the file and
 // folder ⋯ menus, "From HelloMaal" rows and the right-column cards.
 import type { ReactNode } from "react";
+import { PanelSection } from "@/components/maal/app/SidePanel";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Filed } from "@/components/maal/motion/Marks";
 import {
-  ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Download, FileImage, FileSpreadsheet, FileText, Folder, FolderInput,
+  ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Download, FileImage, FileSpreadsheet, FileText, Folder, FolderInput,
   FolderOpen, Lock, MoreHorizontal, Pencil, Plus, ScrollText, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
@@ -154,7 +156,7 @@ export function UpdatedPill({ date }: { date?: string }) {
   return <span className="vt-chip vt-chip--updated"><CircleAlert aria-hidden />{date ? `Updated ${date}` : "Updated"}</span>;
 }
 
-export type UploadItem = { key: string; name: string; status: "uploading" | "done" | "error"; pct: number; error?: string };
+export type UploadItem = { key: string; name: string; status: "uploading" | "done" | "error"; pct: number; error?: string; where?: string };
 
 /** Upload card (Figma 395:449 right column; progress + errors 403:3161; drag-over 403:3839). */
 export function UploadCard({ items, dragOver, folderOptions, target, onTarget, onChoose, onDismiss, dropProps }: {
@@ -163,8 +165,7 @@ export function UploadCard({ items, dragOver, folderOptions, target, onTarget, o
   dropProps: Record<string, unknown>;
 }) {
   return (
-    <section className="mh-card vt-pad vt-upload" aria-labelledby="vt-upload-h">
-      <h2 id="vt-upload-h" className="vt-h3">Upload files</h2>
+    <PanelSection id="vault.upload" title="Upload files" short="Upload" icon={Upload} open>
       <button type="button" className="vt-drop" data-over={dragOver ? "" : undefined} onClick={onChoose} {...dropProps}>
         <span className="vt-drop-icon" aria-hidden><Upload /></span>
         <strong>{dragOver ? "Drop to upload" : "Drop files here"}</strong>
@@ -175,10 +176,10 @@ export function UploadCard({ items, dragOver, folderOptions, target, onTarget, o
           {items.map((u) => (
             <li key={u.key} data-status={u.status}>
               <div className="vt-uploads-row">
-                {u.status === "error" ? <CircleAlert aria-hidden className="vt-bad" /> : <FileText aria-hidden />}
+                {u.status === "error" ? <CircleAlert aria-hidden className="vt-bad" /> : u.status === "done" ? <Filed /> : <FileText aria-hidden />}
                 <span className="vt-uploads-name">{u.name}</span>
                 {u.status === "uploading" && <span className="vt-uploads-pct">{u.pct}%</span>}
-                {u.status === "done" && <span className="vt-uploads-ok"><CircleCheck aria-hidden />Uploaded</span>}
+                {u.status === "done" && <span className="vt-uploads-ok">Filed in {u.where}</span>}
                 {u.status === "error" && (
                   <button type="button" className="vt-x" onClick={() => onDismiss(u.key)} aria-label={`Dismiss ${u.name}`}><X aria-hidden /></button>
                 )}
@@ -198,22 +199,18 @@ export function UploadCard({ items, dragOver, folderOptions, target, onTarget, o
         <ChevronDown aria-hidden className="vt-select-chev" />
       </div>
       <p className="vt-fine">PDF, images, Word, Excel or CSV. Up to 10 MB each.</p>
-    </section>
+    </PanelSection>
   );
 }
 
 /** "Ask about your documents" / "Ask about this folder" card. */
 export function AskCard({ title, suggestions, empty }: { title: string; suggestions: string[]; empty: boolean }) {
   return (
-    <section className="mh-card vt-pad" aria-labelledby="vt-ask-h">
-      <div className="vt-card-title">
-        <span className="vt-tile" aria-hidden><Sparkles /></span>
-        <h2 id="vt-ask-h" className="vt-h3">{title}</h2>
-      </div>
+    <PanelSection id="vault.ask" title={title} short="Ask" icon={Sparkles} open>
       <p className="vt-text">
         {empty
-          ? "Once you upload a file, HelloMaal AI can read it and answer questions about it in plain English."
-          : "HelloMaal AI can read the files you upload, so you can ask about them in plain English."}
+          ? "Upload a file and HelloMaal AI can answer questions about it."
+          : "HelloMaal AI can read the files you upload."}
       </p>
       {suggestions.length > 0 && (
         <ul className="vt-asks">
@@ -226,19 +223,15 @@ export function AskCard({ title, suggestions, empty }: { title: string; suggesti
           ))}
         </ul>
       )}
-    </section>
+    </PanelSection>
   );
 }
 
 export function PrivateCard() {
   return (
-    <section className="mh-card vt-pad" aria-labelledby="vt-private-h">
-      <div className="vt-card-title">
-        <span className="vt-tile" aria-hidden><Lock /></span>
-        <h2 id="vt-private-h" className="vt-h3">Private to your account</h2>
-      </div>
+    <PanelSection id="vault.private" title="Private to your account" short="Private" icon={Lock}>
       <p className="vt-text">Only you can see your files. They travel over an encrypted connection, and you can delete them at any time.</p>
       <a className="vt-more" href="/security">How we keep your data safe<ChevronRight aria-hidden /></a>
-    </section>
+    </PanelSection>
   );
 }

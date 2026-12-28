@@ -8,6 +8,8 @@
 //   GET/POST/PATCH/DELETE /api/v1/vault/folders[/:id]
 //   GET    /api/v1/vault/hellomaal-docs[/:key/pdf]  read-only "From HelloMaal"
 // Pure page logic is shared/vault.mjs (tested).
+import { accountGuard } from "@/lib/account";
+import { CHANGED_HEADER, MEMBER_HEADER } from "@/lib/account-guard.mjs";
 import { useCallback, useEffect, useState } from "react";
 import { handleUnauthenticated } from "@/integrations/api";
 
@@ -115,10 +117,13 @@ export function uploadFile(file: File, folderId: string | null, onProgress: (pct
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/v1/vault");
     xhr.withCredentials = true;
+    const member = accountGuard.member();
+    if (member) xhr.setRequestHeader(MEMBER_HEADER, member);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100))); };
     xhr.onload = () => {
       let body: { id?: string; error?: string } | null = null;
       try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.getResponseHeader(CHANGED_HEADER)) { accountGuard.leave(); return; }
       if (xhr.status === 401) { handleUnauthenticated(); reject(new Error("Your session has expired. Log in again.")); return; }
       if (xhr.status >= 200 && xhr.status < 300 && body?.id) { onProgress(100); resolve(String(body.id)); return; }
       reject(new Error(body?.error || (xhr.status === 413 ? "This file is too large" : "Upload failed")));

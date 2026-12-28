@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import {
-  ArrowLeft, Check, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, RotateCcw, Scale, Search,
-  SlidersHorizontal, Upload, X,
-} from "lucide-react";
+import { ArrowLeft, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, Scale, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import { getSubscriptions, setTransactionCategory } from "@/lib/transactions-depth.functions";
+import { deleteOwnTransactions } from "@/lib/transactions.functions";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { signedCents } from "@/components/maal/home/format";
 import { RulesModal } from "@/components/maal/transactions/RulesModal";
@@ -17,22 +15,26 @@ import {
 import {
   bulkEdit, TransactionDetailMount, TransactionEditDrawer, undoPlan, type EditableRow, type EditView,
 } from "../transaction-detail/TransactionDetailMount";
+import { CreateRuleDialog, ruleStartFrom, type RuleStart } from "../categories/CreateRuleDialog";
+import { BudgetMove } from "./BudgetMove";
 import { BulkBar } from "./BulkBar";
 import { BankSyncNotice } from "./BankSyncNotice";
 import { AddTransactionDrawer } from "./AddTransactionDrawer";
 import { ExportDialog } from "./ExportDialog";
+import { TxDialog } from "./TxDrawer";
 import { FiltersDrawer } from "./FiltersDrawer";
 import { RecurringView, ReconcileView } from "./SecondaryViews";
 import { longDate, TransactionsTable } from "./TransactionsTable";
 import { StatementImportDialog } from "./StatementImportDialog";
 import { describeAccount, useTransactionsData, type Txn } from "./useTransactionsData";
 import { LockedState } from "../ui";
+import { Notice } from "@/components/maal/app/Notice";
 import "@/components/maal/home/home.css";
 import "../spending.css";
 import "./transactions.css";
 
 type View = "list" | "recurring" | "reconcile";
-type Toast = { tone: "ok" | "error"; text: string; onUndo?: () => void } | null;
+type Toast = { tone: "ok" | "error"; text: string; addedId?: string; onUndo?: () => void; rule?: RuleStart } | null;
 
 /**
  * Transactions list (/app/transactions, redesign session 2, HEL-91..95):
@@ -47,6 +49,7 @@ type Toast = { tone: "ok" | "error"; text: string; onUndo?: () => void } | null;
 export function TransactionsPage() {
   const search = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const statementRequested = search.get("import") === "statement";
+  const addRequested = search.get("add") === "transaction";
   const importRun = search.get("sync") === "queued" ? search.get("import_run") : null;
   const bankSyncRunId = importRun && /^[1-9]\d{0,18}$/.test(importRun) ? importRun : null;
   const today = useMemo(() => new Date(), []);
@@ -65,38 +68,54 @@ export function TransactionsPage() {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
   const [view, setView] = useState<View>("list");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(addRequested);
   const [exportOpen, setExportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [ruleFrom, setRuleFrom] = useState<RuleStart | null>(null);
   const [importOpen, setImportOpen] = useState(statementRequested);
   const [toast, setToast] = useState<Toast>(null);
+  // Longer when there is something to read or undo.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.onUndo || toast.addedId || toast.rule || toast.tone === "error" ? 8000 : 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [version, setVersion] = useState(0);
   // HEL-206 multi-select: ids of selected rows; only rows still on screen count.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkView, setBulkView] = useState<EditView | null>(null);
   const [excluding, setExcluding] = useState(false);
-  // Figma 140:651: All | Subscriptions. Subscriptions = rows from merchants the
-  // subscription detector found (GET /v1/transactions/subscriptions).
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Figma 140:651: All | Subscriptions. Subscriptions = the payments behind the
+  // subscriptions on the Recurring page (GET /v1/transactions/subscriptions).
   const [scope, setScope] = useState<"all" | "subs">("all");
-  const [subMerchants, setSubMerchants] = useState<Set<string> | null>(null);
+  const [subIds, setSubIds] = useState<Set<string> | null>(null);
   useEffect(() => {
-    if (scope !== "subs" || subMerchants) return;
-    getSubscriptions().then((list) => setSubMerchants(new Set(list.map((x) => x.merchant.toLowerCase()))));
-  }, [scope, subMerchants, version]);
+    if (scope !== "subs") return;
+    let live = true;
+    void getSubscriptions().then((list) => { if (live) setSubIds(new Set(list.flatMap((x) => x.transaction_ids))); });
+    return () => { live = false; };
+  }, [scope, version]);
   // Checkboxes only show in select mode (More › Select transactions).
   const [selecting, setSelecting] = useState(false);
   useEffect(() => {
     if (statementRequested) setImportOpen(true);
   }, [statementRequested]);
 
+  function dropParam(name: string) {
+    // Read the live URL: it carries the filter params this page writes with replaceState.
+    const live = new URL(window.location.href);
+    live.searchParams.delete(name);
+    window.history.replaceState(window.history.state, "", live);
+  }
   function closeImport() {
     setImportOpen(false);
-    if (statementRequested) {
-      // Read the live URL: it carries the filter params this page writes with replaceState.
-      const live = new URL(window.location.href);
-      live.searchParams.delete("import");
-      window.history.replaceState(window.history.state, "", live);
-    }
+    if (statementRequested) dropParam("import");
+  }
+  function changeAddOpen(open: boolean) {
+    setAddOpen(open);
+    if (!open && addRequested) dropParam("add");
   }
 
   const refresh = useCallback(async () => { await reload(); setVersion((v) => v + 1); }, [reload]);
@@ -106,12 +125,12 @@ export function TransactionsPage() {
   const filtered = useMemo(() => {
     const rows = filterTransactions(data.rows, filters);
     if (scope !== "subs") return rows;
-    const subs = subMerchants ?? new Set<string>();
-    return rows.filter((t) => subs.has(merchantOf(t).toLowerCase()));
-  }, [data.rows, filters, scope, subMerchants]);
+    return rows.filter((t) => subIds?.has(String(t.id)));
+  }, [data.rows, filters, scope, subIds]);
   const sorted = useMemo(() => sortTransactions(filtered, sort.key, sort.dir), [filtered, sort]);
   const summary = useMemo(() => summarise(filtered), [filtered]);
   const selectedRows = useMemo(() => sorted.filter((t) => selected.has(String(t.id))), [sorted, selected]);
+  const ownIds = useMemo(() => selectedRows.filter((t) => t.own_entry).map((t) => t.id), [selectedRows]);
   const nFilters = activeFilterCount(filters);
   const narrowing = nFilters > 0 || filters.query.trim() !== "";
 
@@ -204,13 +223,30 @@ export function TransactionsPage() {
     finally { setExcluding(false); }
   }
 
+  async function deleteSelected() {
+    setDeleting(true);
+    try {
+      const count = await deleteOwnTransactions(ownIds);
+      clearSelection();
+      say("ok", `Deleted ${plural(count)}.`);
+    } catch (e) { say("error", (e as Error).message); }
+    finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+      void refresh(); // an error part-way through still deleted some
+    }
+  }
+
   function onSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "date" || key === "amount" ? "desc" : "asc" }));
   }
 
   async function onCategory(t: Txn, group: string, category: string) {
     const ok = await setTransactionCategory(Number(t.id), group, category || undefined);
-    if (ok) { say("ok", `Moved “${t.description || "transaction"}” to ${category || group}.`); void refresh(); }
+    if (ok) {
+      setToast({ tone: "ok", text: `Moved “${t.description || "transaction"}” to ${category || group}.`, rule: ruleStartFrom(t, group, category) });
+      void refresh();
+    }
     else say("error", "Couldn’t change the category. Please try again.");
   }
 
@@ -253,20 +289,13 @@ export function TransactionsPage() {
 
         {bankSyncRunId && <BankSyncNotice key={bankSyncRunId} runId={bankSyncRunId} onComplete={refresh} />}
         {toast && (
-          <div className="tx-toast" data-tone={toast.tone} role={toast.tone === "error" ? "alert" : "status"}>
-            {toast.tone === "ok" && <Check aria-hidden className="tx-toast-icon" />}
-            <span className="flex-1">{toast.text}</span>
-            {toast.onUndo && (
-              <button type="button" className="tx-toast-undo" onClick={toast.onUndo}><RotateCcw aria-hidden /> Undo</button>
-            )}
-            <button type="button" className="tx-iconbtn" onClick={() => setToast(null)} aria-label="Dismiss"><X aria-hidden /></button>
-          </div>
+          <Notice title={toast.text} text={toast.rule ? "Sort the next ones like this too?" : toast.addedId && <BudgetMove key={toast.addedId} id={toast.addedId} />} tone={toast.tone}
+            onClose={() => setToast(null)} action={toast.onUndo ? { label: "Undo", onClick: toast.onUndo }
+              : toast.rule && { label: "Make a rule", onClick: () => { setRuleFrom(toast.rule ?? null); setToast(null); } }} />
         )}
 
         {empty && view === "list" ? (
-          <LockedState tab="transactions" extra={
-            <button type="button" className="sp-btn sp-btn--glass" onClick={() => setImportOpen(true)}><Upload aria-hidden /> Import CSV</button>
-          } />
+          <LockedState tab="transactions" onImport={() => setImportOpen(true)} onAdd={() => setAddOpen(true)} />
         ) : (
         <section className="mh-card tx-card" aria-labelledby="tx-card-label">
           <div className="mh-card-head tx-head">
@@ -332,7 +361,7 @@ export function TransactionsPage() {
             </div>
           </div>
 
-          {view === "recurring" ? <RecurringView version={version} /> : view === "reconcile" ? <ReconcileView /> : data.loading ? (
+          {view === "recurring" ? <RecurringView version={version} /> : view === "reconcile" ? <ReconcileView accounts={data.accounts} /> : data.loading ? (
             <div className="tx-pad tx-stack">{[0, 1, 2, 3, 4, 5].map((k) => <div key={k} className="mh-skel" style={{ height: 40 }} />)}</div>
           ) : data.error && data.rows.length === 0 ? (
             <div className="mh-empty tx-pad" role="alert">
@@ -350,7 +379,7 @@ export function TransactionsPage() {
                 </button>
                 <button type="button" className="tx-btn-line" onClick={() => setAddOpen(true)}><Plus aria-hidden /> Add transaction</button>
               </div>
-              <p className="tx-muted tx-small">CSV columns: Date, Description, Amount. Dates as DD/MM/YYYY or YYYY-MM-DD.</p>
+              <p className="tx-muted tx-small">CSV columns: Date, Description, Amount. Dates like 24/11/2026 or 24 Nov 2026.</p>
             </div>
           ) : (
             <>
@@ -375,7 +404,7 @@ export function TransactionsPage() {
               )}
               {sorted.length === 0 ? (
                 <div className="mh-empty tx-pad">
-                  <p className="m-0">{scope === "subs" && !narrowing ? (subMerchants ? "No subscriptions found in your transactions yet." : "Looking for subscriptions…") : <>No transactions match{filters.query ? ` “${filters.query}”` : ""}{nFilters ? " with these filters" : ""}.</>}</p>
+                  <p className="m-0">{scope === "subs" && !narrowing ? (subIds ? "No subscriptions found in your transactions yet." : "Looking for subscriptions…") : <>No transactions match{filters.query ? ` “${filters.query}”` : ""}{nFilters ? " with these filters" : ""}.</>}</p>
                   <button type="button" className="mh-btn-outline mt-4" onClick={() => setFilters(emptyFilters())}>Clear search and filters</button>
                 </div>
               ) : (
@@ -391,21 +420,34 @@ export function TransactionsPage() {
 
       <FiltersDrawer open={filtersOpen} onOpenChange={setFiltersOpen} value={filters} onApply={setFilters}
         accounts={accountOptions} groups={groupOptions} merchants={merchantOptions} tags={tagOptions} flags={flags} today={today} />
-      <AddTransactionDrawer open={addOpen} onOpenChange={setAddOpen} groups={data.groups} accounts={data.accounts} today={today}
-        onAdded={(msg) => { say("ok", msg); void refresh(); }} />
+      <AddTransactionDrawer open={addOpen} onOpenChange={changeAddOpen} groups={data.groups} accounts={data.accounts} today={today}
+        onAdded={(text, addedId) => { setToast({ tone: "ok", text, addedId }); void refresh(); }} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} count={sorted.length} filtered={narrowing}
         onExport={doExport} onOpenFilters={() => { setExportOpen(false); setFiltersOpen(true); }} />
-      {importOpen && <StatementImportDialog onClose={closeImport} onImport={(result) => {
+      {importOpen && <StatementImportDialog accounts={data.accounts} onClose={closeImport} onImport={(result) => {
         closeImport();
         say(result.ok ? "ok" : "error", result.message);
         void refresh();
       }} />}
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} onApplied={() => void refresh()} />}
+      {ruleFrom && (
+        <CreateRuleDialog open from={ruleFrom} onClose={() => setRuleFrom(null)}
+          onCreated={(message) => { say("ok", message); void refresh(); }} />
+      )}
       <TransactionDetailMount onChanged={() => void refresh()} />
       {view === "list" && selecting && !bulkView && (
-        <BulkBar count={selectedRows.length} busy={excluding} onClear={() => { clearSelection(); setSelecting(false); }}
+        <BulkBar count={selectedRows.length} deletable={ownIds.length} busy={excluding || deleting} onDelete={() => setConfirmDelete(true)} onClear={() => { clearSelection(); setSelecting(false); }}
           onCategorise={() => setBulkView("category")} onTag={() => setBulkView("tags")} onExclude={() => void excludeSelected()} />
       )}
+      <TxDialog open={confirmDelete && ownIds.length > 0} onOpenChange={(open) => { if (!deleting) setConfirmDelete(open); }}
+        title={`Delete ${plural(ownIds.length)}?`}>
+        <p className="tx-dialog-text">
+          This can’t be undone. Their categories, splits, tags and notes go too.
+          {ownIds.length < selectedRows.length && ` ${plural(selectedRows.length - ownIds.length)} from your bank will stay, because bank transactions can only be excluded.`}
+        </p>
+        <button type="button" className="tx-btn-ink" onClick={() => void deleteSelected()} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</button>
+        <button type="button" className="tx-btn-line" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</button>
+      </TxDialog>
       {bulkView && selectedRows.length > 0 && (
         <TransactionEditDrawer key={bulkView} rows={asEditable(selectedRows)} initialView={bulkView}
           onClose={() => setBulkView(null)}

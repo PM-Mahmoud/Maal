@@ -4,7 +4,7 @@ const pool = require('./pool');
 
 const RETENTION_DAYS = 400;
 
-async function insertEvent({ userId = null, email = null, type, outcome = 'success', method = null, ipHash = null, network = null, device = null }) {
+async function insertEvent({ userId = null, email = null, type, outcome = 'success', method = null, ipHash = null, network = null, device = null, actor = null }) {
   // A failed sign-in knows only the email typed. Resolve it in the statement;
   // when no account matches, nothing is written (no log of arbitrary addresses).
   if (userId == null && email) {
@@ -16,9 +16,9 @@ async function insertEvent({ userId = null, email = null, type, outcome = 'succe
     return rowCount;
   }
   const { rowCount } = await pool.query(
-    `INSERT INTO security_events (user_id, event_type, outcome, method, ip_hash, network, device)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [userId, type, outcome, method, ipHash, network, device]
+    `INSERT INTO security_events (user_id, event_type, outcome, method, ip_hash, network, device, actor)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [userId, type, outcome, method, ipHash, network, device, actor]
   );
   return rowCount;
 }
@@ -33,6 +33,19 @@ async function listForUser(userId, limit = 50) {
       ORDER BY created_at DESC, id DESC
       LIMIT $2`,
     [userId, capped]
+  );
+  return rows;
+}
+
+// Recent admin events (no member), for the admin page.
+async function listAdminEvents(limit = 50) {
+  const { rows } = await pool.query(
+    `SELECT event_type, outcome, actor, network, device, created_at
+       FROM security_events
+      WHERE user_id IS NULL
+      ORDER BY created_at DESC, id DESC
+      LIMIT $1`,
+    [limit]
   );
   return rows;
 }
@@ -57,4 +70,4 @@ async function purgeExpiredAdminEvents() {
   return rowCount;
 }
 
-module.exports = { RETENTION_DAYS, insertEvent, listForUser, purgeExpiredForUser, purgeExpiredAdminEvents };
+module.exports = { RETENTION_DAYS, insertEvent, listForUser, listAdminEvents, purgeExpiredForUser, purgeExpiredAdminEvents };

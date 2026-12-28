@@ -62,4 +62,18 @@ for (let id = 2; id < 20000; id++) {
 assert.deepStrictEqual(detectTransactionRelationships(dense.map((row) => ({ ...row, account_reference: 'a' }))), []);
 assert.deepStrictEqual(detectTransactionRelationships([...dense, txn(20000, 10, 'MARKET')])
   .map(({ transaction_ids }) => transaction_ids), [[1, 3]]);
+// Money onto a loan or card is a repayment even when the paying account isn't connected.
+const onDebt = (id, amount, description, day) => ({ ...txn(id, amount, description, 'loan', day), on_debt: true });
+assert.deepStrictEqual(detectTransactionRelationships([
+  onDebt(46, -30, 'EASYPAY', '2026-10-01'), onDebt(47, 30, 'EASYPAY', '2026-10-15'),
+  onDebt(48, -20, 'SHOP', '2026-10-01'), onDebt(49, 20, 'SHOP REFUND', '2026-10-15'),
+]).map((r) => r.type), ['card_repayment', 'refund']);
+assert.deepStrictEqual(detectTransactionRelationships([
+  onDebt(40, 30, 'EASYPAY INSTALMENT', '2026-10-02'),
+  onDebt(41, -30, 'EASYPAY PURCHASE', '2026-06-01'),
+  onDebt(42, 55, 'SHOP REFUND', '2026-10-03'),
+  onDebt(43, 900, 'HOME LOAN REPAYMENT', '2026-10-05'),
+  txn(44, -900, 'TRANSFER TO HOME LOAN', 'a', '2026-10-05'),
+  txn(45, 30, 'WAGES', 'a', '2026-10-06'),
+]).map((r) => [r.type, r.transaction_ids]), [['internal_transfer', [43, 44]], ['card_repayment', [40]]]);
 console.log('✓ transaction relationships detect transfers, repayments, refunds, and reversals');

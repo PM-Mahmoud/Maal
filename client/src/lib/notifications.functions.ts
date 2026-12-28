@@ -6,8 +6,8 @@ export const listNotifications = shareInFlight(async (): Promise<unknown[]> => {
   const j = r.ok ? await r.json() : null;
   return Array.isArray(j) ? j : [];
 });
-/** Fired after the inbox marks notifications read, so any unread badge can refresh. */
-export const NOTIFICATIONS_READ_EVENT = 'maal:notifications-read';
+/** Fired when the inbox changes on this page (marked read, or a new entry), so the unread count can refresh. */
+export const NOTIFICATIONS_CHANGED_EVENT = 'maal:notifications-changed';
 
 /** Marks the given notification ids read (the server ignores calls with no ids). */
 export async function markNotificationsRead(ids: Array<number | string> = []): Promise<void> {

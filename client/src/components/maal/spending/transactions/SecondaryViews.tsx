@@ -5,6 +5,7 @@ import {
 } from "@/lib/transactions-depth.functions";
 import { audCents } from "@/components/maal/home/format";
 import { TxDialog } from "./TxDrawer";
+import { describeAccount, type AccountInfo } from "./useTransactionsData";
 
 // Recurring payments and account reconciliation, kept from the old page and
 // moved behind the "More" menu. Same endpoints and behaviour as before.
@@ -48,7 +49,7 @@ export function RecurringView({ version }: { version: number }) {
   );
 }
 
-export function ReconcileView() {
+export function ReconcileView({ accounts }: { accounts: Map<string, AccountInfo> }) {
   const [items, setItems] = useState<Reconciliation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<Record<string, ReconciliationAdjustment[]>>({});
@@ -91,7 +92,7 @@ export function ReconcileView() {
           <div key={item.account_reference} className="tx-recon">
             <div className="tx-recon-top">
               <div className="min-w-0">
-                <p className="tx-name">Account ••{item.account_reference.replace(/^[a-z][a-z0-9_-]*:/, "").slice(-4)}</p>
+                <p className="tx-name">{describeAccount(item.account_reference, accounts).label}</p>
                 <p className="tx-meta mh-amount">
                   Bank {item.provider_balance == null ? "not reported" : audCents(Number(item.provider_balance))} · Calculated{" "}
                   {item.adjusted_balance == null && item.calculated_balance == null ? "not available" : audCents(Number(item.adjusted_balance ?? item.calculated_balance))}

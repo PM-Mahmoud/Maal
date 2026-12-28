@@ -181,6 +181,27 @@ test('a crash after start-up is reported once, as phase=running, without raw tex
   }
 });
 
+test('every repeat of the same error is reported, but one error object only once', async () => {
+  const ingest = await fakeIngest();
+  const m = require('../lib/monitoring');
+  m._resetForTests();
+  m.init({ service: 'web', env: { SENTRY_DSN: ingest.dsn, NODE_ENV: 'test' } });
+  const attempt = () => new Error('The operation was aborted due to timeout');
+  try {
+    let last;
+    for (let i = 0; i < 3; i += 1) {
+      last = attempt();
+      m.captureException(last, { tags: { job_type: 'bank_import' } });
+    }
+    m.captureException(last); // caught again further up
+    await m.flush(2000);
+    assert.equal(ingest.events.length, 3);
+  } finally {
+    m._resetForTests();
+    await ingest.close();
+  }
+});
+
 test('a caught error that ends a request in a 5xx is reported under its route; a 4xx is not', async () => {
   const ingest = await fakeIngest();
   const m = require('../lib/monitoring');

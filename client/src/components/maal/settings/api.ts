@@ -1,9 +1,10 @@
 // Settings (Stage 3, Figma page 20): typed calls for every tab.
 // Server: GET/PATCH /api/v1/profile (lib/profile-details.js),
-// GET /api/v1/financial-profile + PUT /:section (lib/financial-profile.js),
+// PUT /api/v1/financial-profile/:section (lib/financial-profile.js),
 // POST /api/v1/security/password (routes/account-security.js),
 // GET /billing/membership (lib/membership-summary.js), POST /api/account/delete.
 import { clearLocalSession, handleUnauthenticated } from "@/integrations/api";
+import type { KnownFigure, ProfileSection } from "../../../../../shared/profile-fields.mjs";
 
 /** Fired after Profile saves, so the top-bar avatar picks up a new colour. */
 export const PROFILE_UPDATED_EVENT = "maal:profile-updated";
@@ -20,6 +21,7 @@ export type SettingsProfile = {
   mobile: string | null;
   profile_colour: ProfileColour | null;
   partner: Partner | null;
+  goals: string[];
   email: string | null;
 };
 
@@ -30,6 +32,7 @@ export type ProfilePatch = Partial<{
   mobile: string;
   profile_colour: string;
   partner: Partial<Partner> | null;
+  goals: string[];
 }>;
 
 export const COLOURS: { value: ProfileColour; label: string }[] = [
@@ -106,35 +109,43 @@ export async function call<T>(url: string, method = "GET", body?: unknown): Prom
 export const getSettingsProfile = () => call<SettingsProfile>("/api/v1/profile");
 export const patchSettingsProfile = (patch: ProfilePatch) => call<SettingsProfile>("/api/v1/profile", "PATCH", patch);
 
-// Financial profile
-export type SectionKey = "dependants" | "income_tax" | "super_savings" | "risk" | "debt_credit" | "insurance" | "estate";
+// Financial profile (shown in Financial health, components/maal/health/details)
+export type SectionKey = ProfileSection;
 export type YesNo = boolean | null;
 export type FinancialProfile = {
   sections: SectionKey[];
   values: {
-    dependants: { has_dependants: YesNo; count: number | null; ages: number[] };
+    dependants: { date_of_birth: string | null; has_partner: YesNo; has_dependants: YesNo; count: number | null; ages: number[] };
     income_tax: {
       employment_status: string | null; partner_employment_status: string | null; annual_income: number | null;
-      partner_annual_income: number | null; tax_residency: string | null; private_hospital: YesNo; has_hecs: YesNo; hecs_balance: number | null;
+      partner_annual_income: number | null; tax_residency: string | null; has_hecs: YesNo; hecs_balance: number | null;
     };
+    cash_spending: { cash_estimate: number | null; monthly_expenses: number | null };
     super_savings: { super_balance: number | null; sg_rate: number | null; salary_sacrifice: number | null; personal_contributions: number | null; fhss: YesNo; smsf: YesNo };
     risk: { label: string | null };
-    debt_credit: { housing: string | null; credit_card: YesNo; bnpl: YesNo; car_loan: YesNo };
-    insurance: Record<"life_cover" | "income_protection" | "tpd" | "private_health" | "home_contents", YesNo>;
+    debt_credit: { housing: string | null; home_value: number | null; home_loan: number | null; credit_card: YesNo; bnpl: YesNo; car_loan: YesNo; debt_estimate: number | null };
+    insurance: Record<"life_cover" | "income_protection" | "tpd" | "private_hospital" | "home_contents", YesNo>;
     estate: Record<"will" | "bdbn" | "epoa" | "enduring_guardian", YesNo>;
   };
+  /** Figures HelloMaal already has from accounts, transactions, the budget or the will. */
+  known: Record<string, KnownFigure | undefined>;
+  /** Questions still open in each section. */
+  missing: Record<SectionKey, string[]>;
+  missingCount: number;
   done: Record<SectionKey, boolean>;
   completedCount: number;
   total: number;
   partner: { name: string } | null;
 };
-export const getFinancialProfile = () => call<FinancialProfile>("/api/v1/financial-profile");
+export const getFinancialProfile = () => call<FinancialProfile>("/api/v1/financial-profile", "GET");
 export const saveFinancialSection = (section: SectionKey, body: Record<string, unknown>) =>
   call<FinancialProfile>(`/api/v1/financial-profile/${section}`, "PUT", body);
 
 // Security
 export const changePassword = (current: string, password: string, confirm: string) =>
   call<{ ok: true }>("/api/v1/security/password", "POST", { current, password, confirm });
+/** Emails a link that sets a first password (accounts that only used emailed codes). */
+export const emailPasswordLink = () => call<{ ok: true; sentTo: string }>("/api/v1/security/password/setup", "POST", {});
 export const DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
 export async function deleteAccount(confirmation: string) {
   const result = await call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
@@ -145,6 +156,8 @@ export async function deleteAccount(confirmation: string) {
 // Same phrase as Delete account (lib/data-reset.js); case does not matter.
 export const RESET_CONFIRMATION = DELETE_CONFIRMATION;
 /** Settings › Reset all my data (POST /api/account/reset): login and membership stay. */
+/** Set just before the reload that follows a reset, so the first set-up step can confirm it. */
+export const DATA_RESET_KEY = "hm-data-reset";
 export const resetAllData = (confirmation: string) => call<{ ok: true }>("/api/account/reset", "POST", { confirmation });
 
 // Membership (Figma pages 20 + 33). Server: routes/billing.js.
@@ -153,7 +166,12 @@ export type MembershipSummary = {
   endsOn: string | null; paymentMethod: string | null; pastDue: boolean; hasBilling: boolean;
   /** What the subscription costs, e.g. "$14.99", and how often ("month" | "year"). */
   price?: string | null; interval?: string | null;
+  /** The day a past membership ended; null for someone who has never paid. */
+  endedOn?: string | null;
+  /** The billing they can move to at the next renewal, and one already waiting for it. */
+  switchTo?: BillingInterval | null; switchingTo?: BillingInterval | null;
 };
+export type BillingInterval = "month" | "year";
 export const getMembership = () => call<MembershipSummary>("/billing/membership");
 export const CANCEL_REASONS: { value: string; label: string }[] = [
   { value: "too_expensive", label: "Too expensive" },
@@ -166,6 +184,7 @@ export const CANCEL_REASONS: { value: string; label: string }[] = [
 export const cancelMembership = (reason: string | null, details: string) =>
   call<{ ok: true; outcome: "cancel_scheduled" | "downgraded" }>("/billing/cancel", "POST", { reason, details });
 export const reactivateMembership = () => call<{ ok: true }>("/billing/reactivate", "POST", {});
+export const switchMembership = (interval: BillingInterval) => call<{ ok: true }>("/billing/switch", "POST", { interval });
 export const openBillingPortal = () => call<{ url: string }>("/billing/portal", "POST", {});
 
 /** "1994-03-14" → "14/03/1994" and back (DD/MM/YYYY as typed in Australia). */

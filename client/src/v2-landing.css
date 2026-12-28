@@ -70,7 +70,7 @@ html[data-theme="dark"] .v2 {
    the page. Over the hero it is a light glass bar; once the page scrolls
    (.is-scrolled, set in routes/index.tsx) it turns into a solid ink bar with a
    hairline border so content underneath never clashes with the white text. */
-/* In-page anchors (#how, #pricing) stop below the fixed header. */
+/* In-page anchors (#track, #pricing) stop below the fixed header. */
 .v2 [id] { scroll-margin-top: 104px; }
 /* Phones (< 640px): logo + Log in + Sign up/Join only. Sign up becomes the
    primary (light) button and the free-score CTA drops out of the header — it

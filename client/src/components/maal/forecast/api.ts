@@ -101,6 +101,8 @@ export type PaydownDebt = { key: string; label: string; kind: string; rank: numb
 /** Engine notes per event id, for the event forms (stamp duty, sale, debt plan, shares). */
 export type EventDetail = {
   type: EventType;
+  /** Finished before today, so the forecast no longer counts it. */
+  past?: boolean;
   // buy_home
   deposit?: number; stampDuty?: number; stampDutyEstimated?: boolean; stampDutyRelief?: number | null; firstHomeText?: string | null;
   office?: string | null; state?: string | null; upfront?: number; loanAmount?: number; monthlyRepayment?: number; lmiLikely?: boolean;
@@ -109,6 +111,8 @@ export type EventDetail = {
   // pay_down_debt
   strategy?: "avalanche" | "snowball"; debts?: PaydownDebt[]; debtFreeYear?: number | null; minimumsDebtFreeYear?: number | null;
   interestSaved?: number; sameOrderBothStrategies?: boolean;
+  // buy_home the money can't cover; sell_home with nothing to sell
+  shortfall?: number; notSold?: boolean;
   // equity
   sold?: number; vested?: number; exerciseCost?: number; gain?: number;
 };

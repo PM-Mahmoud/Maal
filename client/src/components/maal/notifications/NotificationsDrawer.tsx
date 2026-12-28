@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { listNotifications, markNotificationsRead, NOTIFICATIONS_READ_EVENT } from "@/lib/notifications.functions";
+import { listNotifications, markNotificationsRead, NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications.functions";
 import { getNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from "@/lib/notification-prefs.functions";
 import { Drawer } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
@@ -77,7 +77,7 @@ function Inbox({ onNavigate }: { onNavigate: () => void }) {
     await markNotificationsRead(ids);
     const now = new Date().toISOString();
     setItems((list) => (list ? list.map((n) => (ids.includes(n.id) ? { ...n, read_at: now } : n)) : list));
-    window.dispatchEvent(new Event(NOTIFICATIONS_READ_EVENT));
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
   }
   async function markAll() {
     setMarking(true);
@@ -101,7 +101,7 @@ function Inbox({ onNavigate }: { onNavigate: () => void }) {
       <div className="nt-empty">
         <span className="st-sec-tile"><Bell aria-hidden /></span>
         <p className="nt-empty-title">You’re all caught up</p>
-        <p className="st-note">Alerts HelloMaal raises for you, like automations you set up, show here.</p>
+        <p className="st-note">Changes to your password and two-step verification show here. More alerts are coming soon.</p>
       </div>
     );
   }

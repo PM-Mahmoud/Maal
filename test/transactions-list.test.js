@@ -41,6 +41,27 @@ const ROWS = [
     assert.strictEqual(m.accountKey({ account_reference: '  ' }), 'manual');
   });
 
+  await test('accounts go by their own name, and no two look alike', () => {
+    const cash = (id, label, ref, institution = 'Sandbox Bank') => ({ id, label, institution, account_reference: ref });
+    const names = m.accountNames([
+      cash(1, 'Government Benefit', 'bankfeed-a:aaUT09'), cash(2, 'Part-time Worker', 'bankfeed-a:bbUT09'),
+      cash(3, 'Everyday', 'bankfeed-a:cc01', 'CommBank'), cash(4, 'Everyday', 'bankfeed-a:dd02', 'NAB'),
+      cash(5, 'Saver', 'bankfeed-a:ee03'), cash(6, 'saver', 'bankfeed-a:ff04'),
+      cash(7, 'Wallet', null, null),
+    ], [{ id: 9, label: 'Home Loan', institution: 'NAB', account_reference: 'bankfeed-a:gg05' }, { id: 8, label: 'Typed loan' }]);
+    const label = (key) => names.get(key)?.label;
+    assert.deepStrictEqual([...names.keys()].map(label), ['Government Benefit', 'Part-time Worker', 'Everyday, CommBank', 'Everyday, NAB',
+      'Saver, Sandbox Bank ••ee03', 'saver, Sandbox Bank ••ff04', 'Wallet', 'Home Loan']);
+    assert.strictEqual(names.get('bankfeed-a:aaUT09').fullName, 'Government Benefit, Sandbox Bank');
+    assert.strictEqual(names.get('bankfeed-a:cc01').fullName, 'Everyday, CommBank');
+    assert.strictEqual(names.get('cash:7').cashAccountId, '7');
+    assert.strictEqual(names.get('bankfeed-a:gg05').cashAccountId, undefined, 'a transaction can not be added to a loan');
+    assert.strictEqual(m.accountEnding('bankfeed-a:abcd1234'), '1234');
+    const same = m.accountNames([cash(1, 'Cash', null, null), cash(2, 'Cash', null, null), cash(3, 'Saver', 'bankfeed-a:aa09'), cash(4, 'Saver', 'bankfeed-a:bb-aa09')]);
+    assert.strictEqual(new Set([...same.values()].map((a) => a.label)).size, 4);
+    assert.strictEqual(same.get('cash:2').label, 'Cash 2');
+  });
+
   await test('detail flags are read defensively', () => {
     assert.deepStrictEqual(m.detailFlags(ROWS), { hidden: false, reviewed: false });
     assert.deepStrictEqual(m.detailFlags([{ hidden: false }, { reviewed_at: null }]), { hidden: true, reviewed: true });
@@ -245,7 +266,7 @@ const ROWS = [
     const map = (csv) => m.parseMappedStatement(m.parseCsv(csv), { hasHeader: false, columns, split: false });
     assert.deepStrictEqual(map('1/11/2026,Pay,10 CR\n2/11/2026,Card,2 DR\n3/11/2026,EFT,( 5.40 )\n4/11/2026,Card,- AUD 7.25\nClosing balance').rows.map(row => row.amount), [10, -2, -5.4, -7.25]);
     assert.equal(m.statementColumns(['31/02/2026', 'Date Cafe', '12'], true).date, -1);
-    assert.match(map('31/02/2026,Shop,4').error, /Row 1: enter a date/);
+    assert.match(map('31/02/2026,Shop,4').error, /Row 1: couldn’t read the date/);
     assert.match(map('2026-11-01,Shop,12abc45').error, /Row 1: enter a valid amount/);
     assert.throws(() => m.parseCsv('Date,Description,Amount\n24/11/2026,"Shop,100', { rejectUnclosedQuotes: true }), /unclosed/);
   });
@@ -259,12 +280,39 @@ const ROWS = [
     assert.ok(Date.now() - started < 500, 'amount parsing must stay linear');
   });
 
-  await test('mapped preview skips prior and repeated rows by normalized fingerprint', () => {
+  await test('mapped import reads bank date styles, skips balance lines and refuses future dates', () => {
+    const columns = m.statementColumns(undefined, false);
+    const today = new Date(2026, 11, 23);
+    const map = (csv) => m.parseMappedStatement(m.parseCsv(csv), { hasHeader: false, columns, split: false, today });
+    assert.deepStrictEqual(map('24/11/26,A,1\n12 Dec 2026,B,2\n12-Dec-26,C,3').rows.map((r) => r.occurred_on), ['2026-11-24', '2026-12-12', '2026-12-12']);
+    assert.deepStrictEqual(map('01/12/2026,Opening balance,500\n02/12/2026,Balance bikes,-80\n03/12/2026,CLOSING BALANCE,420').rows.map((r) => r.description), ['Balance bikes']);
+    assert.match(map('01/12/2026,A,1\n24/12/2026,B,1').error, /Row 2: the date 24\/12\/2026 is in the future/);
+    assert.equal(map('23/12/2026,A,1').rows.length, 1);
+  });
+
+  await test('summary leaves out hidden rows, hidden split parts and accounts not in Spending', () => {
+    const rows = [
+      { post_date: '2026-11-01', amount: -10 },
+      { post_date: '2026-11-02', amount: -20, hidden: true },
+      { post_date: '2026-11-03', amount: -30, account_excluded: true },
+      { post_date: '2026-11-04', amount: -40, splits: [{ amount: 25, category_group: 'Shopping' }, { amount: 15, hidden: true }] },
+    ];
+    const s = m.summarise(rows);
+    assert.deepStrictEqual([...m.dayTotals(rows)], [['2026-11-01', -10], ['2026-11-04', -25]]);
+    assert.deepStrictEqual([s.count, s.moneyOut, s.moneyIn, s.from, s.to], [4, -35, 0, '2026-11-01', '2026-11-04']);
+  });
+
+  await test('mapped preview skips only as many rows as the member already has', () => {
     const prior = { occurred_on: '2026-11-25', description: 'Shop', amount: -3 };
     const fresh = { occurred_on: '2026-11-25', description: 'Coffee', amount: -5 };
-    assert.deepStrictEqual(m.previewStatementRows([prior, fresh, { ...fresh, description: ' coffee ' }], [m.rowFingerprint(prior)]), {
-      rows: [fresh], skipped: 2,
-    });
+    const again = { ...fresh, description: ' coffee ' };
+    const key = m.rowFingerprint;
+    // Two real $5 coffees on one day both import.
+    assert.deepStrictEqual(m.previewStatementRows([prior, fresh, again], [key(prior)]), { rows: [fresh, again], skipped: 1 });
+    // One was typed in already: only the second is new.
+    assert.deepStrictEqual(m.previewStatementRows([prior, fresh, again], [key(prior), key(fresh)]), { rows: [again], skipped: 2 });
+    // The same file again adds nothing.
+    assert.deepStrictEqual(m.previewStatementRows([prior, fresh, again], [prior, fresh, again].map(key)), { rows: [], skipped: 3 });
   });
 
   await test('manual add: signs the amount by type and validates', () => {

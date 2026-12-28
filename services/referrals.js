@@ -6,6 +6,8 @@
 const { safeError } = require('../lib/safe-log');
 const rules = require('../lib/referrals');
 const db = require('../db/referrals');
+const { listLiveSubscriptions } = require('./stripe-subscriptions');
+const { primarySubscription } = require('../lib/subscription-state');
 
 const RENEWAL_COUPON_ID = 'maal-referral-renewal-' + rules.RENEWAL_DISCOUNT_CENTS;
 // Rewards granted before the 15 Dec 2026 pricing used the "$45 off" coupon;
@@ -66,8 +68,9 @@ async function applyPendingReward(userId, stripe, subscriptionId) {
     const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE id = $1', [userId]);
     const customer = rows[0] && rows[0].stripe_customer_id;
     if (!customer) return false;
-    const subs = await stripe.subscriptions.list({ customer, status: 'active', limit: 1 });
-    subId = subs.data[0] && subs.data[0].id;
+    // 'trialing' is a member whose monthly/yearly switch waits for the renewal.
+    const live = (await listLiveSubscriptions(stripe, customer)).filter((s) => ['active', 'trialing'].includes(s.status));
+    subId = (primarySubscription(live) || {}).id;
   }
   if (!subId) return false; // not subscribed yet — applied when they join
   const coupon = await ensureRenewalCoupon(stripe);

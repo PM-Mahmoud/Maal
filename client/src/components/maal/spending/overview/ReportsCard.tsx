@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { cashFlowSummary, monthlyCashFlow } from "../../../../../../shared/spending-overview.mjs";
+import { firstDataKey } from "../../../../../../shared/spending-breakdown.mjs";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud } from "@/components/maal/home/format";
 import { Stats } from "../ui";
@@ -28,7 +29,7 @@ export function ReportsCard({ transactions, excluded, loading, error, today }: {
     () => monthlyCashFlow(transactions, today.getFullYear(), today.getMonth(), MONTHS, excluded) as Row[],
     [transactions, excluded, today],
   );
-  const sum = cashFlowSummary(rows);
+  const sum = cashFlowSummary(rows, firstDataKey(transactions));
   const first = rows[0];
   const rangeText = first
     ? `${new Date(first.year, first.month, 1).toLocaleDateString("en-AU", { day: "numeric", month: "long" })} – ${today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}`
@@ -38,12 +39,11 @@ export function ReportsCard({ transactions, excluded, loading, error, today }: {
   return (
     <HomeCard label="Reports" labelId="so-reports-label" className="so-reports"
       actions={<AskSparkButton label="Ask HelloMaal about your cash flow" question="Looking at my last six months of income and spending, how is my cash flow trending and what's driving it?" />}>
-      <p className="sp-title">Last 6 months</p>
-      <p className="sp-muted sp-small m-0">{rangeText}</p>
+      <p className="sp-muted sp-small m-0">Last 6 months, {rangeText}</p>
       {loading ? <div className="mh-skel mt-4" style={{ height: 200 }} /> : error ? (
         <p className="sp-muted sp-small mt-4 mb-0">Your transactions couldn’t load right now.</p>
       ) : empty ? (
-        <p className="sp-muted sp-small mt-4 mb-0">Reports appear once HelloMaal has a few weeks of your transactions.</p>
+        <p className="sp-muted sp-small mt-4 mb-0">Appears after a few weeks of transactions.</p>
       ) : (
         <>
           <Bars rows={rows} view="net" privacy={privacy} />
@@ -93,14 +93,14 @@ function Bars({ rows, view, privacy }: { rows: Row[]; view: "net" | "split"; pri
             const cx = slot * i + slot / 2;
             if (view === "net") {
               const y = geo.y(r.net);
-              return <rect key={r.key} x={cx - slot * 0.2} width={slot * 0.4} y={Math.min(y, geo.zero)} height={Math.max(1, Math.abs(geo.zero - y))} rx="3" className="so-bar" data-neg={r.net < 0} style={{ fill: dataColour(r.net < 0 ? "negative" : "positive") }} />;
+              return <rect key={r.key} x={cx - Math.min(7, slot * 0.2)} width={Math.min(14, slot * 0.4)} y={Math.min(y, geo.zero)} height={Math.max(1, Math.abs(geo.zero - y))} rx="3" className="so-bar" data-neg={r.net < 0} style={{ fill: dataColour(r.net < 0 ? "negative" : "positive") }} />;
             }
             const yi = geo.y(r.income);
             const ye = geo.y(r.expenses);
             return (
               <g key={r.key}>
-                <rect x={cx - 24} width={22} y={yi} height={Math.max(r.income ? 1 : 0, geo.zero - yi)} rx="2" className="so-bar" style={{ fill: dataColour("income") }} />
-                <rect x={cx + 2} width={22} y={ye} height={Math.max(r.expenses ? 1 : 0, geo.zero - ye)} rx="2" className="so-bar so-bar--alt" style={{ fill: dataColour("expense") }} />
+                <rect x={cx - 13} width={12} y={yi} height={Math.max(r.income ? 1 : 0, geo.zero - yi)} rx="2" className="so-bar" style={{ fill: dataColour("income") }} />
+                <rect x={cx + 1} width={12} y={ye} height={Math.max(r.expenses ? 1 : 0, geo.zero - ye)} rx="2" className="so-bar so-bar--alt" style={{ fill: dataColour("expense") }} />
               </g>
             );
           })}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { usePrivacy } from "@/components/maal/home/prefs";
-import { ChartTip } from "@/components/maal/home/ChartTip";
+import { ChartBead, ChartTip } from "@/components/maal/home/ChartTip";
 import { aud, audCents, pct, shortDate } from "./format";
 
 const W = 1000;
@@ -14,7 +14,8 @@ const ts = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).getTime();
  * Time-scaled chart for the Portfolio card.
  * mode "value": one area series in AUD. mode "compare": several % lines
  * rebased to 0 at the range start, with a dashed zero line.
- * Hover (or touch) shows a tooltip with the date and each series' value.
+ * Hover (or touch) shows the small glass bead in value mode, and a read-out
+ * with each series in compare mode.
  */
 export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: {
   mode: "value" | "compare";
@@ -141,14 +142,17 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
           background: drawn[0].colour,
         }} />
       )}
-      {tip && (
+      {tip && geo && mode === "value" && (
+        <ChartBead left={`calc((100% - ${AXIS_PX}px) * ${tip.left / 100})`} fraction={tip.left / 100} top={geo.y(tip.rows[0].p.v)}
+          date={tip.date} value={audCents(tip.rows[0].p.v)} />
+      )}
+      {tip && mode === "compare" && (
         <ChartTip left={`calc((100% - ${AXIS_PX}px) * ${tip.left / 100})`} fraction={tip.left / 100} date={tip.date}
           rows={tip.rows.map((r) => ({
             key: r.key,
-            label: mode === "compare" ? r.label : "Balance",
-            value: mode === "compare" ? pct(r.p.v, true) : audCents(r.p.v),
-            colour: mode === "compare" ? r.colour : undefined,
-            amount: mode === "value",
+            label: r.label,
+            value: pct(r.p.v, true),
+            colour: r.colour,
           }))} />
       )}
       {!geo && <div className="mh-chart-empty">{emptyMessage}</div>}

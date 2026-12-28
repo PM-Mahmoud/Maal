@@ -24,7 +24,7 @@ test('a strong password passes every rule', () => {
 test('the UTF-8 byte limit accepts 72 bytes and rejects 73 within the character limit', () => {
   const boundary = 'Aa1!' + '🐨'.repeat(17);
   assert.strictEqual(pr.passwordStrengthError(boundary), null);
-  assert.match(pr.passwordStrengthError(boundary + 'x'), /72 UTF-8 bytes/);
+  assert.match(pr.passwordStrengthError(boundary + 'x'), /too long.*[Ee]moji/);
 });
 
 test('length is reported first', () => {
@@ -54,9 +54,11 @@ test('non-strings are treated as empty, never throw', () => {
 // Both pages render the shared checklist partial (views/partials/hm-auth-rules.ejs).
 const readView = (f) => fs.readFileSync(path.join(__dirname, '..', 'views', f), 'utf8');
 
-test('the shared password checklist mirrors every server rule', () => {
+test('the shared password checklist mirrors every labelled server rule and hides the byte limit', () => {
   const partial = readView('partials/hm-auth-rules.ejs');
-  for (const r of pr.RULES) {
+  assert.deepStrictEqual(pr.RULES.filter((r) => !r.label).map((r) => r.id), ['bytes']);
+  assert.ok(!/bytes/i.test(partial), 'the byte limit must not show in the checklist');
+  for (const r of pr.RULES.filter((x) => x.label)) {
     assert.ok(partial.includes(`'${r.id}'`), `hm-auth-rules.ejs missing rule ${r.id}`);
     assert.ok(partial.includes(`'${r.label}'`), `hm-auth-rules.ejs label differs for ${r.id}`);
   }

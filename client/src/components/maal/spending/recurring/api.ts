@@ -1,5 +1,6 @@
 // Client for the Session 2 – Recurring endpoints (routes/api.js):
 //   GET    /api/v1/transactions/recurring   merged manual + detected
+//   GET    /api/v1/transactions/bank-payments  scheduled payments and direct debits from the bank
 //   POST   /api/v1/recurring-items          add a manual item
 //   PATCH  /api/v1/recurring-items/:id      edit a manual item
 //   DELETE /api/v1/recurring-items/:id      remove a manual item
@@ -16,10 +17,15 @@ export type RecurringItem = {
   id: string;
   kind: RecurringKind;
   merchant: string;
+  /** The bank's own words for a detected item; `merchant` leaves out reference numbers. */
+  description?: string;
   merchant_key?: string | null;
   averageAmount: number;
   cadence: Frequency;
   nextEstimate: string;
+  /** Manual items: the date and linked transaction as saved. */
+  savedDate?: string;
+  transaction_id?: string | null;
   lastDate?: string | null;
   occurrences?: number | null;
   confidence?: number;
@@ -29,6 +35,18 @@ export type RecurringItem = {
   /** Set when the member marked it cancelled but a charge came back after that day. */
   cancelledOn?: string;
   cameBackOn?: string;
+};
+
+export type ScheduledPayment = {
+  id: string; name: string; account: string | null; amount: number | null; currency: string;
+  frequency: string; next_date: string | null; final_date: string | null; skip_next: boolean;
+};
+export type DirectDebit = { id: string; name: string; account: string | null; amount: number | null; currency: string; last_date: string | null };
+/** What the member's connected banks say is set up to leave their accounts. */
+export type BankPayments = {
+  scheduled: ScheduledPayment[]; direct_debits: DirectDebit[];
+  /** Accounts holding less than the scheduled payments due from them in the next 31 days. */
+  shortfalls: Array<{ id: string; account: string | null; balance: number; due: number; by: string }>;
 };
 
 async function json<T>(r: Response, fallback: string): Promise<T> {
@@ -51,6 +69,16 @@ export async function listRecurring(): Promise<{ items: RecurringItem[]; cancell
     items: Array.isArray(j?.recurring) ? j.recurring : [],
     cancelled: Array.isArray(j?.cancelled) ? j.cancelled : [],
     manualError: Boolean(j?.manual_error),
+  };
+}
+
+export async function listBankPayments(): Promise<BankPayments> {
+  const r = await fetch("/api/v1/transactions/bank-payments", { credentials: "include" });
+  const j = await json<Partial<BankPayments>>(r, "Couldn't load payments from your bank.");
+  return {
+    scheduled: Array.isArray(j?.scheduled) ? j.scheduled : [],
+    direct_debits: Array.isArray(j?.direct_debits) ? j.direct_debits : [],
+    shortfalls: Array.isArray(j?.shortfalls) ? j.shortfalls : [],
   };
 }
 

@@ -4,23 +4,35 @@
 import { useCallback, useEffect, useState } from "react";
 import { handleUnauthenticated } from "@/integrations/api";
 import type { MaalPillar } from "@/lib/maalScore";
+import type { FinancialProfile, SectionKey } from "@/components/maal/settings/api";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 
-export type CheckState = "on_track" | "to_complete" | "attention" | "not_applicable";
-export type PartCheck = { key: string; title: string; state: CheckState; body: string };
-export type Part = { key: string; label: string; score: number; weight: number; lift: number | null; summary: string; checks: PartCheck[] };
+export type PartCheck = { key: string; title: string; state: "on_track" | "attention"; body: string };
+/** A figure or answer behind a part. `edit` is where it changes, `needed` that the part is left out without it, `minus` that it's taken off. */
+export type PartInput = { key: string; label: string; edit: SectionKey | "accounts"; value: number | null; text: string | null; note: string | null; needed: boolean; minus?: boolean };
+/** `score` is null when the part can't be measured yet; it is then left out of the score. */
+export type Part = { key: string; label: string; score: number | null; weight: number; lift: number | null; summary: string; checks: PartCheck[]; inputs: PartInput[] };
 
 export type HealthData = {
   updated_at: string;
   score: {
-    score: number; band: string; hasData: boolean; pillars: MaalPillar[]; methodology_version: string;
+    score: number | null; band: string | null; hasData: boolean; pillars: MaalPillar[]; methodology_version: string;
     history: Array<{ value: number; at: string }>;
-    change: { delta: number; since: string } | null;
+    change: { delta: number; since: string; why?: { key: string; label: string; added: boolean; removed: boolean; delta: number | null } | null } | null;
+    measured: number; total: number;
+    /** Held at 64 while under two weeks of expenses are within reach. */
+    capped: boolean;
+    /** Something is recorded, even if there isn't enough for a score. */
+    started: boolean;
+    needs: Array<{ key: string; label: string; add: string[] }>;
+    /** The last score from the earlier formula, for 60 days after the change. */
+    previous: { score: number; at: string } | null;
   };
   parts: Part[];
   steps: RecommendationAction[];
-  profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null };
-  smart_score: { status: "coming_soon" };
+  /** The Financial profile: answers, what is already known and what is still open. */
+  details: FinancialProfile;
+  profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null; expenses: number | null; expenses_source: "transactions" | "stated" | "budget" | null };
 };
 
 export async function fetchHealth(): Promise<HealthData> {
@@ -37,8 +49,8 @@ export function useHealth() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     setBusy(true);
-    try { setData(await fetchHealth()); setError(null); }
-    catch (e) { setError(e instanceof Error ? e.message : "Your financial health couldn’t load."); }
+    try { const next = await fetchHealth(); setData(next); setError(null); return next; }
+    catch (e) { setError(e instanceof Error ? e.message : "Your financial health couldn’t load."); return null; }
     finally { setBusy(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -48,11 +60,6 @@ export function useHealth() {
   }, []);
   return { data, error, busy, reload: load, patchStep };
 }
-
-export const SECTION_LABELS: Record<string, string> = {
-  dependants: "Dependants", income_tax: "Income and tax", super_savings: "Super and savings", risk: "Risk profile",
-  debt_credit: "Debt and credit", insurance: "Insurance", estate: "Estate",
-};
 
 /** Open steps (To do + In progress) in rank order. */
 export function openSteps(steps: RecommendationAction[]) {
@@ -65,7 +72,8 @@ export function doneSteps(steps: RecommendationAction[]) {
 }
 
 const LEVEL = (n: number) => (n >= 4 ? "High" : n >= 3 ? "Medium" : "Low");
-export const impactLabel = (s: RecommendationAction) => `${LEVEL(s.impact_score)} impact`;
+/** By the points it could add when we know them: +4 or more is high, +2 or +3 medium. */
+export const impactLabel = (s: RecommendationAction) => `${s.lift ? (s.lift >= 4 ? "High" : s.lift >= 2 ? "Medium" : "Low") : LEVEL(s.impact_score)} impact`;
 export const effortLabel = (s: RecommendationAction) => `${LEVEL(s.effort_score)} effort`;
 
 /** "30 June" from "2027-06-30". */

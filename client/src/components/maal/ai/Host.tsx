@@ -7,11 +7,14 @@ import {
   Maximize2, Sparkles, X,
 } from "lucide-react";
 import {
-  OPEN_AI_EVENT, aiToast, startChat, threads, useAiToasts, useThreads, type AiContext, type OpenDetail,
+  CLOSE_AI_EVENT, OPEN_AI_EVENT, aiLimit, aiToast, keepQuestion, threads, dismissAiToast, useAiToasts, useThreads, type AiContext, type OpenDetail,
 } from "./api";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
 import { ChatMenu } from "./menus";
+import { startChat } from "./turns";
+import { currentAppPath } from "@/lib/app-url";
+import { NoticeSpot } from "@/components/maal/app/Notice";
 import "./ai.css";
 
 const DOCK_KEY = "maal.ai.docked";
@@ -42,10 +45,13 @@ export function AiHost() {
   useEffect(() => {
     const onOpen = (e: Event) => {
       const d: OpenDetail = (e as CustomEvent<OpenDetail>).detail || {};
-      if (isAiRoute(window.location.pathname)) {
-        if (d.question?.trim()) {
+      if (isAiRoute(currentAppPath())) {
+        if (d.question?.trim() && aiLimit().reached) {
+          keepQuestion(d.question.trim());
+          navigate({ to: "/app/advisor", search: { new: true } });
+        } else if (d.question?.trim()) {
           startChat(d.question.trim(), d.context)
-            .then((t) => navigate({ to: "/app/advisor/$threadId", params: { threadId: t.id } }))
+            .then((threadId) => navigate({ to: "/app/advisor/$threadId", params: { threadId } }))
             .catch(() => aiToast("Couldn’t start your chat. Check your connection and try again.", "error"));
         } else if (d.threadId) navigate({ to: "/app/advisor/$threadId", params: { threadId: d.threadId } });
         else navigate({ to: "/app/advisor" });
@@ -58,6 +64,13 @@ export function AiHost() {
     window.addEventListener(OPEN_AI_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_AI_EVENT, onOpen);
   }, [navigate, openChat]);
+
+  // A link in an answer that shows something on the page behind the drawer.
+  useEffect(() => {
+    const onClose = () => setOpen(false);
+    window.addEventListener(CLOSE_AI_EVENT, onClose);
+    return () => window.removeEventListener(CLOSE_AI_EVENT, onClose);
+  }, []);
 
   // ⌘/ or Ctrl+/ opens the quick ask anywhere in the app.
   useEffect(() => {
@@ -186,18 +199,19 @@ function QuickAsk({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Bottom-centre toasts (Figma 378:3649). */
+/** HelloMaal AI notices (Figma 378:3649), top right like every other. */
 function AiToaster() {
   const toasts = useAiToasts();
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="mh ai-toasts" role="status" aria-live="polite">
+  if (!toasts.length) return null;
+  return (
+    <NoticeSpot>
       {toasts.map((t) => (
-        <div key={t.id} className="ai-toast" data-tone={t.tone}>
-          {t.tone === "error" ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}{t.text}
+        <div key={t.id} className="mh-toast" data-tone={t.tone} role={t.tone === "error" ? "alert" : undefined}>
+          <span className="mh-toast-icon">{t.tone === "error" ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}</span>
+          <div className="mh-toast-text">{t.text}</div>
+          <button type="button" className="mh-toast-x" onClick={() => dismissAiToast(t.id)} aria-label="Dismiss"><X aria-hidden /></button>
         </div>
       ))}
-    </div>,
-    document.body,
+    </NoticeSpot>
   );
 }

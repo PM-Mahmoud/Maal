@@ -5,7 +5,7 @@
 // one role and two tables with a fixed prefix and removes them afterwards.
 // The app role is exercised with SET ROLE, so it needs no password.
 const assert = require('assert');
-const { Pool } = require('pg');
+const { Client, Pool } = require('pg');
 
 const ROLE = 'maal_app_contract';
 
@@ -41,11 +41,22 @@ async function main() {
     }
   };
 
+  let createdErasureLog = false;
   try {
     await cleanup();
     await pool.query('CREATE TABLE IF NOT EXISTS _migrations (id SERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)');
     await pool.query(`CREATE ROLE "${ROLE}" NOLOGIN`);
     await pool.query('CREATE TABLE role_contract_before (id BIGSERIAL PRIMARY KEY, note TEXT)');
+    // erasure_log as migration 1766600000000 makes it: written only through a
+    // SECURITY DEFINER function. Created here only if the database lacks it.
+    const hadErasureLog = (await pool.query("SELECT to_regclass('public.erasure_log') AS t")).rows[0].t !== null;
+    if (!hadErasureLog) {
+      await pool.query(`CREATE TABLE erasure_log (id BIGSERIAL PRIMARY KEY, txid BIGINT NOT NULL, target_user BIGINT)`);
+      await pool.query(`CREATE OR REPLACE FUNCTION hellomaal_begin_erasure(target_user BIGINT) RETURNS VOID
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+        BEGIN INSERT INTO erasure_log (txid, target_user) VALUES (txid_current(), target_user); END; $$`);
+    }
+    createdErasureLog = !hadErasureLog;
 
     // The connecting (owner) role is reported as over-privileged.
     const owner = await dbRole.inspectRole(pool);
@@ -56,6 +67,30 @@ async function main() {
     await assert.rejects(() => dbRole.applyGrants(pool, { env: { DB_APP_ROLE: 'maal_no_such_role' }, log() {} }), /does not exist/);
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
     await dbRole.applyGrants(pool, { env: { DB_APP_ROLE: ROLE }, log() {} });
+
+    // Each release runs the grants while the app is serving members, so the app
+    // must keep its access at every step, and keep it if a step fails.
+    // A Client, because a pool drops its connection (and the role) after an error.
+    const appConn = new Client({ connectionString: url.toString() });
+    await appConn.connect();
+    try {
+      await appConn.query(`SET ROLE "${ROLE}"`);
+      const appStillWorks = async (when) => {
+        await appConn.query('SELECT 1 FROM role_contract_before').catch((e) => assert.fail(`${when}: ${e.message}`));
+        await assert.rejects(() => appConn.query('INSERT INTO erasure_log (txid, target_user) VALUES (txid_current(), NULL)'), /permission denied/, when);
+      };
+      const during = (failOn) => ({
+        query: async (sql, params) => {
+          if (failOn && failOn.test(sql)) throw new Error('step failed');
+          const result = await pool.query(sql, params);
+          await appStillWorks(`after "${sql.trim().slice(0, 60)}"`);
+          return result;
+        },
+      });
+      await dbRole.applyGrants(during(), { env: { DB_APP_ROLE: ROLE }, log() {} });
+      await assert.rejects(() => dbRole.applyGrants(during(/^GRANT SELECT, INSERT/), { env: { DB_APP_ROLE: ROLE }, log() {} }), /step failed/);
+      await appStillWorks('after a failed run');
+    } finally { await appConn.end(); }
 
     // A table created by a later migration is covered by the default privileges.
     await pool.query('CREATE TABLE role_contract_after (id BIGSERIAL PRIMARY KEY, note TEXT)');
@@ -78,6 +113,13 @@ async function main() {
     await denied('DELETE FROM _migrations');
     await denied('CREATE ROLE role_contract_other');
     await denied('CREATE SCHEMA role_contract_schema');
+    // The erasure switch can only be turned on through its function.
+    await denied('INSERT INTO erasure_log (txid, target_user) VALUES (txid_current(), NULL)');
+    await asApp('BEGIN');
+    try {
+      await asApp('SELECT hellomaal_begin_erasure(NULL)');
+      assert.strictEqual(Number((await asApp('SELECT COUNT(*) AS n FROM erasure_log WHERE txid = txid_current()')).rows[0].n), 1);
+    } finally { await pool.query('ROLLBACK'); }
     assert.ok((await asApp('SELECT COUNT(*) AS n FROM _migrations')).rows.length === 1, 'the ledger stays readable');
 
     // And the inspection agrees.
@@ -88,6 +130,9 @@ async function main() {
 
     console.log('✓ Database role PostgreSQL contract passed');
   } finally {
+    if (createdErasureLog) {
+      await pool.query('DROP FUNCTION IF EXISTS hellomaal_begin_erasure(BIGINT); DROP TABLE IF EXISTS erasure_log').catch(() => {});
+    }
     await cleanup().catch((e) => console.error('cleanup failed:', e.message));
     await pool.end();
   }

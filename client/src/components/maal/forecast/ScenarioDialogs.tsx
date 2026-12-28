@@ -27,6 +27,21 @@ export function ReviewChangesDialog({ open, onOpenChange, changes, scenarioName,
   );
 }
 
+/** Asked when someone leaves, or switches scenario, with changes they haven't saved. */
+export function UnsavedDialog({ open, scenarioName, saving, onKeep, onDiscard, onSave }: {
+  open: boolean; scenarioName: string; saving: boolean; onKeep: () => void; onDiscard: () => void; onSave: () => void;
+}) {
+  return (
+    <FcDialog open={open} onOpenChange={(o) => { if (!o) onKeep(); }} label="Save your changes?" size="sm" footer={<>
+      <button type="button" className="fc-btn fc-btn--secondary" onClick={onDiscard} disabled={saving}>Discard changes</button>
+      <button type="button" className="fc-btn" onClick={onSave} disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
+    </>}>
+      <p className="fc-lead">Your changes to {scenarioName} aren't saved yet. They'll be lost if you leave without saving.</p>
+      <button type="button" className="fc-link" onClick={onKeep}>Keep editing</button>
+    </FcDialog>
+  );
+}
+
 export function EditScenarioDialog({ open, onOpenChange, scenario, canDelete, onSave, onDelete }: {
   open: boolean; onOpenChange: (o: boolean) => void; scenario: Scenario; canDelete: boolean;
   onSave: (patch: { name: string; isPrimary: boolean }) => Promise<void>; onDelete: () => Promise<void>;
@@ -92,12 +107,12 @@ export function MethodologyDialog({ open, onOpenChange, projection }: { open: bo
   const runs = projection.assumptions.monteCarloRuns ?? projection.success?.runs ?? 500;
   const sections = [
     { h: `Cash · ${p(r.cash)} a year`, t: "Bank and savings balances earn this before inflation. Spare cash flow each year adds to cash, then to investments once you hold six months of expenses." },
-    { h: `Investments · ${p(r.investments)} a year`, t: "A long-run return for a diversified mix of shares and other assets, before inflation. You can change it in Customise data. Real markets go up and down, which the success % tests." },
+    { h: `Investments · ${p(r.investments)} a year`, t: "A long-run return for a diversified mix of shares and other assets, before inflation and treated as after tax. Tax on your own investments could make your actual result lower. You can change it in Customise data. Real markets go up and down, which the success % tests." },
     { h: "Super", t: `Your employer pays the Super Guarantee (${p(projection.assumptions.sgRate)}) plus any salary sacrifice, taxed at 15% in the fund and capped at the ${projection.fy} concessional cap. Super grows like investments and opens once you retire after your preservation age (${projection.assumptions.preservationAge}).` },
     { h: `Property · ${p(r.property)} a year`, t: "Homes grow at this rate before inflation. Planned purchases include stamp duty estimated from current state rates, and selling costs come off sale proceeds." },
     { h: "Retirement", t: "From your retirement age you spend the lifestyle you choose. Spending comes from cash and investments first, then super. In pension phase we draw at least the legal minimum each year." },
     { h: "Age Pension", t: `From age ${projection.assumptions.agePensionAge} we apply the Services Australia assets and income tests, including deeming, every year. Your home isn't counted in the assets test.` },
-    { h: "Liabilities", t: "Debts are repaid on their schedules. HECS-HELP is indexed each June and repaid through the tax system from your income. Loans you add with a home purchase show their full interest cost." },
+    { h: "Liabilities", t: "Your debts are repaid at the rate and minimum in Accounts, or a typical one if you haven't set them. Those repayments are part of your expenses until each debt is cleared. HECS-HELP is indexed each June and repaid through the tax system from your income. Loans you add with a home purchase show their full interest cost." },
     { h: "Success %", t: `We run your plan through ${runs} market scenarios with different yearly returns. Success is the share of scenarios where your savings last to your planning age and meet any net worth target.` },
   ];
   return (

@@ -16,7 +16,7 @@ function todayIso(now) {
 function createInvestService({ db, market, riskProfile, now = () => new Date() }) {
   async function loadInputs(userId, withMetrics) {
     const rows = await db.listHoldingRows(userId);
-    const keys = rows.map((r) => ({ symbol: r.manual_symbol || (r.ticker ? String(r.ticker).toUpperCase() : null), kind: R.assetClass(r.kind) }));
+    const keys = rows.map((r) => ({ symbol: H.symbolOf(r), kind: R.assetClass(r.kind) }));
     const [quotes, metrics] = await Promise.all([
       market.getQuotesFor(keys).catch(() => ({})),
       withMetrics ? market.getMetricsFor(keys).catch(() => ({})) : Promise.resolve({}),
@@ -27,6 +27,19 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
   async function loadHoldings(userId, { live = false, withMetrics = false } = {}) {
     const { rows, quotes, metrics } = await loadInputs(userId, withMetrics);
     return H.buildHoldings(rows, { quotes, metrics, live });
+  }
+
+  /** Net-worth snapshot key of each investments row: { id: key }. */
+  async function snapshotKeys(rows) {
+    const { buildHomeAccounts } = await import('../shared/home-accounts.mjs');
+    return Object.fromEntries(buildHomeAccounts({ investments: rows }).map((a) => [a.id.replace('investment:', ''), a.historyKey]));
+  }
+
+  /** Per-holding values by day for the range (see R.portfolioGrowth); {} when none are recorded. */
+  async function holdingHistory(userId, keys, days) {
+    if (!db.listInvestAccountSeries) return {};
+    const references = Object.values(keys).filter((k) => !k.startsWith('investment:'));
+    return db.listInvestAccountSeries(userId, references, days);
   }
 
   async function overview(userId, { range = '1M', live = false } = {}) {
@@ -40,11 +53,25 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     const storedTotal = live ? sum(H.buildHoldings(inputs.rows, { quotes: inputs.quotes, live: false })) : total;
     const history = await db.listInvestSeries(userId, R.rangeDays(range, today));
     const series = R.sliceSeries(history, range, today);
+    const keys = await snapshotKeys(inputs.rows);
+    const byDate = await holdingHistory(userId, keys, R.rangeDays(range, today));
     // The last point is today's figure so the chart ends on the headline total.
     if (holdings.length) {
+      if (Object.keys(byDate).length) {
+        // Snapshots hold whole dollars, so compare them with whole dollars unless a live price is in use.
+        const wholeValue = Object.fromEntries(inputs.rows.map((r) => [String(r.id), Number(r.value) || 0]));
+        // Snapshots leave out holdings kept out of net worth, so leave them out today too.
+        const inSnapshots = Object.fromEntries(inputs.rows.map((r) => [String(r.id), r.include_in_net_worth !== false]));
+        byDate[today] = {};
+        for (const h of holdings) {
+          if (!inSnapshots[h.id]) continue;
+          byDate[today][keys[h.id]] = (byDate[today][keys[h.id]] || 0) + (h.live ? h.value : wholeValue[h.id]);
+        }
+      }
       if (series.length && series[series.length - 1].date === today) series[series.length - 1] = { date: today, value: total };
       else series.push({ date: today, value: total });
     }
+    const growth = R.portfolioGrowth(series, byDate);
     let risk = null;
     try {
       const saved = riskProfile ? await riskProfile(userId) : null;
@@ -60,7 +87,8 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
       stored_total: storedTotal,
       live: live && holdings.some((h) => h.live),
       series,
-      change: R.seriesChange(series),
+      // Growth only: holdings added or removed in the range are not a gain or a loss.
+      change: { amount: growth.amount, pct: growth.pct, holdings_changed: growth.holdings_changed },
       holdings: holdings.map(slim),
       top_movers: R.topMovers(holdings, 5).map(slim),
       largest: [...holdings].sort((a, b) => b.value - a.value).slice(0, 5).map(slim),
@@ -81,7 +109,8 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     const today = todayIso(now());
     const start = R.rangeStartDate(range, today);
     const history = R.sliceSeries(await db.listInvestSeries(userId, R.rangeDays(range, today)), range, today);
-    const portfolio = R.rebaseSeries(history);
+    const byDate = await holdingHistory(userId, await snapshotKeys(await db.listHoldingRows(userId)), R.rangeDays(range, today));
+    const portfolio = R.portfolioGrowth(history, byDate).points;
     const out = [{
       key: 'portfolio', label: 'Your portfolio', tracks: null,
       points: portfolio, change_pct: portfolio.length > 1 ? portfolio[portfolio.length - 1].pct : null,
@@ -104,7 +133,8 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
       if (quotes[h.symbol] && quotes[h.symbol].currency === 'AUD') price = quotes[h.symbol].price;
     }
     const figures = H.manualHoldingFigures(h, price);
-    if (!(figures.value > 0)) return { errors: { unit_cost: 'Enter the price you paid per unit so HelloMaal can value this holding.' } };
+    const bad = H.figuresError(figures);
+    if (bad) return { errors: bad };
     const id = await db.createManualHolding(userId, h, figures);
     return { id, symbol: h.symbol, value: figures.value };
   }
@@ -113,14 +143,14 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
    * Edit a hand-entered holding (Holdings › Edit holdings): units, price paid,
    * purchase date and account. The listing itself (symbol, name, type) stays.
    * Holdings saved by the earlier manual asset forms are included; one without
-   * a ticker keeps none. Value uses the stored last price, else the unit cost.
+   * a ticker keeps none. Value uses the stored market price, else the price paid (H.editFigures).
    */
   async function updateManualHolding(userId, id, body) {
     const rows = await db.listHoldingRows(userId);
     const row = rows.find((r) => String(r.id) === String(id) && H.isHandEntered(r));
     if (!row) return null;
     const b = body || {};
-    const symbol = row.manual_symbol || H.normaliseSymbol(row.ticker);
+    const symbol = H.normaliseSymbol(H.symbolOf(row));
     const checked = H.validateManualHolding({
       symbol, name: row.name, kind: row.kind,
       units: b.units, unit_cost: b.unit_cost, purchase_date: b.purchase_date,
@@ -128,8 +158,11 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     }, todayIso(now()), { requireSymbol: false });
     if (checked.errors) return { errors: checked.errors };
     const h = checked.value;
-    const figures = H.manualHoldingFigures(h, row.manual_last_price);
-    if (!(figures.value > 0)) return { errors: { unit_cost: 'Enter the price you paid per unit so HelloMaal can value this holding.' } };
+    const edit = H.editFigures(row, h.unit_cost, h.units);
+    h.unit_cost = edit.unit_cost;
+    const figures = H.manualHoldingFigures(h, edit.price);
+    const bad = H.figuresError(figures);
+    if (bad) return { errors: bad };
     const ok = await db.updateManualHolding(userId, id, h, figures);
     return ok ? { id: String(id), symbol: h.symbol, value: figures.value } : null;
   }

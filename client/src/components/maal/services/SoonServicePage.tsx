@@ -5,6 +5,7 @@
 // the member to a server-side waitlist. Copy avoids "advice"/"Advisor"; the
 // sidebar says "Planner sessions", the page says "Financial planning sessions".
 import { useEffect, useState } from "react";
+import { PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Calculator, CalendarDays, Check, ChevronRight, CircleCheck, FileText, FolderOpen, ListChecks, MessageSquare,
@@ -13,11 +14,14 @@ import {
 import { createFolder, listFiles, listFolders } from "@/components/maal/vault/api";
 import { fileCount } from "../../../../../shared/vault.mjs";
 import { longDate, sydneyDate } from "../../../../../shared/income-fund.mjs";
-import { useWaitlist, type WaitlistKey } from "./api";
-import { Badge, CardHead, Faq, Rows, ServicePage, Steps, Tile, say } from "./parts";
+import { useWaitlist, type WaitlistKey as AnyWaitlistKey } from "./api";
+import { Badge, Faq, Rows, ServicePage, Steps, Tile, say } from "./parts";
+
+/** The services this template covers; Credit score has its own page. */
+type WaitlistKey = Exclude<AnyWaitlistKey, "credit-score">;
 
 type Config = {
-  key: WaitlistKey; title: string; short: string; icon: LucideIcon; lede: string; headline: string; text: string;
+  key: WaitlistKey; title: string; short: string; icon: LucideIcon; headline: string; text: string;
   benefits: { icon: LucideIcon; title: string; text: string }[];
   faqs: { q: string; a: string }[];
   foot: string;
@@ -29,7 +33,6 @@ const COST = { q: "What will it cost?", a: "We’ll share pricing before launch.
 export const SOON: Record<WaitlistKey, Config> = {
   tax: {
     key: "tax", title: "Tax", short: "Tax", icon: Receipt,
-    lede: "Tax help is coming to HelloMaal. Here’s what it will do, and how to hear first.",
     headline: "Simplify tax time",
     text: "Keep your income, deductions and records together through the year, so you know where you stand before 30 June.",
     benefits: [
@@ -48,18 +51,17 @@ export const SOON: Record<WaitlistKey, Config> = {
   },
   "financial-planner": {
     key: "financial-planner", title: "Financial planning sessions", short: "Financial planning sessions", icon: NotebookPen,
-    lede: "One-on-one time with a qualified financial planner is coming to HelloMaal. Here’s how it will work.",
     headline: "Plan the years ahead",
-    text: "Pick a topic and book time with a qualified financial planner, to shape a plan around your goals.",
+    text: "Pick a topic and book time with a licensed financial planner, to shape a plan around your goals.",
     benefits: [
       { icon: Target, title: "Built on your goals", text: "Start from what matters to you, with your HelloMaal numbers ready to share." },
-      { icon: MessageSquare, title: "One-on-one time", text: "Talk things through with a qualified planner, just the two of you." },
+      { icon: MessageSquare, title: "One-on-one time", text: "Talk things through with a licensed planner, just the two of you." },
       { icon: ListChecks, title: "Clear next steps", text: "Leave with steps you can track in Financial health." },
     ],
     faqs: [
       READY,
       { q: "Will HelloMaal tell me what to do?", a: "No. HelloMaal doesn’t give personal recommendations. Anything personal would come from the planner you meet, under their own licence." },
-      { q: "Who are the planners?", a: "Qualified financial planners. We’ll share who they are and how they’re licensed before sessions open." },
+      { q: "Who are the planners?", a: "Licensed financial planners. We’ll share who they are and how they’re licensed before sessions open." },
       COST,
       { q: "What do I share with the planner?", a: "Only the HelloMaal figures you pick. Nothing would be shared unless you choose it, and you’d see exactly what goes to your planner first." },
     ],
@@ -101,12 +103,11 @@ export function SoonServicePage({ service }: { service: WaitlistKey }) {
   return (
     <ServicePage
       title={c.title}
-      lede={c.lede}
       busy={list.joined === undefined}
       main={(
         <>
           <section className="mp-card sv-card sv-hero" aria-labelledby={`sv-${c.key}-hero`}>
-            <div className="sv-hero-top"><Tile icon={c.icon} size="lg" tone="tint" /><Badge>Coming soon</Badge></div>
+            <div className="sv-hero-top"><Badge>Coming soon</Badge></div>
             <h2 id={`sv-${c.key}-hero`} className="sv-display">{c.headline}</h2>
             <p className="sv-lead">{c.text}</p>
             <div className="sv-cta">
@@ -125,7 +126,7 @@ export function SoonServicePage({ service }: { service: WaitlistKey }) {
 
           {c.key === "financial-planner" && (
             <section className="mp-card sv-card" aria-labelledby="sv-sessions">
-              <p id="sv-sessions" className="sv-eyebrow">Session options</p>
+              <h2 id="sv-sessions" className="mh-title">Session options</h2>
               <div className="sv-two">
                 {SESSIONS.map((s) => (
                   <article key={s.title} className="sv-option" aria-label={s.title}>
@@ -140,7 +141,7 @@ export function SoonServicePage({ service }: { service: WaitlistKey }) {
           )}
 
           <section className="mp-card sv-card" aria-labelledby={`sv-${c.key}-what`}>
-            <p id={`sv-${c.key}-what`} className="sv-eyebrow">What it will do</p>
+            <h2 id={`sv-${c.key}-what`} className="mh-title">What it will do</h2>
             <div className="sv-three">
               {c.benefits.map((b) => (
                 <div key={b.title} className="sv-ftile">
@@ -166,9 +167,8 @@ function TaxSide() {
   const fy = taxYear(today);
   return (
     <>
-      <section className="mp-card sv-card" aria-labelledby="sv-tax-example">
-        <CardHead id="sv-tax-example" title={`${fy.label} so far`} trailing={<Badge quiet>Example</Badge>} />
-        <p className="sv-small sv-mt8">1 July to {longDate(today)}</p>
+      <PanelSection id="tax.example" title={fy.label} note="Example" short="Tax" icon={Receipt} open>
+        <p className="sv-small">1 July to {longDate(today)}</p>
         <Rows rows={[
           { k: "Salary and wages", v: "$38,500" },
           { k: "Tax withheld", v: "$8,904" },
@@ -180,7 +180,7 @@ function TaxSide() {
           <div><p className="sv-note-t">{longDate(fy.end)}</p><p className="sv-small">End of the financial year</p></div>
         </div>
         <p className="sv-small sv-mt12">Sample figures. Indicative and educational only.</p>
-      </section>
+      </PanelSection>
       <TaxFolderCard />
     </>
   );
@@ -212,33 +212,27 @@ function TaxFolderCard() {
     }
   };
   return (
-    <section className="mp-card sv-card" aria-labelledby="sv-tax-folder">
-      <CardHead icon={FolderOpen} id="sv-tax-folder" title="Start your tax folder now" />
-      <p className="sv-text sv-mt12">
-        {folder ? "Your Vault already has a Tax folder. Save receipts and statements there as they come in."
-          : "Make a Tax folder in your Vault and save receipts and statements there as they come in."}
-      </p>
+    <PanelSection id="tax.folder" title="Tax folder" short="Folder" icon={FolderOpen} figure={folder ? folder.count : undefined} privateFigure={false} open>
+      <p className="sv-text">Keep receipts and statements in your Vault as they come in.</p>
       {folder === undefined ? null : folder ? (
         <Link to="/app/vault" search={{ folder: folder.id }} className="sv-link sv-mt8">Open Tax folder · {fileCount(folder.count)}<ChevronRight aria-hidden /></Link>
       ) : (
         <button type="button" className="sv-link sv-mt8" onClick={make} disabled={busy}>{busy ? "Creating…" : "Create a Tax folder"}<ChevronRight aria-hidden /></button>
       )}
-    </section>
+    </PanelSection>
   );
 }
 
 function PlannerSide() {
   return (
     <>
-      <section className="mp-card sv-card" aria-labelledby="sv-how">
-        <h2 id="sv-how" className="sv-h3">How it will work</h2>
+      <PanelSection id="planner.how" title="How it will work" short="How" icon={ListChecks} open>
         <Steps items={HOW} large />
-      </section>
-      <section className="mp-card sv-card" aria-labelledby="sv-goals">
-        <CardHead icon={Target} id="sv-goals" title="Get your goals ready" />
-        <p className="sv-text sv-mt12">Sessions start from your goals. Keep them up to date so you’re ready to talk them through.</p>
+      </PanelSection>
+      <PanelSection id="planner.goals" title="Get your goals ready" short="Goals" icon={Target} open>
+        <p className="sv-text">Sessions start from your goals.</p>
         <Link to="/app/goals" className="sv-link sv-mt8">Review your goals<ChevronRight aria-hidden /></Link>
-      </section>
+      </PanelSection>
     </>
   );
 }

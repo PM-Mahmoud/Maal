@@ -216,7 +216,7 @@ test('attacker signup cannot replace the victim\'s live sign-in code; the attack
   const loginCode = lastCode();
   const before = sentCodes.length;
   const attackerSession = newSession();
-  assert.equal(await requestSignup({ session: attackerSession }, { email: EMAIL, name: 'Attacker', password: ATTACKER_PASSWORD }), true);
+  await requestSignup({ session: attackerSession }, { email: EMAIL, name: 'Attacker', password: ATTACKER_PASSWORD });
   assert.equal(sentCodes.length, before, 'no new code is emailed');
   assert.equal(codes.get(victim.id).purpose, 'login');
   assert.equal(codes.get(victim.id).pending, null, 'no pending password is written');
@@ -248,8 +248,8 @@ test('signup gives the same result and session state for unverified, verified, l
     accounts.clear(); codes.clear();
     await prepare();
     const session = newSession();
-    const result = await requestSignup({ session }, { email: EMAIL, name: 'Someone', password: 'SomePassword123?' });
-    return { result, pendingEmail: session.pendingEmail, otpPurpose: session.otpPurpose, session };
+    await requestSignup({ session }, { email: EMAIL, name: 'Someone', password: 'SomePassword123?' });
+    return { pendingEmail: session.pendingEmail, otpPurpose: session.otpPurpose, session };
   };
   const unknown = await outcome(async () => {});
   const unverified = await outcome(async () => { await users.createUser({ email: EMAIL, name: 'X' }); });
@@ -260,8 +260,8 @@ test('signup gives the same result and session state for unverified, verified, l
   });
   for (const o of [unverified, verified, liveLogin]) {
     assert.deepEqual(
-      { result: o.result, pendingEmail: o.pendingEmail, otpPurpose: o.otpPurpose, keys: Object.keys(o.session).sort() },
-      { result: unknown.result, pendingEmail: unknown.pendingEmail, otpPurpose: unknown.otpPurpose, keys: Object.keys(unknown.session).sort() },
+      { pendingEmail: o.pendingEmail, otpPurpose: o.otpPurpose, keys: Object.keys(o.session).sort() },
+      { pendingEmail: unknown.pendingEmail, otpPurpose: unknown.otpPurpose, keys: Object.keys(unknown.session).sort() },
     );
   }
 });

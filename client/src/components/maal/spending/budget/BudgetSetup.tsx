@@ -11,6 +11,9 @@ import { MANDATORY_DISCLAIMER as DISCLAIMER } from "@/components/maal/Disclaimer
 import { saveBudget } from "../settings/api";
 import type { SpendTxn } from "../overview/useSpendingData";
 
+/** The most the server accepts (lib/spending-settings.js MAX_BUDGET_AUD). */
+const MAX_BUDGET = 10_000_000;
+
 /**
  * Budget set-up (Figma 170:10816 step 1, 170:10886 step 2): full screen.
  * Step 1 shows the last three complete months of spending and takes a
@@ -44,7 +47,7 @@ export function BudgetSetup({ transactions, excluded, today, current, step, onSt
   );
   const avg = months.length ? Math.round(months.reduce((a, r) => a + r.expenses, 0) / months.length) : 0;
   const n = Number(value.replace(/[$,\sA]/g, ""));
-  const valid = Number.isFinite(n) && n > 0 && n < 10_000_000;
+  const valid = Number.isFinite(n) && n > 0 && n <= MAX_BUDGET;
   const budget = valid ? Math.round(n * 100) / 100 : 0;
   const target = savingsTarget(income, budget);
   const pct = target.pctOfIncome === null ? null : Math.round(target.pctOfIncome);
@@ -63,7 +66,7 @@ export function BudgetSetup({ transactions, excluded, today, current, step, onSt
 
   function next(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid) { setErr("Enter a monthly budget above $0."); return; }
+    if (!valid) { setErr(n > MAX_BUDGET ? `Enter a monthly budget of ${aud(MAX_BUDGET)} or less.` : "Enter a monthly budget above $0."); return; }
     setErr(null);
     onStep(2);
   }

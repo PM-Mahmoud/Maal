@@ -1,10 +1,12 @@
 // Shared parts for the Services pages (Income fund, Tax and Financial
 // planning sessions Coming soon). Figma pages 29 (418:30) and 30 (421:30).
 import { useState, type ReactNode } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
 import { ChevronDown, X, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/maal/page/PageHeader";
+import { Notices } from "@/components/maal/app/Notice";
 import "@/components/maal/goals/goals.css";
 import "./services.css";
 
@@ -14,30 +16,21 @@ export function say(text: string, icon?: ReactNode) {
   toast(text, { toasterId: TOASTER, icon, duration: 5000 });
 }
 
-/** Dark toasts, bottom centre, same look as every app page. */
+/** Notices for this page, top right (app/Notice.tsx). */
 export function ServicesToaster() {
-  return (
-    <Toaster id={TOASTER} position="bottom-center" closeButton
-      toastOptions={{ unstyled: true, classNames: { toast: "mh gl-toast", actionButton: "gl-toast-action", closeButton: "gl-toast-close", icon: "gl-toast-icon" } }} />
-  );
+  return <Notices id={TOASTER} />;
 }
 
-/** Page frame: title bar, lede, two columns, page note above the app disclaimer. */
-export function ServicePage({ title, lede, actions, main, side, foot, busy }: {
-  title: string; lede: ReactNode; actions?: ReactNode; main: ReactNode; side: ReactNode; foot: ReactNode; busy?: boolean;
+/** Page frame: main column, side panel, page note above the app disclaimer. */
+export function ServicePage({ title, actions, main, side, foot, busy }: {
+  title: string; actions?: ReactNode; main: ReactNode; side: ReactNode; foot: ReactNode; busy?: boolean;
 }) {
   return (
     <div className="mp sv">
       <PageHeader title={title} />
       <div className="mp-body sv-body" aria-busy={busy || undefined}>
-        <div className="sv-intro">
-          <p className="mp-lede">{lede}</p>
-          {actions && <div className="sv-intro-actions">{actions}</div>}
-        </div>
-        <div className="sv-grid">
-          <div className="sv-main">{main}</div>
-          <aside className="sv-side" aria-label={`${title} details`}>{side}</aside>
-        </div>
+        {actions && <div className="sv-intro"><div className="sv-intro-actions">{actions}</div></div>}
+        <PanelLayout label={`${title} details`} panel={side}>{main}</PanelLayout>
         <div className="sv-foot">{foot}</div>
       </div>
       <ServicesToaster />

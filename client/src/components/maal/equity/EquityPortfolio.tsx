@@ -1,7 +1,7 @@
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Company, Grant } from "./api";
 import { CompanySelect, PriceFacts } from "./EquityOverview";
-import { audCents, count, day, grantType, n, tagStyle } from "./format";
+import { count, day, grantType, sharePrice, tagStyle } from "./format";
 
 export type PortfolioHandlers = {
   editInfo: () => void;
@@ -72,7 +72,7 @@ function GrantRow({ g, h, busy }: { g: Grant; h: PortfolioHandlers; busy: boolea
       <td data-label={v.nextVestDate ? "Next vesting" : "Vesting date"}><span>{day(vestDate)}{v.nextVestDate && <small>next</small>}</span></td>
       <td data-label="Vesting schedule"><span>{v.schedule.title}<small>{v.schedule.detail}</small></span></td>
       <td data-label="Exercised">{g.grant_type === "share" ? "—" : <span className="mh-amount">{count(v.exercised)}</span>}</td>
-      <td data-label={g.grant_type === "share" ? "Purchase price" : "Exercise price"}>{audCents(n(g.exercise_price))}</td>
+      <td data-label={g.grant_type === "share" ? "Purchase price" : "Exercise price"}>{sharePrice(g.exercise_price)}</td>
       <td className="eq-row-actions">
         <button type="button" className="eq-iconbtn" aria-pressed={shown} disabled={busy} onClick={() => h.toggleNetWorth(g)}
           aria-label={shown ? `Hide ${g.grant_ref} from net worth` : `Show ${g.grant_ref} in net worth`}

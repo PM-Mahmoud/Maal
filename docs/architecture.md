@@ -8,7 +8,7 @@ before touching auth, session, or bank-feed code.
 
 Node.js + Express + EJS server-rendered dashboard, a small React/Vite SPA mounted at `/app`
 (built to `public/app/`), PostgreSQL on Neon accessed via a single shared `pg.Pool`
-(`db/pool.js`, `max: 10`). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
+(`db/pool.js`, `max: 10`, idle connections kept for 5 minutes). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
 modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, table
 `session`). Hosting on Render.
 
@@ -19,6 +19,12 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
 - Every login path (password, OTP verify, Google callback) calls
   `req.session.regenerate()` before writing `req.session.userId` — this prevents session
   fixation. If you add a new login path, it must do the same.
+- One browser holds one sign-in, shared by its tabs. When it changes, tabs opened by the
+  previous member hide and go to `/login`, and the server refuses their requests with a 409
+  (`lib/account-switch.js`, `client/src/lib/account-guard.mjs`). Requests that skip `fetch`
+  (XHR, native forms) must name the member themselves; see the Vault upload, the checkout form and the bank-connect link.
+  The iPhone app adds `hm_member` to the `/app` pages it opens in the browser. If someone else is logged in there,
+  `/login` asks for the app's account and then returns to that page.
 - Failed-login lockout: `users.locked_until` + `incrementFailedAttempts` (see `db/users.js`).
   OTP brute-force: `users.otp_attempts` / `otp_locked_until`.
 - 2FA: `users.two_factor_enabled` gates a 6-digit email OTP at login.
@@ -31,7 +37,7 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
 
 ## Bank-feed data flow
 
-No bank-feed provider is connected right now. The earlier open-banking and bank-feed
+No bank-feed provider is open to members right now. The earlier open-banking and bank-feed
 providers were removed, and `/app/accounts/connect` shows a "coming soon" state with the
 manual account flow. Their data was removed from production on 18 Dec 2026
 (`scripts/cleanup-old-build.js --bankfeed-only`). A new adapter writes its rows with
@@ -49,6 +55,43 @@ What stays, ready for the next adapters:
 - `db/import-runs.js`, `db/connection-health.js`, `services/connection-health.js`,
   `GET /api/v1/import-runs/:id` and `GET /api/v1/connection-health?provider=<id>`.
 - `scripts/background-worker.js` — register `<provider>_import` handlers in its `handlers` map.
+
+### Bank feed A (Fiskil), off by default
+
+1. **Connect:** `routes/bank-feeds.js` creates the member's provider user (or reuses their own) and sends
+   them to the hosted consent page. The provider keys its users by email, so an existing one is reused only
+   when it belongs to no other member, after any consents left on it are withdrawn. The id is saved in
+   `provider_end_users` before the member leaves, so an abandoned consent can still be withdrawn.
+2. **Callback:** nothing is stored until the provider confirms an active consent. Then an import is queued.
+3. **New data:** a signed webhook (`POST /bank-feeds/bankfeed-a/webhook`) queues an import, with its message
+   id as the idempotency key. `services/bankfeed-refresh-scheduler.js` also asks for a refresh and queues an
+   import about once a day, so a lost webhook delays data by a day at most. History loads in stages (6 months first in the sandbox),
+   so an import never deletes rows older than the oldest one the provider returned.
+4. **Consent ended at the bank:** the webhook marks the connection `reauthorization_required`.
+5. **Leaving:** Disconnect, Reset all my data and Delete account withdraw the consents at the provider first
+   (`services/bankfeed-consents.js`); Delete account also deletes the provider's record of them. If that fails, nothing is deleted, because our row is the only handle to
+   a consent that is still live.
+
+6. **Balances:** each import copies the shared accounts into `cash_accounts`, `debts`, `super_accounts` and
+   `investments` with `source = 'connected'` (`lib/bankfeed-balances.js`), which is what net worth and the score
+   read. Accounts no longer shared are removed, and the member's own choices (hidden, joint) are kept. Accounts
+   in another currency start hidden from net worth, because nothing converts them.
+7. **Scheduled payments and direct debits:** read with each import into `bank_payment_plans`
+   (`lib/bankfeed-payment-plans.js`) and shown on Spending › Recurring. They stay out of the page's totals, because the
+   detector already counts many of them from transactions. No account, card or biller numbers are kept.
+8. **End dates:** the banks and when each stops sharing are kept in `provider_connection_health.details`
+   (`lib/bank-consents.js`). The daily sweep emails 14 days before (`services/bank-consent-reminders.js`).
+   Renew sends the bank's existing arrangement id, which extends that permission. Without it the provider opens
+   a second one, and the accounts could be counted twice.
+9. **Disconnecting** deletes the accounts and transactions the bank shared. Consent that simply ends keeps them
+   until the member reconnects or deletes them.
+
+Imports run inside the web service in production (`services/import-runner.js`): it wakes when one is queued and
+otherwise checks every 30 minutes, so an idle database can sleep. `scripts/background-worker.js` does the same
+job as a separate process. Each write checks that the connection the import started with is still there and that
+no newer import has started.
+
+A provider is offered to members only if its adapter has `listBanks` (names and end dates) and `revokeConsent`.
 
 A new adapter must keep every per-user query filtered by `user_id`, treat provider data as
 PII until it has passed the mapping layer, and ship a deterministic mapping test.
@@ -116,6 +159,13 @@ by a key:
   handler; a delivery that overlaps one in flight gets 409 so Stripe retries.
 - Checkout: `checkoutIdempotencyKey()` in `routes/billing.js` sends Stripe a
   key built from the session parameters and the current minute.
+- One membership per member: `services/membership-checkout.js` saves the Stripe
+  customer before the first Checkout, refuses a second membership and closes the
+  member's older open Checkouts, so two tabs can't both be paid.
+
+Monthly/yearly switches (`POST /billing/switch`, `lib/subscription-state.js`)
+change the price at once but set `trial_end` to the renewal date, so nothing is
+charged until then. Treat a `trialing` subscription as a paying member.
 - Bank-feed imports: `Idempotency-Key` header → `import_runs.request_key`,
   `background_jobs.idempotency_key`, and transaction upserts on the provider id.
 

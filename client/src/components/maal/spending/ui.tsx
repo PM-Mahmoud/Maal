@@ -1,9 +1,10 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { supabase } from "@/integrations/api";
 import {
   CalendarDays, ChartLine, ChevronRight, CircleDollarSign, FileStack, Filter, Layers, ListChecks, ListFilter,
-  Repeat, Search, SlidersHorizontal, Sparkles, Tags, Target, Wallet, WandSparkles, type LucideIcon,
+  Repeat, Search, SlidersHorizontal, Sparkles, Tags, Target, Upload, Wallet, WandSparkles, type LucideIcon,
 } from "lucide-react";
 import "@/components/maal/home/home.css";
 import "./spending.css";
@@ -127,24 +128,54 @@ const LOCKED: Record<Tab, { title: ReactNode; text: string; benefits: [Benefit, 
   },
 };
 
-/** The Forest hero shown on a tab before the member has any transactions. */
-export function LockedState({ tab, extra }: { tab: Tab; extra?: ReactNode }) {
+/** Whether the member has an account that can hold transactions (cash or a
+ *  credit card). null until known; a failed lookup counts as none. */
+function useHasSpendingAccount(): boolean | null {
+  const [has, setHas] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    const rows = async (table: "cash_accounts" | "debts") => {
+      const res = (await supabase.from(table).select("*")) as { data: unknown };
+      return Array.isArray(res.data) ? (res.data as Array<{ kind?: string | null }>) : [];
+    };
+    Promise.all([rows("cash_accounts"), rows("debts")])
+      .then(([cash, debts]) => { if (live) setHas(cash.length > 0 || debts.some((d) => d.kind === "credit_card")); })
+      .catch(() => { if (live) setHas(false); });
+    return () => { live = false; };
+  }, []);
+  return has;
+}
+
+/** The Forest hero shown on a tab before the member has any transactions. With
+ *  no account it asks for one; with an account it asks for transactions. The
+ *  Transactions tab passes its own openers, other tabs link to it. */
+export function LockedState({ tab, onImport, onAdd }: { tab: Tab; onImport?: () => void; onAdd?: () => void }) {
   const c = LOCKED[tab];
+  const hasAccount = useHasSpendingAccount();
+  const importClass = `sp-btn ${hasAccount ? "sp-btn--light" : "sp-btn--glass"}`;
   return (
     <div className="sp-locked">
       <section className="sp-hero" aria-labelledby="sp-hero-title">
         <h2 id="sp-hero-title" className="sp-hero-title">{c.title}</h2>
         <p className="sp-hero-text">{c.text}</p>
-        <div className="sp-hero-actions">
-          <Link to="/app/accounts/connect" className="sp-btn sp-btn--light">Add your accounts</Link>
-          {extra}
+        {/* Held back (space kept) until we know which step comes next. */}
+        <div className="sp-hero-actions" style={hasAccount === null ? { visibility: "hidden" } : undefined}>
+          {!hasAccount && <Link to="/app/accounts/connect" className="sp-btn sp-btn--light">Add your accounts</Link>}
+          {onImport ? <button type="button" className={importClass} onClick={onImport}><Upload aria-hidden /> Import CSV</button>
+            : hasAccount && <a href="/app/transactions?import=statement" className={importClass}><Upload aria-hidden /> Import CSV</a>}
+          {hasAccount && (onAdd ? <button type="button" className="sp-btn sp-btn--glass" onClick={onAdd}>Add a transaction</button>
+            : <a href="/app/transactions?add=transaction" className="sp-btn sp-btn--glass">Add a transaction</a>)}
         </div>
         <div className="sp-hero-preview" aria-hidden>
           {[88, 64, 50, 34].map((w) => (
             <span key={w}><i className="sp-hp-label" /><i><b style={{ width: `${w}%` }} /></i></span>
           ))}
         </div>
-        <p className="sp-hero-note">Bank connections are coming soon. For now, add your accounts by hand or import a CSV statement from your bank.</p>
+        <p className="sp-hero-note" style={hasAccount === null ? { visibility: "hidden" } : undefined}>
+          {hasAccount
+            ? "Your account is saved. Import a CSV statement from your bank, or add a transaction by hand, to see your spending here."
+            : "Bank connections are coming soon. For now, add your accounts by hand or import a CSV statement from your bank."}
+        </p>
       </section>
       <section className="mh-card sp-benefits" aria-labelledby="sp-benefits-h">
         <h2 id="sp-benefits-h" className="sp-eyebrow">Benefits</h2>

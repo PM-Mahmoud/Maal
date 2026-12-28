@@ -7,10 +7,9 @@ const router = express.Router();
 const https = require('https');
 const { findUserByEmail, findUserByProvider, recordLogin } = require('../db/users');
 const waitlist = require('../services/waitlist-access');
-
-function getIp(req) {
-  return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-}
+const { clientIP } = require('../lib/origin-lock');
+const { safeRedirectPath, loginPath } = require('../lib/auth-tokens');
+const { startSecondStep } = require('../services/second-step');
 
 // The OAuth redirect_uri must exactly match a URI registered in Google Console
 // AND the host the user's session cookie lives on. Production serves the site
@@ -87,6 +86,7 @@ router.get('/auth/google', (req, res) => {
   req.session.oauthState = state;
   req.session.oauthBase = requestBase(req);
   req.session.oauthFromSignup = req.query.from === 'signup';
+  req.session.oauthNext = safeRedirectPath(req.query.next, '') || null;
   req.session.save(() => res.redirect(googleAuthUrl(state, req.session.oauthBase)));
 });
 
@@ -95,11 +95,17 @@ router.get('/auth/google', (req, res) => {
 router.get('/auth/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
 
-  if (error || !code) return res.redirect('/login?error=google_denied');
-  const { oauthState, oauthBase } = req.session;
+  const { oauthState, oauthBase, oauthNext } = req.session;
+  // Back to the log-in page, still knowing which page (and so which account) was asked for.
+  const backToLogin = (reason) => {
+    const to = loginPath(oauthNext);
+    res.redirect(`${to}${to.includes('?') ? '&' : '?'}error=${reason}`);
+  };
+
+  if (error || !code) return backToLogin('google_denied');
   if (typeof state !== 'string' || !state ||
       typeof oauthState !== 'string' || !oauthState || state !== oauthState) {
-    return res.redirect('/login?error=invalid_state');
+    return backToLogin('invalid_state');
   }
 
   try {
@@ -107,14 +113,15 @@ router.get('/auth/google/callback', async (req, res) => {
     delete req.session.oauthState;
     delete req.session.oauthBase;
     delete req.session.oauthFromSignup;
+    delete req.session.oauthNext;
     await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
 
     // Token exchange must present the same redirect_uri used at kick-off.
     const tokens = await exchangeCode(code, oauthBase || requestBase(req));
-    if (!tokens.access_token) return res.redirect('/login?error=google_token_failed');
+    if (!tokens.access_token) return backToLogin('google_token_failed');
 
     const profile = await getGoogleProfile(tokens.access_token);
-    if (!profile.email) return res.redirect('/login?error=no_email');
+    if (!profile.email) return backToLogin('no_email');
 
     // Find or create user
     let isNewUser = false;
@@ -130,6 +137,7 @@ router.get('/auth/google/callback', async (req, res) => {
           googleId: profile.sub,
           email: profile.email,
           name: profile.displayName || profile.name,
+          next: oauthNext || null,
         };
         await new Promise((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
         return res.redirect('/auth/google/link-required');
@@ -158,12 +166,19 @@ router.get('/auth/google/callback', async (req, res) => {
       }
     }
 
-    await recordLogin(user.id, getIp(req));
+    // Two-step log-in: Google is the first step, the emailed code the second.
+    if (user.two_factor_enabled) {
+      await startSecondStep(req, user, { next: oauthNext, via: 'google' });
+      return res.redirect('/verify-email');
+    }
+
+    await recordLogin(user.id, clientIP(req));
     require('../lib/security-events').record(req, 'sign_in', { userId: user.id, method: 'google' });
 
+    const appNext = require('../lib/app-sign-in').resumePath(req);
     // SECURITY: regenerate session ID to prevent fixation
     req.session.regenerate((regenErr) => {
-      if (regenErr) { console.error('[oauth] Session regenerate error:', safeError(regenErr)); return res.redirect('/login?error=google_failed'); }
+      if (regenErr) { console.error('[oauth] Session regenerate error:', safeError(regenErr)); return backToLogin('google_failed'); }
       req.session.userId = user.id;
       req.session.credentialVersion = user.credential_version;
       req.session.email = user.email || profile.email;
@@ -174,12 +189,12 @@ router.get('/auth/google/callback', async (req, res) => {
         if (err) console.error('[oauth] Session save error:', safeError(err));
         // New Google accounts go through the welcome flow; returning users
         // land straight on the React app.
-        res.redirect(isNewUser ? '/welcome' : '/app');
+        res.redirect(appNext || (isNewUser ? '/welcome' : oauthNext || '/app'));
       });
     });
   } catch (err) {
     console.error('[oauth] Google callback error:', safeError(err));
-    res.redirect('/login?error=google_failed');
+    backToLogin('google_failed');
   }
 });
 
@@ -198,8 +213,9 @@ router.get('/auth/google/link-required', (req, res) => {
 
 // Cancel on the link screen: forget the pending Google profile.
 router.post('/auth/google/link-cancel', (req, res) => {
+  const to = loginPath(req.session.pendingGoogleLink?.next);
   delete req.session.pendingGoogleLink;
-  req.session.save(() => res.redirect(303, '/login'));
+  req.session.save(() => res.redirect(303, to));
 });
 
 module.exports = router;

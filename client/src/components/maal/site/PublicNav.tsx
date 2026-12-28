@@ -12,7 +12,7 @@ import "./site.css";
 export type PublicPage = "home" | "score" | "pricing" | "about" | "security" | "contact" | "other";
 
 const LINKS: { href: string; label: string; page: PublicPage; mobileOnly?: boolean }[] = [
-  { href: "/#how", label: "How it works", page: "other" },
+  { href: "/#track", label: "Features", page: "other" },
   { href: "/score", label: "HelloMaal Score", page: "score" },
   { href: "/pricing", label: "Pricing", page: "pricing" },
   { href: "/about", label: "About", page: "about", mobileOnly: true },

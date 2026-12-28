@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search, Sparkles } from "lucide-react";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { displaySymbol } from "@/components/maal/invest/format";
 import { mwKeys, searchSymbols } from "./api";
 
 export type SearchHandle = { focus: () => void };
@@ -74,7 +75,7 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
           {results.map((r, i) => (
             <li key={r.symbol} role="option" id={`${listId}-${i}`} aria-selected={active === i}>
               <button type="button" className="mw-result" data-active={active === i} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(i)}>
-                <span className="mw-result-sym">{r.symbol}</span>
+                <span className="mw-result-sym">{displaySymbol(r.symbol)}</span>
                 <span className="mw-result-name">{r.name}</span>
                 <span className="mw-result-type">{r.type}</span>
               </button>

@@ -8,16 +8,20 @@
 // row spam.
 
 const { pool } = require('./auth');
+const { METHODOLOGY } = require('../lib/score-formula');
 
 // Upsert today's score. Best-effort caller: recording must never fail the live
 // score response (see the /api/v1/score handler).
+// Each stored part carries the method it was scored with, so a change to the
+// formula never shows up as a change in the member's money.
 async function recordScoreSnapshot(userId, { score, band, pillars }) {
+  if (score == null) return; // not enough data for a score today
   await pool.query(
     `INSERT INTO maal_score_snapshots (user_id, snap_date, score, band, pillars)
      VALUES ($1, CURRENT_DATE, $2, $3, $4)
      ON CONFLICT (user_id, snap_date)
      DO UPDATE SET score = $2, band = $3, pillars = $4`,
-    [userId, Math.round(Number(score) || 0), band || null, JSON.stringify(pillars || [])]
+    [userId, Math.round(Number(score) || 0), band || null, JSON.stringify((pillars || []).map((p) => ({ ...p, method: METHODOLOGY })))]
   );
 }
 
@@ -35,13 +39,29 @@ async function getScoreSnapshots(userId, days) {
   return result.rows;
 }
 
-// Pure: reduce snapshot rows to the { value, at } history series the chart
-// expects, oldest first. Kept DB-free so it's deterministically testable.
+const partsOf = (row) => (Array.isArray(row && row.pillars) ? row.pillars : []);
+const isCurrent = (row) => partsOf(row).some((p) => p && p.method === METHODOLOGY);
+
+// Pure: reduce snapshot rows to the { value, at, parts } history series the
+// chart expects, oldest first. Only scores made with today's formula are kept:
+// the ones before it measured different things. Kept DB-free so it's testable.
 function shapeScoreSnapshotHistory(rows) {
   return (rows || [])
-    .filter((r) => r && r.score != null)
-    .map((r) => ({ value: Number(r.score), at: r.snap_date }))
+    .filter((r) => r && r.score != null && isCurrent(r))
+    .map((r) => ({
+      value: Number(r.score), at: r.snap_date,
+      parts: Object.fromEntries(partsOf(r).map((p) => [p.key, p.score == null ? null : Number(p.score)])),
+    }))
     .filter((p) => Number.isFinite(p.value));
 }
 
-module.exports = { recordScoreSnapshot, getScoreSnapshots, shapeScoreSnapshotHistory };
+// Pure: the last score from an earlier formula, for the note that explains a
+// score that moved because the method changed. Shown for 60 days.
+function previousMethodScore(rows, today = new Date()) {
+  const old = (rows || []).filter((r) => r && r.score != null && !isCurrent(r)).pop();
+  const at = old && new Date(old.snap_date).getTime();
+  if (!old || !Number.isFinite(at) || today.getTime() - at > 60 * 86400000) return null;
+  return { score: Number(old.score), at: old.snap_date };
+}
+
+module.exports = { recordScoreSnapshot, getScoreSnapshots, shapeScoreSnapshotHistory, previousMethodScore };

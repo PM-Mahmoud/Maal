@@ -8,23 +8,30 @@ import {
 } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { INSTITUTIONS } from "@/lib/institutions";
+import { internalPath } from "@/lib/app-url";
 import { TextField, SelectField } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
-import { audCents } from "@/components/maal/home/format";
+import { aud } from "@/components/maal/home/format";
+import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
+import { checkMoney, readMoney } from "../../../../../shared/typed-money.mjs";
 import {
-  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, OPEN_ADD_ACCOUNT_EVENT, manualPayload, parseDollars, saveManual,
-  type AccountDetail, type BankAccountType, type ManualKind, type Owner,
+  ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, DEBT_TYPES, PROPERTY_TYPES, OPEN_ADD_ACCOUNT_EVENT, saveManual,
+  type AccountDetail, type BankAccountType, type DebtType, type ManualKind, type Owner, type PropertyType,
 } from "./api";
+import { ConnectResult, ConnectStep } from "./ConnectBank";
+import { readOutcome, useBankFeeds, type ConnectOutcome } from "./bankFeeds";
 import "./accounts.css";
 
 /* ------------------------------------------------------------------
    Add account (Figma 145:4334 → 145:4978, mobile 583:207601 …).
    1 Add account: search, popular institutions, connect categories,
      "Add an account or asset manually".
-   Bank feeds are not connected yet (no provider), so every "Connect"
-   path lands on an honest Coming soon step that offers the manual
-   form instead (prefilled with the bank when one was picked).
+   Banks: where a feed is open to this member (bankFeeds.ts) the bank
+   path explains sharing and leaves for the bank; ?bankfeed= brings
+   them back to a result step. For everyone else, and for super and
+   brokers, "Connect" lands on an honest Coming soon step that offers
+   the manual form instead (prefilled with the bank when one was picked).
    2 Add manually → 3–5 Bank account form → 6 toast.
    ------------------------------------------------------------------ */
 
@@ -33,6 +40,8 @@ const POPULAR = ["CommBank", "Westpac", "NAB", "ANZ", "Macquarie", "ING", "ubank
 type Step =
   | { id: "add" }
   | { id: "soon"; what: "bank" | "super" | "investment"; institution?: string }
+  | { id: "connect"; institution?: string }
+  | { id: "result"; outcome: ConnectOutcome }
   | { id: "manual" }
   | { id: "form"; kind: ManualKind; institution?: string };
 
@@ -75,11 +84,15 @@ const SOON_COPY = {
 };
 
 /** The Add account dialog. Mounted once in the app shell (AddAccountHost). */
-export function AddAccountDialog({ open, onOpenChange, start = "add" }: { open: boolean; onOpenChange: (o: boolean) => void; start?: "add" | "manual" }) {
+export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = null }: {
+  open: boolean; onOpenChange: (o: boolean) => void; start?: "add" | "manual"; outcome?: ConnectOutcome | null;
+}) {
   const [step, setStep] = useState<Step>({ id: start });
+  const feeds = useBankFeeds(open);
+  const provider = feeds?.available ? feeds.provider : null;
   const [history, setHistory] = useState<Step[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (open) { setStep({ id: start }); setHistory([]); } }, [open, start]);
+  useEffect(() => { if (open) { setStep(outcome ? { id: "result", outcome } : { id: start }); setHistory([]); } }, [open, start, outcome]);
 
   const go = (next: Step) => { setHistory((h) => [...h, step]); setStep(next); };
   const back = () => setHistory((h) => { const prev = h[h.length - 1]; if (prev) setStep(prev); return h.slice(0, -1); });
@@ -87,6 +100,8 @@ export function AddAccountDialog({ open, onOpenChange, start = "add" }: { open: 
   let title = "Add account";
   if (step.id === "manual") title = "Add manually";
   if (step.id === "soon") title = step.institution || (step.what === "bank" ? "Bank accounts" : step.what === "super" ? "Super" : "Investments");
+  if (step.id === "connect") title = step.institution ? `Connect ${step.institution}` : "Connect your bank";
+  if (step.id === "result") title = "Bank connection";
   if (step.id === "form") title = FORM_COPY[step.kind].title;
 
   return (
@@ -103,7 +118,14 @@ export function AddAccountDialog({ open, onOpenChange, start = "add" }: { open: 
             <DialogPrimitive.Close className="ac-iconbtn" aria-label="Close"><X aria-hidden /></DialogPrimitive.Close>
           </div>
           <div className="ac-dbody">
-            {step.id === "add" && <AddStep go={go} />}
+            {step.id === "add" && <AddStep go={go} canConnectBank={!!provider} />}
+            {step.id === "connect" && provider && (
+              <ConnectStep provider={provider} institution={step.institution} onManual={() => go({ id: "form", kind: "bank", institution: step.institution })} />
+            )}
+            {step.id === "result" && (
+              <ConnectResult outcome={step.outcome} onRetry={() => go(provider ? { id: "connect" } : { id: "add" })}
+                onManual={() => go({ id: "form", kind: "bank" })} onDone={() => onOpenChange(false)} />
+            )}
             {step.id === "soon" && <SoonStep step={step} go={go} />}
             {step.id === "manual" && <ManualStep go={go} close={() => onOpenChange(false)} />}
             {step.id === "form" && (
@@ -116,7 +138,9 @@ export function AddAccountDialog({ open, onOpenChange, start = "add" }: { open: 
   );
 }
 
-function AddStep({ go }: { go: (s: Step) => void }) {
+function AddStep({ go, canConnectBank }: { go: (s: Step) => void; canConnectBank: boolean }) {
+  const pick = (what: "bank" | "super" | "investment", institution?: string) =>
+    go(what === "bank" && canConnectBank ? { id: "connect", institution } : { id: "soon", what, institution });
   const [query, setQuery] = useState("");
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -133,7 +157,7 @@ function AddStep({ go }: { go: (s: Step) => void }) {
       {query.trim() ? (
         <div className="ac-results" role="list" aria-label="Search results">
           {matches.map((i) => (
-            <button key={i.slug} type="button" role="listitem" className="ac-option" onClick={() => go({ id: "soon", what: "bank", institution: i.name })}>
+            <button key={i.slug} type="button" role="listitem" className="ac-option" onClick={() => pick(i.category, i.name)}>
               <InstitutionLogo name={i.name} size={36} />
               <span className="ac-option-title">{i.name}</span>
               <ChevronRight aria-hidden />
@@ -152,7 +176,7 @@ function AddStep({ go }: { go: (s: Step) => void }) {
           <div className="ac-popular" role="list" aria-labelledby="ac-popular">
             {POPULAR.map((name) => (
               <button key={name} type="button" role="listitem" className="ac-bank-tile" aria-label={name}
-                onClick={() => go({ id: "soon", what: "bank", institution: name })}>
+                onClick={() => pick("bank", name)}>
                 <InstitutionLogo name={name} size={40} />
               </button>
             ))}
@@ -160,21 +184,23 @@ function AddStep({ go }: { go: (s: Step) => void }) {
           <hr className="ac-divider" />
           <p className="ac-section-label">Categories</p>
           <div className="ac-options">
-            <button type="button" className="ac-option" onClick={() => go({ id: "soon", what: "bank" })}>
+            <button type="button" className="ac-option" onClick={() => pick("bank")}>
               <span className="ac-logo-stack" aria-hidden>
                 {POPULAR.slice(0, 3).map((n) => <span key={n}><InstitutionLogo name={n} size={36} /></span>)}
               </span>
               <span className="ac-option-title">Connect bank accounts and credit cards</span>
               <ChevronRight aria-hidden />
             </button>
-            <button type="button" className="ac-option" onClick={() => go({ id: "soon", what: "super" })}>
+            <button type="button" className="ac-option" onClick={() => pick("super")}>
               <span className="ac-lead"><span className="ac-lead-icon"><Sprout aria-hidden /></span></span>
               <span className="ac-option-title">Connect your super</span>
+              {canConnectBank && <span className="ac-soon-badge">Soon</span>}
               <ChevronRight aria-hidden />
             </button>
-            <button type="button" className="ac-option" onClick={() => go({ id: "soon", what: "investment" })}>
+            <button type="button" className="ac-option" onClick={() => pick("investment")}>
               <span className="ac-lead"><span className="ac-lead-icon"><ChartLine aria-hidden /></span></span>
               <span className="ac-option-title">Connect investment accounts</span>
+              {canConnectBank && <span className="ac-soon-badge">Soon</span>}
               <ChevronRight aria-hidden />
             </button>
             <button type="button" className="ac-option" onClick={() => go({ id: "manual" })}>
@@ -185,7 +211,9 @@ function AddStep({ go }: { go: (s: Step) => void }) {
           </div>
         </>
       )}
-      <p className="ac-foot">Bank connections are coming soon. They’ll be read-only, through an accredited data recipient.</p>
+      <p className="ac-foot">
+        {canConnectBank ? "Bank connections are read-only, through an accredited data recipient." : "Bank connections are coming soon. They’ll be read-only, through an accredited data recipient."}
+      </p>
     </>
   );
 }
@@ -200,7 +228,7 @@ function SoonStep({ step, go }: { step: Extract<Step, { id: "soon" }>; go: (s: S
       <span className="ac-soon-badge">Coming soon</span>
       <h3 className="ac-soon-title">{c.title}</h3>
       <p className="ac-soon-text">{c.text}</p>
-      <button type="button" className="ac-btn ac-btn--block" onClick={() => go({ id: "form", kind: c.kind, institution: step.what === "bank" ? step.institution : undefined })}>
+      <button type="button" className="ac-btn ac-btn--block" onClick={() => go({ id: "form", kind: c.kind, institution: step.institution })}>
         {step.institution ? `Add ${step.institution} manually` : c.cta}
       </button>
       <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => go({ id: "manual" })}>See everything you can add</button>
@@ -260,16 +288,19 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
   const copy = FORM_COPY[kind];
   const names = useOwnerNames();
   const [accountType, setAccountType] = useState<BankAccountType>("transaction");
+  const [propertyType, setPropertyType] = useState<PropertyType>("ppor");
+  const [debtType, setDebtType] = useState<DebtType>("other");
   const [owner, setOwner] = useState<Owner>("me");
   const [detail, setDetail] = useState<AccountDetail>("");
-  const [name, setName] = useState(institution ? `${institution} account` : "");
+  const [name, setName] = useState(!institution ? "" : kind === "super" ? institution : `${institution} account`);
   const [amount, setAmount] = useState("");
   const [startDate, setStartDate] = useState(todayIso());
   const [include, setInclude] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const isCard = kind === "bank" && accountType === "credit_card";
-  const total = parseDollars(amount);
+  const total = checkMoney(amount, { required: false, allowNegative: true });
+  const hasCents = !total.error && !Number.isInteger(readMoney(amount) ?? 0);
   const amountLabel = isCard ? "Amount owing" : copy.amount;
   const nameRef = useRef<HTMLDivElement>(null);
   useEffect(() => { nameRef.current?.querySelector("input")?.focus(); }, []);
@@ -283,12 +314,12 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setErr("Add a name for this account."); return; }
+    if (startDate > todayIso()) { setErr("The start date can’t be in the future."); return; }
     setBusy(true);
     setErr(null);
-    const input = { kind, accountType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
+    const input = { kind, accountType, propertyType, debtType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
     try {
-      await saveManual(input);
-      const saved = String(manualPayload(input).body.label ?? manualPayload(input).body.name ?? name);
+      const saved = await saveManual(input, amountLabel);
       toast.success("Account added", {
         description: include ? `${saved} is now in your net worth.` : `${saved} is saved and hidden from your net worth.`,
       });
@@ -308,6 +339,14 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
         <SelectField label="Account type" value={accountType} onChange={(v) => setAccountType((v || "transaction") as BankAccountType)}
           options={BANK_TYPES} placeholder="Choose a type" />
       )}
+      {kind === "property" && (
+        <SelectField label="Type" value={propertyType} onChange={(v) => setPropertyType((v || "ppor") as PropertyType)}
+          options={PROPERTY_TYPES} placeholder="Choose a type" />
+      )}
+      {kind === "debt" && (
+        <SelectField label="Type" value={debtType} onChange={(v) => setDebtType((v || "other") as DebtType)}
+          options={DEBT_TYPES} placeholder="Choose a type" />
+      )}
       {kind === "bank" && (
         <SelectField label="Account owner" value={owner} onChange={(v) => setOwner((v || "me") as Owner)} options={owners} placeholder="Choose an owner"
           leading={<span className={`ac-owner-dot ac-owner-dot--${owner}`} aria-hidden />} />
@@ -323,14 +362,16 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
         <label className="st-flabel" htmlFor="ac-amount">{amountLabel}</label>
         <span className="ac-money-row">
           <span aria-hidden>A$</span>
-          <input id="ac-amount" className="st-input mh-amount" inputMode="decimal" value={amount}
+          {/* The number pad on an iPhone has no minus sign, which an overdrawn account needs. */}
+          <input id="ac-amount" className="st-input mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount}
             onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
         </span>
       </div>
       <TextField label="Start date" type="date" value={startDate} onChange={setStartDate} />
       <div className="ac-total">
-        <div className="ac-total-row"><span>Total amount</span><span className="mh-amount">{audCents(total)}</span></div>
-        {(total > 0 || name.trim()) && (
+        <div className="ac-total-row"><span>Total amount</span><span className="mh-amount">{total.error ? "—" : aud(total.value ?? 0)}</span></div>
+        {hasCents && <p className="ac-total-note">Balances are saved to the nearest dollar.</p>}
+        {(total.value || name.trim()) && (
           <div className="ac-total-switch">
             <span><span className="ac-switch-title">Show in net worth</span><span className="ac-switch-sub">Include this balance in your net worth</span></span>
             <Switch checked={include} onChange={setInclude} label="Show in net worth" />
@@ -353,6 +394,7 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
 export function AddAccountHost(): ReactNode {
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState<"add" | "manual">("add");
+  const [outcome, setOutcome] = useState<ConnectOutcome | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const onConnectRoute = location.pathname === "/app/accounts/connect";
@@ -361,6 +403,7 @@ export function AddAccountHost(): ReactNode {
     const onOpen = (e: Event) => {
       const s = (e as CustomEvent<{ start?: "add" | "manual" }>).detail?.start;
       setStart(s === "manual" ? "manual" : "add");
+      setOutcome(null);
       setOpen(true);
     };
     const onClick = (e: MouseEvent) => {
@@ -368,10 +411,11 @@ export function AddAccountHost(): ReactNode {
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target === "_blank") return;
       const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin || url.pathname !== "/app/accounts/connect") return;
+      if (url.origin !== window.location.origin || internalPath(url.pathname) !== "/app/accounts/connect") return;
       e.preventDefault();
       e.stopPropagation();
       setStart(url.searchParams.get("start") === "manual" ? "manual" : "add");
+      setOutcome(null);
       setOpen(true);
     };
     window.addEventListener(OPEN_ADD_ACCOUNT_EVENT, onOpen);
@@ -387,6 +431,7 @@ export function AddAccountHost(): ReactNode {
     if (!onConnectRoute) return;
     const params = new URLSearchParams(location.searchStr ?? "");
     setStart(params.get("start") === "manual" ? "manual" : "add");
+    setOutcome(readOutcome(params.get("bankfeed")));
     setOpen(true);
   }, [onConnectRoute, location.searchStr]);
 
@@ -395,5 +440,5 @@ export function AddAccountHost(): ReactNode {
     if (!o && onConnectRoute) navigate({ to: "/app", search: { tab: "accounts" }, replace: true });
   };
 
-  return <AddAccountDialog open={open} onOpenChange={change} start={start} />;
+  return <AddAccountDialog open={open} onOpenChange={change} start={start} outcome={outcome} />;
 }

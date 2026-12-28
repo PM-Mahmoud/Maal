@@ -1,5 +1,5 @@
 // db/users.js
-// Query functions for users, verify tokens, and reset tokens.
+// Query functions for users and reset tokens.
 // Pool comes from db/auth.js (singleton).
 
 const { pool } = require('./auth');
@@ -38,23 +38,39 @@ async function findUserById(id) {
   return result.rows[0] || null;
 }
 
+// What an access check needs, in one read: the member and their trial.
+// `trial` is null until services/access.js starts one.
+async function findUserWithTrial(id) {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.email, u.plan, t.started_at, t.ends_at
+       FROM users u LEFT JOIN user_trials t ON t.user_id = $1
+      WHERE u.id = $1`,
+    [id]
+  );
+  if (!rows[0]) return null;
+  const { started_at, ends_at, ...user } = rows[0];
+  return { ...user, trial: ends_at ? { started_at, ends_at } : null };
+}
+
+// Links a Google account to a member who has just proved the account is theirs.
+// A password or two-step change since then (a new credential version) wins and
+// nothing is linked. Returns whether it was linked.
+async function linkGoogle(userId, googleId, credentialVersion) {
+  const { rowCount } = await pool.query(
+    `UPDATE users SET provider_id = $2, provider = 'google', email_verified = true, updated_at = NOW()
+      WHERE id = $1
+        AND COALESCE((SELECT cv.version FROM credential_versions cv WHERE cv.user_id = users.id), 0) = $3`,
+    [userId, googleId, Number(credentialVersion) || 0]
+  );
+  return rowCount === 1;
+}
+
 async function findUserByProvider(provider, providerId) {
   const result = await pool.query(
-    `SELECT id, email, name, provider, email_verified, created_at,
+    `SELECT id, email, name, provider, email_verified, created_at, two_factor_enabled,
             COALESCE(cv.version, 0) AS credential_version
      FROM users LEFT JOIN credential_versions cv ON cv.user_id = users.id WHERE provider = $1 AND provider_id = $2`,
     [provider, providerId]
-  );
-  return result.rows[0] || null;
-}
-
-// TODO: verify unused — OTP flow replaced verify_token; this is retained for potential link-based fallback
-async function findUserByVerifyToken(token) {
-  const result = await pool.query(
-    `SELECT id, email, name, email_verified
-     FROM users
-     WHERE verify_token = $1 AND verify_token_exp > NOW()`,
-    [token]
   );
   return result.rows[0] || null;
 }
@@ -96,15 +112,6 @@ async function consumeResetToken(tokenHash, passwordHash) {
 }
 
 // ─── Update ────────────────────────────────────────────────────────────────
-
-// TODO: verify unused — see findUserByVerifyToken note above
-async function setVerifyToken(userId, token, expiresAt) {
-  await pool.query(
-    `UPDATE users SET verify_token = $2, verify_token_exp = $3, updated_at = NOW()
-     WHERE id = $1`,
-    [userId, token, expiresAt]
-  );
-}
 
 async function markEmailVerified(userId) {
   await pool.query(
@@ -204,32 +211,19 @@ async function setResetToken(userId, tokenHash, expiresAt) {
   );
 }
 
-async function updateName(userId, name) {
-  await pool.query(
-    `UPDATE users SET name = $2, updated_at = NOW() WHERE id = $1`,
-    [userId, name]
-  );
-}
-
-async function deleteUser(userId) {
-  await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
-}
-
 module.exports = {
   createUser,
   findUserByEmail,
   findUserById,
+  findUserWithTrial,
   findUserByProvider,
-  findUserByVerifyToken,
+  linkGoogle,
   findUserByResetToken,
   consumeResetToken,
-  setVerifyToken,
   markEmailVerified,
   setPasswordHash,
   getCredentialVersion,
   setResetToken,
-  updateName,
-  deleteUser,
 };
 // ─── OTP ────────────────────────────────────────────────────────────────────
 
@@ -371,40 +365,10 @@ async function recordLogin(userId, ip) {
   );
 }
 
-// ─── Admin ───────────────────────────────────────────────────────────────────
-
-async function getAllUsers() {
-  const result = await pool.query(
-    `SELECT u.id, u.email, u.name, u.provider, u.email_verified,
-            u.failed_attempts, u.locked_until,
-            u.last_login_at, u.last_login_ip, u.created_at,
-            p.completed_onboarding, p.profession
-     FROM users u
-     LEFT JOIN user_profiles p ON p.user_id = u.id
-     ORDER BY u.created_at DESC`
-  );
-  return result.rows;
-}
-
 module.exports = {
   ...module.exports,
   setOtp, consumeOtp, clearOtp,
   resetFailedAttempts, recordLogin,
-  getAllUsers,
-};
-
-// ─── Phone ───────────────────────────────────────────────────────────────────
-
-async function setPhone(userId, phone) {
-  await pool.query(
-    `UPDATE users SET phone = $2, updated_at = NOW() WHERE id = $1`,
-    [userId, phone]
-  );
-}
-
-module.exports = {
-  ...module.exports,
-  setPhone,
 };
 
 // ─── Subscription plan ───────────────────────────────────────────────
@@ -553,32 +517,16 @@ async function withSecurityAttempt(userId, verify) {
 
 // ─── Channels (PR 10) ─────────────────────────────────────────────────────────
 
-// Match an inbound SMS sender to a registered user by phone. Normalises to the
-// digits (+ optional leading +) so '+61 400 000 000' and '0400000000' variants
-// can still match if stored consistently. Returns the full user row or null.
-async function findUserByPhone(phone) {
-  const raw = String(phone || '').trim();
-  if (!raw) return null;
-  const digits = raw.replace(/[^\d]/g, '');
-  if (!digits) return null;
-  const { rows } = await pool.query(
-    `SELECT id, email, name, plan, phone, notification_prefs
-       FROM users
-      WHERE phone = $1 OR regexp_replace(COALESCE(phone,''), '[^0-9]', '', 'g') = $2
-      LIMIT 1`,
-    [raw, digits]
-  );
-  return rows[0] || null;
-}
-
 // Users who opted into the daily portfolio digest (notification_prefs.daily_digest = true)
 // and haven't switched optional email off (Settings › Notifications › Email).
+// plan and trial_ends_at let services/digest.js leave out members whose access ended.
 async function usersWithDigestOptIn() {
   const { rows } = await pool.query(
-    `SELECT id, email, name FROM users
-      WHERE COALESCE(notification_prefs->>'daily_digest','false') = 'true'
-        AND COALESCE(notification_prefs->>'email_enabled','true') <> 'false'
-        AND email IS NOT NULL`
+    `SELECT u.id, u.email, u.name, u.plan, t.ends_at AS trial_ends_at
+       FROM users u LEFT JOIN user_trials t ON t.user_id = u.id
+      WHERE COALESCE(u.notification_prefs->>'daily_digest','false') = 'true'
+        AND COALESCE(u.notification_prefs->>'email_enabled','true') <> 'false'
+        AND u.email IS NOT NULL`
   );
   return rows;
 }
@@ -625,7 +573,6 @@ module.exports = {
   setNotificationPref,
   withSecurityAttempt,
   getOtpLockStatus,
-  findUserByPhone,
   usersWithDigestOptIn,
   setNotificationPrefs,
   usersWithRenewalReminder,

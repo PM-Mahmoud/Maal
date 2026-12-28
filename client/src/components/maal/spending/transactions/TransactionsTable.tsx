@@ -4,9 +4,10 @@ import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { signedCents } from "@/components/maal/home/format";
 import type { CategoryGroup } from "@/lib/transactions-depth.functions";
 import { countsAsSpend, isIncome } from "../../../../../../shared/spending-overview.mjs";
-import { accountKey, amountOf, dayOf, groupOf, isHidden, isReviewed, type SortKey } from "../../../../../../shared/transactions-list.mjs";
+import { accountKey, amountOf, dayOf, groupOf, isAccountExcluded, isHidden, isReviewed, type SortKey } from "../../../../../../shared/transactions-list.mjs";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
 import { iconForGroup } from "../overview/categoryIcons";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { catVars } from "../categoryColour";
 import { describeAccount, type AccountInfo, type Txn } from "./useTransactionsData";
 
@@ -101,7 +102,7 @@ export function TransactionsTable({
             const amt = amountOf(t);
             const group = groupOf(t);
             const hidden = isHidden(t);
-            const counted = !hidden && (countsAsSpend(t, undefined) || isIncome(t));
+            const counted = !hidden && !isAccountExcluded(t) && (countsAsSpend(t, undefined) || isIncome(t));
             const acct = describeAccount(accountKey(t), accounts);
             const Icon = iconForGroup(group);
             const name = t.merchant || t.description || "Transaction";
@@ -120,9 +121,15 @@ export function TransactionsTable({
                 </td>
                 )}
                 <td className="tx-col-name">
-                  <span className="tx-mobile-icon cat-chip" style={catVars(group, groups)} aria-hidden><Icon /></span>
+                  <span className="tx-mobile-icon cat-chip" style={catVars(group, groups)} aria-hidden>
+                    <AssetLogo kind="merchant" symbol={name} className="mh-alogo-fill" fallback={<Icon />} />
+                  </span>
                   <button type="button" className="tx-name-btn" onClick={(e) => { e.stopPropagation(); open(); }} onKeyDown={onKey}
                     aria-label={`${name}, ${signedCents(amt)}, ${longDate(dayOf(t))}. Open details`}>
+                    {/* HEL-324: desktop logo slot (mobile uses .tx-mobile-icon). */}
+                    <span className="tx-name-icon cat-chip" style={catVars(group, groups)} aria-hidden>
+                      <AssetLogo kind="merchant" symbol={name} className="mh-alogo-fill" fallback={<Icon />} />
+                    </span>
                     <span className="tx-name">{name}</span>
                     {isReviewed(t) && <span className="tx-reviewed">Reviewed</span>}
                   </button>

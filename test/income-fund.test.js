@@ -113,6 +113,13 @@ test('waitlist handlers are scoped to the session user and dedupe', async () => 
   r = res();
   await api.waitlistHandler({ session: { userId: 7 } }, r);
   assert.deepEqual(r.body.joined, ['tax']);
+  // Credit score is kept per member too, not in the browser.
+  r = res();
+  await api.joinHandler({ session: { userId: 7 }, body: { service: 'credit-score' } }, r);
+  assert.equal(r.body.joined, true);
+  r = res();
+  await api.waitlistHandler({ session: { userId: 7 } }, r);
+  assert.deepEqual(r.body.joined, ['tax', 'credit-score']);
   r = res();
   await api.waitlistHandler({ session: { userId: 8 } }, r);
   assert.deepEqual(r.body.joined, [], 'another user sees nothing');

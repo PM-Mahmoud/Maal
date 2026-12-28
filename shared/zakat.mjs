@@ -58,11 +58,50 @@ const MAX_DOLLARS = 1e11;
 /** A non-negative dollar figure, or null when blank or invalid. */
 export function toNumber(value) {
   if (value === null || value === undefined) return null;
-  const s = typeof value === "string" ? value.replace(/[$,\s]/g, "").replace(/^A/, "") : value;
+  const s = typeof value === "string" ? value.replace(/[$,\s]/g, "").replace(/^(aud|a)/i, "").replace(/(aud|%|g)$/i, "") : value;
   if (s === "") return null;
+  if (typeof s === "string" && !/^\d*\.?\d*$/.test(s)) return null; // no minus signs, exponents or words
   const n = Number(s);
   if (!Number.isFinite(n) || n < 0) return null;
   return Math.min(n, MAX_DOLLARS);
+}
+
+/** True when something was typed that isn't an amount we can read ("-500", "1.2.3"). */
+export function isInvalidAmount(value) {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string" && value.trim() === "") return false;
+  return toNumber(value) === null;
+}
+
+/** Every amount that counts towards the current choices (not the hidden ones). */
+function amountsInUse(input) {
+  const group = (g) => [...(Array.isArray(g?.items) ? g.items : []).filter((i) => i && i.included !== false).map((i) => i.amount), g?.extra];
+  const metal = (m) => [m?.by === "value" ? m?.value : m?.grams];
+  const sharesPercent = input.shares?.holding !== "trader" && input.shares?.proxy === "known" ? [input.shares?.knownPercent] : [];
+  return [
+    ...group(input.cash), ...metal(input.gold), ...metal(input.silver), ...group(input.shares), ...sharesPercent, ...group(input.crypto),
+    ...(input.super?.method === "withdrawable" ? [input.super?.withdrawable] : group(input.super)),
+    input.business, input.owed, ...group(input.debts), input.goldPrice, input.silverPrice,
+  ];
+}
+
+/**
+ * Put account lines into a section. The first time, the box holds everything
+ * the member owns of that kind, so the account lines replace it instead of
+ * counting twice. After that it holds only what isn't in their accounts, so it
+ * stays, and so does any line they unticked and any share they set. `keepTyped` overrides that guess.
+ */
+export function fillFromAccounts(group, lines, keepTyped) {
+  const before = Array.isArray(group?.items) ? group.items : [];
+  const keep = keepTyped ?? before.length > 0;
+  if (!lines.length) return { ...group, items: [] };
+  const old = new Map(before.map((i) => [i.key, i]));
+  return {
+    ...group,
+    items: lines.map((l) => ({ key: l.key, label: l.label, sub: l.sub, amount: l.amount, included: old.get(l.key)?.included !== false,
+      ...(l.share === undefined ? {} : { share: old.get(l.key)?.share ?? l.share }) })),
+    extra: keep ? group.extra : "",
+  };
 }
 
 /** Dollars to whole cents (0 when blank). */
@@ -71,10 +110,28 @@ export function toCents(value) {
   return n === null ? 0 : Math.round(n * 100);
 }
 
+/** The member's share of a line in percent: 100 unless it is a joint account,
+ * null until they enter a share from 0 to 100. We ask instead of assuming half. */
+export function sharePercent(item) {
+  if (item?.share === undefined) return 100;
+  const n = toNumber(item.share);
+  return n === null || n > 100 ? null : n;
+}
+
+/** What one account line counts for, in cents: the member's own share of it. */
+export function itemCents(item) {
+  return Math.round((toCents(item?.amount) * (sharePercent(item) ?? 0)) / 100);
+}
+
+/** True when a counted joint account in this section has no readable share yet. */
+export function needsShare(group) {
+  return (Array.isArray(group?.items) ? group.items : []).some((i) => i && i.included !== false && sharePercent(i) === null);
+}
+
 function itemsTotal(group) {
   const items = Array.isArray(group?.items) ? group.items : [];
   let cents = 0;
-  for (const it of items) if (it && it.included !== false) cents += toCents(it.amount);
+  for (const it of items) if (it && it.included !== false) cents += itemCents(it);
   return cents + toCents(group?.extra);
 }
 
@@ -108,7 +165,7 @@ function metalValue(metal, kind, price) {
   const pure = pureGrams(metal.grams, fraction);
   if (pure === null) return { cents: 0, pureGrams: null, needsPrice: false, entered: false };
   const pr = toNumber(price);
-  if (pr === null || pr === 0) return { cents: 0, pureGrams: pure, needsPrice: true, entered: true };
+  if (pure > 0 && (pr === null || pr === 0)) return { cents: 0, pureGrams: pure, needsPrice: true, entered: true };
   return { cents: Math.round(pure * pr * 100), pureGrams: pure, needsPrice: false, entered: true };
 }
 
@@ -123,11 +180,13 @@ export function calculateZakat(input = {}) {
   const goldPrice = toNumber(input.goldPrice);
   const silverPrice = toNumber(input.silverPrice);
   const warnings = [];
+  if (amountsInUse(input).some(isInvalidAmount)) warnings.push("invalid_amount");
+  if ([input.cash, input.shares, input.crypto, input.super, input.debts].some(needsShare)) warnings.push("needs_share");
   const lines = [];
 
   // Cash and bank
   const cashCents = itemsTotal(input.cash);
-  lines.push({ key: "cash", label: "Cash and bank", sign: "+", cents: cashCents, entered: hasAny(input.cash) });
+  lines.push({ key: "cash", label: "Cash and bank", sign: "+", cents: needsShare(input.cash) ? null : cashCents, entered: hasAny(input.cash) });
 
   // Gold and silver
   const gold = metalValue(input.gold, "gold", goldPrice);
@@ -185,8 +244,10 @@ export function calculateZakat(input = {}) {
 
   const rawDueCents = Math.round((zakatableCents * ratePpm) / 1e6);
   let status;
-  if (!entered) status = "empty";
-  else if (!nisabCents) status = "needs_price";
+  // A missing price or percentage would leave an asset out, so there is no
+  // result to show or save until it is filled in.
+  if (!entered && !warnings.length) status = "empty";
+  else if (!nisabCents || warnings.length) status = "needs_price";
   else status = zakatableCents >= nisabCents ? "above" : "below";
   const dueCents = status === "above" ? rawDueCents : 0;
 
@@ -214,6 +275,28 @@ function parseIso(iso) {
   const d = new Date(`${s}T00:00:00Z`);
   if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return null;
   return d;
+}
+
+/** The earliest zakat date the calculator accepts. */
+export const EARLIEST_ZAKAT_DATE = "2000-01-01";
+
+/** Today's date in Sydney as YYYY-MM-DD. */
+export function sydneyToday(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(now).slice(0, 10);
+}
+
+/** Why a zakat date can't be used, or null when it can. */
+export function zakatDateError(iso, today = sydneyToday()) {
+  if (!isValidIsoDate(iso)) return "Pick your zakat date first.";
+  if (iso > today) return "Your zakat date can’t be in the future.";
+  if (iso < EARLIEST_ZAKAT_DATE) return "Pick a zakat date from 2000 onwards.";
+  return null;
+}
+
+/** Whole days from one date to another (negative when it has passed). */
+export function daysUntil(iso, today = sydneyToday()) {
+  const a = parseIso(today), b = parseIso(iso);
+  return a && b ? Math.round((b.getTime() - a.getTime()) / 86400000) : null;
 }
 
 export function isValidIsoDate(iso) { return parseIso(iso) !== null; }
@@ -246,6 +329,7 @@ export function sanitiseInput(raw = {}) {
   const group = (g) => ({
     items: (Array.isArray(g?.items) ? g.items : []).slice(0, 50).map((it) => ({
       key: text(it?.key, 60), label: text(it?.label), sub: text(it?.sub), amount: num(it?.amount), included: it?.included !== false,
+      ...(it?.share === undefined ? {} : { share: num(it.share) }),
     })),
     extra: num(g?.extra),
   });

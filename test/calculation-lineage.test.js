@@ -26,16 +26,18 @@ const score = scoreLineage({
   score: 72,
   band: 'Strong',
   hasData: true,
-  pillars: [{ key: 'savings', score: 80, weight: 0.25 }],
-  methodology_version: 'maal-health-rules-v1',
+  measured: 4,
+  capped: false,
+  pillars: [{ key: 'savings', score: 80, weight: 0.3 }, { key: 'protection', score: null, weight: 0.15 }],
+  methodology_version: 'maal-health-rules-v3',
   rules: [{ key: 'savings', inputs: { liquid_assets: 15000 }, assumptions: {}, formula: 'assets / expenses', observed: { value: 3 }, target: { value: 6 }, status: 'attention', explanation: 'Three months covered.' }],
 }, { annual_income: 100000, cash_savings: 15000, total_debt: 5000 });
 assert.equal(score.type, 'maal_score');
-assert.equal(score.version, '2');
+assert.equal(score.version, '3');
 assert.equal(score.result.score, 72);
 assert.equal(score.inputs.annual_income, 100000);
-assert.deepStrictEqual(score.assumptions.weights, { savings: 0.25 });
-assert.equal(score.result.methodology_version, 'maal-health-rules-v1');
+assert.deepStrictEqual(score.assumptions.weights, { savings: 0.3, protection: 0.15 });
+assert.equal(score.result.methodology_version, 'maal-health-rules-v3');
 assert.equal(score.result.rules[0].status, 'attention');
 
 const cashFlow = cashFlowLineage([
@@ -74,6 +76,15 @@ const mixedCurrency = investmentLineage([
 ]);
 assert.equal(mixedCurrency.result.current_value, 100);
 assert.equal(mixedCurrency.result.coverage, 'incomplete');
+
+const unknownCost = investmentLineage([
+  { id: 1, value: 1200, cost_basis: 1000, currency: 'AUD' },
+  { id: 2, value: 5000, cost_basis: '0', currency: 'AUD' },
+]);
+assert.equal(unknownCost.result.current_value, 6200);
+assert.equal(unknownCost.result.unrealised_gain, 200);
+assert.equal(unknownCost.result.unrealised_return_pct, 20);
+assert.equal(unknownCost.result.coverage, 'incomplete');
 assert.deepStrictEqual(mixedCurrency.inputs.excluded_holdings, [{
   id: 2, currency: 'USD', reason: 'fx_rate_unavailable',
 }]);

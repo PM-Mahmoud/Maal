@@ -14,6 +14,10 @@
 // re-run from the DB when the dashboard loads). Each source also carries an
 // INTERNAL citation label (we cite the user's own app data, never web/RAG).
 
+const { isoDate } = require('../lib/invest-holdings');
+const { moneyInAndOut } = require('../lib/spending-cashflow');
+const { netWorthParts } = require('../lib/advisor-snapshot');
+
 const aud = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
 
 // Whitelist of widget sources. Each compute(ctx) returns a chart-ready spec
@@ -25,20 +29,20 @@ const WIDGET_SOURCES = {
     defaultTitle: 'Net worth composition',
     cite: 'Your portfolio',
     compute(ctx) {
-      const p = ctx.profile || {};
-      const segments = [
-        { label: 'Cash & savings', value: Number(p.cash_savings) || 0 },
-        { label: 'Investments', value: Number(p.investment_portfolio) || 0 },
-        { label: 'Super', value: Number(p.super_balance) || 0 },
-        { label: 'Property', value: Number(p.property_value) || 0 },
-      ].filter((s) => s.value > 0);
-      const total = segments.reduce((s, x) => s + x.value, 0);
+      // The ring is what the member owns; the middle is net worth, as on Home,
+      // so what they owe is listed under it.
+      const { netWorth, assets, debts } = netWorthParts(ctx.profile);
+      const segments = assets.filter((s) => s.value > 0);
+      const owed = [...debts, ...assets.filter((s) => s.value < 0).map((s) => ({ ...s, value: -s.value }))];
+      const owned = segments.reduce((s, x) => s + x.value, 0);
       return {
         type: 'donut',
         data: {
-          total,
-          totalLabel: aud(total),
-          segments: segments.map((s) => ({ label: s.label, value: s.value, valueLabel: aud(s.value), pct: total > 0 ? Math.round((s.value / total) * 1000) / 10 : 0 })),
+          total: netWorth,
+          totalLabel: (netWorth < 0 ? '−' : '') + aud(Math.abs(netWorth)),
+          totalName: 'net worth',
+          segments: segments.map((s) => ({ label: s.label, value: s.value, valueLabel: aud(s.value), pct: Math.round((s.value / owned) * 1000) / 10 })),
+          owed: owed.map((s) => ({ label: s.label, value: s.value, valueLabel: '−' + aud(s.value) })),
         },
       };
     },
@@ -54,7 +58,7 @@ const WIDGET_SOURCES = {
         type: 'line',
         data: {
           points: snaps.map((s) => Number(s.net_worth) || 0),
-          labels: snaps.map((s) => String(s.snapshot_date || s.created_at || '').slice(0, 10)),
+          labels: snaps.map((s) => isoDate(s.snap_date) || ''),
           format: 'currency',
         },
       };
@@ -66,9 +70,7 @@ const WIDGET_SOURCES = {
     defaultTitle: 'Cashflow (last 30 days)',
     cite: 'Your transactions',
     compute(ctx) {
-      const txns = ctx.transactions || [];
-      const inflow = txns.filter((t) => Number(t.amount) > 0).reduce((s, t) => s + Number(t.amount), 0);
-      const outflow = txns.filter((t) => Number(t.amount) < 0).reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+      const { inflow, outflow } = moneyInAndOut(ctx.transactions);
       return {
         type: 'stat-cards',
         data: {
@@ -88,13 +90,15 @@ const WIDGET_SOURCES = {
     cite: 'Your HelloMaal Score',
     compute(ctx) {
       const maal = ctx.maal || {};
-      const pillars = (maal.pillars || []).map((p) => ({ Pillar: p.label, Score: p.score + '/100' }));
+      // Without a single scored part every row would say "Not included yet".
+      const pillars = (maal.pillars || []).some((p) => p.score != null) ? maal.pillars : [];
+      const rows = pillars.map((p) => ({ Pillar: p.label, Score: p.score == null ? 'Not included yet' : p.score + '/100' }));
       return {
         type: 'table',
         data: {
           columns: ['Pillar', 'Score'],
-          rows: pillars,
-          caption: maal.hasData ? 'Overall ' + maal.score + '/100 (' + maal.band + ')' : undefined,
+          rows,
+          caption: maal.hasData ? 'Overall ' + maal.score + '/100 (' + maal.band + ')' + (maal.measured < maal.total ? ', from ' + maal.measured + ' of ' + maal.total + ' parts' : '') : undefined,
         },
       };
     },
@@ -129,7 +133,7 @@ function widgetInstructions() {
     '```maal-widget {"source":"<source>","title":"<short title>"}```',
     'Valid sources (you may ONLY use these, and only when the user actually has that data): ' + sources + '.',
     'Do NOT put any numbers or data in the block — the app fills real figures from the user\'s account. Use at most 2 widgets per reply, and still explain the point in words.',
-    'You may also suggest up to 3 short follow-up questions on their own line:',
+    'End every answer with 3 short follow-up questions the member is likely to ask next, on their own line:',
     '```maal-followups ["question one","question two"]```',
     'These fenced blocks are stripped from your visible reply, so never rely on them for the actual answer.',
   ].join('\n');
@@ -186,7 +190,7 @@ function buildWidgets(widgetRequests, ctx) {
 
 function hasContent(spec) {
   const d = spec.data || {};
-  if (spec.type === 'donut') return Array.isArray(d.segments) && d.segments.length > 0;
+  if (spec.type === 'donut') return (d.segments || []).length + (d.owed || []).length > 0;
   if (spec.type === 'line') return Array.isArray(d.points) && d.points.length >= 2;
   if (spec.type === 'table') return Array.isArray(d.rows) && d.rows.length > 0;
   if (spec.type === 'stat-cards') return Array.isArray(d.cards) && d.cards.length > 0;
@@ -211,7 +215,8 @@ function internalCitations(widgets, extra) {
   const cites = [];
   const seen = new Set();
   for (const w of widgets || []) {
-    const label = WIDGET_SOURCES[w.source] && WIDGET_SOURCES[w.source].cite;
+    // Calculator figure cards carry their own source (the FY constants set).
+    const label = (WIDGET_SOURCES[w.source] && WIDGET_SOURCES[w.source].cite) || (typeof w.cite === 'string' ? w.cite : null);
     if (label && !seen.has(label)) { seen.add(label); cites.push({ label }); }
   }
   if (extra && extra.isaacusGrounding && extra.isaacusGrounding.filename) {

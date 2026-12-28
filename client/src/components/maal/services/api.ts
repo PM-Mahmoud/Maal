@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { handleUnauthenticated } from "@/integrations/api";
 import type { RawHolding } from "../../../../../shared/income-fund.mjs";
 
-export type WaitlistKey = "tax" | "financial-planner";
+export type WaitlistKey = "tax" | "financial-planner" | "credit-score";
 export type IncomeFundData = { holding: RawHolding | null; applyUrl: string | null; pdsUrl: string | null };
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {

@@ -23,6 +23,7 @@ const express = require('express');
 const PUBLIC = new Map([
   ['POST /api/auth/login', { db: true }],      // sign-in
   ['POST /api/auth/signup', { db: true }],     // sign-up
+  ['POST /api/app-sign-in/token', { db: true }], // iPhone app: swaps a single-use code (404 while switched off)
   ['POST /api/auth/logout', { db: false }],    // ends the session, nothing to protect
   ['POST /api/waitlist/', { db: true }],       // public waitlist form (rate limited)
   ['GET /api/waitlist/status', { db: true }],  // whether the waitlist gate is on

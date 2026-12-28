@@ -110,5 +110,5 @@ test('phones get the icon-only logo and the production pages.dev host redirects'
 test('the trial article states the trial message allowance from lib/plan-limits.js', () => {
   const { TRIAL_ADVISOR_MESSAGES_DEFAULT } = require('../lib/plan-limits');
   const trial = articles.find((a) => a.slug === 'free-trial').body;
-  assert.ok(trial.includes(`${TRIAL_ADVISOR_MESSAGES_DEFAULT} Ask HelloMaal messages`));
+  assert.ok(trial.includes(`${TRIAL_ADVISOR_MESSAGES_DEFAULT} HelloMaal AI messages`));
 });

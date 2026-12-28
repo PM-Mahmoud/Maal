@@ -109,10 +109,10 @@ test('prioritiseDocs puts the document the question names first', () => {
 });
 
 test('From HelloMaal: six documents, the same words as the public pages', () => {
-  const locals = termsLocals('');
+  const locals = termsLocals('0');
   const list = docs.hellomaalDocs(locals);
   assert.deepEqual(list.map((d) => d.key), ['terms', 'privacy', 'membership', 'disclaimer', 'referral', 'security']);
-  assert.ok(list.every((d) => d.draft), 'draft until PUBLIC_TERMS_LINKS=1');
+  assert.ok(list.every((d) => d.draft), 'marked only while PUBLIC_TERMS_LINKS=0');
   assert.ok(docs.hellomaalDocs(termsLocals('1')).every((d) => !d.draft));
   assert.deepEqual(list[0].clauses, locals.termsClauses, '/terms and the Vault share one source');
   assert.deepEqual(list[1].clauses, locals.privacyClauses);
@@ -129,7 +129,7 @@ test('From HelloMaal: six documents, the same words as the public pages', () => 
 test('Updated pill: only for documents changed after the member joined', () => {
   const [terms] = docs.hellomaalDocs(termsLocals(''));
   assert.equal(docs.changedSince(terms, '2026-11-01T00:00:00Z'), true);
-  assert.equal(docs.changedSince(terms, '2026-12-20T00:00:00Z'), false);
+  assert.equal(docs.changedSince(terms, '2026-12-23T00:00:00Z'), false);
   assert.equal(docs.changedSince(terms, null), false);
 });
 

@@ -52,13 +52,17 @@ export function stepDate(d, cadence, anchorDay) {
   }
 }
 
-/** Every occurrence date ("YYYY-MM-DD") of a schedule between from..to inclusive. */
-export function occurrencesBetween(startDay, cadence, from, to, max = 400) {
+/**
+ * Every occurrence date ("YYYY-MM-DD") of a schedule between from..to inclusive.
+ * `anchorDay` is the day of the month the bill is really due, when startDay had
+ * to be cut short (a bill due on the 31st that starts on 28 February).
+ */
+export function occurrencesBetween(startDay, cadence, from, to, max = 400, anchorDay) {
   let d = parseDay(startDay);
   const start = parseDay(from);
   const end = parseDay(to);
   if (!d || !start || !end || !FREQUENCIES.includes(cadence)) return [];
-  const anchor = d.getDate();
+  const anchor = anchorDay || d.getDate();
   const out = [];
   for (let guard = 0; d && d <= end && guard < 5000 && out.length < max; guard++) {
     if (d >= start) out.push(isoDay(d));
@@ -68,7 +72,7 @@ export function occurrencesBetween(startDay, cadence, from, to, max = 400) {
 }
 
 /** First occurrence on or after `today` (rolls a stale next date forward). */
-export function rollForward(startDay, cadence, today = new Date()) {
+export function rollForward(startDay, cadence, today = new Date(), anchorDay) {
   const d = parseDay(startDay);
   if (!d || !FREQUENCIES.includes(cadence)) return null;
   const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -85,8 +89,8 @@ export function rollForward(startDay, cadence, today = new Date()) {
   const interval = cadence === "monthly" ? 1 : 12;
   const elapsedMonths = (t.getFullYear() - d.getFullYear()) * 12 + t.getMonth() - d.getMonth();
   const months = Math.floor(elapsedMonths / interval) * interval;
-  const candidate = addMonthsClamped(d, months);
-  return isoDay(candidate < t ? addMonthsClamped(d, months + interval) : candidate);
+  const candidate = addMonthsClamped(d, months, anchorDay);
+  return isoDay(candidate < t ? addMonthsClamped(d, months + interval, anchorDay) : candidate);
 }
 
 /** Average monthly cost of a schedule (weekly × 52 / 12, etc.). */
@@ -132,13 +136,15 @@ export function offsetForDay(day, today = new Date()) {
 /**
  * Project merged recurring items onto from..to. Returns
  * [{ date, id, merchant, amount, kind, cadence, source }] sorted by date,
- * outgoing before income on the same day, bigger first.
+ * outgoing before income on the same day, bigger first. Nothing shows before
+ * an item's startDate.
  */
 export function projectItems(items, from, to) {
   const out = [];
   for (const it of items || []) {
     const amount = round2(Math.abs(Number(it.averageAmount ?? it.amount) || 0));
-    for (const date of occurrencesBetween(it.nextEstimate, it.cadence, from, to, 60)) {
+    for (const date of occurrencesBetween(it.nextEstimate, it.cadence, from, to, 60, it.anchorDay)) {
+      if (it.startDate && date < it.startDate) continue;
       out.push({ date, id: it.id, merchant: it.merchant || "Recurring payment", amount, kind: it.kind || "bill", cadence: it.cadence, source: it.source || "detected" });
     }
   }
@@ -149,7 +155,8 @@ export function projectItems(items, from, to) {
 /**
  * Every occurrence in one calendar month (year, month 0-11), including days
  * before an item's next date: each schedule is stepped back from its next
- * date by its cadence to before the month starts, then projected forward.
+ * date by its cadence to before the month starts, then projected forward. An
+ * item with a startDate never shows before it.
  * Same row shape and order as projectItems().
  */
 export function monthOccurrences(items, year, month) {
@@ -160,20 +167,21 @@ export function monthOccurrences(items, year, month) {
   for (const it of items || []) {
     let d = parseDay(it.nextEstimate);
     if (!d || !FREQUENCIES.includes(it.cadence)) continue;
-    const anchor = d.getDate();
+    const anchor = it.anchorDay || d.getDate();
     for (let guard = 0; d >= start && guard < 2000; guard++) {
       if (it.cadence === "weekly") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7);
       else if (it.cadence === "fortnightly") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 14);
       else d = addMonthsClamped(d, it.cadence === "yearly" ? -12 : -1, anchor);
     }
-    shifted.push({ ...it, nextEstimate: isoDay(d) });
+    shifted.push({ ...it, nextEstimate: isoDay(d), anchorDay: anchor });
   }
   return projectItems(shifted, from, to);
 }
 
 /**
  * Net recurring for a month: expected income and expenses, and how much of
- * each falls on or before `todayIso` (taken as already happened).
+ * each fell before `todayIso` (taken as already happened; a payment due today
+ * is still to come, as in the rest of the Recurring page).
  * Returns { income: { soFar, expected }, expenses: { soFar, expected }, net }.
  */
 export function monthNet(occurrences, todayIso) {
@@ -181,9 +189,53 @@ export function monthNet(occurrences, todayIso) {
   for (const o of occurrences || []) {
     const k = o.kind === "income" ? "income" : "expenses";
     r[k].expected = round2(r[k].expected + o.amount);
-    if (o.date <= todayIso) r[k].soFar = round2(r[k].soFar + o.amount);
+    if (o.date < todayIso) r[k].soFar = round2(r[k].soFar + o.amount);
   }
   return { ...r, net: round2(r.income.expected - r.expenses.expected) };
+}
+
+/** "one income payment of $50.00 is due on 28 December", or the total when there are several; null for none. */
+export function incomeToCome(occurrences, todayIso, money, date) {
+  const due = (occurrences || []).filter((o) => o.kind === "income" && o.date >= todayIso);
+  if (!due.length) return null;
+  if (due.length === 1) return `one income payment of ${money(due[0].amount)} is due on ${date(due[0].date)}`;
+  const total = round2(due.reduce((sum, o) => sum + o.amount, 0));
+  const days = [...new Set(due.map((o) => o.date))].sort();
+  const when = days.length === 1 ? `on ${date(days[0])}` : `from ${date(days[0])} to ${date(days.at(-1))}`;
+  return `${due.length} income payments totalling ${money(total)} are due ${when}`;
+}
+
+/**
+ * Payments scheduled at the bank that fall in a month (year, month 0-11) from
+ * `todayIso` on and that the month's recurring items don't already count:
+ * [{ date, amount }]. One is counted when an outgoing item repeats as often and
+ * has its amount or its name; each item stands for one payment. Only AUD
+ * payments with a set amount.
+ */
+export function uncountedScheduled(scheduled, items, year, month, todayIso) {
+  const from = isoDay(new Date(year, month, 1));
+  const to = isoDay(new Date(year, month + 1, 0));
+  const plain = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const due = [];
+  for (const p of scheduled || []) {
+    const amount = Number(p.amount);
+    if (!(amount > 0) || p.currency !== "AUD" || !p.next_date) continue;
+    const repeats = FREQUENCIES.includes(p.frequency);
+    const dates = (repeats ? occurrencesBetween(p.next_date, p.frequency, from, to) : [p.next_date])
+      .filter((date) => date >= from && date <= to && date >= todayIso && !(p.final_date && date > p.final_date) && !(p.skip_next && date === p.next_date));
+    if (dates.length) due.push({ name: plain(p.name), amount, cadence: repeats ? p.frequency : null, dates });
+  }
+  // The surest matches first, so a payment doesn't take another one's item.
+  const free = (items || []).filter((it) => it.kind !== "income");
+  const sameName = (p, it) => Boolean(p.name) && plain(it.merchant) === p.name;
+  const sameAmount = (p, it) => Math.abs(Number(it.averageAmount) - p.amount) < 0.01;
+  for (const same of [(p, it) => sameName(p, it) && sameAmount(p, it), sameAmount, sameName]) {
+    for (const p of due) {
+      const at = p.counted || !p.cadence ? -1 : free.findIndex((it) => it.cadence === p.cadence && same(p, it));
+      if (at >= 0) { free.splice(at, 1); p.counted = true; }
+    }
+  }
+  return due.filter((p) => !p.counted).flatMap(({ dates, amount }) => dates.map((date) => ({ date, amount })));
 }
 
 /** Window summary: counts + totals per kind for projected occurrences. */
@@ -201,7 +253,7 @@ export function summarise(occurrences) {
 export function nextOccurrence(items, today = new Date()) {
   let best = null;
   for (const it of items || []) {
-    const d = rollForward(it.nextEstimate, it.cadence, today);
+    const d = rollForward(it.nextEstimate, it.cadence, today, it.anchorDay);
     if (d && (!best || d < best.date)) best = { date: d, merchant: it.merchant, kind: it.kind };
   }
   return best;
@@ -252,6 +304,10 @@ export function validateRecurringInput(body, { partial = false } = {}) {
 export function manualToRecurring(row, today = new Date()) {
   const amount = round2(Math.abs(Number(row.amount) || 0));
   const next = row.next_date instanceof Date ? isoDay(row.next_date) : String(row.next_date || "").slice(0, 10);
+  // A new item starts on the date the member gave, so earlier months must not
+  // show it as paid. One made from a detected row or a transaction already has
+  // payments behind it, so it carries no start date.
+  const isNew = !row.source_key && !row.transaction_id;
   return {
     id: `manual:${row.id}`,
     kind: row.kind,
@@ -265,6 +321,11 @@ export function manualToRecurring(row, today = new Date()) {
     occurrences: null,
     lastDate: null,
     nextEstimate: rollForward(next, row.frequency, today) || next,
+    startDate: isNew ? next : null,
+    // As saved, for putting a removed item back exactly as it was.
+    savedDate: next,
+    transaction_id: row.transaction_id ? String(row.transaction_id) : null,
+    anchorDay: Number(next.slice(8, 10)) || null,
     category_group: row.category_group || null,
     source: "manual",
   };
@@ -299,7 +360,7 @@ export function mergeRecurring(detected, rows, today = new Date()) {
     auto.push({ ...d, id: `detected:${key || d.merchant}`, source: "detected", confirmed: Boolean(key && confirmed.has(key)) });
   }
   return [...manual, ...auto]
-    .map((item) => ({ item, date: rollForward(item.nextEstimate, item.cadence, today) || "9999-12-31" }))
+    .map((item) => ({ item, date: rollForward(item.nextEstimate, item.cadence, today, item.anchorDay) || "9999-12-31" }))
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.item.merchant).localeCompare(String(b.item.merchant)))
     .map(({ item }) => item);
 }

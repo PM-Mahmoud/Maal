@@ -22,6 +22,15 @@ const host = process.env.MAAL_PREVIEW_HOST;
 // React build and plain 404s for missing files.
 require('../lib/static-assets').mountStatic(app, path.join(__dirname, '..', 'public'));
 
+// Off unless APP_HOST is set. To preview the clean app.hellomaal.com addresses:
+// APP_HOST=localhost MARKETING_HOST=www.localhost node scripts/preview-static.js
+const appRoutes = require('../lib/app-routes');
+const appUrls = require('../lib/app-urls');
+const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, '..', 'public', 'app', 'route-manifest.json'));
+app.use(require('../lib/host-split').createHostSplit(process.env, {
+  sections: appUrls.sectionsFrom((routeManifest || []).map((r) => r.raw)),
+}));
+
 // Set PREVIEW_USAGE_LIMIT=1 or open a preview page with ?usage_limit=1
 // to exercise the billing prompts with deterministic 402 responses.
 const previewLimits = {
@@ -68,7 +77,8 @@ app.get('/login', (req, res, next) => {
 });
 app.get('/signup', (req, res, next) => {
   ejs.renderFile(path.join(VIEWS, 'auth-signup.ejs'), {
-    // ?ref=1 previews arriving through a friend's referral link.
+    // ?ref=1 previews a friend's referral link, ?invited=1 an invite, ?invite=required a refused Google account.
+    closed: !['ref', 'invited', 'invite'].some((k) => k in req.query), notInvited: req.query.invite === 'required',
     referred: req.query.ref === '1', gated: req.query.ref !== '1',
     membership: require('../lib/membership'),
     error: null, email: '', name: '', ...previewTerms,
@@ -119,7 +129,9 @@ app.get('/score', (req, res, next) => {
     result: null, formData: null, error: null,
   }).then(html => res.send(html)).catch(next);
 });
-app.get('/score/quick-score.js', (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', 'quick-score.js')));
+for (const file of ['score-formula.js', 'quick-score.js']) {
+  app.get(`/score/${file}`, (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', file)));
+}
 // Mock of POST /score/save — no email is sent and nothing is stored in preview.
 app.post('/score/save', express.json(), (req, res) => {
   const { computeQuickScore } = require('../lib/quick-score');
@@ -221,6 +233,7 @@ app.get('/api/v1/wealth-summary', (_req, res) => {
   const components = {
     cashTotal: 21000, investmentsTotal: 20600, superTotal: 68500,
     propertyTotal: 0, propertyMortgageTotal: 0, debtsTotal: 34600, otherAssetsTotal: 0,
+    typed: { cash: 0, investments: 0, super: 0, home: 0, homeLoan: 0, debt: 0, hecs: 0 },
   };
   res.json({ ...wealthTotalsFromSummary(components), components });
 });
@@ -236,13 +249,13 @@ app.get('/api/v1/profile', (_req, res) => res.json({
 }));
 
 app.get('/api/v1/score', (_req, res) => res.json({
-  score: 68, band: 'Strong', hasData: true,
+  score: 68, band: 'Strong', hasData: true, measured: 4, total: 5, capped: false,
   pillars: [
-    { key: 'savings', label: 'Savings rate', score: 62, weight: 25, note: 'Saving ~14% of income' },
-    { key: 'debt', label: 'Debt load', score: 58, weight: 25, note: 'HECS + car loan within healthy range' },
-    { key: 'super', label: 'Super trajectory', score: 74, weight: 20, note: 'On track vs ASFA benchmark' },
-    { key: 'trajectory', label: 'Wealth trajectory', score: 71, weight: 15, note: 'Net worth growing steadily' },
-    { key: 'protection', label: 'Protection', score: 64, weight: 15, note: 'Cash buffer of ~6 months' },
+    { key: 'savings', label: 'Liquidity', score: 72, weight: 0.3, lift: 8, note: '4 months of expenses covered' },
+    { key: 'debt', label: 'Debt-to-income', score: 58, weight: 0.2, lift: 8, note: 'Repayments take 18% of income' },
+    { key: 'super', label: 'Super adequacy', score: 74, weight: 0.2, lift: 5, note: 'On track for 74% of a comfortable balance' },
+    { key: 'wealth', label: 'Wealth accumulation', score: 65, weight: 0.15, lift: 5, note: 'At or above the middle for your age' },
+    { key: 'protection', label: 'Risk protection', score: null, weight: 0.15, lift: null, note: 'Not included yet' },
   ],
   history: [
     { value: 55, at: iso(150) }, { value: 59, at: iso(120) }, { value: 61, at: iso(90) },
@@ -444,7 +457,7 @@ function previewTransactions() {
     // Like db/reports.js at its cap: keep the newest rows, drop the oldest (cap of 100 here).
     const truncated = /tx=truncated/.test(req.headers.referer || '') && rows.length > 100;
     if (truncated) rows = rows.slice(-100);
-    res.json({ from: v.from, to: v.to, transactions: rows, truncated });
+    res.json({ from: v.from, to: v.to, transactions: rows, truncated, first_day: rows[0]?.post_date ?? null });
   });
   app.post('/api/v1/transactions', express.json(), (req, res) => {
     const d = (req.body && req.body.data) || req.body || {};
@@ -834,7 +847,7 @@ app.patch('/api/v1/account-preferences/:table/:id', express.json(), (req, res) =
       .filter((t) => t.post_date >= v.from && t.post_date <= v.to)
       .map(decorate)
       .sort((a, b) => a.post_date.localeCompare(b.post_date));
-    res.json({ from: v.from, to: v.to, transactions: rows, truncated: false });
+    res.json({ from: v.from, to: v.to, transactions: rows, truncated: false, first_day: rows[0]?.post_date ?? null });
   });
   app.get('/api/v1/report-views', (_req, res) => res.json({ views: pvViews.map(rv.toView) }));
   app.post('/api/v1/report-views', express.json(), (req, res) => {
@@ -946,8 +959,6 @@ app.use((err, _req, res, _next) => {
 // dashboard), with the same 404 rules as server.js (lib/app-routes.js).
 const reactIndex = path.join(__dirname, '..', 'public', 'app', 'index.html');
 const fs = require('fs');
-const appRoutes = require('../lib/app-routes');
-const routeManifest = appRoutes.loadRouteManifest(path.join(__dirname, '..', 'public', 'app', 'route-manifest.json'));
 app.use('*', (req, res, next) => {
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
@@ -957,7 +968,10 @@ app.use('*', (req, res, next) => {
   }
   if (fs.existsSync(reactIndex)) {
     if (kind === 'spa-404') res.status(404);
-    res.sendFile(reactIndex);
+    // The homepage gets the same crawler text and tags as server.js (lib/seo.js).
+    const shell = fs.readFileSync(reactIndex, 'utf8');
+    const html = req.originalUrl.split('?')[0] === '/' ? require('../lib/seo').withHomeMeta(shell) : shell;
+    res.type('html').send(appUrls.withSectionsMeta(html, res.locals.appSections));
   } else {
     res.status(404).send('404 - React build not found. Run: cd client && npm run build');
   }

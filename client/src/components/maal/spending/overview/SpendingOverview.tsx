@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { Link } from "@tanstack/react-router";
-import { Settings } from "lucide-react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
 import { effectiveTransactions } from "../../../../../../shared/transaction-splits.mjs";
 import { TransactionDetailMount } from "../transaction-detail/TransactionDetailMount";
@@ -35,7 +34,6 @@ export function SpendingOverview() {
     return data.budgets.reduce((a, b) => a + (Number(b.monthly_amount) || 0), 0);
   }, [data.budgets]);
   const upcoming = useMemo(() => upcomingThisMonth(data.recurring, today), [data.recurring, today]);
-  const monthName = today.toLocaleDateString("en-AU", { month: "long", year: "numeric" });
   // Totals ignore hidden transactions and count split parts by their own
   // category (Transaction detail, HEL-100/101). The latest list keeps raw rows.
   const counted = useMemo(() => effectiveTransactions(data.transactions), [data.transactions]);
@@ -45,31 +43,25 @@ export function SpendingOverview() {
     <SpendingPage title="Spending overview" className="so">
       {locked ? <LockedState tab="overview" /> : (
         <>
-          <div className="sp-head">
-            <p className="sp-month">{monthName}</p>
-            <Link to="/app/spending/categories" search={{ view: "settings" }} className="sp-iconbtn sp-iconbtn--lg"
-              aria-label="Spending settings" title="Spending settings"><Settings aria-hidden /></Link>
-          </div>
-          <div className="sp-grid">
-            <div className="sp-col">
-              <SpendThisMonthCard transactions={counted} excluded={excluded} budget={budgetTotal}
-                loading={data.loading} error={data.errors.transactions} today={today} />
-              <div className="sp-pair">
-                <LatestTransactionsCard transactions={data.transactions} excluded={excluded}
-                  loading={data.loading} error={data.errors.transactions} />
-                <UpcomingCard recurring={data.recurring} loading={data.loading} error={data.errors.recurring} today={today} />
-              </div>
-              <ReportsCard transactions={counted} excluded={excluded}
-                loading={data.loading} error={data.errors.transactions} today={today} />
-            </div>
-            <aside className="sp-col" aria-label="Categories and income">
+          <PanelLayout className="so-page" label="Categories, income and upcoming" panel={
+            <>
               <CategoryBreakdownCard transactions={counted} excluded={excluded} budgets={data.budgets}
                 upcoming={upcoming} includeUpcoming={includeUpcoming} loading={data.loading}
                 error={data.errors.transactions} budgetError={data.errors.budgets} today={today} />
               <IncomeCard transactions={counted} recurring={data.recurring}
                 loading={data.loading} error={data.errors.transactions} today={today} />
-            </aside>
-          </div>
+              <UpcomingCard recurring={data.recurring} loading={data.loading} error={data.errors.recurring} today={today} />
+            </>
+          }>
+            <SpendThisMonthCard transactions={counted} excluded={excluded} budget={budgetTotal}
+              loading={data.loading} error={data.errors.transactions} today={today} />
+            <div className="sp-pair">
+              <LatestTransactionsCard transactions={data.transactions} excluded={excluded}
+                loading={data.loading} error={data.errors.transactions} />
+              <ReportsCard transactions={counted} excluded={excluded}
+                loading={data.loading} error={data.errors.transactions} today={today} />
+            </div>
+          </PanelLayout>
         </>
       )}
       <TransactionDetailMount onChanged={reload} />

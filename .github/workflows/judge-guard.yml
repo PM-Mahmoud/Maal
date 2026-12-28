@@ -1,0 +1,51 @@
+name: Judge guard
+
+# Fails a PR that weakens the checks that judge it (scripts/ci-judge-guard.js,
+# HEL-304), unless Mahmoud adds the `judge-change-approved` label.
+#
+# `pull_request_target` takes this file and the script from `main`, so a PR
+# cannot switch the check off by editing them. That is safe only while nothing
+# from the PR is run: its commits are fetched as data and read with git. Never
+# add a step here that checks out, installs or executes the PR's code.
+
+on:
+  pull_request_target:
+    branches: [main]
+    # Do not skip the job for other labels: a skipped job counts as a pass and
+    # would hide an earlier failure.
+    types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: judge-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  judge:
+    name: Checks not weakened
+    # Every PR counts as an agent's: agents open theirs from Mahmoud's account,
+    # so the author cannot tell them apart. Only Dependabot's own pushes are out.
+    if: ${{ !(github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Fetch the PR's commits without checking them out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh auth setup-git
+          git fetch --no-tags origin "$HEAD_SHA"
+      - name: Look for weakened checks
+        env:
+          BASE_REF: origin/main
+          HEAD_REF: ${{ github.event.pull_request.head.sha }}
+          JUDGE_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'judge-change-approved') }}
+        run: node scripts/ci-judge-guard.js

@@ -53,19 +53,41 @@ async function saveWaitlistEmail(email, opts = {}) {
 /**
  * Consume a confirm token: marks the row confirmed, records the owner's consent
  * (the link is only emailed after the consent box was ticked) and clears the
- * token so the link works once. Returns true if a valid, unexpired token was found.
+ * token so the link works once. Returns { id, status } for a valid, unexpired
+ * token, else null. Someone who was invited, unsubscribed and joined again is
+ * still 'invited'.
  */
 async function confirmByTokenHash(tokenHash) {
-  if (!tokenHash) return false;
+  if (!tokenHash) return null;
   const { rows } = await pool.query(
     `UPDATE waitlist_emails
-        SET confirmed_at = NOW(), consent_contact = TRUE, consent_at = COALESCE(consent_at, NOW()),
+        SET confirmed_at = NOW(), consent_contact = TRUE,
+            consent_at = CASE WHEN unsubscribed_at IS NULL THEN COALESCE(consent_at, NOW()) ELSE NOW() END,
+            unsubscribed_at = NULL,
             confirm_token_hash = NULL, confirm_expires_at = NULL
       WHERE confirm_token_hash = $1
         AND confirmed_at IS NULL
         AND confirm_expires_at > NOW()
-      RETURNING id`,
+      RETURNING id, status`,
     [tokenHash]
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Unsubscribe the row this token belongs to: consent goes, and the row is no
+ * longer confirmed, so it can't be invited or emailed until its owner joins
+ * again and clicks a new confirm link. Safe to repeat. Returns true if the
+ * token belongs to a row. Status stays, so someone already invited can sign up.
+ */
+async function unsubscribeByToken(token) {
+  const { rows } = await pool.query(
+    `UPDATE waitlist_emails
+        SET unsubscribed_at = COALESCE(unsubscribed_at, NOW()), consent_contact = FALSE, confirmed_at = NULL,
+            confirm_token_hash = NULL, confirm_expires_at = NULL
+      WHERE unsubscribe_token = $1
+      RETURNING id`,
+    [token]
   );
   return rows.length > 0;
 }
@@ -83,7 +105,7 @@ async function listByDomains(domains) {
 
 async function listWaitlist({ status = null, source = null } = {}) {
   const { rows } = await pool.query(
-    `SELECT id, email, name, status, source, consent_contact, confirmed_at, score, created_at, invited_at, joined_at
+    `SELECT id, email, name, status, source, consent_contact, confirmed_at, unsubscribed_at, score, created_at, invited_at, joined_at
        FROM waitlist_emails
       WHERE ($1::text IS NULL OR status = $1)
         AND ($2::text IS NULL OR source = $2)
@@ -110,7 +132,7 @@ async function markInvited(ids) {
     `UPDATE waitlist_emails SET status = 'invited', invited_at = NOW()
       WHERE id = ANY($1::int[]) AND status = 'pending' AND consent_contact = TRUE
         AND confirmed_at IS NOT NULL
-      RETURNING id, email, name`,
+      RETURNING id, email, name, unsubscribe_token`,
     [ids]
   );
   return rows;
@@ -124,4 +146,4 @@ async function markJoinedById(id) {
   );
 }
 
-module.exports = { saveWaitlistEmail, listByDomains, listWaitlist, confirmByTokenHash, waitlistCounts, markInvited, markJoinedById };
+module.exports = { saveWaitlistEmail, listByDomains, listWaitlist, confirmByTokenHash, unsubscribeByToken, waitlistCounts, markInvited, markJoinedById };

@@ -2,17 +2,18 @@ import { useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bitcoin, Building2, ChartPie, ChevronRight, Gauge, Landmark, Layers, Shapes, type LucideIcon } from "lucide-react";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
-import { HoldingLogo, PctPill } from "./ui";
-import { aud, audCents, auDate, displaySymbol, signedCents, tone, unitPrice } from "./format";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { PctPill } from "./ui";
+import { aud, audCents, auDate, displaySymbol, holdingSymbol, signedCents, tone, unitPrice } from "./format";
 import type { Holding, Overview, SlimHolding } from "./api";
 
 function NameCell({ h }: { h: SlimHolding }) {
   const sym = displaySymbol(h.symbol);
   return (
     <span className="iv-hname">
-      <HoldingLogo symbol={h.symbol} kind={h.kind} name={h.name} size={26} />
+      <AssetLogo symbol={h.symbol} kind={h.kind} size={26} />
       {h.symbol ? (
-        <Link to="/app/invest/holding/$symbol" params={{ symbol: h.symbol }} className="iv-sym">{sym}</Link>
+        <Link to="/app/invest/holding/$symbol" params={{ symbol: holdingSymbol(h) }} className="iv-sym">{sym}</Link>
       ) : <span className="iv-sym">{h.name}</span>}
     </span>
   );
@@ -62,7 +63,7 @@ export function TopMoversCard({ data }: { data: Overview }) {
           </tbody>
         </table>
       </div>
-      {!movers && <p className="iv-note">Daily moves show for listed holdings with a price today. Turn on the live balance estimate to fetch them.</p>}
+      {!movers && <p className="iv-note">Turn on the live estimate for today’s moves.</p>}
     </HomeCard>
   );
 }
@@ -145,12 +146,12 @@ export function AllocationCard({ data }: { data: Overview }) {
               <p className="iv-note">
                 This describes your answers to the risk questions{data.risk.taken_at ? ` on ${auDate(data.risk.taken_at)}` : ""}. It is not a recommendation.
               </p>
-              <Link to="/app/settings/financial-profile" search={{ section: "risk" }} className="hp-btn">Retake the questions</Link>
+              <Link to="/app/financial-health" search={{ view: "profile", edit: "risk" }} className="hp-btn">Retake the questions</Link>
             </>
           ) : (
             <>
-              <p className="iv-muted">See how comfortable you are with investment ups and downs, described in plain language.</p>
-              <Link to="/app/settings/financial-profile" search={{ section: "risk" }} className="hp-btn hp-btn--ink">Answer the risk questions</Link>
+              <p className="iv-muted">How comfortable you are with ups and downs.</p>
+              <Link to="/app/financial-health" search={{ view: "profile", edit: "risk" }} className="hp-btn hp-btn--ink">Answer the risk questions</Link>
             </>
           )}
         </div>

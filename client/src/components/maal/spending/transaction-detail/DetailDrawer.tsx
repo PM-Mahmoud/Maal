@@ -1,23 +1,28 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, CircleCheck, EyeOff, Pencil } from "lucide-react";
+import { deleteOwnTransactions, updateOwnTransaction } from "@/lib/transactions.functions";
 import { audCents, signedCents } from "@/components/maal/home/format";
+import { accountEnding } from "../../../../../../shared/transactions-list.mjs";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { iconForGroup } from "../overview/categoryIcons";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { catVars } from "../categoryColour";
 import {
   getCategoryGroups, getTransactionDetail, listTags, patchMeta, setCategory, setTags,
   type CategoryGroup, type Tag, type TxnDetail,
 } from "./api";
+import { OwnEntryEditor } from "./OwnEntryEditor";
 import { CategoryEditor, EditFlow, TextEditor, type EditableRow, type View as EditView } from "./EditFlow";
 import { CreateTagDialog, TagList } from "./pickers";
 import { ManageTagsDialog } from "./ManageTagsDialog";
+import { CreateRuleDialog, ruleStartFrom, type RuleStart } from "../categories/CreateRuleDialog";
 import { SplitPanel } from "./SplitPanel";
 import { ErrorNote, PanelHeader, Switch, TagChip, Toast, longDate, type ToastState } from "./ui";
 import "@/components/maal/home/home.css";
 import "./transaction-detail.css";
 
-type Panel = "detail" | "category" | "merchant" | "note" | "split" | "edit";
+type Panel = "detail" | "entry" | "category" | "merchant" | "note" | "split" | "edit";
 
 /** Shared Radix shell: scrim + right-hand drawer (full-screen sheet on phones). */
 function DrawerShell({ onClose, label, children }: { onClose: () => void; label: string; children: ReactNode }) {
@@ -37,7 +42,7 @@ function useToast() {
   const [toast, setToast] = useState<ToastState>(null);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.onUndo ? 8000 : 4000);
+    const t = setTimeout(() => setToast(null), toast.onUndo || toast.action ? 8000 : 4000);
     return () => clearTimeout(t);
   }, [toast]);
   return [toast, setToast] as const;
@@ -58,6 +63,7 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
   const [tagsError, setTagsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useToast();
+  const [rule, setRule] = useState<RuleStart | null>(null);
 
   const load = useCallback(async () => {
     try { setTxn(await getTransactionDetail(id)); setLoadError(null); }
@@ -82,6 +88,12 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
       return true;
     } catch (e) { setError((e as Error).message); return false; }
     finally { setBusy(false); }
+  }
+
+  async function remove() {
+    setBusy(true); setError(null);
+    try { await deleteOwnTransactions([id]); onChanged?.(); onClose(); }
+    catch (e) { setError((e as Error).message); setBusy(false); }
   }
 
   const merchant = txn ? (txn.merchant_name || txn.description || "Transaction") : "Transaction";
@@ -114,12 +126,22 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
       <Toast toast={toast} onClose={() => setToast(null)} />
       {panel === "detail" && (
         <DetailPanel txn={txn} merchant={merchant} tags={tags} tagsError={tagsError} busy={busy} error={error}
-          onDismissError={() => setError(null)} onOpen={setPanel}
+          onDismissError={() => setError(null)} onOpen={setPanel} onRule={() => { setToast(null); setRule(ruleStartFrom(txn, txn.category_group, txn.category)); }} onDelete={() => void remove()}
           onToggleHidden={(v) => void write(() => patchMeta(txn.id, { hidden: v }), v ? "Hidden from your spending" : "Shown in your spending")}
           onToggleReviewed={() => void write(() => patchMeta(txn.id, { reviewed: !txn.reviewed }), txn.reviewed ? "Marked as unreviewed" : "Marked as reviewed")}
           onTagsChanged={(next) => { setTagList(next); void load(); onChanged?.(); }}
           onSaveTags={(ids) => write(() => setTags(txn.id, ids), "Tags saved")}
           onTagCreated={(t) => setTagList((l) => [...(l || []), t].sort((a, b) => a.name.localeCompare(b.name)))} />
+      )}
+      {panel === "entry" && (
+        <>
+          <PanelHeader title={merchant} onBack={back} backLabel="Back to transaction" />
+          <div className="td-body">
+            <ErrorNote message={error} onDismiss={() => setError(null)} />
+            <OwnEntryEditor amount={Number(txn.amount)} day={String(txn.post_date ?? "").slice(0, 10)} saving={busy}
+              onSave={(patch) => void write(() => updateOwnTransaction(txn.id, patch), "Transaction updated")} />
+          </div>
+        </>
       )}
       {panel === "category" && (
         <>
@@ -128,7 +150,10 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
             <ErrorNote message={error} onDismiss={() => setError(null)} />
             <CategoryEditor groups={groups} saving={busy}
               initial={txn.category_group ? { group: txn.category_group, category: txn.category || null } : null}
-              onSave={(v) => void write(() => setCategory(txn.id, v.group, v.category), "Category updated")} />
+              onSave={(v) => void write(() => setCategory(txn.id, v.group, v.category)).then((ok) => ok && setToast({
+                text: "Category updated", sub: "Sort the next ones like this too?",
+                action: { label: "Make a rule", onClick: () => { setToast(null); setRule(ruleStartFrom(txn, v.group, v.category)); } },
+              }))} />
           </div>
         </>
       )}
@@ -172,13 +197,17 @@ export function TransactionDetailDrawer({ id, onClose, onChanged }: { id: string
             }));
           }} />
       )}
+      {rule && (
+        <CreateRuleDialog open from={rule} onClose={() => setRule(null)}
+          onCreated={(message) => { void write(async () => {}).then(() => setToast({ text: message })); }} />
+      )}
     </DrawerShell>
   );
 }
 
-function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissError, onOpen, onToggleHidden, onToggleReviewed, onSaveTags, onTagCreated, onTagsChanged }: {
+function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissError, onOpen, onRule, onDelete, onToggleHidden, onToggleReviewed, onSaveTags, onTagCreated, onTagsChanged }: {
   txn: TxnDetail; merchant: string; tags: Tag[] | null; tagsError: string | null; busy: boolean; error: string | null;
-  onDismissError: () => void; onOpen: (p: Panel) => void; onToggleHidden: (v: boolean) => void; onToggleReviewed: () => void;
+  onDismissError: () => void; onOpen: (p: Panel) => void; onRule: () => void; onDelete: () => void; onToggleHidden: (v: boolean) => void; onToggleReviewed: () => void;
   onSaveTags: (ids: string[]) => Promise<boolean>; onTagCreated: (t: Tag) => void; onTagsChanged: (tags: Tag[]) => void;
 }) {
   const amount = Number(txn.amount) || 0;
@@ -187,6 +216,7 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
   const [sel, setSel] = useState<string[]>(txn.tags.map((t) => t.id));
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => { setSel(txn.tags.map((t) => t.id)); }, [txn.tags]);
   const split = txn.splits.length >= 2;
 
@@ -201,6 +231,7 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
       <div className="td-body">
         <ErrorNote message={error} onDismiss={onDismissError} />
         <div className="td-hero">
+          <AssetLogo kind="merchant" symbol={merchant} size={44} className="td-merchant-logo" fallback={null} />
           <p className="td-amount mh-amount" data-in={amount > 0}>{amount > 0 ? signedCents(amount) : audCents(Math.abs(amount))}</p>
           <button type="button" className="td-cat-chip" onClick={() => onOpen("category")}
             aria-label={`Category: ${txn.category_group || "Uncategorised"}. Change category`}>
@@ -213,10 +244,17 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
         </div>
 
         <div className="td-card">
-          <div className="td-row td-row-static">
-            <span className="td-row-label">Date</span>
-            <span className="td-row-value">{longDate(txn.post_date) || "Unknown"}</span>
-          </div>
+          {txn.own_entry ? (
+            <button type="button" className="td-row" onClick={() => onOpen("entry")}>
+              <span className="td-row-label">Date and amount</span>
+              <span className="td-row-value">{longDate(txn.post_date) || "Unknown"}<ChevronRight className="td-chev" aria-hidden /></span>
+            </button>
+          ) : (
+            <div className="td-row td-row-static">
+              <span className="td-row-label">Date</span>
+              <span className="td-row-value">{longDate(txn.post_date) || "Unknown"}</span>
+            </div>
+          )}
           <button type="button" className="td-row" onClick={() => onOpen("merchant")}>
             <span className="td-row-label">Merchant</span>
             <span className="td-row-value">{merchant}<ChevronRight className="td-chev" aria-hidden /></span>
@@ -247,6 +285,13 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
               </div>
             </div>
           )}
+          <button type="button" className="td-row" onClick={onRule}>
+            <span className="td-row-label td-row-stack">
+              Make a rule
+              <span className="td-row-sub">Sort the next ones like this for you</span>
+            </span>
+            <span className="td-row-value"><ChevronRight className="td-chev" aria-hidden /></span>
+          </button>
           <div className="td-row td-row-static">
             <span className="td-row-label">Hide transaction</span>
             <Switch checked={txn.hidden} onChange={onToggleHidden} disabled={busy} label="Hide this transaction from spending" />
@@ -293,6 +338,25 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
           </div>
         </div>
 
+        {txn.own_entry && (
+          <div className="td-card">
+            <div className="td-row td-row-static">
+              <span className="td-row-label td-row-stack">
+                {confirming ? "Delete this transaction?" : "Added by you"}
+                <span className="td-row-sub">{confirming ? "This can’t be undone." : "You can change or delete it."}</span>
+              </span>
+              {confirming ? (
+                <span className="td-actions">
+                  <button type="button" className="td-btn-sm" onClick={() => setConfirming(false)} disabled={busy}>Keep</button>
+                  <button type="button" className="td-btn-sm td-btn-ink" onClick={onDelete} disabled={busy}>{busy ? "Deleting…" : "Delete"}</button>
+                </span>
+              ) : (
+                <button type="button" className="td-btn-sm" onClick={() => setConfirming(true)}>Delete</button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="td-source">
           {txn.manual_account_label ? (
             <p className="td-source-acct">
@@ -300,10 +364,10 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
               {txn.manual_account_label}
             </p>
           ) : txn.institution_name ? (
-            <p className="td-source-acct"><InstitutionLogo name={txn.institution_name} size={22} />{txn.institution_name}
-              {txn.account_reference ? <span className="td-muted"> ({String(txn.account_reference).slice(-4)})</span> : null}</p>
+            <p className="td-source-acct"><InstitutionLogo name={txn.institution_name} size={22} />{txn.account_label || txn.institution_name}
+              {txn.account_reference ? <span className="td-muted"> ({txn.account_label && txn.account_label !== txn.institution_name ? `${txn.institution_name} ` : ""}••{accountEnding(txn.account_reference)})</span> : null}</p>
           ) : txn.account_reference ? (
-            <p className="td-source-acct td-muted">Account ending {String(txn.account_reference).slice(-4)}</p>
+            <p className="td-source-acct td-muted">{txn.account_label || "Account"} ••{accountEnding(txn.account_reference)}</p>
           ) : (
             <p className="td-source-acct td-muted">Added manually</p>
           )}

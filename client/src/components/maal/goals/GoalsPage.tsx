@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Archive, Check, ChartLine, ChevronDown, ChevronRight, CircleDollarSign, Landmark, PieChart, PiggyBank, Plus, RefreshCw,
-  Tags, Target,
+  Tags, Target, Lightbulb, Link2,
 } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
@@ -18,15 +19,18 @@ import { GoalCard } from "./GoalCard";
 import { GoalDrawer } from "./GoalDetail";
 import { goalIcon, kindOf, type GoalKind } from "./meta";
 import { InfoTip } from "./ui";
+import { useCelebrations } from "./useCelebrations";
+import { MoreText } from "../MoreText";
 
 type Sort = "date" | "progress" | "newest" | "name";
 const SORTS: Record<Sort, string> = { date: "Target date", progress: "Progress", newest: "Newest", name: "Name" };
 
 export function GoalsFootnote() {
   return (
-    <p className="gl-footnote">
-      Goal progress uses your linked accounts and the figures you enter. Projected dates assume you keep putting aside the same amount each month; they are estimates, not guarantees. Retirement and net worth goals use your account totals. This is general information for educational purposes only and does not consider your objectives, financial situation or needs.
-    </p>
+    <MoreText className="gl-footnote"
+      lead="Projected dates are estimates. This is general information for educational purposes only and does not consider your objectives, financial situation or needs.">
+      <p>Progress uses your accounts and the figures you enter. Dates assume you keep putting aside the same amount each month. Retirement and net worth goals use your account totals.</p>
+    </MoreText>
   );
 }
 
@@ -71,6 +75,8 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
   const archived = all.filter((g) => g.archived);
   const open = goalId ? all.find((g) => g.id === goalId) ?? null : null;
 
+  const celebrations = useCelebrations(data.goals, !!open);
+
   const plan = useMemo(() => monthlyPlan(live, data.savings), [live, data.savings]);
   const summary = useMemo(() => goalsSummary(live, data.today), [live, data.today]);
   const suggestions = useMemo(() => goalSuggestions(live, {
@@ -95,13 +101,10 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
     else actions.openNew({ kind: s.kind as GoalKind, target: s.amount });
   };
 
-  const header = (
-    <div className="gl-head">
-      <p className="gl-lede">Every goal you set in HelloMaal, in one place.</p>
-      <div className="gl-head-actions">
-        <button type="button" className="hp-btn hp-btn--muted" onClick={() => openAdvisorPopup({ question: "How are my goals tracking, and what could help me reach them sooner?" })}>Ask about my goals</button>
-        <button type="button" className="hp-btn hp-btn--ink" onClick={() => actions.openNew()}>New goal</button>
-      </div>
+  const headActions = (
+    <div className="gl-head-actions">
+      <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: "How are my goals tracking, and what could help me reach them sooner?" })}>Ask about my goals</button>
+      <button type="button" className="hp-btn hp-btn--ink" onClick={() => actions.openNew()}>New goal</button>
     </div>
   );
 
@@ -119,18 +122,24 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
   } else if (all.length === 0) {
     body = (
       <>
-        {header}
+        <div className="gl-head">{headActions}</div>
         <EmptyState suggestions={goalSuggestions([], { monthlyExpenses: data.monthlyExpenses, debts: (data.ctx?.accounts ?? []).filter((a) => a.kind === "debt").map((a) => ({ name: a.name, balance: a.balance })) })}
           onNew={() => actions.openNew()} onSuggestion={onSuggestion} />
-        <SourcesCard data={data} goals={[]} empty />
+        <section aria-labelledby="gl-sources-h"><h2 id="gl-sources-h" className="mh-title">Where goals come from</h2><SourceTiles data={data} goals={[]} empty /></section>
       </>
     );
   } else {
     const counts = { all: live.length, me: live.filter((g) => g.owner === "me").length, partner: live.filter((g) => g.owner === "partner").length, shared: live.filter((g) => g.owner === "shared").length };
     body = (
-      <>
-        {header}
-        <SourcesCard data={data} goals={live} />
+      <PanelLayout label="Goal plan" panel={(
+        <>
+          <PlanCard plan={plan} goals={live} data={data} onAssign={() => actions.openPlan(null)} />
+          <SuggestionsCard items={suggestions} onPick={onSuggestion} />
+          <PanelSection id="goals.sources" title="Where goals come from" short="Sources" icon={Link2}>
+            <SourceTiles data={data} goals={live} />
+          </PanelSection>
+        </>
+      )}>
         <div className="gl-stats">
           <Stat label="Active goals" info="Goals you’re still working towards. Reached and archived goals aren’t counted.">
             <span className="gl-num-l">{summary.active}</span>
@@ -138,17 +147,16 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
           </Stat>
           <Stat label="Saved so far" info="The total in goals funded from your savings: accounts, categories and goals you update yourself. Debt, super and net worth goals aren’t included.">
             <span className="gl-num-l mh-amount">{aud(summary.saved)}</span>
-            <small>Across goals funded from your savings</small>
+            <small>in goals from your savings</small>
           </Stat>
           <Stat label="Planned this month" info="The monthly amounts you’ve set for your goals, from your Budget savings target.">
             <span className="gl-num-l mh-amount">{aud(plan.assigned)}</span>
-            <small>{data.budgetSet ? <>of your <span className="mh-amount">{aud(data.savings)}</span> savings target · <span className="mh-amount">{aud(Math.max(0, plan.unassigned))}</span> unassigned</> : "Set a budget to get a savings target"}</small>
+            <small>{data.budgetSet ? <><span className="mh-amount">{aud(Math.abs(plan.unassigned))}</span> {plan.unassigned < 0 ? "over" : "unassigned"}</> : "Set a budget to get a savings target"}</small>
           </Stat>
         </div>
-        <div className="gl-grid">
           <section className="gl-list" aria-labelledby="gl-your-goals">
             <div className="gl-list-head">
-              <h2 id="gl-your-goals" className="gl-h2">{showArchived ? "Archived goals" : "Your goals"}</h2>
+              <h2 id="gl-your-goals" className="mh-title">{showArchived ? "Archived goals" : "Your goals"}</h2>
               {data.names.partner && !showArchived && (
                 <div className="gl-filters" role="group" aria-label="Show goals for">
                   {(["all", "me", "partner", "shared"] as const).map((k) => (
@@ -159,6 +167,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
                 </div>
               )}
               <SortMenu sort={sort} onSort={setSort} />
+              {headActions}
             </div>
             {shown.length === 0 ? (
               <div className="mh-card gl-pad"><p className="gl-muted">{showArchived ? "No archived goals." : "No goals here yet."}</p></div>
@@ -167,7 +176,8 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
                 {shown.map((g) => (
                   <GoalCard key={g.id} goal={g} ctx={data.ctx} names={data.names} today={data.today}
                     onOpen={() => setGoalParam(g.id)} onAction={(a) => actions.handle(g, a)}
-                    onArchive={() => actions.handle(g, "archive")} onNewTarget={() => actions.openEdit(g, { newTarget: true })} />
+                    onArchive={() => actions.handle(g, "archive")} onNewTarget={() => actions.openEdit(g, { newTarget: true })}
+                    celebrate={celebrations.playing.includes(g.id)} onCelebrated={() => celebrations.done(g.id)} />
                 ))}
               </ul>
             )}
@@ -177,12 +187,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
               </button>
             )}
           </section>
-          <aside className="gl-side">
-            <PlanCard plan={plan} goals={live} data={data} onAssign={() => actions.openPlan(null)} />
-            <SuggestionsCard items={suggestions} onPick={onSuggestion} />
-          </aside>
-        </div>
-      </>
+      </PanelLayout>
     );
   }
 
@@ -198,7 +203,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
 function Stat({ label, info, children }: { label: string; info: string; children: React.ReactNode }) {
   return (
     <section className="mh-card gl-stat" aria-label={label}>
-      <p className="mh-card-label gl-label">{label}<InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip></p>
+      <p className="gl-label">{label}<InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip></p>
       {children}
     </section>
   );
@@ -222,7 +227,7 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
 }
 
 /** "Where goals come from" (Figma): links to the other places goals are set. */
-function SourcesCard({ data, goals, empty }: { data: GoalsData; goals: Goal[]; empty?: boolean }) {
+function SourceTiles({ data, goals, empty }: { data: GoalsData; goals: Goal[]; empty?: boolean }) {
   const cats = goals.filter((g) => g.source_type === "category").length;
   const accounts = goals.filter((g) => g.source_type === "account").length;
   const forecast = goals.filter((g) => g.show_in_forecast && g.target_date).length;
@@ -235,10 +240,6 @@ function SourcesCard({ data, goals, empty }: { data: GoalsData; goals: Goal[]; e
     { to: "/app/forecast", icon: ChartLine, title: "Forecast", sub: empty || !forecast ? "See goals in your Forecast" : plural(forecast, "goal in your Forecast", "goals in your Forecast") },
   ] as const;
   return (
-    <section className="mh-card gl-pad gl-sources" aria-labelledby="gl-sources-h">
-      <p className="mh-card-label gl-label">Where goals come from</p>
-      <h2 id="gl-sources-h" className="gl-h3">Set goals anywhere in HelloMaal</h2>
-      <p className="gl-muted gl-sources-text">Goals from your Budget, Categories, Accounts and Forecast show up here, tagged with where they came from.</p>
       <div className="gl-source-tiles">
         {tiles.map((t) => {
           const Icon = t.icon;
@@ -251,7 +252,6 @@ function SourcesCard({ data, goals, empty }: { data: GoalsData; goals: Goal[]; e
           );
         })}
       </div>
-    </section>
   );
 }
 
@@ -259,20 +259,16 @@ function SourcesCard({ data, goals, empty }: { data: GoalsData; goals: Goal[]; e
 function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof monthlyPlan>; goals: Goal[]; data: GoalsData; onAssign: () => void }) {
   const total = Math.max(plan.savings, plan.assigned, 1);
   return (
-    <section className="mh-card gl-pad gl-plan" aria-labelledby="gl-plan-h">
-      <div className="gl-plan-head">
-        <h2 id="gl-plan-h" className="gl-h3">Monthly plan</h2>
-        <InfoTip label="About the monthly plan">Your Budget savings target is your average income less your budget. Give each goal part of it. This plans your money; it doesn’t move it.</InfoTip>
-      </div>
-      <p className="gl-muted">How your Budget savings target is split across goals.</p>
+    <PanelSection id="goals.plan" title="Monthly plan" note="a month" short="Plan" icon={PiggyBank} figure={data.budgetSet ? aud(plan.assigned) : undefined} open
+      actions={<InfoTip label="About the monthly plan">Your Budget savings target is your average income less your budget. Give each goal part of it. This plans your money; it doesn’t move it.</InfoTip>}>
       {!data.budgetSet ? (
         <>
-          <p className="gl-muted gl-mt">Set a budget in Spending to get a savings target to split.</p>
+          <p className="gl-muted">Set a budget in Spending to get a savings target to split.</p>
           <Link to="/app/spending/budget" search={{ setup: 1 }} className="gl-plan-link">Set up your budget<ChevronRight aria-hidden /></Link>
         </>
       ) : (
         <>
-          <p className="gl-plan-total"><span className="gl-num-m mh-amount">{aud(plan.assigned)}</span> <span className="gl-of">of <span className="mh-amount">{aud(plan.savings)}</span> assigned</span></p>
+          <p className="gl-plan-total"><span className="gl-of"><span className="mh-amount">{aud(plan.assigned)}</span> of <span className="mh-amount">{aud(plan.savings)}</span> assigned</span></p>
           <div className="gl-planbar" aria-hidden>
             {plan.parts.map((p) => <i key={String(p.id)} style={{ flexGrow: p.amount / total }} />)}
             {plan.unassigned > 0 && <i className="gl-planbar-rest" style={{ flexGrow: plan.unassigned / total }} />}
@@ -296,10 +292,10 @@ function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof mon
               <span className="mh-amount">{aud(Math.abs(plan.unassigned))}</span>
             </li>
           </ul>
-          <Link to="/app/spending/budget" className="gl-plan-link">Change savings target in Budget<ChevronRight aria-hidden /></Link>
+          <Link to="/app/spending/budget" className="gl-plan-link">Change savings target<ChevronRight aria-hidden /></Link>
         </>
       )}
-    </section>
+    </PanelSection>
   );
 }
 
@@ -311,8 +307,7 @@ function maskMoney(text: string) {
 function SuggestionsCard({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
   if (!items.length) return null;
   return (
-    <section className="mh-card gl-pad" aria-labelledby="gl-sugg-h">
-      <h2 id="gl-sugg-h" className="gl-h3">Suggestions</h2>
+    <PanelSection id="goals.suggestions" title="Suggestions" short="Ideas" icon={Lightbulb} figure={items.length} privateFigure={false} open>
       <ul className="gl-suggestions">
         {items.map((s) => {
           const Icon = s.id === "unassigned" ? CircleDollarSign : goalIcon(kindOf(s.kind));
@@ -326,7 +321,7 @@ function SuggestionsCard({ items, onPick }: { items: Suggestion[]; onPick: (s: S
         })}
       </ul>
       <p className="gl-fine">Suggestions are general information, not personal advice.</p>
-    </section>
+    </PanelSection>
   );
 }
 
@@ -335,7 +330,7 @@ function EmptyState({ suggestions, onNew, onSuggestion }: { suggestions: Suggest
     <section className="mh-card gl-empty" aria-labelledby="gl-empty-h">
       <span className="gl-tile gl-tile--lg" aria-hidden><Target aria-hidden /></span>
       <h2 id="gl-empty-h" className="gl-serif">Give your money a purpose</h2>
-      <p>Set a goal here, or from your Budget savings target, a spending category or your Forecast. Every goal shows up on this page, with progress that updates from your accounts.</p>
+      <p>Set a goal here or from your Budget, a spending category or your Forecast. Progress updates from your accounts.</p>
       <button type="button" className="hp-btn hp-btn--ink" onClick={onNew}>New goal</button>
       <ul className="gl-quick">
         {suggestions.map((s) => {
@@ -368,7 +363,7 @@ function LockedState({ onConnect, onManual }: { onConnect: () => void; onManual:
     <div className="gl-locked">
       <section className="gl-hero" aria-labelledby="gl-hero-h">
         <h2 id="gl-hero-h" className="gl-hero-title"><em>Reach</em> your goals, one month at a time</h2>
-        <p>Add your accounts and your goals update by themselves as you save, pay down debt or grow your super. You can still add goals you track yourself.</p>
+        <p>Add your accounts and your goals update as you save, pay down debt or grow your super.</p>
         <div className="gl-hero-actions">
           <button type="button" className="gl-btn-light" onClick={onConnect}>Add your accounts</button>
           <button type="button" className="gl-btn-glass" onClick={onManual}>Add a goal I’ll track myself</button>

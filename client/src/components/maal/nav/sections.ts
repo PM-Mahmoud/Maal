@@ -198,3 +198,22 @@ export function subscribePageTitle(l: () => void) {
 export function pageTitleOverrideFor(path: string): string | null {
   return titleOverride && titleOverride.path === path ? titleOverride.title : null;
 }
+
+/** Settings pages, shown as tabs in the floating header. */
+export const SETTINGS_TABS = [
+  { to: "/app/settings/profile", label: "Profile" },
+  { to: "/app/settings/refer", label: "Refer friends" },
+  { to: "/app/settings/security", label: "Privacy & Security" },
+  { to: "/app/settings/membership", label: "Membership" },
+] as const;
+
+/** The browser tab's title: the page's own name first, so several open tabs can be told apart. */
+export function documentTitleFor(path: string, override: string | null): string {
+  const p = path.replace(/\/+$/, "") || "/";
+  const name = override
+    ?? (p === "/app" ? "Home" : null)
+    ?? SETTINGS_TABS.find((t) => t.to === p)?.label
+    ?? TRACK.flatMap((a) => a.pages.filter((s) => s.label !== "Overview")).find((s) => matches(p, s.to))?.label
+    ?? pageTitleFor(p);
+  return name ? `${name} | HelloMaal` : "HelloMaal";
+}

@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import {
-  Archive, ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet,
-} from "lucide-react";
+  Archive, ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet, ChartPie } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { BenefitItem } from "@/components/maal/spending/ui";
-import { groupAccounts, whereItSits, type AccountGroup, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
+import { TYPED_EDIT, groupAccounts, isTyped, whereItSits, type AccountGroup, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
 import {
   accountParam, accountTypeLabel, closedOnLabel, isManual, ownerLabel, splitClosedAccounts,
 } from "../../../../../shared/account-detail.mjs";
 import { ACCOUNTS_CHANGED_EVENT, getClosures, type AccountClosure } from "@/components/maal/accounts/api";
+import { BankConnectionsCard, BankNotice, DuplicateNotices } from "@/components/maal/accounts/BankConnections";
+import { useBankFeeds } from "@/components/maal/accounts/bankFeeds";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
-import { aud, updatedLabel } from "./format";
+import { aud, audCompact, updatedLabel } from "./format";
 import { setAccountsView, useAccountsView } from "./prefs";
 import "@/components/maal/spending/spending.css";
 import "@/components/maal/accounts/accounts.css";
@@ -21,8 +23,12 @@ import "@/components/maal/accounts/accounts.css";
 const KIND_ICON = { cash: Wallet, super: Sprout, investment: ChartLine, property: House, other: Package, debt: HandCoins, institution: Landmark } as const;
 const signed = (v: number) => `${v < 0 ? "−" : ""}${aud(Math.abs(v))}`;
 
-/** Where an account row goes: its own page (Figma 152:888); equity grants open Equity. */
-function rowLink(a: HomeAccount): { to: string; params?: Record<string, string> } {
+/** Where an account row goes: its own page (Figma 152:888); equity grants open Equity and typed amounts open where they were typed. */
+function rowLink(a: HomeAccount): { to: string; params?: Record<string, string>; search?: Record<string, string> } {
+  if (isTyped(a)) {
+    const edit = TYPED_EDIT[a.id];
+    return { to: "/app/financial-health", search: edit ? { edit } : { view: "profile" } };
+  }
   if (a.id.startsWith("equity:")) return { to: "/app/equity" };
   return { to: "/app/accounts/$accountId", params: { accountId: accountParam(a.id) } };
 }
@@ -38,8 +44,8 @@ function RowLead({ a }: { a: HomeAccount }) {
 
 function AccountRow({ a, hidden, closedOn }: { a: HomeAccount; hidden: boolean; closedOn?: string }) {
   const owner = a.owner === "shared" ? ownerLabel(a.owner) : null;
-  const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter(Boolean).join(" · ");
-  const status = closedOn ? `Closed ${closedOnLabel(closedOn)}` : isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
+  const sub = [a.kind === "investment" && a.subtype === "etf" ? "ETFs and shares" : accountTypeLabel(a), owner].filter((x) => x && x !== a.name).join(" · ");
+  const status = closedOn ? `Closed ${closedOnLabel(closedOn)}` : isTyped(a) ? "From Financial health" : isManual(a) ? "Manual" : updatedLabel(a.updatedAt);
   return (
     <Link {...rowLink(a)} className="hp-acc-row ac-row">
       <RowLead a={a} />
@@ -49,7 +55,7 @@ function AccountRow({ a, hidden, closedOn }: { a: HomeAccount; hidden: boolean; 
           <span>{a.name}</span>
           <span className="sr-only">{closedOn ? " (closed)" : hidden ? " (hidden from net worth)" : ""}</span>
         </span>
-        <span className="hp-acc-sub">{sub}</span>
+        {sub && <span className="hp-acc-sub">{sub}</span>}
       </span>
       {a.kind === "investment" && a.returnPct != null && (
         <span className="ac-pill" data-tone={a.returnPct < 0 ? "bad" : "good"}>
@@ -100,7 +106,8 @@ export function WhereItSitsCard({ accounts }: { accounts: HomeAccount[] }) {
   const w = useMemo(() => whereItSits(accounts), [accounts]);
   const shades = [1, 0.6, 0.3, 0.15];
   return (
-    <HomeCard label="Where it sits" labelId="hp-sits-label">
+    <HomeCard label="Where it sits" labelId="hp-sits-label" icon={ChartPie}
+      fold={{ id: "accounts.sits", short: "Assets", figure: audCompact(w.assetsTotal), open: true }}>
       <div className="hp-stack hp-gap14">
         <div className="hp-row hp-strong"><span>Assets</span><span className="hp-spacer" /><span className="mh-amount">{aud(w.assetsTotal)}</span></div>
         {w.assets.length > 0 ? (
@@ -139,7 +146,7 @@ export function WhereItSitsCard({ accounts }: { accounts: HomeAccount[] }) {
 }
 
 /** Locked (no accounts yet), Figma 152:1286 / mobile 554:151151. */
-function AccountsLocked() {
+function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
   return (
     <div className="sp sp-locked ac-locked">
       <section className="sp-hero" aria-labelledby="ac-hero-title">
@@ -153,14 +160,16 @@ function AccountsLocked() {
             <span key={w} className="ac-hp-row"><i className="ac-hp-dot" /><i className="ac-hp-line"><b style={{ width: `${w}%` }} /></i><i className="ac-hp-amt" /></span>
           ))}
         </div>
-        <p className="sp-hero-note">Bank connections are coming soon. For now, add your accounts by hand.</p>
+        <p className="sp-hero-note">
+          {canConnectBank ? "Connect your bank, add accounts by hand or upload a bank statement." : "Connect manually or upload a bank statement. Automated, read-only Open Banking is coming soon."}
+        </p>
       </section>
       <section className="mh-card sp-benefits" aria-labelledby="ac-benefits-h">
         <h2 id="ac-benefits-h" className="sp-eyebrow">Benefits</h2>
         <div className="sp-benefits-grid">
           <BenefitItem icon={ChartLine} title="Your net worth, live" text="Assets minus debts, updated as your balances change." />
           <BenefitItem icon={Landmark} title="Grouped by bank" text="See every account by institution or by type." />
-          <BenefitItem icon={ShieldCheck} title="Private and secure" text="HelloMaal never moves your money. Bank connections, when they arrive, are read-only." />
+          <BenefitItem icon={ShieldCheck} title="Private and secure" text={canConnectBank ? "HelloMaal never moves your money, and bank connections are read-only." : "HelloMaal never moves your money. Open Banking, when it arrives, will be read-only."} />
         </div>
       </section>
     </div>
@@ -193,15 +202,24 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
   const closedOn = useMemo(() => Object.fromEntries(split.closed.map((c) => [c.account.id, c.closedOn])), [split]);
   const hiddenTotal = onlyHidden.reduce((s, a) => s + a.balance, 0);
   const empty = !loading && !error && !accounts.length && !hiddenAccounts.length;
-  if (empty) return <AccountsLocked />;
+  const feeds = useBankFeeds();
+  if (empty && !feeds?.connection) return <AccountsLocked canConnectBank={!!feeds?.available} />;
   return (
-    <>
-      <div className="hp-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+    <PanelLayout className="hp-over" label="Where it sits and banks" panel={(
+      <>
+        {/* Balances still loading, or none could be read: never show $0 as if it were the member's. */}
+        {(accounts.length > 0 || (!loading && !error)) ? <WhereItSitsCard accounts={accounts} />
+          : loading ? <div className="mh-skel" style={{ height: 220, borderRadius: 20 }} aria-label="Loading where it sits" /> : null}
+        <BankConnectionsCard feeds={feeds} />
+      </>
+    )}>
+      <div className="hp-stack" style={{ gap: 40 }}>
+        <BankNotice feeds={feeds} />
         <NetWorthCard variant="accounts" view={view} onViewChange={(v: AccountsView) => setAccountsView(v)}
           accounts={accounts} snapshots={snapshots} loading={loading} error={error} onRefresh={onRefresh} />
+        <DuplicateNotices feeds={feeds} accounts={accounts} />
       </div>
-      <div className="hp-acc-grid">
-        <div className="hp-acc-list">
+      <div className="hp-acc-list">
           {loading && !accounts.length ? (
             [0, 1, 2].map((k) => <div key={k} className="mh-skel" style={{ height: 120, borderRadius: 16 }} />)
           ) : (
@@ -217,8 +235,6 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
             </>
           )}
         </div>
-        <WhereItSitsCard accounts={accounts} />
-      </div>
-    </>
+    </PanelLayout>
   );
 }

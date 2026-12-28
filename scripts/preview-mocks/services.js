@@ -35,12 +35,12 @@ module.exports = function register(app) {
   });
   app.get('/api/v1/services/waitlist', (req, res) => {
     const w = referer(req).get('waitlist');
-    const all = w === 'joined' ? ['financial-planner', 'tax'] : w === 'new' ? [] : [...joined];
+    const all = w === 'joined' ? ['credit-score', 'financial-planner', 'tax'] : w === 'new' ? [] : [...joined];
     res.json({ joined: all, email: 'alex.morgan@example.com' });
   });
   app.post('/api/v1/services/waitlist', express.json(), (req, res) => {
     const service = String(req.body?.service || '');
-    if (!['tax', 'financial-planner'].includes(service)) return res.status(400).json({ error: 'Unknown service.' });
+    if (!['tax', 'financial-planner', 'credit-score'].includes(service)) return res.status(400).json({ error: 'Unknown service.' });
     joined.add(service);
     res.json({ joined: true, service, email: 'alex.morgan@example.com' });
   });

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, Lightbulb, X } from "lucide-react";
 import { updateCompany, type Company, type Employment } from "./api";
-import { n } from "./format";
+import { priceText, readPrice } from "./price-input.mjs";
 
 /** "How to find this information?" callout (company info step and Edit info). */
 export function HowToFind() {
@@ -20,21 +20,25 @@ export function HowToFind() {
   );
 }
 
-/** Edit info (HEL-155): market value, latest share price, employment status. */
-export function EditCompanyDialog({ company, onClose, onSaved }: { company: Company; onClose: () => void; onSaved: (msg: string) => void }) {
-  const [mv, setMv] = useState(n(company.market_value).toFixed(2));
-  const [price, setPrice] = useState(n(company.latest_share_price).toFixed(2));
+/** Edit info (HEL-155): name, market value, latest share price, employment status, and deleting the company. */
+export function EditCompanyDialog({ company, onClose, onSaved, onDelete }: { company: Company; onClose: () => void; onSaved: () => void; onDelete: () => void }) {
+  const [name, setName] = useState(company.name);
+  const [mv, setMv] = useState(priceText(company.market_value));
+  const [price, setPrice] = useState(priceText(company.latest_share_price));
   const [employment, setEmployment] = useState<Employment>(company.employment_status);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!(n(mv) > 0) || !(n(price) > 0)) return setError("Market value and latest share price must be more than $0.");
+    if (!name.trim()) return setError("Add the company name.");
+    const marketValue = readPrice(mv) ?? 0;
+    const sharePrice = readPrice(price) ?? 0;
+    if (!(marketValue > 0) || !(sharePrice > 0)) return setError("Enter the market value and latest share price as dollar amounts above $0.");
     setBusy(true);
     try {
-      await updateCompany(company.id, { market_value: n(mv), latest_share_price: n(price), employment_status: employment });
-      onSaved("Company valuation updated");
+      await updateCompany(company.id, { name: name.trim(), market_value: marketValue, latest_share_price: sharePrice, employment_status: employment });
+      onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save that. Please try again.");
       setBusy(false);
@@ -52,6 +56,10 @@ export function EditCompanyDialog({ company, onClose, onSaved }: { company: Comp
           </header>
           <form className="eq-form" onSubmit={save} noValidate>
             <div className="eq-form-body">
+              <label className="eq-field">
+                <span className="eq-field-label">Company name*</span>
+                <span className="eq-field-row"><input value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setError(null); }} /></span>
+              </label>
               <div className="eq-pair">
                 <label className="eq-field">
                   <span className="eq-field-label">Market value per share*</span>
@@ -77,6 +85,7 @@ export function EditCompanyDialog({ company, onClose, onSaved }: { company: Comp
               {error && <p className="eq-error" role="alert">{error}</p>}
             </div>
             <footer className="eq-dialog-foot eq-dialog-foot--end">
+              <button type="button" className="mh-btn-outline" onClick={onDelete}>Delete company</button>
               <button type="submit" className="mh-btn-ink" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
             </footer>
           </form>

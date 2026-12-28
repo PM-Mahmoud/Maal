@@ -30,7 +30,7 @@
 .co-features { display: flex; flex-direction: column; gap: 18px; padding: 12px 0 0; margin: 0; list-style: none; }
 .co-feature { display: flex; gap: 14px; align-items: flex-start; }
 .co-feature-tile {
-  flex: none; display: inline-flex; padding: 10px; border-radius: 10px;
+  flex: none; display: inline-flex; padding: 10px; border-radius: var(--mh-radius-tile);
   background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .14); color: #FFFFFF;
 }
 .co-feature strong { display: block; font: 500 15px/22px var(--hs-sans); color: #FFFFFF; }
@@ -61,13 +61,13 @@
 .hm-site .co-h1 { font: 400 30px/36px var(--hs-serif); letter-spacing: -0.012em; color: var(--hs-ink); }
 .co-sub { font: 400 15px/22px var(--hs-sans); color: var(--hs-ink-2); }
 .co-pill {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--mh-radius-control);
   background: var(--hs-tint); color: var(--hs-accent); font: 500 13px/18px var(--hs-sans);
 }
-.co-tile { display: inline-flex; padding: 12px; border-radius: 10px; background: var(--hs-tint); color: var(--hs-accent); }
+.co-tile { display: inline-flex; padding: 12px; border-radius: var(--mh-radius-tile); background: var(--hs-tint); color: var(--hs-accent); }
 
 .co-note {
-  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px;
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--mh-radius-sm);
   border: 1px solid var(--hs-line-strong); background: var(--hs-card); color: var(--hs-ink); font: 400 15px/22px var(--hs-sans);
 }
 .co-note svg { flex: none; margin-top: 2px; color: var(--hs-ink-2); }
@@ -94,16 +94,16 @@
   padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--hs-accent);
   text-decoration: underline; text-underline-offset: 3px;
 }
-.co-terms { margin-top: 8px; padding: 12px 14px; border-radius: 10px; background: var(--hs-muted); font: 400 12px/18px var(--hs-sans); color: var(--hs-ink-2); }
+.co-terms { margin-top: 8px; padding: 12px 14px; border-radius: var(--mh-radius-sm); background: var(--hs-muted); font: 400 12px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .co-terms a { color: var(--hs-accent); text-decoration: underline; text-underline-offset: 3px; }
 .co-text-btn {
-  align-self: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  align-self: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--mh-radius-control); background: none; cursor: pointer;
   font: 500 15px/22px var(--hs-sans); color: var(--hs-accent);
 }
 .co-text-btn:hover { background: var(--hs-muted); }
 .co-actions { display: flex; flex-direction: column; gap: 12px; }
 
-.co-summary { margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--hs-muted); display: flex; flex-direction: column; gap: 10px; }
+.co-summary { margin: 0; padding: 14px 16px; border-radius: var(--mh-radius-sm); background: var(--hs-muted); display: flex; flex-direction: column; gap: 10px; }
 .co-summary div { display: flex; justify-content: space-between; gap: 16px; }
 .co-summary dt { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .co-summary dd { margin: 0; text-align: right; font: 500 13px/18px var(--hs-sans); color: var(--hs-ink); }
@@ -119,11 +119,10 @@
 .co-legal a:hover { color: var(--hs-ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── Confirming (504:820): scrim over the page, small dialog over the card ── */
-.co-scrim { position: fixed; inset: 0; z-index: 40; background: rgba(15, 26, 22, .32); animation: co-fade var(--co-dur, .2s) cubic-bezier(.2, 0, 0, 1); }
-:root.dark .co-scrim { background: rgba(0, 0, 0, .55); }
+.co-scrim { position: fixed; inset: 0; z-index: 40; background: var(--mh-scrim); animation: co-fade var(--co-dur, .2s) cubic-bezier(.2, 0, 0, 1); }
 .co-confirm {
   position: fixed; z-index: 41; top: 50%; left: calc(600px + (100vw - 600px) / 2); transform: translate(-50%, -50%);
-  width: min(calc(100vw - 32px), 400px); padding: 28px 24px; border-radius: 20px; text-align: center;
+  width: min(calc(100vw - 32px), 400px); padding: 28px 24px; border-radius: var(--mh-radius-panel); text-align: center;
   background: var(--hs-card); border: 1px solid var(--hs-line); box-shadow: 0 12px 32px -8px rgba(25, 44, 38, .16);
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
@@ -163,7 +162,7 @@
 .co-plans legend { padding: 0; margin-bottom: 10px; }
 .co-plan {
   position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer;
-  border: 1px solid var(--hs-line-strong); border-radius: 10px; background: var(--hs-card);
+  border: 1px solid var(--hs-line-strong); border-radius: var(--mh-radius-sm); background: var(--hs-card);
 }
 .co-plan.is-on { border-color: var(--hs-accent); background: var(--hs-tint); }
 .co-plan-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -176,7 +175,7 @@
 .co-plan-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .co-plan-title { font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
 .co-plan-badge {
-  display: inline-flex; padding: 2px 8px; border-radius: 10px; background: var(--hs-accent); color: var(--hs-card);
+  display: inline-flex; padding: 2px 8px; border-radius: var(--mh-radius-control); background: var(--hs-accent); color: var(--hs-card);
   font: 500 12px/16px var(--hs-sans);
 }
 .co-plan-note { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }

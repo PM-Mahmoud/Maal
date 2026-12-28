@@ -1,5 +1,6 @@
 import { MaalLogo } from "../MaalLogo";
 import { MANDATORY_DISCLAIMER } from "../Disclaimer";
+import { COMPANY_NUMBERS } from "@/lib/company";
 import { useWaitlistGated } from "@/lib/waitlist";
 import { trialLink } from "./PublicNav";
 import "./site.css";
@@ -7,7 +8,7 @@ import "./site.css";
 // Public site footer (Figma Footer / Site · Desktop 31:343, · Mobile 31:344).
 // The social icon row in Figma waits for the social pages (HEL-217); it is
 // left out until those accounts exist, so no link goes nowhere.
-// Terms and Privacy are linked only once legal approves them: the server adds
+// Terms and Privacy are linked unless PUBLIC_TERMS_LINKS=0: the server adds
 // <meta name="hm-terms" content="approved"> to the shell (lib/seo.js).
 function termsAreApproved() {
   return typeof document !== "undefined" && !!document.querySelector('meta[name="hm-terms"][content="approved"]');
@@ -24,7 +25,7 @@ export function PublicFooter() {
             <a href="/" aria-label="HelloMaal home" style={{ display: "inline-flex", width: "fit-content" }}>
               <MaalLogo height={32} />
             </a>
-            <p>Your interest-free finance ecosystem. See what you own and owe, in one place.</p>
+            <p>One place to make sense of your money.</p>
           </div>
           <nav className="hs-footer-col" aria-labelledby="hs-f-product">
             <h2 id="hs-f-product">Product</h2>
@@ -47,7 +48,7 @@ export function PublicFooter() {
         <div className="hs-footer-rule" />
         <div className="hs-legal">
           <p>
-            HelloMaal Pty Ltd (ABN to be confirmed) is working towards becoming a CDR representative under the Australian
+            HelloMaal Pty Ltd ({COMPANY_NUMBERS}) is working towards becoming a CDR representative under the Australian
             Government’s Open Banking rules (the Consumer Data Right). Bank connections aren’t live yet. When they launch,
             they’ll be read-only and provided by accredited data recipients.
           </p>

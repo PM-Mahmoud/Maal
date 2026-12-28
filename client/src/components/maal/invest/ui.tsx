@@ -1,8 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, ChartPie, Clock, Layers, Newspaper } from "lucide-react";
-import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
-import { displaySymbol, pct, tone } from "./format";
-import type { Holding } from "./api";
+import { pct, tone } from "./format";
 import "@/components/maal/home/home.css";
 import "@/components/maal/home/home-page.css";
 import "./investments.css";
@@ -46,19 +44,6 @@ export function PctPill({ value, signed = false, suffix }: { value: number | nul
       {text}
       {t === "up" && <ArrowUpRight aria-hidden />}{t === "down" && <ArrowDownRight aria-hidden />}
       <span className="sr-only">{t === "down" ? " down" : t === "up" ? " up" : ""}{suffix ? ` ${suffix}` : ""}</span>
-    </span>
-  );
-}
-
-/** Lettered round tile tinted by asset class (no third-party logos). */
-export function HoldingLogo({ symbol, kind, institution, name, size = 28 }: {
-  symbol: string | null; kind: Holding["kind"]; institution?: string | null; name?: string; size?: number;
-}) {
-  if (!symbol && institution) return <InstitutionLogo name={institution} size={size} />;
-  const letter = (displaySymbol(symbol) || name || "?").charAt(0).toUpperCase();
-  return (
-    <span className="iv-mono" data-kind={kind} aria-hidden style={{ width: size, height: size, fontSize: Math.round(size * 0.43) }}>
-      {letter}
     </span>
   );
 }

@@ -25,6 +25,14 @@ test('clearStoredKeys wipes legacy drafts, account drafts and queued first messa
   assert.deepEqual(Object.keys(s).sort(), ['maal-privacy', 'maal_memory_hint_dismissed']);
 });
 
+test('zakat drafts belong to one member and are wiped, old shared draft included', async () => {
+  const { zakatDraftKey, clearStoredKeys, ZAKAT_DRAFT_PREFIX } = await import('../client/src/lib/advisor-drafts.mjs');
+  assert.notEqual(zakatDraftKey('1'), zakatDraftKey('2'));
+  const s = fakeStorage({ 'maal.zakat.draft.v1': 'shared', [zakatDraftKey('1')]: 'mine', 'maal-privacy': 'on' });
+  clearStoredKeys(s, ZAKAT_DRAFT_PREFIX);
+  assert.deepEqual(Object.keys(s), ['maal-privacy']);
+});
+
 test('clearStoredKeys ignores unavailable storage', async () => {
   const { clearStoredKeys } = await import('../client/src/lib/advisor-drafts.mjs');
   const broken = new Proxy({}, { ownKeys() { throw new Error('denied'); } });

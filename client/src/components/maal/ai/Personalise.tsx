@@ -9,12 +9,13 @@ import { ConfirmDialog } from "./menus";
 import "./ai.css";
 
 const MAX = 500;
+const MEMORY_MAX = 6000; // db/advisor-memory.js keeps this much
 const EXAMPLES = ["I’m saving for a home deposit", "Explain terms simply", "I get paid fortnightly"];
 
 /**
  * Personalise your answers (Figma 380:6494): custom instructions applied to
  * every answer, and what HelloMaal AI remembers from chats (edit, forget).
- * A full-screen page reached from Settings → Financial profile.
+ * A full-screen page reached from Financial health → Financial profile.
  */
 export function PersonalisePage() {
   const [state, setState] = useState<"loading" | "failed" | "ready">("loading");
@@ -38,7 +39,7 @@ export function PersonalisePage() {
 
   async function saveInstructions() {
     setBusy("instr");
-    const ok = await saveAdvisorMemory({ customInstructions: instructions.slice(0, MAX) }).catch(() => false);
+    const ok = await saveAdvisorMemory({ customInstructions: instructions.slice(0, MAX) }).catch(() => null);
     setBusy(null);
     if (ok) { setSavedInstructions(instructions); aiToast("Instructions saved."); }
     else aiToast("Couldn’t save your instructions. Try again.", "error");
@@ -46,9 +47,10 @@ export function PersonalisePage() {
 
   async function saveMemory() {
     setBusy("memory");
-    const ok = await saveAdvisorMemory({ memory: draft }).catch(() => false);
+    const ok = await saveAdvisorMemory({ memory: draft }).catch(() => null);
     setBusy(null);
-    if (ok) { setMemory(draft); setEditing(false); aiToast("Memory saved."); }
+    // Account numbers and amounts are removed when it is saved, so show what was kept.
+    if (ok) { setMemory(ok.memory ?? draft); setEditing(false); aiToast("Memory saved."); }
     else aiToast("Couldn’t save the memory. Try again.", "error");
   }
 
@@ -62,7 +64,7 @@ export function PersonalisePage() {
   return (
     <div className="mh ai ai-pz">
       <header className="ai-pz-top">
-        <Link to="/app/settings/financial-profile" className="ai-pz-back"><ChevronLeft aria-hidden />Back to Financial profile</Link>
+        <Link to="/app/financial-health" search={{ view: "profile" }} className="ai-pz-back"><ChevronLeft aria-hidden />Back to Financial profile</Link>
         <Link to="/app" className="ai-pz-logo" aria-label="HelloMaal home"><MaalLogo height={28} /></Link>
         <span />
       </header>
@@ -103,7 +105,7 @@ export function PersonalisePage() {
               <p className="ai-pz-sub">Learned from your chats. You can edit or clear it. It never stores account numbers or balances.</p>
               {editing ? (
                 <>
-                  <textarea className="ai-pz-memory-edit" value={draft} rows={6} autoFocus aria-label="What HelloMaal AI remembers"
+                  <textarea className="ai-pz-memory-edit" value={draft} rows={6} maxLength={MEMORY_MAX} autoFocus aria-label="What HelloMaal AI remembers"
                     onChange={(e) => setDraft(e.target.value)} />
                   <div className="ai-pz-actions">
                     <button type="button" className="ai-btn ai-btn--sm" onClick={() => setEditing(false)}>Cancel</button>

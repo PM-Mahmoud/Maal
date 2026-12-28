@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
   CalendarDays, ChartPie, Check, ChevronRight, HandCoins, Info, ListChecks, MoreVertical, PiggyBank, Sparkles,
-  Sprout, TrendingUp, Umbrella, X,
-} from "lucide-react";
+  Sprout, TrendingUp, Umbrella, X, LayoutList } from "lucide-react";
 import type { MaalScore } from "@/lib/maalScore";
 import {
   listRecommendationActions, refreshRecommendationActions, updateRecommendationAction, type RecommendationAction,
@@ -17,14 +17,17 @@ const ARC = 2 * Math.PI * 80 * 0.75; // 270° gauge (Figma Gauge 112:1977)
 
 /** Plain-English summary from the pillar scores (no model, no made-up facts). */
 export function scoreSummary(score: MaalScore): string {
-  const pillars = [...score.pillars].filter((p) => Number.isFinite(Number(p.score)));
+  const pillars = score.pillars.filter((p) => p.score !== null && Number.isFinite(Number(p.score)));
   if (!pillars.length) return "";
   pillars.sort((a, b) => Number(b.score) - Number(a.score));
   const best = pillars[0];
-  const low = pillars.slice(-2).reverse().filter((p) => p.key !== best.key);
+  const start = `Your strongest area is ${best.label.toLowerCase()}, at ${Math.round(Number(best.score))} out of 100.`;
+  if (score.capped) return `${start} Your score is held at ${Math.round(score.score)} until you have two weeks of expenses within reach.`;
+  // The parts worth the most points, not just the lowest ones.
+  const low = pillars.filter((p) => p.key !== best.key && p.lift).sort((a, b) => Number(b.lift) - Number(a.lift)).slice(0, 2);
   const lows = low.map((p) => p.label.toLowerCase());
   const tail = lows.length === 2 ? `${lows[0]} and ${lows[1]}` : lows[0];
-  return `Your strongest area is ${best.label.toLowerCase()}, at ${Math.round(Number(best.score))} out of 100.${tail ? ` Improving ${tail} would lift your score the most.` : ""}`;
+  return `${start}${tail ? ` Improving ${tail} would lift your score the most.` : ""}`;
 }
 
 function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean }) {
@@ -38,8 +41,8 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content align="end" sideOffset={8} className="mh mh-menu hp-info">
-              <p>One score out of 100 across five areas: savings 25%, debt 25%, super 20%, wealth trajectory 15% and protection 15%.</p>
-              <p>It’s for education only and uses the details you’ve added to HelloMaal.</p>
+              <p>One score out of 100 across five parts: liquidity 30%, debt-to-income 20%, super adequacy 20%, wealth accumulation 15% and risk protection 15%.</p>
+              <p>A part with missing details is left out, not guessed. It’s for education only.</p>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
@@ -51,8 +54,8 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
       ) : !score.hasData ? (
         <div className="hp-empty">
           <p className="hp-title">Get your HelloMaal Score</p>
-          <p>Add your income, super and balances for a score out of 100 and steps to lift it.</p>
-          <Link to="/app/financial-health" className="hp-btn hp-btn--ink">Add my details</Link>
+          <p>It needs your cash, monthly expenses, income and what you owe, plus one of super, wealth or protection.</p>
+          <Link to="/app/financial-health" className="hp-btn hp-btn--ink">See what’s missing</Link>
         </div>
       ) : (
         <div className="hp-stack hp-gap16">
@@ -69,6 +72,14 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
             </div>
             <ul className="hp-pillars">
               {score.pillars.slice(0, 5).map((p) => {
+                if (p.score === null) {
+                  return (
+                    <li key={p.key}>
+                      <span className="hp-row"><span>{p.label}</span><span className="hp-spacer" /><span className="hp-muted">Not included yet</span></span>
+                      <span className="hp-bar hp-bar--6" aria-hidden><i style={{ width: 0 }} /></span>
+                    </li>
+                  );
+                }
                 const v = Math.max(0, Math.min(100, Math.round(Number(p.score) || 0)));
                 return (
                   <li key={p.key ?? p.label}>
@@ -94,13 +105,14 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
 
 function OverviewCard({ accountCount, name, profileComplete }: { accountCount: number; name: string; profileComplete: boolean | null }) {
   return (
-    <HomeCard label="Financial overview" labelId="hp-fo-label">
+    <HomeCard label="Financial overview" labelId="hp-fo-label" icon={LayoutList}
+      fold={{ id: "ask.overview", short: "Overview", figure: accountCount, privateFigure: false, open: true }}>
       <div className="hp-overview">
         <Link to="/app" search={{ tab: "accounts" }}>
           <span className="hp-stack"><span>Accounts</span><span className="hp-small hp-muted">{accountCount} added</span></span>
           <ChevronRight aria-hidden />
         </Link>
-        <Link to="/app/settings/financial-profile">
+        <Link to="/app/financial-health" search={{ view: "profile" }}>
           <span className="hp-stack"><span>Financial profile</span><span className="hp-small hp-muted">{profileComplete === null ? "—" : profileComplete ? "Complete" : "In progress"}</span></span>
           <ChevronRight aria-hidden />
         </Link>
@@ -127,7 +139,8 @@ export function weeklyHistory(history: Array<{ value: number; at: string }>) {
 function HistoryCard({ score }: { score: MaalScore | null }) {
   const points = useMemo(() => weeklyHistory(score?.history ?? []), [score]);
   return (
-    <HomeCard label="Score history" labelId="hp-hist-label"
+    <HomeCard label="Score history" labelId="hp-hist-label" icon={TrendingUp}
+      fold={{ id: "ask.history", short: "History", figure: points.length ? Math.round(Number(points[points.length - 1].value) || 0) : undefined, privateFigure: false, open: true }}
       actions={<Link to="/app/financial-health" className="hp-iconbtn" aria-label="See your full score history" title="See your full score history"><CalendarDays aria-hidden /></Link>}>
       {!score ? <div className="mh-skel" style={{ height: 180 }} /> : points.length < 2 ? (
         <p className="hp-small hp-muted m-0">Your score history builds up week by week as HelloMaal records your score.</p>
@@ -244,15 +257,14 @@ export function AskTab({ score, scoreError, accounts, name }: {
 }) {
   const profileComplete = score ? score.hasData && !score.rules.some((r) => r.status === "needs_data") : null;
   return (
-    <div className="hp-ask-grid">
-      <div className="hp-ask-main">
-        <ScoreCard score={score} error={scoreError} />
-        <div className="hp-pair"><div className="hp-pair-in">
-          <OverviewCard accountCount={accounts.length} name={name} profileComplete={profileComplete} />
-          <HistoryCard score={score} />
-        </div></div>
-      </div>
+    <PanelLayout className="hp-over" label="Overview and score history" panel={(
+      <>
+        <HistoryCard score={score} />
+        <OverviewCard accountCount={accounts.length} name={name} profileComplete={profileComplete} />
+      </>
+    )}>
+      <ScoreCard score={score} error={scoreError} />
       <NextStepsCard />
-    </div>
+    </PanelLayout>
   );
 }

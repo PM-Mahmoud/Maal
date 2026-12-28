@@ -74,6 +74,7 @@ test('associated rows and worker writes bind their owner in SQL', async () => {
     () => recurring.createRecurringItem(owner, { transaction_id: String(recordId) }),
     () => recurring.listCancellations(owner),
     () => recurring.clearCancellation(owner, 'netflix'),
+    () => require('../db/bank-payment-plans').listPaymentPlans(owner),
   ];
   for (const operation of operations) {
     await operation();

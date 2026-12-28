@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 import { toast } from "sonner";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, Filter, GitFork, PieChart, Printer, SquareSplitVertical } from "lucide-react";
 import {
-  activeFilterCount, applyFilters, breakdown, cashFlowByPeriod, cashFlowTotals, emptyFilters, periodChanges,
+  activeFilterCount, applyFilters, breakdown, cashFlowByPeriod, cashFlowTotals, emptyFilters, periodChanges, periods, periodsWithHistory,
   presetLabel, resolveRange, sameConfig, stackedByPeriod, suggestViewName, totalsOf, transfersByPeriod,
 } from "../../../../../../shared/spending-reports.mjs";
 import type { Kind, ReportTab, ViewBy } from "../../../../../../shared/spending-reports.mjs";
@@ -90,6 +92,8 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   const filtered = useMemo(() => applyFilters(effective, config.filters, range.from, range.to),
     [effective, config.filters, range.from, range.to]);
   const filterCount = activeFilterCount(config.filters);
+  const averageOver = useMemo(() => periodsWithHistory(periods(range.from, range.to, config.interval), data.firstDay),
+    [range.from, range.to, config.interval, data.firstDay]);
   const isCash = config.tab === "cashflow";
   const kind = isCash ? null : KIND[config.tab as Exclude<ReportTab, "cashflow">];
   const noun = isCash ? "cash flow" : NOUN[config.tab as Exclude<ReportTab, "cashflow">];
@@ -229,14 +233,14 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
   // ---------- Strip ----------
   let strip: Array<[string, string]> = [];
   if (isCash) {
-    const s = cashFlowTotals(cash);
+    const s = cashFlowTotals(cash, averageOver);
     strip = [["Total income", aud(s.income)], ["Total expenses", aud(s.expenses)], ["Net cash flow", signedAud(s.net)], [`Avg cash flow / ${PER[config.interval]}`, signedAud(s.avgPerPeriod)]];
   } else if (config.tab === "transfers") {
     const out = transfers.reduce((a, r) => a + Math.round(r.moneyOut * 100), 0) / 100;
     const inn = transfers.reduce((a, r) => a + Math.round(r.moneyIn * 100), 0) / 100;
     strip = [["Moved out", aud(out)], ["Moved in", aud(inn)]];
   } else if (stacked) {
-    const t = totalsOf(stacked.rows.map((r) => r.total));
+    const t = totalsOf(stacked.rows.map((r) => r.total), averageOver);
     strip = [[`Total ${noun}`, aud(t.total)], [`Avg ${noun} / ${PER[config.interval]}`, aud(t.avgPerPeriod)]];
   }
 
@@ -265,7 +269,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
         first: (
           <span className="rp-cat">
             {config.viewBy === "merchant"
-              ? <i className="rp-swatch" style={{ background: colour }} aria-hidden />
+              ? <><i className="rp-swatch" style={{ background: colour }} aria-hidden /><AssetLogo kind="merchant" symbol={r.label} size={30} className="rp-merchant-logo" /></>
               : <span className="rp-cat-icon cat-chip" style={r.label === "Everything else" ? dataVars("neutral") : kind === "income" ? incomeVars(r.label, custom) : catVars(r.label, custom)} aria-hidden><Icon /></span>}
             <span className="rp-cat-name">{r.label}</span>
           </span>
@@ -316,11 +320,22 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
 
   const locked = !data.loading && !data.error && !hasAny && range.preset === "6m" && filterCount === 0;
   const others = TABS.map((t) => t.tab).filter((t) => t !== config.tab);
-  const sumCommon = { txns: filtered, from: range.from, to: range.to, interval: config.interval, excluded, rangeText: rText, onOpen: (t: ReportTab) => { setTab(t); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+  const sumCommon = { txns: filtered, from: range.from, to: range.to, interval: config.interval, excluded, averageOver, rangeText: rText, onOpen: (t: ReportTab) => { setTab(t); window.scrollTo({ top: 0, behavior: "smooth" }); } };
 
   return (
     <SpendingPage title="Spending reports" className="so rp">
-        {locked ? <LockedState tab="reports" /> : (<>
+        {locked ? <LockedState tab="reports" /> : (<PanelLayout label="Saved reports" panel={(
+            <SavedReportsCard views={saved.views} loading={saved.loading} error={saved.error} activeId={activeId} dirty={dirty}
+              onOpen={openView} onRetry={() => void saved.reload()}
+              onSave={() => {
+                const same = saved.views.find((v) => sameConfig(v.config, config));
+                if (same) { setActiveId(same.id); toast(`Already saved as “${same.name}”`); return; }
+                setNameError(null); setNameDialog({ mode: "save" });
+              }}
+              onRename={(v) => { setNameError(null); setNameDialog({ mode: "rename", view: v }); }}
+              onUpdate={(v) => void updateActive(v)}
+              onDelete={(v) => setToDelete(v)} />
+        )}>
         <div className="sp-head rp-head">
           <p className="sp-month">{presetLabel(range.preset)} · <span className="sp-muted">{rText}</span></p>
           <div className="rp-head-tools rp-no-print">
@@ -333,8 +348,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
             <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={() => window.print()} aria-label="Print report" title="Print report"><Printer aria-hidden /></button>
           </div>
         </div>
-        <div className="sp-grid rp-grid">
-          <div className="sp-col">
+        <div className="rp-main">
             <HomeCard label={tabLabel} labelId="rp-label" className="rp-card" bodyClassName="mh-card-body rp-card-body"
               actions={<AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />}>
               <div className="rp-panel" id="rp-panel">
@@ -437,20 +451,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
               <SummaryCard key={t} tab={t} {...sumCommon} labels={shortLabelsFor(t)} />
             ))}
           </div>
-          <aside className="sp-col" aria-label="Saved reports">
-            <SavedReportsCard views={saved.views} loading={saved.loading} error={saved.error} activeId={activeId} dirty={dirty}
-              onOpen={openView} onRetry={() => void saved.reload()}
-              onSave={() => {
-                const same = saved.views.find((v) => sameConfig(v.config, config));
-                if (same) { setActiveId(same.id); toast(`Already saved as “${same.name}”`); return; }
-                setNameError(null); setNameDialog({ mode: "save" });
-              }}
-              onRename={(v) => { setNameError(null); setNameDialog({ mode: "rename", view: v }); }}
-              onUpdate={(v) => void updateActive(v)}
-              onDelete={(v) => setToDelete(v)} />
-          </aside>
-        </div>
-        </>)}
+        </PanelLayout>)}
 
       <FiltersDialog open={filtersOpen} initial={draft} today={today} onClose={() => setFiltersOpen(false)}
         onApply={(d) => { update({ range: d.range, interval: d.interval, filters: d.filters }); setFiltersOpen(false); }} />

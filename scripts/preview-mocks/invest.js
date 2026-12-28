@@ -100,7 +100,7 @@ module.exports = function register(app) {
           if (!r) return false;
           Object.assign(r, {
             units: String(h.units), value: String(f.value_whole), cost_basis: String(f.cost_whole), manual_account: h.account_name,
-            manual_unit_cost: h.unit_cost === null ? null : String(h.unit_cost), manual_purchase_date: h.purchase_date,
+            manual_unit_cost: h.unit_cost === null ? null : String(h.unit_cost), manual_last_price: String(f.price), manual_purchase_date: h.purchase_date,
           });
           return true;
         },

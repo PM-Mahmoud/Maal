@@ -1,0 +1,1303 @@
+{
+  "about": "HEL-312 How to cancel guide. Each url was opened and read on its reviewed date (20 Dec 2026, on Mahmoud's Mac; bot-blocked sites in its built-in browser). Keywords are normalised (lower case, a-z0-9, single spaces) and name the subscription, not a brand that also sells other things (dashpass, not doordash). Re-check every entry each quarter.",
+  "entries": [
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "match": [
+        "netflix",
+        "netflix com"
+      ],
+      "domains": [
+        "netflix.com"
+      ],
+      "url": "https://help.netflix.com/en/node/407",
+      "steps": [
+        "Go to the Manage your membership page and sign in if asked.",
+        "Select Cancel.",
+        "Select Finish Cancellation. A confirmation email goes to the address on the account."
+      ],
+      "note": "No cancel option? You may pay through a partner, so cancel with them. Deleting the app doesn't cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "disney-plus",
+      "name": "Disney+",
+      "match": [
+        "disney plus",
+        "disneyplus"
+      ],
+      "domains": [
+        "disneyplus.com"
+      ],
+      "url": "https://help.disneyplus.com/en-GB/article/disneyplus-en-au-cancel",
+      "steps": [
+        "Log in to Disney+ in a computer or mobile browser.",
+        "Select your profile, then Account.",
+        "Under Subscription, select your Disney+ subscription.",
+        "Select Cancel Subscription and complete the prompts."
+      ],
+      "note": "If a third party bills you, the steps may differ, so check with them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "paramount-plus",
+      "name": "Paramount+",
+      "match": [
+        "paramount plus",
+        "paramountplus",
+        "paramount"
+      ],
+      "domains": [
+        "paramountplus.com"
+      ],
+      "url": "https://support.paramountplus.com/s/article/PI-How-do-I-cancel-my-subscription?language=en_US",
+      "steps": [
+        "If you signed up on the Paramount+ website, go to paramountplus.com/account.",
+        "Select the Cancel Subscription link.",
+        "Follow the online prompts."
+      ],
+      "note": "If you pay through Apple, Google Play, Amazon or Optus SubHub, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "amazon-prime",
+      "name": "Amazon Prime",
+      "match": [
+        "amazon prime",
+        "amznprimeau",
+        "amzn prime",
+        "prime video",
+        "amazon prime au"
+      ],
+      "domains": [
+        "amazon.com.au"
+      ],
+      "url": "https://www.amazon.com.au/gp/help/customer/display.html?nodeId=GTJQ7QZY7QL2HK4Y",
+      "steps": [
+        "Go to Manage Prime Membership in Your Account.",
+        "For a paid membership, select End membership and benefits.",
+        "For a free trial, select End Trial and Benefits."
+      ],
+      "note": "Paid members who haven't used their Prime benefits are eligible for a full refund.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "youtube-premium",
+      "name": "YouTube Premium",
+      "match": [
+        "youtube premium",
+        "youtubepremium",
+        "youtube music",
+        "youtubemusic"
+      ],
+      "domains": [
+        "google.com"
+      ],
+      "url": "https://support.google.com/youtube/answer/6308278?hl=en-AU",
+      "steps": [
+        "Go to youtube.com/paid_memberships and select Manage membership.",
+        "Select Deactivate, then Continue to cancel.",
+        "Choose a reason and select Next.",
+        "Select Yes, cancel."
+      ],
+      "note": "If Apple, Google Play or another provider bills you, cancel through them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "apple",
+      "name": "Apple",
+      "match": [
+        "apple com bill",
+        "apple com",
+        "itunes com bill",
+        "itunes",
+        "icloud",
+        "apple music",
+        "apple tv",
+        "apple one"
+      ],
+      "domains": [
+        "apple.com"
+      ],
+      "url": "https://support.apple.com/en-au/118428",
+      "steps": [
+        "On your iPhone or iPad, open Settings and tap your name.",
+        "Tap Subscriptions, then tap the subscription.",
+        "Tap Cancel Subscription. You may need to scroll down to find it."
+      ],
+      "note": "No Cancel button, or an expiry message in red, means it's already cancelled.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "google-play",
+      "name": "Google Play",
+      "match": [
+        "google play",
+        "google playstore"
+      ],
+      "domains": [
+        "google.com"
+      ],
+      "url": "https://support.google.com/googleplay/answer/7018481?hl=en-AU",
+      "steps": [
+        "On a computer, go to your subscriptions in Google Play, signed in to the right Google Account.",
+        "Next to the subscription, select Manage, then Cancel subscription.",
+        "Choose a reason and select Continue."
+      ],
+      "note": "Uninstalling an app doesn't cancel its subscription.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "hayu",
+      "name": "hayu",
+      "match": [
+        "hayu"
+      ],
+      "domains": [
+        "hayu.com"
+      ],
+      "url": "https://support.hayu.com/hayuArticle?id=kA0240000005k9pCAA&lang=en-GB",
+      "steps": [
+        "Sign in to your hayu account on the website.",
+        "Go to My Account, then Payment Details.",
+        "Select Cancel subscription and follow the steps on screen."
+      ],
+      "note": "If you signed up through Apple, Google Play or Amazon, cancel there. Deleting your account doesn't cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "match": [
+        "spotify",
+        "spotify com"
+      ],
+      "domains": [
+        "spotify.com"
+      ],
+      "url": "https://support.spotify.com/au/article/cancel-premium/",
+      "steps": [
+        "Go to Manage your plan on your Spotify account page.",
+        "Select Cancel subscription."
+      ],
+      "note": "If your mobile or internet provider supplies your plan, cancel with them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "amazon-music",
+      "name": "Amazon Music Unlimited",
+      "match": [
+        "amazon music",
+        "amzn music",
+        "amazon music unlimited"
+      ],
+      "domains": [
+        "amazon.com.au"
+      ],
+      "url": "https://www.amazon.com.au/gp/help/customer/display.html?nodeId=GCRZL3F2UZMNP3T3",
+      "steps": [
+        "Go to Your Amazon Music Settings.",
+        "Find the Amazon Music Unlimited section.",
+        "Select Cancel in the Subscription Renewal details.",
+        "Confirm the cancellation."
+      ],
+      "note": "If you signed up through Apple, Google or a mobile provider, contact them to cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "audible",
+      "name": "Audible",
+      "match": [
+        "audible",
+        "audible au"
+      ],
+      "domains": [
+        "audible.com.au"
+      ],
+      "url": "https://www.audible.com.au/help/article/cancel-membership?language=en_AU",
+      "steps": [
+        "On the Audible desktop site, select your username, then Account details.",
+        "Select the Cancel membership link.",
+        "Select Continue to cancel until you reach the confirmation page."
+      ],
+      "note": "If you pay through Apple or Google, cancel there. Unused credits are generally lost when your last billing cycle ends.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "kindle-unlimited",
+      "name": "Kindle Unlimited",
+      "match": [
+        "kindle unlimited",
+        "kindle plus"
+      ],
+      "domains": [
+        "amazon.com.au"
+      ],
+      "url": "https://www.amazon.com.au/gp/help/customer/display.html?nodeId=GLSQ4722655M4ZEJ",
+      "steps": [
+        "Go to Amazon's Cancel Kindle+ page and sign in.",
+        "Select Cancel membership."
+      ],
+      "note": "Amazon now calls this membership Kindle+. If you signed up through Google Play, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "tidal",
+      "name": "TIDAL",
+      "match": [
+        "tidal",
+        "tidal com",
+        "tidal music"
+      ],
+      "domains": [
+        "tidal.com"
+      ],
+      "url": "https://support.tidal.com/hc/en-us/articles/201314601-Cancel-Tidal-Subscription-or-Trial",
+      "steps": [
+        "Go to account.tidal.com and log in.",
+        "Go to Subscription.",
+        "Select Cancel Subscription and confirm."
+      ],
+      "note": "If you pay through Apple or Google Play, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "deezer",
+      "name": "Deezer",
+      "match": [
+        "deezer"
+      ],
+      "domains": [
+        "deezer.com"
+      ],
+      "url": "https://support.deezer.com/hc/en-gb/articles/214349245-Cancel-Your-Deezer-Subscription",
+      "steps": [
+        "On desktop, go to your profile and select Account Settings.",
+        "Select Manage my subscription, then Cancel my subscription.",
+        "Choose a reason and select Confirm. You should get a confirmation email."
+      ],
+      "note": "If you pay through Apple or a partner, cancel with them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "microsoft-365",
+      "name": "Microsoft 365",
+      "match": [
+        "microsoft 365",
+        "office 365",
+        "microsoft office",
+        "msft 365"
+      ],
+      "domains": [
+        "microsoft.com"
+      ],
+      "url": "https://support.microsoft.com/en-au/accounts-billing/subscriptions/cancel-a-microsoft-365-subscription",
+      "steps": [
+        "Go to account.microsoft.com/services/microsoft365 and sign in with the account you bought it with.",
+        "Select Cancel subscription (it might say Upgrade or Cancel).",
+        "Review the page, then select I don't want my subscription at the bottom."
+      ],
+      "note": "If you bought it through Apple, Google Play or a retailer, contact them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "adobe",
+      "name": "Adobe",
+      "match": [
+        "adobe",
+        "adobe systems",
+        "adobe creative cloud"
+      ],
+      "domains": [
+        "adobe.com"
+      ],
+      "url": "https://helpx.adobe.com/account/individual/subscriptions-and-plans/renewals-and-cancellations/cancel-adobe-subscription.html",
+      "steps": [
+        "Sign in to your Adobe account and select Manage plan for the plan you want to cancel.",
+        "Select Cancel your plan, then Continue to cancel.",
+        "Choose a reason and select Continue.",
+        "Review the details and select Confirm cancellation."
+      ],
+      "note": "If you bought through Apple, Google or Microsoft, cancel there. Most plans are fully refunded within 14 days of first purchase.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "google-one",
+      "name": "Google One",
+      "match": [
+        "google one",
+        "google storage"
+      ],
+      "domains": [
+        "google.com"
+      ],
+      "url": "https://support.google.com/googleone/answer/9056360?hl=en-AU",
+      "steps": [
+        "On a computer, go to Google One.",
+        "Select Settings, then Cancel membership.",
+        "Select Cancel membership again to confirm."
+      ],
+      "note": "If another company, such as your phone provider, supplies your plan, you may need to cancel with them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "dropbox",
+      "name": "Dropbox",
+      "match": [
+        "dropbox"
+      ],
+      "domains": [
+        "dropbox.com"
+      ],
+      "url": "https://help.dropbox.com/plans/downgrade-dropbox-individual-plans",
+      "steps": [
+        "Log in to dropbox.com and select the round account menu.",
+        "Select Manage account, then Cancel plan at the bottom of the page.",
+        "Choose a reason, then keep going and follow the prompts."
+      ],
+      "note": "If you bought through Apple or Google Play, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "canva",
+      "name": "Canva",
+      "match": [
+        "canva",
+        "canva pro"
+      ],
+      "domains": [
+        "canva.com"
+      ],
+      "url": "https://www.canva.com/en_au/help/cancel-canva-plan/",
+      "steps": [
+        "Log in to Canva and open the menu from your account profile.",
+        "Select Settings, then Billing.",
+        "Under your plan, select Cancel plan.",
+        "Follow the prompts to confirm."
+      ],
+      "note": "If you subscribed through Apple or Google Play, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "match": [
+        "chatgpt",
+        "chatgpt subscription",
+        "openai chatgpt"
+      ],
+      "domains": [
+        "openai.com"
+      ],
+      "url": "https://help.openai.com/en/articles/7232927-canceling-your-chatgpt-subscription",
+      "steps": [
+        "Sign in to ChatGPT.",
+        "Open your account menu and select Settings, then Billing.",
+        "Under Cancel plan, select Cancel."
+      ],
+      "note": "If you subscribed through Apple or Google Play, cancel there. Deleting the app doesn't cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "match": [
+        "claude ai",
+        "claude ai subscription"
+      ],
+      "domains": [
+        "claude.com"
+      ],
+      "url": "https://support.claude.com/en/articles/8325617-cancel-your-pro-max-or-ultra-subscription",
+      "steps": [
+        "Log in to Claude in a browser or the desktop app.",
+        "Select your initials or name in the lower left, then Settings.",
+        "Go to Billing and select Cancel."
+      ],
+      "note": "If you subscribed in the iOS or Android app, cancel there. Cancel at least 24 hours before your next billing date.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "duolingo",
+      "name": "Duolingo",
+      "match": [
+        "duolingo"
+      ],
+      "domains": [
+        "duolingo.com"
+      ],
+      "url": "https://www.duolingo.com/help/cancel-my-super-duolingo-subscription",
+      "steps": [
+        "If you subscribed on the web, sign in to Duolingo in a browser.",
+        "Select your profile picture, then Settings.",
+        "Select Super Duolingo.",
+        "Select Cancel subscription and confirm."
+      ],
+      "note": "If you subscribed in the app, cancel with Apple or Google. Deleting the app doesn't cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "linkedin-premium",
+      "name": "LinkedIn Premium",
+      "match": [
+        "linkedin",
+        "linkedin premium"
+      ],
+      "domains": [
+        "linkedin.com"
+      ],
+      "url": "https://www.linkedin.com/help/linkedin/answer/a545578",
+      "steps": [
+        "On desktop, select the Me icon, then Premium features.",
+        "Select Manage subscription, then Purchases.",
+        "Choose your active subscription and select Cancel subscription.",
+        "Select Confirm cancel."
+      ],
+      "note": "If you bought through Apple, cancel with Apple. Cancel at least one day before your billing date.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "xbox",
+      "name": "Xbox Game Pass",
+      "match": [
+        "xbox game pass",
+        "game pass",
+        "xbox live"
+      ],
+      "domains": [
+        "xbox.com"
+      ],
+      "url": "https://support.xbox.com/en-AU/help/subscriptions-billing/manage-subscriptions/cancel-recurring-billing-or-subscription",
+      "steps": [
+        "Go to Subscriptions in the Microsoft account you bought it with.",
+        "Find your subscription and select Manage.",
+        "Select Cancel subscription and follow the instructions."
+      ],
+      "note": "If a third party bills you, contact them to cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "playstation-plus",
+      "name": "PlayStation Plus",
+      "match": [
+        "playstation plus",
+        "ps plus"
+      ],
+      "domains": [
+        "playstation.com"
+      ],
+      "url": "https://www.playstation.com/en-au/support/subscriptions/cancel-playstation-plus/",
+      "steps": [
+        "Sign in to Account Management in a web browser.",
+        "Select Subscription from the menu on the left.",
+        "Select Cancel Subscription next to PlayStation Plus."
+      ],
+      "note": "You can also cancel on your PS5 or PS4. Benefits continue until the end of the period you've paid for.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "nintendo-online",
+      "name": "Nintendo Switch Online",
+      "match": [
+        "nintendo switch online",
+        "switch online"
+      ],
+      "domains": [
+        "nintendo.com"
+      ],
+      "url": "https://www.nintendo.com/au/support/articles/how-to-turn-off-the-auto-renewal-settings-for-nintendo-switch-online/",
+      "steps": [
+        "Sign in to your Nintendo Account at accounts.nintendo.com.",
+        "Select Nintendo Switch Online.",
+        "Select Terminate automatic renewal, then select it again to confirm."
+      ],
+      "note": "Only the account that bought the membership can do this.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "telstra",
+      "name": "Telstra",
+      "match": [
+        "telstra"
+      ],
+      "domains": [
+        "telstra.com.au"
+      ],
+      "url": "https://www.telstra.com.au/support/account-payment/check-contract-or-cancel-service",
+      "steps": [
+        "In My Telstra, go to Services and select your service.",
+        "Select View or manage your plan.",
+        "Under Manage your plan, select Cancel your service and follow the prompts."
+      ],
+      "note": "You may still need to contact Telstra to finish. Any remaining device repayments are due in one final payment.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "optus",
+      "name": "Optus",
+      "match": [
+        "optus"
+      ],
+      "domains": [
+        "optus.com.au"
+      ],
+      "url": "https://www.optus.com.au/support/answer/cancelling_services_and_returning_equipment_1388",
+      "steps": [
+        "Message or call Optus, using the details on its contact us page.",
+        "Optus will tell you the disconnection date and any cancellation fees or device payouts.",
+        "Ask whether any equipment needs to go back. Don't return it to a store."
+      ],
+      "note": "Cancellation fees or final device payouts may apply.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "vodafone",
+      "name": "Vodafone",
+      "match": [
+        "vodafone"
+      ],
+      "domains": [
+        "vodafone.com.au"
+      ],
+      "url": "https://www.vodafone.com.au/support/plans/close",
+      "steps": [
+        "Chat to Vodafone in the My Vodafone app, or from its cancellation page.",
+        "Or call 1555 from your Vodafone phone, or 1300 650 410 from any phone."
+      ],
+      "note": "Contract: early exit fees may apply. Any device payment plan must be paid out before you leave.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "tpg",
+      "name": "TPG",
+      "match": [
+        "tpg",
+        "tpg internet",
+        "tpg telecom"
+      ],
+      "domains": [
+        "tpg.com.au"
+      ],
+      "url": "https://support.tpg.com.au/accounts-billing/manage-account",
+      "steps": [
+        "Call TPG on 13 14 23.",
+        "Follow the prompts and say “cancel”.",
+        "TPG will confirm any fees or credits and explain the next steps."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "aussie-broadband",
+      "name": "Aussie Broadband",
+      "match": [
+        "aussie broadband",
+        "aussiebb"
+      ],
+      "domains": [
+        "aussiebroadband.com.au"
+      ],
+      "url": "https://www.aussiebroadband.com.au/help-centre/accounts-and-billing/closing-your-account/",
+      "steps": [
+        "The primary account holder calls 1300 880 905 or uses LiveChat on the website or in the MyAussie app.",
+        "Confirm the security code sent to you during the call or chat."
+      ],
+      "note": "Contract: ask whether any fees apply before you cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "belong",
+      "name": "Belong",
+      "match": [
+        "belong com au",
+        "belong mobile",
+        "belong internet",
+        "belong nbn",
+        "belong broadband"
+      ],
+      "domains": [
+        "belong.com.au"
+      ],
+      "url": "https://www.belong.com.au/support/mobile/manage-service/how-do-i-cancel-my-mobile-service",
+      "steps": [
+        "Log in to your Belong account.",
+        "Select Manage Mobile for the number, or Manage internet.",
+        "Under the manage section, select Cancel service and follow the prompts."
+      ],
+      "note": "Mobile cancellations take effect immediately and you lose the number. Payments already made aren't refunded.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "amaysim",
+      "name": "amaysim",
+      "match": [
+        "amaysim"
+      ],
+      "domains": [
+        "amaysim.com.au"
+      ],
+      "url": "https://help.amaysim.com.au/hc/en-au/articles/12886451070863-How-to-suspend-or-cancel-your-plan",
+      "steps": [
+        "Chat with amaysim, or email outside support hours, and ask to cancel.",
+        "If you're moving your number, ask your new provider to arrange the transfer instead."
+      ],
+      "note": "If you cancel without transferring, you lose your number and any remaining credit or data.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "boost",
+      "name": "Boost Mobile",
+      "match": [
+        "boost mobile",
+        "boost telstra"
+      ],
+      "domains": [
+        "boost.com.au"
+      ],
+      "url": "https://boost.com.au/help/account-management/cancel-your-service",
+      "steps": [
+        "Message Boost Mobile and ask for your service to be cancelled.",
+        "Messaging is open 7am to 11pm AEST, 7 days."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "iinet",
+      "name": "iiNet",
+      "match": [
+        "iinet"
+      ],
+      "domains": [
+        "iinet.net.au"
+      ],
+      "url": "https://help.iinet.net.au/cancel-or-close-your-iinet-account",
+      "steps": [
+        "Call iiNet on 13 22 58.",
+        "Ask whether any costs or credits apply before you cancel."
+      ],
+      "note": "To keep your phone number, arrange the transfer with your new provider before you cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "superloop",
+      "name": "Superloop",
+      "match": [
+        "superloop"
+      ],
+      "domains": [
+        "superloop.com"
+      ],
+      "url": "https://support.superloop.com/support-hub-article/Cancel",
+      "steps": [
+        "For internet, call 1800 578 737 or use live chat on superloop.com.",
+        "For mobile or VoIP, place a cancellation request in the Superloop app or Superhub."
+      ],
+      "note": "Internet needs 30 days' notice and you're billed for that time. Any remaining hardware repayments may also be due.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "anytime-fitness",
+      "name": "Anytime Fitness",
+      "match": [
+        "anytime fitness"
+      ],
+      "domains": [
+        "anytimefitness.com"
+      ],
+      "url": "https://www.anytimefitness.com/en-au/contact",
+      "steps": [
+        "Once you've met the minimum term in your agreement, contact your local club to cancel.",
+        "Or send a cancellation request from the Manage my membership section of the contact page."
+      ],
+      "note": "Check your Membership Agreement for your minimum term.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "fitness-first",
+      "name": "Fitness First",
+      "match": [
+        "fitness first"
+      ],
+      "domains": [
+        "fitnessfirst.com.au"
+      ],
+      "url": "https://www.fitnessfirst.com.au/faq/",
+      "steps": [
+        "Call your club on 1300 55 77 99 to cancel.",
+        "In the 7 business day cooling-off period, speak to reception at your home club."
+      ],
+      "note": "An admin fee may apply in the cooling-off period if cards and merchandise aren't returned within seven days.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "goodlife",
+      "name": "Goodlife Health Clubs",
+      "match": [
+        "goodlife health",
+        "goodlife health clubs",
+        "goodlife"
+      ],
+      "domains": [
+        "goodlife.com.au"
+      ],
+      "url": "https://www.goodlife.com.au/faqs/",
+      "steps": [
+        "Call your club on 1300 393 733 to cancel.",
+        "In the 7 business day cooling-off period, speak to reception at your home club."
+      ],
+      "note": "An admin fee may apply in the cooling-off period if cards and merchandise aren't returned within seven days.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "jetts",
+      "name": "Jetts",
+      "match": [
+        "jetts",
+        "jetts fitness"
+      ],
+      "domains": [
+        "jetts.com.au"
+      ],
+      "url": "https://www.jetts.com.au/terms-and-conditions",
+      "steps": [
+        "Write to your Jetts home club asking to end your membership.",
+        "Requests received before 5pm on a business day are actioned that day, otherwise the next business day."
+      ],
+      "note": "From Jetts' membership terms. Prepaid memberships generally can't be ended early or refunded.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "snap-fitness",
+      "name": "Snap Fitness",
+      "match": [
+        "snap fitness"
+      ],
+      "domains": [
+        "snapfitness.com"
+      ],
+      "url": "https://www.snapfitness.com/au/member-faqs",
+      "steps": [
+        "Check your Membership Agreement for the cancellation rules that apply to you.",
+        "Call, email or visit your local club during staffed hours and ask to cancel."
+      ],
+      "note": "Rules may vary by state and membership type.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "plus-fitness",
+      "name": "Plus Fitness",
+      "match": [
+        "plus fitness"
+      ],
+      "domains": [
+        "plusfitness.com.au"
+      ],
+      "url": "https://www.plusfitness.com.au/terms-and-conditions/",
+      "steps": [
+        "Give notice that you want to cancel through the Plus Fitness Online Portal.",
+        "Allow at least 28 days' notice, unless your state or territory sets a shorter period."
+      ],
+      "note": "From Plus Fitness's terms. A termination fee applies if you end a fixed term paid by instalments early.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "strava",
+      "name": "Strava",
+      "match": [
+        "strava"
+      ],
+      "domains": [
+        "strava.com"
+      ],
+      "url": "https://support.strava.com/en-us/articles/15401936-how-do-i-cancel-my-subscription",
+      "steps": [
+        "If you subscribed on the website, log in at strava.com and select your profile picture.",
+        "Go to Settings, then My Account.",
+        "Select Cancel Subscription."
+      ],
+      "note": "If you subscribed in the app, cancel through Apple or Google Play. Cancel at least 24 hours before renewal.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "hellofresh",
+      "name": "HelloFresh",
+      "match": [
+        "hellofresh",
+        "hello fresh"
+      ],
+      "domains": [
+        "hellofresh.com.au"
+      ],
+      "url": "https://www.hellofresh.com.au/about/how-to-cancel-hellofresh",
+      "steps": [
+        "Sign in, select your name at the top of the page, then Settings.",
+        "Choose the subscription you want to cancel.",
+        "Select Cancel my subscription.",
+        "Check the final screen says it's deactivated, and keep the confirmation email."
+      ],
+      "note": "Make changes before 11:59 pm Sydney time on the Tuesday of the week before delivery.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "marley-spoon",
+      "name": "Marley Spoon",
+      "match": [
+        "marley spoon",
+        "marleyspoon"
+      ],
+      "domains": [
+        "marleyspoon.com.au"
+      ],
+      "url": "https://marleyspoon.com.au/about/how-to-cancel",
+      "steps": [
+        "Go to the Pause or stop subscription section of your account.",
+        "Select Cancel my subscription.",
+        "Confirm that you want to cancel."
+      ],
+      "note": "Confirmed orders can't be cancelled. The cut-off is usually a week before delivery.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "dinnerly",
+      "name": "Dinnerly",
+      "match": [
+        "dinnerly"
+      ],
+      "domains": [
+        "dinnerly.com.au"
+      ],
+      "url": "https://dinnerly.com.au/how",
+      "steps": [
+        "Go to the Settings section of your Dinnerly account.",
+        "Cancel your subscription there, at least 7 days before your next box is due."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "youfoodz",
+      "name": "Youfoodz",
+      "match": [
+        "youfoodz"
+      ],
+      "domains": [
+        "youfoodz.com"
+      ],
+      "url": "https://www.youfoodz.com/about/how-to-cancel-youfoodz",
+      "steps": [
+        "Sign in to your Youfoodz account and select Settings.",
+        "Scroll down to Plan Settings and select Deactivate my plan.",
+        "Tell Youfoodz why you're leaving."
+      ],
+      "note": "Make changes before your weekly cut-off, shown in the My Menu section of your account.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "everyplate",
+      "name": "EveryPlate",
+      "match": [
+        "everyplate",
+        "every plate"
+      ],
+      "domains": [
+        "everyplate.com.au"
+      ],
+      "url": "https://www.everyplate.com.au/about/how-to-cancel",
+      "steps": [
+        "Open Settings in your account and scroll down to the Account section.",
+        "Select Deactivate your Plan and say why you're leaving.",
+        "Select Deactivate Now."
+      ],
+      "note": "Cancel by 11:59 pm AEST on the Tuesday of the week before delivery. There's no cancellation fee.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "lite-n-easy",
+      "name": "Lite n’ Easy",
+      "match": [
+        "lite n easy",
+        "liteneasy",
+        "lite and easy"
+      ],
+      "domains": [
+        "liteneasy.com.au"
+      ],
+      "url": "https://www.liteneasy.com.au/faqs",
+      "steps": [
+        "Log in to your account and select Cancel Orders on the Welcome page.",
+        "Keep a copy of the reference number.",
+        "Or call 13 15 12 to cancel."
+      ],
+      "note": "There are no subscriptions or lock-in contracts. Cancellation deadlines depend on your delivery area.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "uber-one",
+      "name": "Uber One",
+      "match": [
+        "uber one",
+        "uber pass"
+      ],
+      "domains": [
+        "uber.com"
+      ],
+      "url": "https://help.uber.com/en-AU/riders/article/how-do-i-cancel-my-uber-one-membership?nodeId=2748c138-d8b9-49a7-b6ee-3e2bb07bae28",
+      "steps": [
+        "In the Uber app, tap Account, then Uber One.",
+        "Scroll down and tap Manage Membership.",
+        "Select End Membership and follow the prompt."
+      ],
+      "note": "Cancel at least 48 hours before your billing day to avoid the next charge.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "doordash",
+      "name": "DoorDash DashPass",
+      "match": [
+        "dashpass",
+        "doordash dashpass"
+      ],
+      "domains": [
+        "doordash.com"
+      ],
+      "url": "https://help.doordash.com/en-au/consumers/article/how-do-i-cancel-my-dashpass-subscription",
+      "steps": [
+        "Open the DoorDash app and tap the account icon.",
+        "Go to Manage DashPass.",
+        "Tap End Subscription, then tap it again to confirm."
+      ],
+      "note": "Cancel at least one day before your renewal date. Trial benefits end as soon as you cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "headspace",
+      "name": "Headspace",
+      "match": [
+        "headspace",
+        "headspace com",
+        "headspace app"
+      ],
+      "domains": [
+        "headspace.com"
+      ],
+      "url": "https://help.headspace.com/hc/en-us/articles/115008364988-How-do-I-cancel-my-subscription",
+      "steps": [
+        "Log in at headspace.com in a browser, not the app.",
+        "Go to headspace.com/subscription/manage.",
+        "Select the Cancel membership link."
+      ],
+      "note": "If you pay through Apple or Google Play, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "calm",
+      "name": "Calm",
+      "match": [
+        "calm com",
+        "calm app",
+        "calm subscription"
+      ],
+      "domains": [
+        "calm.com"
+      ],
+      "url": "https://support.calm.com/hc/en-us/articles/115002473607-How-to-Cancel-Your-Subscription-or-Free-Trial",
+      "steps": [
+        "Log in to Calm in a web browser at calm.com/login.",
+        "Select your profile icon, then Settings, then Manage Subscription.",
+        "Select Cancel Subscription and follow the prompts."
+      ],
+      "note": "If you pay through Apple or Google Play, cancel there.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "stan",
+      "name": "Stan",
+      "match": [
+        "stan com au",
+        "stan entertainment",
+        "stan subscription"
+      ],
+      "domains": [
+        "stan.com.au"
+      ],
+      "url": "https://help.stan.com.au/hc/en-us/articles/202759790-How-do-I-cancel-my-Stan-account",
+      "steps": [
+        "In a web browser, go to my.stan.com.au and log in.",
+        "Under Subscription Information, find Cancel your subscription.",
+        "Follow the prompts to finish."
+      ],
+      "note": "Your service runs until the end of your last billed period. If you joined through Apple or Optus SubHub, cancel there instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "binge",
+      "name": "Binge",
+      "match": [
+        "binge",
+        "binge com au",
+        "binge streaming"
+      ],
+      "domains": [
+        "binge.com.au"
+      ],
+      "url": "https://binge.com.au/en-AU/help/articles/31655274083229-how-do-i-cancel-binge",
+      "steps": [
+        "Log in to My Account on the Binge website.",
+        "Open Subscription and scroll to the bottom of the page.",
+        "Select Cancel Subscription, then Continue.",
+        "Review your changes, then select Complete."
+      ],
+      "note": "You keep access until the end of your billing period. Can't see Cancel? Apple probably bills you, so cancel with Apple.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "kayo",
+      "name": "Kayo Sports",
+      "match": [
+        "kayo",
+        "kayo sports",
+        "kayosports"
+      ],
+      "domains": [
+        "kayosports.com.au"
+      ],
+      "url": "https://kayosports.com.au/en-AU/help/articles/31174020694301-how-do-i-cancel-kayo",
+      "steps": [
+        "Log in to My Account and, under My Subscriptions, select Manage Subscription.",
+        "Scroll to the bottom, select Cancel Subscription, then Continue.",
+        "Choose your reason for cancelling, then Continue.",
+        "Enter your password, select Continue, then Confirm."
+      ],
+      "note": "You keep access until the end of your billing period. Cancel missing or greyed out? Apple probably bills you, so cancel with Apple.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "foxtel",
+      "name": "Foxtel",
+      "match": [
+        "foxtel",
+        "foxtel management",
+        "foxtel cable"
+      ],
+      "domains": [
+        "foxtel.com.au"
+      ],
+      "url": "https://help.foxtel.com.au/sub-section/32662101709853/32979969921309/cancelling-my-subscription",
+      "steps": [
+        "Call Foxtel on 131 999 to cancel.",
+        "Give 30 days' notice, as the service usually ends on your next billing date.",
+        "On the call, check your last day of service and any early termination fee.",
+        "Check whether you need to return your set top box."
+      ],
+      "note": "An early termination fee may apply if you're still in contract. Foxtel Now is cancelled online instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "foxtel-now",
+      "name": "Foxtel Now",
+      "match": [
+        "foxtel now",
+        "foxtelnow"
+      ],
+      "domains": [
+        "foxtel.com.au"
+      ],
+      "url": "https://www.foxtel.com.au/now/support/account-and-billing/cancel.html",
+      "steps": [
+        "Log in to My Account.",
+        "Select Cancel Subscription, then Yes, Cancel.",
+        "Choose your reason for cancelling and your most used device.",
+        "Select Cancel my membership."
+      ],
+      "note": "You can watch until the end of your billing cycle. New customers must wait 24 hours after signing up before they can cancel.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "britbox",
+      "name": "BritBox",
+      "match": [
+        "britbox"
+      ],
+      "domains": [
+        "britbox.com"
+      ],
+      "url": "https://help.britbox.com/hc/en-us/articles/360042977193-How-do-I-cancel",
+      "steps": [
+        "Sign in at BritBox.com in a web browser, not the app.",
+        "Select your name at the top right, then My Account.",
+        "Under Plan & Billing, select Cancel subscription.",
+        "Select I still want to cancel and follow the prompts."
+      ],
+      "note": "Cancel at least 24 hours before your next payment date. If you pay through Apple, Google Play or Amazon, cancel with them.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "smh",
+      "name": "The Sydney Morning Herald",
+      "match": [
+        "sydney morning herald",
+        "smh",
+        "smh com au"
+      ],
+      "domains": [
+        "smh.com.au"
+      ],
+      "url": "https://help.smh.com.au/hc/en-au/articles/11258183743129-Cancel-Change-your-subscription",
+      "steps": [
+        "Call 13 66 66, Monday to Friday, 8:30am to 5pm Sydney time (closed on NSW public holidays). From overseas, call +61 2 9163 6119.",
+        "Ask at least 72 hours before your next billing date, so it's cancelled before the next payment.",
+        "If you subscribed in the app, cancel through Apple or Google Play instead."
+      ],
+      "note": "Cancellations take effect at the end of the next billing cycle. Paper deliveries can be paused instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "the-age",
+      "name": "The Age",
+      "match": [
+        "the age",
+        "theage",
+        "theage com au"
+      ],
+      "domains": [
+        "theage.com.au"
+      ],
+      "url": "https://help.theage.com.au/hc/en-au/articles/11450430017049-Cancel-Change-your-subscription",
+      "steps": [
+        "Call 13 66 66, Monday to Friday, 8:30am to 5pm Sydney time (closed on NSW public holidays). From overseas, call +61 2 9163 6119.",
+        "Ask at least 72 hours before your next billing date, so it's cancelled before the next payment.",
+        "If you subscribed in the app, cancel through Apple or Google Play instead."
+      ],
+      "note": "Cancellations take effect at the end of the next billing cycle. Paper deliveries can be paused instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "afr",
+      "name": "Australian Financial Review",
+      "match": [
+        "australian financial review",
+        "afr",
+        "afr com"
+      ],
+      "domains": [
+        "afr.com"
+      ],
+      "url": "https://help.afr.com/hc/en-au/articles/12503132059161-Cancel-Change-your-subscription",
+      "steps": [
+        "Call 13 66 66, Monday to Friday, 8:30am to 5pm Sydney time (closed on NSW public holidays). From overseas, call +61 2 9163 6119.",
+        "Ask at least 72 hours before your next billing date, so it's cancelled before the next payment.",
+        "If you subscribed in the app, cancel through Apple or Google Play instead."
+      ],
+      "note": "Cancellations take effect at the end of the next billing cycle. Paper deliveries can be paused instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "the-australian",
+      "name": "The Australian",
+      "match": [
+        "theaustralian",
+        "theaustralian com au",
+        "the australian digital",
+        "the australian subscription"
+      ],
+      "domains": [
+        "theaustralian.com.au"
+      ],
+      "url": "https://www.theaustralian.com.au/manage-my-subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
+      "note": "Digital access ends within 5 business days. Home delivery may continue for up to 5 more business days, or up to 10 in WA.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "herald-sun",
+      "name": "Herald Sun",
+      "match": [
+        "herald sun",
+        "heraldsun"
+      ],
+      "domains": [
+        "heraldsun.com.au"
+      ],
+      "url": "https://www.heraldsun.com.au/help/subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "daily-telegraph",
+      "name": "The Daily Telegraph",
+      "match": [
+        "daily telegraph",
+        "dailytelegraph"
+      ],
+      "domains": [
+        "dailytelegraph.com.au"
+      ],
+      "url": "https://www.dailytelegraph.com.au/help/subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "courier-mail",
+      "name": "The Courier-Mail",
+      "match": [
+        "courier mail",
+        "couriermail"
+      ],
+      "domains": [
+        "couriermail.com.au"
+      ],
+      "url": "https://www.couriermail.com.au/help/subscription",
+      "steps": [
+        "Call 1300 MY NEWS (1300 696 397), Monday to Friday, 7:30am to 6pm.",
+        "Ask to cancel your subscription."
+      ],
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "crunchyroll",
+      "name": "Crunchyroll",
+      "match": [
+        "crunchyroll"
+      ],
+      "domains": [
+        "crunchyroll.com"
+      ],
+      "url": "https://help.crunchyroll.com/article/how-do-i-cancel-my-membership",
+      "steps": [
+        "Log in to Crunchyroll in a web browser and select your profile.",
+        "Select your profile picture, then Settings.",
+        "Go to Membership Info, then Cancel Subscription.",
+        "Select No thanks, Finish Cancellation, then Skip and exit."
+      ],
+      "note": "You keep Premium until your billing period ends. If you signed up in the app or through Amazon, PlayStation, Roku or YouTube, cancel there instead.",
+      "reviewed": "2026-12-20"
+    },
+    {
+      "id": "f45",
+      "name": "F45 Training",
+      "match": [
+        "f45",
+        "f45 training",
+        "f45training"
+      ],
+      "domains": [
+        "f45training.com"
+      ],
+      "url": "https://f45training.com/au/faqs/",
+      "steps": [
+        "Find your studio at f45training.com/au/find-a-studio.",
+        "Contact the studio and ask to cancel your membership."
+      ],
+      "note": "Each F45 studio is independently owned. Your studio will explain how to cancel your contract.",
+      "reviewed": "2026-12-20"
+    }
+  ]
+}

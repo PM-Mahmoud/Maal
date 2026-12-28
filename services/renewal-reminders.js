@@ -24,12 +24,13 @@ async function sendDueRenewalReminders({ nowMs = Date.now() } = {}) {
   for (const u of users) {
     try {
       const live = await listLiveSubscriptions(stripe, u.stripe_customer_id);
-      const sub = live.find((s) => s.status === 'active') || null;
+      const sub = live.find((s) => ['active', 'trialing'].includes(s.status)) || null;
       const decision = shouldRemind({ savedPrefs: u.notification_prefs, sub, nowMs });
       if (!decision.send) continue;
       // The member's own price (old $49.99/yr members keep theirs).
       const price = decision.amountCents != null ? formatAud(decision.amountCents) : null;
-      await sendEmail({ to: u.email, ...renewalReminderEmail({ renewsOn: auDate(decision.periodEnd), price }) });
+      await sendEmail({ to: u.email, ...renewalReminderEmail({ renewsOn: auDate(decision.periodEnd), price }),
+        idempotencyKey: `renewal-reminder-${u.id}-${decision.periodEnd}` });
       await markRenewalReminderSent(u.id, decision.periodEnd);
       sent++;
     } catch (e) {

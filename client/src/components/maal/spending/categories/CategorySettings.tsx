@@ -10,11 +10,11 @@ import { BUILT_IN_GROUPS, CatIcon, Toast } from "../breakdown/parts";
 import { Switch } from "../ui";
 import { CreateRuleDialog } from "./CreateRuleDialog";
 
-// Plain-English names and what each of the 18 groups holds (Figma 146:5848).
+// Plain-English names and what each of the 19 groups holds (Figma 146:5848).
 const GROUP_INFO: Record<string, [string, string]> = {
   "Income": ["Income", "Salary, refunds, other income"],
   "Credit Card Payments": ["Credit card payments", "Repayments to your cards"],
-  "Transfers": ["Transfers", "Between your accounts, BPAY, PayID"],
+  "Transfers": ["Transfers", "Between your own accounts"],
   "Financial": ["Financial", "Fees, tax, insurance"],
   "Savings & Investments": ["Savings and investments", "Super contributions, brokerage"],
   "Housing": ["Housing", "Rent, strata, council rates, maintenance"],
@@ -29,6 +29,7 @@ const GROUP_INFO: Record<string, [string, string]> = {
   "Recurring & Subscriptions": ["Recurring and subscriptions", "Streaming, memberships, apps"],
   "Business": ["Business", "Work expenses, business purchases"],
   "Gifts & Donations": ["Gifts and donations", "Gifts, charity, zakat"],
+  "Transfers to Others": ["Transfers to others", "Bank transfers, PayID and BPAY to other people"],
   "Other": ["Other", "Pet care and everything else"],
 };
 
@@ -39,7 +40,7 @@ const matchLabel = (r: TxnRule) => {
 
 /**
  * Categories › Settings & rules (Figma 146:5848, mobile 583:206211): which of
- * the 18 groups count towards spending and budget (spending settings
+ * the 19 groups count towards spending and budget (spending settings
  * excluded_groups), the member's rules, and "Apply rules to past
  * transactions". Turned-off categories stay in the accounts; they just aren't
  * added up.
@@ -144,7 +145,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
         <aside className="sp-col" aria-label="Rules">
           <section className="mh-card ct-rules" aria-labelledby="ct-rules-h">
             <h2 className="sp-eyebrow" id="ct-rules-h">Rules</h2>
-            <p className="sp-small sp-muted ct-rules-intro">Rules sort a merchant the same way every time, including future transactions.</p>
+            <p className="sp-small sp-muted ct-rules-intro">Rules sort a merchant the same way every time, including future transactions. If two rules match, the newer one is used.</p>
             {rules === null ? <div className="mh-skel" style={{ height: 64 }} /> : rules.length === 0 ? (
               <p className="sp-small sp-muted m-0">No rules yet.</p>
             ) : (
@@ -155,7 +156,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
                       <div className="ct-rule-confirm">
                         <span className="sp-small">Delete this rule? Past categories stay as they are.</span>
                         <span className="ct-rule-actions">
-                          <button type="button" className="sp-btn sp-btn--sm sp-btn--line" onClick={() => setConfirmId(null)}>Cancel</button>
+                          <button type="button" className="sp-btn sp-btn--sm" onClick={() => setConfirmId(null)}>Cancel</button>
                           <button type="button" className="sp-btn sp-btn--sm sp-btn--primary" disabled={busy === `rule-${r.id}`} onClick={() => void remove(r.id)}>
                             {busy === `rule-${r.id}` ? "Deleting…" : "Delete"}
                           </button>
@@ -187,7 +188,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
       </div>
       <CreateRuleDialog open={ruleOpen} onClose={() => onRule(false)}
         onCreated={(m) => { setToast({ title: "Rule created", text: m }); refreshRules(); onSettingsChanged(); }} />
-      {toast && <div className="bd-page-toast"><Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} /></div>}
+      {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
     </div>
   );
 }

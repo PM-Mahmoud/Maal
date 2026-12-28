@@ -131,11 +131,11 @@ test('Free (trial ended) copy offers membership with both prices', () => {
   withFreeEnv('10', () => {
     const m = upgradeMessage('free', 'advisor_messages');
     assert.ok(m.includes('free Ask HelloMaal messages') && m.includes('$14.99/month') && m.includes('$149.90/year'), m);
-    assert.ok(upgradeMessage('free', 'research_runs').includes('free trial has ended'));
+    assert.ok(upgradeMessage('free', 'research_runs').includes('You need a membership to use research reports'));
   });
   withFreeEnv(undefined, () => {
     const m = upgradeMessage('free', 'advisor_messages');
-    assert.ok(m.includes('free trial has ended') && m.includes('$14.99/month') && m.includes('$149.90/year'), m);
+    assert.ok(m.includes('You need a membership') && m.includes('$14.99/month') && m.includes('$149.90/year'), m);
   });
 });
 

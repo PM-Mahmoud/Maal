@@ -50,6 +50,15 @@ const { getTransactionsInRange } = require('../db/reports');
 (async () => {
   console.log('\nreports-range');
 
+  await test('leaves out accounts not in Spending unless asked for them', async () => {
+    queries.length = 0;
+    await getTransactionsInRange(1, '2026-06-01', '2026-06-30');
+    await getTransactionsInRange(1, '2026-06-01', '2026-06-30', { includeExcluded: true });
+    const filtered = (sql) => /WHERE t\.user_id = \$1[\s\S]*NOT EXISTS[\s\S]*account_spending_exclusions/.test(sql);
+    assert.deepStrictEqual(queries.map(({ sql }) => filtered(sql)), [true, false]);
+    assert.ok(queries.every(({ sql }) => /AS own_entry/.test(sql) && /off\.user_id = \$1/.test(sql)));
+  });
+
   await test('returns the whole range oldest first when under the cap', async () => {
     const { rows, truncated } = await getTransactionsInRange(1, '2026-06-01', '2026-06-30');
     assert.strictEqual(truncated, false);

@@ -24,7 +24,7 @@ export function useBreakdownData() {
 
   const load = useCallback(async () => {
     const [txn, set, bud, cat] = await Promise.allSettled([
-      listTransactions(), getSpendingSettings(), getBudgets(), getSpendingCategories(),
+      listTransactions({ months: 36 }), getSpendingSettings(), getBudgets(), getSpendingCategories(),
     ]);
     setData({
       // Hidden rows drop out; split rows count once per part (Transaction detail).

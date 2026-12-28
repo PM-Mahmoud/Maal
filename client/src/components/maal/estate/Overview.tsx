@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  ArrowRight, Check, ChevronDown, FileText, Flag, House, Moon, ScrollText, ShieldCheck, Sparkles, Umbrella, Users, Wallet, Scale,
+  ArrowRight, Check, ChevronDown, Flag, House, Moon, ScrollText, ShieldCheck, Sparkles, Umbrella, Users, Wallet, 
 } from "lucide-react";
 import { WILL_TYPES, screensFor, screenDone, type WillType } from "../../../../../shared/estate-will.mjs";
 import { todayIso, type SavedWill } from "./api";
@@ -42,19 +43,41 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
   const done = draft ? screens.filter((s) => s !== "review" && screenDone(draft.data, s, todayIso())).length : 0;
 
   return (
-    <div className="ep-grid">
-      <div className="ep-main">
+    <>
+    <PanelLayout label="Estate planning help" panel={(
+      <>
+
+        <PanelSection id="estate.choose" title="Which plan suits you?" short="Choose" icon={Sparkles} open>
+          <p className="ep-text">Four quick questions.</p>
+          <button type="button" className="ep-btn ep-btn--secondary" style={{ marginTop: 12 }} onClick={() => setDialog("choose")}>Help me choose</button>
+        </PanelSection>
+
+        <PanelSection id="estate.super" title="Will and super" short="Super" icon={Umbrella} open>
+          <p className="ep-text">Super usually isn’t covered by your will. Your fund needs its own nomination.</p>
+          <button type="button" className="ep-link" style={{ marginTop: 6 }} onClick={() => setDialog("super")}>How it works</button>
+        </PanelSection>
+
+        <PanelSection id="estate.glance" title="Your estate" note="Example" short="Estate" icon={ScrollText}>
+          <dl className="ep-glance">
+            {[
+              { icon: Users, k: "Family", v: "Partner and 2 children" },
+              { icon: House, k: "Property", v: "1 home, owned jointly" },
+              { icon: Wallet, k: "Assets", v: "4 accounts and super" },
+              { icon: Flag, k: "State", v: "New South Wales" },
+            ].map((x) => (
+              <div key={x.k} className="ep-glance-row">
+                <span className="ep-tile ep-tile--sm"><x.icon aria-hidden /></span>
+                <div><dt>{x.k}</dt><dd>{x.v}</dd></div>
+              </div>
+            ))}
+          </dl>
+          <p className="ep-small" style={{ marginTop: 12 }}>Sample details. Yours fill in as you answer.</p>
+        </PanelSection>
+      </>
+    )}>
         <section className="mp-card ep-card ep-hero" aria-labelledby="ep-hero-title">
-          <div className="ep-row">
-            <span className="ep-tile ep-tile--tint"><ScrollText aria-hidden /></span>
-            <span className="ep-badge">{draft ? "In progress" : "Beta"}</span>
-          </div>
-          <h2 id="ep-hero-title" className="ep-h1">{draft ? `Your ${WILL_TYPES[draft.data.willType].name.toLowerCase()} is under way` : "Get your will in order"}</h2>
-          <p className="ep-lead">
-            {draft
-              ? "Pick up where you left off. Your answers are saved as you go, and you can change any step before you create your will."
-              : "Write a will for your state or territory, choose who looks after your family, and keep it with the rest of your money. Pick a Basic will, a Full will, or an Islamic will that follows faraid, the fixed shares of Islamic inheritance."}
-          </p>
+          <h2 id="ep-hero-title" className="ep-h1">{draft ? `Your ${WILL_TYPES[draft.data.willType].name.toLowerCase()} is under way` : "Guided Will Builder"}</h2>
+          {!draft && <p className="ep-lead">A will for your state or territory, in about 20 minutes.</p>}
           {draft && (
             <div className="ep-progress">
               <div className="ep-bar" role="progressbar" aria-label="Will progress" aria-valuemin={0} aria-valuemax={screens.length - 1} aria-valuenow={done}>
@@ -69,29 +92,12 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
             ) : (
               <a href="#ep-plans" className="ep-btn ep-btn--primary ep-btn--lg">Start your will</a>
             )}
-            <span className="ep-small">{draft ? `${WILL_TYPES[draft.data.willType].name} · saved as you go` : "Takes about 20 minutes. Saved as you go."}</span>
-          </div>
-        </section>
-
-        <section className="mp-card ep-card" aria-labelledby="ep-what">
-          <p id="ep-what" className="ep-eyebrow ep-eyebrow--muted">What it does</p>
-          <div className="ep-tiles">
-            {[
-              { icon: Users, t: "Your family, mapped", d: "Add your partner, children and the people you trust to carry out your wishes." },
-              { icon: Scale, t: "Who inherits what", d: "Split your estate by share, or follow the fixed Islamic shares for your heirs." },
-              { icon: FileText, t: "Signed and stored", d: "Steps to sign with two witnesses, then your documents kept in your Vault." },
-            ].map((x) => (
-              <div key={x.t} className="ep-ftile">
-                <span className="ep-tile ep-tile--sm"><x.icon aria-hidden /></span>
-                <h3>{x.t}</h3>
-                <p className="ep-text">{x.d}</p>
-              </div>
-            ))}
+            <span className="ep-small">{draft ? `${WILL_TYPES[draft.data.willType].name} · saved as you go` : "Saved as you go"}</span>
           </div>
         </section>
 
         <section id="ep-plans" className="mp-card ep-card" aria-labelledby="ep-plans-title" style={{ scrollMarginTop: 96 }}>
-          <p id="ep-plans-title" className="ep-eyebrow ep-eyebrow--muted">Three ways to write your will</p>
+          <h2 id="ep-plans-title" className="mh-title">Three ways to write your will</h2>
           <div className="ep-plans">
             {(Object.keys(WILL_TYPES) as WillType[]).map((k) => {
               const p = WILL_TYPES[k];
@@ -116,7 +122,7 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
         </section>
 
         <section className="mp-card ep-card" aria-labelledby="ep-compare">
-          <p id="ep-compare" className="ep-eyebrow ep-eyebrow--muted">Compare the plans</p>
+          <h2 id="ep-compare" className="mh-title">Compare the plans</h2>
           <table className="ep-table">
             <thead><tr><th scope="col"><span className="sr-only">Feature</span></th><th scope="col">Basic</th><th scope="col">Full</th><th scope="col">Islamic</th></tr></thead>
             <tbody>
@@ -128,7 +134,7 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
         </section>
 
         <section className="mp-card ep-card" aria-labelledby="ep-faq">
-          <p id="ep-faq" className="ep-eyebrow ep-eyebrow--muted">Questions</p>
+          <h2 id="ep-faq" className="mh-title">Questions</h2>
           <div className="ep-faq">
             {FAQ.map((f, i) => (
               <div key={f.q} className="ep-faq-item">
@@ -142,47 +148,11 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
             ))}
           </div>
         </section>
-      </div>
-
-      <aside className="ep-side" aria-label="Estate planning help">
-        <section className="mp-card ep-card" aria-labelledby="ep-glance">
-          <div className="ep-row ep-row--between">
-            <h2 id="ep-glance" className="ep-h3">Your estate at a glance</h2>
-            <span className="ep-badge ep-badge--quiet">Example</span>
-          </div>
-          <dl className="ep-glance">
-            {[
-              { icon: Users, k: "Family", v: "Partner and 2 children" },
-              { icon: House, k: "Property", v: "1 home, owned jointly" },
-              { icon: Wallet, k: "Assets", v: "4 accounts and super" },
-              { icon: Flag, k: "State", v: "New South Wales" },
-            ].map((x) => (
-              <div key={x.k} className="ep-glance-row">
-                <span className="ep-tile ep-tile--sm"><x.icon aria-hidden /></span>
-                <div><dt>{x.k}</dt><dd>{x.v}</dd></div>
-              </div>
-            ))}
-          </dl>
-          <p className="ep-small" style={{ marginTop: 14 }}>Sample details. The builder fills this in from your answers and the accounts you’ve added.</p>
-        </section>
-
-        <section className="mp-card ep-card" aria-labelledby="ep-suits">
-          <span className="ep-tile ep-tile--tint"><Sparkles aria-hidden /></span>
-          <h2 id="ep-suits" className="ep-h3" style={{ marginTop: 12 }}>Which plan suits you?</h2>
-          <p className="ep-text" style={{ marginTop: 6 }}>Answer four quick questions about your family and wishes, and we’ll point you to a plan.</p>
-          <button type="button" className="ep-btn ep-btn--secondary" style={{ marginTop: 14 }} onClick={() => setDialog("choose")}>Help me choose</button>
-        </section>
-
-        <section className="mp-card ep-card ep-card--tint" aria-labelledby="ep-super">
-          <h2 id="ep-super" className="ep-h3 ep-row" style={{ gap: 8 }}><Umbrella aria-hidden style={{ width: 18, height: 18 }} />Your will and your super</h2>
-          <p className="ep-text" style={{ marginTop: 8 }}>Super usually isn’t covered by your will. To choose who receives it, ask your fund about a binding death benefit nomination.</p>
-          <button type="button" className="ep-link" style={{ marginTop: 6, color: "inherit", textDecoration: "underline" }} onClick={() => setDialog("super")}>How it works</button>
-        </section>
-      </aside>
+    </PanelLayout>
 
       <HelpMeChoose open={dialog === "choose"} onOpenChange={(o) => setDialog(o ? "choose" : null)} onPick={(t) => { setDialog(null); start(t); }}
         onSeeAll={() => { setDialog(null); document.getElementById("ep-plans")?.scrollIntoView({ behavior: "smooth" }); }} />
       <SuperDialog open={dialog === "super"} onOpenChange={(o) => setDialog(o ? "super" : null)} />
-    </div>
+    </>
   );
 }

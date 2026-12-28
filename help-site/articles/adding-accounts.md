@@ -5,7 +5,7 @@ collection: start
 order: 2
 keywords: add account manual csv import property super shares etf crypto loan debt hecs balance
 ---
-Bank connections aren’t live yet, so for now you add your accounts and assets by hand. You can edit or remove them at any time.
+Automated, read-only Open Banking is coming soon. For now you add your accounts and assets by hand, or upload a bank statement as a CSV file. You can edit or remove them at any time.
 
 ## Add an account or asset
 

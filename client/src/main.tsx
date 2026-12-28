@@ -1,5 +1,6 @@
 import "./globals.css";
 import "./theme-dark.css";
+import "./glass.css";
 import "./print.css";
 import { initTheme } from "./lib/theme";
 import { installPrintTheme } from "./lib/print-theme";
@@ -8,9 +9,12 @@ import { createRoot } from "react-dom/client";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { routeTree } from "./routeTree.gen";
+import { appUrlRewrite } from "./lib/app-url";
 import { initMonitoring, reportError } from "./lib/monitoring";
+import { accountGuard } from "./lib/account";
 
 initMonitoring();
+accountGuard.install();
 initTheme();
 installPrintTheme();
 
@@ -20,6 +24,7 @@ const router = createRouter({
   routeTree,
   context: { queryClient },
   defaultPreload: "intent",
+  rewrite: appUrlRewrite,
 });
 router.subscribe("onResolved", () => initTheme());
 

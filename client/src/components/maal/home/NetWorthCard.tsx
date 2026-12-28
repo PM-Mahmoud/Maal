@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
-  CalendarDays, ChartLine, ChartNoAxesColumn, ChevronRight, Eye, EyeOff, Filter, LayoutGrid, List, MoreVertical,
+  CalendarDays, ChartLine, ChartNoAxesColumn, ChartPie, Check, ChevronRight, Eye, EyeOff, Filter, LayoutGrid, List, MoreVertical,
   Plus, RefreshCw, Settings, TrendingDown, TrendingUp,
 } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
@@ -37,7 +37,7 @@ export type AccountsView = "institution" | "type";
  * Add account. Accounts tab: the same card with the list/grid view switch.
  */
 export function NetWorthCard({
-  accounts, snapshots, loading, error, onRefresh, variant = "overview", view, onViewChange, order,
+  accounts, snapshots, loading, error, onRefresh, variant = "overview", view, onViewChange,
 }: {
   accounts: HomeAccount[];
   snapshots: Snapshot[];
@@ -47,7 +47,6 @@ export function NetWorthCard({
   variant?: "overview" | "accounts";
   view?: AccountsView;
   onViewChange?: (view: AccountsView) => void;
-  order?: number;
 }) {
   const [range, setRange] = useState<HomeRange>("YTD");
   const [mode, setMode] = useState<Mode>("net");
@@ -100,6 +99,9 @@ export function NetWorthCard({
     : effectiveMode === "debt" ? totals.debts
     : totals.netWorth - (dropInvestments ? totals.investments : 0);
 
+  // Debt shows as money owed; net worth is below zero when debts outweigh assets.
+  const minus = headline < 0 || (effectiveMode === "debt" && headline > 0) ? "−" : "";
+
   const series = useMemo(() => {
     let s: SeriesPoint[];
     if (effectiveMode === "assets") s = snapshots.map((x) => ({ date: x.date, value: Number(x.assets) || 0 }));
@@ -124,7 +126,7 @@ export function NetWorthCard({
   const openPop = (which: "filter" | "start") => { setMenuOpen(false); setTimeout(() => setPop(which), 0); };
 
   return (
-    <section className="mh-card" aria-labelledby={`hp-nw-label-${variant}`} style={order ? ({ "--o": order } as React.CSSProperties) : undefined}>
+    <section className="mh-card hp-nw" aria-labelledby={`hp-nw-label-${variant}`}>
       <Popover.Root open={pop !== null} onOpenChange={(o) => { if (!o) setPop(null); }}>
         <div className="mh-card-head">
           <Link to="/app" search={{ tab: "accounts" }} className="mh-card-label" id={`hp-nw-label-${variant}`}>
@@ -164,6 +166,12 @@ export function NetWorthCard({
                       {graphHidden ? <ChartLine aria-hidden /> : <ChartNoAxesColumn aria-hidden />}
                       {graphHidden ? "Show graph" : "Hide graph"}
                     </DropdownMenu.Item>
+                    {variant === "overview" && !filtered && totals.investments > 0 && (
+                      <DropdownMenu.CheckboxItem className="mh-menu-item" checked={includeInvestments} onCheckedChange={(v) => setIncludeInvestments(v === true)}>
+                        <ChartPie aria-hidden /> Include investments
+                        <DropdownMenu.ItemIndicator className="hp-menu-tick"><Check aria-hidden /></DropdownMenu.ItemIndicator>
+                      </DropdownMenu.CheckboxItem>
+                    )}
                     <DropdownMenu.Separator className="hp-menu-sep" />
                     <DropdownMenu.Item className="mh-menu-item" disabled={!hasAccounts} onSelect={() => openPop("start")}>
                       <CalendarDays aria-hidden /> Change start date
@@ -181,7 +189,7 @@ export function NetWorthCard({
                 question={`Explain how my ${modeLabel.toLowerCase()} has changed recently and what's driving it.`}
                 context={hasAccounts ? {
                   label: modeLabel,
-                  value: `${effectiveMode === "debt" && headline > 0 ? "−" : ""}${aud(Math.abs(headline))}`,
+                  value: `${minus}${aud(Math.abs(headline))}`,
                   note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range)}` : undefined,
                 } : undefined} />
             </div>
@@ -224,8 +232,8 @@ export function NetWorthCard({
             ) : (
               // Privacy mode blurs the figure AND its change; both carry .mh-amount.
               <>
-                <p className="hp-num-l mh-amount" aria-live="polite">
-                  {effectiveMode === "debt" && headline > 0 ? "−" : ""}{aud(Math.abs(headline))}
+                <p className="hp-num-xl mh-amount" aria-live="polite">
+                  {minus}{aud(Math.abs(headline))}
                 </p>
                 {visible.length > 1 ? (
                   <p className="hp-change m-0" data-tone={tone}>
@@ -234,7 +242,10 @@ export function NetWorthCard({
                     <span>{startDate && range === "ALL" ? "since your start date" : rangePhrase(range)}</span>
                   </p>
                 ) : (
-                  <p className="hp-change m-0" data-tone="flat">{hasAccounts ? "Your change shows once there’s a few days of history." : "Add an account to start tracking."}</p>
+                  <p className="hp-change m-0" data-tone="flat">{hasAccounts ? "Fills in over a few days" : "Add an account to start tracking."}</p>
+                )}
+                {dropInvestments && totals.investments > 0 && (
+                  <p className="hp-small hp-muted m-0">Without investments · <button type="button" className="hp-link hp-link--u" style={{ fontSize: 13, minHeight: 0 }} onClick={() => setIncludeInvestments(true)}>Include</button></p>
                 )}
                 {privacy && <p className="sr-only">{modeLabel} hidden while privacy mode is on.</p>}
               </>
@@ -251,13 +262,15 @@ export function NetWorthCard({
 
         {!graphHidden && (
           <>
-            <AreaChart axis={false} grid={false} height={190}
+            <AreaChart axis={false} grid={false} height={220}
               label={filtered ? "Net worth for selected accounts" : modeLabel}
               points={visible}
               emptyMessage={
                 filtered && !selectedHistory ? "Loading account history…"
                   : selectedHistory?.failed ? "Couldn’t load account history."
-                  : hasAccounts ? "HelloMaal records your balances once a day. Your graph fills in over the next few days."
+                  : loading && !hasAccounts ? "Loading your balances…"
+                  : error && !hasAccounts ? "Your graph shows once your balances load."
+                  : hasAccounts ? "Your graph fills in over the next few days."
                   : "Add an account to start tracking your net worth here."
               }
             />
@@ -274,23 +287,7 @@ export function NetWorthCard({
           </>
         )}
 
-        {variant === "overview" && !filtered && effectiveMode === "net" && totals.investments > 0 && (
-          <div className="hp-include" style={graphHidden ? { marginTop: 16 } : undefined}>
-            <div className="hp-stack" style={{ minWidth: 0 }}>
-              <p className="hp-strong" id="hp-include-label">Include investments</p>
-              <p className="hp-small">
-                {privacy ? "Adds your portfolio to net worth" : `Adds your ${aud(totals.investments)} portfolio to net worth`}
-              </p>
-            </div>
-            <span className="hp-spacer" />
-            <button type="button" role="switch" className="hp-switch" aria-checked={includeInvestments}
-              aria-labelledby="hp-include-label" onClick={() => setIncludeInvestments(!includeInvestments)} />
-          </div>
-        )}
-
-        <Link to={CONNECT_PATH} className="hp-btn hp-btn--block" style={graphHidden && variant !== "overview" ? { marginTop: 16 } : undefined}>
-          Add account
-        </Link>
+        {!hasAccounts && !loading && <Link to={CONNECT_PATH} className="hp-btn hp-btn--ink">Add account</Link>}
       </div>
     </section>
   );

@@ -38,11 +38,11 @@ new host before switching DNS.
 |---|---|---|
 | Every API route refuses signed-out callers | Pass, automated | `test/signed-out-api-routes.test.js` calls all routes mounted under `/api` signed out. 9 routes are public on purpose and listed in that file. |
 | Session cookie flags | Pass, automated | `httpOnly`, `sameSite=lax`, `secure` in production (`lib/session-cookie.js`, `test/session-cookie.test.js`). |
-| Login and one-time-code brute force | Pass, automated | `authLimiter`, `otpLimiter`, per-account and per-network lockout (`test/auth-hardening.test.js`, `test/otp-lockout-per-ip.test.js`). |
+| Login and one-time-code brute force | Pass, automated | `authLimiter`, `otpLimiter`, per-account and per-network lockout (`test/auth-hardening.test.js`, `test/otp-lockout-per-ip.test.js`). A client can't choose the address it is limited by (`test/proxy-trust.test.js`). |
 | Two-factor cannot be skipped | Pass, automated | `test/two-factor-login.test.js`. |
 | Password reset | Pass, automated | Random token, only its hash stored, single use, expiry (`lib/auth-tokens.js`, `test/reset-flow.test.js`, `test/auth-tokens.test.js`). |
 | Cross-site requests (CSRF) | Pass, automated | Cross-site writes are refused by Fetch Metadata and origin checks in `lib/security-headers.js` (`test/security-headers.test.js`, `test/aikido-web-hardening.test.js`). No CORS headers are sent, so other origins cannot read responses. |
-| Admin area | Pass with a gap | `routes/admin.js` requires `ADMIN_PASSWORD` (timing-safe compare, rate limited). **Gap:** one shared password, no per-person identity or second factor. HEL-282. |
+| Admin area | Pass, automated (Cloudflare Access set-up is manual) | Closed in production unless Cloudflare Access is configured; then Access sign-in with a second factor, an email allow-list and `ADMIN_PASSWORD`. Per-person sessions (15 minutes idle, 8 hours at most) and activity log (`test/cf-access.test.js`, `test/admin-routes.test.js`). Set-up: `DEPLOY.md`. HEL-282. |
 | Cron and internal endpoints | Pass, automated | Bearer secret only (`test/cron-auth.test.js`). |
 
 ## Access to each user's data
@@ -71,7 +71,7 @@ new host before switching DNS.
 | Check | Status | Evidence and re-check |
 |---|---|---|
 | Burst and monthly limits | Pass, automated | 20 a minute per user (`test/quota-limiters.test.js`) and monthly plan quotas. |
-| Prompt injection from documents and preferences | Pass, manual | Vault text and user preferences sit in delimited blocks the prompt tells the model not to obey (`services/advisor.js`). The advisor has no tool that writes data or moves money. |
+| Prompt injection from documents and preferences | Pass, manual | Vault text and user preferences sit in delimited blocks the prompt tells the model not to obey (`services/advisor.js`). The advisor has no tool that changes financial records or moves money; its one writing tool creates a watch when the member asks for one. |
 | Figures come from the user's data | Pass, automated | Widgets are filled on the server from a source allow-list (`test/advisor-widgets.test.js`). |
 | Education-only wording | Pass, on `main` only | `npm run eval` (12 cases) runs on pushes to `main`. |
 | Provider spend ceiling | **Manual** | Quotas cap each user, not the total. Confirm a budget alert is set in each model provider's console. |
@@ -92,9 +92,8 @@ new host before switching DNS.
 
 Found on the 14 December 2026 pass.
 
-1. **Admin access is one shared password** (HEL-282). `routes/admin.js` checks a
-   single `ADMIN_PASSWORD` and also accepts it over HTTP Basic auth. There is no
-   record of which person used the admin area and no second factor.
+1. **Cloudflare Access must be set up for the admin host** (HEL-282). The app
+   side is in place and keeps `/admin` closed until it is done (`DEPLOY.md`).
 2. **Production still connects as the owner role** (HEL-283). The code and the
    set-up steps are in place (`DEPLOY.md`, "Database roles"); the console and
    host steps are for Mahmoud, best done during the hosting move.

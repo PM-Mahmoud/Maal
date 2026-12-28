@@ -5,7 +5,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HomeCard } from "@/components/maal/home/HomeCard";
 import { Drawer } from "@/components/maal/settings/ui";
 import { day, getEarnings, getEarningsDay, mwKeys, type EarningsDay } from "./api";
-import { Skel, SymbolLogo } from "./parts";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { Skel } from "./parts";
 
 const HEAD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const shift = (isoDate: string, days: number) => {
@@ -20,7 +21,7 @@ const short = (isoDate: string) => day(isoDate).toLocaleDateString("en-AU", { da
  * Each day shows up to two logos (your holdings and watchlist first, ringed)
  * and "N more", which opens the day's full list.
  */
-export function EarningsCard({ order }: { order?: number }) {
+export function EarningsCard() {
   const [start, setStart] = useState<string>("");
   const [openDay, setOpenDay] = useState<string | null>(null);
   const q = useQuery({ queryKey: mwKeys.earnings(start || "current"), queryFn: () => getEarnings(start || undefined), staleTime: 30 * 60 * 1000, placeholderData: keepPreviousData });
@@ -29,7 +30,7 @@ export function EarningsCard({ order }: { order?: number }) {
   const thisFortnight = !start;
 
   return (
-    <HomeCard label="Upcoming reporting dates" labelId="mw-earn-label" order={order} className="mw-earn"
+    <HomeCard label="Upcoming reporting dates" labelId="mw-earn-label" className="mw-earn"
       actions={data && <>
         <button type="button" className="hp-iconbtn" onClick={() => setStart(shift(data.start, -14))} aria-label="Previous fortnight" disabled={thisFortnight}><ChevronLeft aria-hidden /></button>
         <button type="button" className="hp-iconbtn" onClick={() => setStart(shift(data.start, 14))} aria-label="Next fortnight"><ChevronRight aria-hidden /></button>
@@ -62,7 +63,7 @@ export function EarningsCard({ order }: { order?: number }) {
                     {d.total > 0 && (
                       <>
                         <span className="mw-cal-logos" aria-hidden>
-                          {d.items.map((i) => <SymbolLogo key={i.symbol} symbol={i.symbol} logo={i.logo} mine={i.mine} size="sm" />)}
+                          {d.items.map((i) => <AssetLogo key={i.symbol} symbol={i.symbol} kind="stock" mine={i.mine} size={24} />)}
                         </span>
                         <button type="button" className="mw-cal-more" onClick={() => setOpenDay(d.date)} aria-haspopup="dialog"
                           aria-label={`See all ${d.total} companies reporting on ${label}`}>
@@ -104,7 +105,7 @@ function EarningsDayDrawer({ date, onClose }: { date: string; onClose: () => voi
               {q.data.items.map((i) => (
                 <li key={i.symbol} className="mw-row">
                   <Link to="/app/invest/holding/$symbol" params={{ symbol: i.symbol }} onClick={onClose} className="mw-row-link">
-                    <SymbolLogo symbol={i.symbol} logo={i.logo} size="sm" mine={i.mine} />
+                    <AssetLogo symbol={i.symbol} kind="stock" mine={i.mine} size={24} />
                     <span className="mw-row-text"><b>{i.symbol}</b>{i.name && <span>{i.name}</span>}</span>
                   </Link>
                   {i.mine ? <span className="hp-badge">Yours</span> : i.hour && HOUR[i.hour] ? <span className="mw-period">{HOUR[i.hour]}</span> : null}

@@ -72,7 +72,9 @@ second project and set `SENTRY_BROWSER_DSN`.)
   Storing of IP Addresses on. Additional sensitive fields: `amount`,
   `balance`, `account`, `bsb`, `tfn`, `email`, `name`, `message`.
 - **Client Keys (DSN)**: copy the DSN. If rate limiting is offered, set about
-  300 events an hour so a loop cannot use up the month's quota.
+  300 events an hour so a loop cannot use up the month's quota at once. The
+  server reports every repeat of an error, so a fault that hits that limit
+  without a break would still use 5,000 events in about 17 hours.
 - **Allowed Domains** (Inbound filters): `hellomaal.com`, `www.hellomaal.com`,
   `app.hellomaal.com`, so other sites cannot send reports with the public DSN.
 

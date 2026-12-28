@@ -17,9 +17,32 @@ export function tipDate(date: string) {
 }
 
 /**
- * Small white read-out shown beside a chart's hover hairline. `left` is a CSS
- * length for the hairline's position; the card flips to the left of the line
- * once it passes 60% of the plot so it never runs off the edge.
+ * Tracker for a chart with one line: a small glass bead on the exact point,
+ * with the date and amount under the plot so nothing covers the graph.
+ * `left` and `top` are the point's position inside the chart.
+ */
+export function ChartBead({ left, fraction, top, date, value }: {
+  left: string;
+  fraction: number;
+  top: number;
+  date: string;
+  value: string;
+}) {
+  return (
+    <>
+      <span aria-hidden className="mh-bead" style={{ left, top }} />
+      <span aria-hidden className="mh-bead-read" style={{ left, translate: `${-fraction * 100}% 0` }}>
+        {tipDate(date)}<b className="mh-amount">{value}</b>
+      </span>
+    </>
+  );
+}
+
+/**
+ * Glass read-out for charts that compare several lines, beside the hover
+ * hairline. `left` is a CSS length for the hairline's position; the card flips
+ * to the left of the line once it passes 60% of the plot so it never runs off
+ * the edge.
  */
 export function ChartTip({ left, fraction, date, rows }: {
   left: string;

@@ -24,6 +24,7 @@ const sessions = require('../db/sessions');
 const { passwordStrengthError } = require('../lib/password-rules');
 const { hashResetToken } = require('../lib/auth-tokens');
 const { consumeAccountUnlock } = require('../db/account-unlock');
+const { sendSecurityNotice } = require('../services/security-notice');
 
 const INVALID_LINK = 'This reset link is invalid or has expired. Request a new one below.';
 
@@ -92,6 +93,8 @@ async function submitReset(req, res) {
   // one was hashing. The version check also covers sessions saved any later.
   sessions.destroyUserSessions(user.id, keepSid)
     .catch((e) => console.error('[reset] second session sweep failed:', safeError(e)));
+
+  await sendSecurityNotice('password_changed', { userId: user.id, email: pending.email });
 
   render(res, { success: true, token: '' });
 }

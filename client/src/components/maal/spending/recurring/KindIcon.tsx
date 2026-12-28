@@ -3,6 +3,7 @@ import {
 } from "lucide-react";
 import type { RecurringKind } from "../../../../../../shared/recurring.mjs";
 import { catVars } from "../categoryColour";
+import { AssetLogo } from "@/components/maal/AssetLogo";
 
 const ICONS = { bill: Receipt, subscription: Repeat, income: Banknote } as const;
 
@@ -43,10 +44,14 @@ export const KIND_GROUP: Record<RecurringKind, string> = {
 export function KindBadge({ kind, merchant, size = "md", tone = "colour" }: {
   kind: RecurringKind; merchant?: string | null; size?: "sm" | "md"; tone?: "colour" | "plain";
 }) {
+  const icon = <KindIcon kind={kind} merchant={merchant} />;
   return (
     <span className={tone === "colour" ? "rc-badge cat-chip" : "rc-badge"} data-kind={kind} data-size={size} data-tone={tone}
       style={tone === "colour" ? catVars(KIND_GROUP[kind] || "Bills & Utilities") : undefined} aria-hidden>
-      <KindIcon kind={kind} merchant={merchant} />
+      {/* HEL-323: the merchant's logo when one exists, else the kind icon.
+          Income keeps its icon: a payer's logo would read as a bill. */}
+      {kind === "income" || !merchant ? icon
+        : <AssetLogo kind="merchant" symbol={merchant} className="mh-alogo-fill" fallback={icon} />}
     </span>
   );
 }

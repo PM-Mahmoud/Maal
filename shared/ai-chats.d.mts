@@ -7,3 +7,7 @@ export function nextReset(now?: Date): { iso: string; label: string };
 export function financialYearLabel(now?: Date): string;
 export function splitMoney(text: string): { text: string; money: boolean }[];
 export function insightTitle(label: string): string;
+export function askHistory(messages: { role: string; content: string; stopped?: boolean }[], question: string): { history: { role: string; content: string }[]; repeat: boolean };
+export function answerLink(url: string): string | null;
+export type MarkdownTable = { head: string[]; align: ("start" | "end")[]; rows: string[][]; next: number };
+export function parseTable(lines: string[], start: number): MarkdownTable | null;

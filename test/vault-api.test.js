@@ -101,6 +101,24 @@ test('upload: folder id passes through, unsupported types are refused', async ()
   assert.equal(refused.status, 415);
 });
 
+test('upload and download keep accents and other scripts in file names', async () => {
+  calls.length = 0;
+  const fd = new FormData();
+  fd.append('file', new Blob(['hello'], { type: 'text/plain' }), 'Résumé Zoë 收据.txt');
+  const r = await fetch(base, { method: 'POST', body: fd });
+  assert.equal((await r.json()).filename, 'Résumé Zoë 收据.txt');
+  assert.equal(calls.find((c) => c[0] === 'addFile')[3], 'Résumé Zoë 收据.txt');
+
+  const original = vault.getFile;
+  vault.getFile = async () => ({ filename: "Zoë's résumé.pdf", content: Buffer.from('x') });
+  try {
+    const d = await fetch(`${base}/7`);
+    assert.equal(d.status, 200);
+    assert.equal(d.headers.get('content-disposition'),
+      "attachment; filename=\"Zoe_s resume.pdf\"; filename*=UTF-8''Zo%C3%AB%27s%20r%C3%A9sum%C3%A9.pdf");
+  } finally { vault.getFile = original; }
+});
+
 test('upload: limits multipart fields and files before storage', async () => {
   calls.length = 0;
   const file = new Blob(['hello'], { type: 'text/plain' });
@@ -167,4 +185,11 @@ test('From HelloMaal: list with the Updated flag, PDF download, unknown key', as
   assert.match(pdf.headers.get('content-disposition'), /HelloMaal-privacy\.pdf/);
   assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
   assert.equal((await fetch(`${base}/hellomaal-docs/nope/pdf`)).status, 404);
+});
+
+test('a file id that isn’t a number is not found, instead of an error', async () => {
+  for (const [method, url] of [['GET', '/abc'], ['DELETE', '/abc'], ['PATCH', '/1.5'], ['POST', '/abc/extract']]) {
+    const r = await fetch(`${base}${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'PATCH' ? '{"filename":"a.pdf"}' : undefined });
+    assert.equal(r.status, 404, `${method} ${url}`);
+  }
 });

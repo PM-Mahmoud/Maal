@@ -2,7 +2,7 @@
    HelloMaal dark theme ("Switching to dark mode" Figma flow, 2026-11).
 
    One green-black night palette from the signed-off Figma: page
-   #0B110F, card #121A17, muted #19231F, elevated #1F2A26 for every pop-up,
+   #0A100D, card #121A17, muted #19231F, elevated #1F2A26 for every pop-up,
    text #F2F5F3 and sage accents. Applied when <html> carries `.dark`
    (+ data-theme="dark"); src/lib/theme.ts and the inline script in
    index.html set both before first paint.
@@ -21,7 +21,7 @@
   /* Palette: HelloMaal dark mode (Figma Colour collection, Dark; DESIGN.md
      section 2). Elevation gets lighter one step per level:
      page → card → muted → elevated. */
-  --dk-page: #0B110F;      /* bg/page */
+  --dk-page: #0A100D;      /* bg/page */
   --dk-card: #121A17;      /* bg/card */
   --dk-raise: #24302B;     /* bg/highlight: hover */
   --dk-chip: #19231F;      /* bg/muted: active nav, chips */
@@ -35,12 +35,12 @@
   --dk-faint: #8A9791;     /* text/tertiary */
   --dk-btn: #F2F5F3;       /* action/primary */
   --dk-btn-ink: #0F1A16;   /* text/on-primary */
-  --dk-badge: #26332D;     /* bg/brand-tint (sage/900) */
+  --dk-badge: #1E3329;     /* bg/brand-tint (sage/900) */
   --dk-badge-ink: #F2F5F3;
-  --dk-accent: #DCE4DE;    /* text/accent */
+  --dk-accent: #A5D8B6;    /* text/accent */
   --dk-good: #7FD49B;      /* text/positive */
   --dk-bad: #F08C78;       /* text/negative */
-  --dk-chart: #DCE4DE;     /* single-series charts use the accent */
+  --dk-chart: #A5D8B6;     /* single-series charts use the accent */
 
   color-scheme: dark;
 
@@ -117,8 +117,8 @@
   --mh-warn: #E8B45C;
   --mh-accent: var(--dk-accent);
   --mh-chart: var(--dk-chart);
-  --mh-chart-fill: rgba(242, 245, 243, .14);
-  --mh-chart-fill-end: rgba(242, 245, 243, 0);
+  --mh-chart-fill: rgba(165, 216, 182, .16);
+  --mh-chart-fill-end: rgba(165, 216, 182, 0);
   --mh-btn: var(--dk-btn);
   --mh-btn-pressed: #A9B5AF;
   --mh-btn-ink: var(--dk-btn-ink);
@@ -126,14 +126,11 @@
   --mh-badge-ink: var(--dk-badge-ink);
   --mh-spark: var(--dk-accent);
   --mh-today: var(--dk-accent);
-  --mh-focus: #DCE4DE;
+  --mh-focus: #A5D8B6;
+  --mh-panel: rgba(255, 255, 255, .035);
+  --mh-wash: #10291F;
   --mh-heat-1: #26332D; --mh-heat-2: #33443B; --mh-heat-3: #4D6657; --mh-heat-4: #79A08A;
   --mh-on-heat: #0F1613;
-  --mh-glass: rgba(18, 26, 23, .84);
-  --mh-glass-elevated: rgba(31, 42, 38, .95);
-  --mh-glass-inverse: rgba(242, 245, 243, .90);
-  --mh-glass-line: rgba(255, 255, 255, .12);
-  --mh-glass-shadow: 0 8px 28px rgba(0, 0, 0, .12);
   /* Dark surfaces lift by getting lighter, never with a shadow. */
   --mh-shadow-card: none;
   --mh-shadow-float: none;

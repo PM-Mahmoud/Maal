@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
-  ArrowLeftRight, ArrowUpRight, ChartLine, ChevronLeft, ChevronRight, CircleCheck, Flag, Pencil, Sparkles, Tag, X,
+  ArrowLeftRight, ArrowUpRight, ChartLine, ChevronLeft, ChevronRight, CircleCheck, Flag, ListChecks, Pencil, Sparkles, Tag, X,
 } from "lucide-react";
 import { aud, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
@@ -53,7 +54,7 @@ function useGoalHistory(goal: Goal | null, data: GoalsData) {
   }, [goal, data.transactions, key, accountTxns, accountHistory]);
 }
 
-function Insight({ goal, today, onMonthly, onReachedArchive }: { goal: Goal; today: Date; onMonthly: () => void; onReachedArchive: () => void }) {
+function Insight({ goal, today, onMonthly, onEdit, onReachedArchive }: { goal: Goal; today: Date; onMonthly: () => void; onEdit: () => void; onReachedArchive: () => void }) {
   const s = statusInfo(goal, today);
   const monthly = goal.monthly_amount && goal.monthly_amount > 0 ? goal.monthly_amount : null;
   let text: ReactNode;
@@ -61,6 +62,12 @@ function Insight({ goal, today, onMonthly, onReachedArchive }: { goal: Goal; tod
   if (s.key === "reached") {
     text = "You reached this goal. Archive it, or set a new target to keep going.";
     action = <button type="button" className="hp-link hp-link--u" onClick={onReachedArchive}>Archive goal</button>;
+  } else if (s.key === "missing") {
+    text = "The account this goal follows was removed, so its progress has stopped. If you paid it off or got there, mark the goal as reached. If not, choose something else to track.";
+    action = <button type="button" className="hp-link hp-link--u" onClick={onEdit}>Choose what to track</button>;
+  } else if (s.overdue) {
+    text = <>Your target date has passed with <span className="mh-amount">{aud(leftToGo(goal))}</span> to go. Set a new date to see what it would take each month.</>;
+    action = <button type="button" className="hp-link hp-link--u" onClick={onEdit}>Change target date</button>;
   } else if (s.key === "tracking") {
     text = "Super, investments and net worth grow with markets and contributions, so we don’t draw a straight line to your target. Your Forecast projects them year by year.";
     action = <Link to="/app/forecast" className="hp-link hp-link--u">Open your Forecast</Link>;
@@ -200,7 +207,7 @@ export function GoalDrawer({ goal, data, onClose, onAction }: {
                   </div>
                 </div>
                 <Headline goal={goal} today={data.today} />
-                <Insight goal={goal} today={data.today} onMonthly={() => onAction(goal, "monthly")} onReachedArchive={() => onAction(goal, "archive")} />
+                <Insight goal={goal} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} />
                 <div className="gl-section-head"><h3>Progress</h3><Legend goal={goal} /></div>
                 <GoalChart past={series.past} projected={series.projected} target={goal.target_amount} targetDate={goal.target_date} privacy={privacy} />
                 <Rows goal={goal} data={data} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} />
@@ -238,44 +245,24 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
           <SourceLine goal={goal} data={data} />
         </div>
         <div className="gl-full-actions">
-          <button type="button" className="hp-btn hp-btn--muted" onClick={() => openAdvisorPopup({ question: `How is my ${goal.name} goal tracking, and what affects it?` })}>Ask HelloMaal AI</button>
-          <button type="button" className="hp-btn hp-btn--muted" onClick={() => onAction(goal, "edit")}>Edit goal</button>
+          <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: `How is my ${goal.name} goal tracking, and what affects it?` })}>Ask HelloMaal AI</button>
+          <button type="button" className="hp-btn" onClick={() => onAction(goal, "edit")}>Edit goal</button>
           <GoalMenu label={goal.name} showOpen={false} reached={goal.reached} archived={goal.archived}
             canForecast={goal.show_in_forecast && !!goal.target_date} onAction={(a) => onAction(goal, a)} triggerClass="gl-iconbtn gl-iconbtn--line" />
         </div>
       </header>
       {goal.archived && <p className="gl-banner">This goal is archived. Restore it from the ⋯ menu to track it again.</p>}
-      <div className="gl-full-grid">
-        <div className="gl-full-main">
-        <section className="mh-card gl-pad" aria-label="Progress">
-          <Headline goal={goal} today={data.today} />
-          <div className="gl-section-head gl-mt">
-            <Legend goal={goal} />
-            <Segmented label="Chart range" value={range} onChange={setRange} options={[{ value: "1y", label: "1Y" }, { value: "5y", label: "5Y" }, { value: "all", label: "All" }]} />
-          </div>
-          <GoalChart past={series.past} projected={series.projected} target={goal.target_amount} targetDate={goal.target_date} privacy={privacy} height={260} range={range} />
-          <Insight goal={goal} today={data.today} onMonthly={() => onAction(goal, "monthly")} onReachedArchive={() => onAction(goal, "archive")} />
-        </section>
-        {h.supported && (
-          <section className="mh-card gl-pad" aria-labelledby="gl-act-h">
-            <div className="gl-section-head"><h3 id="gl-act-h" className="gl-h3">Recent activity</h3><Link to="/app/transactions" className="hp-link">See all in Transactions<ChevronRight aria-hidden /></Link></div>
-            <ActivityList items={h.activity} limit={5} />
-          </section>
-        )}
-        </div>
-        <div className="gl-full-side">
-          <section className="mh-card gl-pad" aria-labelledby="gl-details-h">
-            <h3 id="gl-details-h" className="gl-h3">Details</h3>
+      <PanelLayout label="Goal details" panel={(
+        <>
+          <PanelSection id="goal.details" title="Details" short="Details" icon={ListChecks} open>
             <Rows goal={goal} data={data} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} />
-          </section>
+          </PanelSection>
           {goal.show_in_forecast && goal.target_date && (
-            <section className="mh-card gl-pad" aria-labelledby="gl-linked-h">
-              <h3 id="gl-linked-h" className="gl-h3">Linked</h3>
+            <PanelSection id="goal.linked" title="Forecast" short="Forecast" icon={ChartLine} open>
               <ForecastLink goal={goal} />
-            </section>
+            </PanelSection>
           )}
-        <section className="mh-card gl-pad" aria-labelledby="gl-ms-h">
-          <h3 id="gl-ms-h" className="gl-h3">Milestones</h3>
+        <PanelSection id="goal.milestones" title="Milestones" short="Steps" icon={Flag} figure={`${milestones.filter((m) => m.reached).length}/${milestones.length}`} privateFigure={false} open>
           <ul className="gl-milestones">
             {milestones.map((m) => (
               <li key={m.pct} data-reached={m.reached ? "" : undefined}>
@@ -285,9 +272,25 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
               </li>
             ))}
           </ul>
+        </PanelSection>
+        </>
+      )}>
+        <section className="mh-card gl-pad" aria-label="Progress">
+          <Headline goal={goal} today={data.today} />
+          <div className="gl-section-head gl-mt">
+            <Legend goal={goal} />
+            <Segmented label="Chart range" value={range} onChange={setRange} options={[{ value: "1y", label: "1Y" }, { value: "5y", label: "5Y" }, { value: "all", label: "All" }]} />
+          </div>
+          <GoalChart past={series.past} projected={series.projected} target={goal.target_amount} targetDate={goal.target_date} privacy={privacy} height={260} range={range} />
+          <Insight goal={goal} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} />
         </section>
-        </div>
-      </div>
+        {h.supported && (
+          <section className="mh-card gl-pad" aria-labelledby="gl-act-h">
+            <div className="gl-section-head"><h2 id="gl-act-h" className="mh-title">Recent activity</h2><Link to="/app/transactions" className="hp-link">See all<ChevronRight aria-hidden /></Link></div>
+            <ActivityList items={h.activity} limit={5} />
+          </section>
+        )}
+      </PanelLayout>
     </div>
   );
 }

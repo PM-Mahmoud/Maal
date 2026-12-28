@@ -8,8 +8,9 @@
 // history, so they start again from onboarding. Unlike Delete account, the
 // membership is NOT cancelled: they keep paying for and using HelloMaal.
 //
-//   1. Vault files held in object storage are removed FIRST. If any cannot
-//      be removed we stop and delete nothing, so no document is orphaned.
+//   1. Bank consents are withdrawn at the provider, then Vault files held in
+//      object storage are removed. If either fails we stop and delete nothing,
+//      so no consent or document is orphaned.
 //   2. Every reset table is emptied for the user in ONE transaction: all or
 //      nothing.
 // Dependencies are injected so test/data-reset.test.js runs without a
@@ -20,11 +21,11 @@ const { resetTables, emptyTables } = require('../lib/data-reset');
 
 function defaultDeps() {
   const storage = require('./storage');
-  return { pool: require('../db/pool'), storage: storage.isConfigured() ? storage : null };
+  return { pool: require('../db/pool'), storage: storage.isConfigured() ? storage : null, revokeBankConsents: require('./bankfeed-consents').revokeAllConsents };
 }
 
 async function resetUserData(userId, deps) {
-  const { pool, storage, log = console } = deps || defaultDeps();
+  const { pool, storage, revokeBankConsents, log = console } = deps || defaultDeps();
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid user id');
 
@@ -32,14 +33,15 @@ async function resetUserData(userId, deps) {
   const { rows: fileRows } = await pool.query(
     'SELECT storage_key FROM vault_files WHERE user_id = $1 AND storage_key IS NOT NULL', [id]
   );
+  if (fileRows.length && !storage) {
+    log.error(`[data-reset] ${fileRows.length} stored file(s) but object storage is unavailable; nothing reset`);
+    const err = new Error('Stored documents could not be removed');
+    err.code = 'storage_delete_failed';
+    throw err;
+  }
+  if (revokeBankConsents) await revokeBankConsents(id);
   let filesRemoved = 0;
   if (fileRows.length) {
-    if (!storage) {
-      log.error(`[data-reset] ${fileRows.length} stored file(s) but object storage is unavailable; nothing reset`);
-      const err = new Error('Stored documents could not be removed');
-      err.code = 'storage_delete_failed';
-      throw err;
-    }
     let failed = 0;
     for (const { storage_key: key } of fileRows) {
       try { await storage.deleteObject(key); filesRemoved += 1; } catch { failed += 1; }

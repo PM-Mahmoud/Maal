@@ -12,14 +12,18 @@ npm-debug.log*
 !package.json
 !package-lock.json
 !evals/*.json
+!evals/benchmark/*.json
 !evals/code-review/cases.json
 !shared/au-constants.json
 !shared/institutions.json
+!shared/cancel-guide.json
 !client/tsconfig.json
 # Client route list for real 404s (scripts/build-route-manifest.js, HEL-110).
 !public/app/route-manifest.json
 # Shared agent guard settings (HEL-264). settings.local.json stays ignored.
 !.claude/settings.json
+!tools/maal-guard-plugin/.claude-plugin/plugin.json
+!tools/maal-guard-plugin/hooks/hooks.json
 # Agent loop marker (HEL-302): turns on loop-mode guard rules in this checkout.
 .claude/loop-mode
 
@@ -33,3 +37,4 @@ docs/batch-1-screens/
 
 # Help centre build output (help-site/build.js, HEL-214).
 help-site/dist/
+/dist/

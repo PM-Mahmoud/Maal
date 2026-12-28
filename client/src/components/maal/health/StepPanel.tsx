@@ -1,7 +1,7 @@
 // Step panel (Figma 328:711, ⋯ 328:1500), Personalise this step (329:1782,
 // add context 329:1837, doesn't apply 329:1873) and every step action with
 // its toast (329:1909). Drawer on desktop, bottom sheet on phones.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
@@ -9,9 +9,11 @@ import {
   ArrowLeft, ArrowUp, BadgeCheck, CircleCheck, CircleSlash, Clock3, EyeOff, Landmark, Lightbulb, MessageSquareText, Play, RotateCcw,
   Sparkles, X,
 } from "lucide-react";
+import { DrawnTick } from "@/components/maal/motion/Marks";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { saveStepContext, updateRecommendationAction, type RecommendationAction, type StepStatus } from "@/lib/recommendation-actions.functions";
+import type { SectionKey } from "@/components/maal/settings/api";
 import { FH_TOASTER, StepMenu, categoryOf, maskMoney, money, type StepMenuAction } from "./ui";
 
 const opts = (icon: ReactNode) => ({ toasterId: FH_TOASTER, icon, duration: 5000 });
@@ -97,13 +99,25 @@ export function useStepActions({ onChange, onReload }: { onChange: (s: Recommend
 export type StepActions = ReturnType<typeof useStepActions>;
 
 /** Right-hand step panel; a bottom sheet under 768px. */
-export function StepPanel({ step, updatedAt, onClose, actions }: {
-  step: RecommendationAction | null; updatedAt: string; onClose: () => void; actions: StepActions;
+export function StepPanel({ step, updatedAt, onClose, actions, onEdit }: {
+  step: RecommendationAction | null; updatedAt: string; onClose: () => void; actions: StepActions; onEdit: (section: SectionKey) => void;
 }) {
   const [q, setQ] = useState("");
   const cat = step ? categoryOf(step) : null;
   const Icon = cat?.icon;
-  const closed = step?.status === "completed" || step?.status === "dismissed";
+  // Marking a step done ticks the button and crosses the title off, then closes the panel.
+  // Holds the step's status from before the tick, so the other button doesn't change under it.
+  const [ticked, setTicked] = useState<StepStatus | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stepId = step?.id;
+  useEffect(() => () => { clearTimeout(timer.current); setTicked(null); }, [stepId]);
+  const finish = async (s: RecommendationAction) => {
+    if (ticked || !(await actions.done(s))) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { onClose(); return; }
+    setTicked(s.status);
+    timer.current = setTimeout(onClose, 800);
+  };
+  const closed = !ticked && (step?.status === "completed" || step?.status === "dismissed");
   const updated = new Date(step?.updated_at || updatedAt);
   return (
     <Dialog.Root open={!!step} onOpenChange={(v) => !v && onClose()}>
@@ -123,7 +137,7 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
               <div className="fh-drawer-body">
                 <section className="fh-pcard" aria-labelledby="fh-about-h">
                   <p className="fh-label" id="fh-about-h">About this step</p>
-                  <Dialog.Title className="fh-ptitle">{step.title}</Dialog.Title>
+                  <Dialog.Title className="fh-ptitle"><span className={ticked ? "mo-crossed" : undefined}>{step.title}</span></Dialog.Title>
                   <p className="fh-ptext">{maskMoney(step.about || step.description)}</p>
                   {step.rows.length > 0 && (
                     <dl className="fh-rows">
@@ -142,10 +156,12 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
                       <p>{step.user_context}</p>
                     </div>
                   )}
-                  {!closed && <button type="button" className="hp-btn hp-btn--muted hp-btn--block" onClick={() => actions.personalise(step)}>Personalise details</button>}
+                  {!closed && <button type="button" className="hp-btn hp-btn--block" onClick={() => actions.personalise(step)}>Personalise details</button>}
                   {step.link && (
                     step.link.action === "add-account"
                       ? <button type="button" className="hp-link" onClick={() => openAddAccount()}>{step.link.label}</button>
+                      : step.link.search?.edit
+                      ? <button type="button" className="hp-link" onClick={() => onEdit(step.link?.search?.edit as SectionKey)}>{step.link.label}</button>
                       // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       : step.link.to && <Link to={step.link.to} search={step.link.search as any} className="hp-link">{step.link.label}</Link>
                   )}
@@ -164,13 +180,13 @@ export function StepPanel({ step, updatedAt, onClose, actions }: {
               </div>
               <div className="fh-drawer-foot">
                 {closed ? (
-                  <button type="button" className="hp-btn hp-btn--muted hp-btn--block" onClick={() => void actions.restore(step)}>Move back to To do</button>
+                  <button type="button" className="hp-btn hp-btn--block" onClick={() => void actions.restore(step)}>Move back to To do</button>
                 ) : (
                   <div className="fh-foot-btns">
-                    {step.status === "pending"
-                      ? <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.start(step)}>Mark in progress</button>
-                      : <button type="button" className="hp-btn hp-btn--muted" onClick={() => void actions.restore(step)}>Move to To do</button>}
-                    <button type="button" className="hp-btn hp-btn--ink" onClick={async () => { if (await actions.done(step)) onClose(); }}>Mark done</button>
+                    {(ticked ?? step.status) === "pending"
+                      ? <button type="button" className="hp-btn" onClick={() => void actions.start(step)}>Mark in progress</button>
+                      : <button type="button" className="hp-btn" onClick={() => void actions.restore(step)}>Move to To do</button>}
+                    <button type="button" className="hp-btn hp-btn--ink" onClick={() => void finish(step)}>{ticked ? <><DrawnTick />Done</> : "Mark done"}</button>
                   </div>
                 )}
                 <form className="fh-ask" onSubmit={(e) => { e.preventDefault(); askAboutStep(step, q.trim() || undefined); setQ(""); }}>
@@ -231,7 +247,7 @@ function PersonaliseDialog({ step, onClose, onContext, onNotApplicable, onDone }
                   placeholder="For example: my employer pays 15% super, or we plan to buy a home in two years." />
                 <p className="fh-full-note fh-left">{500 - text.length} characters left. Don’t include account numbers.</p>
                 <div className="fh-full-actions">
-                  <button type="button" className="hp-btn hp-btn--muted" onClick={() => setScreen("options")}>Back</button>
+                  <button type="button" className="hp-btn" onClick={() => setScreen("options")}>Back</button>
                   <button type="submit" className="hp-btn hp-btn--ink">Save context</button>
                 </div>
               </form>
@@ -241,7 +257,7 @@ function PersonaliseDialog({ step, onClose, onContext, onNotApplicable, onDone }
                 <Dialog.Title className="fh-full-title">This step doesn’t apply to me</Dialog.Title>
                 <p className="fh-full-sub">We’ll move “{step.title}” to Dismissed and stop showing it in your plan. You can move it back at any time.</p>
                 <div className="fh-full-actions">
-                  <button type="button" className="hp-btn hp-btn--muted" onClick={() => setScreen("options")}>Back</button>
+                  <button type="button" className="hp-btn" onClick={() => setScreen("options")}>Back</button>
                   <button type="button" className="hp-btn hp-btn--ink" onClick={onNotApplicable}><CircleSlash aria-hidden />Dismiss this step</button>
                 </div>
               </>

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, ChartLine, ChartSpline, ChevronLeft, ChevronRight, Info, Plus } from "lucide-react";
-import { AskSparkButton } from "@/components/maal/home/HomeCard";
+import { ArrowDownRight, ArrowUpRight, ChartLine, ChartSpline, Info, Landmark, Plus } from "lucide-react";
+import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { CATEGORY_PALETTE } from "../../../../../shared/category-colours.mjs";
 import { fetchBenchmarks, RANGES, type Benchmarks, type Overview, type Range } from "./api";
 import { InvestChart, type Line } from "./InvestChart";
-import { HoldingLogo, MarketPill, Switch } from "./ui";
+import { AssetLogo } from "@/components/maal/AssetLogo";
+import { MarketPill, Switch } from "./ui";
 import { aud, ago, pct, signedCents, tone } from "./format";
 
 const pal = (k: string) => (CATEGORY_PALETTE as Readonly<Record<string, readonly string[]>>)[k][0];
@@ -16,21 +17,46 @@ const SERIES_COLOURS: Record<string, string> = {
   global: pal("Travel & Lifestyle"),
 };
 
+/** The member's investment accounts, in the page panel. */
+export function AccountsCard({ data, loading, onAdd }: { data: Overview | null; loading: boolean; onAdd: () => void }) {
+  return (
+    <HomeCard label="Accounts" icon={Landmark} labelId="iv-accounts-label"
+      fold={{ id: "invest-accounts", short: "Accounts", figure: data?.accounts.length || undefined, privateFigure: false, open: true }}>
+      {loading && !data ? [0, 1].map((i) => <div key={i} className="mh-skel" style={{ height: 40, margin: "10px 0" }} />) : (
+        <ul className="iv-accts">
+          {data?.accounts.map((a) => (
+            <li key={a.key} className="iv-acct">
+              <AssetLogo symbol={null} institution={a.institution} kind="other" size={28} />
+              <span className="iv-acct-main">
+                <span className="iv-acct-name">{a.name}</span>
+                <span className="iv-acct-sub">{a.manual && !a.updated_at ? "Manual" : ago(a.updated_at) || "Manual"}</span>
+              </span>
+              <span className="iv-acct-fig">
+                <span className="mh-amount">{aud(a.value)}</span>
+                {a.return_pct !== null && <span className="iv-acct-ret" data-tone={tone(a.return_pct)}>{pct(a.return_pct, true)}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="iv-add-link" onClick={onAdd}><Plus aria-hidden />Add account</button>
+    </HomeCard>
+  );
+}
+
 /**
- * Portfolio card (Figma 172:12501): accounts panel, ASX status, live balance
- * estimate, total balance + chart, and a compare-with-benchmarks view.
+ * Portfolio (Figma 172:12501): ASX status, live balance estimate, total
+ * balance + chart, and a compare-with-benchmarks view.
  */
-export function PortfolioCard({ data, loading, range, onRange, live, onLive, onAdd }: {
+export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
   data: Overview | null;
   loading: boolean;
   range: Range;
   onRange: (r: Range) => void;
   live: boolean;
   onLive: (v: boolean) => void;
-  onAdd: () => void;
 }) {
   const [view, setView] = useState<"balance" | "compare">("balance");
-  const [railOpen, setRailOpen] = useState(true);
   const [bench, setBench] = useState<Benchmarks | null>(null);
   const [benchError, setBenchError] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(["nasdaq", "global"]));
@@ -67,39 +93,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
           <AskSparkButton label="Ask HelloMaal about your portfolio" question="How has my investment portfolio performed recently, and how does it compare with the broader market?" />
         </div>
       </div>
-      <div className="iv-port-body" data-rail={railOpen ? "open" : "closed"}>
-        <aside className="iv-rail" aria-label="Investment accounts">
-          <div className="iv-rail-head">
-            <span className="mh-card-label">Accounts</span>
-            <button type="button" className="hp-iconbtn iv-rail-toggle" onClick={() => setRailOpen((o) => !o)}
-              aria-label={railOpen ? "Hide accounts" : "Show accounts"} aria-expanded={railOpen}>
-              {railOpen ? <ChevronLeft aria-hidden /> : <ChevronRight aria-hidden />}
-            </button>
-          </div>
-          {railOpen && (
-            <div className="iv-rail-list">
-              <p className="iv-rail-group">Investments</p>
-              {loading && !data ? [0, 1].map((i) => <div key={i} className="mh-skel" style={{ height: 40, margin: "10px 0" }} />) : (
-                <ul>
-                  {data?.accounts.map((a) => (
-                    <li key={a.key} className="iv-acct">
-                      <HoldingLogo symbol={null} name={a.name} kind="other" size={28} />
-                      <span className="iv-acct-main">
-                        <span className="iv-acct-name">{a.name}</span>
-                        <span className="iv-acct-sub">{a.manual && !a.updated_at ? "Manual" : ago(a.updated_at) || "Manual"}</span>
-                      </span>
-                      <span className="iv-acct-fig">
-                        <span className="mh-amount">{aud(a.value)}</span>
-                        {a.return_pct !== null && <span className="iv-acct-ret" data-tone={tone(a.return_pct)}>{pct(a.return_pct, true)}</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button type="button" className="iv-add-link" onClick={onAdd}><Plus aria-hidden />Add an investment account</button>
-            </div>
-          )}
-        </aside>
+      <div className="iv-port-body">
         <div className="iv-port-main">
           <div className="iv-port-top">
             {data && <MarketPill label={data.market.label} open={data.market.open} />}
@@ -124,14 +118,14 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
                   {change && data && data.series.length > 1 && (
                     <p className="iv-delta" data-tone={t}>
                       <span className="mh-amount">{signedCents(change.amount)}{change.pct !== null ? ` (${pct(change.pct, true)})` : ""}</span>
-                      {" "}{rangeWords(range)}
+                      {" "}{rangeWords(range)}{change.holdings_changed ? ", not counting holdings added or removed" : ""}
                     </p>
                   )}
                 </div>
               </div>
               {data && data.series.length < 2 ? (
                 // One day of values cannot draw a line: a short note instead of an empty chart box.
-                <p className="iv-note iv-history-note">HelloMaal records your investments balance once a day. The chart appears after your second day of values.</p>
+                <p className="iv-note iv-history-note">Your chart starts after a second day of values.</p>
               ) : (
                 <InvestChart mode="value" lines={valueLines} label="Investments balance" height={210}
                   emptyMessage="Loading your balance history…" />
@@ -160,7 +154,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive, onA
                 <InvestChart mode="compare" lines={compareLines} label="Return compared with benchmarks" height={230}
                   emptyMessage={bench ? "Not enough history to compare yet." : "Loading benchmarks…"} />
               )}
-              <p className="iv-note">Benchmarks use exchange-traded funds that track each market, priced in US dollars, so returns exclude currency moves. Past performance is not a reliable indicator of future performance.</p>
+              <p className="iv-note">Benchmarks are US-dollar funds, before currency moves. Past performance is not a reliable indicator of future performance.</p>
             </>
           )}
           <div className="iv-ranges" role="group" aria-label="Chart range">

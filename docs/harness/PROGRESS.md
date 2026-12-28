@@ -1,23 +1,34 @@
 # Progress
 
-What is done, in progress and blocked. Update it when work changes state, with
-a link to the PR or Linear issue. Linear stays the source of truth for issues;
-this file is the short view agents read before they start.
+Only what GitHub and Linear can't show: work spread over several PRs, steps waiting on a
+person outside the code, and checks that come round again. Read it before you start.
 
-## In progress
+- **PRs in progress or waiting:** `gh pr list`. Don't add a line here for a PR.
+- **What shipped:** the merged PRs, and `git log`.
+- **Issues:** Linear is the source of truth.
 
-- HEL-214: help.hellomaal.com static help centre in `help-site/` (draft PR, awaiting Mahmoud's wording review and the Cloudflare Pages project)
-- HEL-311: encrypt Vault files before they reach R2; stays on R2 with the Oceania hint (Mahmoud, 17 Dec); check the current bucket was created with it
-- Cloudflare edge protection plan (docs/security/cloudflare-edge-plan.md), applied after the nameserver move; Free plan chosen 17 Dec
-- Team-harness rules and these files (this PR)
-- HEL-309: stream advisor answers while the fact-check runs (draft PR, awaiting Mahmoud)
-- Sentry error monitoring for server, worker and browser, with PII and financial data scrubbing (draft PR, awaiting Mahmoud's Sentry account and DSN)
-- Claude Code set-up from the best-practices audit: deny rules, `scripts/check.sh`, Stop hook, verify skill, CODEOWNERS, leaner CLAUDE.md (draft PR, awaiting Mahmoud). Still his to do: branch rules on `main` (needs a paid GitHub plan) and `/doctor prompt-audit`
+Remove a line when it is finished. The `upkeep` skill's `docs` job checks this weekly.
 
-## Blocked
+## Work spread over several PRs
 
-_none_
+- HEL-75: bank connections through Fiskil. The connection, connect screen, balances,
+  scheduled payments and background imports are merged and switched off by default. Tried
+  against the sandbox; direct debits couldn't be, because the sandbox has none.
+- HEL-59: move the app to an Australian host (`docs/migration-digitalocean.md`).
+- HEL-383: the advisor still brings up saved profile details. The eval judge's own mistakes
+  were fixed in PR 507.
 
-## Done (last 2 weeks)
+## Waiting on a person
 
-_add entries as PRs merge; prune older ones_
+- Will builder clause wording needs a lawyer's check (decision of 24 Dec 2026).
+- Decisions marked "pending review" in [DECISIONS.md](DECISIONS.md) are in use but not yet
+  confirmed by Mahmoud.
+
+## Comes round again
+
+- Cancel guide (`shared/cancel-guide.json`): re-check the entries each quarter. Last checked
+  20 Dec 2026.
+- Tax and super constants: reviewed against the ATO each July; `test/au-constants.test.js`
+  fails until it is done.
+- Moving any store or database: check the current R2 bucket keeps its Oceania location hint
+  (HEL-311).

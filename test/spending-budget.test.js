@@ -62,6 +62,10 @@ const assert = require('assert');
     const tight = m.goalSplit(goals, 2700, today);
     assert.deepStrictEqual(tight.parts.map((p) => p.amount), [900, 1600, 200]);
     assert.strictEqual(tight.unassigned, 0);
+    assert.strictEqual(tight.over, 0);
+    // The member planned more than they can save: say by how much.
+    const over = m.goalSplit(goals.filter((g) => g.id !== 3), 2260, today);
+    assert.deepStrictEqual([over.unassigned, over.over], [0, 240]);
   });
 
   t('monthElapsedPct', () => {

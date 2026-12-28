@@ -5,14 +5,14 @@
   //   purpose 'signup'    sign-up code (copy never says whether the address has an account)
   //   purpose 'login'     passwordless sign-in code
   //   purpose 'twofactor' email two-step sign-in after the password
-  // Locals: email, maskedEmail, error, purpose, plus optional overrides heading, subtitle,
+  // Locals: email, maskedEmail, error, purpose, gated (waitlist gate on), plus optional overrides heading, subtitle,
   // action, submitLabel, resend:false (for a future authenticator-app step).
   const purpose = locals.purpose || 'verify';
   const email = locals.email || '';
   const masked = locals.maskedEmail || email;
   const COPY = {
-    verify: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
-    signup: { icon: 'mail', back: ['Back', '/signup'], heading: 'Check your email', submit: 'Verify email' },
+    verify: { icon: 'mail', back: ['Back to log in', '/login'], heading: 'Check your email', submit: 'Verify email' },
+    signup: { icon: 'mail', back: ['Back', locals.gated ? '/signup?invited=1' : '/signup'], heading: 'Check your email', submit: 'Verify email' },
     login: { icon: 'key-round', back: ['Back to log in', '/login'], heading: 'Check your email', submit: 'Log in' },
     twofactor: { icon: 'shield-check', back: ['Use a different account', '/login'], heading: 'Confirm it’s you', submit: 'Log in' },
   };
@@ -59,6 +59,7 @@
       <% } %>
       <% if (purpose === 'verify' || purpose === 'signup') { %>
       <p class="ha-fine">Can’t find it? Check your spam or promotions folder. The code comes from HelloMaal.</p>
+      <% if (purpose === 'signup' && locals.gated) { %><p class="ha-small">We’re letting people in from a waitlist for now, so if you don’t have an invite yet, <a class="ha-link" href="/waitlist?src=signup">join the waitlist</a>.</p><% } %>
       <% } else { %>
       <p class="ha-fine">HelloMaal will never ask for this code by phone or text.</p>
       <% } %>

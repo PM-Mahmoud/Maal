@@ -5,7 +5,7 @@ collection: data
 order: 2
 keywords: delete account close remove erase reset data start again danger zone privacy forget
 ---
-Both options are in the **Danger zone** at the bottom of **Settings › Security**. Each one permanently removes data and can’t be undone, so you’ll be asked to type **DELETE MY ACCOUNT** to confirm.
+Both options are in the **Danger zone** at the bottom of **Settings › Privacy & Security**. Each one permanently removes data and can’t be undone, so you’ll be asked to type **DELETE MY ACCOUNT** to confirm.
 
 ## Reset all your data
 
@@ -30,4 +30,4 @@ We keep only what the law or security needs:
 
 ## Want a copy first?
 
-Before you delete anything, you can ask for a copy of your data from **Settings › Security** by choosing **Request your data**.
+Before you delete anything, you can ask for a copy of your data from **Settings › Privacy & Security** by choosing **Request your data**.

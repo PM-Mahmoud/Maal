@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight, Baby, Briefcase, Car, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, Coins,
-  CornerDownRight, CreditCard, Gift, GraduationCap, HeartPulse, House, Landmark, PiggyBank, Plane, Repeat,
+  CornerDownRight, CreditCard, Gift, GraduationCap, HeartPulse, House, Landmark, PiggyBank, Plane, Repeat, Send,
   ShoppingBag, ShoppingBasket, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { getCategoryGroups, type CategoryGroup } from "@/lib/transactions-depth.functions";
@@ -10,6 +10,7 @@ import {
   fullDate, previewRule, saveRule, txnAmount,
   type AmountOp, type Direction, type MatchItem, type MatchType, type RuleInput, type SavedRule,
 } from "./api";
+import { Notice } from "@/components/maal/app/Notice";
 import "../../../../v2-landing.css"; // v2 tokens (scoped to .v2); fonts come from index.html
 import "./rules.css";
 
@@ -80,6 +81,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   "Recurring & Subscriptions": Repeat,
   "Business": Briefcase,
   "Gifts & Donations": Gift,
+  "Transfers to Others": Send,
   "Other": CircleDashed,
 };
 const GROUP_TONES: Record<string, string> = {
@@ -680,16 +682,7 @@ function ReviewView({ draft, onCreated }: { draft: Draft; onCreated: (rule: Save
 /* ---------- Toast ---------- */
 
 function RuleToast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  return (
-    <div className="cr cr-toast" role="status" aria-live="polite">
-      <Check className="cr-toast-tick" aria-hidden="true" />
-      <span>{message}</span>
-      <button type="button" className="cr-icon-btn" onClick={onDismiss} aria-label="Dismiss">
-        <X className="size-4" />
-      </button>
-      <span className="cr-toast-bar" aria-hidden="true" />
-    </div>
-  );
+  return <Notice title={message} onClose={onDismiss} />;
 }
 
 export default CreateRuleFlow;

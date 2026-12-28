@@ -12,6 +12,7 @@ const reconciliationMigration = require('../migrations/1754100000000_account_rec
 const lineageMigration = require('../migrations/1754200000000_calculation_lineage');
 const jobsMigration = require('../migrations/1754300000000_background_jobs');
 const importRunsMigration = require('../migrations/1754400000000_import_runs');
+const providerConnectionsMigration = require('../migrations/1755400000000_provider_connections');
 const connectionHealthMigration = require('../migrations/1754500000000_connection_health');
 const resilienceMigration = require('../migrations/1754600000000_operational_resilience');
 const incrementalTransactionsMigration = require('../migrations/1754700000000_incremental_transactions');
@@ -36,6 +37,110 @@ async function expectPgError(fn, expectedCode) {
   }
   assert(error, `Expected PostgreSQL error ${expectedCode}`);
   assert.equal(error.code, expectedCode);
+}
+
+// HEL-355: bank import transactions are saved with multi-row statements.
+async function checkBankfeedTransactionImport(pool) {
+  const [member, otherMember] = (await pool.query(
+    'INSERT INTO users SELECT FROM generate_series(1, 2) RETURNING id'
+  )).rows.map((row) => row.id);
+  const connections = new Map((await pool.query(
+    `INSERT INTO provider_connections (user_id, provider, access_token_encrypted) VALUES ($1, 'bankfeed-a', 'x'), ($2, 'bankfeed-a', 'x') RETURNING id, user_id`,
+    [member, otherMember]
+  )).rows.map((row) => [row.user_id, row.id]));
+  const base = require('../db/bankfeed-import').createStore('bankfeed-a');
+  const store = { upsertTransactions: (userId, rows, options) => base.upsertTransactions(userId, rows, { ...options, connectionId: connections.get(userId) }) };
+  const transaction = (id, fields = {}) => ({
+    provider_id: `bankfeed-a:${id}`, account_reference: 'bankfeed-a:acc-1',
+    description: `Row ${id}`, amount: -1.25, status: 'posted', post_date: '2026-07-10', ...fields,
+  });
+  const savedRows = async (userId) => (await pool.query(
+    `SELECT t.basiq_id AS id, t.description, t.amount::text, t.status, t.post_date::text, d.account_reference AS account
+       FROM transactions t LEFT JOIN transaction_provider_details d ON d.transaction_id = t.id AND d.user_id = t.user_id
+      WHERE t.user_id = $1 ORDER BY t.id`,
+    [userId]
+  )).rows;
+  const ids = (rows) => rows.map((row) => row.id.replace('bankfeed-a:', ''));
+
+  // A large first import takes a handful of statements, not two per row. The
+  // repeated id sits in the first and last chunk, and its last version wins.
+  const large = Array.from({ length: 2500 }, (_, index) => transaction(index));
+  large.push(transaction(0, {
+    description: 'Café "A", {B} \\ NULL', amount: 1234.56, post_date: null, account_reference: 'bankfeed-a:acc-2',
+  }));
+  const statements = [];
+  const connect = pool.connect;
+  pool.connect = async () => {
+    const client = await connect.call(pool);
+    return {
+      query: (sql, params) => { statements.push(sql); return client.query(sql, params); },
+      release: () => client.release(),
+    };
+  };
+  try {
+    assert.deepEqual(await store.upsertTransactions(member, large), { saved: 2501, stale_removed: 0 });
+  } finally {
+    pool.connect = connect;
+  }
+  assert(statements.length <= 10, `2,501 rows took ${statements.length} statements`);
+  const firstImport = await savedRows(member);
+  assert.deepEqual(ids(firstImport), Array.from({ length: 2500 }, (_, index) => String(index)));
+  assert.deepEqual(firstImport[0], {
+    id: 'bankfeed-a:0', description: 'Café "A", {B} \\ NULL', amount: '1234.56',
+    status: 'posted', post_date: null, account: 'bankfeed-a:acc-2',
+  });
+  assert.deepEqual(firstImport[2499], {
+    id: 'bankfeed-a:2499', description: 'Row 2499', amount: '-1.25',
+    status: 'posted', post_date: '2026-07-10', account: 'bankfeed-a:acc-1',
+  });
+  await pool.query('DELETE FROM transactions WHERE user_id = $1', [member]);
+
+  // Pending rows the provider no longer sends go; a re-sent id is updated in place.
+  await store.upsertTransactions(otherMember, [transaction('keep'), transaction('hold', { status: 'pending' })]);
+  await store.upsertTransactions(member, [
+    transaction('keep'), transaction('hold', { status: 'pending' }),
+    transaction('old', { post_date: '2026-06-01' }), transaction('gone'),
+    transaction('elsewhere', { account_reference: 'bankfeed-a:acc-2' }),
+  ]);
+  await pool.query(
+    `INSERT INTO transactions (user_id, basiq_id, status, post_date) VALUES ($1, 'other-feed:hold', 'pending', '2026-07-10')`,
+    [member]
+  );
+  const keepId = async () => (await pool.query(
+    `SELECT id FROM transactions WHERE user_id = $1 AND basiq_id = 'bankfeed-a:keep'`, [member]
+  )).rows[0].id;
+  const keepIdBefore = await keepId();
+  assert.deepEqual(
+    await store.upsertTransactions(member, [transaction('keep', { amount: -2 })]),
+    { saved: 1, stale_removed: 0 }
+  );
+  assert.equal(await keepId(), keepIdBefore);
+  assert.deepEqual(ids(await savedRows(member)), ['keep', 'old', 'gone', 'elsewhere', 'other-feed:hold']);
+
+  // Stale cleanup removes only posted rows inside the window, for the accounts read in full.
+  const window = { windowStart: '2026-07-01', accountReferences: ['bankfeed-a:acc-1'] };
+  // An account's own later start protects the rows before it ('gone' is dated 10 July).
+  assert.deepEqual(
+    await store.upsertTransactions(member, [transaction('keep')], { ...window, accountWindowStarts: { 'bankfeed-a:acc-1': '2026-07-11' } }),
+    { saved: 1, stale_removed: 0 }
+  );
+  assert.deepEqual(
+    await store.upsertTransactions(member, [transaction('keep', { amount: -3 })], window),
+    { saved: 1, stale_removed: 1 }
+  );
+  const afterStale = await savedRows(member);
+  assert.deepEqual(ids(afterStale), ['keep', 'old', 'elsewhere', 'other-feed:hold']);
+  assert.equal(afterStale[0].amount, '-3');
+  // An import with no transactions still cleans up.
+  assert.deepEqual(await store.upsertTransactions(member, [], window), { saved: 0, stale_removed: 1 });
+  assert.deepEqual(ids(await savedRows(member)), ['old', 'elsewhere', 'other-feed:hold']);
+
+  // The other member holds the same provider ids and is untouched throughout.
+  const others = await savedRows(otherMember);
+  assert.deepEqual(ids(others), ['keep', 'hold']);
+  assert.equal(others[0].amount, '-1.25');
+
+  await pool.query('DELETE FROM users WHERE id = ANY($1::bigint[])', [[member, otherMember]]);
 }
 
 async function main() {
@@ -96,6 +201,7 @@ async function main() {
     await jobsMigration.up(pool);
     await importRunsMigration.up(pool);
     await connectionHealthMigration.up(pool);
+    await providerConnectionsMigration.up(pool);
     await resilienceMigration.up(pool);
     await incrementalTransactionsMigration.up(pool);
     await categoryLearningMigration.up(pool);
@@ -476,48 +582,63 @@ async function main() {
       ),
       (error) => error.code === 'JOB_LEASE_LOST'
     );
-    let releaseFencedMutation;
-    let fenceAcquired;
-    const fenceReady = new Promise((resolve) => { fenceAcquired = resolve; });
-    const mutationGate = new Promise((resolve) => { releaseFencedMutation = resolve; });
-    const fencedMutation = importRunsDb.withImportFence(
-      crashImport.run.id, firstUser, recoveryAttempt,
-      async () => {
-        fenceAcquired();
-        await mutationGate;
-        await pool.query(
-          `INSERT INTO raw_financial_records
-             (user_id, source, entity_type, source_record_id, payload, payload_hash)
-           VALUES ($1, 'fake-bank', 'account', 'fenced-write', '{}', 'fenced-hash')`,
-          [firstUser]
-        );
-      }
+    // HEL-179: the fence must not lock the job row, or a mutation longer than the
+    // lease stops the worker renewing it. It must still keep a later import out.
+    const settlesWithin = (promise, ms) => Promise.race([
+      promise.then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), ms)),
+    ]);
+    const writeOrder = [];
+    async function holdFence(runId, attempt, label) {
+      let release;
+      let acquired;
+      const ready = new Promise((resolve) => { acquired = resolve; });
+      const gate = new Promise((resolve) => { release = resolve; });
+      const done = importRunsDb.withImportFence(runId, firstUser, attempt, async () => {
+        acquired();
+        await gate;
+        writeOrder.push(label);
+      });
+      await Promise.race([ready, done]);
+      return { release, done };
+    }
+    const expireLease = (jobId) => pool.query(
+      `UPDATE background_jobs SET lease_expires_at = NOW() - INTERVAL '1 second' WHERE id = $1`,
+      [jobId]
     );
-    await fenceReady;
-    const takeover = pool.query(
-      `UPDATE background_jobs SET lease_expires_at = NOW() - INTERVAL '1 second'
-        WHERE id = $1`,
-      [recoveryJob.id]
+    async function claimImport(workerId) {
+      const job = await jobsDb.claimNextJob({ workerId, queues: ['imports'], leaseSeconds: 30 });
+      return { token: workerId, jobId: job.id, workerId, attempts: job.attempts };
+    }
+
+    const slowImport = await holdFence(crashImport.run.id, recoveryAttempt, 'slow');
+    const heartbeat = jobsDb.heartbeatJob(recoveryJob.id, 'recovery-worker', 30);
+    const renewedDuringMutation = await settlesWithin(heartbeat, 1000);
+    if (!renewedDuringMutation) {
+      slowImport.release();
+      await slowImport.done;
+      await heartbeat;
+    }
+    assert.equal(
+      renewedDuringMutation, true,
+      'the job heartbeat must renew the lease while a fenced mutation is running'
+    );
+
+    // The worker stalls and a second one takes the job over: its writes wait.
+    await expireLease(recoveryJob.id);
+    const takeoverAttempt = await claimImport('takeover-worker');
+    assert.equal(takeoverAttempt.jobId, recoveryJob.id);
+    await importRunsDb.startImportRun(crashImport.run.id, firstUser, takeoverAttempt);
+    const takeoverWrite = importRunsDb.withImportFence(
+      crashImport.run.id, firstUser, takeoverAttempt, async () => { writeOrder.push('takeover'); }
     );
     assert.equal(
-      await Promise.race([
-        takeover.then(() => 'took-over'),
-        new Promise((resolve) => setTimeout(() => resolve('blocked'), 50)),
-      ]),
-      'blocked',
-      'takeover must wait while a fenced financial mutation holds the job row'
+      await settlesWithin(takeoverWrite, 100), false,
+      'a takeover must not write while the previous attempt is still writing'
     );
-    releaseFencedMutation();
-    await fencedMutation;
-    await takeover;
-    assert.equal(
-      Number((await pool.query(
-        `SELECT COUNT(*) AS count FROM raw_financial_records
-          WHERE user_id = $1 AND source_record_id = 'fenced-write'`,
-        [firstUser]
-      )).rows[0].count),
-      1
-    );
+    slowImport.release();
+    await Promise.all([slowImport.done, takeoverWrite]);
+    assert.deepStrictEqual(writeOrder, ['slow', 'takeover']);
     await assert.rejects(
       () => importRunsDb.withImportFence(
         crashImport.run.id, firstUser, recoveryAttempt, async () => {
@@ -526,13 +647,61 @@ async function main() {
       ),
       (error) => error.code === 'JOB_LEASE_LOST'
     );
+
+    // The last attempt stalls and is marked dead, so a new run (a different
+    // import_runs row) can start. Its writes must wait too.
+    const lastAttempt = await holdFence(crashImport.run.id, takeoverAttempt, 'last');
+    await expireLease(recoveryJob.id);
+    await jobsDb.claimNextJob({ workerId: 'reaper', queues: ['unused'], leaseSeconds: 30 });
+    const nextImport = await importRunsDb.enqueueImportRun(firstUser, {
+      provider: 'fake-bank',
+      requestKey: 'after-dead-run',
+    });
+    assert.notEqual(nextImport.run.id, crashImport.run.id);
+    await pool.query('UPDATE background_jobs SET priority = 30 WHERE id = $1', [nextImport.job.id]);
+    const nextAttempt = await claimImport('next-run-worker');
+    assert.equal(nextAttempt.jobId, nextImport.job.id);
+    await importRunsDb.startImportRun(nextImport.run.id, firstUser, nextAttempt);
+    const nextWrite = importRunsDb.withImportFence(
+      nextImport.run.id, firstUser, nextAttempt, async () => { writeOrder.push('next-run'); }
+    );
+    assert.equal(
+      await settlesWithin(nextWrite, 100), false,
+      'a new run must not write while a dead run is still writing'
+    );
+    // Another member's import of the same provider is not held up.
+    await pool.query('UPDATE background_jobs SET priority = 30 WHERE id = $1', [otherImport.job.id]);
+    const otherAttempt = await claimImport('other-user-worker');
+    assert.equal(otherAttempt.jobId, otherImport.job.id);
+    await importRunsDb.startImportRun(otherImport.run.id, secondUser, otherAttempt);
+    assert.equal(
+      await settlesWithin(importRunsDb.withImportFence(
+        otherImport.run.id, secondUser, otherAttempt, async () => {}
+      ), 1000),
+      true,
+      'the fence must be scoped to one member'
+    );
+    lastAttempt.release();
+    await Promise.all([lastAttempt.done, nextWrite]);
+    assert.deepStrictEqual(writeOrder, ['slow', 'takeover', 'last', 'next-run']);
+    // A lease that runs out while its owner waits for the lock is not honoured.
+    // It expires at NOW(), later than the waiter's own BEGIN.
+    const holder = await holdFence(nextImport.run.id, nextAttempt, 'holder');
+    const waiter = importRunsDb.withImportFence(
+      nextImport.run.id, firstUser, nextAttempt, async () => { writeOrder.push('expired-waiter'); }
+    );
+    assert.equal(await settlesWithin(waiter, 100), false);
+    await pool.query('UPDATE background_jobs SET lease_expires_at = NOW() WHERE id = $1', [nextImport.job.id]);
+    holder.release();
+    await holder.done;
+    await assert.rejects(waiter, (error) => error.code === 'JOB_LEASE_LOST');
+    assert.equal(writeOrder.includes('expired-waiter'), false);
     await pool.query(
-      `UPDATE background_jobs SET lease_expires_at = NOW() + INTERVAL '30 seconds'
-        WHERE id = $1`,
-      [recoveryJob.id]
+      `UPDATE background_jobs SET lease_expires_at = NOW() + INTERVAL '30 seconds' WHERE id = $1`,
+      [nextImport.job.id]
     );
     await importRunsDb.completeImportRun(
-      crashImport.run.id, firstUser, recoveryAttempt, { accounts: 0, transactions: 0 }
+      nextImport.run.id, firstUser, nextAttempt, { accounts: 0, transactions: 0 }
     );
     assert.equal(
       await importRunsDb.getImportRunForUser(queuedImport.run.id, secondUser),
@@ -557,6 +726,8 @@ async function main() {
 
     global.__maalPool = pool;
     delete require.cache[require.resolve('../db/pool')];
+    delete require.cache[require.resolve('../db/bankfeed-import')];
+    await checkBankfeedTransactionImport(pool);
     await pool.query(
       `INSERT INTO linked_accounts
          (user_id, institution_name, institution_type, account_reference, balance)
@@ -831,6 +1002,46 @@ async function main() {
     assert.equal((await usage.getCounts(secondUser, '2026-11')).market_briefs, 2);
     assert.equal((await usage.getCounts(secondUser, '2026-12')).market_briefs, 1);
     assert.equal((await usage.getCounts(firstUser, '2026-11')).market_briefs, undefined);
+
+    // HEL-182: two sweeps at once, one sender; a released claim can be retaken,
+    // and so can one left by a server that died before its email went out.
+    const digestClaims = await Promise.all([1, 2, 3].map(() => usage.claimDigest(secondUser, '2026-12-24')));
+    assert.equal(digestClaims.filter(Boolean).length, 1);
+    assert.equal(await usage.claimDigest(eraseUser, '2026-12-24'), true);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-25'), true);
+    await usage.releaseDigest(secondUser, '2026-12-24');
+    assert.equal(await usage.claimDigest(eraseUser, '2026-12-24'), false);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), true);
+    const age = (id) => pool.query(`UPDATE usage_counters SET updated_at = NOW() - INTERVAL '1 minute' WHERE user_id = $1 AND feature = 'daily_digest'`, [id]);
+    await age(secondUser);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), true);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), false);
+    await usage.markDigestSent(secondUser, '2026-12-24');
+    await age(secondUser);
+    assert.equal(await usage.claimDigest(secondUser, '2026-12-24'), false);
+
+    // A sweep handed back by a stopping server is finished by the next one.
+    const { createDailySweep } = require('../services/daily-sweep');
+    const sweepRow = async () => (await pool.query(`SELECT status, attempts FROM background_jobs WHERE queue = 'daily-sweep'`)).rows;
+    const done = [];
+    let stopped;
+    const oldServer = createDailySweep({ steps: [
+      ['one', async () => { done.push('old one'); stopped = oldServer.stop(); }],
+      ['two', async () => { done.push('old two'); }],
+    ] });
+    assert.deepEqual(await oldServer.request('2026-12-24'), { started: true });
+    await oldServer.drain();
+    await stopped;
+    assert.deepEqual(await sweepRow(), [{ status: 'queued', attempts: 1 }]);
+    const wait = await require('../db/background-jobs').nextDueAt(['daily-sweep']) - Date.now();
+    assert.ok(wait > 20000 && wait <= 30000, `waits out the retry, got ${wait}`);
+    await pool.query(`UPDATE background_jobs SET run_at = NOW() WHERE queue = 'daily-sweep'`);
+    const newServer = createDailySweep({ steps: [['two', async ({ today }) => { done.push(`new two ${today}`); }]] });
+    await newServer.drain();
+    assert.deepEqual(done, ['old one', 'new two 2026-12-24']);
+    assert.deepEqual(await sweepRow(), [{ status: 'succeeded', attempts: 2 }]);
+    await newServer.stop();
+    assert.equal(await require('../db/background-jobs').nextDueAt(['daily-sweep']), null);
 
     console.log('✓ financial-integrity PostgreSQL contract passed');
   } finally {

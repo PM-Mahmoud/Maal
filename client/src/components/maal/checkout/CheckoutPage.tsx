@@ -1,10 +1,13 @@
+import { accountGuard } from "@/lib/account";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   ArrowLeft, CalendarDays, Check, CircleAlert, CircleCheck, Clock, Info, LoaderCircle, Lock, MessageCircle, ShieldCheck, Wallet,
 } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
+import { COMPANY_LINE } from "@/lib/company";
 import { getUsage, type Usage } from "@/lib/usage.functions";
 import { aud, priceFor, useOffer, usePaymentPolling, type Interval, type Offer } from "./offer";
+import { useEndedLabel } from "./useMembership";
 import "@/components/maal/site/site.css";
 import "./checkout.css";
 
@@ -34,11 +37,11 @@ type Me = { email?: string; name?: string };
 const DISCLAIMER = "HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";
 
 const BENEFITS = [
-  "Accounts, net worth, spending and goals in one place",
-  "HelloMaal AI for questions about your own money",
-  "Financial health score with an action plan",
-  "Forecast to see where you’re heading",
-  "Vault for your important documents",
+  "Net worth, cash flow, portfolio and equity in one dashboard",
+  "HelloMaal AI, grounded in your actual numbers",
+  "Financial Health Score with a prioritised action roadmap",
+  "Long-horizon forecasting and goals",
+  "Encrypted Document Vault and Guided Will Builder (Beta)",
 ];
 
 export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }: Props) {
@@ -93,7 +96,7 @@ export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }
             <ul className="co-features">
               <Feature icon={<Wallet size={20} strokeWidth={1.75} />} title="Everything in one view" body="Accounts, super, property and debts, side by side." />
               <Feature icon={<MessageCircle size={20} strokeWidth={1.75} />} title="HelloMaal AI" body="Ask questions about your own money, any time." />
-              <Feature icon={<ShieldCheck size={20} strokeWidth={1.75} />} title="Read-only by design" body="HelloMaal can see your balances, but it can’t move your money." />
+              <Feature icon={<ShieldCheck size={20} strokeWidth={1.75} />} title="Read-only by design" body="HelloMaal shows your balances, but it can’t move your money." />
             </ul>
           </div>
           <p className="co-panel-copy">© {new Date().getFullYear()} HelloMaal Pty Ltd</p>
@@ -115,7 +118,7 @@ export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }
         <footer className="co-legal">
           <p>{DISCLAIMER}</p>
           <p>
-            © {new Date().getFullYear()} HelloMaal Pty Ltd
+            © {new Date().getFullYear()} {COMPANY_LINE}
             {offer.termsUrl && <> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></>}
             {" · "}<a href="/security">Security</a>
           </p>
@@ -161,6 +164,9 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
   const planName = useId();
   const [interval, setInterval] = useState<Interval>(offer.defaultInterval);
 
+  const ended = !!usage?.paywalled;
+  const endedLabel = useEndedLabel(ended);
+
   // Back-forward cache: Stripe's back button returns here with the old state.
   useEffect(() => {
     const reset = (e: PageTransitionEvent) => { if (e.persisted) setSubmitting(false); };
@@ -183,9 +189,8 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
   }
 
   const trial = usage?.trial;
-  const ended = !!usage?.paywalled;
   const pill = ended
-    ? "Free trial ended"
+    ? endedLabel
     : trial?.active ? `Free trial · ${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left` : null;
   const n = note ? NOTES[note] : null;
   const chosen = priceFor(offer, interval);
@@ -215,7 +220,7 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
           title="Yearly" badge={`${offer.yearlyFreeMonths} months free`} amount={aud(offer.year)} per="a year" note="Billed yearly" />
         <PlanOption name={planName} value="month" checked={interval === "month"} onChange={setInterval}
           title="Monthly" amount={aud(offer.month)} per="a month" note="Billed monthly" />
-        <p className="co-then">Cancel anytime.</p>
+        <p className="co-then">You’ll pay {chosen.amount} today. Cancel anytime.</p>
       </fieldset>
 
       <div>
@@ -227,6 +232,7 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
 
       <form method="post" action="/billing/checkout" onSubmit={() => setSubmitting(true)}>
         <input type="hidden" name="plan" value="member" />
+        <input type="hidden" name="hm_member" value={accountGuard.member() ?? ""} />
         <input type="hidden" name="interval" value={interval} />
         <input type="hidden" name="return_to" value="subscribe" />
         <button type="submit" className="hs-btn hs-btn-primary hs-btn-block" disabled={submitting}>

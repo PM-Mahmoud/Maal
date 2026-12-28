@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MembershipTab, type BillingBanner } from "@/components/maal/settings/MembershipTab";
 
-const BANNERS: BillingBanner[] = ["success", "demo", "downgraded", "cancel_scheduled", "cancel", "error", "error_config", "error_stripe"];
+const BANNERS: BillingBanner[] = ["success", "already", "demo", "downgraded", "cancel_scheduled", "cancel", "error", "error_config", "error_stripe"];
 
 // Settings → Membership (Figma page 33). ?billing= comes back from Stripe
 // checkout and the billing routes (routes/billing.js) and shows one banner.

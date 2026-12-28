@@ -68,7 +68,9 @@ test('validateBudgetInput: null/empty group = overall budget, unknown group reje
   assert.deepStrictEqual(s.validateBudgetInput({ category_group: '', monthly_amount: 10 }), { budget: { category_group: null, monthly_amount: 10 } });
   assert.deepStrictEqual(s.validateBudgetInput({ category_group: 'Food & Dining', monthly_amount: 600 }), { budget: { category_group: 'Food & Dining', monthly_amount: 600 } });
   assert.ok(s.validateBudgetInput({ category_group: 'Crypto', monthly_amount: 10 }).error);
-  assert.ok(s.validateBudgetInput({ monthly_amount: 0 }).error);
+  assert.match(s.validateBudgetInput({ monthly_amount: 0 }).error, /above \$0/);
+  assert.match(s.validateBudgetInput({ monthly_amount: '$10,000,001' }).error, /\$10,000,000 or less/);
+  assert.strictEqual(s.validateBudgetInput({ monthly_amount: 10_000_000 }).budget.monthly_amount, 10_000_000);
   assert.ok(s.validateBudgetInput(null).error);
 });
 

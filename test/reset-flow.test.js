@@ -39,6 +39,8 @@ function stub(rel, exports) {
 }
 stub('db/users.js', usersStub);
 stub('db/sessions.js', sessionsStub);
+const notices = [];
+stub('services/security-notice.js', { sendSecurityNotice: async (...a) => { notices.push(a); } });
 
 const { showResetPage, submitReset, INVALID_LINK } = require('../routes/reset')._handlers;
 
@@ -125,7 +127,7 @@ async function test(name, fn) {
       const password = prefix + suffix;
       const res = fakeRes();
       await submitReset({ body: { token: TOKEN, password, confirm: password }, session: {} }, res);
-      assert.match(res.locals.error, /72 UTF-8 bytes/);
+      assert.match(res.locals.error, /too long.*[Ee]moji/);
       assert.strictEqual(res.locals.step, 'create');
       assert.strictEqual(db.users[0].password_hash, 'old');
       assert.strictEqual(db.users[0].reset_token, sha(TOKEN));
@@ -164,6 +166,7 @@ async function test(name, fn) {
     assert.strictEqual(u.failed_attempts, 0);
     assert.strictEqual(u.locked_until, null);
     assert.deepStrictEqual(db.sessions.map((s) => s.sid), ['someone-else']);
+    assert.deepStrictEqual(notices, [['password_changed', { userId: 7, email: 'mahmoud@example.com' }]]);
   });
 
   await test('a link works only once', async () => {

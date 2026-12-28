@@ -70,14 +70,6 @@ async function getProfileByUserId(userId) {
   return result.rows[0] || null;
 }
 
-async function updateProfile(userId, data) {
-  return upsertProfile(userId, data);
-}
-
-async function deleteProfile(userId) {
-  await pool.query(`DELETE FROM user_profiles WHERE user_id = $1`, [userId]);
-}
-
 // ─── React /api/v1/profile support (pure mappers + partial update) ──────────
 // The React app models a profile with display_name / age_band / risk — fields
 // that have no dedicated user_profiles columns. They live in the onboarding_data
@@ -120,7 +112,7 @@ function normalizeProfile(row, user) {
     monthly_expenses: num(r.monthly_expenses),
     retirement_age: num(r.retirement_age) || 67,
     // Read-only here: the MLS check on the Tax page prefills from it (HEL-211).
-    has_private_health: r.has_private_health === true,
+    has_private_health: typeof od.financial_profile?.private_hospital === 'boolean' ? od.financial_profile.private_hospital : r.has_private_health === true,
     completed_onboarding: !!r.completed_onboarding,
     onboarded: !!r.completed_onboarding, // React alias
     created_at: (user && user.created_at) || null, // account-creation date (dashboard "All" range floor)
@@ -150,7 +142,10 @@ function profilePatchToColumns(patch) {
   const welcome = require('../lib/welcome');
   if ('goals' in p) onboarding_data.goals = welcome.sanitizeGoals(p.goals);
   if ('heard_from' in p) onboarding_data.heard_from = welcome.sanitizeHeardFrom(p.heard_from);
-  if ('welcome_completed' in p && p.welcome_completed) onboarding_data.welcome_completed_at = new Date().toISOString();
+  if (p.welcome_completed) {
+    onboarding_data.welcome_completed_at = new Date().toISOString();
+    cols.completed_onboarding = true; // what the admin pages count as finished setup
+  }
   // Settings → Profile details. Invalid values are dropped here as a belt; the
   // PATCH route rejects them with field errors before this runs.
   Object.assign(onboarding_data, profileDetails.validateProfileDetails(p).details);
@@ -181,10 +176,15 @@ async function patchProfile(userId, patch, { financialProfile } = {}) {
     ...cols,
     onboarding_data: { ...currentOd, ...onboarding_data },
   };
+  // A figure read from a Vault document is newer than the member's typed estimate.
+  if (financialProfile === undefined) {
+    const fp = require('../lib/financial-profile').replaceEstimates(currentOd.financial_profile, cols);
+    if (fp) merged.onboarding_data.financial_profile = fp;
+  }
   return upsertProfile(userId, merged);
 }
 
 module.exports = {
-  upsertProfile, getProfileByUserId, updateProfile, deleteProfile,
+  upsertProfile, getProfileByUserId,
   normalizeProfile, profilePatchToColumns, patchProfile, deriveAge,
 };

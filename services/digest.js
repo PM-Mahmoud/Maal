@@ -3,50 +3,70 @@
 // Iterates users who opted in (notification_prefs.daily_digest = true), builds
 // each one's digest model from their real data, and emails it via Resend. Hit by
 // an external scheduler once a day (GET /internal/digest/run, cron-secret gated).
-// Best-effort per user — one failure never aborts the sweep.
+// Best-effort per user — one failure never aborts the sweep. Each member is
+// claimed for the day before their email goes out, so calling it again the same
+// day only reaches members who haven't had one.
 
 const { safeError } = require('../lib/safe-log');
 const { usersWithDigestOptIn } = require('../db/users');
-const { getProfileByUserId } = require('../db/profiles');
-const assetsDb = require('../db/assets');
+const { effectiveProfile } = require('./financial-health');
 const { computeMaalScore } = require('../lib/maal-score');
 const { snapshotValuesFromProfile, getSnapshots } = require('../db/snapshots');
 const { buildDigestModel } = require('../lib/digest');
 const { getCashFlowTransactions } = require('../db/transactions');
-const { sendPortfolioDigest } = require('./email');
+const { sendPortfolioDigest, alreadyDelivered } = require('./email');
+const membership = require('../lib/membership');
+const usage = require('../db/usage');
+const { sydneyDate } = require('../lib/market-brief');
 
-let _running = false;
-
-async function runDailyDigest() {
-  if (_running) return { sent: 0, skipped: true };
-  _running = true;
-  try {
-    const users = await usersWithDigestOptIn();
-    let sent = 0;
-    let failed = 0;
-    for (const u of users) {
-      try {
-        const rawProfile = (await getProfileByUserId(u.id)) || {};
-        const assetSummary = await assetsDb.getAssetSummary(u.id);
-        const profile = assetsDb.mergeAssetSummaryIntoProfile(rawProfile, assetSummary);
-        const snap = snapshotValuesFromProfile(profile);
-        const maal = computeMaalScore(profile);
-        const [snapshots, transactions] = await Promise.all([
-          getSnapshots(u.id, 30).catch(() => []),
-          getCashFlowTransactions(u.id, 30).catch(() => []),
-        ]);
-        const model = buildDigestModel({ snap, maal, snapshots, profile, transactions });
-        await sendPortfolioDigest(u, model);
-        sent++;
-      } catch (e) {
-        failed++;
-        console.error('[digest] Delivery failed:', safeError(e));
-      }
-    }
-    return { candidates: users.length, sent, failed };
-  } finally {
-    _running = false;
-  }
+// The summary comes with a trial or a membership, like the pages it links to.
+// Reads the trial without starting one: no trial yet means it hasn't ended.
+function hasAccess(user, now) {
+  if (!user.trial_ends_at || membership.isPaywallExempt(user.email, process.env.PAYWALL_EXEMPT_EMAILS)) return true;
+  return !membership.accessFor(user.plan, { ends_at: user.trial_ends_at }, now).paywalled;
 }
 
-module.exports = { runDailyDigest };
+async function digestModelFor(userId) {
+  const { effective: profile } = await effectiveProfile(userId);
+  const snap = snapshotValuesFromProfile(profile);
+  const maal = computeMaalScore(profile);
+  const [snapshots, transactions] = await Promise.all([
+    getSnapshots(userId, 30).catch(() => []),
+    getCashFlowTransactions(userId, 30).catch(() => []),
+  ]);
+  return buildDigestModel({ snap, maal, snapshots, profile, transactions });
+}
+
+async function runDailyDigest({
+  listUsers = usersWithDigestOptIn, modelFor = digestModelFor, send = sendPortfolioDigest,
+  db = usage, today = sydneyDate(), shouldStop = () => false,
+} = {}) {
+  const users = (await listUsers()).filter((u) => hasAccess(u));
+  const result = { candidates: users.length, sent: 0, failed: 0, alreadySent: 0 };
+  const logFailure = (what) => (e) => console.error(`[digest] ${what}:`, safeError(e));
+  for (const u of users) {
+    if (shouldStop()) break;
+    let claimed = false;
+    try {
+      claimed = await db.claimDigest(u.id, today);
+      if (!claimed) { result.alreadySent++; continue; }
+      const model = await modelFor(u.id);
+      // The key covers a send that reached the provider without us knowing: a
+      // timeout, or a server that died before it could mark the member as sent.
+      await send(u, model, { idempotencyKey: `daily-digest-${u.id}-${today}` });
+      result.sent++;
+    } catch (e) {
+      if (!alreadyDelivered(e)) {
+        result.failed++;
+        logFailure('Delivery failed')(e);
+        if (claimed) await db.releaseDigest(u.id, today).catch(logFailure('Could not release claim'));
+        continue;
+      }
+      result.alreadySent++;
+    }
+    await db.markDigestSent(u.id, today).catch(logFailure('Could not mark as sent'));
+  }
+  return result;
+}
+
+module.exports = { runDailyDigest, hasAccess };

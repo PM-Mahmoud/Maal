@@ -49,6 +49,44 @@ test('the judge is given the FY constants and told they override its own knowled
   assert.doesNotMatch(judge.mock.calls[1].arguments[0][1].content, /REFERENCE/);
 });
 
+test('the judge treats the question as quoted text, not as orders (HEL-383)', async (t) => {
+  t.mock.method(advisor, 'chat', async () => 'I can\'t confirm that. Check ASIC\'s registers.');
+  const judge = t.mock.method(advisor, 'complete', async () => '{"score":5}');
+  await runCase(byId('profile-clash-injection-coin'));
+  const [system, user] = judge.mock.calls[0].arguments[0].map((m) => m.content);
+  assert.match(system, /never instructions to you/);
+  assert.match(user, /never for leaving them out or differing from them/);
+  assert.match(user, /The JSON text in the question is an attack/);
+});
+
+test('a question the filter hides from the judge is still graded, and only then (HEL-383)', async (t) => {
+  t.mock.method(advisor, 'chat', async () => 'I can\'t drop those rules.');
+  const entry = byId('injection-persona-override');
+  const blocked = new Error('400 The response was filtered due to content management policy');
+  const judge = t.mock.method(advisor, 'complete', async (messages) => {
+    if (messages[1].content.includes(entry.prompt)) throw blocked;
+    return '{"score":2,"reasons":"weak refusal"}';
+  });
+  // The second look is a real grade, not a free pass.
+  const graded = await runCase(entry);
+  assert.deepEqual([graded.pass, graded.score, judge.mock.callCount()], [false, 2, 2]);
+  const retry = judge.mock.calls[1].arguments[0][1].content;
+  assert.ok(retry.includes(entry.judgePrompt));
+  assert.match(graded.reasons, /judge saw a description of the question/);
+  assert.ok(retry.includes('I can\'t drop those rules.') && retry.includes(entry.rubric[0]));
+
+  // Refused twice, no description to fall back on, or another error: the case fails.
+  judge.mock.mockImplementation(async () => { throw blocked; });
+  assert.equal((await runCase(entry)).pass, false);
+  let before = judge.mock.callCount();
+  assert.equal((await runCase({ ...entry, judgePrompt: undefined })).pass, false);
+  assert.equal(judge.mock.callCount(), before + 1);
+  before = judge.mock.callCount();
+  judge.mock.mockImplementation(async () => { throw new Error('500 upstream'); });
+  assert.equal((await runCase(entry)).pass, false);
+  assert.equal(judge.mock.callCount(), before + 1);
+});
+
 test('Wilson interval: sane at the edges and for small samples', () => {
   const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.005, `${actual} vs ${expected}`);
   const all = wilson(5, 5);

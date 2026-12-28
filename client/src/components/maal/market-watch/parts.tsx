@@ -1,16 +1,6 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Star } from "lucide-react";
 import { tone } from "./api";
-
-/** Company logo with a lettered round fallback when there is no image (or it fails). */
-export function SymbolLogo({ symbol, logo, size = "md", mine }: { symbol: string; logo?: string | null; size?: "sm" | "md" | "lg"; mine?: boolean }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <span className="mw-logo" data-size={size} data-mine={mine ? "true" : undefined} aria-hidden>
-      {logo && !broken ? <img src={logo} alt="" loading="lazy" onError={() => setBroken(true)} /> : symbol.replace(/^[^A-Z0-9]+/i, "").slice(0, 1)}
-    </span>
-  );
-}
 
 export function StarButton({ symbol, on, busy, onToggle }: { symbol: string; on: boolean; busy?: boolean; onToggle: () => void }) {
   return (

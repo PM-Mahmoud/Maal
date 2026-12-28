@@ -2,7 +2,8 @@
 // Exploration, Compare scenarios, Assets and liabilities table, FAQ and the
 // illustrative disclaimer.
 import { Fragment, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Info, PenLine, Plus, Sparkles } from "lucide-react";
+import { PanelSection } from "@/components/maal/app/SidePanel";
+import { ChevronDown, ChevronLeft, ChevronRight, Info, PenLine, Plus, Sparkles, FlaskConical, GitCompareArrows } from "lucide-react";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import type { Projection, Row, Scenario, Suggestion } from "./api";
@@ -23,14 +24,21 @@ export function SummaryBanner({ text, scenarioName, futureAge, futureNetWorth }:
 
 // ─── Exploration ─────────────────────────────────────────────────────────────
 
+/** One line for each idea; the full sentence from the forecast engine stays as its tooltip. */
+function shortIdea(s: Suggestion) {
+  if (s.id === "expenses_10") return "Spend 10% less";
+  if (s.id === "retire_later" && s.patch.retirementAge) return `Retire at ${s.patch.retirementAge}`;
+  if (s.id === "concessional") return `Add ${/\$[\d,]+/.exec(s.text)?.[0] ?? "more"} a month to super before tax`;
+  if (s.id === "income_growth") return "Income grows 5% a year";
+  return s.text;
+}
+
 export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestions: Suggestion[]; futureAge: number; onApply: (picked: Suggestion[]) => void }) {
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   return (
-    <section className="mh-card fc-card" aria-labelledby="fc-explore">
-      <div className="fc-card-head"><h2 id="fc-explore" className="mh-card-label m-0 font-normal">Exploration</h2></div>
-      <div className="fc-card-body">
-        <p className="fc-card-title">See how your forecast could change</p>
+    <PanelSection id="forecast.explore" title="Exploration" short="What if" icon={FlaskConical} figure={suggestions.length || undefined} privateFigure={false} open>
+      <div>
         {suggestions.length === 0 ? (
           <p className="fc-fine">Add your income and expenses to see what-if ideas.</p>
         ) : (
@@ -40,7 +48,7 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
                 <label className="fc-check">
                   <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
                   <span className="fc-check-text">
-                    <span className="mh-amount">{s.text}</span>
+                    <span className="mh-amount" title={s.text}>{shortIdea(s)}</span>
                     <small data-tone={s.impact >= 0 ? "up" : "down"}><span className="mh-amount">{signedAud(s.impact)}</span> net worth at {futureAge}</small>
                   </span>
                 </label>
@@ -53,35 +61,29 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
           Update scenario
         </button>
       </div>
-    </section>
+    </PanelSection>
   );
 }
 
 // ─── Compare scenarios ───────────────────────────────────────────────────────
 
-export type CompareResult = { netWorth: number; success: number | null };
+/** `age` = the scenario's own planning age, where its net worth is taken. */
+export type CompareResult = { netWorth: number; success: number | null; age: number };
 
 export function CompareCard({ scenarios, activeId, results, futureAge, onSelect, onCreate }: {
   scenarios: Scenario[]; activeId: string; results: Record<string, CompareResult | undefined>; futureAge: number;
   onSelect: (id: string) => void; onCreate: () => void;
 }) {
   const many = scenarios.length > 1;
+  // Scenarios can run to different ages, so then each figure says its own.
+  const sameAge = scenarios.every((s) => !results[s.id] || results[s.id]!.age === futureAge);
   const ask = () => {
-    const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${futureAge}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
+    const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${r.age}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
     openAdvisorPopup({ question: `Compare my forecast scenarios. ${lines.join("; ")}.` });
   };
   return (
-    <section className="mh-card fc-card fc-compare" aria-labelledby="fc-compare">
-      <div className="fc-card-head">
-        <h2 id="fc-compare" className="mh-card-label m-0 font-normal">Compare scenarios</h2>
-        {many && (
-          <div className="fc-card-actions">
-            <button type="button" className="fc-iconbtn" aria-label="Compare with HelloMaal AI" onClick={ask}><Sparkles aria-hidden /></button>
-            <button type="button" className="fc-iconbtn" aria-label="Create new scenario" onClick={onCreate} disabled={scenarios.length >= 10}><Plus aria-hidden /></button>
-          </div>
-        )}
-      </div>
-      <div className="fc-card-body fc-compare-body">
+    <PanelSection id="forecast.compare" title="Compare scenarios" short="Scenarios" icon={GitCompareArrows} figure={scenarios.length} privateFigure={false} open>
+      <div className="fc-compare-body">
         {!many ? (
           <div className="fc-compare-empty">
             <PenLine aria-hidden />
@@ -89,14 +91,14 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
           </div>
         ) : (
           <table className="fc-ctable">
-            <thead><tr><th scope="col">Title</th><th scope="col">Net worth at {futureAge}</th><th scope="col">Success</th></tr></thead>
+            <thead><tr><th scope="col">Title</th><th scope="col">{sameAge ? `Net worth at ${futureAge}` : "Net worth at planning age"}</th><th scope="col">Success</th></tr></thead>
             <tbody>
               {scenarios.map((s) => {
                 const r = results[s.id];
                 return (
                   <tr key={s.id} data-active={s.id === activeId || undefined}>
                     <th scope="row"><button type="button" className="fc-link" onClick={() => onSelect(s.id)} aria-current={s.id === activeId || undefined}>{s.name}</button></th>
-                    <td className="fc-num mh-amount">{r ? aud(r.netWorth) : "…"}</td>
+                    <td className="fc-num mh-amount">{r ? aud(r.netWorth) : "…"}{r && !sameAge && <small className="fc-cage">at {r.age}</small>}</td>
                     <td className="fc-num">{r?.success != null ? `${r.success}%` : "…"}</td>
                   </tr>
                 );
@@ -105,11 +107,11 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
           </table>
         )}
         <div className="fc-compare-foot">
-          {many && <button type="button" className="fc-btn fc-btn--secondary" onClick={ask}><Sparkles aria-hidden />Compare with HelloMaal AI</button>}
-          <button type="button" className="fc-btn fc-btn--secondary" onClick={onCreate} disabled={scenarios.length >= 10}>Create new scenario</button>
+          {many && <button type="button" className="fc-btn fc-btn--secondary" onClick={ask}><Sparkles aria-hidden />Ask HelloMaal AI</button>}
+          <button type="button" className="fc-btn fc-btn--secondary" onClick={onCreate} disabled={scenarios.length >= 10}><Plus aria-hidden />New scenario</button>
         </div>
       </div>
-    </section>
+    </PanelSection>
   );
 }
 
@@ -238,8 +240,8 @@ export function FaqRow() {
 export function IllustrativeDisclaimer() {
   return (
     <div className="fc-disclaimer">
-      <p>The HelloMaal forecast is hypothetical and based on the information you and your linked accounts provide. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
-      <p>Projections assume long-run returns, inflation within the Reserve Bank's target band and current tax, super, stamp duty and Age Pension rules, all of which change over time. Market scenarios don't reflect every possible outcome, and past returns don't guarantee future returns. Stamp duty, capital gains tax and employee share tax are estimates. Lenders mortgage insurance and fees are not included.</p>
+      <p>The HelloMaal forecast is hypothetical and based on your accounts and the details you enter. Results are not guaranteed and should not be read as a prediction of future results. It is general information for education only and does not consider your objectives, financial situation or needs.</p>
+      <p>Projections assume long-run returns, inflation within the Reserve Bank's target band and current tax, super, stamp duty and Age Pension rules, all of which change over time. Market scenarios don't reflect every possible outcome, and past returns don't guarantee future returns. Stamp duty, capital gains tax and employee share tax are estimates. Returns on investments outside super are treated as after tax, so your actual result could be lower. Lenders mortgage insurance and fees are not included.</p>
       <p>Check the rules that apply to you with the ATO, Services Australia or your state revenue office before acting.</p>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { currentAppPath } from "./app-url";
 
 /**
  * Theme preference (Light / Dark / Use device settings).
@@ -42,7 +43,7 @@ export function resolveTheme(pref: ThemePref): ResolvedTheme {
 
 export function applyTheme(resolved: ResolvedTheme) {
   const el = document.documentElement;
-  const pathname = window.location.pathname;
+  const pathname = currentAppPath();
   const inApp = pathname === "/app" || pathname.startsWith("/app/");
   el.toggleAttribute("data-app-page", inApp);
   el.setAttribute("data-theme", resolved);

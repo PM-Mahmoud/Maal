@@ -95,7 +95,7 @@ test('a valid emailed code alone does not sign in a 2FA account', async () => {
   const result = await enterCode(session, twoFactorUser.email);
   assert.equal(session.userId, undefined);
   assert.equal(result.view, 'auth-verify-otp');
-  assert.match(result.locals.error, /password/i);
+  assert.match(result.locals.error, /password or Google/);
   // The code is burnt so it can't be replayed.
   assert.deepEqual(cleared, [twoFactorUser.id]);
 });

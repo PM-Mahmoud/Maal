@@ -144,11 +144,26 @@ async function loadRecords(userId) {
     assets.listCashAccounts(userId), assets.listInvestments(userId), assets.listSuperAccounts(userId),
     assets.listProperties(userId), assets.listDebts(userId), assets.listOtherAssets(userId),
   ]);
+  // Amounts typed in Financial health count here as they do in net worth.
+  const typed = { ...summary.typed, hecs: summary.typedHecsTotal };
+  const from = 'From Financial health';
+  const listed = (key, row) => (Number(typed[key]) > 0 ? [row] : []);
   return {
     profile: normalizeProfile(row, user),
     summary,
-    debts,
-    accounts: { cash, investments, super: superAccounts, properties, other },
+    debts: [
+      ...debts,
+      ...listed('homeLoan', { id: 'typed-home-loan', label: 'Home loan', kind: 'mortgage', balance: typed.homeLoan }),
+      ...listed('debt', { id: 'typed-debt', label: 'Cards and loans', kind: 'other', balance: typed.debt }),
+      ...listed('hecs', { id: 'typed-hecs', label: 'HECS-HELP', kind: 'hecs', balance: typed.hecs }),
+    ],
+    accounts: {
+      cash: [...cash, ...listed('cash', { label: 'Cash and savings', institution: from, balance: typed.cash })],
+      investments: [...investments, ...listed('investments', { name: 'Investments', institution: from, value: typed.investments })],
+      super: [...superAccounts, ...listed('super', { label: 'Super', fund_name: from, balance: typed.super })],
+      properties: [...properties, ...listed('home', { label: 'Home', value: typed.home })],
+      other,
+    },
   };
 }
 

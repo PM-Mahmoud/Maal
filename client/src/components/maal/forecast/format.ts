@@ -45,8 +45,9 @@ export function diffScenario(saved: Scenario, settings: ForecastSettings, events
     const a = saved.settings[k], b = settings[k];
     if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) out.push({ key: `s:${k}`, label, before: formatSetting(k, a), after: formatSetting(k, b), kind: "changed" });
   }
-  if (JSON.stringify(saved.settings.dependantsDob ?? []) !== JSON.stringify(settings.dependantsDob ?? []) && !out.some((c) => c.key === "s:dependants")) {
-    out.push({ key: "s:dependantsDob", label: "Dependants", before: String(saved.settings.dependantsDob?.length ?? 0), after: String(settings.dependantsDob?.length ?? 0), kind: "changed" });
+  const datesBefore = (saved.settings.dependantsDob ?? []).filter(Boolean), datesNow = (settings.dependantsDob ?? []).filter(Boolean);
+  if (JSON.stringify(datesBefore) !== JSON.stringify(datesNow) && !out.some((c) => c.key === "s:dependants")) {
+    out.push({ key: "s:dependantsDob", label: "Dependants’ dates of birth", before: `${datesBefore.length} added`, after: `${datesNow.length} added`, kind: "changed" });
   }
   const before = new Map(saved.events.map((e) => [e.id, e]));
   for (const e of events) {
@@ -108,4 +109,14 @@ export function eventDetail(e: ForecastEvent): string {
 
 export function newEventId() {
   return `ev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/** Age in whole years on `asOf` (both YYYY-MM-DD), counting the birthday. */
+export function ageOn(dob: string | null, asOf: string) {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
+  const [by, bm, bd] = dob.split("-").map(Number);
+  const [y, m, d] = asOf.split("-").map(Number);
+  let a = y - by;
+  if (m < bm || (m === bm && d < bd)) a--;
+  return a;
 }
