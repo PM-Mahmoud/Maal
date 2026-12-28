@@ -321,11 +321,22 @@ test('only Mahmoud adds the label that lets a PR change its own checks', () => {
   blocked(`gh pr edit 5 --add-label "${label}"`);
   blocked(`gh api -X POST repos/o/r/issues/5/labels --input - <<'EOF'\n{"labels":["${label}"]}\nEOF`);
   blocked(`curl -X POST https://api.github.com/repos/o/r/issues/5/labels -d '{"labels":["${label}"]}'`);
+  blocked(`for n in 5 6; do gh pr edit $n --add-label ${label}; done`);
+  blocked(`out=$(gh pr edit 5 --add-label ${label})`);
+  blocked(`timeout 20 gh pr edit 5 --add-label bug,${label}`);
+  blocked(`gh pr create --title x --label ${label}`);
+  blocked(`gh api -X PATCH repos/o/r/issues/5 --input - <<'EOF'\n{"labels":["${label}"]}\nEOF`);
+  allowed(`gh pr create --label bug --body "Needs ${label} from Mahmoud"`);
+  allowed(`gh pr list --label ${label}`);
+  allowed(`gh api -X DELETE repos/o/r/issues/5/labels/${label}`);
+  allowed(`gh api repos/o/r/issues/5/labels --jq '.[].name' | grep ${label}`);
   allowed(`git commit -m "Explain the ${label} label"`);
   allowed(`gh api repos/o/r/issues/5/comments -f body="Please add ${label}"`);
   allowed("gh api repos/o/r/issues/5/labels -f 'labels[]=bug'");
 
   const tool = (name, input) => evaluate(name, input, { loop: false }).block;
   assert.equal(tool('mcp__Linear__UpdatePullRequest', { labels: [{ type: 'add', labels: [{ name: label }] }] }), true);
+  assert.equal(tool('mcp__Linear__UpdatePullRequest', { pullRequest: { addLabels: [label] } }), true);
+  assert.equal(tool('mcp__Linear__UpdatePullRequest', { labels: [{ type: 'remove', labels: [{ name: label }] }] }), false);
   assert.equal(tool('mcp__Linear__PostComment', { body: `Please add ${label}` }), false);
 });

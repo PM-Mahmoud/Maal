@@ -8,7 +8,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 const script = path.join(__dirname, '..', 'scripts', 'ci-judge-guard.js');
-const { findProblems } = require(script);
+const { findProblems, lostTestNames } = require(script);
 
 const TWO = "test('a', () => {});\ntest('b', async () => {});\n";
 const ONE = "test('a', () => {});\n";
@@ -35,10 +35,19 @@ test('removing a test file or a test case is flagged', () => {
 
 test('a script-style test file may not lose assertions', () => {
   flagged(changed('test/a.test.js', 'assert.equal(1, 1);\nassert(true);\n', 'assert(true);\n'), /2 assertions became 1/);
+  flagged(changed('test/a.test.js', ONE + 'assert(true);\n', ONE), /1 assertions became 0/);
+});
+
+test('a test swapped for another in the same file is named for the reviewer', () => {
+  const files = [{ path: 'test/a.test.js', before: TWO, after: TWO.replace("'b'", "'c'") }];
+  assert.deepEqual(findProblems(files), []);
+  assert.deepEqual(lostTestNames(files), ['test/a.test.js: "b"']);
 });
 
 test('turning a test off is flagged', () => {
   for (const word of ['skip', 'only', 'todo']) flagged(changed('test/a.test.js', TWO, ONE + off(word)), /adds skip/);
+  flagged(changed('test/a.test.js', TWO, 'process' + '.exit(0);\n' + TWO), /adds skip/);
+  flagged(changed('test/a.test.js', TWO, 'const skip = true;\n' + TWO.replace("'b', ", "'b', { " + 'skip }, ')), /adds a condition/);
   flagged(changed('test/a.test.js', null, off('skip')), /adds skip/);
   flagged(changed('test/a.test.js', TWO, TWO.replace("'b', ", "'b', { skip" + ': true }, ')), /adds skip/);
   const conditional = TWO.replace("'b', ", "'b', { skip" + ': !process.env.X }, ');
@@ -49,7 +58,7 @@ test('turning a test off is flagged', () => {
 
 test('the files that define the checks are flagged, also when moved', () => {
   for (const file of ['.github/workflows/ci.yml', '.github/CODEOWNERS', '.claude/guards/agent-guard.js', '.claude/settings.json',
-    'scripts/check.sh', 'scripts/check-test-chain.js', 'scripts/ci-judge-guard.js', 'scripts/smoke-known-failures.json', 'evals/run-evals.js']) {
+    'scripts/check.sh', 'scripts/check-test-chain.js', 'scripts/ci-judge-guard.js', 'scripts/smoke-known-failures.json', 'evals/run-evals.js', 'client/tsconfig.json']) {
     flagged(changed(file, 'a', 'b'), /decides what passes/);
     flagged(changed('docs/old.txt', 'a', 'a', file), /decides what passes/);
   }
@@ -61,7 +70,15 @@ test('package.json may not stop running a test', () => {
   const both = 'node test/a.test.js && node test/b.test.js';
   assert.deepEqual(changed('package.json', pkg(both), pkg(both + ' && node test/c.test.js')), []);
   flagged(changed('package.json', pkg(both), pkg('node test/a.test.js')), /no longer runs test\/b\.test\.js/);
-  flagged(changed('package.json', pkg(both), pkg(both + ' || true')), /can hide a failure/);
+  assert.deepEqual(changed('package.json', pkg(both), pkg('node --test test/a.test.js test/b.test.js')), []);
+  for (const command of [both + ' || true', both.replace('&&', ';'), both.replace('&&', '&'), both.replaceAll('node', 'echo'),
+    both.replaceAll('node', 'node --check'), 'node test/a.test.js test/b.test.js', 'node --test --test-name-pattern=x test/a.test.js test/b.test.js']) {
+    flagged(changed('package.json', pkg(both), pkg(command)), /no longer runs test/);
+  }
+  const smoke = (command) => JSON.stringify({ scripts: { 'test:route-smoke': command } });
+  flagged(changed('package.json', smoke('node scripts/smoke-routes.mjs'), smoke('true')), /"test:route-smoke" changed/);
+  const types = (command) => JSON.stringify({ scripts: { typecheck: command, build: command } });
+  flagged(changed('client/package.json', types('tsc --noEmit'), types('true')), /"typecheck" changed/);
   flagged(changed('package.json', pkg(both), '{'), /could not be read/);
 });
 

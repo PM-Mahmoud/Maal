@@ -281,16 +281,29 @@ const JUDGE_LABEL_REASON = `Adding the \`${JUDGE_LABEL}\` label is Mahmoud's dec
 
 function checkJudgeLabel(raw) {
   if (!raw.includes(JUDGE_LABEL)) return ALLOW;
-  const labels = looseSegments(unquote(raw)).some((segment) =>
-    /^(?:\w+=\S*\s+)*(gh|curl)\b.*(\/labels\b|\slabels\[|--add-label|--label\b|\s-l\s)/.test(segment));
-  return labels ? block(JUDGE_LABEL_REASON) : ALLOW;
+  const adds = looseSegments(unquote(raw)).some((segment) => {
+    // Not anchored, so `for … do gh …`, `$(gh …)` and `timeout 20 gh …` are seen.
+    const call = segment.match(/(?:^|[\s(`/])(gh|curl)\s.*$/);
+    if (!call || /\s(-X|--method|--request)[\s=]*(DELETE|GET)\b/i.test(call[0])) return false;
+    if (new RegExp(`--add-label[\\s=]\\S*${JUDGE_LABEL}|\\blabels\\[\\]=\\S*${JUDGE_LABEL}`).test(call[0])) return true;
+    if (/\bgh\s+(pr|issue)\s+create\b/.test(call[0])) {
+      return new RegExp(`(?:--label|\\s-l)[\\s=]*\\S*${JUDGE_LABEL}`).test(call[0]);
+    }
+    // A JSON body: to the labels endpoint, or to the issue itself with a labels list.
+    const sendsBody = /\s(--input|-d|--data(-\w+)?|--json)\b/.test(call[0]);
+    return sendsBody && (/\/labels\b/.test(call[0]) || (/\/issues\/\S+/.test(call[0]) && /"labels"/.test(raw)));
+  });
+  return adds ? block(JUDGE_LABEL_REASON) : ALLOW;
 }
 
-// Connector tools: only their label fields count, so a comment may name the label.
+// Connector tools: only label fields count, at any depth, so a comment may name the label.
 function checkJudgeLabelTool(toolInput) {
-  const naming = Object.entries(toolInput || {}).some(([key, value]) =>
-    /label/i.test(key) && JSON.stringify(value ?? '').includes(JUDGE_LABEL));
-  return naming ? block(JUDGE_LABEL_REASON) : ALLOW;
+  const adds = (value, inLabels) => {
+    if (typeof value === 'string') return inLabels && value.includes(JUDGE_LABEL);
+    if (!value || typeof value !== 'object' || value.type === 'remove') return false;
+    return Object.entries(value).some(([key, item]) => !/remove/i.test(key) && adds(item, inLabels || /label/i.test(key)));
+  };
+  return adds(toolInput, false) ? block(JUDGE_LABEL_REASON) : ALLOW;
 }
 
 // ── Loop mode (HEL-302) ──────────────────────────────────────────────────────
