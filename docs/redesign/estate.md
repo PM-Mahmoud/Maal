@@ -58,4 +58,4 @@ Dropped on purpose: the partner hand-off (consents, submission, provider webhook
 - Yearly review emails: `services/estate-reminders.js` (production only, `WILL_REVIEW_REMINDERS=off` turns them off). Members who turned off optional emails don't get one.
 - Names on documents must use English (Latin) letters; the PDF fonts can't draw other scripts. `shared/pdf-text.mjs` decides what prints; the same check covers charities, gifts, assets and wishes.
 - Faraid shares are estimates. Islamic wills need the scholar acknowledgement on the review step.
-- Never name partners, providers or the reference calculator publicly.
+- Never name the reference calculator publicly. Providers can be named when it helps; keep a partner's name out when an NDA or agreement says so.
