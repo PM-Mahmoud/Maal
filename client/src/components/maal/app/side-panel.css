@@ -7,7 +7,9 @@
 .pn-main { min-width: 0; container-type: inline-size; }
 .pn-main > * + * { margin-top: 40px; }
 .pn-side { min-width: 0; display: grid; gap: 2px; padding: 8px; border-radius: 28px; background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
-.pn-side:empty { display: none; }
+/* Only the fold button in it: nothing to show yet. */
+.pn-side:not(:has(> :not(.as-fold))) { display: none; }
+.pn-side > .as-fold { display: none; }
 .pn-strip { display: none; }
 
 .pn-head { position: relative; margin: 0; font: inherit; letter-spacing: inherit; }
@@ -36,11 +38,13 @@
 
 .mh-shell[data-wide] .pn-page { grid-template-columns: minmax(0, 1fr) 326px; gap: 44px; }
 /* Nothing in the panel yet (still loading): the main column takes the room. */
-.mh-shell[data-wide] .pn-page:has(> .pn-side:empty) { grid-template-columns: minmax(0, 1fr); }
+.mh-shell[data-wide] .pn-page:has(> .pn-side:not(:has(> :not(.as-fold)))) { grid-template-columns: minmax(0, 1fr); }
 .mh-shell[data-wide] .pn-side {
   position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }
 .mh-shell[data-wide] .pn-side::-webkit-scrollbar { display: none; }
+.mh-shell[data-wide] .pn-side > .as-fold { display: grid; justify-self: end; margin: 0 2px -8px 0; }
+.mh-shell[data-wide] .pn-page[data-folded] .pn-side > .as-fold { justify-self: center; margin: 2px 0 0; }
 .mh-shell[data-wide] .pn-page[data-folded] { grid-template-columns: minmax(0, 1fr) 88px; gap: 36px; }
 .mh-shell[data-wide] .pn-page[data-folded] .pn-side { padding: 6px; }
 .mh-shell[data-wide] .pn-page[data-folded] :is(.pn-head, .pn-body) { display: none; }
@@ -53,4 +57,4 @@
 .pn-strip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .pn-body { animation: none; } .pn-chev { transition: none; } }
-@media print { .pn-body[hidden] { display: block; } .pn-chev { display: none; } }
+@media print { .pn-body[hidden] { display: block; } .pn-chev, .pn-side > .as-fold { display: none !important; } }
