@@ -144,9 +144,6 @@
 .gl-reached-rosette { fill: none; stroke: var(--mh-accent); stroke-width: .7; }
 .gl-reached-bar { fill: var(--mh-btn); }
 .gl-reached-tick { fill: none; stroke: var(--mh-btn-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-
-/* ---------- Monthly plan ---------- */
-.gl-plan-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .gl-plan-total { margin: 0 0 8px; }
 .gl-planbar { display: flex; gap: 3px; height: 4px; }
 .gl-planbar i { min-width: 6px; border-radius: 4px; background: var(--mh-accent); }

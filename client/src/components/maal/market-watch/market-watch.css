@@ -52,9 +52,6 @@
 
 /* ---------- Rows (watchlist, crypto, drawers) ---------- */
 .mw-period { font-size: 12.5px; color: var(--mh-muted); }
-.mw-label-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; }
-.mw-label-btn svg { width: 14px; height: 14px; }
-.mw-card .mh-card-head { justify-content: space-between; }
 .mw-rows { list-style: none; margin: 0; padding: 0; }
 .mw-row { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; }
 .mw-row + .mw-row { border-top: 1px solid var(--mh-line); }
@@ -74,7 +71,7 @@ a.mw-row-link:hover b { text-decoration: underline; text-underline-offset: 3px; 
 .mw-star:hover { background: var(--mh-chip); }
 .mw-star[aria-pressed="true"] { color: var(--mh-warn); }
 .mw-star[aria-pressed="true"] svg { fill: currentColor; }
-.mw-star:focus-visible, .mw-label-btn:focus-visible, .mw-result:focus-visible, .mw-cal-more:focus-visible, .mw-back:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
+.mw-star:focus-visible, .mw-result:focus-visible, .mw-cal-more:focus-visible, .mw-back:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 
 /* ---------- Sectors ---------- */
 .mw-sectors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
@@ -126,7 +123,6 @@ a.mw-row-link:hover b { text-decoration: underline; text-underline-offset: 3px; 
 .mw-hd-star { margin-left: auto; }
 .mw-hd-price { margin: 0; font: 500 clamp(32px, 2vw + 22px, 42px)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .mw-hd-delta { margin: 4px 0 0; font-size: 14px; line-height: 20px; }
-.mw-position-big { margin: 0; font: 500 32px/1.15 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .mw .mh-chart { margin-top: 14px; }
 .mw-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .mw-stats > div { padding: 10px 0; border-top: 1px solid var(--mh-line); }

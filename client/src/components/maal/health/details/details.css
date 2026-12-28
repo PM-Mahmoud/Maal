@@ -18,7 +18,6 @@
 .fd-text small { display: block; margin-top: 2px; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 .fd-state { display: inline-flex; flex: none; align-items: center; color: var(--mh-muted); font-size: 13px; line-height: 18px; white-space: nowrap; }
 .fd-state svg { width: 18px; height: 18px; color: var(--mh-good); stroke-width: 1.75; }
-.fd-side { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 
 /* Fields */
 .fd-form { display: flex; flex-direction: column; gap: 12px; }

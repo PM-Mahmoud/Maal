@@ -6,7 +6,6 @@
    ============================================================ */
 
 .ct-period { margin-top: clamp(12px, 1vw + 6px, 18px); }
-.ct-grid { margin-top: clamp(16px, 1.2vw + 8px, 20px); }
 
 /* Time period strip: sage bars, chosen month on a sage tile with an ink bar. */
 .sp .bd-period-body { padding: 12px clamp(8px, 2cqi, 16px) 14px; }

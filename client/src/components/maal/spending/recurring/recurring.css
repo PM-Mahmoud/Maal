@@ -164,7 +164,6 @@ html[data-privacy="on"] .rc-due-amt.mh-amount { filter: blur(6px); }
 .rc-mini-sub { font-size: 12.5px; color: var(--mh-muted); }
 .rc-mini-amt { font-size: 14.5px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rc-mini-amt[data-in="true"], .rc-tamt[data-in="true"] { color: var(--mh-good); }
-.rc-seeall { background: var(--mh-chip); }
 .rc-check { margin-left: auto; display: inline-grid; }
 .rc-check svg { width: 16px; height: 16px; color: var(--mh-accent); }
 .sp-iconbtn[data-on="true"] { border-color: var(--mh-ink); }

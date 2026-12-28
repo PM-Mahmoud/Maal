@@ -112,12 +112,10 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-gauge-sub { font-size: 13px; color: var(--mh-muted); }
 .so-budget-empty { text-align: center; display: grid; justify-items: center; gap: 6px; }
 .so-budget-empty .so-gauge { width: 200px; margin-top: 10px; }
-.so-budget-empty-title { font: 600 16px/22px var(--mh-sans); margin: 0; }
 .so-create { margin-top: 4px; }
 
 /* ---------- Income ---------- */
 .so-kicker { margin: 0 0 2px; font-size: 13px; color: var(--mh-muted); }
-.so-income-total { margin: 0; font: 500 17px/22px var(--mh-sans); font-variant-numeric: tabular-nums; }
 .so-income-row { display: flex; align-items: center; gap: 12px; padding-top: 10px; }
 .so-income-amt { font: 500 15px/22px var(--mh-sans); color: var(--mh-good); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
