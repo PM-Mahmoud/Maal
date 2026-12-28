@@ -270,7 +270,6 @@ html[data-privacy="on"] .vt-figures .mh-amount { filter: blur(6px); }
   .vt-phone-only { display: block; }
   .vt-head-actions .vt-phone-only { display: inline-block; }
   .vt-folder-head .vt-search { order: 9; flex-basis: 100%; }
-  .vt-file-name { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 767px) {
   .vt-drawer { max-height: 92dvh; }
