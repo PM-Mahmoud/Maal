@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Info } from "lucide-react";
 import "./more-text.css";
 
 /**
@@ -19,5 +20,15 @@ export function MoreText({ lead, children, className = "" }: { lead: ReactNode; 
         </details>
       ) : null}
     </div>
+  );
+}
+
+/** A longer explanation behind its own short label ("What counts"), closed until asked for. */
+export function Explain({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="mh-explain">
+      <summary><Info aria-hidden />{label}</summary>
+      <div>{children}</div>
+    </details>
   );
 }

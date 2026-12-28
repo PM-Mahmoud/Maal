@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, TriangleAlert } from "lucide-react";
+import { CircleCheck, ScrollText, TriangleAlert } from "lucide-react";
 import {
   emptyWill, ISLAMIC_PARTS, screensFor, screenDone, STEPS, WILL_TYPES, withCounted, type Screen, type Will, type WillType,
 } from "../../../../../../shared/estate-will.mjs";
@@ -14,18 +15,6 @@ import "../estate.css";
 import { BUILDER_SCREENS } from "../search";
 
 export { BUILDER_SCREENS };
-
-const LEDES: Record<Screen, string> = {
-  basics: "Tell us about you and your family.",
-  executors: "Choose the people who carry out your wishes.",
-  assets: "List what you own, so your executor knows where to look.",
-  inherits: "Choose who receives your estate, and in what shares.",
-  relatives: "Record your surviving relatives, so we can show the fixed share for each heir.",
-  shares: "Check the fixed share for each heir, based on the relatives you recorded.",
-  bequest: "Leave up to one third to people who don’t inherit a fixed share, or to charity.",
-  instructions: "Add your funeral wishes and anything else your executor should know. This step is optional.",
-  review: "Check everything, then create your will.",
-};
 
 export const stepOf = (s: Screen) => STEPS.find((x) => x.key === s || x.parts?.includes(s)) || STEPS[0];
 
@@ -156,7 +145,6 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
       <PageHeader title="Estate planning" />
       <div className="mp-body ep-body">
         <h1 className="ep-page-title">Estate planning</h1>
-        <p className="mp-lede">Step {st.n} of {STEPS.length}. {LEDES[current]}</p>
         <div className="ep-mobile-steps" aria-label="Your progress">
           <div className="ep-row ep-row--between">
             <span className="ep-small"><strong style={{ color: "var(--mh-ink)" }}>{st.label}</strong> · Step {st.n} of {STEPS.length}</span>
@@ -166,18 +154,17 @@ export function WillBuilder({ step, type }: { step?: Screen; type?: WillType }) 
             {STEPS.map((s) => <span key={s.key} data-on={s.n <= st.n || undefined} />)}
           </div>
         </div>
-        <div className="ep-grid">
-          <div className="ep-main">
+        <PanelLayout label="Your will" panel={(
+          <>
+            <Stepper will={will} current={current} today={today} go={go} saving={saving} />
+            {Step.Side && <Step.Side {...props} />}
+          </>
+        )}>
             {saving === "error" && (
               <Note tone="warn" title="Your latest answers aren’t saved yet">Keep this page open and check your connection. <button type="button" className="ep-link" onClick={() => void flush()}>Try again</button></Note>
             )}
             <Step {...props} />
-          </div>
-          <aside className="ep-side" aria-label="Your will">
-            <Stepper will={will} current={current} today={today} go={go} saving={saving} />
-            {Step.Side && <Step.Side {...props} />}
-          </aside>
-        </div>
+        </PanelLayout>
         <EstateFoot />
         <EpDialog open={leaving.status === "blocked"} onOpenChange={(o) => { if (!o) leaving.reset?.(); }} icon={TriangleAlert} title="Leave without saving?"
           footer={<><button type="button" className="ep-btn ep-btn--ghost" onClick={() => { pending.current = null; leaving.proceed?.(); }}>Leave</button>
@@ -193,11 +180,7 @@ function Stepper({ will, current, today, go, saving }: { will: Will; current: Sc
   const islamic = will.willType === "islamic";
   const curStep = stepOf(current);
   return (
-    <section className="mp-card ep-card ep-stepper" aria-labelledby="ep-yourwill">
-      <div className="ep-row ep-row--between">
-        <h2 id="ep-yourwill" className="ep-h3">Your will</h2>
-        <span className="ep-badge">{WILL_TYPES[will.willType].badge}</span>
-      </div>
+    <PanelSection id="estate.steps" title={WILL_TYPES[will.willType].name} note={`Step ${curStep.n} of ${STEPS.length}`} short="Steps" icon={ScrollText} figure={`${curStep.n}/${STEPS.length}`} privateFigure={false} open>
       <ol className="ep-steps">
         {STEPS.map((s) => {
           const target: Screen = s.key === "inherits" && islamic ? "relatives" : (s.key as Screen);
@@ -229,8 +212,8 @@ function Stepper({ will, current, today, go, saving }: { will: Will; current: Sc
         })}
       </ol>
       <p className="ep-small" style={{ marginTop: 12 }} role="status">
-        {saving === "saving" ? "Saving…" : saving === "error" ? "Couldn’t save. Check your connection." : "Saved as you go. You can come back to any step."}
+        {saving === "saving" ? "Saving…" : saving === "error" ? "Couldn’t save. Check your connection." : "Saved as you go"}
       </p>
-    </section>
+    </PanelSection>
   );
 }

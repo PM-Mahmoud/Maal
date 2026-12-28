@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { EyeOff } from "lucide-react";
+import { EyeOff, Repeat } from "lucide-react";
 import {
   countsAsSpend, groupOf, isIncome, isoDay, projectRecurring, twoWeekWindow,
 } from "../../../../../../shared/spending-overview.mjs";
@@ -33,7 +33,7 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
     [transactions],
   );
   return (
-    <HomeCard label="Latest transactions" labelId="so-latest-label"
+    <HomeCard label="Latest" labelId="so-latest-label"
       actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
       bodyClassName="so-list-body">
       {loading ? (
@@ -101,7 +101,8 @@ export function UpcomingCard({ recurring, loading, error, today }: {
   const none = !loading && !error && items.length === 0;
 
   return (
-    <HomeCard label="Upcoming transactions" labelId="so-upcoming-label" className="so-upcoming"
+    <HomeCard label="Recurring" icon={Repeat} to="/app/spending/recurring" labelId="so-upcoming-label" className="so-upcoming"
+      fold={{ id: "spend-upcoming", short: "Recurring" }}
       actions={<AskSparkButton label="Ask HelloMaal about upcoming bills" question="What bills and subscriptions do I have coming up in the next two weeks, and can I afford them comfortably?" />}>
       {loading ? <div className="mh-skel" style={{ height: 220 }} /> : (
         <div className="so-week-wrap">

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
+import { PanelSection } from "@/components/maal/app/SidePanel";
+import { ArrowRight, ListOrdered } from "lucide-react";
 import { screenErrors, STEPS, type Screen, type Will } from "../../../../../../shared/estate-will.mjs";
 
 export const PARTS: Partial<Record<Screen, string>> = { relatives: "Surviving relatives", shares: "Shares", bequest: "Bequest" };
@@ -81,8 +82,7 @@ export function AllocBar({ parts, free, room, label }: { parts: number[]; free?:
 
 export function PaidFirst() {
   return (
-    <section className="mp-card ep-card" aria-labelledby="ep-paid">
-      <h2 id="ep-paid" className="ep-h3">What’s paid first</h2>
+    <PanelSection id="estate.paid" title="What’s paid first" short="First" icon={ListOrdered} open>
       <ol className="ep-numbered">
         {[
           ["Funeral and burial costs", ""],
@@ -93,7 +93,7 @@ export function PaidFirst() {
           <li key={t}><span className="ep-n">{i + 1}</span><span>{t}{s && <small>{s}</small>}</span></li>
         ))}
       </ol>
-    </section>
+    </PanelSection>
   );
 }
 

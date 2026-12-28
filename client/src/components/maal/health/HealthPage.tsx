@@ -5,11 +5,12 @@
 // 337:5662, locked 339:6591; mobile frames
 // 554:72633 and 583:224660… (same components, one column).
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   ArrowLeft, CalendarCheck2, ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleUserRound, Clock3, Gauge, Hourglass,
-  Info, Landmark, RefreshCw, TrendingDown, TrendingUp, X,
+  Info, Landmark, RefreshCw, TrendingDown, TrendingUp, X, ListOrdered,
 } from "lucide-react";
 import { easeOut } from "../../../../../shared/motion.mjs";
 import { usePlayOnce } from "@/components/maal/motion/usePlayOnce";
@@ -102,7 +103,6 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
     : { label: "Ask about my health", q: "Can you explain my HelloMaal Score and what would lift it the most?" };
   const header = view === "profile" || (part && view !== "steps") ? null : (
     <div className="fh-head">
-      <p className="fh-lede">{view === "steps" ? "Steps to consider, ranked by how much they could lift your score and how soon they matter." : "Your score, what’s behind it and what to consider next."}</p>
       <div className="fh-head-actions">
         <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
         {view === "steps" && (
@@ -250,7 +250,16 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
 }) {
   const open = openSteps(data.steps);
   return (
-    <div className="fh-stack fh-gap-lg">
+    <PanelLayout label="Behind your score" panel={(
+      <>
+        <ScoreHistory history={data.score.history} />
+        <PanelSection id="health.profile" title="Financial profile" short="Profile" icon={CircleUserRound} figure={`${data.details.completedCount}/${data.details.total}`} privateFigure={false} open>
+          <p className="fh-muted">Everything your score uses.</p>
+          <button type="button" className="hp-link" onClick={onProfile}>See or change your details<ChevronRight aria-hidden /></button>
+        </PanelSection>
+        <HowRanked />
+      </>
+    )}>
       <PreviousNote data={data} />
       <OpenQuestions data={data} onEdit={onEdit} />
       <ScoreCard data={data} onPart={onPart} />
@@ -265,8 +274,7 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
           </ol>
         ) : <AllDone data={data} />}
       </section>
-      <MoreCard onProfile={onProfile} />
-    </div>
+    </PanelLayout>
   );
 }
 
@@ -288,7 +296,7 @@ function MoreCard({ onProfile }: { onProfile: () => void }) {
 function ProfileSection({ data, onEdit }: { data: HealthData; onEdit: (t: EditTarget) => void }) {
   return (
     <section aria-label="Financial profile">
-      <SectionHead title="Financial profile" sub="The details your score, your steps and HelloMaal AI all use." />
+      <SectionHead title="Financial profile" />
       <DetailsSection data={data} onEdit={onEdit} />
     </section>
   );
@@ -373,7 +381,6 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
           );
         })}
       </ul>
-      <ScoreHistory history={s.history} />
       <HowScoreWorks open={how} onOpenChange={setHow} />
     </section>
   );
@@ -387,8 +394,7 @@ function ScoreHistory({ history }: { history: HealthData["score"]["history"] }) 
   const max = points.length ? points[points.length - 1].at : null;
   if (!enough) return null;
   return (
-    <details className="fh-history fh-fold">
-      <summary>Score history<ChevronDown aria-hidden className="fh-caret" /></summary>
+    <PanelSection id="health.history" title="Score history" short="Score" icon={TrendingUp} figure={Math.round(Number(points[points.length - 1]?.value) || 0)} privateFigure={false} open>
       <div className="fh-card-top">
         <div className="hp-seg" role="group" aria-label="Group score history by">
           <button type="button" aria-pressed={by === "week"} onClick={() => setBy("week")}>Weekly</button>
@@ -412,7 +418,7 @@ function ScoreHistory({ history }: { history: HealthData["score"]["history"] }) 
           })}
         </ul>
       )}
-    </details>
+    </PanelSection>
   );
 }
 
@@ -435,13 +441,12 @@ function HowRanked() {
     { icon: Hourglass, t: "Effort", b: "Roughly how long it takes" },
   ];
   return (
-    <details className="mh-card fh-pad fh-fold">
-      <summary>How steps are ranked<ChevronDown aria-hidden className="fh-caret" /></summary>
+    <PanelSection id="health.ranked" title="How steps are ranked" short="Ranking" icon={ListOrdered}>
       <ul className="fh-ranked">
         {rows.map((r) => <li key={r.t}><span className="fh-tile fh-tile--sm"><r.icon aria-hidden /></span><div><b>{r.t}</b><small>{r.b}</small></div></li>)}
       </ul>
       <p className="fh-fine">“Up to +N points” is how far your score would move if you reached the step’s target and nothing else changed. Marking a step done doesn’t add points. Your real figures do.</p>
-    </details>
+    </PanelSection>
   );
 }
 
@@ -486,7 +491,7 @@ function StepsView({ data, tab, onTab, onOpen, onStart, actions }: {
     dismissed: "Steps you dismiss show here. You can move them back at any time.",
   };
   return (
-    <div className="fh-grid">
+    <PanelLayout label="About your steps" panel={<><WhereFrom data={data} /><HowRanked /></>}>
       <div className="fh-main">
         <div className="fh-tabsrow">
           <h2 className="fh-h3 fh-tabs-title">Steps to consider</h2>
@@ -512,11 +517,7 @@ function StepsView({ data, tab, onTab, onOpen, onStart, actions }: {
           <div className="mh-card fh-pad fh-empty" role="tabpanel"><CircleDashed aria-hidden /><p className="fh-muted">{empty[tab]}</p></div>
         )}
       </div>
-      <div className="fh-side">
-        <WhereFrom data={data} />
-        <HowRanked />
-      </div>
-    </div>
+    </PanelLayout>
   );
 }
 
@@ -525,14 +526,13 @@ function WhereFrom({ data }: { data: HealthData }) {
   const counted = data.steps.filter((s) => s.status !== "dismissed");
   const done = counted.filter((s) => s.status === "completed").length;
   return (
-    <section className="mh-card fh-pad" aria-labelledby="fh-where-h">
-      <h3 id="fh-where-h" className="fh-h3">Where your steps come from</h3>
-      <p className="fh-big fh-big--sm"><span className="fh-num-l">{data.score.score ?? "–"}</span><span className="fh-of">{data.score.score === null ? "No HelloMaal Score yet" : "HelloMaal Score, out of 100"}</span></p>
+    <PanelSection id="health.where" title="HelloMaal Score" note="out of 100" short="Score" icon={Gauge} figure={data.score.score ?? "–"} privateFigure={false} open>
+      {data.score.score === null && <p className="fh-muted">No HelloMaal Score yet</p>}
       {low.length === 2 && <p className="fh-muted">{low[0].label} ({low[0].score}) and {low[1].label} ({low[1].score}) have the most room to lift your score.</p>}
       <div className="fh-row fh-mt"><span>Steps done</span><b>{done} of {counted.length}</b></div>
       <span className="hp-bar hp-bar--6" aria-hidden><i style={{ width: `${counted.length ? (done / counted.length) * 100 : 0}%` }} /></span>
       <Link to="/app/financial-health" search={{ part: (low[0]?.key ?? "savings") as PartKey }} className="hp-link fh-mt">See score factors <ChevronRight aria-hidden /></Link>
-    </section>
+    </PanelSection>
   );
 }
 

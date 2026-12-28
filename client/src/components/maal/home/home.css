@@ -1,27 +1,27 @@
 /* ============================================================
    HelloMaal Home (dashboard) + app shell.
-   Design system from the signed-off Figma (DESIGN.md): Lora headings
-   and figures, Inter body, #F8F9F6 page, white 16px cards on a #E4E5E2
-   hairline, ink-green #192C26 pill buttons, sage badges.
+   Design system from the signed-off Figma (DESIGN.md): Lora figures,
+   Instrument Sans titles and body, a #F3F6F3 page under a soft green wash,
+   flat sections (app/look.css), ink-green #192C26 pill buttons, sage badges.
    Scoped to .mh / .mh-shell so nothing else on the site changes.
    Light by default; html.dark flips the tokens.
    ============================================================ */
-/* Lora + Inter are self-hosted: /css/fonts.css, linked from client/index.html. */
+/* Lora + Instrument Sans are self-hosted: /css/fonts.css, linked from client/index.html. */
 
 .mh, .mh-shell {
   /* HelloMaal design tokens (Figma "HelloMaal · Unified design", page 01
      Foundations; DESIGN.md sections 2 and 10). Launch Stage 1, 14 Dec 2026. */
-  --mh-bg: #F8F9F6;              /* bg/page */
+  --mh-bg: #F3F6F3;              /* bg/page */
   --mh-card: #FFFFFF;            /* bg/card */
   --mh-elevated: #FFFFFF;        /* bg/elevated: every pop-up */
-  --mh-line: #E4E5E2;            /* border/default */
+  --mh-line: #DEE3DF;            /* border/default */
   --mh-line-strong: #A3ABA6;     /* border/strong */
   --mh-btn-line: #78827C;        /* outline button border (3:1 on white) */
   --mh-ink: #192C26;             /* text/primary, ink green */
-  --mh-muted: #5F6B65;           /* text/secondary */
-  --mh-faint: #667069;           /* text/tertiary */
-  --mh-chip: #F1F2EF;            /* bg/muted */
-  --mh-hover: #EEF2EF;           /* bg/highlight */
+  --mh-muted: #55625B;           /* text/secondary */
+  --mh-faint: #5B6761;           /* text/tertiary */
+  --mh-chip: #E7ECE8;            /* bg/muted */
+  --mh-hover: #EAEFEB;           /* bg/highlight */
   --mh-good: #0B6B4C;            /* text/positive */
   --mh-bad: #C2412D;             /* text/negative */
   --mh-warn: #A86A12;            /* status/warning */
@@ -32,7 +32,7 @@
   --mh-btn: #192C26;             /* action/primary */
   --mh-btn-pressed: #0F1A16;     /* action/primary-pressed */
   --mh-btn-ink: #FFFFFF;         /* text/on-primary */
-  --mh-badge: #DCE4DE;           /* bg/brand-tint (sage/300) */
+  --mh-badge: #DCE8E0;           /* bg/brand-tint (sage/300) */
   --mh-badge-ink: #192C26;       /* text/primary on brand tint */
   --mh-spark: var(--mh-accent);  /* no separate AI colour */
   --mh-today: var(--mh-accent);
@@ -42,7 +42,9 @@
   --mh-shadow-card: 0 1px 2px rgba(25, 44, 38, .04), 0 8px 24px -4px rgba(25, 44, 38, .05);
   --mh-shadow-float: 0 12px 32px -8px rgba(25, 44, 38, .08);
   --mh-serif: 'Lora', Georgia, 'Times New Roman', serif;
-  --mh-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mh-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mh-panel: rgba(255, 255, 255, .5);   /* bg/panel: the page panel */
+  --mh-wash: #DFECE4;            /* bg/wash: top of the page */
   --mh-radius: 16px;             /* cards; every other corner and the glass sit in src/glass.css */
   /* Motion (rules board 763:287): nothing runs longer than 0.3s. */
   --mh-dur-fast: .15s;
@@ -62,12 +64,12 @@
    topbar, section tabs, page content and footer so they share a left edge at
    every width: 16px on phones, ~26px at 1024, ~30px at 1280, 40px from ~1880.
    --mh-max caps the content column so a 1920 screen is used without lines
-   running on; pages sit left-aligned at the gutter, never stranded mid-screen. */
+   running on. The whole frame is centred (app/shell.css), so on a wide or
+   zoomed-out screen the page keeps its place beside the sidebar. */
 .mh-shell {
   --mh-gutter: clamp(16px, 0.6rem + 1.6vw, 40px);
   --mh-max: 1600px;
-  --mh-side-w: clamp(216px, 12vw + 76px, 256px);
-  background: var(--mh-bg); color: var(--mh-ink); font-family: var(--mh-sans);
+  background: radial-gradient(1100px 560px at 58% -120px, var(--mh-wash) 0%, transparent 100%) var(--mh-bg); color: var(--mh-ink); font-family: var(--mh-sans); letter-spacing: -.011em;
 }
 .mh-gutter-x { padding-left: var(--mh-gutter); padding-right: var(--mh-gutter); }
 /* Sidebar, top bar and Ask bar styles moved to app/shell.css (Stage 3). */
@@ -79,28 +81,26 @@
 }
 
 /* ---------- Page ---------- */
-.mh { color: var(--mh-ink); font-family: var(--mh-sans); font-size: 15px; line-height: 1.45; }
-.mh-page { max-width: var(--mh-max, 1600px); margin: 0 auto 0 0; padding: 22px var(--mh-gutter, 16px) 48px; }
+.mh { color: var(--mh-ink); font-family: var(--mh-sans); font-size: 15.5px; line-height: 1.42; }
+.mh-page { max-width: var(--mh-max, 1600px); margin: 0 auto; padding: 22px var(--mh-gutter, 16px) 48px; }
 @media (min-width: 768px) { .mh-page { padding-top: 26px; padding-bottom: 56px; } }
 
 /* Page containers rendered straight into the shell's <main>. Route pages each
    bring their own Tailwind wrapper (max-w-6xl mx-auto px-6 md:px-10, ...); this
-   puts every one of them on the shared gutter and left edge so the section
-   tabs, page headings and content line up. Only direct children of <main>
+   puts every one of them on the shared gutter. Only direct children of <main>
    (incl. the trial banner) are touched; nothing inside a page changes. */
 .mh-main > div[class*="mx-auto"][class*="max-w-"],
 .mh-main > div[class*="px-"]:not([class*="max-w-"]):not([class*="mx-"]) {
-  margin-left: 0; margin-right: auto;
+  margin-left: auto; margin-right: auto;
   padding-left: var(--mh-gutter); padding-right: var(--mh-gutter);
 }
 /* Wide dashboard pages (card grids, tables) use the full content column.
    Reading and form pages (max-w-2xl to 4xl) and the 5xl planners, whose
-   charts scale with width, keep their own measure, left-aligned. */
+   charts scale with width, keep their own measure, centred. */
 .mh-main > div[class*="max-w-[1400px]"],
 .mh-main > div[class*="max-w-6xl"],
 .mh-main > div[class*="px-"]:not([class*="max-w-"]):not([class*="mx-"]) { max-width: var(--mh-max); }
-.mh-greeting { font-family: var(--mh-serif); font-weight: 400; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; margin: 0; }
-@media (min-width: 768px) { .mh-greeting { font-size: 32px; } }
+.mh-greeting { font-family: var(--mh-sans); font-weight: 600; font-size: clamp(25px, 1vw + 16px, 30px); line-height: 40px; letter-spacing: -.03em; margin: 0; }
 .mh-iconbtn {
   display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--mh-radius-control);
   background: var(--mh-chip); color: var(--mh-ink); border: 0; cursor: pointer; text-decoration: none;
@@ -120,8 +120,8 @@
 .mh-card { background: var(--mh-card); border: 1px solid var(--mh-line); border-radius: var(--mh-radius); box-shadow: var(--mh-shadow-card); overflow: hidden; position: relative; }
 .mh-card-head { display: flex; align-items: center; gap: 10px; min-height: 76px; padding: 16px 20px; border-bottom: 1px solid var(--mh-line); }
 .mh-card-label {
-  display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 2px;
-  text-transform: uppercase; color: var(--mh-muted); text-decoration: none; background: none; border: 0; padding: 0;
+  display: inline-flex; align-items: center; gap: 8px; font-size: 12px;
+  color: var(--mh-muted); text-decoration: none; background: none; border: 0; padding: 0;
 }
 a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-card-label svg { width: 12px; height: 12px; }

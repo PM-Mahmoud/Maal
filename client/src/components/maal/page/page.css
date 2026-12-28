@@ -8,7 +8,7 @@
 .mp ::selection { background: var(--mh-badge); color: var(--mh-ink); }
 
 .mp-body {
-  max-width: var(--mh-max, 1600px); box-sizing: border-box;
+  max-width: var(--mh-max, 1600px); margin: 0 auto; box-sizing: border-box;
   padding: 20px var(--mh-gutter, 16px) 48px; display: flex; flex-direction: column; gap: 20px;
 }
 .mp-lede { margin: 0; max-width: 68ch; font-size: 15px; line-height: 1.55; color: var(--mh-muted); }

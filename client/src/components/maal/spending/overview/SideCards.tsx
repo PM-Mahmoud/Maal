@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Banknote, CircleDollarSign, Pencil } from "lucide-react";
+import { Banknote, ChartPie, CircleDollarSign, Pencil } from "lucide-react";
 import { budgetRows, budgetUsage, categoryBreakdown, isIncome, isoDay, projectRecurring, txnDay } from "../../../../../../shared/spending-overview.mjs";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
@@ -47,7 +47,8 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
   );
 
   return (
-    <HomeCard label="Category breakdown" labelId="so-cat-label" className="so-cat" bodyClassName="mh-card-body so-cat-body"
+    <HomeCard label="Categories" icon={ChartPie} to="/app/spending/breakdown" labelId="so-cat-label" className="so-cat"
+      fold={{ id: "spend-categories", short: "Categories", figure: loading || error ? undefined : aud(spent), open: true }} bodyClassName="mh-card-body so-cat-body"
       actions={<AskSparkButton label="Ask HelloMaal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />}>
       <div id="breakdown" className="so-anchor" />
       {tabs}
@@ -57,7 +58,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
         ) : tab === "expenses" ? (
           breakdown.length === 0 ? (
             <div className="mh-empty">
-              <p className="m-0">No spending yet this month. Your categories will appear here as transactions come in.</p>
+              <p className="m-0">No spending yet this month.</p>
             </div>
           ) : (
             <>
@@ -90,9 +91,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
           <p className="mh-muted mh-small m-0">Your budget couldn’t load right now.</p>
         ) : !usage ? (
           <div className="so-budget-empty">
-            <p className="so-budget-empty-title">Create your budget</p>
-            <p className="mh-muted mh-small m-0">Set a monthly budget to stay on top of your spending and see how each month is tracking.</p>
-            <Gauge pct={0} />
+                        <Gauge pct={0} />
             <Link to="/app/spending/budget" className="sp-btn sp-btn--primary so-create">
               <Pencil aria-hidden size={15} /> Create budget
             </Link>
@@ -215,15 +214,14 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
   }, [recurring, today]);
 
   return (
-    <HomeCard label="Income this month" labelId="so-income-label" className="so-income"
+    <HomeCard label="Income" icon={Banknote} labelId="so-income-label" className="so-income"
+      fold={{ id: "spend-income", short: "Income", figure: loading || error ? undefined : aud(received), open: true }}
       actions={<AskSparkButton label="Ask HelloMaal about your income" question="How does my income this month compare with my spending, and how much could I put aside?" />}>
       {loading ? <div className="mh-skel" style={{ height: 80 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Your income couldn’t load right now.</p>
       ) : (
         <>
-          <p className="so-kicker">Received so far</p>
-          <p className="so-income-total mh-amount">{aud(received)}</p>
-          <p className="so-kicker mt-4">Next income</p>
+          <p className="so-kicker">Next income</p>
           {next ? (
             <div className="so-income-row">
               <span className="sp-tile" aria-hidden><Banknote /></span>
@@ -234,7 +232,7 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
               <span className="so-income-amt mh-amount">{signedCents(next.amount)}</span>
             </div>
           ) : (
-            <p className="mh-muted mh-small m-0">No regular income spotted yet. Once your pay comes in a few times, HelloMaal will show when the next one is due.</p>
+            <p className="mh-muted mh-small m-0">No regular income spotted yet.</p>
           )}
         </>
       )}

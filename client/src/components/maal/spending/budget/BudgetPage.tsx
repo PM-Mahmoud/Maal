@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Info, LayoutGrid, MoreHorizontal,
-  PiggyBank, Plus, RotateCcw, Search, SquarePen, CalendarCheck, X,
-} from "lucide-react";
+  PiggyBank, Plus, RotateCcw, Search, SquarePen, CalendarCheck, X, ClipboardList } from "lucide-react";
 import { budgetUsage, categoryBreakdown, monthlyCashFlow, shiftMonth, budgetRows, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
 import { averageMonthlyIncome, firstDataKey, monthKey, savingsTarget } from "../../../../../../shared/spending-breakdown.mjs";
 import { budgetPace, cashOutlook, goalSplit } from "../../../../../../shared/spending-budget.mjs";
@@ -126,11 +126,12 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
           onMonth={(k) => setSearch({ month: k === curKey ? undefined : k })}
           onEdit={() => setSearch({ setup: 1 })}
           onOpenCategory={(name, el) => { trigger.current = el; setSearch({ cat: name }); }}
-          onToast={setToast} />
-      )}
-      {overall && (
-        <OutlookCard transactions={data.transactions} excluded={excluded} today={today} cash={extras.cash}
-          budget={Number(overall.monthly_amount)} onEdit={() => setSearch({ setup: 1 })} />
+          onToast={setToast}>
+          {overall && (
+            <OutlookCard transactions={data.transactions} excluded={excluded} today={today} cash={extras.cash}
+              budget={Number(overall.monthly_amount)} onEdit={() => setSearch({ setup: 1 })} />
+          )}
+        </BudgetCard>
       )}
       {overlays}
     </SpendingPage>
@@ -171,7 +172,7 @@ type ViewBy = "all" | "close";
 const SORT_LABEL: Record<SortBy, string> = { used: "Most used", budget: "Largest budget", name: "A to Z" };
 const VIEW_LABEL: Record<ViewBy, string> = { all: "All budgets", close: "Close to or over budget" };
 
-function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMonth, onEdit, onOpenCategory, onToast }: {
+function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMonth, onEdit, onOpenCategory, onToast, children }: {
   data: ReturnType<typeof useBreakdownData>;
   extras: ReturnType<typeof useBudgetExtras>;
   today: Date; year: number; month: number; curKey: string; firstKey: string;
@@ -179,6 +180,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
   onEdit: () => void;
   onOpenCategory: (name: string, el: HTMLElement) => void;
   onToast: (msg: string) => void;
+  children?: ReactNode;
 }) {
   const privacy = usePrivacy();
   const ask = useAskHelloMaal();
@@ -264,6 +266,46 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
   const goalColours = ["var(--mh-accent)", "color-mix(in srgb, var(--mh-accent) 70%, var(--mh-card))", "color-mix(in srgb, var(--mh-accent) 45%, var(--mh-card))", "color-mix(in srgb, var(--mh-accent) 28%, var(--mh-card))"];
 
   return (
+    <PanelLayout label="Monthly plan" panel={(
+      <PanelSection id="budget.plan" title="Monthly plan" short="Savings" icon={ClipboardList} figure={aud(target.savings)} open>
+        <dl className="bg-facts">
+          <div className="bg-fact"><dt>Net monthly income</dt><dd className="mh-amount">{income > 0 ? aud(income) : "—"}</dd></div>
+          <div className="bg-fact"><dt>Savings target</dt><dd>{target.pctOfIncome !== null && <span className="bg-pct">{Math.round(target.pctOfIncome)}%</span>}<span className="mh-amount" data-tone={target.savings < 0 ? "bad" : undefined}>{aud(target.savings)}</span></dd></div>
+          {target.savings > 0 && (
+            <div className="bg-goals">
+              <dt className="bg-goals-head">
+                <span>Suggested split</span>
+                <Link to="/app/goals" className="sp-link">Plan in Goals<ChevronRight aria-hidden /></Link>
+              </dt>
+              <dd className="bg-goals-body">
+              <div className="bg-goalbar" aria-hidden>
+                {split.parts.filter((p) => p.amount > 0).map((p, i) => (
+                  <i key={String(p.id)} style={{ flexGrow: p.amount, background: goalColours[i % goalColours.length] }} />
+                ))}
+                {split.unassigned > 0 && <i className="bg-goalbar-rest" style={{ flexGrow: split.unassigned }} />}
+              </div>
+              <p className="bg-goals-text">
+                {split.parts.length === 0
+                  ? <>No goals with a target date yet, so all <span className="mh-amount">{aud(split.unassigned)}</span> is unassigned.</>
+                  : <>
+                      {split.parts.map((p) => <span key={String(p.id)}>{p.name} <span className="mh-amount">{aud(p.amount)}</span> · </span>)}
+                      {split.over > 0
+                        ? <span className="bg-over"><span className="mh-amount">{aud(split.over)}</span> over your savings target</span>
+                        : <><span className="mh-amount">{aud(split.unassigned)}</span> unassigned</>}
+                    </>}
+              </p>
+              </dd>
+            </div>
+          )}
+          <div className="bg-fact"><dt>Set monthly budget</dt><dd>{budgetPct !== null && <span className="bg-pct">{budgetPct}%</span>}<span className="mh-amount">{aud(budget)}</span></dd></div>
+        </dl>
+        <div className="bg-rollover" aria-disabled="true">
+          <span>Enable rollover</span>
+          <span className="bg-tip" title="Carry what you don’t spend into next month’s budget"><Info aria-hidden /><span className="sr-only">Carry what you don’t spend into next month’s budget.</span></span>
+          <span className="bg-soon">Soon</span>
+        </div>
+      </PanelSection>
+    )}>
     <section className="mh-card bg-card" aria-labelledby="bg-card-label">
       <div className="mh-card-head">
         <h2 id="bg-card-label" className="mh-card-label">Budget</h2>
@@ -285,7 +327,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
       </div>
       <div className="mh-card-body bg-body">
         <div className="bg-left">
-          <div className="sp-inset bg-gauge-card">
+          <div className="bg-gauge-card">
             <div className="bg-monthnav">
               <button type="button" className="sp-iconbtn" aria-label={`Previous month, ${monthLabel(prev.year, prev.month)}`} disabled={prevKey < firstKey} onClick={() => onMonth(prevKey)}><ChevronLeft aria-hidden /></button>
               <p className="bg-month" aria-live="polite">{monthLabel(year, month)}</p>
@@ -300,42 +342,6 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
               </div>
             </div>
             <button type="button" className="sp-btn bg-edit" onClick={onEdit}>Edit budget</button>
-            <dl className="sp-inset bg-facts">
-              <div className="bg-fact"><dt>Net monthly income</dt><dd className="mh-amount">{income > 0 ? aud(income) : "—"}</dd></div>
-              <div className="bg-fact"><dt>Savings target</dt><dd>{target.pctOfIncome !== null && <span className="bg-pct">{Math.round(target.pctOfIncome)}%</span>}<span className="mh-amount" data-tone={target.savings < 0 ? "bad" : undefined}>{aud(target.savings)}</span></dd></div>
-              {target.savings > 0 && (
-                <div className="bg-goals">
-                  <dt className="bg-goals-head">
-                    <span>Suggested split</span>
-                    <Link to="/app/goals" className="sp-link">Plan in Goals<ChevronRight aria-hidden /></Link>
-                  </dt>
-                  <dd className="bg-goals-body">
-                  <div className="bg-goalbar" aria-hidden>
-                    {split.parts.filter((p) => p.amount > 0).map((p, i) => (
-                      <i key={String(p.id)} style={{ flexGrow: p.amount, background: goalColours[i % goalColours.length] }} />
-                    ))}
-                    {split.unassigned > 0 && <i className="bg-goalbar-rest" style={{ flexGrow: split.unassigned }} />}
-                  </div>
-                  <p className="bg-goals-text">
-                    {split.parts.length === 0
-                      ? <>No goals with a target date yet, so all <span className="mh-amount">{aud(split.unassigned)}</span> is unassigned.</>
-                      : <>
-                          {split.parts.map((p) => <span key={String(p.id)}>{p.name} <span className="mh-amount">{aud(p.amount)}</span> · </span>)}
-                          {split.over > 0
-                            ? <span className="bg-over"><span className="mh-amount">{aud(split.over)}</span> over your savings target</span>
-                            : <><span className="mh-amount">{aud(split.unassigned)}</span> unassigned</>}
-                        </>}
-                  </p>
-                  </dd>
-                </div>
-              )}
-              <div className="bg-fact"><dt>Set monthly budget</dt><dd>{budgetPct !== null && <span className="bg-pct">{budgetPct}%</span>}<span className="mh-amount">{aud(budget)}</span></dd></div>
-            </dl>
-            <div className="sp-inset bg-rollover" aria-disabled="true">
-              <span>Enable rollover</span>
-              <span className="bg-tip" title="Carry what you don’t spend into next month’s budget"><Info aria-hidden /><span className="sr-only">Carry what you don’t spend into next month’s budget.</span></span>
-              <span className="bg-soon">Soon</span>
-            </div>
             {summary && (
               <SummaryTile onClick={() => void ask(`Talk me through my budget for ${monthLabel(year, month)}.`)}>
                 {privacy ? "Your summary is hidden while amounts are hidden." : summary}
@@ -418,6 +424,8 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
     </section>
+    {children}
+    </PanelLayout>
   );
 }
 

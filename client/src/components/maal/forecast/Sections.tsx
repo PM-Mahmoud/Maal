@@ -2,7 +2,8 @@
 // Exploration, Compare scenarios, Assets and liabilities table, FAQ and the
 // illustrative disclaimer.
 import { Fragment, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Info, PenLine, Plus, Sparkles } from "lucide-react";
+import { PanelSection } from "@/components/maal/app/SidePanel";
+import { ChevronDown, ChevronLeft, ChevronRight, Info, PenLine, Plus, Sparkles, FlaskConical, GitCompareArrows } from "lucide-react";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import type { Projection, Row, Scenario, Suggestion } from "./api";
@@ -27,9 +28,8 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   return (
-    <section className="mh-card fc-card" aria-labelledby="fc-explore">
-      <div className="fc-card-head"><h2 id="fc-explore" className="mh-card-label m-0 font-normal">Exploration</h2></div>
-      <div className="fc-card-body">
+    <PanelSection id="forecast.explore" title="Exploration" short="What if" icon={FlaskConical} figure={suggestions.length || undefined} privateFigure={false} open>
+      <div>
         <p className="fc-card-title">See how your forecast could change</p>
         {suggestions.length === 0 ? (
           <p className="fc-fine">Add your income and expenses to see what-if ideas.</p>
@@ -53,7 +53,7 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
           Update scenario
         </button>
       </div>
-    </section>
+    </PanelSection>
   );
 }
 
@@ -74,17 +74,8 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
     openAdvisorPopup({ question: `Compare my forecast scenarios. ${lines.join("; ")}.` });
   };
   return (
-    <section className="mh-card fc-card fc-compare" aria-labelledby="fc-compare">
-      <div className="fc-card-head">
-        <h2 id="fc-compare" className="mh-card-label m-0 font-normal">Compare scenarios</h2>
-        {many && (
-          <div className="fc-card-actions">
-            <button type="button" className="fc-iconbtn" aria-label="Compare with HelloMaal AI" onClick={ask}><Sparkles aria-hidden /></button>
-            <button type="button" className="fc-iconbtn" aria-label="Create new scenario" onClick={onCreate} disabled={scenarios.length >= 10}><Plus aria-hidden /></button>
-          </div>
-        )}
-      </div>
-      <div className="fc-card-body fc-compare-body">
+    <PanelSection id="forecast.compare" title="Compare scenarios" short="Scenarios" icon={GitCompareArrows} figure={scenarios.length} privateFigure={false} open>
+      <div className="fc-compare-body">
         {!many ? (
           <div className="fc-compare-empty">
             <PenLine aria-hidden />
@@ -108,11 +99,11 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
           </table>
         )}
         <div className="fc-compare-foot">
-          {many && <button type="button" className="fc-btn fc-btn--secondary" onClick={ask}><Sparkles aria-hidden />Compare with HelloMaal AI</button>}
-          <button type="button" className="fc-btn fc-btn--secondary" onClick={onCreate} disabled={scenarios.length >= 10}>Create new scenario</button>
+          {many && <button type="button" className="fc-btn fc-btn--secondary" onClick={ask}><Sparkles aria-hidden />Ask HelloMaal AI</button>}
+          <button type="button" className="fc-btn fc-btn--secondary" onClick={onCreate} disabled={scenarios.length >= 10}><Plus aria-hidden />New scenario</button>
         </div>
       </div>
-    </section>
+    </PanelSection>
   );
 }
 

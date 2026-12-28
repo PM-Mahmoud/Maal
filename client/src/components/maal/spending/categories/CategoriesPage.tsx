@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { monthKey } from "../../../../../../shared/spending-breakdown.mjs";
@@ -60,7 +61,13 @@ export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch
   return (
     <SpendingPage title="Categories" className="ct">
       {locked ? <LockedState tab="categories" /> : (
-        <>
+        <PanelLayout label="Month summary" panel={(
+          <>
+            <CashFlowCard {...common} />
+            <LargestCard {...common} custom={data.custom} />
+            <FrequentCard {...common} custom={data.custom} />
+          </>
+        )}>
           <div className="sp-head">
             <p className="sp-month">{monthLabel(year, month)}</p>
             <Link to="/app/spending/categories" search={{ view: "settings" }} className="sp-iconbtn sp-iconbtn--lg"
@@ -70,19 +77,10 @@ export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch
             <PeriodCard {...common} today={today}
               onPick={(y, mo) => setSearch({ month: monthKey(y, mo) === curKey ? undefined : monthKey(y, mo) })} />
           </div>
-          <div className="sp-grid ct-grid">
-            <div className="sp-col">
-              <CategoryCard {...common} custom={data.custom} current={key === curKey}
-                onOpenCategory={(name, el) => { trigger.current = el; setSearch({ cat: name }); }}
-                onManage={() => setSearch({ panel: "manage" })} />
-            </div>
-            <aside className="sp-col" aria-label="Month summary">
-              <CashFlowCard {...common} />
-              <LargestCard {...common} custom={data.custom} />
-              <FrequentCard {...common} custom={data.custom} />
-            </aside>
-          </div>
-        </>
+          <CategoryCard {...common} custom={data.custom} current={key === curKey}
+            onOpenCategory={(name, el) => { trigger.current = el; setSearch({ cat: name }); }}
+            onManage={() => setSearch({ panel: "manage" })} />
+        </PanelLayout>
       )}
 
       {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}

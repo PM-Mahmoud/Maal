@@ -8,7 +8,6 @@
    stays monochrome.
    Prefix: .rp-
    ============================================================ */
-.rp-grid { margin-top: 0; }
 .rp-card-body { padding: 0; }
 
 /* Header actions: filter button with an active-filter badge. */
@@ -49,7 +48,6 @@
 .rp-bars-plot { position: relative; height: 240px; padding-right: 62px; }
 .rp-bars-area { position: relative; height: 100%; }
 .rp-bars-area svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.rp-gridline { stroke: var(--mh-line); stroke-dasharray: 3 4; }
 .rp-zero { stroke: var(--mh-line-strong); }
 .rp-bar { fill: var(--mh-ink); }
 .rp-bar[data-neg="true"] { fill: var(--mh-muted); }
@@ -126,30 +124,28 @@ html:not(.dark) .rp-cat-icon { background: #EEF2EF; }
 .rp-chip-change[data-tone="bad"] { color: var(--mh-bad); background: color-mix(in srgb, var(--mh-bad) 11%, transparent); }
 
 .rp-state { text-align: center; padding: 48px 12px; color: var(--mh-muted); font-size: 14px; line-height: 1.5; max-width: 440px; margin: 0 auto; }
-.rp-state-title { margin: 0 0 6px; font-family: var(--mh-serif); font-size: 20px; color: var(--mh-ink); }
+.rp-state-title { margin: 0 0 6px; font-family: var(--mh-serif); letter-spacing: -.035em; font-size: 20px; color: var(--mh-ink); }
 .rp-note { margin: 14px 0 0; padding: 10px 12px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); font-size: 13px; color: var(--mh-muted); }
 
 /* ---------- Saved reports ---------- */
 .rp-saved-body { padding: 0; }
-.rp-saved-list { list-style: none; margin: 0; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 10px; }
-.rp-saved-item { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 0; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); background: var(--mh-card); }
-.rp-saved-item[data-active="true"] { border-color: var(--mh-ink); box-shadow: inset 0 0 0 1px var(--mh-ink); }
+.rp-saved-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.rp-saved-item { display: flex; align-items: center; gap: 6px; border-radius: var(--mh-radius-sm); }
+.rp-saved-item[data-active="true"] { background: var(--mh-chip); }
 .rp-saved-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 6px 8px 14px; border: 0; background: none; color: var(--mh-ink); text-align: left; font: inherit; font-size: 14px; line-height: 1.4; cursor: pointer; border-radius: var(--mh-radius-sm); }
 .rp-saved-open:hover { background: var(--mh-chip); }
 .rp-saved-name { overflow-wrap: anywhere; }
 .rp-saved-note { font-size: 12px; color: var(--mh-muted); }
-.rp-saved-empty { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--mh-line); font-size: 14px; line-height: 1.5; color: var(--mh-ink); }
+.rp-saved-empty { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 1.5; color: var(--mh-ink); }
 .rp-saved-empty .mh-link-btn { font-size: 14px; }
 .rp-saved-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--mh-radius-tile); background: var(--mh-chip); color: var(--mh-muted); }
 .rp-saved-icon svg { width: 15px; height: 15px; }
-.rp-saved-foot { padding: 16px; }
-.rp-saved-list + .rp-saved-foot { padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--mh-line); }
-.rp-saved-foot .mh-btn-wide { height: 46px; font-size: 16px; }
+.rp-saved-foot { margin-top: 12px; }
 .mh-menu-item.rp-menu-danger { color: var(--mh-bad); }
 
 /* ---------- Dialogs (filters drawer, name + delete modals) ---------- */
 .rp-scrim { position: fixed; inset: 0; z-index: 50; background: var(--mh-scrim); animation: rp-fade .18s ease-out; }
-.rp-eyebrow { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--mh-ink); }
+.rp-eyebrow { margin: 0; font-size: 12px; font-weight: 500; color: var(--mh-ink); }
 .rp-iconbtn { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-left: auto; border: 0; border-radius: var(--mh-radius-control); background: transparent; color: var(--mh-muted); cursor: pointer; flex: none; }
 .rp-iconbtn:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .rp-iconbtn svg { width: 18px; height: 18px; }
@@ -240,7 +236,6 @@ html[data-privacy="on"] .rp-table .mh-amount { filter: blur(6px); }
 .rp-head-tools .sp-iconbtn { position: relative; }
 .rp-head-tools .sp-iconbtn[data-on="true"] { border-color: var(--mh-ink); }
 .rp-head-tools .rp-badge { position: absolute; top: -6px; right: -6px; }
-.sp .rp-grid { margin-top: 16px; }
 .rp-sum .rp-bars { margin-top: 0; }
 .rp-sum-note { margin: 0 0 12px; }
 .rp-sum .sp-stats { margin-top: 12px; }

@@ -7,11 +7,7 @@ import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { SIDEBAR, itemActive, type NavItem } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
 import { GlassBar } from "./GlassBar";
-
-const COLLAPSE_KEY = "maal.sidebar.collapsed";
-function readCollapsed() {
-  try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; }
-}
+import { setFolded, useFolded } from "./sides";
 
 /** One sidebar row: a link, or a plain row for a Soon item that has no page yet. */
 export function NavRow({ item, path, onNavigate }: { item: NavItem; path: string; onNavigate?: () => void }) {
@@ -74,10 +70,15 @@ export function AskBar() {
   );
 }
 
-/** Desktop sidebar (Figma App / Sidebar 93:31): four groups split by dividers. */
+/**
+ * Desktop sidebar: four groups split by space. Folded, it is a strip of icons;
+ * pointing at it (or tabbing into it) opens it over the page until you leave.
+ */
 export function Sidebar({ showAsk }: { showAsk: boolean }) {
   const { pathname } = useLocation();
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const collapsed = useFolded("left");
+  const [peek, setPeek] = useState(false);
+  const open = !collapsed || peek;
   const nav = useRef<HTMLElement>(null);
   // The Ask bar floats over the end of the list, so bring the current page's row clear of it.
   useEffect(() => {
@@ -87,49 +88,41 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
     const over = row.getBoundingClientRect().bottom - (list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom));
     if (over > 0) list.scrollTop += over;
   }, [pathname]);
-  function toggle() {
-    setCollapsed((c) => {
-      try { localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1"); } catch { /* storage unavailable */ }
-      return !c;
-    });
-  }
   return (
-    <aside className="as-side hidden md:flex shrink-0 flex-col sticky top-0 h-screen" data-collapsed={collapsed}>
-      <div className="as-brand">
-        <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home">
-          {collapsed ? <MaalMark size={28} /> : <MaalLogo height={26} />}
-        </Link>
-        {!collapsed && <BetaBadge />}
-        <button
-          type="button"
-          className="as-collapse"
-          onClick={toggle}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <PanelLeft aria-hidden />
-        </button>
-      </div>
-      <nav ref={nav} aria-label="Main navigation" className="as-nav">
-        {SIDEBAR.map((group, i) => (
-          <div key={i}>
-            {i > 0 && <hr className="as-divider" />}
-            <div className="as-group">
+    <div className="as-side" data-collapsed={collapsed}>
+      <aside className="as-side-in" id="app-sidebar" aria-label="Sidebar" data-strip={!open || undefined} data-peek={(collapsed && peek) || undefined}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") setPeek(true); }}
+        onPointerLeave={() => setPeek(false)}
+        onFocus={(e) => { if ((e.target as HTMLElement).matches(":focus-visible")) setPeek(true); }}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false); }}
+        onKeyDown={(e) => { if (e.key === "Escape") setPeek(false); }}>
+        <div className="as-brand">
+          <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home">
+            <span className="as-brand-mark"><MaalMark size={28} /></span>
+            <span className="as-brand-full"><MaalLogo height={26} /><BetaBadge /></span>
+          </Link>
+          {collapsed && (
+            <button type="button" className="as-keep" onClick={() => setFolded("left", false)} aria-label="Keep sidebar open" title="Keep sidebar open">
+              <PanelLeft aria-hidden />
+            </button>
+          )}
+        </div>
+        <nav ref={nav} aria-label="Main navigation" className="as-nav">
+          {SIDEBAR.map((group, i) => (
+            <div key={i} className="as-group">
               {group.map((item) => <NavRow key={item.key} item={item} path={pathname} />)}
             </div>
-          </div>
-        ))}
-      </nav>
-      {showAsk && (
-        <div className="as-ask-foot">
-          {collapsed ? (
+          ))}
+        </nav>
+        {showAsk && (
+          <div className="as-ask-foot">
             <button type="button" className="as-ask-icon" onClick={() => openAdvisorPopup()} aria-label="Ask HelloMaal" title="Ask HelloMaal">
               <Sparkles aria-hidden />
             </button>
-          ) : <AskBar />}
-        </div>
-      )}
-    </aside>
+            <AskBar />
+          </div>
+        )}
+      </aside>
+    </div>
   );
 }

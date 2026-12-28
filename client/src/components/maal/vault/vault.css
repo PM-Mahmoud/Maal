@@ -14,7 +14,6 @@
 .hp.vt { container: vt / inline-size; }
 .vt .mh-page { padding-top: clamp(16px, 1rem + 1vw, 26px); }
 .vt .mh-card { min-width: 0; }
-.vt-pad { padding: clamp(16px, 2.4cqi, 20px); }
 .vt-h2 { margin: 0; font: 600 18px/24px var(--mh-sans); color: var(--mh-ink); }
 .vt-h3 { margin: 0; font: 600 16px/22px var(--mh-sans); color: var(--mh-ink); }
 .vt-text { margin: 6px 0 0; color: var(--mh-muted); font-size: 14px; line-height: 20px; }
@@ -28,16 +27,12 @@
 .vt-phone-only { display: none; }
 
 /* ---------- Header ---------- */
-.vt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-bottom: clamp(16px, 1.5vw, 20px); }
-.vt-lede { margin: 0; color: var(--mh-muted); font-size: 15px; line-height: 22px; }
+.vt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: clamp(16px, 1.5vw, 20px); }
 .vt-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .vt-head-actions .hp-btn { min-height: 44px; padding-inline: 18px; }
 .vt .hp-btn { gap: 8px; }
 
 /* ---------- Grid: main + side column ---------- */
-.vt-grid { display: grid; gap: clamp(16px, 1.5vw, 20px); grid-template-columns: minmax(0, 1fr); align-items: start; }
-@container vt (min-width: 1000px) { .vt-grid { grid-template-columns: minmax(0, 1fr) clamp(300px, 27cqi, 360px); } }
-.vt-main, .vt-side { display: flex; flex-direction: column; gap: clamp(16px, 1.5vw, 20px); min-width: 0; }
 
 /* ---------- Tiles, chips, icon buttons ---------- */
 .vt-tile, .mh .vt-tile {
@@ -132,7 +127,7 @@
 .vt-col-actions { width: 76px; flex: none; }
 .vt-thead {
   display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--mh-line);
-  color: var(--mh-muted); font: 600 11.5px/16px var(--mh-sans); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--mh-muted); font: 500 12px/16px var(--mh-sans);
 }
 .vt-thead > span:first-child { flex: 1; padding-left: 48px; }
 .vt-thead .vt-col { font-size: 11.5px; }
@@ -214,7 +209,6 @@
 .vt-asks button span { min-width: 0; overflow-wrap: anywhere; }
 .vt-asks button:hover { background: var(--mh-soft-hover); }
 .vt-asks svg { width: 14px; height: 14px; flex: none; }
-.vt-side .vt-more { margin-top: 12px; }
 
 /* ---------- Skeletons ---------- */
 .vt-skel { height: 420px; background: var(--mh-chip); }

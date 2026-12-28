@@ -2,6 +2,7 @@
 // one button for what's still open, and the accounts and personal details the
 // score also reads.
 import { useEffect, useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, CircleCheck, Landmark, Sparkles, UserRound } from "lucide-react";
 import { money, type FinancialProfile, type SectionKey } from "@/components/maal/settings/api";
@@ -59,7 +60,7 @@ function covers(answers: Record<string, boolean | null>, labels: Record<string, 
 export function DetailsSection({ data, onEdit }: { data: HealthData; onEdit: (section: SectionKey | "all") => void }) {
   const fp = data.details;
   return (
-    <div className="fh-grid">
+    <PanelLayout label="Where your details come from" panel={<SideCards data={data} />}>
       <section className="mh-card fh-pad" aria-labelledby="fd-list-h">
         <div className="fd-top">
           <div>
@@ -87,8 +88,7 @@ export function DetailsSection({ data, onEdit }: { data: HealthData; onEdit: (se
         </ul>
         <p className="fh-fine">Balances in Accounts are used ahead of amounts you type here. Your score, your steps and HelloMaal AI all use the same details.</p>
       </section>
-      <div className="fh-side"><SideCards data={data} /></div>
-    </div>
+    </PanelLayout>
   );
 }
 
@@ -113,22 +113,19 @@ function SideCards({ data }: { data: HealthData }) {
   const list = acc ? (acc.names.length > 3 ? `${acc.names.slice(0, 3).join(", ")} and ${acc.names.length - 3} more` : acc.names.join(", ")) : "";
   return (
     <>
-      <section className="mh-card fh-pad fd-side">
-        <h3 className="fh-h3 fh-iconhead"><span className="fh-tile fh-tile--sm"><Landmark aria-hidden /></span>Accounts</h3>
-        {acc ? <p className="fh-muted">{acc.count ? `${acc.count} added${list ? `: ${list}` : ""}` : "Add your bank, super and other accounts."}</p>
+      <PanelSection id="profile.accounts" title="Accounts" short="Accounts" icon={Landmark} figure={acc ? acc.count : undefined} privateFigure={false} open>
+        {acc ? <p className="fh-muted">{acc.count ? list || "Added" : "Add your bank, super and other accounts."}</p>
           : <div className="mh-skel" style={{ height: 20 }} />}
         <Link to="/app/accounts" className="hp-link">Manage accounts <ChevronRight aria-hidden /></Link>
-      </section>
-      <section className="mh-card fh-pad fd-side">
-        <h3 className="fh-h3 fh-iconhead"><span className="fh-tile fh-tile--sm"><UserRound aria-hidden /></span>Personal details</h3>
+      </PanelSection>
+      <PanelSection id="profile.personal" title="Personal details" short="You" icon={UserRound} open>
         <p className="fh-muted">{[name, p.partner ? `Partner ${p.partner}` : null, p.suburb].filter(Boolean).join(" · ") || "Add your name, partner and address"}</p>
         <Link to="/app/settings/profile" className="hp-link">Edit details <ChevronRight aria-hidden /></Link>
-      </section>
-      <section className="mh-card fh-pad fd-side">
-        <h3 className="fh-h3 fh-iconhead"><span className="fh-tile fh-tile--sm"><Sparkles aria-hidden /></span>HelloMaal AI memory</h3>
-        <p className="fh-muted">What HelloMaal AI remembers from your chats. You can see it and change it.</p>
+      </PanelSection>
+      <PanelSection id="profile.memory" title="HelloMaal AI memory" short="Memory" icon={Sparkles} open>
+        <p className="fh-muted">What it remembers from your chats.</p>
         <Link to="/app/advisor/personalise" className="hp-link">Personalise your answers <ChevronRight aria-hidden /></Link>
-      </section>
+      </PanelSection>
     </>
   );
 }

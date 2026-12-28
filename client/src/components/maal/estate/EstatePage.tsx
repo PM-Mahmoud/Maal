@@ -38,7 +38,6 @@ export function EstatePage({ tab }: { tab: DashTab }) {
       <PageHeader title="Estate planning" />
       <div className="mp-body ep-body">
         <h1 className="ep-page-title">Estate planning</h1>
-        <p className="mp-lede">{made ? "Your will, your documents and the people in them, in one place." : "Write your will, choose who looks after your family, and keep your documents in one place."}</p>
         {error ? (
           <section className="mp-card ep-card" role="alert">
             <h2 className="ep-h3">We couldn’t load your will</h2>

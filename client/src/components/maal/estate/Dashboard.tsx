@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import {
-  Bell, CalendarDays, CircleCheck, Download, Eye, FileText, Moon, MoreHorizontal, Pencil, ScrollText, Trash2, Umbrella, Upload, Users,
+  Bell, CalendarDays, CircleCheck, Download, Eye, FileText, Moon, MoreHorizontal, Pencil, Trash2, Umbrella, Upload, Users,
 } from "lucide-react";
 import { percentText } from "../../../../../shared/faraid.mjs";
 import {
@@ -74,17 +75,18 @@ function OverviewTab({ will, edit, setDialog, openUpload }: TabProps) {
     { t: "Store the original safely", d: `Keep it somewhere secure and tell ${executor?.firstName || "your executor"}, your executor, where it is. Upload a scan to your Vault.` },
   ];
   return (
-    <div className="ep-grid">
-      <div className="ep-main">
+    <PanelLayout label="Your documents" panel={(
+      <>
+
+        <DocsCard will={will} />
+        <InheritsCard will={will} />
+      </>
+    )}>
         <section className="mp-card ep-card" aria-labelledby="ep-ready">
-          <div className="ep-row">
-            <span className="ep-tile ep-tile--tint"><ScrollText aria-hidden /></span>
-            <span className="ep-badge">{signed ? "Signed" : "Ready to sign"}</span>
-          </div>
           <h2 id="ep-ready" className="ep-h1">{signed ? "Your will is signed" : "Your will is ready to sign"}</h2>
           <p className="ep-lead">{signed
-            ? `You signed it on ${niceDate(will.signedOn)}. Keep the original safe, and review it once a year or when your life changes.`
-            : "It isn’t valid until it’s signed. Follow these steps, then mark it as signed so we can remind you to review it."}</p>
+            ? `You signed it on ${niceDate(will.signedOn)}. Keep the original safe.`
+            : "It isn’t valid until it’s signed."}</p>
           {!signed && (
             <ol className="ep-signsteps">
               {steps.map((s, i) => (
@@ -101,7 +103,7 @@ function OverviewTab({ will, edit, setDialog, openUpload }: TabProps) {
         </section>
 
         <section className="mp-card ep-card" aria-labelledby="ep-todo">
-          <p id="ep-todo" className="ep-eyebrow ep-eyebrow--muted">Still to do</p>
+          <h2 id="ep-todo" className="mh-title">Still to do</h2>
           <div className="ep-stack" style={{ marginTop: 12 }}>
             <div className="ep-todo">
               <span className="ep-tile ep-tile--sm"><Umbrella aria-hidden /></span>
@@ -139,28 +141,19 @@ function OverviewTab({ will, edit, setDialog, openUpload }: TabProps) {
             ))}
           </ul>
         </section>
-      </div>
-      <aside className="ep-side" aria-label="Your documents">
-        <DocsCard will={will} />
-        <InheritsCard will={will} />
-      </aside>
-    </div>
+    </PanelLayout>
   );
 }
 
 function DocsCard({ will }: { will: SavedWill }) {
   return (
-    <section className="mp-card ep-card" aria-labelledby="ep-docs">
-      <div className="ep-row ep-row--between">
-        <h2 id="ep-docs" className="ep-h3">Your documents</h2>
-        <Link to="/app/services/estate-planning" search={{ tab: "documents" }} className="ep-link">See all</Link>
-      </div>
+    <PanelSection id="estate.docs" title="Documents" short="Docs" icon={FileText} figure={will.documents.length} privateFigure={false} to="/app/services/estate-planning" search={{ tab: "documents" }} open>
       <ul className="ep-doclist">
         {will.documents.map((d) => (
           <li key={d.key}><FileText aria-hidden /><span>{d.name}</span><DocBadge s={d.status} /></li>
         ))}
       </ul>
-    </section>
+    </PanelSection>
   );
 }
 
@@ -170,18 +163,14 @@ function InheritsCard({ will }: { will: SavedWill }) {
     const heirs = namedHeirs(w).filter((n) => n.line.inherits);
     const bq = bequestTotal(w);
     return (
-      <section className="mp-card ep-card" aria-labelledby="ep-glance-shares">
-        <div className="ep-row ep-row--between">
-          <h2 id="ep-glance-shares" className="ep-h3">Shares at a glance</h2>
-          <span className="ep-badge">Islamic will</span>
-        </div>
+      <PanelSection id="estate.shares" title="Shares" note="Islamic will" short="Shares" icon={Users} figure={heirs.length} privateFigure={false} open>
         <dl className="ep-kv">
           {heirs.map((n) => (
             <div key={n.key}><dt>{n.person ? n.person.firstName : n.name} · {(n.person ? relLabel(n.person.relationship) : n.line.label).toLowerCase()}</dt><dd>{percentText(n.line.perPersonPercent)}</dd></div>
           ))}
         </dl>
         <p className="ep-small" style={{ marginTop: 10 }}>After costs, debts{bq ? ` and a ${bpsText(bq)} bequest` : ""}.</p>
-      </section>
+      </PanelSection>
     );
   }
   const partner = partnerOf(w);
@@ -189,14 +178,10 @@ function InheritsCard({ will }: { will: SavedWill }) {
     ? [{ k: partner.id, name: fullName(partner), v: "100%" }]
     : w.inherits.shares.map((s) => ({ k: s.personId, name: fullName(personById(w, s.personId)), v: bpsText(s.bps) }));
   return (
-    <section className="mp-card ep-card" aria-labelledby="ep-glance-inh">
-      <div className="ep-row ep-row--between">
-        <h2 id="ep-glance-inh" className="ep-h3">Who inherits</h2>
-        <span className="ep-badge">{WILL_TYPES[w.willType].badge}</span>
-      </div>
+    <PanelSection id="estate.shares" title="Who inherits" short="Inherits" icon={Users} figure={rows.length} privateFigure={false} open>
       <dl className="ep-kv">{rows.map((r) => <div key={r.k}><dt>{r.name}</dt><dd>{r.v}</dd></div>)}</dl>
       <p className="ep-small" style={{ marginTop: 10 }}>After costs, debts{w.inherits.gifts.length ? " and gifts" : ""}.</p>
-    </section>
+    </PanelSection>
   );
 }
 
@@ -212,8 +197,11 @@ function SummaryTab({ will, edit }: TabProps) {
     { title: "Special instructions", text: s.instructions, step: "instructions" },
   ];
   return (
-    <div className="ep-grid">
-      <div className="ep-main">
+    <PanelLayout label="Who inherits" panel={(
+      <>
+        <InheritsCard will={will} />
+      </>
+    )}>
         <section className="mp-card ep-card" aria-labelledby="ep-sum">
           <div className="ep-row ep-row--between">
             <h2 id="ep-sum" className="ep-h3">Your {WILL_TYPES[w.willType].name.toLowerCase()}</h2>
@@ -229,9 +217,7 @@ function SummaryTab({ will, edit }: TabProps) {
           </div>
           <p className="ep-small" style={{ marginTop: 14 }}>If you change anything, create your will again and sign the new one.</p>
         </section>
-      </div>
-      <aside className="ep-side" aria-label="Who inherits"><InheritsCard will={will} /></aside>
-    </div>
+    </PanelLayout>
   );
 }
 
@@ -242,8 +228,19 @@ function PeopleTab({ will, edit }: TabProps) {
   const islamic = w.willType === "islamic";
   const recorded = recordedHeirs(w).reduce((s, [, n]) => s + n, 0);
   return (
-    <div className="ep-grid">
-      <div className="ep-main">
+    <PanelLayout label="People help" panel={(
+      <>
+
+        <PanelSection id="estate.tell" title="Let them know" short="Tell" icon={Bell} open>
+          <p className="ep-text">Tell the people you’ve named, and where the original is. HelloMaal doesn’t contact them.</p>
+        </PanelSection>
+        {islamic && (
+          <PanelSection id="estate.relatives" title="Surviving relatives" short="Relatives" icon={Users} figure={recorded} privateFigure={false} actions={<button type="button" className="ep-link" onClick={() => edit("relatives")}>Update</button>} open>
+            <p className="ep-text">Recorded{w.islamic.recordedAt ? ` on ${niceDate(w.islamic.recordedAt)}` : ""}. Update when your family changes, then create your will again.</p>
+          </PanelSection>
+        )}
+      </>
+    )}>
         <section className="mp-card ep-card" aria-labelledby="ep-ppl">
           <div className="ep-row ep-row--between">
             <h2 id="ep-ppl" className="ep-h3">People in your will</h2>
@@ -260,31 +257,28 @@ function PeopleTab({ will, edit }: TabProps) {
             ))}
           </ul>
         </section>
-      </div>
-      <aside className="ep-side" aria-label="People help">
-        <section className="mp-card ep-card" aria-labelledby="ep-tell">
-          <h2 id="ep-tell" className="ep-h3 ep-row" style={{ gap: 8 }}><Users aria-hidden style={{ width: 18, height: 18 }} />Let them know</h2>
-          <p className="ep-text" style={{ marginTop: 8 }}>Tell your executor, backup and any guardians that you’ve named them, and where you keep the original will. HelloMaal doesn’t contact them for you.</p>
-        </section>
-        {islamic && (
-          <section className="mp-card ep-card" aria-labelledby="ep-surv">
-            <div className="ep-row ep-row--between">
-              <h2 id="ep-surv" className="ep-h3">Surviving relatives</h2>
-              <button type="button" className="ep-link" onClick={() => edit("relatives")}>Update</button>
-            </div>
-            <p className="ep-text" style={{ marginTop: 8 }}>{recorded} relative{recorded === 1 ? "" : "s"} recorded{w.islamic.recordedAt ? ` on ${niceDate(w.islamic.recordedAt)}` : ""}. Update this whenever your family changes, then create your will again.</p>
-          </section>
-        )}
-      </aside>
-    </div>
+    </PanelLayout>
   );
 }
 
 function DocumentsTab({ will, edit, openUpload, setDialog }: TabProps) {
   const copies = will.documents.filter((d) => d.signedCopy);
   return (
-    <div className="ep-grid">
-      <div className="ep-main">
+    <PanelLayout label="Signed copies" panel={(
+      <>
+
+        <PanelSection id="estate.copies" title="Signed copies" short="Signed" icon={CircleCheck} figure={copies.length} privateFigure={false} open>
+          <p className="ep-text">{copies.length
+            ? `${copies.length} signed cop${copies.length === 1 ? "y" : "ies"} kept in your Vault.`
+            : "Upload a scan after you sign. Keep the paper original too: a scan isn’t a valid will on its own."}</p>
+          {copies.length > 0 && <ul className="ep-doclist">{copies.map((d) => <li key={d.key}><CircleCheck aria-hidden /><span>{d.name}</span><span className="ep-small">{niceDate(d.signedCopy!.uploadedAt)}</span></li>)}</ul>}
+          <div className="ep-row ep-row--wrap" style={{ marginTop: 14 }}>
+            <button type="button" className="ep-btn ep-btn--secondary" onClick={() => openUpload("will")}><Upload aria-hidden />Upload signed copy</button>
+            {copies.length > 0 && <Link to="/app/vault" className="ep-link">Open Vault</Link>}
+          </div>
+        </PanelSection>
+      </>
+    )}>
         <section className="mp-card ep-card" aria-labelledby="ep-doctab">
           <h2 id="ep-doctab" className="ep-h3">Documents</h2>
           <p className="ep-small" style={{ marginTop: 4 }}>Created {niceDate(will.createdAt)} from your answers.</p>
@@ -312,21 +306,7 @@ function DocumentsTab({ will, edit, openUpload, setDialog }: TabProps) {
             ))}
           </div>
         </section>
-      </div>
-      <aside className="ep-side" aria-label="Signed copies">
-        <section className="mp-card ep-card" aria-labelledby="ep-copies">
-          <h2 id="ep-copies" className="ep-h3">Signed copies</h2>
-          <p className="ep-text" style={{ marginTop: 8 }}>{copies.length
-            ? `${copies.length} signed cop${copies.length === 1 ? "y" : "ies"} kept in your Vault.`
-            : "After you sign, upload a scan or photo. We keep it in your Vault. Keep the original paper copy too: a scan isn’t a valid will on its own."}</p>
-          {copies.length > 0 && <ul className="ep-doclist">{copies.map((d) => <li key={d.key}><CircleCheck aria-hidden /><span>{d.name}</span><span className="ep-small">{niceDate(d.signedCopy!.uploadedAt)}</span></li>)}</ul>}
-          <div className="ep-row ep-row--wrap" style={{ marginTop: 14 }}>
-            <button type="button" className="ep-btn ep-btn--secondary" onClick={() => openUpload("will")}><Upload aria-hidden />Upload signed copy</button>
-            {copies.length > 0 && <Link to="/app/vault" className="ep-link">Open Vault</Link>}
-          </div>
-        </section>
-      </aside>
-    </div>
+    </PanelLayout>
   );
 }
 

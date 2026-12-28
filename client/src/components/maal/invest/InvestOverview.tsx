@@ -1,17 +1,18 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { BriefCard } from "@/components/maal/home/SideCards";
 import { MarketRecapCard } from "@/components/maal/market-watch/MarketRecapCard";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import { AllocationCard, TopMoversCard } from "./OverviewCards";
-import { PortfolioCard } from "./PortfolioCard";
+import { AccountsCard, PortfolioCard } from "./PortfolioCard";
 import { InvestPage, LockedState, MarketNote } from "./ui";
 import { useOverview } from "./useOverview";
 
 /**
  * Investments › Overview (/app/invest, Figma 172:12501, mobile 554:151548,
- * locked 180:3738). Portfolio and Holdings span the page; below, Allocation &
- * risk sits beside the briefs and HelloMaal's market recap. All figures come
+ * locked 180:3738). Portfolio, Holdings and Allocation & risk down the page;
+ * accounts, briefs and the market recap in the page panel. All figures come
  * from /api/v1/invest/* (maths in lib/invest-returns.js, tested).
  */
 export function InvestOverview() {
@@ -29,21 +30,18 @@ export function InvestOverview() {
       ) : empty ? (
         <div className="iv-top"><LockedState onAdd={() => setAdding(true)} /></div>
       ) : (
-        <div className="iv-stack iv-top">
-          <PortfolioCard data={o.data} loading={o.loading} range={o.range} onRange={o.setRange}
-            live={o.live} onLive={o.setLive} onAdd={() => setAdding(true)} />
+        <PanelLayout className="iv-top" panel={
+          <>
+            <AccountsCard data={o.data} loading={o.loading} onAdd={() => setAdding(true)} />
+            <BriefCard only="market" />
+            <BriefCard only="recap" />
+            {o.data && <MarketRecapCard />}
+          </>
+        }>
+          <PortfolioCard data={o.data} loading={o.loading} range={o.range} onRange={o.setRange} live={o.live} onLive={o.setLive} />
           {o.data && <TopMoversCard data={o.data} />}
-          {o.data && (
-            <div className="iv-grid">
-              <div className="iv-col"><AllocationCard data={o.data} /></div>
-              <div className="iv-col">
-                <BriefCard only="market" />
-                <BriefCard only="recap" />
-                <MarketRecapCard />
-              </div>
-            </div>
-          )}
-        </div>
+          {o.data && <AllocationCard data={o.data} />}
+        </PanelLayout>
       )}
       <MarketNote />
       <AddHoldingDialog open={adding} accounts={manualAccounts} onClose={() => setAdding(false)}

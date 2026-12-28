@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import {
-  Archive, ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet,
-} from "lucide-react";
+  Archive, ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet, ChartPie } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { BenefitItem } from "@/components/maal/spending/ui";
@@ -15,7 +15,7 @@ import { BankConnectionsCard, BankNotice, DuplicateNotices } from "@/components/
 import { useBankFeeds } from "@/components/maal/accounts/bankFeeds";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
-import { aud, updatedLabel } from "./format";
+import { aud, audCompact, updatedLabel } from "./format";
 import { setAccountsView, useAccountsView } from "./prefs";
 import "@/components/maal/spending/spending.css";
 import "@/components/maal/accounts/accounts.css";
@@ -106,7 +106,8 @@ export function WhereItSitsCard({ accounts }: { accounts: HomeAccount[] }) {
   const w = useMemo(() => whereItSits(accounts), [accounts]);
   const shades = [1, 0.6, 0.3, 0.15];
   return (
-    <HomeCard label="Where it sits" labelId="hp-sits-label">
+    <HomeCard label="Where it sits" labelId="hp-sits-label" icon={ChartPie}
+      fold={{ id: "accounts.sits", short: "Assets", figure: audCompact(w.assetsTotal), open: true }}>
       <div className="hp-stack hp-gap14">
         <div className="hp-row hp-strong"><span>Assets</span><span className="hp-spacer" /><span className="mh-amount">{aud(w.assetsTotal)}</span></div>
         {w.assets.length > 0 ? (
@@ -204,15 +205,20 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
   const feeds = useBankFeeds();
   if (empty && !feeds?.connection) return <AccountsLocked canConnectBank={!!feeds?.available} />;
   return (
-    <>
-      <div className="hp-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+    <PanelLayout className="hp-over" label="Where it sits and banks" panel={(
+      <>
+        {/* Balances still loading, or none could be read: never show $0 as if it were the member's. */}
+        {(accounts.length > 0 || (!loading && !error)) && <WhereItSitsCard accounts={accounts} />}
+        <BankConnectionsCard feeds={feeds} />
+      </>
+    )}>
+      <div className="hp-stack" style={{ gap: 40 }}>
         <BankNotice feeds={feeds} />
         <NetWorthCard variant="accounts" view={view} onViewChange={(v: AccountsView) => setAccountsView(v)}
           accounts={accounts} snapshots={snapshots} loading={loading} error={error} onRefresh={onRefresh} />
         <DuplicateNotices feeds={feeds} accounts={accounts} />
       </div>
-      <div className="hp-acc-grid">
-        <div className="hp-acc-list">
+      <div className="hp-acc-list">
           {loading && !accounts.length ? (
             [0, 1, 2].map((k) => <div key={k} className="mh-skel" style={{ height: 120, borderRadius: 16 }} />)
           ) : (
@@ -228,14 +234,6 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
             </>
           )}
         </div>
-        <div className="hp-acc-side">
-          {/* Balances still loading, or none could be read: never show $0 as if it were the member's. */}
-          {accounts.length > 0 || (!loading && !error)
-            ? <WhereItSitsCard accounts={accounts} />
-            : loading && <div className="mh-skel" style={{ height: 220, borderRadius: 16 }} />}
-          <BankConnectionsCard feeds={feeds} />
-        </div>
-      </div>
-    </>
+    </PanelLayout>
   );
 }

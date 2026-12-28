@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PanelSection } from "@/components/maal/app/SidePanel";
 import { useNavigate } from "@tanstack/react-router";
-import { Baby, Check, ChevronDown, Moon, Pencil, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Baby, Check, ChevronDown, Eye, Moon, Pencil, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
 import { HEIR_GROUPS, HEIRS, percentText } from "../../../../../../shared/faraid.mjs";
 import {
   AU_STATES, BEQUEST_LIMIT_BPS, bequestTotal, bpsText, faraidFor, fullName, heirFits, namedHeirs, personById, readiness, recordedHeirs, relativesChanged,
@@ -46,7 +47,7 @@ export function Relatives({ will, update, next, back, today }: StepProps) {
   };
   return (
     <StepCard screen="relatives" title="Who would survive you today?" onBack={back} onNext={go} nextLabel="See the shares"
-      lead="Faraid gives fixed shares to certain relatives, so we need to know who is alive. Count only relatives who are Muslim. Update this whenever your family changes.">
+      lead="Count only relatives who are alive and Muslim.">
       <Chips label="You are" value={sex === "m" ? "m" : sex === "f" ? "f" : ""} onChange={(v) => update((w) => ({ ...w, basics: { ...w.basics, sex: v } }))}
         options={[{ value: "m", label: "A man" }, { value: "f", label: "A woman" }]} error={tried && !sex ? "Choose whether you are a man or a woman." : undefined}
         hint="This decides whether we ask about a husband or wives." />
@@ -96,9 +97,8 @@ export function Relatives({ will, update, next, back, today }: StepProps) {
 Relatives.Side = function RelativesSide() {
   return (
     <>
-      <section className="mp-card ep-card" aria-labelledby="ep-counts">
-        <h2 id="ep-counts" className="ep-h3 ep-row" style={{ gap: 8 }}><Users aria-hidden style={{ width: 18, height: 18 }} />Who counts as an heir</h2>
-        <ul className="ep-ticks ep-ticks--lg" style={{ marginTop: 12 }}>
+      <PanelSection id="estate.heirs" title="Who counts as an heir" short="Heirs" icon={Users} open>
+        <ul className="ep-ticks ep-ticks--lg">
           <li><Check aria-hidden />Relatives who are alive today and Muslim.</li>
           <li><Check aria-hidden />Spouses who are legally married. A divorced wife counts while her iddah is still running.</li>
           <li><Check aria-hidden />A child who is expected when you die.</li>
@@ -110,17 +110,16 @@ Relatives.Side = function RelativesSide() {
           <li><X aria-hidden />Relatives who aren’t Muslim</li>
         </ul>
         <p className="ep-small">They can still receive part of your bequest of up to one third.</p>
-      </section>
+      </PanelSection>
       <BeforeYouSign />
     </>
   );
 };
 
 const BeforeYouSign = () => (
-  <section className="mp-card ep-card ep-card--tint" aria-labelledby="ep-before">
-    <h2 id="ep-before" className="ep-h3 ep-row" style={{ gap: 8 }}><Moon aria-hidden style={{ width: 18, height: 18 }} />Before you sign</h2>
-    <p className="ep-text" style={{ marginTop: 8 }}>Schools of thought differ on some cases. Ask a qualified scholar to review your Islamic will before you sign it.</p>
-  </section>
+  <PanelSection id="estate.before" title="Before you sign" short="Before" icon={Moon} open>
+    <p className="ep-text">Schools of thought differ on some cases. Ask a qualified scholar to review your Islamic will before you sign it.</p>
+  </PanelSection>
 );
 
 // ── 4b Shares (Islamic) ───────────────────────────────────────────────────
@@ -192,7 +191,7 @@ export function Bequest({ will, update, next, back, today }: StepProps) {
   const heirsInList = list.filter((q) => heirIds.has(q.personId)).map((q) => personById(will, q.personId)?.firstName).filter(Boolean);
   return (
     <StepCard screen="bequest" title="Your bequest" onBack={back} onNext={go}
-      lead="You can leave up to one third of your estate to people who don’t inherit a fixed share, or to charity. It’s paid before the fixed shares. This step is optional.">
+      lead="Up to one third, to charity or people without a fixed share. Optional.">
       <Sec title="Bequest" count={`${bpsText(used)} of ${bpsText(BEQUEST_LIMIT_BPS)}`} none={!used}>
         <AllocBar parts={list.map((q) => q.bps)} room={Math.max(0, BEQUEST_LIMIT_BPS - used)} free={TOTAL_REST - Math.max(used, BEQUEST_LIMIT_BPS)} label={`${bpsText(used)} used of a ${bpsText(BEQUEST_LIMIT_BPS)} limit`} />
         <p className={over ? "ep-err" : "ep-small"}>
@@ -299,11 +298,7 @@ export function Review({ will, update, back, go, today, flush }: StepProps) {
 Review.Side = function ReviewSide({ will }: StepProps) {
   const heirs = will.willType === "islamic" ? namedHeirs(will).filter((n) => n.line.inherits) : [];
   return (
-    <section className="mp-card ep-card" aria-labelledby="ep-prev">
-      <div className="ep-row ep-row--between">
-        <h2 id="ep-prev" className="ep-h3">Preview</h2>
-        <span className="ep-badge ep-badge--quiet">Not created yet</span>
-      </div>
+    <PanelSection id="estate.preview" title="Preview" note="Not created yet" short="Preview" icon={Eye} open>
       <div className="ep-preview" style={{ marginTop: 12 }}>
         <h4>Last Will and Testament</h4>
         <p className="ep-preview-of">of {will.basics.legalName || "your full name"}</p>
@@ -312,6 +307,6 @@ Review.Side = function ReviewSide({ will }: StepProps) {
         {heirs.length > 0 && <p>My estate is to be shared under Islamic law (faraid){bequestTotal(will) ? `, after a bequest of ${bpsText(bequestTotal(will))}` : ""}.</p>}
       </div>
       <p className="ep-small" style={{ marginTop: 12 }}>{WILL_TYPES[will.willType].name}. You’ll get the full PDF once you create your will.</p>
-    </section>
+    </PanelSection>
   );
 };

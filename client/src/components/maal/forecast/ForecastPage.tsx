@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -272,6 +273,13 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
 
   return (
     <div className="fc-body">
+    <PanelLayout label="What if and scenarios" panel={(
+      <>
+        <ExplorationCard suggestions={projection.suggestions} futureAge={planning} onApply={applySuggestions} />
+        <CompareCard scenarios={data.scenarios} activeId={saved.scenario.id} results={{ ...compare, [saved.scenario.id]: result(projection) }}
+          futureAge={planning} onSelect={onSelect} onCreate={() => setCreateOpen(true)} />
+      </>
+    )}>
       <section className="mh-card fc-main" aria-label="Forecast">
         <div className="fc-main-head">
           <Menu.Root modal={false}>
@@ -362,15 +370,10 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
         </div>
       </section>
 
-      <div className="fc-pair">
-        <ExplorationCard suggestions={projection.suggestions} futureAge={planning} onApply={applySuggestions} />
-        <CompareCard scenarios={data.scenarios} activeId={saved.scenario.id} results={{ ...compare, [saved.scenario.id]: result(projection) }}
-          futureAge={planning} onSelect={onSelect} onCreate={() => setCreateOpen(true)} />
-      </div>
-
       <ForecastTable projection={projection} onInfo={() => setTableInfoOpen(true)} />
       <FaqRow />
       <IllustrativeDisclaimer />
+    </PanelLayout>
 
       <EventsModal
         open={eventsOpen}
