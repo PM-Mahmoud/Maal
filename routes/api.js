@@ -281,7 +281,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
   };
-  const onStep = stream ? (stage, phase) => event('step', { stage, phase }) : undefined;
+  const onStep = stream ? (stage, phase, detail) => event('step', { stage, phase, ...(detail ? { detail } : {}) }) : undefined;
   // The answer's draft as it is written (HEL-309): { type: 'delta', text } or
   // { type: 'reset' }. The web chat shows it as "Checking figures" until
   // `final` replaces it.
@@ -458,7 +458,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
     const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
-    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions, ...figures, context: require('../lib/advisor-threads').sanitizeUserMeta({ context })?.context };
+    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions, ...figures, readSummary: require('../lib/advisor-snapshot').readSummary({ transactions: txns, investments: figures.investments, goals, docs }), context: require('../lib/advisor-threads').sanitizeUserMeta({ context })?.context };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
@@ -581,7 +581,7 @@ router.get('/v1/advisor/status', (req, res) => {
 // Saved widgets store only their SOURCE — data is recomputed live here from the
 // user's current financial data (same context as the advisor), so a saved chart
 // stays fresh and never shows a stale snapshot.
-async function buildWidgetContext(userId) {
+async function buildWidgetContext(userId, sources = []) {
   const { effectiveProfile } = require('../services/financial-health');
   const { computeMaalScore } = require('../lib/maal-score');
   const { getCashFlowTransactions } = require('../db/transactions');
@@ -589,12 +589,15 @@ async function buildWidgetContext(userId) {
   const goalsDb = require('../db/goals');
   const { effective: profile } = await effectiveProfile(userId);
   const maal = computeMaalScore(profile);
-  const [transactions, snapshots, goals] = await Promise.all([
+  const { needsFigures } = require('../services/advisor-widgets');
+  const [transactions, snapshots, goals, figures] = await Promise.all([
     getCashFlowTransactions(userId, 30).catch(() => []),
     getSnapshots(userId, 90).catch(() => []),
     goalsDb.listGoals(userId).catch(() => []),
+    // Two months of spending, holdings and bills: only when a saved widget shows them.
+    sources.some(needsFigures) ? require('../services/advisor-figures').loadFigures(userId) : {},
   ]);
-  return { profile, maal, transactions, snapshots, goals };
+  return { profile, maal, transactions, snapshots, goals, ...figures };
 }
 
 router.get('/v1/widgets', async (req, res) => {
@@ -604,7 +607,7 @@ router.get('/v1/widgets', async (req, res) => {
     const { renderSaved } = require('../services/advisor-widgets');
     const saved = await widgetsDb.listWidgets(req.session.userId);
     if (!saved.length) return res.json({ widgets: [] });
-    const ctx = await buildWidgetContext(req.session.userId);
+    const ctx = await buildWidgetContext(req.session.userId, saved.map((w) => w.source));
     const widgets = saved
       .map((w) => {
         const spec = renderSaved(w.source, w.title, ctx);
@@ -1797,37 +1800,7 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
 // detected rows, `confirmed`. Merge/projection maths: shared/recurring.mjs
 // (tested in test/recurring-items.test.js). All SQL is scoped to the session
 // user. Registered before the generic /v1/:table handler.
-async function loadRecurring(userId) {
-  const txnDb = require('../db/transactions');
-  const { detectRecurringTransactions } = require('../services/transaction-rules');
-  const recurringDb = require('../db/recurring-items');
-  const manual = recurringDb.listRecurringItems(userId).then(
-    (rows) => ({ rows, failed: false }),
-    (e) => {
-      // Manual items are additive: still return detected rows, but flag it.
-      console.error('/api/v1/transactions/recurring manual items error:', safeError(e));
-      return { rows: [], failed: true };
-    }
-  );
-  // HEL-191 cancellations are additive in the same way.
-  const cancels = recurringDb.listCancellations(userId).then(
-    (rows) => ({ rows, failed: false }),
-    (e) => {
-      console.error('/api/v1/transactions/recurring cancellations error:', safeError(e));
-      return { rows: [], failed: true };
-    }
-  );
-  const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
-  const ordinaryRows = await txnDb.withRelationships(userId, rows);
-  const { getEffectivePayments } = require('../db/transaction-detail');
-  const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
-  const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
-  const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
-  // Cancelled items leave `recurring` (so they stop counting in upcoming
-  // bills) unless a charge came back after the cancel day.
-  const { active: recurring, cancelled } = applyCancellations(mergeRecurring(detected, manualRows), cancelRows, detected);
-  return { recurring, cancelled, incomplete: manualFailed || cancelFailed };
-}
+const { loadRecurring } = require('../services/recurring');
 
 router.get('/v1/transactions/recurring', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });

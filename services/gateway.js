@@ -119,6 +119,30 @@ function anthropicReasonerConfig() {
   return { kind: 'anthropic', apiKey, model, effort, reasoner: true, label: 'anthropic/' + model };
 }
 
+// A stronger Claude the reasoner may ask once, on a hard question, through
+// Anthropic's advisor tool (HEL-412). The reasoner still writes the answer; the
+// advice comes back encrypted, so nobody can read or show it. Off unless
+// ANTHROPIC_ADVISOR_MODEL is set (for example claude-sonnet-5-6), and only for
+// calls that pass opts.advisor. Its tokens are billed at the advisor's own rate
+// and appear only in usage.iterations, never in the top-level counts.
+const ADVISOR_BETA = 'advisor-tool-2026-03-01';
+const ADVISOR_MIN_TOKENS = 1024; // the API's own minimum
+const ADVISOR_TIMEOUT_MS = 90000; // a consultation can add tens of seconds
+// Text written before the advice is a lead-in ("Let me check that") unless it is this long.
+const ADVISOR_LEAD_IN_CHARS = 400;
+function advisorTool() {
+  const model = (process.env.ANTHROPIC_ADVISOR_MODEL || '').trim();
+  if (!model) return null;
+  const wanted = Number(process.env.ANTHROPIC_ADVISOR_MAX_TOKENS);
+  const maxTokens = Number.isFinite(wanted) && wanted > 0 ? Math.max(ADVISOR_MIN_TOKENS, Math.floor(wanted)) : 2048;
+  return { type: 'advisor_20260301', name: 'advisor', model, max_uses: 1, max_tokens: maxTokens };
+}
+// Will the next reasoner call have an advisor? Callers use it to add their
+// instructions on when to ask. False while Claude is paused or not first.
+function hasAdvisorModel() {
+  return !!advisorTool() && !!resolveRole('reasoner')?.reasoner;
+}
+
 // Proxy mode. If GATEWAY_BASE_URL + GATEWAY_API_KEY are set, the proxy is the
 // intended route for every role — we must NOT silently fall back to a direct
 // provider (that would bypass the operator's routing/budgets). If the role has
@@ -255,8 +279,9 @@ async function readOpenAIStream(res, onText) {
 }
 
 // Rebuilds a Messages API response from its stream events.
-async function readAnthropicStream(res, onText) {
+async function readAnthropicStream(res, onText, onBlock) {
   const blocks = [];
+  let usage = null;
   let stopReason = null;
   let stopped = false;
   await readServerEvents(res, (_name, data) => {
@@ -266,8 +291,11 @@ async function readAnthropicStream(res, onText) {
       err.providerErrorType = String(event.error?.type || 'error').slice(0, 60);
       throw err;
     }
-    if (event.type === 'content_block_start') {
+    if (event.type === 'message_start') {
+      usage = event.message?.usage || null;
+    } else if (event.type === 'content_block_start') {
       blocks[event.index] = Object.assign({}, event.content_block, { partialJson: '' });
+      onBlock?.(event.content_block);
     } else if (event.type === 'content_block_delta') {
       const block = blocks[event.index];
       if (!block) return;
@@ -276,21 +304,26 @@ async function readAnthropicStream(res, onText) {
         if (event.delta.text) onText(event.delta.text);
       } else if (event.delta?.type === 'input_json_delta') {
         block.partialJson += event.delta.partial_json || '';
+      } else if (event.delta?.type === 'thinking_delta') {
+        block.thinking = (block.thinking || '') + event.delta.thinking;
+      } else if (event.delta?.type === 'signature_delta') {
+        block.signature = (block.signature || '') + event.delta.signature;
       }
     } else if (event.type === 'content_block_stop') {
       const block = blocks[event.index];
-      if (block && block.type === 'tool_use' && block.partialJson) {
+      if (block && /^(server_)?tool_use$/.test(block.type) && block.partialJson) {
         try { block.input = JSON.parse(block.partialJson); } catch { block.input = {}; }
       }
     } else if (event.type === 'message_delta') {
       if (event.delta?.stop_reason) stopReason = event.delta.stop_reason;
+      if (event.usage) usage = { ...usage, ...event.usage };
     } else if (event.type === 'message_stop') {
       stopped = true;
     }
   });
   // Cut off before message_stop: fail over rather than ship half an answer.
   if (!stopped) throw new Error('Anthropic stream ended before the answer was complete');
-  return { content: blocks.filter(Boolean).map(({ partialJson, ...block }) => block), stop_reason: stopReason };
+  return { content: blocks.filter(Boolean).map(({ partialJson, ...block }) => block), stop_reason: stopReason, usage };
 }
 
 // Reads a successful response: the event stream when one was asked for and
@@ -458,31 +491,32 @@ function anthropicTurns(messages) {
   return turns;
 }
 
-async function anthropicComplete(cfg, messages, opts) {
-  // Anthropic Messages API: system prompt is a top-level field.
-  const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
-  const effort = cfg.reasoner ? cfg.effort : opts.effort;
+// Tokens by model for one Messages API response. Each consultation is its own
+// entry under the advisor's model, because the top-level counts leave it out.
+function anthropicUsage(model, usage) {
+  if (!usage) return [];
+  const count = (label, u) => ({
+    model: label,
+    input: Number(u.input_tokens) || 0,
+    output: Number(u.output_tokens) || 0,
+    cacheRead: Number(u.cache_read_input_tokens) || 0,
+    cacheWrite: Number(u.cache_creation_input_tokens) || 0,
+  });
+  const advice = (Array.isArray(usage.iterations) ? usage.iterations : []).filter(u => u?.type === 'advisor_message');
+  return [count(model, usage), ...advice.map(u => count(u.model || 'advisor', u))];
+}
+
+async function anthropicRequest(cfg, body, { advisor, timeoutMs, signal, onText, onBlock }) {
   const { res, json } = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': cfg.apiKey,
       'anthropic-version': ANTHROPIC_VERSION,
+      ...(advisor ? { 'anthropic-beta': ADVISOR_BETA } : {}),
     },
-    body: JSON.stringify({
-      model: cfg.model,
-      // Thinking is on by default and counts against max_tokens, so the
-      // reasoner gets the same headroom as Azure reasoning deployments.
-      max_tokens: opts.maxTokens + (cfg.reasoner ? REASONING_HEADROOM_TOKENS : 0),
-      // No temperature: Claude Sonnet 5 and later reject sampling parameters
-      // with a 400. Thinking is on by default; effort keeps it short.
-      ...(effort ? { output_config: { effort } } : {}),
-      ...(system ? { system } : {}),
-      ...(cfg.reasoner ? anthropicTools(opts.tools) : {}),
-      messages: anthropicTurns(messages),
-      ...(opts.onText ? { stream: true } : {}),
-    }),
-  }, opts.timeoutMs, opts.signal, readBody(opts.onText, readAnthropicStream));
+    body: JSON.stringify(body),
+  }, timeoutMs, signal, readBody(onText, (r, text) => readAnthropicStream(r, text, onBlock)));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     const err = new Error('Anthropic ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
@@ -499,12 +533,106 @@ async function anthropicComplete(cfg, messages, opts) {
     }
     throw err;
   }
+  return json;
+}
+
+const isAdvisorCall = (b) => b?.type === 'server_tool_use' && b.name === 'advisor';
+const isAdvice = (b) => b?.type === 'advisor_tool_result';
+const isText = (b) => b?.type === 'text' && typeof b.text === 'string';
+const joinText = (blocks) => blocks.filter(isText).map(b => b.text).join('');
+
+// The answer in a list of blocks: the joined text, without a short lead-in
+// written before the advisor was asked.
+function answerText(blocks) {
+  const at = blocks.findLastIndex(isAdvice);
+  if (at < 0) return joinText(blocks);
+  const before = joinText(blocks.slice(0, at));
+  const after = joinText(blocks.slice(at));
+  return after.trim() && before.length < ADVISOR_LEAD_IN_CHARS ? after : before + after;
+}
+
+async function anthropicComplete(cfg, messages, opts) {
+  // Anthropic Messages API: system prompt is a top-level field.
+  const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+  const effort = cfg.reasoner ? cfg.effort : opts.effort;
+  let advisor = cfg.reasoner && opts.advisor ? advisorTool() : null;
+  const deadline = Date.now() + (opts.timeoutMs || DEFAULT_TIMEOUT_MS);
+  const turns = anthropicTurns(messages);
+  const body = () => {
+    const tools = cfg.reasoner ? anthropicTools(opts.tools) : {};
+    return {
+      model: cfg.model,
+      // Thinking is on by default and counts against max_tokens, so the
+      // reasoner gets the same headroom as Azure reasoning deployments.
+      max_tokens: opts.maxTokens + (cfg.reasoner ? REASONING_HEADROOM_TOKENS : 0),
+      // No temperature: Claude Sonnet 5 and later reject sampling parameters
+      // with a 400. Thinking is on by default; effort keeps it short.
+      ...(effort ? { output_config: { effort } } : {}),
+      ...(system ? { system } : {}),
+      ...tools,
+      ...(advisor ? { tools: [...(tools.tools || []), advisor] } : {}),
+      messages: turns,
+      ...(opts.onText ? { stream: true } : {}),
+    };
+  };
+
+  // Streaming with an advisor: the lead-in is on screen before the advice
+  // arrives, so it is cleared when the answer proper starts.
+  let shown = '';
+  let clearLeadIn = false;
+  const onText = opts.onText && ((delta) => {
+    if (clearLeadIn && delta.trim()) {
+      clearLeadIn = false;
+      if (shown && shown.length < ADVISOR_LEAD_IN_CHARS) opts.onTextReset?.();
+    }
+    shown += delta;
+    opts.onText(delta);
+  });
+  let asking = false;
+  const seen = new Set(); // a streamed block is met again in the finished message
+  const onBlock = (block) => {
+    const key = isAdvisorCall(block) ? block.id : isAdvice(block) ? 'r:' + block.tool_use_id : null;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    if (isAdvisorCall(block) && !asking) { asking = true; opts.onAdvisor?.('start'); }
+    if (isAdvice(block) && asking) { asking = false; clearLeadIn = true; opts.onAdvisor?.('end'); }
+  };
+  const send = () => anthropicRequest(cfg, body(), { advisor, timeoutMs: Math.max(1, deadline - Date.now()), signal: opts.signal, onText, onBlock });
+
+  const blocks = [];
+  let json;
+  for (let round = 0; ; round++) {
+    try {
+      json = await send();
+    } catch (e) {
+      // The advisor is an extra: if the API refuses the request that offers it,
+      // answer without it rather than move to a dearer provider.
+      if (!advisor || round || e.status !== 400 || e.billingStop) throw e;
+      console.warn('[gateway] advisor tool refused; answering without it.', { status: e.status, type: e.providerErrorType });
+      advisor = null;
+      json = await send();
+    }
+    const part = Array.isArray(json.content) ? json.content : [];
+    part.forEach(onBlock);
+    blocks.push(...part);
+    for (const u of anthropicUsage(cfg.model, json.usage)) opts.onUsage?.(u);
+    // The turn stopped on an unfinished consultation: send it back unchanged to go on.
+    if (json.stop_reason !== 'pause_turn') break;
+    if (round >= 2 || !part.length) throw new Error('Anthropic (' + cfg.label + '): the turn was paused and never finished');
+    turns.push({ role: 'assistant', content: part });
+  }
+  if (asking) opts.onAdvisor?.('end');
+  const advice = blocks.filter(isAdvice);
+  if (advice.length) {
+    // Reason code only: neither the question nor the advice is logged.
+    const failed = advice.find(b => b.content?.type === 'advisor_tool_result_error');
+    console.log('[gateway] advisor asked:', { model: advisor?.model, ok: !failed, ...(failed ? { error: String(failed.content.error_code || '').slice(0, 60) } : {}) });
+  }
   // A safety decline is a refusal, not an outage: same handling as Azure's filter.
   if (json.stop_reason === 'refusal') throw contentFilterError(cfg.label);
   // Join the `text` blocks — with thinking on, the first block can be a
   // `thinking` block, so content[0].text would be undefined.
-  const blocks = Array.isArray(json.content) ? json.content : [];
-  const text = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text).join('');
+  const text = answerText(blocks);
   if (cfg.reasoner && json.stop_reason === 'max_tokens' && !text.trim() && !blocks.some(b => b?.type === 'tool_use')) {
     throw new Error('Anthropic (' + cfg.label + '): thinking used the whole token allowance with no answer');
   }
@@ -541,13 +669,17 @@ async function completeAs(role, messages, opts) {
   const candidates = resolveRoleCandidates(role);
   if (!candidates.length) throw new Error('gateway: no provider configured for role "' + role + '"');
   if (opts && opts.redact) messages = redactMessages(messages);
-  const totalBudget = (opts && opts.timeoutMs) || DEFAULT_TIMEOUT_MS;
+  const advising = !!opts?.advisor && role === 'reasoner' && hasAdvisorModel();
+  const totalBudget = (opts && opts.timeoutMs) || (advising ? Math.max(ADVISOR_TIMEOUT_MS, DEFAULT_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS);
   const deadline = Date.now() + totalBudget;
   const base = {
     maxTokens: (opts && opts.maxTokens) || 600,
     signal: opts?.signal,
     tools: opts?.tools,
     effort: opts?.effort,
+    advisor: advising,
+    onAdvisor: opts?.onAdvisor,
+    onUsage: opts?.onUsage,
     temperature: opts && opts.temperature != null ? opts.temperature : 0.6,
   };
   // Streaming: when a provider fails part way, opts.onTextReset() tells the
@@ -561,6 +693,7 @@ async function completeAs(role, messages, opts) {
     streamed = false;
     opts?.onTextReset?.();
   };
+  base.onTextReset = resetStream;
   let lastErr;
   for (let i = 0; i < candidates.length; i++) {
     const remaining = deadline - Date.now();
@@ -749,6 +882,7 @@ module.exports = {
   verifyAndRevise,
   isFaithfulRewrite,
   hasRole,
+  hasAdvisorModel,
   hasAnyProvider,
   resolveRole,
   resolveRoleCandidates,

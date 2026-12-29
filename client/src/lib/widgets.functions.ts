@@ -5,7 +5,7 @@ import { handleUnauthenticated } from "@/integrations/api";
 export type WidgetSpec = {
   id?: number;
   source: string;
-  type: "donut" | "line" | "table" | "stat-cards" | "figures";
+  type: "donut" | "line" | "table" | "stat-cards" | "figures" | "compare" | "bars" | "list";
   title: string;
   data: any;
   canSave?: boolean;

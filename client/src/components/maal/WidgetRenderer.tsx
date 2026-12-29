@@ -1,5 +1,6 @@
 import { AreaChart } from "@/components/maal/AreaChart";
 import type { WidgetSpec } from "@/lib/widgets.functions";
+import { MoneyChart, isMoneyChart } from "@/components/maal/ai/MoneyChart";
 
 // Monochrome donut segment shades (design system: charts are ink, not colour).
 const DONUT_SHADES = ["var(--foreground)", "#6B6F76", "#9CA0A6", "#C7CACE", "#E2E4E6"];
@@ -108,10 +109,11 @@ export function WidgetRenderer({ widget, action }: { widget: WidgetSpec; action?
         <h4 className="maal-widget-title text-[13px] font-semibold tracking-display">{widget.title}</h4>
         {action}
       </div>
+      {isMoneyChart(widget) && <MoneyChart widget={widget} />}
       {widget.type === "donut" && <Donut data={widget.data} />}
       {widget.type === "table" && <Table data={widget.data} />}
       {widget.type === "stat-cards" && <StatCards data={widget.data} />}
-      {widget.type === "line" && <Line data={widget.data} />}
+      {widget.type === "line" && !isMoneyChart(widget) && <Line data={widget.data} />}
     </div>
   );
 }

@@ -1,0 +1,151 @@
+'use strict';
+// HEL-412: the reasoner (Haiku) may ask a stronger Claude once through the
+// advisor tool. Deterministic: fetch is stubbed, no network.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+process.env.AZURE_OPENAI_ENDPOINT = 'https://unit-test.services.ai.azure.com';
+process.env.AZURE_OPENAI_API_KEY = 'azure-test-key';
+process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-test';
+process.env.ANTHROPIC_API_KEY = 'anthropic-test-key';
+process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5';
+for (const k of ['GROQ_API_KEY', 'AI_API_KEY', 'AI_BASE_URL', 'GATEWAY_BASE_URL', 'GATEWAY_API_KEY', 'ANTHROPIC_REASONER_EFFORT', 'ANTHROPIC_ADVISOR_MAX_TOKENS']) delete process.env[k];
+
+const gateway = require('../services/gateway');
+const advisor = require('../services/advisor');
+
+const Q = [{ role: 'system', content: 'S' }, { role: 'user', content: 'Q' }];
+const json = (status, payload) => ({ ok: status < 300, status, json: async () => payload, text: async () => JSON.stringify(payload) });
+const call = { type: 'server_tool_use', id: 'srvtoolu_1', name: 'advisor', input: {} };
+const advice = { type: 'advisor_tool_result', tool_use_id: 'srvtoolu_1', content: { type: 'advisor_redacted_result', encrypted_content: 'x' } };
+const text = (t) => ({ type: 'text', text: t });
+const usage = { input_tokens: 900, output_tokens: 200, iterations: [{ type: 'message', input_tokens: 900, output_tokens: 200 }, { type: 'advisor_message', model: 'claude-sonnet-5-6', input_tokens: 5000, output_tokens: 700 }] };
+const turn = (content, stop_reason = 'end_turn', extra = {}) => json(200, { content, stop_reason, usage, ...extra });
+
+// Queue the replies; returns the requests that were made.
+function stub(...replies) {
+  const sent = [];
+  gateway._setFetchForTests(async (url, init) => {
+    sent.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) });
+    return replies[Math.min(sent.length, replies.length) - 1];
+  });
+  return sent;
+}
+
+test.beforeEach((t) => {
+  process.env.ANTHROPIC_ADVISOR_MODEL = 'claude-sonnet-5-6';
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+});
+test.afterEach(() => { delete process.env.ANTHROPIC_ADVISOR_MODEL; delete process.env.ANTHROPIC_ADVISOR_MAX_TOKENS; gateway._setFetchForTests(null); });
+
+test('off unless a model is set, the caller asks for it and the role is the reasoner', async () => {
+  const sent = stub(turn([text('A')]));
+  await gateway.completeAs('reasoner', Q);
+  await gateway.completeAs('verifier', Q, { advisor: true });
+  delete process.env.ANTHROPIC_ADVISOR_MODEL;
+  assert.equal(gateway.hasAdvisorModel(), false);
+  await gateway.completeAs('reasoner', Q, { advisor: true });
+  for (const { headers, body } of sent) {
+    assert.equal(headers['anthropic-beta'], undefined);
+    assert.equal(body.tools, undefined);
+  }
+});
+
+test('offers one capped consultation beside the calculators', async () => {
+  const sent = stub(turn([text('A')]));
+  const tools = [{ name: 'loan', description: 'd', parameters: { type: 'object', properties: {} } }];
+  await gateway.completeAs('reasoner', Q, { advisor: true, tools });
+  process.env.ANTHROPIC_ADVISOR_MAX_TOKENS = '10';
+  await gateway.completeAs('reasoner', Q, { advisor: true });
+  assert.equal(gateway.hasAdvisorModel(), true);
+  assert.equal(sent[0].headers['anthropic-beta'], 'advisor-tool-2026-03-01');
+  assert.deepEqual(sent[0].body.tools.map((t) => t.name), ['loan', 'advisor']);
+  assert.deepEqual(sent[0].body.tools[1], { type: 'advisor_20260301', name: 'advisor', model: 'claude-sonnet-5-6', max_uses: 1, max_tokens: 2048 });
+  assert.equal(sent[1].body.tools[0].max_tokens, 1024, 'the API minimum');
+});
+
+test('returns the answer without the lead-in, and counts each model at its own rate', async () => {
+  stub(turn([text('Let me check.'), call, advice, text('Pay the card first.')]));
+  const steps = [];
+  const used = [];
+  const out = await gateway.completeAs('reasoner', Q, { advisor: true, onAdvisor: (p) => steps.push(p), onUsage: (u) => used.push(u) });
+  assert.equal(out, 'Pay the card first.');
+  assert.deepEqual(steps, ['start', 'end']);
+  assert.deepEqual(used.map(({ model, input, output }) => [model, input, output]), [['claude-haiku-5-5', 900, 200], ['claude-sonnet-5-6', 5000, 700]]);
+});
+
+test('a consultation that fails still gives an answer', async () => {
+  stub(turn([call, { ...advice, content: { type: 'advisor_tool_result_error', error_code: 'overloaded' } }, text('Answer.')]));
+  assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true }), 'Answer.');
+});
+
+test('a paused turn goes back unchanged and carries on', async () => {
+  const sent = stub(turn([text('Hm.'), call], 'pause_turn'), turn([advice, text('Done.')]));
+  const steps = [];
+  assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true, onAdvisor: (p) => steps.push(p) }), 'Done.');
+  assert.deepEqual(sent[1].body.messages.at(-1), { role: 'assistant', content: [text('Hm.'), call] });
+  assert.deepEqual(steps, ['start', 'end']);
+});
+
+test('a turn that never stops pausing fails over instead of looping', async () => {
+  const sent = [];
+  gateway._setFetchForTests(async (url) => {
+    sent.push(String(url));
+    return String(url).includes('anthropic') ? turn([call], 'pause_turn') : json(200, { choices: [{ message: { content: 'from azure' }, finish_reason: 'stop' }] });
+  });
+  assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true }), 'from azure');
+  assert.equal(sent.filter((u) => u.includes('anthropic')).length, 3);
+});
+
+test('a refused advisor request is answered by Haiku alone', async () => {
+  const sent = stub(json(400, { error: { type: 'invalid_request_error', message: 'advisor' } }), turn([text('Alone.')]));
+  assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true }), 'Alone.');
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].body.tools, undefined);
+  assert.equal(sent[1].headers['anthropic-beta'], undefined);
+});
+
+test('streaming clears the lead-in when the answer starts and reports each step once', async () => {
+  const events = [
+    { type: 'message_start', message: { usage: { input_tokens: 900 } } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Let me check.' } },
+    { type: 'content_block_start', index: 1, content_block: { ...call, input: {} } },
+    { type: 'content_block_start', index: 2, content_block: advice },
+    { type: 'content_block_start', index: 3, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 3, delta: { type: 'text_delta', text: 'Pay the ' } },
+    { type: 'content_block_delta', index: 3, delta: { type: 'text_delta', text: 'card.' } },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 200, iterations: usage.iterations } },
+    { type: 'message_stop' },
+  ];
+  stub(new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }));
+  let shown = '';
+  const steps = [];
+  const used = [];
+  const out = await gateway.completeAs('reasoner', Q, { advisor: true, onText: (t) => { shown += t; }, onTextReset: () => { shown = ''; }, onAdvisor: (p) => steps.push(p), onUsage: (u) => used.push(u) });
+  assert.equal(out, 'Pay the card.');
+  assert.equal(shown, 'Pay the card.');
+  assert.deepEqual(steps, ['start', 'end']);
+  assert.deepEqual(used.map((u) => [u.model, u.input, u.output]), [['claude-haiku-5-5', 900, 200], ['claude-sonnet-5-6', 5000, 700]]);
+});
+
+test('the chat tells Haiku when to ask, shows the step and says it was consulted', async (t) => {
+  t.mock.method(require('../services/embeddings'), 'hasEmbeddings', () => false);
+  const sent = [];
+  gateway._setFetchForTests(async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    return body.tools || !process.env.ANTHROPIC_ADVISOR_MODEL ? turn([call, advice, text('Clear the card before the mortgage.')]) : turn([text('{"pass":true}')]);
+  });
+  const steps = [];
+  const chat = () => advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Card or mortgage first?' }], [], {}, { onStep: (s, p) => steps.push(s + ':' + p) });
+  const out = await chat();
+  assert.equal(out.consulted, true);
+  assert.match(sent[0].system, /You may have an advisor tool/);
+  assert.ok(steps.indexOf('consulting:start') > -1 && steps.indexOf('consulting:end') > steps.indexOf('consulting:start'));
+  delete process.env.ANTHROPIC_ADVISOR_MODEL;
+  const from = sent.length;
+  await chat().catch(() => {});
+  assert.doesNotMatch(sent[from].system, /You may have an advisor tool/);
+});

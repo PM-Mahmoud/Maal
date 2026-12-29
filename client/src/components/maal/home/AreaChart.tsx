@@ -22,6 +22,7 @@ export function AreaChart({
   label,
   axis = true,
   grid = true,
+  straight = false,
 }: {
   points: Point[];
   height?: number;
@@ -31,6 +32,8 @@ export function AreaChart({
   axis?: boolean;
   /** Dashed gridlines (off on the redesigned Home cards). */
   grid?: boolean;
+  /** Straight lines between points, for a projection at a steady rate. */
+  straight?: boolean;
 }) {
   const gid = useId().replace(/:/g, "");
   const privacy = usePrivacy();
@@ -54,7 +57,7 @@ export function AreaChart({
     for (let i = 1; i < points.length; i++) {
       const x0 = x(i - 1), x1 = x(i), y0 = y(points[i - 1].value), y1 = y(points[i].value);
       const mx = (x0 + x1) / 2;
-      line += ` C${mx.toFixed(1)},${y0.toFixed(1)} ${mx.toFixed(1)},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+      line += straight ? ` L${x1.toFixed(1)},${y1.toFixed(1)}` : ` C${mx.toFixed(1)},${y0.toFixed(1)} ${mx.toFixed(1)},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
     }
     const area = `${line} L${W},${H} L0,${H} Z`;
     const ticks = [0, 1, 2, 3].map((k) => {
@@ -62,7 +65,7 @@ export function AreaChart({
       return { v, y: y(v) };
     });
     return { line, area, ticks, span, x, y, lastY: y(points[points.length - 1].value) };
-  }, [points, H]);
+  }, [points, H, straight]);
 
   // Touch fires pointerleave as soon as the finger lifts, so a tapped
   // read-out stays until the next tap outside the chart.

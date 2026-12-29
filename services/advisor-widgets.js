@@ -15,8 +15,18 @@
 // INTERNAL citation label (we cite the user's own app data, never web/RAG).
 
 const { isoDate } = require('../lib/invest-holdings');
-const { moneyInAndOut } = require('../lib/spending-cashflow');
+const { moneyInAndOut, calculateCashRunway } = require('../lib/spending-cashflow');
 const { netWorthParts } = require('../lib/advisor-snapshot');
+
+// Charts that open with a headline carry { figure, sub } and always the same
+// numbers as a table ({ columns, rows }), so they can be read either way.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortDay = (iso) => { const [, m, d] = String(iso).split('-').map(Number); return d + ' ' + MONTHS[m - 1]; };
+const monthOnly = (name) => String(name).split(' ')[0];
+const MAX_SHARES = 6;
+const MAX_BILLS = 8;
+const RUNWAY_MONTHS = 24;
+const clip = (v, fallback) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60) || fallback;
 
 const aud = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
 
@@ -117,7 +127,145 @@ const WIDGET_SOURCES = {
       return { type: 'table', data: { columns: ['Goal', 'Progress', '%'], rows } };
     },
   },
+
+  spending_compare: {
+    type: 'compare',
+    use: 'spending this month against last month',
+    figures: true,
+    defaultTitle: 'This month against last month',
+    cite: 'Your transactions',
+    compute(ctx) {
+      const { current, previous, compare } = ctx.spending || {};
+      if (!compare || !(current.total > 0) || !(previous.total > 0)) return null;
+      const now = monthOnly(current.name);
+      const before = monthOnly(previous.name);
+      const diff = Math.round(current.total) - Math.round(compare.previousByNow);
+      const at = (series, day) => series[Math.min(day, series.length) - 1];
+      const days = [...new Set([7, 14, 21, 28].filter((d) => d < compare.day).concat(compare.day))];
+      return {
+        type: 'compare',
+        data: {
+          figure: aud(current.total),
+          sub: diff === 0 ? 'Same as ' + before + ' by day ' + compare.day
+            : aud(Math.abs(diff)) + (diff > 0 ? ' more' : ' less') + ' than ' + before + ' by day ' + compare.day,
+          series: [
+            { label: now, points: compare.current },
+            { label: before, points: compare.previous },
+          ],
+          note: compare.gap || undefined,
+          columns: ['By day', now, before],
+          rows: days.map((d) => ({ 'By day': String(d), [now]: aud(at(compare.current, d)), [before]: aud(at(compare.previous, d)) })),
+        },
+      };
+    },
+  },
+
+  cash_runway: {
+    type: 'line',
+    use: 'how long their cash would last with no income',
+    defaultTitle: 'How long your cash lasts',
+    cite: 'Your cash and spending',
+    compute(ctx) {
+      const cash = Number(ctx.profile?.cash_savings) || 0;
+      const { months, fromTransactions } = calculateCashRunway(ctx.transactions || [], cash, ctx.profile?.monthly_expenses);
+      if (!(cash > 0) || !(months > 0)) return null;
+      const monthly = cash / months;
+      const whole = Math.round(months); // the figure the answer is given
+      const span = Math.min(RUNWAY_MONTHS, Math.max(1, Math.ceil(months)));
+      const today = ctx.today || new Date();
+      const points = [];
+      const labels = [];
+      for (let i = 0; i <= span; i++) {
+        points.push(Math.max(0, Math.round(cash - monthly * i)));
+        const d = new Date(Date.UTC(today.getFullYear(), today.getMonth() + i, 1));
+        labels.push(d.toISOString().slice(0, 10));
+      }
+      const step = Math.max(1, Math.ceil(span / 6));
+      const monthName = (iso) => MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4);
+      return {
+        type: 'line',
+        data: {
+          format: 'currency',
+          figure: whole < 1 ? 'Under a month' : 'About ' + whole + (whole === 1 ? ' month' : ' months'),
+          sub: aud(cash) + ' at ' + aud(monthly) + ' a month, no income',
+          points,
+          labels,
+          note: fromTransactions ? undefined : 'Uses the monthly spending you typed in.',
+          columns: ['Month', 'Cash left'],
+          rows: labels.map((l, i) => ({ Month: monthName(l), 'Cash left': aud(points[i]) })).filter((_, i) => i % step === 0 || i === span),
+        },
+      };
+    },
+  },
+
+  holdings_share: {
+    type: 'bars',
+    use: 'how concentrated their investments are',
+    figures: true,
+    defaultTitle: 'Where your investments sit',
+    cite: 'Your investments',
+    compute(ctx) {
+      // The same rows the answer is given (lib/advisor-snapshot.js holdingLines),
+      // with a holding kept in two accounts counted once.
+      const by = new Map();
+      for (const h of ctx.investments || []) {
+        const value = Number(h?.value) || 0;
+        if (h?.include_in_net_worth === false || !(value > 0)) continue;
+        const name = clip(h.ticker, '') || clip(h.name, 'Investment');
+        const key = name.toUpperCase();
+        by.set(key, { label: by.get(key)?.label || name, value: (by.get(key)?.value || 0) + value });
+      }
+      const all = [...by.values()].sort((a, b) => b.value - a.value);
+      if (!all.length) return null;
+      const total = all.reduce((s, h) => s + h.value, 0);
+      const shown = all.slice(0, all.length > MAX_SHARES ? MAX_SHARES - 1 : MAX_SHARES);
+      const rest = all.slice(shown.length);
+      if (rest.length) shown.push({ label: rest.length + ' more', value: rest.reduce((s, h) => s + h.value, 0) });
+      const pct = (v) => Math.round((v / total) * 100);
+      return {
+        type: 'bars',
+        data: {
+          figure: pct(all[0].value) + '% in ' + all[0].label,
+          sub: aud(total) + ' across ' + all.length + (all.length === 1 ? ' holding' : ' holdings'),
+          bars: shown.map((h) => ({ label: h.label, pct: pct(h.value), valueLabel: aud(h.value) })),
+          columns: ['Holding', 'Value', 'Share'],
+          rows: shown.map((h) => ({ Holding: h.label, Value: aud(h.value), Share: pct(h.value) + '%' })),
+        },
+      };
+    },
+  },
+
+  upcoming_bills: {
+    type: 'list',
+    use: 'bills and subscriptions due soon',
+    figures: true,
+    defaultTitle: 'Bills in the next 30 days',
+    cite: 'Your recurring payments',
+    compute(ctx) {
+      const { items = [], total = 0, monthly = 0 } = ctx.bills || {};
+      if (!items.length) return null;
+      const rest = items.slice(MAX_BILLS);
+      const list = items.slice(0, MAX_BILLS).map((b) => ({ label: clip(b.merchant, 'Payment'), sub: shortDay(b.date), valueLabel: aud(b.amount) }));
+      if (rest.length) list.push({ label: rest.length + ' more', sub: '', valueLabel: aud(rest.reduce((s, b) => s + b.amount, 0)) });
+      return {
+        type: 'list',
+        data: {
+          figure: aud(total),
+          sub: items.length + (items.length === 1 ? ' regular payment' : ' regular payments') + (aud(monthly) === aud(total) ? '' : ', ' + aud(monthly) + ' in an average month'),
+          items: list,
+          note: 'Only payments that have repeated so far.',
+          columns: ['Payment', 'Due', 'Amount'],
+          rows: list.map((b) => ({ Payment: b.label, Due: b.sub, Amount: b.valueLabel })),
+        },
+      };
+    },
+  },
 };
+
+/** Does this widget need services/advisor-figures.js, or do the everyday reads cover it? */
+function needsFigures(source) {
+  return isKnownSource(source) && WIDGET_SOURCES[source].figures === true;
+}
 
 function isKnownSource(source) {
   return Object.prototype.hasOwnProperty.call(WIDGET_SOURCES, source);
@@ -126,13 +274,14 @@ function isKnownSource(source) {
 // A concise instruction block appended to the advisor system prompt so the
 // model knows how to request visuals + follow-ups. Kept short to save tokens.
 function widgetInstructions() {
-  const sources = Object.keys(WIDGET_SOURCES).join(', ');
+  const sources = Object.entries(WIDGET_SOURCES).map(([name, w]) => name + (w.use ? ' (' + w.use + ')' : '')).join(', ');
   return [
     '',
     'GENERATIVE UI: when a chart or table would help, you MAY embed a request on its own line using a fenced block:',
     '```maal-widget {"source":"<source>","title":"<short title>"}```',
     'Valid sources (you may ONLY use these, and only when the user actually has that data): ' + sources + '.',
     'Do NOT put any numbers or data in the block — the app fills real figures from the user\'s account. Use at most 2 widgets per reply, and still explain the point in words.',
+    'When they ask about their own money, open with one short sentence that answers it and puts the main figure in bold. Then at most three short points, each starting with two to four bold words. The chart states its own figures, so use the points for what is behind them, not to list the chart again. If their data above has a gap, say so once in a last short line that starts "One thing looks off:". When a chart would add nothing, do not ask for one.',
     'End every answer with 3 short follow-up questions the member is likely to ask next, on their own line:',
     '```maal-followups ["question one","question two"]```',
     'These fenced blocks are stripped from your visible reply, so never rely on them for the actual answer.',
@@ -193,6 +342,9 @@ function hasContent(spec) {
   if (spec.type === 'donut') return (d.segments || []).length + (d.owed || []).length > 0;
   if (spec.type === 'line') return Array.isArray(d.points) && d.points.length >= 2;
   if (spec.type === 'table') return Array.isArray(d.rows) && d.rows.length > 0;
+  if (spec.type === 'compare') return (d.series || []).length === 2;
+  if (spec.type === 'bars') return (d.bars || []).length > 0;
+  if (spec.type === 'list') return (d.items || []).length > 0;
   if (spec.type === 'stat-cards') return Array.isArray(d.cards) && d.cards.length > 0;
   return false;
 }
@@ -229,6 +381,7 @@ function internalCitations(widgets, extra) {
 module.exports = {
   WIDGET_SOURCES,
   isKnownSource,
+  needsFigures,
   widgetInstructions,
   parseDirectives,
   buildWidgets,

@@ -14,7 +14,7 @@ import { fetchProfile } from "@/lib/profile";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { askHistory, financialYearLabel } from "../../../../../shared/ai-chats.mjs";
 import { CLOSE_AI_EVENT, aiToast, useAiLimit, useKeptQuestion, type AiContext } from "./api";
-import { getTurn, onTurnDone, startChat, startTurn, stopTurn, useTurn, type Progress, type Turn, type TurnResult } from "./turns";
+import { getTurn, onTurnDone, startChat, startTurn, stopTurn, useTurn, type Details, type Progress, type Turn, type TurnResult } from "./turns";
 import { GlassBar } from "@/components/maal/app/GlassBar";
 import { DrawnTick, Thinking } from "@/components/maal/motion/Marks";
 import { AnswerText, Money } from "./Markdown";
@@ -34,29 +34,31 @@ type Msg = {
   work?: Work;
 };
 
-type Work = { stages: AdvisorStage[]; seconds: number; calculations: string[] };
+type Work = { stages: AdvisorStage[]; details: Details; seconds: number; calculations: string[] };
 
 /** Try asking (Figma 370:4440). Australian, profit-based starters. */
 export const TRY_ASKING = [
-  "How is my net worth tracking?",
+  "How is my spending against last month?",
+  "How long could my cash last?",
+  "What bills are coming up?",
   "How fast can I clear my HECS?",
-  "How does First Home Super Saver work?",
 ];
 
-function stepCopy(stage: AdvisorStage, done: boolean) {
+function stepCopy(stage: AdvisorStage, done: boolean, detail?: string) {
   const fy = financialYearLabel();
   const c: Record<AdvisorStage, [string, string, string]> = {
     retrieving_data: ["Reviewing your financial snapshot", "Looking at your accounts, investments, super and goals.", "Looked at your accounts, investments, super and goals."],
     checking_constants: ["Applying Australian rules", `Using the ${fy} tax and super figures.`, `Used the ${fy} tax and super figures.`],
+    consulting: ["Getting a second look", "Asking a stronger AI model how to approach this.", "Asked a stronger AI model how to approach this."],
     drafting: ["Drafting your answer", "Putting your answer together.", "Put your answer together."],
     verifying: ["Checking the numbers", "Checking every figure against your data.", "Checked every figure against your data."],
     revising: ["Tidying up the answer", "Fixing anything the check found.", "Fixed what the check found."],
   };
-  return { title: c[stage][0], desc: done ? c[stage][2] : c[stage][1] };
+  return { title: c[stage][0], desc: done ? detail || c[stage][2] : c[stage][1] };
 }
 
-/** "Working on your answer" step box (Figma 370:4471); insight chats say "Generating insight", closed. */
-function Working({ progress, insight }: { progress: Progress; insight: boolean }) {
+/** "Working on your answer" steps, open on the page with no box; insight chats say "Generating insight", closed. */
+function Working({ progress, details, insight }: { progress: Progress; details: Details; insight: boolean }) {
   const [open, setOpen] = useState(!insight);
   const steps = ADVISOR_STAGES.filter((s) => progress[s]);
   return (
@@ -70,7 +72,7 @@ function Working({ progress, insight }: { progress: Progress; insight: boolean }
         <ol className="ai-steps">
           {steps.map((s) => {
             const done = progress[s] === "done";
-            const { title, desc } = stepCopy(s, done);
+            const { title, desc } = stepCopy(s, done, details[s]);
             return (
               <li key={s} data-done={done}>
                 {done ? <CircleCheck aria-hidden /> : <LoaderCircle className="ai-spin" aria-hidden />}
@@ -104,7 +106,7 @@ function WorkSummary({ work }: { work: Work }) {
       {open && count > 0 && (
         <ol className="ai-steps">
           {work.stages.map((s) => {
-            const { title, desc } = stepCopy(s, true);
+            const { title, desc } = stepCopy(s, true, work.details[s]);
             return (
               <li key={s} data-done>
                 <CircleCheck aria-hidden />
@@ -608,7 +610,7 @@ export function Conversation({
       : res.limited || res.failed ? null
         : {
           id: res.messageId, role: "assistant", content: res.reply, widgets: res.widgets, followUps: res.followUps, citations: res.citations,
-          work: { stages: res.stages, seconds: res.seconds, calculations: (res.widgets ?? []).filter((w) => w.type === "figures").map((w) => w.title) },
+          work: { stages: res.stages, details: res.details, seconds: res.seconds, calculations: (res.widgets ?? []).filter((w) => w.type === "figures").map((w) => w.title) },
         };
     setMessages((m) => {
       const asked = m.map((x, i) => (i === m.length - 1 && x.role === "user" && questionId ? { ...x, id: questionId } : x));
@@ -651,7 +653,7 @@ export function Conversation({
             ? <div key={m.id ?? `u${i}`} data-q><ContextCard context={m.context} /></div>
             : <div key={m.id ?? `u${i}`} className="ai-q" data-q><p dir="auto">{m.content}</p></div>)
           : <Answer key={m.id ?? `a${i}`} threadId={threadId ?? ""} msg={m} last={i === lastAnswer} busy={busy || limit.reached} onAsk={(q) => submit(q)} />)}
-        {busy && threadId && (draft.trim() ? <DraftAnswer text={draft} /> : <Working progress={turn?.progress ?? {}} insight={!!messages[0]?.context} />)}
+        {busy && threadId && (draft.trim() ? <DraftAnswer text={draft} /> : <Working progress={turn?.progress ?? {}} details={turn?.details ?? {}} insight={!!messages[0]?.context} />)}
         {failure && <ErrorCard text={failure.text} onRetry={failure.retry} />}
         {unanswered && !failure && !limit.reached && (
           <ErrorCard title="This question wasn’t answered" text="The answer didn’t finish. Your question is saved, so you can ask it again."
