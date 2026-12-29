@@ -136,6 +136,8 @@ const ADVISOR_TIMEOUT_MS = 90000; // a consultation can add tens of seconds
 const ADVISOR_RESERVE_MS = 30000; // kept back from it for the next provider
 // Text written before the advice is a lead-in ("Let me check that") unless it is this long.
 const ADVISOR_LEAD_IN_CHARS = 400;
+// The API won't take the advisor: a bad request, no access to it, or no such model.
+const ADVISOR_REFUSED = [400, 403, 404];
 function advisorTool() {
   const model = (process.env.ANTHROPIC_ADVISOR_MODEL || '').trim();
   if (!model) return null;
@@ -644,7 +646,7 @@ async function anthropicComplete(cfg, messages, opts) {
     } catch (e) {
       // The advisor is an extra: if the API refuses the request that offers it,
       // answer without it rather than move to a dearer provider.
-      if (!(advisor || advised) || round || e.status !== 400 || e.billingStop) throw e;
+      if (!(advisor || advised) || round || !ADVISOR_REFUSED.includes(e.status) || e.billingStop) throw e;
       console.warn('[gateway] advisor tool refused; answering without it.', { status: e.status, type: e.providerErrorType });
       advisor = null;
       if (advised) turns = anthropicTurns(messages.map(m => ({ ...m, [ADVICE]: undefined })));
@@ -673,7 +675,8 @@ async function anthropicComplete(cfg, messages, opts) {
   // Join the `text` blocks — with thinking on, the first block can be a
   // `thinking` block, so content[0].text would be undefined.
   const text = answerText(blocks);
-  if (cfg.thinks && json.stop_reason === 'max_tokens' && !text.trim() && !blocks.some(b => b?.type === 'tool_use')) {
+  const onlyLeadIn = advice.length > 0 && text.length < ADVISOR_LEAD_IN_CHARS && !joinText(blocks.slice(blocks.findLastIndex(isAdvice))).trim();
+  if (cfg.thinks && json.stop_reason === 'max_tokens' && (!text.trim() || onlyLeadIn) && !blocks.some(b => b?.type === 'tool_use')) {
     throw new Error('Anthropic (' + cfg.label + '): thinking used the whole token allowance with no answer');
   }
   if (!cfg.thinks || !opts.tools?.length) return text;
@@ -761,6 +764,7 @@ async function completeAs(role, messages, opts) {
       for (const call of advice) record('anthropic/' + (call.model || advisorTool()?.model), call, true);
       // A reply cut off part way may hide a consultation, which is billed too.
       if (!complete && !advice.length && advising && candidates[i].thinks && (asked || !base.onText)) {
+        opts?.onAdvisor?.('unseen'); // tells the caller it may have been paid for
         record('anthropic/' + advisorTool().model, null, false, estimateUsage([messages], advisorTool().max_tokens));
       }
     };

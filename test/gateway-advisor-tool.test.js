@@ -117,6 +117,20 @@ test('a refused advisor request is answered by Haiku alone', async () => {
   assert.equal(sent[1].headers['anthropic-beta'], undefined);
 });
 
+test('no access to the advisor also leaves the answer with Haiku', async () => {
+  for (const status of [403, 404]) {
+    const sent = stub(json(status, { error: { type: 'not_found_error' } }), turn([text('Alone.')]));
+    assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true }), 'Alone.');
+    assert.ok(sent.every((x) => x.url.includes('anthropic')));
+  }
+});
+
+test('a lead-in with no answer after the advice is not the answer', async () => {
+  const sent = stub(turn([text('Let me check that.'), call, advice], 'max_tokens'), json(200, { choices: [{ message: { content: 'from azure' }, finish_reason: 'stop' }] }));
+  assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true }), 'from azure');
+  assert.equal(sent.length, 2);
+});
+
 test('advice given before a calculator call goes back with its result', async () => {
   const use = { type: 'tool_use', id: 'toolu_1', name: 'loan', input: {} };
   const sent = stub(turn([{ type: 'thinking', thinking: '', signature: 's' }, call, advice, use], 'tool_use'), turn([text('Done.')]));
@@ -227,8 +241,33 @@ test('the chat asks on a weighing question, shows the step and says it was consu
   assert.deepEqual(await allowed(true, ASKED), { seen: ['take'], consulted: true, offered: true, told: true });
   assert.deepEqual(await allowed(false, ALONE), { seen: ['take'], consulted: false, offered: false, told: false });
   assert.deepEqual(await allowed(true, ALONE), { seen: ['take', 'back'], consulted: false, offered: true, told: true });
+  // Nothing answered, so nothing was paid for.
+  const calculators = { definitions: [{ name: 'loan', description: 'd', parameters: { type: 'object', properties: {} } }], run: async () => ({ summary: 'ok' }) };
+  const seen = [];
+  const secondLooks = { take: async () => { seen.push('take'); return true; }, giveBack: () => { seen.push('back'); } };
+  const ask = () => advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Should I clear the card or the mortgage first?' }], [], {}, { secondLooks, calculators });
+  gateway._setFetchForTests(async () => json(503, {}));
+  await assert.rejects(ask());
+  assert.deepEqual(seen, ['take', 'back']);
+  // Timed out unseen: it may have been paid for, so it counts and isn't asked again.
+  seen.length = 0;
+  let offers = 0;
+  let azure = 0;
+  gateway._setFetchForTests(async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (String(url).includes('anthropic')) {
+      if (!(body.tools || []).some((x) => x.name === 'advisor')) return turn([text('{"pass":true}')]);
+      offers++;
+      throw Object.assign(new Error('timed out'), { name: 'AbortError' });
+    }
+    azure++;
+    return json(200, { choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'loan', arguments: '{}' } }] }, finish_reason: 'tool_calls' }] });
+  });
+  await ask();
+  assert.deepEqual([seen, offers, azure], [['take'], 1, 1]);
   // A caller that passes no allowance never reaches the dearer model.
   const bare = sent.length;
+  gateway._setFetchForTests(async (url, init) => { const body = JSON.parse(init.body); sent.push(body); return ASKED(body); });
   await advisor.chat({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Should I clear the card or the mortgage first?' }], []);
   assert.ok(!(sent[bare].tools || []).some((x) => x.name === 'advisor'));
   // One fact, then the advisor switched off: neither is offered it.

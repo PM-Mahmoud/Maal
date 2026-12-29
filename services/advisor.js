@@ -490,43 +490,49 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // questions Haiku went to a calculator anyway, so the call after that asks again.
   let consulting = false;
   let consulted = false;
-  const advisorOpts = () => (advising && !consulted ? {
+  let paid = false; // asked, or cut off where it may have been
+  const advisorOpts = () => (advising && !paid ? {
     advisor: true,
     onAdvisor: (phase) => {
+      paid = true;
+      if (phase === 'unseen') return;
       consulting = phase === 'start';
       if (consulting) consulted = true;
       onStep?.('consulting', phase);
     },
   } : {});
   onStep?.('drafting', 'start');
-  let initial;
-  try {
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, ...advisorOpts(), tools: calculators?.definitions });
-  } catch (error) {
-    signal?.throwIfAborted();
-    if (!calculators || error?.code === CANARY_REASON || error?.code === CAP_REACHED) throw error; // a tripped canary or a reached cap is never retried
-    console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
-    promptMessages[0].content += '\nNo calculator is available for this answer. If the question needs one, say you can’t work that figure out right now and do not estimate it. Otherwise answer from the account data above and do not mention this.';
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, continues: true });
-  }
-  signal?.throwIfAborted();
-  let draft = typeof initial === 'string' ? initial : initial.text;
+  let draft;
   let calculatedWidgets = [];
   let calculatorTurn = [];
-  if (calculators && initial?.toolCalls?.length) {
-    // Text written before a calculator call is a lead-in, not the answer.
-    draftStream?.reset();
-    const result = await runCalculatorCalls(initial.toolCalls, { ...calculators, signal });
-    if (result.calls.length) {
-      calculatedWidgets = result.widgets;
-      promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
-      calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls, ...gateway.adviceOf(initial) }, ...result.replies];
-      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts(), continues: true });
+  try {
+    let initial;
+    try {
+      initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, ...advisorOpts(), tools: calculators?.definitions });
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!calculators || error?.code === CANARY_REASON || error?.code === CAP_REACHED) throw error; // a tripped canary or a reached cap is never retried
+      console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
+      promptMessages[0].content += '\nNo calculator is available for this answer. If the question needs one, say you can’t work that figure out right now and do not estimate it. Otherwise answer from the account data above and do not mention this.';
+      initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, continues: true });
     }
+    signal?.throwIfAborted();
+    draft = typeof initial === 'string' ? initial : initial.text;
+    if (calculators && initial?.toolCalls?.length) {
+      // Text written before a calculator call is a lead-in, not the answer.
+      draftStream?.reset();
+      const result = await runCalculatorCalls(initial.toolCalls, { ...calculators, signal });
+      if (result.calls.length) {
+        calculatedWidgets = result.widgets;
+        promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
+        calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls, ...gateway.adviceOf(initial) }, ...result.replies];
+        draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts(), continues: true });
+      }
+    }
+  } finally {
+    // Not asked after all (Haiku answered alone, a cap, an outage, an early stop).
+    if (advising && !paid) secondLooks.giveBack();
   }
-  // Not asked after all, so it doesn't count. If the drafting failed it still
-  // does, because the advice may already have been paid for.
-  if (advising && !consulted) secondLooks.giveBack();
   signal?.throwIfAborted();
   if (!draft && calculators) draft = 'I couldn’t run that calculation. Please check the inputs and try again.';
   // HEL-396: the answer says it can't confirm a rule or figure, so look it up

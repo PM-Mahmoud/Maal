@@ -1031,13 +1031,13 @@ async function main() {
     // member's use never touches another's, and a use can be given back.
     const take = (id) => usage.incrementIfUnder(id, 'second_looks', 2, '2026-12');
     assert.deepEqual((await Promise.all([1, 2, 3, 4].map(() => take(secondUser)))).filter(Boolean).sort(), [1, 2]);
-    assert.equal(await take(firstUser), 1);
+    assert.equal(await take(eraseUser), 1);
     await usage.giveBack(secondUser, 'second_looks', '2026-12');
     assert.equal(await take(secondUser), 2);
     assert.equal(await take(secondUser), null);
-    assert.equal(await take(firstUser), 2);
-    for (let i = 0; i < 3; i++) await usage.giveBack(firstUser, 'second_looks', '2026-12');
-    assert.equal(await take(firstUser), 1);
+    assert.equal(await take(eraseUser), 2);
+    for (let i = 0; i < 3; i++) await usage.giveBack(eraseUser, 'second_looks', '2026-12');
+    assert.equal(await take(eraseUser), 1);
     const digestClaims = await Promise.all([1, 2, 3].map(() => usage.claimDigest(secondUser, '2026-12-24')));
     assert.equal(digestClaims.filter(Boolean).length, 1);
     assert.equal(await usage.claimDigest(eraseUser, '2026-12-24'), true);
