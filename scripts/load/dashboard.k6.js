@@ -27,6 +27,9 @@ export const options = {
     // dashboard target comes from the migration runbook (under ~3 s a page).
     http_req_failed: ['rate<0.01'],
     dashboard_page_ms: ['p(95)<3000'],
+    // k6 prints a tagged metric only when it has a threshold. These always
+    // pass; they are here so each endpoint gets its own line in the summary.
+    ...Object.fromEntries(DASHBOARD.map((path) => [`http_req_duration{name:${path}}`, ['max>=0']])),
   },
   summaryTrendStats: ['min', 'med', 'p(90)', 'p(95)', 'max'],
 };

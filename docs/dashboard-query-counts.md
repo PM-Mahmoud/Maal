@@ -20,9 +20,9 @@ handlers on populated fixtures, with no network latency estimate.
 | Net-worth snapshots query | 1 → 1 | 1 → 1 |
 | Per-account net-worth history query | 1 → 1 | 1 → 1 |
 
-Score history follows the best-effort write so the read can include today's
-value. Its lineage operations also depend on the calculated score. Both paths
-are unchanged. Net-worth snapshot history and account-filtered history are reads.
+Score history includes today's value, so one statement writes today's score and
+reads the history (30 December 2026, HEL-170). The lineage write depends on the
+calculated score and runs beside it, also as one statement. Net-worth snapshot history and account-filtered history are reads.
 Their writes already run through the daily capture job. That job keeps immutable
 first observations and batches the account inserts into one statement.
 
