@@ -2,8 +2,8 @@
 // The Maal advisor brain — prompt building + chat orchestration.
 //
 // All LLM calls route through services/gateway.js by ROLE:
-//   reasoner — synthesis/drafting (Azure-first). chat(), research, radar.
-//   cheap    — extraction/classification (Groq-first). extractFigures().
+//   reasoner — synthesis/drafting (Claude, then Azure). chat(), research, radar.
+//   cheap    — extraction/classification (Claude, then Azure). extractFigures().
 //   verifier — Anthropic Claude critique pass on chat answers (verify-and-
 //              revise, blocking, one revision round; skipped without
 //              ANTHROPIC_API_KEY). See specs/silvia-parity-tier1-2.md.
@@ -484,21 +484,22 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + (advising ? ADVISOR_RULES : '') + web.REDRAFT_RULES, canary: canary.token })
     : null;
   const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
-  // One consultation an answer, asked for by the first drafting call.
+  // One consultation an answer. The first drafting call asks for it; on 2 of 8
+  // questions Haiku went to a calculator anyway, so the call after that asks again.
   let consulting = false;
   let consulted = false;
-  const advisorOpts = advising ? {
+  const advisorOpts = () => (advising && !consulted ? {
     advisor: true,
     onAdvisor: (phase) => {
       consulting = phase === 'start';
       if (consulting) consulted = true;
       onStep?.('consulting', phase);
     },
-  } : {};
+  } : {});
   onStep?.('drafting', 'start');
   let initial;
   try {
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, ...advisorOpts, tools: calculators?.definitions });
+    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, ...advisorOpts(), tools: calculators?.definitions });
   } catch (error) {
     signal?.throwIfAborted();
     if (!calculators || error?.code === CANARY_REASON || error?.code === CAP_REACHED) throw error; // a tripped canary or a reached cap is never retried
@@ -518,7 +519,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
       calculatedWidgets = result.widgets;
       promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
       calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls, ...gateway.adviceOf(initial) }, ...result.replies];
-      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, continues: true });
+      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts(), continues: true });
     }
   }
   signal?.throwIfAborted();

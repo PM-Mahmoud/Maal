@@ -200,6 +200,18 @@ test('the chat asks on a weighing question, shows the step and says it was consu
   assert.equal(out.consulted, true);
   assert.match(sent[0].system, /You have an advisor tool/);
   assert.ok(steps.indexOf('consulting:start') > -1 && steps.indexOf('consulting:end') > steps.indexOf('consulting:start'));
+  // Haiku goes to a calculator first: the call after it asks for the advice, once.
+  const start = sent.length;
+  gateway._setFetchForTests(async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    if (sent.length === start + 1) return turn([{ type: 'tool_use', id: 'toolu_9', name: body.tools[0].name, input: {} }], 'tool_use');
+    return body.tools ? turn([call, advice, text('Card first.')]) : turn([text('{"pass":true}')]);
+  });
+  assert.equal((await advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Should I clear the card or the mortgage first?' }], [], {},
+    { calculators: { definitions: [{ name: 'loan', description: 'd', parameters: { type: 'object', properties: {} } }], run: async () => ({ summary: 'ok' }) } })).consulted, true);
+  assert.deepEqual(sent[start + 1].tools.map((x) => x.name), ['advisor']);
+  assert.equal(sent[start + 1].tool_choice.name, 'advisor');
   // One fact, then the advisor switched off: neither is offered it.
   for (const [question, model] of [['What is an ETF?', 'claude-sonnet-5-6'], [undefined, undefined]]) {
     if (!model) delete process.env.ANTHROPIC_ADVISOR_MODEL;

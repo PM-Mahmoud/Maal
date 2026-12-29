@@ -13,7 +13,7 @@ process.env.LLM_MODEL_STRONG = 'gpt-6-sol';
 process.env.ANTHROPIC_API_KEY = 'anthropic-test-key';
 process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5';
 process.env.ANTHROPIC_MODEL = 'claude-haiku-5-5';
-for (const k of ['GROQ_API_KEY', 'AI_API_KEY', 'AI_BASE_URL', 'GATEWAY_BASE_URL', 'GATEWAY_API_KEY', 'ANTHROPIC_PAUSE_MS', 'AZURE_OPENAI_REASONING_EFFORT']) delete process.env[k];
+for (const k of ['GATEWAY_BASE_URL', 'GATEWAY_API_KEY', 'ANTHROPIC_PAUSE_MS', 'AZURE_OPENAI_REASONING_EFFORT']) delete process.env[k];
 
 const gateway = require('../services/gateway');
 

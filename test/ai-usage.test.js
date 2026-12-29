@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-for (const k of Object.keys(process.env)) if (/^(AZURE_OPENAI|ANTHROPIC|GROQ|AI_|GATEWAY_|LLM_)/.test(k)) delete process.env[k];
+for (const k of Object.keys(process.env)) if (/^(AZURE_OPENAI|ANTHROPIC|AI_|GATEWAY_|LLM_)/.test(k)) delete process.env[k];
 delete process.env.DATABASE_URL;
 process.env.AZURE_OPENAI_ENDPOINT = 'https://unit-test.services.ai.azure.com';
 process.env.AZURE_OPENAI_API_KEY = 'azure-test-key';
@@ -93,18 +93,16 @@ test('gateway: a streamed reply asks for its counts and reads them from the last
   assert.deepEqual(calls[0].usage, { input: 20, cached: 16, output: 4 });
 });
 
-test('gateway: Groq reports streamed counts in x_groq', async (t) => {
-  process.env.GROQ_API_KEY = 'groq-test-key';
+test('gateway: a background job is counted under Claude Haiku, which has a price', async (t) => {
+  process.env.ANTHROPIC_API_KEY = 'anthropic-test-key';
   try {
     const calls = await recorded(t, async () => {
-      gateway._setFetchForTests(async () => sse([
-        { choices: [{ delta: { content: 'Hi' }, finish_reason: 'stop' }], x_groq: { usage: { prompt_tokens: 7, completion_tokens: 2 } } },
-        '[DONE]',
-      ]));
-      await gateway.completeAs('cheap', MESSAGES, { feature: 'radar', onText() {} });
+      gateway._setFetchForTests(async () => ({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: 'Hi' }], stop_reason: 'end_turn', usage: { input_tokens: 7, output_tokens: 2 } }) }));
+      await gateway.completeAs('cheap', MESSAGES, { feature: 'budget_wording' });
     });
-    assert.deepEqual([calls[0].model, calls[0].usage], ['groq/llama-3.3-70b-versatile', { input: 7, cached: 0, output: 2 }]);
-  } finally { delete process.env.GROQ_API_KEY; }
+    assert.deepEqual([calls[0].model, calls[0].usage], ['anthropic/claude-haiku-5-5', { input: 7, cached: 0, output: 2 }]);
+    assert.ok(lib.costUsd(calls[0].model, calls[0].usage, lib.DEFAULT_PRICES) > 0);
+  } finally { delete process.env.ANTHROPIC_API_KEY; }
 });
 
 test('gateway: a streamed Claude reply takes the prompt from the start and the answer from the end', async (t) => {
@@ -252,10 +250,10 @@ function harness(env = {}) {
 
 test('record: stores and logs counts only, and an unknown feature counts as other', async () => {
   const { state, service } = harness();
-  service.record({ feature: 'typo', role: 'cheap', model: 'groq/x', usage: { prompt_tokens: 5, completion_tokens: 2, note: 'SECRET' } });
+  service.record({ feature: 'typo', role: 'cheap', model: 'other/x', usage: { prompt_tokens: 5, completion_tokens: 2, note: 'SECRET' } });
   await service.flush();
-  assert.deepEqual(state.rows, [{ feature: 'other', role: 'cheap', model: 'groq/x', usage: { input: 5, cached: 0, output: 2 }, estimated: false, cost: null }]);
-  assert.deepEqual(state.lines, ['[ai-usage] {"feature":"other","role":"cheap","model":"groq/x","input":5,"cached":0,"output":2}']);
+  assert.deepEqual(state.rows, [{ feature: 'other', role: 'cheap', model: 'other/x', usage: { input: 5, cached: 0, output: 2 }, estimated: false, cost: null }]);
+  assert.deepEqual(state.lines, ['[ai-usage] {"feature":"other","role":"cheap","model":"other/x","input":5,"cached":0,"output":2}']);
 });
 
 test('through the real gateway, no message text or key reaches the log', async (t) => {
