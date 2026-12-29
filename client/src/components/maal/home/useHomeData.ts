@@ -4,7 +4,7 @@ import type { Profile } from "@/lib/profile";
 import type { Snapshot } from "@/lib/snapshots";
 import { firstDayOfMonths } from "@/lib/transactions.functions";
 import { toMaalScore, type MaalScore } from "@/lib/maalScore";
-import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
+import { homeBudgetFrom, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import type { Budget, SpendingSettings } from "../spending/settings/api";
 import type { Recurring } from "../spending/overview/useSpendingData";
 import { buildHomeAccounts, type HomeAccount, type TypedAmounts } from "../../../../../shared/home-accounts.mjs";
@@ -179,13 +179,7 @@ export function useHomeData() {
     const acc = home.accounts
       ? toHomeAccounts({ ...home.accounts, other: [...home.accounts.other, ...(home.equity ?? [])] }, home.typed ?? null) : null;
     const transactions = home.transactions ?? [];
-    const { budgets, settings } = home;
-    const budget = budgets && settings && home.transactions
-      ? homeBudgetSummary({
-          transactions, ...budgets, excluded: settings.excluded_groups,
-          includeUpcoming: settings.include_upcoming, recurring: home.recurring ?? [],
-        })
-      : null;
+    const { budget, failed: budgetFailed } = homeBudgetFrom(home);
     setData({
       name: home.profile?.display_name || (email ? email.split("@")[0] : ""),
       accounts: acc?.accounts ?? [],
@@ -195,7 +189,7 @@ export function useHomeData() {
       investmentRows: acc?.investmentRows ?? [],
       snapshots: withLatestExtras(home),
       transactions,
-      excluded: settings?.excluded_groups,
+      excluded: home.settings?.excluded_groups,
       budget,
       score: home.score ? toMaalScore(home.score) : null,
       estimates: home.estimates ?? null,
@@ -206,7 +200,7 @@ export function useHomeData() {
         transactions: !home.transactions,
         score: !home.score,
         estimates: !home.estimates,
-        budget: !budget,
+        budget: budgetFailed,
       },
       loading: false,
       refreshedAt: new Date(),

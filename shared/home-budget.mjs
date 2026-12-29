@@ -27,3 +27,19 @@ export function homeBudgetSummary({ transactions, budgets, total, excluded, recu
   const used = Math.round((spent + upcoming) * 100) / 100;
   return { budget, spent, upcoming, used, overBudget };
 }
+
+/**
+ * The budget section of GET /api/v1/home, where a part that couldn't be read is
+ * null. `failed` is only for that: no budget set is a null summary, so the card
+ * offers to set one.
+ */
+export function homeBudgetFrom({ budgets, settings, transactions, recurring } = {}) {
+  if (!budgets || !settings || !transactions) return { budget: null, failed: true };
+  return {
+    failed: false,
+    budget: homeBudgetSummary({
+      transactions, ...budgets, excluded: settings.excluded_groups,
+      includeUpcoming: settings.include_upcoming, recurring: recurring ?? [],
+    }),
+  };
+}

@@ -65,7 +65,7 @@ test('a section that fails is null and named, and the others still load', async 
   assert.equal(home.score.ok, true);
 });
 
-test('when the accounts fail, no section that needs them shows a figure', async (t) => {
+test('when the accounts fail, the sections built on them are named', async (t) => {
   fakeDatabase(t, { fail: /AS accounts\s+FROM cash_accounts/ });
   const home = await loadHome(42);
   assert.deepEqual([...home.errors].sort(), ['accounts', 'estimates', 'score', 'typed']);
