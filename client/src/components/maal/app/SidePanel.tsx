@@ -1,7 +1,8 @@
 import { createContext, useContext, useId, useRef, type ComponentType, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { setFolded, setSectionOpen, useAnnouncePanel, useFolded, useSectionOpen } from "./sides";
+import { FoldButton } from "./FoldButton";
+import { setFolded, setSectionOpen, useFolded, useSectionOpen } from "./sides";
 import "./side-panel.css";
 
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean; strokeWidth?: number }>;
@@ -20,11 +21,11 @@ export function PanelLayout({ panel, label = "Insights", children, className = "
   panel: ReactNode; label?: string; children: ReactNode; className?: string;
 }) {
   const folded = useFolded("right");
-  useAnnouncePanel();
   return (
     <div className={`pn-page ${className}`} data-folded={folded || undefined}>
       <div className="pn-main">{children}</div>
       <aside className="pn-side" id="page-panel" aria-label={label}>
+        <FoldButton side="right" />
         <InPanel.Provider value={true}>{panel}</InPanel.Provider>
       </aside>
     </div>
