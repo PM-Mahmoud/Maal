@@ -45,7 +45,7 @@ for (const run of fs.readdirSync(path.join(root, 'runs')).sort()) {
 
 const pct = (n, of) => (of ? `${n} of ${of} (${((100 * n) / of).toFixed(1)}%)` : 'none');
 for (const [name, answers] of Object.entries(groups)) {
-  let withMoney = 0; let flagged = 0; let figures = 0; let unmatched = 0; let changed = 0; let noticed = 0;
+  let withMoney = 0; let flagged = 0; let figures = 0; let unmatched = 0; const tried = { exact: 0, round: 0 }; const noticed = { exact: 0, round: 0 };
   for (const a of answers) {
     const r = checkFigures(a.answer, { grounding, said: a.said });
     if (!r.figures) continue;
@@ -54,16 +54,23 @@ for (const [name, answers] of Object.entries(groups)) {
       flagged += 1;
       if (flag === '--show') console.log(`  ${a.run} ${a.id}: ${r.unmatched.join(', ')}`);
     }
-    // Change each figure of $100 or more by 13% in turn and see if it is noticed.
+    // Make each figure of $100 or more wrong in turn, and see if it is noticed:
+    // once exact (13% more), once round (two digits, 10% to 40% off).
     for (const { value } of moneyIn(a.answer).filter((f) => f.value >= 100)) {
       const shown = '$' + value.toLocaleString('en-AU');
       if (!a.answer.includes(shown)) continue;
-      const wrong = a.answer.replace(shown, '$' + Math.round(value * 1.13).toLocaleString('en-AU'));
-      changed += 1;
-      if (checkFigures(wrong, { grounding, said: a.said }).unmatched.length > r.unmatched.length) noticed += 1;
+      const digit = 10 ** (Math.floor(Math.log10(value)) - 1);
+      const wrongs = { exact: [value * 1.13], round: [0.6, 0.75, 0.9, 1.1, 1.25, 1.4].map((x) => Math.round((value * x) / digit) * digit) };
+      for (const [kind, list] of Object.entries(wrongs)) {
+        for (const wrong of list) {
+          tried[kind] += 1;
+          const text = a.answer.replace(shown, '$' + Math.round(wrong).toLocaleString('en-AU'));
+          if (checkFigures(text, { grounding, said: a.said }).unmatched.length > r.unmatched.length) noticed[kind] += 1;
+        }
+      }
     }
   }
   console.log(`${name}: ${answers.length} answers, ${withMoney} with a dollar figure`);
   console.log(`  flagged: ${pct(flagged, withMoney)}; figures unmatched: ${pct(unmatched, figures)}`);
-  console.log(`  changed figures noticed: ${pct(noticed, changed)}`);
+  console.log(`  wrong figures noticed: exact ${pct(noticed.exact, tried.exact)}, round ${pct(noticed.round, tried.round)}`);
 }

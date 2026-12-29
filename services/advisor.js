@@ -408,11 +408,15 @@ async function runChat(user, profile, maal, messages, docs, extra, systemExtra, 
 // HEL-300: counts the dollar figures in an answer that match nothing it was
 // given and no sum that works out. Report only: the answer is never changed or
 // held back, and the log gets counts, never a figure or any text.
-function reportFigures(text, grounding, messages) {
+function reportFigures(text, { grounding, basePrompt }, messages) {
   try {
     const reply = require('./advisor-widgets').parseDirectives(text).text;
-    const { figures, quoted, worked, example, unmatched } = checkFigures(reply, { grounding, said: messages.map((m) => String(m?.content || '')) });
-    if (figures) console.log('[advisor] figure check:', JSON.stringify({ figures, quoted, worked, example, unmatched: unmatched.length }));
+    // The member's own data: the lines an empty account's prompt doesn't have.
+    const rules = new Set(buildSystemPrompt({}, {}, { hasData: false }, [], {}).split('\n'));
+    const member = basePrompt.split('\n').filter((line) => !rules.has(line)).join('\n');
+    const from = (role) => messages.filter((m) => m?.role === role).map((m) => String(m.content || ''));
+    const { figures, unmatched, ...counts } = checkFigures(reply, { grounding, member, said: from('user'), earlier: from('assistant') });
+    if (figures) console.log('[advisor] figure check:', JSON.stringify({ figures, ...counts, unmatched: unmatched.length }));
   } catch (e) {
     console.error('[advisor] figure check failed:', safeError(e));
   }
@@ -558,7 +562,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const sealed = guardPromptLeak(instructions, guarded.text);
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
-  if (!replaced) reportFigures(sealed.text, promptMessages[0].content, messages);
+  if (!replaced) reportFigures(sealed.text, { grounding: promptMessages[0].content, basePrompt }, messages);
   const liveSources = web.sources(web.usedIn(liveResults, sealed.text));
   if (liveSources.length) knowledgeSources = mergeSources(ruleSources(questionText), liveSources.concat(knowledgeSources));
   // What lib/training-pairs.js needs to decide whether this answer may become

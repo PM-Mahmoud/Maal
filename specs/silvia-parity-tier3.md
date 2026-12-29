@@ -149,14 +149,15 @@ Every tool the advisor can call, now or later, meets each line. Checked against 
   inputs and values out of range are refused before anything runs.
   *Tests:* `test/advisor-calculators.test.js` ("debt payoff uses account-owned balances…", "growth
   uses a bounded explicit scenario…"), `test/advisor-stream.test.js` ("an invalid watch tool
-  result cannot write a watch").
+  result cannot write a watch"), `test/advisor-tool-rules.test.js` ("an unknown tool is refused…").
 - [x] **Every call is tied to the session user.** The member comes from the session, never from the
   model, and no tool accepts a member id.
   *Tests:* `test/advisor-tool-rules.test.js` ("tools that run by themselves only read, and none
   takes a member id"), `test/advisor-stream.test.js` ("a native watch tool uses the request account…").
 - [x] **Hard step limit per turn.** One round of tools, two calls at most, 4,000 characters of input
   each; the next model call gets no tools. The watch tool allows exactly one call.
-  *Tests:* `test/advisor-tool-rules.test.js` ("step limit…"). When `runAgent` is built, its
+  *Tests:* `test/advisor-tool-rules.test.js` ("step limit…", "the watch tool writes nothing unless it
+  is called exactly once"). When `runAgent` is built, its
   `maxLoops` cap needs its own test.
 - [x] **Read-only tools run by themselves.** The calculators only read, and a new one fails the test
   until someone decides whether it does too.
@@ -171,7 +172,8 @@ Every tool the advisor can call, now or later, meets each line. Checked against 
 - [ ] **Writes leave an audit row.** *Not applicable yet,* for the same reason. The watch is its own
   record: a `radars` row with the member, the condition and `created_at`. The first tool that changes
   or deletes existing data needs an audit row, and a test for it.
-- [x] **Reflection loop.** Claude checks the draft and the tool results, with one revision at most.
+- [x] **Reflection loop.** Claude (or Azure when Claude is unavailable) checks the draft and the tool
+  results, with one revision at most.
   *Tests:* `test/gateway.test.js` ("verifier catches a planted wrong SG rate → one revision
   round…"), `test/advisor-calculators.test.js` ("Advisor sends a real tool declaration and can only
   show its calculated result after verification").

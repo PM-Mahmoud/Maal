@@ -53,13 +53,42 @@ test('worked out: loan repayments and growth', () => {
   assert.deepEqual(unmatched('Over five years $20,000 grows to $25,526 at 5%.', { said: ['$20,000'] }), []);
 });
 
+test('worked out: sums written out, and sums from the member data', () => {
+  const raise = { said: ['a $2,000 raise'], grounding: 'HELP $400' };
+  assert.deepEqual(unmatched('30% plus 2% of $2,000 is $640. $2,000 − $640 − $400 leaves $960.', raise), []);
+  const own = { grounding: DATA, member: DATA };
+  assert.deepEqual(unmatched('Three months of spending is $9,426.', own), []);
+  assert.deepEqual(unmatched('Three months of spending is $9,900.', own), [9900]);
+});
+
+test('an earlier answer does not vouch for a figure', () => {
+  const r = checkFigures('Your cash is $31,000.', { grounding: DATA, earlier: ['Your cash is $31,000.'] });
+  assert.deepEqual([r.quoted, r.repeated, r.unmatched], [0, 1, []]);
+});
+
+test('bold, ranges and dates are read as they are meant', () => {
+  assert.deepEqual(unmatched('You spend about **$3,100** a month.', { grounding: DATA }), []);
+  for (const [text, want] of [['$411,386 to 6.25%', [411386]], ['$500 to 2.5 years', [500]], ['$1,000 – 30 June', [1000]]]) {
+    assert.deepEqual(moneyIn(text).map((f) => f.value), want);
+  }
+  assert.deepEqual(unmatched('You owe $2,026.', { grounding: 'from 20 September 2026' }), [2026]);
+});
+
+// Round figures are the known weak spot (see the top of lib/figure-check.js), so this uses exact ones.
+test('a wrong exact figure is seldom explained by chance, even among many numbers', () => {
+  const reply = (x) => `You earn $83,000, spend $3,142 a month and hold $18,250. A loan at 6% over 25 years or 5.5% over 30 years, 12% super, 30% tax, 2% levy, 26 pays. That is $${x.toLocaleString('en-AU')} a year.`;
+  let passed = 0;
+  for (let x = 10037; x < 100000; x += 1000) if (!unmatched(reply(x), { grounding: DATA }).length) passed += 1;
+  assert.ok(passed <= 13, `${passed} of 90 passed`);
+});
+
 test('an unmatched figure never supports another', () => {
   assert.deepEqual(unmatched('You have $31,000, so $15,500 each.', { grounding: DATA }), [31000, 15500]);
 });
 
 test('examples the answer says are examples are counted apart', () => {
   const r = checkFigures('For example, someone on $64,000 pays more. Your cash is $18,250.', { grounding: DATA });
-  assert.deepEqual(r, { figures: 2, quoted: 1, worked: 0, example: 1, unmatched: [] });
+  assert.deepEqual(r, { figures: 2, quoted: 1, worked: 0, example: 1, repeated: 0, unmatched: [] });
   assert.deepEqual(unmatched('If the premium falls by $180 a year, it pays off.', {}), []);
   assert.deepEqual(unmatched('For example, rent. You owe $64,000.', {}), [64000], 'only within that sentence');
 });
@@ -72,7 +101,7 @@ test('the work is bounded on hostile text', () => {
     checkFigures(reply, { said: [said] });
     checkFigures(said, { grounding: said });
   }
-  assert.ok((process.cpuUsage().user - start) / 1000 < 3000);
+  assert.ok((process.cpuUsage().user - start) / 1000 < 1500);
 });
 
 test('advisor: reports counts only and leaves the answer as it is', async (t) => {
@@ -92,6 +121,6 @@ test('advisor: reports counts only and leaves the answer as it is', async (t) =>
   try {
     assert.equal(await advisor.chat({ id: 0, name: 'Sam' }, {}, { hasData: false }, [{ role: 'user', content: 'I pay $503 a month' }], [], {}), answer);
   } finally { gateway._setFetchForTests(null); }
-  assert.deepEqual(lines.filter((l) => l.includes('figure check')), ['[advisor] figure check: {"figures":2,"quoted":0,"worked":1,"example":0,"unmatched":1}']);
+  assert.deepEqual(lines.filter((l) => l.includes('figure check')), ['[advisor] figure check: {"figures":2,"quoted":0,"worked":1,"example":0,"repeated":0,"unmatched":1}']);
   assert.doesNotMatch(lines.join('\n'), /77,?123|6,036|\$503/);
 });

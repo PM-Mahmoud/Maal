@@ -61,9 +61,29 @@ test('tools that run by themselves only read, and none takes a member id', async
   assert.ok(sql.length > 0 && sql.every((q) => /^\s*SELECT\b/i.test(q)), 'reads only');
 });
 
+test('an unknown tool is refused before anything runs', async (t) => {
+  const query = t.mock.method(pool, 'query', async () => ({ rows: [] }));
+  for (const name of ['delete_goal', 'constructor', '']) await assert.rejects(calculators.forAccount(45, {}).run(name, {}), /Unknown calculator/);
+  assert.equal(query.mock.callCount(), 0);
+});
+
+test('the watch tool writes nothing unless it is called exactly once', async (t) => {
+  const radar = require('../db/radar');
+  t.mock.method(radar, 'listRadars', async () => []);
+  const write = t.mock.method(radar, 'createRadarIfUnderActiveLimit', async () => '1');
+  const call = (id) => ({ id, type: 'function', function: { name: 'create_radar_watch', arguments: '{}' } });
+  t.after(() => gateway._setFetchForTests(null));
+  for (const [calls, writes] of [[[call('a'), call('b')], 0], [[call('a')], 1]]) {
+    gateway._setFetchForTests(async () => new Response(JSON.stringify({ choices: [{ message: { content: '', tool_calls: calls } }] })));
+    await require('../services/advisor-radar').runWatchTool({ userId: 45, prompt: 'a fall in NVDA', limit: 10, meter: async () => true });
+    assert.equal(write.mock.callCount(), writes);
+  }
+});
+
 test('no other file hands tools to a model', () => {
-  const dir = path.join(__dirname, '..', 'services');
-  const users = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'gateway.js'
-    && /completeAs\([\s\S]{0,900}?\btools\b/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
-  assert.deepEqual(users.sort(), ['advisor-radar.js', 'advisor.js'], 'a new one needs its own line in the tool-calling checklist');
+  const root = path.join(__dirname, '..');
+  const files = ['services', 'routes', 'lib', 'db'].flatMap((dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).map((f) => `${dir}/${f}`));
+  const users = files.filter((f) => f.endsWith('.js') && f !== 'services/gateway.js'
+    && /\bcomplete(?:As)?\([\s\S]{0,900}?\btools\b/.test(fs.readFileSync(path.join(root, f), 'utf8')));
+  assert.deepEqual(users.sort(), ['services/advisor-radar.js', 'services/advisor.js'], 'a new one needs its own line in the tool-calling checklist');
 });
