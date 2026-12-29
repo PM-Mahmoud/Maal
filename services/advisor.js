@@ -20,6 +20,7 @@ const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-prov
 const { createDraftStream } = require('../lib/advisor-draft-stream');
 const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
 const { createCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
+const { CAP_REACHED } = require('../lib/ai-usage');
 const snapshot = require('../lib/advisor-snapshot');
 const { isoDate } = require('../lib/invest-holdings');
 const { moneyInAndOut } = require('../lib/spending-cashflow');
@@ -442,7 +443,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   onStep?.('checking_constants', 'end');
   // The provider that wrote the draft (the last reasoner call that answered).
   let drafter = null;
-  const opts = { maxTokens: 700, temperature: 0.6, signal, requireVerification, onProvider: (label) => { drafter = label; }, canary: canary.used ? canary.token : undefined };
+  const opts = { feature: 'advisor', maxTokens: 700, temperature: 0.6, signal, requireVerification, onProvider: (label) => { drafter = label; }, canary: canary.used ? canary.token : undefined };
   // Web chat (HEL-309): show the draft while it is written and checked. Not
   // for questions about integration providers: their guard needs the whole
   // reply before anything is shown.
@@ -459,10 +460,10 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, tools: calculators?.definitions });
   } catch (error) {
     signal?.throwIfAborted();
-    if (!calculators || error?.code === CANARY_REASON) throw error; // a tripped canary is never retried
+    if (!calculators || error?.code === CANARY_REASON || error?.code === CAP_REACHED) throw error; // a tripped canary or a reached cap is never retried
     console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
     promptMessages[0].content += '\nNo calculator is available for this answer. If the question needs one, say you can’t work that figure out right now and do not estimate it. Otherwise answer from the account data above and do not mention this.';
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts });
+    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, continues: true });
   }
   signal?.throwIfAborted();
   let draft = typeof initial === 'string' ? initial : initial.text;
@@ -476,7 +477,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
       calculatedWidgets = result.widgets;
       promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
       calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls }, ...result.replies];
-      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts });
+      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, continues: true });
     }
   }
   signal?.throwIfAborted();
@@ -498,7 +499,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
         const withResults = [{ ...promptMessages[0], content: promptMessages[0].content + added }, ...promptMessages.slice(1), ...calculatorTurn];
         draftStream?.reset();
         cleared = true;
-        second = await gateway.completeAs('reasoner', withResults, { ...opts, ...streamOpts, canary: canary.token });
+        second = await gateway.completeAs('reasoner', withResults, { ...opts, ...streamOpts, continues: true, canary: canary.token });
         signal?.throwIfAborted();
         if (second) {
           liveResults = found;
@@ -598,7 +599,7 @@ async function extractFigures(text) {
   try {
     raw = await complete(
       [{ role: 'system', content: system }, { role: 'user', content: doc }],
-      { maxTokens: 300, temperature: 0, role: 'cheap' } // extraction → cheap role
+      { maxTokens: 300, temperature: 0, role: 'cheap', feature: 'document_figures' } // extraction → cheap role
     );
   } catch (e) {
     return { fields: [], reason: 'error' };

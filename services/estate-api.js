@@ -297,7 +297,7 @@ async function tidyHandler(req, res, deps = {}) {
     const out = await gateway.completeAs('cheap', [
       { role: 'system', content: TIDY_SYSTEM },
       { role: 'user', content: text },
-    ], { maxTokens: 900, temperature: 0.2, timeoutMs: 20000 });
+    ], { feature: 'will_wording', maxTokens: 900, temperature: 0.2, timeoutMs: 20000 });
     const tidy = String(typeof out === 'string' ? out : (out && out.text) || '').trim().replace(/^["“]|["”]$/g, '').slice(0, L.TEXT_MAX);
     if (!tidy) return res.status(502).json({ error: 'Couldn’t tidy that. Your text is unchanged.' });
     res.json({ text: tidy });

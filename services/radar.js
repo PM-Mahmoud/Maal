@@ -67,7 +67,7 @@ async function evaluateRadar(radar, user, profile) {
   const out = await advisor.complete([
     { role: 'system', content: system },
     { role: 'user', content: `Watch condition: "${radar.prompt}"\n\nLive data:\n${dataBlock}` },
-  ], { maxTokens: 300, temperature: 0.3 });
+  ], { feature: 'radar', maxTokens: 300, temperature: 0.3 });
 
   const alerted = /VERDICT:\s*ALERT/i.test(out);
   const summary = out.replace(/VERDICT:\s*(ALERT|OK)\s*/i, '').trim();

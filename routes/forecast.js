@@ -201,7 +201,7 @@ function createForecastRouter(overrides = {}) {
       if (!(await deps.gateAi(req, res))) return undefined;
       let text = null;
       try {
-        text = await deps.complete(summaryPrompt(projection), { role: 'cheap', maxTokens: 220 });
+        text = await deps.complete(summaryPrompt(projection), { feature: 'forecast_summary', role: 'cheap', maxTokens: 220 });
       } catch (e) {
         console.error('[forecast] summary model failed:', safeError(e));
       }

@@ -115,6 +115,20 @@ test('only the memories a question needs reach the advisor prompt', async () => 
   } finally { memoryDb.getMemory = getMemory; delete process.env.GATEWAY_MODEL_CHEAP; }
 });
 
+test('a reached daily spend cap sends the standard reply, with no model call (HEL-300)', async () => {
+  const { CAP_REPLY } = require('../lib/ai-usage');
+  let calls = 0;
+  gateway._setFetchForTests(async () => { calls += 1; return completion('Not expected.'); });
+  process.env.AI_DAILY_CAPS_USD = 'advisor=0';
+  try {
+    // Its own user: the AI rate limit allows user 7 only 20 questions in this file.
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-user': '9' }, body: JSON.stringify({ message: 'What is super?', history: [] }) });
+    const events = packets(await res.text());
+    assert.deepEqual(events.slice(-2), [['final', { reply: CAP_REPLY, widgets: [], followUps: [], citations: [] }], ['done', {}]]);
+    assert.equal(calls, 0);
+  } finally { delete process.env.AI_DAILY_CAPS_USD; }
+});
+
 test('a revision emits its own step and never exposes the original draft', async () => {
   let drafts = 0;
   gateway._setFetchForTests(async (_url, opts) => {

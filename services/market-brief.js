@@ -145,7 +145,7 @@ async function writeVerifiedBrief(data, model = gateway) {
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: `<data>\n${grounding}\n</data>\n\nWrite today's brief as JSON.` },
   ];
-  const options = { maxTokens: 900, temperature: 0.3, timeoutMs: 30000 };
+  const options = { feature: 'market_brief', maxTokens: 900, temperature: 0.3, timeoutMs: 30000 };
   const draft = await model.completeAs('reasoner', messages, options);
   if (!parseBriefJson(draft)) return null;
   const verification = { grounding, instructions: VERIFICATION_INSTRUCTIONS };
