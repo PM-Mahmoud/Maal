@@ -21,6 +21,7 @@ const { createDraftStream } = require('../lib/advisor-draft-stream');
 const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
 const { createCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const { CAP_REACHED } = require('../lib/ai-usage');
+const { checkFigures } = require('../lib/figure-check');
 const snapshot = require('../lib/advisor-snapshot');
 const { isoDate } = require('../lib/invest-holdings');
 const { moneyInAndOut } = require('../lib/spending-cashflow');
@@ -404,6 +405,23 @@ async function runChat(user, profile, maal, messages, docs, extra, systemExtra, 
   }
 }
 
+// HEL-300: counts the dollar figures in an answer that match nothing it was
+// given and no sum that works out. Report only: the answer is never changed or
+// held back, and the log gets counts, never a figure or any text.
+function reportFigures(text, { grounding, basePrompt }, messages) {
+  try {
+    const reply = require('./advisor-widgets').parseDirectives(text).text;
+    // The member's own data: the lines an empty account's prompt doesn't have.
+    const rules = new Set(buildSystemPrompt({}, {}, { hasData: false }, [], {}).split('\n'));
+    const member = basePrompt.split('\n').filter((line) => !rules.has(line)).join('\n');
+    const from = (role) => messages.filter((m) => m?.role === role).map((m) => String(m.content || ''));
+    const { figures, unmatched, ...counts } = checkFigures(reply, { grounding, member, said: from('user'), earlier: from('assistant') });
+    if (figures) console.log('[advisor] figure check:', JSON.stringify({ figures, ...counts, unmatched: unmatched.length }));
+  } catch (e) {
+    console.error('[advisor] figure check failed:', safeError(e));
+  }
+}
+
 async function runChatUnfiltered(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, onDraft, requireVerification, calculators, knowledge } = {}) {
   signal?.throwIfAborted();
   if (requireVerification && !gateway.hasRole('verifier')) throw new Error('Advisor verifier unavailable');
@@ -544,6 +562,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const sealed = guardPromptLeak(instructions, guarded.text);
   if (sealed.replaced) console.warn('[advisor] replaced a reply that repeated the system prompt');
   const replaced = guarded.replaced || sealed.replaced;
+  if (!replaced) reportFigures(sealed.text, { grounding: promptMessages[0].content, basePrompt }, messages);
   const liveSources = web.sources(web.usedIn(liveResults, sealed.text));
   if (liveSources.length) knowledgeSources = mergeSources(ruleSources(questionText), liveSources.concat(knowledgeSources));
   // What lib/training-pairs.js needs to decide whether this answer may become
