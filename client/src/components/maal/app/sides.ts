@@ -1,9 +1,9 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
  * The two sides of the app frame: the sidebar on the left and the page's own
- * panel on the right. Each folds to a slim strip from its round button in the
- * header, and stays that way across pages and visits (per browser).
+ * panel on the right. Each folds to a slim strip from the button on it, and
+ * stays that way across pages and visits (per browser).
  */
 export type Side = "left" | "right";
 
@@ -30,18 +30,6 @@ export function setFolded(side: Side, value: boolean) {
 }
 export function useFolded(side: Side) {
   return useSyncExternalStore(subscribe, () => folded[side], () => false);
-}
-
-/* ---------- Is there a panel on this page? (the header shows its button only then) ---------- */
-let panels = 0;
-export function useAnnouncePanel() {
-  useEffect(() => {
-    panels += 1; emit();
-    return () => { panels -= 1; emit(); };
-  }, []);
-}
-export function useHasPanel() {
-  return useSyncExternalStore(subscribe, () => panels > 0, () => false);
 }
 
 /* ---------- Which panel sections are open ---------- */
