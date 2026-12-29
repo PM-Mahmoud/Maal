@@ -136,6 +136,6 @@ export function DiveDeeperButton({ question }: { question: string }) {
   );
 }
 
-export function BriefDisclaimer() {
-  return <p className="mb-disclaimer">{MANDATORY_DISCLAIMER}</p>;
+export function BriefDisclaimer({ note }: { note?: string }) {
+  return <p className="mb-disclaimer">{note ? <>{note}<br /></> : null}{MANDATORY_DISCLAIMER}</p>;
 }

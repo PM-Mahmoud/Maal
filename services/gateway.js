@@ -41,7 +41,9 @@ const { redactMessages } = require('../lib/pii');
 const aiUsage = require('./ai-usage');
 const { estimateUsage } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
+const { createBatches } = require('./gateway-batches');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
+const DEFAULT_BATCH_MODEL = 'claude-haiku-5-5';
 const ANTHROPIC_VERSION = '2023-06-01';
 
 // Injectable fetch so deterministic tests can stub the network.
@@ -124,6 +126,16 @@ function anthropicReasonerConfig() {
   if (!apiKey || !model) return null;
   const effort = (process.env.ANTHROPIC_REASONER_EFFORT || 'low').trim().toLowerCase();
   return { kind: 'anthropic', apiKey, model, effort, reasoner: true, label: 'anthropic/' + model };
+}
+
+// Claude for batched background work (gateway.batches, HEL-413). Batches exist
+// only on Anthropic's own API, so there is none behind the proxy or while Claude
+// is paused. `reasoner` gives thinking its token headroom.
+function anthropicBatchConfig() {
+  const apiKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!apiKey || gatewayProxyEnabled() || anthropicPaused()) return null;
+  const model = (process.env.ANTHROPIC_CHEAP_MODEL || DEFAULT_BATCH_MODEL).trim();
+  return { kind: 'anthropic', apiKey, model, effort: 'low', reasoner: true, label: 'anthropic/' + model };
 }
 
 // Proxy mode. If GATEWAY_BASE_URL + GATEWAY_API_KEY are set, the proxy is the
@@ -506,10 +518,34 @@ function anthropicTurns(messages) {
   return turns;
 }
 
-async function anthropicComplete(cfg, messages, opts) {
+// The Messages API request body, for a normal call and for one in a batch.
+function anthropicBody(cfg, messages, opts) {
   // Anthropic Messages API: system prompt is a top-level field.
   const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
   const effort = cfg.reasoner ? cfg.effort : opts.effort;
+  return {
+    model: cfg.model,
+    // Thinking is on by default and counts against max_tokens, so the
+    // reasoner gets the same headroom as Azure reasoning deployments.
+    max_tokens: outputAllowance(cfg, opts.maxTokens),
+    // No temperature: Claude Sonnet 5 and later reject sampling parameters
+    // with a 400. Thinking is on by default; effort keeps it short.
+    ...(effort ? { output_config: { effort } } : {}),
+    ...(system ? { system } : {}),
+    ...(cfg.reasoner ? anthropicTools(opts.tools) : {}),
+    messages: anthropicTurns(messages),
+    ...(opts.onText ? { stream: true } : {}),
+  };
+}
+
+// Pause Claude when a response says the spend limit or credit is used up.
+function noteBillingStop(status, detail, err) {
+  if ((status !== 400 && status !== 429) || !ANTHROPIC_BILLING_STOP.test(detail)) return;
+  err.billingStop = true;
+  pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(status));
+}
+
+async function anthropicComplete(cfg, messages, opts) {
   const { res, json } = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -517,19 +553,7 @@ async function anthropicComplete(cfg, messages, opts) {
       'x-api-key': cfg.apiKey,
       'anthropic-version': ANTHROPIC_VERSION,
     },
-    body: JSON.stringify({
-      model: cfg.model,
-      // Thinking is on by default and counts against max_tokens, so the
-      // reasoner gets the same headroom as Azure reasoning deployments.
-      max_tokens: outputAllowance(cfg, opts.maxTokens),
-      // No temperature: Claude Sonnet 5 and later reject sampling parameters
-      // with a 400. Thinking is on by default; effort keeps it short.
-      ...(effort ? { output_config: { effort } } : {}),
-      ...(system ? { system } : {}),
-      ...(cfg.reasoner ? anthropicTools(opts.tools) : {}),
-      messages: anthropicTurns(messages),
-      ...(opts.onText ? { stream: true } : {}),
-    }),
+    body: JSON.stringify(anthropicBody(cfg, messages, opts)),
   }, opts.timeoutMs, opts.signal, readBody(opts, readAnthropicStream));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
@@ -541,10 +565,7 @@ async function anthropicComplete(cfg, messages, opts) {
       err.providerErrorType = String(e.type).slice(0, 60);
       if (e.details && e.details.error_code) err.providerErrorCode = String(e.details.error_code).slice(0, 60);
     } catch { /* not JSON */ }
-    if ((res.status === 400 || res.status === 429) && ANTHROPIC_BILLING_STOP.test(detail)) {
-      err.billingStop = true;
-      pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(res.status));
-    }
+    noteBillingStop(res.status, detail, err);
     throw err;
   }
   // A safety decline is a refusal, not an outage: same handling as Azure's filter.
@@ -810,8 +831,14 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
   return result;
 }
 
+const batches = createBatches({
+  config: anthropicBatchConfig, request: fetchWithTimeout, buildBody: anthropicBody, outputAllowance,
+  aiUsage, estimateUsage, billingStop: noteBillingStop,
+});
+
 module.exports = {
   completeAs,
+  batches,
   verifyAndRevise,
   isFaithfulRewrite,
   hasRole,

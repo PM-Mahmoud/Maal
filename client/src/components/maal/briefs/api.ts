@@ -31,6 +31,8 @@ export type WeeklyRecap = {
     items: { name: string; target: number; current: number; progressPct: number; reached: boolean; targetDate: string | null }[];
     copy: BriefCopy;
   };
+  /** True when AI wrote some of the sentences. The figures are always HelloMaal's own. */
+  aiWritten?: boolean;
 };
 
 export type MarketIndex = {
