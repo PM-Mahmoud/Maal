@@ -12,9 +12,12 @@
 //   alert webhook when one is set). It closes on the next day's first call.
 // - Counting never breaks an answer: if the database is down, calls go ahead
 //   and the failure is logged.
+// - A call that was sent but not counted (stopped, timed out, cut off, or the
+//   provider reports nothing) is counted by a cautious estimate, because it is
+//   still billed. ai_usage_daily.uncounted_calls says how many those were.
 
 const { safeError } = require('../lib/safe-log');
-const { featureName, readUsage, capsFromEnv, pricesFromEnv, costUsd, capLevel, CAP_REACHED } = require('../lib/ai-usage');
+const { featureName, settleUsage, capsFromEnv, pricesFromEnv, costUsd, capLevel, CAP_REACHED } = require('../lib/ai-usage');
 
 function createAiUsage(options = {}) {
   const env = options.env || process.env;
@@ -88,15 +91,19 @@ function createAiUsage(options = {}) {
     await updateAlerts(call.feature, cap, db);
   }
 
-  /** Count one provider response. Returns at once and never throws. `usage` is the provider's own usage object. */
-  function record({ feature, role, model, usage: raw }) {
+  /**
+   * Count one provider call. Returns at once and never throws. `usage` is the
+   * provider's own usage object; `estimate` stands in when it is missing, or for
+   * the answer's length when `complete` is false (the reply was cut off).
+   */
+  function record({ feature, role, model, usage: raw, complete, estimate }) {
     try {
       const name = featureName(feature);
       const { caps, prices } = settings();
-      const usage = readUsage(raw);
+      const { usage, estimated } = settleUsage(raw, { complete, estimate });
       const cost = costUsd(model, usage, prices);
-      log.log('[ai-usage]', JSON.stringify({ feature: name, role, model, ...(usage || { counted: false }) }));
-      const task = save({ feature: name, role, model, usage, cost }, caps.get(name))
+      log.log('[ai-usage]', JSON.stringify({ feature: name, role, model, ...usage, ...(usage && !estimated ? {} : { counted: false }) }));
+      const task = save({ feature: name, role, model, usage, estimated, cost }, caps.get(name))
         .catch((e) => log.error('[ai-usage] could not save a token count:', safeError(e)))
         .finally(() => pending.delete(task));
       pending.add(task);

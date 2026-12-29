@@ -39,6 +39,7 @@
 const { safeError } = require('../lib/safe-log');
 const { redactMessages } = require('../lib/pii');
 const aiUsage = require('./ai-usage');
+const { estimateUsage } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -313,15 +314,17 @@ function readBody({ onText, onUsage }, readStream) {
   return async (res) => {
     if (!res.ok) return { res };
     let usage = null;
+    let json;
     try {
       if (onText && isEventStream(res)) {
-        return { res, json: await readStream(res, onText, (u) => { usage = { ...usage, ...u }; }) };
+        json = await readStream(res, onText, (u) => { usage = { ...usage, ...u }; });
+      } else {
+        json = await res.json();
+        usage = json?.usage || null;
       }
-      const json = await res.json();
-      usage = json?.usage || null;
       return { res, json };
     } finally {
-      onUsage?.(usage);
+      onUsage?.(usage, json !== undefined);
     }
   };
 }
@@ -584,6 +587,7 @@ async function completeAs(role, messages, opts) {
   const candidates = resolveRoleCandidates(role);
   if (!candidates.length) throw new Error('gateway: no provider configured for role "' + role + '"');
   if (!opts?.continues) await aiUsage.assertUnderCap(opts?.feature);
+  opts?.signal?.throwIfAborted();
   if (opts && opts.redact) messages = redactMessages(messages);
   const totalBudget = (opts && opts.timeoutMs) || DEFAULT_TIMEOUT_MS;
   const deadline = Date.now() + totalBudget;
@@ -609,10 +613,15 @@ async function completeAs(role, messages, opts) {
   for (let i = 0; i < candidates.length; i++) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) { lastErr = lastErr || new Error('gateway: overall timeout budget exhausted for role "' + role + '"'); break; }
+    let counted = false;
+    const count = (usage, complete) => {
+      counted = true;
+      aiUsage.record({ feature: opts?.feature, role, model: candidates[i].label, usage, complete, estimate: estimateUsage([messages, base.tools], base.maxTokens) });
+    };
     try {
       const out = await runProvider(candidates[i], messages, Object.assign({}, base, {
         timeoutMs: remaining,
-        onUsage: (usage) => aiUsage.record({ feature: opts?.feature, role, model: candidates[i].label, usage }),
+        onUsage: count,
       }));
       // HEL-315: the reply repeats the canary planted in untrusted text, so the
       // model echoed or obeyed that text. Fail closed: withhold the reply, log
@@ -629,6 +638,9 @@ async function completeAs(role, messages, opts) {
       try { opts?.onProvider?.(candidates[i].label); } catch { /* never fail a reply over this */ }
       return out;
     } catch (e) {
+      // Stopped or timed out before any reply came back, or refused by the
+      // provider's filter: the prompt was still processed, so it is billed.
+      if (!counted && (opts?.signal?.aborted || e?.name === 'AbortError' || e?.name === 'TimeoutError' || e?.code === 'content_filter')) count(null, false);
       opts?.signal?.throwIfAborted();
       resetStream();
       if (e && (e.code === 'content_filter' || e.code === CANARY_REASON)) throw e; // a refusal or a tripped canary: another provider must not bypass it

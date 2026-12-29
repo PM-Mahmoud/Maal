@@ -6,8 +6,8 @@ const pool = require('./pool');
 
 const TODAY = "(NOW() AT TIME ZONE 'Australia/Sydney')::date";
 
-/** Add one call to today's totals. `usage` null = the provider gave no counts; `cost` null = no price. */
-async function addCall({ feature, role, model, usage, cost }) {
+/** Add one call to today's totals. `estimated` = the provider gave no full count; `cost` null = no price. */
+async function addCall({ feature, role, model, usage, estimated, cost }) {
   await pool.query(
     `INSERT INTO ai_usage_daily
        (day, feature, role, model, calls, uncounted_calls, unpriced_calls, input_tokens, cached_tokens, output_tokens, cost_usd)
@@ -20,7 +20,7 @@ async function addCall({ feature, role, model, usage, cost }) {
        cached_tokens = ai_usage_daily.cached_tokens + EXCLUDED.cached_tokens,
        output_tokens = ai_usage_daily.output_tokens + EXCLUDED.output_tokens,
        cost_usd = ai_usage_daily.cost_usd + EXCLUDED.cost_usd`,
-    [feature, role, model, usage ? 0 : 1, usage && cost === null ? 1 : 0,
+    [feature, role, model, usage && !estimated ? 0 : 1, usage && cost === null ? 1 : 0,
       usage?.input || 0, usage?.cached || 0, usage?.output || 0, cost || 0]
   );
 }

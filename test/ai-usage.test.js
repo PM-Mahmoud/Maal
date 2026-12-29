@@ -17,6 +17,7 @@ const usageService = require('../services/ai-usage');
 const gateway = require('../services/gateway');
 
 const MESSAGES = [{ role: 'system', content: 'SECRET-SYSTEM' }, { role: 'user', content: 'SECRET-QUESTION about $90,000' }];
+const ESTIMATE = lib.estimateUsage([MESSAGES, undefined], 600);
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const sse = (events) => new Response(events.map((e) => `data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
 
@@ -26,7 +27,7 @@ async function recorded(t, fn) {
   t.mock.method(usageService, 'record', (call) => seen.push(call));
   t.mock.method(console, 'warn', () => {});
   try { await fn(seen); } finally { gateway._setFetchForTests(null); }
-  return seen.map(({ usage, ...call }) => ({ ...call, usage: lib.readUsage(usage) }));
+  return seen.map(({ usage, complete, estimate, ...call }) => ({ ...call, ...lib.settleUsage(usage, { complete, estimate }) }));
 }
 
 // ─── Reading and pricing ─────────────────────────────────────────────────────
@@ -71,7 +72,7 @@ test('gateway: a plain reply is counted by feature, role and model', async (t) =
     gateway._setFetchForTests(async () => json({ choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 12, completion_tokens: 3 } }));
     await gateway.completeAs('reasoner', MESSAGES, { feature: 'research' });
   });
-  assert.deepEqual(calls, [{ feature: 'research', role: 'reasoner', model: 'azure/gpt-test', usage: { input: 12, cached: 0, output: 3 } }]);
+  assert.deepEqual(calls, [{ feature: 'research', role: 'reasoner', model: 'azure/gpt-test', usage: { input: 12, cached: 0, output: 3 }, estimated: false }]);
 });
 
 test('gateway: a streamed reply asks for its counts and reads them from the last chunk', async (t) => {
@@ -121,7 +122,7 @@ test('gateway: a streamed Claude reply takes the prompt from the start and the a
       gateway._setFetchForTests(async () => sse(events));
       await gateway.completeAs('verifier', MESSAGES, { feature: 'advisor', onText() {} });
     });
-    assert.deepEqual(whole, [{ feature: 'advisor', role: 'verifier', model: 'anthropic/claude-sonnet-5', usage: { input: 35, cached: 5, output: 9 } }]);
+    assert.deepEqual(whole, [{ feature: 'advisor', role: 'verifier', model: 'anthropic/claude-sonnet-5', usage: { input: 35, cached: 5, output: 9 }, estimated: false }]);
     t.mock.restoreAll();
     // Cut off part way: the prompt was paid for, so it is still counted, and so is the provider that took over.
     const cut = await recorded(t, async () => {
@@ -130,13 +131,13 @@ test('gateway: a streamed Claude reply takes the prompt from the start and the a
       await gateway.completeAs('verifier', MESSAGES, { feature: 'advisor', onText() {} });
     });
     assert.deepEqual(cut.map((c) => [c.model, c.usage]), [
-      ['anthropic/claude-sonnet-5', { input: 35, cached: 5, output: 1 }],
+      ['anthropic/claude-sonnet-5', { input: 35, cached: 5, output: 600 }], // the answer's length is unknown: its full allowance
       ['azure/gpt-test', { input: 8, cached: 0, output: 1 }],
     ]);
   } finally { delete process.env.ANTHROPIC_API_KEY; }
 });
 
-test('gateway: a refused reply is counted, a failed request is not, and a missing count is recorded as missing', async (t) => {
+test('gateway: a refused reply is counted, a failed request is not, and a missing count is estimated', async (t) => {
   const refused = await recorded(t, async () => {
     gateway._setFetchForTests(async () => json({ choices: [{ message: { content: '' }, finish_reason: 'content_filter' }], usage: { prompt_tokens: 9, completion_tokens: 0 } }));
     await assert.rejects(gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor' }), { code: 'content_filter' });
@@ -153,7 +154,27 @@ test('gateway: a refused reply is counted, a failed request is not, and a missin
     gateway._setFetchForTests(async () => json({ choices: [{ message: { content: 'ok' } }] }));
     await gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor' });
   });
-  assert.deepEqual(silentProvider.map((c) => c.usage), [null]);
+  assert.deepEqual(silentProvider.map((c) => [c.usage, c.estimated]), [[ESTIMATE, true]]);
+});
+
+test('gateway: a call that is stopped, times out or is refused before any reply still counts, once', async (t) => {
+  const hang = async (_url, init) => new Promise((_resolve, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason)); });
+  const stopped = await recorded(t, async () => {
+    const stop = new AbortController();
+    gateway._setFetchForTests(async (url, init) => { setTimeout(() => stop.abort(), 5); return hang(url, init); });
+    await assert.rejects(gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor', signal: stop.signal, onText() {} }), { name: 'AbortError' });
+  });
+  t.mock.restoreAll();
+  const timedOut = await recorded(t, async () => {
+    gateway._setFetchForTests(hang);
+    await assert.rejects(gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor', timeoutMs: 20 }));
+  });
+  t.mock.restoreAll();
+  const filtered = await recorded(t, async () => {
+    gateway._setFetchForTests(async () => json({ error: { code: 'content_filter' } }, 400));
+    await assert.rejects(gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor' }), { code: 'content_filter' });
+  });
+  for (const calls of [stopped, timedOut, filtered]) assert.deepEqual(calls.map((c) => [c.usage, c.estimated]), [[ESTIMATE, true]]);
 });
 
 test('gateway: an endpoint that refuses stream_options still answers, and is not sent it again', async (t) => {
@@ -220,7 +241,7 @@ test('record: stores and logs counts only, and an unknown feature counts as othe
   const { state, service } = harness();
   service.record({ feature: 'typo', role: 'cheap', model: 'groq/x', usage: { prompt_tokens: 5, completion_tokens: 2, note: 'SECRET' } });
   await service.flush();
-  assert.deepEqual(state.rows, [{ feature: 'other', role: 'cheap', model: 'groq/x', usage: { input: 5, cached: 0, output: 2 }, cost: null }]);
+  assert.deepEqual(state.rows, [{ feature: 'other', role: 'cheap', model: 'groq/x', usage: { input: 5, cached: 0, output: 2 }, estimated: false, cost: null }]);
   assert.deepEqual(state.lines, ['[ai-usage] {"feature":"other","role":"cheap","model":"groq/x","input":5,"cached":0,"output":2}']);
 });
 
@@ -265,6 +286,15 @@ test('cap: one alert at 80%, one at 100%, then new work stops for that feature o
 test('cap of 0 switches a feature off', async () => {
   const { service } = harness({ AI_DAILY_CAPS_USD: 'radar=0' });
   await assert.rejects(service.assertUnderCap('radar'), { code: lib.CAP_REACHED });
+});
+
+test('an estimated call counts towards the cap, so stopping answers early can not dodge it', async () => {
+  const { state, service } = harness({ AI_DAILY_CAPS_USD: 'advisor=1' });
+  service.record({ feature: 'advisor', role: 'reasoner', model: 'anthropic/claude-sonnet-5', usage: null, complete: false, estimate: { input: 500000, cached: 0, output: 0 } });
+  await service.flush();
+  assert.deepEqual([state.rows[0].estimated, state.rows[0].cost], [true, 1]);
+  assert.match(state.lines[0], /"counted":false/);
+  await assert.rejects(service.assertUnderCap('advisor'), { code: lib.CAP_REACHED });
 });
 
 test('a capped feature on a model with no price raises an alert instead of passing as free', async () => {
