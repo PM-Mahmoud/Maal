@@ -383,12 +383,19 @@ function azureReasoningEffort(deployment) {
   return null;
 }
 
+// The most output tokens a provider may be asked for, thinking included. Sent
+// as the limit, and used to estimate a call whose reply was never counted.
+function outputAllowance(cfg, maxTokens) {
+  const thinks = cfg.reasoner || (cfg.kind === 'azure' && azureReasoningEffort(cfg.model));
+  return maxTokens + (thinks ? REASONING_HEADROOM_TOKENS : 0);
+}
+
 function azureBody(cfg, messages, opts) {
   const effort = azureReasoningEffort(cfg.model);
   if (!effort) return { messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools) };
   return {
     messages,
-    max_completion_tokens: opts.maxTokens + REASONING_HEADROOM_TOKENS,
+    max_completion_tokens: outputAllowance({ ...cfg, kind: 'azure' }, opts.maxTokens),
     reasoning_effort: effort,
     ...openAITools(opts.tools),
   };
@@ -514,7 +521,7 @@ async function anthropicComplete(cfg, messages, opts) {
       model: cfg.model,
       // Thinking is on by default and counts against max_tokens, so the
       // reasoner gets the same headroom as Azure reasoning deployments.
-      max_tokens: opts.maxTokens + (cfg.reasoner ? REASONING_HEADROOM_TOKENS : 0),
+      max_tokens: outputAllowance(cfg, opts.maxTokens),
       // No temperature: Claude Sonnet 5 and later reject sampling parameters
       // with a 400. Thinking is on by default; effort keeps it short.
       ...(effort ? { output_config: { effort } } : {}),
@@ -616,7 +623,7 @@ async function completeAs(role, messages, opts) {
     let counted = false;
     const count = (usage, complete) => {
       counted = true;
-      aiUsage.record({ feature: opts?.feature, role, model: candidates[i].label, usage, complete, estimate: estimateUsage([messages, base.tools], base.maxTokens) });
+      aiUsage.record({ feature: opts?.feature, role, model: candidates[i].label, usage, complete, estimate: estimateUsage([messages, base.tools], outputAllowance(candidates[i], base.maxTokens)) });
     };
     try {
       const out = await runProvider(candidates[i], messages, Object.assign({}, base, {

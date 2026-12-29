@@ -177,6 +177,19 @@ test('gateway: a call that is stopped, times out or is refused before any reply 
   for (const calls of [stopped, timedOut, filtered]) assert.deepEqual(calls.map((c) => [c.usage, c.estimated]), [[ESTIMATE, true]]);
 });
 
+test('gateway: the estimate for a thinking model includes its room to think, as sent', async (t) => {
+  process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-6-sol';
+  try {
+    let sent;
+    const calls = await recorded(t, async () => {
+      gateway._setFetchForTests(async (_url, init) => { sent = JSON.parse(init.body).max_completion_tokens; throw new DOMException('stopped', 'AbortError'); });
+      await assert.rejects(gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor' }));
+    });
+    assert.ok(sent > 600);
+    assert.equal(calls[0].usage.output, sent);
+  } finally { process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-test'; }
+});
+
 test('gateway: an endpoint that refuses stream_options still answers, and is not sent it again', async (t) => {
   process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-no-stream-options';
   try {
