@@ -585,7 +585,7 @@ test('reviewed rules carry the 29 Dec 2026 benchmark fixes (HEL-415)', () => {
   assert.equal(Math.round((1.03 / 1.04 - 1) * 100), -1);
   assert.match(raise, /3% raise with 4% price rises leaves them about 1% worse off/);
   assert.match(rule('How early to claim the Age Pension'), /up to 13 weeks before reaching Age Pension age, which is 67[\s\S]*not paid before 67/);
-  assert.match(rule('Rent increases in Victoria'), /at least 90 DAYS' written notice[\s\S]*once every 12 months/);
+  assert.match(rule('Rent increases in Victoria'), /at least 90 DAYS' written notice[\s\S]*once every 12 months[\s\S]*WITHIN 30 DAYS of getting the notice/);
   assert.match(rule('Super on unused leave when a job ends'), /NO super guarantee is owed on unused annual leave[\s\S]*DO attract super[\s\S]*pay in lieu of notice/);
   assert.match(rule('HECS taken from pay and 1 June indexation'), /does NOT come off the loan before indexation on 1 June[\s\S]*lodges their tax return[\s\S]*VOLUNTARY repayment is different/);
 

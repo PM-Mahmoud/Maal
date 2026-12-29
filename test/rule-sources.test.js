@@ -208,6 +208,14 @@ test('each 29 Dec benchmark topic leads with its own official page (HEL-415)', (
     ['I quit my job. Should I get super on my unused annual leave?', 'what-payments-are-qualifying-earnings'],
     ['Does my boss pay super on annual leave paid out when I resign?', 'what-payments-are-qualifying-earnings'],
     ['HECS comes out of every pay. Does that count before indexation in June?', 'study-and-training-support-loans/compulsory-repayments'],
+    ["Can non-residents buy a house in Australia?", 'residential-property-application-for-foreign-investors'],
+    ['Am I entitled to a copy of my parents will?', 'wills-probate/copies-and-access'],
+    ['Dad has passed. Is there one place to notify everyone?', 'cancel-or-transfer-services'],
+    ['My salary went up 3% but inflation is 4%. Am I better off?', 'australias-inflation-target'],
+    ["When can I lodge my Age Pension claim? I'm 66.", 'how-to-prepare-to-claim-age-pension'],
+    ['My rent in Melbourne is going up $100 a week. Can they do that?', 'rent/rent-increases'],
+    ['Is super paid on unused annual leave?', 'what-payments-are-qualifying-earnings'],
+    ["Why hasn't my HECS gone down?", 'study-and-training-support-loans/compulsory-repayments'],
     ["My employer withholds for HECS, so why hasn't my balance gone down?", 'study-and-training-support-loans/compulsory-repayments'],
   ];
   for (const [q, page] of expected) {
@@ -219,7 +227,9 @@ test('each 29 Dec benchmark topic leads with its own official page (HEL-415)', (
     'Should I write a will?', 'My will leaves my house to my kids', 'My dad died and left me his CBA shares. What tax do I pay?', 'My husband died. Can I get his super?',
     'How do I tell which bank has the best savings rate?', 'How does inflation affect my savings?', 'How do I ask for a pay rise?', 'How much Age Pension can my mum get?',
     "I'm 67. Does my house count for the Age Pension?", 'Can I give my kids $50,000 before I apply for the Age Pension?', 'My landlord in Sydney wants a rent increase', 'Can the rent on my Victorian investment property cover the loan?',
-    'Do I get super on annual leave while I am on holiday?', 'How is unused annual leave taxed when I quit?', 'When does my HECS debt get indexed and is there any way to avoid it?', 'How much HECS will I repay on $90,000?', 'What is a balanced index fund?']) {
+    'Do I get super on annual leave while I am on holiday?', 'How is unused annual leave taxed when I quit?', 'When does my HECS debt get indexed and is there any way to avoid it?', 'How much HECS will I repay on $90,000?', 'What is a balanced index fund?',
+    'How do I see the willingness of lenders to negotiate?', 'Do you see the will affecting my tax?', 'My mum died and I inherited money. Do I need to tell Centrelink?', 'How do I notify my super fund of my death benefit nomination?',
+    "I'm on a permanent skilled visa. Can I buy a house?", "I'm on a student visa. Should I buy home insurance?", 'Can I gift money to my kids before I turn 67 without affecting my Age Pension?']) {
     assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
 });
