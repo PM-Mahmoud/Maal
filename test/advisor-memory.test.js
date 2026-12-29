@@ -5,7 +5,7 @@
 
 const assert = require('assert');
 
-process.env.GROQ_API_KEY = 'groq-test-key'; // gives the cheap role a provider
+process.env.ANTHROPIC_API_KEY = 'anthropic-test-key'; // gives the cheap role a provider
 const gateway = require('../services/gateway');
 const mem = require('../services/advisor-memory');
 
@@ -15,6 +15,12 @@ function test(name, fn) {
     .then(() => { console.log('  ✓ ' + name); passed++; })
     .catch((e) => { console.error('  ✗ ' + name); console.error('    ' + e.message); failed++; });
 }
+
+// What Claude was sent, as turns: the system prompt first, then the messages.
+const sentTurns = (init) => {
+  const body = JSON.parse(init.body);
+  return [{ role: 'system', content: body.system }, ...body.messages];
+};
 
 async function main() {
   console.log('\nredactSensitive (never store account numbers or balances)');
@@ -105,8 +111,8 @@ async function main() {
   await test('mergeMemory sends the labelled transcript and the rules to the model', async () => {
     let sent;
     gateway._setFetchForTests(async (url, init) => {
-      sent = JSON.parse(init.body).messages;
-      return { ok: true, json: async () => ({ choices: [{ message: { content: '## Notable past discussions\n- Asked about CGT' } }] }), text: async () => '' };
+      sent = sentTurns(init);
+      return { ok: true, json: async () => ({ content: [{ type: 'text', text: '## Notable past discussions\n- Asked about CGT' }] }), text: async () => '' };
     });
     const transcript = mem.transcriptFromMessages([{ role: 'user', content: 'If I rent out my home, will I pay CGT?' }]);
     await mem.mergeMemory('(empty)', transcript);
@@ -127,9 +133,9 @@ async function main() {
   const stubChoice = (content) => {
     const sent = [];
     gateway._setFetchForTests(async (url, init) => {
-      sent.push(JSON.parse(init.body).messages);
+      sent.push(sentTurns(init));
       if (content instanceof Error) throw content;
-      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }), text: async () => '' };
+      return { ok: true, json: async () => ({ content: [{ type: 'text', text: content }] }), text: async () => '' };
     });
     return sent;
   };
@@ -329,10 +335,10 @@ async function main() {
   await test('returns redacted merged memory from the cheap model', async () => {
     let sawSystem = false;
     gateway._setFetchForTests(async (url, init) => {
-      assert.ok(url.includes('groq.com'), 'uses the cheap (Groq) provider');
+      assert.ok(url.includes('api.anthropic.com'), 'uses the cheap role’s first provider');
       const body = JSON.parse(init.body);
-      sawSystem = body.messages[0].role === 'system' && /memory/i.test(body.messages[0].content);
-      return { ok: true, json: async () => ({ choices: [{ message: { content: '## Personal context\n- Planning to buy a home\n- Balance is $99,999' } }] }), text: async () => '' };
+      sawSystem = /memory/i.test(body.system);
+      return { ok: true, json: async () => ({ content: [{ type: 'text', text: '## Personal context\n- Planning to buy a home\n- Balance is $99,999' }] }), text: async () => '' };
     });
     const out = await mem.mergeMemory('(empty)', 'User: I want to buy a house. My balance is $99,999.');
     assert.ok(sawSystem, 'system prompt describes the memory task');
@@ -348,7 +354,7 @@ async function main() {
   });
 
   await test('model error → null (never throws, keeps old memory)', async () => {
-    gateway._setFetchForTests(async () => { throw new Error('groq down'); });
+    gateway._setFetchForTests(async () => { throw new Error('provider down'); });
     assert.strictEqual(await mem.mergeMemory('old', 'User: hi'), null);
     gateway._setFetchForTests(null);
   });

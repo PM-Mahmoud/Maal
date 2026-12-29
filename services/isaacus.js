@@ -1,6 +1,6 @@
 // services/isaacus.js
 // Isaacus (isaacus.com) — Australian legal AI. NOT a chat/completion API like
-// Azure/Groq: every call is extractive/classificatory over text you supply,
+// Claude or Azure: every call is extractive/classificatory over text you supply,
 // there is no free-form "ask it anything about AU law" endpoint. Maal uses it
 // to ground answers in the user's own Vault documents (leases, contracts,
 // super statements), not to generate legal opinions from nothing.
