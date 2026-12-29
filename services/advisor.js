@@ -621,7 +621,8 @@ async function extractFigures(text) {
       { maxTokens: 300, temperature: 0, role: 'cheap', feature: 'document_figures' } // extraction → cheap role
     );
   } catch (e) {
-    return { fields: [], reason: 'error' };
+    // At the daily cap the file is fine, so don't ask for a clearer copy.
+    return { fields: [], reason: e?.code === CAP_REACHED ? 'ai-unavailable' : 'error' };
   }
   let parsed = {};
   try {

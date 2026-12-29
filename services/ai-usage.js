@@ -9,7 +9,8 @@
 // - The cap is soft: calls already running when it is reached still finish and
 //   are paid for, so a day can end slightly over.
 // - At 80% and at 100% an operational alert opens (Admin > App health, and the
-//   alert webhook when one is set). It closes on the next day's first call.
+//   alert webhook when one is set). It closes on the next day's first call, or
+//   on the next call after the cap is raised or removed.
 // - Counting never breaks an answer: if the database is down, calls go ahead
 //   and the failure is logged.
 // - A call that was sent but not counted (stopped, timed out, cut off, or the
@@ -18,6 +19,10 @@
 
 const { safeError } = require('../lib/safe-log');
 const { featureName, settleUsage, capsFromEnv, pricesFromEnv, costUsd, capLevel, CAP_REACHED } = require('../lib/ai-usage');
+
+// An alert still true is opened again this often. That retries a webhook that
+// failed; one that was delivered isn't sent again for 6 hours (claimAlertDelivery).
+const REOPEN_MS = 30 * 60 * 1000;
 
 function createAiUsage(options = {}) {
   const env = options.env || process.env;
@@ -29,7 +34,8 @@ function createAiUsage(options = {}) {
     resolve: (fingerprint) => require('../db/operational-resilience').resolveAlert(fingerprint),
   };
   const pending = new Set();
-  const lastLevel = new Map(); // feature → "day:level" last acted on by this process
+  const now = options.now || Date.now;
+  const lastLevel = new Map(); // feature → { key: "day:level", at } last acted on by this process
   const lastPriced = new Map(); // "feature:model" → whether its last call had a price
   let reported = ''; // settings problems already logged
 
@@ -48,11 +54,13 @@ function createAiUsage(options = {}) {
     const { day, usd } = await db.spentToday(feature);
     const level = capLevel(usd, cap);
     const key = `${day}:${level}`;
-    if (lastLevel.get(feature) === key) return;
+    const last = lastLevel.get(feature);
+    if (last?.key === key && (level === 0 || now() - last.at < REOPEN_MS)) return;
     if (level === 0) {
       await alerts().resolve(`ai-spend:${feature}:80`);
       await alerts().resolve(`ai-spend:${feature}:100`);
     } else {
+      if (level === 80) await alerts().resolve(`ai-spend:${feature}:100`); // the cap was raised
       const summary = level === 100
         ? `AI spend for ${feature} has reached its daily cap of US$${cap}; new ${feature} calls stop until midnight in Sydney`
         : `AI spend for ${feature} is over 80% of its daily cap of US$${cap}`;
@@ -65,7 +73,20 @@ function createAiUsage(options = {}) {
         details: { feature, day, spent_usd: Math.round(usd * 100) / 100, cap_usd: cap },
       });
     }
-    lastLevel.set(feature, key); // only once it worked, so a failed alert is tried again
+    lastLevel.set(feature, { key, at: now() }); // only once it worked, so a failed alert is tried again
+  }
+
+  // Alerts left open from when this feature had a cap. Once per process is
+  // enough: a changed setting restarts the app.
+  async function closeUncapped({ feature, model }) {
+    for (const [seen, key, fingerprints] of [
+      [lastLevel, feature, [`ai-spend:${feature}:80`, `ai-spend:${feature}:100`]],
+      [lastPriced, `${feature}:${model}`, [`ai-spend:unpriced:${feature}:${model}`]],
+    ]) {
+      if (seen.get(key) === 'no cap') continue;
+      for (const fingerprint of fingerprints) await alerts().resolve(fingerprint);
+      seen.set(key, 'no cap');
+    }
   }
 
   // A capped feature that uses a model with no price can't be held to its cap.
@@ -86,7 +107,7 @@ function createAiUsage(options = {}) {
     const db = store();
     if (!db) return;
     await db.addCall(call);
-    if (cap === undefined) return;
+    if (cap === undefined) return closeUncapped(call);
     if (call.usage) await updatePriceAlert(call.feature, call.model, call.cost !== null);
     await updateAlerts(call.feature, cap, db);
   }
