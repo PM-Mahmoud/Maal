@@ -87,6 +87,26 @@ test('a tracker that failed says so and is never shown as zero', () => {
   assert.ok(!/NaN|undefined/.test(html));
 });
 
+test('set up in first week counts only trials that have had their full week', async () => {
+  const db = fakeDb((sql) => [/set_up/.test(sql) ? { trials: 8, set_up: 3 } : { n: 0 }]);
+  assert.deepEqual((await metrics.membership(30, db)).firstWeek, { trials: 8, set_up: 3 });
+  const sql = db.sent.find((s) => /set_up/.test(s));
+  assert.match(sql, /WHERE t\.started_at <= NOW\(\) - INTERVAL '7 days'/);
+  assert.match(sql, /FILTER \(WHERE \(EXISTS \([^)]*\)(?: OR EXISTS \([^)]*\)){4}\)\s+AND EXISTS \(SELECT 1 FROM budgets [^)]*\)\)/);
+  for (const table of ['cash_accounts', 'investments', 'properties', 'debts', 'super_accounts', 'budgets']) {
+    assert.match(sql, new RegExp(`FROM ${table} x WHERE x\\.user_id = t\\.user_id AND x\\.created_at < t\\.started_at \\+ INTERVAL '7 days'`), table);
+  }
+});
+
+test('the first week tile shows a share, None yet, or that it failed', () => {
+  const tile = (firstWeek) => pages.membership({ plans: null, trials: [], ending: [], stripeEvents: [], stripeStuck: 0, referrals: null, firstWeek }, { days: 30, stripeMode: 'test' })
+    .split('Set up in first week')[1].split('Referrals')[0];
+  assert.match(tile({ trials: 8, set_up: 3 }), /38%[\s\S]*3 of 8 trials/);
+  assert.match(tile({ trials: 8, set_up: 0 }), /0%[\s\S]*0 of 8 trials/);
+  assert.match(tile({ trials: 0, set_up: 0 }), /None yet/);
+  assert.match(tile(null), /Could not load/);
+});
+
 test('charts draw one column per day on a whole-number scale, with a table', () => {
   const rows = [{ day: '2026-12-20', n: 0 }, { day: '2026-12-21', n: 3 }];
   const html = ui.dayChart(rows, [{ key: 'n', name: 'New members', tone: 'c1' }], 'New members per day');
