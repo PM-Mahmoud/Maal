@@ -28,7 +28,7 @@ export function MoneyChart({ widget, action }: { widget: WidgetSpec; action?: Re
       {table ? <div className="ai-chart-table"><Table data={d} /></div> : (
         <>
           {widget.type === "compare" && <CompareChart series={d.series} label={widget.title} />}
-          {widget.type === "line" && (
+          {widget.type === "runway" && (
             <>
               <AreaChart axis={false} grid={false} straight height={96} label={widget.title}
                 points={d.points.map((v: number, i: number) => ({ date: d.labels[i], value: v }))} />

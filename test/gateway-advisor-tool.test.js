@@ -65,6 +65,7 @@ test('offers one capped consultation beside the calculators', async () => {
   assert.deepEqual(sent[0].body.tools.map((t) => t.name), ['loan', 'advisor']);
   assert.deepEqual(sent[0].body.tools[1], { type: 'advisor_20260301', name: 'advisor', model: 'claude-sonnet-5-6', max_uses: 1, max_tokens: 2048 });
   assert.equal(sent[1].body.tools[0].max_tokens, 1024, 'the API minimum');
+  assert.deepEqual(sent[0].body.tool_choice, { type: 'tool', name: 'advisor' }, 'asked for, not only offered');
 });
 
 test('returns the answer without the lead-in, and counts each model at its own rate', async () => {
@@ -87,7 +88,14 @@ test('a paused turn goes back unchanged and carries on', async () => {
   const steps = [];
   assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true, onAdvisor: (p) => steps.push(p) }), 'Done.');
   assert.deepEqual(sent[1].body.messages.at(-1), { role: 'assistant', content: [text('Hm.'), call] });
+  assert.equal(sent[1].body.tool_choice, undefined, 'asked for once');
   assert.deepEqual(steps, ['start', 'end']);
+});
+
+test('a turn that ends on the advice is carried on to an answer', async () => {
+  const sent = stub(turn([call, advice], 'end_turn'), turn([text('Card first.')]));
+  assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true }), 'Card first.');
+  assert.deepEqual(sent[1].body.messages.at(-1), { role: 'assistant', content: [call, advice] });
 });
 
 test('a turn that never stops pausing fails over instead of looping', async () => {
@@ -105,6 +113,7 @@ test('a refused advisor request is answered by Haiku alone', async () => {
   assert.equal(await gateway.completeAs('reasoner', Q, { advisor: true }), 'Alone.');
   assert.equal(sent.length, 2);
   assert.equal(sent[1].body.tools, undefined);
+  assert.equal(sent[1].body.tool_choice, undefined);
   assert.equal(sent[1].headers['anthropic-beta'], undefined);
 });
 
@@ -177,7 +186,7 @@ test('streaming clears the lead-in when the answer starts and reports each step 
   assert.deepEqual(used.map(tokens), [['anthropic/claude-haiku-5-5', 900, 200], ['anthropic/claude-sonnet-5-6', 5000, 700]]);
 });
 
-test('the chat tells Haiku when to ask, shows the step and says it was consulted', async (t) => {
+test('the chat asks on a weighing question, shows the step and says it was consulted', async (t) => {
   t.mock.method(require('../services/embeddings'), 'hasEmbeddings', () => false);
   const sent = [];
   gateway._setFetchForTests(async (url, init) => {
@@ -186,13 +195,17 @@ test('the chat tells Haiku when to ask, shows the step and says it was consulted
     return body.tools || !process.env.ANTHROPIC_ADVISOR_MODEL ? turn([call, advice, text('Clear the card before the mortgage.')]) : turn([text('{"pass":true}')]);
   });
   const steps = [];
-  const chat = () => advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Card or mortgage first?' }], [], {}, { onStep: (s, p) => steps.push(s + ':' + p) });
+  const chat = (content = 'Should I clear the card or the mortgage first?') => advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content }], [], {}, { onStep: (s, p) => steps.push(s + ':' + p) });
   const out = await chat();
   assert.equal(out.consulted, true);
-  assert.match(sent[0].system, /You may have an advisor tool/);
+  assert.match(sent[0].system, /You have an advisor tool/);
   assert.ok(steps.indexOf('consulting:start') > -1 && steps.indexOf('consulting:end') > steps.indexOf('consulting:start'));
-  delete process.env.ANTHROPIC_ADVISOR_MODEL;
-  const from = sent.length;
-  await chat().catch(() => {});
-  assert.doesNotMatch(sent[from].system, /You may have an advisor tool/);
+  // One fact, then the advisor switched off: neither is offered it.
+  for (const [question, model] of [['What is an ETF?', 'claude-sonnet-5-6'], [undefined, undefined]]) {
+    if (!model) delete process.env.ANTHROPIC_ADVISOR_MODEL;
+    const from = sent.length;
+    await chat(question).catch(() => {});
+    assert.doesNotMatch(sent[from].system, /You have an advisor tool/);
+    assert.ok(!(sent[from].tools || []).some((x) => x.name === 'advisor'));
+  }
 });

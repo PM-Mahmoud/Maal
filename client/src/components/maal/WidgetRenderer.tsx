@@ -113,7 +113,7 @@ export function WidgetRenderer({ widget, action }: { widget: WidgetSpec; action?
       {widget.type === "donut" && <Donut data={widget.data} />}
       {widget.type === "table" && <Table data={widget.data} />}
       {widget.type === "stat-cards" && <StatCards data={widget.data} />}
-      {widget.type === "line" && !isMoneyChart(widget) && <Line data={widget.data} />}
+      {widget.type === "line" && <Line data={widget.data} />}
     </div>
   );
 }

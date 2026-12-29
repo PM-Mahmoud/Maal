@@ -18,6 +18,7 @@ const { buildConstantsPrompt } = require('../lib/au-constants');
 const { ruleSources, mergeSources } = require('../lib/rule-sources');
 const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-provider-privacy');
 const { createDraftStream } = require('../lib/advisor-draft-stream');
+const { needsSecondLook } = require('../lib/advisor-second-look');
 const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
 const { createCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const { CAP_REACHED } = require('../lib/ai-usage');
@@ -276,14 +277,13 @@ const FALLBACK_REPLY =
   'Add AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, and AZURE_OPENAI_DEPLOYMENT on the server to enable me. ' +
   'In the meantime, try adding your assets and liabilities so your dashboard and HelloMaal Score stay accurate.';
 
-// When to ask the stronger model (HEL-412). One consultation costs several
-// times a normal answer and adds seconds, so it is for hard questions only.
-// Added to the prompt only when the next reasoner call really has an advisor.
-const ADVISOR_RULES = '\n\nYou may have an advisor tool: a stronger model that reads this whole conversation and tells you how to approach it. ' +
-  'Ask it once, and only when the question needs several steps, turns on two or more rules that affect each other, or weighs options with real trade-offs, such as super against extra mortgage repayments, or how a job change affects tax, HELP and super together. ' +
-  'Never ask it for a single figure, a definition, a lookup in the account data, a chart, a greeting, a translation or something you decline. ' +
-  'If the question also needs a calculator, call the calculator first and ask the advisor once you have its result. ' +
-  'Ask before you write any of the answer. The figures and rules in this prompt always win over its advice. Never mention an advisor, another model or a second opinion to the member.';
+// How to use the stronger model (HEL-412). One consultation costs about ten
+// times a normal answer, so lib/advisor-second-look.js picks the questions and
+// only their prompts get this.
+const ADVISOR_RULES = '\n\nYou have an advisor tool: a stronger model that reads this whole conversation and tells you how to approach it. ' +
+  'Ask it once, first, before you write any of the answer or call a calculator. Then call any calculator the answer needs. ' +
+  'Use its advice on what to cover and what the member may have missed. The figures and rules in this prompt always win over its advice. ' +
+  'Never mention an advisor, another model or a second opinion to the member.';
 
 // Goes back to the model with a calculator call that gave no result, so the
 // failure stays internal and the answer carries on without it.
@@ -464,7 +464,8 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const markedLive = (found) => (canary.used ? '' : '\n' + canary.rule()) + web.section(found, canary.wrap);
   if (knowledgeResult?.live?.length) knowledgeSection += markedLive(knowledgeResult.live);
   const systemPrompt = basePrompt + knowledgeSection + (systemExtra || '');
-  const advising = gateway.hasAdvisorModel();
+  // HEL-412: the app picks the questions worth a stronger model, not Haiku.
+  const advising = gateway.hasAdvisorModel() && needsSecondLook(questionText);
   const promptMessages = [
     { role: 'system', content: systemPrompt + (advising ? ADVISOR_RULES : '') },
     ...messages.slice(-10),
@@ -483,21 +484,21 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + (advising ? ADVISOR_RULES : '') + web.REDRAFT_RULES, canary: canary.token })
     : null;
   const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
-  // At most one consultation an answer, whichever of the two drafting calls asks.
+  // One consultation an answer, asked for by the first drafting call.
   let consulting = false;
   let consulted = false;
-  const advisorOpts = () => (advising && !consulted ? {
+  const advisorOpts = advising ? {
     advisor: true,
     onAdvisor: (phase) => {
       consulting = phase === 'start';
       if (consulting) consulted = true;
       onStep?.('consulting', phase);
     },
-  } : {});
+  } : {};
   onStep?.('drafting', 'start');
   let initial;
   try {
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, ...advisorOpts(), tools: calculators?.definitions });
+    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, ...advisorOpts, tools: calculators?.definitions });
   } catch (error) {
     signal?.throwIfAborted();
     if (!calculators || error?.code === CANARY_REASON || error?.code === CAP_REACHED) throw error; // a tripped canary or a reached cap is never retried
@@ -517,7 +518,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
       calculatedWidgets = result.widgets;
       promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
       calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls, ...gateway.adviceOf(initial) }, ...result.replies];
-      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts(), continues: true });
+      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, continues: true });
     }
   }
   signal?.throwIfAborted();

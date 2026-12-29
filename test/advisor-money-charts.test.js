@@ -60,7 +60,8 @@ test('no comparison without two months of spending', async () => {
 });
 
 test('cash runway falls in a straight line to nothing', () => {
-  const { data } = one('cash_runway', { profile: { cash_savings: '12000', monthly_expenses: '4000' }, transactions: [], today: new Date(2026, 11, 10) });
+  const { type, data } = one('cash_runway', { profile: { cash_savings: '12000', monthly_expenses: '4000' }, transactions: [], today: new Date(2026, 11, 10) });
+  assert.equal(type, 'runway', "iPhone build 12 would show a 'line' as $0");
   assert.equal(data.figure, 'About 3 months');
   assert.equal(data.sub, '$12,000 at $4,000 a month, no income');
   assert.deepEqual(data.points, [12000, 8000, 4000, 0]);

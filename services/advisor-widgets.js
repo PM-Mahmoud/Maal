@@ -162,7 +162,8 @@ const WIDGET_SOURCES = {
   },
 
   cash_runway: {
-    type: 'line',
+    // Not 'line': iPhone build 12 shows a line's last point in large type, here $0.
+    type: 'runway',
     use: 'how long their cash would last with no income',
     defaultTitle: 'How long your cash lasts',
     cite: 'Your cash and spending',
@@ -188,7 +189,7 @@ const WIDGET_SOURCES = {
       const step = Math.max(1, Math.ceil(span / 6));
       const monthName = (iso) => MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4);
       return {
-        type: 'line',
+        type: 'runway',
         data: {
           format: 'currency',
           figure: whole < 1 ? 'Under a month' : 'About ' + whole + (whole === 1 ? ' month' : ' months'),
@@ -345,7 +346,7 @@ function buildWidgets(widgetRequests, ctx) {
 function hasContent(spec) {
   const d = spec.data || {};
   if (spec.type === 'donut') return (d.segments || []).length + (d.owed || []).length > 0;
-  if (spec.type === 'line') return Array.isArray(d.points) && d.points.length >= 2;
+  if (spec.type === 'line' || spec.type === 'runway') return Array.isArray(d.points) && d.points.length >= 2;
   if (spec.type === 'table') return Array.isArray(d.rows) && d.rows.length > 0;
   if (spec.type === 'compare') return (d.series || []).length === 2;
   if (spec.type === 'bars') return (d.bars || []).length > 0;

@@ -19,11 +19,11 @@ const { costUsd, readUsage, DEFAULT_PRICES } = require('../lib/ai-usage');
 
 const WRITER = 'claude-haiku-5-5';
 const ADVISOR = 'claude-sonnet-5-6';
-// Rough, per answer. The advisor reads the whole prompt, about 30,000 tokens, at Sonnet's rate.
-const LIKELY_COST = { alone: 0.007, consulted: 0.08 };
+// Per answer, from the run of 30 Dec 2026, fact-check included. The advisor reads the whole prompt, about 42,000 tokens, at Sonnet's rate.
+const LIKELY_COST = { alone: 0.012, consulted: 0.09 };
 
 // `hard` questions weigh rules or goals against each other, so the advisor
-// should be asked. The others are one fact or one sum, so it should not be.
+// is asked (lib/advisor-second-look.js). The others are one fact or one sum.
 const QUESTIONS = [
   { id: 'offset-or-super', hard: true, question: 'I earn $140,000, I am 41, and I have $1,500 a month spare. My mortgage is $620,000 at 6.1% with an offset account, and my super is $118,000. Should the spare money go to super or the offset?' },
   { id: 'hecs-job-change', hard: true, question: 'I earn $88,000 with a $34,000 HECS debt and I have been offered $104,000, or $97,000 plus an extra 5% super. Which leaves me better off after tax and HECS?' },

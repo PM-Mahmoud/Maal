@@ -608,6 +608,9 @@ async function anthropicComplete(cfg, messages, opts) {
       ...(system ? { system } : {}),
       ...tools,
       ...(advisor ? { tools: [...(tools.tools || []), advisor] } : {}),
+      // The caller chose this question for advice, so the first request asks for
+      // it. Offered only, Haiku asked on 1 of 8 hard questions (30 Dec 2026).
+      ...(advisor && !blocks.length ? { tool_choice: { type: 'tool', name: advisor.name } } : {}),
       messages: turns,
       ...(opts.onText ? { stream: true } : {}),
     };
@@ -654,8 +657,10 @@ async function anthropicComplete(cfg, messages, opts) {
     const part = Array.isArray(json.content) ? json.content : [];
     part.forEach(onBlock);
     blocks.push(...part);
-    // The turn stopped on an unfinished consultation: send it back unchanged to go on.
-    if (json.stop_reason !== 'pause_turn') break;
+    // The turn stopped on an unfinished consultation, or right after the advice:
+    // send it back unchanged to go on.
+    const adviceOnly = json.stop_reason === 'end_turn' && isAdvice(part.at(-1));
+    if (json.stop_reason !== 'pause_turn' && !adviceOnly) break;
     if (round >= 2 || !part.length) throw new Error('Anthropic (' + cfg.label + '): the turn was paused and never finished');
     turns.push({ role: 'assistant', content: part });
   }
