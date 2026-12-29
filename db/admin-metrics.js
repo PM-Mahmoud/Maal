@@ -143,6 +143,18 @@ const overview = (days, db) => readAll({
   stripeStuck: STRIPE_STUCK,
 }, db);
 
+// Trials that set HelloMaal up in their first week: an account added and a
+// budget set by day 7 of the trial. Set-up from before the trial row counts too,
+// because that row is only written on the first access check. Trials younger than
+// 7 days are left out: they still have time. Deleted rows no longer count.
+const inFirstWeek = (table) =>
+  `EXISTS (SELECT 1 FROM ${table} x WHERE x.user_id = t.user_id AND x.created_at < t.started_at + INTERVAL '7 days')`;
+const FIRST_WEEK = `
+  SELECT COUNT(*)::int AS trials,
+         COUNT(*) FILTER (WHERE (${['cash_accounts', 'investments', 'properties', 'debts', 'super_accounts'].map(inFirstWeek).join(' OR ')})
+                            AND ${inFirstWeek('budgets')})::int AS set_up
+    FROM user_trials t WHERE t.started_at <= NOW() - INTERVAL '7 days'`;
+
 const membership = (days, db) => readAll({
   plans: PLAN_MIX,
   trials: daily(days, { from: 'user_trials', at: 'started_at', columns: [['n', 'COUNT(*)']] }),
@@ -152,6 +164,7 @@ const membership = (days, db) => readAll({
       LEFT JOIN user_trials t ON t.ends_at > NOW() AND ${dayOf('t.ends_at')} = d.day::date
       LEFT JOIN users u ON u.id = t.user_id AND NOT ${PAID}
      GROUP BY 1 ORDER BY 1`],
+  firstWeek: [FIRST_WEEK, [], first],
   stripeEvents: [`
     SELECT event_type, COUNT(*)::int AS n, MAX(created_at) AS last_at
       FROM stripe_webhook_events WHERE created_at >= ${PERIOD}
