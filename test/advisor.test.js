@@ -22,7 +22,6 @@ delete process.env.AZURE_OPENAI_ENDPOINT;
 delete process.env.AZURE_OPENAI_API_KEY;
 delete process.env.AZURE_OPENAI_DEPLOYMENT;
 delete process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT;
-delete process.env.GROQ_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.AI_API_KEY;
 
