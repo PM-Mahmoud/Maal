@@ -1,6 +1,38 @@
 const { pool } = require('./auth');
 const { payloadHash } = require('../lib/data-quality');
 
+/** Save one calculation, or find the identical one already saved. Returns its id. */
+async function saveCalculation(db, calculation) {
+  const { rows } = await db.query(
+    `WITH inserted AS (
+       INSERT INTO calculation_audits
+         (user_id, calculation_type, calculation_version, effective_at,
+          inputs, assumptions, result, calculation_key)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8)
+       ON CONFLICT (user_id, calculation_type, calculation_version, calculation_key)
+       DO NOTHING
+       RETURNING id
+     )
+     SELECT id FROM inserted
+     UNION ALL
+     SELECT id FROM calculation_audits
+      WHERE user_id = $1 AND calculation_type = $2
+        AND calculation_version = $3 AND calculation_key = $8`,
+    calculation
+  );
+  if (rows.length) return rows[0].id;
+  // Another request saved the same calculation while this statement ran, so
+  // neither half could see it. It is committed now.
+  const [userId, type, version] = calculation;
+  const existing = await db.query(
+    `SELECT id FROM calculation_audits
+      WHERE user_id = $1 AND calculation_type = $2
+        AND calculation_version = $3 AND calculation_key = $4`,
+    [userId, type, version, calculation[7]]
+  );
+  return existing.rows[0].id;
+}
+
 async function recordCalculation(userId, {
   type, version, effectiveAt, inputs, assumptions = {}, result, sourceRecordIds = [],
 }) {
@@ -8,46 +40,31 @@ async function recordCalculation(userId, {
   const calculationKey = payloadHash({
     effectiveDate, type, version, inputs, assumptions, result,
   });
+  const uniqueSourceIds = [...new Set(sourceRecordIds.map(String))];
+  const calculation = [
+    userId, type, version, effectiveAt,
+    JSON.stringify(inputs), JSON.stringify(assumptions), JSON.stringify(result),
+    calculationKey,
+  ];
+  // With no sources to link there is one row to save, so one statement is
+  // enough: no transaction, and one round trip where there were four. Every
+  // Home load records the score this way (HEL-170).
+  if (!uniqueSourceIds.length) return saveCalculation(pool, calculation);
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const inserted = await client.query(
-       `INSERT INTO calculation_audits
-         (user_id, calculation_type, calculation_version, effective_at,
-          inputs, assumptions, result, calculation_key)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8)
-       ON CONFLICT (user_id, calculation_type, calculation_version, calculation_key)
-       DO NOTHING
-       RETURNING id`,
-      [
-        userId, type, version, effectiveAt,
-        JSON.stringify(inputs), JSON.stringify(assumptions), JSON.stringify(result),
-        calculationKey,
-      ]
+    const calculationId = await saveCalculation(client, calculation);
+    const linked = await client.query(
+      `INSERT INTO calculation_audit_sources
+         (calculation_audit_id, raw_record_id, user_id)
+       SELECT $1, raw.id, $2
+         FROM raw_financial_records raw
+        WHERE raw.user_id = $2 AND raw.id = ANY($3::bigint[])`,
+      [calculationId, userId, uniqueSourceIds]
     );
-    let calculationId = inserted.rows[0]?.id;
-    if (!calculationId) {
-      const existing = await client.query(
-        `SELECT id FROM calculation_audits
-          WHERE user_id = $1 AND calculation_type = $2
-            AND calculation_version = $3 AND calculation_key = $4`,
-        [userId, type, version, calculationKey]
-      );
-      calculationId = existing.rows[0].id;
-    }
-    const uniqueSourceIds = [...new Set(sourceRecordIds.map(String))];
-    if (uniqueSourceIds.length) {
-      const linked = await client.query(
-        `INSERT INTO calculation_audit_sources
-           (calculation_audit_id, raw_record_id, user_id)
-         SELECT $1, raw.id, $2
-           FROM raw_financial_records raw
-          WHERE raw.user_id = $2 AND raw.id = ANY($3::bigint[])`,
-        [calculationId, userId, uniqueSourceIds]
-      );
-      if (linked.rowCount !== uniqueSourceIds.length) {
-        throw new Error('Calculation sources must all exist and belong to the user');
-      }
+    if (linked.rowCount !== uniqueSourceIds.length) {
+      throw new Error('Calculation sources must all exist and belong to the user');
     }
     await client.query('COMMIT');
     return calculationId;
