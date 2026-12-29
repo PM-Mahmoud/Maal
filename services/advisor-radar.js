@@ -53,7 +53,7 @@ async function runWatchTool({ userId, prompt, limit, signal, meter }) {
   const response = await gateway.completeAs('reasoner', [
     { role: 'system', content: 'Call create_radar_watch only for a clear request to monitor a financial condition. If the condition is unclear or outside finance, do not call a tool.' },
     { role: 'user', content: prompt },
-  ], { tools, maxTokens: 180, temperature: 0, timeoutMs: 10000, signal });
+  ], { feature: 'radar', tools, maxTokens: 180, temperature: 0, timeoutMs: 10000, signal });
   signal?.throwIfAborted();
 
   const calls = response?.toolCalls || [];

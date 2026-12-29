@@ -8,6 +8,7 @@ const { safeError } = require('../lib/safe-log');
 const { buildConstantsPrompt } = require('../lib/au-constants');
 const advisor = require('./advisor');
 const gateway = require('./gateway');
+const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
 const marketdata = require('./marketdata');
 const grounding = require('./grounding');
 const financialdatasets = require('./financialdatasets');
@@ -93,7 +94,7 @@ async function runResearch(user, profile, maal, question, { signal, onStep, requ
   ];
   onStep?.('checking_constants', 'end');
   onStep?.('drafting', 'start');
-  const opts = { maxTokens: 1400, temperature: 0.5, signal };
+  const opts = { feature: 'research', maxTokens: 1400, temperature: 0.5, signal };
   const draft = await advisor.complete(messages, opts);
   onStep?.('drafting', 'end');
   let report = draft;
@@ -277,7 +278,7 @@ async function runDeepResearch({ jobId, userId, profile, maal, question }) {
       { role: 'system', content: deepSystemPrompt(profile, maal) },
       { role: 'user', content: `Research question: ${question}${dataBlock}` },
     ];
-    let report = await advisor.complete(messages, { role: 'reasoner', maxTokens: 1800, temperature: 0.5 });
+    let report = await advisor.complete(messages, { feature: 'research', role: 'reasoner', maxTokens: 1800, temperature: 0.5 });
 
     // VERIFY (blocking critique + one revision; ships regardless).
     await researchDb.setJobPhase(jobId, userId, 'verify');
@@ -287,7 +288,7 @@ async function runDeepResearch({ jobId, userId, profile, maal, question }) {
         { role: 'system', content: messages[0].content + dataBlock },
         { role: 'user', content: question },
       ];
-      const v = await gateway.verifyAndRevise({ messages: verificationMessages, draft: report, opts: { role: 'reasoner', maxTokens: 1800 } });
+      const v = await gateway.verifyAndRevise({ messages: verificationMessages, draft: report, opts: { feature: 'research', role: 'reasoner', maxTokens: 1800 } });
       if (v && v.text) report = v.text;
     } catch (e) { console.error('deep research: verify failed (shipping draft):', safeError(e)); }
 
@@ -300,7 +301,7 @@ async function runDeepResearch({ jobId, userId, profile, maal, question }) {
     await researchDb.completeJob(jobId, userId, reportId, { quant: computed, tickers, sourceCount: uniqueSources.length });
   } catch (e) {
     console.error('deep research pipeline failed:', safeError(e));
-    await researchDb.failJob(jobId, userId, 'The research engine hit a snag — please run it again.');
+    await researchDb.failJob(jobId, userId, e?.code === CAP_REACHED ? CAP_REPLY : 'The research engine hit a snag — please run it again.');
   }
 }
 

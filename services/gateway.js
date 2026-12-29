@@ -20,6 +20,11 @@
 // ANTHROPIC_PAUSE_MS (default 10 minutes) so each request goes straight to
 // the failover instead of paying a wasted round trip first.
 //
+// Counts and caps (HEL-300): every provider response's token usage is recorded
+// by feature, role and model (services/ai-usage.js), and a feature with a daily
+// cap in AI_DAILY_CAPS_USD stops starting new work once the cap is reached.
+// Callers pass opts.feature (the names are in lib/ai-usage.js).
+//
 // Graduation path: when GATEWAY_BASE_URL + GATEWAY_API_KEY are set (e.g. a
 // self-hosted LiteLLM proxy), every role routes there instead, with
 // per-role models via GATEWAY_MODEL_REASONER / _CHEAP / _VERIFIER
@@ -33,6 +38,8 @@
 
 const { safeError } = require('../lib/safe-log');
 const { redactMessages } = require('../lib/pii');
+const aiUsage = require('./ai-usage');
+const { estimateUsage } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -214,7 +221,7 @@ async function readServerEvents(res, onEvent) {
 }
 
 // Rebuilds a Chat Completions response from its stream chunks.
-async function readOpenAIStream(res, onText) {
+async function readOpenAIStream(res, onText, onUsage) {
   let content = '';
   let finishReason = null;
   let done = false;
@@ -223,6 +230,9 @@ async function readOpenAIStream(res, onText) {
     if (data.trim() === '[DONE]') { done = true; return; }
     const chunk = JSON.parse(data);
     if (chunk.error) throw new Error('LLM provider stream error: ' + String(chunk.error.message || chunk.error.type || '').slice(0, 200));
+    // Token counts come in a last, choice-less chunk (Groq puts them in x_groq).
+    const usage = chunk.usage || chunk.x_groq?.usage;
+    if (usage) onUsage?.(usage);
     const choice = chunk.choices?.[0];
     if (!choice) return; // Azure sends filter results in a choice-less chunk
     if (choice.finish_reason) finishReason = choice.finish_reason;
@@ -255,7 +265,7 @@ async function readOpenAIStream(res, onText) {
 }
 
 // Rebuilds a Messages API response from its stream events.
-async function readAnthropicStream(res, onText) {
+async function readAnthropicStream(res, onText, onUsage) {
   const blocks = [];
   let stopReason = null;
   let stopped = false;
@@ -266,6 +276,9 @@ async function readAnthropicStream(res, onText) {
       err.providerErrorType = String(event.error?.type || 'error').slice(0, 60);
       throw err;
     }
+    // The prompt's count comes first and the answer's running total later.
+    const usage = event.type === 'message_start' ? event.message?.usage : event.usage;
+    if (usage) onUsage?.(usage);
     if (event.type === 'content_block_start') {
       blocks[event.index] = Object.assign({}, event.content_block, { partialJson: '' });
     } else if (event.type === 'content_block_delta') {
@@ -295,12 +308,48 @@ async function readAnthropicStream(res, onText) {
 
 // Reads a successful response: the event stream when one was asked for and
 // sent, the JSON body otherwise. An error response is handed back unread.
-function readBody(onText, readStream) {
+// Token counts are reported here, before anything judges the answer, because a
+// refused, empty or cut-off answer is still paid for.
+function readBody({ onText, onUsage }, readStream) {
   return async (res) => {
     if (!res.ok) return { res };
-    if (onText && isEventStream(res)) return { res, json: await readStream(res, onText) };
-    return { res, json: await res.json() };
+    let usage = null;
+    let json;
+    try {
+      if (onText && isEventStream(res)) {
+        json = await readStream(res, onText, (u) => { usage = { ...usage, ...u }; });
+      } else {
+        json = await res.json();
+        usage = json?.usage || null;
+      }
+      return { res, json };
+    } finally {
+      onUsage?.(usage, json !== undefined);
+    }
   };
+}
+
+// A streamed Chat Completions reply only includes its token counts when asked.
+// An endpoint that refuses the option answers with a 400 or 422 naming it: that
+// endpoint is asked again without it, and not sent it again, so counting can
+// never cost a member their answer.
+const noStreamUsage = new Set();
+async function postChat(cfg, url, headers, body, opts) {
+  const deadline = Date.now() + opts.timeoutMs;
+  const send = (extra) => fetchWithTimeout(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ ...body, ...extra }),
+  }, Math.max(1, deadline - Date.now()), opts.signal, readBody(opts, readOpenAIStream));
+  if (!opts.onText) return send();
+  if (noStreamUsage.has(cfg.label)) return send({ stream: true });
+  const first = await send({ stream: true, stream_options: { include_usage: true } });
+  if (first.res.status !== 400 && first.res.status !== 422) return first;
+  const detail = await first.res.text().catch(() => '');
+  if (!/stream_options|include_usage/i.test(detail)) return { res: new Response(detail, { status: first.res.status }) };
+  noStreamUsage.add(cfg.label);
+  console.warn('[gateway] ' + cfg.label + ' does not report token counts for streamed replies');
+  return send({ stream: true });
 }
 
 function openAITools(definitions) {
@@ -334,12 +383,19 @@ function azureReasoningEffort(deployment) {
   return null;
 }
 
+// The most output tokens a provider may be asked for, thinking included. Sent
+// as the limit, and used to estimate a call whose reply was never counted.
+function outputAllowance(cfg, maxTokens) {
+  const thinks = cfg.reasoner || (cfg.kind === 'azure' && azureReasoningEffort(cfg.model));
+  return maxTokens + (thinks ? REASONING_HEADROOM_TOKENS : 0);
+}
+
 function azureBody(cfg, messages, opts) {
   const effort = azureReasoningEffort(cfg.model);
   if (!effort) return { messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools) };
   return {
     messages,
-    max_completion_tokens: opts.maxTokens + REASONING_HEADROOM_TOKENS,
+    max_completion_tokens: outputAllowance({ ...cfg, kind: 'azure' }, opts.maxTokens),
     reasoning_effort: effort,
     ...openAITools(opts.tools),
   };
@@ -349,12 +405,7 @@ async function azureComplete(cfg, messages, opts) {
   const body = azureBody(cfg, messages, opts);
   const reasoningEnabled = !!body.reasoning_effort;
   if (cfg.useV1) body.model = cfg.model; // v1 routes by model name
-  if (opts.onText) body.stream = true;
-  const { res, json } = await fetchWithTimeout(cfg.url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'api-key': cfg.apiKey },
-    body: JSON.stringify(body),
-  }, opts.timeoutMs, opts.signal, readBody(opts.onText, readOpenAIStream));
+  const { res, json } = await postChat(cfg, cfg.url, { 'api-key': cfg.apiKey }, body, opts);
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     const err = new Error('Azure OpenAI ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
@@ -389,11 +440,8 @@ function contentFilterError(label) {
 
 async function openaiCompatComplete(cfg, messages, opts) {
   if (!cfg.model) throw new Error('gateway proxy (GATEWAY_BASE_URL) is configured but no model is set for this role — set GATEWAY_MODEL or GATEWAY_MODEL_<ROLE>');
-  const { res, json } = await fetchWithTimeout(cfg.baseURL + '/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.apiKey },
-    body: JSON.stringify({ model: cfg.model, messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools), ...(opts.onText ? { stream: true } : {}) }),
-  }, opts.timeoutMs, opts.signal, readBody(opts.onText, readOpenAIStream));
+  const { res, json } = await postChat(cfg, cfg.baseURL + '/chat/completions', { Authorization: 'Bearer ' + cfg.apiKey },
+    { model: cfg.model, messages, max_tokens: opts.maxTokens, temperature: opts.temperature, ...openAITools(opts.tools) }, opts);
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     throw new Error('LLM provider ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
@@ -473,7 +521,7 @@ async function anthropicComplete(cfg, messages, opts) {
       model: cfg.model,
       // Thinking is on by default and counts against max_tokens, so the
       // reasoner gets the same headroom as Azure reasoning deployments.
-      max_tokens: opts.maxTokens + (cfg.reasoner ? REASONING_HEADROOM_TOKENS : 0),
+      max_tokens: outputAllowance(cfg, opts.maxTokens),
       // No temperature: Claude Sonnet 5 and later reject sampling parameters
       // with a 400. Thinking is on by default; effort keeps it short.
       ...(effort ? { output_config: { effort } } : {}),
@@ -482,7 +530,7 @@ async function anthropicComplete(cfg, messages, opts) {
       messages: anthropicTurns(messages),
       ...(opts.onText ? { stream: true } : {}),
     }),
-  }, opts.timeoutMs, opts.signal, readBody(opts.onText, readAnthropicStream));
+  }, opts.timeoutMs, opts.signal, readBody(opts, readAnthropicStream));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     const err = new Error('Anthropic ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
@@ -536,10 +584,17 @@ function replyHasCanary(out, token) {
 // ALL failover attempts — each attempt gets the time remaining until the shared
 // deadline, so total latency stays bounded regardless of candidate count.
 // Returns assistant text; throws the last error only if every candidate fails.
+// opts.feature names what the call is for: tokens are counted against it, and
+// when its daily cap is reached this throws an error with code 'ai_spend_cap'
+// before any provider is called. opts.continues marks a later step of work that
+// already started (the fact-check of a draft, say): it is counted but never
+// stopped, so an answer already paid for is still finished and checked.
 async function completeAs(role, messages, opts) {
   opts?.signal?.throwIfAborted();
   const candidates = resolveRoleCandidates(role);
   if (!candidates.length) throw new Error('gateway: no provider configured for role "' + role + '"');
+  if (!opts?.continues) await aiUsage.assertUnderCap(opts?.feature);
+  opts?.signal?.throwIfAborted();
   if (opts && opts.redact) messages = redactMessages(messages);
   const totalBudget = (opts && opts.timeoutMs) || DEFAULT_TIMEOUT_MS;
   const deadline = Date.now() + totalBudget;
@@ -565,8 +620,16 @@ async function completeAs(role, messages, opts) {
   for (let i = 0; i < candidates.length; i++) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) { lastErr = lastErr || new Error('gateway: overall timeout budget exhausted for role "' + role + '"'); break; }
+    let counted = false;
+    const count = (usage, complete) => {
+      counted = true;
+      aiUsage.record({ feature: opts?.feature, role, model: candidates[i].label, usage, complete, estimate: estimateUsage([messages, base.tools], outputAllowance(candidates[i], base.maxTokens)) });
+    };
     try {
-      const out = await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining }));
+      const out = await runProvider(candidates[i], messages, Object.assign({}, base, {
+        timeoutMs: remaining,
+        onUsage: count,
+      }));
       // HEL-315: the reply repeats the canary planted in untrusted text, so the
       // model echoed or obeyed that text. Fail closed: withhold the reply, log
       // a reason code only, and do not retry on another provider.
@@ -582,6 +645,9 @@ async function completeAs(role, messages, opts) {
       try { opts?.onProvider?.(candidates[i].label); } catch { /* never fail a reply over this */ }
       return out;
     } catch (e) {
+      // Stopped or timed out before any reply came back, or refused by the
+      // provider's filter: the prompt was still processed, so it is billed.
+      if (!counted && (opts?.signal?.aborted || e?.name === 'AbortError' || e?.name === 'TimeoutError' || e?.code === 'content_filter')) count(null, false);
       opts?.signal?.throwIfAborted();
       resetStream();
       if (e && (e.code === 'content_filter' || e.code === CANARY_REASON)) throw e; // a refusal or a tripped canary: another provider must not bypass it
@@ -684,7 +750,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
           '<question>\n' + String(lastUser ? lastUser.content : '').slice(0, 4000) + '\n</question>\n\n' +
           '<draft>\n' + String(draft).slice(0, 12000) + '\n</draft>',
       },
-    ], { maxTokens: 4000, temperature: 0, effort: 'low', signal: opts?.signal, onProvider: (label) => { result.checker = label; } }); // room for thinking before the JSON verdict
+    ], { maxTokens: 4000, temperature: 0, effort: 'low', signal: opts?.signal, feature: opts?.feature, continues: true, onProvider: (label) => { result.checker = label; } }); // room for thinking before the JSON verdict
     onStep?.('verifying', 'end');
 
     const m = String(raw || '').match(/\{[\s\S]*\}/);
@@ -721,7 +787,7 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
     ];
     let revised = '';
     for (let attempt = 1; attempt <= 2; attempt++) {
-      const text = await completeAs('reasoner', rewriteMessages, opts || {});
+      const text = await completeAs('reasoner', rewriteMessages, { ...opts, continues: true });
       if (isFaithfulRewrite(draft, text, question)) { revised = text; break; }
       console.warn('[gateway] dropped a rewrite that was not the same answer (attempt ' + attempt + ' of 2)');
     }
