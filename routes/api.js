@@ -502,6 +502,16 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   } catch (err) {
     turn?.end(false, { outcome: signal?.aborted || (stream && res.destroyed) ? 'aborted' : 'error' });
     if (signal?.aborted || (stream && res.destroyed)) return;
+    const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
+    if (err?.code === CAP_REACHED) {
+      // HEL-300: today's spend cap was reached before this answer started.
+      console.warn('[advisor] daily spend cap reached; sent the standard reply');
+      const capped = { reply: CAP_REPLY, widgets: [], followUps: [], citations: [] };
+      if (!streaming) return res.json({ ok: true, ...capped, live: false });
+      event('final', capped);
+      event('done', {});
+      return res.end();
+    }
     if (streaming) {
       console.warn('[advisor] streaming answer could not be completed');
       event('error', { message: 'The advisor couldn’t finish your answer. Please try again.' });
@@ -1540,7 +1550,7 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
         try {
           const bw = require('../lib/budget-wording');
           const { allowedFigures } = await import('../shared/spending-breakdown.mjs');
-          const raw = await gateway.completeAs('cheap', bw.buildMessages(suggestion), { maxTokens: 400, temperature: 0.3, timeoutMs: 12000 });
+          const raw = await gateway.completeAs('cheap', bw.buildMessages(suggestion), { feature: 'budget_wording', maxTokens: 400, temperature: 0.3, timeoutMs: 12000 });
           wording = bw.parseWording(raw, allowedFigures(suggestion));
           wordingStatus = wording ? 'ok' : 'failed';
         } catch (e) {

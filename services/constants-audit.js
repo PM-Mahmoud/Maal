@@ -129,7 +129,7 @@ async function runDriftCheck({ library = libraryEvidence } = {}) {
           role: 'user',
           content: '<stored_constants>\n' + constants + '\n</stored_constants>\n\n<official_excerpts>\n' + evidence + '\n</official_excerpts>',
         },
-      ], { maxTokens: 500, temperature: 0 });
+      ], { feature: 'constants_check', maxTokens: 500, temperature: 0 });
     } catch (e) {
       topics.push({ id: topic.id, status: 'model_error', sources: sources.length, error: e.message });
       failures++;
