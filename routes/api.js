@@ -210,6 +210,19 @@ async function gateMonthlyAiUsage(req, res, feature) {
   return { user };
 }
 
+// The monthly allowance for asking Sonnet (HEL-412). Unlike the gate above, an
+// unreadable counter means no: the member still gets Haiku's answer, and a
+// database fault can't run up the bill.
+function secondLooksFor(userId) {
+  const feature = 'second_looks';
+  const period = planLimits.periodKey();
+  const failed = (e) => { console.error('[usage] second look allowance failed:', safeError(e)); return false; };
+  return {
+    take: () => usageDb.incrementIfUnder(userId, feature, planLimits.SECOND_LOOKS_PER_MONTH, period).then((n) => n !== null).catch(failed),
+    giveBack: () => usageDb.giveBack(userId, feature, period).catch(failed),
+  };
+}
+
 // GET /api/v1/usage — plan + per-feature usage for the current period.
 router.get('/v1/usage', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -462,7 +475,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
-    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, onDraft, requireVerification: stream, knowledge });
+    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, onDraft, requireVerification: stream, knowledge, secondLooks: secondLooksFor(userId) });
     const { reply, widgets, followUps, citations, live } = rich;
     // Replies that drew on Vault documents may quote them, so send no reply text.
     turn.end(true, { live: live !== false, output: docs.length ? '' : reply });

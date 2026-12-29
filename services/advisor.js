@@ -432,7 +432,7 @@ function reportFigures(text, { grounding, basePrompt }, messages) {
   }
 }
 
-async function runChatUnfiltered(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, onDraft, requireVerification, calculators, knowledge, onUsage } = {}) {
+async function runChatUnfiltered(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, onDraft, requireVerification, calculators, knowledge, onUsage, secondLooks } = {}) {
   signal?.throwIfAborted();
   if (requireVerification && !gateway.hasRole('verifier')) throw new Error('Advisor verifier unavailable');
   // RAG: knowledge chunks for the latest user message. The route starts this
@@ -465,7 +465,9 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   if (knowledgeResult?.live?.length) knowledgeSection += markedLive(knowledgeResult.live);
   const systemPrompt = basePrompt + knowledgeSection + (systemExtra || '');
   // HEL-412: the app picks the questions worth a stronger model, not Haiku.
-  const advising = gateway.hasAdvisorModel() && needsSecondLook(questionText);
+  // A member's monthly allowance is taken first, so two answers at once can't
+  // both have the last one. A caller that passes no allowance gets Haiku alone.
+  const advising = gateway.hasAdvisorModel() && needsSecondLook(questionText) && !!secondLooks && await secondLooks.take();
   const promptMessages = [
     { role: 'system', content: systemPrompt + (advising ? ADVISOR_RULES : '') },
     ...messages.slice(-10),
@@ -522,6 +524,9 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
       draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts(), continues: true });
     }
   }
+  // Not asked after all, so it doesn't count. If the drafting failed it still
+  // does, because the advice may already have been paid for.
+  if (advising && !consulted) secondLooks.giveBack();
   signal?.throwIfAborted();
   if (!draft && calculators) draft = 'I couldn’t run that calculation. Please check the inputs and try again.';
   // HEL-396: the answer says it can't confirm a rule or figure, so look it up

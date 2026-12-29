@@ -186,6 +186,7 @@ test('streaming clears the lead-in when the answer starts and reports each step 
   assert.deepEqual(used.map(tokens), [['anthropic/claude-haiku-5-5', 900, 200], ['anthropic/claude-sonnet-5-6', 5000, 700]]);
 });
 
+const ALLOWED = { take: async () => true, giveBack() {} };
 test('the chat asks on a weighing question, shows the step and says it was consulted', async (t) => {
   t.mock.method(require('../services/embeddings'), 'hasEmbeddings', () => false);
   const sent = [];
@@ -195,7 +196,7 @@ test('the chat asks on a weighing question, shows the step and says it was consu
     return body.tools || !process.env.ANTHROPIC_ADVISOR_MODEL ? turn([call, advice, text('Clear the card before the mortgage.')]) : turn([text('{"pass":true}')]);
   });
   const steps = [];
-  const chat = (content = 'Should I clear the card or the mortgage first?') => advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content }], [], {}, { onStep: (s, p) => steps.push(s + ':' + p) });
+  const chat = (content = 'Should I clear the card or the mortgage first?') => advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content }], [], {}, { secondLooks: ALLOWED, onStep: (s, p) => steps.push(s + ':' + p) });
   const out = await chat();
   assert.equal(out.consulted, true);
   assert.match(sent[0].system, /You have an advisor tool/);
@@ -209,9 +210,27 @@ test('the chat asks on a weighing question, shows the step and says it was consu
     return body.tools ? turn([call, advice, text('Card first.')]) : turn([text('{"pass":true}')]);
   });
   assert.equal((await advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Should I clear the card or the mortgage first?' }], [], {},
-    { calculators: { definitions: [{ name: 'loan', description: 'd', parameters: { type: 'object', properties: {} } }], run: async () => ({ summary: 'ok' }) } })).consulted, true);
+    { secondLooks: ALLOWED, calculators: { definitions: [{ name: 'loan', description: 'd', parameters: { type: 'object', properties: {} } }], run: async () => ({ summary: 'ok' }) } })).consulted, true);
   assert.deepEqual(sent[start + 1].tools.map((x) => x.name), ['advisor']);
   assert.equal(sent[start + 1].tool_choice.name, 'advisor');
+  // The monthly allowance: used up means Haiku alone; not asked means given back.
+  const ALONE = () => turn([text('Card first.')]);
+  const ASKED = (body) => (body.tools ? turn([call, advice, text('Card first.')]) : turn([text('{"pass":true}')]));
+  const allowed = async (left, reply) => {
+    const seen = [];
+    gateway._setFetchForTests(async (url, init) => { const body = JSON.parse(init.body); sent.push(body); return reply(body); });
+    const from = sent.length;
+    const out = await advisor.chatRich({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Should I clear the card or the mortgage first?' }], [], {},
+      { secondLooks: { take: async () => { seen.push('take'); return left; }, giveBack: () => { seen.push('back'); } } });
+    return { seen, consulted: out.consulted, offered: (sent[from].tools || []).some((x) => x.name === 'advisor'), told: /You have an advisor tool/.test(sent[from].system) };
+  };
+  assert.deepEqual(await allowed(true, ASKED), { seen: ['take'], consulted: true, offered: true, told: true });
+  assert.deepEqual(await allowed(false, ALONE), { seen: ['take'], consulted: false, offered: false, told: false });
+  assert.deepEqual(await allowed(true, ALONE), { seen: ['take', 'back'], consulted: false, offered: true, told: true });
+  // A caller that passes no allowance never reaches the dearer model.
+  const bare = sent.length;
+  await advisor.chat({ id: 0 }, {}, { hasData: false }, [{ role: 'user', content: 'Should I clear the card or the mortgage first?' }], []);
+  assert.ok(!(sent[bare].tools || []).some((x) => x.name === 'advisor'));
   // One fact, then the advisor switched off: neither is offered it.
   for (const [question, model] of [['What is an ETF?', 'claude-sonnet-5-6'], [undefined, undefined]]) {
     if (!model) delete process.env.ANTHROPIC_ADVISOR_MODEL;

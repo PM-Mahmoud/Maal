@@ -63,7 +63,7 @@ async function ask(chatRich, question, withAdvisor) {
   const started = Date.now();
   const row = { answer: '', consulted: false, note: '' };
   try {
-    const out = await chatRich({ id: 0, name: '' }, {}, { hasData: false }, [{ role: 'user', content: question }], [], {}, { calculators, onUsage: (u) => usage.push(u) });
+    const out = await chatRich({ id: 0, name: '' }, {}, { hasData: false }, [{ role: 'user', content: question }], [], {}, { calculators, onUsage: (u) => usage.push(u), secondLooks: { take: async () => true, giveBack() {} } });
     Object.assign(row, { answer: out.reply, consulted: out.consulted });
   } catch (e) {
     row.note = 'error: ' + String((e && e.message) || e).slice(0, 120);
