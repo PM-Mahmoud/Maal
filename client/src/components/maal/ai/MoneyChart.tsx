@@ -2,6 +2,7 @@ import { useMemo, useState, useRef, useEffect, type PointerEvent, type ReactNode
 import { Info } from "lucide-react";
 import type { WidgetSpec } from "@/lib/widgets.functions";
 import { AreaChart } from "@/components/maal/home/AreaChart";
+import { tipDate } from "@/components/maal/home/ChartTip";
 import { aud } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { Table } from "@/components/maal/WidgetRenderer";
@@ -28,8 +29,11 @@ export function MoneyChart({ widget, action }: { widget: WidgetSpec; action?: Re
         <>
           {widget.type === "compare" && <CompareChart series={d.series} label={widget.title} />}
           {widget.type === "line" && (
-            <AreaChart axis={false} grid={false} straight height={96} label={widget.title}
-              points={d.points.map((v: number, i: number) => ({ date: d.labels[i], value: v }))} />
+            <>
+              <AreaChart axis={false} grid={false} straight height={96} label={widget.title}
+                points={d.points.map((v: number, i: number) => ({ date: d.labels[i], value: v }))} />
+              <Axis from={tipDate(d.labels[0])} to={tipDate(d.labels[d.labels.length - 1])} />
+            </>
           )}
           {widget.type === "bars" && <ShareBars bars={d.bars} />}
           {widget.type === "list" && <Payments items={d.items} />}
@@ -37,14 +41,19 @@ export function MoneyChart({ widget, action }: { widget: WidgetSpec; action?: Re
       )}
       {d.note && <p className="ai-chart-note"><Info aria-hidden />{d.note}</p>}
       <div className="ai-chart-foot">
-        <button type="button" className="ai-text-btn" aria-pressed={table} onClick={() => setTable((t) => !t)}>
-          {table ? "View as chart" : "View as table"}
-        </button>
+        {widget.type === "list" ? <span /> : (
+          <button type="button" className="ai-text-btn" onClick={() => setTable((t) => !t)}>
+            {table ? "View as chart" : "View as table"}
+          </button>
+        )}
         {action}
       </div>
     </>
   );
 }
+
+/** The two ends of the time scale. They give way to the tracker's label. */
+const Axis = ({ from, to }: { from: string; to: string }) => <p className="ai-chart-axis" aria-hidden><span>{from}</span><span className="mh-amount">{to}</span></p>;
 
 const W = 1000;
 const H = 132;
@@ -116,11 +125,13 @@ function CompareChart({ series, label }: { series: Series[]; label: string }) {
           </>
         )}
       </div>
+      <Axis from="Day 1" to={`Day ${days}`} />
     </>
   );
 }
 
 function ShareBars({ bars }: { bars: { label: string; pct: number; valueLabel: string }[] }) {
+  const privacy = usePrivacy();
   return (
     <ul className="ai-bars">
       {bars.map((b, i) => (
@@ -128,7 +139,7 @@ function ShareBars({ bars }: { bars: { label: string; pct: number; valueLabel: s
           <span className="ai-bars-name">{b.label}</span>
           <span className="ai-bars-value mh-amount">{b.valueLabel}</span>
           <b className="mh-amount">{b.pct}%</b>
-          <span className="ai-bars-track" aria-hidden><i style={{ width: `${Math.max(1, b.pct)}%` }} /></span>
+          <span className="ai-bars-track" aria-hidden>{!privacy && <i style={{ width: `${Math.max(1, b.pct)}%` }} />}</span>
         </li>
       ))}
     </ul>

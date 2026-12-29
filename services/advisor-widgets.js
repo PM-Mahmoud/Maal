@@ -16,6 +16,7 @@
 
 const { isoDate } = require('../lib/invest-holdings');
 const { moneyInAndOut, calculateCashRunway } = require('../lib/spending-cashflow');
+const { sydneyDay } = require('../lib/renewal-reminder');
 const { netWorthParts } = require('../lib/advisor-snapshot');
 
 // Charts that open with a headline carry { figure, sub } and always the same
@@ -171,14 +172,18 @@ const WIDGET_SOURCES = {
       if (!(cash > 0) || !(months > 0)) return null;
       const monthly = cash / months;
       const whole = Math.round(months); // the figure the answer is given
-      const span = Math.min(RUNWAY_MONTHS, Math.max(1, Math.ceil(months)));
-      const today = ctx.today || new Date();
+      const [year, month, day] = sydneyDay(ctx.today ? ctx.today.getTime() : Date.now()).split('-').map(Number);
+      // A point a month from today, then one on the day the cash runs out.
+      const steps = Array.from({ length: Math.min(RUNWAY_MONTHS + 1, Math.ceil(months)) }, (_, i) => i);
+      if (months <= RUNWAY_MONTHS) steps.push(months);
+      const span = steps.length - 1;
       const points = [];
       const labels = [];
-      for (let i = 0; i <= span; i++) {
-        points.push(Math.max(0, Math.round(cash - monthly * i)));
-        const d = new Date(Date.UTC(today.getFullYear(), today.getMonth() + i, 1));
-        labels.push(d.toISOString().slice(0, 10));
+      for (const m of steps) {
+        points.push(Math.max(0, Math.round(cash - monthly * m)));
+        const whole = Math.floor(m);
+        const monthEnd = new Date(Date.UTC(year, month + whole, 0)).getUTCDate();
+        labels.push(new Date(Date.UTC(year, month - 1 + whole, Math.min(day, monthEnd) + Math.round((m - whole) * 30))).toISOString().slice(0, 10));
       }
       const step = Math.max(1, Math.ceil(span / 6));
       const monthName = (iso) => MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4);
@@ -281,7 +286,7 @@ function widgetInstructions() {
     '```maal-widget {"source":"<source>","title":"<short title>"}```',
     'Valid sources (you may ONLY use these, and only when the user actually has that data): ' + sources + '.',
     'Do NOT put any numbers or data in the block — the app fills real figures from the user\'s account. Use at most 2 widgets per reply, and still explain the point in words.',
-    'When they ask about their own money, open with one short sentence that answers it and puts the main figure in bold. Then at most three short points, each starting with two to four bold words. The chart states its own figures, so use the points for what is behind them, not to list the chart again. If their data above has a gap, say so once in a last short line that starts "One thing looks off:". When a chart would add nothing, do not ask for one.',
+    'When they ask about their own money, open with one short sentence that answers it and puts the main figure in bold. Then at most three short points, each starting with two to four bold words. A chart appears above your words with its main figure in large type, so use the words for what is behind it, not to list the chart again. If their data above has a gap, say so once in a last short line that starts "One thing looks off:". When a chart would add nothing, do not ask for one.',
     'End every answer with 3 short follow-up questions the member is likely to ask next, on their own line:',
     '```maal-followups ["question one","question two"]```',
     'These fenced blocks are stripped from your visible reply, so never rely on them for the actual answer.',

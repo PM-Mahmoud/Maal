@@ -19,6 +19,7 @@ import { GlassBar } from "@/components/maal/app/GlassBar";
 import { DrawnTick, Thinking } from "@/components/maal/motion/Marks";
 import { AnswerText, Money } from "./Markdown";
 import { AiWidget } from "./Widget";
+import { isMoneyChart } from "./MoneyChart";
 
 type Msg = {
   id?: string;
@@ -277,17 +278,19 @@ function officialLink(url?: string): string | null {
 
 function Answer({ threadId, msg, last, busy, onAsk }: { threadId: string; msg: Msg; last: boolean; busy: boolean; onAsk: (q: string) => void }) {
   if (msg.stopped) return <p className="ai-stopped">Stopped. Ask again whenever you’re ready.</p>;
-  // Figure cards lead the answer (the text quotes them); charts follow it.
+  // Figure cards and charts that open with a figure lead the answer; other charts follow it.
   const cards = msg.widgets?.filter((w) => w.type === "figures") ?? [];
   const charts = msg.widgets?.filter((w) => w.type !== "figures") ?? [];
+  const chart = (w: WidgetSpec, i: number) => (
+    <AiWidget key={i} widget={w} action={w.canSave !== false ? <AddToDashboard widget={w} /> : undefined} />
+  );
   return (
     <div className="ai-answer">
       {msg.work && <WorkSummary work={msg.work} />}
       {cards.map((w, i) => <AiWidget key={`f${i}`} widget={w} />)}
+      {charts.filter(isMoneyChart).map(chart)}
       <AnswerText text={msg.content} />
-      {charts.map((w, i) => (
-        <AiWidget key={i} widget={w} action={w.canSave !== false ? <AddToDashboard widget={w} /> : undefined} />
-      ))}
+      {charts.filter((w) => !isMoneyChart(w)).map(chart)}
       {msg.citations && msg.citations.length > 0 && (
         <div className="ai-based">
           <span>Based on</span>

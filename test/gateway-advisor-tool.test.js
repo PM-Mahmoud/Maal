@@ -106,6 +106,35 @@ test('a refused advisor request is answered by Haiku alone', async () => {
   assert.equal(sent[1].headers['anthropic-beta'], undefined);
 });
 
+test('advice given before a calculator call goes back with its result', async () => {
+  const use = { type: 'tool_use', id: 'toolu_1', name: 'loan', input: {} };
+  const sent = stub(turn([{ type: 'thinking', thinking: '', signature: 's' }, call, advice, use], 'tool_use'), turn([text('Done.')]));
+  const tools = [{ name: 'loan', description: 'd', parameters: { type: 'object', properties: {} } }];
+  const first = await gateway.completeAs('reasoner', Q, { advisor: true, tools });
+  const next = [...Q, { role: 'assistant', content: null, tool_calls: first.toolCalls, ...gateway.adviceOf(first) }, { role: 'tool', tool_call_id: 'toolu_1', content: '{}' }];
+  assert.equal(await gateway.completeAs('reasoner', next), 'Done.');
+  assert.deepEqual(sent[1].body.messages[1].content, [call, advice, use]);
+  assert.equal(sent[1].headers['anthropic-beta'], 'advisor-tool-2026-03-01');
+  assert.doesNotMatch(JSON.stringify(next), /encrypted_content/, 'other providers never carry it');
+  // If the API refuses the advice, the answer goes on without it.
+  const again = stub(json(400, { error: { type: 'invalid_request_error' } }), turn([text('Plain.')]));
+  assert.equal(await gateway.completeAs('reasoner', next), 'Plain.');
+  assert.deepEqual(again[1].body.messages[1].content, [use]);
+  assert.equal(again[1].headers['anthropic-beta'], undefined);
+});
+
+test('a stalled consultation leaves time for the next provider', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  gateway._setFetchForTests(async (url, init) => {
+    if (!String(url).includes('anthropic')) return json(200, { choices: [{ message: { content: 'from azure' }, finish_reason: 'stop' }] });
+    return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  });
+  const out = gateway.completeAs('reasoner', Q, { advisor: true });
+  await new Promise(setImmediate);
+  t.mock.timers.tick(60001);
+  assert.equal(await out, 'from azure');
+});
+
 test('streaming clears the lead-in when the answer starts and reports each step once', async () => {
   const events = [
     { type: 'message_start', message: { usage: { input_tokens: 900 } } },

@@ -461,7 +461,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const draftStream = onDraft && !asksAboutProvider(lastUserText)
     // The leak check covers the instructions, not the member's documents
     // and data, which an answer may quote.
-    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + ADVISOR_RULES + web.REDRAFT_RULES, canary: canary.token })
+    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + (advising ? ADVISOR_RULES : '') + web.REDRAFT_RULES, canary: canary.token })
     : null;
   const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
   // At most one consultation an answer, whichever of the two drafting calls asks.
@@ -497,7 +497,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     if (result.calls.length) {
       calculatedWidgets = result.widgets;
       promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
-      calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls }, ...result.replies];
+      calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls, ...gateway.adviceOf(initial) }, ...result.replies];
       draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts() });
     }
   }
@@ -593,7 +593,7 @@ async function chat(user, profile, maal, messages, docs, extra = {}) {
 async function chatRich(user, profile, maal, messages, docs, extra = {}, options) {
   const widgets = require('./advisor-widgets');
   if (!hasAdvisor()) return { reply: FALLBACK_REPLY, widgets: [], followUps: [], citations: [], live: false };
-  const calculators = user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined;
+  const calculators = options?.calculators || (user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined);
   const instructions = widgets.widgetInstructions() +
     '\nUse the calculator function for requested tax, HELP, stamp duty, super, debt or growth figures, including hypothetical incomes or prices the member names. Its result is shown to the member as a figure card above your answer, so quote its figures exactly, treat them as authoritative and do not repeat the whole table. Ask for missing scenario inputs. Do not call it for figures already in the account data above, such as net worth, balances or the HelloMaal Score.';
   const { text, calculatedWidgets, check, sources, consulted } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });

@@ -133,7 +133,7 @@
 
 /* Working steps (370:4471) */
 .ai-working { padding: 4px 0; }
-.ai-working-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--mh-ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; }
+.ai-working-head { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--mh-ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; }
 .ai-working-head:disabled { cursor: default; }
 .ai-working-head > span { flex: 1; }
 .ai-working-head svg { width: 18px; height: 18px; stroke-width: 1.75; color: var(--mh-ink); flex-shrink: 0; }
@@ -176,7 +176,8 @@
 
 /* A chart that opens with its answer (MoneyChart): no box, one large figure. */
 .ai-widget--chart, .mh-main .ai-widget--chart { padding: 0; border: 0; border-radius: 0; background: none; }
-.ai-answer > .ai-widget--chart { margin-top: 20px; }
+.ai-answer > .ai-widget--chart { margin: 4px 0 16px; }
+.ai-answer :is(p, li) { text-wrap: pretty; }
 .ai-chart-figure { margin: 2px 0 0; font: 500 32px/38px var(--mh-serif); letter-spacing: -.045em; color: var(--mh-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-chart-sub { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
 .ai-chart-key { display: flex; gap: 16px; margin: 12px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
@@ -198,7 +199,9 @@
 .ai-chart-table { margin-top: 12px; }
 .ai-chart-note { display: flex; gap: 8px; margin: 12px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ai-chart-note svg { flex: none; width: 15px; height: 15px; margin-top: 1.5px; stroke-width: 1.75; color: var(--mh-accent); }
-.ai-chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-top: 10px; }
+.ai-chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-top: 12px; }
+.ai-chart-axis { display: flex; justify-content: space-between; margin: -20px 0 14px; font-size: 12px; line-height: 16px; color: var(--mh-muted); }
+.mh-chart:has(.mh-bead-read) + .ai-chart-axis { visibility: hidden; }
 .ai-text-btn { min-height: 32px; padding: 0; border: 0; background: none; color: var(--mh-muted); font: 500 13px/18px var(--mh-sans); cursor: pointer; }
 .ai-text-btn:hover { color: var(--mh-ink); }
 .ai-text-btn:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: 4px; }

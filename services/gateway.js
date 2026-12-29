@@ -128,6 +128,7 @@ function anthropicReasonerConfig() {
 const ADVISOR_BETA = 'advisor-tool-2026-03-01';
 const ADVISOR_MIN_TOKENS = 1024; // the API's own minimum
 const ADVISOR_TIMEOUT_MS = 90000; // a consultation can add tens of seconds
+const ADVISOR_RESERVE_MS = 30000; // kept back from it for the next provider
 // Text written before the advice is a lead-in ("Let me check that") unless it is this long.
 const ADVISOR_LEAD_IN_CHARS = 400;
 function advisorTool() {
@@ -458,7 +459,7 @@ function anthropicTurns(messages) {
       continue;
     }
     if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
-      const content = [];
+      const content = [...(m[ADVICE] || [])];
       if (m.content) content.push({ type: 'text', text: String(m.content) });
       for (const c of m.tool_calls) {
         let input = {};
@@ -536,6 +537,12 @@ async function anthropicRequest(cfg, body, { advisor, timeoutMs, signal, onText,
   return json;
 }
 
+// Advice given just before a calculator call has to go back with the
+// calculator's result, or the answer never sees it. It travels on the assistant
+// message under a symbol, so other providers and JSON never carry it.
+const ADVICE = Symbol('advice');
+const adviceOf = (out) => (out?.[ADVICE] ? { [ADVICE]: out[ADVICE] } : {});
+
 const isAdvisorCall = (b) => b?.type === 'server_tool_use' && b.name === 'advisor';
 const isAdvice = (b) => b?.type === 'advisor_tool_result';
 const isText = (b) => b?.type === 'text' && typeof b.text === 'string';
@@ -557,7 +564,8 @@ async function anthropicComplete(cfg, messages, opts) {
   const effort = cfg.reasoner ? cfg.effort : opts.effort;
   let advisor = cfg.reasoner && opts.advisor ? advisorTool() : null;
   const deadline = Date.now() + (opts.timeoutMs || DEFAULT_TIMEOUT_MS);
-  const turns = anthropicTurns(messages);
+  let turns = anthropicTurns(messages);
+  let advised = !!cfg.reasoner && messages.some(m => m[ADVICE]);
   const body = () => {
     const tools = cfg.reasoner ? anthropicTools(opts.tools) : {};
     return {
@@ -597,7 +605,7 @@ async function anthropicComplete(cfg, messages, opts) {
     if (isAdvisorCall(block) && !asking) { asking = true; opts.onAdvisor?.('start'); }
     if (isAdvice(block) && asking) { asking = false; clearLeadIn = true; opts.onAdvisor?.('end'); }
   };
-  const send = () => anthropicRequest(cfg, body(), { advisor, timeoutMs: Math.max(1, deadline - Date.now()), signal: opts.signal, onText, onBlock });
+  const send = () => anthropicRequest(cfg, body(), { advisor: advisor || advised, timeoutMs: Math.max(1, deadline - Date.now()), signal: opts.signal, onText, onBlock });
 
   const blocks = [];
   let json;
@@ -607,9 +615,11 @@ async function anthropicComplete(cfg, messages, opts) {
     } catch (e) {
       // The advisor is an extra: if the API refuses the request that offers it,
       // answer without it rather than move to a dearer provider.
-      if (!advisor || round || e.status !== 400 || e.billingStop) throw e;
+      if (!(advisor || advised) || round || e.status !== 400 || e.billingStop) throw e;
       console.warn('[gateway] advisor tool refused; answering without it.', { status: e.status, type: e.providerErrorType });
       advisor = null;
+      if (advised) turns = anthropicTurns(messages.map(m => ({ ...m, [ADVICE]: undefined })));
+      advised = false;
       json = await send();
     }
     const part = Array.isArray(json.content) ? json.content : [];
@@ -640,7 +650,8 @@ async function anthropicComplete(cfg, messages, opts) {
   const toolCalls = blocks.filter(b => b && b.type === 'tool_use').map(b => ({
     id: b.id, type: 'function', function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) },
   }));
-  return { text, toolCalls };
+  const given = toolCalls.length ? blocks.filter(b => isAdvisorCall(b) || isAdvice(b)) : [];
+  return { text, toolCalls, ...(given.some(isAdvice) ? { [ADVICE]: given } : {}) };
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -698,8 +709,10 @@ async function completeAs(role, messages, opts) {
   for (let i = 0; i < candidates.length; i++) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) { lastErr = lastErr || new Error('gateway: overall timeout budget exhausted for role "' + role + '"'); break; }
+    // A stalled consultation must leave the next provider time to answer.
+    const reserve = advising && i < candidates.length - 1 && remaining > 2 * ADVISOR_RESERVE_MS ? ADVISOR_RESERVE_MS : 0;
     try {
-      const out = await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining }));
+      const out = await runProvider(candidates[i], messages, Object.assign({}, base, { timeoutMs: remaining - reserve }));
       // HEL-315: the reply repeats the canary planted in untrusted text, so the
       // model echoed or obeyed that text. Fail closed: withhold the reply, log
       // a reason code only, and do not retry on another provider.
@@ -883,6 +896,7 @@ module.exports = {
   isFaithfulRewrite,
   hasRole,
   hasAdvisorModel,
+  adviceOf,
   hasAnyProvider,
   resolveRole,
   resolveRoleCandidates,

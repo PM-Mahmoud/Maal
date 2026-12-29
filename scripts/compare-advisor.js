@@ -14,6 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { definitions, validateCalculator, runCalculator } = require('../lib/advisor-calculators');
 
 const WRITER = 'claude-haiku-5-5';
 const ADVISOR = 'claude-sonnet-5-6';
@@ -33,7 +34,7 @@ const QUESTIONS = [
   { id: 'part-time-parent', hard: true, question: 'My partner earns $125,000 and I earn $90,000. If I drop to three days a week after our baby, what should we work out about tax, super, childcare and our $540,000 mortgage?' },
   { id: 'debts-and-buffer', hard: true, question: 'I have $11,000 saved, a $7,500 credit card at 21%, a $16,000 car loan at 9% and a $28,000 HECS debt. I spend $3,900 a month. What order should I deal with these in?' },
   { id: 'sell-shares-deposit', hard: true, question: 'I am on $110,000 and want to buy my first home in 18 months. I have $45,000 in shares that were $27,000 when I bought them two years ago, and $30,000 in cash. When should I sell, and does the First Home Super Saver scheme help me?' },
-  { id: 'redundancy', hard: true, question: 'I am 52 and was made redundant with a $95,000 payout after 11 years. I owe $210,000 on my home and have $340,000 in super. What do I need to weigh up before I do anything with it?' },
+  { id: 'redundancy', hard: true, question: "I'm 58, earn $140,000 and was just offered a $90,000 redundancy after 12 years. I owe $150,000 on my mortgage and have $420,000 in super. Should I pay off the mortgage, add to super or keep the cash?" }, // Mahmoud's own Playground question; both missed that a genuine redundancy this size is tax-free
   { id: 'profit-based-home', hard: true, question: 'I want to avoid interest. I have $90,000 for a deposit and earn $120,000. How do I weigh renting for longer against profit-based home finance?' },
   { id: 'retire-early', hard: true, question: 'We are 48 and 50 with $610,000 in super between us, $180,000 in shares and a paid-off home. We spend $72,000 a year. Could we stop work at 58, and what would we live on until we can reach our super?' },
   { id: 'tax-on-4000', hard: false, question: 'What is the tax rate for $4,000 of income in a year in 2026 in Australia?' },
@@ -57,7 +58,13 @@ function costOf(usage) {
 
 const likelyCost = (questions) => questions.reduce((sum, q) => sum + LIKELY_COST.alone * 2 + (q.hard ? LIKELY_COST.consulted : 0), 0);
 
-/** One answer, with the advisor on or off. `chatRich` is the same call the web chat makes. */
+// The app's own calculators, for a person with no saved data.
+const calculators = {
+  definitions,
+  run: async (name, args) => { validateCalculator(name, args); return runCalculator(name, args, { profile: {}, debts: [] }); },
+};
+
+/** One answer, with the advisor on or off, from the same call, tax figures and calculators as the web chat. */
 async function ask(chatRich, question, withAdvisor) {
   if (withAdvisor) process.env.ANTHROPIC_ADVISOR_MODEL = ADVISOR;
   else delete process.env.ANTHROPIC_ADVISOR_MODEL;
@@ -65,7 +72,7 @@ async function ask(chatRich, question, withAdvisor) {
   const started = Date.now();
   const row = { answer: '', consulted: false, note: '' };
   try {
-    const out = await chatRich({ id: 0, name: '' }, {}, { hasData: false }, [{ role: 'user', content: question }], [], {}, { onUsage: (u) => usage.push(u) });
+    const out = await chatRich({ id: 0, name: '' }, {}, { hasData: false }, [{ role: 'user', content: question }], [], {}, { calculators, onUsage: (u) => usage.push(u) });
     Object.assign(row, { answer: out.reply, consulted: out.consulted });
   } catch (e) {
     row.note = 'error: ' + String((e && e.message) || e).slice(0, 120);
@@ -104,6 +111,8 @@ async function main() {
   if (!process.env.ANTHROPIC_API_KEY) { console.error('ANTHROPIC_API_KEY is not set.'); process.exit(2); }
   process.env.ANTHROPIC_REASONER_MODEL = WRITER;
   process.env.ANTHROPIC_MODEL = WRITER;
+  // No failover: another provider's answer would be counted as Haiku's.
+  for (const k of Object.keys(process.env)) if (/^(AZURE_OPENAI|GROQ|GATEWAY|AI)_/.test(k)) delete process.env[k];
   const { chatRich } = require('../services/advisor');
   fs.mkdirSync(dir, { recursive: true });
   const rows = [];

@@ -32,7 +32,7 @@ export function AreaChart({
   axis?: boolean;
   /** Dashed gridlines (off on the redesigned Home cards). */
   grid?: boolean;
-  /** Straight lines between points, for a projection at a steady rate. */
+  /** Straight lines between points placed by date, for a projection at a steady rate. */
   straight?: boolean;
 }) {
   const gid = useId().replace(/:/g, "");
@@ -50,7 +50,9 @@ export function AreaChart({
     let max = Math.max(...vals);
     if (min === max) { min -= Math.max(1, Math.abs(min) * 0.05); max += Math.max(1, Math.abs(max) * 0.05); }
     const span = max - min;
-    const x = (i: number) => (i / (points.length - 1)) * W;
+    const from = Date.parse(points[0].date), days = Date.parse(points[points.length - 1].date) - from;
+    const at = (i: number) => (straight && days > 0 ? (Date.parse(points[i].date) - from) / days : i / (points.length - 1));
+    const x = (i: number) => at(i) * W;
     const y = (v: number) => pad + (1 - (v - min) / span) * (H - pad * 2);
     // Gentle smoothing: horizontal-tangent cubic segments between points.
     let line = `M0,${y(points[0].value).toFixed(1)}`;
@@ -83,12 +85,13 @@ export function AreaChart({
     if (!geo || !wrap.current || privacy) return; // no read-out while amounts are hidden
     const rect = wrap.current.getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (e.clientX - rect.left) / (rect.width - GUTTER_PX)));
-    setHover(Math.round(f * (points.length - 1)));
+    const near = (i: number) => Math.abs(geo.x(i) / W - f);
+    setHover(points.reduce((best, _, i) => (near(i) < near(best) ? i : best), 0));
   }
   // The index can outlive a shorter series (range change), so clamp it.
   const hi = geo && hover !== null && !privacy ? Math.min(hover, points.length - 1) : null;
   const hp = hi !== null ? points[hi] : null;
-  const hf = hi !== null ? hi / (points.length - 1) : 0;
+  const hf = geo && hi !== null ? geo.x(hi) / W : 0;
   const plotLeft = (f: number) => `calc((100% - ${GUTTER_PX}px) * ${f})`;
 
   const first = points[0];

@@ -64,8 +64,14 @@ test('cash runway falls in a straight line to nothing', () => {
   assert.equal(data.figure, 'About 3 months');
   assert.equal(data.sub, '$12,000 at $4,000 a month, no income');
   assert.deepEqual(data.points, [12000, 8000, 4000, 0]);
-  assert.deepEqual(data.labels, ['2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01']);
+  assert.deepEqual(data.labels, ['2026-12-10', '2027-01-10', '2027-02-10', '2027-03-10']);
   assert.ok(data.note, 'says it used the typed-in spending');
+  // Part of a month at the end is drawn to the day, so the slope never changes.
+  const part = one('cash_runway', { profile: { cash_savings: 5000, monthly_expenses: 2000 }, transactions: [], today: new Date('2026-12-31T20:00:00Z') }).data;
+  assert.deepEqual(part.points, [5000, 3000, 1000, 0]);
+  assert.deepEqual(part.labels, ['2027-01-01', '2027-02-01', '2027-03-01', '2027-03-16'], 'starts on the Sydney day');
+  const long = one('cash_runway', { profile: { cash_savings: 1e6, monthly_expenses: 1000 }, transactions: [] }).data;
+  assert.ok(long.points.at(-1) > 0, 'a long runway is cut off, not drawn to nothing');
   assert.equal(one('cash_runway', { profile: { cash_savings: 0 }, transactions: [] }), undefined);
 });
 
@@ -86,6 +92,14 @@ test('bills cover the next 30 days, soonest first, without income or the weekly 
   assert.match(data.sub, /^2 regular payments/);
   assert.match(billLines(bills).join('\n'), /due in 30 days: \$1,965/);
   assert.deepEqual(billLines(null), []);
+});
+
+test('a bill due today is counted once, and unsure data shows no bills', async () => {
+  const rent = { merchant: 'Rent', amount: 2000, kind: 'bill', cadence: 'monthly', nextEstimate: '2026-06-01' };
+  recurring.loadRecurring = own({ recurring: [rent] });
+  assert.equal((await loadBills(7, new Date('2026-06-01T02:00:00Z'))).total, 2000);
+  recurring.loadRecurring = own({ recurring: [rent], incomplete: true });
+  assert.equal(await loadBills(7), undefined);
 });
 
 test('only charts that need them load the extra figures', () => {

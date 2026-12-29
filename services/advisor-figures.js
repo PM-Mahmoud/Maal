@@ -105,10 +105,11 @@ const isHabit = (r) => r.source !== 'manual' && r.kind !== 'subscription' && NOT
 async function loadBills(userId, now = new Date()) {
   const { sydneyDay } = await import('../shared/ai-chats.mjs');
   const { projectItems, monthlyTotals, isoDay } = await import('../shared/recurring.mjs');
-  const { recurring } = await require('./recurring').loadRecurring(userId);
+  const { recurring, incomplete } = await require('./recurring').loadRecurring(userId);
+  if (incomplete) return undefined; // a cancelled bill could come back, or a typed-in one go missing
   const from = sydneyDay(now);
   const start = asDate(from);
-  const to = isoDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + BILL_DAYS));
+  const to = isoDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + BILL_DAYS - 1)); // today is day 1
   const outgoing = recurring.filter((r) => r.kind !== 'income' && !isHabit(r));
   const items = projectItems(outgoing, from, to).map(({ date, merchant, amount, kind, cadence }) => ({ date, merchant, amount, kind, cadence }));
   return {
