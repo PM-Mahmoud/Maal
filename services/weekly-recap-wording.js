@@ -13,9 +13,10 @@
 // rule-written words whenever there are no saved ones for exactly these facts.
 //
 // WEEKLY_RECAP_AI: "batch" (the default) sends batches. "live" makes normal calls
-// at full price, for when zero data retention is on, because batches are not
-// covered by it. "off" stops new writing and shows the rule-written words. In
-// every mode a batch already sent is still collected and deleted.
+// to the same Claude model at full price, for when zero data retention is on,
+// because batches are not covered by it. "off" stops new writing and shows the
+// rule-written words. In every mode a batch already sent is still collected and
+// deleted, as long as ANTHROPIC_API_KEY is there.
 
 const crypto = require('crypto');
 const { safeError } = require('../lib/safe-log');
@@ -72,6 +73,7 @@ function createRecapWriter(options = {}) {
   const hasAccess = options.hasAccess || ((u) => require('./digest').hasAccess(u));
   const report = options.report || ((e, step) => monitoring.captureException(e, { tags: { recap_step: step } }));
   const clock = options.now || (() => new Date());
+  const retryWaits = options.retryWaits || [1000, 5000, 20000];
   let running = false;
 
   /**
@@ -110,9 +112,10 @@ function createRecapWriter(options = {}) {
           await eachOf(answers, async ([id, text]) => {
             try { if (await save(id, text, now)) written += 1; } catch (e) { console.error('[weekly-recap] could not save an answer:', safeError(e)); }
           });
-          await db.releaseRequests(run.id); // any the batch had no line for
           console.log(`[weekly-recap] batch collected: ${written} of ${answers.size} written`);
         }
+        // Any the batch had no line for, or that a restart left unsaved.
+        await db.releaseRequests(run.id);
         await gateway().batches.remove(run.batchId);
         await db.setRun(run.id, 'done');
       } catch (e) {
@@ -120,6 +123,17 @@ function createRecapWriter(options = {}) {
         report(e, 'collect');
       }
     }
+  }
+
+  // The batch id is the only way to collect and delete a batch, so a database
+  // blip must not lose it. If every try fails, the page is sent again and the
+  // first batch, which can't be tied to a member, expires at Anthropic in 29 days.
+  // The same goes for a server that dies between sending and saving.
+  async function keepTrying(work) {
+    for (const wait of retryWaits) {
+      try { return await work(); } catch { await new Promise((r) => { setTimeout(r, wait); }); }
+    }
+    return work();
   }
 
   async function writePage(run, how, now) {
@@ -141,13 +155,13 @@ function createRecapWriter(options = {}) {
     if (how === 'batch') {
       const batchId = await gateway().batches.send(items, CALL);
       console.log(`[weekly-recap] batch sent: ${items.length} recaps, ${batchId}`); // first, so the id survives a failed save
-      await db.setRun(run.id, 'sent', batchId);
+      await keepTrying(() => db.setRun(run.id, 'sent', batchId));
       return undefined;
     }
     let written = 0;
     await eachOf(items, async ({ id, messages }) => {
       try {
-        if (await save(id, await gateway().completeAs('cheap', messages, CALL), now)) written += 1;
+        if (await save(id, await gateway().batches.single(messages, CALL), now)) written += 1;
       } catch (e) {
         console.error('[weekly-recap] one recap was not written:', safeError(e));
       }
@@ -167,7 +181,8 @@ function createRecapWriter(options = {}) {
       const how = mode(env);
       const { day, hour } = sydney(now);
       if (how === 'off' || hour < 1 || hour >= 5) return;
-      if (how === 'batch' ? !gateway().batches.available() : !gateway().hasRole('cheap')) return;
+      if (!gateway().batches.available()) return;
+      await db.releaseUnsent(day);
       await db.removeOld(recapWindow(now).start);
       for (let i = 0; i < MAX_PAGES; i++) {
         const run = await db.claimRun(day);

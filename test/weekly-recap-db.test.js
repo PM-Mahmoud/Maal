@@ -75,6 +75,14 @@ async function main() {
     await age(run.id, 31);
     assert.strictEqual(await db.claimRun(DAY), null);
 
+    // A page of an earlier night that was never sent frees its members.
+    const r6 = randomUUID();
+    assert.strictEqual(await ask(r6, 'h1', other), true);
+    await db.releaseUnsent(DAY);
+    assert.ok(await db.openRequest(r6)); // tonight's page is left alone
+    await db.releaseUnsent('2001-01-03');
+    assert.strictEqual(await db.openRequest(r6), null);
+
     // A batch is looked at every ten minutes until it is deleted.
     await db.setRun(run.id, 'sent', 'msgbatch_1');
     assert.strictEqual(await db.claimBatch(), null);

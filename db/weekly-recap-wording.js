@@ -121,6 +121,17 @@ async function releaseRequests(runId) {
   await pool.query('UPDATE weekly_recap_wording SET request_id = NULL, request_hash = NULL WHERE run_id = $1', [runId]);
 }
 
+/** Pages of earlier nights that were never sent: free their members for tonight. */
+async function releaseUnsent(day) {
+  const { rows } = await pool.query(
+    `UPDATE weekly_recap_runs SET status = 'done', updated_at = NOW()
+      WHERE run_day < $1::date AND status IN ('preparing', 'failed') AND updated_at < NOW() - INTERVAL '30 minutes'
+      RETURNING id`,
+    [day]
+  );
+  for (const row of rows) await releaseRequests(row.id);
+}
+
 /**
  * Claim one batch to look at: sent and not collected, or collected and not yet
  * deleted at the provider. Each is looked at every 10 minutes at most, by one server.
@@ -144,5 +155,5 @@ async function removeOld(weekStart) {
 
 module.exports = {
   getWording, membersAfter, claimRun, setPageEnd, setRun, startRequest, openRequest, finishRequest,
-  releaseRequests, claimBatch, removeOld, MAX_WRITES,
+  releaseRequests, releaseUnsent, claimBatch, removeOld, MAX_WRITES,
 };

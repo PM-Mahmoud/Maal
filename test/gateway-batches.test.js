@@ -53,6 +53,15 @@ test('a batch costs half of the same normal call', () => {
   assert.strictEqual(costUsd('azure/unknown:batch', usage, DEFAULT_PRICES), null);
 });
 
+test('the full-price call goes to Claude with the same body, whatever other providers are set', quiet(async () => {
+  answerWith(reply(200, { model: 'claude-haiku-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: 'one' }], usage: { input_tokens: 10, output_tokens: 5 } }), reply(200, { stop_reason: 'max_tokens', content: [{ type: 'text', text: 'cut' }] }));
+  assert.strictEqual(await gateway.batches.single(ITEMS[0].messages, OPTS), 'one');
+  assert.strictEqual(calls[0].url, 'https://api.anthropic.com/v1/messages');
+  assert.strictEqual(JSON.parse(calls[0].body).model, 'claude-haiku-5-5');
+  assert.ok(logged.some((l) => l.includes('"anthropic/claude-haiku-5-5"')));
+  assert.strictEqual(await gateway.batches.single(ITEMS[0].messages, OPTS), null);
+}));
+
 test('status and delete cope with a batch that is already gone', async () => {
   answerWith(reply(200, { processing_status: 'in_progress' }), reply(200, { processing_status: 'ended' }), reply(404, {}), reply(404, {}));
   assert.deepStrictEqual([await gateway.batches.status('msgbatch_01'), await gateway.batches.status('msgbatch_01'), await gateway.batches.status('msgbatch_01')], ['running', 'ended', 'gone']);

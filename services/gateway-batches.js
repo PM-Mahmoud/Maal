@@ -15,7 +15,8 @@
 
 const { safeError } = require('../lib/safe-log');
 
-const URL_BASE = 'https://api.anthropic.com/v1/messages/batches';
+const MESSAGES_URL = 'https://api.anthropic.com/v1/messages';
+const URL_BASE = MESSAGES_URL + '/batches';
 const TIMEOUT_MS = 60000;
 const BATCH_ID = /^msgbatch_[A-Za-z0-9_-]{1,100}$/;
 const SAVE_EVERY = 20;
@@ -24,10 +25,10 @@ function createBatches({ config, request, buildBody, outputAllowance, aiUsage, e
   /** True when batches can be used: a direct Claude key that isn't paused. */
   const available = () => Boolean(config());
 
-  async function call(path, { method = 'GET', body, read, okStatuses = [] } = {}) {
+  async function call(path, { method = 'GET', base = URL_BASE, body, read, okStatuses = [] } = {}) {
     const cfg = config();
     if (!cfg) throw new Error('gateway: batches need a direct Anthropic key');
-    return request(URL_BASE + path, {
+    return request(base + path, {
       method,
       headers: { 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01', ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -62,6 +63,22 @@ function createBatches({ config, request, buildBody, outputAllowance, aiUsage, e
     });
     if (!BATCH_ID.test(String(data?.id))) throw new Error('gateway: Anthropic returned no batch id');
     return data.id;
+  }
+
+  /**
+   * The same request as a normal call at full price, for when batches may not be
+   * used. Same model, no other provider behind it. Null when there is no whole answer.
+   */
+  async function single(messages, { feature, maxTokens = 600 } = {}) {
+    const cfg = config();
+    if (!cfg) throw new Error('gateway: no direct Anthropic key');
+    await aiUsage.assertUnderCap(feature);
+    const { data } = await call('', { base: MESSAGES_URL, method: 'POST', body: buildBody(cfg, messages, { maxTokens }) });
+    aiUsage.record({
+      feature, role: 'cheap', model: `anthropic/${data.model || cfg.model}`, usage: data.usage, complete: true,
+      estimate: estimateUsage(messages, outputAllowance(cfg, maxTokens)),
+    });
+    return data.stop_reason === 'end_turn' ? textOf(data) : null;
   }
 
   /** 'running', 'ended', or 'gone' when Anthropic no longer has the batch. */
@@ -104,7 +121,7 @@ function createBatches({ config, request, buildBody, outputAllowance, aiUsage, e
     await call(pathFor(batchId), { method: 'DELETE', okStatuses: [404] });
   }
 
-  return { available, send, status, results, remove };
+  return { available, send, single, status, results, remove };
 }
 
 function textOf(message) {

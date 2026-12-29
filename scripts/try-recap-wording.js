@@ -34,7 +34,7 @@ async function answers(items) {
   const gateway = require('../services/gateway');
   const opts = { feature: 'weekly_recap', maxTokens: 700 };
   if (!process.argv.includes('--batch')) {
-    return new Map(await Promise.all(items.map(async (i) => [i.id, await gateway.completeAs('cheap', i.messages, opts)])));
+    return new Map(await Promise.all(items.map(async (i) => [i.id, await gateway.batches.single(i.messages, opts)])));
   }
   const id = await gateway.batches.send(items, opts);
   console.log(`Sent ${id}. Waiting, usually a few minutes.`);

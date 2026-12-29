@@ -71,6 +71,18 @@ test('a section with a figure, a wrong direction, advice or a made-up reason is 
     ['spending', { body: 'You spent {constructor}.' }],
     ['net_worth', { title: 'Your net worth dipped' }],
     ['cash_flow', { title: 'You fell behind this week' }],
+    // Found in review: a figure in words, a wrong direction, a figure in the wrong place.
+    ['spending', { body: 'You spent {spent}, about fifty dollars a day.' }],
+    ['spending', { body: 'You spent {spent}, and hundreds went on food.' }],
+    ['spending', { body: 'You spent {spent}. Food & Dining came to {shopping} and Shopping to {food_dining}.' }],
+    ['spending', { body: 'Food & Dining came to {spent}.' }],
+    ['spending', { title: 'A bigger week for spending' }],
+    ['net_worth', { title: 'Your net worth held steady' }],
+    ['net_worth', { title: 'Your net worth shrank' }],
+    ['net_worth', { body: 'Your net worth was unchanged at {net_worth}.' }],
+    ['cash_flow', { title: 'More went out than came in' }],
+    ['cash_flow', { body: 'You spent {money_in} and earned {money_out}.' }],
+    ['cash_flow', { body: '{money_out} came in and {money_in} went out.' }],
   ]) assert.strictEqual(kept(key, change), false, JSON.stringify(change));
   assert.strictEqual(kept('spending', {}), true);
 });
@@ -116,7 +128,7 @@ test('every category we can name gets its own placeholder that passes the checks
 
 // ─── The nightly run ───────────────────────────────────────────────────────
 
-function harness({ env = {}, users = [{ id: 1 }], rows = ROWS, batch = {}, now = NIGHT, complete } = {}) {
+function harness({ env = {}, users = [{ id: 1 }], rows = ROWS, batch = {}, now = NIGHT, saveFails = 0 } = {}) {
   const calls = { sent: [], live: [], removed: [], results: 0, status: [], finished: [], released: [], reported: [], runs: [] };
   const state = { now, rows, requests: new Map(), batches: [], claimed: false };
   const db = {
@@ -124,18 +136,18 @@ function harness({ env = {}, users = [{ id: 1 }], rows = ROWS, batch = {}, now =
     claimRun: async () => { if (state.claimed) return null; state.claimed = true; return { id: 7, afterUserId: 0, lastTry: true }; },
     membersAfter: async () => users,
     setPageEnd: async () => {},
-    setRun: async (id, status, batchId) => { calls.status.push(status); if (batchId) calls.runs.push(batchId); },
+    setRun: async (id, status, batchId) => { if (batchId && saveFails-- > 0) throw new Error('blip'); calls.status.push(status); if (batchId) calls.runs.push(batchId); },
     startRequest: async (r) => { state.requests.set(r.requestId, { user_id: r.userId, request_hash: r.factsHash }); return true; },
     openRequest: async (id) => state.requests.get(id) || null,
     finishRequest: async (id, wording) => { calls.finished.push(wording); },
     releaseRequests: async (id) => { calls.released.push(id); },
     removeOld: async () => {},
+    releaseUnsent: async () => {},
     getWording: async () => state.saved || null,
   };
   const gateway = {
-    hasRole: () => true,
-    completeAs: async (role, messages, opts) => { calls.live.push({ role, opts }); return (complete || (() => answer()))(); },
     batches: {
+      single: async (messages, opts) => { calls.live.push(opts); return answer(); },
       available: () => batch.available !== false,
       send: async (items) => { if (batch.sendError) throw batch.sendError; calls.sent.push(items); return 'msgbatch_1'; },
       status: async () => batch.status || 'ended',
@@ -144,7 +156,7 @@ function harness({ env = {}, users = [{ id: 1 }], rows = ROWS, batch = {}, now =
     },
   };
   const writer = createRecapWriter({
-    env, db, gateway, now: () => state.now, hasAccess: (u) => !u.paywalled,
+    env, db, gateway, retryWaits: [1, 1, 1], now: () => state.now, hasAccess: (u) => !u.paywalled,
     rowsFor: async (id) => { if (id === 'broken') throw new Error('unreadable'); return state.rows; }, report: (e, step) => calls.reported.push(step),
   });
   return { calls, state, writer, tick: () => quiet(writer.tick) };
@@ -194,6 +206,20 @@ test('a batch that could not be deleted is tried again without reading it twice'
   assert.deepStrictEqual(h.calls.reported, ['collect', 'collect']);
 });
 
+test('a database blip after sending does not lose the batch or send it twice', async () => {
+  const h = harness({ saveFails: 3 });
+  await h.tick();
+  assert.deepStrictEqual([h.calls.sent.length, h.calls.status, h.calls.runs], [1, ['sent'], ['msgbatch_1']]);
+});
+
+test('a restart after reading a batch frees the members it did not save', async () => {
+  const h = harness();
+  h.state.now = NOW;
+  h.state.batches.push({ id: 7, status: 'collected', batchId: 'msgbatch_1' });
+  await h.tick();
+  assert.deepStrictEqual([h.calls.released, h.calls.removed, h.calls.results, h.calls.status], [[7], ['msgbatch_1'], 0, ['done']]);
+});
+
 test('a running batch is left alone, and one that is gone frees its members', async () => {
   for (const [status, released, end] of [['running', 0, 'sent'], ['gone', 1, 'done']]) {
     const h = harness({ batch: { status } });
@@ -221,9 +247,9 @@ test('nothing is sent by day, when off, or without a direct Claude key', async (
 });
 
 test('live mode uses normal calls and no batch', async () => {
-  const h = harness({ env: { WEEKLY_RECAP_AI: 'live' }, batch: { available: false } });
+  const h = harness({ env: { WEEKLY_RECAP_AI: 'live' } });
   await h.tick();
-  assert.deepStrictEqual([h.calls.sent.length, h.calls.live[0].role, h.calls.live[0].opts.feature], [0, 'cheap', 'weekly_recap']);
+  assert.deepStrictEqual([h.calls.sent.length, h.calls.live.map((o) => o.feature)], [0, ['weekly_recap']]);
   assert.deepStrictEqual([h.calls.finished, h.calls.status], [[GOOD], ['done']]);
 });
 
