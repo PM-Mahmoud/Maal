@@ -330,7 +330,7 @@ function readBody({ onText, onUsage }, readStream) {
 }
 
 // A streamed Chat Completions reply only includes its token counts when asked.
-// An endpoint that refuses the option answers with a 400 naming it: that
+// An endpoint that refuses the option answers with a 400 or 422 naming it: that
 // endpoint is asked again without it, and not sent it again, so counting can
 // never cost a member their answer.
 const noStreamUsage = new Set();
@@ -344,9 +344,9 @@ async function postChat(cfg, url, headers, body, opts) {
   if (!opts.onText) return send();
   if (noStreamUsage.has(cfg.label)) return send({ stream: true });
   const first = await send({ stream: true, stream_options: { include_usage: true } });
-  if (first.res.status !== 400) return first;
+  if (first.res.status !== 400 && first.res.status !== 422) return first;
   const detail = await first.res.text().catch(() => '');
-  if (!/stream_options|include_usage/i.test(detail)) return { res: new Response(detail, { status: 400 }) };
+  if (!/stream_options|include_usage/i.test(detail)) return { res: new Response(detail, { status: first.res.status }) };
   noStreamUsage.add(cfg.label);
   console.warn('[gateway] ' + cfg.label + ' does not report token counts for streamed replies');
   return send({ stream: true });

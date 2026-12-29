@@ -302,6 +302,8 @@ async function tidyHandler(req, res, deps = {}) {
     if (!tidy) return res.status(502).json({ error: 'Couldn’t tidy that. Your text is unchanged.' });
     res.json({ text: tidy });
   } catch (e) {
+    const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
+    if (e?.code === CAP_REACHED) return res.status(503).json({ error: CAP_REPLY });
     console.error('[estate] tidy failed:', safeError(e));
     res.status(502).json({ error: 'Couldn’t tidy that. Your text is unchanged.' });
   }

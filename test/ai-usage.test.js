@@ -191,20 +191,20 @@ test('gateway: the estimate for a thinking model includes its room to think, as 
 });
 
 test('gateway: an endpoint that refuses stream_options still answers, and is not sent it again', async (t) => {
-  process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-no-stream-options';
-  try {
+  for (const status of [400, 422]) try {
+    process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-no-stream-options-' + status;
     const bodies = [];
     await recorded(t, async () => {
       gateway._setFetchForTests(async (_url, init) => {
         const body = JSON.parse(init.body);
         bodies.push(Boolean(body.stream_options));
-        if (body.stream_options) return json({ error: { message: 'Unknown parameter: stream_options' } }, 400);
+        if (body.stream_options) return json({ error: { message: 'Unknown parameter: stream_options' } }, status);
         return sse([{ choices: [{ delta: { content: 'Hi' }, finish_reason: 'stop' }] }, '[DONE]']);
       });
       for (let i = 0; i < 2; i++) assert.equal(await gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor', onText() {} }), 'Hi');
     });
     assert.deepEqual(bodies, [true, false, false]);
-  } finally { process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-test'; }
+  } finally { t.mock.restoreAll(); process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-test'; }
 });
 
 test('gateway: any other 400 keeps its meaning (a safety refusal is not retried)', async (t) => {
@@ -237,14 +237,14 @@ test('every model call in the app says which feature it is for', () => {
 // ─── Storing, alerts and the cap ─────────────────────────────────────────────
 
 function harness(env = {}) {
-  const state = { day: '2026-12-29', spent: {}, rows: [], reads: 0, alerts: [], lines: [], down: false };
+  const state = { now: 0, day: '2026-12-29', spent: {}, rows: [], reads: 0, alerts: [], lines: [], down: false };
   const store = {
     async addCall(call) { if (state.down) throw new Error('db down'); state.rows.push(call); state.spent[call.feature] = (state.spent[call.feature] || 0) + (call.cost || 0); },
     async spentToday(feature) { state.reads += 1; if (state.down) throw new Error('db down'); return { day: state.day, usd: state.spent[feature] || 0 }; },
   };
   const alerts = { open: async (a) => { state.alerts.push(['open', a.fingerprint, a.severity]); }, resolve: async (f) => { state.alerts.push(['resolve', f]); } };
   const keep = (...a) => state.lines.push(a.join(' '));
-  const service = usageService.createAiUsage({ env, store, alerts, log: { log: keep, warn: keep, error: keep } });
+  const service = usageService.createAiUsage({ env, now: () => state.now, store, alerts, log: { log: keep, warn: keep, error: keep } });
   // One call that costs exactly `usd` with claude-sonnet-5 output tokens ($10 a million).
   const spend = async (usd, feature = 'advisor') => { service.record({ feature, role: 'reasoner', model: 'anthropic/claude-sonnet-5', usage: { input_tokens: 0, output_tokens: usd * 1e5 } }); await service.flush(); };
   return { state, service, spend };
@@ -263,7 +263,7 @@ test('through the real gateway, no message text or key reaches the log', async (
   for (const level of ['log', 'warn', 'error']) t.mock.method(console, level, (...a) => lines.push(a.join(' ')));
   gateway._setFetchForTests(async () => json({ choices: [{ message: { content: 'SECRET-ANSWER' } }], usage: { prompt_tokens: 5, completion_tokens: 2 } }));
   try { await gateway.completeAs('reasoner', MESSAGES, { feature: 'advisor' }); } finally { gateway._setFetchForTests(null); }
-  assert.equal(lines.length, 1);
+  assert.equal(lines.length, 1, lines.join(" | "));
   assert.doesNotMatch(lines[0], /SECRET|90,000|test-key/);
 });
 
@@ -272,7 +272,10 @@ test('no cap set: nothing is stopped, nothing is read back and no alert opens', 
   await spend(5000);
   await service.assertUnderCap('advisor');
   assert.equal(state.reads, 0);
-  assert.deepEqual(state.alerts, []);
+  assert.deepEqual(state.alerts.filter(([kind]) => kind === 'open'), []);
+  const closed = state.alerts.length;
+  await spend(1);
+  assert.equal(state.alerts.length, closed, 'alerts from an earlier cap are closed once, not on every call');
 });
 
 test('cap: one alert at 80%, one at 100%, then new work stops for that feature only', async () => {
@@ -282,7 +285,7 @@ test('cap: one alert at 80%, one at 100%, then new work stops for that feature o
   state.alerts.length = 0;
   await spend(0.1);
   await spend(1);
-  assert.deepEqual(state.alerts, [['open', 'ai-spend:advisor:80', 'warning']]);
+  assert.deepEqual(state.alerts.filter(([kind]) => kind === 'open'), [['open', 'ai-spend:advisor:80', 'warning']]);
   await service.assertUnderCap('advisor');
   await spend(1);
   assert.deepEqual(state.alerts.at(-1), ['open', 'ai-spend:advisor:100', 'critical']);
@@ -294,6 +297,25 @@ test('cap: one alert at 80%, one at 100%, then new work stops for that feature o
   await service.assertUnderCap('advisor');
   await spend(1);
   assert.deepEqual(state.alerts.map(([kind, name]) => [kind, name]), [['resolve', 'ai-spend:advisor:80'], ['resolve', 'ai-spend:advisor:100']]);
+});
+
+test('alerts follow a changed cap, and one that is still true is opened again after half an hour', async () => {
+  const env = { AI_DAILY_CAPS_USD: 'advisor=10' };
+  const { state, spend } = harness(env);
+  const since = async (usd) => { state.alerts.length = 0; await spend(usd); return state.alerts.map(([kind, name]) => `${kind} ${name}`); };
+  assert.equal((await since(10)).at(-1), 'open ai-spend:advisor:100');
+  assert.deepEqual(await since(0), []);
+  state.now += 31 * 60 * 1000; // the webhook may have failed the first time
+  assert.deepEqual(await since(0), ['open ai-spend:advisor:100']);
+  env.AI_DAILY_CAPS_USD = 'advisor=12';
+  assert.deepEqual(await since(0), ['resolve ai-spend:advisor:100', 'open ai-spend:advisor:80']);
+  env.AI_DAILY_CAPS_USD = '';
+  assert.deepEqual(await since(0), ['resolve ai-spend:advisor:80', 'resolve ai-spend:advisor:100', 'resolve ai-spend:unpriced:advisor:anthropic/claude-sonnet-5']);
+});
+
+test('at the cap, reading a document says AI is unavailable, not that the file is unclear', async (t) => {
+  t.mock.method(usageService, 'assertUnderCap', async () => { throw Object.assign(new Error('cap'), { code: lib.CAP_REACHED }); });
+  assert.deepEqual(await require('../services/advisor').extractFigures('Balance $100'), { fields: [], reason: 'ai-unavailable' });
 });
 
 test('cap of 0 switches a feature off', async () => {
