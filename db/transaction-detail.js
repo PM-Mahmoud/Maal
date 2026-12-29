@@ -51,33 +51,33 @@ async function getExtras(userId, ids) {
   const list = (ids || []).map(String);
   const empty = { meta: new Map(), tags: new Map(), splits: new Map() };
   if (!list.length) return empty;
-  const [meta, tags, splits] = await Promise.all([
-    pool.query(
-      `SELECT transaction_id, hidden, reviewed_at, note, merchant_name, description
-         FROM transaction_meta WHERE user_id = $1 AND transaction_id = ANY($2::bigint[])`,
-      [userId, list]
-    ),
-    pool.query(
-      `SELECT tt.transaction_id, g.id, g.name, g.color
-         FROM transaction_tags tt JOIN tags g ON g.id = tt.tag_id AND g.user_id = $1
-        WHERE tt.user_id = $1 AND tt.transaction_id = ANY($2::bigint[])
-        ORDER BY lower(g.name)`,
-      [userId, list]
-    ),
-    pool.query(
-      `SELECT id, transaction_id, position, amount, category_group, category, hidden
-         FROM transaction_splits WHERE user_id = $1 AND transaction_id = ANY($2::bigint[])
-        ORDER BY transaction_id, position`,
-      [userId, list]
-    ),
-  ]);
-  for (const m of meta.rows) empty.meta.set(String(m.transaction_id), mapMeta(m));
-  for (const t of tags.rows) {
+  // One statement, so one wait for the database. The rows come back as JSON.
+  const { rows: parts } = await pool.query(
+    `SELECT 'meta' AS part, coalesce(json_agg(m), '[]') AS items
+       FROM (SELECT transaction_id, hidden, reviewed_at, note, merchant_name, description
+               FROM transaction_meta WHERE user_id = $1 AND transaction_id = ANY($2::bigint[])) m
+     UNION ALL
+     SELECT 'tags', coalesce(json_agg(g ORDER BY lower(g.name)), '[]')
+       FROM (SELECT tt.transaction_id, tags.id, tags.name, tags.color
+               FROM transaction_tags tt JOIN tags ON tags.id = tt.tag_id AND tags.user_id = $1
+              WHERE tt.user_id = $1 AND tt.transaction_id = ANY($2::bigint[])) g
+     UNION ALL
+     SELECT 'splits', coalesce(json_agg(s ORDER BY s.transaction_id, s.position), '[]')
+       FROM (SELECT id, transaction_id, position, amount, category_group, category, hidden
+               FROM transaction_splits WHERE user_id = $1 AND transaction_id = ANY($2::bigint[])) s`,
+    [userId, list]
+  );
+  const { meta = [], tags = [], splits = [] } = Object.fromEntries(parts.map((p) => [p.part, p.items]));
+  for (const m of meta) {
+    const reviewedAt = m.reviewed_at && new Date(m.reviewed_at);
+    empty.meta.set(String(m.transaction_id), mapMeta({ ...m, reviewed_at: reviewedAt }));
+  }
+  for (const t of tags) {
     const k = String(t.transaction_id);
     if (!empty.tags.has(k)) empty.tags.set(k, []);
     empty.tags.get(k).push({ id: String(t.id), name: t.name, color: t.color });
   }
-  for (const s of splits.rows) {
+  for (const s of splits) {
     const k = String(s.transaction_id);
     if (!empty.splits.has(k)) empty.splits.set(k, []);
     empty.splits.get(k).push(mapSplit(s));
