@@ -19,7 +19,8 @@ const { costUsd, readUsage, DEFAULT_PRICES } = require('../lib/ai-usage');
 
 const WRITER = 'claude-haiku-5-5';
 const ADVISOR = 'claude-sonnet-5-6';
-const LIKELY_COST = { alone: 0.003, consulted: 0.03 }; // rough, per answer
+// Rough, per answer. The advisor reads the whole prompt, about 30,000 tokens, at Sonnet's rate.
+const LIKELY_COST = { alone: 0.007, consulted: 0.08 };
 
 // `hard` questions weigh rules or goals against each other, so the advisor
 // should be asked. The others are one fact or one sum, so it should not be.
