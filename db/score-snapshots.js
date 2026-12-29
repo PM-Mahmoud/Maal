@@ -10,31 +10,58 @@
 const { pool } = require('./auth');
 const { METHODOLOGY } = require('../lib/score-formula');
 
+const UPSERT_SQL = `INSERT INTO maal_score_snapshots (user_id, snap_date, score, band, pillars)
+     VALUES ($1, CURRENT_DATE, $2, $3, $4)
+     ON CONFLICT (user_id, snap_date)
+     DO UPDATE SET score = $2, band = $3, pillars = $4`;
+
+const upsertValues = (userId, { score, band, pillars }) => [
+  userId, Math.round(Number(score) || 0), band || null,
+  JSON.stringify((pillars || []).map((p) => ({ ...p, method: METHODOLOGY }))),
+];
+
+// Exactly `days` calendar dates: today plus (days - 1) prior. `days - 366`
+// would otherwise return 367 rows for a 366-day request.
+const windowDays = (days) => Math.max(1, Math.floor(Number(days) || 1));
+
 // Upsert today's score. Best-effort caller: recording must never fail the live
 // score response (see the /api/v1/score handler).
 // Each stored part carries the method it was scored with, so a change to the
 // formula never shows up as a change in the member's money.
 async function recordScoreSnapshot(userId, { score, band, pillars }) {
   if (score == null) return; // not enough data for a score today
-  await pool.query(
-    `INSERT INTO maal_score_snapshots (user_id, snap_date, score, band, pillars)
-     VALUES ($1, CURRENT_DATE, $2, $3, $4)
-     ON CONFLICT (user_id, snap_date)
-     DO UPDATE SET score = $2, band = $3, pillars = $4`,
-    [userId, Math.round(Number(score) || 0), band || null, JSON.stringify((pillars || []).map((p) => ({ ...p, method: METHODOLOGY })))]
+  await pool.query(UPSERT_SQL, upsertValues(userId, { score, band, pillars }));
+}
+
+// Record today's score and read the history that includes it, in one round trip
+// (HEL-170). The outer SELECT can't see the row the same statement writes, so
+// today comes from RETURNING and the other days from the table. Same rows as
+// recordScoreSnapshot followed by getScoreSnapshots.
+async function recordAndGetScoreSnapshots(userId, { score, band, pillars }, days) {
+  if (score == null) return getScoreSnapshots(userId, days);
+  const { rows } = await pool.query(
+    `WITH today AS (${UPSERT_SQL}
+       RETURNING snap_date, score, band, pillars
+     )
+     SELECT snap_date, score, band, pillars FROM today
+     UNION ALL
+     SELECT snap_date, score, band, pillars
+       FROM maal_score_snapshots
+      WHERE user_id = $1 AND snap_date >= CURRENT_DATE - ($5 - 1)::int
+        AND snap_date <> CURRENT_DATE
+     ORDER BY snap_date ASC`,
+    [...upsertValues(userId, { score, band, pillars }), windowDays(days)]
   );
+  return rows;
 }
 
 async function getScoreSnapshots(userId, days) {
-  // Exactly `days` calendar dates: today plus (days - 1) prior. `days - 366`
-  // would otherwise return 367 rows for a 366-day request.
-  const window = Math.max(1, Math.floor(Number(days) || 1));
   const result = await pool.query(
     `SELECT snap_date, score, band, pillars
      FROM maal_score_snapshots
      WHERE user_id = $1 AND snap_date >= CURRENT_DATE - ($2 - 1)::int
      ORDER BY snap_date ASC`,
-    [userId, window]
+    [userId, windowDays(days)]
   );
   return result.rows;
 }
@@ -64,4 +91,4 @@ function previousMethodScore(rows, today = new Date()) {
   return { score: Number(old.score), at: old.snap_date };
 }
 
-module.exports = { recordScoreSnapshot, getScoreSnapshots, shapeScoreSnapshotHistory, previousMethodScore };
+module.exports = { recordScoreSnapshot, recordAndGetScoreSnapshots, getScoreSnapshots, shapeScoreSnapshotHistory, previousMethodScore };

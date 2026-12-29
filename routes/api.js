@@ -793,7 +793,7 @@ router.get('/v1/score', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
     const { computeMaalScore } = require('../lib/maal-score');
-    const { recordScoreSnapshot, getScoreSnapshots, shapeScoreSnapshotHistory } = require('../db/score-snapshots');
+    const { recordAndGetScoreSnapshots, getScoreSnapshots, shapeScoreSnapshotHistory } = require('../db/score-snapshots');
 
     // Same effective profile as the Financial health page (age from a saved
     // date of birth included), so Home and that page never disagree.
@@ -807,17 +807,18 @@ router.get('/v1/score', async (req, res) => {
     // dashboard accrues a real daily history. Best-effort: recording or reading
     // history must never fail the live score. Only persist once the user has
     // actual data, so an empty profile doesn't seed a flat zero line.
-    let history = [];
+    // One statement records and reads; if it fails, the history alone is tried.
+    let rows = null;
     if (score.hasData) {
       try {
-        await recordScoreSnapshot(req.session.userId, score);
+        rows = await recordAndGetScoreSnapshots(req.session.userId, score, 366);
       } catch (e) {
         console.error('/api/v1/score record error:', safeError(e));
       }
     }
+    let history = [];
     try {
-      const rows = await getScoreSnapshots(req.session.userId, 366);
-      history = shapeScoreSnapshotHistory(rows);
+      history = shapeScoreSnapshotHistory(rows || await getScoreSnapshots(req.session.userId, 366));
     } catch (e) {
       console.error('/api/v1/score history error:', safeError(e));
     }

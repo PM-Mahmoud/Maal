@@ -19,6 +19,7 @@ const incrementalTransactionsMigration = require('../migrations/1754700000000_in
 const categoryLearningMigration = require('../migrations/1754800000000_category_learning');
 const reconciliationAdjustmentsMigration = require('../migrations/1754900000000_reconciliation_adjustments');
 const reliableSnapshotsMigration = require('../migrations/1755000000000_reliable_daily_snapshots');
+const scoreSnapshotsMigration = require('../migrations/1753000000000_maal_score_snapshots');
 const monthlyCloseMigration = require('../migrations/1755100000000_monthly_financial_closes');
 const canonicalWealthMigration = require('../migrations/1755500000000_canonical_wealth');
 const wealthImportsMigration = require('../migrations/1755700000000_wealth_imports_and_links');
@@ -208,6 +209,7 @@ async function main() {
     await reconciliationAdjustmentsMigration.up(pool);
     await reliableSnapshotsMigration.up(pool);
     await monthlyCloseMigration.up(pool);
+    await scoreSnapshotsMigration.up(pool);
     await canonicalWealthMigration.up(pool);
     await wealthImportsMigration.up(pool);
     await ruleConditionsMigration.up(pool);
@@ -896,6 +898,26 @@ async function main() {
       firstCalculationId,
       'changed same-day inputs must create distinct lineage'
     );
+    const racedIds = await Promise.all(Array.from({ length: 6 }, () => integrityDb.recordCalculation(firstUser, {
+      type: 'net_worth', version: 'dedupe-test', effectiveAt: '2026-07-30T22:00:00Z', inputs: { assets_total: 102 }, result: { net_worth: 92 },
+    })));
+    assert.equal(new Set(racedIds).size, 1, 'identical calculations saved at once must share one row');
+
+    // HEL-170: recording today's score with its history returns what the two
+    // separate statements did, on the first write of the day and on a rewrite.
+    const scores = require('../db/score-snapshots');
+    await pool.query(
+      `INSERT INTO maal_score_snapshots (user_id, snap_date, score, band, pillars)
+       VALUES ($1, CURRENT_DATE - 1, 60, 'Fair', '[]'), ($1, CURRENT_DATE - 2, 59, 'Fair', '[]'),
+              ($1, CURRENT_DATE - 3, 58, 'Fair', '[]'), ($2, CURRENT_DATE - 1, 11, 'Weak', '[]')`,
+      [firstUser, secondUser]
+    );
+    for (const value of [61, 64]) {
+      const recorded = await scores.recordAndGetScoreSnapshots(firstUser, { score: value, band: 'Strong', pillars: [{ key: 'savings', score: 80 }] }, 3);
+      assert.deepEqual(recorded.map((row) => Number(row.score)), [59, 60, value]);
+      assert.deepEqual(recorded, await scores.getScoreSnapshots(firstUser, 3));
+    }
+
     const ownLineage = await integrityDb.listCalculationLineage(firstUser, { limit: 10 });
     assert.deepStrictEqual(
       new Set(ownLineage.map((row) => row.calculation_type)),
