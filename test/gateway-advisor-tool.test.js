@@ -22,6 +22,8 @@ const text = (t) => ({ type: 'text', text: t });
 const usage = { input_tokens: 900, output_tokens: 200, iterations: [{ type: 'message', input_tokens: 900, output_tokens: 200 }, { type: 'advisor_message', model: 'claude-sonnet-5-6', input_tokens: 5000, output_tokens: 700 }] };
 const turn = (content, stop_reason = 'end_turn', extra = {}) => json(200, { content, stop_reason, usage, ...extra });
 
+const tokens = ({ model, usage: u }) => [model, u?.input_tokens, u?.output_tokens];
+
 // Queue the replies; returns the requests that were made.
 function stub(...replies) {
   const sent = [];
@@ -72,7 +74,7 @@ test('returns the answer without the lead-in, and counts each model at its own r
   const out = await gateway.completeAs('reasoner', Q, { advisor: true, onAdvisor: (p) => steps.push(p), onUsage: (u) => used.push(u) });
   assert.equal(out, 'Pay the card first.');
   assert.deepEqual(steps, ['start', 'end']);
-  assert.deepEqual(used.map(({ model, input, output }) => [model, input, output]), [['claude-haiku-5-5', 900, 200], ['claude-sonnet-5-6', 5000, 700]]);
+  assert.deepEqual(used.map(tokens), [['anthropic/claude-haiku-5-5', 900, 200], ['anthropic/claude-sonnet-5-6', 5000, 700]]);
 });
 
 test('a consultation that fails still gives an answer', async () => {
@@ -123,6 +125,22 @@ test('advice given before a calculator call goes back with its result', async ()
   assert.equal(again[1].headers['anthropic-beta'], undefined);
 });
 
+test('a consultation cut off part way is still counted', async () => {
+  const events = [
+    { type: 'message_start', message: { usage: { input_tokens: 900 } } },
+    { type: 'content_block_start', index: 0, content_block: call },
+  ];
+  let first = true;
+  gateway._setFetchForTests(async () => {
+    if (!first) return json(200, { choices: [{ message: { content: 'from azure' }, finish_reason: 'stop' }] });
+    first = false;
+    return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+  });
+  const used = [];
+  await gateway.completeAs('reasoner', Q, { advisor: true, onText: () => {}, onUsage: (u) => used.push(u.model) });
+  assert.deepEqual(used.slice(0, 2), ['anthropic/claude-haiku-5-5', 'anthropic/claude-sonnet-5-6']);
+});
+
 test('a stalled consultation leaves time for the next provider', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   gateway._setFetchForTests(async (url, init) => {
@@ -156,7 +174,7 @@ test('streaming clears the lead-in when the answer starts and reports each step 
   assert.equal(out, 'Pay the card.');
   assert.equal(shown, 'Pay the card.');
   assert.deepEqual(steps, ['start', 'end']);
-  assert.deepEqual(used.map((u) => [u.model, u.input, u.output]), [['claude-haiku-5-5', 900, 200], ['claude-sonnet-5-6', 5000, 700]]);
+  assert.deepEqual(used.map(tokens), [['anthropic/claude-haiku-5-5', 900, 200], ['anthropic/claude-sonnet-5-6', 5000, 700]]);
 });
 
 test('the chat tells Haiku when to ask, shows the step and says it was consulted', async (t) => {

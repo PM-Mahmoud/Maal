@@ -115,8 +115,8 @@ test('the working step says what was read', () => {
 });
 
 test('the comparison script prices each model separately and never guesses a price', () => {
-  assert.equal(costOf([{ model: 'claude-haiku-5-5', input: 1e6, output: 1e6 }, { model: 'claude-sonnet-5-6', input: 1e6, output: 1e6 }]), 12.6);
-  assert.equal(costOf([{ model: 'other', input: 1 }]), null);
+  assert.equal(costOf([{ model: 'anthropic/claude-haiku-5-5', usage: { input_tokens: 1e5, output_tokens: 1e5 } }, { model: 'anthropic/claude-sonnet-5-6', usage: { input_tokens: 1e5, output_tokens: 1e5 } }]).toFixed(2), '1.26');
+  assert.equal(costOf([{ model: 'other', usage: { input_tokens: 1 } }]), null);
   const side = (answer, cost, consulted) => ({ answer, cost, consulted, seconds: 1 });
   const { answers, key } = report([{ id: 'x', hard: true, question: 'Q?', alone: side('plain', 0.001, false), advised: side('deep', 0.02, true) }]);
   assert.doesNotMatch(answers, /Sonnet answer|with advisor/i);

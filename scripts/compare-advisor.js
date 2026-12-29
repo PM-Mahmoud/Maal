@@ -15,15 +15,10 @@
 const fs = require('fs');
 const path = require('path');
 const { definitions, validateCalculator, runCalculator } = require('../lib/advisor-calculators');
+const { costUsd, readUsage, DEFAULT_PRICES } = require('../lib/ai-usage');
 
 const WRITER = 'claude-haiku-5-5';
 const ADVISOR = 'claude-sonnet-5-6';
-// US dollars per million tokens: input, output, cache read, cache write.
-// platform.claude.com pricing, read 29 December 2026. Haiku's is for prompts up to 100K tokens.
-const PRICES = {
-  [WRITER]: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
-  [ADVISOR]: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-};
 const LIKELY_COST = { alone: 0.003, consulted: 0.03 }; // rough, per answer
 
 // `hard` questions weigh rules or goals against each other, so the advisor
@@ -45,15 +40,10 @@ const QUESTIONS = [
 
 const arg = (name) => { const i = process.argv.indexOf('--' + name); return i > -1 ? process.argv[i + 1] : undefined; };
 
-/** US dollars for a list of { model, input, output, cacheRead, cacheWrite }. Null when a model has no price here. */
-function costOf(usage) {
-  let total = 0;
-  for (const u of usage) {
-    const price = PRICES[u.model];
-    if (!price) return null;
-    total += ['input', 'output', 'cacheRead', 'cacheWrite'].reduce((sum, k) => sum + (u[k] || 0) * price[k], 0) / 1e6;
-  }
-  return total;
+/** US dollars for a list of { model, usage }. Null when a call has no price or no counts. */
+function costOf(calls) {
+  const costs = calls.map((c) => costUsd(c.model, readUsage(c.usage), DEFAULT_PRICES));
+  return !costs.length || costs.includes(null) ? null : costs.reduce((a, b) => a + b, 0);
 }
 
 const likelyCost = (questions) => questions.reduce((sum, q) => sum + LIKELY_COST.alone * 2 + (q.hard ? LIKELY_COST.consulted : 0), 0);

@@ -73,7 +73,7 @@ async function mergeMemory(existing, transcript) {
     raw = await gateway.completeAs('cheap', [
       { role: 'system', content: MERGE_SYSTEM },
       { role: 'user', content: '<existing_memory>\n' + String(existing || '(empty)').slice(0, 4000) + '\n</existing_memory>\n\n<new_conversation>\n' + convo + '\n</new_conversation>' },
-    ], { maxTokens: 500, temperature: 0.2 });
+    ], { feature: 'advisor_memory', maxTokens: 500, temperature: 0.2 });
   } catch (e) {
     console.error('[advisor-memory] merge failed:', safeError(e));
     return null;
@@ -245,7 +245,7 @@ async function relevantMemory(memory, messages, { signal, timeoutMs = SELECT_TIM
     const choice = gateway.completeAs('cheap', [
       { role: 'system', content: SELECT_SYSTEM },
       { role: 'user', content: '<notes>\n' + facts.map((n, i) => (i + 1) + '. ' + plain(n.text)).join('\n') + '\n</notes>\n\n<chat>\n' + chat + '\n</chat>' },
-    ], { maxTokens: 400, temperature: 0, timeoutMs, signal });
+    ], { feature: 'advisor_memory', maxTokens: 400, temperature: 0, timeoutMs, signal });
     choice.catch(() => {}); // a late failure after the cap must not go unhandled
     // Our own cap: the gateway's timer does not cover a stalled error body.
     const raw = await Promise.race([choice, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('memory choice timed out')), timeoutMs); })]);

@@ -320,6 +320,11 @@ test('tidy wording: checks input, meters one AI use, returns a suggestion only',
   r = res();
   await api.tidyHandler(req({ text: 'x' }), r, { ...deps, usageDb: { incrementIfUnder: async () => null } });
   assert.equal(r.code, 402);
+  // At the daily AI spend cap (HEL-300): the plain message, not a failure.
+  const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
+  r = res();
+  await api.tidyHandler(req({ text: 'x' }), r, { ...deps, gateway: { hasRole: () => true, completeAs: async () => { throw Object.assign(new Error('cap'), { code: CAP_REACHED }); } } });
+  assert.deepEqual([r.code, r.body.error], [503, CAP_REPLY]);
 });
 
 test('signed upload refuses extra form fields and parts before the handler runs', async () => {
