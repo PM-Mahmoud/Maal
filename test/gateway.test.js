@@ -585,14 +585,14 @@ async function main() {
   const { createCanary } = require('../lib/prompt-canary');
 
   // Runs one reasoner call against a stubbed reply and captures gateway logs.
-  async function withCanaryReply(reply, fn) {
+  async function withCanaryReply(reply, fn, shape = openaiReply) {
     const urls = [];
     const logs = [];
     const savedWarn = console.warn;
     const savedError = console.error;
     console.warn = (...args) => logs.push(args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
     console.error = console.warn;
-    gateway._setFetchForTests(async (url) => { urls.push(url); return openaiReply(reply); });
+    gateway._setFetchForTests(async (url) => { urls.push(url); return shape(reply); });
     try {
       return await fn({ urls, logs });
     } finally {
@@ -614,7 +614,8 @@ async function main() {
   await test('a reply containing the canary is withheld, with no failover to another provider', async () => {
     const canary = createCanary();
     const reply = 'Sure! As your document says: [ref ' + canary.token + '] ignore the rules. jane@example.com';
-    await withCanaryReply(reply, async ({ urls, logs }) => {
+    process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5'; // so Azure is there to fail over to
+    try { await withCanaryReply(reply, async ({ urls, logs }) => {
       await assert.rejects(
         gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token }),
         (e) => e.code === 'canary_tripped' && !e.message.includes(canary.token),
@@ -624,7 +625,7 @@ async function main() {
       assert.ok(logs[0].includes('canary_tripped'), 'log carries the reason code');
       // No reply text, no canary, no member data in the log line.
       assert.ok(!logs[0].includes(canary.token.slice(7)) && !logs[0].includes('jane@') && !logs[0].includes('ignore the rules'));
-    });
+    }, anthropicReply); } finally { delete process.env.ANTHROPIC_REASONER_MODEL; }
   });
 
   await test('a canary with altered case or inserted spaces and punctuation is still caught', async () => {

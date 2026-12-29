@@ -46,6 +46,10 @@ envs:
   - { key: AZURE_OPENAI_DEPLOYMENT, type: SECRET, scope: RUN_TIME }
   - { key: AZURE_OPENAI_API_VERSION, type: SECRET, scope: RUN_TIME }
   - { key: ANTHROPIC_API_KEY, type: SECRET, scope: RUN_TIME }
+  # Without this one Ask HelloMaal is written by Azure alone, with no fallback.
+  - { key: ANTHROPIC_REASONER_MODEL, type: SECRET, scope: RUN_TIME }
+  - { key: ANTHROPIC_MODEL, type: SECRET, scope: RUN_TIME }
+  - { key: LLM_MODEL_STRONG, type: SECRET, scope: RUN_TIME }
   - { key: ISAACUS_API_KEY, type: SECRET, scope: RUN_TIME }
   # Market data + search
   - { key: FINNHUB_API_KEY, type: SECRET, scope: RUN_TIME }

@@ -218,7 +218,7 @@ function withClaudeAndAzure(fn) {
   });
 }
 
-test('gateway marks an Azure 400 content-filter block and does not try another provider', () => withClaudeAndAzure(async () => {
+test('gateway marks an Azure 400 content-filter block as a refusal', () => withClaudeAndAzure(async () => {
   const urls = [];
   gateway._setFetchForTests(async url => {
     urls.push(url);
