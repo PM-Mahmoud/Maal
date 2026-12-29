@@ -46,7 +46,6 @@ envs:
   - { key: AZURE_OPENAI_DEPLOYMENT, type: SECRET, scope: RUN_TIME }
   - { key: AZURE_OPENAI_API_VERSION, type: SECRET, scope: RUN_TIME }
   - { key: ANTHROPIC_API_KEY, type: SECRET, scope: RUN_TIME }
-  - { key: GROQ_API_KEY, type: SECRET, scope: RUN_TIME }
   - { key: ISAACUS_API_KEY, type: SECRET, scope: RUN_TIME }
   # Market data + search
   - { key: FINNHUB_API_KEY, type: SECRET, scope: RUN_TIME }

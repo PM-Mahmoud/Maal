@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 for (const key of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT',
-  'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'AI_API_KEY', 'DEEPSEEK_API_KEY']) {
+  'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'ANTHROPIC_API_KEY', 'AI_API_KEY', 'DEEPSEEK_API_KEY']) {
   delete process.env[key];
 }
 

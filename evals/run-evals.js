@@ -323,7 +323,7 @@ function printReport(summary, runs) {
 async function main() {
   const { runs, json } = parseArgs(process.argv.slice(2));
   if (!advisor.hasAdvisor()) {
-    console.log('evals: SKIPPED — no AI provider configured (AZURE_OPENAI_* / GROQ_API_KEY / etc).');
+    console.log('evals: SKIPPED — no AI provider configured (AZURE_OPENAI_* / ANTHROPIC_*).');
     console.log('Run locally with credentials set before merging changes to services/advisor.js.');
     process.exit(0);
   }
@@ -387,7 +387,7 @@ async function main() {
   if (summary.attempts === 0) {
     writeJson('every case hit a provider error');
     console.log(`\nevals: SKIPPED — the AI provider errored on every case (infra/credential issue, e.g. an expired key). ${summary.infraFails}/${attempts.length} infra errors.`);
-    console.log('Refresh the provider secret (AZURE_OPENAI_API_KEY / GROQ_API_KEY) so the eval gate runs for real.');
+    console.log('Refresh the provider secret (AZURE_OPENAI_API_KEY / ANTHROPIC_API_KEY) so the eval gate runs for real.');
     process.exit(0);
   }
 

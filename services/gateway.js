@@ -4,11 +4,12 @@
 // Callers ask for a ROLE, never a provider (specs/silvia-parity-tier1-2.md,
 // decisions 2–4):
 //
-//   reasoner — synthesis/drafting. Azure OpenAI (strong deployment when
-//              LLM_MODEL_STRONG is set, else the base deployment), falling
-//              back to a configured OpenAI-compatible endpoint (AI_*), then Groq.
-//   cheap    — classification, extraction, titling, merging. Groq first,
-//              then Azure's cheap deployment, then the compat chain.
+//   reasoner — synthesis/drafting. Anthropic Claude first when
+//              ANTHROPIC_REASONER_MODEL is set, then Azure OpenAI (strong
+//              deployment when LLM_MODEL_STRONG is set, else the base one).
+//   cheap    — classification, extraction, titling, merging. Anthropic Claude
+//              first (ANTHROPIC_CHEAP_MODEL || claude-haiku-5-5), then Azure's
+//              cheap deployment.
 //   verifier — verify-and-revise critique pass. Anthropic Claude first
 //              (ANTHROPIC_API_KEY; model ANTHROPIC_MODEL || claude-sonnet-5),
 //              then Azure's strong deployment, so answers are still checked
@@ -42,6 +43,7 @@ const aiUsage = require('./ai-usage');
 const { estimateUsage } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
+const DEFAULT_CHEAP_MODEL = 'claude-haiku-5-5';
 const ANTHROPIC_VERSION = '2023-06-01';
 
 // Injectable fetch so deterministic tests can stub the network.
@@ -94,20 +96,6 @@ function azureConfig(tier) {
   return { kind: 'azure', url, apiKey, model: deployment, useV1, label: 'azure/' + deployment };
 }
 
-function groqConfig() {
-  if (!process.env.GROQ_API_KEY) return null;
-  const model = (process.env.LLM_MODEL_CHEAP_GROQ || 'llama-3.3-70b-versatile').trim();
-  return { kind: 'openai', baseURL: 'https://api.groq.com/openai/v1', apiKey: process.env.GROQ_API_KEY, model, label: 'groq/' + model };
-}
-
-function customConfig() {
-  if (process.env.AI_API_KEY && process.env.AI_BASE_URL) {
-    const model = (process.env.AI_MODEL || 'llama-3.3-70b-versatile').trim();
-    return { kind: 'openai', baseURL: process.env.AI_BASE_URL.replace(/\/+$/, ''), apiKey: process.env.AI_API_KEY, model, label: 'custom/' + model };
-  }
-  return null;
-}
-
 function anthropicConfig() {
   const apiKey = (process.env.ANTHROPIC_API_KEY || '').trim();
   if (!apiKey) return null;
@@ -116,14 +104,24 @@ function anthropicConfig() {
 }
 
 // Claude as the reasoner (HEL-306). Set ANTHROPIC_REASONER_MODEL (for example
-// claude-haiku-5-5) to put Claude first for the reasoner role; Azure, then the
-// other providers, stay behind it as failover. Unset, routing is unchanged.
+// claude-haiku-5-5) to put Claude first for the reasoner role; Azure stays
+// behind it as failover. Unset, the reasoner is Azure alone.
 function anthropicReasonerConfig() {
   const apiKey = (process.env.ANTHROPIC_API_KEY || '').trim();
   const model = (process.env.ANTHROPIC_REASONER_MODEL || '').trim();
   if (!apiKey || !model) return null;
   const effort = (process.env.ANTHROPIC_REASONER_EFFORT || 'low').trim().toLowerCase();
-  return { kind: 'anthropic', apiKey, model, effort, reasoner: true, label: 'anthropic/' + model };
+  return { kind: 'anthropic', apiKey, model, effort, thinks: true, label: 'anthropic/' + model };
+}
+
+// Claude for the small background jobs. Low effort keeps its thinking short,
+// and `thinks` adds the token headroom, because several jobs ask for only a few
+// hundred tokens and thinking counts against them.
+function anthropicCheapConfig() {
+  const apiKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!apiKey) return null;
+  const model = (process.env.ANTHROPIC_CHEAP_MODEL || DEFAULT_CHEAP_MODEL).trim();
+  return { kind: 'anthropic', apiKey, model, effort: 'low', thinks: true, label: 'anthropic/' + model };
 }
 
 // Proxy mode. If GATEWAY_BASE_URL + GATEWAY_API_KEY are set, the proxy is the
@@ -131,7 +129,7 @@ function anthropicReasonerConfig() {
 // provider (that would bypass the operator's routing/budgets). If the role has
 // no model AND there is no GATEWAY_MODEL default, that is a misconfiguration:
 // we return a config carrying an empty model so completeAs throws a clear
-// error rather than quietly using Azure/Groq.
+// error rather than quietly using Claude or Azure.
 function gatewayProxyEnabled() {
   return !!((process.env.GATEWAY_BASE_URL || '').trim() && (process.env.GATEWAY_API_KEY || '').trim());
 }
@@ -149,8 +147,8 @@ function resolveRoleCandidates(role) {
   if (gatewayProxyEnabled()) return [gatewayOverride(role)]; // proxy owns routing; no direct fallback
   const claude = (cfg) => (cfg && !anthropicPaused() ? cfg : null);
   if (role === 'verifier') return [claude(anthropicConfig()), azureConfig('strong')].filter(Boolean);
-  if (role === 'reasoner') return [claude(anthropicReasonerConfig()), azureConfig('strong'), customConfig(), groqConfig()].filter(Boolean);
-  if (role === 'cheap') return [groqConfig(), azureConfig('cheap'), customConfig()].filter(Boolean);
+  if (role === 'reasoner') return [claude(anthropicReasonerConfig()), azureConfig('strong')].filter(Boolean);
+  if (role === 'cheap') return [claude(anthropicCheapConfig()), azureConfig('cheap')].filter(Boolean);
   throw new Error('gateway: unknown role "' + role + '"');
 }
 
@@ -230,9 +228,8 @@ async function readOpenAIStream(res, onText, onUsage) {
     if (data.trim() === '[DONE]') { done = true; return; }
     const chunk = JSON.parse(data);
     if (chunk.error) throw new Error('LLM provider stream error: ' + String(chunk.error.message || chunk.error.type || '').slice(0, 200));
-    // Token counts come in a last, choice-less chunk (Groq puts them in x_groq).
-    const usage = chunk.usage || chunk.x_groq?.usage;
-    if (usage) onUsage?.(usage);
+    // Token counts come in a last, choice-less chunk.
+    if (chunk.usage) onUsage?.(chunk.usage);
     const choice = chunk.choices?.[0];
     if (!choice) return; // Azure sends filter results in a choice-less chunk
     if (choice.finish_reason) finishReason = choice.finish_reason;
@@ -386,7 +383,7 @@ function azureReasoningEffort(deployment) {
 // The most output tokens a provider may be asked for, thinking included. Sent
 // as the limit, and used to estimate a call whose reply was never counted.
 function outputAllowance(cfg, maxTokens) {
-  const thinks = cfg.reasoner || (cfg.kind === 'azure' && azureReasoningEffort(cfg.model));
+  const thinks = cfg.thinks || (cfg.kind === 'azure' && azureReasoningEffort(cfg.model));
   return maxTokens + (thinks ? REASONING_HEADROOM_TOKENS : 0);
 }
 
@@ -509,7 +506,7 @@ function anthropicTurns(messages) {
 async function anthropicComplete(cfg, messages, opts) {
   // Anthropic Messages API: system prompt is a top-level field.
   const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
-  const effort = cfg.reasoner ? cfg.effort : opts.effort;
+  const effort = cfg.thinks ? cfg.effort : opts.effort;
   const { res, json } = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -519,14 +516,14 @@ async function anthropicComplete(cfg, messages, opts) {
     },
     body: JSON.stringify({
       model: cfg.model,
-      // Thinking is on by default and counts against max_tokens, so the
-      // reasoner gets the same headroom as Azure reasoning deployments.
+      // Thinking is on by default and counts against max_tokens, so
+      // these calls get the same headroom as Azure reasoning deployments.
       max_tokens: outputAllowance(cfg, opts.maxTokens),
       // No temperature: Claude Sonnet 5 and later reject sampling parameters
       // with a 400. Thinking is on by default; effort keeps it short.
       ...(effort ? { output_config: { effort } } : {}),
       ...(system ? { system } : {}),
-      ...(cfg.reasoner ? anthropicTools(opts.tools) : {}),
+      ...(cfg.thinks ? anthropicTools(opts.tools) : {}),
       messages: anthropicTurns(messages),
       ...(opts.onText ? { stream: true } : {}),
     }),
@@ -553,10 +550,10 @@ async function anthropicComplete(cfg, messages, opts) {
   // `thinking` block, so content[0].text would be undefined.
   const blocks = Array.isArray(json.content) ? json.content : [];
   const text = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text).join('');
-  if (cfg.reasoner && json.stop_reason === 'max_tokens' && !text.trim() && !blocks.some(b => b?.type === 'tool_use')) {
+  if (cfg.thinks && json.stop_reason === 'max_tokens' && !text.trim() && !blocks.some(b => b?.type === 'tool_use')) {
     throw new Error('Anthropic (' + cfg.label + '): thinking used the whole token allowance with no answer');
   }
-  if (!cfg.reasoner || !opts.tools?.length) return text;
+  if (!cfg.thinks || !opts.tools?.length) return text;
   const toolCalls = blocks.filter(b => b && b.type === 'tool_use').map(b => ({
     id: b.id, type: 'function', function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) },
   }));
