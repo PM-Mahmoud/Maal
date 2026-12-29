@@ -161,7 +161,7 @@
 .iv-chip-val svg { width: 13px; height: 13px; }
 
 /* ---------- Tables (Holdings card + Holdings tab) ---------- */
-.iv-scroll { overflow-x: auto; min-width: 0; }
+.iv-scroll { position: relative; overflow-x: auto; min-width: 0; }
 .iv-scroll:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
 .iv-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .iv-table th, .iv-table td { padding: 12px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--mh-line); font-weight: 400; vertical-align: middle; }
