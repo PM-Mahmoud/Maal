@@ -14,7 +14,7 @@ import { TopBarActions } from "./TopBar";
  * and the shell actions on the right. Phones show the tabs only (the
  * actions are in the mobile top bar) and let them scroll away.
  */
-export function HeaderDock({ tabs, showAi }: { tabs?: ReactNode; showAi?: boolean }) {
+export function HeaderDock({ tabs }: { tabs?: ReactNode }) {
   return (
     <div className="as-dock">
       <div className="as-dock-left">
@@ -22,7 +22,7 @@ export function HeaderDock({ tabs, showAi }: { tabs?: ReactNode; showAi?: boolea
       </div>
       <div className="as-dock-right">
         <DockFigure />
-        <TopBarActions showAi={showAi} />
+        <GlassBar className="as-dock-actions"><TopBarActions /></GlassBar>
       </div>
     </div>
   );

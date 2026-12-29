@@ -1,22 +1,22 @@
-import { useMemo } from "react";
-import { cashFlowSummary, monthlyCashFlow } from "../../../../../../shared/spending-overview.mjs";
+import { useMemo, useState } from "react";
+import { monthlyCashFlow } from "../../../../../../shared/spending-overview.mjs";
 import { firstDataKey } from "../../../../../../shared/spending-breakdown.mjs";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { HomeCard } from "@/components/maal/home/HomeCard";
 import { aud } from "@/components/maal/home/format";
+import { MonthBars, monthBarLabel, monthBarName } from "@/components/maal/home/MonthBars";
 import { Stats } from "../ui";
-import { usePrivacy } from "@/components/maal/home/prefs";
 import type { SpendTxn } from "./useSpendingData";
-import { dataColour } from "../categoryColour";
 
 type Row = { key: string; year: number; month: number; income: number; expenses: number; net: number };
+type View = "expenses" | "income" | "net";
+const VIEWS: { key: View; label: string }[] = [{ key: "expenses", label: "Spent" }, { key: "income", label: "Income" }, { key: "net", label: "Net" }];
 const MONTHS = 6;
-
-const shortMonth = (r: Row, withYear: boolean) =>
-  new Date(r.year, r.month, 1).toLocaleDateString("en-AU", withYear ? { month: "short", year: "2-digit" } : { month: "short" });
-const longMonth = (r: Row) => new Date(r.year, r.month, 1).toLocaleDateString("en-AU", { month: "long", year: "numeric" });
 const signedAud = (n: number) => (n < 0 ? `-${aud(Math.abs(n))}` : aud(n));
 
-/** Reports (overview): the last six months of net cash flow as bars, plus the summary strip (Figma 137:31). */
+/**
+ * By month: the last six months as bars of spending, income or what was left.
+ * The figures underneath are the green bar's month: this one, or the one pressed.
+ */
 export function ReportsCard({ transactions, excluded, loading, error, today }: {
   transactions: SpendTxn[];
   excluded: string[] | undefined;
@@ -24,95 +24,46 @@ export function ReportsCard({ transactions, excluded, loading, error, today }: {
   error?: boolean;
   today: Date;
 }) {
-  const privacy = usePrivacy();
+  const [view, setView] = useState<View>("expenses");
+  const [picked, setPicked] = useState<string | null>(null);
   const rows = useMemo(
     () => monthlyCashFlow(transactions, today.getFullYear(), today.getMonth(), MONTHS, excluded) as Row[],
     [transactions, excluded, today],
   );
-  const sum = cashFlowSummary(rows, firstDataKey(transactions));
-  const first = rows[0];
-  const rangeText = first
-    ? `${new Date(first.year, first.month, 1).toLocaleDateString("en-AU", { day: "numeric", month: "long" })} – ${today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}`
-    : "";
+  const firstKey = firstDataKey(transactions);
+  const shown = rows.find((r) => r.key === picked) ?? rows[rows.length - 1];
+  const shownName = monthBarName(shown.year, shown.month);
+  // The average leaves out this month, which isn't finished, and months before the first record.
+  const full = rows.slice(0, -1).filter((r) => !firstKey || r.key >= firstKey);
+  const average = full.length > 1 ? full.reduce((a, r) => a + r[view], 0) / full.length : null;
   const empty = !loading && !error && rows.every((r) => r.income === 0 && r.expenses === 0);
 
   return (
-    <HomeCard label="Reports" labelId="so-reports-label" className="so-reports"
-      actions={<AskSparkButton label="Ask HelloMaal about your cash flow" question="Looking at my last six months of income and spending, how is my cash flow trending and what's driving it?" />}>
-      <p className="sp-muted sp-small m-0">Last 6 months, {rangeText}</p>
+    <HomeCard label="By month" to="/app/spending/reports" labelId="so-reports-label" className="so-reports"
+      actions={
+        <div className="sp-seg" role="group" aria-label="Show by month">
+          {VIEWS.map((v) => <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => setView(v.key)}>{v.label}</button>)}
+        </div>
+      }>
       {loading ? <div className="mh-skel mt-4" style={{ height: 200 }} /> : error ? (
         <p className="sp-muted sp-small mt-4 mb-0">Your transactions couldn’t load right now.</p>
       ) : empty ? (
         <p className="sp-muted sp-small mt-4 mb-0">Appears after a few weeks of transactions.</p>
       ) : (
         <>
-          <Bars rows={rows} view="net" privacy={privacy} />
-          <Stats label="Six-month summary" items={[
-            { label: "Total income", value: aud(sum.income) },
-            { label: "Total expenses", value: aud(sum.expenses) },
-            { label: "Net cash flow", value: signedAud(sum.net) },
-            { label: "Average cash flow / month", value: signedAud(sum.avgPerMonth) },
-          ]} />
+          <MonthBars label={`${VIEWS.find((v) => v.key === view)!.label} by month`} format={signedAud} average={average}
+            selected={shown.key} onSelect={setPicked}
+            bars={rows.map((r) => ({ key: r.key, value: r[view], label: monthBarLabel(r.year, r.month), name: monthBarName(r.year, r.month) }))} />
+          <div className="so-month-sum" aria-live="polite">
+            <p>{shownName}</p>
+            <Stats label={shownName} items={[
+              { label: "Income", value: aud(shown.income) },
+              { label: "Spent", value: aud(shown.expenses) },
+              { label: "Net", value: signedAud(shown.net) },
+            ]} />
+          </div>
         </>
       )}
     </HomeCard>
   );
 }
-
-const BW = 600;
-const BH = 220;
-
-function Bars({ rows, view, privacy }: { rows: Row[]; view: "net" | "split"; privacy: boolean }) {
-  const geo = useMemo(() => {
-    const vals = view === "net" ? rows.map((r) => r.net) : rows.flatMap((r) => [r.income, r.expenses]);
-    const hi = Math.max(0, ...vals);
-    const lo = Math.min(0, ...vals);
-    // Round gridlines: a 1/2/2.5/5 × 10^n step giving about four intervals.
-    const raw = (hi - lo || 1) / 4;
-    const mag = 10 ** Math.floor(Math.log10(raw));
-    const step = ([1, 2, 2.5, 5, 10].find((s) => s * mag >= raw) ?? 10) * mag;
-    const min = Math.floor(lo / step) * step;
-    const max = Math.max(min + step, Math.ceil(hi / step) * step);
-    const y = (v: number) => 8 + (1 - (v - min) / (max - min)) * (BH - 16);
-    const ticks: number[] = [];
-    for (let v = min; v <= max + step / 2; v += step) ticks.push(Math.round(v));
-    return { y, zero: y(0), ticks, span: max - min };
-  }, [rows, view]);
-  const slot = BW / rows.length;
-  const crossYear = rows.length > 0 && rows[0].year !== rows[rows.length - 1].year;
-  const label = view === "net" ? "Net cash flow by month" : "Income and expenses by month";
-  const summary = privacy ? `${label}: amounts hidden`
-    : `${label}: ${rows.map((r) => `${longMonth(r)} ${view === "net" ? signedAud(r.net) : `income ${aud(r.income)}, expenses ${aud(r.expenses)}`}`).join("; ")}`;
-
-  return (
-    <figure className="so-bars">
-      <div className="so-bars-plot">
-        <svg viewBox={`0 0 ${BW} ${BH}`} preserveAspectRatio="none" role="img" aria-label={summary}>
-          <line x1="0" x2={BW} y1={geo.zero} y2={geo.zero} className="so-zero" vectorEffect="non-scaling-stroke" />
-          {rows.map((r, i) => {
-            const cx = slot * i + slot / 2;
-            if (view === "net") {
-              const y = geo.y(r.net);
-              return <rect key={r.key} x={cx - Math.min(7, slot * 0.2)} width={Math.min(14, slot * 0.4)} y={Math.min(y, geo.zero)} height={Math.max(1, Math.abs(geo.zero - y))} rx="3" className="so-bar" data-neg={r.net < 0} style={{ fill: dataColour(r.net < 0 ? "negative" : "positive") }} />;
-            }
-            const yi = geo.y(r.income);
-            const ye = geo.y(r.expenses);
-            return (
-              <g key={r.key}>
-                <rect x={cx - 13} width={12} y={yi} height={Math.max(r.income ? 1 : 0, geo.zero - yi)} rx="2" className="so-bar" style={{ fill: dataColour("income") }} />
-                <rect x={cx + 1} width={12} y={ye} height={Math.max(r.expenses ? 1 : 0, geo.zero - ye)} rx="2" className="so-bar so-bar--alt" style={{ fill: dataColour("expense") }} />
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-      <div className="so-bars-x" aria-hidden>
-        {rows.map((r) => <span key={r.key}>{shortMonth(r, crossYear && r.month === 0 || r === rows[0] && crossYear)}</span>)}
-      </div>
-      {view === "split" && (
-        <p className="so-bars-legend" aria-hidden><i className="so-key" style={{ background: dataColour("income") }} /> Income <i className="so-key so-key--alt" style={{ background: dataColour("expense") }} /> Expenses</p>
-      )}
-    </figure>
-  );
-}
-

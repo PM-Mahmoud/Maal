@@ -336,8 +336,9 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
               onUpdate={(v) => void updateActive(v)}
               onDelete={(v) => setToDelete(v)} />
         )}>
-        <div className="sp-head rp-head">
-          <p className="sp-month">{presetLabel(range.preset)} · <span className="sp-muted">{rText}</span></p>
+        <div className="rp-main">
+            <HomeCard label={tabLabel} labelId="rp-label" className="rp-card" bodyClassName="mh-card-body rp-card-body"
+              actions={<><AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />
           <div className="rp-head-tools rp-no-print">
             <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={() => setFiltersOpen(true)} data-on={filterCount > 0}
               aria-label={filterCount ? `Filters and date range, ${filterCount} active` : "Filters and date range"} title="Filters and date range">
@@ -346,11 +347,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
             </button>
             <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={exportCsv} disabled={!hasTable} aria-label="Export CSV" title="Export CSV"><Download aria-hidden /></button>
             <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={() => window.print()} aria-label="Print report" title="Print report"><Printer aria-hidden /></button>
-          </div>
-        </div>
-        <div className="rp-main">
-            <HomeCard label={tabLabel} labelId="rp-label" className="rp-card" bodyClassName="mh-card-body rp-card-body"
-              actions={<AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />}>
+          </div></>}>
               <div className="rp-panel" id="rp-panel">
                 <p className="rp-print-title">{tabLabel} report · {rText}</p>
                 <div className="rp-top">

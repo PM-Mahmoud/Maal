@@ -67,13 +67,11 @@ export function MoneyInput({ id, value, onChange, describedBy, placeholder = "$0
   );
 }
 
-export function Segmented<T extends string>({ value, onChange, options, label, ranges }: {
+export function Segmented<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string;
-  /** Time ranges under or over a chart: no track, like every chart range. */
-  ranges?: boolean;
 }) {
   return (
-    <div className={ranges ? "gl-seg gl-ranges" : "gl-seg"} role="radiogroup" aria-label={label}>
+    <div className="gl-seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>
       ))}

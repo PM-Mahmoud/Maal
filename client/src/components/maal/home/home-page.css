@@ -132,24 +132,6 @@
 
 /* ---------- Spending calendar ---------- */
 .hp-spend-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.hp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, 1cqi, 8px); margin-top: 16px; }
-.hp-cal-dow { text-align: center; font: 600 11px/14px var(--mh-sans); letter-spacing: .06em; color: var(--mh-muted); padding-bottom: 4px; }
-.hp-day {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: clamp(44px, 8cqi, 56px); padding: 4px 2px; border: 1px solid var(--mh-line); border-radius: 10px;
-  background: var(--mh-card); font-size: clamp(10.5px, 1.6cqi, 12px); line-height: 1.25; color: var(--mh-ink);
-  font-variant-numeric: tabular-nums; min-width: 0;
-}
-.hp-day b { font-weight: 400; color: var(--mh-muted); overflow: hidden; text-overflow: clip; white-space: nowrap; max-width: 100%; }
-.hp-day[data-heat] { border-color: transparent; }
-.hp-day[data-heat] b { color: inherit; }
-.hp-day[data-heat="1"] { background: var(--mh-heat-1); }
-.hp-day[data-heat="2"] { background: var(--mh-heat-2); }
-.hp-day[data-heat="3"] { background: var(--mh-heat-3); }
-.hp-day[data-heat="4"] { background: var(--mh-heat-4); color: var(--mh-on-heat); }
-.hp-day[data-today="true"] { box-shadow: inset 0 0 0 1.5px var(--mh-ink); }
-.hp-day-blank { visibility: hidden; }
-html.dark .hp-day[data-heat="3"] { color: #F2F5F3; }
 
 /* ---------- Investments table ---------- */
 .hp-table { width: 100%; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 13px; }
@@ -274,7 +256,6 @@ a.hp-list-row:hover { background: var(--mh-hover); }
 html[data-privacy="on"] .hp .hp-num-l.mh-amount,
 html[data-privacy="on"] .hp .hp-num-xl.mh-amount { filter: blur(9px); }
 html[data-privacy="on"] .hp .hp-change.mh-amount,
-html[data-privacy="on"] .hp .hp-day .mh-amount,
 html[data-privacy="on"] .hp .hp-table .mh-amount,
 html[data-privacy="on"] .hp .hp-acc-amt.mh-amount,
 html[data-privacy="on"] .hp .hp-small .mh-amount,

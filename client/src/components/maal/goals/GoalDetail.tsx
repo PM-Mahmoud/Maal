@@ -343,7 +343,7 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
           <Headline goal={shown} today={data.today} />
           <div className="gl-section-head gl-mt">
             <Legend goal={shown} />
-            <Segmented ranges label="Chart range" value={range} onChange={setRange} options={[{ value: "1y", label: "1Y" }, { value: "5y", label: "5Y" }, { value: "all", label: "All" }]} />
+            <Segmented label="Chart range" value={range} onChange={setRange} options={[{ value: "1y", label: "1Y" }, { value: "5y", label: "5Y" }, { value: "all", label: "All" }]} />
           </div>
           <GoalChart past={series.past} projected={series.projected} target={goal.target_amount} targetDate={goal.target_date} privacy={privacy} height={260} range={range}
             plan={planning && finish ? {

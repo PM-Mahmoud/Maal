@@ -130,6 +130,12 @@
 .iv-port-main { min-width: 0; display: flex; flex-direction: column; }
 .iv-port-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .iv-total { margin-top: 12px; }
+/* With room, the market status and the live switch sit beside the balance. */
+@container (min-width: 560px) {
+  .iv-port-main { position: relative; }
+  .iv-port-main:has(.iv-total) .iv-port-top { position: absolute; top: 0; right: 0; gap: 16px; }
+  .iv-port-main:has(.iv-total) .iv-total { margin-top: 0; }
+}
 .iv-total-label { position: relative; display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .iv-info { display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--mh-muted); cursor: help; border-radius: 50%; }
 .iv-info svg { width: 14px; height: 14px; }
@@ -203,25 +209,19 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 @container (max-width: 380px) { .iv-table--movers .iv-move > span:first-child { display: none; } }
 
 /* ---------- Allocation & risk ---------- */
-.iv-treemap { display: flex; gap: 4px; height: clamp(170px, 22cqi + 90px, 196px); }
-.iv-tm {
-  display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--mh-radius-sm);
-  background: var(--iv-other); color: var(--iv-other-ink); font-size: 12.5px; line-height: 16px; overflow: hidden;
-}
-.iv-tm b { font: 600 14px/18px var(--mh-sans); font-variant-numeric: tabular-nums; }
-.iv-tm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.iv-tm-stack { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.iv-tm-stack .iv-tm { flex: var(--grow, 1) 1 0; justify-content: center; }
-.iv-tm[data-kind="etf"] { background: var(--iv-etf); color: var(--iv-etf-ink); }
-.iv-tm[data-kind="stock"] { background: var(--iv-stock); color: var(--iv-stock-ink); }
-.iv-tm[data-kind="crypto"] { background: var(--iv-crypto); color: var(--iv-crypto-ink); }
-.iv-tm[data-kind="managed_fund"] { background: var(--iv-managed_fund); color: var(--iv-managed_fund-ink); }
-.iv-treemap > .iv-tm { flex: 0 0 auto; }
+.iv-split { display: flex; gap: 3px; height: 14px; }
+.iv-split i { flex: 1 1 0; min-width: 6px; border-radius: 7px; background: var(--iv-other-ink); }
+.iv-split i[data-kind="etf"] { background: var(--iv-etf-ink); }
+.iv-kind[data-kind="etf"] { background: var(--iv-etf); color: var(--iv-etf-ink); }
+.iv-split i[data-kind="stock"] { background: var(--iv-stock-ink); }
+.iv-kind[data-kind="stock"] { background: var(--iv-stock); color: var(--iv-stock-ink); }
+.iv-split i[data-kind="crypto"] { background: var(--iv-crypto-ink); }
+.iv-kind[data-kind="crypto"] { background: var(--iv-crypto); color: var(--iv-crypto-ink); }
+.iv-split i[data-kind="managed_fund"] { background: var(--iv-managed_fund-ink); }
+.iv-kind[data-kind="managed_fund"] { background: var(--iv-managed_fund); color: var(--iv-managed_fund-ink); }
 
 .iv-classes { list-style: none; margin: 16px 0 0; padding: 0; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); }
 .iv-classes li + li { border-top: 1px solid var(--mh-line); }
-.iv-classes-total { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 15.5px; font-weight: 500; }
-.iv-classes-total b { font-weight: 500; color: var(--mh-good); font-variant-numeric: tabular-nums; }
 .iv-class-row { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 -10px; padding: 8px 10px; border-radius: 12px; color: var(--mh-ink); text-decoration: none; font-size: 14px; }
 .iv-class-row:hover { background: var(--mh-hover); }
 .iv-class-name { flex: 1; min-width: 0; }

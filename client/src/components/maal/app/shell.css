@@ -54,8 +54,8 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-item svg { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 1.75; }
 .as-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Active: sage fill, Body/M Strong in text/primary. */
-.as-item[data-active="true"] { background: var(--mh-tab-on); color: var(--mh-ink); font-weight: 500; }
-.as-item[data-active="true"] svg { color: var(--mh-accent); }
+.as-item[data-active="true"] { background: var(--mh-soft); color: var(--mh-ink); font-weight: 500; }
+.as-item[data-active="true"] svg { color: var(--mh-ink); }
 /* A Soon item with no page yet is not a link (DESIGN.md: no empty screens). */
 .as-item[aria-disabled="true"] { cursor: default; }
 .as-tag {
@@ -105,10 +105,10 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-ask input::placeholder { color: var(--mh-ink); opacity: .82; }
 .as-ask-send {
   display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 0; cursor: pointer;
-  border-radius: var(--mh-radius-nested); background: var(--mh-accent); color: var(--mh-btn-ink);
-  transition: opacity var(--mh-dur-fast) var(--mh-ease-in);
+  border-radius: var(--mh-radius-nested); background: var(--mh-btn); color: var(--mh-btn-ink);
+  transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
-.as-ask-send:hover { opacity: .9; }
+.as-ask-send:hover { background: var(--mh-btn-pressed); }
 .as-ask-send svg { width: 17px; height: 17px; }
 .as-ask-icon {
   display: none; place-items: center; width: 48px; height: 48px; border-radius: var(--mh-radius-control); cursor: pointer; border: 0;
@@ -132,36 +132,35 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-dock-left > *, .as-dock-right > * { pointer-events: auto; }
 .as-dock-tabs { min-width: 0; }
 .as-dock-actions { display: flex; align-items: center; gap: 2px; padding: 4px; flex: none; }
-/* Round buttons that stand beside a bar: Add account on glass, HelloMaal AI in solid green. */
-.as-round { flex: none; padding: 4px; }
-.as-ai {
-  flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--mh-radius-control);
-  background: var(--mh-accent); color: var(--mh-btn-ink); box-shadow: var(--mh-glass-bar-lift); cursor: pointer; transition: opacity var(--mh-dur-fast) var(--mh-ease-in);
-}
-.as-ai:hover { opacity: .9; }
-.as-ai svg { width: 20px; height: 20px; stroke-width: 1.75; }
-.as-ai:focus-visible, .as-figure button:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 /* The page's main figure, once it has scrolled under the header (DockFigure.tsx). */
 .as-figure { flex: none; animation: as-figure-in var(--mh-dur-base) var(--mh-ease-in); }
 .as-figure button {
   display: flex; align-items: baseline; gap: 8px; height: 48px; padding: 0 18px; border: 0; border-radius: inherit; background: none; color: var(--mh-ink);
   font: 500 13px/48px var(--mh-sans); white-space: nowrap; cursor: pointer;
 }
+.as-figure button:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 .as-figure b { font: 500 20px/48px var(--mh-serif); letter-spacing: -.035em; }
 .as-figure-change { color: var(--mh-muted); }
 .as-figure-change[data-tone="good"] { color: var(--mh-good); }
 .as-figure-change[data-tone="bad"] { color: var(--mh-bad); }
 @keyframes as-figure-in { from { opacity: 0; transform: translateY(8px); } }
+/* Between phones and wide screens the tabs need the room more than the change does. */
+@media (max-width: 1239.98px) { .as-figure-change { display: none; } }
+@media (min-width: 768px) and (max-width: 899.98px) { .as-figure { display: none; } }
+@media (min-width: 900px) and (max-width: 1239.98px) { .as-figure ~ .as-dock-actions .as-btn--refer { display: none; } }
+@media (prefers-reduced-motion: reduce) { .as-figure { animation: none; } }
+.as-mtop-lead { min-width: 0; }
+.as-mtop-lead:has(.as-figure) .as-mtop-logo { display: none; }
 @media (min-width: 768px) {
   /* No section tabs: the actions share the title's line. */
-  .as-top[data-tabs="false"] .as-title { padding-right: calc(var(--mh-gutter) + 336px); min-height: 40px; box-sizing: content-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .as-top[data-tabs="false"] .as-title { padding-right: calc(var(--mh-gutter) + 228px); min-height: 40px; box-sizing: content-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .as-top[data-tabs="false"] .as-title + .as-dock { margin-top: -44px; }
   /* The chat fills the screen, so its header stays with the title instead of floating over the chat. */
   .as-top:has(~ .mh-main .ai-page) .as-dock { position: relative; top: auto; }
   /* Section tabs too wide to share a row with the actions (small laptops, or
      HelloMaal AI docked): the actions sit beside the title and stay, the tabs
      take the next row (14 + 48px) and scroll away. */
-  .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-title { padding-right: calc(var(--mh-gutter) + 336px); min-height: 40px; box-sizing: content-box; }
+  .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-title { padding-right: calc(var(--mh-gutter) + 228px); min-height: 40px; box-sizing: content-box; }
   .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-dock { display: contents; }
   .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-dock-left { align-self: flex-start; max-width: calc(100% - 2 * var(--mh-gutter)); margin: 14px var(--mh-gutter) 0; }
   .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-dock-right { position: sticky; top: 12px; z-index: 30; align-self: flex-end; margin: -106px var(--mh-gutter) 58px; }
@@ -194,40 +193,26 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   height: 80px; padding: 0 16px 12px; background: linear-gradient(180deg, var(--mh-bg) 45%, transparent);
 }
-.as-mtop-lead { min-width: 0; }
-.as-mtop-lead:has(.as-figure) .as-mtop-logo { display: none; }
 .as-mtop a:not(.as-btn) { display: flex; align-items: center; color: var(--mh-ink); text-decoration: none; }
 
 /* ---------- Phone tab bar (93:238): floating glass, inset 12 ---------- */
-.as-tabbar { display: flex; align-items: center; gap: 8px; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40; }
-.as-tabbar .as-ai { width: 56px; height: 56px; }
-.as-tabbar .as-ai svg { width: 22px; height: 22px; }
-.as-tabbar-body { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; padding: 4px; border-radius: 32px; }
+.as-tabbar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40; }
+.as-tabbar-body { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; padding: 4px; border-radius: 26px; }
 .as-tab {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0;
-  border: 0; background: transparent; border-radius: 28px; cursor: pointer; text-decoration: none;
+  border: 0; background: transparent; border-radius: 22px; cursor: pointer; text-decoration: none;
   color: var(--mh-ink); font-size: 11px; font-weight: 500; line-height: 14px; letter-spacing: -.01em; padding: 0;
   transition: background var(--mh-dur-base) var(--mh-ease-in);
 }
 .as-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .as-tab svg { width: 22px; height: 22px; stroke-width: 1.75; }
-.as-tab[data-active="true"] { background: var(--mh-tab-on); color: var(--mh-accent); }
+.as-tab[data-active="true"] { background: var(--mh-tab-on); }
 /* Room under the page for the floating bar. */
-/* Between phones and wide screens the tabs need the room more than the change does. */
-@media (min-width: 768px) and (max-width: 1239.98px) {
-  .as-figure-change { display: none; }
-  .as-dock:has(.as-figure) .as-dock-actions > a[href$="/refer"] { display: none; }
-}
-@media (min-width: 768px) and (max-width: 959.98px) { .as-dock:has(.as-figure) .as-round { display: none; } }
-@media (max-width: 359.98px) {
-  .as-figure-change { display: none; }
-  .as-tabbar .as-ai { width: 48px; height: 48px; }
-}
 @media (max-width: 767.98px) {
   .as-shell-body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .as-title { padding-top: 0; }
   /* The mobile top bar has the actions; the tabs scroll away with the title. */
-  .as-dock { position: static; z-index: auto; margin: 12px 0 16px; }
+  .as-dock { position: static; margin: 12px 0 16px; }
   .as-top .as-dock { margin-top: 12px; }
   .as-dock .as-dock-right, .as-top[data-tabs="false"] .as-dock { display: none; }
   .as-side { display: none; }
@@ -283,7 +268,6 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-dialog[data-state="closed"] { animation: as-fade-out var(--mh-dur-fast) var(--mh-ease-out); }
 @media (prefers-reduced-motion: reduce) {
   .as-scrim, .as-menu, .as-sheet, .as-dialog { animation: none !important; }
-  .as-figure { animation: none; }
   .as-side, .as-side-in, .as-item, .as-item-label, .as-tag, .as-btn, .as-tab, .as-eye g, .as-eye-shut { transition: none !important; }
 }
 

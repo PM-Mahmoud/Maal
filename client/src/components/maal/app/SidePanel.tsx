@@ -37,7 +37,7 @@ export function PanelLayout({ panel, label = "Insights", children, className = "
  * under it when open. In the folded panel it is a button in the strip, which
  * opens the panel at this section.
  */
-export function PanelSection({ id, title, short, icon: IconEl, figure, note, privateFigure = true, to, search, actions, open: initial = false, children }: {
+export function PanelSection({ id, title, short, icon: IconEl, figure, figureInBody, note, privateFigure = true, to, search, actions, open: initial = false, children }: {
   /** Stable name: remembers whether the section is open. */
   id: string;
   title: ReactNode;
@@ -45,6 +45,8 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, note, pri
   short: string;
   icon: Icon;
   figure?: ReactNode;
+  /** The open section shows this figure itself, so the line only shows it closed. */
+  figureInBody?: boolean;
   /** Small grey words after the title. */
   note?: ReactNode;
   /** The figure is the member's own money, so privacy mode hides it. */
@@ -83,7 +85,7 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, note, pri
           <span className="pn-title" id={`${uid}h`}>{title}</span>
           {note && <span className="pn-note">{note}</span>}
           <span className="pn-gap" />
-          {hasFigure && <span className={`pn-fig${privateFigure ? " mh-amount" : ""}`}>{figure}</span>}
+          {hasFigure && !(open && figureInBody) && <span className={`pn-fig${privateFigure ? " mh-amount" : ""}`}>{figure}</span>}
           <ChevronDown className="pn-chev" aria-hidden />
         </button>
       </h2>

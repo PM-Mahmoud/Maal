@@ -81,7 +81,7 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-cat .mh-card-body { padding-top: 16px; }
 .so-cat-panel { padding-top: 16px; }
 /* The spending map: one rounded shape, split by hairline gaps (SpendMap.tsx). */
-.so-map { position: relative; aspect-ratio: 1.25; margin: 0 -1px; padding: 0; list-style: none; border-radius: var(--mh-radius); overflow: hidden; }
+.so-map { position: relative; margin: 0 -1px; padding: 0; list-style: none; border-radius: var(--mh-radius); overflow: hidden; }
 .so-map li { position: absolute; padding: 1px; container-type: size; }
 .so-block {
   display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; width: 100%; height: 100%; padding: 10px 12px; border: 0;
@@ -100,21 +100,11 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-crumbs { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
 .so-crumbs button { margin: -12px 0 -12px -8px; padding: 12px 8px; border: 0; background: none; color: var(--mh-accent); font: inherit; cursor: pointer; }
 .so-crumbs b { font-weight: 600; color: var(--mh-ink); }
-.so-filter {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; margin: 8px 0 4px; padding: 0 12px 0 14px; border: 0; border-radius: var(--mh-radius-control);
-  background: var(--mh-tab-on); color: var(--mh-accent); font: 500 14px/20px var(--mh-sans); cursor: pointer;
-}
-.so-filter { position: relative; }
-.so-filter::after { content: ""; position: absolute; inset: -4px 0; }
-.so-filter svg { width: 14px; height: 14px; }
-:is(.so-crumbs button, .so-filter):focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: var(--mh-radius-control); }
+.so-crumbs button:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: var(--mh-radius-control); }
 .so-donut { position: relative; width: 196px; height: 196px; margin: 4px auto 18px; }
 .so-donut svg { width: 100%; height: 100%; }
 .so-donut-track { fill: none; stroke: var(--mh-chip); stroke-width: 14; }
 .so-donut-seg { fill: none; stroke: var(--mh-ink); stroke-width: 14; }
-.so-donut-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.so-donut-amt { font: 500 19px/24px var(--mh-sans); font-variant-numeric: tabular-nums; }
-.so-donut-sub { font-size: 13px; color: var(--mh-muted); }
 .so-cat-list { list-style: none; margin: 0; padding: 0; }
 .so-cat-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--mh-line); }
 .so-cat-row:first-child { border-top: 0; }
@@ -150,15 +140,19 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-income-row { display: flex; align-items: center; gap: 12px; padding-top: 10px; }
 .so-income-amt { font: 500 15px/22px var(--mh-sans); color: var(--mh-good); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* ---------- Reports (net bars) ---------- */
-.so-bars { margin: 18px 0 16px; }
-.so-bars-plot { position: relative; height: clamp(160px, 22cqi, 220px); }
-.so-bars-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.so-zero { stroke: var(--mh-line-strong); }
-.so-bars-x { display: flex; margin-top: 8px; font-size: 13px; color: var(--mh-muted); }
-.so-bars-x span { flex: 1; text-align: center; white-space: nowrap; }
-.so-bars-legend { display: flex; align-items: center; gap: 6px; justify-content: center; margin: 10px 0 0; font-size: 13px; color: var(--mh-muted); }
-.so-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 8px; }
+/* ---------- By month ---------- */
+.so-month-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 24px; }
+.so-month-sum > p { margin: 0; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
+.so-month-sum .sp-stats { flex: 0 1 440px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* ---------- Categories, full width ---------- */
+.so-cat-cols { display: grid; gap: 8px 48px; }
+@container (min-width: 560px) {
+  .so-cat-cols { grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
+  .so-cat-cols > .so-donut { width: 220px; height: 220px; margin: 6px 0 0; }
+  .so-map-wrap + .so-txns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; }
+}
+.so-map-wrap + .so-txns { margin-top: 12px; }
 
 /* Privacy: lighter blur on small figures. */
-html[data-privacy="on"] :is(.so-txn-amt, .so-due-amt, .so-cat-amt, .so-income-amt, .so-donut-amt, .so-block-amt).mh-amount { filter: blur(6px); }
+html[data-privacy="on"] :is(.so-txn-amt, .so-due-amt, .so-cat-amt, .so-income-amt, .so-block-amt).mh-amount { filter: blur(6px); }

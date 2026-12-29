@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Banknote, CircleDollarSign, Pencil } from "lucide-react";
 import { budgetRows, budgetUsage, categoryBreakdown, isIncome, isoDay, projectRecurring, txnDay } from "../../../../../../shared/spending-overview.mjs";
@@ -12,10 +12,10 @@ import { NO_PICK, SpendMap, type MapPick } from "./SpendMap";
 import type { Recurring, SpendTxn } from "./useSpendingData";
 
 type Tab = "map" | "expenses" | "budget";
-const TABS: { key: Tab; label: string }[] = [{ key: "map", label: "Map" }, { key: "expenses", label: "List" }, { key: "budget", label: "Budget" }];
+const TABS: { key: Tab; label: string }[] = [{ key: "expenses", label: "List" }, { key: "map", label: "Map" }, { key: "budget", label: "Budget" }];
 
-/** This month by category: a map to press into, a list, and the budget. */
-export function CategoryBreakdownCard({ transactions, excluded, budgets, upcoming, includeUpcoming, loading, error, budgetError, today, pick, onPick }: {
+/** This month by category: a list, a map to press into, and the budget. `children` are the transactions of the block open on the map. */
+export function CategoryBreakdownCard({ transactions, excluded, budgets, upcoming, includeUpcoming, loading, error, budgetError, today, pick, onPick, children }: {
   transactions: SpendTxn[];
   excluded: string[] | undefined;
   budgets: Budget[];
@@ -27,8 +27,9 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
   today: Date;
   pick: MapPick;
   onPick: (p: MapPick) => void;
+  children?: ReactNode;
 }) {
-  const [tab, setTab] = useState<Tab>("map");
+  const [tab, setTab] = useState<Tab>("expenses");
   const [more, setMore] = useState(false);
   const privacy = usePrivacy();
   const custom = useCustomColours();
@@ -43,7 +44,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
   const rows = useMemo(() => budgetRows(breakdown, budgets) as Array<{ group: string; spent: number; budget: number; pct: number; rest?: boolean }>, [breakdown, budgets]);
 
   const tabs = (
-    <div className="sp-seg sp-seg--block so-cat-seg" role="tablist" aria-label="Category breakdown view">
+    <div className="sp-seg so-cat-seg" role="tablist" aria-label="Category breakdown view">
       {TABS.map(({ key: t, label }) => (
         <button key={t} type="button" role="tab" id={`so-cb-${t}`} aria-selected={tab === t} aria-controls="so-cb-panel"
           onClick={() => { setTab(t); setMore(false); if (t !== "map") onPick(NO_PICK); }}>
@@ -55,9 +56,8 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
 
   return (
     <HomeCard label="Categories" to="/app/spending/breakdown" labelId="so-cat-label" className="so-cat" bodyClassName="mh-card-body so-cat-body"
-      actions={<AskSparkButton label="Ask HelloMaal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />}>
+      actions={<><AskSparkButton label="Ask HelloMaal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />{tabs}</>}>
       <div id="breakdown" className="so-anchor" />
-      {tabs}
       <div id="so-cb-panel" role="tabpanel" aria-labelledby={`so-cb-${tab}`} className="so-cat-panel">
         {loading ? <div className="mh-skel" style={{ height: 260 }} /> : error ? (
           <p className="mh-muted mh-small m-0">Your spending couldn’t load right now.</p>
@@ -69,8 +69,9 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
           ) : tab === "map" ? (
             <SpendMap transactions={transactions} excluded={excluded} today={today} pick={pick} onPick={onPick} />
           ) : (
-            <>
+            <div className="so-cat-cols">
               <Donut rows={breakdown} total={spent} privacy={privacy} custom={custom} />
+              <div>
               <ul className="so-cat-list">
                 {(more ? breakdown : breakdown.slice(0, 5)).map((r) => {
                   const Icon = iconForGroup(r.group);
@@ -93,7 +94,8 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
                   {more ? "See less" : "See more"}
                 </button>
               )}
-            </>
+              </div>
+            </div>
           )
         ) : budgetError ? (
           <p className="mh-muted mh-small m-0">Your budget couldn’t load right now.</p>
@@ -151,6 +153,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
             )}
           </>
         )}
+        {tab === "map" && children}
       </div>
     </HomeCard>
   );
@@ -176,10 +179,6 @@ function Donut({ rows, total, privacy, custom }: { rows: Array<{ group: string; 
           return el;
         })}
       </svg>
-      <div className="so-donut-text">
-        <span className="so-donut-amt mh-amount">{aud(total)}</span>
-        <span className="so-donut-sub">Spent this month</span>
-      </div>
     </div>
   );
 }
@@ -218,11 +217,13 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
   const next = useMemo(() => {
     const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 45);
     const list = projectRecurring(recurring, isoDay(today), isoDay(end), ["income"]) as Array<{ date: string; merchant: string; amount: number }>;
-    return list[0] || null;
-  }, [recurring, today]);
+    // Already in today: the next one is the one after.
+    const inToday = transactions.filter((t) => txnDay(t) === isoDay(today) && isIncome(t));
+    return list.find((x) => x.date !== isoDay(today) || !inToday.some((t) => Math.abs(Number(t.amount) - x.amount) <= x.amount * 0.1)) || null;
+  }, [recurring, today, transactions]);
 
   return (
-    <HomeCard label="Income" icon={Banknote} labelId="so-income-label" className="so-income"
+    <HomeCard label="Income" icon={Banknote} to="/app/spending/reports" search={{ tab: "income" }} labelId="so-income-label" className="so-income"
       fold={{ id: "spend-income", short: "Income", figure: loading || error ? undefined : aud(received), open: true }}
       actions={<AskSparkButton label="Ask HelloMaal about your income" question="How does my income this month compare with my spending, and how much could I put aside?" />}>
       {loading ? <div className="mh-skel" style={{ height: 80 }} /> : error ? (

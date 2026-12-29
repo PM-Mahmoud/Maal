@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { categoryBreakdown, subcategoryBreakdown } from "../../../../../../shared/spending-overview.mjs";
 import { spendMap } from "../../../../../../shared/spend-map.mjs";
 import { aud } from "@/components/maal/home/format";
@@ -20,13 +20,7 @@ export type MapPick = {
 export const NO_PICK: MapPick = { groups: [], subs: null };
 
 const subName = (sub: string | null) => sub ?? "Other";
-export function pickLabel({ groups, subs }: MapPick) {
-  if (subs?.length === 1) return subName(subs[0]);
-  if (subs || groups.length > 1) return "Others";
-  return groups[0] ?? "";
-}
 
-const ASPECT = 1.25; // .so-map in overview.css
 
 /** This month's spending as one shape, split by category. Pressing a block opens it. */
 export function SpendMap({ transactions, excluded, today, pick, onPick }: {
@@ -39,6 +33,14 @@ export function SpendMap({ transactions, excluded, today, pick, onPick }: {
   const privacy = usePrivacy();
   const custom = useCustomColours();
   const wrap = useRef<HTMLDivElement>(null);
+  // Wide and low beside a panel, closer to square on a phone.
+  const [aspect, setAspect] = useState(2.4);
+  useEffect(() => {
+    if (!wrap.current) return;
+    const ro = new ResizeObserver(([e]) => setAspect(e.contentRect.width < 560 ? 1.25 : 2.4));
+    ro.observe(wrap.current);
+    return () => ro.disconnect();
+  }, []);
   const { groups, subs, from } = pick;
   const y = today.getFullYear();
   const m = today.getMonth();
@@ -52,8 +54,8 @@ export function SpendMap({ transactions, excluded, today, pick, onPick }: {
   const blocks = useMemo(() => {
     // Hidden amounts: equal blocks, so the sizes give nothing away.
     const draw = (rows: { key: string; amount: number }[], minShare?: number) => (privacy
-      ? spendMap(rows.map((r) => ({ key: r.key, amount: 1 })), { aspect: ASPECT, minShare: 0 })
-      : spendMap(rows, { aspect: ASPECT, minShare }));
+      ? spendMap(rows.map((r) => ({ key: r.key, amount: 1 })), { aspect, minShare: 0 })
+      : spendMap(rows, { aspect, minShare }));
     if (one !== null) {
       const rows = inside.map((r) => ({ key: r.sub ?? "", amount: r.amount }));
       return draw(rows);
@@ -61,7 +63,7 @@ export function SpendMap({ transactions, excluded, today, pick, onPick }: {
     const all = categoryBreakdown(transactions, y, m, excluded).map((r) => ({ key: r.group, amount: r.amount }));
     const rows = level.length ? all.filter((r) => level.includes(r.key)) : all;
     return draw(rows, level.length ? 0 : undefined);
-  }, [transactions, excluded, y, m, inside, level.join("|"), one, privacy]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [transactions, excluded, y, m, inside, level.join("|"), one, privacy, aspect]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The pressed block or link is gone afterwards: keep keyboard focus in the map.
   const refocus = () => requestAnimationFrame(() => {
@@ -91,7 +93,7 @@ export function SpendMap({ transactions, excluded, today, pick, onPick }: {
           <b>{one ?? "Others"}</b>
         </p>
       )}
-      <ul className="so-map" aria-label={one ? `${one} by subcategory` : "Spending by category"}>
+      <ul className="so-map" style={{ aspectRatio: aspect }} aria-label={one ? `${one} by subcategory` : "Spending by category"}>
         {blocks.map((b) => {
           const name = b.key === null ? `${b.keys.length} others` : one === null ? b.key : subName(b.key || null);
           const on = one !== null ? !!subs && b.keys.every((k) => subs.includes(k || null)) : marked !== null && b.keys.includes(marked);

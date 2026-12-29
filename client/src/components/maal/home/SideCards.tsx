@@ -42,7 +42,7 @@ export function FinancialHealthCard({ score, error }: { score: MaalScore | null;
   const has = !!score?.hasData;
   return (
     <HomeCard label="Financial health" icon={HeartPulse} to="/app/financial-health" labelId="hp-fh-label"
-      fold={{ id: "home-health", short: "Health", figure: has ? Math.round(score.score) : undefined, privateFigure: false, open: true }}>
+      fold={{ id: "home-health", short: "Health", figure: has ? Math.round(score.score) : undefined, privateFigure: false }}>
       {has ? (
         <>
           <p className="hp-small hp-muted m-0">
@@ -125,7 +125,7 @@ export function BriefCard({ only }: { only?: BriefId }) {
   return (
     <>
       <HomeCard label={item.label} icon={Newspaper} labelId={`hp-brief-label${only ? `-${only}` : ""}`}
-        fold={{ id: `brief-${only ?? "home"}`, short: item.id === "market" ? "Brief" : "Recap", note: item.when, open: true }}>
+        fold={{ id: `brief-${only ?? "home"}`, short: item.id === "market" ? "Brief" : "Recap", note: item.when }}>
         <p className="hp-small hp-muted m-0">{inPanel ? item.text : `${item.when}. ${item.text}`}</p>
         <div className="hp-brief-foot">
           {items.length > 1 && <button type="button" className="hp-link hp-link--u" onClick={() => setIndex((i) => i + 1)}>Next</button>}
@@ -201,7 +201,6 @@ export function SetupCard({ hasAccounts, hasBudget, goals }: { hasAccounts: bool
       <div className="hp-row" style={{ gap: 12, marginBottom: 6 }}>
         <div className="hp-bar hp-bar--6" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={done.length}
           aria-label="Setup progress"><i style={{ width: `${(done.length / tasks.length) * 100}%` }} /></div>
-        <span className="hp-small hp-muted" style={{ whiteSpace: "nowrap" }}>{done.length} of {tasks.length}</span>
       </div>
       <ul className="hp-list">{left.map(row)}</ul>
       {done.length > 0 && (
@@ -245,10 +244,9 @@ export function BudgetCard({ budget, loading, error }: {
         <p className="hp-muted m-0">Your budget couldn’t load right now.</p>
       ) : budget ? (
         <div className="hp-stack hp-gap10">
-          <span className="hp-small" style={over ? { color: "var(--mh-bad)" } : undefined}>{over ? "Over budget" : "Left to spend"}</span>
           <div className="hp-bar" data-over={over || undefined} aria-hidden><i style={{ width: `${pct}%` }} /></div>
           <div className="hp-row hp-small hp-muted">
-            <span>{privacy ? (budget.upcoming > 0 ? "Spent and upcoming" : "Spent so far") : <>{budget.upcoming > 0 ? "Spent and upcoming" : "Spent"} <span className="mh-amount">{aud(budget.used)}</span> of <span className="mh-amount">{aud(budget.budget)}</span></>}</span>
+            <span>{privacy ? "" : <>of <span className="mh-amount">{aud(budget.budget)}</span></>}{budget.upcoming > 0 ? `${privacy ? "U" : ", u"}pcoming included` : ""}</span>
             <span className="hp-spacer" />
             <span>{daysLeft === 1 ? "1 day left" : `${daysLeft} days left`}</span>
           </div>

@@ -1,21 +1,23 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { TrendingDown, TrendingUp } from "lucide-react";
-import { monthSpending, monthToDateComparison, spendingHeat } from "../../../../../shared/home-accounts.mjs";
+import { monthSpending, monthToDateComparison } from "../../../../../shared/home-accounts.mjs";
 import { effectiveTransactions } from "../../../../../shared/transaction-splits.mjs";
 import { usualMonth } from "../../../../../shared/usual-month.mjs";
+import { monthlyCashFlow } from "../../../../../shared/spending-overview.mjs";
 import { AskSparkButton, HomeCard } from "./HomeCard";
+import { MonthBars, monthBarLabel, monthBarName } from "./MonthBars";
 import type { Txn } from "./useHomeData";
-import { aud, audCompact } from "./format";
+import { aud } from "./format";
 import { usePrivacy } from "./prefs";
 
-const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+type Month = { key: string; year: number; month: number; expenses: number };
 const monthLong = (m: number, y: number) => new Date(y, m, 1).toLocaleDateString("en-AU", { month: "long" });
 
 /**
  * "Spent in <month>" (Figma 109:31): month-to-date total, the change against
- * a usual month by today, and a Sunday-first calendar whose days are shaded
- * by heat level (DESIGN.md section 7).
+ * a usual month by today, and the last six months as bars. Pressing a bar shows
+ * that month. The day by day calendar is on Spending.
  */
 export function SpendingCard({ transactions, excluded, loading, error }: {
   transactions: Txn[];
@@ -29,7 +31,7 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
   const month = now.getMonth();
   const monthName = monthLong(month, year);
   const rows = transactions as Array<Record<string, unknown>>;
-  const { total, byDay } = useMemo(() => monthSpending(rows, year, month, now, excluded),
+  const { total } = useMemo(() => monthSpending(rows, year, month, now, excluded),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transactions, excluded]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -38,8 +40,14 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
   const usual = useMemo(() => usualMonth(effectiveTransactions(rows), now, excluded),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transactions, excluded]);
-  const blanks = new Date(year, month, 1).getDay();
-  const today = now.getDate();
+  const months = useMemo(() => monthlyCashFlow(effectiveTransactions(rows), year, month, 6, excluded) as Month[],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transactions, excluded]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const thisKey = months[months.length - 1].key;
+  const shown = picked ?? thisKey;
+  const past = shown === thisKey ? null : months.find((r) => r.key === shown) ?? null;
+  const shownName = past ? monthLong(past.month, past.year) : monthName;
   const empty = !loading && !error && transactions.length === 0;
   const prevName = monthLong(cmp.previousMonth, cmp.previousYear);
   const difference = usual ? usual.difference : cmp.hasPrevious ? cmp.difference : 0;
@@ -47,12 +55,12 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
   const versus = usual ? `${less ? "under" : "over"} usual` : `${less ? "less" : "more"} than this time in ${prevName}`;
 
   return (
-    <HomeCard label={`Spent in ${monthName}`} to="/app/spending" labelId="hp-spend-label"
-      actions={<AskSparkButton label="Ask HelloMaal about your spending" question={`Where did my money go in ${monthName}? Anything unusual?`}
+    <HomeCard label={`Spent in ${shownName}`} to="/app/spending" labelId="hp-spend-label"
+      actions={<AskSparkButton label="Ask HelloMaal about your spending" question={`Where did my money go in ${shownName}? Anything unusual?`}
         context={!loading && !error && transactions.length ? {
-          label: `Spent in ${monthName}`,
-          value: aud(total),
-          note: difference !== 0 ? `${aud(Math.abs(difference))} ${versus}` : undefined,
+          label: `Spent in ${shownName}`,
+          value: aud(past ? past.expenses : total),
+          note: !past && difference !== 0 ? `${aud(Math.abs(difference))} ${versus}` : undefined,
         } : undefined} />}>
       {empty ? (
         <div className="hp-empty">
@@ -63,9 +71,9 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
         <>
           <div className="hp-spend-top">
             {loading ? <div className="mh-skel" style={{ width: 120, height: 36 }} /> : (
-              <p className={error ? "hp-num-l" : "hp-num-l mh-amount"}>{error ? "—" : aud(total)}</p>
+              <p className={error ? "hp-num-l" : "hp-num-l mh-amount"}>{error ? "—" : aud(past ? past.expenses : total)}</p>
             )}
-            {!loading && !error && difference !== 0 && (
+            {!loading && !error && !past && difference !== 0 && (
               <p className="hp-change m-0" data-tone={less ? "good" : "bad"}>
                 {less ? <TrendingDown aria-hidden /> : <TrendingUp aria-hidden />}
                 {/* Copy that quotes an amount drops it in privacy mode (DESIGN.md section 8). */}
@@ -77,24 +85,9 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
           </div>
           {error ? (
             <p className="hp-muted hp-small" style={{ marginTop: 12 }}>Transactions couldn’t load right now.</p>
-          ) : (
-            <div className="hp-cal" role="list" aria-label={`Daily spending in ${monthName}`}>
-              {DOW.map((d) => <span key={d} className="hp-cal-dow" aria-hidden>{d}</span>)}
-              {Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} className="hp-day hp-day-blank" aria-hidden />)}
-              {byDay.map((v, i) => {
-                const day = i + 1;
-                const future = v === null;
-                const heat = future ? 0 : spendingHeat(v);
-                const amount = (v ?? 0) >= 10000 ? audCompact(v ?? 0) : aud(v ?? 0);
-                return (
-                  <div key={day} role="listitem" className="hp-day" data-heat={heat || undefined} data-today={day === today || undefined}
-                    aria-label={`${day} ${monthName}${day === today ? ", today" : ""}: ${future ? "upcoming" : privacy ? "amount hidden" : `${aud(v ?? 0)} spent`}`}>
-                    <span aria-hidden>{day}</span>
-                    <b aria-hidden className={future || loading ? undefined : "mh-amount"}>{future || loading ? "–" : amount}</b>
-                  </div>
-                );
-              })}
-            </div>
+          ) : loading ? <div className="mh-skel" style={{ height: 212, marginTop: 32 }} /> : (
+            <MonthBars label="Spent by month" format={aud} selected={shown} onSelect={setPicked} height={260}
+              bars={months.map((r) => ({ key: r.key, value: r.expenses, label: monthBarLabel(r.year, r.month), name: monthBarName(r.year, r.month) }))} />
           )}
         </>
       )}
