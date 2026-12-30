@@ -11,4 +11,4 @@
 .mn-tab:hover { background: color-mix(in srgb, var(--mh-ink) 7%, transparent); }
 .mn-tab[data-active="true"] { background: var(--mh-tab-on); }
 .mn-tab:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
-@media (max-width: 767.98px) { .mn-tab { padding: 0 14px; } }
+@media (max-width: 767.98px) { .mn-tab { padding: 0 12px; } }

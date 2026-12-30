@@ -96,7 +96,7 @@ function EarningsDayDrawer({ date, onClose }: { date: string; onClose: () => voi
       description={q.data ? `${q.data.total} ${q.data.total === 1 ? "company" : "companies"} reporting` : "Companies reporting"}>
       <div className="iv mw">
         {q.isLoading ? (
-          <div style={{ display: "grid", gap: 14 }}>{Array.from({ length: 6 }, (_, i) => <Skel key={i} h={30} />)}</div>
+          <div style={{ display: "grid", gap: 12 }}>{Array.from({ length: 6 }, (_, i) => <Skel key={i} h={30} />)}</div>
         ) : q.isError || !q.data ? (
           <p className="iv-muted">This day’s list couldn’t be loaded.</p>
         ) : (

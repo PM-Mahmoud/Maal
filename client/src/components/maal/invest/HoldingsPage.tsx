@@ -237,7 +237,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
           {error ? (
             <p className="iv-muted iv-pad">Your holdings could not be loaded. <button type="button" className="hp-link" onClick={reload}>Try again</button></p>
           ) : !data ? (
-            <div className="iv-pad" style={{ display: "grid", gap: 10 }}>{[0, 1, 2, 3].map((i) => <div key={i} className="mh-skel" style={{ height: 44 }} />)}</div>
+            <div className="iv-pad" style={{ display: "grid", gap: 8 }}>{[0, 1, 2, 3].map((i) => <div key={i} className="mh-skel" style={{ height: 44 }} />)}</div>
           ) : (
             <>
               <div className="iv-scroll" role="region" aria-label="Holdings table" tabIndex={0}>

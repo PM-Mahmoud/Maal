@@ -12,6 +12,8 @@
   --mh-radius-nested: 999px;   /* a control inside a control */
   --mh-radius-sm: 14px;        /* small card inside a card */
   --mh-radius-tile: 12px;      /* icon tile */
+  --mh-radius-cell: 10px;      /* calendar day, market tile */
+  --mh-radius-mark: 4px;       /* checkbox, chart bar, colour swatch */
   --mh-radius-field: 14px;     /* text field, select, small read-out */
   --mh-radius-item: 14px;      /* row in a menu */
   --mh-radius-menu: 20px;      /* menu, notice */
@@ -111,8 +113,8 @@ html :is(.zk-menu-item, .ai-menu-item, .gl-mitem, .st-menu-item, .ep-menu-item, 
    Every notice, on every page: top right of the screen, X at its top right.
    One raised inside a side panel stays in it, under the panel's header. */
 html .mh-toast {
-  display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; width: 380px; max-width: calc(100vw - 32px); min-height: 48px;
-  padding: 13px 10px 13px 16px; border: 0; border-radius: var(--mh-radius-menu); color: var(--mh-ink); font: 400 14.5px/22px var(--mh-sans);
+  display: flex; align-items: flex-start; gap: 8px; box-sizing: border-box; width: 380px; max-width: calc(100vw - 32px); min-height: 48px;
+  padding: 12px 8px 12px 16px; border: 0; border-radius: var(--mh-radius-menu); color: var(--mh-ink); font: 400 14.5px/22px var(--mh-sans);
   background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter);
   box-shadow: var(--mh-glass-panel-edge);
 }
