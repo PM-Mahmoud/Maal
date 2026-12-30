@@ -112,8 +112,9 @@ const WHO_KEY = "maal.home.whose";
 export function setWhose(who: "me" | "both") {
   write(WHO_KEY, who === "me" ? "me" : null);
 }
+export const getWhose = (): "me" | "both" => (read(WHO_KEY) === "me" ? "me" : "both");
 export function useWhose(): "me" | "both" {
-  return useSyncExternalStore(subscribe, () => (read(WHO_KEY) === "me" ? "me" : "both"), () => "both");
+  return useSyncExternalStore(subscribe, getWhose, () => "both");
 }
 
 /** Dismissed Home cards (Forest score promo …), per browser. */

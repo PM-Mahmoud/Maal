@@ -63,7 +63,9 @@ export function JoinPopup() {
   const addingAccount = useLocation().pathname === "/app/accounts/connect";
 
   useEffect(() => {
-    if (!addingAccount && usage && !usage.paid && !usage.paywalled && isJoinOfferDue(usage.trial)) setOpen(true);
+    if (addingAccount || !usage || usage.paid || usage.paywalled || !isJoinOfferDue(usage.trial)) return;
+    markJoinOfferSeen(usage.trial); // on opening, so a reload or a second tab doesn't show it again
+    setOpen(true);
   }, [usage, addingAccount]);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export function JoinPopup() {
     return () => window.removeEventListener(OPEN_JOIN_EVENT, show);
   }, []);
 
-  const later = () => { markJoinOfferSeen(usage?.trial); setOpen(false); };
+  const later = () => setOpen(false);
   if (!usage?.trial?.active) return null;
   const p = priceLine(offer);
   const freeUntil = dayMonth(usage.trial.endsAt);
@@ -95,9 +97,9 @@ export function JoinPopup() {
             {BENEFITS.map((b) => <li key={b}><Check aria-hidden="true" />{b}</li>)}
           </ul>
           <div className="mg-actions">
-            <a href={JOIN_URL} className="mg-btn mg-btn--block" onClick={() => markJoinOfferSeen(usage.trial)}>Join today</a>
-            {/* Joining charges the card straight away, so this never says "nothing to pay today". */}
-            {freeUntil && <p className="mg-fine">Free until {freeUntil}. You pay only if you join.</p>}
+            <a href={JOIN_URL} className="mg-btn mg-btn--block">Join today</a>
+            {/* Joining charges the card straight away, trial days left or not. */}
+            {freeUntil && <p className="mg-fine">Your trial runs until {freeUntil}. If you join today, you pay today.</p>}
             <button type="button" className="mg-text-btn" onClick={later}>Maybe later</button>
           </div>
         </DialogPrimitive.Content>
@@ -171,7 +173,8 @@ export function MembershipGate({ children }: { children: ReactNode }) {
             <span className="mg-tile" aria-hidden="true"><Lock /></span>
             <p className="mg-eyebrow">{endedLabel}</p>
             <DialogPrimitive.Title className="mg-title">Join HelloMaal to keep going</DialogPrimitive.Title>
-            <p id="mg-pay-body" className="mg-body">{saved} Join to pick up right where you left off.</p>
+            {/* Space is kept while the figures load, so the line never swaps under the reader. */}
+            <p id="mg-pay-body" className="mg-body" style={saved ? undefined : { visibility: "hidden" }}>{saved ?? "Your accounts, goals and chats are saved."} Join to pick up right where you left off.</p>
             <Price p={p} />
             <div className="mg-actions">
               <a href={JOIN_URL} className="mg-btn mg-btn--block">Join today</a>
@@ -195,17 +198,17 @@ function dayMonth(iso: string | null): string | null {
 }
 
 /** "Your A$102,059 and 6 goals are saved.", from the member's own accounts and goals. */
-function useSaved(locked: boolean): string {
+function useSaved(locked: boolean): string | null {
   const hidden = usePrivacy();
-  const [saved, setSaved] = useState<{ netWorth: number | null; goals: number | null }>({ netWorth: null, goals: null });
+  const [saved, setSaved] = useState<{ netWorth: number | null; goals: number | null } | null>(null);
   useEffect(() => {
     if (!locked) return;
     let live = true;
     // Loaded only once locked, so members in good standing never fetch this code.
-    void import("./saved").then((m) => m.loadSaved()).then((s) => { if (live) setSaved(s); }).catch(() => {});
+    void import("./saved").then((m) => m.loadSaved()).catch(() => ({ netWorth: null, goals: null })).then((s) => { if (live) setSaved(s); });
     return () => { live = false; };
   }, [locked]);
-  return savedLine({ ...saved, hidden });
+  return saved && savedLine({ ...saved, hidden });
 }
 
 function Price({ p }: { p: ReturnType<typeof priceLine> }) {
