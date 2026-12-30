@@ -1,8 +1,8 @@
 // Scenario dialogs (Figma page 24): review changes, edit scenario, create
-// scenario, forecast methodology, view age and the table info dialog.
+// scenario, view age and the table info dialog.
 import { useState } from "react";
-import { ArrowUpRight, Copy, FilePlus2 } from "lucide-react";
-import type { Projection, Scenario } from "./api";
+import { Copy, FilePlus2 } from "lucide-react";
+import type { Scenario } from "./api";
 import type { Change } from "./format";
 import { FcDialog, Segmented, SelectField, TextField, ToggleRow } from "./ui";
 
@@ -100,36 +100,6 @@ export function CreateScenarioDialog({ open, onOpenChange, busy, onDuplicate, on
   );
 }
 
-const p = (n: number | undefined) => `${Math.round((n ?? 0) * 1000) / 10}%`;
-
-export function MethodologyDialog({ open, onOpenChange, projection }: { open: boolean; onOpenChange: (o: boolean) => void; projection: Projection }) {
-  const r = projection.assumptions.nominalReturns;
-  const runs = projection.assumptions.monteCarloRuns ?? projection.success?.runs ?? 500;
-  const sections = [
-    { h: `Cash · ${p(r.cash)} a year`, t: "Bank and savings balances earn this before inflation. Spare cash flow each year adds to cash, then to investments once you hold six months of expenses." },
-    { h: `Investments · ${p(r.investments)} a year`, t: "A long-run return for a diversified mix of shares and other assets, before inflation and treated as after tax. Tax on your own investments could make your actual result lower. You can change it in Customise data. Real markets go up and down, which the success % tests." },
-    { h: "Super", t: `Your employer pays the Super Guarantee (${p(projection.assumptions.sgRate)}) plus any salary sacrifice, taxed at 15% in the fund and capped at the ${projection.fy} concessional cap. Super grows like investments and opens once you retire after your preservation age (${projection.assumptions.preservationAge}).` },
-    { h: `Property · ${p(r.property)} a year`, t: "Homes grow at this rate before inflation. Planned purchases include stamp duty estimated from current state rates, and selling costs come off sale proceeds." },
-    { h: "Retirement", t: "From your retirement age you spend the lifestyle you choose. Spending comes from cash and investments first, then super. In pension phase we draw at least the legal minimum each year." },
-    { h: "Age Pension", t: `From age ${projection.assumptions.agePensionAge} we apply the Services Australia assets and income tests, including deeming, every year. Your home isn't counted in the assets test.` },
-    { h: "Liabilities", t: "Your debts are repaid at the rate and minimum in Accounts, or a typical one if you haven't set them. Those repayments are part of your expenses until each debt is cleared. HECS-HELP is indexed each June and repaid through the tax system from your income. Loans you add with a home purchase show their full interest cost." },
-    { h: "Success %", t: `We run your plan through ${runs} market scenarios with different yearly returns. Success is the share of scenarios where your savings last to your planning age and meet any net worth target.` },
-  ];
-  return (
-    <FcDialog open={open} onOpenChange={onOpenChange} label="Forecast methodology" footer={<button type="button" className="fc-btn fc-btn--block" onClick={() => onOpenChange(false)}>Got it</button>}>
-      <h2 className="fc-dhero">How the forecast is calculated</h2>
-      <p className="fc-lead">Every figure is in {projection.realDollars ? "today's dollars" : "future dollars"}, using {p(projection.assumptions.inflation)} inflation and the {projection.fy} tax, super and Age Pension rules.</p>
-      <dl className="fc-method">
-        {sections.map((s) => <div key={s.h}><dt>{s.h}</dt><dd>{s.t}</dd></div>)}
-      </dl>
-      <div className="fc-method-foot">
-        <span>Built on Australian rules</span>
-        <a href="/security" target="_blank" rel="noopener noreferrer">How HelloMaal uses data and AI<ArrowUpRight aria-hidden className="fc-ext" /></a>
-      </div>
-    </FcDialog>
-  );
-}
-
 export function ViewAgeDialog({ open, onOpenChange, current, retirementAge, planningAge, minAge, onSave }: {
   open: boolean; onOpenChange: (o: boolean) => void; current: number; retirementAge: number | null; planningAge: number; minAge: number; onSave: (age: number) => void;
 }) {
@@ -139,7 +109,7 @@ export function ViewAgeDialog({ open, onOpenChange, current, retirementAge, plan
   return (
     <FcDialog open={open} onOpenChange={onOpenChange} label="View age" size="sm" footer={<button type="button" className="fc-btn fc-btn--block" onClick={() => onSave(Number(age))}>Save</button>}>
       <SelectField label="Show net worth at" value={age} onChange={setAge} options={list.map((a) => ({ value: String(a), label: label(a) }))} />
-      <p className="fc-fine">Changes the age shown in the stats above the chart. The forecast still runs to your planning age.</p>
+      <p className="fc-fine">Only changes the age shown above the chart.</p>
     </FcDialog>
   );
 }
