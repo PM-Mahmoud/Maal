@@ -178,7 +178,7 @@ The government rebate reduces private health insurance premiums. Based on age an
 
 ## First Home Buyer Schemes
 
-- **First Home Super Saver (FHSS)**: Contribute to super, withdraw up to $50,000 ($15,000/year max per year, across 5 years max) for first home deposit. Taxed at marginal rate - 30%.
+- **First Home Super Saver (FHSS)**: Contribute to super, withdraw up to $50,000 ($15,000/year max per year, across 5 years max) for first home deposit. Before-tax contributions and earnings are taxed at marginal rate - 30%; after-tax contributions are not taxed again.
 - **First Home Guarantee**: 5% deposit, government guarantees remaining LVR, no LMI (limited places)
 - **Help to Buy**: Shared equity scheme (federal), government co-buys up to 40% new / 30% existing (pilot, limited places)
 - **State-specific**: First home buyer grants and stamp duty concessions vary by state
