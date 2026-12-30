@@ -390,18 +390,20 @@ test('questions about someone, not "me", show the rule page too (HEL-423)', () =
     ['If a person dies, who has to tell the bank?', 'cancel-or-transfer-services'],
     ['After a death, does the family notify each bank separately?', 'cancel-or-transfer-services'],
     ["In NSW, if a child dies before their parent, do the grandchildren get that child's share under the parent's will?", 'act-2006-080'],
-    ['What happens under the will when a daughter died before the parent?', 'act-2006-080'],
+    ['In New South Wales, what happens under the will when a daughter died before the parent?', 'act-2006-080'],
   ]) assert.ok(ruleSources(q, '2026-12-30').some((c) => c.url.includes(page)), q);
   for (const q of ['What happens to a joint bank account when someone dies?', 'Does super go to the parents if a child dies?', 'Is there a tax on death benefits paid to a bank account?',
-    'If a child dies before their parents, who will get their super?', 'What is the best bank for life cover on death?']) {
+    'If a child dies before their parents, who will get their super?', 'What is the best bank for life cover on death?',
+    "In Victoria, if a child dies before their parent, do the grandchildren inherit under the parent's will?", 'If a member dies before a parent, does the super fund follow the will?', 'Do I need to tell the bank about a death benefit super payment?']) {
     assert.ok(!ruleSources(q, '2026-12-30').some((c) => /cancel-or-transfer-services|act-2006-080/.test(c.url)), q);
   }
 });
 
-test('a library page counts as named only by its whole title of three words or more', () => {
+test('a library page counts as named by its whole title, and a short title only after "page on"', () => {
   const chips = [{ label: 'ATO: Payments from super', url: 'https://www.ato.gov.au/a' }, { label: 'Services Australia: Age Pension', url: 'https://www.servicesaustralia.gov.au/b' }];
   assert.deepEqual(namedIn(chips, 'See “Payments from super” on the ATO site.'), [chips[0]]);
   assert.deepEqual(namedIn(chips, 'The Age Pension is separate from any payments from superannuation.'), []);
+  assert.deepEqual(namedIn(chips, 'See the Services Australia page on the Age Pension.'), [chips[1]]);
   assert.deepEqual(namedIn(null, 'Text'), []);
   assert.deepEqual(namedIn([null, { url: 'https://www.ato.gov.au/x' }], null), []);
 });
