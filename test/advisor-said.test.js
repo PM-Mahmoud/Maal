@@ -157,11 +157,16 @@ test('a question about the member, a choice or an unclear message keeps the save
     'Is it worth fixing the home loan?', 'Should the car loan be paid off first?', 'Which is better, paying off HECS or investing?',
     'Help to Buy eligibility', 'Yes please', 'Eligible for Youth Allowance?', 'Two kids and renting. What payments are there?', 'What is saved on file?',
     'How would you split this income?', 'Rent is due. How does Rent Assistance work?', 'x'.repeat(2001) + ' What is GST?',
+    'Ive got 2 kids, what payments are there?', 'Im renting, what help is there?', 'How much can u get on jobseeker if ur partner works?',
+    'Can the wife claim Family Tax Benefit?', 'What happens if hubby loses his job?', "What is the household's biggest expense?", 'When can the mortgage be paid off?',
+    'How much life insurance is needed?', 'Is it wise to fix the loan now?', 'Is this a good time to refinance?', 'What help is available with kids?', 'What about with kids?', 'Who qualifies for the Age Pension?',
   ]) {
     assert.equal(isGeneralQuestion([user(question)]), false, question);
     assert.deepEqual(facts(question), { profile: all, memory: MEMORY }, question);
   }
-  // One personal message makes the whole chat personal, whatever comes after it.
+  // An earlier message that is personal or unclear keeps the facts for what follows.
+  assert.equal(isGeneralQuestion([user('Two kids, renting. Single on JobSeeker'), user('When does it stop?')]), false);
+  assert.equal(isGeneralQuestion([user('How is HECS indexed?'), { role: 'assistant', content: 'Do you have kids?' }, user('yes, two'), user('When does Family Tax Benefit stop?')]), false);
   assert.equal(isGeneralQuestion([user('Can I get Youth Allowance?'), { role: 'assistant', content: 'Possibly.' }, user('When does it stop?')]), false);
   assert.equal(isGeneralQuestion([user('How is HECS indexed?'), { role: 'assistant', content: 'On 1 June. Do you have a debt?' }, user('When is it repaid?')]), true);
   assert.equal(isGeneralQuestion([]), false);
