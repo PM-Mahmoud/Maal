@@ -94,7 +94,7 @@
 /* Page containers rendered straight into the shell's <main>. Route pages each
    bring their own Tailwind wrapper (max-w-6xl mx-auto px-6 md:px-10, ...); this
    puts every one of them on the shared gutter. Only direct children of <main>
-   (incl. the trial banner) are touched; nothing inside a page changes. */
+   (incl. the trial chip) are touched; nothing inside a page changes. */
 .mh-main > div[class*="mx-auto"][class*="max-w-"],
 .mh-main > div[class*="px-"]:not([class*="max-w-"]):not([class*="mx-"]) {
   margin-left: auto; margin-right: auto;

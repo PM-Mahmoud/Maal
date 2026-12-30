@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Clock, Lock, LogOut, X } from "lucide-react";
@@ -10,7 +10,7 @@ import { dayCount, useEndedLabel, useMembership, usePaywallLock } from "./useMem
 import "./membership.css";
 
 // In-app membership prompts (Figma page 34, 501:370):
-// - TrialBanner (Home trial banner 505:3292): Home only, while the trial runs.
+// - TrialChip: "9 days left" in Home's header while the trial runs.
 // - JoinPopup (Join pop-up 505:3790): Home, during the trial, at most every
 //   few days from day 3 ("Maybe later" snoozes it; so does finishing /welcome).
 // - MembershipGate (Paywall 505:4288, closed 505:4786): every app page once the
@@ -32,23 +32,20 @@ function priceLine(offer: Offer) {
   };
 }
 
-/* ── Trial banner ─────────────────────────────────────────────────── */
-export function TrialBanner() {
+/* ── Trial chip ───────────────────────────────────────────────────── */
+const OPEN_JOIN_EVENT = "maal:join-offer";
+
+/** "9 days left" beside Home's header buttons; opens the Join pop-up. */
+export function TrialChip() {
   const usage = useMembership();
-  const offer = useOffer();
+  if (useLocation().pathname.replace(/\/+$/, "") !== "/app") return null;
   if (!usage || usage.paid || !usage.trial?.active) return null;
-  const p = priceLine(offer);
+  const left = `${dayCount(usage.trial.daysLeft)} left`;
   return (
-    <div className="mg mg-banner" role="region" aria-label="Free trial">
-      <Clock className="mg-banner-icon" aria-hidden="true" />
-      <p className="mg-banner-text">
-        <strong>{dayCount(usage.trial.daysLeft)} left in your trial.</strong>{" "}
-        <span>
-          {`Join for ${aud(offer.month)} a month, or ${aud(offer.year)} a year.`}
-        </span>
-      </p>
-      <a href={JOIN_URL} className="mg-btn mg-btn--sm">Join HelloMaal</a>
-    </div>
+    <button type="button" className="mg-chip" aria-haspopup="dialog" aria-label={`${left} in your trial. See membership`}
+      onClick={() => window.dispatchEvent(new Event(OPEN_JOIN_EVENT))}>
+      <Clock aria-hidden="true" />{left}
+    </button>
   );
 }
 
@@ -57,6 +54,8 @@ export function JoinPopup() {
   const usage = useMembership();
   const offer = useOffer();
   const [open, setOpen] = useState(false);
+  // The chip that opened it, to give focus back to.
+  const from = useRef<HTMLElement | null>(null);
   // The Add account dialog is open on this address: one dialog at a time.
   const addingAccount = useLocation().pathname === "/app/accounts/connect";
 
@@ -64,6 +63,12 @@ export function JoinPopup() {
     if (!addingAccount && usage && !usage.paid && !usage.paywalled && usage.trial?.active
       && joinOfferDue(usage.trial.daysLeft, offer.trialDays) && !isJoinOfferSnoozed()) setOpen(true);
   }, [usage, offer.trialDays, addingAccount]);
+
+  useEffect(() => {
+    const show = () => { from.current = document.activeElement as HTMLElement | null; setOpen(true); };
+    window.addEventListener(OPEN_JOIN_EVENT, show);
+    return () => window.removeEventListener(OPEN_JOIN_EVENT, show);
+  }, []);
 
   const later = () => { snoozeJoinOffer(); setOpen(false); };
   if (!usage?.trial?.active) return null;
@@ -74,7 +79,8 @@ export function JoinPopup() {
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) later(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="as-scrim" />
-        <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-join-body" onOpenAutoFocus={focusSelf}>
+        <DialogPrimitive.Content className="mh mg mg-dialog" aria-describedby="mg-join-body" onOpenAutoFocus={focusSelf}
+          onCloseAutoFocus={(e) => { e.preventDefault(); from.current?.focus(); from.current = null; }}>
           <DialogPrimitive.Close className="mg-close" aria-label="Close"><X aria-hidden="true" /></DialogPrimitive.Close>
           <MaalMark size={36} className="mg-appicon" />
           <p className="mg-eyebrow">HelloMaal membership</p>

@@ -16,6 +16,7 @@ import { askHistory, financialYearLabel } from "../../../../../shared/ai-chats.m
 import { CLOSE_AI_EVENT, aiToast, useAiLimit, useKeptQuestion, type AiContext } from "./api";
 import { getTurn, onTurnDone, startChat, startTurn, stopTurn, useTurn, type Details, type Progress, type Turn, type TurnResult } from "./turns";
 import { GlassBar } from "@/components/maal/app/GlassBar";
+import { TrainingNotice } from "@/components/maal/app/TrainingNotice";
 import { DrawnTick, Thinking } from "@/components/maal/motion/Marks";
 import { AnswerText, Money } from "./Markdown";
 import { AiWidget } from "./Widget";
@@ -663,6 +664,8 @@ export function Conversation({
             onRetry={() => submit(unanswered.content, unanswered.context)} />
         )}
         {limit.reached && loaded && <LimitCard questionSaved={!!unanswered?.id} />}
+        {/* Asked once the first answer is in, so it never stands in front of a question. */}
+        {messages.length === 2 && !busy && lastAnswer === 1 && <TrainingNotice />}
         <div ref={endRef} />
       </div>
       <div className="ai-composer-dock">

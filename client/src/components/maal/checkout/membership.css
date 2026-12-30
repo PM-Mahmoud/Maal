@@ -1,4 +1,4 @@
-/* In-app membership prompts (Figma page 34): Home trial banner 505:3292,
+/* In-app membership prompts (Figma page 34): Home trial chip,
    Join pop-up 505:3790, Paywall 505:4288, Paywall closed 505:4786; dark
    copies 506:1889+. --mh-* tokens (home/home.css, dark in theme-dark.css).
    Prefix .mg-. Pop-ups on bg/elevated; every control 10px. */
@@ -20,13 +20,17 @@
 .mg-btn:disabled { cursor: default; opacity: .7; }
 .mg-btn:focus-visible, .mg-text-btn:focus-visible, .mg-close:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 
-/* ── Trial banner (505:3292): under Home's tabs ─────────────────────── */
-.mg-banner {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 20px;
+/* ── Trial chip: in Home's header ───────────────────────────────────── */
+.mg-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; flex: none; height: 32px; padding: 0 12px;
+  border: 0; border-radius: var(--mh-radius-control); background: var(--mh-soft); color: var(--mh-ink);
+  font: 500 13px/1 var(--mh-sans); white-space: nowrap; cursor: pointer;
 }
-.mg-banner-icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--mh-ink); stroke-width: 1.75; }
-.mg-banner-text { flex: 1 1 280px; margin: 0; font: 400 14px/20px var(--mh-sans); color: var(--mh-muted); }
-.mg-banner-text strong { font-weight: 600; color: var(--mh-ink); }
+.mg-chip::after { content: ""; position: absolute; inset: -6px 0; }
+.mg-chip svg { width: 14px; height: 14px; stroke-width: 1.75; }
+@media (max-width: 767.98px) { .mg-chip { padding: 0 8px; } .mg-chip svg { display: none; } }
+.mg-chip:hover { background: var(--mh-hover); }
+.mg-chip:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 
 /* ── Locked bar (paywall): top of the page, never blurred ───────────── */
 .mg-locked {
@@ -89,7 +93,6 @@
   .mg-locked { margin: 8px 12px 12px; }
   .mg-locked-actions { width: 100%; }
   .mg-locked-actions .mg-btn { flex: 1 1 auto; }
-  .mg-banner { margin-top: 12px; }
   .mg-dialog { padding: 24px 20px; }
   .mg-title { font-size: 26px; line-height: 32px; }
 }

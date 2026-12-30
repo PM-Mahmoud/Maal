@@ -14,6 +14,8 @@
 /* ---------- Overview: sections in the main column ---------- */
 .hp-saved { margin-top: var(--mh-section-gap); scroll-margin-top: 88px; }
 .hp-over { margin-top: 20px; }
+/* Phones: the greeting starts where every page title does, so net worth is in the first 200px. */
+@media (max-width: 767.98px) { .hp > .mh-page { padding-top: 0; } .hp-over { margin-top: 0; } }
 .hp-secs, .hp-pair-in { display: grid; gap: var(--mh-section-gap) 48px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @container (min-width: 640px) { .hp-secs, .hp-pair-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .hp-secs > .mh-card, .hp-pair .mh-card, .pn-main > .mh-card { container-type: inline-size; }
@@ -101,7 +103,6 @@
 .hp-bar[data-over="true"] > i { background: var(--mh-bad); }
 .hp-bar--6 { height: 6px; }
 
-
 /* Badges (747:287): 10px, brand tint, strong border. */
 .hp-badge {
   display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--mh-radius-control);
@@ -167,6 +168,13 @@
 a.hp-list-row:hover { background: var(--mh-hover); }
 .hp-list-row > svg { width: 18px; height: 18px; flex: none; color: var(--mh-ink); }
 .hp-list-row > svg:last-child { color: var(--mh-muted); margin-left: auto; width: 16px; height: 16px; }
+.hp-list-more > summary { list-style: none; cursor: pointer; }
+.hp-list-more > summary::-webkit-details-marker { display: none; }
+.hp-list-more > summary:hover { background: var(--mh-hover); }
+.hp-list-more > summary:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
+.hp-list-more > summary > svg:last-child { transition: transform var(--mh-dur-base) var(--mh-ease-in); }
+.hp-list-more[open] > summary > svg:last-child { transform: rotate(180deg); }
+.hp-list-body { padding: 4px 12px 16px; }
 .hp-list-row--done { color: var(--mh-muted); }
 .hp-list-row--done > svg:first-child { color: var(--mh-accent); }
 .hp-completed { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; margin-top: 8px; border: 0; background: none; color: var(--mh-muted); font: 15px var(--mh-sans); cursor: pointer; }
@@ -187,10 +195,6 @@ a.hp-list-row:hover { background: var(--mh-hover); }
 .hp-parts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
 .hp-parts li { display: grid; gap: 4px; }
 .hp-menu-tick { margin-left: auto; display: inline-flex; }
-
-.hp-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 12px; }
-.hp-scale span { display: grid; gap: 4px; font-size: 11px; color: var(--mh-muted); min-width: 0; }
-.hp-scale i { display: block; height: 6px; border-radius: var(--mh-radius-control); }
 
 /* ---------- Accounts tab ---------- */
 .hp-acc-list { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
