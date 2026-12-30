@@ -79,6 +79,9 @@ function touchIconHtml({ mark }, size) {
 
 // On a dark surface the icon flips: off-white tile, Forest a.
 function flipped({ tile, mark, wordmark }) {
+  if (!tile.includes(FOREST) || !mark.includes(OFF_WHITE)) {
+    throw new Error('MaalLogo.tsx no longer uses the brand colours this script flips; update FOREST and OFF_WHITE.');
+  }
   return { tile: tile.replace(FOREST, OFF_WHITE), mark: mark.replace(OFF_WHITE, FOREST), wordmark };
 }
 
