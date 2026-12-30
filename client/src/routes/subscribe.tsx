@@ -2,7 +2,8 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { searchSchema as makeSearchSchema, optEnum, optString } from "@/lib/search-params";
 import { loginHref, supabase } from "@/integrations/api";
 import { CheckoutPage } from "@/components/maal/checkout/CheckoutPage";
-import { snoozeJoinOffer } from "@/components/maal/checkout/offer";
+import { markJoinOfferSeen } from "@/components/maal/checkout/offer";
+import { useMembership } from "@/components/maal/checkout/useMembership";
 
 // /subscribe — membership checkout (Figma page 34), and the page Stripe
 // Checkout returns to (routes/billing.js, return_to=subscribe):
@@ -31,11 +32,12 @@ export const Route = createFileRoute("/subscribe")({
 
 function SubscribePage() {
   const search = Route.useSearch();
+  const usage = useMembership();
 
-  // "Not now" counts as declining the offer: snooze the Join pop-up too, so
+  // "Not now" counts as declining the offer: it counts as the pop-up shown, so
   // Home doesn't ask again straight away.
   const leave = () => {
-    snoozeJoinOffer();
+    markJoinOfferSeen(usage?.trial);
     window.location.assign(search.from === "billing" ? "/app/settings/membership" : "/app");
   };
 
