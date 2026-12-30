@@ -1,1 +1,0 @@
-import{c as e}from"./index-CXutG0fo.js";const a={name:"bitcoin",size:24,node:[["path",{d:"M10 20v2",key:"1n8e1g"}],["path",{d:"M10 2v2",key:"7u0qdc"}],["path",{d:"M14 20v2",key:"1lq872"}],["path",{d:"M14 2v2",key:"6buw04"}],["path",{d:"M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",key:"mg9rjx"}]]};a.node;const o=e(a);export{o as B};
