@@ -21,6 +21,9 @@ body.hm-site { margin: 0; } /* these pages load no reset, so the browser's 8px e
 }
 .ha-brand { display: inline-flex; width: fit-content; color: #FFFFFF; }
 .ha-brand svg { display: block; }
+/* On Forest the logo's icon flips to an off-white tile with a Forest a (DESIGN.md section 12). */
+.ha-brand .hm-logo-tile { fill: #F8F9F6; }
+.ha-brand .hm-logo-a { fill: #12382C; }
 .ha-mobile-link { display: none; }
 .ha-pitch { display: flex; flex-direction: column; gap: 20px; max-width: 472px; }
 .ha-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: #E6ECE7; }

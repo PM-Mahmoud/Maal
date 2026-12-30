@@ -23,6 +23,9 @@
 .co-panel-head { display: flex; align-items: center; justify-content: space-between; }
 .co-brand { display: inline-flex; width: fit-content; color: #FFFFFF; }
 .co-brand svg { display: block; }
+/* On Forest the logo's icon flips to an off-white tile with a Forest a (DESIGN.md section 12). */
+.co-brand .hm-logo-tile { fill: #F8F9F6; }
+.co-brand .hm-logo-a { fill: #12382C; }
 .co-mobile-link { display: none; }
 .co-pitch { display: flex; flex-direction: column; gap: 20px; max-width: 472px; }
 .co-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: #E6ECE7; }

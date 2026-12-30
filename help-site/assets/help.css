@@ -58,6 +58,11 @@ h1 { font: 400 44px/50px var(--serif); letter-spacing: -.02em; }
 .hc-brand a, .hc-brand a:hover { text-decoration: none; }
 .hc-brand-tag:hover { color: var(--ink); }
 .hc-logo { display: block; height: 28px; width: auto; }
+@media (prefers-color-scheme: dark) {
+  /* On dark the icon flips to an off-white tile with a Forest a, as on the main site. */
+  .hm-logo-tile { fill: #F8F9F6; }
+  .hm-logo-a { fill: #12382C; }
+}
 .hc-logo-icon { display: none; width: 28px; height: 28px; }
 .hc-brand-tag { padding-left: 12px; border-left: 1px solid var(--line-strong); font: 500 15px/22px var(--sans); color: var(--ink-2); white-space: nowrap; }
 .hc-top-links { display: flex; align-items: center; gap: 20px; font-weight: 500; }

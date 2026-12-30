@@ -113,6 +113,12 @@
   --sidebar-ring: #0B6B4C;
 }
 
+/* The logo's icon (MaalLogo, MaalMark) is a Forest tile with an off-white a. In
+   the dark theme it flips to an off-white tile with a Forest a, so the tile
+   stays visible on dark surfaces (DESIGN.md section 12). */
+.dark .hm-logo-tile { fill: #F8F9F6; }
+.dark .hm-logo-a { fill: #12382C; }
+
 .dark {
   /* Dark values: theme-dark.css (:root.dark) holds the full palette and
      outranks this block. These are the same values for any page that loads

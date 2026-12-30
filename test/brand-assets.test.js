@@ -28,8 +28,8 @@ test('brand images have the sizes the heads and OG tags expect', () => {
 
 test('the build script can read the icon and wordmark from MaalLogo.tsx', () => {
   const logo = readLogo();
-  assert.match(logo.tile, /fill="#C3E7A6"/);
-  assert.match(logo.mark, /fill="#07583F"/);
+  assert.match(logo.tile, /fill="#12382C"/);
+  assert.match(logo.mark, /fill="#F8F9F6"/);
   assert.doesNotMatch(logo.mark, /fillRule|clipRule/);
   assert.match(logo.wordmark, /^<g fill="currentColor">/);
 });
