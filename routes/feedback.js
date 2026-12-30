@@ -1,6 +1,8 @@
 // routes/feedback.js
 // In-app feedback and support reports — POST /feedback from the sidebar modals.
 //
+// routes/member-api.js serves the same handler at POST /api/v1/feedback.
+//
 // Two destinations, in priority order:
 //   1. Postgres (`feedback` table) — the durable record. Must succeed.
 //   2. Email notification to the team — best-effort, so nobody has to poll the
@@ -15,7 +17,7 @@ const { addFeedback } = require('../db/feedback');
 const { sendTeamNotification } = require('../services/email');
 const { findUserById } = require('../db/users');
 
-router.post('/feedback', async (req, res) => {
+async function feedbackHandler(req, res) {
   if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
   try {
     const message = String(req.body.message || '').trim().slice(0, 4000);
@@ -53,6 +55,8 @@ router.post('/feedback', async (req, res) => {
     console.error('Feedback error:', safeError(err));
     res.status(500).json({ error: 'Could not save feedback.' });
   }
-});
+}
+router.post('/feedback', feedbackHandler);
 
 module.exports = router;
+module.exports.feedbackHandler = feedbackHandler;

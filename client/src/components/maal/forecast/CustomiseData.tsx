@@ -9,7 +9,7 @@ import { ageOn, aud, dmy, LIFESTYLE_NAMES } from "./format";
 import { EventIntro } from "./EventForms";
 import { DateField, Note, NumberField, PostcodeField, Segmented, SelectField, Switch, ToggleRow } from "./ui";
 
-export type CustomKey = "growth" | "income" | "expenses" | "liabilities" | "birth" | "planning" | "location" | "relationship" | "hospital" | "dependants" | "target" | "inflation" | "super";
+export type CustomKey = "growth" | "income" | "extra" | "expenses" | "liabilities" | "birth" | "planning" | "location" | "relationship" | "hospital" | "dependants" | "target" | "inflation" | "super";
 
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"];
 const one = (n: number) => Math.round(n * 1000) / 10;
@@ -40,6 +40,7 @@ export function CustomiseList({ settings, setup, onEdit, onSettings }: {
       <ul className="fc-clist">
         <Row label="Portfolio growth" value={`${settings.portfolioGrowthPct ?? growthDefault(setup)}% a year`} onEdit={() => onEdit("growth")} />
         <Row label="Annual income" value={<span className="mh-amount">{aud(settings.annualIncome)}</span>} onEdit={() => onEdit("income")} />
+        <Row label="Additional income" value={<span className="mh-amount">{aud(settings.additionalIncome)}</span>} onEdit={() => onEdit("extra")} />
         <Row label="Expenses" value={<><span className="mh-amount">{aud(settings.monthlyExpenses)}</span> a month</>} onEdit={() => onEdit("expenses")} />
         <Row label="Liabilities" value={<span className="mh-amount">{aud(debts)}</span>} onEdit={() => onEdit("liabilities")} />
       </ul>
@@ -65,7 +66,7 @@ export function CustomiseList({ settings, setup, onEdit, onSettings }: {
 }
 
 const TITLES: Record<CustomKey, string> = {
-  growth: "Portfolio growth", income: "Annual income", expenses: "Expenses", liabilities: "Liabilities", birth: "Birth date",
+  growth: "Portfolio growth", income: "Annual income", extra: "Additional income", expenses: "Expenses", liabilities: "Liabilities", birth: "Birth date",
   planning: "Planning age", location: "Location", relationship: "Relationship status", hospital: "Private hospital cover",
   dependants: "Dependants", target: "Net worth target", inflation: "Inflation", super: "Super contributions",
 };
@@ -119,6 +120,9 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
           <NumberField label="Income growth" suffix="% a year" decimals negative error={error} value={s(draft.incomeGrowthPct)} onChange={(v) => set("incomeGrowthPct", Number(v) || 0)} hint="Before inflation." />
         </>
       );
+    case "extra":
+      return <NumberField label="Additional income a year (before tax)" money prefix="$" value={s(draft.additionalIncome)} onChange={(v) => set("additionalIncome", Number(v) || 0)}
+        hint="From a side business or other work, until you retire." />;
     case "expenses":
       return <NumberField label="Expenses" money prefix="$" suffix="a month" value={s(draft.monthlyExpenses)} onChange={(v) => set("monthlyExpenses", Number(v) || 0)}
         hint="Events add their own costs on top." />;

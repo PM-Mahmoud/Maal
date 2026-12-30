@@ -755,7 +755,8 @@ router.post('/portal', requireAuthJson, async (req, res) => {
 // ─── GET /billing/membership — Settings → Membership card (Figma page 20) ──
 // Read-only: plan, start date, renewal date and card from Stripe for the
 // session user's own customer. Without Stripe (local/demo) the dates are null.
-router.get('/membership', requireAuth, async (req, res) => {
+// routes/member-api.js serves the same handler at GET /api/v1/membership.
+async function membershipHandler(req, res) {
   const { membershipSummary } = require('../lib/membership-summary');
   try {
     const { rows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
@@ -785,12 +786,15 @@ router.get('/membership', requireAuth, async (req, res) => {
     console.error('[billing] membership summary error:', safeError(err));
     res.status(500).json({ error: 'Could not load your membership details.' });
   }
-});
+}
+router.get('/membership', requireAuth, membershipHandler);
 
 module.exports = router;
 // Named exports for the deterministic price tests. The router stays the default
 // export so `app.use('/billing', require('./routes/billing'))` is unchanged.
 module.exports.PLANS = PLANS;
+module.exports.requireAuthJson = requireAuthJson;
+module.exports.membershipHandler = membershipHandler;
 module.exports.resolvePrice = resolvePrice;
 module.exports.resolveReturnTarget = resolveReturnTarget;
 module.exports.checkoutUrls = checkoutUrls;
