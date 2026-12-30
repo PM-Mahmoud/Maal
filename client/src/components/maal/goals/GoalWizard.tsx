@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChartLine, Info, Landmark, Layers, PencilLine, Sparkles, Tag, TrendingDown, Trash2, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChartLine, Landmark, Layers, PencilLine, Sparkles, Tag, TrendingDown, Trash2, type LucideIcon } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
 import { getConstants } from "@/lib/au-constants";
 import { createCategory } from "../spending/breakdown/api";
@@ -165,8 +165,8 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
     .reduce((a, g) => a + (g.monthly_amount || 0), 0);
   const unassigned = data.savings - otherPlanned;
   const monthlyHint = !data.budgetSet
-    ? "Set a budget in Spending to get a savings target to plan from."
-    : `${need && date ? `Needed to reach ${aud(targetNum)} by ${monthYear(date)}: ${aud(need)} a month. ` : ""}You have ${aud(Math.max(0, unassigned))} unassigned in your ${aud(data.savings)} Budget savings target.`;
+    ? "Set a budget in Spending to plan from a savings target."
+    : `${need && date ? `Needed to reach ${aud(targetNum)} by ${monthYear(date)}: ${aud(need)} a month. ` : ""}${aud(Math.max(0, unassigned))} of your ${aud(data.savings)} savings target is free.`;
 
   const todayIso = [data.today.getFullYear(), data.today.getMonth() + 1, data.today.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   const errors = {
@@ -230,7 +230,6 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
             );
           })}
         </div>
-        <p className="gl-note"><Info aria-hidden />You can also set goals from your Budget savings target, a spending category or your Forecast. They all show up here.</p>
       </GlDialog>
     );
   }
@@ -252,7 +251,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
     };
     return (
       <GlDialog open={open} onOpenChange={(v) => !v && onClose()} eyebrow={eyebrow} steps={edit ? undefined : 3} step={2}
-        title="How should we track progress?" sub="Progress updates by itself when it is linked to your accounts."
+        title="How should we track progress?"
         footer={<>
           <button type="button" className="hp-btn" onClick={() => setStep(edit ? 3 : 1)}>Back</button>
           <button type="button" className="hp-btn hp-btn--ink" disabled={!!step2Error} onClick={toStep3}>Continue</button>
@@ -262,7 +261,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
             kind === "debt" ? "Count how much of one debt you have paid off." : "Count the balance of a savings account you choose.",
             <Field label="Account" trailing={<ChevronDown />} hint={kind === "debt" ? "Progress rises as the balance falls."
               : sharing.length ? `${sharing.map((g) => g.name).join(" and ")} already ${sharing.length === 1 ? "counts" : "count"} this balance, so the same money would show in ${sharing.length === 1 ? "both" : "all of them"}.`
-              : "Only this account counts. Money you move out of it lowers your progress."}>
+              : "Money you move out lowers your progress."}>
               <Select value={accountKey} onChange={setAccountKey}>
                   <option value="" disabled>Choose an account</option>
                   {accountChoices.map((a) => <option key={a.key} value={a.key}>{accountLabel(a)} · {aud(a.balance)}</option>)}
@@ -271,7 +270,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
             accountChoices.length ? undefined : kind === "debt" ? "Add a debt in Accounts first." : "Add a bank account in Accounts first.")}
           {kind !== "debt" && option("category", Tag, "A spending category", "Count transfers you tag to a category, like Emergency fund.",
             <>
-              <Field label="Category" trailing={<ChevronDown />} hint="Tag transfers to this category in Transactions, or make a rule to do it for you. Creating it here adds it to your Categories.">
+              <Field label="Category" trailing={<ChevronDown />} hint="Tag transfers to it in Transactions, or make a rule.">
                 <Select value={category} onChange={setCategory}>
                     <option value={NEW_CATEGORY}>New category</option>
                     {data.categories.filter((c) => c.kind === "expense").map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
@@ -320,7 +319,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
           <MoneyField label="Saved so far" value={current} onChange={setCurrent} />
         )}
         <MoneyField label="Monthly from savings (optional)" hint={monthlyHint} value={monthly} onChange={setMonthly}
-          info="The part of your Budget savings target set aside for this goal each month. It plans your money; it doesn’t move it." />
+          info="The part of your monthly savings set aside for this goal. Nothing moves." />
         {data.names.partner && (
           <div className="gl-field">
             <div className="gl-flabel"><span>Whose goal is it?</span></div>

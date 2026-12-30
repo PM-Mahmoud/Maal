@@ -172,11 +172,13 @@ html.dark .sp-switch:not([aria-checked="true"]) { background: #3A4842; }
 .sp-hero-title { margin: 0; font: 500 clamp(30px, 2.2vw + 20px, 44px)/1.14 var(--mh-serif); letter-spacing: -.035em; color: #fff; }
 .sp-hero-title em { font-style: normal; color: inherit; }
 .sp-hero-text { margin: 12px 0 0; max-width: 430px; font-size: 15px; line-height: 22px; color: rgba(255, 255, 255, .86); }
-.sp-hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 16px; }
+.sp-hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin-top: 16px; }
+/* The other way in, beside the one button. */
+.sp-hero-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: #fff; font: 500 15px/20px var(--mh-sans); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .5); text-underline-offset: 4px; cursor: pointer; }
+.sp-hero-link:hover { text-decoration-color: #fff; }
+.sp-hero-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: var(--mh-radius-control); }
 .sp-btn--light { background: #fff; color: #192C26; }
 .sp-btn--light:hover { background: #EEF2EF; box-shadow: none; }
-.sp-btn--glass { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
-.sp-btn--glass:hover { background: rgba(255, 255, 255, .2); }
 .sp-hero .sp-btn:focus-visible { outline-color: #fff; }
 .sp-hero-preview { width: min(380px, 100%); margin-top: clamp(24px, 3vw, 40px); padding: 16px 16px; border-radius: var(--mh-radius-sm); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
 .sp-hero-preview > span { display: block; }
@@ -186,11 +188,6 @@ html.dark .sp-switch:not([aria-checked="true"]) { background: #3A4842; }
 .sp-hero-preview i > b { display: block; height: 100%; border-radius: var(--mh-radius-mark); background: rgba(255, 255, 255, .8); }
 .sp-hero-preview .sp-hp-label { width: 90px; height: 6px; background: rgba(255, 255, 255, .5); }
 .sp-hero-note { margin: 12px 0 0; max-width: 300px; font-size: 13px; line-height: 18px; color: rgba(255, 255, 255, .86); }
-.sp-benefits { margin-top: 16px; padding: 16px clamp(16px, 3cqi, 20px) 20px; }
-.sp-benefits-grid { display: grid; gap: 16px; margin-top: 12px; grid-template-columns: minmax(0, 1fr); }
-@container sp (min-width: 720px) { .sp-benefits-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.sp-benefit { display: flex; gap: 12px; align-items: flex-start; }
-.sp-benefit p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 
 /* ---------- Dialogs (Create rule …): bg/elevated, 16px; bottom sheet on phones ---------- */
 .sp-scrim { position: fixed; inset: 0; z-index: 70; background: var(--mh-scrim); animation: sp-fade var(--mh-dur-base) var(--mh-ease-in); }

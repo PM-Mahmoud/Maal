@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import {
-  Archive, ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, ShieldCheck, Sprout, Wallet, ChartPie } from "lucide-react";
+  Archive, ChartLine, ChevronDown, ChevronRight, HandCoins, House, Landmark, Package, Sprout, Wallet, ChartPie } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
-import { BenefitItem } from "@/components/maal/spending/ui";
 import { TYPED_EDIT, groupAccounts, isTyped, whereItSits, type AccountGroup, type HomeAccount } from "../../../../../shared/home-accounts.mjs";
 import {
   accountParam, accountTypeLabel, closedOnLabel, isManual, ownerLabel, splitClosedAccounts,
@@ -151,7 +150,7 @@ function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
     <div className="sp sp-locked ac-locked">
       <section className="sp-hero" aria-labelledby="ac-hero-title">
         <h2 id="ac-hero-title" className="sp-hero-title"><em>See</em> what you own and owe</h2>
-        <p className="sp-hero-text">Bring your bank accounts, super, investments and debts together for your net worth in one place.</p>
+        <p className="sp-hero-text">Bank, super, investments and debts, in one place.</p>
         <div className="sp-hero-actions">
           <Link to="/app/accounts/connect" className="sp-btn sp-btn--light">Add your accounts</Link>
         </div>
@@ -161,16 +160,8 @@ function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
           ))}
         </div>
         <p className="sp-hero-note">
-          {canConnectBank ? "Connect your bank, add accounts by hand or upload a bank statement." : "Connect manually or upload a bank statement. Automated, read-only Open Banking is coming soon."}
+          {canConnectBank ? "Connecting a bank is read-only. HelloMaal can’t move your money." : "Add accounts by hand or upload a statement. Bank connections are coming soon."}
         </p>
-      </section>
-      <section className="mh-card sp-benefits" aria-labelledby="ac-benefits-h">
-        <h2 id="ac-benefits-h" className="sp-eyebrow">Benefits</h2>
-        <div className="sp-benefits-grid">
-          <BenefitItem icon={ChartLine} title="Your net worth, live" text="Assets minus debts, updated as your balances change." />
-          <BenefitItem icon={Landmark} title="Grouped by bank" text="See every account by institution or by type." />
-          <BenefitItem icon={ShieldCheck} title="Private and secure" text={canConnectBank ? "HelloMaal never moves your money, and bank connections are read-only." : "HelloMaal never moves your money. Open Banking, when it arrives, will be read-only."} />
-        </div>
       </section>
     </div>
   );

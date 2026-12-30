@@ -99,7 +99,7 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
             <div className="bd-ai-center">
               <PieChart aria-hidden className="bd-ai-mark" />
               <h1 ref={titleRef} tabIndex={-1} className="bd-ai-title">Let’s build your budget</h1>
-              <p className="bd-ai-lede">HelloMaal looks at what came in and went out over your last three months and suggests a monthly budget you can fine-tune.</p>
+              <p className="bd-ai-lede">HelloMaal suggests a monthly budget from your last three months. Change anything.</p>
               <div className="bd-ai-actions">
                 <button type="button" className="bd-ai-primary" onClick={generate}><Sparkles aria-hidden /> Suggest a budget for me</button>
                 <button type="button" className="bd-ai-secondary" onClick={onManual}>Set my budget myself</button>

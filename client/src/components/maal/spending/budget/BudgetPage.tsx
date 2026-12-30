@@ -4,8 +4,9 @@ import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
-  Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Info, LayoutGrid, MoreHorizontal,
-  PiggyBank, Plus, RotateCcw, Search, SquarePen, CalendarCheck, X, ClipboardList } from "lucide-react";
+  Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Info, LayoutGrid,
+  MoreHorizontal, Plus, RotateCcw, SquarePen, X, ClipboardList,
+} from "lucide-react";
 import { budgetUsage, categoryBreakdown, monthlyCashFlow, shiftMonth, budgetRows, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
 import { averageMonthlyIncome, firstDataKey, monthKey, savingsTarget } from "../../../../../../shared/spending-breakdown.mjs";
 import { budgetPace, cashOutlook, goalSplit } from "../../../../../../shared/spending-budget.mjs";
@@ -21,7 +22,7 @@ import { CatIcon, Gauge, Toast, expenseCategories, monthLabel } from "../breakdo
 import { useBreakdownData } from "../breakdown/useBreakdownData";
 import { TransactionDetailMount } from "../transaction-detail/TransactionDetailMount";
 import { catVars } from "../categoryColour";
-import { BenefitItem, LockedState, SpendingPage, Stats, SummaryTile, useAskHelloMaal } from "../ui";
+import { LockedState, SpendingPage, Stats, SummaryTile, useAskHelloMaal } from "../ui";
 import { BudgetSetup } from "./BudgetSetup";
 import "@/components/maal/home/month-bars.css";
 import "../breakdown/breakdown.css";
@@ -139,29 +140,21 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
   );
 }
 
-/** No overall budget yet: Forest hero + benefits (Figma 170:10502). */
+/** No overall budget yet: one line, one button (Figma 170:10502). */
 function NoBudget({ onAi, onManual }: { onAi: () => void; onManual: () => void }) {
   return (
     <div className="sp-locked">
       <section className="sp-hero" aria-labelledby="bg-hero-title">
         <h2 id="bg-hero-title" className="sp-hero-title">Set a <em>budget</em>, grow your savings</h2>
-        <p className="sp-hero-text">Setting limits on your spending is the simplest way to take control of your money.</p>
+        <p className="sp-hero-text">Set a monthly limit. See what’s left.</p>
         <div className="sp-hero-actions">
           <button type="button" className="sp-btn sp-btn--light" onClick={onAi}>Generate budget with HelloMaal AI</button>
-          <button type="button" className="sp-btn sp-btn--glass" onClick={onManual}>Set budget manually</button>
+          <button type="button" className="sp-hero-link" onClick={onManual}>Set budget manually</button>
         </div>
         <div className="sp-hero-preview" aria-hidden>
           {[88, 64, 50, 34].map((w) => (
             <span key={w}><i className="sp-hp-label" /><i><b style={{ width: `${w}%` }} /></i></span>
           ))}
-        </div>
-      </section>
-      <section className="mh-card sp-benefits" aria-labelledby="bg-benefits-h">
-        <h2 id="bg-benefits-h" className="sp-eyebrow">Benefits</h2>
-        <div className="sp-benefits-grid">
-          <BenefitItem icon={Search} title="Know where it goes" text="Track every dollar against your plan, all in one place." />
-          <BenefitItem icon={CalendarCheck} title="No surprises" text="Decide what each category gets before the month gets away from you." />
-          <BenefitItem icon={PiggyBank} title="Save without trying" text="Reach your savings target without doing the maths." />
         </div>
       </section>
     </div>
