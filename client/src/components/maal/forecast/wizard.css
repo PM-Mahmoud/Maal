@@ -19,6 +19,7 @@
 .fw-section { margin-top: 8px; }
 .fw-tight { margin-top: 0; }
 .fw-continue { align-self: flex-start; margin-top: 4px; }
+.fw-inline { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .fw-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
 .fw-actions .fw-continue { margin-top: 0; }
 .fw-row { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }

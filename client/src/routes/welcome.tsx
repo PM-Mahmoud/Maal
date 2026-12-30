@@ -1,9 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, Check, CircleCheck, Copy, CreditCard, Eye, Gauge, Gift, MessageCircle, Share, ShieldCheck, Unlink, Wallet,
+  ArrowLeft, Check, CircleCheck, Copy, CreditCard, Eye, Gauge, Gift, LayoutGrid, LayoutList, MessageCircle, Share, ShieldCheck, Unlink, Wallet,
 } from "lucide-react";
 import { Notice } from "@/components/maal/app/Notice";
+import { setView, type View } from "@/components/maal/home/prefs";
 import { DATA_RESET_KEY } from "@/components/maal/settings/api";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
@@ -46,9 +47,14 @@ export const Route = createFileRoute("/welcome")({
   component: Welcome,
 });
 
-type Step = "goals" | "about" | "money" | "connect" | "heard" | "refer" | "done";
-const ORDER: Step[] = ["goals", "about", "money", "connect", "heard", "refer", "done"];
-const NUMBERED = 5; // goals, about, money, connect, heard
+type Step = "goals" | "about" | "money" | "connect" | "view" | "heard" | "refer" | "done";
+const ORDER: Step[] = ["goals", "about", "money", "connect", "view", "heard", "refer", "done"];
+const NUMBERED = 6; // goals, about, money, connect, view, heard
+
+const VIEWS = [
+  { id: "simple", label: "Simple: the essentials", icon: <LayoutList size={20} strokeWidth={1.75} /> },
+  { id: "full", label: "Full: everything", icon: <LayoutGrid size={20} strokeWidth={1.75} /> },
+] as const;
 
 const HEARD = [
   ["reddit", "Reddit"], ["friends", "Friends & family"], ["google", "Google"], ["x", "X"],
@@ -81,6 +87,7 @@ function Welcome() {
   const [firstName, setFirstName] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
   const [heard, setHeard] = useState<string | null>(null);
+  const [view, pickView] = useState<View>("simple");
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -135,6 +142,8 @@ function Welcome() {
   const finish = () => saveThen({ heard_from: heard, welcome_completed: true }, () => go("refer"));
   const skipHeard = () => { void saveProfile({ welcome_completed: true }); go("refer"); };
   const allSet = () => go("done");
+  // Kept in this browser. Skip keeps the one shown as picked.
+  const saveView = () => { setView(view); next(); };
   const showSkip = step !== "heard" && step !== "done";
   const saveError = saveFailed && <p className="st-err" role="alert">We couldn’t save your answer. Try again, or skip this for now.</p>;
 
@@ -147,7 +156,7 @@ function Welcome() {
           : <span className="wc-chip-space" aria-hidden="true" />}
         <a href="/" className="wc-logo" aria-label="HelloMaal home"><MaalLogo height={32} /></a>
         {showSkip
-          ? <button type="button" className="wc-chip" onClick={step === "refer" ? allSet : next}>Skip</button>
+          ? <button type="button" className="wc-chip" onClick={step === "refer" ? allSet : step === "view" ? saveView : next}>Skip</button>
           : <span className="wc-chip-space" aria-hidden="true" />}
       </header>
 
@@ -202,8 +211,28 @@ function Welcome() {
               <button type="button" className="hs-btn hs-btn-primary hs-btn-block" onClick={() => setAdding(true)}>Add an account by hand</button>
               <button type="button" className="hs-btn hs-btn-secondary hs-btn-block" onClick={next}>Skip for now</button>
               {adding && (
-                <ConnectAccountsFlow mode="app" initialStep="manual" onClose={() => setAdding(false)} onDone={() => go("heard")} />
+                <ConnectAccountsFlow mode="app" initialStep="manual" onClose={() => setAdding(false)} onDone={() => go("view")} />
               )}
+            </>
+          )}
+
+          {step === "view" && (
+            <>
+              <h1 className="wc-h1 wc-h1-sm">How much do you want to see?</h1>
+              <p className="wc-sub">Change it any time in the gear menu.</p>
+              <div className="wc-goals" role="group" aria-label="View">
+                {VIEWS.map((v) => {
+                  const on = view === v.id;
+                  return (
+                    <button key={v.id} type="button" className={`wc-goal${on ? " on" : ""}`} aria-pressed={on} onClick={() => pickView(v.id)}>
+                      <span className="wc-goal-icon" aria-hidden="true">{v.icon}</span>
+                      <span className="wc-goal-label">{v.label}</span>
+                      {on && <Check className="wc-tick" size={18} strokeWidth={1.75} aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+              <button type="button" className="hs-btn hs-btn-primary hs-btn-block" onClick={saveView}>Next</button>
             </>
           )}
 

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { setAmountsHidden } from "../../../../../shared/privacy-amounts.mjs";
 
 /**
@@ -7,6 +7,9 @@ import { setAmountsHidden } from "../../../../../shared/privacy-amounts.mjs";
  *     attribute the EJS dashboard used, so the concept carries across. Amounts
  *     marked `.mh-amount` are blurred app-wide by home.css while it's on, and
  *     named "Hidden" for screen readers by shared/privacy-amounts.mjs.
+ *   - view           `maal.view` = "simple", or absent for Full, mirrored to
+ *     `html[data-view="simple"]`. Simple hides, and never removes: what is Full
+ *     only is marked `level: "full"` in nav/sections.ts or reads useView().
  *   - graph hidden   `maal.home.graphHidden` = "1"
  *   - account filter `maal.home.accountFilter` = JSON string[] of account ids
  *     (absent = all accounts).
@@ -56,6 +59,36 @@ export function setPrivacy(on: boolean) {
 
 export function usePrivacy(): boolean {
   return useSyncExternalStore(subscribe, () => read(PRIVACY_KEY) === "on", () => false);
+}
+
+export type View = "simple" | "full";
+const VIEW_LEVEL_KEY = "maal.view";
+const VIEW_TOLD_KEY = "maal.view.told";
+const getView = (): View => (read(VIEW_LEVEL_KEY) === "simple" ? "simple" : "full");
+
+function applyViewAttr(view: View) {
+  if (typeof document === "undefined") return;
+  if (view === "simple") document.documentElement.setAttribute("data-view", "simple");
+  else document.documentElement.removeAttribute("data-view");
+}
+
+export function setView(view: View) {
+  applyViewAttr(view);
+  write(VIEW_LEVEL_KEY, view === "simple" ? "simple" : null);
+}
+
+/** Simple or Full (the default). Another tab's choice arrives here too, so the attribute follows it. */
+export function useView(): View {
+  const view = useSyncExternalStore(subscribe, getView, () => "full" as const);
+  useEffect(() => applyViewAttr(view), [view]);
+  return view;
+}
+
+/** True once per browser: the first time Simple is on, a notice says how to go back. */
+export function firstTimeSimple(): boolean {
+  if (read(VIEW_TOLD_KEY) === "1") return false;
+  write(VIEW_TOLD_KEY, "1");
+  return read(VIEW_TOLD_KEY) === "1";
 }
 
 export function setGraphHidden(hidden: boolean) {

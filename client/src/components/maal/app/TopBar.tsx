@@ -1,9 +1,10 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Ellipsis, Gift, Plus } from "lucide-react";
+import { ChevronDown, Ellipsis, Gift, Plus } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
-import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive } from "@/components/maal/nav/sections";
+import { useView } from "@/components/maal/home/prefs";
+import { MOBILE_TABS, MORE_GROUPS, SIMPLE_MORE, areaFor, isActivePath, itemActive, type NavItem } from "@/components/maal/nav/sections";
 import { TrialChip } from "@/components/maal/checkout/MembershipPrompts";
 import { BetaBadge } from "./BetaBadge";
 import { DockFigure } from "./DockFigure";
@@ -111,10 +112,49 @@ export function MobileTopBar() {
   );
 }
 
+function Tiles({ items, path, close }: { items: NavItem[]; path: string; close: () => void }) {
+  return (
+    <div className="as-tiles">
+      {items.map((item) => {
+        const tag = item.tag && <span className="as-tag" data-tag={item.tag}>{item.tag === "soon" ? "Soon" : "Beta"}</span>;
+        const body = (
+          <>
+            <span className="as-tile-top"><item.icon aria-hidden />{tag}</span>
+            <span>{item.label}</span>
+          </>
+        );
+        if (!item.to) return <div key={item.key} className="as-tile" aria-disabled="true">{body}</div>;
+        const active = itemActive(item, path);
+        return (
+          <Link key={item.key} to={item.to} activeOptions={{ exact: true }} className="as-tile" data-active={active}
+            aria-current={active ? "page" : undefined} onClick={close}>
+            {body}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Simple view's More sheet: three areas, then the rest under its own row. */
+function SimpleMore({ path, close }: { path: string; close: () => void }) {
+  const [open, setOpen] = useState(() => SIMPLE_MORE.more.some((i) => itemActive(i, path)));
+  return (
+    <>
+      <Tiles items={SIMPLE_MORE.shown} path={path} close={close} />
+      <button type="button" className="as-item as-item--more as-item--sheet" aria-expanded={open} aria-controls="as-more-tiles" onClick={() => setOpen((o) => !o)}>
+        <span className="as-item-label">{open ? "Show less" : "Show everything"}</span><ChevronDown className="as-chev" aria-hidden />
+      </button>
+      <div id="as-more-tiles" hidden={!open}><Tiles items={SIMPLE_MORE.more} path={path} close={close} /></div>
+    </>
+  );
+}
+
 /** Mobile bottom tab bar (Figma 93:238) and its More sheet (102:920). */
 export function MobileTabBar() {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
+  const simple = useView() === "simple";
   const areaKey = areaFor(pathname)?.key;
   const tabActive = (t: (typeof MOBILE_TABS)[number]) =>
     t.prefix ? isActivePath(pathname, t.prefix) : areaKey === t.area;
@@ -138,28 +178,10 @@ export function MobileTabBar() {
         </GlassBar>
       </nav>
       <Sheet open={moreOpen} onOpenChange={setMoreOpen} title="More">
-        {MORE_GROUPS.map((g) => (
+        {simple ? <SimpleMore path={pathname} close={() => setMoreOpen(false)} /> : MORE_GROUPS.map((g) => (
           <section key={g.label} aria-label={g.label}>
             <h3 className="as-more-label">{g.label}</h3>
-            <div className="as-tiles">
-              {g.items.map((item) => {
-                const tag = item.tag && <span className="as-tag" data-tag={item.tag}>{item.tag === "soon" ? "Soon" : "Beta"}</span>;
-                const body = (
-                  <>
-                    <span className="as-tile-top"><item.icon aria-hidden />{tag}</span>
-                    <span>{item.label}</span>
-                  </>
-                );
-                if (!item.to) return <div key={item.key} className="as-tile" aria-disabled="true">{body}</div>;
-                const active = itemActive(item, pathname);
-                return (
-                  <Link key={item.key} to={item.to} activeOptions={{ exact: true }} className="as-tile" data-active={active}
-                    aria-current={active ? "page" : undefined} onClick={() => setMoreOpen(false)}>
-                    {body}
-                  </Link>
-                );
-              })}
-            </div>
+            <Tiles items={g.items} path={pathname} close={() => setMoreOpen(false)} />
           </section>
         ))}
       </Sheet>

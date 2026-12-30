@@ -15,6 +15,7 @@ import {
 import { easeOut } from "../../../../../shared/motion.mjs";
 import { usePlayOnce } from "@/components/maal/motion/usePlayOnce";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { useView } from "@/components/maal/home/prefs";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { FooterNote } from "@/components/maal/app/FooterNote";
 import { refreshRecommendationActions, type RecommendationAction } from "@/lib/recommendation-actions.functions";
@@ -249,6 +250,8 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
   data: HealthData; onEdit: (t: EditTarget) => void; onPart: (p: string) => void; onOpen: (id: string) => void; onStart: (s: RecommendationAction) => void; actions: StepActions; onProfile: () => void;
 }) {
   const open = openSteps(data.steps);
+  // Simple view leaves out how the score and the steps are worked out.
+  const simple = useView() === "simple";
   return (
     <PanelLayout label="Behind your score" panel={(
       <>
@@ -257,7 +260,7 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
           <p className="fh-muted">What your score uses.</p>
           <button type="button" className="hp-link" onClick={onProfile}>See or change your details<ChevronRight aria-hidden /></button>
         </PanelSection>
-        <HowRanked />
+        {!simple && <HowRanked />}
       </>
     )}>
       <PreviousNote data={data} />
@@ -329,6 +332,7 @@ function OpenQuestions({ data, onEdit }: { data: HealthData; onEdit: (t: EditTar
 
 function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => void }) {
   const [how, setHow] = useState(false);
+  const simple = useView() === "simple";
   const s = data.score;
   const value = Math.round(s.score ?? 0);
   const [first] = useState(() => { try { return !localStorage.getItem(REVEAL_KEY); } catch { return false; } });
@@ -350,7 +354,7 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
     <section ref={ref} className="mh-card fh-pad fh-score" aria-labelledby="fh-score-label">
       <div className="fh-score-left">
         <p className="fh-label" id="fh-score-label">HelloMaal Score
-          <button type="button" className="fh-info" aria-label="How your HelloMaal Score works" onClick={() => setHow(true)}><Info aria-hidden /></button>
+          {!simple && <button type="button" className="fh-info" aria-label="How your HelloMaal Score works" onClick={() => setHow(true)}><Info aria-hidden /></button>}
         </p>
         <p className="fh-big"><span className="sr-only">{value}</span><span className="fh-num-xl" aria-hidden>{Math.round(value * easeOut(t, 0.1, 1.4))}</span><span className="fh-of">out of 100</span></p>
         <div className="fh-chips">
@@ -370,7 +374,7 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
           const Icon = PART_ICONS[p.key] ?? Gauge;
           return (
             <li key={p.key}>
-              <button type="button" onClick={() => onPart(p.key)} aria-label={`${p.label}: ${p.score === null ? "not included yet" : `${p.score} out of 100`}, ${Math.round(p.weight * 100)}% weight. See factors`}>
+              <button type="button" onClick={() => onPart(p.key)} aria-label={`${p.label}: ${p.score === null ? "not included yet" : `${p.score} out of 100`}${simple ? "" : `, ${Math.round(p.weight * 100)}% weight`}. See factors`}>
                 <span className="fh-tile fh-tile--xs"><Icon aria-hidden /></span>
                 <span className="fh-part-name">{p.label}</span>
                 {p.score === null ? <span className="fh-part-num fh-part-out">Add details</span> : <b className="fh-part-num">{Math.round(p.score * partIn(i))}</b>}
@@ -484,6 +488,9 @@ function StepsView({ data, tab, onTab, onOpen, onStart, actions }: {
     dismissed: data.steps.filter((s) => s.status === "dismissed"),
   };
   const list = by[tab];
+  const simple = useView() === "simple";
+  // Simple view leaves Dismissed out, unless a link opened it.
+  const tabs = simple ? TABS.filter((t) => t.key !== "dismissed" || tab === "dismissed") : TABS;
   const empty: Record<StepTab, string> = {
     todo: "Nothing to do right now. HelloMaal adds new steps as your accounts and profile change.",
     progress: "Steps you start show here.",
@@ -491,12 +498,12 @@ function StepsView({ data, tab, onTab, onOpen, onStart, actions }: {
     dismissed: "Steps you dismiss show here. You can move them back at any time.",
   };
   return (
-    <PanelLayout label="About your steps" panel={<><WhereFrom data={data} /><HowRanked /></>}>
+    <PanelLayout label="About your steps" panel={<><WhereFrom data={data} />{!simple && <HowRanked />}</>}>
       <div className="fh-main">
         <div className="fh-tabsrow">
           <h2 className="fh-h3 fh-tabs-title">Steps to consider</h2>
           <div className="fh-tabs" role="tablist" aria-label="Steps by status">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => onTab(t.key)}>
                 {t.label}<span>{by[t.key].length}</span>
               </button>
@@ -587,14 +594,15 @@ function PartDetail({ part, steps, onHow, onOpen, actions, onEdit }: {
   part: Part; steps: RecommendationAction[]; onHow: () => void; onOpen: (id: string) => void; actions: StepActions; onEdit: (t: EditTarget) => void;
 }) {
   const Icon = PART_ICONS[part.key] ?? Gauge;
+  const simple = useView() === "simple";
   return (
     <section className="mh-card fh-pad fh-detail" aria-labelledby="fh-detail-h">
       <div className="fh-card-top">
         <h2 className="fh-h3 fh-iconhead fh-grow" id="fh-detail-h"><span className="fh-tile fh-tile--sm"><Icon aria-hidden /></span>{part.label}</h2>
-        <button type="button" className="fh-info" aria-label="How your HelloMaal Score works" onClick={onHow}><Info aria-hidden /></button>
+        {!simple && <button type="button" className="fh-info" aria-label="How your HelloMaal Score works" onClick={onHow}><Info aria-hidden /></button>}
       </div>
       {PART_TERMS[part.key] && <p className="fh-fine fh-term">Also called {PART_TERMS[part.key]}</p>}
-      <p className="fh-big"><span className="fh-num-xl">{part.score ?? "–"}</span><span className="fh-of">{part.score === null ? "Not in your score yet" : `out of 100 · ${Math.round(part.weight * 100)}% of your score`}</span></p>
+      <p className="fh-big"><span className="fh-num-xl">{part.score ?? "–"}</span><span className="fh-of">{part.score === null ? "Not in your score yet" : simple ? "out of 100" : `out of 100 · ${Math.round(part.weight * 100)}% of your score`}</span></p>
       <p className="fh-ptext">{maskMoney(part.summary)}{part.lift ? ` This part can add up to ${part.lift} more ${part.lift === 1 ? "point" : "points"}.` : ""}</p>
       <h3 className="fh-label fh-mt">{part.key === "protection" ? "Your answers" : "Your figures"}</h3>
       <ul className="fh-inputs">
