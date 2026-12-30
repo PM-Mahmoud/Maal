@@ -25,29 +25,30 @@ export function PanelLayout({ panel, label = "Insights", children, className = "
     <div className={`pn-page ${className}`} data-folded={folded || undefined}>
       <div className="pn-main">{children}</div>
       <aside className="pn-side" id="page-panel" aria-label={label}>
+        <div className="pn-list"><InPanel.Provider value={true}>{panel}</InPanel.Provider></div>
         <FoldButton side="right" />
-        <InPanel.Provider value={true}>{panel}</InPanel.Provider>
       </aside>
     </div>
   );
 }
 
 /**
- * One section of the panel: a line with its title and figure, and the detail
- * under it when open. In the folded panel it is a button in the strip, which
+ * One section of the panel: a line with its title, and its figure and detail
+ * under it when open. A closed line never shows a figure. In the folded panel it is a button in the strip, which
  * opens the panel at this section.
  */
-export function PanelSection({ id, title, short, icon: IconEl, figure, figureInBody, note, privateFigure = true, to, search, actions, open: initial = false, children }: {
+export function PanelSection({ id, title, short, icon: IconEl, figure, figureNote, note, privateFigure = true, to, search, actions, open: initial = false, children }: {
   /** Stable name: remembers whether the section is open. */
   id: string;
   title: ReactNode;
   /** One word for the strip. */
   short: string;
   icon: Icon;
+  /** The section's main figure, first in the open section. Leave it out when the detail already shows it. */
   figure?: ReactNode;
-  /** The open section shows this figure itself, so the line only shows it closed. */
-  figureInBody?: boolean;
-  /** Small grey words after the title. */
+  /** A word or two after the figure, such as "left". */
+  figureNote?: ReactNode;
+  /** Small grey words after the title. Never a figure. */
   note?: ReactNode;
   /** The figure is the member's own money, so privacy mode hides it. */
   privateFigure?: boolean;
@@ -84,11 +85,11 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, figureInB
           <span className="pn-title" id={`${uid}h`}>{title}</span>
           {note && <span className="pn-note">{note}</span>}
           <span className="pn-gap" />
-          {hasFigure && !(open && figureInBody) && <span className={`pn-fig${privateFigure ? " mh-amount" : ""}`}>{figure}</span>}
           <ChevronDown className="pn-chev" aria-hidden />
         </button>
       </h2>
       <div className="pn-body" id={`${uid}b`} hidden={!open}>
+        {hasFigure && <p className="pn-fig"><span className={privateFigure ? "mh-amount" : undefined}>{figure}</span>{figureNote && <small>{figureNote}</small>}</p>}
         {children}
         {(to || actions) && (
           <div className="pn-foot">

@@ -6,9 +6,10 @@
 .pn-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
 .pn-main { min-width: 0; container-type: inline-size; }
 .pn-main > * + * { margin-top: var(--mh-section-gap); }
-.pn-side { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px; border-radius: var(--mh-radius-panel); background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
-/* Only the fold button in it: nothing to show yet. */
-.pn-side:has(> .as-fold:only-child) { display: none; }
+.pn-side { min-width: 0; padding: 8px; border-radius: var(--mh-radius-panel); background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
+.pn-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+/* Nothing to show yet. */
+.pn-side:has(> .pn-list:empty) { display: none; }
 .pn-side > .as-fold { display: none; }
 .pn-strip { display: none; }
 
@@ -23,7 +24,8 @@
 .pn-note { font-size: 13px; line-height: 18px; color: var(--mh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pn-gap { flex: 1; }
 .pn-tap .pn-note { flex: 0 1 auto; }
-.pn-fig { flex: none; font: 500 20px/28px var(--mh-num); white-space: nowrap; }
+.pn-fig { display: flex; align-items: baseline; gap: 6px; margin: 0 0 8px; font: 500 20px/28px var(--mh-num); }
+.pn-fig small { font: 400 13px/18px var(--mh-sans, inherit); color: var(--mh-muted); }
 .pn-chev { width: 16px; height: 16px; flex: none; color: var(--mh-faint); transition: transform var(--mh-dur-base) var(--mh-ease-in); }
 .pn-sec[data-open] .pn-chev { transform: rotate(180deg); }
 .pn-body { padding: 2px 12px 16px; container-type: inline-size; animation: pn-in var(--mh-dur-base) var(--mh-ease-in); }
@@ -39,16 +41,20 @@
 
 .mh-shell[data-wide] .pn-page { grid-template-columns: minmax(0, 1fr) 326px; gap: 40px; }
 /* Nothing in the panel yet (still loading): the main column takes the room. */
-.mh-shell[data-wide] .pn-page:has(> .pn-side > .as-fold:only-child) { grid-template-columns: minmax(0, 1fr); }
+.mh-shell[data-wide] .pn-page:has(> .pn-side > .pn-list:empty) { grid-template-columns: minmax(0, 1fr); }
 .mh-shell[data-wide] .pn-side {
-  position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  position: sticky; top: 76px; display: flex; flex-direction: column;
+  /* The panel starts up to 148px down the page, so a long one still ends inside the window, with its button in sight. */
+  max-height: calc(100vh - 160px);
 }
-.mh-shell[data-wide] .pn-side::-webkit-scrollbar { display: none; }
-.mh-shell[data-wide] .pn-side > .as-fold { display: grid; justify-self: end; margin: 0 2px -8px 0; }
-/* Open, the button shares the first section's line instead of taking one of its own. */
-.mh-shell[data-wide] .pn-page:not([data-folded]) .pn-side:has(> .as-fold + .pn-sec) > .as-fold { position: absolute; top: 14px; right: 12px; z-index: 1; margin: 0; }
-.mh-shell[data-wide] .pn-page:not([data-folded]) .pn-side > .as-fold + .pn-sec .pn-tap { padding-right: 48px; }
-.mh-shell[data-wide] .pn-page[data-folded] .pn-side > .as-fold { justify-self: center; margin: 2px 0 0; }
+/* The sections scroll; the button under them stays. */
+.mh-shell[data-wide] .pn-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.mh-shell[data-wide] .pn-list::-webkit-scrollbar { display: none; }
+/* The panel's last line, lined up with the section icons and quieter than a section. */
+.mh-shell[data-wide] .pn-side > .as-fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; margin-top: 4px; padding: 0 12px; border-radius: var(--mh-radius-menu); font: inherit; font-size: 13px; line-height: 18px; }
+.pn-side > .as-fold svg { width: 18px; height: 18px; flex: none; }
+.pn-side > .as-fold:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
+.mh-shell[data-wide] .pn-page[data-folded] .pn-side > .as-fold { flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0; line-height: 15px; }
 .mh-shell[data-wide] .pn-page[data-folded] { grid-template-columns: minmax(0, 1fr) 88px; gap: 32px; }
 .mh-shell[data-wide] .pn-page[data-folded] .pn-side { padding: 4px; }
 .mh-shell[data-wide] .pn-page[data-folded] :is(.pn-head, .pn-body) { display: none; }

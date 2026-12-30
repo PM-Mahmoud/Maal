@@ -256,7 +256,7 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
     <PanelLayout label="Behind your score" panel={(
       <>
         <ScoreHistory history={data.score.history} />
-        <PanelSection id="health.profile" title="Financial profile" short="Details" icon={CircleUserRound} figure={`${data.details.completedCount}/${data.details.total}`} privateFigure={false} open>
+        <PanelSection id="health.profile" title="Financial profile" short="Details" icon={CircleUserRound} figure={data.details.completedCount} figureNote={`of ${data.details.total} complete`} privateFigure={false} open>
           <p className="fh-muted">What your score uses.</p>
           <button type="button" className="hp-link" onClick={onProfile}>See or change your details<ChevronRight aria-hidden /></button>
         </PanelSection>
@@ -536,7 +536,7 @@ function WhereFrom({ data }: { data: HealthData }) {
   const counted = data.steps.filter((s) => s.status !== "dismissed");
   const done = counted.filter((s) => s.status === "completed").length;
   return (
-    <PanelSection id="health.where" title="HelloMaal Score" short="Score" icon={Gauge} figure={data.score.score ?? "–"} privateFigure={false} open>
+    <PanelSection id="health.where" title="HelloMaal Score" short="Score" icon={Gauge} figure={data.score.score} privateFigure={false} open>
       {data.score.score === null && <p className="fh-muted">No HelloMaal Score yet</p>}
       {low.length === 2 && <p className="fh-muted">Most room to grow: {low[0].label} ({low[0].score}) and {low[1].label} ({low[1].score}).</p>}
       <div className="fh-row fh-mt"><span>Steps done</span><b>{done} of {counted.length}</b></div>

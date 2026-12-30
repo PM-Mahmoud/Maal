@@ -212,7 +212,7 @@ function TaxFolderCard() {
     }
   };
   return (
-    <PanelSection id="tax.folder" title="Tax folder" short="Folder" icon={FolderOpen} figure={folder ? folder.count : undefined} privateFigure={false} open>
+    <PanelSection id="tax.folder" title="Tax folder" short="Folder" icon={FolderOpen} open>
       <p className="sv-text">Keep receipts and statements in your Vault as they come in.</p>
       {folder === undefined ? null : folder ? (
         <Link to="/app/vault" search={{ folder: folder.id }} className="sv-link sv-mt8">Open Tax folder · {fileCount(folder.count)}<ChevronRight aria-hidden /></Link>

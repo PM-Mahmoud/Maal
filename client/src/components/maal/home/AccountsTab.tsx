@@ -14,7 +14,7 @@ import { BankConnectionsCard, BankNotice, DuplicateNotices } from "@/components/
 import { useBankFeeds } from "@/components/maal/accounts/bankFeeds";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
-import { aud, audCompact, updatedLabel } from "./format";
+import { aud, updatedLabel } from "./format";
 import { setAccountsView, useAccountsView } from "./prefs";
 import "@/components/maal/spending/spending.css";
 import "@/components/maal/accounts/accounts.css";
@@ -106,7 +106,7 @@ export function WhereItSitsCard({ accounts }: { accounts: HomeAccount[] }) {
   const shades = [1, 0.6, 0.3, 0.15];
   return (
     <HomeCard label="Where it sits" labelId="hp-sits-label" icon={ChartPie}
-      fold={{ id: "accounts.sits", short: "Assets", figure: audCompact(w.assetsTotal), open: true }}>
+      fold={{ id: "accounts.sits", short: "Assets", open: true }}>
       <div className="hp-stack hp-gap14">
         <div className="hp-row hp-strong"><span>Assets</span><span className="hp-spacer" /><span className="mh-amount">{aud(w.assetsTotal)}</span></div>
         {w.assets.length > 0 ? (

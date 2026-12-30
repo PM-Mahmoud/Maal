@@ -180,7 +180,7 @@ function Stepper({ will, current, today, go, saving }: { will: Will; current: Sc
   const islamic = will.willType === "islamic";
   const curStep = stepOf(current);
   return (
-    <PanelSection id="estate.steps" title={WILL_TYPES[will.willType].name} note={`Step ${curStep.n} of ${STEPS.length}`} short="Steps" icon={ScrollText} figure={`${curStep.n}/${STEPS.length}`} privateFigure={false} open>
+    <PanelSection id="estate.steps" title={WILL_TYPES[will.willType].name} short="Steps" icon={ScrollText} open>
       <ol className="ep-steps">
         {STEPS.map((s) => {
           const target: Screen = s.key === "inherits" && islamic ? "relatives" : (s.key as Screen);

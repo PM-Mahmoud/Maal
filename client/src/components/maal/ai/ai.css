@@ -271,7 +271,8 @@
 .ai-composer-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Welcome (370:4440) */
-.ai-welcome { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; min-height: 100%; }
+/* Fills the chat, and never shrinks under its own words: a card after it goes below, not on top. */
+.ai-welcome { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
 .ai-welcome-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding-top: clamp(24px, 12vh, 140px); }
 .ai-welcome-title { margin: 4px 0 0; font-family: var(--mh-serif); font-size: 26px; line-height: 34px; font-weight: 500; letter-spacing: -.035em; }
 .ai-welcome-hero p { margin: 0; max-width: 300px; font-size: 15px; line-height: 20px; color: var(--mh-muted); }
@@ -347,6 +348,8 @@
 .ai-page .ai-composer-dock { padding: 0 0 12px; }
 .ai-page .ai-thread > *, .ai-page .ai-composer-dock > * { width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; }
 .ai-page .ai-welcome-hero { padding-top: clamp(16px, 8vh, 96px); }
+/* The limit card matters more than the greeting, so a short window keeps it in sight. */
+@media (max-height: 760px) { .ai-welcome[data-limited] .ai-welcome-hero { padding-top: 8px; } }
 
 @media (min-width: 900px) {
   .ai-page-card { height: calc(100dvh - 190px); min-height: 480px; }
