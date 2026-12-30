@@ -257,6 +257,13 @@ There is no reduced-transparency fallback, so the glass itself must pass:
 - **Status cue:** a jade eye-off icon beside the Net worth ⋯ button. Never a coloured dot (this replaces the red `.mh-dots[data-flag]` dot in `home.css`).
 - Keep amounts out of `aria-label` and `title` text in privacy mode too.
 
+**Simple and Full view.** One switch at the top of the gear menu (`maal.view` and `html[data-view="simple"]`, read with `useView()` from `home/prefs.ts`). Full is the default and new members choose in `/welcome`. Never call them Lite, Pro, Basic, Beginner or Advanced.
+
+- Simple hides and never removes or blocks. Navigation entries carry `level: "full"` in `nav/sections.ts` and move under More: at most seven sidebar rows, and three Spending tabs. The phone tab bar is the same in both.
+- A page listed under More still opens by address or link, with one line under its title: "Part of Full view. Switch".
+- Home keeps net worth, spending, left to spend, one next step and set up. Financial health drops the weights, the method and dismissed steps. A new forecast asks three questions.
+- Hide a block by reading `useView()`, so it doesn't load its data either.
+
 **Motion** (rules board `763:287`).
 
 | Speed | Duration | Use |
