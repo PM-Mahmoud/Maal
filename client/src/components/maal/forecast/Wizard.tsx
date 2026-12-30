@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ArrowLeft, ChartSpline, ChevronRight, CalendarHeart, Gauge, Info, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import { Disclaimer } from "@/components/maal/Disclaimer";
+import { Example, ExampleFigure, ExampleLine, ExampleRows } from "@/components/maal/app/Intro";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { usePrivacy, useView } from "@/components/maal/home/prefs";
 import { getSpendingSettings } from "@/components/maal/spending/settings/api";
@@ -175,18 +176,14 @@ function Quick({ s, setup, age, onAge, patch, onCreate, onAll }: {
   );
 }
 
-/** The example chart beside every step. */
+/** The example beside every step, on wide screens. */
 function ExamplePreview() {
   return (
-    <div className="fw-preview">
-      <div className="fw-preview-card">
-        <p className="fc-label">Scenario 1 · Buy a home</p>
-        <div className="fw-preview-stats"><div><small>Current net worth</small><strong className="mh-amount">$156,000</strong></div><div><small>Net worth at 92</small><strong className="mh-amount">$1,180,000</strong></div></div>
-        <svg viewBox="0 0 300 100" aria-hidden><path d="M0,80 L30,74 L60,70 L90,58 L120,64 L150,44 L180,36 L210,24 L240,20 L270,28 L300,38" className="fw-preview-line" /></svg>
-        <div className="fw-preview-tabs"><span data-on>Net worth</span><span>Cash flow</span><span>Success %</span></div>
-        <p className="fw-preview-sum">Your net worth steadily grows until retirement, then gradually draws down. <span className="fw-ex">Example</span></p>
-      </div>
-    </div>
+    <Example title="Net worth">
+      <ExampleFigure value="$1,180,000" note="at 92, after buying a home" />
+      <ExampleLine points={[20, 26, 30, 42, 36, 56, 64, 76, 80, 72, 62]} axis={["Today", "Age 67", "Age 92"]} />
+      <ExampleRows rows={[{ label: "Net worth today", value: "$156,000" }]} />
+    </Example>
   );
 }
 
