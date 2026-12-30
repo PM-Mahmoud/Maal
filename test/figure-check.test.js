@@ -3,7 +3,7 @@
 // given, worked out correctly, or part of a stated example. Report only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const k of Object.keys(process.env)) if (/^(AZURE_OPENAI|ANTHROPIC|GROQ|AI_|GATEWAY_|LLM_|DATABASE_URL)/.test(k)) delete process.env[k];
+for (const k of Object.keys(process.env)) if (/^(AZURE_OPENAI|ANTHROPIC|AI_|GATEWAY_|LLM_|DATABASE_URL)/.test(k)) delete process.env[k];
 const { checkFigures, moneyIn } = require('../lib/figure-check');
 const { buildConstantsPrompt } = require('../lib/au-constants');
 

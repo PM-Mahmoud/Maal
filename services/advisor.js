@@ -2,8 +2,8 @@
 // The Maal advisor brain — prompt building + chat orchestration.
 //
 // All LLM calls route through services/gateway.js by ROLE:
-//   reasoner — synthesis/drafting (Azure-first). chat(), research, radar.
-//   cheap    — extraction/classification (Groq-first). extractFigures().
+//   reasoner — synthesis/drafting (Claude, then Azure). chat(), research, radar.
+//   cheap    — extraction/classification (Claude, then Azure). extractFigures().
 //   verifier — Anthropic Claude critique pass on chat answers (verify-and-
 //              revise, blocking, one revision round; skipped without
 //              ANTHROPIC_API_KEY). See specs/silvia-parity-tier1-2.md.

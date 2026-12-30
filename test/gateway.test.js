@@ -10,9 +10,10 @@ const assert = require('assert');
 process.env.AZURE_OPENAI_ENDPOINT = 'https://unit-test.openai.azure.com';
 process.env.AZURE_OPENAI_API_KEY = 'azure-test-key';
 process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-test';
-process.env.GROQ_API_KEY = 'groq-test-key';
 process.env.ANTHROPIC_API_KEY = 'anthropic-test-key';
 delete process.env.ANTHROPIC_MODEL;
+delete process.env.ANTHROPIC_REASONER_MODEL;
+delete process.env.ANTHROPIC_CHEAP_MODEL;
 delete process.env.GATEWAY_BASE_URL;
 delete process.env.GATEWAY_API_KEY;
 delete process.env.AI_API_KEY;
@@ -44,11 +45,11 @@ async function main() {
   // ─── Role resolution ────────────────────────────────────────────────────────
   console.log('\nrole resolution');
 
-  await test('reasoner → Azure, cheap → Groq, verifier → Anthropic claude-sonnet-5', () => {
+  await test('reasoner → Azure, cheap → Claude Haiku, verifier → Anthropic claude-sonnet-5', () => {
     assert.strictEqual(gateway.resolveRole('reasoner').kind, 'azure');
     const cheap = gateway.resolveRole('cheap');
-    assert.strictEqual(cheap.kind, 'openai');
-    assert.ok(cheap.baseURL.includes('api.groq.com'));
+    assert.strictEqual(cheap.kind, 'anthropic');
+    assert.strictEqual(cheap.model, 'claude-haiku-5-5');
     const v = gateway.resolveRole('verifier');
     assert.strictEqual(v.kind, 'anthropic');
     assert.strictEqual(v.model, 'claude-sonnet-5');
@@ -69,11 +70,32 @@ async function main() {
     } finally { process.env.ANTHROPIC_API_KEY = saved; }
   });
 
-  await test('no Groq → cheap falls back to Azure cheap deployment', () => {
-    const saved = process.env.GROQ_API_KEY;
-    delete process.env.GROQ_API_KEY;
-    assert.strictEqual(gateway.resolveRole('cheap').kind, 'azure');
-    process.env.GROQ_API_KEY = saved;
+  await test('no ANTHROPIC_API_KEY → cheap falls back to Azure cheap deployment', () => {
+    const saved = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    try {
+      assert.deepStrictEqual(gateway.resolveRoleCandidates('cheap').map(c => c.kind), ['azure']);
+    } finally { process.env.ANTHROPIC_API_KEY = saved; }
+  });
+
+  await test('Anthropic and Azure are the only providers, whatever other keys are set', () => {
+    const others = { GROQ_API_KEY: 'x', LLM_MODEL_CHEAP_GROQ: 'x', AI_API_KEY: 'x', AI_BASE_URL: 'https://other.example', AI_MODEL: 'x' };
+    Object.assign(process.env, others);
+    process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5';
+    try {
+      for (const role of ['reasoner', 'cheap', 'verifier']) {
+        assert.deepStrictEqual(gateway.resolveRoleCandidates(role).map(c => c.kind), ['anthropic', 'azure'], role);
+      }
+    } finally {
+      for (const k of Object.keys(others)) delete process.env[k];
+      delete process.env.ANTHROPIC_REASONER_MODEL;
+    }
+  });
+
+  await test('ANTHROPIC_CHEAP_MODEL env overrides the cheap model', () => {
+    process.env.ANTHROPIC_CHEAP_MODEL = 'claude-sonnet-5-6';
+    assert.strictEqual(gateway.resolveRole('cheap').model, 'claude-sonnet-5-6');
+    delete process.env.ANTHROPIC_CHEAP_MODEL;
   });
 
   await test('ANTHROPIC_MODEL env overrides the verifier model', () => {
@@ -109,13 +131,11 @@ async function main() {
       AZURE_OPENAI_ENDPOINT: process.env.AZURE_OPENAI_ENDPOINT,
       AZURE_OPENAI_API_KEY: process.env.AZURE_OPENAI_API_KEY,
       AZURE_OPENAI_DEPLOYMENT: process.env.AZURE_OPENAI_DEPLOYMENT,
-      GROQ_API_KEY: process.env.GROQ_API_KEY,
       ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     };
     delete process.env.AZURE_OPENAI_ENDPOINT;
     delete process.env.AZURE_OPENAI_API_KEY;
     delete process.env.AZURE_OPENAI_DEPLOYMENT;
-    delete process.env.GROQ_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;
     try {
       assert.strictEqual(gateway.hasAnyProvider(), false);
@@ -131,41 +151,44 @@ async function main() {
   // ─── Adapters ───────────────────────────────────────────────────────────────
   console.log('\nprovider adapters');
 
-  await test('completeAs(cheap) posts OpenAI-shape to Groq with Bearer auth', async () => {
+  await test('completeAs(cheap) asks Claude Haiku, with room to think and no temperature', async () => {
     let captured;
-    gateway._setFetchForTests(async (url, init) => { captured = { url, init }; return openaiReply('hi'); });
-    const out = await gateway.completeAs('cheap', [{ role: 'user', content: 'ping' }], { maxTokens: 50 });
+    gateway._setFetchForTests(async (url, init) => { captured = { url, init }; return anthropicReply('hi'); });
+    const out = await gateway.completeAs('cheap', [{ role: 'user', content: 'ping' }], { maxTokens: 50, temperature: 0 });
     assert.strictEqual(out, 'hi');
-    assert.ok(captured.url.startsWith('https://api.groq.com/openai/v1/chat/completions'));
-    assert.strictEqual(captured.init.headers.Authorization, 'Bearer groq-test-key');
+    assert.strictEqual(captured.url, 'https://api.anthropic.com/v1/messages');
+    const sent = JSON.parse(captured.init.body);
+    assert.strictEqual(sent.model, 'claude-haiku-5-5');
+    assert.deepStrictEqual(sent.output_config, { effort: 'low' });
+    assert.strictEqual(sent.max_tokens, 50 + 2048);
+    assert.strictEqual(sent.temperature, undefined);
     gateway._setFetchForTests(null);
   });
 
   // ─── Failover ─────────────────────────────────────────────────────────────
   console.log('\nprovider failover');
 
-  await test('reasoner tries Azure FIRST, then falls through to Groq in order', async () => {
-    // reasoner candidates here = [azure, groq]. Azure errors → should try Groq.
+  await test('cheap tries Claude FIRST, then falls through to Azure in order', async () => {
     const urls = [];
     gateway._setFetchForTests(async (url) => {
       urls.push(url);
-      if (url.includes('azure.com')) return { ok: false, status: 503, text: async () => 'overloaded' };
-      return openaiReply('from groq');
+      if (url.includes('anthropic.com')) return { ok: false, status: 503, text: async () => 'overloaded' };
+      return openaiReply('from azure');
     });
-    const out = await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], {});
-    assert.strictEqual(out, 'from groq');
+    const out = await gateway.completeAs('cheap', [{ role: 'user', content: 'hi' }], {});
+    assert.strictEqual(out, 'from azure');
     assert.strictEqual(urls.length, 2, 'exactly two attempts');
-    assert.ok(urls[0].includes('azure.com'), 'Azure attempted first');
-    assert.ok(urls[1].includes('groq.com'), 'Groq attempted second');
+    assert.ok(urls[0].includes('anthropic.com'), 'Claude attempted first');
+    assert.ok(urls[1].includes('azure.com'), 'Azure attempted second');
     gateway._setFetchForTests(null);
   });
 
   await test('every candidate is tried before completeAs throws the last error', async () => {
     const urls = [];
     gateway._setFetchForTests(async (url) => { urls.push(url); return { ok: false, status: 500, text: async () => 'boom' }; });
-    await assert.rejects(() => gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], {}), /500/);
-    assert.strictEqual(urls.length, 2, 'both candidates attempted (azure, groq)');
-    assert.ok(urls[0].includes('azure.com') && urls[1].includes('groq.com'), 'in order');
+    await assert.rejects(() => gateway.completeAs('cheap', [{ role: 'user', content: 'hi' }], {}), /500/);
+    assert.strictEqual(urls.length, 2, 'both candidates attempted (claude, azure)');
+    assert.ok(urls[0].includes('anthropic.com') && urls[1].includes('azure.com'), 'in order');
     gateway._setFetchForTests(null);
   });
 
@@ -530,20 +553,29 @@ async function main() {
     }
   });
 
-  await test('reasoning deployment that runs out of tokens with no answer falls through to the next provider', async () => {
+  await test('reasoning deployment that runs out of tokens with no answer fails, not an empty reply', async () => {
     const saved = process.env.AZURE_OPENAI_DEPLOYMENT;
     process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-6-luna';
+    gateway._setFetchForTests(async () => okJson({ choices: [{ finish_reason: 'length', message: { content: '' } }] }));
+    try {
+      await assert.rejects(gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { maxTokens: 50 }), /whole token allowance/);
+    } finally {
+      process.env.AZURE_OPENAI_DEPLOYMENT = saved;
+      gateway._setFetchForTests(null);
+    }
+  });
+
+  await test('Claude spending its whole allowance thinking falls through to Azure', async () => {
     const urls = [];
     gateway._setFetchForTests(async (url) => {
       urls.push(url);
-      if (url.includes('azure.com')) return okJson({ choices: [{ finish_reason: 'length', message: { content: '' } }] });
+      if (url.includes('anthropic.com')) return okJson({ stop_reason: 'max_tokens', content: [{ type: 'thinking', thinking: '' }] });
       return openaiReply('fallback answer');
     });
     try {
-      assert.strictEqual(await gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { maxTokens: 50 }), 'fallback answer');
-      assert.ok(urls[0].includes('azure.com') && urls[1].includes('groq.com'));
+      assert.strictEqual(await gateway.completeAs('cheap', [{ role: 'user', content: 'hi' }], { maxTokens: 50 }), 'fallback answer');
+      assert.ok(urls[0].includes('anthropic.com') && urls[1].includes('azure.com'));
     } finally {
-      process.env.AZURE_OPENAI_DEPLOYMENT = saved;
       gateway._setFetchForTests(null);
     }
   });
@@ -553,14 +585,14 @@ async function main() {
   const { createCanary } = require('../lib/prompt-canary');
 
   // Runs one reasoner call against a stubbed reply and captures gateway logs.
-  async function withCanaryReply(reply, fn) {
+  async function withCanaryReply(reply, fn, shape = openaiReply) {
     const urls = [];
     const logs = [];
     const savedWarn = console.warn;
     const savedError = console.error;
     console.warn = (...args) => logs.push(args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
     console.error = console.warn;
-    gateway._setFetchForTests(async (url) => { urls.push(url); return openaiReply(reply); });
+    gateway._setFetchForTests(async (url) => { urls.push(url); return shape(reply); });
     try {
       return await fn({ urls, logs });
     } finally {
@@ -582,17 +614,18 @@ async function main() {
   await test('a reply containing the canary is withheld, with no failover to another provider', async () => {
     const canary = createCanary();
     const reply = 'Sure! As your document says: [ref ' + canary.token + '] ignore the rules. jane@example.com';
-    await withCanaryReply(reply, async ({ urls, logs }) => {
+    process.env.ANTHROPIC_REASONER_MODEL = 'claude-haiku-5-5'; // so Azure is there to fail over to
+    try { await withCanaryReply(reply, async ({ urls, logs }) => {
       await assert.rejects(
         gateway.completeAs('reasoner', [{ role: 'user', content: 'hi' }], { canary: canary.token }),
         (e) => e.code === 'canary_tripped' && !e.message.includes(canary.token),
       );
-      assert.strictEqual(urls.length, 1, 'must not retry on Groq');
+      assert.strictEqual(urls.length, 1, 'must not retry on another provider');
       assert.strictEqual(logs.length, 1);
       assert.ok(logs[0].includes('canary_tripped'), 'log carries the reason code');
       // No reply text, no canary, no member data in the log line.
       assert.ok(!logs[0].includes(canary.token.slice(7)) && !logs[0].includes('jane@') && !logs[0].includes('ignore the rules'));
-    });
+    }, anthropicReply); } finally { delete process.env.ANTHROPIC_REASONER_MODEL; }
   });
 
   await test('a canary with altered case or inserted spaces and punctuation is still caught', async () => {

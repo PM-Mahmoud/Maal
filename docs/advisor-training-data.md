@@ -38,7 +38,7 @@ set `review_status` to `approved`.
 ## Export
 
 ```bash
-node scripts/export-training-pairs.js --out ~/training/pairs.jsonl --status approved --drafter groq/
+node scripts/export-training-pairs.js --out ~/training/pairs.jsonl --status approved --drafter anthropic/
 ```
 
 Chat-format JSONL with no member ids. `--drafter` keeps only pairs written by
@@ -64,7 +64,7 @@ the file outside the repo: the repo is public.
    and record it in `docs/harness/DECISIONS.md`, before exporting their pairs.
    Anthropic: decided by Mahmoud on 18 Dec 2026 that this is not a competing
    model (DECISIONS.md). Azure OpenAI: still open.
-   Open-weight drafters (for example Llama via Groq) have their own licence
+   Open-weight drafters (for example Llama) have their own licence
    terms, such as Llama's attribution rule.
 2. **Other apps' answers.** Answers from another app (for example from the
    benchmark in `evals/benchmark/`) are for comparison only until that

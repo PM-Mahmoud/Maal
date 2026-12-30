@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-for (const k of Object.keys(process.env)) if (/^(AZURE_OPENAI|ANTHROPIC|GROQ|AI_|GATEWAY_|LLM_|DATABASE_URL)/.test(k)) delete process.env[k];
+for (const k of Object.keys(process.env)) if (/^(AZURE_OPENAI|ANTHROPIC|AI_|GATEWAY_|LLM_|DATABASE_URL)/.test(k)) delete process.env[k];
 Object.assign(process.env, { GATEWAY_BASE_URL: 'https://model.example.invalid', GATEWAY_API_KEY: 'fixture', GATEWAY_MODEL: 'reasoner', GATEWAY_MODEL_VERIFIER: 'verifier' });
 const gateway = require('../services/gateway');
 const pool = require('../db/pool');

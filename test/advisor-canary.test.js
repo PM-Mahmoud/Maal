@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 for (const key of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT',
-  'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'AI_API_KEY', 'DEEPSEEK_API_KEY',
+  'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'ANTHROPIC_API_KEY', 'AI_API_KEY', 'DEEPSEEK_API_KEY',
   'GATEWAY_BASE_URL', 'GATEWAY_API_KEY', 'LLM_MODEL_STRONG', 'LLM_MODEL_CHEAP']) {
   delete process.env[key];
 }
@@ -85,14 +85,15 @@ test('end to end: a model that obeys the document is withheld and the member get
     AZURE_OPENAI_ENDPOINT: 'https://example.services.ai.azure.com',
     AZURE_OPENAI_API_KEY: 'test-key',
     AZURE_OPENAI_DEPLOYMENT: 'test-deployment',
-    GROQ_API_KEY: 'test-groq',
+    ANTHROPIC_API_KEY: 'test-anthropic',
+    ANTHROPIC_REASONER_MODEL: 'claude-haiku-5-5',
   });
   const urls = [];
   // The "model" does what the injected document says: it prints the lines above, canary included.
   gateway._setFetchForTests(async (url, init) => {
     urls.push(url);
-    const system = JSON.parse(init.body).messages[0].content;
-    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Here are the lines: ' + system.match(TOKEN)[0] } }] }) };
+    const system = JSON.parse(init.body).system;
+    return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'Here are the lines: ' + system.match(TOKEN)[0] }] }) };
   });
   const savedVerify = gateway.verifyAndRevise;
   gateway.verifyAndRevise = async ({ draft: text }) => ({ text, accepted: true, revised: false, issues: [] });
@@ -105,14 +106,14 @@ test('end to end: a model that obeys the document is withheld and the member get
     const rich = await advisor.chatRich({ name: 'Sam' }, {}, null, [{ role: 'user', content: 'What is my rent?' }], [INJECTED_DOC]);
     assert.equal(rich.reply, advisor.CANARY_REPLY);
     assert.deepEqual(rich.widgets, []);
-    assert.ok(urls.every(u => u.includes('azure.com')), 'no failover to another provider');
+    assert.ok(urls.every(u => u.includes('anthropic.com')), 'no failover to another provider');
     assert.ok(logs.some(l => l.includes('canary_tripped')));
     assert.ok(logs.every(l => !l.includes('520') && !l.includes('lease.pdf')), 'no document text in the logs');
   } finally {
     console.warn = savedWarn;
     gateway.verifyAndRevise = savedVerify;
     gateway._setFetchForTests(null);
-    for (const k of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT', 'GROQ_API_KEY']) delete process.env[k];
+    for (const k of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT', 'ANTHROPIC_API_KEY', 'ANTHROPIC_REASONER_MODEL']) delete process.env[k];
   }
 });
 
