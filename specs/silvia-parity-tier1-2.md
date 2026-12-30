@@ -61,7 +61,7 @@ do not rewrite it.
 |---|---|---|
 | `reasoner` | Azure OpenAI | existing `AZURE_OPENAI_*` (already in Render) |
 | `verifier` | Anthropic Claude | **`ANTHROPIC_API_KEY`** + optional **`ANTHROPIC_MODEL`** (default `claude-sonnet-5`) |
-| `cheap` | Groq | existing `GROQ_API_KEY` (already in Render) |
+| `cheap` | Anthropic Claude Haiku, then Azure (Groq until 30 Dec 2026) | `ANTHROPIC_API_KEY` + optional `ANTHROPIC_CHEAP_MODEL` |
 
 Every role degrades gracefully: missing verifier key → skip the verify pass with a log line;
 missing cheap key → fall back to reasoner. Never hard-error on a missing key.

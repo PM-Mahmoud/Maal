@@ -302,7 +302,7 @@ function MonthsChart({ s }: { s: Suggestion }) {
           {s.months.map((m, i) => {
             const w = 100 / s.months.length;
             const h = 100 - y(m.expenses);
-            return <rect key={m.key} x={i * w + w * 0.38} y={y(m.expenses)} width={w * 0.24} height={h} className="bd-ai-bar" />;
+            return <rect key={m.key} x={i * w + w * 0.18} y={y(m.expenses)} width={w * 0.64} height={h} rx={1.6} ry={6} className="bd-ai-bar" />;
           })}
           <line x1="0" x2="100" y1={y(s.suggested)} y2={y(s.suggested)} className="bd-ai-line" vectorEffect="non-scaling-stroke" />
         </svg>

@@ -36,7 +36,7 @@ async function run() {
   const dir = makePublic();
   const app = express();
   mountStatic(app, dir);
-  app.use('*', (req, res) => res.status(200).send('SPA:' + req.originalUrl));
+  app.use('/{*splat}', (req, res) => res.status(200).send('SPA:' + req.originalUrl));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;

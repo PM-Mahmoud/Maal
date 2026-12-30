@@ -6,7 +6,7 @@ const router = require('../routes/api');
 const pool = require('../db/pool');
 
 const tableHandler = router.stack.find(({ route }) => route?.path === '/v1/:table').route.stack[0].handle;
-const fallbackHandler = router.stack.find(({ route }) => Array.isArray(route?.path) && route.path.includes('/v1/*')).route.stack[0].handle;
+const fallbackHandler = router.stack.find(({ route }) => Array.isArray(route?.path) && route.path.includes('/v1/{*splat}')).route.stack[0].handle;
 
 async function call(handler, request) {
   const response = { statusCode: 200, body: undefined };

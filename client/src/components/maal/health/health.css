@@ -122,8 +122,8 @@
 }
 .fh-bars { margin-top: 8px; }
 .fh-bars .hp-history-col span:last-child { font-size: 12.5px; }
-.fh-bars .hp-history-bar { height: 120px; background: var(--mh-chip); }
-.fh-bars .hp-history-bar i { background: var(--mh-line-strong); }
+.fh-bars .hp-history-bar { width: min(76%, 48px); height: 120px; border-radius: 0; background: none; }
+.fh-bars .hp-history-bar i { border-radius: 10px; background: var(--mh-heat-2); }
 .fh-bars [data-last] .hp-history-bar i { background: var(--mh-accent); }
 
 /* Financial profile row */

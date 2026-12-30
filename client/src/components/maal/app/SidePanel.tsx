@@ -1,7 +1,8 @@
 import { createContext, useContext, useId, useRef, type ComponentType, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { setFolded, setSectionOpen, useAnnouncePanel, useFolded, useSectionOpen } from "./sides";
+import { FoldButton } from "./FoldButton";
+import { setFolded, setSectionOpen, useFolded, useSectionOpen } from "./sides";
 import "./side-panel.css";
 
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean; strokeWidth?: number }>;
@@ -20,11 +21,11 @@ export function PanelLayout({ panel, label = "Insights", children, className = "
   panel: ReactNode; label?: string; children: ReactNode; className?: string;
 }) {
   const folded = useFolded("right");
-  useAnnouncePanel();
   return (
     <div className={`pn-page ${className}`} data-folded={folded || undefined}>
       <div className="pn-main">{children}</div>
       <aside className="pn-side" id="page-panel" aria-label={label}>
+        <FoldButton side="right" />
         <InPanel.Provider value={true}>{panel}</InPanel.Provider>
       </aside>
     </div>
@@ -36,7 +37,7 @@ export function PanelLayout({ panel, label = "Insights", children, className = "
  * under it when open. In the folded panel it is a button in the strip, which
  * opens the panel at this section.
  */
-export function PanelSection({ id, title, short, icon: IconEl, figure, note, privateFigure = true, to, search, actions, open: initial = false, children }: {
+export function PanelSection({ id, title, short, icon: IconEl, figure, figureInBody, note, privateFigure = true, to, search, actions, open: initial = false, children }: {
   /** Stable name: remembers whether the section is open. */
   id: string;
   title: ReactNode;
@@ -44,6 +45,8 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, note, pri
   short: string;
   icon: Icon;
   figure?: ReactNode;
+  /** The open section shows this figure itself, so the line only shows it closed. */
+  figureInBody?: boolean;
   /** Small grey words after the title. */
   note?: ReactNode;
   /** The figure is the member's own money, so privacy mode hides it. */
@@ -82,7 +85,7 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, note, pri
           <span className="pn-title" id={`${uid}h`}>{title}</span>
           {note && <span className="pn-note">{note}</span>}
           <span className="pn-gap" />
-          {hasFigure && <span className={`pn-fig${privateFigure ? " mh-amount" : ""}`}>{figure}</span>}
+          {hasFigure && !(open && figureInBody) && <span className={`pn-fig${privateFigure ? " mh-amount" : ""}`}>{figure}</span>}
           <ChevronDown className="pn-chev" aria-hidden />
         </button>
       </h2>

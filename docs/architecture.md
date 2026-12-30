@@ -100,10 +100,11 @@ PII until it has passed the mapping layer, and ship a deterministic mapping test
 
 `services/advisor.js` — financial education chat only. It is never in the bank-feed
 data-sync path and never in the money-movement path (there is no money movement; Maal is
-read-only against bank data and does not initiate transfers). RAG retrieval
-(`lib/rag.js` + `knowledge_chunks`), prompt-injection guards, and `<user_preferences>` /
-`<document>` XML delimiters live in `services/advisor.js` and `routes/dashboard.js`
-`/ask/message` — see `CLAUDE.md` "Key architecture" for the full breakdown.
+read-only against bank data and does not initiate transfers). It builds the prompt and
+the `<user_preferences>` / `<document>` XML delimiters. RAG retrieval is in `lib/rag.js`
+(`knowledge_chunks`) and the prompt-injection canary in `lib/prompt-canary.js`. The routes,
+`POST /api/v1/advisor/message` and `/stream`, are in `routes/api.js`. See
+[subsystems.md](subsystems.md) for more on each part of the advisor.
 
 ## Path of one advisor message
 

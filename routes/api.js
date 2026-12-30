@@ -298,7 +298,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       if (stream) return res.status(503).json({ error: 'The advisor is temporarily unavailable.' });
       // Env-var names stay in the server log; members see a plain message
       // (the reply renders as markdown, which mangled the underscored names).
-      console.warn('[advisor] no model configured — set AZURE_OPENAI_API_KEY or GROQ_API_KEY in the host env');
+      console.warn('[advisor] no model configured — set ANTHROPIC_API_KEY and ANTHROPIC_REASONER_MODEL, or AZURE_OPENAI_*, in the host env');
       return res.json({
         reply: "I'm not able to answer right now because HelloMaal's advisor is offline. Please try again a little later.",
         live: false,
@@ -2855,7 +2855,7 @@ router.all('/v1/:table', async (req, res) => {
 });
 
 // Keep unknown API paths on the same authentication and JSON error contract.
-router.all(['/v1', '/v1/*'], (req, res) => {
+router.all(['/v1', '/v1/{*splat}'], (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
   return res.status(404).json({ error: 'Not found' });
 });

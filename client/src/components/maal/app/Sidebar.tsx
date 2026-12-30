@@ -1,13 +1,14 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, PanelLeft, Sparkles } from "lucide-react";
+import { ArrowUp, Sparkles } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { SIDEBAR, itemActive, type NavItem } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
 import { GlassBar } from "./GlassBar";
-import { setFolded, useFolded } from "./sides";
+import { FoldButton } from "./FoldButton";
+import { useFolded } from "./sides";
 
 /** One sidebar row: a link, or a plain row for a Soon item that has no page yet. */
 export function NavRow({ item, path, onNavigate }: { item: NavItem; path: string; onNavigate?: () => void }) {
@@ -79,6 +80,8 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
   const collapsed = useFolded("left");
   const [peek, setPeek] = useState(false);
   const open = !collapsed || peek;
+  // Pressing the fold button folds it straight away, though the pointer is still on it.
+  useEffect(() => { if (collapsed) setPeek(false); }, [collapsed]);
   const nav = useRef<HTMLElement>(null);
   // The Ask bar floats over the end of the list, so bring the current page's row clear of it.
   useEffect(() => {
@@ -106,14 +109,7 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
             <span className="as-brand-mark"><MaalMark size={28} /></span>
             <span className="as-brand-full"><MaalLogo height={26} /><BetaBadge /></span>
           </Link>
-          {collapsed && (
-            <button type="button" className="as-keep" onClick={(e) => {
-              e.currentTarget.parentElement?.querySelector("a")?.focus({ preventScroll: true });
-              setFolded("left", false);
-            }} aria-label="Keep sidebar open" title="Keep sidebar open">
-              <PanelLeft aria-hidden />
-            </button>
-          )}
+          <FoldButton side="left" />
         </div>
         <nav ref={nav} aria-label="Main navigation" className="as-nav">
           {SIDEBAR.map((group, i) => (

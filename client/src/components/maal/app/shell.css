@@ -27,12 +27,18 @@
 .as-brand a { display: flex; align-items: center; min-height: 32px; color: var(--mh-ink); text-decoration: none; border-radius: var(--mh-radius-control); }
 .as-brand-full { display: flex; align-items: center; gap: 8px; }
 .as-brand-mark { display: none; }
-.as-keep {
-  position: absolute; right: 12px; top: 18px; display: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--mh-radius-control);
-  background: transparent; color: var(--mh-muted); cursor: pointer;
+/* Folds this side. On the open sidebar it is beside the logo; on the strip it is under it, and it stays there
+   while the strip is open over the page, so it never moves from under the pointer. */
+.as-fold {
+  position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--mh-radius-control);
+  background: transparent; color: var(--mh-muted); cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in), color var(--mh-dur-fast) var(--mh-ease-in);
 }
-.as-keep:hover { background: var(--mh-chip); color: var(--mh-ink); }
-.as-keep svg { width: 18px; height: 18px; }
+.as-fold::after { content: ""; position: absolute; inset: -2px; }
+.as-fold:hover { background: color-mix(in srgb, var(--mh-ink) 7%, transparent); color: var(--mh-ink); }
+.as-fold svg { width: 21px; height: 21px; stroke-width: 1.6; }
+.as-fold--left { position: absolute; right: 10px; top: 18px; }
+.as-side[data-collapsed="true"] .as-brand { padding-bottom: 54px; }
+.as-side[data-collapsed="true"] .as-fold--left { right: auto; left: 18px; top: 60px; }
 
 .as-nav { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 12px 14px; overscroll-behavior: contain; scrollbar-width: none; }
 .as-nav::-webkit-scrollbar { display: none; }
@@ -69,7 +75,6 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-side-in[data-peek] {
   background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter); box-shadow: var(--mh-glass-panel-edge);
 }
-.as-side-in[data-peek] .as-keep { display: grid; }
 
 /* Short laptop screens: tighter rows so the list fits; it scrolls past that. */
 @media (min-width: 768px) and (max-height: 860px) {
@@ -127,20 +132,35 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-dock-left > *, .as-dock-right > * { pointer-events: auto; }
 .as-dock-tabs { min-width: 0; }
 .as-dock-actions { display: flex; align-items: center; gap: 2px; padding: 4px; flex: none; }
-/* The round fold buttons at either end. */
-.as-fold { flex: none; padding: 4px; }
-.as-fold .as-btn svg { width: 22px; height: 22px; stroke-width: 1.6; }
-.mh-shell:not([data-wide]) .as-fold--right { display: none; }
+/* The page's main figure, once it has scrolled under the header (DockFigure.tsx). */
+.as-figure { flex: none; animation: as-figure-in var(--mh-dur-base) var(--mh-ease-in); }
+.as-figure button {
+  display: flex; align-items: baseline; gap: 8px; height: 48px; padding: 0 18px; border: 0; border-radius: inherit; background: none; color: var(--mh-ink);
+  font: 500 13px/48px var(--mh-sans); white-space: nowrap; cursor: pointer;
+}
+.as-figure button:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
+.as-figure b { font: 500 20px/48px var(--mh-serif); letter-spacing: -.035em; }
+.as-figure-change { color: var(--mh-muted); }
+.as-figure-change[data-tone="good"] { color: var(--mh-good); }
+.as-figure-change[data-tone="bad"] { color: var(--mh-bad); }
+@keyframes as-figure-in { from { opacity: 0; transform: translateY(8px); } }
+/* Between phones and wide screens the tabs need the room more than the change does. */
+@media (max-width: 1239.98px) { .as-figure-change { display: none; } }
+@media (min-width: 768px) and (max-width: 899.98px) { .as-figure { display: none; } }
+@media (min-width: 900px) and (max-width: 1239.98px) { .as-figure ~ .as-dock-actions .as-btn--refer { display: none; } }
+@media (prefers-reduced-motion: reduce) { .as-figure { animation: none; } }
+.as-mtop-lead { min-width: 0; }
+.as-mtop-lead:has(.as-figure) .as-mtop-logo { display: none; }
 @media (min-width: 768px) {
-  /* No section tabs: the buttons share the title's line. */
-  .as-top[data-tabs="false"] .as-title { padding-left: calc(var(--mh-gutter) + 62px); padding-right: calc(var(--mh-gutter) + 330px); min-height: 40px; box-sizing: content-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* No section tabs: the actions share the title's line. */
+  .as-top[data-tabs="false"] .as-title { padding-right: calc(var(--mh-gutter) + 228px); min-height: 40px; box-sizing: content-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .as-top[data-tabs="false"] .as-title + .as-dock { margin-top: -44px; }
   /* The chat fills the screen, so its header stays with the title instead of floating over the chat. */
   .as-top:has(~ .mh-main .ai-page) .as-dock { position: relative; top: auto; }
   /* Section tabs too wide to share a row with the actions (small laptops, or
      HelloMaal AI docked): the actions sit beside the title and stay, the tabs
      take the next row (14 + 48px) and scroll away. */
-  .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-title { padding-right: calc(var(--mh-gutter) + 330px); min-height: 40px; box-sizing: content-box; }
+  .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-title { padding-right: calc(var(--mh-gutter) + 228px); min-height: 40px; box-sizing: content-box; }
   .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-dock { display: contents; }
   .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-dock-left { align-self: flex-start; max-width: calc(100% - 2 * var(--mh-gutter)); margin: 14px var(--mh-gutter) 0; }
   .mh-shell:not([data-row]) .as-top[data-tabs="true"] .as-dock-right { position: sticky; top: 12px; z-index: 30; align-self: flex-end; margin: -106px var(--mh-gutter) 58px; }
@@ -194,7 +214,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   /* The mobile top bar has the actions; the tabs scroll away with the title. */
   .as-dock { position: static; margin: 12px 0 16px; }
   .as-top .as-dock { margin-top: 12px; }
-  .as-dock .as-dock-right, .as-dock .as-fold, .as-top[data-tabs="false"] .as-dock { display: none; }
+  .as-dock .as-dock-right, .as-top[data-tabs="false"] .as-dock { display: none; }
   .as-side { display: none; }
 }
 
@@ -332,7 +352,7 @@ a.as-tile:hover { background: var(--mh-hover); }
 
 /* Focus ring for every shell control. */
 .as-item:focus-visible, .as-btn:focus-visible, .as-tab:focus-visible, .as-mrow:focus-visible, .as-offer:focus-visible,
-.as-tile:focus-visible, .as-keep:focus-visible, .as-ask-send:focus-visible, .as-ask-icon:focus-visible, .as-brand a:focus-visible,
+.as-tile:focus-visible, .as-fold:focus-visible, .as-ask-send:focus-visible, .as-ask-icon:focus-visible, .as-brand a:focus-visible,
 .as-mtop a:focus-visible, .as-logout:focus-visible, .as-dclose:focus-visible, .as-seg button:focus-visible {
   outline: 2px solid var(--mh-focus); outline-offset: 2px;
 }
