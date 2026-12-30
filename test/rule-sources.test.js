@@ -345,6 +345,12 @@ test('each 30 Dec benchmark topic shows its own official page (HEL-417)', () => 
     ["I'm a single mum on Parenting Payment and my youngest turns 14 soon. What changes?", 'who-can-get-parenting-payment'],
     ['When does Parenting Payment stop?', 'who-can-get-parenting-payment'],
     ["I'm 70 and retired. Can I claim a deduction for putting money into super?", 'restrictions-on-voluntary-contributions'],
+    ["I'm 69. Can I claim super contributions on tax?", 'restrictions-on-voluntary-contributions'],
+    ['What happens to my single parent payment when my son turns 14?', 'who-can-get-parenting-payment'],
+    ['My 27 year old son works. Can he be on our family health cover?', 'age-of-dependants-measure'],
+    ['Can I stay on my parents health insurance at 24?', 'age-of-dependants-measure'],
+    ['I have three kids and earn 72k. What is my compulsory HECS?', 'study-and-training-support-loans/compulsory-repayments'],
+    ['My daughter died. Do her kids inherit her share under my will?', 'act-2006-080'],
     ['Is there still a work test for super?', 'restrictions-on-voluntary-contributions'],
     ['Can my daughter, 26 and working, stay on our family health insurance?', 'age-of-dependants-measure'],
     ['What age do kids come off family health cover?', 'age-of-dependants-measure'],
@@ -364,7 +370,7 @@ test('each 30 Dec benchmark topic shows its own official page (HEL-417)', () => 
     assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
   }
   const pages = expected.map(([, page]) => page);
-  for (const q of ['How much is Parenting Payment?', "I'm 69. How much super can I put in?", 'Can I claim a deduction for super at 45?', 'Do I need health insurance for my son?',
+  for (const q of ['I earn $72,000. Is my super contribution tax deductible?', 'Do I pass the Centrelink work test?', 'How much is Parenting Payment?', "I'm 69. How much super can I put in?", 'Can I claim a deduction for super at 45?', 'Do I need health insurance for my son?',
     'How much does family health insurance cost?', 'How much HECS will I repay on $90,000?', 'My wife and I want to buy a car. Does my HECS debt matter?', 'Can I use super for a house deposit?',
     'Can I afford a caravan?', 'How much Age Pension can my mum get?', 'Who gets my super if I die?', 'Will my HECS debt pass to my children when I die?', 'How do I claim HECS-HELP?', 'Can I claim a laptop on tax?']) {
     assert.ok(!ruleSources(q, '2026-12-30').some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, '2026-12-30')));

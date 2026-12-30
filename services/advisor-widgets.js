@@ -144,9 +144,10 @@ const WIDGET_RE = /```maal-widget\s*([\s\S]*?)```/g;
 const FOLLOWUPS_RE = /```maal-followups\s*([\s\S]*?)```/g;
 // The questions show as buttons, so a heading the model wrote for them ("Follow-up
 // questions:") is left with nothing under it once the block is gone (HEL-417). It
-// can be its own line or the last few words of a paragraph. Only text right
-// before the block, naming questions and ending in a colon or a heading, counts.
-const FOLLOWUPS_HEADING_RE = /(^|\n|[.!?]["”’)*]*[ \t]+)(?:#{1,6}[ \t]+[^\n.!?]{0,80}\b[Qq]uestions\b[^\n.!?:]{0,40}:?|[*_]{0,3}(?=[A-Z])[^\n.!?:]{0,80}\b[Qq]uestions\b[^\n.!?:]{0,40}(?::[*_]{0,3}|[*_]{2,3}:?))\s*(?=```maal-followups)/g;
+// is its own line, or the last words of a paragraph ending in a colon. Only text
+// right before the block that names follow-up questions counts.
+const HEADING_WORDS = '[^\\n.!?:]{0,60}(?:follow[- ]?ups?\\b|questions? you (?:might|may|could)\\b|(?:next|other|more) questions\\b)[^\\n.!?:]{0,40}';
+const FOLLOWUPS_HEADING_RE = new RegExp('(?:(^|\\n)' + HEADING_WORDS + ':?[*_]{0,3}|([.!?]["”’)*]{0,3})[ \\t]+' + HEADING_WORDS + ':[*_]{0,3})\\s*(?=```maal-followups)', 'gi');
 
 // Parse the model's raw reply: pull out widget requests + follow-ups and strip
 // the fenced blocks from the visible text. Returns { text, widgetRequests, followUps }.
@@ -172,7 +173,7 @@ function parseDirectives(raw) {
       if (Array.isArray(arr)) followUps = arr.filter((x) => typeof x === 'string').map((x) => x.slice(0, 120)).slice(0, 3);
     } catch (e) { /* ignore */ }
   }
-  const clean = text.replace(WIDGET_RE, '').replace(FOLLOWUPS_HEADING_RE, '$1').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
+  const clean = text.replace(WIDGET_RE, '').replace(FOLLOWUPS_HEADING_RE, '$1$2').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
   return { text: clean, widgetRequests, followUps };
 }
 

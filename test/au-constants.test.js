@@ -799,7 +799,7 @@ test('HEL-417: IVF is on the compassionate release list, with conditions', () =>
 
 test('HEL-417: a caravan counts at what it would sell for, unless it is home', () => {
   const t = rule30('Buying a caravan, car or boat on the Age Pension');
-  assert.match(t, /does NOT take the whole price off counted assets[\s\S]*what it would SELL for[\s\S]*lives in as their main home/);
+  assert.match(t, /does NOT take the whole price off counted assets[\s\S]*what it would SELL for[\s\S]*caravan or boat that is their main home/);
   assert.ok(t.includes('A $60,000 caravan that would sell for $50,000 lowers counted assets by about $' + (60000 - 50000).toLocaleString('en-AU')));
 });
 
