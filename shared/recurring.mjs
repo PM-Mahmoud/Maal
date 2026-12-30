@@ -332,6 +332,17 @@ export function manualToRecurring(row, today = new Date()) {
 }
 
 /**
+ * A merchant read in two accounts gets a key for each. Where the member already
+ * saved a decision under the merchant's plain key (`former_key`), the account it
+ * was about goes on using that key. `savedKeys` holds every key with a decision.
+ */
+export function keepSavedKeys(detected, savedKeys) {
+  const saved = new Set(savedKeys);
+  return (detected || []).map(({ former_key: former, ...row }) =>
+    (former && saved.has(former) && !saved.has(row.merchant_key) ? { ...row, merchant_key: former } : row));
+}
+
+/**
  * Merge auto-detected recurring rows with the user's manual items and
  * decisions. `rows` are recurring_items DB rows with status:
  *   active    — a manual item (shown; if source_key matches a detected

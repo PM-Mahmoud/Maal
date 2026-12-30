@@ -90,7 +90,7 @@ function detectTransactionRelationships(transactions, options = {}) {
       id: row.id, time, text, amount: Math.abs(signed), sign: Math.sign(signed),
       account: row.account_reference, merchant: relationshipMerchant(text),
       movement: CARD.test(text) || TRANSFER.test(text), reversal: REVERSAL.test(text),
-      debt: row.on_debt === true, slots: [],
+      debt: row.on_debt === true, loan: row.on_loan === true, slots: [],
     });
   }
   rows.sort((a, b) => a.time - b.time || Number(a.id) - Number(b.id));
@@ -165,7 +165,7 @@ function detectTransactionRelationships(transactions, options = {}) {
     matched.add(match).add(row);
     relationships.push({ type, confidence: type === 'refund' && gap > 14 ? 0.8 : 0.95,
       transaction_ids: [match.id, row.id], days_apart: gap, amount: row.amount,
-      ...(type === 'internal_transfer' && received.debt && !paid.debt && { loan_payment_id: paid.id }) });
+      ...(type === 'internal_transfer' && received.loan && !paid.debt && { loan_payment_id: paid.id }) });
   }
   // Money paid onto a loan or card is a repayment even when the account it came
   // from isn't connected, so it is never income.

@@ -1785,12 +1785,19 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
       keyById.set(String(p.id), key);
       if (!key) continue; // too generic to name a merchant ("EFTPOS 99")
       if (!idsByMerchant.has(key)) idsByMerchant.set(key, []);
-      idsByMerchant.get(key).push(String(p.id));
+      idsByMerchant.get(key).push({ id: String(p.id), account: p.account_reference });
     }
+    // A merchant found in two accounts is two rows, each with its own payments.
+    const paymentsOf = (r) => {
+      const byAccount = r.account_reference !== undefined;
+      const key = byAccount ? normaliseMerchantIdentity(r.description)
+        : r.merchant_key || keyById.get(String(r.transaction_id)) || normaliseMerchantIdentity(r.merchant);
+      return idsByMerchant.get(key)?.filter((p) => !byAccount || (p.account || null) === r.account_reference).map((p) => p.id);
+    };
     res.json({ subscriptions: recurring.filter((r) => r.kind === 'subscription').map((r) => ({
       merchant: r.merchant, amount: r.averageAmount, cadence: r.cadence, occurrences: r.occurrences,
       lastDate: r.lastDate, nextEstimate: r.nextEstimate,
-      transaction_ids: idsByMerchant.get(r.merchant_key || keyById.get(String(r.transaction_id)) || normaliseMerchantIdentity(r.merchant))
+      transaction_ids: paymentsOf(r)
         || (keyById.has(String(r.transaction_id)) ? [String(r.transaction_id)] : []),
     })) });
   } catch (e) {
@@ -1831,9 +1838,10 @@ async function loadRecurring(userId) {
   const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
   const ordinaryRows = await txnDb.withRelationships(userId, rows);
   const { getEffectivePayments } = require('../db/transaction-detail');
-  const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
-  const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
+  const found = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
+  const { keepSavedKeys, mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
   const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
+  const detected = keepSavedKeys(found, [...manualRows.map((r) => r.source_key), ...cancelRows.map((r) => r.key)]);
   // Cancelled items leave `recurring` (so they stop counting in upcoming
   // bills) unless a charge came back after the cancel day.
   const { active: recurring, cancelled } = applyCancellations(mergeRecurring(detected, manualRows), cancelRows, detected);

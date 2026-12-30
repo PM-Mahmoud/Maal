@@ -139,6 +139,15 @@ async function main() {
     assert.equal((await getDetail(me, mine.id)).account_label, 'Bills', 'a transaction shows its account by name');
     assert.equal((await getDetail(me, mine.id)).account_ending, '1041');
     assert.equal(await getDetail(other, mine.id), null);
+    // Money onto the loan is a repayment. The same move onto a card isn't one.
+    const { withRelationships, getTransactionsWithCategory: list, getPaymentsOut } = require('../db/transactions');
+    await store.upsertTransactions(me, [transaction('t1'), { ...transaction('out'), description: 'Transfer to loan', amount: -4000 },
+      { ...transaction('in'), description: 'Transfer from offset', amount: 4000, account_reference: loan.account_reference }]);
+    const repayments = async () => (await withRelationships(me, await list(me))).filter((row) => row.loan_repayment).map((row) => Number(row.amount));
+    assert.deepEqual(await repayments(), [-4000]);
+    await pool.query("UPDATE debts SET kind = 'credit_card', label = 'Platinum' WHERE user_id = $1", [me]);
+    assert.deepEqual(await repayments(), []);
+    assert.ok((await getPaymentsOut(me)).every((row) => row.account_reference === everyday.account_reference));
     await pool.query(`INSERT INTO transactions (user_id, description, amount, post_date) VALUES ($1, 'Typed in', -9, '2026-12-01')`, [me]);
     await pool.query(`INSERT INTO account_net_worth_snapshots (user_id, account_key, snap_date, net_worth) VALUES ($1, $2, '2026-12-01', 5), ($1, 'cash:1', '2026-12-01', 5)`, [me, everyday.account_reference]);
     assert.deepEqual(await store.listBanks(me), [{ name: 'NAB', accounts: 2 }]);

@@ -297,19 +297,27 @@ function detectRecurringTransactions(txns, options = {}) {
       averageAmount: Number(average.toFixed(2)), minAmount: Math.min(...amounts), maxAmount: Math.max(...amounts),
       cadence, confidence: Number(confidence.toFixed(2)), occurrences: ordered.length,
       lastDate: isoDay(latest.post_date), nextEstimate: next.date, anchorDay: next.anchorDay,
-      ...(latest.loan_repayment && { loan_repayment: true }),
+      ...(ordered.some((item) => item.loan_repayment) && { loan_repayment: true }),
     };
   };
   for (const items of groups.values()) {
-    const found = read(items);
-    if (found) { recurring.push(found); continue; }
-    // Two pays can arrive with the same words in different accounts. Together
-    // their dates and amounts look irregular, so read each account by itself.
+    // Two pays can arrive with the same words in different accounts. When every
+    // account is regular by itself they are separate, and so they are when they
+    // only look regular apart. A bill paid from one account then another is one.
     const byAccount = Map.groupBy(items, (item) => item.account_reference || '');
-    if (byAccount.size < 2) continue;
-    for (const [account, own] of byAccount) {
-      const part = read(own);
-      if (part) recurring.push({ ...part, account_reference: account || null, merchant_key: accountMerchantKey(part.merchant_key, account) });
+    const parts = byAccount.size < 2 ? []
+      : [...byAccount].map(([account, own]) => ({ account, own, found: read(own) }));
+    const apart = parts.length && parts.every((part) => part.found);
+    const together = apart ? null : read(items);
+    if (together) { recurring.push(together); continue; }
+    // Decisions saved before the split are about the account that was here first.
+    const firstId = (part) => Math.min(...part.own.map((item) => Number(item.id) || Infinity));
+    const oldest = parts.reduce((first, part) => (!first || firstId(part) < firstId(first) ? part : first), null);
+    for (const part of parts) {
+      if (!part.found) continue;
+      const key = part.found.merchant_key;
+      recurring.push({ ...part.found, account_reference: part.account || null,
+        merchant_key: accountMerchantKey(key, part.account), ...(part === oldest && { former_key: key }) });
     }
   }
   return recurring.sort((a, b) => b.confidence - a.confidence || b.averageAmount - a.averageAmount);
