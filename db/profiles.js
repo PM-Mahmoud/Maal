@@ -62,13 +62,15 @@ async function upsertProfile(userId, data) {
   return result.rows[0];
 }
 
-async function getProfileByUserId(userId) {
+const { sharedRead } = require('../lib/shared-reads');
+
+const getProfileByUserId = sharedRead('profile', async (userId) => {
   const result = await pool.query(
     `SELECT * FROM user_profiles WHERE user_id = $1`,
     [userId]
   );
   return result.rows[0] || null;
-}
+});
 
 // ─── React /api/v1/profile support (pure mappers + partial update) ──────────
 // The React app models a profile with display_name / age_band / risk — fields

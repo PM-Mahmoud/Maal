@@ -4,8 +4,9 @@
 // a missing user filter would be an IDOR bug).
 
 const pool = require('./pool');
+const { sharedRead } = require('../lib/shared-reads');
 
-async function listBudgets(userId) {
+const listBudgets = sharedRead('budgets', async (userId) => {
   const r = await pool.query(
     `SELECT id, category_group, monthly_amount, updated_at
        FROM budgets WHERE user_id = $1
@@ -13,7 +14,7 @@ async function listBudgets(userId) {
     [userId]
   );
   return r.rows;
-}
+});
 
 /** Insert or update the user's budget for one group (null = overall). */
 async function upsertBudget(userId, { category_group, monthly_amount }) {

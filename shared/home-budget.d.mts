@@ -17,3 +17,10 @@ export function homeBudgetSummary(input: {
   includeUpcoming?: boolean;
   today?: Date;
 }): HomeBudgetSummary | null;
+
+export function homeBudgetFrom(home: {
+  budgets?: { budgets: Array<{ category_group: string | null; monthly_amount: number | string }>; total: number } | null;
+  settings?: { excluded_groups: string[]; include_upcoming: boolean } | null;
+  transactions?: unknown[] | null;
+  recurring?: unknown[] | null;
+}): { budget: HomeBudgetSummary | null; failed: boolean };
