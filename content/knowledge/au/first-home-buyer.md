@@ -18,7 +18,7 @@ The Australian and state governments offer several schemes to help first home bu
 
 **Family Home Guarantee**: For eligible single parents or single legal guardians with at least one dependent child. Allows purchase with a 2% deposit without LMI.
 
-**First Home Super Saver Scheme (FHSS)**: Allows voluntary super contributions to be withdrawn to fund a first home purchase. Up to $15,000 per year and $50,000 total. Withdrawn amounts taxed at marginal rate minus 30% offset, generally making super an effective savings vehicle for the deposit.
+**First Home Super Saver Scheme (FHSS)**: Allows voluntary super contributions to be withdrawn to fund a first home purchase. Up to $15,000 per year and $50,000 total. The before-tax contributions and earnings in the withdrawal are taxed at marginal rate minus a 30% offset, and after-tax contributions are not taxed again, generally making super an effective savings vehicle for the deposit.
 
 ## State and Territory Schemes
 
