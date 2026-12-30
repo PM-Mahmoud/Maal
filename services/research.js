@@ -11,6 +11,8 @@ const gateway = require('./gateway');
 const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
 const marketdata = require('./marketdata');
 const grounding = require('./grounding');
+const marketNews = require('./market-news');
+const { asxListing, asxOnly } = require('../lib/listings');
 const financialdatasets = require('./financialdatasets');
 const quant = require('../lib/quant');
 const researchDb = require('../db/research');
@@ -45,7 +47,8 @@ async function runResearch(user, profile, maal, question, { signal, onStep, requ
   const sources = [];
   const contextChunks = [];
 
-  // 1. Live market news (Finnhub)
+  // 1. Live market news: Australian and US headlines, then Finnhub's
+  await addMarketHeadlines(contextChunks, sources);
   if (marketdata.hasMarketData()) {
     try {
       const news = await marketdata.getMarketNews('general');
@@ -123,12 +126,20 @@ async function runResearch(user, profile, maal, question, { signal, onStep, requ
 
 // PLAN — pull candidate US/ASX tickers out of the question (uppercase runs that
 // aren't common AU finance acronyms). Pure + testable.
-const TICKER_STOPWORDS = new Set(['ASX', 'RBA', 'EOFY', 'HECS', 'ETF', 'AUD', 'USD',
+const TICKER_STOPWORDS = new Set(['ASX', 'NYSE', 'AX', 'RBA', 'EOFY', 'HECS', 'ETF', 'AUD', 'USD',
   'CGT', 'SMSF', 'GST', 'ATO', 'PDS', 'FY', 'AI', 'US', 'UK', 'EU', 'CEO', 'CFO', 'IPO', 'API']);
 function extractTickers(text) {
   const found = (String(text || '').match(/\b[A-Z]{2,5}\b/g) || [])
     .filter((t) => !TICKER_STOPWORDS.has(t));
   return Array.from(new Set(found)).slice(0, 5);
+}
+
+async function addMarketHeadlines(contextChunks, sources) {
+  const { AU, US } = await marketNews.getHeadlines();
+  for (const [name, list] of [['Australian', AU], ['US', US]]) {
+    if (list.length) contextChunks.push(`${name} share market news:\n` + list.map((n) => `- ${n.title} (${n.source})`).join('\n'));
+  }
+  marketNews.takeTurns({ AU, US }).forEach((n) => { if (n.url) sources.push({ title: n.title, url: n.url, source: n.source }); });
 }
 
 // Stable 32-bit seed from a string, so a symbol's Monte-Carlo is reproducible.
@@ -212,7 +223,8 @@ async function gather(question, tickers) {
     } catch (e) { console.error('deep research: grounding failed:', safeError(e)); }
   }
 
-  // Live market news (Finnhub).
+  // Live market news: Australian and US headlines, then Finnhub's.
+  await addMarketHeadlines(contextChunks, sources);
   if (marketdata.hasMarketData()) {
     try {
       const news = await marketdata.getMarketNews('general');
@@ -224,8 +236,13 @@ async function gather(question, tickers) {
   }
 
   // Depth: price series (Financial Datasets) for the quant phase + fundamentals.
+  // US listings only: its CSL is Carlisle, not the ASX's CSL.
+  const asx = tickers.filter((t) => asxOnly(t, question));
+  if (asx.length) {
+    contextChunks.push(`Listed on the ASX: ${asx.map((t) => `${asxListing(`${t}.AX`)?.name || t} (ASX:${t})`).join(', ')}. No price history or fundamentals are available for ASX listings, so give no figures for them beyond the sources.`);
+  }
   if (financialdatasets.hasFinancialDatasets()) {
-    for (const t of tickers) {
+    for (const t of tickers.filter((x) => !asx.includes(x))) {
       try {
         const closes = await financialdatasets.getCloseSeries(t, { days: 400 });
         if (closes.length >= 3) seriesBySymbol[t] = closes;

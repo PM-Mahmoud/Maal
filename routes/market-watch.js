@@ -4,7 +4,7 @@
 // so the generic /v1/:table handler never sees these paths. Every per-user
 // query filters by req.session.userId in the SQL itself (db/market-watch.js).
 //
-//   GET    /v1/market-watch/status                 ASX open/closed (Sydney time)
+//   GET    /v1/market-watch/status                 ASX and US market open/closed
 //   GET    /v1/market-watch/sectors                GICS sectors (US sector ETF proxies)
 //   GET    /v1/market-watch/crypto                 BTC/ETH/SOL in AUD
 //   GET    /v1/market-watch/search?q=              share, ETF and coin search
@@ -22,6 +22,7 @@ const express = require('express');
 const { safeError } = require('../lib/safe-log');
 const mw = require('../lib/market-watch');
 const sources = require('../lib/market-watch-sources');
+const { canonical, marketOf } = require('../lib/listings');
 
 // US-listed SPDR sector ETFs, one per GICS sector (S&P 500 sectors). The free
 // data tier cannot quote ASX sector indices; labelled as proxies in the UI.
@@ -41,8 +42,11 @@ const SECTORS = [
 
 const { COINS } = mw;
 
-// Suggested watchlist names (quotable on the free tier). BHP is its NYSE listing.
+// Suggested watchlist names from both markets. An ASX one shows only once the
+// data plan prices it, so BHP's New York listing stands in until then.
 const SUGGESTIONS = [
+  { symbol: 'BHP.AX', name: 'BHP Group', insteadOf: 'BHP' },
+  { symbol: 'CBA.AX', name: 'Commonwealth Bank of Australia' },
   { symbol: 'BHP', name: 'BHP Group' },
   { symbol: 'NVDA', name: 'NVIDIA' },
   { symbol: 'AAPL', name: 'Apple' },
@@ -54,10 +58,6 @@ const MAX_WEEK_ITEMS = 2; // logos per calendar day
 const MAX_DAY_ITEMS = 100;
 
 function db() { return require('../db/market-watch'); }
-
-function positionTickers(sym) {
-  return [sym, `${sym}.AX`, `ASX:${sym}`];
-}
 
 /** AUD to USD reference rate (USD per A$1), cached an hour; null when unavailable. */
 async function audUsdRate() {
@@ -89,7 +89,7 @@ async function quoteRow(symbol, name, starred) {
     symbol,
     name: (p && p.name) || name || symbol,
     exchange: (p && p.exchange) || null,
-    currency: (p && p.currency) || 'USD',
+    currency: (p && p.currency) || (marketOf(symbol) === 'ASX' ? 'AUD' : 'USD'),
     price: q ? q.price : null,
     change: q ? q.change : null,
     changePercent: q ? q.percent : null,
@@ -106,7 +106,7 @@ function createMarketWatchRouter() {
   });
 
   router.get('/v1/market-watch/status', (_req, res) => {
-    res.json({ ...mw.asxStatus(new Date()), timezone: mw.TZ });
+    res.json({ ...mw.asxStatus(new Date()), timezone: mw.TZ, us: mw.usStatus(new Date()) });
   });
 
   router.get('/v1/market-watch/sectors', async (_req, res) => {
@@ -154,9 +154,12 @@ function createMarketWatchRouter() {
       const saved = await db().listWatchlist(req.session.userId);
       const starred = new Set(saved.map((r) => r.symbol));
       const items = await Promise.all(saved.map((r) => quoteRow(r.symbol, r.name, true)));
-      const suggestions = await Promise.all(
+      const rows = await Promise.all(
         SUGGESTIONS.filter((s) => !starred.has(s.symbol)).map((s) => quoteRow(s.symbol, s.name, false))
       );
+      const priced = rows.filter((r) => marketOf(r.symbol) !== 'ASX' || r.price !== null);
+      const replaced = SUGGESTIONS.filter((s) => s.insteadOf && priced.some((r) => r.symbol === s.symbol)).map((s) => s.insteadOf);
+      const suggestions = priced.filter((r) => !replaced.includes(r.symbol));
       res.json({ items, suggestions });
     } catch (e) {
       console.error('[market-watch] watchlist failed:', safeError(e));
@@ -236,8 +239,9 @@ function createMarketWatchRouter() {
   });
 
   router.get('/v1/market-watch/holding/:symbol', async (req, res) => {
-    const symbol = mw.cleanSymbol(req.params.symbol);
-    if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
+    const typed = mw.cleanSymbol(req.params.symbol);
+    if (!typed) return res.status(400).json({ error: 'Enter a valid ticker.' });
+    const symbol = canonical(typed);
     const userId = req.session.userId;
     const coin = mw.coinSymbol(symbol);
     if (coin) {
@@ -263,14 +267,16 @@ function createMarketWatchRouter() {
       }
     }
     try {
-      const marketdata = require('../services/marketdata');
+      const newsLoad = marketOf(symbol) === 'ASX'
+        ? require('../services/market-news').getAsxCompanyNews(symbol)
+        : require('../services/marketdata').getCompanyNews(symbol, 7);
       const [profile, quote, metrics, news, positionRows, saved] = await Promise.all([
         sources.getProfile(symbol),
         sources.getQuote(symbol),
         sources.getMetrics(symbol),
-        marketdata.getCompanyNews(symbol, 7).catch(() => []),
+        newsLoad.catch(() => []),
         // A full pair such as BINANCE:BTCUSDT can't be mistaken for a fund, so its coin rows count.
-        db().listPositionRows(userId, positionTickers(mw.normaliseTicker(symbol)), { crypto: symbol.includes(':') ? null : false }).catch(() => []),
+        db().listPositionRows(userId, mw.positionTickers(symbol), { crypto: symbol.includes(':') ? null : false }).catch(() => []),
         db().listWatchlist(userId).catch(() => []),
       ]);
       res.json({
@@ -290,11 +296,14 @@ function createMarketWatchRouter() {
   });
 
   router.get('/v1/market-watch/holding/:symbol/history', async (req, res) => {
-    const symbol = mw.cleanSymbol(req.params.symbol);
+    const typed = mw.cleanSymbol(req.params.symbol);
+    const symbol = typed && canonical(typed);
     const range = mw.RANGES.includes(req.query.range) ? req.query.range : '1M';
     if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
     // No coin price history yet: say so rather than chart the fund with the same ticker.
     if (mw.coinSymbol(symbol)) return res.json({ symbol, range, points: [], change: null, changePercent: null });
+    // The price history source is US only, and its CSL is not the ASX's CSL.
+    if (marketOf(symbol) === 'ASX') return res.json({ symbol, range, points: [], change: null, changePercent: null });
     try {
       const today = mw.sydneyParts(new Date()).date;
       const from = mw.rangeStart(range, today);

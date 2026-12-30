@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Search, Sparkles } from "lucide-react";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { displaySymbol } from "@/components/maal/invest/format";
-import { mwKeys, searchSymbols } from "./api";
+import { marketTag, mwKeys, searchSymbols } from "./api";
 
 export type SearchHandle = { focus: () => void };
 
@@ -55,7 +55,7 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
       <label className="mw-search-box">
         <Search aria-hidden />
         <span className="sr-only">Search shares, ETFs or crypto</span>
-        <input ref={inputRef} type="search" value={text} placeholder="Search ASX shares, ETFs or crypto"
+        <input ref={inputRef} type="search" value={text} placeholder="Search ASX or US shares, ETFs or crypto"
           role="combobox" aria-expanded={open && count > 0} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={open && count ? `${listId}-${active}` : undefined}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }}
@@ -71,13 +71,13 @@ export const SearchBox = forwardRef<SearchHandle>(function SearchBox(_props, ref
       {open && debounced && (
         <ul className="mw-results" id={listId} role="listbox" aria-label="Search results">
           {q.isLoading && <li className="mw-result-empty">Searching…</li>}
-          {!q.isLoading && !results.length && !showAsk && <li className="mw-result-empty">No matches yet. Try a ticker such as BHP or AAPL.</li>}
+          {!q.isLoading && !results.length && !showAsk && <li className="mw-result-empty">No matches yet. Try a ticker such as CBA or AAPL.</li>}
           {results.map((r, i) => (
             <li key={r.symbol} role="option" id={`${listId}-${i}`} aria-selected={active === i}>
               <button type="button" className="mw-result" data-active={active === i} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(i)}>
                 <span className="mw-result-sym">{displaySymbol(r.symbol)}</span>
                 <span className="mw-result-name">{r.name}</span>
-                <span className="mw-result-type">{r.type}</span>
+                <span className="mw-result-type">{[marketTag(r.symbol), r.type].filter(Boolean).join(" · ")}</span>
               </button>
             </li>
           ))}

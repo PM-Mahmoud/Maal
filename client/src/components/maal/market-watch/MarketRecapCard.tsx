@@ -17,7 +17,7 @@ export function MarketRecapCard() {
 
   return (
     <HomeCard label="Market recap" icon={Sparkles} labelId="iv-recap-label" className="iv-recap" fold={{ id: "market-recap", short: "Recap" }}
-      actions={<AskMenu about="today’s market" question="What moved the Australian share market today, and how might it relate to my holdings?" />}>
+      actions={<AskMenu about="today’s market" question="What moved the Australian and US share markets today, and how might it relate to my holdings?" />}>
       {q.isLoading ? (
         <div style={{ display: "grid", gap: 8 }} aria-busy="true"><Skel h={18} w="40%" /><Skel h={14} /><Skel h={14} /><Skel h={14} w="70%" /></div>
       ) : q.isError || !b ? (

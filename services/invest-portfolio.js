@@ -91,6 +91,7 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
       as_of: at.toISOString(),
       range,
       market: R.asxMarketStatus(at),
+      us_market: R.usMarketStatus(at),
       connected: holdings.length > 0,
       accounts: H.summariseAccounts(holdings),
       total,
@@ -142,9 +143,12 @@ function createInvestService({ db, market, riskProfile, now = () => new Date() }
     if (checked.errors) return { errors: checked.errors };
     const h = checked.value;
     let price = null;
-    if (H.listingCurrency(h.symbol) === 'AUD' && market.quotable(h.symbol, h.kind)) {
+    // An ASX price, or a US one in AUD when the listing picked was a US one.
+    const us = H.isUsExchange(h.exchange);
+    if ((us || H.listingCurrency(h.symbol) === 'AUD') && market.quotable(h.symbol, h.kind)) {
       const quotes = await market.getQuotesFor([{ symbol: h.symbol, kind: h.kind }]).catch(() => ({}));
-      if (quotes[h.symbol] && quotes[h.symbol].currency === 'AUD') price = quotes[h.symbol].price;
+      const q = quotes[h.symbol];
+      if (q) price = q.currency === 'AUD' ? q.price : us ? q.price_aud ?? null : null;
     }
     const figures = H.manualHoldingFigures(h, price);
     const bad = H.figuresError(figures);

@@ -8,7 +8,7 @@ function createInvestDb(pool = require('./pool')) {
     const { rows } = await pool.query(
       `SELECT i.id, i.name, i.kind, i.ticker, i.units, i.value, i.cost_basis, i.currency,
               i.source, i.account_reference, i.include_in_net_worth, i.created_at, i.updated_at,
-              m.investment_id AS manual_id, m.symbol AS manual_symbol, m.account_name AS manual_account,
+              m.investment_id AS manual_id, m.symbol AS manual_symbol, m.exchange AS manual_exchange, m.account_name AS manual_account,
               m.unit_cost AS manual_unit_cost, m.last_price AS manual_last_price,
               m.purchase_date AS manual_purchase_date,
               la.institution_name AS institution

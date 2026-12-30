@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { HomeCard, AskMenu } from "@/components/maal/home/HomeCard";
 import { briefKeys, getMarketBrief } from "@/components/maal/briefs/api";
-import { MarketPill, PctPill } from "@/components/maal/invest/ui";
+import { MarketPills, PctPill } from "@/components/maal/invest/ui";
 import { getStatus, mwKeys } from "./api";
 import { MiniArea, Skel } from "./parts";
 
@@ -30,7 +30,7 @@ export function MarketsGlance() {
       actions={<AskMenu about="the markets today" question="How did share markets and the Australian dollar move today, and what was behind it?" />}>
       <div className="mw-glance-top">
         <span>Today</span>
-        {status.data && <MarketPill label={status.data.label} open={status.data.open} />}
+        {status.data && <MarketPills markets={[status.data, status.data.us]} />}
       </div>
       {q.isLoading ? (
         <div className="mw-glance" aria-busy="true">{[0, 1, 2, 3].map((i) => <div className="mw-tile" key={i}><Skel h={64} /><Skel h={14} /></div>)}</div>
