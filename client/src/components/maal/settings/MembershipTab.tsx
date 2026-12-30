@@ -251,8 +251,8 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
           </div>
           <p className="st-note" style={{ marginTop: 12 }}>
             {ai?.reached
-              ? `You’ve reached this month’s HelloMaal AI limit. It resets on ${resetLabel(usage.resetsOn)}. Everything else in HelloMaal keeps working as usual.`
-              : "Your membership includes access to HelloMaal AI. If you reach this month’s limit, we’ll let you know and it resets on the 1st."}
+              ? `You’ve reached this month’s limit. It resets on ${resetLabel(usage.resetsOn)}. Everything else keeps working.`
+              : "We’ll let you know if you reach this month’s limit."}
           </p>
         </Card>
       )}

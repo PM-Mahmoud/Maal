@@ -3,14 +3,15 @@ import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  Archive, Check, ChartLine, ChevronDown, ChevronRight, CircleDollarSign, Landmark, PieChart, PiggyBank, Plus, RefreshCw,
-  Tags, Target, Lightbulb, Link2,
+  Archive, Check, ChartLine, ChevronDown, ChevronRight, CircleDollarSign, Landmark,
+  PiggyBank, Plus, Tags, Target, Lightbulb, Link2,
 } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "../accounts/api";
 import "@/components/maal/home/home.css";
 import "@/components/maal/home/home-page.css";
+import "@/components/maal/spending/spending.css";
 import "./goals.css";
 import { goalsSummary, goalSuggestions, monthlyPlan, toDate, type Suggestion } from "../../../../../shared/goals.mjs";
 import { useGoalsData, type Goal, type GoalsData, type Owner } from "./api";
@@ -122,7 +123,6 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
   } else if (all.length === 0) {
     body = (
       <>
-        <div className="gl-head">{headActions}</div>
         <EmptyState suggestions={goalSuggestions([], { monthlyExpenses: data.monthlyExpenses, debts: (data.ctx?.accounts ?? []).filter((a) => a.kind === "debt").map((a) => ({ name: a.name, balance: a.balance })) })}
           onNew={() => actions.openNew()} onSuggestion={onSuggestion} />
         <section aria-labelledby="gl-sources-h"><h2 id="gl-sources-h" className="mh-title">Where goals come from</h2><SourceTiles data={data} goals={[]} empty /></section>
@@ -263,7 +263,7 @@ function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof mon
         </>
       ) : (
         <>
-          <p className="gl-plan-total"><span className="gl-of"><span className="mh-amount">{aud(plan.assigned)}</span> of <span className="mh-amount">{aud(plan.savings)}</span> assigned</span><InfoTip label="About the monthly plan">Your Budget savings target is your average income less your budget. Give each goal part of it. This plans your money; it doesn’t move it.</InfoTip></p>
+          <p className="gl-plan-total"><span className="gl-of"><span className="mh-amount">{aud(plan.assigned)}</span> of <span className="mh-amount">{aud(plan.savings)}</span> assigned</span><InfoTip label="About the monthly plan">Split your monthly savings across goals. Nothing moves.</InfoTip></p>
           <div className="gl-planbar" aria-hidden>
             {plan.parts.map((p) => <i key={String(p.id)} style={{ flexGrow: p.amount / total }} />)}
             {plan.unassigned > 0 && <i className="gl-planbar-rest" style={{ flexGrow: plan.unassigned / total }} />}
@@ -325,7 +325,7 @@ function EmptyState({ suggestions, onNew, onSuggestion }: { suggestions: Suggest
     <section className="mh-card gl-empty" aria-labelledby="gl-empty-h">
       <span className="gl-tile gl-tile--lg" aria-hidden><Target aria-hidden /></span>
       <h2 id="gl-empty-h" className="gl-serif">Give your money a purpose</h2>
-      <p>Set a goal here or from your Budget, a spending category or your Forecast. Progress updates from your accounts.</p>
+      <p>Set a goal and watch your accounts fill it.</p>
       <button type="button" className="hp-btn hp-btn--ink" onClick={onNew}>New goal</button>
       <ul className="gl-quick">
         {suggestions.map((s) => {
@@ -346,33 +346,18 @@ function EmptyState({ suggestions, onNew, onSuggestion }: { suggestions: Suggest
   );
 }
 
-const BENEFITS = [
-  { icon: RefreshCw, title: "Progress that updates itself", text: "Link a goal to an account, a category or a total." },
-  { icon: PieChart, title: "A plan for your savings", text: "Split your Budget savings target across goals." },
-  { icon: ChartLine, title: "Goals in your Forecast", text: "See each dated goal on your Forecast chart." },
-];
-
 /** Locked (Figma 282:5287): no accounts and no goals yet. Bank feeds are coming, so this adds accounts by hand. */
 function LockedState({ onConnect, onManual }: { onConnect: () => void; onManual: () => void }) {
   return (
     <div className="gl-locked">
       <section className="gl-hero" aria-labelledby="gl-hero-h">
         <h2 id="gl-hero-h" className="gl-hero-title"><em>Reach</em> your goals, one month at a time</h2>
-        <p>Add your accounts and your goals update as you save, pay down debt or grow your super.</p>
+        <p>Add your accounts and your goals update themselves.</p>
         <div className="gl-hero-actions">
           <button type="button" className="gl-btn-light" onClick={onConnect}>Add your accounts</button>
-          <button type="button" className="gl-btn-glass" onClick={onManual}>Add a goal I’ll track myself</button>
+          <button type="button" className="sp-hero-link" onClick={onManual}>Add a goal I’ll track myself</button>
         </div>
       </section>
-      <ul className="gl-benefits">
-        {BENEFITS.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="mh-card gl-pad">
-            <span className="gl-tile gl-tile--sm" aria-hidden><Icon aria-hidden /></span>
-            <strong>{title}</strong>
-            <p>{text}</p>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

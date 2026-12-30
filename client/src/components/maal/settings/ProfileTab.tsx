@@ -176,7 +176,7 @@ export function ProfileTab() {
       </Card>
 
       <Card label="What matters most to you" labelId="st-goals">
-        <p className="st-lede">HelloMaal AI starts from these when you ask where to begin. You can pick more than one.</p>
+        <p className="st-lede">Pick any. HelloMaal AI starts from these.</p>
         <div className="st-chips st-chips--lg" role="group" aria-labelledby="st-goals">
           {GOALS.map((g) => (
             <button key={g.id} type="button" className="st-chip" aria-pressed={form.goals.includes(g.id)}
@@ -195,7 +195,7 @@ export function ProfileTab() {
         {!partner ? (
           <div className="st-partner-empty">
             <p className="st-note" style={{ fontSize: 15, lineHeight: "22px" }}>
-              Add your partner so HelloMaal AI can take your household into account.
+              Add your partner and HelloMaal AI answers for your household.
             </p>
             <button type="button" className="st-btn st-btn--secondary"
               onClick={() => set("partner", { name: "", dob: "", colour: "", email: "", mobile: "" })}>

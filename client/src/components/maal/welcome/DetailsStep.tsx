@@ -11,8 +11,8 @@ import { askedFields, WELCOME_STEPS } from "../../../../../shared/profile-fields
 export type DetailsStepKey = keyof typeof WELCOME_STEPS;
 
 const COPY: Record<DetailsStepKey, { title: string; lede: string }> = {
-  about: { title: "A little about you", lede: "Your answers shape your score and what HelloMaal AI tells you. Leave out anything you’d rather not share." },
-  money: { title: "Your money, roughly", lede: "Rough figures are fine. With these, HelloMaal can start working out where you stand." },
+  about: { title: "A little about you", lede: "These shape your score and HelloMaal AI’s answers. Skip any you like." },
+  money: { title: "Your money, roughly", lede: "Rough figures are fine." },
 };
 
 export function DetailsStep({ step, onNext }: { step: DetailsStepKey; onNext: () => void }) {
