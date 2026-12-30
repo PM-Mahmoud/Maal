@@ -14,12 +14,14 @@ import { TextField, SelectField } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
 import { aud } from "@/components/maal/home/format";
+import { debtKind } from "../../../../../shared/debt-kind.mjs";
 import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
 import { checkMoney, readMoney } from "../../../../../shared/typed-money.mjs";
 import {
   ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, DEBT_TYPES, PROPERTY_TYPES, OPEN_ADD_ACCOUNT_EVENT, saveManual,
   type AccountDetail, type BankAccountType, type DebtType, type ManualKind, type Owner, type PropertyType,
 } from "./api";
+import { useHomeLoanNote } from "./homeLoanNote";
 import { ConnectResult, ConnectStep } from "./ConnectBank";
 import { readOutcome, useBankFeeds, type ConnectOutcome } from "./bankFeeds";
 import "./accounts.css";
@@ -307,6 +309,7 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
   const left = total.error || loan.error ? null : (total.value ?? 0) - (loan.value ?? 0);
   const hasCents = left !== null && [amount, homeLoan].some((v) => !Number.isInteger(readMoney(v) ?? 0));
   const amountLabel = isCard ? "Amount owing" : copy.amount;
+  const loanNote = useHomeLoanNote(!include ? null : kind === "property" ? "property" : kind === "debt" && debtKind({ kind: debtType, label: name }) === "mortgage" ? "debt" : null);
   const nameRef = useRef<HTMLDivElement>(null);
   useEffect(() => { nameRef.current?.querySelector("input")?.focus(); }, []);
 
@@ -364,10 +367,11 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
           options={ACCOUNT_DETAILS.filter((d) => d.value)} placeholder="None" />
       )}
       {/* An overdrawn account needs a minus sign, which the iPhone number pad doesn't have. */}
-      <NumberField label={amountLabel} dollars="A$" negative={canBeOverdrawn(kind, accountType)} value={amount} onChange={setAmount} />
+      <NumberField label={amountLabel} dollars="A$" negative={canBeOverdrawn(kind, accountType)} value={amount} onChange={setAmount}
+        hint={kind === "debt" ? loanNote : undefined} />
       {kind === "property" && (
         <>
-          <NumberField label="Home loan owing (optional)" dollars="A$" value={homeLoan} onChange={setHomeLoan} />
+          <NumberField label="Home loan owing (optional)" dollars="A$" value={homeLoan} onChange={setHomeLoan} hint={loanNote} />
           <TextField label="Address (optional)" value={address} onChange={setAddress} maxLength={120} autoComplete="off" />
         </>
       )}

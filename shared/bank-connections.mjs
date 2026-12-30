@@ -1,3 +1,5 @@
+import { debtKind } from "./debt-kind.mjs";
+
 /**
  * Connected banks: what the Accounts screens say about them. Pure helpers,
  * covered by test/bank-connection.test.js. ESM so Vite bundles it.
@@ -77,4 +79,37 @@ export function possibleDuplicates(accounts, bankKey) {
     }))
     .filter((pair) => pair.connected.length)
     .concat(onProperty.map((manual) => ({ manual, connected: homeLoans })));
+}
+
+const isHomeLoan = (a) => a.kind === "debt" && /^debt:/.test(a.id) && a.categories?.debts > 0 && debtKind({ kind: a.subtype, label: a.name }) === "mortgage";
+const hasTypedLoan = (a) => a.kind === "property" && /^property:/.test(a.id) && a.categories?.debts > 0;
+
+/**
+ * Home loans added by hand as their own debt while a property also has a loan
+ * typed on it: if it's the same loan, it comes off net worth twice. We can't be
+ * sure, so the member decides. A loan the bank shares is possibleDuplicates().
+ *
+ * @param {object[]} accounts Home accounts that count in net worth
+ * @returns {{debt: object, properties: object[]}[]}
+ */
+export function homeLoansTwice(accounts) {
+  const properties = (accounts || []).filter(hasTypedLoan);
+  if (!properties.length) return [];
+  return accounts.filter((a) => a.source !== "connected" && isHomeLoan(a)).map((debt) => ({ debt, properties }));
+}
+
+/**
+ * The line under the loan box while adding or editing: a property with a loan
+ * when a home loan is already a debt, or the other way round. Null when there
+ * is nothing to say.
+ *
+ * @param {"property"|"debt"} kind what is being typed
+ */
+export function homeLoanNote(kind, accounts) {
+  const others = (accounts || []).filter(kind === "property" ? isHomeLoan : hasTypedLoan);
+  if (!others.length) return null;
+  const names = nameList(others.map((a) => a.name));
+  return kind === "property"
+    ? `${names} ${others.length > 1 ? "are" : "is"} already in your debts. If it’s the same loan, leave this blank.`
+    : `${names} already ${others.length > 1 ? "have" : "has"} a home loan. If it’s the same loan, it counts twice.`;
 }
