@@ -34,7 +34,7 @@ export function SavedReportsCard({ views, loading, error, activeId, dirty, onOpe
   };
   return (
     <HomeCard label="Saved reports" labelId="rp-saved-label" className="rp-saved" bodyClassName="rp-saved-body" icon={Bookmark}
-      fold={{ id: "reports.saved", short: "Saved", figure: views.length || undefined, figureInBody: true, privateFigure: false, open: true }}>
+      fold={{ id: "reports.saved", short: "Saved", open: true }}>
       {loading ? (
         <div className="rp-saved-list"><div className="mh-skel" style={{ height: 64 }} /></div>
       ) : error ? (

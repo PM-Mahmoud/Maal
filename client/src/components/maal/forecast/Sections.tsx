@@ -38,7 +38,7 @@ export function ExplorationCard({ suggestions, futureAge, onApply }: { suggestio
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   return (
-    <PanelSection id="forecast.explore" title="Exploration" short="What if" icon={FlaskConical} figure={suggestions.length || undefined} privateFigure={false} open>
+    <PanelSection id="forecast.explore" title="Exploration" short="What if" icon={FlaskConical} open>
       <div>
         {suggestions.length === 0 ? (
           <p className="fc-fine">Add your income and expenses to see what-if ideas.</p>
@@ -81,7 +81,7 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
   const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${r.age}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
   const question = `Compare my forecast scenarios. ${lines.join("; ")}.`;
   return (
-    <PanelSection id="forecast.compare" title="Compare scenarios" short="Scenarios" icon={GitCompareArrows} figure={scenarios.length} privateFigure={false} open
+    <PanelSection id="forecast.compare" title="Compare scenarios" short="Scenarios" icon={GitCompareArrows} open
       actions={many ? <AskMenu about="your scenarios" question={question} /> : undefined}>
       <div className="fc-compare-body">
         {!many ? (

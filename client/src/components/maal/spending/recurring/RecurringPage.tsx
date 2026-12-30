@@ -303,7 +303,7 @@ function RecurringCard({ items, scheduled, transactions, loading, error, manualE
 
   const side = loading || error ? null : (
     <>
-      <PanelSection id="recurring.upcoming" title="Upcoming" note={isThisMonth ? undefined : label} short="To come" icon={CalendarDays} figure={upcoming.length || undefined} figureInBody privateFigure={false} open
+      <PanelSection id="recurring.upcoming" title="Upcoming" note={isThisMonth ? undefined : label} short="To come" icon={CalendarDays} open
         actions={occ.length > 0 && view !== "list" ? <button type="button" className="pn-more" onClick={() => setView("list")}>See all<ChevronRight aria-hidden /></button> : undefined}>
         {upcoming.length === 0 ? <p className="sp-muted sp-small rc-panel-empty">Nothing else due {isThisMonth ? "this month" : `in ${label}`}.</p> : (
           <ul className="rc-mini">
@@ -442,8 +442,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 function NetRecurring({ net }: { net: ReturnType<typeof monthNet> }) {
   const bar = (a: number, b: number) => (b > 0 ? Math.min(100, (a / b) * 100) : 0);
   return (
-    <PanelSection id="recurring.net" title="Net recurring" short="Balance" icon={Scale} figureInBody open
-      figure={`${net.net < 0 ? "−" : "+"}${aud(Math.abs(net.net))}`}>
+    <PanelSection id="recurring.net" title="Net recurring" short="Balance" icon={Scale} open>
       <p className="rc-net-head">
         <span>Expected this month <span className="rc-tip" title="Expected recurring income minus expected recurring bills and subscriptions this month"><Info aria-hidden /><span className="sr-only">Expected recurring income minus expected recurring bills and subscriptions this month.</span></span></span>
         <span className="mh-amount" data-tone={net.net < 0 ? "bad" : "good"}>{net.net < 0 ? "−" : "+"}{audCents(Math.abs(net.net))}</span>
@@ -542,7 +541,7 @@ function RowMenu({ item, handlers }: { item: RecurringItem; handlers: RowHandler
 function CardBills({ transactions, error, today }: { transactions: RecurringTxn[]; error?: boolean; today: Date }) {
   const cards = useMemo(() => creditCardPayments(transactions, today), [transactions, today]);
   return (
-    <PanelSection id="recurring.cards" title="Credit card bills" short="Cards" icon={CreditCard} figureInBody figure={cards.length === 1 ? audCents(cards[0].lastAmount) : cards.length || undefined} privateFigure={cards.length === 1} open>
+    <PanelSection id="recurring.cards" title="Credit card bills" short="Cards" icon={CreditCard} open>
       {error ? <p className="sp-muted sp-small rc-panel-empty">Credit card repayments couldn’t load right now.</p> : cards.length === 0 ? (
         <p className="sp-muted sp-small rc-panel-empty">No credit card repayments found in your transactions yet.</p>
       ) : (

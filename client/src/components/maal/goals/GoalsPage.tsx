@@ -255,7 +255,7 @@ function SourceTiles({ data, goals, empty }: { data: GoalsData; goals: Goal[]; e
 function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof monthlyPlan>; goals: Goal[]; data: GoalsData; onAssign: () => void }) {
   const total = Math.max(plan.savings, plan.assigned, 1);
   return (
-    <PanelSection id="goals.plan" title="Monthly plan" short="Plan" icon={PiggyBank} figureInBody figure={data.budgetSet ? aud(plan.assigned) : undefined} open>
+    <PanelSection id="goals.plan" title="Monthly plan" short="Plan" icon={PiggyBank} open>
       {!data.budgetSet ? (
         <>
           <p className="gl-muted">Set a budget in Spending to get a savings target to split.</p>
@@ -302,7 +302,7 @@ function maskMoney(text: string) {
 function SuggestionsCard({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
   if (!items.length) return null;
   return (
-    <PanelSection id="goals.suggestions" title="Suggestions" short="Ideas" icon={Lightbulb} figure={items.length} figureInBody privateFigure={false} open>
+    <PanelSection id="goals.suggestions" title="Suggestions" short="Ideas" icon={Lightbulb} open>
       <ul className="gl-suggestions">
         {items.map((s) => {
           const Icon = s.id === "unassigned" ? CircleDollarSign : goalIcon(kindOf(s.kind));

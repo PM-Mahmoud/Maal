@@ -21,7 +21,7 @@ const SERIES_COLOURS: Record<string, string> = {
 export function AccountsCard({ data, loading, onAdd }: { data: Overview | null; loading: boolean; onAdd: () => void }) {
   return (
     <HomeCard label="Accounts" icon={Landmark} labelId="iv-accounts-label"
-      fold={{ id: "invest-accounts", short: "Accounts", figure: data?.accounts.length || undefined, figureInBody: true, privateFigure: false, open: true }}>
+      fold={{ id: "invest-accounts", short: "Accounts", open: true }}>
       {loading && !data ? [0, 1].map((i) => <div key={i} className="mh-skel" style={{ height: 40, margin: "10px 0" }} />) : (
         <ul className="iv-accts">
           {data?.accounts.map((a) => (
