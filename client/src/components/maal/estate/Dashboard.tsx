@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { percentText } from "../../../../../shared/faraid.mjs";
 import {
-  bequestTotal, bpsText, fullName, namedHeirs, partnerOf, personById, recordedHeirs, relLabel, reviewSummary, rolesFor, WILL_TYPES, type Screen,
+  bequestTotal, bpsText, fullName, namedHeirs, partnerOf, personById, recordedHeirs, relLabel, reviewSummary, rolesFor, willNameInText, type Screen,
 } from "../../../../../shared/estate-will.mjs";
 import { deleteWill, docUrl, markSigned, niceDate, todayIso, uploadSigned, type SavedWill, type WillDoc } from "./api";
 import { SuperDialog } from "./dialogs";
@@ -204,7 +204,7 @@ function SummaryTab({ will, edit }: TabProps) {
     )}>
         <section className="mp-card ep-card" aria-labelledby="ep-sum">
           <div className="ep-row ep-row--between">
-            <h2 id="ep-sum" className="ep-h3">Your {WILL_TYPES[w.willType].name.toLowerCase()}</h2>
+            <h2 id="ep-sum" className="ep-h3">Your {willNameInText(w.willType)}</h2>
             <span className="ep-small">Created {niceDate(will.createdAt)}</span>
           </div>
           <div className="ep-stack" style={{ marginTop: 16 }}>

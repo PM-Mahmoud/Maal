@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight, Check, ChevronDown, Flag, House, Moon, ScrollText, ShieldCheck, Sparkles, Umbrella, Users, Wallet, 
 } from "lucide-react";
-import { WILL_TYPES, screensFor, screenDone, type WillType } from "../../../../../shared/estate-will.mjs";
+import { WILL_TYPES, screensFor, screenDone, willNameInText, type WillType } from "../../../../../shared/estate-will.mjs";
 import { todayIso, type SavedWill } from "./api";
 import { HelpMeChoose, SuperDialog } from "./dialogs";
 
@@ -76,7 +76,7 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
       </>
     )}>
         <section className="mp-card ep-card ep-hero" aria-labelledby="ep-hero-title">
-          <h2 id="ep-hero-title" className="ep-h1">{draft ? `Your ${WILL_TYPES[draft.data.willType].name.toLowerCase()} is under way` : "Guided Will Builder"}</h2>
+          <h2 id="ep-hero-title" className="ep-h1">{draft ? `Your ${willNameInText(draft.data.willType)} is under way` : "Guided Will Builder"}</h2>
           {!draft && <p className="ep-lead">A will for your state or territory, in about 20 minutes.</p>}
           {draft && (
             <div className="ep-progress">

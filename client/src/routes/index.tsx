@@ -188,8 +188,8 @@ function Index() {
               <article className="hx-glass">
                 <h3>Financial Health Score.</h3>
                 <p>
-                  Get a prioritised action roadmap built on a 100-point benchmark across liquidity,
-                  debt-to-income, super adequacy, wealth accumulation, and risk protection.
+                  Get a prioritised action roadmap built on a 100-point benchmark across your
+                  cash buffer, debts vs income, super, net worth for your age, and safety net.
                 </p>
                 <p className="hs-sr-only">Sample score {score.total} out of 100: {SCORE_PARTS}.</p>
                 <div aria-hidden><ScoreRings /></div>
