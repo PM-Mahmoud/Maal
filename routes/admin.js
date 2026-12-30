@@ -3,6 +3,7 @@
 // lib/admin-session.js, and every sign-in, view, export and invite is recorded.
 
 const { safeError } = require('../lib/safe-log');
+const { releaseFromEnv } = require('../lib/monitoring');
 const express = require('express');
 const crypto = require('crypto');
 const { adminLoginLimiter } = require('../lib/rate-limiters');
@@ -139,7 +140,7 @@ page('/admin/health', async () => ({
   title: 'App health',
   body: pages.health(await metrics.health(), {
     services: integrationStatus(), uptimeSeconds: process.uptime(), memoryBytes: process.memoryUsage().rss,
-    commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7),
+    commit: String(releaseFromEnv() || '').slice(0, 7),
   }),
 }));
 

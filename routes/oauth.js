@@ -7,16 +7,17 @@ const router = express.Router();
 const https = require('https');
 const { findUserByEmail, findUserByProvider, recordLogin } = require('../db/users');
 const waitlist = require('../services/waitlist-access');
-const { clientIP } = require('../lib/origin-lock');
+const { clientIP, visitorHost } = require('../lib/origin-lock');
 const { safeRedirectPath, loginPath } = require('../lib/auth-tokens');
 const { startSecondStep } = require('../services/second-step');
 
 // The OAuth redirect_uri must exactly match a URI registered in Google Console
 // AND the host the user's session cookie lives on. Production serves the site
 // on www.hellomaal.com (apex 301s to www), so a hardcoded apex BASE_URL causes
-// redirect_uri_mismatch / state failures. Derive the base from the request host.
+// redirect_uri_mismatch / state failures. Derive the base from the visitor's
+// host: on DigitalOcean the raw Host header is *.ondigitalocean.app.
 function requestBase(req) {
-  const host = req.get('host');
+  const host = visitorHost(req);
   if (host) return `${req.protocol}://${host}`;
   return process.env.BASE_URL || 'https://www.hellomaal.com';
 }
