@@ -195,7 +195,7 @@ export function ProfileTab() {
         {!partner ? (
           <div className="st-partner-empty">
             <p className="st-note" style={{ fontSize: 15, lineHeight: "22px" }}>
-              HelloMaal AI can then answer for your household.
+              Add your partner and HelloMaal AI answers for your household.
             </p>
             <button type="button" className="st-btn st-btn--secondary"
               onClick={() => set("partner", { name: "", dob: "", colour: "", email: "", mobile: "" })}>
