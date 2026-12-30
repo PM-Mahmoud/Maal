@@ -179,6 +179,7 @@ a.mh-card-label:hover { color: var(--mh-ink); }
   background: var(--mh-btn); color: var(--mh-btn-ink); font: 400 12px/18px var(--mh-sans); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
 }
 .mh-bead-read b { font-weight: 600; }
+.mh-bead-note { opacity: .75; }
 /* Read-out for charts with several lines (ChartTip). */
 .mh-tip {
   position: absolute; top: 8px; transform: translateX(12px); min-width: 170px; padding: 10px 12px; border-radius: var(--mh-radius-field); pointer-events: none;

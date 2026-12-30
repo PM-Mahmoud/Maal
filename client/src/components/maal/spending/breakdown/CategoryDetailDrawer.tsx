@@ -14,6 +14,7 @@ import { deleteBudget, type CustomCategory } from "./api";
 import { CatIcon, ErrorLine, monthLabel, Toast } from "./parts";
 import { catVars } from "../categoryColour";
 import "../settings/spending-settings.css";
+import "@/components/maal/home/month-bars.css";
 
 const BARS = 6;
 
@@ -154,10 +155,7 @@ export function CategoryDetailDrawer({ name, transactions, excluded, budgets, cu
                     <button key={h.key} type="button" className="bd-hcol" aria-pressed={sel} onClick={() => setPicked(h.key)}
                       aria-label={`${monthLabel(h.year, h.month)}${privacy ? "" : `: ${aud(h.amount)}`}`}>
                       <span className="bd-hplot">
-                        <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden>
-                          {ht > 0 && <rect x="0.8" y={100 - ht} width="8.4" height={ht} rx="0.4" className="bd-hbar" data-sel={sel} />}
-                          <line x1="0" y1="99.5" x2="10" y2="99.5" className="bd-pbase" vectorEffect="non-scaling-stroke" />
-                        </svg>
+                        <i className="bd-hbar" data-sel={sel} style={{ height: `${ht}%` }} aria-hidden />
                         <span className="bd-hval mh-amount" style={{ bottom: `${ht}%` }}>{aud(h.amount)}</span>
                       </span>
                       <span className="bd-plabel">{new Date(h.year, h.month).toLocaleDateString("en-AU", { month: "short" })}{h.month === 0 ? ` ’${String(h.year).slice(2)}` : ""}</span>

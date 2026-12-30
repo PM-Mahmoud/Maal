@@ -17,9 +17,11 @@ const ts = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).getTime();
  * Hover (or touch) shows the small glass bead in value mode, and a read-out
  * with each series in compare mode.
  */
-export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: {
+export function InvestChart({ mode, lines, base, height = 230, label, emptyMessage }: {
   mode: "value" | "compare";
   lines: Line[];
+  /** Value mode: a dashed stepped line under the balance; the gap between them is shaded. */
+  base?: { label: string; points: Line["points"] };
   height?: number;
   label: string;
   emptyMessage: string;
@@ -37,7 +39,7 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
 
   const geo = useMemo(() => {
     if (!drawn.length) return null;
-    const all = drawn.flatMap((l) => l.points);
+    const all = [...drawn.flatMap((l) => l.points), ...(base?.points ?? [])];
     const t0 = Math.min(...all.map((p) => ts(p.date)));
     const t1 = Math.max(...all.map((p) => ts(p.date)));
     let min = Math.min(...all.map((p) => p.v));
@@ -52,12 +54,21 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
       const d = l.points.map((p, i) => `${i ? "L" : "M"}${x(ts(p.date)).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
       return { key: l.key, colour: l.colour, d, area: `${d} L${x(ts(l.points[l.points.length - 1].date)).toFixed(1)},${H} L${x(ts(l.points[0].date)).toFixed(1)},${H} Z` };
     });
+    const step = base?.points.map((p, i) => {
+      const px = x(ts(p.date)).toFixed(1);
+      return i ? `H${px} V${y(p.v).toFixed(1)}` : `M${px},${y(p.v).toFixed(1)}`;
+    }).join(" ");
+    // The balance out, then the steps back, for the shaded gap.
+    const gap = base && step ? `${paths[0].d} ${[...base.points].reverse().map((p, i, list) => {
+      const next = list[i + 1];
+      return `L${x(ts(p.date)).toFixed(1)},${y(p.v).toFixed(1)}${next ? ` V${y(next.v).toFixed(1)}` : ""}`;
+    }).join(" ")} Z` : null;
     const ticks = [0, 1, 2, 3, 4].map((k) => {
       const v = max - ((max - min) * k) / 4;
       return { v, top: y(v) };
     });
-    return { t0, t1, x, y, paths, ticks, zero: y(0) };
-  }, [drawn, mode, H]);
+    return { t0, t1, x, y, paths, step, gap, ticks, zero: y(0) };
+  }, [drawn, base, mode, H]);
 
   // Touch fires pointerleave as soon as the finger lifts, so a tapped
   // read-out stays until the next tap outside the chart.
@@ -88,8 +99,10 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
       return { key: l.key, label: l.label, colour: l.colour, p: best };
     });
     const anchor = rows[0].p;
-    return { rows, date: anchor.date, left: (geo.x(ts(anchor.date)) / W) * 100 };
-  }, [hover, geo, drawn, flat]);
+    let under: number | null = null;
+    for (const p of base?.points ?? []) { if (p.date <= anchor.date) under = p.v; else break; }
+    return { rows, under, date: anchor.date, left: (geo.x(ts(anchor.date)) / W) * 100 };
+  }, [hover, geo, drawn, base, flat]);
 
   const fmt = (v: number) => (mode === "compare" ? pct(v, true) : aud(v));
   const first = drawn[0]?.points[0];
@@ -108,6 +121,11 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
             <stop offset="0%" stopColor="var(--mh-chart-fill)" />
             <stop offset="100%" stopColor="var(--mh-chart-fill-end)" />
           </linearGradient>
+          {geo?.step && ["above", "below"].map((side) => (
+            <clipPath key={side} id={`iv-${side}-${gid}`}>
+              <path d={`${geo.step} H${W} V${side === "above" ? 0 : H} H0 Z`} />
+            </clipPath>
+          ))}
         </defs>
         {(geo?.ticks || [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => ({ top: f * H, v: 0 }))).map((t, i) => (
           <line key={i} x1="0" x2={W} y1={t.top} y2={t.top} stroke="var(--mh-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
@@ -120,7 +138,13 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
         )}
         {!flat && geo?.paths.map((p, i) => (
           <g key={p.key}>
-            {mode === "value" && i === 0 && <path d={p.area} fill={`url(#iv-fill-${gid})`} />}
+            {mode === "value" && i === 0 && (geo.gap
+              ? <>
+                <path d={geo.gap} className="iv-gap" clipPath={`url(#iv-above-${gid})`} />
+                <path d={geo.gap} className="iv-gap iv-gap--loss" clipPath={`url(#iv-below-${gid})`} />
+                <path d={geo.step} className="iv-base" vectorEffect="non-scaling-stroke" />
+              </>
+              : <path d={p.area} fill={`url(#iv-fill-${gid})`} />)}
             <path d={p.d} fill="none" stroke={mode === "value" ? "var(--iv-line)" : p.colour}
               strokeWidth={i === 0 ? 2.2 : 1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
           </g>
@@ -144,7 +168,8 @@ export function InvestChart({ mode, lines, height = 230, label, emptyMessage }: 
       )}
       {tip && geo && mode === "value" && (
         <ChartBead left={`calc((100% - ${AXIS_PX}px) * ${tip.left / 100})`} fraction={tip.left / 100} top={geo.y(tip.rows[0].p.v)}
-          date={tip.date} value={audCents(tip.rows[0].p.v)} />
+          date={tip.date} value={audCents(tip.rows[0].p.v)}
+          note={base && tip.under !== null ? { label: base.label, value: aud(tip.under) } : undefined} />
       )}
       {tip && mode === "compare" && (
         <ChartTip left={`calc((100% - ${AXIS_PX}px) * ${tip.left / 100})`} fraction={tip.left / 100} date={tip.date}
