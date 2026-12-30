@@ -139,6 +139,9 @@ test('no payment action is reachable with the app’s key', async () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const mounts = source.split('\n').filter((l) => /app\.use\(.*routes\/billing'/.test(l));
   assert.deepEqual(mounts.map((l) => l.trim()), ["app.use('/billing', require('./routes/billing'));"]);
+  // The two are really mounted, ahead of the generic /v1/:table handlers.
+  const at = source.indexOf("\napp.use('/api', require('./routes/member-api'));");
+  assert.ok(at > 0 && at < source.indexOf("\napp.use('/api', require('./routes/api'));"));
 
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
     for (const url of ['/api/v1/membership', '/api/v1/membership/', '/API/V1/Membership', '/api/v1/membership/cancel']) {
