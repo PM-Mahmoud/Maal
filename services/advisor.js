@@ -14,6 +14,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const gateway = require('./gateway');
+const { TERMS: SCORE_TERMS } = require('../lib/score-formula');
 const { buildConstantsPrompt } = require('../lib/au-constants');
 const { ruleSources, mergeSources } = require('../lib/rule-sources');
 const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-provider-privacy');
@@ -151,10 +152,10 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
   }
   if (maal && maal.hasData) {
     lines.push('Their HelloMaal Score (financial health, 0-100) is ' + maal.score + ' (' + maal.band + '), from ' + maal.measured + ' of its ' + maal.total + ' parts. Parts: ' +
-      maal.pillars.map(function(pl) { return pl.label + ' ' + (pl.score == null ? 'not included yet' : pl.score + '/100') + ' (' + Math.round(pl.weight * 100) + '% weight)'; }).join(', ') + '.');
+      maal.pillars.map(function(pl) { return pl.label + (SCORE_TERMS[pl.key] ? ' (' + SCORE_TERMS[pl.key].toLowerCase() + ')' : '') + ' ' + (pl.score == null ? 'not included yet' : pl.score + '/100') + ' (' + Math.round(pl.weight * 100) + '% weight)'; }).join(', ') + '.');
     if (maal.capped) lines.push('The score is held at ' + maal.score + ' because they have under two weeks of expenses within reach.');
   } else if (maal && maal.started) {
-    lines.push('They have no HelloMaal Score yet. It needs liquidity, debt and one other part. Still to add: ' +
+    lines.push('They have no HelloMaal Score yet. It needs their cash buffer, debts vs income and one other part. Still to add: ' +
       maal.needs.map(function(n) { return n.label + ' (' + n.add.join(', ') + ')'; }).join('; ') + '. Never estimate a score for them.');
   }
   lines.push(...snapshot.holdingLines(investments));

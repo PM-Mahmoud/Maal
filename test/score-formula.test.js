@@ -232,3 +232,8 @@ test('the browser runs the same file', () => {
   vm.runInNewContext(fs.readFileSync(require.resolve('../lib/score-formula'), 'utf8'), { self: win });
   assert.equal(win.HMScoreFormula.scoreFacts(base).score, score().score);
 });
+
+test('every part has a plain name and its finance term', () => {
+  assert.deepEqual(Object.keys(F.LABELS), F.PART_KEYS);
+  assert.deepEqual(Object.keys(F.TERMS), F.PART_KEYS);
+});

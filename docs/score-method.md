@@ -13,11 +13,11 @@ public copy. The points marked "our judgement" are ours to change after testing.
 
 | Part | Weight | How it's scored | Basis |
 | --- | --- | --- | --- |
-| Liquidity | 30 | Two thirds: months of expenses covered (half a month 30, one month 45, three 80, six 100). Shares count at half value, up to three months. One third: spending as a share of money coming in (80% or less 100, 100% 50, 125% 0), only with about three months of transactions and visible pay. | RBA 2022, Melbourne Institute and CommBank, Vanguard. The points are our judgement. |
-| Debt-to-income | 20 | Half: debts other than the home loan and HECS-HELP against income, with card balances carried month to month counted 1.6 times. Half: all repayments, home loan and compulsory HECS-HELP repayments included, against household income (20% scores 80, 30% scores 60, 50% scores 0). | RBA 2018 for the 30% line, Melbourne Institute 2020 for cards. |
-| Super adequacy | 20 | Super projected to 67 in today's dollars against ASFA's comfortable lump sum. From 67, the balance against what should be left at that age, drawing down to 92. | ASFA |
-| Wealth accumulation | 15 | Half: net worth against the ABS median for the member's age (median 65, 2.4 times the median 100). Half: change in net worth over a year against income, while working and under 67. | ABS for the median. The points are our judgement. |
-| Risk protection | 15 | Income protection 45, life or TPD cover 25, signed will 15, enduring power of attorney 15. Checks that don't apply are left out. | Included in tested measures. The points are our judgement, and this part has the weakest evidence. |
+| Cash buffer (liquidity) | 30 | Two thirds: months of expenses covered (half a month 30, one month 45, three 80, six 100). Shares count at half value, up to three months. One third: spending as a share of money coming in (80% or less 100, 100% 50, 125% 0), only with about three months of transactions and visible pay. | RBA 2022, Melbourne Institute and CommBank, Vanguard. The points are our judgement. |
+| Debts vs income (debt-to-income) | 20 | Half: debts other than the home loan and HECS-HELP against income, with card balances carried month to month counted 1.6 times. Half: all repayments, home loan and compulsory HECS-HELP repayments included, against household income (20% scores 80, 30% scores 60, 50% scores 0). | RBA 2018 for the 30% line, Melbourne Institute 2020 for cards. |
+| Super on track (super adequacy) | 20 | Super projected to 67 in today's dollars against ASFA's comfortable lump sum. From 67, the balance against what should be left at that age, drawing down to 92. | ASFA |
+| Net worth for your age (wealth accumulation) | 15 | Half: net worth against the ABS median for the member's age (median 65, 2.4 times the median 100). Half: change in net worth over a year against income, while working and under 67. | ABS for the median. The points are our judgement. |
+| Safety net (risk protection) | 15 | Income protection 45, life or TPD cover 25, signed will 15, enduring power of attorney 15. Checks that don't apply are left out. | Included in tested measures. The points are our judgement, and this part has the weakest evidence. |
 
 ## Rules on top
 
@@ -102,6 +102,6 @@ software, so do not copy its questions or points.
 - **Mid-2027:** the ABS expects 2025–26 results. Update `ABS_MEDIAN` and
   `CPI_UPLIFT`. Its 2023–24 survey won't be released.
 - **Once bank feeds are connected:** add missed payments and days with under a
-  week of expenses to Liquidity.
+  week of expenses to Cash buffer.
 - **Changing any point or weight:** raise `METHODOLOGY`, so old snapshots leave
   the chart, and update this file, the help article and "How your score works".

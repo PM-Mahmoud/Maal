@@ -41,11 +41,11 @@ export const HOME_SAMPLE = Object.freeze({
   score: {
     total: 84, change: 3,
     parts: [
-      { name: "Liquidity", points: 100 },
-      { name: "Debt-to-income", points: 98 },
-      { name: "Super adequacy", points: 100 },
-      { name: "Wealth accumulation", points: 77 },
-      { name: "Risk protection", points: 20 },
+      { name: "Cash buffer", points: 100 },
+      { name: "Debts vs income", points: 98 },
+      { name: "Super on track", points: 100 },
+      { name: "Net worth for your age", points: 77 },
+      { name: "Safety net", points: 20 },
     ],
     member: { age: 32, incomeProtection: false, will: true, attorney: false },
   },
