@@ -181,7 +181,7 @@ function ExamplePreview() {
   return (
     <Example title="Net worth">
       <ExampleFigure value="$1,180,000" note="at 92, after buying a home" />
-      <ExampleLine points={[20, 26, 30, 42, 36, 56, 64, 76, 80, 72, 62]} axis={["Today", "Age 67", "Age 92"]} />
+      <ExampleLine points={[20, 28, 38, 34, 54, 80, 78, 75, 71, 67, 62]} axis={["Today", "Age 67", "Age 92"]} />
       <ExampleRows rows={[{ label: "Net worth today", value: "$156,000" }]} />
     </Example>
   );
