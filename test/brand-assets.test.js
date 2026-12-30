@@ -24,12 +24,15 @@ test('brand images have the sizes the heads and OG tags expect', () => {
   assert.deepStrictEqual(pngSize('public/images/favicon-32.png'), [32, 32]);
   assert.deepStrictEqual(pngSize('public/images/apple-touch-icon.png'), [180, 180]);
   assert.deepStrictEqual(pngSize('public/images/og.png'), [1200, 630]);
+  // Emails show the lockup at 148×32 (services/auth-emails.js); the files are twice that.
+  assert.deepStrictEqual(pngSize('public/images/email/logo.png'), [296, 64]);
+  assert.deepStrictEqual(pngSize('public/images/email/logo-dark.png'), [296, 64]);
 });
 
 test('the build script can read the icon and wordmark from MaalLogo.tsx', () => {
   const logo = readLogo();
-  assert.match(logo.tile, /fill="#C3E7A6"/);
-  assert.match(logo.mark, /fill="#07583F"/);
+  assert.match(logo.tile, /fill="#12382C"/);
+  assert.match(logo.mark, /fill="#F8F9F6"/);
   assert.doesNotMatch(logo.mark, /fillRule|clipRule/);
   assert.match(logo.wordmark, /^<g fill="currentColor">/);
 });
