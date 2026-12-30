@@ -62,7 +62,7 @@ export function Faq({ id, items }: { id: string; items: { q: string; a: ReactNod
   const [open, setOpen] = useState(0);
   return (
     <section className="mp-card sv-card" aria-labelledby={id}>
-      <h2 id={id} className="sv-h2s">Questions</h2>
+      <h2 id={id} className="mh-title">Questions</h2>
       <div className="sv-faq">
         {items.map((f, i) => (
           <div key={f.q} className="sv-faq-item">

@@ -52,7 +52,7 @@ export function EquityEmpty({ onAdd }: { onAdd: () => void }) {
         </div>
       </section>
       <section className="cs-panel" aria-labelledby="eq-benefits">
-        <h2 id="eq-benefits" className="cs-label cs-panel-label">Benefits</h2>
+        <h2 id="eq-benefits" className="mh-title cs-panel-label">Benefits</h2>
         <ul className="cs-benefits">
           {BENEFITS.map(({ icon: Icon, title, text }) => (
             <li key={title} className="cs-benefit">

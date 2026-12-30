@@ -116,7 +116,7 @@ function NotInvested({ onApply, onPds, error }: { onApply: () => void; onPds: ()
       </section>
 
       <section className="mp-card sv-card" aria-labelledby="sv-if-fees">
-        <h2 id="sv-if-fees" className="sv-h2s">Fees and risks</h2>
+        <h2 id="sv-if-fees" className="mh-title">Fees and risks</h2>
         <Rows rows={[
           { k: "Management fee", v: f.managementFee },
           { k: "Performance fee", v: f.performanceFee },

@@ -75,7 +75,6 @@
 
 .ac-card { container-type: inline-size; }
 .ac-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.ac-eyebrow { margin: 0; font: 500 12px/14px var(--mh-sans); color: var(--mh-muted); }
 .ac-link { color: var(--mh-accent); font-size: 13px; line-height: 18px; text-decoration: none; border-radius: var(--mh-radius-mark); }
 .ac-link:hover { text-decoration: underline; }
 .ac-muted { margin: 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }

@@ -21,7 +21,7 @@
 
 /* Tabs: four across, scroll if a phone can't fit them. */
 
-.rp-panel { padding: 12px 0 32px; }
+.rp-panel { padding: 12px 0 0; }
 .rp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .rp-range {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 4px var(--mh-bleed); margin: 0 calc(-1 * var(--mh-bleed));
@@ -228,6 +228,7 @@ html[data-privacy="on"] .rp-table .mh-amount { filter: blur(6px); }
 .rp-head-tools .sp-iconbtn { position: relative; }
 .rp-head-tools .sp-iconbtn[data-on="true"] { border-color: var(--mh-ink); }
 .rp-head-tools .rp-badge { position: absolute; top: -6px; right: -6px; }
+.rp-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mh-section-gap); }
 .rp-sum .rp-bars { margin-top: 0; }
 .rp-sum-note { margin: 0 0 12px; }
 .rp-sum .sp-stats { margin-top: 12px; }

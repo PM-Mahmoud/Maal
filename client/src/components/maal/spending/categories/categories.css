@@ -5,7 +5,6 @@
    Prefix .ct- (plus .bd- overrides for the shared cards).
    ============================================================ */
 
-.ct-period { margin-top: clamp(12px, 1vw + 4px, 16px); }
 
 /* Time period strip: sage bars, chosen month on a sage tile with an ink bar. */
 .sp .bd-period-body { padding: 12px clamp(8px, 2cqi, 16px) 12px; }

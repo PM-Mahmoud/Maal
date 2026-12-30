@@ -8,7 +8,7 @@ import "./coming-soon.css";
 /**
  * One "Coming soon" page for every feature that isn't live yet (v3, 2026-11-23):
  * a tall textured hero (optional photo at /app/images/coming-soon/<key>.jpg over
- * a CSS texture fallback) with a Lora headline, a white "Coming soon" button
+ * a CSS texture fallback) with a Lora headline, a white "Notify me" button
  * that registers interest, and a frosted example card; then Benefits, an
  * optional comparison table, an FAQ row and fine print.
  */
@@ -63,7 +63,7 @@ function SoonButton({ interest, className = "" }: { interest: Interest; classNam
   const { state, notify } = interest;
   return (
     <button type="button" className={`cs-btn ${className}`} onClick={notify} disabled={state !== "idle"}>
-      {state === "done" ? "We'll let you know" : state === "sending" ? "Saving…" : "Coming soon"}
+      {state === "done" ? "You’re on the list" : state === "sending" ? "Adding you…" : "Notify me"}
     </button>
   );
 }
@@ -98,6 +98,7 @@ function Hero({ f, interest }: { f: ComingSoonFeature; interest: Interest }) {
       )}
       <div className="cs-hero-scrim" aria-hidden />
       <div className="cs-hero-inner">
+        <span className="cs-example cs-soon">Coming soon</span>
         <h2 id={`cs-${f.key}-headline`} className="cs-headline">
           <em>{f.headline.italic}</em> {f.headline.rest}
         </h2>
@@ -144,7 +145,7 @@ function PreviewCards({ preview: p }: { preview: Preview }) {
 function Benefits({ f }: { f: ComingSoonFeature }) {
   return (
     <section className="cs-panel" aria-labelledby={`cs-${f.key}-benefits`}>
-      <h2 id={`cs-${f.key}-benefits`} className="cs-label cs-panel-label">Benefits</h2>
+      <h2 id={`cs-${f.key}-benefits`} className="mh-title cs-panel-label">Benefits</h2>
       <ul className="cs-benefits">
         {f.benefits.map(({ icon: Icon, title, text }) => (
           <li key={title} className="cs-benefit">
@@ -186,7 +187,7 @@ function FaqRow({ id, faqs }: { id: string; faqs: Faq[] }) {
 
   return (
     <section className="cs-panel" aria-labelledby={id}>
-      <h2 id={id} className="cs-label cs-panel-label">FAQ</h2>
+      <h2 id={id} className="mh-title cs-panel-label">FAQ</h2>
       <ul ref={rowRef} className="cs-faqs">
         {faqs.map((faq, i) => {
           const isOpen = open === i;

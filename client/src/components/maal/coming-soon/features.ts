@@ -52,7 +52,7 @@ export type ComingSoonFeature = {
 
 const LAUNCH: Faq = {
   q: "When will it be ready?",
-  a: "We don't have a date to share yet. Tap Coming soon and we'll let you know as soon as it's ready.",
+  a: "We don't have a date to share yet. Tap Notify me and we'll let you know as soon as it's ready.",
 };
 const COST: Faq = {
   q: "What will it cost?",

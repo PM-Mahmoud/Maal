@@ -89,7 +89,7 @@ export function HecsCard({ balance }: { balance: number }) {
   return (
     <section className="mh-card ac-card" aria-labelledby="ac-hecs-title">
       <div className="ac-card-head">
-        <h2 id="ac-hecs-title" className="ac-eyebrow">HECS-HELP estimate</h2>
+        <h2 id="ac-hecs-title" className="mh-title">HECS-HELP estimate</h2>
       </div>
       <div className="ac-card-body">
         <div className="ac-hecs-grid">
