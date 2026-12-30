@@ -135,12 +135,18 @@ function widgetInstructions() {
     'Do NOT put any numbers or data in the block — the app fills real figures from the user\'s account. Use at most 2 widgets per reply, and still explain the point in words.',
     'End every answer with 3 short follow-up questions the member is likely to ask next, on their own line:',
     '```maal-followups ["question one","question two"]```',
+    'The app shows them as buttons, so write no heading or lead-in for them.',
     'These fenced blocks are stripped from your visible reply, so never rely on them for the actual answer.',
   ].join('\n');
 }
 
 const WIDGET_RE = /```maal-widget\s*([\s\S]*?)```/g;
 const FOLLOWUPS_RE = /```maal-followups\s*([\s\S]*?)```/g;
+// The questions show as buttons, so a heading the model wrote for them ("Follow-up
+// questions:") is left with nothing under it once the block is gone (HEL-417). It
+// can be its own line or the last few words of a paragraph. Only text right
+// before the block, naming questions and ending in a colon or a heading, counts.
+const FOLLOWUPS_HEADING_RE = /(^|\n|[.!?]["”’)*]*[ \t]+)(?:#{1,6}[ \t]+[^\n.!?]{0,80}\b[Qq]uestions\b[^\n.!?:]{0,40}:?|[*_]{0,3}(?=[A-Z])[^\n.!?:]{0,80}\b[Qq]uestions\b[^\n.!?:]{0,40}(?::[*_]{0,3}|[*_]{2,3}:?))\s*(?=```maal-followups)/g;
 
 // Parse the model's raw reply: pull out widget requests + follow-ups and strip
 // the fenced blocks from the visible text. Returns { text, widgetRequests, followUps }.
@@ -166,7 +172,7 @@ function parseDirectives(raw) {
       if (Array.isArray(arr)) followUps = arr.filter((x) => typeof x === 'string').map((x) => x.slice(0, 120)).slice(0, 3);
     } catch (e) { /* ignore */ }
   }
-  const clean = text.replace(WIDGET_RE, '').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
+  const clean = text.replace(WIDGET_RE, '').replace(FOLLOWUPS_HEADING_RE, '$1').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
   return { text: clean, widgetRequests, followUps };
 }
 

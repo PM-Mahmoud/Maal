@@ -663,7 +663,7 @@ async function completeAs(role, messages, opts) {
 // The verifier sees the advisor's whole system prompt, Vault documents
 // included (up to 60,000 characters since HEL-307), so it can confirm a figure
 // taken from a document rather than flag it as unsupported. The rules and figures
-// alone are about 106,000 characters, and live search results come last, so the
+// alone are about 114,000 characters, and live search results come last, so the
 // limit leaves room for both after a full set of documents (HEL-396).
 const VERIFIER_GROUNDING_CHARS = 200000;
 
