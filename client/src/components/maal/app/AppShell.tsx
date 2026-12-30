@@ -3,7 +3,6 @@ import { useLocation } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { TrainingConsentProvider } from "@/components/maal/app/TrainingConsentProvider";
-import { TrainingNotice } from "@/components/maal/app/TrainingNotice";
 import { initPrivacy } from "@/components/maal/home/prefs";
 import "@/components/maal/home/home.css";
 import "./shell.css";
@@ -69,8 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="mh-shell min-h-screen">
         <TabTitle />
-        <TrainingConsentProvider>{children}</TrainingConsentProvider>
-        <AiHost />
+        <TrainingConsentProvider>{children}<AiHost /></TrainingConsentProvider>
       </div>
     );
   }
@@ -79,12 +77,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="mh-shell as-frame min-h-screen flex" data-wide={room.wide || undefined} data-row={room.row || undefined}>
       <TabTitle />
       <Sidebar showAsk />
+      <TrainingConsentProvider>
       <div ref={body} className="as-shell-body flex-1 min-w-0 flex flex-col">
         <MobileTopBar />
         {!isHome && <PageTop />}
         <main className="mh-main flex-1 min-w-0">
           {/* Paywall once the trial ends unpaid (Figma 505:4288); Settings stays open. */}
-          <MembershipGate><TrainingConsentProvider><TrainingNotice />{children}</TrainingConsentProvider></MembershipGate>
+          <MembershipGate>{children}</MembershipGate>
         </main>
         {!aiLocked && <AiHost />}
         <footer className="mh-app-footer mh-gutter-x py-4">
@@ -95,6 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </p>
         </footer>
       </div>
+      </TrainingConsentProvider>
       <MobileTabBar />
       {!locked && <AddAccountHost />}
       <ShellPanels />

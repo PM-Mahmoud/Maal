@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useSyncExternalStore } from "react";
 import { useLocation } from "@tanstack/react-router";
+import { TrialChip } from "@/components/maal/checkout/MembershipPrompts";
 import { usePaywallLock } from "@/components/maal/checkout/useMembership";
 import { pageTitleFor, pageTitleOverrideFor, subscribePageTitle } from "@/components/maal/nav/sections";
 import { useSectionTabs } from "@/components/maal/nav/SectionTabs";
@@ -21,6 +22,7 @@ export function HeaderDock({ tabs }: { tabs?: ReactNode }) {
         {tabs && <GlassBar className="as-dock-tabs">{tabs}</GlassBar>}
       </div>
       <div className="as-dock-right">
+        <TrialChip />
         <DockFigure />
         <GlassBar className="as-dock-actions"><TopBarActions /></GlassBar>
       </div>

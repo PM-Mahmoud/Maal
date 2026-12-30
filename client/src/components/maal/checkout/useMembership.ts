@@ -1,5 +1,5 @@
 // One GET /api/v1/usage per page load, shared by the app-wide paywall, Home's
-// trial banner and the Join pop-up (they all need the same trial state).
+// trial chip and the Join pop-up (they all need the same trial state).
 import { useEffect, useState } from "react";
 import { useLocation, useRouterState } from "@tanstack/react-router";
 import { getUsage, type Usage } from "@/lib/usage.functions";

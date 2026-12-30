@@ -151,6 +151,10 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 @media (prefers-reduced-motion: reduce) { .as-figure { animation: none; } }
 .as-mtop-lead { min-width: 0; }
 .as-mtop-lead:has(.as-figure) .as-mtop-logo { display: none; }
+/* On a phone the trial chip takes the Beta badge's place. */
+.as-mtop-logo:has(.mg-chip) .mh-beta { display: none; }
+/* Narrower than 375px there is room for the mark or the name, not both. */
+@media (max-width: 374.98px) { .as-mtop-logo:has(.mg-chip) a { width: 24px; overflow: hidden; } .as-mtop-logo svg { flex: none; max-width: none; } }
 @media (min-width: 768px) {
   /* No section tabs: the actions share the title's line. */
   .as-top[data-tabs="false"] .as-title { padding-right: calc(var(--mh-gutter) + 228px); min-height: 40px; box-sizing: content-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -219,10 +223,10 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 }
 
 /* ---------- AI improvement question (TrainingNotice.tsx): one quiet line ---------- */
-.as-consent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 16px var(--mh-gutter) 0; }
-.as-consent-text { flex: 1 1 420px; margin: 0; font-size: 13px; line-height: 19px; color: var(--mh-muted); }
+.as-consent { display: grid; gap: 12px; }
+.as-consent-text { margin: 0; font-size: 13px; line-height: 19px; color: var(--mh-muted); }
 .as-consent-text .font-semibold { color: var(--mh-ink); }
-.as-consent-choices { display: flex; flex: none; gap: 8px; }
+.as-consent-choices { display: flex; gap: 8px; }
 .as-consent-btn { position: relative; height: 32px; padding: 0 12px; border: 0; border-radius: var(--mh-radius-control); background: var(--mh-soft); color: var(--mh-ink); font: 500 13px/1 var(--mh-sans); cursor: pointer; }
 .as-consent-btn::after { content: ""; position: absolute; inset: -6px -4px; }
 .as-consent-btn[data-tone="ink"] { background: var(--mh-btn); color: var(--mh-btn-ink); }
