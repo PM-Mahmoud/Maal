@@ -18,7 +18,7 @@ export function EmptyState() {
         example={(
           <Example title="Net worth">
             <ExampleFigure value="$1,240,000" note="median at 92" />
-            <ExampleLine points={[8, 12, 15, 21, 26, 33, 41, 47, 52, 55, 54, 50, 46, 41]} axis={["Today", "Age 67", "Age 92"]} />
+            <ExampleLine points={[8, 15, 24, 33, 44, 55, 54, 52, 49, 45, 41]} axis={["Today", "Age 67", "Age 92"]} />
             <ExampleRows rows={[{ label: "Chance of success", value: "86%" }]} />
           </Example>
         )} />
