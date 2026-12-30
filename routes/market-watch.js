@@ -302,11 +302,13 @@ function createMarketWatchRouter() {
     if (!symbol) return res.status(400).json({ error: 'Enter a valid ticker.' });
     // No coin price history yet: say so rather than chart the fund with the same ticker.
     if (mw.coinSymbol(symbol)) return res.json({ symbol, range, points: [], change: null, changePercent: null });
-    // The price history source is US only, and its CSL is not the ASX's CSL.
-    if (marketOf(symbol) === 'ASX') return res.json({ symbol, range, points: [], change: null, changePercent: null });
     try {
       const today = mw.sydneyParts(new Date()).date;
       const from = mw.rangeStart(range, today);
+      const first = await require('../services/twelvedata').getDailyCloses(symbol, from);
+      if (first && first.length) return res.json({ symbol, range, from, points: first, ...mw.seriesChange(first) });
+      // The other price history source is US only, and its CSL is not the ASX's CSL.
+      if (marketOf(symbol) === 'ASX') return res.json({ symbol, range, points: [], change: null, changePercent: null });
       const all = await sources.cached(`mw:hist:${symbol}:${today}`, 6 * 3600 * 1000, () =>
         require('../services/financialdatasets').getPrices(symbol, { days: 380 }));
       const points = (all || []).filter((p) => p.date && p.date >= from).map(({ date, close }) => ({ date, close }));
