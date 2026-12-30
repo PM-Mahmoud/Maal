@@ -70,7 +70,7 @@ html .mh-shell :is(.hp-bar, .hp-bar--6, .sp-bar, .mh-bar) { height: 4px; }
 
 /* Figures: Lora with tight tracking and its own number widths (tabular Lora reads loose). */
 html .mh-shell :is(.iv-big, .so-gauge-amt) { font-weight: 500; font-variant-numeric: normal; letter-spacing: -.045em; }
-html .mh-main :is(.hp-num-xl, .sp-num-xl) { font: 500 48px/1.1 var(--mh-serif); letter-spacing: -.05em; }
+html .mh-main :is(.hp-num-xl, .sp-num-xl) { font: 500 var(--mh-size-figure)/1.1 var(--mh-serif); letter-spacing: -.05em; }
 html .mh-main .hp-num-l { font: 500 34px/40px var(--mh-serif); letter-spacing: -.04em; }
 
 /* In the page panel a card is only its body: PanelSection draws the title line. */
@@ -78,7 +78,8 @@ html .mh-main .pn-body :is(.mh-card, .mh-card-body) { padding: 0; }
 
 /* ---------- Small alignments ---------- */
 /* Icon buttons at a line's end: their glyph, not their padding, meets the page edge. */
-html .mh-main .mh-card-actions > :is(.mh-dots, .sp-iconbtn, .hp-iconbtn, .fc-iconbtn):last-child { margin-right: calc(-1 * var(--mh-bleed)); }
+html .mh-main .mh-card-actions > :is(.mh-dots, .sp-iconbtn, .hp-iconbtn, .fc-iconbtn):last-child,
+html .mh-main .pn-foot > .mh-dots:last-child { margin-right: calc(-1 * var(--mh-bleed)); }
 /* A section's three dots come last in its line. On their own, with a pointer, they show when the section is in use. */
 html .mh-main .mh-ask { order: 1; color: var(--mh-muted); }
 @media (hover: hover) {
@@ -90,7 +91,7 @@ html .mh-main .mh-ask { order: 1; color: var(--mh-muted); }
 @media (max-width: 767.98px) {
   /* These pages start right under the title or tabs otherwise. */
   html .mh-main :is(.hp.iv, .hp.gl, .hp.fh, .hp.vt) { padding-top: 16px; }
-  html .mh :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) { font-size: 17px !important; }
+  html .mh :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) { font-size: 17px !important; text-overflow: ellipsis; }
 }
 
 /* ---------- Icons ---------- */

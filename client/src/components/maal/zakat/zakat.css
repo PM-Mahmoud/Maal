@@ -138,7 +138,7 @@
 
 /* Summary */
 .zk-sum { display: flex; flex-direction: column; gap: 12px; }
-.zk-big { margin: 0; font-family: var(--mh-serif); font-weight: 500; font-size: 48px; line-height: 46px; letter-spacing: -.035em; color: var(--mh-ink); }
+.zk-big { margin: 0; font-family: var(--mh-serif); font-weight: 500; font-size: var(--mh-size-figure); line-height: 1; letter-spacing: -.035em; color: var(--mh-ink); }
 .zk-sum-text { margin: 0; font-size: 15px; line-height: 20px; color: var(--mh-muted); }
 .zk-sum-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 13px; color: var(--mh-muted); }
 .zk-bar-wrap { display: flex; flex-direction: column; gap: 4px; }

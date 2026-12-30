@@ -233,7 +233,6 @@ function SoonStep({ step, go }: { step: Extract<Step, { id: "soon" }>; go: (s: S
         {step.institution ? `Add ${step.institution} manually` : c.cta}
       </button>
       <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => go({ id: "manual" })}>See everything you can add</button>
-      <p className="ac-note">HelloMaal can never move your money.</p>
     </div>
   );
 }

@@ -85,7 +85,6 @@
 .ac-balance-name h1 { margin: 0; font: 600 17px/24px var(--mh-sans); color: var(--mh-ink); overflow-wrap: anywhere; }
 .ac-balance-name p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ac-actions { display: flex; gap: 8px; flex: none; }
-.ac-spark svg { color: var(--mh-spark); }
 .ac-big { margin: 16px 0 4px; font: 500 var(--mh-size-figure)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .ac-change { flex-wrap: wrap; }
 .ac-hidden-note { display: inline-flex; align-items: center; gap: 4px; margin: 8px 0 0; padding: 4px 8px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); font-size: 13px; line-height: 18px; color: var(--mh-ink); }

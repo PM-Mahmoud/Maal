@@ -141,7 +141,7 @@ html .mh-toast {
 }
 .mh-toast .mh-toast-x::after { content: ""; position: absolute; inset: -8px; }
 .mh-toast .mh-toast-x:hover { background: color-mix(in srgb, var(--mh-ink) 8%, transparent); color: var(--mh-ink); }
-.mh-toast .mh-toast-x svg { width: 15px; height: 15px; }
+.mh-toast .mh-toast-x svg { width: 16px; height: 16px; }
 .mh-toast :is(.mh-toast-x, .mh-toast-action):focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 1px; }
 /* The corner hand-drawn notices share (Notices in app/Notice.tsx). */
 .mh-toast-spot {

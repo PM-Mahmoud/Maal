@@ -31,7 +31,7 @@
 .fh-label .hp-badge { text-transform: none; letter-spacing: 0; }
 .fh-h3 { margin: 0; font: 600 15px/22px var(--mh-sans); color: var(--mh-ink); }
 .fh-serif { margin: 0; font: 500 var(--mh-size-title)/1.2 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
-.fh-num-xl { font: 500 48px/1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.fh-num-xl { font: 500 var(--mh-size-figure)/1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .fh-dim { color: var(--mh-muted); }
 .fh-of { color: var(--mh-muted); font-size: 13px; }
 .fh-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 12px 0 8px; }
