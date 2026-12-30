@@ -108,6 +108,53 @@ export function neededMonthly(goal, today = new Date()) {
 }
 
 /**
+ * Can the member move this goal's finish? Only while it is active and has
+ * money to go, and not for a market goal without a monthly amount, which gets
+ * no straight line (see isMarketGoal).
+ */
+export function canPlan(goal, today = new Date()) {
+  const key = goalStatus(goal, today).key;
+  if (isMarketGoal(goal) && !(num(goal?.monthly_amount) > 0)) return false;
+  return isActive(goal) && key !== "reached" && key !== "missing" && leftToGo(goal) > 0;
+}
+
+/**
+ * The plan at a monthly amount: { monthly, months, date } where `date` is the
+ * first of the month the goal is reached. Null without a positive amount.
+ */
+export function planForMonthly(goal, monthly, today = new Date()) {
+  const m = cents(monthly);
+  const left = cents(leftToGo(goal));
+  if (m <= 0 || left <= 0) return null;
+  const months = Math.ceil(left / m);
+  return { monthly: m / 100, months, date: addMonths(today, months) };
+}
+
+/** The plan that finishes in the month of `date` (next $10 a month, at least one month from today). */
+export function planForMonth(goal, date, today = new Date()) {
+  const due = toDate(date);
+  if (!due || leftToGo(goal) <= 0) return null;
+  const months = Math.max(1, monthsBetween(today, due));
+  const monthly = Math.ceil(cents(leftToGo(goal)) / months / 1000) * 10;
+  return { monthly, months, date: addMonths(today, Math.ceil(cents(leftToGo(goal)) / (monthly * 100))) };
+}
+
+/**
+ * Range for the monthly slider: from a slow plan (10 years, or a third of the
+ * starting amount when that is lower) to three times the starting amount or
+ * done in three months, whichever is lower. Steps are round numbers.
+ */
+export function planBounds(goal, today = new Date()) {
+  const left = leftToGo(goal);
+  const start = monthlyRate(goal, today) || neededMonthly(goal, today) || Math.ceil(left / 24 / 10) * 10;
+  const step = start >= 2000 ? 50 : start >= 200 ? 10 : 5;
+  const snap = (v) => Math.max(step, Math.round(v / step) * step);
+  const min = snap(Math.min(left / 120, start / 3));
+  const max = Math.max(min + step, snap(Math.max(start, Math.min(start * 3, left / 3))));
+  return { start, min, max, step };
+}
+
+/**
  * Status chip on a goal card.
  * key: "reached" | "on_track" | "behind" | "no_date" | "tracking" (market goals, see isMarketGoal)
  *   | "missing" (the account it follows was removed)

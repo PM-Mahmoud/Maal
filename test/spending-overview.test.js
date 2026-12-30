@@ -118,6 +118,20 @@ async function test(name, fn) {
     assert.strictEqual(c.remaining, -0.1);
   });
 
+  await test('subcategoryBreakdown and monthSpend add up to the category on the map', () => {
+    for (const r of m.categoryBreakdown(txns, 2026, 10, undefined)) {
+      const subs = m.subcategoryBreakdown(txns, 2026, 10, r.group, undefined);
+      assert.strictEqual(Math.round(subs.reduce((a, x) => a + x.amount * 100, 0)), Math.round(r.amount * 100));
+      const listed = m.monthSpend(txns, 2026, 10, undefined).filter((t) => m.groupOf(t) === r.group);
+      assert.strictEqual(Math.round(listed.reduce((a, t) => a - Number(t.amount) * 100, 0)), Math.round(r.amount * 100));
+    }
+    const split = m.subcategoryBreakdown([
+      { post_date: '2026-11-02', amount: -10, category_group: 'Food & Dining', category: 'Cafes' },
+      { post_date: '2026-11-03', amount: -30, category_group: 'Food & Dining' },
+    ], 2026, 10, 'Food & Dining', undefined);
+    assert.deepStrictEqual(split, [{ sub: null, amount: 30 }, { sub: 'Cafes', amount: 10 }]);
+  });
+
   await test('categoryBreakdown: largest first, pct of month', () => {
     const r = m.categoryBreakdown(txns, 2026, 10, undefined);
     assert.deepStrictEqual(r.map((x) => x.group), ['Shopping', 'Food & Dining', 'Auto & Transport']);

@@ -149,6 +149,27 @@ export function categoryBreakdown(txns, year, month, excluded) {
 }
 
 /**
+ * One category's spending in a month by subcategory, biggest first:
+ * [{ sub, amount }]. `sub` is null for spending with no subcategory.
+ */
+export function subcategoryBreakdown(txns, year, month, group, excluded) {
+  const by = new Map();
+  for (const t of monthSpend(txns, year, month, excluded)) {
+    if (groupOf(t) !== group) continue;
+    const sub = t.category || null;
+    by.set(sub, (by.get(sub) || 0) + Math.round(-num(t.amount) * 100));
+  }
+  return [...by.entries()].map(([sub, c]) => ({ sub, amount: c / 100 }))
+    .sort((a, b) => b.amount - a.amount || String(a.sub).localeCompare(String(b.sub)));
+}
+
+/** The transactions that count as spending in a month. */
+export function monthSpend(txns, year, month, excluded) {
+  const ym = `${year}-${String(month + 1).padStart(2, "0")}`;
+  return (txns || []).filter((t) => txnDay(t)?.startsWith(ym) && countsAsSpend(t, excluded));
+}
+
+/**
  * Per-category budget progress rows. Budgets with a category_group get their
  * own row; when an overall budget (category_group null) exists, the spend in
  * every category without its own budget is shown as "Everything else" against

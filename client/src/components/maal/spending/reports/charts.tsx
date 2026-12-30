@@ -5,6 +5,7 @@
 // palette (../categoryColour.ts) for stacks, donut and Sankey; income green,
 // expenses warm, negative periods red.
 import { useMemo } from "react";
+import "@/components/maal/home/month-bars.css";
 import { aud, audTick } from "@/components/maal/home/format";
 import { catColour, dataColour, useCustomColours } from "../categoryColour";
 
@@ -29,7 +30,7 @@ function scale(lo: number, hi: number) {
   return { y, ticks, span: max - min };
 }
 
-/** Bars per period: net (signed, with trend line), split pairs, or stacked segments. */
+/** Bars per period: net (signed), split pairs, or stacked segments. */
 export function PeriodBars({ data, labels, summary }: { data: BarsInput; labels: string[]; summary: string }) {
   const n = labels.length;
   const geo = useMemo(() => {
@@ -41,8 +42,8 @@ export function PeriodBars({ data, labels, summary }: { data: BarsInput; labels:
   }, [data]);
   const zero = geo.y(0);
   const slot = BW / Math.max(1, n);
-  const single = Math.min(28, slot * 0.62);
-  const half = Math.min(22, slot * 0.36);
+  const single = Math.min(56, slot * 0.7);
+  const half = Math.min(30, slot * 0.38);
   // Thin the x labels so they never collide: at most 7 on desktop; CSS hides
   // every other shown label on phones (data-alt).
   const step = Math.max(1, Math.ceil(n / 7));
@@ -62,7 +63,7 @@ export function PeriodBars({ data, labels, summary }: { data: BarsInput; labels:
             if (data.mode === "net") {
               const v = data.values[i] ?? 0;
               const y = geo.y(v);
-              return <rect key={i} x={cx - single / 2} width={single} y={Math.min(y, zero)} height={v ? Math.max(1, Math.abs(zero - y)) : 0} rx="2" className="rp-bar" data-neg={v < 0} style={{ fill: dataColour(v < 0 ? "negative" : "positive") }} />;
+              return <rect key={i} x={cx - single / 2} width={single} y={Math.min(y, zero)} height={v ? Math.max(1, Math.abs(zero - y)) : 0} rx={Math.min(8, single / 3)} className="rp-bar" data-neg={v < 0} style={{ fill: v < 0 ? dataColour("negative") : i === labels.length - 1 ? "var(--mb-on)" : "var(--mb-rest)" }} />;
             }
             if (data.mode === "split") {
               const [a, b] = data.pairs[i] ?? [0, 0];
@@ -70,8 +71,8 @@ export function PeriodBars({ data, labels, summary }: { data: BarsInput; labels:
               const yb = geo.y(b);
               return (
                 <g key={i}>
-                  <rect x={cx - half - 1} width={half} y={ya} height={a ? Math.max(1, zero - ya) : 0} rx="2" className="rp-bar" style={{ fill: dataColour("income") }} />
-                  <rect x={cx + 1} width={half} y={yb} height={b ? Math.max(1, zero - yb) : 0} rx="2" className="rp-bar rp-bar--alt" style={{ fill: dataColour("expense") }} />
+                  <rect x={cx - half - 1} width={half} y={ya} height={a ? Math.max(1, zero - ya) : 0} rx={Math.min(8, half / 3)} className="rp-bar" style={{ fill: "var(--mb-rest)" }} />
+                  <rect x={cx + 1} width={half} y={yb} height={b ? Math.max(1, zero - yb) : 0} rx={Math.min(8, half / 3)} className="rp-bar rp-bar--alt" style={{ fill: "var(--mb-on)" }} />
                 </g>
               );
             }
@@ -91,13 +92,7 @@ export function PeriodBars({ data, labels, summary }: { data: BarsInput; labels:
               </g>
             );
           })}
-          {data.mode === "net" && n > 1 && (
-            <polyline points={data.values.map((v, i) => `${slot * i + slot / 2},${geo.y(v)}`).join(" ")} className="rp-trend" vectorEffect="non-scaling-stroke" />
-          )}
         </svg>
-        {data.mode === "net" && n > 1 && n <= 24 && data.values.map((v, i) => (
-          <i key={i} className="rp-trend-dot" style={{ left: `${((slot * i + slot / 2) / BW) * 100}%`, top: `${(geo.y(v) / BH) * 100}%` }} aria-hidden />
-        ))}
         </div>
         <div className="rp-yaxis" aria-hidden>
           {geo.ticks.map((t, i) => (
@@ -112,8 +107,8 @@ export function PeriodBars({ data, labels, summary }: { data: BarsInput; labels:
       </div>
       {data.mode === "split" && (
         <p className="rp-legend" aria-hidden>
-          <span><i className="rp-key" style={{ background: dataColour("income") }} />{data.legend[0]}</span>
-          <span><i className="rp-key rp-key--alt" style={{ background: dataColour("expense") }} />{data.legend[1]}</span>
+          <span><i className="rp-key" style={{ background: "var(--mb-rest)" }} />{data.legend[0]}</span>
+          <span><i className="rp-key rp-key--alt" style={{ background: "var(--mb-on)" }} />{data.legend[1]}</span>
         </p>
       )}
       {data.mode === "stack" && data.legend.length > 0 && (
