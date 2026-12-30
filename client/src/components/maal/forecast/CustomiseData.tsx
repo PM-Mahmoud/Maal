@@ -157,7 +157,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
         <>
           <Segmented label="Relationship status" value={draft.partner ? "partnered" : "single"} onChange={(v) => set("partner", v === "partnered")}
             options={[{ value: "single", label: "Single" }, { value: "partnered", label: "Partnered" }]} />
-          <p className="fc-fine">Partnered uses couple rates and thresholds. Your partner's own super and assets aren't added yet.</p>
+          <p className="fc-fine">Partnered uses couple Age Pension and retirement figures. Your partner's own super and assets aren't added yet.</p>
         </>
       );
     case "hospital":

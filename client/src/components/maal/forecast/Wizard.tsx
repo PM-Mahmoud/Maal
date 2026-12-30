@@ -60,7 +60,7 @@ export function ForecastWizard() {
         <span className="fc-label">{NUMBERED.includes(step) ? `Step ${NUMBERED.indexOf(step) + 1} of ${NUMBERED.length}` : "Forecast"}</span>
         {step !== "creating" ? <Link to="/app/forecast" className="mh-btn-outline fw-close">Close <X aria-hidden /></Link> : <span />}
       </header>
-      <div className="fw-progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length - 1} aria-valuenow={Math.min(i + 1, STEPS.length - 1)} aria-label="Progress">
+      <div className="fw-progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length - 1} aria-valuenow={Math.min(i + 1, STEPS.length - 1)} aria-valuetext={NUMBERED.includes(step) ? `Step ${NUMBERED.indexOf(step) + 1} of ${NUMBERED.length}` : undefined} aria-label="Progress">
         <span style={{ width: `${((i + 1) / (STEPS.length - 1)) * 100}%` }} />
       </div>
       <div className="fw-scroll">
@@ -366,7 +366,7 @@ function Retirement({ s, setup, patch, onNext }: { s: ForecastSettings; setup: S
           <div><dt>Employer contributions (Super Guarantee)</dt><dd>{sgPct}%</dd></div>
         </dl>
         <Money id="fw-vcc" label="Extra before-tax contributions a year" value={s.voluntaryConcessional} onChange={(v) => patch({ voluntaryConcessional: v })}
-          hint={`The ${setup.rules.fy} cap is ${aud(setup.rules.concessionalCap)} with employer contributions. The forecast stays within it.`} />
+          hint={`The ${setup.rules.fy} concessional cap is ${aud(setup.rules.concessionalCap)} with employer contributions. The forecast stays within it.`} />
       </div>
       <Continue onClick={onNext} disabled={!!ageError || (custom && !(Number(s.retirementSpendMonthly) > 0))} />
     </>

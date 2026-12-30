@@ -38,7 +38,7 @@ html .mh-main :is(.mh-card, .mp-card):is([class*="skel"], [aria-busy="true"]) { 
 
 /* ---------- Boxes inside sections: no outline, rows run to the edge ---------- */
 html .mh-main :is(.hp-list, .hp-table, .hp-overview a, .hp-step-card, .sp-inset, .sp-stats, .sp-table-wrap, .so-week, .so-cat-list, .iv-classes,
-  .iv-recap-box, .tx-summary, .tx-rowcard, .tx-recon, .rp-group, .rp-saved-item, .ss-card, .mw-glance, .fc-supercard, .fc-box, .fc-result, .fc-grant, .fc-summary, .fc-faq-card,
+  .iv-recap-box, .tx-summary, .tx-rowcard, .tx-recon, .rp-group, .rp-saved-item, .ss-card, .mw-glance, .fc-supercard, .fc-box, .fc-result, .fc-grant, .fc-summary,
   .fh-step-card, .gl-linked, .nt-group, .st-promo, .sv-option, .zk-sec, .zk-item, .zk-remind, .ep-plan, .ep-item, .ep-review, .ep-todo, .vt-folder, .cr-list, .cr-card, .rk-current, .eq-callout) {
   border: 0; background: none; box-shadow: none;
 }

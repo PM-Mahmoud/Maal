@@ -17,6 +17,7 @@
 .fc-label { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 400; color: var(--mh-muted); }
 .fc-fine { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--mh-muted); }
 .fc-fine a, .fc-lead a { color: var(--mh-ink); }
+.fc-fine .fc-link { font-size: inherit; }
 .fc-mt { margin-top: 12px; }
 .fc-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -279,7 +280,7 @@ g[data-hover] .fc-bar { filter: brightness(.9); }
 .fc-dialog[data-size="sm"] { width: min(460px, calc(100vw - 32px)); }
 /* "How this works": a panel down the right side; phones keep the bottom sheet. */
 @media (min-width: 768px) {
-  .fc-dialog[data-size="side"] { inset: 0 0 0 auto; width: min(440px, 100vw); height: 100dvh; max-height: none; transform: none; border-radius: var(--mh-radius-panel) 0 0 var(--mh-radius-panel); }
+  .fc-dialog[data-size="side"] { inset: 12px 12px 12px auto; width: min(440px, calc(100vw - 24px)); height: auto; max-height: none; transform: none; }
 }
 .fc-dialog:focus { outline: none; }
 .fc-dialog[data-state="open"] { animation: fc-fade var(--mh-dur-max, .3s) var(--mh-ease-in, ease); }
@@ -407,6 +408,7 @@ g[data-hover] .fc-bar { filter: brightness(.9); }
 .fc-how summary::after { content: ""; width: 7px; height: 7px; flex: none; margin-right: 4px; border: solid var(--mh-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--mh-dur-base) var(--mh-ease-in); }
 .fc-how details[open] > summary::after { transform: rotate(-135deg); }
 .fc-how summary:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: var(--mh-radius-mark); }
+.fc-how h3 { margin: 16px 0 4px; font-size: 13px; font-weight: 500; color: var(--mh-muted); }
 .fc-how p { margin: 0 0 12px; font-size: 13px; line-height: 1.55; color: var(--mh-muted); }
 .fc-how-link { align-self: flex-start; }
 .fc-method-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 12px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); font-size: 13px; }
