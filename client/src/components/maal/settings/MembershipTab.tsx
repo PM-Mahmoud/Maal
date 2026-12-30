@@ -11,6 +11,9 @@
 // trial, usage). Actions: POST /billing/cancel, /billing/reactivate,
 // /billing/switch, /billing/portal (Stripe billing portal, new tab), PUT /api/v1/notification-prefs
 // (renewal reminder). Prices come from lib/membership.js via the usage API.
+import { aud, useOffer } from "@/components/maal/checkout/offer";
+import { yearlySaving } from "../../../../../shared/join-offer.mjs";
+import BENEFITS from "../../../../../shared/membership-benefits.json";
 import { AreaField } from "../form/Field";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -72,6 +75,8 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   const [reactivating, setReactivating] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const phone = useIsPhone();
+  const offer = useOffer();
+  const prices = `${aud(offer.month)} a month, or ${aud(offer.year)} a year. That’s ${yearlySaving(offer)}.`;
 
   const load = useCallback(async () => {
     setError(null);
@@ -223,11 +228,11 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
 
       {state === "trial" && (
         <JoinCard title="Keep everything when your trial ends"
-          text={`A${usage.offer.month} a month, or A${usage.offer.year} a year billed annually (2 months free). Renews automatically, cancel any time.`} />
+          text={`${prices} Renews automatically, cancel any time.`} />
       )}
       {state === "ended" && (
         <JoinCard title={endedOn ? "Your membership has ended" : "Your free trial has ended"}
-          text={`Your accounts, goals and documents are still here. Join to pick up where you left off: A${usage.offer.month} a month, or A${usage.offer.year} a year billed annually.`} />
+          text={`Your accounts, goals and documents are still here. Join to pick up where you left off. ${prices}`} />
       )}
       {state === "cancelled" && (
         <section className="st-promo" aria-labelledby="st-reactivate">
@@ -259,7 +264,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
 
       <Card label="What’s included" labelId="st-included">
         <ul className="st-checks">
-          {INCLUDED.map((t) => <li key={t}><CircleCheck aria-hidden />{t}</li>)}
+          {BENEFITS.map((t) => <li key={t}><CircleCheck aria-hidden />{t}</li>)}
         </ul>
       </Card>
 
@@ -291,13 +296,6 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
     </div>
   );
 }
-
-const INCLUDED = [
-  "HelloMaal AI, grounded in your actual numbers",
-  "Net worth, cash flow, portfolio and equity in one dashboard",
-  "Forecasting, goals and your Financial Health Score",
-  "Encrypted Document Vault and Guided Will Builder (Beta)",
-];
 
 function JoinCard({ title, text }: { title: string; text: string }) {
   return (

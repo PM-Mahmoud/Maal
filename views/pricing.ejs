@@ -8,6 +8,7 @@
   const month = m.formatAud(m.MEMBERSHIP.monthCents);
   const year = m.formatAud(m.MEMBERSHIP.yearCents);
   const free = m.YEARLY_FREE_MONTHS;
+  const saving = `${m.formatAud(Math.round(m.MEMBERSHIP.yearCents / 12))} a month, ${m.formatAud(m.YEARLY_SAVING_CENTS)} less than paying monthly`;
   const days = m.TRIAL_DAYS;
   const gated = locals.waitlistGated !== false;
   const cta = gated ? { href: '/waitlist', label: 'Join the waitlist' } : { href: '/signup', label: 'Start your free trial' };
@@ -33,18 +34,14 @@
           <span class="hl-tag"><%= free %> months free yearly</span>
         </div>
         <p class="hl-price"><span class="hl-price-num"><%= month %></span><span>a month</span></p>
-        <p class="hl-muted">Or <%= year %>/year billed annually. Starts with a <%= days %>-day free trial, no card needed. Cancel anytime.</p>
+        <p class="hl-muted">Or <%= year %> a year. That’s <%= saving %>. Starts with a <%= days %>-day free trial, no card needed. Cancel anytime.</p>
         <ul class="hl-includes">
-          <% [
-            'Net worth, cash flow, portfolio and equity in one dashboard',
-            'Forecasting, goals and your Financial Health Score',
-            'HelloMaal AI, grounded in your actual numbers',
-            'Encrypted Document Vault and Guided Will Builder (Beta)',
-          ].forEach((item) => { %>
+          <% m.BENEFITS.forEach((item) => { %>
           <li><span class="hl-check"><%- include('partials/hm-icon', { name: 'check', size: 13, stroke: 2.25 }) %></span><%= item %></li>
           <% }) %>
         </ul>
         <a href="<%= cta.href %>" class="hs-btn hs-btn-primary hs-btn-block"><%= cta.label %></a>
+        <% if (!gated) { %><p class="pp-small" style="text-align:center">Nothing to pay today.</p><% } %>
         <% if (gated) { %><p class="pp-small" style="text-align:center">HelloMaal opens to everyone in February 2027. Until then, we let people in from the waitlist, and your invite includes the free trial.</p><% } %>
       </div>
     </section>

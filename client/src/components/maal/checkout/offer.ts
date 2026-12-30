@@ -1,4 +1,4 @@
-// checkout/offer.ts — price, payment status and the Join pop-up snooze for the
+// checkout/offer.ts — price, payment status and the Join pop-up's timing for the
 // membership screens (Figma page 34 "Onboarding & checkout", 501:370).
 // The numbers come from the server (GET /billing/offer → routes/billing.js
 // offerSummary(), which reads lib/membership.js), so the copy can't drift from
@@ -6,6 +6,8 @@
 // mirrors lib/membership.js (covered by test/subscribe-flow.test.js).
 
 import { useEffect, useState } from "react";
+import type { Usage } from "@/lib/usage.functions";
+import { joinOfferDue, joinOfferStage, type JoinOfferSeen } from "../../../../../shared/join-offer.mjs";
 
 export type Interval = "month" | "year";
 
@@ -55,23 +57,23 @@ export function bothPrices(offer: Offer) {
 /** Figma prints prices as "A$X.XX": Australian dollars, said once in the figure. */
 export const aud = (price: string) => (price.startsWith("$") ? `A${price}` : price);
 
-// Join pop-up snooze (per browser). "Maybe later" on the pop-up sets it, and
-// so does "Not now" on /subscribe, so Home doesn't ask again straight away.
-export const OFFER_SNOOZE_KEY = "maal_offer_snoozed_until";
-export const OFFER_SNOOZE_DAYS = 3;
+// The Join pop-up shows once with 3 days of the trial left and once more with 1
+// (shared/join-offer.mjs). This browser remembers which of the two it has shown
+// for this trial. "Not now" on /subscribe counts as shown.
+const OFFER_SEEN_KEY = "maal.joinOffer.seen";
+type Trial = Usage["trial"] | undefined;
 
-export function snoozeJoinOffer(days = OFFER_SNOOZE_DAYS): void {
-  try { localStorage.setItem(OFFER_SNOOZE_KEY, String(Date.now() + days * 86400000)); } catch { /* ignore */ }
+export function markJoinOfferSeen(trial: Trial): void {
+  const stage = trial?.active ? joinOfferStage(trial.daysLeft) : null;
+  if (!trial || !stage) return;
+  try { localStorage.setItem(OFFER_SEEN_KEY, JSON.stringify({ endsAt: trial.endsAt, stage })); } catch { /* ignore */ }
 }
 
-export function isJoinOfferSnoozed(): boolean {
-  try { return Number(localStorage.getItem(OFFER_SNOOZE_KEY) || 0) > Date.now(); } catch { return false; }
+export function isJoinOfferDue(trial: Trial): boolean {
+  let seen: JoinOfferSeen | null = null;
+  try { seen = JSON.parse(localStorage.getItem(OFFER_SEEN_KEY) || "null") as JoinOfferSeen | null; } catch { /* ignore */ }
+  return joinOfferDue(trial, seen);
 }
-
-/** The first day of the trial that the Join pop-up may show. */
-export const JOIN_OFFER_FROM_DAY = 3;
-/** daysLeft counts today, so day 1 of a 14-day trial has 14 left. */
-export const joinOfferDue = (daysLeft: number, trialDays: number) => trialDays - daysLeft + 1 >= JOIN_OFFER_FROM_DAY;
 
 export async function fetchOffer(): Promise<Offer> {
   try {

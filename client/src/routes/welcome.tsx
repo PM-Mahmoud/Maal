@@ -12,7 +12,7 @@ import { GOALS } from "@/components/maal/welcome/goals";
 import { DetailsStep } from "@/components/maal/welcome/DetailsStep";
 import { inOrder } from "@/components/maal/welcome/inOrder";
 import { useCopyLink } from "@/components/maal/onboarding/useCopyLink";
-import { FALLBACK_OFFER, snoozeJoinOffer } from "@/components/maal/checkout/offer";
+import { FALLBACK_OFFER, markJoinOfferSeen } from "@/components/maal/checkout/offer";
 import { getReferrals, type ReferralSummary } from "@/lib/referrals.functions";
 import { getUsage, type Usage } from "@/lib/usage.functions";
 import "@/components/maal/site/site.css";
@@ -134,8 +134,7 @@ function Welcome() {
   };
   const finish = () => saveThen({ heard_from: heard, welcome_completed: true }, () => go("refer"));
   const skipHeard = () => { void saveProfile({ welcome_completed: true }); go("refer"); };
-  // Leaving for Home: don't greet a brand-new member with the Join pop-up.
-  const allSet = () => { snoozeJoinOffer(); go("done"); };
+  const allSet = () => go("done");
   const showSkip = step !== "heard" && step !== "done";
   const saveError = saveFailed && <p className="st-err" role="alert">We couldn’t save your answer. Try again, or skip this for now.</p>;
 
@@ -338,6 +337,8 @@ function AllSetStep({ firstName }: { firstName: string }) {
   useEffect(() => { getUsage().then(setUsage).catch(() => setUsage(null)); }, []);
   const name = firstName ? `, ${firstName}` : "";
   const trial = usage?.trial;
+  // Next stop is Home: don't greet someone who just finished with the Join pop-up.
+  useEffect(() => markJoinOfferSeen(trial), [trial]);
   const paid = !!usage?.paid;
   const ends = endDate(trial?.endsAt);
 
