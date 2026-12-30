@@ -30,6 +30,7 @@ The build runs pending database migrations and builds the React client and its r
 | `APP_SIGN_IN` | Optional. `on` lets the iPhone app log in (`lib/app-sign-in.js`). Any other value is off: `/login/iphone` answers 404 and app keys stop working |
 | `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
+| `VISITOR_IP_HEADER` | Optional. The header our Cloudflare Transform Rule sets to `ip.src`, e.g. `X-Maal-Client-IP`. Use it if DigitalOcean's own Cloudflare replaces `CF-Connecting-IP`. Set it only after the rule sets that header, or visitors could forge their address. Unset = `CF-Connecting-IP` |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional. Cloudflare Turnstile widget keys. With both set, email sign-up (`/signup`, `/signup/email-code`, `/api/auth/signup`) needs a passing check. Unset leaves it off. If Cloudflare can't be reached the sign-up goes ahead with a log line |
 | `DISPOSABLE_EMAIL_DOMAINS` | Optional. Comma-separated extra throwaway-inbox domains to refuse at sign-up, on top of the list in `lib/disposable-email.js` |
 | `PORT` | Assigned by Render |

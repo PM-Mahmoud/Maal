@@ -200,3 +200,17 @@ test('the admin host opens /admin and serves nothing else', () => {
   // An admin host that is also a public host would lose its own pages.
   assert.equal(visit('/pricing', { host: 'www.hellomaal.com', cfg: { ...full, ADMIN_HOST: 'www.hellomaal.com' } }).served, '/pricing');
 });
+
+test('the bare domain goes to www, except webhooks and cron calls', () => {
+  const split = createHostSplit(full);
+  assert.deepEqual(run(split, { host: 'hellomaal.com', path: '/pricing?a=1' }), { passed: false, code: 301, url: 'https://www.hellomaal.com/pricing?a=1' });
+  assert.equal(run(split, { host: 'hellomaal.com', path: '/api/waitlist', method: 'POST' }).code, 307);
+  assert.equal(run(split, { host: 'hellomaal.com', path: '/billing/webhook', method: 'POST' }).passed, true);
+  assert.equal(run(split, { host: 'hellomaal.com', path: '/internal/digest/run' }).passed, true);
+  assert.equal(run(split, { host: 'hellomaal.com', path: '/health' }).code, 404);
+  assert.equal(run(split, { host: 'www.hellomaal.com', path: '/' }).passed, true);
+});
+
+test('the build script needs no database: DigitalOcean runs it on every build', () => {
+  assert.doesNotMatch(require('../package.json').scripts.build, /migrate/);
+});

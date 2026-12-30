@@ -1,8 +1,77 @@
 # Migration runbook: Render (Singapore) → DigitalOcean App Platform (Sydney)
 
-**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-19 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-30 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
 
-## December 2026 plan (read this first)
+## 31 December 2026 plan (read this first)
+
+It replaces the December plan and steps 1 to 6 below wherever they differ.
+Deadline: Render charges again on 1 January 2027.
+
+**Today:** DNS is on Cloudflare (Free), proxied, with the origin secret on. The
+public site is `www.hellomaal.com`, the app is `app.hellomaal.com`, and
+`admin.hellomaal.com` sits behind Cloudflare Access. `help.hellomaal.com` is on
+Cloudflare Pages and doesn't move. Render runs one web service.
+
+### 1. Build a copy with no traffic
+
+1. Create the app from `.do/app.yaml` in Sydney. Don't add any domain to it.
+2. Copy every variable Render sets, exactly. `MIGRATION_DATABASE_URL` and
+   `DB_APP_ROLE` go on the `migrate` job only. Leave `ORIGIN_SECRET` empty for
+   now, or the temporary address answers 403.
+3. Check the deploy log: Node 24, "Nothing to build", then the `migrate` job
+   with no new migrations. Then check `/health` on the temporary address.
+4. Compare `/internal/health` on both hosts. A `false` that is `true` on Render
+   is a missing variable.
+
+Both copies use the live database at once. That is safe: migrations, imports,
+the daily sweep, snapshots and reminders each take a lock or refuse a second copy.
+
+### 2. Rehearse through Cloudflare
+
+DigitalOcean has its own Cloudflare in front of the app, so ours calls theirs.
+Prove that works before real traffic uses it.
+
+1. Set `ORIGIN_SECRET` on DigitalOcean to Cloudflare's value.
+2. Add a proxied CNAME `do-test.hellomaal.com` to the `*.ondigitalocean.app`
+   address, and add that hostname to the "Origin headers" Transform Rule.
+3. Check on `do-test`:
+   - a page loads (a 403, 1000 or 1014 error means the two Cloudflares don't
+     work together: stop here, nothing has moved);
+   - `/auth/google` sends `redirect_uri=https://do-test.hellomaal.com/...`, which
+     proves the app sees the visitor's hostname;
+   - the sign-in log shows the visitor's own address. If it shows a Cloudflare
+     one, add `X-Maal-Client-IP` = `ip.src` to the Transform Rule **first**, then
+     set `VISITOR_IP_HEADER=X-Maal-Client-IP` on DigitalOcean;
+   - an Ask HelloMaal answer streams in, and a Vault file opens and uploads;
+   - the temporary address answers 403 to everything except `/health`.
+
+### 3. Switch (Mahmoud says yes first)
+
+1. Agree a quiet hour with no merges to `main`. Write down the current Cloudflare
+   targets of the apex, `www`, `app` and `admin` records: they are the way back.
+2. Point all four at the `*.ondigitalocean.app` address, still proxied.
+3. Check: `hellomaal.com` goes to `www`, `app` signs in with Google and an email
+   code, `admin` opens through Access, a Stripe test event returns 200, the bank
+   feed webhook answers 401 without a signature (404 = feed off, 503 = secret
+   missing) and the callback works, cron-job.org's next runs succeed, and Sentry
+   shows the new release. `/health` answers 404 on public hostnames by design.
+4. Remove `do-test` from DNS and the Transform Rule.
+
+**Way back:** put the four old targets back. Nothing is lost, because both hosts
+use the same database and Vault storage. It works only while Render still runs.
+
+### 4. Stop Render (Mahmoud says yes again)
+
+1. Check that `VAULT_ENCRYPTION_KEY` and the other encryption keys are saved
+   outside Render. Deleting the service deletes its copy.
+2. Moving the Render workspace to the free Hobby plan before 1 January should
+   avoid the US$25 plan fee, and keeps the old service as the way back for about
+   US$0.81 a day (2 GB size, billed by the second). Check the Billing page.
+3. Delete the service when the way back isn't needed. Then remove `render.yaml`.
+
+---
+
+## Earlier December plan (17 December, partly done)
 
 Checked on 17 Dec 2026 against the live setup:
 
