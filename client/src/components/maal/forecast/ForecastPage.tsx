@@ -3,7 +3,7 @@ import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, Info, MoreVertical, Pencil, Plus, Users } from "lucide-react";
+import { ChevronDown, MoreVertical, Pencil, Plus, Users } from "lucide-react";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { listActiveGoals, type Goal } from "@/components/maal/goals/api";
 import {
@@ -12,9 +12,10 @@ import {
 } from "./api";
 import { ProjectionChart, type ChartMode } from "./ProjectionChart";
 import { EmptyState } from "./EmptyState";
-import { CompareCard, ExplorationCard, FaqRow, ForecastTable, IllustrativeDisclaimer, SummaryBanner, type CompareResult } from "./Sections";
+import { CompareCard, ExplorationCard, ForecastTable, IllustrativeDisclaimer, SummaryBanner, type CompareResult } from "./Sections";
 import { EventsModal } from "./EventsModal";
-import { CreateScenarioDialog, EditScenarioDialog, MethodologyDialog, ReviewChangesDialog, TableInfoDialog, UnsavedDialog, ViewAgeDialog } from "./ScenarioDialogs";
+import { HowThisWorks } from "./HowThisWorks";
+import { CreateScenarioDialog, EditScenarioDialog, ReviewChangesDialog, TableInfoDialog, UnsavedDialog, ViewAgeDialog } from "./ScenarioDialogs";
 import { aud, diffScenario, pct, signedAud } from "./format";
 import { InfoTip } from "./ui";
 import "@/components/maal/home/home.css";
@@ -83,7 +84,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [editing, setEditing] = useState<Scenario | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [methodOpen, setMethodOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
   const [viewAgeOpen, setViewAgeOpen] = useState(false);
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
   const [viewAge, setViewAge] = useState<number | null>(readViewAge);
@@ -300,13 +301,12 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
             </Menu.Portal>
           </Menu.Root>
           <div className="fc-main-actions">
-            <button type="button" className="fc-iconbtn" aria-label="How the forecast is calculated" onClick={() => setMethodOpen(true)}><Info aria-hidden /></button>
             <Menu.Root modal={false}>
               <Menu.Trigger className="fc-iconbtn" aria-label="More options"><MoreVertical aria-hidden /></Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="mh fc-menu" align="end" sideOffset={6}>
                   <Menu.Item className="fc-menu-item" onSelect={() => setViewAgeOpen(true)}>Change view age</Menu.Item>
-                  <Menu.Item className="fc-menu-item" onSelect={() => setMethodOpen(true)}>How the forecast works</Menu.Item>
+                  <Menu.Item className="fc-menu-item" onSelect={() => setHowOpen(true)}>How this works</Menu.Item>
                 </Menu.Content>
               </Menu.Portal>
             </Menu.Root>
@@ -341,9 +341,9 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
             )}
             {mode === "cashflow" && (
               <>
-                <Stat label="Before retirement" info="The average left over each year while you work, after tax and your spending. It adds to cash and investments."
+                <Stat label="Before retirement" info="Left over each year after tax and spending. It adds to cash and investments."
                   value={<><span className="mh-amount">{signedAud(avg(working))}</span><small> a year</small></>} sub="Average left over after tax and expenses" />
-                <Stat label="In retirement" info="The average gap each year between your retirement spending and any Age Pension, met from cash, investments and super."
+                <Stat label="In retirement" info="The yearly gap between your spending and any Age Pension, met from your savings."
                   value={retired.length ? <><span className="mh-amount">{signedAud(avg(retired))}</span><small> a year</small></> : "–"} sub={retired.length ? "Average drawn from your savings" : "Retirement is off in this scenario"} />
                 <Stat label={retireAge ? `Retirement at ${retireAge}` : "Retirement"} value={retireRow ? String(retireRow.year) : "Off"}
                   sub={retireAge ? <>Spending <span className="mh-amount">{aud(projection.summary.retirementSpendMonthly)}</span> a month</> : "Turn it on in Add events or customise"} />
@@ -364,14 +364,13 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
             <ProjectionChart projection={projection} mode={mode} events={events} privacy={privacy} target={target} />
           </div>
           {projection.warnings.length > 0 && <ul className="fc-warnings">{projection.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-          <p className="fc-fine fc-dollars">Figures in {dollars}.{mode === "networth" && " The line assumes steady growth every year. Success % tests your plan in markets that go up and down, so its median can be different."}</p>
+          <p className="fc-fine fc-dollars">Figures in {dollars}. <button type="button" className="fc-link" onClick={() => setHowOpen(true)}>How this works</button></p>
 
           <SummaryBanner text={projection.summaryText} scenarioName={saved.scenario.name} futureAge={planning} futureNetWorth={projection.future.netWorth} />
         </div>
       </section>
 
       <ForecastTable projection={projection} onInfo={() => setTableInfoOpen(true)} />
-      <FaqRow />
       <IllustrativeDisclaimer />
     </PanelLayout>
 
@@ -396,7 +395,7 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
           onSave={(p) => saveScenario(editing, p)} onDelete={() => removeScenario(editing)} />
       )}
       <CreateScenarioDialog open={createOpen} onOpenChange={setCreateOpen} busy={creating} onDuplicate={() => create("duplicate")} onScratch={() => create("scratch")} />
-      <MethodologyDialog open={methodOpen} onOpenChange={setMethodOpen} projection={projection} />
+      <HowThisWorks open={howOpen} onOpenChange={setHowOpen} projection={projection} />
       {viewAgeOpen && (
         <ViewAgeDialog open onOpenChange={setViewAgeOpen} current={vAge} retirementAge={retireAge} planningAge={planning} minAge={firstAge}
           onSave={(a) => { setViewAge(a); try { localStorage.setItem(VIEW_AGE_KEY, String(a)); } catch { /* private mode */ } setViewAgeOpen(false); }} />

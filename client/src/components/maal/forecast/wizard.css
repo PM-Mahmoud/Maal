@@ -27,10 +27,9 @@
 .fw-note svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; color: var(--mh-ink); }
 .fw-note strong { color: var(--mh-ink); font-weight: 500; }
 .fw-benefits { list-style: none; margin: 4px 0; padding: 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); display: grid; gap: 12px; }
-.fw-benefits li { display: flex; gap: 12px; }
-.fw-benefits svg { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; }
+.fw-benefits li { display: flex; align-items: center; gap: 12px; }
+.fw-benefits svg { width: 16px; height: 16px; flex-shrink: 0; }
 .fw-benefits strong { font-weight: 500; font-size: 14px; }
-.fw-benefits p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--mh-muted); }
 .fw-stepper { display: flex; align-items: center; gap: 12px; }
 .fw-stepper .mh-btn-outline { width: 40px; padding: 0; }
 .fw-stepper .mh-btn-outline:disabled { opacity: .4; cursor: default; }
@@ -71,11 +70,6 @@
 }
 
 .fw-panel::before { background: radial-gradient(70% 55% at 75% 15%, rgba(140, 190, 160, .28), transparent 70%), linear-gradient(160deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); }
-.fw-art { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 380px; padding: 40px; color: #fff; }
-.fw-art-tile { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--mh-radius-tile); background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22); }
-.fw-art-tile svg { width: 26px; height: 26px; }
-.fw-art-step { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
-.fw-art-caption { margin: 0; font: 500 clamp(24px, 2vw, 30px)/1.25 var(--mh-serif); letter-spacing: -.035em; text-wrap: balance; }
 .fw-preview { padding: 40px; width: 100%; display: grid; place-items: center; }
 .fw-preview-card { width: min(420px, 100%); background: var(--mh-card); color: var(--mh-ink); border-radius: var(--mh-radius-sm); padding: 16px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .45); display: grid; gap: 12px; }
 .fw-preview-stats { display: flex; justify-content: space-between; }
