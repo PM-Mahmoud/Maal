@@ -1,6 +1,7 @@
 // Step panel (Figma 328:711, ⋯ 328:1500), Personalise this step (329:1782,
 // add context 329:1837, doesn't apply 329:1873) and every step action with
 // its toast (329:1909). Drawer on desktop, bottom sheet on phones.
+import { AreaField } from "../form/Field";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -242,8 +243,7 @@ function PersonaliseDialog({ step, onClose, onContext, onNotApplicable, onDone }
               <form onSubmit={(e) => { e.preventDefault(); onContext(text); }}>
                 <Dialog.Title className="fh-full-title">Add context</Dialog.Title>
                 <p className="fh-full-sub">Tell HelloMaal anything that changes this step for you. It stays with this step and goes with your questions to HelloMaal AI about it.</p>
-                <label htmlFor="fh-ctx" className="fh-flabel">About “{step.title}”</label>
-                <textarea id="fh-ctx" className="fh-textarea" rows={5} maxLength={500} value={text} onChange={(e) => setText(e.target.value)}
+                <AreaField label={`About “${step.title}”`} rows={5} maxLength={500} value={text} onChange={setText}
                   placeholder="For example: my employer pays 15% super, or we plan to buy a home in two years." />
                 <p className="fh-full-note fh-left">{500 - text.length} characters left. Don’t include account numbers.</p>
                 <div className="fh-full-actions">

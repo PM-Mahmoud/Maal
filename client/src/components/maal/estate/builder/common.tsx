@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Field, NumberInput } from "../../form/Field";
+import { useState, type ReactNode } from "react";
 import { PanelSection } from "@/components/maal/app/SidePanel";
 import { ArrowRight, ListOrdered } from "lucide-react";
 import { screenErrors, STEPS, type Screen, type Will } from "../../../../../../shared/estate-will.mjs";
@@ -52,20 +53,10 @@ const pctBps = (text: string) => Math.min(10000, Math.round((Number(text) || 0) 
 
 /** Percentage input, stored as basis points. Keeps what is typed, so "12." can become "12.5". */
 export function PctInput({ label, bps, onChange }: { label: string; bps: number; onChange: (bps: number) => void }) {
-  const [text, setText] = useState(pctText(bps));
-  // Follow changes made elsewhere, like Split equally.
-  useEffect(() => { setText((cur) => (pctBps(cur) === bps ? cur : pctText(bps))); }, [bps]);
   return (
-    <div className="ep-input ep-input--pct">
-      <input aria-label={label} inputMode="decimal" value={text} placeholder="0" onBlur={() => setText(pctText(bps))}
-        onChange={(e) => {
-          const typed = /^\d*(?:\.\d{0,2})?/.exec(e.target.value.replace(/,/g, ".").replace(/[^\d.]/g, ""))?.[0] ?? "";
-          const next = pctBps(typed);
-          setText(Number(typed) > 100 ? "100" : typed);
-          onChange(next);
-        }} />
-      <span className="ep-affix">%</span>
-    </div>
+    <Field bare label={label} trailing="%" className="ep-pct">
+      <NumberInput aria-label={label} placeholder="0" digits={3} decimals={2} max={100} value={pctText(bps)} onChange={(v) => onChange(pctBps(v))} />
+    </Field>
   );
 }
 

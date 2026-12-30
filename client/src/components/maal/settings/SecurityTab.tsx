@@ -211,7 +211,7 @@ function TwoStepDialog({ mode, status, onClose, onChanged }: {
           {phase === "password" ? (
             <TextField label="Password" type="password" autoComplete="current-password" value={value} onChange={setValue} error={error ?? undefined} />
           ) : (
-            <TextField label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={value}
+            <TextField label="6-digit code" only={/\d/} inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={value}
               onChange={(v) => setValue(v.replace(/[^\d ]/g, ""))} error={error ?? undefined} />
           )}
           {phase === "code" && (

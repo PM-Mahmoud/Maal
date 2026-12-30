@@ -1,3 +1,4 @@
+import { TextField } from "../../form/Field";
 import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -94,37 +95,37 @@ export function NameDialog({ open, title, intro, initialName, confirmLabel, busy
   onSubmit: (name: string) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(initialName);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (open) setName(initialName); }, [open, initialName]);
-  const trimmed = name.trim();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="rp-scrim" />
-        <DialogPrimitive.Content className="mh-shell rp-modal" aria-describedby="rp-name-intro"
-          onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); input.current?.select(); }}>
+        <DialogPrimitive.Content className="mh-shell rp-modal" aria-describedby="rp-name-intro">
           <div className="rp-modal-head">
             <DialogPrimitive.Title className="rp-eyebrow">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close className="rp-iconbtn" aria-label="Close" disabled={busy}><X aria-hidden /></DialogPrimitive.Close>
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); if (trimmed && !busy) onSubmit(trimmed); }}>
-            <div className="rp-modal-body">
-              <p id="rp-name-intro" className="rp-modal-intro">{intro}</p>
-              <label className="rp-float" data-filled={name.length > 0}>
-                <span>Name</span>
-                <input ref={input} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} aria-invalid={!!error} />
-              </label>
-              {error && <p className="rp-error" role="alert">{error}</p>}
-            </div>
-            <div className="rp-modal-foot">
-              <button type="button" className="mh-btn-outline" onClick={onClose} disabled={busy}>Cancel</button>
-              <button type="submit" className="mh-btn-ink" disabled={!trimmed || busy}>{busy ? "Saving…" : confirmLabel}</button>
-            </div>
-          </form>
+          <NameForm {...{ intro, initialName, confirmLabel, busy, error, onSubmit, onClose }} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+/** Drawn afresh each time the dialog opens, so the current name is there and selected. */
+function NameForm({ intro, initialName, confirmLabel, busy, error, onSubmit, onClose }: Omit<Parameters<typeof NameDialog>[0], "open" | "title">) {
+  const [name, setName] = useState(initialName);
+  const trimmed = name.trim();
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (trimmed && !busy) onSubmit(trimmed); }}>
+      <div className="rp-modal-body">
+        <p id="rp-name-intro" className="rp-modal-intro">{intro}</p>
+        <TextField label="Name" value={name} maxLength={80} autoFocus onFocus={(e) => e.currentTarget.select()} onChange={setName} error={error || undefined} />
+      </div>
+      <div className="rp-modal-foot">
+        <button type="button" className="mh-btn-outline" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="submit" className="mh-btn-ink" disabled={!trimmed || busy}>{busy ? "Saving…" : confirmLabel}</button>
+      </div>
+    </form>
   );
 }
 

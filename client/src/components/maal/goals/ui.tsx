@@ -1,14 +1,15 @@
 // Goals pop-ups and form parts (Figma page 25): modal 560 (full-screen sheet
 // on phones), labelled fields, segmented control, switch, (i) popover and the
 // goal ⋯ menu. Pop-ups carry "mh" so tokens resolve and use bg/elevated.
-import { useId, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
   Archive, ArrowUpRight, ChartLine, CircleCheck, CircleDollarSign, Info, MoreHorizontal, Pencil, RotateCcw, Trash2, X,
 } from "lucide-react";
-import { useTypedNumber } from "@/lib/useTypedNumber";
+import * as Form from "../form/Field";
+import type { FieldProps } from "../form/Field";
 
 export function GlDialog({ open, onOpenChange, eyebrow, title, sub, steps, step, children, footer, size = "md" }: {
   open: boolean; onOpenChange: (v: boolean) => void; eyebrow?: string; title: string; sub?: ReactNode;
@@ -38,33 +39,13 @@ export function GlDialog({ open, onOpenChange, eyebrow, title, sub, steps, step,
   );
 }
 
-export function Field({ label, hint, error, info, children, id }: {
-  label: string; hint?: ReactNode; error?: string; info?: ReactNode; children: (id: string, describedBy?: string) => ReactNode; id?: string;
-}) {
-  const auto = useId();
-  const fid = id || auto;
-  const note = error || hint ? `${fid}-note` : undefined;
-  return (
-    <div className="gl-field" data-error={error ? "" : undefined}>
-      <div className="gl-flabel">
-        <label htmlFor={fid}>{label}</label>
-        {info && <InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip>}
-      </div>
-      {children(fid, note)}
-      {error ? <small id={note} className="gl-err">{error}</small> : hint ? <small id={note}>{hint}</small> : null}
-    </div>
-  );
+export function Field({ info, children, ...rest }: FieldProps & { info?: ReactNode; children: ReactNode; trailing?: ReactNode; prefix?: ReactNode }) {
+  return <Form.Field {...rest} info={info ? <InfoTip label={`About ${rest.label.toLowerCase()}`}>{info}</InfoTip> : undefined}>{children}</Form.Field>;
 }
 
-/** Dollar input shown as "$25,200" or "$2,450.75"; blank allowed. Blurred in privacy mode until focus. */
-export function MoneyInput({ id, value, onChange, describedBy, placeholder = "$0", invalid }: {
-  id: string; value: string; onChange: (v: string) => void; describedBy?: string; placeholder?: string; invalid?: boolean;
-}) {
-  const field = useTypedNumber({ value, onChange, group: true, prefix: "$" });
-  return (
-    <input id={id} className="gl-input mh-amount gl-money" {...field} placeholder={placeholder}
-      aria-describedby={describedBy} aria-invalid={invalid || undefined} />
-  );
+/** A dollar box; blank allowed. Blurred in privacy mode until focus. */
+export function MoneyField({ info, ...rest }: FieldProps & { info?: ReactNode; value: string; onChange: (v: string) => void }) {
+  return <Form.NumberField {...rest} dollars info={info ? <InfoTip label={`About ${rest.label.toLowerCase()}`}>{info}</InfoTip> : undefined} />;
 }
 
 export function Segmented<T extends string>({ value, onChange, options, label }: {

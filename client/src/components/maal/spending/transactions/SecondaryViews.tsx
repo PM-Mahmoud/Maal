@@ -1,3 +1,4 @@
+import { AreaField, DateField, NumberField } from "../../form/Field";
 import { useEffect, useMemo, useState } from "react";
 import {
   createReconciliationAdjustment, getReconciliationAdjustments, getReconciliations, getRecurringTransactions,
@@ -125,18 +126,9 @@ export function ReconcileView({ accounts }: { accounts: Map<string, AccountInfo>
       <TxDialog open={Boolean(adjusting)} onOpenChange={(o) => { if (!o) setAdjusting(null); }} title="Reconcile account difference">
         <form onSubmit={submit} className="tx-form">
           <p className="tx-muted tx-small m-0">Adjustments create a permanent audit entry. To correct one later, add an equal reversing adjustment.</p>
-          <label className="tx-field">
-            <span className="tx-field-label">Adjustment amount</span>
-            <input className="mh-amount" type="number" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-          </label>
-          <label className="tx-field">
-            <span className="tx-field-label">Effective date</span>
-            <input type="date" required max={new Date().toISOString().slice(0, 10)} value={form.effective_at} onChange={(e) => setForm({ ...form, effective_at: e.target.value })} />
-          </label>
-          <label className="tx-field">
-            <span className="tx-field-label">Reason</span>
-            <textarea required minLength={3} maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-          </label>
+          <NumberField label="Adjustment amount" dollars negative required value={form.amount} onChange={(amount) => setForm({ ...form, amount })} />
+          <DateField label="Effective date" required max={new Date().toISOString().slice(0, 10)} value={form.effective_at} onChange={(effective_at) => setForm({ ...form, effective_at })} />
+          <AreaField label="Reason" required minLength={3} maxLength={500} value={form.reason} onChange={(reason) => setForm({ ...form, reason })} />
           <div className="tx-foot-row">
             <button type="button" className="tx-btn-line" onClick={() => setAdjusting(null)}>Cancel</button>
             <button type="submit" className="tx-btn-ink" disabled={busy}>{busy ? "Saving…" : "Save adjustment"}</button>

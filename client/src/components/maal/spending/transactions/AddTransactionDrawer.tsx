@@ -1,5 +1,5 @@
+import { DateField, NumberField, SelectField, TextField } from "../../form/Field";
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { addTransaction } from "@/lib/transactions.functions";
 import { setTransactionCategory, type CategoryGroup } from "@/lib/transactions-depth.functions";
 import { buildManualTransaction, isoDate, type ManualForm } from "../../../../../../shared/transactions-list.mjs";
@@ -88,73 +88,24 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
           ))}
         </div>
 
-        <Field label="Description" error={errors.description} htmlFor="tx-add-desc">
-          <input id="tx-add-desc" value={form.description} maxLength={160} autoComplete="off"
-            placeholder="e.g. Harris Farm Markets" aria-invalid={Boolean(errors.description)}
-            onChange={(e) => set({ description: e.target.value })} />
-        </Field>
-
-        <Field label="Amount" error={errors.amount} htmlFor="tx-add-amt">
-          <span className="tx-money tx-money--lg">
-            <span aria-hidden>$</span>
-            <input id="tx-add-amt" className="mh-amount" inputMode="decimal" value={String(form.amount)} placeholder="0.00"
-              aria-invalid={Boolean(errors.amount)} onChange={(e) => set({ amount: e.target.value })} />
-          </span>
-        </Field>
-
-        <Field label="Category (optional)" htmlFor="tx-add-group">
-          <span className="tx-select">
-            <select id="tx-add-group" value={form.group} onChange={(e) => set({ group: e.target.value, category: "" })}>
-              <option value="">Let HelloMaal categorise it</option>
-              {groupOptions.map((g) => <option key={g.group} value={g.group}>{g.group}</option>)}
-            </select>
-            <ChevronDown aria-hidden />
-          </span>
-        </Field>
-
+        <TextField label="Description" error={errors.description} value={form.description} maxLength={160} autoComplete="off"
+          placeholder="e.g. Harris Farm Markets" onChange={(description) => set({ description })} />
+        <NumberField label="Amount" dollars error={errors.amount} value={String(form.amount)} onChange={(amount) => set({ amount })} />
+        <SelectField label="Category (optional)" value={form.group ?? ""} onChange={(group) => set({ group, category: "" })}
+          placeholder="Let HelloMaal categorise it" options={groupOptions.map((g) => ({ value: g.group, label: g.group }))} />
         {subcats.length > 0 && (
-          <Field label="Subcategory (optional)" htmlFor="tx-add-cat">
-            <span className="tx-select">
-              <select id="tx-add-cat" value={form.category} onChange={(e) => set({ category: e.target.value })}>
-                <option value="">Any</option>
-                {subcats.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              <ChevronDown aria-hidden />
-            </span>
-          </Field>
+          <SelectField label="Subcategory (optional)" value={form.category ?? ""} onChange={(category) => set({ category })}
+            placeholder="Any" options={subcats.map((c) => ({ value: c, label: c }))} />
         )}
-
-        <Field label="Date" error={errors.date} htmlFor="tx-add-date">
-          <input id="tx-add-date" type="date" value={form.date} max={isoDate(today)} aria-invalid={Boolean(errors.date)}
-            onChange={(e) => set({ date: e.target.value })} />
-        </Field>
+        <DateField label="Date" error={errors.date} value={form.date} max={isoDate(today)} onChange={(date) => set({ date })} />
 
         <div className="tx-divider" />
 
-        <Field label="Account (optional)" htmlFor="tx-add-acct">
-          <span className="tx-select">
-            <select id="tx-add-acct" value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-              <option value="">Manual entry</option>
-              {accountOptions.map((account) => (
-                <option key={account.cashAccountId} value={account.cashAccountId}>{account.fullName || account.label}</option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden />
-          </span>
-        </Field>
+        <SelectField label="Account (optional)" value={accountId} onChange={setAccountId} placeholder="Manual entry"
+          options={accountOptions.map((a) => ({ value: String(a.cashAccountId), label: a.fullName || a.label }))} />
 
         {saveError && <p className="tx-error" role="alert">{saveError}</p>}
       </form>
     </TxDrawer>
-  );
-}
-
-function Field({ label, error, htmlFor, children }: { label: string; error?: string; htmlFor: string; children: React.ReactNode }) {
-  return (
-    <div className="tx-field" data-error={Boolean(error)}>
-      <label className="tx-field-label" htmlFor={htmlFor}>{label}</label>
-      {children}
-      {error && <span className="tx-field-error" role="alert">{error}</span>}
-    </div>
   );
 }

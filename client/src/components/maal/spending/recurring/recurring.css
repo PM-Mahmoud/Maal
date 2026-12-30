@@ -79,20 +79,7 @@ html.dark .rc-badge[data-kind="income"]:not([data-tone="plain"]) { color: #06231
 .rc-form { display: flex; flex-direction: column; gap: 12px; padding: 20px 16px 16px; overflow-y: auto; }
 .rc-form-merchant { display: flex; align-items: center; gap: 12px; margin: 0 0 2px; font-size: 16px; font-weight: 500; }
 .rc-form-merchant svg { width: 18px; height: 18px; color: var(--mh-muted); }
-.rc-field { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 8px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-field); background: var(--mh-card); }
-.rc-field:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
-.rc-field-label { font-size: 12px; color: var(--mh-muted); }
-.rc-field input, .rc-field select { width: 100%; min-width: 0; border: 0; outline: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-size: 17px; line-height: 1.5; }
-.rc-field select { appearance: none; cursor: pointer; padding-right: 32px; }
-.rc-field select option { color: #192C26; background: #fff; }
-.rc-field-row { display: flex; align-items: center; gap: 4px; font-size: 17px; }
-.rc-field--select > svg, .rc-field--date > svg { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; pointer-events: none; color: var(--mh-ink); }
-.rc-field--select:has(.rc-field-kind) select { padding-left: 24px; }
-.rc-field-kind { position: absolute; left: 12px; bottom: 11px; pointer-events: none; color: var(--mh-muted); }
-.rc-field-kind svg { width: 18px; height: 18px; }
 /* Native date picker icon is replaced by ours, but stays clickable underneath. */
-.rc-field--date input::-webkit-calendar-picker-indicator { opacity: 0; position: absolute; right: 8px; width: 32px; height: 32px; cursor: pointer; }
-html.dark .rc-field--date input { color-scheme: dark; }
 .rc-error { margin: 0; font-size: 14px; color: var(--mh-bad); }
 .rc-form-foot { display: flex; justify-content: flex-end; }
 .rc-form-foot .mh-btn-ink { min-width: 88px; }

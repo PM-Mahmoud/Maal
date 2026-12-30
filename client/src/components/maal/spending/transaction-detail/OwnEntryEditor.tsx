@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { DateField, NumberField, SelectField } from "../../form/Field";
+import { useState } from "react";
 import { buildManualTransaction, isoDate } from "../../../../../../shared/transactions-list.mjs";
 import { EditorActions } from "./ui";
 
@@ -9,7 +10,6 @@ export function OwnEntryEditor({ amount, day, saving, onSave }: {
   saving: boolean;
   onSave: (patch: { amount: number; post_date: string }) => void;
 }) {
-  const id = useId();
   const [type, setType] = useState<"expense" | "income">(amount > 0 ? "income" : "expense");
   const [value, setValue] = useState(Math.abs(amount).toFixed(2));
   const [date, setDate] = useState(day);
@@ -26,25 +26,12 @@ export function OwnEntryEditor({ amount, day, saving, onSave }: {
   return (
     <>
       <div className="td-card td-entry">
-        <div className="td-field">
-          <label htmlFor={`${id}-type`} className="td-field-label">Type</label>
-          <select id={`${id}-type`} className="td-input" value={type} onChange={(e) => setType(e.target.value as "expense" | "income")}>
-            <option value="expense">Money out</option>
-            <option value="income">Money in</option>
-          </select>
-        </div>
-        <div className="td-field" data-error={Boolean(errors.amount)}>
-          <label htmlFor={`${id}-amount`} className="td-field-label">Amount ($)</label>
-          <input id={`${id}-amount`} className="td-input mh-amount" inputMode="decimal" value={value} aria-invalid={Boolean(errors.amount)}
-            onChange={(e) => { setValue(e.target.value); setErrors((x) => ({ ...x, amount: undefined })); }} />
-          {errors.amount && <span className="td-field-err" role="alert">{errors.amount}</span>}
-        </div>
-        <div className="td-field" data-error={Boolean(errors.date)}>
-          <label htmlFor={`${id}-date`} className="td-field-label">Date</label>
-          <input id={`${id}-date`} type="date" className="td-input" value={date} max={isoDate(new Date())} aria-invalid={Boolean(errors.date)}
-            onChange={(e) => { setDate(e.target.value); setErrors((x) => ({ ...x, date: undefined })); }} />
-          {errors.date && <span className="td-field-err" role="alert">{errors.date}</span>}
-        </div>
+        <SelectField label="Type" value={type} onChange={(v) => setType(v as "expense" | "income")}
+          options={[{ value: "expense", label: "Money out" }, { value: "income", label: "Money in" }]} />
+        <NumberField label="Amount" dollars value={value} error={errors.amount}
+          onChange={(v) => { setValue(v); setErrors((x) => ({ ...x, amount: undefined })); }} />
+        <DateField label="Date" value={date} max={isoDate(new Date())} error={errors.date}
+          onChange={(v) => { setDate(v); setErrors((x) => ({ ...x, date: undefined })); }} />
       </div>
       <EditorActions onSave={save} saving={saving} />
     </>

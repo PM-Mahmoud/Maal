@@ -12,7 +12,7 @@ const PUBLIC = ['landing/', 'site/', 'v2-landing', 'coming-soon/', 'welcome/', '
 const SCALE = new Set([0, 1, 2, 3, 4, 8, 12, 16, 20, 24, 32, 40, 48]); // 1 to 3px only fine-tune
 
 // Today's counts. Lower one when you clear some; raising one needs a reason in the PR.
-const BUDGET = { offScaleSpace: 32, rawCorner: 5, negativeMargin: 23 };
+const BUDGET = { offScaleSpace: 32, rawCorner: 5, negativeMargin: 22 };
 
 function cssFiles(dir = SRC) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

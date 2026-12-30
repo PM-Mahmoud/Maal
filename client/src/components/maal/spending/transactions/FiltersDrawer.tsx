@@ -1,3 +1,4 @@
+import { DateField, NumberField } from "../../form/Field";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Search } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
@@ -119,17 +120,9 @@ export function FiltersDrawer({
           </fieldset>
           {(custom || presetId === "custom") && (
             <div className="tx-range">
-              <label className="tx-field">
-                <span className="tx-field-label">Start</span>
-                <input type="date" value={draft.from ?? ""} max={draft.to ?? undefined}
-                  onChange={(e) => set({ from: e.target.value || null })} />
-              </label>
+              <DateField label="Start" value={draft.from ?? ""} max={draft.to ?? undefined} onChange={(v) => set({ from: v || null })} />
               <span aria-hidden className="tx-range-dash">–</span>
-              <label className="tx-field">
-                <span className="tx-field-label">End</span>
-                <input type="date" value={draft.to ?? ""} min={draft.from ?? undefined}
-                  onChange={(e) => set({ to: e.target.value || null })} />
-              </label>
+              <DateField label="End" value={draft.to ?? ""} min={draft.from ?? undefined} onChange={(v) => set({ to: v || null })} />
             </div>
           )}
           {(custom || presetId === "custom") && !dateError && <p className="tx-muted tx-small m-0">You can view up to 3 years at a time.</p>}
@@ -279,27 +272,5 @@ function Check2({ label, meta, icon, checked, onChange }: { label: string; meta?
 }
 
 function MoneyInput({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
-  const [text, setText] = useState(value == null ? "" : String(value));
-  // Sync from outside (Clear filters) without clobbering a half-typed "12."
-  useEffect(() => {
-    setText((t) => {
-      const current = t === "" ? null : Number(t);
-      return current === value ? t : value == null ? "" : String(value);
-    });
-  }, [value]);
-  return (
-    <label className="tx-field">
-      <span className="tx-field-label">{label}</span>
-      <span className="tx-money">
-        <span aria-hidden>$</span>
-        <input inputMode="decimal" value={text} placeholder="0.00"
-          onChange={(e) => {
-            const t = e.target.value.replace(/[^0-9.]/g, "");
-            setText(t);
-            const n = Number(t);
-            onChange(t === "" || !Number.isFinite(n) ? null : n);
-          }} />
-      </span>
-    </label>
-  );
+  return <NumberField label={label} dollars value={value} onChange={(v) => onChange(v === "" ? null : Number(v))} />;
 }

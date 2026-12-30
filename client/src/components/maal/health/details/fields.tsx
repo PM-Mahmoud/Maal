@@ -10,6 +10,7 @@ import {
   ApiError, EMPLOYMENT_OPTIONS, HOUSING_OPTIONS, TAX_RESIDENCY_OPTIONS, isoToAu, maskAuDate, money, saveFinancialSection,
   type FinancialProfile, type SectionKey,
 } from "@/components/maal/settings/api";
+import { NumberField } from "@/components/maal/form/Field";
 import { SelectField, TextField, YesNoField } from "@/components/maal/settings/ui";
 import { bodyFor, visibleFields, type Draft, type FieldContext, type KnownFigure, type ProfileField } from "../../../../../../shared/profile-fields.mjs";
 import { maskMoney } from "../../../../../../shared/typed-money.mjs";
@@ -127,11 +128,11 @@ export function DetailFields({ fields, draft, set, errors, ctx }: {
     switch (f.kind) {
       case "yesno": return <YesNoField key={f.key} label={label} error={error} value={typeof value === "boolean" ? value : null} onChange={(v) => set(f.key, v)} />;
       case "select": return <SelectField key={f.key} label={label} error={error} value={text} onChange={(v) => set(f.key, v)} options={OPTIONS[f.key]} />;
-      case "money": return <TextField key={f.key} {...common} inputMode="decimal" autoComplete="off" inputClassName="fd-money" onChange={(v) => set(f.key, maskMoney(v))} />;
-      case "percent": return <TextField key={f.key} {...common} inputMode="decimal" autoComplete="off" onChange={(v) => set(f.key, v.replace(/[^\d.]/g, "").slice(0, 5))} />;
-      case "date": return <TextField key={f.key} {...common} inputMode="numeric" autoComplete="bday" placeholder="DD/MM/YYYY" onChange={(v) => set(f.key, maskAuDate(v))} />;
-      case "count": return <TextField key={f.key} {...common} inputMode="numeric" autoComplete="off" onChange={(v) => set(f.key, v.replace(/\D/g, "").slice(0, 2))} />;
-      case "ages": return <TextField key={f.key} {...common} autoComplete="off" onChange={(v) => set(f.key, v.replace(/[^\d,\s]/g, ""))} />;
+      case "money": return <NumberField key={f.key} {...common} dollars value={text.replace(/^\$/, "")} onChange={(v) => set(f.key, maskMoney(v))} />;
+      case "percent": return <NumberField key={f.key} {...common} unit="%" decimals={2} digits={3} onChange={(v) => set(f.key, v)} />;
+      case "date": return <TextField key={f.key} {...common} only={/[\d/]/} inputMode="numeric" autoComplete="bday" placeholder="DD/MM/YYYY" onChange={(v) => set(f.key, maskAuDate(v))} />;
+      case "count": return <NumberField key={f.key} {...common} digits={2} onChange={(v) => set(f.key, v)} />;
+      case "ages": return <TextField key={f.key} {...common} only={/[\d,]/} autoComplete="off" onChange={(v) => set(f.key, v)} />;
       default: return <TextField key={f.key} {...common} autoComplete="off" maxLength={120} onChange={(v) => set(f.key, v)} />;
     }
   });

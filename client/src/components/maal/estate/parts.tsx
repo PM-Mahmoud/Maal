@@ -1,3 +1,4 @@
+import * as Form from "../form/Field";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
@@ -46,53 +47,15 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
   );
 }
 
-export function TextField({ label, value, onChange, error, hint, type = "text", autoComplete, inputMode, id: given, placeholder }: {
-  label: string; value: string; onChange: (v: string) => void; error?: string; hint?: ReactNode; type?: string;
-  autoComplete?: string; inputMode?: "text" | "email" | "tel" | "numeric"; id?: string; placeholder?: string;
-}) {
-  const auto = useId();
-  const id = given || auto;
-  const note = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
-  return (
-    <div className="ep-field">
-      <label htmlFor={id} className="ep-label">{label}</label>
-      <div className="ep-input" data-error={error ? "" : undefined}>
-        <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} inputMode={inputMode}
-          placeholder={placeholder} aria-invalid={!!error} aria-describedby={note} />
-      </div>
-      {error ? <p id={note} className="ep-err">{error}</p> : hint ? <p id={note} className="ep-small">{hint}</p> : null}
-    </div>
-  );
+export const TextField = Form.TextField;
+
+/** The empty choice goes once something is picked. */
+export function SelectField({ placeholder = "Choose…", ...rest }: Parameters<typeof Form.SelectField>[0]) {
+  return <Form.SelectField {...rest} placeholder={rest.value ? undefined : placeholder} />;
 }
 
-export function SelectField({ label, value, onChange, options, error, hint, placeholder = "Choose…" }: {
-  label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; error?: string; hint?: ReactNode; placeholder?: string;
-}) {
-  const id = useId();
-  const note = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
-  return (
-    <div className="ep-field">
-      <label htmlFor={id} className="ep-label">{label}</label>
-      <div className="ep-input" data-error={error ? "" : undefined}>
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={note}>
-          {!value && <option value="">{placeholder}</option>}
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
-      {error ? <p id={note} className="ep-err">{error}</p> : hint ? <p id={note} className="ep-small">{hint}</p> : null}
-    </div>
-  );
-}
-
-export function AreaField({ label, value, onChange, hint, error, max }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; error?: string; max: number }) {
-  const id = useId();
-  return (
-    <div className="ep-field">
-      <label htmlFor={id} className="ep-label">{label}</label>
-      <div className="ep-input ep-input--area" data-error={error ? "" : undefined}><textarea id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-hint` : undefined} /></div>
-      {(error || hint) && <p id={`${id}-hint`} className={error ? "ep-err" : "ep-small"}>{error || hint}</p>}
-    </div>
-  );
+export function AreaField({ max, ...rest }: Parameters<typeof Form.AreaField>[0] & { max: number }) {
+  return <Form.AreaField {...rest} maxLength={max} />;
 }
 
 /** Segmented choice chips (10px). */
@@ -165,12 +128,12 @@ export function PersonDialog({ open, onOpenChange, person, onSave, islamic, rela
         </div>
       )}
       {!charity && (child || p.relationship === "wife" || p.relationship === "husband" || p.relationship === "partner") && (
-        <TextField label="Date of birth" type="date" value={p.dob} onChange={(v) => set("dob", v)} hint={child ? "So we know if they’re under 18." : "Optional."} />
+        <TextField label={child ? "Date of birth" : "Date of birth (optional)"} type="date" value={p.dob} onChange={(v) => set("dob", v)} hint={child ? "So we know if they’re under 18." : undefined} />
       )}
       {!charity && !child && (
         <div className="ep-grid2">
-          <TextField label="Email" type="email" inputMode="email" value={p.email} onChange={(v) => set("email", v)} error={errors.email} hint="Optional." />
-          <TextField label="Mobile" type="tel" inputMode="tel" value={p.mobile} onChange={(v) => set("mobile", v)} error={errors.mobile} hint="Optional." />
+          <TextField label="Email (optional)" type="email" inputMode="email" value={p.email} onChange={(v) => set("email", v)} error={errors.email} />
+          <TextField label="Mobile (optional)" type="tel" only={/[\d+()-]/} inputMode="tel" value={p.mobile} onChange={(v) => set("mobile", v)} error={errors.mobile} />
         </div>
       )}
       {islamic && !charity && (

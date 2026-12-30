@@ -1,3 +1,4 @@
+import { TextField } from "../../form/Field";
 import { useId, useMemo, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Search, X } from "lucide-react";
@@ -139,12 +140,8 @@ export function CreateTagDialog({ open, onClose, onCreated, existing, tag }: {
           </header>
           <form className="td-modal-body" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <ErrorNote message={error} onDismiss={() => setError(null)} />
-            <div className="td-field">
-              <label htmlFor={nameId} className="td-field-label">Tag name</label>
-              <input id={nameId} className="td-input" value={name} maxLength={40}
-                onChange={(e) => setName(e.target.value)} placeholder="e.g. Work trip" />
-              {dupe && <span className="td-field-err">You already have a tag called “{trimmed}”.</span>}
-            </div>
+            <TextField label="Tag name" value={name} maxLength={40} onChange={setName} placeholder="e.g. Work trip"
+              error={dupe ? `You already have a tag called “${trimmed}”.` : undefined} />
             <fieldset className="td-card td-swatches">
               <legend className="td-card-title">Pick a colour</legend>
               <div className="td-swatch-row">

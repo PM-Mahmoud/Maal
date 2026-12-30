@@ -11,6 +11,7 @@
 // trial, usage). Actions: POST /billing/cancel, /billing/reactivate,
 // /billing/switch, /billing/portal (Stripe billing portal, new tab), PUT /api/v1/notification-prefs
 // (renewal reminder). Prices come from lib/membership.js via the usage API.
+import { AreaField } from "../form/Field";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -476,11 +477,7 @@ function ConfirmCancel({ renewsOn, onClose, onDone }: {
           ))}
         </div>
       </fieldset>
-      <div className="st-field st-field--area">
-        <label className="st-flabel" htmlFor="st-cancel-details">Anything else we should know? (optional)</label>
-        <textarea id="st-cancel-details" className="st-input" rows={3} maxLength={1000} placeholder="Tell us more"
-          value={details} onChange={(e) => setDetails(e.target.value)} />
-      </div>
+      <AreaField label="Anything else we should know? (optional)" maxLength={1000} placeholder="Tell us more" value={details} onChange={setDetails} />
       {error && <p className="st-err" role="alert">{error}</p>}
       <div className="st-dialog-foot">
         <button type="button" className="st-btn st-btn--secondary" onClick={onClose} disabled={busy}>Keep membership</button>

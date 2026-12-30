@@ -3,68 +3,14 @@
 // confirmation dialog. Styles in settings-page.css (prefix .st-).
 import { useId, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, X } from "lucide-react";
+import { X } from "lucide-react";
+import * as Form from "../form/Field";
 import "./settings-page.css";
 
-type FieldProps = {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  error?: string;
-  hint?: string;
-  type?: string;
-  inputMode?: "text" | "numeric" | "decimal" | "tel" | "email";
-  autoComplete?: string;
-  placeholder?: string;
-  readOnly?: boolean;
-  maxLength?: number;
-  className?: string;
-  inputClassName?: string;
-};
+export { TextField } from "../form/Field";
 
-export function TextField({
-  label, value, onChange, error, hint, type = "text", inputMode, autoComplete, placeholder, readOnly, maxLength, className, inputClassName,
-}: FieldProps) {
-  const id = useId();
-  const msgId = `${id}-msg`;
-  return (
-    <div className={className}>
-      <div className="st-field" data-invalid={!!error} data-readonly={!!readOnly}>
-        <label className="st-flabel" htmlFor={id}>{label}</label>
-        <input
-          id={id} className={`st-input${inputClassName ? ` ${inputClassName}` : ""}`} type={type} value={value}
-          onChange={(e) => onChange(e.target.value)}
-          inputMode={inputMode} autoComplete={autoComplete} placeholder={placeholder} readOnly={readOnly} maxLength={maxLength}
-          aria-invalid={!!error} aria-describedby={error || hint ? msgId : undefined}
-        />
-      </div>
-      {error ? <p id={msgId} className="st-err" role="alert">{error}</p> : hint ? <p id={msgId} className="st-hint">{hint}</p> : null}
-    </div>
-  );
-}
-
-export function SelectField({ label, value, onChange, options, error, placeholder = "Choose", className, leading }: {
-  label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[];
-  error?: string; placeholder?: string; className?: string; leading?: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className={className}>
-      <div className="st-field" data-invalid={!!error}>
-        <label className="st-flabel" htmlFor={id}>{label}</label>
-        <span className="st-colour-value">
-          {leading}
-          <select id={id} className="st-input" value={value} onChange={(e) => onChange(e.target.value)}
-            aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined}>
-            <option value="">{placeholder}</option>
-            {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </span>
-        <ChevronDown className="st-field-chev" aria-hidden />
-      </div>
-      {error && <p id={`${id}-err`} className="st-err" role="alert">{error}</p>}
-    </div>
-  );
+export function SelectField({ placeholder = "Choose", ...rest }: Parameters<typeof Form.SelectField>[0]) {
+  return <Form.SelectField {...rest} placeholder={placeholder} />;
 }
 
 export function YesNoField({ label, value, onChange, error }: {

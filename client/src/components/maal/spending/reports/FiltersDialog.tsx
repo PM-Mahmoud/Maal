@@ -1,3 +1,4 @@
+import { DateField } from "../../form/Field";
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
@@ -72,16 +73,10 @@ export function FiltersDialog({ open, initial, today, onApply, onClose }: {
               </div>
               {draft.range.preset === "custom" && (
                 <div className="rp-dates">
-                  <label>
-                    <span>From</span>
-                    <input type="date" value={draft.range.from ?? ""} min={earliest} max={draft.range.to || todayIso}
-                      onChange={(e) => setDraft({ ...draft, range: { ...draft.range, from: e.target.value } })} />
-                  </label>
-                  <label>
-                    <span>To</span>
-                    <input type="date" value={draft.range.to ?? ""} min={draft.range.from || earliest}
-                      onChange={(e) => setDraft({ ...draft, range: { ...draft.range, to: e.target.value } })} />
-                  </label>
+                  <DateField label="From" value={draft.range.from ?? ""} min={earliest} max={draft.range.to || todayIso}
+                    onChange={(from) => setDraft({ ...draft, range: { ...draft.range, from } })} />
+                  <DateField label="To" value={draft.range.to ?? ""} min={draft.range.from || earliest}
+                    onChange={(to) => setDraft({ ...draft, range: { ...draft.range, to } })} />
                 </div>
               )}
               {customError ? <p className="rp-error" role="alert">{customError}</p>

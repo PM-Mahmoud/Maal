@@ -1,7 +1,8 @@
+import { SelectField } from "../form/Field";
 import { useState } from "react";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, X, KeyRound } from "lucide-react";
+import { X, KeyRound } from "lucide-react";
 import type { Company } from "./api";
 import { Tip } from "./AddEquityDialog";
 import { COST_STYLE, TAX_STYLE, aud, audCents, n, plural, sharePrice } from "./format";
@@ -9,13 +10,7 @@ import { VestingChart } from "./VestingChart";
 
 export function CompanySelect({ companies, value, onChange }: { companies: Company[]; value: string; onChange: (id: string) => void }) {
   return (
-    <label className="eq-field eq-field--select eq-company-select">
-      <span className="eq-field-label">Company</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-      <ChevronDown aria-hidden />
-    </label>
+    <SelectField className="eq-company-select" label="Company" value={value} onChange={onChange} options={companies.map((c) => ({ value: c.id, label: c.name }))} />
   );
 }
 

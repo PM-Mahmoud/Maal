@@ -1,6 +1,7 @@
+import { NumberField, SelectField, TextField } from "../form/Field";
 import { useState, type FormEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, Lightbulb, X } from "lucide-react";
+import { Lightbulb, X } from "lucide-react";
 import { updateCompany, type Company, type Employment } from "./api";
 import { priceText, readPrice } from "./price-input.mjs";
 
@@ -56,29 +57,14 @@ export function EditCompanyDialog({ company, onClose, onSaved, onDelete }: { com
           </header>
           <form className="eq-form" onSubmit={save} noValidate>
             <div className="eq-form-body">
-              <label className="eq-field">
-                <span className="eq-field-label">Company name*</span>
-                <span className="eq-field-row"><input value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setError(null); }} /></span>
-              </label>
+              <TextField label="Company name" value={name} maxLength={80} onChange={(v) => { setName(v); setError(null); }} />
               <div className="eq-pair">
-                <label className="eq-field">
-                  <span className="eq-field-label">Market value per share*</span>
-                  <span className="eq-field-row"><span className="eq-affix">$</span><input inputMode="decimal" value={mv} onChange={(e) => { setMv(e.target.value); setError(null); }} /></span>
-                </label>
-                <label className="eq-field">
-                  <span className="eq-field-label">Latest share price*</span>
-                  <span className="eq-field-row"><span className="eq-affix">$</span><input inputMode="decimal" value={price} onChange={(e) => { setPrice(e.target.value); setError(null); }} /></span>
-                </label>
+                <NumberField label="Market value per share" dollars decimals={4} value={mv} onChange={(v) => { setMv(v); setError(null); }} />
+                <NumberField label="Latest share price" dollars decimals={4} value={price} onChange={(v) => { setPrice(v); setError(null); }} />
               </div>
               <HowToFind />
-              <label className="eq-field eq-field--select eq-field--narrow">
-                <span className="eq-field-label">Employment status</span>
-                <select value={employment} onChange={(e) => setEmployment(e.target.value as Employment)}>
-                  <option value="employed">Employed</option>
-                  <option value="left">No longer employed</option>
-                </select>
-                <ChevronDown aria-hidden />
-              </label>
+              <SelectField label="Employment status" value={employment} onChange={(v) => setEmployment(v as Employment)}
+                options={[{ value: "employed", label: "Employed" }, { value: "left", label: "No longer employed" }]} />
               {employment === "left" && (
                 <p className="eq-hint">Leaving can mean unvested units lapse and vested options must be exercised by a deadline. Check your plan rules.</p>
               )}

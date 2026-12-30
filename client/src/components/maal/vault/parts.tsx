@@ -1,11 +1,12 @@
 // Vault page parts (Figma page 28): file rows, folder tiles, the file and
 // folder ⋯ menus, "From HelloMaal" rows and the right-column cards.
+import { SelectField } from "../form/Field";
 import type { ReactNode } from "react";
 import { PanelSection } from "@/components/maal/app/SidePanel";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Filed } from "@/components/maal/motion/Marks";
 import {
-  ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Download, FileImage, FileSpreadsheet, FileText, Folder, FolderInput,
+  ArrowUp, Check, ChevronRight, CircleAlert, Download, FileImage, FileSpreadsheet, FileText, FolderInput,
   FolderOpen, Lock, MoreHorizontal, Pencil, Plus, ScrollText, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
@@ -190,14 +191,8 @@ export function UploadCard({ items, dragOver, folderOptions, target, onTarget, o
           ))}
         </ul>
       )}
-      <label className="vt-label" htmlFor="vt-target">Upload to</label>
-      <div className="vt-select">
-        <Folder aria-hidden />
-        <select id="vt-target" value={target ?? ""} onChange={(e) => onTarget(e.target.value || null)}>
-          {folderOptions.map((f) => <option key={f.id ?? ""} value={f.id ?? ""}>{f.name}</option>)}
-        </select>
-        <ChevronDown aria-hidden className="vt-select-chev" />
-      </div>
+      <SelectField label="Upload to" className="vt-target" value={target ?? ""} onChange={(v) => onTarget(v || null)}
+        options={folderOptions.map((o) => ({ value: o.id ?? "", label: o.name }))} />
       <p className="vt-fine">PDF, images, Word, Excel or CSV. Up to 10 MB each.</p>
     </PanelSection>
   );

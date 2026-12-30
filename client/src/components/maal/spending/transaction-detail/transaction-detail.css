@@ -102,21 +102,7 @@ html.dark .td-dot { background: var(--td-dot-dark); }
 .td-empty-box { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); font-size: 14px; color: var(--mh-muted, #5F6B65); background: var(--mh-card, #fff); }
 
 /* Fields */
-.td-field { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.td-field-label { font-size: 13px; color: var(--mh-muted, #5F6B65); }
-.td-input { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-field); background: var(--mh-card, #fff); color: inherit; font: inherit; font-size: 16px; }
-.td-input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
-.td-textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
-.td-select { appearance: auto; }
 .td-entry { display: grid; gap: 12px; padding: 16px; }
-.td-field-hint { font-size: 13px; color: var(--mh-muted, #5F6B65); }
-.td-field-err { font-size: 13px; color: var(--mh-bad, #C2412D); }
-.td-field[data-error="true"] .td-money { border-color: var(--mh-bad, #C2412D); }
-.td-field[data-error="true"] .td-field-label { color: var(--mh-bad, #C2412D); }
-.td-money { display: flex; align-items: center; gap: 4px; min-height: 46px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-field); background: var(--mh-card, #fff); font-size: 16px; }
-.td-money:focus-within { border-color: var(--mh-ink, #192C26); box-shadow: 0 0 0 1px var(--mh-ink, #192C26); }
-.td-money input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
-.td-money input[readonly] { color: var(--mh-muted, #5F6B65); }
 
 /* Split */
 .td-split-name { margin: 0; padding: 16px; font-size: 16px; border-bottom: 1px solid var(--mh-line); overflow-wrap: anywhere; }
