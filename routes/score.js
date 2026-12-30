@@ -26,7 +26,7 @@ const path = require('path');
 for (const file of ['score-formula.js', 'quick-score.js']) {
   router.get(`/${file}`, (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
-    res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', file));
+    res.type('application/javascript').sendFile(file, { root: path.join(__dirname, '..', 'lib') });
   });
 }
 

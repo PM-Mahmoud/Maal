@@ -47,7 +47,7 @@ test('onboarding store binds the caller to every session and answer operation', 
 
 test('retired onboarding pages redirect to welcome without reading the database', () => {
   const { route } = onboardingRedirect.stack[0];
-  assert.deepEqual(route.path, ['/', '/*']);
+  assert.equal(route.path, '/{*splat}');
   assert.equal(route.methods.get, true);
   const queriesBefore = calls.length;
   route.stack[0].handle({}, {
