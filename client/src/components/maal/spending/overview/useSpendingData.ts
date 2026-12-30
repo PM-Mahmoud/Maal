@@ -4,6 +4,8 @@ import { getBudgets, getSpendingSettings, type Budget, type SpendingSettings } f
 
 export type SpendTxn = {
   id?: string | number;
+  /** On one part of a split transaction: the transaction it belongs to. */
+  split_of?: string | number;
   description?: string;
   merchant?: string;
   amount?: number | string;

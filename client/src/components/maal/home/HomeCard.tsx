@@ -12,6 +12,8 @@ export type Fold = {
   /** One word for the folded panel. */
   short: string;
   figure?: ReactNode;
+  /** The open section shows this figure itself, so the line only shows it closed. */
+  figureInBody?: boolean;
   note?: ReactNode;
   /** false for public figures, which privacy mode leaves alone. */
   privateFigure?: boolean;
