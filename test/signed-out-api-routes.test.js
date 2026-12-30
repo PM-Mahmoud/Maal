@@ -40,7 +40,7 @@ const mounts = [...serverSource.matchAll(/^app\.use\('(\/api[^']*)', require\('\
 
 // Values that reach the handler's own checks instead of an early 404.
 const PARAM_VALUES = { scope: 'overview' };
-const fill = (p) => String(p).replace(/:(\w+)\??/g, (_m, name) => PARAM_VALUES[name] || '1').replace(/\*/g, 'x');
+const fill = (p) => String(p).replace(/:(\w+)\??/g, (_m, name) => PARAM_VALUES[name] || '1').replace(/\{\*\w+\}/g, 'x');
 
 function build() {
   const app = express();
