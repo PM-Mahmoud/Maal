@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Example, ExampleFigure, ExampleRows, Intro } from "@/components/maal/app/Intro";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { supabase } from "@/integrations/api";
 import { ChevronRight, Sparkles, Upload } from "lucide-react";
@@ -67,13 +68,13 @@ type Tab = "overview" | "transactions" | "budget" | "recurring" | "categories" |
 // Copy from the signed-off locked frames (Figma 144:2923 … 144:4420). Bank
 // feeds are not connected yet, so the button adds an account by hand (the
 // Add account flow says bank connections are coming) instead of promising one.
-const LOCKED: Record<Tab, { title: ReactNode; text: string }> = {
-  overview: { title: <><em>Track</em> your spending</>, text: "See where your money goes." },
-  transactions: { title: <>See <em>every</em> transaction</>, text: "All your accounts in one list, sorted for you." },
-  budget: { title: <>Set a <em>budget</em> that fits</>, text: "Add your transactions first, then set a monthly limit." },
-  recurring: { title: <>Never <em>miss</em> a bill</>, text: "See which bills are coming up." },
-  categories: { title: <>Your spending, <em>sorted</em></>, text: "Choose what counts towards your spending." },
-  reports: { title: <>Reports that <em>explain</em> your money</>, text: "Money in and out, over any period." },
+const LOCKED: Record<Tab, { title: string; text: string }> = {
+  overview: { title: "Track your spending", text: "See where your money goes." },
+  transactions: { title: "See every transaction", text: "All your accounts in one list, sorted for you." },
+  budget: { title: "Set a budget that fits", text: "Add your transactions first, then set a monthly limit." },
+  recurring: { title: "Never miss a bill", text: "See which bills are coming up." },
+  categories: { title: "Your spending, sorted", text: "Choose what counts towards your spending." },
+  reports: { title: "Reports that explain your money", text: "Money in and out, over any period." },
 };
 
 /** Whether the member has an account that can hold transactions (cash or a
@@ -94,40 +95,43 @@ function useHasSpendingAccount(): boolean | null {
   return has;
 }
 
-/** The Forest hero shown on a tab before the member has any transactions. With
+/** The intro shown on a tab before the member has any transactions. With
  *  no account it asks for one; with an account it asks for transactions. The
  *  Transactions tab passes its own openers, other tabs link to it. */
 export function LockedState({ tab, onImport, onAdd }: { tab: Tab; onImport?: () => void; onAdd?: () => void }) {
   const c = LOCKED[tab];
   const hasAccount = useHasSpendingAccount();
   return (
-    <div className="sp-locked">
-      <section className="sp-hero" aria-labelledby="sp-hero-title">
-        <h2 id="sp-hero-title" className="sp-hero-title">{c.title}</h2>
-        <p className="sp-hero-text">{c.text}</p>
-        {/* Held back (space kept) until we know which step comes next. One button; the other way in is a quiet link. */}
-        <div className="sp-hero-actions" style={hasAccount === null ? { visibility: "hidden" } : undefined}>
+    <Intro id="sp-intro" title={c.title} text={c.text}
+      actions={(
+        /* Held back (space kept) until we know which step comes next. */
+        <span className="it-actions-in" style={hasAccount === null ? { visibility: "hidden" } : undefined}>
           {hasAccount ? (
             <>
-              {onImport ? <button type="button" className="sp-btn sp-btn--light" onClick={onImport}><Upload aria-hidden /> Import CSV</button>
-                : <a href="/app/transactions?import=statement" className="sp-btn sp-btn--light"><Upload aria-hidden /> Import CSV</a>}
-              {onAdd ? <button type="button" className="sp-hero-link" onClick={onAdd}>Add a transaction</button>
-                : <a href="/app/transactions?add=transaction" className="sp-hero-link">Add a transaction</a>}
+              {onImport ? <button type="button" className="it-btn" onClick={onImport}><Upload aria-hidden />Import CSV</button>
+                : <a href="/app/transactions?import=statement" className="it-btn"><Upload aria-hidden />Import CSV</a>}
+              {onAdd ? <button type="button" className="it-btn it-btn--quiet" onClick={onAdd}>Add a transaction</button>
+                : <a href="/app/transactions?add=transaction" className="it-btn it-btn--quiet">Add a transaction</a>}
             </>
           ) : (
             <>
-              <Link to="/app/accounts/connect" className="sp-btn sp-btn--light">Add your accounts</Link>
-              {onImport && <button type="button" className="sp-hero-link" onClick={onImport}>Import CSV</button>}
+              <Link to="/app/accounts/connect" className="it-btn">Add your accounts</Link>
+              {onImport && <button type="button" className="it-btn it-btn--quiet" onClick={onImport}>Import CSV</button>}
             </>
           )}
-        </div>
-        <div className="sp-hero-preview" aria-hidden>
-          {[88, 64, 50, 34].map((w) => (
-            <span key={w}><i className="sp-hp-label" /><i><b style={{ width: `${w}%` }} /></i></span>
-          ))}
-        </div>
-      </section>
-    </div>
+        </span>
+      )}
+      example={(
+        <Example title="Spending">
+          <ExampleFigure value="$3,180" note="this month" />
+          <ExampleRows rows={[
+            { label: "Rent", value: "$1,900", pct: 60 },
+            { label: "Groceries", value: "$640", pct: 20 },
+            { label: "Transport", value: "$350", pct: 11 },
+            { label: "Eating out", value: "$290", pct: 9 },
+          ]} />
+        </Example>
+      )} />
   );
 }
 

@@ -11,7 +11,7 @@
 
 html :is(
   .ac-back, .ac-link, .ai-btn, .ai-followup, .ai-icon-btn:not(.ai-icon-btn--row), .ai-pz-back, .ai-pz-chip, .ai-pz-logo, .as-mtop-logo > a,
-  .co-back, .co-brand, .co-linkbtn, .cs-arrow, .cs-btn, .cs-credit a, .cs-more, .ct-name, .eq-iconbtn, .fc-hero-btn, .fc-iconbtn, .fc-link, .fh-iconbtn, .fh-info, .fh-step-title,
+  .co-back, .co-brand, .co-linkbtn, .ct-name, .eq-iconbtn, .fc-iconbtn, .fc-link, .fh-iconbtn, .fh-info, .fh-step-title,
   .gl-back, .gl-edit, .gl-iconbtn, .gl-info, .gl-plan-link, .gl-sort, .hp-btn, .hp-link, .hp-range, .iv-add-link, .iv-info, .iv-sym, .iv-th-btn,
   .mg-btn, .mh-btn-outline, a.mh-card-label, .mh-more-details > summary, .mn-tab, .mw-back, .mw-cal-more, .mw-row-link, .rp-sort, .sp-btn, .sp-link, .sp-sort, .ss-iconbtn, .sv-link,
   .as-consent-btn, .co-mobile-link, :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button,
@@ -20,7 +20,7 @@ html :is(
 
 html :is(
   .ac-back, .ac-link, .ai-btn, .ai-followup, .ai-icon-btn:not(.ai-icon-btn--row), .ai-pz-back, .ai-pz-chip, .ai-pz-logo, .as-mtop-logo > a,
-  .co-back, .co-brand, .co-linkbtn, .cs-arrow, .cs-btn, .cs-credit a, .cs-more, .ct-name, .eq-iconbtn, .fc-hero-btn, .fc-iconbtn, .fc-link, .fh-iconbtn, .fh-info, .fh-step-title,
+  .co-back, .co-brand, .co-linkbtn, .ct-name, .eq-iconbtn, .fc-iconbtn, .fc-link, .fh-iconbtn, .fh-info, .fh-step-title,
   .gl-back, .gl-edit, .gl-iconbtn, .gl-info, .gl-plan-link, .gl-sort, .hp-btn, .hp-link, .hp-range, .iv-add-link, .iv-info, .iv-sym, .iv-th-btn,
   .mg-btn, .mh-btn-outline, a.mh-card-label, .mh-more-details > summary, .mn-tab, .mw-back, .mw-cal-more, .mw-row-link, .rp-sort, .sp-btn, .sp-link, .sp-sort, .ss-iconbtn, .sv-link,
   .as-consent-btn, .co-mobile-link, :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button,

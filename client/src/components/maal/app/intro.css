@@ -1,0 +1,46 @@
+/* Intro (Intro.tsx, DESIGN.md section 5): a page before it has anything of the member's. Prefix it-. */
+.it { container: intro / inline-size; color: var(--mh-ink); font-family: var(--mh-sans); }
+.it-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: center; padding: 24px 0; }
+.it-words { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.it-badge { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: var(--mh-radius-control); background: var(--mh-badge); color: var(--mh-badge-ink); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+.it-words > .it-badge { margin-bottom: 16px; }
+.it-title { margin: 0; max-width: 480px; font: 500 34px/40px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); text-wrap: balance; }
+.it-text { margin: 12px 0 0; max-width: 440px; font-size: 17px; line-height: 24px; color: var(--mh-muted); text-wrap: pretty; }
+.it-actions, .it-actions-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.it-actions { margin-top: 24px; }
+.it-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--mh-radius-control); background: var(--mh-btn); color: var(--mh-btn-ink); font: 500 15px/20px var(--mh-sans); text-decoration: none; cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in); }
+.it-btn:hover:not(:disabled) { background: var(--mh-btn-pressed); }
+.it-btn:disabled { background: var(--mh-soft); color: var(--mh-ink); cursor: default; }
+.it-btn--quiet { background: var(--mh-soft); color: var(--mh-ink); }
+.it-btn--quiet:hover:not(:disabled) { background: var(--mh-soft-hover); }
+.it-btn:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
+.it-btn svg { width: 18px; height: 18px; }
+.it-note { margin: 12px 0 0; max-width: 440px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
+
+/* The example is drawn like the page panel. */
+.it-ex { box-sizing: border-box; width: 100%; max-width: 420px; margin: 0; padding: 20px; border-radius: var(--mh-radius-panel); background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
+.it-ex figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 15px; line-height: 24px; font-weight: 600; }
+.it-fig { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font: 500 34px/40px var(--mh-num); }
+.it-fig small { font: 400 13px/18px var(--mh-sans); color: var(--mh-muted); }
+.it-rows { display: grid; gap: 12px; margin: 0; }
+.it-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; font-size: 15px; line-height: 20px; }
+.it-rows dd { margin: 0; font-family: var(--mh-num); font-variant-numeric: tabular-nums; }
+.it-rows .it-bar { grid-column: 1 / -1; height: 4px; border-radius: var(--mh-radius-mark); background: var(--mh-chip); overflow: hidden; }
+.it-bar i { display: block; height: 100%; border-radius: inherit; background: var(--mh-accent); }
+.it-line { margin: 0 0 16px; }
+.it-line svg { display: block; width: 100%; height: 96px; }
+.it-line-path { fill: none; stroke: var(--mh-chart); stroke-width: 2; stroke-linejoin: round; }
+.it-line-fill { fill: var(--mh-chart-fill); }
+.it-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--mh-muted); }
+
+.it-benefits { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 32px; margin: 24px 0 0; padding: 0; }
+.it-benefits li { display: flex; gap: 12px; align-items: flex-start; }
+.it-benefits svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--mh-accent); }
+.it-benefits h3 { margin: 0; font: 600 15px/20px var(--mh-sans); letter-spacing: inherit; color: var(--mh-ink); }
+.it-benefits p { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
+
+@container intro (min-width: 720px) {
+  .it-top { padding: 48px 0; }
+  .it-top:has(> .it-ex) { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 48px; }
+  .it-benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

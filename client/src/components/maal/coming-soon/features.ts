@@ -3,31 +3,15 @@
 // provider or partner names, never claim the feature exists yet. Credit score
 // copy must not suggest Maal offers credit or loans. Estate planning uses
 // Australian terms only. `key` is what POST /feedback records as
-// `[service-interest] <key>` and names the optional hero photo
-// client/public/images/coming-soon/<key>.jpg.
+// `[service-interest] <key>`.
 
-import {
-  Gauge, Lightbulb, ShieldCheck, CalendarClock, ChartColumn, Receipt, ScrollText, Users, FolderLock,
-  Target, MessageCircle, ListChecks, FileText, CalendarCheck, ScanSearch, BellRing, KeyRound,
-  Coins, BookOpen, type LucideIcon,
-} from "lucide-react";
+import { Gauge, Lightbulb, ShieldCheck, type LucideIcon } from "lucide-react";
 
 export type ComingSoonKey =
   | "credit-score";
 
 export type Benefit = { icon: LucideIcon; title: string; text: string };
 export type Faq = { q: string; a: string };
-/** Hero texture mood: deep base + three tones for the CSS fallback texture. */
-export type Mood = { base: string; a: string; b: string; c: string };
-
-export type Photo = {
-  /** Intrinsic size of the 1600w file (the 900w file keeps the same ratio). */
-  width: number; height: number;
-  /** CSS object-position focal point. */
-  position?: string;
-  credit: { name: string; url: string };
-};
-
 export type Preview =
   | { kind: "credit"; score: number; band: string; marker: number; change: string };
 
@@ -35,16 +19,10 @@ export type ComingSoonFeature = {
   key: ComingSoonKey;
   /** Page title in the header bar. */
   title: string;
-  /** Lora headline: `italic` is the first word, set in italic. */
-  headline: { italic: string; rest: string };
-  /** Supporting text, shown as two lines on wide screens. */
-  lines: [string, string];
+  headline: string;
+  text: string;
   /** Small reassurance line under the button. */
   reassurance: string;
-  mood: Mood;
-  /** Hero photo (client/public/images/coming-soon/<key>.jpg + <key>-900.jpg), Unsplash Licence.
-   *  Omit it and the hero shows the CSS texture built from `mood`. */
-  photo?: Photo;
   preview: Preview;
   benefits: [Benefit, Benefit, Benefit];
   faqs: Faq[];
@@ -68,11 +46,9 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
   "credit-score": {
     key: "credit-score",
     title: "Credit score",
-    headline: { italic: "Understand", rest: "your credit score" },
-    lines: ["See where your score sits and what moves it,", "right next to the rest of your money."],
+    headline: "Understand your credit score",
+    text: "See where your score sits and what moves it.",
     reassurance: FREE,
-    mood: { base: "#2A1306", a: "#C9762B", b: "#8A3E12", c: "#F0B46A" },
-    photo: { width: 1600, height: 899, credit: { name: "Lydia Verbeke", url: "https://unsplash.com/photos/aXBewnSyz7c" } },
     preview: { kind: "credit", score: 742, band: "Good", marker: 3, change: "+12 since last month" },
     benefits: [
       { icon: Gauge, title: "Your score in one place", text: "Check where your credit score sits without leaving HelloMaal." },

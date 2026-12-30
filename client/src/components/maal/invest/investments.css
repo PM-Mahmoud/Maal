@@ -107,8 +107,6 @@
   border-radius: var(--mh-radius-control); background: var(--mh-btn); color: var(--mh-btn-ink);
   font: 500 15px/20px var(--mh-sans); cursor: pointer; text-decoration: none; white-space: nowrap;
 }
-.iv-btn--light { background: #fff; color: #192C26; }
-.iv-btn--light:hover { background: #EEF2EF; }
 
 /* ---------- Portfolio card ---------- */
 .iv-accts { list-style: none; margin: 0; padding: 0; }
@@ -167,7 +165,8 @@
 .iv-axis { position: absolute; right: 0; top: 0; bottom: 0; width: 56px; }
 .iv-axis span { position: absolute; right: 0; transform: translateY(-50%); font-size: 12px; line-height: 14px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
 .iv-dot { position: absolute; width: 8px; height: 8px; translate: -50% -50%; border-radius: var(--mh-radius-control); box-shadow: 0 0 0 2px var(--mh-card); }
-.iv-chart .mh-chart-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 64px 0 8px; font-size: 13px; color: var(--mh-muted); }
+/* Plain words over the empty grid, inside the chart. */
+.iv-chart-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 64px 0 8px; font-size: 13px; color: var(--mh-muted); }
 
 .iv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .iv-chip {
@@ -328,31 +327,6 @@ a.iv-sym:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 540px) { .iv-field-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .iv-dfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
-/* ---------- Locked state (Forest hero + benefits) ---------- */
-.iv-hero {
-  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: clamp(32px, 5vw, 64px) clamp(16px, 4vw, 48px) clamp(32px, 4vw, 48px); border-radius: var(--mh-radius);
-  background: linear-gradient(135deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); color: #fff;
-}
-.iv-hero-title { margin: 0; font: 500 var(--mh-size-figure)/1.14 var(--mh-serif); letter-spacing: -.035em; color: #fff; }
-.iv-hero-title em { font-style: normal; color: inherit; }
-.iv-hero-text { margin: 12px 0 16px; max-width: 430px; font-size: 15px; line-height: 22px; color: rgba(255, 255, 255, .86); }
-.iv-hero .iv-btn:focus-visible { outline-color: #fff; }
-.iv-hero-preview { width: min(380px, 100%); margin-top: clamp(24px, 3vw, 40px); padding: 16px 16px; border-radius: var(--mh-radius-sm); background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
-.iv-hero-preview > span { display: block; }
-.iv-hero-preview i { display: block; height: 4px; border-radius: var(--mh-radius-mark); background: rgba(255, 255, 255, .18); }
-.iv-hero-preview i + i { margin-top: 8px; }
-.iv-hero-preview > span .iv-hp-label { margin-top: 12px; }
-.iv-hero-preview i > b { display: block; height: 100%; border-radius: var(--mh-radius-mark); background: rgba(255, 255, 255, .8); }
-.iv-hero-preview .iv-hp-label { width: 90px; height: 6px; background: rgba(255, 255, 255, .5); }
-.iv-hero-preview .iv-hp-head { width: 70px; height: 6px; background: rgba(255, 255, 255, .7); }
-.iv-hero-note { margin: 12px 0 0; max-width: 340px; font-size: 13px; line-height: 18px; color: rgba(255, 255, 255, .86); }
-.iv-benefits { margin-top: 16px; padding: 16px clamp(16px, 3cqi, 20px) 20px; }
-.iv-benefits-grid { display: grid; gap: 16px; margin-top: 12px; grid-template-columns: minmax(0, 1fr); }
-@container iv (min-width: 720px) { .iv-benefits-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.iv-benefit { display: flex; gap: 12px; align-items: flex-start; }
-.iv-benefit-title { margin: 0; font: 500 15px/22px var(--mh-sans); color: var(--mh-ink); }
-.iv-benefit p:not(.iv-benefit-title) { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 
 /* ---------- Privacy mode (page 35 761:61320): own money blurs; prices, moves and % stay ---------- */
 html[data-privacy="on"] .iv .iv-big.mh-amount { filter: blur(9px); }

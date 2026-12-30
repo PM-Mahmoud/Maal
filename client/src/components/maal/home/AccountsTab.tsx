@@ -14,6 +14,7 @@ import { BankConnectionsCard, BankNotice, DuplicateNotices } from "@/components/
 import { useBankFeeds } from "@/components/maal/accounts/bankFeeds";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
+import { Example, ExampleFigure, ExampleRows, Intro } from "@/components/maal/app/Intro";
 import { aud, updatedLabel } from "./format";
 import { setAccountsView, useAccountsView } from "./prefs";
 import "@/components/maal/spending/spending.css";
@@ -147,23 +148,20 @@ export function WhereItSitsCard({ accounts }: { accounts: HomeAccount[] }) {
 /** Locked (no accounts yet), Figma 152:1286 / mobile 554:151151. */
 function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
   return (
-    <div className="sp sp-locked ac-locked">
-      <section className="sp-hero" aria-labelledby="ac-hero-title">
-        <h2 id="ac-hero-title" className="sp-hero-title"><em>See</em> what you own and owe</h2>
-        <p className="sp-hero-text">Bank, super, investments and debts, in one place.</p>
-        <div className="sp-hero-actions">
-          <Link to="/app/accounts/connect" className="sp-btn sp-btn--light">Add your accounts</Link>
-        </div>
-        <div className="sp-hero-preview" aria-hidden>
-          {[88, 64, 50].map((w) => (
-            <span key={w} className="ac-hp-row"><i className="ac-hp-dot" /><i className="ac-hp-line"><b style={{ width: `${w}%` }} /></i><i className="ac-hp-amt" /></span>
-          ))}
-        </div>
-        <p className="sp-hero-note">
-          {canConnectBank ? "Connect a bank or add accounts by hand. HelloMaal can’t move your money." : "Add accounts by hand for now. HelloMaal can’t move your money."}
-        </p>
-      </section>
-    </div>
+    <Intro id="ac-intro" title="See what you own and owe" text="Bank, super, investments and debts, in one place."
+      actions={<Link to="/app/accounts/connect" className="it-btn">Add your accounts</Link>}
+      note={canConnectBank ? "Connect a bank or add accounts by hand. HelloMaal can’t move your money." : "Add accounts by hand for now. HelloMaal can’t move your money."}
+      example={(
+        <Example title="Net worth">
+          <ExampleFigure value="$146,300" />
+          <ExampleRows rows={[
+            { label: "Cash", value: "$28,500" },
+            { label: "Super", value: "$92,000" },
+            { label: "Investments", value: "$44,000" },
+            { label: "HECS debt", value: "−$18,200" },
+          ]} />
+        </Example>
+      )} />
   );
 }
 
