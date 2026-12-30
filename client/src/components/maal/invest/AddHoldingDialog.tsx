@@ -20,7 +20,7 @@ function todayIso() {
 
 /**
  * Add a holding by hand, or edit one (Holdings › Edit holdings). Step 1:
- * search a ticker (ASX first). Step 2: units, price paid per unit (AUD),
+ * search a ticker (ASX and US). Step 2: units, price paid per unit (AUD),
  * purchase date and account. Uses the shared Add account dialog shell
  * (centred dialog on desktop, bottom sheet on phones) and Settings fields.
  */
@@ -138,7 +138,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
               <label className="ac-search">
                 <Search aria-hidden />
                 <span className="sr-only">Search by ticker or name</span>
-                <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ASX shares, ETFs or crypto, e.g. VAS" />
+                <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ASX or US shares, ETFs or crypto" />
               </label>
               <ul className="ac-results" aria-live="polite" aria-busy={searching}>
                 {results.map((r) => (
@@ -153,7 +153,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
                 ))}
               </ul>
               {q.trim() && !searching && !results.length && <p className="ac-foot">No listings match “{q.trim()}”.</p>}
-              {!q.trim() && <p className="ac-foot">Search by ticker or company name, for example VAS or Commonwealth Bank.</p>}
+              {!q.trim() && <p className="ac-foot">Search by ticker or company name, for example VAS or Apple.</p>}
             </div>
           ) : picked && (
             <form className="ac-form" onSubmit={submit} noValidate>
@@ -180,7 +180,7 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
               <p className="ac-foot">
                 {editing && !editing.symbol
                   ? "This holding has no ticker, so HelloMaal values it at units × the price you paid. For a single total, enter 1 unit at that amount."
-                  : "Where no live AUD price is available, HelloMaal values the holding at the price you paid."}
+                  : "Where no live price is available, HelloMaal values the holding at the price you paid."}
               </p>
               {formError && <p className="st-err" role="alert">{formError}</p>}
               <div className="iv-dfoot">

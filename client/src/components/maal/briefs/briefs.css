@@ -166,6 +166,15 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 .mb-event h3 { font-weight: 500; font-size: 20px; line-height: 1.4; color: var(--mb-ink-strong); }
 .mb-event p { margin-top: 12px !important; font-size: 17px; line-height: 1.4; color: var(--mb-body); }
 
+/* Headlines, one group per share market */
+.mb-news { margin-top: 24px; }
+.mb-news h3 { font-weight: 500; font-size: 20px; line-height: 1.4; color: var(--mb-ink-strong); }
+.mb-news ul { list-style: none; margin: 0; padding: 0; }
+.mb-news li { padding: 8px 0; }
+.mb-news a { display: block; font-size: 15px; line-height: 20px; color: var(--mb-ink); text-decoration: none; }
+.mb-news a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mb-news li span { font-size: 13px; line-height: 18px; color: var(--mb-body); }
+
 /* Feedback chips */
 .mb-feedback { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 20px; }
 .mb-chip {

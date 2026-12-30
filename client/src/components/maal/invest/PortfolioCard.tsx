@@ -5,7 +5,7 @@ import { CATEGORY_PALETTE } from "../../../../../shared/category-colours.mjs";
 import { fetchBenchmarks, RANGES, type Benchmarks, type Overview, type Range } from "./api";
 import { InvestChart, type Line } from "./InvestChart";
 import { AssetLogo } from "@/components/maal/AssetLogo";
-import { MarketPill, Switch } from "./ui";
+import { MarketPills, Switch } from "./ui";
 import { aud, ago, pct, signedCents, tone } from "./format";
 
 const pal = (k: string) => (CATEGORY_PALETTE as Readonly<Record<string, readonly string[]>>)[k][0];
@@ -104,7 +104,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
       <div className="iv-port-body">
         <div className="iv-port-main">
           <div className="iv-port-top">
-            {data && <MarketPill label={data.market.label} open={data.market.open} />}
+            {data && <MarketPills markets={[data.market, data.us_market]} />}
             <Switch id="iv-live" label="Live balance estimate" checked={live} onChange={onLive} />
           </div>
           {view === "balance" ? (
@@ -115,8 +115,8 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
                   <span className="iv-info" tabIndex={0} role="button" aria-describedby="iv-total-help"><Info aria-hidden /><span className="sr-only">About this figure</span></span>
                   <span id="iv-total-help" role="tooltip" className="iv-info-tip">
                     {live
-                      ? "Live estimate: units × the latest ASX price where one is available. Other holdings use their last recorded value."
-                      : "The last recorded value of your investments. Turn on the live estimate for intraday ASX prices."}
+                      ? "Live estimate: units × the latest price in AUD where one is available. Other holdings use their last recorded value."
+                      : "The last recorded value of your investments. Turn on the live estimate for today’s prices."}
                   </span>
                 </p>
                 <div className="iv-total-row">

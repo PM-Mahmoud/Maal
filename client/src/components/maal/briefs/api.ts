@@ -52,7 +52,7 @@ export type MarketBrief = {
   lookingAhead: { date: string; title: string; body: string }[];
   indices: MarketIndex[];
   aud: { rate: number; changePercent: number | null; series: number[]; asOf: string } | null;
-  sources: { title: string; url: string; source: string }[];
+  sources: { title: string; url: string; source: string; market?: "AU" | "US" | null }[];
   ai: boolean;
   available: boolean;
   generatedAt: string;

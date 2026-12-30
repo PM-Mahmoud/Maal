@@ -35,14 +35,23 @@ function cached(key, ttlMs, fn) {
   return p;
 }
 
+// The free plan refuses ASX symbols with a 403. One refusal rests that endpoint
+// for ASX symbols for an hour, so they don't use up the US calls.
+const asxRefused = new Map(); // endpoint -> time to try again
+const isAsxCall = (path) => /[?&]symbol=[^&]*\.AX(&|$)/i.test(path);
+
 async function get(path) {
   if (!hasMarketData()) return null;
+  const endpoint = path.split('?')[0];
+  const asx = isAsxCall(path);
+  if (asx && Date.now() < (asxRefused.get(endpoint) || 0)) return null;
   const sep = path.includes('?') ? '&' : '?';
   const url = `${BASE}${path}${sep}token=${encodeURIComponent(apiKey())}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    if (asx && res.status === 403) { asxRefused.set(endpoint, Date.now() + 3600 * 1000); return null; }
     if (!res.ok) throw new Error(`Finnhub ${res.status} on ${path.split('?')[0]}`);
     return await res.json();
   } finally {

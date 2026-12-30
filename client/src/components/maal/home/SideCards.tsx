@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Bell, Calculator, ChevronDown, ChevronRight, CircleCheck, Clock, Flag, Gift, GraduationCap, HandCoins, HeartPulse, HousePlus, Landmark, ListChecks, Moon, Newspaper, PiggyBank, ScrollText, Shield, ShieldCheck, Sparkles, Sprout, Sun, Target, TrendingDown, TrendingUp, X,
+  Bell, Calculator, ChevronDown, ChevronRight, CircleCheck, Clock, Flag, Gift, GraduationCap, HandCoins, HeartPulse, HousePlus, Landmark, ListChecks, Newspaper, PiggyBank, ScrollText, Shield, ShieldCheck, Sparkles, Sprout, Target, TrendingDown, TrendingUp, X,
 } from "lucide-react";
 import type { MaalScore } from "@/lib/maalScore";
 import { getMarketIndices } from "@/lib/markets.functions";
@@ -15,6 +15,8 @@ import { WeeklyRecapStory } from "../briefs/WeeklyRecapStory";
 import { MarketBriefStory } from "../briefs/MarketBriefStory";
 import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { goalStatus, isPastDue } from "../../../../../shared/goals.mjs";
+import { MarketPills } from "../invest/ui";
+import { getStatus, mwKeys } from "../market-watch/api";
 import { useInPanel } from "../app/SidePanel";
 import { useOptionalTrainingConsent } from "../app/TrainingConsentProvider";
 import { TrainingNotice } from "../app/TrainingNotice";
@@ -337,14 +339,6 @@ export function GoalsCard({ goals, error }: { goals: HomeGoal[] | null; error?: 
 
 type Idx = { symbol: string; name: string; price: number | null; changePercent: number | null; series: number[] };
 
-/** ASX trading hours (10:00 to 16:00 Sydney time, weekdays). Public holidays aren't known here. */
-function asxOpen(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(now);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  const mins = Number(get("hour")) * 60 + Number(get("minute"));
-  return !["Sat", "Sun"].includes(get("weekday")) && mins >= 600 && mins < 960;
-}
-
 function Spark({ values, down }: { values: number[]; down: boolean }) {
   const gid = useId().replace(/:/g, "");
   if (values.length < 2) return <svg className="spark" aria-hidden />;
@@ -366,7 +360,7 @@ function Spark({ values, down }: { values: number[]; down: boolean }) {
   );
 }
 
-/** Market watch (Figma 109:31): four indices with sparklines. Public figures, so nothing blurs. */
+/** Market watch (Figma 109:31): ASX and US indices with sparklines and whether each market is open. Public figures, so nothing blurs. */
 export function MarketWatchCard() {
   const brief = useQuery({ queryKey: briefKeys.market, queryFn: getMarketBrief, staleTime: 30 * 60 * 1000 });
   const [fallback, setFallback] = useState<Idx[] | null>(null);
@@ -384,7 +378,7 @@ export function MarketWatchCard() {
       .catch(() => setFailed(true));
   }, [needFallback, fallback, failed]);
   const items = (fromBrief.length ? fromBrief : fallback ?? []).slice(0, 4);
-  const open = asxOpen();
+  const status = useQuery({ queryKey: mwKeys.status, queryFn: getStatus, staleTime: 60 * 1000, refetchInterval: 5 * 60 * 1000 });
   const asAt = brief.data?.date ? new Date(`${brief.data.date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }) : "";
 
   return (
@@ -397,9 +391,9 @@ export function MarketWatchCard() {
       ) : (
         <>
           <div className="hp-mkt-sub">
-            <span>{open ? "Live" : "At close"}{asAt ? ` · ${asAt}` : ""}</span>
+            <span>{asAt}</span>
             <span className="hp-spacer" />
-            {open ? <Sun aria-hidden /> : <Moon aria-hidden />}<span>{open ? "Markets open" : "Markets closed"}</span>
+            {status.data && <MarketPills markets={[status.data, status.data.us]} />}
           </div>
           <ul className="hp-mkt list-none m-0 p-0">
             {items.map((i) => {

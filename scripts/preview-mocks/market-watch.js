@@ -3,6 +3,7 @@
 // local-only figures for design review; never shown in production.
 const express = require('express');
 const mw = require('../../lib/market-watch');
+const { asxListing, searchAsx, mixMarkets } = require('../../lib/listings');
 
 const NAMES = {
   BHP: ['BHP Group', 'bhp.com', 'NYSE'], NVDA: ['NVIDIA Corp', 'nvidia.com', 'NASDAQ'], AAPL: ['Apple Inc', 'apple.com', 'NASDAQ'],
@@ -17,9 +18,12 @@ const PRICES = { BHP: [54.12, 1.24], NVDA: [177.19, 4.17], AAPL: [264.18, 3.21],
 
 function profile(sym) {
   const n = NAMES[sym];
+  if (asxListing(sym)) return { name: asxListing(sym).name, exchange: 'ASX' };
   return n ? { name: n[0], exchange: n[2] } : { name: sym, exchange: null };
 }
 function row(sym, starred) {
+  // As on the free data plan: no ASX prices.
+  if (asxListing(sym)) return { symbol: sym, ...profile(sym), currency: 'AUD', price: null, change: null, changePercent: null, starred };
   const [price, pct] = PRICES[sym] || [100, 0.5];
   const p = profile(sym);
   return { symbol: sym, name: p.name, exchange: p.exchange, currency: 'USD', price, change: +(price * pct / 100).toFixed(2), changePercent: pct, starred };
@@ -52,13 +56,16 @@ module.exports = function register(app) {
       { symbol: 'QQQ', label: 'US tech (Nasdaq 100)', sub: 'QQQ · Nasdaq 100 ETF proxy', price: 612.3, changePercent: 0.92, series: walk(22, 598, 0.001, 11) },
     ],
     aud: { rate: 0.6542, changePercent: 0.21, series: walk(22, 0.648, 0.0003, 5), asOf: today() },
-    sources: [{ title: 'ASX closes higher on miners', url: 'https://example.com/asx', source: 'Example News' }],
+    sources: ['ASX closes higher on miners', 'Banks slip before the RBA meets', 'Retail sales rise in November'].flatMap((title, i) => [
+      { title, url: `https://example.com/au${i}`, source: 'Example News', market: 'AU' },
+      { title: ['Wall Street mixed as tech stocks rally', 'S&P 500 ends a five-day run', 'US jobs figures due on Friday'][i], url: `https://example.com/us${i}`, source: 'Example Wire', market: 'US' },
+    ]),
     ai: true,
     available: true,
     generatedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
   }));
 
-  app.get('/api/v1/market-watch/status', (_req, res) => res.json({ ...mw.asxStatus(new Date()), timezone: mw.TZ }));
+  app.get('/api/v1/market-watch/status', (_req, res) => res.json({ ...mw.asxStatus(new Date()), timezone: mw.TZ, us: mw.usStatus(new Date()) }));
 
   app.get('/api/v1/market-watch/sectors', (_req, res) => {
     const pct = [1.42, 1.18, 0.86, 0.71, 0.52, 0.33, 0.12, -0.24, -0.58, -0.91, -1.37];
@@ -80,8 +87,9 @@ module.exports = function register(app) {
     const q = String(req.query.q || '').trim().toUpperCase();
     const results = Object.entries(NAMES)
       .filter(([s, [n]]) => q && (s.startsWith(q) || n.toUpperCase().includes(q)))
-      .slice(0, 8).map(([symbol, [name]]) => ({ symbol, name, type: 'Stock' }));
-    res.json({ results: [...mw.searchCoins(q), ...results] });
+      .map(([symbol, [name]]) => ({ symbol, name, type: 'Stock' }));
+    const asx = searchAsx(q).map((l) => ({ symbol: l.symbol, name: l.name, type: l.kind === 'etf' ? 'ETF' : 'Stock' }));
+    res.json({ results: [...mw.searchCoins(q), ...mixMarkets([...asx, ...results], q)] });
   });
 
   app.get('/api/v1/market-watch/watchlist', (_req, res) => res.json({
@@ -131,6 +139,13 @@ module.exports = function register(app) {
     const sym = String(req.params.symbol).toUpperCase();
     const r = row(sym, watch.includes(sym));
     const p = profile(sym);
+    if (asxListing(sym)) {
+      return res.json({
+        symbol: sym, available: true, quote: null, metrics: null, position: null, watchlisted: watch.includes(sym),
+        profile: { ...p, industry: asxListing(sym).sector, country: null, currency: 'AUD', marketCap: null, weburl: null, ipo: null },
+        news: [{ headline: `${p.name} reports its half-year result`, source: 'Example News', url: 'https://example.com/n3', datetime: new Date(Date.now() - 9 * 3600e3).toISOString() }],
+      });
+    }
     res.json({
       symbol: sym, available: true,
       profile: { ...p, industry: sym === 'BHP' ? 'Metals & Mining' : 'Technology', country: sym === 'BHP' ? 'AU' : 'US', currency: 'USD', marketCap: 137420, weburl: NAMES[sym] ? `https://www.${NAMES[sym][1]}/` : null, ipo: '1987-07-28' },
@@ -148,6 +163,7 @@ module.exports = function register(app) {
     const range = mw.RANGES.includes(req.query.range) ? req.query.range : '1M';
     const n = { '1W': 5, '1M': 22, '3M': 64, '6M': 126, YTD: 230, '1Y': 252 }[range];
     const sym = String(req.params.symbol).toUpperCase();
+    if (asxListing(sym)) return res.json({ symbol: sym, range, points: [], change: null, changePercent: null });
     const end = (PRICES[sym] || [100])[0];
     const series = walk(n, end * 0.9, 0.0008, sym.length * 13);
     const scale = end / series[series.length - 1];
