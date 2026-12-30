@@ -8,12 +8,15 @@ async function readError(r: Response, fallback: string): Promise<Error> {
   return new Error(msg);
 }
 
-/** Every transaction in this month and the `months - 1` before it. */
-export async function listTransactions({ months }: { months: number }): Promise<unknown[]> {
+/** The first day (YYYY-MM-DD) of the month `months - 1` before this one. */
+export function firstDayOfMonths(months: number): string {
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
-  const from = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-01`;
-  const r = await fetch(`/api/v1/transactions?from=${from}`, { credentials: 'include' });
+  return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-01`;
+}
+/** Every transaction in this month and the `months - 1` before it. */
+export async function listTransactions({ months }: { months: number }): Promise<unknown[]> {
+  const r = await fetch(`/api/v1/transactions?from=${firstDayOfMonths(months)}`, { credentials: 'include' });
   if (!r.ok) throw await readError(r, "Couldn't load transactions");
   const j = await r.json().catch(() => null);
   return Array.isArray(j) ? j : [];

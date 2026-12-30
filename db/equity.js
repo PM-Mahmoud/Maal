@@ -4,6 +4,7 @@
 // columns are returned as 'YYYY-MM-DD' text so the pure maths in
 // lib/equity.js never meets a time-zone-shifted Date.
 const pool = require('./pool');
+const { sharedRead } = require('../lib/shared-reads');
 
 const COMPANY_COLS = `id, user_id, name, company_type, market_value, latest_share_price, employment_status, created_at, updated_at`;
 const GRANT_COLS = `id, user_id, company_id, grant_type, grant_ref, quantity, to_char(grant_date, 'YYYY-MM-DD') AS grant_date,
@@ -17,13 +18,13 @@ const GRANT_WRITABLE = [
 ];
 
 /** Companies with their grants (oldest first), for one user. */
-async function listCompaniesWithGrants(userId, db = pool) {
+const listCompaniesWithGrants = sharedRead('equity', async (userId, db = pool) => {
   const [companies, grants] = await Promise.all([
     db.query(`SELECT ${COMPANY_COLS} FROM equity_companies WHERE user_id = $1 ORDER BY created_at, id`, [userId]),
     db.query(`SELECT ${GRANT_COLS} FROM equity_grants WHERE user_id = $1 ORDER BY created_at, id`, [userId]),
   ]);
   return companies.rows.map((c) => ({ ...c, grants: grants.rows.filter((g) => String(g.company_id) === String(c.id)) }));
-}
+});
 
 async function getCompany(userId, id, db = pool) {
   const { rows } = await db.query(`SELECT ${COMPANY_COLS} FROM equity_companies WHERE id = $1 AND user_id = $2`, [id, userId]);
@@ -96,7 +97,7 @@ async function deleteGrant(userId, id, db = pool) {
  */
 async function visibleEquityTotal(userId, asOf = new Date(), db = pool) {
   try {
-    return require('../lib/equity').visibleEquity(await listCompaniesWithGrants(userId, db), asOf).total;
+    return require('../lib/equity').visibleEquity(await (db === pool ? listCompaniesWithGrants(userId) : listCompaniesWithGrants(userId, db)), asOf).total;
   } catch (error) {
     if (error && error.code === '42P01') return 0;
     throw error;

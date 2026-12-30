@@ -28,3 +28,24 @@ first observations and batches the account inserts into one statement.
 
 The remaining Home and Spending requests can be timed from the same development
 logs. These counts are scoped to the affected endpoints and snapshot paths.
+
+## Home in one request (HEL-171, 30 December 2026)
+
+`GET /v1/home` (`services/home.js`) returns every section of Home. Inside it,
+`lib/shared-reads.js` lets the sections share one read of the profile, account
+rows, asset summary, equity and budgets. The older endpoints stay for the other
+pages and the iPhone app. These counts are taken in the database driver on the
+sample member and include the two session statements of each request.
+
+| Request or operation | Statements before → after |
+| --- | ---: |
+| One Home load, all requests | 203 → 115 |
+| `/v1/home` | new, 40 |
+| `/v1/goals` | 15 → 12 |
+| `/v1/briefs/weekly-recap` | 19 → 16 |
+| `/v1/transactions` | 8 → 6 |
+| `/v1/score` | 18 → 17 |
+| `/v1/home-insights` | 13 → 12 |
+
+`MAAL_QUERY_METRICS=1` misses statements that wait for a free connection, so it
+undercounts a page that fills the pool: it showed 157 for the old Home, not 203.

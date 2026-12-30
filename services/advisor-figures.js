@@ -105,7 +105,7 @@ const isHabit = (r) => r.source !== 'manual' && r.kind !== 'subscription' && NOT
 async function loadBills(userId, now = new Date()) {
   const { sydneyDay } = await import('../shared/ai-chats.mjs');
   const { projectItems, monthlyTotals, isoDay } = await import('../shared/recurring.mjs');
-  const { recurring, incomplete } = await require('./recurring').loadRecurring(userId);
+  const { recurring, incomplete } = await require('./member-reads').recurring(userId);
   if (incomplete) return undefined; // a cancelled bill could come back, or a typed-in one go missing
   const from = sydneyDay(now);
   const start = asDate(from);

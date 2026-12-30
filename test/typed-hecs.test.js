@@ -22,7 +22,7 @@ async function everywhere(t, { debts = [], typed = null } = {}) {
   t.mock.method(pool, 'query', async (sql, params) => {
     assert.equal(params[0], 42, 'every query is for the signed-in member');
     if (/FROM equity_/.test(sql)) return { rows: [] };
-    if (/hecs_balance/.test(sql)) return { rows: typed === null ? [] : [{ hecs_balance: typed }] };
+    if (/FROM user_profiles/.test(sql)) return { rows: typed === null ? [] : [{ hecs_balance: typed }] };
     return { rows: [{ key: 'cashAccounts', accounts: CASH }, { key: 'debts', accounts: debts }] };
   });
   const summary = await assets.getAssetSummary(42);
@@ -113,7 +113,7 @@ test('the daily per-account history stores the typed balance', async () => {
   const client = { async query(sql, params) {
     assert.equal(params[0], 42);
     if (/INSERT/.test(sql)) saved.push(...JSON.parse(params[2]));
-    if (/hecs_balance/.test(sql)) return { rows: [{ hecs_balance: '200000' }] };
+    if (/FROM user_profiles/.test(sql)) return { rows: [{ hecs_balance: '200000' }] };
     return { rows: /INSERT/.test(sql) ? [] : [{ kind: 'cash', account: CASH[0] }] };
   } };
   await require('../db/account-snapshots').captureAccountSnapshots(client, 42, '2026-12-23');

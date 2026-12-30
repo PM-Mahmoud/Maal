@@ -6,7 +6,7 @@ const txns = require('../db/transactions');
 const budgets = require('../db/budgets');
 const assetsDb = require('../db/assets');
 const detail = require('../db/transaction-detail');
-const recurring = require('../services/recurring');
+const memberReads = require('../services/member-reads');
 const { loadFigures, loadBills } = require('../services/advisor-figures');
 const { buildWidgets, needsFigures } = require('../services/advisor-widgets');
 const { spendingLines, billLines, readSummary } = require('../lib/advisor-snapshot');
@@ -19,7 +19,7 @@ txns.getRelationships = own(new Map());
 budgets.listBudgets = own([]);
 budgets.getSettings = own(null);
 assetsDb.listInvestments = own([]);
-recurring.loadRecurring = own({ recurring: [] });
+memberReads.recurring = own({ recurring: [] });
 let id = 0;
 const row = (month, day, amount) => ({ id: ++id, post_date: new Date(2026, month - 1, day), amount: String(amount), category_group: 'Groceries', description: 'x' });
 const spendingFor = async (rows, now) => { txns.getTransactionsWithCategory = own(rows); return (await loadFigures(7, new Date(now))).spending; };
@@ -84,7 +84,7 @@ test('holding shares come from the values as numbers', () => {
 
 test('bills cover the next 30 days, soonest first, without income or the weekly groceries', async () => {
   const item = (merchant, next, amount, extra = {}) => ({ merchant, amount, kind: 'bill', cadence: 'monthly', nextEstimate: next, ...extra });
-  recurring.loadRecurring = async (userId) => { assert.equal(userId, 7); return { recurring: [item('Rent', '2026-12-20', 1900.1), item('Phone', '2026-12-12', 65.2), item('Pay', '2026-12-15', 5000, { kind: 'income' }), item('Woolworths', '2026-12-13', 142, { cadence: 'weekly', source: 'detected' })] }; };
+  memberReads.recurring = async (userId) => { assert.equal(userId, 7); return { recurring: [item('Rent', '2026-12-20', 1900.1), item('Phone', '2026-12-12', 65.2), item('Pay', '2026-12-15', 5000, { kind: 'income' }), item('Woolworths', '2026-12-13', 142, { cadence: 'weekly', source: 'detected' })] }; };
   const bills = await loadBills(7, new Date('2026-12-10T02:00:00Z'));
   assert.deepEqual(bills.items.map((b) => b.merchant), ['Phone', 'Rent']);
   assert.equal(bills.total, 1965.3);
@@ -97,9 +97,9 @@ test('bills cover the next 30 days, soonest first, without income or the weekly 
 
 test('a bill due today is counted once, and unsure data shows no bills', async () => {
   const rent = { merchant: 'Rent', amount: 2000, kind: 'bill', cadence: 'monthly', nextEstimate: '2026-06-01' };
-  recurring.loadRecurring = own({ recurring: [rent] });
+  memberReads.recurring = own({ recurring: [rent] });
   assert.equal((await loadBills(7, new Date('2026-06-01T02:00:00Z'))).total, 2000);
-  recurring.loadRecurring = own({ recurring: [rent], incomplete: true });
+  memberReads.recurring = own({ recurring: [rent], incomplete: true });
   assert.equal(await loadBills(7), undefined);
 });
 
