@@ -319,7 +319,8 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
   );
 
   // An empty Vault or folder has its own Upload files button.
-  const ownUpload = view.kind === "folder" ? filesIn(files ?? [], folders ?? [], view.id).length === 0 : view.kind === "overview" && files?.length === 0 && folders?.length === 0;
+  const ownUpload = !!files && !!folders && (view.kind === "folder" ? filesIn(files, folders, view.id).length === 0
+    : files.length === 0 && (view.kind === "all" || folders.length === 0));
   const emptyVault = !!files && files.length === 0;
   const suggestions = files && folders ? askSuggestions(files, folders, view.kind === "folder" ? view.id : undefined) : [];
 

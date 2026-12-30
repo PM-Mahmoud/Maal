@@ -7,7 +7,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Filed } from "@/components/maal/motion/Marks";
 import {
   ArrowUp, Check, ChevronRight, CircleAlert, Download, FileImage, FileSpreadsheet, FileText, FolderInput,
-  FolderOpen, Lock, MoreHorizontal, Pencil, Plus, ScrollText, Sparkles, Trash2, Upload, X,
+  FolderOpen, Lock, MoreHorizontal, Pencil, ScrollText, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { openAdvisorPopup } from "@/components/maal/ai/api";

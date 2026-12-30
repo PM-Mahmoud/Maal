@@ -22,7 +22,7 @@
   margin: 0; font-family: var(--mh-sans); font-size: 12px; line-height: 14px; font-weight: 500; color: var(--mh-muted);
 }
 .st-danger-zone { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
-.st-danger-hint { margin-top: 0; }
+.st-hint.st-danger-hint { margin: 0; }
 .st-card--danger { border-color: var(--mh-bad); }
 .st-card--danger .st-card-head .st-eyebrow { color: var(--mh-bad); }
 .st-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 20px; margin-bottom: 16px; }
