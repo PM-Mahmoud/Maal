@@ -12,7 +12,7 @@ import { txnDay } from "../../../../../shared/spending-overview.mjs";
 import { cashFlowByPeriod } from "../../../../../shared/spending-reports.mjs";
 import { effectiveTransactions } from "../../../../../shared/transaction-splits.mjs";
 import { createScenario, getForecast, type ForecastSettings, type Lifestyle, type Setup } from "./api";
-import { useTypedNumber } from "@/lib/useTypedNumber";
+import { DateField, NumberField, PostcodeField, SelectField } from "./ui";
 import { aud, ageOn } from "./format";
 import "@/components/maal/home/home.css";
 import "./forecast.css";
@@ -129,18 +129,7 @@ function Continue({ onClick, disabled, label = "Continue" }: { onClick: () => vo
 }
 
 function Money({ id, label, value, onChange, hint, suffix, error }: { id: string; label: string; value: number | null; onChange: (v: number) => void; hint?: ReactNode; suffix?: string; error?: string }) {
-  const field = useTypedNumber({ value, onChange: (v) => onChange(Number(v) || 0), group: !suffix });
-  return (
-    <div className="fc-field" data-error={error ? "true" : undefined}>
-      <label htmlFor={id}>{label}</label>
-      <div className="fc-input">
-        {!suffix && <span aria-hidden>$</span>}
-        <input id={id} className={suffix ? undefined : "mh-amount"} {...field} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-note` : undefined} />
-        {suffix && <span aria-hidden>{suffix}</span>}
-      </div>
-      {error ? <small id={`${id}-note`} className="fc-err">{error}</small> : hint ? <small id={`${id}-note`}>{hint}</small> : null}
-    </div>
-  );
+  return <NumberField id={id} label={label} hint={hint} error={error} value={value} onChange={(v) => onChange(Number(v) || 0)} money={!suffix} suffix={suffix} decimals={!!suffix} />;
 }
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -185,23 +174,12 @@ function About({ s, setup, patch, onNext }: { s: ForecastSettings; setup: Setup;
   return (
     <>
       <Title lead="A few basics so we can work out tax, super and Age Pension rules for you. We’ve filled in what we already know from your profile.">Let’s get started! <br />Tell us about yourself</Title>
-      <div className="fc-field" data-error={dobError ? "true" : undefined}>
-        <label htmlFor="fw-dob">Date of birth</label>
-        <div className="fc-input"><input id="fw-dob" type="date" value={s.dateOfBirth ?? ""} max={setup.asOf} onChange={(e) => patch({ dateOfBirth: e.target.value || null })} /></div>
-        {dobError ? <small className="fc-err">{dobError}</small> : age != null ? <small>You’re {age}.</small> : null}
-      </div>
+      <DateField id="fw-dob" label="Date of birth" value={s.dateOfBirth} max={setup.asOf} onChange={(v) => patch({ dateOfBirth: v || null })}
+        error={dobError ?? undefined} hint={age != null ? `You’re ${age}.` : undefined} />
       <div className="fw-row">
-        <div className="fc-field">
-          <label htmlFor="fw-state">State or territory</label>
-          <select id="fw-state" value={s.state ?? ""} onChange={(e) => patch({ state: e.target.value || null })}>
-            <option value="">Choose</option>
-            {STATES.map((st) => <option key={st} value={st}>{st}</option>)}
-          </select>
-        </div>
-        <div className="fc-field">
-          <label htmlFor="fw-postcode">Postcode</label>
-          <div className="fc-input"><input id="fw-postcode" inputMode="numeric" maxLength={4} value={s.postcode ?? ""} onChange={(e) => patch({ postcode: e.target.value.replace(/\D/g, "").slice(0, 4) || null })} /></div>
-        </div>
+        <SelectField id="fw-state" label="State or territory" value={s.state ?? ""} onChange={(v) => patch({ state: v || null })}
+          options={[{ value: "", label: "Choose" }, ...STATES.map((st) => ({ value: st, label: st }))]} />
+        <PostcodeField id="fw-postcode" label="Postcode" value={s.postcode ?? ""} onChange={(v) => patch({ postcode: v || null })} />
       </div>
       <p className="fc-label fw-section">Dependants</p>
       <div className="fw-stepper">
@@ -399,17 +377,14 @@ function Retirement({ s, setup, patch, onNext }: { s: ForecastSettings; setup: S
 
       <p className="fc-label fw-section">Retirement age</p>
       <p className="fc-fine fw-tight">The Age Pension starts at {setup.rules.agePensionAge} and super can usually be accessed from {setup.rules.preservationAge} once you retire, but your ideal age depends on your lifestyle and goals.</p>
-      <div className="fc-field" data-error={ageError ? "true" : undefined}>
-        <label htmlFor="fw-rage">Target retirement age</label>
-        <div className="fc-input"><input id="fw-rage" inputMode="numeric" value={String(s.retirementAge)} onChange={(e) => patch({ retirementAge: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></div>
-        {ageError ? <small className="fc-err">{ageError}</small> : retireYear ? <small>You will be retiring in {retireYear}.</small> : null}
-      </div>
+      <NumberField id="fw-rage" label="Target retirement age" value={s.retirementAge || ""} onChange={(v) => patch({ retirementAge: Number(v) || 0 })}
+        error={ageError || undefined} hint={retireYear ? `You will be retiring in ${retireYear}.` : undefined} />
       <div className="fw-box">
         <p className="fc-label">Super contributions</p>
         <dl className="fw-totals fw-totals-rows">
           <div><dt>Employer contributions (Super Guarantee)</dt><dd>{sgPct}%</dd></div>
         </dl>
-        <Money id="fw-vcc" label="Extra concessional (before-tax) contributions per year" value={s.voluntaryConcessional} onChange={(v) => patch({ voluntaryConcessional: v })}
+        <Money id="fw-vcc" label="Extra before-tax contributions a year" value={s.voluntaryConcessional} onChange={(v) => patch({ voluntaryConcessional: v })}
           hint={`Salary sacrifice or personal deductible contributions. The ${setup.rules.fy} concessional cap is ${aud(setup.rules.concessionalCap)} including employer contributions; the forecast keeps you within it.`} />
       </div>
       <Continue onClick={onNext} disabled={!!ageError || (custom && !(Number(s.retirementSpendMonthly) > 0))} />
@@ -425,11 +400,7 @@ function Planning({ s, setup, patch, onNext }: { s: ForecastSettings; setup: Set
       <Title lead="Hard to think about, but important. How long you plan for decides how far your forecast runs.">Last step: planning through end of life</Title>
       <p className="fc-label fw-section">Planning age</p>
       <p className="fc-fine fw-tight">Australians born today live to about {Math.round(le.male)} (men) and {Math.round(le.female)} (women) on average ({le.source}). Many people plan to {le.default} or beyond so they don’t outlive their savings.</p>
-      <div className="fc-field" data-error={err ? "true" : undefined}>
-        <label htmlFor="fw-le">Plan until age</label>
-        <div className="fc-input"><input id="fw-le" inputMode="numeric" value={String(s.lifeExpectancy)} onChange={(e) => patch({ lifeExpectancy: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></div>
-        {err && <small className="fc-err">{err}</small>}
-      </div>
+      <NumberField id="fw-le" label="Plan until age" value={s.lifeExpectancy || ""} onChange={(v) => patch({ lifeExpectancy: Number(v) || 0 })} error={err ?? undefined} />
       <div className="fw-box">
         <div className="fc-toggle-row">
           <div><span className="fc-toggle-label">Leave a legacy</span><small>By default the forecast focuses on covering your own expenses. Turn this on to count a plan as successful only if this amount is left.</small></div>

@@ -1,7 +1,8 @@
+import { DateField, NumberField, SelectField, TextField } from "../form/Field";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, Info, Lock, X } from "lucide-react";
+import { Info, Lock, X } from "lucide-react";
 import {
   createCompany, createGrant, updateGrant,
   type Company, type CompanyType, type Frequency, type Grant, type GrantInput, type GrantType, type TaxTreatment,
@@ -14,6 +15,8 @@ export type AddMode =
   | { mode: "new" }
   | { mode: "grant"; company: Company }
   | { mode: "edit"; company: Company; grant: Grant };
+
+const asOption = (o: { key: string; label: string }) => ({ value: o.key, label: o.label });
 
 type Step = "type" | "company" | "grantType" | "details";
 
@@ -185,15 +188,6 @@ function TypeStep({ value, onChange }: { value: CompanyType; onChange: (v: Compa
   );
 }
 
-function Field({ label, children, prefix, suffix, help }: { label: string; children: ReactNode; prefix?: string; suffix?: string; help?: string }) {
-  return (
-    <label className="eq-field">
-      <span className="eq-field-label">{label}{help && <Tip text={help} />}</span>
-      <span className="eq-field-row">{prefix && <span className="eq-affix">{prefix}</span>}{children}{suffix && <span className="eq-affix">{suffix}</span>}</span>
-    </label>
-  );
-}
-
 export function Tip({ text }: { text: string }) {
   return (
     <span className="eq-tip" tabIndex={0} role="img" aria-label={text}>
@@ -207,15 +201,9 @@ function CompanyStep({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) =>
   return (
     <>
       <p className="eq-lead">Add the company details so HelloMaal can chart your vesting, value your grants and estimate tax.</p>
-      <Field label="Company name">
-        <input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Kestrel Robotics" maxLength={80} autoFocus />
-      </Field>
-      <Field label="Market value per share" prefix="$" help="The value used for tax. For listed companies it's usually the share price; private companies often get a valuation each year.">
-        <input inputMode="decimal" value={draft.market_value} onChange={(e) => set({ market_value: e.target.value })} placeholder="0.00" />
-      </Field>
-      <Field label="Latest share price" prefix="$" help="The most recent price per share: the ASX price, or the price in the company's latest funding round or share sale.">
-        <input inputMode="decimal" value={draft.latest_share_price} onChange={(e) => set({ latest_share_price: e.target.value })} placeholder="0.00" />
-      </Field>
+      <TextField label="Company name" value={draft.name} onChange={(name) => set({ name })} placeholder="e.g. Kestrel Robotics" maxLength={80} autoFocus />
+      <NumberField label="Market value per share" dollars decimals={4} info={<Tip text="The value used for tax. For listed companies it's usually the share price; private companies often get a valuation each year." />} value={draft.market_value} onChange={(market_value) => set({ market_value })} />
+      <NumberField label="Latest share price" dollars decimals={4} info={<Tip text="The most recent price per share: the ASX price, or the price in the company's latest funding round or share sale." />} value={draft.latest_share_price} onChange={(latest_share_price) => set({ latest_share_price })} />
       <HowToFind />
     </>
   );
@@ -235,18 +223,6 @@ function GrantTypeStep({ value, onChange }: { value: GrantType; onChange: (v: Gr
   );
 }
 
-function Select<T extends string>({ label, value, options, onChange, help }: { label: string; value: T; options: { key: T; label: string }[]; onChange: (v: T) => void; help?: string }) {
-  return (
-    <label className="eq-field eq-field--select">
-      <span className="eq-field-label">{label}{help && <Tip text={help} />}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-      </select>
-      <ChevronDown aria-hidden />
-    </label>
-  );
-}
-
 function DetailsStep({ draft, set, companyType, editing }: { draft: Draft; set: (p: Partial<Draft>) => void; companyType: CompanyType; editing: boolean }) {
   const g = grantType(draft.grant_type);
   const priceLabel = draft.grant_type === "share" ? "Purchase price per share" : draft.grant_type === "right" ? "Exercise price (often $0)" : "Exercise price";
@@ -256,23 +232,19 @@ function DetailsStep({ draft, set, companyType, editing }: { draft: Draft; set: 
       <p className="eq-lead">{g.label} <span className="eq-tag" style={tagStyle(g.key)}>{g.tag}</span></p>
       <h3 className="eq-subhead">Grant details</h3>
       <div className="eq-pair">
-        <Field label="Grant ID"><input value={draft.grant_ref} onChange={(e) => set({ grant_ref: e.target.value })} placeholder="e.g. KR-001" maxLength={40} /></Field>
-        <Field label={draft.grant_type === "share" ? "Number of shares" : "Quantity"}>
-          <input className="mh-amount" inputMode="numeric" value={draft.quantity} onChange={(e) => set({ quantity: e.target.value.replace(/[^\d]/g, "") })} placeholder="0" />
-        </Field>
+        <TextField label="Grant ID" value={draft.grant_ref} onChange={(grant_ref) => set({ grant_ref })} placeholder="e.g. KR-001" maxLength={40} />
+        <NumberField label={draft.grant_type === "share" ? "Number of shares" : "Quantity"} group value={draft.quantity} onChange={(quantity) => set({ quantity })} />
       </div>
       <h3 className="eq-label">{draft.grant_type === "share" ? "Purchase" : "Grant"}</h3>
       <div className="eq-pair">
-        <Field label={draft.grant_type === "share" ? "Purchase date" : "Grant date"}>
-          <input type="date" value={draft.grant_date} onChange={(e) => set({ grant_date: e.target.value })} />
-        </Field>
-        <Field label={priceLabel} prefix="$"><input inputMode="decimal" value={draft.exercise_price} onChange={(e) => set({ exercise_price: e.target.value })} placeholder="0.00" /></Field>
+        <DateField label={draft.grant_type === "share" ? "Purchase date" : "Grant date"} value={draft.grant_date} onChange={(grant_date) => set({ grant_date })} />
+        <NumberField label={priceLabel} dollars decimals={4} value={draft.exercise_price} onChange={(exercise_price) => set({ exercise_price })} />
       </div>
       {editing && draft.grant_type !== "share" && (
-        <Field label="Units exercised or converted"><input className="mh-amount" inputMode="numeric" value={draft.exercised} onChange={(e) => set({ exercised: e.target.value.replace(/[^\d]/g, "") })} /></Field>
+        <NumberField label="Units exercised or converted" group value={draft.exercised} onChange={(exercised) => set({ exercised })} />
       )}
-      <Select label="Tax treatment" value={draft.tax_treatment} options={treatments} onChange={(tax_treatment) => set({ tax_treatment })}
-        help="Your offer documents say whether the scheme is tax-deferred, taxed upfront or uses the startup concession. Most are tax-deferred." />
+      <SelectField label="Tax treatment" value={draft.tax_treatment} options={treatments.map(asOption)} onChange={(v) => set({ tax_treatment: v as TaxTreatment })}
+        info={<Tip text="Your offer documents say whether the scheme is tax-deferred, taxed upfront or uses the startup concession. Most are tax-deferred." />} />
       <p className="eq-hint">{TAX_TREATMENTS.find((t) => t.key === draft.tax_treatment)?.text}</p>
       <h3 className="eq-label">Vesting schedule</h3>
       <fieldset className="eq-fieldset eq-inline">
@@ -283,14 +255,12 @@ function DetailsStep({ draft, set, companyType, editing }: { draft: Draft; set: 
       {draft.has_schedule && (
         <div className="eq-sched">
           <div className="eq-pair">
-            <Field label="Vesting start date"><input type="date" value={draft.vesting_start} onChange={(e) => set({ vesting_start: e.target.value })} /></Field>
-            <Select label="Vests" value={draft.vesting_frequency} options={FREQUENCIES} onChange={(vesting_frequency) => set({ vesting_frequency })} />
+            <DateField label="Vesting start date" value={draft.vesting_start} onChange={(vesting_start) => set({ vesting_start })} />
+            <SelectField label="Vests" value={draft.vesting_frequency} options={FREQUENCIES.map(asOption)} onChange={(v) => set({ vesting_frequency: v as Frequency })} />
           </div>
           <div className="eq-pair">
-            <Field label="Vesting period" suffix="months"><input inputMode="numeric" value={draft.vesting_months} onChange={(e) => set({ vesting_months: e.target.value.replace(/[^\d]/g, "") })} /></Field>
-            <Field label="Cliff" suffix="months" help="Nothing vests until the cliff. At the cliff, everything accrued so far vests at once.">
-              <input inputMode="numeric" value={draft.cliff_months} onChange={(e) => set({ cliff_months: e.target.value.replace(/[^\d]/g, "") })} />
-            </Field>
+            <NumberField label="Vesting period" unit="months" digits={3} value={draft.vesting_months} onChange={(vesting_months) => set({ vesting_months })} />
+            <NumberField label="Cliff" unit="months" digits={3} info={<Tip text="Nothing vests until the cliff. At the cliff, everything accrued so far vests at once." />} value={draft.cliff_months} onChange={(cliff_months) => set({ cliff_months })} />
           </div>
         </div>
       )}

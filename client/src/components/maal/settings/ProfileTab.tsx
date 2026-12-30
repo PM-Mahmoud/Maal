@@ -154,21 +154,21 @@ export function ProfileTab() {
           <TextField label="Full legal name" value={form.legal_name} onChange={(v) => set("legal_name", v)}
             autoComplete="name" maxLength={120} error={errors.legal_name} />
           <TextField label="Date of birth" value={form.dob} onChange={(v) => set("dob", maskAuDate(v))}
-            inputMode="numeric" autoComplete="bday" placeholder="DD/MM/YYYY" error={errors.date_of_birth} />
+            only={/[\d/]/} inputMode="numeric" autoComplete="bday" placeholder="DD/MM/YYYY" error={errors.date_of_birth} />
           <SelectField label="Your colour" value={form.colour} onChange={(v) => set("colour", v)} options={COLOURS}
-            leading={<Swatch colour={form.colour} />} error={errors.profile_colour} />
+            leading={form.colour && <Swatch colour={form.colour} />} error={errors.profile_colour} />
         </div>
         <div className="st-grid st-grid--2" style={{ marginTop: 16 }}>
-          <TextField label="Mobile" value={form.mobile} onChange={(v) => set("mobile", v)} type="tel" inputMode="tel"
+          <TextField label="Mobile" value={form.mobile} onChange={(v) => set("mobile", v)} type="tel" inputMode="tel" only={/[\d+()-]/}
             autoComplete="tel" placeholder="04XX XXX XXX" error={errors.mobile} />
-          <div>
-            <div className="st-field" data-invalid={!!errors.address}>
-              <span className="st-flabel" id="st-address-label">Address</span>
-              <button type="button" className="st-field-btn" aria-labelledby="st-address-label st-address-value" onClick={() => setAddressOpen(true)}>
-                <span id="st-address-value">{formatAddress(form.address) || <span className="st-placeholder">Add your address</span>}</span>
+          <div className="mf">
+            <div className="mf-box" data-bad={!!errors.address || undefined} data-empty={formatAddress(form.address) ? undefined : ""}>
+              <span className="mf-label" id="st-address-label">Address</span>
+              <button type="button" className="mf-btn" aria-labelledby="st-address-label st-address-value" onClick={() => setAddressOpen(true)}>
+                <span id="st-address-value">{formatAddress(form.address)}</span>
               </button>
             </div>
-            {errors.address && <p className="st-err" role="alert">{errors.address}</p>}
+            {errors.address && <p className="mf-err" role="alert">{errors.address}</p>}
           </div>
           <TextField className="st-span" label="Email" value={profile.email ?? ""} onChange={() => {}} readOnly
             hint="To change the email you log in with, contact support." />
@@ -207,15 +207,15 @@ export function ProfileTab() {
             <div className="st-grid st-grid--3">
               <TextField label="Name" value={partner.name} onChange={(v) => setPartner("name", v)} maxLength={120} error={errors.partner_name} />
               <TextField label="Date of birth" value={partner.dob} onChange={(v) => setPartner("dob", maskAuDate(v))}
-                inputMode="numeric" placeholder="DD/MM/YYYY" error={errors.partner_date_of_birth} />
+                only={/[\d/]/} inputMode="numeric" placeholder="DD/MM/YYYY" error={errors.partner_date_of_birth} />
               <SelectField label="Partner’s colour" value={partner.colour} onChange={(v) => setPartner("colour", v)} options={COLOURS}
-                leading={<Swatch colour={partner.colour} />} error={errors.partner_colour} />
+                leading={partner.colour && <Swatch colour={partner.colour} />} error={errors.partner_colour} />
             </div>
             <div className="st-grid st-grid--2" style={{ marginTop: 16 }}>
               <TextField label="Email (optional)" value={partner.email} onChange={(v) => setPartner("email", v)} type="email"
                 inputMode="email" error={errors.partner_email} />
               <TextField label="Mobile (optional)" value={partner.mobile} onChange={(v) => setPartner("mobile", v)} type="tel"
-                inputMode="tel" error={errors.partner_mobile} />
+                only={/[\d+()-]/} inputMode="tel" error={errors.partner_mobile} />
             </div>
             <div className="st-forest st-invite">
               <div>
@@ -297,7 +297,7 @@ function AddressDrawer({ open, onOpenChange, value, onDone }: {
       <div className="st-grid st-grid--2" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
         <SelectField label="State" value={a.state} onChange={(v) => put("state", v)} options={AU_STATES.map((s) => ({ value: s, label: s }))} />
         <TextField label="Postcode" value={a.postcode} onChange={(v) => put("postcode", v.replace(/\D/g, "").slice(0, 4))}
-          inputMode="numeric" autoComplete="postal-code" />
+          only={/\d/} inputMode="numeric" autoComplete="postal-code" />
       </div>
       {error && <p className="st-err" role="alert">{error}</p>}
     </Drawer>

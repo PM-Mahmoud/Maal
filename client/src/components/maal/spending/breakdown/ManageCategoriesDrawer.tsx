@@ -1,3 +1,4 @@
+import { TextField } from "../../form/Field";
 import { useMemo, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronDown, Pencil, Plus, Search, Trash2, X } from "lucide-react";
@@ -202,10 +203,7 @@ function InlineEditor({ item, onCancel, onSaved }: {
 
   return (
     <form className="bd-inline-editor" onSubmit={(event) => { event.preventDefault(); if (name.trim() && !busy) void save(); }}>
-      <label className="bd-field bd-field-box">
-        <span>{category ? "Category name" : "Group name"}</span>
-        <input value={name} maxLength={40} autoFocus onChange={(event) => setName(event.target.value)} disabled={busy} />
-      </label>
+      <TextField label={category ? "Category name" : "Group name"} value={name} maxLength={40} autoFocus onChange={setName} disabled={busy} />
       {category && <CategoryAppearancePicker color={color} icon={icon} setColor={setColor} setIcon={setIcon} />}
       {error && <ErrorLine>{error}</ErrorLine>}
       <div className="bd-modal-foot">
@@ -253,10 +251,7 @@ function NewGroupDialog({ kind, available, custom, groups, onClose, onCreated, o
         </header>
         <form className="bd-modal-body" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void submit(); }}>
           <p className="bd-field bd-field-box bd-field-static"><span>Type</span>{kind === "expense" ? "Expense" : "Income"}</p>
-          <label className="bd-field bd-field-box">
-            <span>Group name</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="For example, Fun" autoFocus />
-          </label>
+          <TextField label="Group name" value={name} onChange={setName} maxLength={40} placeholder="For example, Fun" autoFocus />
           <fieldset className="ss-card bd-pick">
             <legend>Pick a colour</legend>
             <div className="bd-swatches">

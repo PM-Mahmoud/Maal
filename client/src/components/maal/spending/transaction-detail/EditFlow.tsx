@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { AreaField, SelectField, TextField } from "../../form/Field";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { iconForGroup } from "../overview/categoryIcons";
 import { catVars } from "../categoryColour";
@@ -252,17 +253,11 @@ function SelectEditor({ label, field, options, initial, onSave, onReset }: {
   label: string; field: string; options: Array<[string, string]>; initial: string; onSave: (v: string) => void; onReset: () => void;
 }) {
   const [v, setV] = useState(initial);
-  const id = useId();
   return (
     <>
       <EditorCard label={label}>
-        <div className="td-field">
-          <label htmlFor={id} className="td-field-label">{field}</label>
-          <select id={id} className="td-input td-select" value={v} onChange={(e) => setV(e.target.value)}>
-            <option value="" disabled>Select</option>
-            {options.map(([val, text]) => <option key={val} value={val}>{text}</option>)}
-          </select>
-        </div>
+        <SelectField label={field} value={v} onChange={setV}
+          options={[{ value: "", label: "Select", disabled: true }, ...options.map(([value, text]) => ({ value, label: text }))]} />
       </EditorCard>
       <EditorActions onReset={() => { setV(""); onReset(); }} onSave={() => onSave(v)} disabled={!v} />
     </>
@@ -274,20 +269,12 @@ export function TextEditor({ label, field, initial, placeholder, max, hint, onSa
   onSave: (v: string) => void; onReset?: () => void; saving?: boolean; multiline?: boolean;
 }) {
   const [v, setV] = useState(initial);
-  const id = useId();
   return (
     <>
       <EditorCard label={label}>
-        <div className="td-field">
-          <label htmlFor={id} className="td-field-label">{field}</label>
-          {multiline ? (
-            <textarea id={id} className="td-input td-textarea" value={v} maxLength={max} placeholder={placeholder}
-              onChange={(e) => setV(e.target.value)} rows={4} />
-          ) : (
-            <input id={id} className="td-input" value={v} maxLength={max} placeholder={placeholder} onChange={(e) => setV(e.target.value)} />
-          )}
-          {hint && <span className="td-field-hint">{hint}</span>}
-        </div>
+        {multiline
+          ? <AreaField label={field} hint={hint} value={v} maxLength={max} placeholder={placeholder} onChange={setV} rows={4} />
+          : <TextField label={field} hint={hint} value={v} maxLength={max} placeholder={placeholder} onChange={setV} />}
       </EditorCard>
       <EditorActions onReset={onReset ? () => { setV(""); onReset(); } : undefined} onSave={() => onSave(v.trim())} saving={saving} />
     </>

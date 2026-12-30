@@ -3,6 +3,7 @@
 // 404:5087), Read figures review (404:3734) and the "From HelloMaal"
 // document drawer (404:5308). Modals reuse the app's standard dialog (Goals
 // GlDialog: scrim, bg/elevated, sheet on phones).
+import { Field, Input } from "../form/Field";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Download, ExternalLink, FileText, Folder, FolderOpen, Info, X } from "lucide-react";
@@ -36,15 +37,9 @@ export function NameDialog({ open, eyebrow, title, label, initial, suffix, submi
         <button type="button" className="hp-btn hp-btn--ink" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : submit}</button>
       </>}>
       <form className="gl-form" onSubmit={save}>
-        <div className="gl-field" data-error={error ? "" : undefined}>
-          <div className="gl-flabel"><label htmlFor="vt-name">{label}</label></div>
-          <div className="vt-name-row">
-            <input id="vt-name" className="gl-input" value={value} maxLength={120} autoFocus aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "vt-name-err" : undefined} onChange={(e) => setValue(e.target.value)} />
-            {suffix && <span className="vt-suffix">{suffix}</span>}
-          </div>
-          {error && <small id="vt-name-err" className="gl-err">{error}</small>}
-        </div>
+        <Field id="vt-name" label={label} error={error} trailing={suffix}>
+          <Input value={value} maxLength={120} autoFocus onChange={setValue} />
+        </Field>
       </form>
     </GlDialog>
   );

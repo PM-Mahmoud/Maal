@@ -112,10 +112,6 @@
 .fw-root .fc-field { display: flex; flex-direction: column; gap: 4px; }
 .fw-root .fc-field > label { font-size: 13px; color: var(--mh-muted); }
 .fw-root .fc-field > small { font-size: 12px; line-height: 1.45; color: var(--mh-muted); }
-.fw-root .fc-input { display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-field); background: var(--mh-card); }
-.fw-root .fc-input:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
-.fw-root .fc-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mh-ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
-.fw-root .fc-input span { color: var(--mh-muted); font-size: 15px; }
 .fw-root .fc-field select { height: 48px; padding: 0 12px; border: 1px solid var(--mh-line-strong); border-radius: var(--mh-radius-field); background: var(--mh-card); color: var(--mh-ink); font: inherit; font-size: 15px; }
-.fw-root .fc-field[data-error] .fc-input, .fw-root .fc-field[data-error] select { border-color: var(--mh-bad); }
+.fw-root .fc-field[data-error] select { border-color: var(--mh-bad); }
 .fw-root .fc-new { font-size: 12px; line-height: 22px; padding: 0 8px; border-radius: var(--mh-radius-field); background: var(--mh-badge); color: var(--mh-badge-ink); white-space: nowrap; font-style: normal; }

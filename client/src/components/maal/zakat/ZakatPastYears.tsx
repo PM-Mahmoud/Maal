@@ -1,3 +1,4 @@
+import { DateField } from "../form/Field";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -176,16 +177,8 @@ function ChangeDateDialog({ r, onClose, onSaved }: { r: ZakatRecord; onClose: ()
         <button type="button" className="zk-btn zk-btn--ghost" onClick={onClose}>Cancel</button>
         <button type="button" className="mh-btn-ink zk-btn zk-btn--primary" onClick={save} disabled={busy || !!problem || date === r.zakat_date}>{busy ? "Saving…" : "Save"}</button>
       </>}>
-      <div className="zk-field">
-        <label htmlFor="zk-move-date" className="zk-label">Zakat date</label>
-        <div className="zk-input zk-input--date">
-          <CalendarDays aria-hidden className="zk-affix-icon" />
-          <input id="zk-move-date" type="date" min={EARLIEST_ZAKAT_DATE} max={todayIso()} value={date} onChange={(e) => { setDate(e.target.value); setError(null); }}
-            aria-describedby="zk-move-hint" />
-        </div>
-        {(problem || error) && <p className="zk-field-err" role="alert">{error || problem}</p>}
-        <p id="zk-move-hint" className="zk-hint">{next ? `Your next zakat date will be ${niceDate(next)}.` : "Your next zakat date follows from this one."}</p>
-      </div>
+      <DateField label="Zakat date" min={EARLIEST_ZAKAT_DATE} max={todayIso()} value={date} onChange={(v) => { setDate(v); setError(null); }}
+        error={error || problem || undefined} hint={next ? `Your next zakat date will be ${niceDate(next)}.` : "Your next zakat date follows from this one."} />
     </ZkDialog>
   );
 }

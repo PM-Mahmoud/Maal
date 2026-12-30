@@ -9,6 +9,7 @@ import {
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { INSTITUTIONS } from "@/lib/institutions";
 import { internalPath } from "@/lib/app-url";
+import { NumberField } from "@/components/maal/form/Field";
 import { TextField, SelectField } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
@@ -358,15 +359,8 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
         <SelectField label="Account detail" value={detail} onChange={(v) => setDetail(v as AccountDetail)}
           options={ACCOUNT_DETAILS.filter((d) => d.value)} placeholder="None" />
       )}
-      <div className="st-field ac-money">
-        <label className="st-flabel" htmlFor="ac-amount">{amountLabel}</label>
-        <span className="ac-money-row">
-          <span aria-hidden>A$</span>
-          {/* The number pad on an iPhone has no minus sign, which an overdrawn account needs. */}
-          <input id="ac-amount" className="st-input mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount}
-            onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-        </span>
-      </div>
+      {/* An overdrawn account needs a minus sign, which the iPhone number pad doesn't have. */}
+      <NumberField label={amountLabel} dollars="A$" negative={canBeOverdrawn(kind, accountType)} value={amount} onChange={setAmount} />
       <TextField label="Start date" type="date" value={startDate} onChange={setStartDate} />
       <div className="ac-total">
         <div className="ac-total-row"><span>Total amount</span><span className="mh-amount">{total.error ? "—" : aud(total.value ?? 0)}</span></div>

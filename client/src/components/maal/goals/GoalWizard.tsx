@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChartLine, Info, Landmark, Layers, PencilLine, Sparkles, Tag, TrendingDown, Trash2, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChartLine, Info, Landmark, Layers, PencilLine, Sparkles, Tag, TrendingDown, Trash2, type LucideIcon } from "lucide-react";
 import { aud } from "@/components/maal/home/format";
 import { getConstants } from "@/lib/au-constants";
 import { createCategory } from "../spending/breakdown/api";
 import { defaultAccount, emergencyTarget, goalsOnAccount, neededMonthly } from "../../../../../shared/goals.mjs";
 import { createGoal, updateGoal, type Goal, type GoalInput, type GoalsData, type Owner, type SourceType } from "./api";
 import { accountLabel, GOAL_TYPES, kindOf, monthYear, TOTALS, totalLabel, type GoalKind } from "./meta";
-import { Field, GlDialog, MoneyInput, Segmented, Switch } from "./ui";
+import { DateField, Select, TextField } from "../form/Field";
+import { Field, GlDialog, MoneyField, Segmented, Switch } from "./ui";
 
 type Tracking = "account" | "category" | "total" | "manual";
 type Total = (typeof TOTALS)[number]["value"];
@@ -259,40 +260,32 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
         <div className="gl-options" role="radiogroup" aria-label="How to track progress">
           {option("account", kind === "debt" ? TrendingDown : Landmark, "One account",
             kind === "debt" ? "Count how much of one debt you have paid off." : "Count the balance of a savings account you choose.",
-            <Field label="Account" hint={kind === "debt" ? "Progress rises as the balance falls."
+            <Field label="Account" trailing={<ChevronDown />} hint={kind === "debt" ? "Progress rises as the balance falls."
               : sharing.length ? `${sharing.map((g) => g.name).join(" and ")} already ${sharing.length === 1 ? "counts" : "count"} this balance, so the same money would show in ${sharing.length === 1 ? "both" : "all of them"}.`
               : "Only this account counts. Money you move out of it lowers your progress."}>
-              {(id, d) => (
-                <select id={id} className="gl-input" value={accountKey} aria-describedby={d} onChange={(e) => setAccountKey(e.target.value)}>
+              <Select value={accountKey} onChange={setAccountKey}>
                   <option value="" disabled>Choose an account</option>
                   {accountChoices.map((a) => <option key={a.key} value={a.key}>{accountLabel(a)} · {aud(a.balance)}</option>)}
-                </select>
-              )}
+                </Select>
             </Field>,
             accountChoices.length ? undefined : kind === "debt" ? "Add a debt in Accounts first." : "Add a bank account in Accounts first.")}
           {kind !== "debt" && option("category", Tag, "A spending category", "Count transfers you tag to a category, like Emergency fund.",
             <>
-              <Field label="Category" hint="Tag transfers to this category in Transactions, or make a rule to do it for you. Creating it here adds it to your Categories.">
-                {(id, d) => (
-                  <select id={id} className="gl-input" value={category} aria-describedby={d} onChange={(e) => setCategory(e.target.value)}>
+              <Field label="Category" trailing={<ChevronDown />} hint="Tag transfers to this category in Transactions, or make a rule to do it for you. Creating it here adds it to your Categories.">
+                <Select value={category} onChange={setCategory}>
                     <option value={NEW_CATEGORY}>New category</option>
                     {data.categories.filter((c) => c.kind === "expense").map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-                  </select>
-                )}
+                  </Select>
               </Field>
               {category === NEW_CATEGORY && (
-                <Field label="New category name">
-                  {(id) => <input id={id} className="gl-input" value={newCategory} maxLength={40} onChange={(e) => setNewCategory(e.target.value)} />}
-                </Field>
+                <TextField label="New category name" value={newCategory} maxLength={40} onChange={setNewCategory} />
               )}
             </>)}
           {option("total", Layers, "A total from your accounts", "Cash, investments, super, debts or net worth.",
-            <Field label="Total" hint="For debts, progress rises as the balance falls.">
-              {(id, d) => (
-                <select id={id} className="gl-input" value={total} aria-describedby={d} onChange={(e) => setTotal(e.target.value as Total)}>
+            <Field label="Total" trailing={<ChevronDown />} hint="For debts, progress rises as the balance falls.">
+              <Select value={total} onChange={(v) => setTotal(v as Total)}>
                   {TOTALS.map((t) => <option key={t.value} value={t.value}>{t.label}{totals ? ` · ${aud(totals[t.value])}` : ""}</option>)}
-                </select>
-              )}
+                </Select>
             </Field>)}
           {option("manual", PencilLine, "I’ll update it myself", "For goals your accounts can’t see.")}
         </div>
@@ -315,29 +308,19 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
         <button type="button" className="hp-btn hp-btn--ink" disabled={busy} onClick={save}>{busy ? "Creating…" : "Create goal"}</button>
       </>}>
       <div className="gl-form">
-        <Field label="Goal name" error={tried ? errors.name : undefined}>
-          {(id, d) => <input id={id} className="gl-input" value={name} maxLength={60} aria-describedby={d} onChange={(e) => setName(e.target.value)} />}
-        </Field>
+        <TextField label="Goal name" error={tried ? errors.name : undefined} value={name} maxLength={60} onChange={setName} />
         <div className="gl-row2">
-          <Field label="Target amount" error={tried ? errors.target : undefined}>
-            {(id, d) => <MoneyInput id={id} value={target} onChange={setTarget} describedBy={d} invalid={tried && !!errors.target} />}
-          </Field>
-          <Field label="Target date" hint={date ? undefined : "Optional"} error={tried ? errors.date : undefined}>
-            {(id, d) => <input id={id} type="date" className="gl-input" value={date} aria-describedby={d} aria-invalid={(tried && !!errors.date) || undefined} onChange={(e) => setDate(e.target.value)} />}
-          </Field>
+          <MoneyField label="Target amount" error={tried ? errors.target : undefined} value={target} onChange={setTarget} />
+          <DateField label={date ? "Target date" : "Target date (optional)"} error={tried ? errors.date : undefined} value={date} onChange={setDate} />
         </div>
         {hint && (
           <p className="gl-hint"><Sparkles aria-hidden /><span>{hint.text}{targetNum !== Math.round(hint.amount) && <> <button type="button" className="hp-link hp-link--u gl-inline" onClick={() => setTarget(String(Math.round(hint.amount)))}>Use {aud(hint.amount)}</button></>}</span></p>
         )}
         {tracking === "manual" && (
-          <Field label="Saved so far">
-            {(id) => <MoneyInput id={id} value={current} onChange={setCurrent} />}
-          </Field>
+          <MoneyField label="Saved so far" value={current} onChange={setCurrent} />
         )}
-        <Field label="Monthly from savings" hint={monthlyHint}
-          info="The part of your Budget savings target set aside for this goal each month. It plans your money; it doesn’t move it.">
-          {(id, d) => <MoneyInput id={id} value={monthly} onChange={setMonthly} describedBy={d} placeholder="Optional" />}
-        </Field>
+        <MoneyField label="Monthly from savings (optional)" hint={monthlyHint} value={monthly} onChange={setMonthly}
+          info="The part of your Budget savings target set aside for this goal each month. It plans your money; it doesn’t move it." />
         {data.names.partner && (
           <div className="gl-field">
             <div className="gl-flabel"><span>Whose goal is it?</span></div>

@@ -27,8 +27,6 @@
 .fd-known span, .fd-known small { display: block; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 .fd-known b { display: inline-block; color: var(--mh-ink); font: 500 15px/22px var(--mh-sans); font-variant-numeric: tabular-nums; }
 .fd-known .hp-link { flex: none; font-size: 13px; }
-html[data-privacy="on"] .fd-money { filter: blur(5px); }
-html[data-privacy="on"] .fd-money:focus { filter: none; }
 
 /* Guided flow */
 .fd-flow { z-index: 50; }

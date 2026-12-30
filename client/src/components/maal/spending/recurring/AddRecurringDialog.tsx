@@ -1,6 +1,7 @@
+import { DateField, NumberField, SelectField, TextField } from "../../form/Field";
 import { useMemo, useState, type FormEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { CalendarDays, ChevronDown, ChevronLeft, EyeOff, PenLine, Search, X } from "lucide-react";
+import { ChevronLeft, EyeOff, PenLine, Search, X } from "lucide-react";
 import {
   FREQUENCIES, FREQUENCY_LABELS, KINDS, KIND_LABELS, isoDay, parseDay, suggestKind, suggestNextDate,
   validateRecurringInput, type Frequency, type RecurringKind,
@@ -256,43 +257,18 @@ function FormStep({ draft, setDraft, picked, editing, today, onSaved }: {
         <p className="ss-muted ss-small m-0">HelloMaal spotted this from your transactions. Saving keeps your version instead.</p>
       )}
       {showName && (
-        <label className="rc-field">
-          <span className="rc-field-label">Name</span>
-          <input value={draft.name} onChange={(e) => set("name", e.target.value)} maxLength={80} placeholder="e.g. Rent, Netflix, Salary" required />
-        </label>
+        <TextField label="Name" value={draft.name} onChange={(v) => set("name", v)} maxLength={80} placeholder="e.g. Rent, Netflix, Salary" required />
       )}
-      <label className="rc-field">
-        <span className="rc-field-label">Amount</span>
-        <span className="rc-field-row">
-          <span aria-hidden>$</span>
-          <input className="mh-amount" inputMode="decimal" value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" required aria-describedby="rc-amount-note" />
-        </span>
-        <span id="rc-amount-note" className="sr-only">Australian dollars</span>
-      </label>
-      <label className="rc-field rc-field--select">
-        <span className="rc-field-label">Frequency</span>
-        <select value={draft.frequency} onChange={(e) => {
-          const frequency = e.target.value as Frequency;
+      <NumberField label="Amount" dollars value={draft.amount} onChange={(v) => set("amount", v)} required />
+      <SelectField label="Frequency" value={draft.frequency} options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
+        onChange={(v) => {
+          const frequency = v as Frequency;
           // Re-suggest the next date from the picked transaction when the cadence changes.
           setDraft({ ...draft, frequency, next_date: picked ? suggestNextDate(picked.post_date, frequency, today) : draft.next_date });
-        }}>
-          {FREQUENCIES.map((f) => <option key={f} value={f}>{FREQUENCY_LABELS[f]}</option>)}
-        </select>
-        <ChevronDown aria-hidden />
-      </label>
-      <label className="rc-field rc-field--select">
-        <span className="rc-field-label">Recurring type</span>
-        <select value={draft.kind} onChange={(e) => set("kind", e.target.value as RecurringKind)}>
-          {KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
-        </select>
-        <span className="rc-field-kind" aria-hidden><KindIcon kind={draft.kind} /></span>
-        <ChevronDown aria-hidden />
-      </label>
-      <label className="rc-field rc-field--date">
-        <span className="rc-field-label">{draft.kind === "income" ? "Next expected date" : "Next payment date"}</span>
-        <input type="date" value={draft.next_date} onChange={(e) => set("next_date", e.target.value)} required />
-        <CalendarDays aria-hidden />
-      </label>
+        }} />
+      <SelectField label="Recurring type" value={draft.kind} onChange={(v) => set("kind", v as RecurringKind)}
+        leading={<KindIcon kind={draft.kind} />} options={KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))} />
+      <DateField label={draft.kind === "income" ? "Next expected date" : "Next payment date"} value={draft.next_date} onChange={(v) => set("next_date", v)} required />
       {error && <p className="rc-error" role="alert">{error}</p>}
       <div className="rc-form-foot">
         <button type="submit" className="mh-btn-ink" disabled={busy}>{busy ? "Saving…" : "Save"}</button>

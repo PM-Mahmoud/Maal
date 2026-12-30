@@ -6,9 +6,10 @@
 //
 // Support and feedback save through POST /feedback (feedback table, team
 // email with reply-to the member). Support pages are tagged support:<topic>.
+import { AreaField, SelectField } from "../form/Field";
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronDown, LifeBuoy, X } from "lucide-react";
+import { LifeBuoy, X } from "lucide-react";
 import { toast } from "sonner";
 import { handleUnauthenticated } from "@/integrations/api";
 import { NotificationsDrawer, type NotificationsTab } from "@/components/maal/notifications/NotificationsDrawer";
@@ -135,18 +136,8 @@ function SupportDrawer({ open, detail, onOpenChange }: { open: boolean; detail: 
           {sending ? "Sending…" : "Send message"}
         </button>
       )}>
-      <div className="st-field">
-        <label className="st-flabel" htmlFor="sp-topic">Topic</label>
-        <select id="sp-topic" className="st-input" value={topic} onChange={(e) => setTopic(e.target.value as SupportTopic)}>
-          {SUPPORT_TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-        </select>
-        <ChevronDown className="st-field-chev" aria-hidden />
-      </div>
-      <div className="st-field st-field--area">
-        <label className="st-flabel" htmlFor="sp-message">Message</label>
-        <textarea id="sp-message" className="st-input" rows={6} maxLength={4000} placeholder="How can we help?"
-          value={message} onChange={(e) => setMessage(e.target.value)} />
-      </div>
+      <SelectField label="Topic" value={topic} onChange={(v) => setTopic(v as SupportTopic)} options={[...SUPPORT_TOPICS]} />
+      <AreaField label="Message" rows={6} maxLength={4000} placeholder="How can we help?" value={message} onChange={setMessage} />
       <p className="st-note">{email ? `We’ll reply to ${email}` : "We’ll reply to your account email"}</p>
       {error && <p className="st-err" role="alert">{error}</p>}
       <div className="nt-row sp-help" aria-disabled="true">
@@ -202,11 +193,8 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
                 onClick={() => setType((v) => (v === t.value ? null : t.value))}>{t.label}</button>
             ))}
           </div>
-          <div className="st-field st-field--area" style={{ marginTop: 12 }}>
-            <label className="st-flabel" htmlFor="fb-message">Your feedback</label>
-            <textarea id="fb-message" className="st-input" rows={5} maxLength={4000} autoFocus
-              placeholder="Share an idea, or tell us what isn’t working" value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
+          <AreaField className="sp-feedback" label="Your feedback" rows={5} maxLength={4000} autoFocus
+            placeholder="Share an idea, or tell us what isn’t working" value={text} onChange={setText} />
           {error && <p className="st-err" role="alert">{error}</p>}
           <div className="st-dialog-foot">
             <button type="button" className="st-btn st-btn--secondary" onClick={onClose} disabled={sending}>Cancel</button>

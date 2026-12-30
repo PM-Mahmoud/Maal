@@ -116,7 +116,6 @@ html[data-privacy="on"] .ac-group-total.mh-amount { filter: blur(6px); }
 .ac-dl dd { margin: 0; font-size: 15px; line-height: 22px; color: var(--mh-ink); overflow-wrap: anywhere; }
 
 .ac-settings { display: flex; flex-direction: column; gap: 12px; }
-.ac-settings .st-field { background: var(--mh-card); }
 .ac-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ac-switch-row > span:first-child, .ac-total-switch > span:first-child { display: flex; flex-direction: column; min-width: 0; }
 .ac-switch-title { font-size: 15px; line-height: 22px; color: var(--mh-ink); }
@@ -223,13 +222,10 @@ html[data-privacy="on"] .ac-group-total.mh-amount { filter: blur(6px); }
 }
 
 .ac-form { display: flex; flex-direction: column; gap: 8px; }
-.ac-form .st-field { background: var(--mh-elevated); }
 .ac-prompt { margin: 0 0 4px; font: 500 15px/22px var(--mh-sans); color: var(--mh-ink); }
 .ac-owner-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--mh-radius-control); margin-right: 8px; background: var(--mh-good); flex: none; }
 .ac-owner-dot--partner { background: #2F78B7; }
 .ac-owner-dot--shared { background: var(--mh-muted); }
-.ac-money-row { display: flex; align-items: baseline; gap: 4px; font-size: 15px; line-height: 22px; }
-.ac-money-row > span { color: var(--mh-muted); }
 .ac-total { padding: 12px 12px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); }
 :root.dark .ac-total { background: var(--mh-hover); }
 .ac-total-row { display: flex; justify-content: space-between; gap: 12px; font: 500 15px/22px var(--mh-sans); font-variant-numeric: tabular-nums; }

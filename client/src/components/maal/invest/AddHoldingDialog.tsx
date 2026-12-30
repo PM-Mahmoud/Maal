@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { NumberField } from "@/components/maal/form/Field";
 import { SelectField, TextField } from "@/components/maal/settings/ui";
 import { addHolding, searchSymbols, updateHolding, type Holding, type SymbolResult } from "./api";
 import { displaySymbol } from "./format";
@@ -161,9 +162,9 @@ export function AddHoldingDialog({ open, onClose, onSaved, accounts, editing = n
                 <span className="ac-option-text"><span className="ac-option-title">{displaySymbol(picked.symbol) || picked.name}</span><span className="ac-option-sub">{picked.name}</span></span>
                 {picked.exchange && <span className="iv-exch">{picked.exchange}</span>}
               </div>
-              <TextField label="Units" value={unitsVal} onChange={setUnits} inputMode="decimal" placeholder="e.g. 25" error={errors.units} />
+              <NumberField label="Units" decimals={8} value={unitsVal} onChange={setUnits} placeholder="e.g. 25" error={errors.units} />
               <div className="iv-field-pair">
-                <TextField label="Price paid per unit (AUD)" value={cost} onChange={setCost} inputMode="decimal" placeholder="e.g. 98.40" error={errors.unit_cost} />
+                <NumberField label="Price paid per unit" dollars="A$" decimals={6} value={cost} onChange={setCost} placeholder="e.g. 98.40" error={errors.unit_cost} />
                 <TextField label="Purchase date" type="date" value={date} onChange={setDate} error={errors.purchase_date} />
               </div>
               <SelectField label="Account" value={account} onChange={setAccount} error={account === NEW_ACCOUNT ? undefined : errors.account_name}

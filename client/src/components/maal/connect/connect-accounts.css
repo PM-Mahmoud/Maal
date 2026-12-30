@@ -150,18 +150,6 @@
 .cx-micon { width: 40px; height: 40px; border-radius: var(--mh-radius-control); background: var(--cx-chip); display: grid; place-items: center; color: #555; }
 .cx-mtile-title { font-size: 14.5px; color: var(--cx-ink); }
 .cx-form { display: grid; gap: 16px; }
-.cx-field {
-  position: relative; display: block; border: 1px solid var(--cx-field-line); border-radius: var(--mh-radius-field); background: var(--cx-surface); padding: 8px 12px 8px;
-}
-.cx-field:focus-within { border-color: #141416; }
-.cx-field-label { display: block; font-size: 12px; color: #656565; }
-.cx-field input, .cx-field select {
-  width: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: var(--cx-ink); padding: 2px 0 0;
-  appearance: none; -webkit-appearance: none;
-}
-.cx-field select { padding-right: 32px; cursor: pointer; }
-.cx-field .cx-field-chev { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #333; pointer-events: none; }
-.cx-money { display: flex; align-items: baseline; gap: 4px; font-size: 16px; }
 .cx-summary { background: var(--cx-bg); border-radius: var(--mh-radius-sm); padding: 16px 16px; }
 .cx-summary-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #DEDEDE; }
 .cx-summary-top span:first-child { font-size: 16px; }
@@ -171,4 +159,3 @@
 .cx-form-actions { display: flex; justify-content: flex-end; border-top: 1px solid #CCC; padding-top: 20px; margin-top: 8px; }
 .cx-form-actions .cx-btn { min-width: 100px; height: 46px; }
 .cx-disclaimer p { color: inherit !important; }
-.cx-field input:focus-visible, .cx-field select:focus-visible { outline: none; }

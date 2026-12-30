@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NumberField } from "@/components/maal/form/Field";
 import { Drawer, SelectField, TextField } from "@/components/maal/settings/ui";
 import { checkMoney } from "../../../../../shared/typed-money.mjs";
 import { ACCOUNT_DETAILS, DEBT_TYPES, updateAccountRow, type AccountRow } from "./api";
@@ -141,10 +142,10 @@ export function EditAccountDrawer({ open, onOpenChange, table, row, onSaved }: {
           return <SelectField key={f.key} label={f.label} value={values[f.key] ?? ""} onChange={set(f.key)} options={f.options} placeholder="None" />;
         }
         if (f.type === "money") {
-          return <TextField key={f.key} label={`${f.label} (A$)`} value={values[f.key] ?? ""} onChange={set(f.key)} inputMode={allowNegative ? "text" : "decimal"} placeholder="0" />;
+          return <NumberField key={f.key} label={f.label} dollars="A$" negative={allowNegative} value={values[f.key] ?? ""} onChange={set(f.key)} />;
         }
         if (f.type === "rate") {
-          return <TextField key={f.key} label={f.label} value={values[f.key] ?? ""} onChange={set(f.key)} inputMode="decimal" placeholder="0.00" />;
+          return <NumberField key={f.key} label={f.label} decimals={2} digits={3} value={values[f.key] ?? ""} onChange={set(f.key)} />;
         }
         return <TextField key={f.key} label={f.label} type={f.type === "date" ? "date" : "text"} value={values[f.key] ?? ""} onChange={set(f.key)}
           placeholder={"placeholder" in f ? f.placeholder : undefined} maxLength={f.key === "description" ? 500 : 120} />;

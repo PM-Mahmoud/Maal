@@ -12,6 +12,12 @@ export function cleanNumber(raw, { decimals = 2, negative = false, digits = 10 }
   return `${minus}${int || "0"}.${rest.join("").slice(0, Math.max(decimals, 1))}`;
 }
 
+/** True when text holds something a number field leaves out. Spaces and commas go quietly, and so does a second point. */
+export function hasOtherCharacters(raw, { negative = false } = {}) {
+  const s = String(raw ?? "").trim();
+  return /[^\d.,\s]/.test(negative ? s.replace(/^[-\u2212]/, "") : s);
+}
+
 /** The value behind cleaned text: "" while there is no number yet. Whole-number fields ignore what follows the point. */
 export function numberValue(text, { decimals = 2 } = {}) {
   const m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(text);
