@@ -178,7 +178,7 @@
 .ai-widget--chart, .mh-main .ai-widget--chart { padding: 0; border: 0; border-radius: 0; background: none; }
 .ai-answer > .ai-widget--chart { margin: 4px 0 16px; }
 .ai-answer :is(p, li) { text-wrap: pretty; }
-.ai-chart-figure { margin: 4px 0 0; font: 500 34px/38px var(--mh-serif); letter-spacing: -.045em; color: var(--mh-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-chart-figure { margin: 4px 0 0; font: 500 34px/38px var(--mh-num); color: var(--mh-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-chart-sub { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--mh-muted); }
 .ai-chart-key { display: flex; gap: 16px; margin: 12px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ai-chart-key span { display: inline-flex; align-items: center; gap: 8px; }

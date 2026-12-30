@@ -38,3 +38,14 @@ test('fonts.css references only files that exist in public/fonts', () => {
   assert.ok(urls.length > 0);
   for (const u of urls) assert.ok(fs.existsSync(path.join(root, 'public', u)), u);
 });
+
+test('digits come from Instrument Sans in every self-hosted family', () => {
+  const css = fs.readFileSync(path.join(root, 'public', 'css', 'fonts.css'), 'utf8');
+  const faces = [...css.matchAll(/@font-face \{([^}]+)\}/g)].map((m) => m[1]);
+  // A later face wins where ranges overlap, so the last face that covers 0 to 9 is the one used.
+  const coversDigits = (f) => !/unicode-range/.test(f) || /U\+0000-00FF|U\+0024-0025,U\+0030-0039/i.test(f);
+  for (const [family, style] of [['Lora', 'normal'], ['Lora', 'italic'], ['Inter', 'normal']]) {
+    const last = faces.filter((f) => f.includes(`font-family: '${family}'`) && f.includes(`font-style: ${style}`) && coversDigits(f)).pop();
+    assert.match(last || '', /instrument-sans/, `${family} ${style}`);
+  }
+});

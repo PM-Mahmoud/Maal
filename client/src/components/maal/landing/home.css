@@ -98,7 +98,7 @@
 .hx-wide h3 { font-size: 40px; line-height: 46px; }
 .hx-wide-copy > p { margin-top: 14px; font-size: 17px; line-height: 26px; color: var(--hs-on-forest-2); }
 .hx-sum { position: absolute; left: 56px; bottom: 56px; width: 380px; display: flex; flex-direction: column; gap: 6px; color: var(--hs-on-forest-2); }
-.hx-sum strong { font: 500 60px/64px var(--hs-serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: #FFFFFF; }
+.hx-sum strong { font: 500 60px/64px var(--hs-num); font-variant-numeric: tabular-nums; color: #FFFFFF; }
 .hx-sum-bar { display: flex; gap: 4px; height: 10px; margin-top: 12px; }
 .hx-sum-bar i { flex-basis: 0; border-radius: 5px; transform-origin: left; }
 .hx-sum-bar .cash { background: #9FB3A6; } .hx-sum-bar .super { background: #DCF1CB; } .hx-sum-bar .invest { background: #4FA37E; }
@@ -113,7 +113,7 @@
   display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 24px 50px -14px rgba(0, 0, 0, .55);
 }
 .hx-acct b { font: 600 max(11px, calc(var(--w) * .07)) / 1.4 var(--hs-sans); }
-.hx-acct > span { font: 500 calc(var(--w) * .12) / 1.15 var(--hs-serif); }
+.hx-acct > span { font: 500 calc(var(--w) * .12) / 1.15 var(--hs-num); }
 .hx-acct canvas { align-self: center; width: 98%; height: auto; }
 .hx-acct.cash { background: linear-gradient(135deg, #E6ECE7, #B9C9BE); color: #192C26; transform: translate(-98%, 5%) rotate(-9deg); }
 .hx-acct.super { z-index: 2; background: linear-gradient(135deg, #1C5A43, #12382C, #0E1B16); outline: 1px solid rgba(255, 255, 255, .14); outline-offset: -1px; transform: translate(-33%, -3%) rotate(-3deg); }
@@ -181,7 +181,7 @@
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-size: 12px; line-height: 14px; color: var(--hs-ink-2);
 }
-.hx-rings b { font: 500 34px/36px var(--hs-serif); font-variant-numeric: tabular-nums; color: var(--hs-ink); }
+.hx-rings b { font: 500 34px/36px var(--hs-num); font-variant-numeric: tabular-nums; color: var(--hs-ink); }
 .hx-parts { width: 100%; display: flex; flex-direction: column; gap: 3px; }
 .hx-parts b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .hx-score > p { width: 100%; padding-top: 10px; border-top: 1px solid var(--hs-line); }

@@ -138,7 +138,7 @@ export function DetailFields({ fields, draft, set, errors, ctx }: {
   });
 }
 
-/** The partner is edited in Settings, where their other details are. */
-export function PartnerRow({ name }: { name: string }) {
-  return <KnownRow label="Partner" value={name} note="From your profile" to="/app/settings/profile" link="Edit in Settings" />;
+/** A detail that Profile holds (birthday, partner): shown here, edited there, so it is never asked twice. */
+export function FromProfile({ label, value }: { label: string; value: string }) {
+  return <KnownRow label={label} value={value} note="From your profile" to="/app/settings/profile" link="Edit in Profile" />;
 }

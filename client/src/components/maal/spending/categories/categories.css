@@ -17,7 +17,7 @@
 /* Category breakdown */
 .ct-cat .bd-donut { position: relative; width: 196px; height: 196px; margin: 4px auto 20px; }
 .sp .bd-donut-track { stroke: var(--mh-chip); }
-.sp .bd-donut-amt { font: 500 34px/36px var(--mh-serif); letter-spacing: -.035em; }
+.sp .bd-donut-amt { font: 500 34px/36px var(--mh-num); }
 .sp .bd-donut-sub { font-size: 13px; color: var(--mh-muted); }
 .ct-table td { height: 56px; }
 .ct-name { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer; }

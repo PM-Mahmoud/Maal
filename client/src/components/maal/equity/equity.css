@@ -39,7 +39,7 @@
 .eq-facts dd { margin: 0; display: inline-flex; align-items: center; gap: 4px; color: var(--mh-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .eq-values { display: grid; grid-template-columns: 1fr auto auto; gap: 16px 48px; }
 .eq-value-label { margin: 0; font-size: 15px; color: var(--mh-muted); display: inline-flex; align-items: center; gap: 4px; }
-.eq-value { margin: 4px 0 2px; font-family: var(--mh-serif); font-size: var(--mh-size-figure); font-weight: 500; letter-spacing: -.035em; line-height: 1.2; }
+.eq-value { margin: 4px 0 2px; font-family: var(--mh-num); font-size: var(--mh-size-figure); font-weight: 500; line-height: 1.2; }
 .eq-value--sm { font-size: 26px; }
 .eq-value-sub { margin: 0; font-size: 13px; color: var(--mh-muted); }
 
@@ -79,7 +79,7 @@
 .eq-ring-track { fill: none; stroke: var(--mh-chip); stroke-width: 7; }
 .eq-ring-seg { fill: none; stroke: var(--cat); stroke-width: 7; }
 .eq-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.eq-ring-value { font: 500 26px/32px var(--mh-serif); letter-spacing: -.035em; }
+.eq-ring-value { font: 500 26px/32px var(--mh-num); }
 .eq-ring-label { font-size: 12px; color: var(--mh-muted); }
 .eq-ring-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
 .eq-ring-legend li { display: flex; align-items: center; gap: 8px; }

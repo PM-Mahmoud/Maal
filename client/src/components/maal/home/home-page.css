@@ -48,8 +48,8 @@
 }
 
 /* ---------- Type ---------- */
-.hp-num-l { font: 500 34px/36px var(--mh-serif); letter-spacing: -.035em; margin: 0; }
-.hp-num-xl { font: 500 48px/52px var(--mh-serif); letter-spacing: -.035em; margin: 0; }
+.hp-num-l { font: 500 34px/36px var(--mh-num); margin: 0; }
+.hp-num-xl { font: 500 48px/52px var(--mh-num); margin: 0; }
 .hp .hp-title, .hp-title { font: 600 15px/22px var(--mh-sans); letter-spacing: -.003em; margin: 0; }
 .hp-small { font-size: 13px; line-height: 18px; }
 .hp-muted { color: var(--mh-muted); }

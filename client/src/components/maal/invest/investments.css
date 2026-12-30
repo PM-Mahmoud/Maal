@@ -145,7 +145,7 @@
 }
 .iv-info:hover + .iv-info-tip, .iv-info:focus + .iv-info-tip { opacity: 1; visibility: visible; }
 .iv-total-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.iv-big { margin: 2px 0 0; font: 500 var(--mh-size-figure)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.iv-big { margin: 2px 0 0; font: 500 var(--mh-size-figure)/1.1 var(--mh-num); color: var(--mh-ink); }
 .iv-delta { margin: 0; font-size: 15px; line-height: 20px; }
 .iv-left-out { display: block; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 .iv-gap { fill: color-mix(in oklab, var(--mh-accent) 20%, transparent); }

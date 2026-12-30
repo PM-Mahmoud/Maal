@@ -61,8 +61,6 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, figureInB
   const open = useSectionOpen(id, initial);
   const uid = useId();
   const head = useRef<HTMLButtonElement>(null);
-  // The strip is narrow, so it shows whole dollars.
-  const stripFigure = typeof figure === "string" ? figure.replace(/([\d,]+\.\d{2})$/, (n) => Math.round(Number(n.replace(/,/g, ""))).toLocaleString("en-AU")) : figure;
   const hasFigure = figure !== undefined && figure !== null && figure !== "";
   return (
     <section className="pn-sec" data-open={open || undefined} aria-labelledby={`${uid}h`}>
@@ -76,7 +74,8 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, figureInB
             head.current?.scrollIntoView({ block: "nearest" });
           }, 60);
         }}>
-        {hasFigure ? <b className={privateFigure ? "mh-amount" : undefined}>{stripFigure}</b> : <IconEl aria-hidden strokeWidth={1.75} />}
+        {/* Folded, a section is its icon and one word. Figures show once the panel is open. */}
+        <IconEl aria-hidden strokeWidth={1.75} />
         <span>{short}</span>
       </button>
       <h2 className="pn-head">
