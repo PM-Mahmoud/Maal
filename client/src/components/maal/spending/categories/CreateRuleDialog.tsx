@@ -1,3 +1,4 @@
+import { Field, Select, TextField } from "../../form/Field";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronDown, X } from "lucide-react";
@@ -95,20 +96,15 @@ export function CreateRuleDialog({ open, onClose, onCreated, from }: {
               <Dialog.Close className="sp-iconbtn sp-dialog-x" aria-label="Close"><X aria-hidden /></Dialog.Close>
             </div>
             <p className="sp-dialog-lead">When a transaction’s description contains</p>
-            <label className="sp-field">
-              <span className="sp-field-label">Text to match</span>
-              <input className="sp-field-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={120}
-                autoComplete="off" placeholder="For example, NETFLIX" autoFocus />
-            </label>
+            <TextField label="Text to match" value={text} onChange={setText} autoComplete="off" placeholder="For example, NETFLIX" autoFocus />
             <div className="sp-seg sp-seg--block sp-dialog-seg" role="radiogroup" aria-label="Which transactions">
               {([["debit", "Money out"], ["credit", "Money in"], ["any", "Either"]] as const).map(([v, l]) => (
                 <button key={v} type="button" role="radio" aria-checked={dir === v} aria-pressed={dir === v} onClick={() => setDir(v)}>{l}</button>
               ))}
             </div>
             <p className="sp-dialog-lead">Set the category to</p>
-            <label className="sp-field sp-field--select">
-              <span className="sp-field-label">Category</span>
-              <select className="sp-field-input" value={cat} onChange={(e) => setCat(e.target.value)} required>
+            <Field label="Category" trailing={<ChevronDown />}>
+              <Select value={cat} onChange={setCat} required>
                 <option value="" disabled>Choose a category</option>
                 {groups.map((g) => (
                   <optgroup key={g.group} label={g.group}>
@@ -118,9 +114,8 @@ export function CreateRuleDialog({ open, onClose, onCreated, from }: {
                     ))}
                   </optgroup>
                 ))}
-              </select>
-              <ChevronDown aria-hidden className="sp-field-chev" />
-            </label>
+              </Select>
+            </Field>
             <label className="sp-check">
               <input type="checkbox" checked={applyPast} onChange={(e) => setApplyPast(e.target.checked)} disabled={count === 0 || match.length < 2} />
               <span>{count ? `Also apply to ${count.toLocaleString("en-AU")} past transaction${count === 1 ? "" : "s"}`

@@ -1,6 +1,7 @@
+import { DateField, NumberField, SelectField, TextField } from "../form/Field";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
-  ArrowDownRight, ArrowUpRight, Banknote, Building2, Car, ChevronDown, ChevronLeft, FileUp,
+  ArrowDownRight, ArrowUpRight, Banknote, Building2, Car, ChevronLeft, FileUp,
   Gem, Home, Landmark, X,
 } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
@@ -251,31 +252,12 @@ function ManualForm({
         <p className="cx-prompt">Complete your information</p>
         <div className="cx-form">
           {kind === "bank" && (
-            <label className="cx-field">
-              <span className="cx-field-label">Account type</span>
-              <select value={accountType} onChange={(e) => setAccountType(e.target.value as BankAccountType)}>
-                <option value="transaction">Everyday</option>
-                <option value="savings">Savings</option>
-                <option value="credit_card">Credit card</option>
-              </select>
-              <ChevronDown className="cx-field-chev size-5" strokeWidth={1.5} />
-            </label>
+            <SelectField label="Account type" value={accountType} onChange={(v) => setAccountType(v as BankAccountType)}
+              options={[{ value: "transaction", label: "Everyday" }, { value: "savings", label: "Savings" }, { value: "credit_card", label: "Credit card" }]} />
           )}
-          <label className="cx-field">
-            <span className="cx-field-label">{copy.name}</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={copy.placeholder} maxLength={120} required autoFocus />
-          </label>
-          <label className="cx-field">
-            <span className="cx-field-label">{amountLabel}</span>
-            <span className="cx-money">
-              <span>$</span>
-              <input className="mh-amount" inputMode={canBeOverdrawn(kind, accountType) ? "text" : "decimal"} autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={amountLabel} />
-            </span>
-          </label>
-          <label className="cx-field">
-            <span className="cx-field-label">Start date (optional)</span>
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          </label>
+          <TextField label={copy.name} value={name} onChange={setName} placeholder={copy.placeholder} maxLength={120} required autoFocus />
+          <NumberField label={amountLabel} dollars negative={canBeOverdrawn(kind, accountType)} value={amount} onChange={setAmount} />
+          <DateField label="Start date (optional)" value={startDate} onChange={setStartDate} />
           <div className="cx-summary">
             <div className="cx-summary-top">
               <span>Total amount</span>

@@ -26,6 +26,18 @@ test('whole-number fields drop what follows the point instead of joining it on',
   assert.equal(await type('65.5', { decimals: 0 }), '65');
 });
 
+test('letters are noticed; commas, spaces and a second point are not', async () => {
+  const { cleanNumber, hasOtherCharacters } = await load;
+  assert.equal(cleanNumber('1o'), '1');
+  assert.equal(hasOtherCharacters('1o'), true);
+  assert.equal(cleanNumber('$850,000'), '850000');
+  assert.equal(hasOtherCharacters('$850,000'), true);
+  assert.equal(hasOtherCharacters('850,000.50'), false);
+  assert.equal(hasOtherCharacters('1.2.'), false);
+  assert.equal(hasOtherCharacters('-250'), true);
+  assert.equal(hasOtherCharacters('-250', { negative: true }), false);
+});
+
 test('pasted amounts, minus signs and blanks', async () => {
   const { cleanNumber, numberValue, groupNumber } = await load;
   assert.equal(cleanNumber('$2,450.75'), '2450.75');

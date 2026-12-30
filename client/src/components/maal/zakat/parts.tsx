@@ -1,8 +1,9 @@
+import * as Form from "../form/Field";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
-import { isInvalidAmount, itemCents, sharePercent, type ZakatItem, type ZakatLine } from "../../../../../shared/zakat.mjs";
+import { itemCents, sharePercent, type ZakatItem, type ZakatLine } from "../../../../../shared/zakat.mjs";
 import { getNotificationPrefs } from "@/lib/notification-prefs.functions";
 import { aud, audWhole, grams } from "./format";
 
@@ -29,35 +30,9 @@ export function Section({ id, icon: Icon, title, sub, right, rightTone, open, on
   );
 }
 
-/** Money or number input with a prefix/suffix, label above, hint below. */
-export function Field({ label, value, onChange, prefix, suffix, hint, placeholder = "0", inputMode = "decimal", id, money = true, autoFocus, describedBy }: {
-  label: string; value: string; onChange: (v: string) => void; prefix?: string; suffix?: string; hint?: ReactNode;
-  placeholder?: string; inputMode?: "decimal" | "numeric"; id?: string; money?: boolean; autoFocus?: boolean; describedBy?: string;
-}) {
-  const auto = useId();
-  const fid = id || auto;
-  const hintId = hint ? `${fid}-hint` : undefined;
-  // Say so once they leave the box, not while they are still typing.
-  const [typing, setTyping] = useState(false);
-  const bad = !typing && isInvalidAmount(value);
-  return (
-    <div className="zk-field">
-      <label htmlFor={fid} className="zk-label">{label}</label>
-      <div className="zk-input" data-bad={bad || undefined}>
-        {prefix && <span className="zk-affix" aria-hidden>{prefix}</span>}
-        <input
-          id={fid} value={value} placeholder={placeholder} inputMode={inputMode} autoComplete="off" autoFocus={autoFocus}
-          className={money ? "mh-amount" : undefined}
-          aria-describedby={[bad && `${fid}-err`, hintId, describedBy].filter(Boolean).join(" ") || undefined}
-          aria-invalid={bad || undefined} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        {suffix && <span className="zk-affix zk-affix--end" aria-hidden>{suffix}</span>}
-      </div>
-      {bad && <p id={`${fid}-err`} className="zk-field-err" role="alert">Enter a number, like 1,500 or 1500.50.</p>}
-      {hint && <p id={hintId} className="zk-hint">{hint}</p>}
-    </div>
-  );
+/** Money or number box; the unit sits in the label. */
+export function Field({ suffix, prefix, money = true, ...rest }: Omit<Parameters<typeof Form.NumberField>[0], "dollars" | "unit" | "prefix"> & { prefix?: string; suffix?: string; money?: boolean }) {
+  return <Form.NumberField {...rest} dollars={money ? prefix ?? "A$" : undefined} unit={suffix} decimals={money ? 2 : 3} />;
 }
 
 /** Two side-by-side choice tiles (Weight/Value, Silver/Gold, Lunar/Gregorian). */
@@ -131,13 +106,8 @@ export function ItemRow({ icon: Icon, item, onToggle, onShare }: {
       <span className="zk-item-amt mh-amount">{noShare ? "—" : aud(itemCents(item))}</span>
       {joint && included && (
         <div className="zk-item-share">
-          <label htmlFor={`${id}-share`}>How much of this is yours?</label>
-          <div className="zk-input" data-bad={badShare || undefined}>
-            <input id={`${id}-share`} value={String(item.share ?? "")} inputMode="decimal" autoComplete="off" aria-invalid={badShare || undefined}
-              aria-label={`How much of this is yours? ${item.label}, percent`} aria-describedby={badShare ? `${id}-share-err` : undefined} onChange={(e) => onShare?.(e.target.value)} />
-            <span className="zk-affix zk-affix--end" aria-hidden>%</span>
-          </div>
-          {badShare && <p id={`${id}-share-err`} className="zk-field-err" role="alert">Enter 0 to 100.</p>}
+          <Form.NumberField id={`${id}-share`} label="How much of this is yours?" unit="%" decimals={2} digits={3} value={String(item.share ?? "")}
+            aria-label={`How much of this is yours? ${item.label}, percent`} error={badShare ? "Enter 0 to 100." : undefined} onChange={(v) => onShare?.(v)} />
         </div>
       )}
     </div>

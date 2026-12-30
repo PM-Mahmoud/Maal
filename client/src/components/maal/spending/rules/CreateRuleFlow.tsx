@@ -1,6 +1,7 @@
+import * as Form from "../../form/Field";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeftRight, Baby, Briefcase, Car, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, Coins,
+  ArrowLeftRight, Baby, Briefcase, Car, Check, ChevronLeft, ChevronRight, CircleDashed, Coins,
   CornerDownRight, CreditCard, Gift, GraduationCap, HeartPulse, House, Landmark, PiggyBank, Plane, Repeat, Send,
   ShoppingBag, ShoppingBasket, X, Zap, type LucideIcon,
 } from "lucide-react";
@@ -343,15 +344,7 @@ function EditorShell({ label, children, onReset, onSave, saveDisabled, error }: 
 function SelectField<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
-  return (
-    <label className="cr-field cr-field-select">
-      <span className="cr-field-label">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      <ChevronDown className="cr-field-chev" aria-hidden="true" />
-    </label>
-  );
+  return <Form.SelectField label={label} value={value} onChange={(v) => onChange(v as T)} options={options} />;
 }
 
 function MerchantEditor({ draft, onSave }: { draft: Draft; onSave: (p: Pick<Draft, "match_type" | "match_text">) => void }) {
@@ -362,10 +355,7 @@ function MerchantEditor({ draft, onSave }: { draft: Draft; onSave: (p: Pick<Draf
       onSave={() => onSave({ match_type: type, match_text: text.trim().slice(0, 120) })}>
       <SelectField label="Match type" value={type} onChange={setType}
         options={(Object.keys(MATCH_LABELS) as MatchType[]).map((v) => ({ value: v, label: MATCH_LABELS[v] }))} />
-      <label className="cr-field">
-        <span className="cr-field-label">Merchant or description</span>
-        <input value={text} maxLength={120} autoFocus onChange={(e) => setText(e.target.value)} placeholder="e.g. Woolworths" />
-      </label>
+      <Form.TextField label="Merchant or description" value={text} autoFocus onChange={setText} placeholder="e.g. Woolworths" />
       <p className="cr-help">Matches the transaction description, ignoring capitals.</p>
     </EditorShell>
   );
@@ -382,14 +372,7 @@ function AmountEditor({ draft, onSave }: { draft: Draft; onSave: (a: Draft["amou
       onSave={() => onSave(value.trim() === "" ? null : { op, value: String(Math.round(n * 100) / 100) })}>
       <SelectField label="Amount type" value={op} onChange={setOp}
         options={(Object.keys(AMOUNT_LABELS) as AmountOp[]).map((v) => ({ value: v, label: AMOUNT_LABELS[v] }))} />
-      <label className="cr-field">
-        <span className="cr-field-label">Amount</span>
-        <span className="cr-money">
-          <span aria-hidden="true">$</span>
-          <input inputMode="decimal" value={value} placeholder="0.00" aria-label="Amount in dollars"
-            onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))} />
-        </span>
-      </label>
+      <Form.NumberField label="Amount" dollars value={value} onChange={setValue} />
       <p className="cr-help">Compared on the size of the transaction, whether money in or out.</p>
     </EditorShell>
   );
@@ -428,14 +411,8 @@ function DateEditor({ draft, onSave }: { draft: Draft; onSave: (d: Draft["date"]
       saveDisabled={invalid} error={invalid ? "The start date must be on or before the end date." : null}
       onSave={() => onSave(from || to ? { from, to } : null)}>
       <div className="cr-field-pair">
-        <label className="cr-field">
-          <span className="cr-field-label">From</span>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="cr-field">
-          <span className="cr-field-label">To</span>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
+        <Form.DateField label="From" value={from} onChange={setFrom} />
+        <Form.DateField label="To" value={to} onChange={setTo} />
       </div>
       <p className="cr-help">Leave either side empty for an open-ended range.</p>
     </EditorShell>

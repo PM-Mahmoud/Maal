@@ -1,6 +1,6 @@
+import { SelectField } from "../../form/Field";
 import { useRef, useState } from "react";
 import { AssetLogo } from "@/components/maal/AssetLogo";
-import { ChevronDown } from "lucide-react";
 import {
   parseMappedStatement, statementColumns,
   type ImportRow, type StatementColumns,
@@ -138,48 +138,20 @@ export function StatementImportDialog({ accounts, onClose, onImport }: {
             }} />
             The first row contains column names
           </label>
-          <label className="tx-field">
-            <span className="tx-field-label">Amount format</span>
-            <span className="tx-select">
-              <select value={split ? "split" : "signed"} onChange={(event) => { setSplit(event.target.value === "split"); setError(""); }}>
-                <option value="signed">One amount column</option>
-                <option value="split">Separate debit and credit columns</option>
-              </select>
-              <ChevronDown aria-hidden />
-            </span>
-          </label>
+          <SelectField label="Amount format" value={split ? "split" : "signed"} onChange={(v) => { setSplit(v === "split"); setError(""); }}
+            options={[{ value: "signed", label: "One amount column" }, { value: "split", label: "Separate debit and credit columns" }]} />
           <div className="tx-import-columns">
             {fields.map((field) => (
-              <label key={field} className="tx-field">
-                <span className="tx-field-label">{FIELD_LABELS[field]} column</span>
-                <span className="tx-select">
-                  <select value={columns[field]} onChange={(event) => {
-                    setColumns({ ...columns, [field]: Number(event.target.value) });
-                    setError("");
-                  }}>
-                    <option value={-1}>Choose a column</option>
-                    {statement.cells[0].map((cell, index) => (
-                      <option key={index} value={index}>Column {index + 1}{cell.trim() ? ` · ${cell.trim().slice(0, 60)}` : ""}</option>
-                    ))}
-                  </select>
-                  <ChevronDown aria-hidden />
-                </span>
-              </label>
+              <SelectField key={field} label={`${FIELD_LABELS[field]} column`} value={String(columns[field])}
+                onChange={(v) => { setColumns({ ...columns, [field]: Number(v) }); setError(""); }}
+                options={[{ value: "-1", label: "Choose a column" }, ...statement.cells[0].map((cell, index) => ({
+                  value: String(index), label: `Column ${index + 1}${cell.trim() ? ` · ${cell.trim().slice(0, 60)}` : ""}`,
+                }))]} />
             ))}
           </div>
           {accountOptions.length > 0 && (
-            <label className="tx-field">
-              <span className="tx-field-label">Account (optional)</span>
-              <span className="tx-select">
-                <select value={accountId} onChange={(event) => { setAccountId(event.target.value); setError(""); }}>
-                  <option value="">No account</option>
-                  {accountOptions.map((account) => (
-                    <option key={account.cashAccountId} value={account.cashAccountId}>{account.fullName || account.label}</option>
-                  ))}
-                </select>
-                <ChevronDown aria-hidden />
-              </span>
-            </label>
+            <SelectField label="Account (optional)" value={accountId} onChange={(v) => { setAccountId(v); setError(""); }}
+              placeholder="No account" options={accountOptions.map((a) => ({ value: String(a.cashAccountId), label: a.fullName || a.label }))} />
           )}
           <button type="button" className="tx-btn-ink" onClick={() => void showPreview()} disabled={busy}>{busy ? "Checking…" : "Preview transactions"}</button>
           <button type="button" className="tx-btn-line" disabled={busy} onClick={() => { setStatement(undefined); setError(""); }}>Choose a different file</button>

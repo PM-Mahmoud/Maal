@@ -1,3 +1,4 @@
+import { TextField } from "../form/Field";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
@@ -441,12 +442,7 @@ function BackLink() {
 function NameField({ initial, onSave }: { initial: string; onSave: (v: string) => void }) {
   const [value, setValue] = useState(initial);
   return (
-    <div className="st-field">
-      <label className="st-flabel" htmlFor="ac-display-name">Display name</label>
-      <input id="ac-display-name" className="st-input" value={value} maxLength={60}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={() => onSave(value)}
-        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-    </div>
+    <TextField label="Display name" value={value} maxLength={60} onChange={setValue} onBlur={() => onSave(value)}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
   );
 }

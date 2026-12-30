@@ -1,3 +1,4 @@
+import { Field, NumberInput } from "../../form/Field";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { Link } from "@tanstack/react-router";
@@ -231,8 +232,10 @@ export function AiBudgetBuilder({ onClose, onManual, onSaved }: {
                         <span className="bd-trunc">{c.group}</span>
                         <span className="bd-ai-catsub">usually <span className="mh-amount">{aud(s?.categories[i]?.average ?? 0)}</span> a month</span>
                       </span>
-                      <span className="bd-ai-money">$<input className="mh-amount" inputMode="decimal" value={c.budget} disabled={!c.on} aria-label={`${c.group} monthly budget`}
-                        onChange={(e) => setCats((l) => l.map((x, j) => (j === i ? { ...x, budget: e.target.value } : x)))} /></span>
+                      <Field bare label={`${c.group} monthly budget`} prefix="$" className="bd-ai-money">
+                        <NumberInput className="mh-amount" group value={c.budget} disabled={!c.on} aria-label={`${c.group} monthly budget`}
+                          onChange={(budget) => setCats((l) => l.map((x, j) => (j === i ? { ...x, budget } : x)))} />
+                      </Field>
                     </li>
                   ))}
                 </ul>

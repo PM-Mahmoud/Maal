@@ -1,3 +1,4 @@
+import { DateField, SelectField as FormSelect } from "../form/Field";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -164,16 +165,8 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 <Link to="/app/services/zakat/past-years" className="zk-textlink zk-eyebrow-end"><CalendarDays aria-hidden />Past years</Link>
               </div>
               <div className="zk-head-grid">
-                <div className="zk-field">
-                  <label htmlFor="zk-date" className="zk-label">Your zakat date</label>
-                  <div className="zk-input zk-input--date">
-                    <CalendarDays aria-hidden className="zk-affix-icon" />
-                    <input id="zk-date" type="date" min={EARLIEST_ZAKAT_DATE} max={today} value={s.zakatDate} onChange={(e) => set("zakatDate", e.target.value)}
-                      aria-invalid={dateError ? true : undefined} aria-describedby={dateError ? "zk-date-err zk-date-hint" : "zk-date-hint"} />
-                  </div>
-                  {dateError && <p id="zk-date-err" className="zk-field-err" role="alert">{dateError}</p>}
-                  <p id="zk-date-hint" className="zk-hint">Pick one date and use it every {s.yearBasis === "lunar" ? "lunar" : ""} year.</p>
-                </div>
+                <DateField id="zk-date" label="Your zakat date" min={EARLIEST_ZAKAT_DATE} max={today} value={s.zakatDate} onChange={(v) => set("zakatDate", v)}
+                  error={dateError || undefined} hint={`Pick one date and use it every ${s.yearBasis === "lunar" ? "lunar " : ""}year.`} />
                 {s.filledAt ? (
                   <div className="zk-callout">
                     <p><CircleCheck aria-hidden className="zk-callout-icon" />Filled in from your accounts {s.filledAt === todayIso() ? "today" : `on ${niceDate(s.filledAt)}`}</p>
@@ -357,10 +350,10 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                   { value: "gold", label: "Gold", meta: `${NISAB_GRAMS.gold} g` },
                 ]} />
               <div className="zk-row2 zk-row2--even">
-                <Field label="Silver price per gram (pure)" prefix="A$" suffix="/ g" value={s.silverPrice} placeholder="0.00"
+                <Field label="Silver price per gram (pure)" prefix="A$" value={s.silverPrice} placeholder="0.00"
                   onChange={(v) => setS((c) => ({ ...c, silverPrice: v, silverEdited: true }))}
                   hint={priceHint("silver", s.silverEdited, pricesState, prices, s.zakatDate, today)} />
-                <Field label="Gold price per gram (24k)" prefix="A$" suffix="/ g" value={s.goldPrice} placeholder="0.00"
+                <Field label="Gold price per gram (24k)" prefix="A$" value={s.goldPrice} placeholder="0.00"
                   onChange={(v) => setS((c) => ({ ...c, goldPrice: v, goldEdited: true }))}
                   hint={priceHint("gold", s.goldEdited, pricesState, prices, s.zakatDate, today)} />
               </div>
@@ -424,17 +417,7 @@ const usesTodaysPrice = (r: ZakatResult, s: State) => !!s.zakatDate && s.zakatDa
   || r.lines.some((l) => l.pureGrams != null && !(l.key === "gold" ? s.goldEdited : s.silverEdited)));
 
 function SelectField({ label, value, onChange, options }: { label: string; value: number; onChange: (v: number) => void; options: { value: number; label: string }[] }) {
-  const id = `zk-sel-${label.toLowerCase().replace(/\W+/g, "-")}`;
-  return (
-    <div className="zk-field">
-      <label htmlFor={id} className="zk-label">{label}</label>
-      <div className="zk-input zk-input--select">
-        <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))}>
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
-    </div>
-  );
+  return <FormSelect label={label} value={String(value)} onChange={(v) => onChange(Number(v))} options={options.map((o) => ({ value: String(o.value), label: o.label }))} />;
 }
 
 function Summary({ r, s, onSave, onReset, onHow, inSheet, inPanel }: { r: ZakatResult; s: State; onSave: () => void; onReset: () => void; onHow: () => void; inSheet?: boolean; inPanel?: boolean }) {

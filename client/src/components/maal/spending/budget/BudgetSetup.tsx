@@ -1,3 +1,4 @@
+import { NumberField } from "../../form/Field";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -135,17 +136,12 @@ export function BudgetSetup({ transactions, excluded, today, current, step, onSt
                   )}
                 </div>
                 <form className="sp-inset bgs-form" onSubmit={next} noValidate>
-                  <label htmlFor="bgs-amount" className="bgs-label">Monthly budget</label>
+                  <NumberField id="bgs-amount" label="Monthly budget" dollars="A$" value={value} onChange={setValue} error={err}
+                    placeholder={avg > 0 ? (Math.round(avg / 100) * 100).toLocaleString("en-AU") : "3,500"} />
                   <div className="bgs-form-row">
-                    <span className="bgs-input">
-                      <span aria-hidden>A$</span>
-                      <input id="bgs-amount" inputMode="decimal" autoComplete="off" value={value} placeholder={avg > 0 ? String(Math.round(avg / 100) * 100) : "3,500"}
-                        onChange={(e) => setValue(e.target.value)} aria-invalid={!!err} aria-describedby={err ? "bgs-err" : undefined} />
-                    </span>
                     <Link to="/app/transactions" className="sp-btn">View transactions</Link>
                     <button type="submit" className="sp-btn sp-btn--primary">Save</button>
                   </div>
-                  {err && <p id="bgs-err" className="sp-error" role="alert">{err}</p>}
                 </form>
               </div>
             ) : (

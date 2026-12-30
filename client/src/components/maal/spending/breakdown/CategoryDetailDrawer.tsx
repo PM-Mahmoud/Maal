@@ -1,3 +1,4 @@
+import { NumberField } from "../../form/Field";
 import { useMemo, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Trash2, X } from "lucide-react";
@@ -109,10 +110,7 @@ export function CategoryDetailDrawer({ name, transactions, excluded, budgets, cu
                 {editing ? (
                   <form className="bd-bform" onSubmit={(e) => { e.preventDefault(); if (valid) void save(); }}>
                     <div className="bd-bform-row">
-                      <label className="bd-field">
-                        <span>Monthly budget from {monthLabel(today.getFullYear(), today.getMonth(), "long").split(" ")[0]}</span>
-                        <span className="bd-field-in">$<input className="mh-amount" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`Monthly budget for ${name}`} /></span>
-                      </label>
+                      <NumberField label={`Monthly budget from ${monthLabel(today.getFullYear(), today.getMonth(), "long").split(" ")[0]}`} dollars autoFocus value={amount} onChange={setAmount} />
                       <button type="submit" className="ss-btn-sm ss-btn-ink" disabled={!valid || busy}>{busy ? "Saving…" : "Save"}</button>
                       <button type="button" className="ss-iconbtn" onClick={() => setEditing(false)} aria-label="Cancel"><X aria-hidden /></button>
                     </div>

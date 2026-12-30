@@ -209,8 +209,6 @@
 .vt-skel--sm { height: 220px; margin-top: 12px; border-radius: var(--mh-radius-sm); }
 
 /* ---------- Pop-up content (portalled, carries .mh) ---------- */
-.vt-name-row { display: flex; align-items: center; gap: 8px; }
-.vt-suffix { flex: none; color: var(--mh-muted); font-size: 15px; }
 .vt-pick { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .vt-pick-row {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border: 1px solid var(--mh-line);

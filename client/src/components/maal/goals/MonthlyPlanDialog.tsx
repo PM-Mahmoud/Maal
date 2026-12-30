@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { aud } from "@/components/maal/home/format";
 import { updateGoal, type Goal } from "./api";
 import { goalIcon } from "./meta";
-import { GlDialog, MoneyInput } from "./ui";
+import { Field as FieldBox, NumberInput } from "../form/Field";
+import { GlDialog } from "./ui";
 
 /**
  * Change monthly amounts (Figma ⋯ "Change monthly amount", Monthly plan
@@ -63,8 +64,9 @@ export function MonthlyPlanDialog({ open, goals, savings, budgetSet, focusId, on
               <li key={g.id}>
                 <span className="gl-tile gl-tile--sm" aria-hidden><Icon aria-hidden /></span>
                 <label htmlFor={`plan-${g.id}`}>{g.name}</label>
-                <MoneyInput id={`plan-${g.id}`} value={draft[g.id] ?? ""} placeholder="$0"
-                  onChange={(v) => setDraft((d) => ({ ...d, [g.id]: v }))} />
+                <FieldBox bare id={`plan-${g.id}`} label={g.name} prefix="$" className="gl-plan-amount">
+                  <NumberInput className="mh-amount" group value={draft[g.id] ?? ""} placeholder="0" onChange={(v) => setDraft((d) => ({ ...d, [g.id]: v }))} />
+                </FieldBox>
               </li>
             );
           })}

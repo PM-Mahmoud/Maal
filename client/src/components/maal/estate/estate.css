@@ -110,23 +110,6 @@
 /* Fields */
 .ep-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ep-label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--mh-ink); }
-.ep-input {
-  display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px; border: 1px solid var(--mh-line-strong);
-  border-radius: var(--mh-radius-field); background: var(--mh-card); color: var(--mh-ink);
-}
-.ep-input:focus-within { outline: none; border-color: var(--mh-ink); box-shadow: none; }
-.ep-input[data-error] { border-color: var(--mh-bad); }
-.ep-input input, .ep-input select, .ep-input textarea {
-  flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 15px;
-}
-.ep-input select { appearance: auto; cursor: pointer; }
-.ep-input input[type="date"] { color-scheme: light; }
-:root.dark .ep-input input[type="date"] { color-scheme: dark; }
-.ep-input--area { height: auto; padding: 12px 12px; }
-.ep-input--area textarea { min-height: 72px; resize: vertical; line-height: 22px; }
-.ep-input--pct { width: 104px; height: 40px; padding: 0 8px; }
-.ep-input--pct input { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-.ep-affix { color: var(--mh-muted); font-size: 15px; }
 .ep-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 
 /* Chips (segmented choices) */

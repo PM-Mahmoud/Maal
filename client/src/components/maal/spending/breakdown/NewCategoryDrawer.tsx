@@ -1,3 +1,4 @@
+import { SelectField, TextField } from "../../form/Field";
 import { useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
@@ -51,26 +52,10 @@ export function NewCategoryDrawer({ groups, defaultKind = "expense", onClose, on
             <DialogPrimitive.Close className="ss-iconbtn ss-close" aria-label="Close new category"><X aria-hidden /></DialogPrimitive.Close>
           </header>
           <form className="ss-body" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void submit(); }}>
-            <label className="bd-field bd-field-box">
-              <span>Category name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="For example, Pet care" autoFocus />
-            </label>
-            <label className="bd-field bd-field-box bd-field-select">
-              <span>Type</span>
-              <select value={kind} onChange={(e) => { setKind(e.target.value as "expense" | "income"); setGroupId(""); }}>
-                <option value="expense">Expense</option>
-                <option value="income">Income</option>
-              </select>
-              <ChevronDown aria-hidden />
-            </label>
-            <label className="bd-field bd-field-box bd-field-select">
-              <span>Group</span>
-              <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                <option value="">No group</option>
-                {kindGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-              <ChevronDown aria-hidden />
-            </label>
+            <TextField label="Category name" value={name} onChange={setName} maxLength={40} placeholder="For example, Pet care" autoFocus />
+            <SelectField label="Type" value={kind} onChange={(v) => { setKind(v as "expense" | "income"); setGroupId(""); }}
+              options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} />
+            <SelectField label="Group" value={groupId} onChange={setGroupId} placeholder="No group" options={kindGroups.map((g) => ({ value: g.id, label: g.name }))} />
             <CategoryAppearancePicker color={color} icon={icon} setColor={setColor} setIcon={setIcon} />
             {err && <ErrorLine>{err}</ErrorLine>}
             <div className="bd-drawer-foot">

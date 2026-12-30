@@ -1,3 +1,4 @@
+import { NumberField } from "../../form/Field";
 import { useId, useMemo, useState } from "react";
 import { CalendarDays, Minus, Plus } from "lucide-react";
 import {
@@ -112,7 +113,6 @@ export function SplitPanel({ txn, title, groups, onBack, onSaved }: {
         {parts.map((p, i) => {
           const Icon = iconForGroup(p.category_group);
           const err = touched[i] || i > 0 ? check.partErrors[i] : undefined;
-          const amtId = `${modeId}-amt-${i}`;
           const catId = `${modeId}-cat-${i}`;
           return (
             <section className="td-card td-part" key={i} aria-label={`Part ${i + 1}`}>
@@ -133,17 +133,9 @@ export function SplitPanel({ txn, title, groups, onBack, onSaved }: {
                     {groups.map((g) => <option key={g.group} value={g.group}>{g.group}</option>)}
                   </select>
                 </label>
-                <div className="td-field" data-error={!!err}>
-                  <label htmlFor={amtId} className="td-field-label">Amount</label>
-                  <span className="td-money">
-                    <span aria-hidden>$</span>
-                    <input id={amtId} className="mh-amount" inputMode="decimal" value={p.amount} readOnly={mode === "equal"} placeholder="0.00"
-                      aria-invalid={!!err} aria-describedby={err ? `${amtId}-err` : undefined}
-                      onBlur={() => setTouched((t) => { const n = [...t]; n[i] = true; return n; })}
-                      onChange={(e) => update(i, { amount: e.target.value })} />
-                  </span>
-                  {err && <span className="td-field-err" id={`${amtId}-err`}>{err}</span>}
-                </div>
+                <NumberField label="Amount" dollars error={err} value={p.amount} readOnly={mode === "equal"}
+                  onBlur={() => setTouched((t) => { const n = [...t]; n[i] = true; return n; })}
+                  onChange={(amount) => update(i, { amount })} />
               </div>
               <div className="td-row td-row-static">
                 <span className="td-row-label">Hide from spending</span>
