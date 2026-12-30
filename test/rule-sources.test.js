@@ -286,6 +286,13 @@ test('each 23 Dec benchmark question shows its own official page (HEL-377)', () 
   assert.deepEqual(ruleSources('Will my bank be a witness in court?', D), []);
 });
 
+test('a First Home Super Saver question shows the ATO page with the current deadlines', () => {
+  for (const q of ['How does the First Home Super Saver scheme work?', 'I signed a contract last week. Can I still use FHSS?']) {
+    assert.ok(ruleSources(q, D)[0].url.endsWith('/changes-to-the-first-home-super-saver-scheme'), q);
+  }
+  assert.ok(!ruleSources('Which super fund is best for a first home buyer?', D).some((c) => c.url.includes('first-home-super-saver')));
+});
+
 test('a rule whose source has no address adds no chip, even when its keywords match', () => {
   assert.equal(ruleChip({ topic: 'Act only', source: 'Higher Education Support Act 2003; ATO: Voluntary repayments' }), null);
   assert.deepEqual(sourceLinks('Income Tax Assessment Act 1997 s 83-170'), []);

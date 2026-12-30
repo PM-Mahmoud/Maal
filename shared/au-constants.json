@@ -1025,8 +1025,12 @@
       },
       {
         "topic": "First Home Super Saver",
-        "text": "The FHSS scheme lets eligible first home buyers release voluntary super contributions of up to $15,000 a financial year and $50,000 in total, plus deemed earnings. The released amount is taxed at marginal rates less a 30% offset. A FHSS determination must be requested before signing a contract, or within 14 days after signing.",
-        "source": "ATO: First home super saver scheme"
+        "text": "The FHSS scheme lets eligible first home buyers release voluntary super contributions of up to $15,000 a financial year and $50,000 in total, plus deemed earnings. The released amount is taxed at marginal rates less a 30% offset. Get a FHSS determination from the ATO BEFORE settlement (before owning any property); it no longer has to come before signing. Ask for the release within 60 days of the determination. That can be before signing, with a contract then due within 12 months, or after, but within 90 DAYS of signing. Notify the ATO within 90 days of signing. The older limits (14 days to ask, 28 to notify) apply only to determinations made before 15 September 2024.",
+        "source": "ATO: Changes to the first home super saver scheme https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/early-access-to-super/first-home-super-saver-scheme/changes-to-the-first-home-super-saver-scheme; ATO: When you want to release your FHSS amount https://www.ato.gov.au/api/public/content/0-c5601fa4-e3d2-40fe-b4d1-c38c7f1536e4; ATO: GN 2024/1 First home super saver scheme https://www.ato.gov.au/law/view/print?DocID=GDN%2FGDN20241%2FNAT%2FATO%2F00001",
+        "keywords": [
+          "fhss",
+          "first home super saver"
+        ]
       },
       {
         "topic": "Downsizer contribution",

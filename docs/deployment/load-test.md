@@ -87,6 +87,29 @@ database, before the change:
 
 `/api/v1/goals` is the slowest after the change (p95 6,014 ms).
 
+### One request for Home, 30 December 2026 (HEL-171)
+
+Same set-up and data as above, plus a few tags, splits and goals. Home used to
+ask 37 times and now asks 17: `GET /api/v1/home` replaces 20 calls and shares
+their reads. Statements are counted in the database driver, so they include the
+two each request makes to check the session.
+
+| Metric | Far database, before | Far database, after |
+|---|---|---|
+| API requests, one Home load | 37 | 17 |
+| Statements, one Home load | 203 | 115 |
+| Last API answer, one Home load in Chrome (3 loads) | 6.4–7.0 s | 4.0–4.7 s |
+| The replaced calls, 5 users for 50 s, median | 10.76 s | 3.72 s |
+| The replaced calls, 5 users for 50 s, p95 | 10.79 s | 3.75 s |
+| `http_req_failed` | 0% | 0% |
+
+With 4 ms added per round trip instead (roughly app and database in the same
+city), the replaced calls went from a 135 ms median and 434 ms p95 to 70 ms and
+132 ms, and one Home load from about 790 ms to 690 ms, most of it the browser.
+
+`scripts/load/endpoints.mjs` now lists what Home calls today, so
+`dashboard_page_ms` can't be compared with the HEL-170 table above.
+
 Earlier measurements, for reference: about 175 ms per query round trip and a
 23–28 s dashboard load before the query-count work (`docs/migration-digitalocean.md`),
 and the per-request statement counts in `docs/dashboard-query-counts.md`.
