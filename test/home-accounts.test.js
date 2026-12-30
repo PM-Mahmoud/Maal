@@ -291,6 +291,17 @@ async function test(name, fn) {
     assert.strictEqual(w.assetsTotal - w.debtsTotal, 750);
   });
 
+  await test('whose money: "me" leaves out only the partner\'s own accounts', () => {
+    const list = m.buildHomeAccounts({
+      cash: [{ id: 1, balance: 100, owner: 'me' }, { id: 2, balance: 200, owner: 'partner' }, { id: 3, balance: 400, owner: 'shared' }, { id: 4, balance: 800 }],
+      debts: [{ id: 5, balance: 50, owner: 'partner' }],
+    });
+    assert.strictEqual(m.hasPartnerAccounts(list), true);
+    assert.strictEqual(m.filteredTotals(m.accountsFor(list, 'both')).netWorth, 1450);
+    assert.strictEqual(m.filteredTotals(m.accountsFor(list, 'me')).netWorth, 1300); // shared counts in full
+    assert.strictEqual(m.hasPartnerAccounts(m.accountsFor(list, 'me')), false);
+    assert.strictEqual(m.hasPartnerAccounts(null), false);
+  });
 
   console.log(`\n  ${passed} passed, ${failed} failed\n`);
   if (failed) process.exit(1);

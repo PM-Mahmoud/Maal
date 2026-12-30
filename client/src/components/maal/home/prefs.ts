@@ -107,6 +107,15 @@ export function useStartDate(): string | null {
   return useSyncExternalStore(subscribe, () => read(START_KEY), () => null);
 }
 
+/** Whose money Home shows: "both" (default) or "me". Only used while an account is the partner's own. */
+const WHO_KEY = "maal.home.whose";
+export function setWhose(who: "me" | "both") {
+  write(WHO_KEY, who === "me" ? "me" : null);
+}
+export function useWhose(): "me" | "both" {
+  return useSyncExternalStore(subscribe, () => (read(WHO_KEY) === "me" ? "me" : "both"), () => "both");
+}
+
 /** Dismissed Home cards (Forest score promo …), per browser. */
 export function dismissCard(key: string) {
   write(`maal.home.dismissed.${key}`, "1");

@@ -103,7 +103,7 @@ something it didn't anticipate. CLAUDE.md "AI Advisor Upgrade Plan" step 6 is st
 
 **Scope.**
 - `services/gateway.js`: add `runAgent({ role, messages, tools, maxLoops, onEvent, signal })`
-  implementing the tool loop with OpenAI-format function calling (Azure/Groq) and Anthropic tool
+  implementing the tool loop with OpenAI-format function calling (Azure) and Anthropic tool
   use (thin adapter). Default `maxLoops` 8, hard cap 15. Each loop emits `tool_start` /
   `tool_result` / `text_delta` events (consumed by P2).
 - `services/tools/` (new): one file per tool exporting `{ name, description, schema, label,
@@ -477,7 +477,7 @@ Defer until P7 artifacts are proven. Low value per effort.
 - **Claude (Anthropic) is the reasoner** for Ask Maal on every channel (web, SMS, email) and for
   the deep-research **Write** phase. Uses the existing Anthropic adapter in
   `services/gateway.js` (`anthropicComplete`), extended with tool use for P1.
-- **Radar sweep and all `cheap` work stay on Groq/Azure** (high-volume cron and background).
+- **Radar sweep and all `cheap` work stay on the cheap role (Claude Haiku, then Azure)** (high-volume cron and background).
 - **Azure is fallback only**, when Anthropic errors or times out.
 
 ### D1a — Verifier stays cross-model

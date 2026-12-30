@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 for (const key of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT',
-  'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'AI_API_KEY', 'DEEPSEEK_API_KEY',
+  'AZURE_OPENAI_EMBEDDING_DEPLOYMENT', 'ANTHROPIC_API_KEY', 'AI_API_KEY', 'DEEPSEEK_API_KEY',
   'GATEWAY_BASE_URL', 'GATEWAY_API_KEY', 'LLM_MODEL_STRONG', 'LLM_MODEL_CHEAP']) {
   delete process.env[key];
 }
@@ -205,20 +205,20 @@ test('advisor.chat still surfaces other provider errors', async () => {
 
 // ─── Gateway: content-filter detection and no failover ─────────────────────
 
-function withAzureAndGroq(fn) {
+function withClaudeAndAzure(fn) {
   Object.assign(process.env, {
     AZURE_OPENAI_ENDPOINT: 'https://example.services.ai.azure.com',
     AZURE_OPENAI_API_KEY: 'test-key',
     AZURE_OPENAI_DEPLOYMENT: 'test-deployment',
-    GROQ_API_KEY: 'test-groq',
+    ANTHROPIC_API_KEY: 'test-anthropic',
   });
   return Promise.resolve(fn()).finally(() => {
-    for (const k of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT', 'GROQ_API_KEY']) delete process.env[k];
+    for (const k of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_DEPLOYMENT', 'ANTHROPIC_API_KEY']) delete process.env[k];
     gateway._setFetchForTests(null);
   });
 }
 
-test('gateway marks an Azure 400 content-filter block and does not try another provider', () => withAzureAndGroq(async () => {
+test('gateway marks an Azure 400 content-filter block as a refusal', () => withClaudeAndAzure(async () => {
   const urls = [];
   gateway._setFetchForTests(async url => {
     urls.push(url);
@@ -226,10 +226,9 @@ test('gateway marks an Azure 400 content-filter block and does not try another p
   });
   await assert.rejects(gateway.completeAs('reasoner', [{ role: 'user', content: 'x' }]), err => err.code === 'content_filter');
   assert.strictEqual(urls.length, 1);
-  assert.ok(!urls.some(u => u.includes('groq')));
 }));
 
-test('gateway marks an empty content_filter completion', () => withAzureAndGroq(async () => {
+test('gateway marks an empty content_filter completion', () => withClaudeAndAzure(async () => {
   gateway._setFetchForTests(async () => ({
     ok: true, status: 200,
     json: async () => ({ choices: [{ message: { role: 'assistant', content: '' }, finish_reason: 'content_filter' }] }),
@@ -237,15 +236,15 @@ test('gateway marks an empty content_filter completion', () => withAzureAndGroq(
   await assert.rejects(gateway.completeAs('reasoner', [{ role: 'user', content: 'x' }]), err => err.code === 'content_filter');
 }));
 
-test('gateway still fails over on an ordinary Azure 400', () => withAzureAndGroq(async () => {
+test('gateway still fails over on an ordinary 400', () => withClaudeAndAzure(async () => {
   const urls = [];
   gateway._setFetchForTests(async url => {
     urls.push(url);
-    if (url.includes('groq')) return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'from groq' } }] }) };
+    if (url.includes('azure.com')) return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'from azure' } }] }) };
     return { ok: false, status: 400, text: async () => '{"error":{"message":"bad request"}}' };
   });
-  const text = await gateway.completeAs('reasoner', [{ role: 'user', content: 'x' }]);
-  assert.strictEqual(text, 'from groq');
+  const text = await gateway.completeAs('cheap', [{ role: 'user', content: 'x' }]);
+  assert.strictEqual(text, 'from azure');
   assert.strictEqual(urls.length, 2);
 }));
 

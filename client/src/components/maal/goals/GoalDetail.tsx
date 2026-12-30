@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -9,8 +9,8 @@ import { aud, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { getAccountHistory, getAccountTransactions, type AccountTxn } from "../accounts/api";
-import { goalMilestones, leftToGo, monthsBetween, progressSeries, toDate, type Point } from "../../../../../shared/goals.mjs";
-import type { Goal, GoalsData } from "./api";
+import { canPlan, goalMilestones, leftToGo, monthsBetween, planBounds, planForMonth, progressSeries, projectedDate, toDate, type Point } from "../../../../../shared/goals.mjs";
+import { updateGoal, type Goal, type GoalsData } from "./api";
 import { GoalChart } from "./GoalChart";
 import { dayMonthYear, goalIcon, monthYear, ownerName, OwnerTag, sourceText, StatusChip, statusInfo, tracksInfo, tracksText } from "./meta";
 import { GoalMenu, InfoTip, Segmented, type MenuAction } from "./ui";
@@ -227,12 +227,76 @@ export function GoalDrawer({ goal, data, onClose, onAction }: {
   );
 }
 
+/** "Jul 2027", or "in over 40 years" for a plan too slow to draw. */
+const finishText = (d: Date, today: Date) => (d.getFullYear() - today.getFullYear() > 40 ? "in over 40 years" : monthYear(d));
+
+/** Move the finish: a slider for the monthly amount, and Save once it differs. Only the monthly amount is saved. */
+function PlanRow({ goal, today, monthly, finish, onMonthly, onDone }: {
+  goal: Goal; today: Date; monthly: number | null; finish: Date | null;
+  onMonthly: (v: number) => void; onDone: () => void;
+}) {
+  const slider = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const privacy = usePrivacy();
+  const { start, min, max, step } = useMemo(() => planBounds(goal, today), [goal, today]);
+  const value = monthly ?? start;
+  const changed = monthly !== null && monthly !== goal.monthly_amount;
+  async function save() {
+    setBusy(true); setError(null);
+    slider.current?.focus({ preventScroll: true }); // Save goes away once saved
+    try { await updateGoal(goal.id, { monthly_amount: monthly }); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  }
+  return (
+    <div className="gl-plan">
+      <p className="gl-plan-top">
+        <span><b className="gl-num-m mh-amount">{aud(value)}</b> a month</span>
+        <span>{finish ? <>Done <b className="gl-num-m">{finishText(finish, today)}</b></> : null}</span>
+      </p>
+      <input ref={slider} type="range" min={Math.min(min, value)} max={Math.max(max, value)} step={step} value={value} aria-label="Monthly amount"
+        aria-valuetext={`${privacy ? "Amount hidden" : `${aud(value)} a month`}${finish ? `, done ${finishText(finish, today)}` : ""}`}
+        style={{ "--at": `${((value - Math.min(min, value)) / Math.max(1, Math.max(max, value) - Math.min(min, value))) * 100}%` } as CSSProperties}
+        onChange={(e) => { setError(null); onMonthly(Number(e.target.value)); }} />
+      {changed && (
+        <div className="gl-plan-save">
+          <span className="gl-muted">{goal.monthly_amount ? <>Now <span className="mh-amount">{aud(goal.monthly_amount)}</span></> : "Not set yet"}</span>
+          <button type="button" className="hp-btn" onClick={() => { onDone(); slider.current?.focus({ preventScroll: true }); }} disabled={busy}>Undo</button>
+          <button type="button" className="hp-btn hp-btn--ink" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+        </div>
+      )}
+      {error && <p className="gl-muted" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 /** Full-page goal detail (Figma 276:869): chart with ranges, details, linked, activity, milestones. */
 export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: GoalsData; onAction: (g: Goal, a: MenuAction) => void }) {
   const privacy = usePrivacy();
   const [range, setRange] = useState<"1y" | "5y" | "all">("all");
   const h = useGoalHistory(goal, data);
-  const series = useMemo(() => progressSeries(goal, data.today, h.history), [goal, data.today, h.history]);
+  // A monthly amount being tried out. Nothing is saved until Save.
+  const [draft, setDraft] = useState<number | null>(null);
+  useEffect(() => setDraft(null), [goal.id, goal.monthly_amount]);
+  const planning = canPlan(goal, data.today);
+  const shown = useMemo(() => (planning && draft !== null ? { ...goal, monthly_amount: draft } : goal), [goal, draft, planning]);
+  const series = useMemo(() => progressSeries(shown, data.today, h.history), [shown, data.today, h.history]);
+  const finish = planning ? projectedDate(shown, data.today) : null;
+  const tryDate = (d: Date) => {
+    const p = planForMonth(goal, d, data.today);
+    if (!p) return;
+    const b = planBounds(goal, data.today);
+    setDraft(Math.min(b.max, Math.max(b.min, p.monthly)));
+  };
+  // Amounts are round, so one month on can round back to the same finish: go on until it moves.
+  const moveFinish = (from: Date, by: number) => {
+    for (let k = by; Math.abs(k) <= 480; k += Math.sign(by)) {
+      const p = planForMonth(goal, new Date(from.getFullYear(), from.getMonth() + k, 1), data.today);
+      if (!p) return;
+      if (p.date.getTime() !== from.getTime() && Math.sign(p.date.getTime() - from.getTime()) === Math.sign(by)) { tryDate(p.date); return; }
+      if (from.getMonth() + k + from.getFullYear() * 12 <= data.today.getMonth() + data.today.getFullYear() * 12) return;
+    }
+  };
   const milestones = useMemo(() => goalMilestones(goal, data.today), [goal, data.today]);
   const Icon = goalIcon(goal.category);
   return (
@@ -276,13 +340,22 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
         </>
       )}>
         <section className="mh-card gl-pad" aria-label="Progress">
-          <Headline goal={goal} today={data.today} />
+          <Headline goal={shown} today={data.today} />
           <div className="gl-section-head gl-mt">
-            <Legend goal={goal} />
+            <Legend goal={shown} />
             <Segmented label="Chart range" value={range} onChange={setRange} options={[{ value: "1y", label: "1Y" }, { value: "5y", label: "5Y" }, { value: "all", label: "All" }]} />
           </div>
-          <GoalChart past={series.past} projected={series.projected} target={goal.target_amount} targetDate={goal.target_date} privacy={privacy} height={260} range={range} />
-          <Insight goal={goal} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} />
+          <GoalChart past={series.past} projected={series.projected} target={goal.target_amount} targetDate={goal.target_date} privacy={privacy} height={260} range={range}
+            plan={planning && finish ? {
+              label: finishText(finish, data.today),
+              saved: projectedDate(goal, data.today),
+              months: monthsBetween(data.today, finish),
+              onDate: tryDate,
+              onMove: (by) => moveFinish(finish, by),
+            } : undefined} />
+          {planning && <PlanRow key={goal.id} goal={goal} today={data.today} monthly={draft} finish={finish} onMonthly={setDraft} onDone={() => setDraft(null)} />}
+          {/* The slider says the rest: words only when the plan runs late. */}
+          {(!planning || statusInfo(shown, data.today).key === "behind") && <Insight goal={shown} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} />}
         </section>
         {h.supported && (
           <section className="mh-card gl-pad" aria-labelledby="gl-act-h">

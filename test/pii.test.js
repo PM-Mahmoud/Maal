@@ -8,7 +8,6 @@ const assert = require('node:assert');
 process.env.AZURE_OPENAI_ENDPOINT = 'https://unit-test.openai.azure.com';
 process.env.AZURE_OPENAI_API_KEY = 'azure-test-key';
 process.env.AZURE_OPENAI_DEPLOYMENT = 'gpt-test';
-process.env.GROQ_API_KEY = 'groq-test-key';
 process.env.ANTHROPIC_API_KEY = 'anthropic-test-key';
 process.env.ISAACUS_API_KEY = 'isaacus-test-key';
 delete process.env.GATEWAY_BASE_URL;
@@ -162,7 +161,7 @@ const ok = (payload) => ({ ok: true, json: async () => payload, text: async () =
 
 for (const [role, host, reply] of [
   ['reasoner', 'unit-test.openai.azure.com', { choices: [{ message: { content: 'hi' } }] }],
-  ['cheap', 'api.groq.com', { choices: [{ message: { content: 'hi' } }] }],
+  ['cheap', 'api.anthropic.com', { content: [{ type: 'text', text: 'hi' }] }],
   ['verifier', 'api.anthropic.com', { content: [{ type: 'text', text: 'hi' }] }],
 ]) {
   test(`gateway.completeAs(${role}) sends the member's data as is to ${host}`, async () => {
@@ -226,7 +225,7 @@ test('Exa web search queries carry no identifiers', async () => {
 test('the DeepSeek fallback is gone', () => {
   const saved = { ...process.env };
   try {
-    for (const k of ['AZURE_OPENAI_API_KEY', 'GROQ_API_KEY']) delete process.env[k];
+    for (const k of ['AZURE_OPENAI_API_KEY', 'ANTHROPIC_API_KEY']) delete process.env[k];
     process.env.DEEPSEEK_API_KEY = 'not-used';
     assert.deepStrictEqual(gateway.resolveRoleCandidates('reasoner'), []);
     assert.deepStrictEqual(gateway.resolveRoleCandidates('cheap'), []);
