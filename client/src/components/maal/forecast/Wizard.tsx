@@ -384,7 +384,7 @@ function Retirement({ s, setup, patch, onNext }: { s: ForecastSettings; setup: S
         <dl className="fw-totals fw-totals-rows">
           <div><dt>Employer contributions (Super Guarantee)</dt><dd>{sgPct}%</dd></div>
         </dl>
-        <Money id="fw-vcc" label="Extra concessional (before-tax) contributions per year" value={s.voluntaryConcessional} onChange={(v) => patch({ voluntaryConcessional: v })}
+        <Money id="fw-vcc" label="Extra before-tax contributions a year" value={s.voluntaryConcessional} onChange={(v) => patch({ voluntaryConcessional: v })}
           hint={`Salary sacrifice or personal deductible contributions. The ${setup.rules.fy} concessional cap is ${aud(setup.rules.concessionalCap)} including employer contributions; the forecast keeps you within it.`} />
       </div>
       <Continue onClick={onNext} disabled={!!ageError || (custom && !(Number(s.retirementSpendMonthly) > 0))} />

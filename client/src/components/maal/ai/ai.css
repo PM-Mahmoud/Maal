@@ -303,10 +303,6 @@
 .ai-dialog-text { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
 .ai-dfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 16px 20px 20px; }
 .ai-dfoot-error { flex-basis: 100%; text-align: right; }
-.ai-field { display: flex; flex-direction: column; gap: 8px; }
-.ai-field label { font-size: 13px; font-weight: 500; }
-.ai-field input { height: 44px; padding: 0 12px; border-radius: var(--mh-radius-field); border: 1px solid var(--mh-line-strong); background: var(--mh-card); color: var(--mh-ink); font: inherit; font-size: 15px; }
-.ai-field input:focus { outline: none; border-color: var(--mh-ink); box-shadow: none; }
 .ai-field-error { margin: 0; font-size: 13px; color: var(--mh-bad); font-weight: 500; }
 
 

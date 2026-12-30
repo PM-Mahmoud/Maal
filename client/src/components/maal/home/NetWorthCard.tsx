@@ -1,3 +1,4 @@
+import { DateField } from "../form/Field";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -322,10 +323,7 @@ function StartDateForm({ current, earliest, onApply, onClear }: {
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (value) onApply(value); }} className="hp-stack hp-gap14">
       <p className="hp-title">Change start date</p>
-      <label>
-        Show your graph from
-        <input type="date" value={value} max={today} min={earliest?.slice(0, 10)} onChange={(e) => setValue(e.target.value)} required />
-      </label>
+      <DateField label="Show your graph from" value={value} max={today} min={earliest?.slice(0, 10)} onChange={setValue} required />
       <p className="hp-small hp-muted m-0">Your graph starts from this date. Earlier history is kept.</p>
       <div className="hp-row" style={{ justifyContent: "flex-end", gap: 12 }}>
         {current && <button type="button" className="hp-link hp-link--u" onClick={onClear}>Reset</button>}

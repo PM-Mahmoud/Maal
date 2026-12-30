@@ -1,3 +1,4 @@
+import { TextField } from "../form/Field";
 import { useState, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -143,11 +144,8 @@ export function RenameDialog({ thread, onClose }: { thread: Thread; onClose: () 
         <button type="button" className="ai-btn" onClick={onClose}>Cancel</button>
         <button type="button" className="ai-btn ai-btn--primary" onClick={save} disabled={busy}>Save</button>
       </>}>
-      <form className="ai-field" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <label htmlFor="ai-rename">Chat name</label>
-        <input id="ai-rename" value={value} maxLength={CHAT_NAME_MAX} autoFocus onFocus={(e) => e.currentTarget.select()}
-          onChange={(e) => setValue(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "ai-rename-err" : undefined} />
-        {error && <p id="ai-rename-err" className="ai-field-error" role="alert">{error}</p>}
+      <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <TextField label="Chat name" value={value} maxLength={CHAT_NAME_MAX} autoFocus onFocus={(e) => e.currentTarget.select()} onChange={setValue} error={error || undefined} />
       </form>
     </DialogFrame>
   );
