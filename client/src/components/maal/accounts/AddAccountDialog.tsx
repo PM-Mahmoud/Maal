@@ -368,7 +368,7 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
       {kind === "property" && (
         <>
           <NumberField label="Home loan owing (optional)" dollars="A$" value={homeLoan} onChange={setHomeLoan} />
-          <TextField label="Address (optional)" value={address} onChange={setAddress} maxLength={200} autoComplete="off" />
+          <TextField label="Address (optional)" value={address} onChange={setAddress} maxLength={120} autoComplete="off" />
         </>
       )}
       <TextField label="Start date" type="date" value={startDate} onChange={setStartDate} />

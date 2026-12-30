@@ -40,7 +40,7 @@ export function manualEntry(input, amountLabel = "Amount") {
       const loan = checkMoney(input.homeLoan, { label: "Home loan owing", required: false });
       if (loan.error) return { error: loan.error };
       return row("properties", {
-        label: label || "Property", address: String(input.address || "").trim().slice(0, 200) || null,
+        label: label || "Property", address: String(input.address || "").trim().slice(0, 120) || null,
         property_type: input.propertyType || "ppor", value: amount, mortgage_balance: loan.value ?? 0, source: "manual",
       });
     }
