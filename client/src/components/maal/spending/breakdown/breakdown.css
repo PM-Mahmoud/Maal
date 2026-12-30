@@ -158,12 +158,12 @@ html .bd-drawer--cat .bd-hbar[data-sel="true"] { background: var(--cat); }
 .bd-pick legend { float: left; width: 100%; padding: 0 0 12px; margin-bottom: 12px; font-size: 14px; border-bottom: 1px solid var(--mh-line); }
 .bd-swatches { clear: both; display: flex; flex-wrap: wrap; gap: 8px; }
 .bd-swatch-btn { width: 30px; height: 30px; border-radius: var(--mh-radius-control); border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
-.bd-swatch-btn[aria-pressed="true"] { outline: 2px solid var(--mh-focus); outline-offset: 3px; }
+.bd-swatch-btn[aria-pressed="true"] { outline: 2px solid var(--mh-ink); outline-offset: 3px; }
 html.dark .bd-swatch-btn { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
 .bd-icons { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 8px; }
 .bd-icon-btn { display: grid; place-items: center; height: 38px; border: 0; border-radius: var(--mh-radius-control); background: none; color: var(--mh-ink); cursor: pointer; }
 .bd-icon-btn:hover { background: var(--mh-hover); }
-.bd-icon-btn[aria-pressed="true"] { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
+.bd-icon-btn[aria-pressed="true"] { outline: 2px solid var(--mh-ink); outline-offset: 2px; }
 .bd-icon-btn svg { width: 18px; height: 18px; }
 .bd-more-icons { display: inline-flex; align-items: center; gap: 4px; margin: 12px auto 0; }
 .bd-pick .bd-more-icons { display: flex; width: max-content; }

@@ -66,15 +66,18 @@
    --mh-max caps the content column so a 1920 screen is used without lines
    running on. The whole frame is centred (app/shell.css), so on a wide or
    zoomed-out screen the page keeps its place beside the sidebar. */
-.mh-shell {
-  --mh-gutter: clamp(16px, 0.6rem + 1.6vw, 40px);
-  --mh-max: 1720px;
+/* Shared spaces sit on :root because drawers and dialogs open outside .mh-shell. */
+:root {
   --mh-page-top: 20px;           /* header to content, every page */
   --mh-section-gap: 40px;        /* between sections */
   --mh-bleed: 8px;               /* how far a row's hover colour reaches past its text */
+}
+@media (min-width: 768px) { :root { --mh-page-top: 24px; } }
+.mh-shell {
+  --mh-gutter: clamp(16px, 0.6rem + 1.6vw, 40px);
+  --mh-max: 1720px;
   background: radial-gradient(1100px 560px at 58% -120px, var(--mh-wash) 0%, transparent 100%) var(--mh-bg); color: var(--mh-ink); font-family: var(--mh-sans); letter-spacing: -.011em;
 }
-@media (min-width: 768px) { .mh-shell { --mh-page-top: 24px; } }
 .mh-gutter-x { padding-left: var(--mh-gutter); padding-right: var(--mh-gutter); }
 /* Sidebar, top bar and Ask bar styles moved to app/shell.css (Stage 3). */
 /* App-wide Beta badge beside the logo (sidebar + mobile top bar). */

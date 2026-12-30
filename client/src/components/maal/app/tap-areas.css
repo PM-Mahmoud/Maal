@@ -29,6 +29,10 @@ html :is(
   content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
   width: max(100%, var(--mh-tap)); height: max(100%, var(--mh-tap));
 }
+/* Buttons that touch only grow taller, so none covers its neighbour. A strip that scrolls
+   sideways needs room for the layer inside it (padding, or a real min-height). */
+html :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button:nth-child(n)::after { width: 100%; }
+html .eq-table-wrap .eq-iconbtn:nth-child(n)::after { left: auto; right: 0; translate: 0 -50%; }
 @media print { html :is(.sp-link, .tx-link)::after { content: none; } }
 
 /* Boxes can't carry the layer: they are 44px themselves on phones. */

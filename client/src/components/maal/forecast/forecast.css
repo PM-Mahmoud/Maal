@@ -258,7 +258,7 @@ g[data-hover] .fc-bar { filter: brightness(.9); }
 .fc-group-btn svg[data-open] { transform: none; }
 @container fc (max-width: 640px) { .fc-table [data-extra] { display: none; } .fc-table { width: 100%; } }
 
-.fc-faq { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 0 4px; scrollbar-width: none; }
+.fc-faq { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 0 16px; scrollbar-width: none; }
 .fc-faq::-webkit-scrollbar { display: none; }
 .fc-faq-card { flex: 0 0 min(300px, 78%); scroll-snap-align: start; padding-right: 16px; display: flex; flex-direction: column; gap: 4px; }
 .fc-faq-card h3 { margin: 0; font: 500 15px/1.4 var(--mh-sans); }
