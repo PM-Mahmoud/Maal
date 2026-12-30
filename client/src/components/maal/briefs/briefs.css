@@ -190,6 +190,9 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
   text-align: center; padding: 0 32px; gap: 0;
 }
 .mb-cover-mark { opacity: .92; margin-bottom: 12px; }
+/* Brief covers are dark in both themes, so the logo's icon flips there (DESIGN.md section 12). */
+.mb-card.is-dark .hm-logo-tile { fill: #F8F9F6; }
+.mb-card.is-dark .hm-logo-a { fill: #12382C; }
 .mb-cover h2 { font-family: var(--mb-sans); font-weight: 400; font-size: 24px; line-height: 1.4; }
 .mb-cover p { font-size: 17.3px; line-height: 1.4; opacity: .85; }
 .mb-cover .mb-cta-wrap { margin-top: 20px; }

@@ -5,6 +5,7 @@
 // ?ai=empty (no chats), ?ai=error (answers fail), ?ai=limit (allowance used,
 // see /api/v1/usage in preview-static.js), ?ai=nomemory.
 const express = require('express');
+const { chartAnswer } = require('../preview-ai-charts');
 
 const day = 86400000;
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * day).toISOString();
@@ -148,15 +149,17 @@ module.exports = function aiMocks(app) {
     const referer = new URL(req.get('Referer') || '/', 'http://localhost');
     const pace = Number(referer.searchParams.get('draft_ms')) || 40;
     const asked = String(req.body && req.body.message || '');
-    const answer = /\btax\b/i.test(asked) ? null : /[\u0590-\u08FF]/.test(asked) ? ARABIC_ANSWER : ANSWER;
+    const answer = /\btax\b/i.test(asked) ? null : /[\u0590-\u08FF]/.test(asked) ? ARABIC_ANSWER : chartAnswer(asked) || ANSWER;
     if (!answer) return taxAnswer().then((a) => stream(a)).catch(() => res.end());
     stream(answer);
     function stream(ANSWER) {
     const words = ANSWER.reply.match(/\S+\s*/g) || [];
-    const stages = ['retrieving_data', 'checking_constants', 'drafting', 'verifying'];
+    // Ask anything with "should I" in it to see the second-look step (HEL-412).
+    const stages = ['retrieving_data', 'checking_constants', ...(/should i/i.test(asked) ? ['consulting'] : []), 'drafting', 'verifying'];
+    const detail = { retrieving_data: 'Read 214 transactions, 5 holdings and 2 goals.' };
     let i = 0;
     const tick = () => {
-      if (i > 0) send('step', { stage: stages[i - 1], phase: 'end' });
+      if (i > 0) send('step', { stage: stages[i - 1], phase: 'end', detail: detail[stages[i - 1]] });
       if (i < stages.length) {
         send('step', { stage: stages[i], phase: 'start' });
         i++;

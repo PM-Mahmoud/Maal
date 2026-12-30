@@ -103,10 +103,8 @@ test('getExtras groups many tags and splits per transaction in linear time', asy
   const tagRows = Array.from({ length: count }, (_, i) => ({ transaction_id: '7', id: String(i), name: `t${i}`, color: null }));
   const splitRows = Array.from({ length: count }, (_, i) => ({ id: String(i), transaction_id: '7', position: i, amount: '1', category_group: 'g', category: 'c', hidden: false }));
   t.mock.method(pool, 'query', async (sql) => {
-    if (/FROM transaction_meta/.test(sql)) return { rows: [] };
-    if (/FROM transaction_tags/.test(sql)) return { rows: tagRows };
-    if (/FROM transaction_splits/.test(sql)) return { rows: splitRows };
-    assert.fail(`unexpected query ${sql}`);
+    for (const table of ['meta', 'tags', 'splits']) assert.match(sql, new RegExp(`FROM transaction_${table}`));
+    return { rows: [{ part: 'meta', items: [] }, { part: 'tags', items: tagRows }, { part: 'splits', items: splitRows }] };
   });
   const started = Date.now();
   const extras = await getExtras(42, ['7']);

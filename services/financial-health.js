@@ -9,6 +9,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const steps = require('../lib/health-steps');
+const { withSharedReads } = require('../lib/shared-reads');
 
 const STATUSES = ['pending', 'in_progress', 'completed', 'dismissed'];
 const TRANSITIONS = {
@@ -34,14 +35,14 @@ async function effectiveProfile(userId, today = new Date()) {
   const { netWorthOf } = require('../lib/score-formula');
   // An extra source that can't be read is left out of the score, never guessed.
   const optional = (label, promise) => promise.catch((e) => { console.error(`score ${label}:`, safeError(e)); return null; });
-  const [row, summary, transactions, budgets, year, will] = await Promise.all([
+  const [row, summary, transactions, budgets, year, will] = await withSharedReads(() => Promise.all([
     getProfileByUserId(userId),
     assetsDb.getAssetSummary(userId),
     optional('transactions', require('../db/transactions').getCashFlowTransactions(userId, 90)),
     optional('budgets', require('../db/budgets').listBudgets(userId)),
     optional('history', require('../db/account-snapshots').yearOnYearNetWorth(userId)),
     optional('will', require('../db/estate-will').getWill(userId)),
-  ]);
+  ]));
   const merged = assetsDb.mergeAssetSummaryIntoProfile(row || {}, summary);
   const od = merged.onboarding_data && typeof merged.onboarding_data === 'object' ? merged.onboarding_data : {};
   const age = ageFromDob(od.date_of_birth);

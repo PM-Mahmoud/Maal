@@ -116,6 +116,10 @@
 .hs-nav-left { display: flex; align-items: center; gap: 40px; }
 .hs-brand { display: inline-flex; align-items: center; color: #FFFFFF; }
 .hs-brand svg { display: block; }
+/* On Forest, and on every surface in the dark theme, the logo's icon flips to an
+   off-white tile with a Forest a (DESIGN.md section 12). */
+.hs-brand .hm-logo-tile, :root.dark .hm-logo-tile { fill: #F8F9F6; }
+.hs-brand .hm-logo-a, :root.dark .hm-logo-a { fill: #12382C; }
 .hs-links { display: flex; gap: 32px; font: 500 14px/1 var(--hs-sans); }
 .hm-site .hs-links a { color: rgba(255, 255, 255, .88); padding: 8px 0; }
 .hs-links a:hover { color: #FFFFFF; }
@@ -235,24 +239,5 @@
   .hs-er-actions { flex-direction: column; align-items: center; }
 }
 
-/* Logo · Eye motion (Figma 56:863, spec 56:903). Plays once on load: look left,
-   right, up, centre, blink, then the pupil poofs away and the empty "a" stays.
-   Only the pupil moves (transform, filter, opacity). Reduced motion: rest state. */
-.hm-eye { display: block; }
-.hm-eye-pupil {
-  transform-box: fill-box; transform-origin: center;
-  animation: hm-eye-look 4550ms 1 both;
-}
-@keyframes hm-eye-look {
-  0%, 13.19% { transform: translate(0, 0); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-  22.42%, 30.11% { transform: translate(-2px, 0); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-  40.66%, 47.25% { transform: translate(2px, 0); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-  56.48%, 64.18% { transform: translate(0, -2px); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-  72.53%, 79.12% { transform: translate(0, 0); animation-timing-function: cubic-bezier(.4, 0, 1, 1); }
-  81.10% { transform: scale(1, .1); animation-timing-function: cubic-bezier(0, 0, .2, 1); }
-  84.18%, 92.97% { transform: scale(1); filter: blur(0); opacity: 1; animation-timing-function: cubic-bezier(.4, 0, 1, 1); }
-  100% { transform: scale(1.5); filter: blur(3px); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hm-eye-pupil { animation: none !important; }
-}
+/* The app icon above the 404 and 500 headings (MaalMark, views/partials/hm-mark.ejs). */
+.hm-mark { display: block; }

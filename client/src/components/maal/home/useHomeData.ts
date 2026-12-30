@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { handleUnauthenticated, supabase } from "@/integrations/api";
-import { fetchProfile } from "@/lib/profile";
-import { fetchSnapshots, type Snapshot } from "@/lib/snapshots";
-import { listTransactions } from "@/lib/transactions.functions";
-import { fetchMaalScore, type MaalScore } from "@/lib/maalScore";
-import { homeBudgetSummary, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
-import { getBudgets, getSpendingSettings } from "../spending/settings/api";
-import { listRecurring } from "../spending/overview/useSpendingData";
+import type { Profile } from "@/lib/profile";
+import type { Snapshot } from "@/lib/snapshots";
+import { firstDayOfMonths } from "@/lib/transactions.functions";
+import { toMaalScore, type MaalScore } from "@/lib/maalScore";
+import { homeBudgetFrom, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
+import type { Budget, SpendingSettings } from "../spending/settings/api";
+import type { Recurring } from "../spending/overview/useSpendingData";
 import { buildHomeAccounts, type HomeAccount, type TypedAmounts } from "../../../../../shared/home-accounts.mjs";
-import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
 
 export type HomeGoal = {
@@ -67,6 +66,8 @@ const TABLES = [
   ["other", "other_assets"],
 ] as const;
 
+type Row = Record<string, any>;
+type Rows = Record<string, Row[]>;
 type TableResult = { data: unknown; error: { message: string } | null };
 
 /** Vested equity grants the user chose to show in net worth (Equity, HEL-156). */
@@ -94,39 +95,76 @@ async function fetchTypedAmounts(): Promise<TypedAmounts | null> {
   }
 }
 
+/** The account rows alone, for pages that don't load Home. */
 export async function loadAccounts() {
   const [results, equity, typed] = await Promise.all([
     Promise.all(TABLES.map(([, table]) => supabase.from(table).select("*"))) as Promise<TableResult[]>,
     fetchVisibleEquity(),
     fetchTypedAmounts(),
   ]);
-  const rows: Record<string, Array<Record<string, any>>> = {};
+  const rows: Rows = {};
   let failed = !typed;
   results.forEach((res, i) => {
     if (res.error) failed = true;
-    rows[TABLES[i][0]] = Array.isArray(res.data) ? (res.data as Array<Record<string, any>>) : [];
+    rows[TABLES[i][0]] = Array.isArray(res.data) ? (res.data as Row[]) : [];
   });
   // Equity rows already carry an "equity:" id, so they never collide with other_assets ids.
   rows.other = [...rows.other, ...equity];
+  return { ...toHomeAccounts(rows, typed), failed };
+}
+
+function toHomeAccounts(rows: Rows, typed: TypedAmounts | null) {
   return {
     accounts: buildHomeAccounts({ ...rows, typed }),
     hiddenAccounts: buildHomeAccounts(rows, { hidden: true }),
     hasAssetOrLiabilityRows: Object.values(rows).some((table) => table.length > 0),
     investmentRows: rows.investments,
-    failed,
   };
 }
 
-async function fetchHomeEstimates(): Promise<HomeEstimates> {
-  const response = await fetch("/api/v1/home-insights", { credentials: "include" });
-  if (response.status === 401) handleUnauthenticated();
-  if (!response.ok) throw new Error("Estimate request failed.");
-  const estimates = await response.json() as HomeEstimates | null;
-  if (!estimates?.taxImpact) throw new Error("Estimate response is incomplete.");
-  return estimates;
+/** GET /api/v1/home (services/home.js). A section that failed is null and named in `errors`. */
+type HomeResponse = {
+  profile: Profile | null;
+  accounts: Record<(typeof TABLES)[number][0], Row[]> | null;
+  equity: Row[] | null;
+  typed: TypedAmounts | null;
+  snapshots: Snapshot[] | null;
+  performance: Snapshot["investmentPerformance"] | null;
+  cash: { forecast: Snapshot["cashForecast"]; risks: Snapshot["cashRisks"] } | null;
+  transactions: Txn[] | null;
+  score: Record<string, unknown> | null;
+  estimates: HomeEstimates | null;
+  budgets: { budgets: Budget[]; total: number } | null;
+  settings: SpendingSettings | null;
+  goals: HomeGoal[] | null;
+  recurring: Recurring[] | null;
+  errors: string[];
+};
+
+/** Null when Home can't be read at all; every section then shows as failed. */
+async function fetchHome(): Promise<Partial<HomeResponse> | null> {
+  try {
+    const response = await fetch(`/api/v1/home?from=${firstDayOfMonths(12)}`, { credentials: "include" });
+    if (response.status === 401) handleUnauthenticated();
+    return response.ok ? await response.json() as HomeResponse : null;
+  } catch {
+    return null;
+  }
 }
 
-/** Everything the Home page reads, from the existing endpoints. */
+/** The history with the extras its latest day carries. */
+function withLatestExtras(home: Partial<HomeResponse>): Snapshot[] {
+  const snapshots = home.snapshots ?? [];
+  const latest = snapshots.at(-1);
+  if (!latest) return snapshots;
+  return [...snapshots.slice(0, -1), {
+    ...latest,
+    ...(home.performance && { investmentPerformance: home.performance }),
+    ...(home.cash && { cashForecast: home.cash.forecast, cashRisks: home.cash.risks }),
+  }];
+}
+
+/** Everything the Home page reads, from one request. */
 export function useHomeData() {
   const [data, setData] = useState<HomeData>({
     name: "", accounts: [], hiddenAccounts: [], goals: null, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], excluded: undefined, score: null, estimates: null, budget: null,
@@ -135,54 +173,34 @@ export function useHomeData() {
 
   const load = useCallback(async () => {
     setData((d) => ({ ...d, loading: true }));
-    const [userRes, profRes, accRes, snapRes, txnRes, scoreRes, estimateRes, budgetRes, settingsRes, goalsRes, recurringRes] = await Promise.allSettled([
-      supabase.auth.getUser(),
-      fetchProfile(),
-      loadAccounts(),
-      fetchSnapshots(3660),
-      listTransactions({ months: 12 }),
-      fetchMaalScore(),
-      fetchHomeEstimates(),
-      getBudgets(),
-      getSpendingSettings(),
-      listGoals(),
-      listRecurring(),
-    ]);
-    const prof = profRes.status === "fulfilled" ? profRes.value : null;
-    const email = userRes.status === "fulfilled" ? userRes.value.data?.user?.email : "";
-    const acc = accRes.status === "fulfilled" ? accRes.value : null;
-    const transactions = txnRes.status === "fulfilled" ? (txnRes.value as Txn[]) : [];
-    const hasBudgetData = budgetRes.status === "fulfilled" && Array.isArray(budgetRes.value?.budgets)
-      && txnRes.status === "fulfilled" && settingsRes.status === "fulfilled"
-      && Array.isArray(settingsRes.value?.excluded_groups);
-    const budget = hasBudgetData
-      ? homeBudgetSummary({
-          transactions, ...budgetRes.value, excluded: settingsRes.value.excluded_groups,
-          includeUpcoming: settingsRes.value.include_upcoming,
-          recurring: recurringRes.status === "fulfilled" ? recurringRes.value : [],
-        })
-      : null;
+    const [user, response] = await Promise.all([supabase.auth.getUser(), fetchHome()]);
+    const home = response ?? {};
+    const email = user.data.user?.email ?? "";
+    const acc = home.accounts
+      ? toHomeAccounts({ ...home.accounts, other: [...home.accounts.other, ...(home.equity ?? [])] }, home.typed ?? null) : null;
+    const transactions = home.transactions ?? [];
+    const { budget, failed: budgetFailed } = homeBudgetFrom(home);
     setData({
-      name: prof?.display_name || (email ? email.split("@")[0] : ""),
+      name: home.profile?.display_name || (email ? email.split("@")[0] : ""),
       accounts: acc?.accounts ?? [],
       hiddenAccounts: acc?.hiddenAccounts ?? [],
-      goals: goalsRes.status === "fulfilled" ? (goalsRes.value as HomeGoal[]) : [],
+      goals: home.goals ?? [],
       hasAssetOrLiabilityRows: acc?.hasAssetOrLiabilityRows ?? false,
       investmentRows: acc?.investmentRows ?? [],
-      snapshots: snapRes.status === "fulfilled" ? snapRes.value : [],
+      snapshots: withLatestExtras(home),
       transactions,
-      excluded: settingsRes.status === "fulfilled" ? settingsRes.value.excluded_groups : undefined,
+      excluded: home.settings?.excluded_groups,
       budget,
-      score: scoreRes.status === "fulfilled" ? scoreRes.value : null,
-      estimates: estimateRes.status === "fulfilled" ? estimateRes.value : null,
+      score: home.score ? toMaalScore(home.score) : null,
+      estimates: home.estimates ?? null,
       errors: {
-        goals: goalsRes.status === "rejected",
-        accounts: !acc || acc.failed,
-        history: snapRes.status === "rejected",
-        transactions: txnRes.status === "rejected",
-        score: scoreRes.status === "rejected",
-        estimates: estimateRes.status === "rejected",
-        budget: !hasBudgetData,
+        goals: !home.goals,
+        accounts: !acc || !home.typed,
+        history: !home.snapshots,
+        transactions: !home.transactions,
+        score: !home.score,
+        estimates: !home.estimates,
+        budget: budgetFailed,
       },
       loading: false,
       refreshedAt: new Date(),

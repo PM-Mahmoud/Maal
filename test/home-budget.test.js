@@ -59,3 +59,15 @@ test('Home counts bills still due this month only when the member asks for them'
   assert.deepEqual([on.spent, on.upcoming, on.used], [100, 180.5, 280.5]);
   assert.equal(homeBudgetSummary(input).used, 100);
 });
+
+test('Home tells "no budget set" apart from "couldn\'t load"', async () => {
+  const { homeBudgetFrom } = await import('../shared/home-budget.mjs');
+  const settings = { excluded_groups: [], include_upcoming: true };
+  const none = { budgets: [], total: 0 };
+  assert.deepEqual(homeBudgetFrom({ budgets: none, settings, transactions: [], recurring: null }), { budget: null, failed: false });
+  const set = homeBudgetFrom({ budgets: { budgets: [], total: 500 }, settings, transactions: [], recurring: null });
+  assert.deepEqual([set.failed, set.budget.budget], [false, 500]);
+  for (const missing of ['budgets', 'settings', 'transactions']) {
+    assert.deepEqual(homeBudgetFrom({ budgets: none, settings, transactions: [], [missing]: null }), { budget: null, failed: true }, missing);
+  }
+});

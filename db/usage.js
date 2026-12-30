@@ -37,6 +37,16 @@ async function incrementIfUnder(userId, feature, limit, period) {
   return r.rows.length ? Number(r.rows[0].used) : null;
 }
 
+// Give back one use taken with incrementIfUnder for work that did not happen.
+// `period` is the one it was taken in, so a month end in between is harmless.
+async function giveBack(userId, feature, period) {
+  await pool.query(
+    `UPDATE usage_counters SET used = used - 1, updated_at = NOW()
+      WHERE user_id = $1 AND feature = $2 AND period = $3 AND used > 0`,
+    [userId, feature, period]
+  );
+}
+
 // Count delivery of an available brief once per user and Sydney day. The daily
 // claim and monthly increment commit together, so retried or concurrent GETs
 // cannot double-count. Days and months are separate period keys.
@@ -98,4 +108,4 @@ async function countActiveRadars(userId) {
   return r.rows[0].n;
 }
 
-module.exports = { getCounts, incrementIfUnder, recordMarketBriefDelivery, claimDigest, markDigestSent, releaseDigest, countActiveRadars };
+module.exports = { getCounts, incrementIfUnder, giveBack, recordMarketBriefDelivery, claimDigest, markDigestSent, releaseDigest, countActiveRadars };
