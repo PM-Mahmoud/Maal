@@ -113,7 +113,7 @@ function SideCards({ data }: { data: HealthData }) {
   const list = acc ? (acc.names.length > 3 ? `${acc.names.slice(0, 3).join(", ")} and ${acc.names.length - 3} more` : acc.names.join(", ")) : "";
   return (
     <>
-      <PanelSection id="profile.accounts" title="Accounts" short="Accounts" icon={Landmark} figure={acc ? acc.count : undefined} privateFigure={false} open>
+      <PanelSection id="profile.accounts" title="Accounts" short="Accounts" icon={Landmark} open>
         {acc ? <p className="fh-muted">{acc.count ? list || "Added" : "Add your bank, super and other accounts."}</p>
           : <div className="mh-skel" style={{ height: 20 }} />}
         <Link to="/app/accounts" className="hp-link">Manage accounts <ChevronRight aria-hidden /></Link>

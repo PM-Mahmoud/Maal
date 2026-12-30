@@ -106,7 +106,7 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
 function OverviewCard({ accountCount, name, profileComplete }: { accountCount: number; name: string; profileComplete: boolean | null }) {
   return (
     <HomeCard label="Financial overview" labelId="hp-fo-label" icon={LayoutList}
-      fold={{ id: "ask.overview", short: "Overview", figure: accountCount, privateFigure: false, open: true }}>
+      fold={{ id: "ask.overview", short: "Overview", open: true }}>
       <div className="hp-overview">
         <Link to="/app" search={{ tab: "accounts" }}>
           <span className="hp-stack"><span>Accounts</span><span className="hp-small hp-muted">{accountCount} added</span></span>
@@ -140,7 +140,7 @@ function HistoryCard({ score }: { score: MaalScore | null }) {
   const points = useMemo(() => weeklyHistory(score?.history ?? []), [score]);
   return (
     <HomeCard label="Score history" labelId="hp-hist-label" icon={TrendingUp}
-      fold={{ id: "ask.history", short: "History", figure: points.length ? Math.round(Number(points[points.length - 1].value) || 0) : undefined, privateFigure: false, open: true }}
+      fold={{ id: "ask.history", short: "History", open: true }}
       actions={<Link to="/app/financial-health" className="hp-iconbtn" aria-label="See your full score history" title="See your full score history"><CalendarDays aria-hidden /></Link>}>
       {!score ? <div className="mh-skel" style={{ height: 180 }} /> : points.length < 2 ? (
         <p className="hp-small hp-muted m-0">Your score history builds up week by week as HelloMaal records your score.</p>

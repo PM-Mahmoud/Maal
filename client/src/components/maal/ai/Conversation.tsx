@@ -422,7 +422,7 @@ export function Composer({
 }
 
 /** Welcome + Try asking (Figma 370:4440), shown before the first question. */
-export function Welcome({ onPick, disabled }: { onPick: (q: string) => void; disabled: boolean }) {
+export function Welcome({ onPick, disabled, limited }: { onPick: (q: string) => void; disabled: boolean; limited: boolean }) {
   const [name, setName] = useState("");
   useEffect(() => {
     fetchProfile().then((p) => {
@@ -431,20 +431,21 @@ export function Welcome({ onPick, disabled }: { onPick: (q: string) => void; dis
     });
   }, []);
   return (
-    <div className="ai-welcome">
+    <div className="ai-welcome" data-limited={limited || undefined}>
       <div className="ai-welcome-hero">
         <MaalMark size={36} />
         <h2 className="ai-welcome-title">{name ? `Welcome back, ${name}!` : "Welcome back!"}</h2>
-        <p>Ask about your spending, super, goals or anything in your HelloMaal account.</p>
+        {!limited && <p>Ask about your spending, super, goals or anything in your HelloMaal account.</p>}
       </div>
-      <div className="ai-try">
+      {/* At the monthly limit none of these can be asked, so the limit card has the room. */}
+      {!limited && <div className="ai-try">
         <p className="ai-kicker">Try asking</p>
         {TRY_ASKING.map((q) => (
           <button key={q} type="button" className="ai-try-chip" onClick={() => onPick(q)} disabled={disabled}>
             <Sparkles aria-hidden />{q}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -648,8 +649,8 @@ export function Conversation({
   return (
     <div className="ai-convo">
       <div className="ai-thread">
-        {empty && !threadId && <Welcome onPick={begin} disabled={busy || limit.reached} />}
-        {empty && threadId && <Welcome onPick={(q) => submit(q)} disabled={busy || limit.reached} />}
+        {empty && !threadId && <Welcome onPick={begin} disabled={busy} limited={limit.reached} />}
+        {empty && threadId && <Welcome onPick={(q) => submit(q)} disabled={busy} limited={limit.reached} />}
         {!loaded && <div className="ai-loading" aria-label="Loading chat"><span className="mh-skel" /><span className="mh-skel" /><span className="mh-skel" /></div>}
         {loadError && <p className="ai-load-error" role="alert">{loadError}</p>}
         {messages.map((m, i) => m.role === "user"

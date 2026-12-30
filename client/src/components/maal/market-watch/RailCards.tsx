@@ -20,7 +20,7 @@ export function WatchlistCard({ onAdd }: { onAdd: () => void }) {
   return (
     <>
       <HomeCard label="Watchlist" icon={Star} labelId="mw-watch-label"
-        fold={{ id: "watchlist", short: "Watch", figure: w.data?.items.length || undefined, privateFigure: false, open: true }}
+        fold={{ id: "watchlist", short: "Watch", open: true }}
         actions={<button type="button" className="pn-more" onClick={() => setDrawer(true)} aria-haspopup="dialog">Edit watchlist</button>}>
           {w.isLoading ? (
             <div style={{ display: "grid", gap: 12 }}>{[0, 1, 2, 3].map((i) => <Skel key={i} h={36} />)}</div>

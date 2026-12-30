@@ -70,7 +70,7 @@ export function ReferTab() {
               </button>
             </div>
           </PanelSection>
-          <PanelSection id="refer.count" title="Your referrals" short="Referrals" icon={Users} figure={data.signedUp} privateFigure={false} open>
+          <PanelSection id="refer.count" title="Your referrals" short="Referrals" icon={Users} open>
             <div className="st-stats">
               <div className="st-stat"><span>Signed up</span><b>{data.signedUp}</b></div>
               <div className="st-stat"><span>Became members</span><b>{data.paid}</b></div>

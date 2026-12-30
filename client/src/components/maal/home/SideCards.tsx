@@ -209,10 +209,11 @@ export function SetupCard({ hasAccounts, hasBudget, goals }: { hasAccounts: bool
   );
   return (
     <HomeCard label="Set up" icon={ListChecks} labelId="hp-setup-label"
-      fold={{ id: "home-setup", short: "Set up", figure: `${done.length}/${tasks.length}`, privateFigure: false }}>
+      fold={{ id: "home-setup", short: "Set up", }}>
       <div className="hp-row" style={{ gap: 12, marginBottom: 4 }}>
         <div className="hp-bar hp-bar--6" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={done.length}
           aria-label="Setup progress"><i style={{ width: `${(done.length / tasks.length) * 100}%` }} /></div>
+        <span className="hp-small hp-muted" style={{ flex: "none", whiteSpace: "nowrap" }}>{done.length} of {tasks.length}</span>
       </div>
       <ul className="hp-list">{left.map(row)}</ul>
       {done.length > 0 && (
@@ -245,7 +246,7 @@ export function BudgetCard({ budget, loading, error }: {
   const pct = budget && budget.budget > 0 ? Math.min(100, (budget.used / budget.budget) * 100) : 0;
   return (
     <HomeCard label={`${month} budget`} icon={Calculator} to="/app/spending/budget" labelId="hp-budget-label"
-      fold={{ id: "home-budget", short: "Budget", figure: budget ? aud(Math.abs(left)) : undefined, note: budget ? (over ? "over" : "left") : undefined, open: true }}
+      fold={{ id: "home-budget", short: "Budget", figure: budget ? aud(Math.abs(left)) : undefined, figureNote: over ? "over" : "left", open: true }}
       actions={budget ? <>
         <Link to="/app/spending/budget" search={{ setup: 1 }} className="hp-link hp-small">Edit budget</Link>
         <AskMenu about="your budget" question={`How is my ${month} budget tracking, and where could I trim?`} />
@@ -292,7 +293,7 @@ export function GoalsCard({ goals, error }: { goals: HomeGoal[] | null; error?: 
   const shown = (goals ?? []).slice(0, 3);
   return (
     <HomeCard label="Goals" icon={Target} to="/app/goals" labelId="hp-goals-label"
-      fold={{ id: "home-goals", short: "Goals", figure: goals?.length || undefined, privateFigure: false }}>
+      fold={{ id: "home-goals", short: "Goals", }}>
       <div className="hp-stack hp-gap14">
         {error ? (
           <p className="hp-muted m-0">Your goals couldn’t load right now.</p>

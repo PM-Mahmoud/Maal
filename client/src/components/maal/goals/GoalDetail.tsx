@@ -326,7 +326,7 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
               <ForecastLink goal={goal} />
             </PanelSection>
           )}
-        <PanelSection id="goal.milestones" title="Milestones" short="Steps" icon={Flag} figure={`${milestones.filter((m) => m.reached).length}/${milestones.length}`} privateFigure={false} open>
+        <PanelSection id="goal.milestones" title="Milestones" short="Steps" icon={Flag} open>
           <ul className="gl-milestones">
             {milestones.map((m) => (
               <li key={m.pct} data-reached={m.reached ? "" : undefined}>
