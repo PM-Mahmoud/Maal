@@ -222,8 +222,8 @@ function BuyHome(c: FormCtx) {
       <ToggleRow label="I currently pay rent" checked={!!e.payingRent} onChange={(v) => set("payingRent", v)} />
       {!!e.payingRent && <Money c={c} k="currentRent" label="Current rent (stops when you buy)" suffix="a month" />}
       <div className="fc-row2">
-        <Money c={c} k="councilRates" label="Council rates" suffix="a year" />
-        <Money c={c} k="homeInsurance" label="Home insurance" suffix="a year" />
+        <Money c={c} k="councilRates" label="Rates a year" />
+        <Money c={c} k="homeInsurance" label="Insurance a year" />
       </div>
       <p className="fc-fine">Leave rates and insurance blank to use 1% of the home price a year for rates, insurance and upkeep.</p>
     </>
