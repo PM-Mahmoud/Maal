@@ -14,3 +14,5 @@ export function connectionNotice(
 export function possibleDuplicates(
   accounts: HomeAccount[], bankKey: (name: string | null) => string,
 ): { manual: HomeAccount; connected: HomeAccount[] }[];
+export function homeLoansTwice(accounts: HomeAccount[]): { debt: HomeAccount; properties: HomeAccount[] }[];
+export function homeLoanNote(kind: "property" | "debt", accounts: HomeAccount[]): string | null;
