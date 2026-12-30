@@ -28,7 +28,7 @@ html .mh-main a.mh-card-label:hover { color: var(--mh-accent); }
 /* Small labels above figures and lists: quiet, never capitals. */
 html :is(.mh-main, .mh-shell, .as-menu, .as-sheet, [role="dialog"]) :is(
   .sp-eyebrow, .zk-eyebrow, .zk-card-eyebrow, .as-mlabel, .as-more-label, .gl-label, .eq-eyebrow, .eq-label, .ep-eyebrow, .mg-eyebrow,
-  .iv-recap-kicker, .mw-cal-head, .fc-label, .fc-label-w, .fc-summary-label, .fc-dlabel, .fc-box-label, .sp-summary-head, .ai-kicker, .tx-eyebrow,
+  .iv-recap-kicker, .mw-cal-head, .fc-label, .fc-summary-label, .fc-dlabel, .fc-box-label, .sp-summary-head, .ai-kicker, .tx-eyebrow,
   .ss-eyebrow, .hp-step-head, .bd-dlist-label, .bd-mblock-title, .bd-ai-eyebrow, .rp-eyebrow, .mb-panel-label,
   .td-eyebrow, .td-card-title, .rc-eyebrow-sm, .rc-cal-head, .hp-cal-dow
 ) { font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: 0; text-transform: none; }

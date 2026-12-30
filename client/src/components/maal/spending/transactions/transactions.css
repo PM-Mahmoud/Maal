@@ -431,7 +431,6 @@ html.dark .tx-field input, html.dark .tx-field textarea { color-scheme: dark; }
 }
 .sp.tx .tx-more { display: block; margin: 0; padding: 12px 16px 16px; text-align: center; border-top: 1px solid var(--mh-line); }
 .sp.tx .tx-more .tx-link { font-size: inherit; }
-.sp.tx .sp-locked { margin-top: 4px; }
 @media (max-width: 767.98px) {
   .tx-scope { order: 0; }
   .sp.tx .tx-tools { order: 1; }

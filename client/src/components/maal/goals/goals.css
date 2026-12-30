@@ -182,20 +182,6 @@
 .gl-quick strong { font-weight: 500; font-size: 15px; }
 .gl-quick small { color: var(--mh-muted); font-size: 13px; }
 .gl-quick button > svg { width: 16px; height: 16px; color: var(--mh-muted); margin-left: 4px; }
-.gl-hero {
-  position: relative; overflow: hidden; padding: clamp(24px, 4vw, 48px) clamp(20px, 4vw, 40px); border-radius: var(--mh-radius);
-  background: linear-gradient(135deg, #0E1B16 0%, #12382C 55%, #1C5A43 100%); color: #fff;
-}
-.gl-hero-title { margin: 0; font: 500 var(--mh-size-title)/1.2 var(--mh-serif); letter-spacing: -.035em; color: #fff; }
-.gl-hero-title em { font-style: normal; color: inherit; }
-.gl-hero p { max-width: 520px; margin: 12px 0 20px; color: rgba(255, 255, 255, .88); font-size: 15px; line-height: 22px; }
-.gl-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.gl-btn-light {
-  min-height: 44px; padding: 0 16px; border-radius: var(--mh-radius-control); font: 500 15px/1 var(--mh-sans); cursor: pointer;
-  border: 0; background: #fff; color: #192C26;
-}
-.gl-btn-light:hover { background: #E9EEEA; }
-.gl-hero button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .gl-skel { height: 160px; background: var(--mh-chip); }
 .gl-skel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
 .gl-skel-grid i { height: 200px; border-radius: var(--mh-radius); background: var(--mh-chip); }

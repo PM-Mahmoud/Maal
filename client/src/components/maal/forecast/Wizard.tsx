@@ -184,7 +184,7 @@ function ExamplePreview() {
         <div className="fw-preview-stats"><div><small>Current net worth</small><strong className="mh-amount">$156,000</strong></div><div><small>Net worth at 92</small><strong className="mh-amount">$1,180,000</strong></div></div>
         <svg viewBox="0 0 300 100" aria-hidden><path d="M0,80 L30,74 L60,70 L90,58 L120,64 L150,44 L180,36 L210,24 L240,20 L270,28 L300,38" className="fw-preview-line" /></svg>
         <div className="fw-preview-tabs"><span data-on>Net worth</span><span>Cash flow</span><span>Success %</span></div>
-        <p className="fw-preview-sum">Your net worth steadily grows until retirement, then gradually draws down. <span className="fc-example fw-ex">Example</span></p>
+        <p className="fw-preview-sum">Your net worth steadily grows until retirement, then gradually draws down. <span className="fw-ex">Example</span></p>
       </div>
     </div>
   );

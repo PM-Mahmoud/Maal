@@ -54,14 +54,6 @@
 .ac-tile--lg { width: 40px; height: 40px; }
 .ac-tile--lg svg { width: 20px; height: 20px; }
 
-/* Locked (152:1286): Spending's hero, with account rows in the preview. */
-.ac-locked { margin-top: 4px; }
-.ac-hp-row { display: flex !important; align-items: center; gap: 8px; }
-.ac-hp-row + .ac-hp-row { margin-top: 12px; }
-.ac-hp-row i { margin: 0 !important; }
-.sp-hero-preview .ac-hp-dot { width: 18px; height: 18px; border-radius: var(--mh-radius-control); background: rgba(255, 255, 255, .5); flex: none; }
-.sp-hero-preview .ac-hp-line { flex: 1; height: 6px; background: rgba(255, 255, 255, .18); }
-.sp-hero-preview .ac-hp-amt { width: 40px; height: 6px; background: rgba(255, 255, 255, .7); flex: none; }
 
 /* ---------- Account detail (152:888) ---------- */
 .ac-back {

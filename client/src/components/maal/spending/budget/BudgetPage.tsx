@@ -12,6 +12,7 @@ import { averageMonthlyIncome, firstDataKey, monthKey, savingsTarget } from "../
 import { budgetPace, cashOutlook, goalSplit } from "../../../../../../shared/spending-budget.mjs";
 import { aud, audTick } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
+import { Example, ExampleFigure, ExampleRows, Intro } from "@/components/maal/app/Intro";
 import { supabase } from "@/integrations/api";
 import { listActiveGoals as listGoals } from "@/components/maal/goals/api";
 import { resetBudgets, updateSpendingSettings } from "../settings/api";
@@ -143,21 +144,23 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
 /** No overall budget yet: one line, one button (Figma 170:10502). */
 function NoBudget({ onAi, onManual }: { onAi: () => void; onManual: () => void }) {
   return (
-    <div className="sp-locked">
-      <section className="sp-hero" aria-labelledby="bg-hero-title">
-        <h2 id="bg-hero-title" className="sp-hero-title">Set a <em>budget</em>, grow your savings</h2>
-        <p className="sp-hero-text">Set a monthly limit. See what’s left.</p>
-        <div className="sp-hero-actions">
-          <button type="button" className="sp-btn sp-btn--light" onClick={onAi}>Generate budget with HelloMaal AI</button>
-          <button type="button" className="sp-hero-link" onClick={onManual}>Set budget manually</button>
-        </div>
-        <div className="sp-hero-preview" aria-hidden>
-          {[88, 64, 50, 34].map((w) => (
-            <span key={w}><i className="sp-hp-label" /><i><b style={{ width: `${w}%` }} /></i></span>
-          ))}
-        </div>
-      </section>
-    </div>
+    <Intro id="bg-intro" title="Set a budget, grow your savings" text="Set a monthly limit. See what’s left."
+      actions={(
+        <>
+          <button type="button" className="it-btn" onClick={onAi}>Generate budget with HelloMaal AI</button>
+          <button type="button" className="it-btn it-btn--quiet" onClick={onManual}>Set budget manually</button>
+        </>
+      )}
+      example={(
+        <Example title="Budget">
+          <ExampleFigure value="$820" note="left of $4,000" />
+          <ExampleRows rows={[
+            { label: "Groceries", value: "$640 of $800", pct: 80 },
+            { label: "Transport", value: "$350 of $500", pct: 70 },
+            { label: "Eating out", value: "$290 of $400", pct: 73 },
+          ]} />
+        </Example>
+      )} />
   );
 }
 
