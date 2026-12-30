@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import {
-  changeTone, filteredSeries, filteredTotals, isPartialSelection, seriesChange, sliceSeries,
+  changeTone, filteredSeries, filteredTotals, isPartialSelection, rangePhrase, seriesChange, sliceSeries,
   type HomeAccount, type HomeRange, type SeriesPoint,
 } from "../../../../../shared/home-accounts.mjs";
 import { useDockedFigure } from "../app/DockFigure";
@@ -16,7 +16,7 @@ import { openAddAccount } from "../accounts/api";
 import { AreaChart } from "./AreaChart";
 import { AccountFilter } from "./AccountFilter";
 import { AskSparkButton } from "./HomeCard";
-import { aud, rangePhrase, signedWhole } from "./format";
+import { aud, signedWhole } from "./format";
 import {
   setAccountFilter, setGraphHidden, setIncludeInvestments, setPrivacy, setStartDate, setWhose,
   useAccountFilter, useGraphHidden, useIncludeInvestments, usePrivacy, useStartDate,
@@ -202,7 +202,7 @@ export function NetWorthCard({
                 context={hasAccounts ? {
                   label: modeLabel,
                   value: `${minus}${aud(Math.abs(headline))}`,
-                  note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range)}` : undefined,
+                  note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range, visible)}` : undefined,
                 } : undefined} />
             </div>
           </Popover.Anchor>
@@ -251,7 +251,7 @@ export function NetWorthCard({
                   <p className="hp-change m-0" data-tone={tone}>
                     <Trend aria-hidden />
                     <span className="mh-amount">{signedWhole(change)}{pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`}</span>
-                    <span>{startDate && range === "ALL" ? "since your start date" : rangePhrase(range)}</span>
+                    <span>{startDate && range === "ALL" ? "since your start date" : rangePhrase(range, visible)}</span>
                   </p>
                 ) : (
                   <p className="hp-change m-0" data-tone="flat">{hasAccounts ? "Fills in over a few days" : "Add an account to start tracking."}</p>

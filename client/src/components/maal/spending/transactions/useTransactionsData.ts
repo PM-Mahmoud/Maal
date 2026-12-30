@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/api";
 import { getCategoryGroups, type CategoryGroup } from "@/lib/transactions-depth.functions";
-import { accountEnding, accountNames } from "../../../../../../shared/transactions-list.mjs";
+import { accountNames } from "../../../../../../shared/transactions-list.mjs";
 import { getReportTransactions } from "../reports/api";
 
 /**
@@ -48,10 +48,10 @@ export type TransactionsData = {
   error: string | null;
 };
 
-/** Name an account from the user's accounts; unknown refs fall back to "Account ••1234". */
+/** Name an account from the user's accounts; unknown refs fall back to "Bank account". */
 export function describeAccount(key: string, known: Map<string, AccountInfo>): AccountInfo {
   if (key === "manual") return { key, label: "Manual entry", institution: null };
-  return known.get(key) || { key, label: `Account ••${accountEnding(key)}`, institution: null };
+  return known.get(key) || { key, label: "Bank account", institution: null };
 }
 
 async function loadAccountNames(): Promise<Map<string, AccountInfo>> {

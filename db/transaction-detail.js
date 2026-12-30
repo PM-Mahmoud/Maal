@@ -167,6 +167,9 @@ async function getDetail(userId, transactionId) {
             CASE WHEN pd.account_reference IS NOT NULL THEN COALESCE(
               (SELECT label FROM cash_accounts WHERE user_id = $2 AND account_reference = pd.account_reference),
               (SELECT label FROM debts WHERE user_id = $2 AND account_reference = pd.account_reference)) END AS account_label,
+            CASE WHEN pd.account_reference IS NOT NULL THEN COALESCE(
+              (SELECT account_ending FROM cash_accounts WHERE user_id = $2 AND account_reference = pd.account_reference),
+              (SELECT account_ending FROM debts WHERE user_id = $2 AND account_reference = pd.account_reference)) END AS account_ending,
             (t.basiq_id IS NULL AND pd.transaction_id IS NULL) AS own_entry
        FROM transactions t
        LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $2

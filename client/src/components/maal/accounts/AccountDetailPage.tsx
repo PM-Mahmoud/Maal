@@ -11,11 +11,11 @@ import { ConfirmDialog } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch, useAskHelloMaal } from "@/components/maal/spending/ui";
 import { AreaChart } from "@/components/maal/home/AreaChart";
-import { aud, audCents, rangePhrase, signedCents, signedWhole, updatedLabel } from "@/components/maal/home/format";
+import { aud, audCents, signedCents, signedWhole, updatedLabel } from "@/components/maal/home/format";
 import { iconForGroup } from "@/components/maal/spending/overview/categoryIcons";
 import { catVars } from "@/components/maal/spending/categoryColour";
 import { setPageTitleOverride } from "@/components/maal/nav/sections";
-import { buildHomeAccounts, changeTone, type HomeAccount, type HomeRange } from "../../../../../shared/home-accounts.mjs";
+import { buildHomeAccounts, changeTone, rangePhrase, type HomeAccount, type HomeRange } from "../../../../../shared/home-accounts.mjs";
 import {
   accountSubtitle, accountTypeLabel, balanceChange, closedOnLabel, closureFor, isManual, ownerLabel, parseAccountParam,
   spendingKey,
@@ -359,7 +359,7 @@ export function AccountDetailPage({ param }: { param: string }) {
                     <>
                       <Trend aria-hidden />
                       <span className="mh-amount">{signedWhole(change)}{pct === null ? "" : ` (${Math.abs(pct).toFixed(0)}%)`}</span>
-                      <span>{rangePhrase(range)}</span>
+                      <span>{rangePhrase(range, points)}</span>
                     </>
                   )}
                   <span className="ac-muted-inline">{points.length > 1 ? "· " : ""}{manual ? "Added manually" : updatedLabel(account.updatedAt)}</span>

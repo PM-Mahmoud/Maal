@@ -395,6 +395,11 @@ function stub(routes) {
     const card = mapping.mapAccount({ account_id: 'c1', product_category: 'CRED_AND_CHRG_CARDS' }, { current_balance: '-50' });
     assert.equal(card.account_type, 'liability');
     assert.equal(mapping.mapAccount({}, {}), null);
+    // Only the digits the bank leaves showing, never the full number.
+    for (const [masked_number, ending] of [['xxxxx xxxxx1041', '1041'], ['xxxx xxxx 2563', '2563'], ['xxxx-xxxx-9386', '9386'],
+      ['xxxxxxxx', null], ['xxxxxx41', null], [undefined, null]]) {
+      assert.equal(mapping.mapAccount({ account_id: 'a1', account_number: '38092958', masked_number }, {}).account_ending, ending, masked_number);
+    }
     assert.equal(mapping.mapAccount({ account_id: 'z' }, undefined).balance, 0);
   });
 

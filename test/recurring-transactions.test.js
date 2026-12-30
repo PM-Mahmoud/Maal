@@ -47,3 +47,38 @@ assert.deepStrictEqual(['CTRLINK PENSION 011P2475603410708A Received', 'Direct C
 ['CTRLINK PENSION Received', 'Direct Credit CITIBANK, Etsy', 'Paid to Bob',
   'AMZNPRIMEAU123456 SYDNEY', 'Transfer from xx8652 Kim', '7-ELEVEN 2045'], 'names lose reference numbers, never the name itself');
 console.log('✓ recurring income, bills, and subscriptions are classified');
+
+// Two pays with the same words, into different accounts: together they look irregular.
+{
+  const { detectTransactionRelationships } = require('../services/transaction-relationships');
+  const months = ['09', '10', '11', '12'];
+  const pay = (account_reference, amount, day) => months.map((month, i) => ({ id: `${amount}${i}`, description: `Payroll Credit ACME ${i}81923`, amount, post_date: `2026-${month}-${day}`, account_reference }));
+  const find = (rows) => detectRecurringTransactions(rows, { now: '2026-12-20' });
+  const pays = find([...pay('bankfeed-a:one', 1590, '03'), ...pay('bankfeed-a:two', 9811, '01')]);
+  assert.deepEqual(pays.map((r) => [r.kind, r.averageAmount, r.cadence, r.nextEstimate, r.account_reference]).sort((a, b) => a[1] - b[1]),
+    [['income', 1590, 'monthly', '2027-01-03', 'bankfeed-a:one'], ['income', 9811, 'monthly', '2027-01-01', 'bankfeed-a:two']]);
+  // A decision is saved under the key, so each has its own, at most 80 characters, the same every time.
+  assert.equal(new Set(pays.map((r) => r.merchant_key)).size, 2);
+  assert.ok(pays.every((r) => r.merchant_key.startsWith('payroll credit #') && r.merchant_key.length <= 80));
+  assert.deepEqual(find([...pay('bankfeed-a:two', 9811, '01'), ...pay('bankfeed-a:one', 1590, '03')]).map((r) => r.merchant_key).sort(), pays.map((r) => r.merchant_key).sort());
+  // One biller paid from two accounts in turn is still one bill, with its usual key.
+  const shared = months.map((month, i) => ({ description: 'AGL ENERGY', amount: -80, post_date: `2026-${month}-05`, account_reference: i % 2 ? 'a:1' : 'a:2' }));
+  assert.deepEqual(find(shared).map((r) => [r.merchant_key, r.occurrences]), [['agl energy', 4]]);
+  // Accounts that are irregular by themselves stay out.
+  assert.equal(find([10, 45, 900, 700].flatMap((amount, i) => pay(`a:${i % 2}`, amount, '09'))).length, 0);
+
+  // A repayment on the member's own loan is a bill. The side the loan received is not income.
+  const loan = months.flatMap((month, i) => [
+    { id: 100 + i, description: 'Transfer to Home Loan xx6177', amount: -4187.21, post_date: `2026-${month}-02`, account_reference: 'a:offset' },
+    { id: 200 + i, description: 'Loan Repayment, Transfer from Offset', amount: 4187.21, post_date: `2026-${month}-02`, account_reference: 'a:loan', on_debt: true },
+  ]);
+  const saving = loan.map((row) => ({ ...row, on_debt: false }));
+  const mark = (rows) => { const found = detectTransactionRelationships(rows); return rows.map((row) => {
+    const hit = found.find((r) => r.transaction_ids.includes(row.id));
+    return { ...row, relationship_type: hit?.type, loan_repayment: hit?.loan_payment_id === row.id };
+  }); };
+  assert.deepEqual(find(mark(loan)).map((r) => [r.kind, r.averageAmount, r.occurrences, r.loan_repayment]), [['bill', 4187.21, 4, true]]);
+  assert.equal(find(mark(saving)).length, 0, 'moving money to savings is not a bill');
+  // Drawing on a loan is not a repayment.
+  assert.equal(find(mark(loan.map((row) => ({ ...row, amount: -row.amount })))).length, 0);
+}

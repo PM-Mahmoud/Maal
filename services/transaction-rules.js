@@ -4,6 +4,8 @@
 // (specs/silvia-parity-tier1-2.md, PR 6). Kept side-effect-free so it can be
 // unit-tested deterministically; the DB wiring lives in routes/api.js.
 
+const crypto = require('node:crypto');
+
 // Does a rule match a transaction? Every condition the rule sets must hold
 // (AND); a rule with no conditions at all never matches.
 //   - merchant:   match_text on the description, case-insensitive;
@@ -249,8 +251,10 @@ function detectRecurringTransactions(txns, options = {}) {
   const now = options.now ? new Date(options.now) : new Date();
   const groups = new Map();
   for (const transaction of txns || []) {
+    // A loan repayment is a move between the member's own accounts, and also a
+    // regular bill. Every other move is neither.
     if (!transaction.post_date || transaction.status === 'pending'
-      || transaction.relationship_type || !amountDirection(transaction.amount)) continue;
+      || (transaction.relationship_type && !transaction.loan_repayment) || !amountDirection(transaction.amount)) continue;
     const merchantKey = normaliseMerchantIdentity(transaction.description);
     if (!merchantKey) continue;
     const key = `${amountDirection(transaction.amount)}|${merchantKey}`;
@@ -258,27 +262,27 @@ function detectRecurringTransactions(txns, options = {}) {
     groups.get(key).push(transaction);
   }
   const recurring = [];
-  for (const items of groups.values()) {
-    if (items.length < minOccurrences) continue;
+  const read = (items) => {
+    if (items.length < minOccurrences) return null;
     const ordered = [...items].sort((a, b) => new Date(a.post_date) - new Date(b.post_date));
     const cadence = inferCadence(ordered.map((item) => new Date(item.post_date)));
-    if (!cadence) continue;
+    if (!cadence) return null;
     const cadenceTolerance = { weekly: 2, fortnightly: 3, monthly: 6, yearly: 20 }[cadence];
     const cadenceDays = CADENCE_DAYS[cadence];
     const gaps = ordered.slice(1).map((item, index) =>
       (new Date(item.post_date) - new Date(ordered[index].post_date)) / 86400000
     );
     if (gaps.filter((gap) => Math.abs(gap - cadenceDays) <= cadenceTolerance).length
-      < Math.ceil(gaps.length * 0.67)) continue;
+      < Math.ceil(gaps.length * 0.67)) return null;
     const amounts = ordered.map((item) => Math.abs(Number(item.amount)));
     const average = amounts.reduce((sum, amount) => sum + amount, 0) / amounts.length;
     const spread = average ? (Math.max(...amounts) - Math.min(...amounts)) / average : Infinity;
-    if (spread > 0.35) continue;
+    if (spread > 0.35) return null;
     const latest = ordered.at(-1);
     const ageDays = (now - new Date(latest.post_date)) / 86400000;
     // The server runs in UTC, so a payment dated today in Australia can look up
     // to a day ahead.
-    if (ageDays < -1 || ageDays > cadenceDays * 2) continue;
+    if (ageDays < -1 || ageDays > cadenceDays * 2) return null;
     const text = ordered.map((item) => item.description || '').join(' ').toLowerCase();
     const income = Number(latest.amount) > 0;
     const subscription = !income && (latest.category_group === 'Recurring & Subscriptions'
@@ -288,12 +292,25 @@ function detectRecurringTransactions(txns, options = {}) {
       0.65 + Math.min(ordered.length - minOccurrences, 3) * 0.05 + (spread <= 0.1 ? 0.15 : 0)
     ));
     const next = nextPayment(ordered.map((item) => isoDay(item.post_date)), cadence);
-    recurring.push({
+    return {
       kind, merchant: cleanMerchantLabel(latest.description), description: latest.description, merchant_key: normaliseMerchantIdentity(latest.description),
       averageAmount: Number(average.toFixed(2)), minAmount: Math.min(...amounts), maxAmount: Math.max(...amounts),
       cadence, confidence: Number(confidence.toFixed(2)), occurrences: ordered.length,
       lastDate: isoDay(latest.post_date), nextEstimate: next.date, anchorDay: next.anchorDay,
-    });
+      ...(latest.loan_repayment && { loan_repayment: true }),
+    };
+  };
+  for (const items of groups.values()) {
+    const found = read(items);
+    if (found) { recurring.push(found); continue; }
+    // Two pays can arrive with the same words in different accounts. Together
+    // their dates and amounts look irregular, so read each account by itself.
+    const byAccount = Map.groupBy(items, (item) => item.account_reference || '');
+    if (byAccount.size < 2) continue;
+    for (const [account, own] of byAccount) {
+      const part = read(own);
+      if (part) recurring.push({ ...part, account_reference: account || null, merchant_key: accountMerchantKey(part.merchant_key, account) });
+    }
   }
   return recurring.sort((a, b) => b.confidence - a.confidence || b.averageAmount - a.averageAmount);
 }
@@ -371,6 +388,12 @@ function normaliseMerchantIdentity(desc) {
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned.split(' ').filter((word) => word.length >= 3).slice(0, 2).join(' ').slice(0, 48);
+}
+
+// Member decisions are saved under the merchant key (80 characters at most), so
+// the same merchant in two accounts needs two short keys that stay the same.
+function accountMerchantKey(merchantKey, account) {
+  return `${merchantKey} #${crypto.createHash('sha256').update(account).digest('hex').slice(0, 10)}`;
 }
 
 function amountDirection(amount) {

@@ -62,12 +62,19 @@ async function getRelationships(userId, { from = null, to = null } = {}) {
   return indexRelationships(detectTransactionRelationships(rows));
 }
 
-/** `rows` with `relationship_type` on those that have one. */
+/**
+ * `rows` with `relationship_type` on those that have one, and `loan_repayment`
+ * on money that left an account to pay one of the member's own loans.
+ */
 async function withRelationships(userId, rows, range) {
   if (!rows.length) return rows;
   const relationships = await getRelationships(userId, range);
-  return rows.map((row) => (relationships.has(String(row.id))
-    ? { ...row, relationship_type: relationships.get(String(row.id)).type } : row));
+  return rows.map((row) => {
+    const found = relationships.get(String(row.id));
+    if (!found) return row;
+    return { ...row, relationship_type: found.type,
+      ...(found.loan_payment_id !== undefined && String(found.loan_payment_id) === String(row.id) && { loan_repayment: true }) };
+  });
 }
 
 async function getTransactionsForQuality(userId) {

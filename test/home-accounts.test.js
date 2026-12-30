@@ -22,7 +22,7 @@ async function test(name, fn) {
   // BIGINT columns arrive as strings — the fixture mirrors that.
   const rows = {
     cash: [
-      { id: 1, label: 'Everyday', institution: 'CommBank', balance: '2000', account_reference: '062000123456' },
+      { id: 1, label: 'Everyday', institution: 'CommBank', balance: '2000', account_reference: '062000123456', account_ending: '7001' },
       { id: 2, label: 'Saver', institution: 'ING', balance: '8000' },
     ],
     investments: [{ id: 3, name: 'VDHG', value: '5000' }],
@@ -37,7 +37,7 @@ async function test(name, fn) {
     assert.strictEqual(accounts.length, 7);
     const byId = Object.fromEntries(accounts.map((a) => [a.id, a]));
     assert.strictEqual(byId['cash:1'].balance, 2000);
-    assert.strictEqual(byId['cash:1'].reference, '3456');
+    assert.strictEqual(byId['cash:1'].reference, '7001');
     assert.strictEqual(byId['cash:1'].institution, 'CommBank');
     assert.strictEqual(byId['super:4'].name, 'AustralianSuper');
     assert.strictEqual(byId['property:5'].balance, 150000);
@@ -133,6 +133,20 @@ async function test(name, fn) {
     const series = [{ date: '2026-01-01', value: 1 }, { date: '2026-11-10', value: 2 }, { date: '2026-11-15', value: 3 }];
     assert.deepStrictEqual(m.sliceSeries(series, '1W', now).map((p) => p.value), [2, 3]);
     assert.strictEqual(m.sliceSeries(series, 'ALL', now).length, 3);
+  });
+
+  await test('a change names the day it counts from when history is shorter than the range', () => {
+    const now = new Date(2026, 11, 30);
+    const from = (date, range, at = now) => m.rangePhrase(range, [{ date }, { date: '2026-12-30' }], at);
+    assert.strictEqual(from('2026-12-25', 'YTD'), 'since 25 Dec');
+    assert.strictEqual(from('2026-12-25', '3M'), 'since 25 Dec');
+    assert.strictEqual(from('2026-12-25', '1W'), 'this week');
+    assert.strictEqual(from('2026-12-26', '1W'), 'since 26 Dec');
+    assert.strictEqual(from('2026-01-02', 'YTD'), 'this year');
+    assert.strictEqual(from('2026-12-25', '3M', new Date(2027, 0, 5)), 'since 25 Dec 2026');
+    assert.strictEqual(from('2026-12-25', 'ALL'), 'all time');
+    assert.strictEqual(m.rangePhrase('1M'), 'this month');
+    assert.strictEqual(from('not a date', '1M'), 'this month');
   });
 
   await test('seriesChange: amount and percent, null pct when not comparable', () => {
