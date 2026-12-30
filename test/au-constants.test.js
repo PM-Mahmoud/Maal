@@ -570,6 +570,32 @@ test('reviewed rules carry the 28 Dec 2026 benchmark fixes (HEL-400)', () => {
   }
 });
 
+test('reviewed rules carry the 29 Dec 2026 benchmark fixes (HEL-415)', () => {
+  const rule = (topic, date = '2026-12-29') => {
+    const line = buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  const money = (n) => '$' + n.toLocaleString('en-AU');
+
+  const visa = rule('Buying a home on a temporary visa');
+  assert.match(visa, /Generally NO for an existing home[\s\S]*1 April 2025 to 30 June 2029[\s\S]*NEW home or vacant land[\s\S]*JOINT TENANTS with a spouse/);
+  assert.match(rule("Seeing a parent's will after they die (NSW)"), /YES in NSW: a child of the person who died has a legal right[\s\S]*at the child's own cost[\s\S]*does not cover the will of a living parent/);
+  assert.match(rule('Telling banks and other organisations about a death'), /There IS one place to start: the Australian Death Notification Service[\s\S]*free[\s\S]*only the organisations that take part/);
+  const raise = rule('A pay rise below inflation');
+  assert.ok(raise.includes('on $80,000 pay becomes ' + money(80000 * 103 / 100) + ', but it takes ' + money(80000 * 104 / 100)), 'worked example adds up');
+  assert.equal(Math.round((1.03 / 1.04 - 1) * 100), -1);
+  assert.match(raise, /3% raise with 4% price rises leaves them about 1% worse off/);
+  assert.match(rule('How early to claim the Age Pension'), /up to 13 weeks before reaching Age Pension age, which is 67[\s\S]*not paid before 67/);
+  assert.match(rule('Rent increases in Victoria'), /at least 90 DAYS' written notice[\s\S]*once every 12 months[\s\S]*WITHIN 30 DAYS of getting the notice/);
+  assert.match(rule('Super on unused leave when a job ends'), /NO super guarantee is owed on unused annual leave[\s\S]*DO attract super[\s\S]*pay in lieu of notice/);
+  assert.match(rule('HECS taken from pay and 1 June indexation'), /does NOT come off the loan before indexation on 1 June[\s\S]*lodges their tax return[\s\S]*VOLUNTARY repayment is different/);
+
+  // The ban has an end date, so the rule says so once it has passed.
+  assert.equal(getConstants(D).reviewedRules.find(r => r.topic === 'Buying a home on a temporary visa').figuresUntil, '2029-06-30');
+  assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(visa));
+});
+
 test('NSW land tax, children\'s dividends and inactive super insurance rules reach the advisor (HEL-331)', () => {
   const prompt = buildConstantsPrompt(D).split('\n');
   const line = topic => prompt.find(l => l.startsWith('- ' + topic + ': '));

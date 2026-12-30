@@ -40,7 +40,7 @@
 const { safeError } = require('../lib/safe-log');
 const { redactMessages } = require('../lib/pii');
 const aiUsage = require('./ai-usage');
-const { estimateUsage } = require('../lib/ai-usage');
+const { estimateUsage, advisorCalls } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const DEFAULT_CHEAP_MODEL = 'claude-haiku-5-5';
@@ -122,6 +122,33 @@ function anthropicCheapConfig() {
   if (!apiKey) return null;
   const model = (process.env.ANTHROPIC_CHEAP_MODEL || DEFAULT_CHEAP_MODEL).trim();
   return { kind: 'anthropic', apiKey, model, effort: 'low', thinks: true, label: 'anthropic/' + model };
+}
+
+// A stronger Claude the reasoner may ask once, on a hard question, through
+// Anthropic's advisor tool (HEL-412). The reasoner still writes the answer; the
+// advice comes back encrypted, so nobody can read or show it. Off unless
+// ANTHROPIC_ADVISOR_MODEL is set (for example claude-sonnet-5-6), and only for
+// calls that pass opts.advisor. Its tokens are billed at the advisor's own rate
+// and appear only in usage.iterations, never in the top-level counts.
+const ADVISOR_BETA = 'advisor-tool-2026-03-01';
+const ADVISOR_MIN_TOKENS = 1024; // the API's own minimum
+const ADVISOR_TIMEOUT_MS = 90000; // a consultation can add tens of seconds
+const ADVISOR_RESERVE_MS = 30000; // kept back from it for the next provider
+// Text written before the advice is a lead-in ("Let me check that") unless it is this long.
+const ADVISOR_LEAD_IN_CHARS = 400;
+// The API won't take the advisor: a bad request, no access to it, or no such model.
+const ADVISOR_REFUSED = [400, 403, 404];
+function advisorTool() {
+  const model = (process.env.ANTHROPIC_ADVISOR_MODEL || '').trim();
+  if (!model) return null;
+  const wanted = Number(process.env.ANTHROPIC_ADVISOR_MAX_TOKENS);
+  const maxTokens = Number.isFinite(wanted) && wanted > 0 ? Math.max(ADVISOR_MIN_TOKENS, Math.floor(wanted)) : 2048;
+  return { type: 'advisor_20260301', name: 'advisor', model, max_uses: 1, max_tokens: maxTokens };
+}
+// Will the next reasoner call have an advisor? Callers use it to add their
+// instructions on when to ask. False while Claude is paused or not first.
+function hasAdvisorModel() {
+  return !!advisorTool() && !!resolveRole('reasoner')?.thinks;
 }
 
 // Proxy mode. If GATEWAY_BASE_URL + GATEWAY_API_KEY are set, the proxy is the
@@ -262,7 +289,7 @@ async function readOpenAIStream(res, onText, onUsage) {
 }
 
 // Rebuilds a Messages API response from its stream events.
-async function readAnthropicStream(res, onText, onUsage) {
+async function readAnthropicStream(res, onText, onUsage, onBlock) {
   const blocks = [];
   let stopReason = null;
   let stopped = false;
@@ -278,6 +305,7 @@ async function readAnthropicStream(res, onText, onUsage) {
     if (usage) onUsage?.(usage);
     if (event.type === 'content_block_start') {
       blocks[event.index] = Object.assign({}, event.content_block, { partialJson: '' });
+      onBlock?.(event.content_block);
     } else if (event.type === 'content_block_delta') {
       const block = blocks[event.index];
       if (!block) return;
@@ -286,10 +314,14 @@ async function readAnthropicStream(res, onText, onUsage) {
         if (event.delta.text) onText(event.delta.text);
       } else if (event.delta?.type === 'input_json_delta') {
         block.partialJson += event.delta.partial_json || '';
+      } else if (event.delta?.type === 'thinking_delta') {
+        block.thinking = (block.thinking || '') + event.delta.thinking;
+      } else if (event.delta?.type === 'signature_delta') {
+        block.signature = (block.signature || '') + event.delta.signature;
       }
     } else if (event.type === 'content_block_stop') {
       const block = blocks[event.index];
-      if (block && block.type === 'tool_use' && block.partialJson) {
+      if (block && /^(server_)?tool_use$/.test(block.type) && block.partialJson) {
         try { block.input = JSON.parse(block.partialJson); } catch { block.input = {}; }
       }
     } else if (event.type === 'message_delta') {
@@ -470,7 +502,7 @@ function anthropicTurns(messages) {
       continue;
     }
     if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
-      const content = [];
+      const content = [...(m[ADVICE] || [])];
       if (m.content) content.push({ type: 'text', text: String(m.content) });
       for (const c of m.tool_calls) {
         let input = {};
@@ -503,31 +535,17 @@ function anthropicTurns(messages) {
   return turns;
 }
 
-async function anthropicComplete(cfg, messages, opts) {
-  // Anthropic Messages API: system prompt is a top-level field.
-  const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
-  const effort = cfg.thinks ? cfg.effort : opts.effort;
+async function anthropicRequest(cfg, body, { advisor, timeoutMs, signal, onText, onUsage, onBlock }) {
   const { res, json } = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': cfg.apiKey,
       'anthropic-version': ANTHROPIC_VERSION,
+      ...(advisor ? { 'anthropic-beta': ADVISOR_BETA } : {}),
     },
-    body: JSON.stringify({
-      model: cfg.model,
-      // Thinking is on by default and counts against max_tokens, so
-      // these calls get the same headroom as Azure reasoning deployments.
-      max_tokens: outputAllowance(cfg, opts.maxTokens),
-      // No temperature: Claude Sonnet 5 and later reject sampling parameters
-      // with a 400. Thinking is on by default; effort keeps it short.
-      ...(effort ? { output_config: { effort } } : {}),
-      ...(system ? { system } : {}),
-      ...(cfg.thinks ? anthropicTools(opts.tools) : {}),
-      messages: anthropicTurns(messages),
-      ...(opts.onText ? { stream: true } : {}),
-    }),
-  }, opts.timeoutMs, opts.signal, readBody(opts, readAnthropicStream));
+    body: JSON.stringify(body),
+  }, timeoutMs, signal, readBody({ onText, onUsage }, (r, text, use) => readAnthropicStream(r, text, use, onBlock)));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     const err = new Error('Anthropic ' + res.status + ' (' + cfg.label + '): ' + detail.slice(0, 200));
@@ -544,20 +562,129 @@ async function anthropicComplete(cfg, messages, opts) {
     }
     throw err;
   }
+  return json;
+}
+
+// Advice given just before a calculator call has to go back with the
+// calculator's result, or the answer never sees it. It travels on the assistant
+// message under a symbol, so other providers and JSON never carry it.
+const ADVICE = Symbol('advice');
+const adviceOf = (out) => (out?.[ADVICE] ? { [ADVICE]: out[ADVICE] } : {});
+
+const isAdvisorCall = (b) => b?.type === 'server_tool_use' && b.name === 'advisor';
+const isAdvice = (b) => b?.type === 'advisor_tool_result';
+const isText = (b) => b?.type === 'text' && typeof b.text === 'string';
+const joinText = (blocks) => blocks.filter(isText).map(b => b.text).join('');
+
+// The answer in a list of blocks: the joined text, without a short lead-in
+// written before the advisor was asked.
+function answerText(blocks) {
+  const at = blocks.findLastIndex(isAdvice);
+  if (at < 0) return joinText(blocks);
+  const before = joinText(blocks.slice(0, at));
+  const after = joinText(blocks.slice(at));
+  return after.trim() && before.length < ADVISOR_LEAD_IN_CHARS ? after : before + after;
+}
+
+async function anthropicComplete(cfg, messages, opts) {
+  // Anthropic Messages API: system prompt is a top-level field.
+  const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+  const effort = cfg.thinks ? cfg.effort : opts.effort;
+  let advisor = opts.advisor ? advisorTool() : null;
+  const deadline = Date.now() + (opts.timeoutMs || DEFAULT_TIMEOUT_MS);
+  let turns = anthropicTurns(messages);
+  let advised = !!cfg.thinks && messages.some(m => m[ADVICE]);
+  const body = () => {
+    const tools = cfg.thinks ? anthropicTools(opts.tools) : {};
+    return {
+      model: cfg.model,
+      // Thinking is on by default and counts against max_tokens, so the
+      // reasoner gets the same headroom as Azure reasoning deployments.
+      max_tokens: outputAllowance(cfg, opts.maxTokens),
+      // No temperature: Claude Sonnet 5 and later reject sampling parameters
+      // with a 400. Thinking is on by default; effort keeps it short.
+      ...(effort ? { output_config: { effort } } : {}),
+      ...(system ? { system } : {}),
+      ...tools,
+      ...(advisor ? { tools: [...(tools.tools || []), advisor] } : {}),
+      // The caller chose this question for advice, so the first request asks for
+      // it. Offered only, Haiku asked on 1 of 8 hard questions (30 Dec 2026).
+      ...(advisor && !blocks.length ? { tool_choice: { type: 'tool', name: advisor.name } } : {}),
+      messages: turns,
+      ...(opts.onText ? { stream: true } : {}),
+    };
+  };
+
+  // Streaming with an advisor: the lead-in is on screen before the advice
+  // arrives, so it is cleared when the answer proper starts.
+  let shown = '';
+  let clearLeadIn = false;
+  const onText = opts.onText && ((delta) => {
+    if (clearLeadIn && delta.trim()) {
+      clearLeadIn = false;
+      if (shown && shown.length < ADVISOR_LEAD_IN_CHARS) opts.onTextReset?.();
+    }
+    shown += delta;
+    opts.onText(delta);
+  });
+  let asking = false;
+  const seen = new Set(); // a streamed block is met again in the finished message
+  const onBlock = (block) => {
+    const key = isAdvisorCall(block) ? block.id : isAdvice(block) ? 'r:' + block.tool_use_id : null;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    if (isAdvisorCall(block) && !asking) { asking = true; opts.onAdvisor?.('start'); }
+    if (isAdvice(block) && asking) { asking = false; clearLeadIn = true; opts.onAdvisor?.('end'); }
+  };
+  const send = () => anthropicRequest(cfg, body(), { advisor: advisor || advised, timeoutMs: Math.max(1, deadline - Date.now()), signal: opts.signal, onText, onUsage: opts.onUsage, onBlock });
+
+  const blocks = [];
+  let json;
+  for (let round = 0; ; round++) {
+    try {
+      json = await send();
+    } catch (e) {
+      // The advisor is an extra: if the API refuses the request that offers it,
+      // answer without it rather than move to a dearer provider.
+      if (!(advisor || advised) || round || !ADVISOR_REFUSED.includes(e.status) || e.billingStop) throw e;
+      console.warn('[gateway] advisor tool refused; answering without it.', { status: e.status, type: e.providerErrorType });
+      advisor = null;
+      if (advised) turns = anthropicTurns(messages.map(m => ({ ...m, [ADVICE]: undefined })));
+      advised = false;
+      json = await send();
+    }
+    const part = Array.isArray(json.content) ? json.content : [];
+    part.forEach(onBlock);
+    blocks.push(...part);
+    // The turn stopped on an unfinished consultation, or right after the advice:
+    // send it back unchanged to go on.
+    const adviceOnly = json.stop_reason === 'end_turn' && isAdvice(part.at(-1));
+    if (json.stop_reason !== 'pause_turn' && !adviceOnly) break;
+    if (round >= 2 || !part.length) throw new Error('Anthropic (' + cfg.label + '): the turn was paused and never finished');
+    turns.push({ role: 'assistant', content: part });
+  }
+  if (asking) opts.onAdvisor?.('end');
+  const advice = blocks.filter(isAdvice);
+  if (advice.length) {
+    // Reason code only: neither the question nor the advice is logged.
+    const failed = advice.find(b => b.content?.type === 'advisor_tool_result_error');
+    console.log('[gateway] advisor asked:', { model: advisor?.model, ok: !failed, ...(failed ? { error: String(failed.content.error_code || '').slice(0, 60) } : {}) });
+  }
   // A safety decline is a refusal, not an outage: same handling as Azure's filter.
   if (json.stop_reason === 'refusal') throw contentFilterError(cfg.label);
   // Join the `text` blocks — with thinking on, the first block can be a
   // `thinking` block, so content[0].text would be undefined.
-  const blocks = Array.isArray(json.content) ? json.content : [];
-  const text = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text).join('');
-  if (cfg.thinks && json.stop_reason === 'max_tokens' && !text.trim() && !blocks.some(b => b?.type === 'tool_use')) {
+  const text = answerText(blocks);
+  const onlyLeadIn = advice.length > 0 && text.length < ADVISOR_LEAD_IN_CHARS && !joinText(blocks.slice(blocks.findLastIndex(isAdvice))).trim();
+  if (cfg.thinks && json.stop_reason === 'max_tokens' && (!text.trim() || onlyLeadIn) && !blocks.some(b => b?.type === 'tool_use')) {
     throw new Error('Anthropic (' + cfg.label + '): thinking used the whole token allowance with no answer');
   }
   if (!cfg.thinks || !opts.tools?.length) return text;
   const toolCalls = blocks.filter(b => b && b.type === 'tool_use').map(b => ({
     id: b.id, type: 'function', function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) },
   }));
-  return { text, toolCalls };
+  const given = toolCalls.length ? blocks.filter(b => isAdvisorCall(b) || isAdvice(b)) : [];
+  return { text, toolCalls, ...(given.some(isAdvice) ? { [ADVICE]: given } : {}) };
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -593,13 +720,17 @@ async function completeAs(role, messages, opts) {
   if (!opts?.continues) await aiUsage.assertUnderCap(opts?.feature);
   opts?.signal?.throwIfAborted();
   if (opts && opts.redact) messages = redactMessages(messages);
-  const totalBudget = (opts && opts.timeoutMs) || DEFAULT_TIMEOUT_MS;
+  const advising = !!opts?.advisor && role === 'reasoner' && hasAdvisorModel();
+  const totalBudget = (opts && opts.timeoutMs) || (advising ? Math.max(ADVISOR_TIMEOUT_MS, DEFAULT_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS);
   const deadline = Date.now() + totalBudget;
+  let asked = false; // a consultation is running
   const base = {
     maxTokens: (opts && opts.maxTokens) || 600,
     signal: opts?.signal,
     tools: opts?.tools,
     effort: opts?.effort,
+    advisor: advising,
+    onAdvisor: (phase) => { asked = phase === 'start'; opts?.onAdvisor?.(phase); },
     temperature: opts && opts.temperature != null ? opts.temperature : 0.6,
   };
   // Streaming: when a provider fails part way, opts.onTextReset() tells the
@@ -613,18 +744,33 @@ async function completeAs(role, messages, opts) {
     streamed = false;
     opts?.onTextReset?.();
   };
+  base.onTextReset = resetStream;
   let lastErr;
   for (let i = 0; i < candidates.length; i++) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) { lastErr = lastErr || new Error('gateway: overall timeout budget exhausted for role "' + role + '"'); break; }
+    // A stalled consultation must leave the next provider time to answer.
+    const reserve = advising && i < candidates.length - 1 && remaining > 2 * ADVISOR_RESERVE_MS ? ADVISOR_RESERVE_MS : 0;
     let counted = false;
+    const record = (model, usage, complete, estimate) => {
+      aiUsage.record({ feature: opts?.feature, role, model, usage, complete, estimate });
+      opts?.onUsage?.({ model, usage });
+    };
     const count = (usage, complete) => {
       counted = true;
-      aiUsage.record({ feature: opts?.feature, role, model: candidates[i].label, usage, complete, estimate: estimateUsage([messages, base.tools], outputAllowance(candidates[i], base.maxTokens)) });
+      record(candidates[i].label, usage, complete, estimateUsage([messages, base.tools], outputAllowance(candidates[i], base.maxTokens)));
+      // The advisor is billed at its own model's rate, apart from the totals above.
+      const advice = advisorCalls(usage);
+      for (const call of advice) record('anthropic/' + (call.model || advisorTool()?.model), call, true);
+      // A reply cut off part way may hide a consultation, which is billed too.
+      if (!complete && !advice.length && advising && candidates[i].thinks && (asked || !base.onText)) {
+        opts?.onAdvisor?.('unseen'); // tells the caller it may have been paid for
+        record('anthropic/' + advisorTool().model, null, false, estimateUsage([messages], advisorTool().max_tokens));
+      }
     };
     try {
       const out = await runProvider(candidates[i], messages, Object.assign({}, base, {
-        timeoutMs: remaining,
+        timeoutMs: remaining - reserve,
         onUsage: count,
       }));
       // HEL-315: the reply repeats the canary planted in untrusted text, so the
@@ -660,9 +806,9 @@ async function completeAs(role, messages, opts) {
 // The verifier sees the advisor's whole system prompt, Vault documents
 // included (up to 60,000 characters since HEL-307), so it can confirm a figure
 // taken from a document rather than flag it as unsupported. The rules and figures
-// alone are about 95,000 characters, and live search results come last, so the
+// alone are about 106,000 characters, and live search results come last, so the
 // limit leaves room for both after a full set of documents (HEL-396).
-const VERIFIER_GROUNDING_CHARS = 180000;
+const VERIFIER_GROUNDING_CHARS = 200000;
 
 const VERIFIER_SYSTEM = [
   'You are a strict fact-checker for an Australian financial education assistant.',
@@ -812,6 +958,8 @@ module.exports = {
   verifyAndRevise,
   isFaithfulRewrite,
   hasRole,
+  hasAdvisorModel,
+  adviceOf,
   hasAnyProvider,
   resolveRole,
   resolveRoleCandidates,
