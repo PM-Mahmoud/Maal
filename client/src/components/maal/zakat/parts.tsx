@@ -32,7 +32,7 @@ export function Section({ id, icon: Icon, title, sub, right, rightTone, open, on
 
 /** Money or number box; the unit sits in the label. */
 export function Field({ suffix, prefix, money = true, ...rest }: Omit<Parameters<typeof Form.NumberField>[0], "dollars" | "unit" | "prefix"> & { prefix?: string; suffix?: string; money?: boolean }) {
-  return <Form.NumberField {...rest} dollars={money ? prefix ?? "A$" : undefined} unit={suffix} decimals={money ? 2 : 3} />;
+  return <Form.NumberField {...rest} dollars={money ? prefix ?? "A$" : undefined} unit={suffix} decimals={rest.decimals ?? (money ? 2 : 3)} />;
 }
 
 /** Two side-by-side choice tiles (Weight/Value, Silver/Gold, Lunar/Gregorian). */

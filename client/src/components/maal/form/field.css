@@ -45,6 +45,8 @@ html.dark .mf-box input[type="date"] { color-scheme: dark; }
 .mf-prefix svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .mf-trailing { position: absolute; right: 12px; top: 50%; translate: 0 -50%; display: flex; color: var(--mh-muted); pointer-events: none; }
 .mf-trailing svg { width: 18px; height: 18px; stroke-width: 1.75; }
+/* A fixed ending in words, such as ".pdf" or "%", sits after the text, never over it. */
+.mf-box[data-suffix] .mf-trailing { position: static; flex: none; align-items: center; translate: none; padding: 20px 12px 4px 0; font-size: 15px; }
 .mf-info { flex: none; display: flex; align-items: center; padding-right: 12px; }
 .mf-box:has(.mf-info) .mf-label { right: 40px; }
 .mf-box:has(.mf-info) .mf-trailing { right: 44px; }
@@ -59,6 +61,7 @@ html.dark .mf-box input[type="date"] { color-scheme: dark; }
 /* In a table or row that already names it: no label. */
 .mf--bare .mf-box { height: 44px; }
 .mf--bare .mf-box :is(input, select) { padding-top: 0; padding-bottom: 0; }
+.mf--bare .mf-box[data-suffix] .mf-trailing { padding-top: 0; padding-bottom: 0; }
 .mf--bare .mf-prefix { margin-top: 0; margin-bottom: 0; height: auto; }
 .mf--bare .mf-box:has(:is(input):placeholder-shown:not(:focus)) .mf-prefix { opacity: 1; }
 .mf--bare .mf-box :is(input):not(:focus)::placeholder { color: var(--mh-faint); }

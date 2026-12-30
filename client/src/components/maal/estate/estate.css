@@ -136,6 +136,8 @@ button.ep-item:hover { background: var(--mh-hover); }
 .ep-item-title { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--mh-ink); overflow-wrap: anywhere; }
 .ep-item-sub { font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ep-item[aria-checked="true"] .ep-item-sub { color: var(--mh-ink); }
+.ep-pct { width: 104px; }
+.ep-pct .mf-box input { padding-right: 4px; text-align: right; }
 .ep-item-end { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .ep-pick { width: 20px; height: 20px; flex: none; color: var(--mh-ink); }
 

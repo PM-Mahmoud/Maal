@@ -17,6 +17,7 @@
 .vt-h3 { margin: 0; font: 600 16px/22px var(--mh-sans); color: var(--mh-ink); }
 .vt-text { margin: 4px 0 0; color: var(--mh-muted); font-size: 14px; line-height: 20px; }
 .vt-meta { margin: 2px 0 0; color: var(--mh-muted); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.vt-target { margin-top: 16px; }
 .vt-fine { margin: 12px 0 0; color: var(--mh-muted); font-size: 12.5px; line-height: 18px; }
 .vt-fine a { color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; }
 .vt-mt { margin-top: 12px; }

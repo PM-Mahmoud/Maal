@@ -2,7 +2,7 @@
 // The label sits inside the empty box, then shrinks and stays at the top.
 // Number boxes take numbers only and say so when something else is typed.
 import {
-  useCallback, useEffect, useId, useMemo, useRef, useState,
+  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from "react";
 import { ChevronDown } from "lucide-react";
@@ -50,11 +50,11 @@ export function Field({ label, hint, error, info, id, className, prefix, trailin
   const ctx = useMemo(() => ({ id: fid, describedBy: note, invalid: bad, flagNumbersOnly }), [fid, note, bad, flagNumbersOnly]);
   return (
     <div className={`mf${bare ? " mf--bare" : ""}${className ? ` ${className}` : ""}`}>
-      <div className="mf-box" data-bad={bad || undefined} data-area={area || undefined} data-trailing={trailing ? "" : undefined}>
+      <div className="mf-box" data-bad={bad || undefined} data-area={area || undefined} data-suffix={typeof trailing === "string" ? "" : undefined}>
         {!bare && <label className="mf-label" htmlFor={fid}>{label}</label>}
         {prefix && <span className="mf-prefix" aria-hidden>{prefix}</span>}
         <FieldContext.Provider value={ctx}>{children}</FieldContext.Provider>
-        {trailing && <span className="mf-trailing" aria-hidden>{trailing}</span>}
+        {trailing && <span className="mf-trailing" aria-hidden={typeof trailing !== "string" || undefined}>{trailing}</span>}
         {info && <span className="mf-info">{info}</span>}
       </div>
       {numbersOnly ? <p id={note} className="mf-err" role="alert">Numbers only</p>
@@ -73,26 +73,37 @@ export function Input({ value, onChange, only, placeholder = " ", ...rest }: Inp
   only?: RegExp;
 }) {
   const { id, describedBy, invalid, flagNumbersOnly } = useField();
+  // Keep the cursor where it was when a character is left out mid-way.
+  const cursor = useRef<{ el: HTMLInputElement; at: number } | null>(null);
+  const [, redraw] = useState(0);
+  useLayoutEffect(() => {
+    const c = cursor.current;
+    cursor.current = null;
+    if (c && document.activeElement === c.el) c.el.setSelectionRange(c.at, c.at);
+  });
   return (
     <input {...rest} id={id} value={value} placeholder={placeholder || " "} aria-invalid={invalid || undefined} aria-describedby={describedBy}
       onChange={(e) => {
         if (!only) return onChange(e.target.value);
-        const kept = [...e.target.value].filter((c) => only.test(c) || c === " ").join("");
-        flagNumbersOnly(kept !== e.target.value);
+        const el = e.target;
+        const keep = (s: string) => [...s].filter((c) => only.test(c) || c === " ").join("");
+        const kept = keep(el.value);
+        flagNumbersOnly(kept !== el.value);
+        if (kept !== el.value) { cursor.current = { el, at: keep(el.value.slice(0, el.selectionStart ?? el.value.length)).length }; redraw((n) => n + 1); }
         onChange(kept);
       }} />
   );
 }
 
-export type NumberInputProps = InputProps & NumberOptions & {
-  value: number | string | null | undefined; onChange: (v: string) => void; group?: boolean;
+export type NumberInputProps = Omit<InputProps, "max"> & NumberOptions & {
+  value: number | string | null | undefined; onChange: (v: string) => void; group?: boolean; max?: number;
 };
 
-export function NumberInput({ value, onChange, group, decimals, negative, digits, placeholder = " ", onBlur, ...rest }: NumberInputProps) {
+export function NumberInput({ value, onChange, group, decimals, negative, digits, max, placeholder = " ", onBlur, ...rest }: NumberInputProps) {
   const { id, describedBy, invalid } = useField();
-  const typed = useTypedNumber({ value, onChange, group, decimals, negative, digits });
+  const typed = useTypedNumber({ value, onChange, group, decimals, negative, digits, max });
   return (
-    <input {...rest} {...typed} id={id} placeholder={placeholder || " "} aria-invalid={invalid || undefined} aria-describedby={describedBy}
+    <input pattern={negative ? ".*\\d.*" : undefined} title={negative ? "Enter a number" : undefined} {...rest} {...typed} id={id} placeholder={placeholder || " "} aria-invalid={invalid || undefined} aria-describedby={describedBy}
       onBlur={(e) => { typed.onBlur(); onBlur?.(e); }} />
   );
 }

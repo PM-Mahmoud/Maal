@@ -95,9 +95,6 @@ export function NameDialog({ open, title, intro, initialName, confirmLabel, busy
   onSubmit: (name: string) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(initialName);
-  useEffect(() => { if (open) setName(initialName); }, [open, initialName]);
-  const trimmed = name.trim();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogPrimitive.Portal>
@@ -107,19 +104,28 @@ export function NameDialog({ open, title, intro, initialName, confirmLabel, busy
             <DialogPrimitive.Title className="rp-eyebrow">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close className="rp-iconbtn" aria-label="Close" disabled={busy}><X aria-hidden /></DialogPrimitive.Close>
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); if (trimmed && !busy) onSubmit(trimmed); }}>
-            <div className="rp-modal-body">
-              <p id="rp-name-intro" className="rp-modal-intro">{intro}</p>
-              <TextField label="Name" value={name} maxLength={80} autoFocus onFocus={(e) => e.currentTarget.select()} onChange={setName} error={error || undefined} />
-            </div>
-            <div className="rp-modal-foot">
-              <button type="button" className="mh-btn-outline" onClick={onClose} disabled={busy}>Cancel</button>
-              <button type="submit" className="mh-btn-ink" disabled={!trimmed || busy}>{busy ? "Saving…" : confirmLabel}</button>
-            </div>
-          </form>
+          <NameForm {...{ intro, initialName, confirmLabel, busy, error, onSubmit, onClose }} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+/** Drawn afresh each time the dialog opens, so the current name is there and selected. */
+function NameForm({ intro, initialName, confirmLabel, busy, error, onSubmit, onClose }: Omit<Parameters<typeof NameDialog>[0], "open" | "title">) {
+  const [name, setName] = useState(initialName);
+  const trimmed = name.trim();
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (trimmed && !busy) onSubmit(trimmed); }}>
+      <div className="rp-modal-body">
+        <p id="rp-name-intro" className="rp-modal-intro">{intro}</p>
+        <TextField label="Name" value={name} maxLength={80} autoFocus onFocus={(e) => e.currentTarget.select()} onChange={setName} error={error || undefined} />
+      </div>
+      <div className="rp-modal-foot">
+        <button type="button" className="mh-btn-outline" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="submit" className="mh-btn-ink" disabled={!trimmed || busy}>{busy ? "Saving…" : confirmLabel}</button>
+      </div>
+    </form>
   );
 }
 

@@ -55,7 +55,7 @@ const pctBps = (text: string) => Math.min(10000, Math.round((Number(text) || 0) 
 export function PctInput({ label, bps, onChange }: { label: string; bps: number; onChange: (bps: number) => void }) {
   return (
     <Field bare label={label} trailing="%" className="ep-pct">
-      <NumberInput aria-label={label} placeholder="0" digits={3} decimals={2} value={pctText(bps)} onChange={(v) => onChange(pctBps(v))} />
+      <NumberInput aria-label={label} placeholder="0" digits={3} decimals={2} max={100} value={pctText(bps)} onChange={(v) => onChange(pctBps(v))} />
     </Field>
   );
 }

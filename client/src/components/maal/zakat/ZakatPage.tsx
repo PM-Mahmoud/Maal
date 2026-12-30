@@ -350,10 +350,10 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                   { value: "gold", label: "Gold", meta: `${NISAB_GRAMS.gold} g` },
                 ]} />
               <div className="zk-row2 zk-row2--even">
-                <Field label="Silver price per gram (pure)" prefix="A$" value={s.silverPrice} placeholder="0.00"
+                <Field label="Silver price per gram (pure)" decimals={4} value={s.silverPrice} placeholder="0.00"
                   onChange={(v) => setS((c) => ({ ...c, silverPrice: v, silverEdited: true }))}
                   hint={priceHint("silver", s.silverEdited, pricesState, prices, s.zakatDate, today)} />
-                <Field label="Gold price per gram (24k)" prefix="A$" value={s.goldPrice} placeholder="0.00"
+                <Field label="Gold price per gram (24k)" decimals={4} value={s.goldPrice} placeholder="0.00"
                   onChange={(v) => setS((c) => ({ ...c, goldPrice: v, goldEdited: true }))}
                   hint={priceHint("gold", s.goldEdited, pricesState, prices, s.zakatDate, today)} />
               </div>
