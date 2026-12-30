@@ -29,6 +29,11 @@
 .mg-chip::after { content: ""; position: absolute; inset: -6px 0; }
 .mg-chip svg { width: 14px; height: 14px; stroke-width: 1.75; }
 @media (max-width: 767.98px) { .mg-chip { padding: 0 8px; } .mg-chip svg { display: none; } }
+/* Tablets: the tabs need that room, so the chip sits on the greeting's line and scrolls away with it. */
+@media (min-width: 768px) and (max-width: 999.98px) {
+  .as-dock-right:has(> .mg-chip) { position: relative; }
+  .as-dock-right > .mg-chip { position: absolute; right: 0; bottom: calc(100% + 16px); }
+}
 .mg-chip:hover { background: var(--mh-hover); }
 .mg-chip:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 

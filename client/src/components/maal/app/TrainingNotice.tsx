@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { CLOSE_AI_EVENT } from "@/components/maal/ai/api";
 import { useOptionalTrainingConsent } from "./TrainingConsentProvider";
 
 // One-time notice for users who have not yet been shown the current
@@ -26,7 +27,7 @@ export function TrainingNotice() {
         <span className="font-semibold">Help improve HelloMaal.</span>{" "}
         Let HelloMaal use de-identified data from your chats, uploads and details you enter to improve its AI? Never bank data from the
         Consumer Data Right. Change it anytime in{" "}
-        <Link to="/app/settings/security" className="underline underline-offset-2">Privacy &amp; Security</Link>.
+        <Link to="/app/settings/security" onClick={() => window.dispatchEvent(new Event(CLOSE_AI_EVENT))} className="underline underline-offset-2">Privacy &amp; Security</Link>.
         {saveFailed && <span role="alert" className="block mt-1">Couldn’t save your choice. Please try again.</span>}
       </p>
       <div className="as-consent-choices">

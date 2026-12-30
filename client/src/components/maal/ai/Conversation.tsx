@@ -665,7 +665,7 @@ export function Conversation({
         )}
         {limit.reached && loaded && <LimitCard questionSaved={!!unanswered?.id} />}
         {/* Asked once the first answer is in, so it never stands in front of a question. */}
-        {messages.length === 2 && !busy && lastAnswer === 1 && <TrainingNotice />}
+        {messages.length === 2 && !busy && lastAnswer === 1 && !messages[1].stopped && <TrainingNotice />}
         <div ref={endRef} />
       </div>
       <div className="ai-composer-dock">

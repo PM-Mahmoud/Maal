@@ -43,7 +43,7 @@ export function TrialChip() {
   const left = `${dayCount(usage.trial.daysLeft)} left`;
   return (
     <button type="button" className="mg-chip" aria-haspopup="dialog" aria-label={`${left} in your trial. See membership`}
-      onClick={() => window.dispatchEvent(new Event(OPEN_JOIN_EVENT))}>
+      onClick={(e) => window.dispatchEvent(new CustomEvent(OPEN_JOIN_EVENT, { detail: e.currentTarget }))}>
       <Clock aria-hidden="true" />{left}
     </button>
   );
@@ -65,7 +65,7 @@ export function JoinPopup() {
   }, [usage, offer.trialDays, addingAccount]);
 
   useEffect(() => {
-    const show = () => { from.current = document.activeElement as HTMLElement | null; setOpen(true); };
+    const show = (e: Event) => { from.current = (e as CustomEvent<HTMLElement>).detail; setOpen(true); };
     window.addEventListener(OPEN_JOIN_EVENT, show);
     return () => window.removeEventListener(OPEN_JOIN_EVENT, show);
   }, []);
