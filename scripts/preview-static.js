@@ -18,6 +18,9 @@ const app = express();
 const port = Number(process.env.PORT || 4173);
 const host = process.env.MAAL_PREVIEW_HOST;
 
+// As in server.js: an empty request still gets a req.body object.
+app.use(require('../lib/empty-body').emptyBody);
+
 // Same static mounts as server.js (lib/static-assets.js): /assets/* for the
 // React build and plain 404s for missing files.
 require('../lib/static-assets').mountStatic(app, path.join(__dirname, '..', 'public'));
@@ -959,7 +962,7 @@ app.use((err, _req, res, _next) => {
 // dashboard), with the same 404 rules as server.js (lib/app-routes.js).
 const reactIndex = path.join(__dirname, '..', 'public', 'app', 'index.html');
 const fs = require('fs');
-app.use('*', (req, res, next) => {
+app.use('/{*splat}', (req, res, next) => {
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
   if (kind === 'public-404') {
@@ -977,6 +980,7 @@ app.use('*', (req, res, next) => {
   }
 });
 
-const server = app.listen(port, host, () => {
+const server = app.listen(port, host, (err) => {
+  if (err) throw err;
   console.log(`Preview on http://${host || 'localhost'}:${server.address().port}`);
 });
