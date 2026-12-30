@@ -10,7 +10,7 @@ const express = require('express');
 
 for (const key of ['STRIPE_SECRET_KEY', 'FEEDBACK_EMAIL', 'RESEND_API_KEY']) delete process.env[key];
 
-const PLANS = { 7: 'member', 8: 'free' };
+const PLANS = { 7: 'member', 8: 'free', 9: 'free' };
 let queries; let saved; let broken;
 global.__maalPool = {
   on() {},
@@ -27,7 +27,7 @@ const appSignIn = require('../lib/app-sign-in');
 const billing = require('../routes/billing');
 const memberApi = require('../routes/member-api');
 
-const KEYS = { 7: `hmapp_${'a'.repeat(43)}`, 8: `hmapp_${'b'.repeat(43)}` };
+const KEYS = { 7: `hmapp_${'a'.repeat(43)}`, 8: `hmapp_${'b'.repeat(43)}`, 9: `hmapp_${'c'.repeat(43)}` };
 const db = {
   async findByKey(keyHash) {
     const id = Object.keys(KEYS).find((k) => appSignIn.hash(KEYS[k]) === keyHash);
@@ -107,6 +107,25 @@ test('feedback: saved for the key’s own member, with the website’s checks', 
     assert.deepEqual(await empty.json(), { error: 'Tell us a little more first.' });
   }
   assert.equal(saved.length, 1);
+});
+
+test('feedback: 10 saved messages an hour per member, app and website together', async () => {
+  // A blank message isn't saved, so it doesn't use one up.
+  for (let i = 0; i < 12; i++) assert.equal((await call('POST', '/api/v1/feedback', { key: KEYS[9], body: { message: ' ' } })).status, 400);
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await call('POST', '/api/v1/feedback', { key: KEYS[9], body: { message: 'Hello' } })).status, 200);
+    assert.equal((await call('POST', '/feedback', { website: 9, body: { message: 'Hello' } })).status, 200);
+  }
+  for (const [url, who] of [['/api/v1/feedback', { key: KEYS[9] }], ['/feedback', { website: 9 }]]) {
+    const refused = await call('POST', url, { ...who, body: { message: 'One more' } });
+    assert.equal(refused.status, 429, url);
+    assert.ok(Number(refused.headers.get('retry-after')) > 0);
+    assert.match((await refused.json()).error, /try again in an hour/);
+  }
+  assert.equal(saved.length, 10);
+  // Someone else, and a signed-out caller, are answered as usual.
+  assert.equal((await call('POST', '/api/v1/feedback', { key: KEYS[8], body: { message: 'Hello' } })).status, 200);
+  assert.equal((await call('POST', '/api/v1/feedback', { body: { message: 'Hello' } })).status, 401);
 });
 
 test('a database fault is a plain 500 on both', async (t) => {
