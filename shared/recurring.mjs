@@ -357,12 +357,17 @@ export function mergeRecurring(detected, rows, today = new Date()) {
   const confirmed = new Set();
   const replaced = new Set();
   const manual = [];
+  const byKey = new Map((detected || []).filter((d) => d.merchant_key).map((d) => [d.merchant_key, d]));
   for (const r of rows || []) {
     const key = r.source_key || null;
     if (r.status === "dismissed") { if (key) dismissed.add(key); continue; }
     if (r.status === "confirmed") { if (key) confirmed.add(key); continue; }
     if (key) replaced.add(key);
-    manual.push(manualToRecurring(r, today));
+    // An edit changes how the item reads, not which payments it is made of.
+    const from = key ? byKey.get(key) : null;
+    manual.push({ ...manualToRecurring(r, today),
+      ...(from?.loan_repayment && { loan_repayment: true }),
+      ...(from?.account_reference !== undefined && { account_reference: from.account_reference, description: from.description }) });
   }
   const auto = [];
   for (const d of detected || []) {
