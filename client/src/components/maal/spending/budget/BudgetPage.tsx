@@ -261,7 +261,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
 
   return (
     <PanelLayout label="Monthly plan" panel={(
-      <PanelSection id="budget.plan" title="Monthly plan" short="Plan" icon={ClipboardList} figure={aud(target.savings)} figureInBody open>
+      <PanelSection id="budget.plan" title="Monthly plan" short="Plan" icon={ClipboardList} open>
         <dl className="bg-facts">
           <div className="bg-fact"><dt>Net monthly income</dt><dd className="mh-amount">{income > 0 ? aud(income) : "—"}</dd></div>
           <div className="bg-fact"><dt>Savings target</dt><dd>{target.pctOfIncome !== null && <span className="bg-pct">{Math.round(target.pctOfIncome)}%</span>}<span className="mh-amount" data-tone={target.savings < 0 ? "bad" : undefined}>{aud(target.savings)}</span></dd></div>

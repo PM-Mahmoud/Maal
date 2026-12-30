@@ -147,7 +147,7 @@ function OverviewTab({ will, edit, setDialog, openUpload }: TabProps) {
 
 function DocsCard({ will }: { will: SavedWill }) {
   return (
-    <PanelSection id="estate.docs" title="Documents" short="Docs" icon={FileText} figure={will.documents.length} privateFigure={false} to="/app/services/estate-planning" search={{ tab: "documents" }} open>
+    <PanelSection id="estate.docs" title="Documents" short="Docs" icon={FileText} to="/app/services/estate-planning" search={{ tab: "documents" }} open>
       <ul className="ep-doclist">
         {will.documents.map((d) => (
           <li key={d.key}><FileText aria-hidden /><span>{d.name}</span><DocBadge s={d.status} /></li>
@@ -163,7 +163,7 @@ function InheritsCard({ will }: { will: SavedWill }) {
     const heirs = namedHeirs(w).filter((n) => n.line.inherits);
     const bq = bequestTotal(w);
     return (
-      <PanelSection id="estate.shares" title="Shares" note="Islamic will" short="Shares" icon={Users} figure={heirs.length} privateFigure={false} open>
+      <PanelSection id="estate.shares" title="Shares" note="Islamic will" short="Shares" icon={Users} open>
         <dl className="ep-kv">
           {heirs.map((n) => (
             <div key={n.key}><dt>{n.person ? n.person.firstName : n.name} · {(n.person ? relLabel(n.person.relationship) : n.line.label).toLowerCase()}</dt><dd>{percentText(n.line.perPersonPercent)}</dd></div>
@@ -178,7 +178,7 @@ function InheritsCard({ will }: { will: SavedWill }) {
     ? [{ k: partner.id, name: fullName(partner), v: "100%" }]
     : w.inherits.shares.map((s) => ({ k: s.personId, name: fullName(personById(w, s.personId)), v: bpsText(s.bps) }));
   return (
-    <PanelSection id="estate.shares" title="Who inherits" short="Inherits" icon={Users} figure={rows.length} privateFigure={false} open>
+    <PanelSection id="estate.shares" title="Who inherits" short="Inherits" icon={Users} open>
       <dl className="ep-kv">{rows.map((r) => <div key={r.k}><dt>{r.name}</dt><dd>{r.v}</dd></div>)}</dl>
       <p className="ep-small" style={{ marginTop: 8 }}>After costs, debts{w.inherits.gifts.length ? " and gifts" : ""}.</p>
     </PanelSection>
@@ -235,8 +235,8 @@ function PeopleTab({ will, edit }: TabProps) {
           <p className="ep-text">Tell the people you’ve named, and where the original is. HelloMaal doesn’t contact them.</p>
         </PanelSection>
         {islamic && (
-          <PanelSection id="estate.relatives" title="Surviving relatives" short="Relatives" icon={Users} figure={recorded} privateFigure={false} actions={<button type="button" className="ep-link" onClick={() => edit("relatives")}>Update</button>} open>
-            <p className="ep-text">Recorded{w.islamic.recordedAt ? ` on ${niceDate(w.islamic.recordedAt)}` : ""}. Update when your family changes, then create your will again.</p>
+          <PanelSection id="estate.relatives" title="Surviving relatives" short="Relatives" icon={Users} actions={<button type="button" className="ep-link" onClick={() => edit("relatives")}>Update</button>} open>
+            <p className="ep-text">{recorded} recorded{w.islamic.recordedAt ? ` on ${niceDate(w.islamic.recordedAt)}` : ""}. Update when your family changes, then create your will again.</p>
           </PanelSection>
         )}
       </>
@@ -267,7 +267,7 @@ function DocumentsTab({ will, edit, openUpload, setDialog }: TabProps) {
     <PanelLayout label="Signed copies" panel={(
       <>
 
-        <PanelSection id="estate.copies" title="Signed copies" short="Signed" icon={CircleCheck} figure={copies.length} privateFigure={false} open>
+        <PanelSection id="estate.copies" title="Signed copies" short="Signed" icon={CircleCheck} open>
           <p className="ep-text">{copies.length
             ? `${copies.length} signed cop${copies.length === 1 ? "y" : "ies"} kept in your Vault.`
             : "Upload a scan after you sign. Keep the paper original too: a scan isn’t a valid will on its own."}</p>

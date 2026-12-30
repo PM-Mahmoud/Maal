@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ArrowLeftRight, Receipt, Repeat } from "lucide-react";
 import { frequentExpenses, largestExpenses, monthCashFlow } from "../../../../../../shared/spending-breakdown.mjs";
 import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
-import { aud, audCents, shortDate, signedWhole, signedCents } from "@/components/maal/home/format";
+import { audCents, shortDate, signedWhole, signedCents } from "@/components/maal/home/format";
 import type { SpendTxn } from "../overview/useSpendingData";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
 import type { CustomCategory } from "./api";
@@ -18,7 +18,7 @@ export function CashFlowCard({ transactions, excluded, year, month, loading, err
   const max = Math.max(cf.income, cf.expenses, 1);
   return (
     <HomeCard label="Cash flow" labelId="bd-cf-label" className="bd-cf" icon={ArrowLeftRight} to="/app/spending/reports"
-      fold={{ id: "categories.cashflow", short: "Cash flow", figure: loading || error ? undefined : signedWhole(cf.net), open: true }}
+      fold={{ id: "categories.cashflow", short: "Cash flow", figure: loading || error ? undefined : signedWhole(cf.net), figureNote: "net", open: true }}
       actions={<AskMenu about="this month’s cash flow" question={`How did my income compare with my spending in ${monthLabel(year, month)}, and what could I do differently next month?`} />}>
       {loading ? <div className="mh-skel" style={{ height: 120 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Your cash flow couldn’t load right now.</p>
@@ -39,7 +39,7 @@ export function LargestCard({ transactions, excluded, year, month, loading, erro
   const list = useMemo(() => largestExpenses(transactions, year, month, excluded, 3), [transactions, year, month, excluded]);
   return (
     <HomeCard label="Largest transactions" labelId="bd-big-label" className="bd-big" icon={Receipt}
-      fold={{ id: "categories.largest", short: "Largest", figure: list.length ? aud(Number(list[0].spend)) : undefined, figureInBody: true, open: true }} bodyClassName="mh-card-body bd-rows-body">
+      fold={{ id: "categories.largest", short: "Largest", open: true }} bodyClassName="mh-card-body bd-rows-body">
       {loading ? <div className="mh-skel" style={{ height: 90 }} /> : error ? (
         <p className="sp-muted sp-small m-0">Transactions couldn’t load right now.</p>
       ) : list.length === 0 ? (
@@ -63,7 +63,7 @@ export function FrequentCard({ transactions, excluded, year, month, loading, err
   const list = useMemo(() => frequentExpenses(transactions, year, month, excluded, 3), [transactions, year, month, excluded]);
   return (
     <HomeCard label="Most frequent" labelId="bd-freq-label" className="bd-freq" icon={Repeat}
-      fold={{ id: "categories.frequent", short: "Frequent", figure: list.length || undefined, figureInBody: true, privateFigure: false, open: true }} bodyClassName="mh-card-body bd-rows-body">
+      fold={{ id: "categories.frequent", short: "Frequent", open: true }} bodyClassName="mh-card-body bd-rows-body">
       {loading ? <div className="mh-skel" style={{ height: 90 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Transactions couldn’t load right now.</p>
       ) : list.length === 0 ? (

@@ -115,7 +115,7 @@ export function BankConnectionsCard({ feeds }: { feeds: BankFeeds | null }) {
   };
   return (
     <HomeCard label="Connected banks" labelId="ac-banks-label" icon={Landmark}
-      fold={{ id: "accounts.banks", short: "Banks", figure: connection.banks.length || undefined, privateFigure: false, open: true }}>
+      fold={{ id: "accounts.banks", short: "Banks", open: true }}>
       <ul className="ac-banks">
         {connection.banks.map((b) => (
           <li key={b.name}>

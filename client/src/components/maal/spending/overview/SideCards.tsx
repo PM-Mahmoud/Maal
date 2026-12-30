@@ -224,7 +224,7 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
 
   return (
     <HomeCard label="Income" icon={Banknote} to="/app/spending/reports" search={{ tab: "income" }} labelId="so-income-label" className="so-income"
-      fold={{ id: "spend-income", short: "Income", figure: loading || error ? undefined : aud(received), open: true }}
+      fold={{ id: "spend-income", short: "Income", figure: loading || error ? undefined : aud(received), figureNote: "this month", open: true }}
       actions={<AskMenu about="your income" question="How does my income this month compare with my spending, and how much could I put aside?" />}>
       {loading ? <div className="mh-skel" style={{ height: 80 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Your income couldn’t load right now.</p>

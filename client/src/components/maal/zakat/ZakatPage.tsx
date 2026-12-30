@@ -152,7 +152,6 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
         <h1 className="zk-page-title">Zakat</h1>
         <PanelLayout label="Zakat due" className="zk-layout" panel={(
           <PanelSection id="zakat.due" title="Zakat due" short="Zakat" icon={HandCoins} open
-            figure={r.status === "above" ? aud(r.dueCents) : r.status === "below" || r.status === "empty" ? aud(0) : "—"}
             actions={<AskMenu about="zakat" question="How does zakat work on super, shares, crypto and gold in Australia?" />}>
             <Summary r={r} s={s} onSave={() => setDialog("save")} onReset={reset} onHow={() => setDialog("how")} inPanel />
           </PanelSection>
@@ -456,7 +455,7 @@ function Summary({ r, s, onSave, onReset, onHow, inSheet, inPanel }: { r: ZakatR
   return (
     <div className="zk-sum">
       {!inSheet && !inPanel && <p className="zk-eyebrow">Zakat due</p>}
-      <p className={inPanel ? "sr-only" : "zk-big mh-amount"} aria-live="polite">
+      <p className="zk-big mh-amount" aria-live="polite">
         {r.status === "above" ? aud(r.dueCents) : r.status === "below" ? aud(0) : r.status === "empty" ? aud(0) : "—"}
       </p>
       {r.status === "empty" && <p className="zk-sum-text">Add what you own to see your zakat.</p>}
