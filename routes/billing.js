@@ -434,7 +434,8 @@ router.post('/checkout', requireAuth, async (req, res) => {
     // Everyone pays the same price (new and re-joining members alike).
     const buildParams = (customer) => ({
       mode: 'subscription',
-      payment_method_types: ['card'],
+      // Cards only. Stripe refuses the old `payment_method_types` here since API 2026-09-30.
+      allowed_payment_method_types: ['card'],
       customer,
       line_items: [{
         quantity: 1,
